@@ -1,15 +1,17 @@
 # ADR-XXXX: [Kısa karar başlığı]
 
-**Tarih:** 2026-11-28
+**Tarih:** YYYY-AA-GG
+**Karar veren:** [Tech Lead / Teknik Liderlik / DevOps / ortak katman ekibi]
+**Kaynak:** [Karar nerede alındı: doküman, toplantı, Slack bağlantısı]
 
 ## Durum
-Önerildi | Kabul edildi | Reddedildi | Yerini aldı: ADR-XXXX
+Önerildi | Kabul edildi | Kısmen kabul edildi | Reddedildi | Yerini aldı: ADR-XXXX
 
 ## Bağlam
-Hangi problem veya ihtiyaç bu kararı gerektirdi?
+Hangi problem veya ihtiyaç bu kararı gerektirdi? 2-4 cümle.
 
 ## Karar
-Ne yapmaya karar verdik? (Net, tek paragraf.)
+Ne yapmaya karar verdik? Net, tek paragraf.
 
 ## Değerlendirilen seçenekler ve neden seçilmedikleri
 - **Seçenek A:** … → neden seçilmedi
@@ -17,7 +19,7 @@ Ne yapmaya karar verdik? (Net, tek paragraf.)
 
 ## Sonuçlar
 - **Neyi kolaylaştırıyor:** …
-- **Neyi zorlaştırıyor:** …
+- **Neyi zorlaştırıyor:** … (kararın bedeli)
 
 ## Sahibi
 Karar değişirse kim günceller: [isim / rol]

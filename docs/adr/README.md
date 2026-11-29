@@ -26,10 +26,10 @@ Eski ADR silinmez. Yeni bir ADR yazılır ve eskisinin durumu "Yerini aldı: ADR
 | [0010](0010-test-vitest.md) | Birim testler için Vitest | Kabul edildi (uçtan uca test aracı karar bekliyor) |
 | [0011](0011-kod-ici-adlandirma-ingilizce.md) | Kod içi adlandırma İngilizce | Kabul edildi |
 | [0012](0012-dosya-aktarimi-csv-excel.md) | CSV ve Excel aktarımı Storage üzerinden | Kısmen kabul edildi |
-| [0013](0013-klasor-yapisi-veri-erisimi-hata-yukleme.md) | Klasör yapısı, veri erişimi, hata ve yükleme durumları | Önerildi |
 
 ## Karar bekleyenler
 Bu konular karar verildikçe yeni ADR olarak eklenecek:
+- Klasör yapısı, veri erişimi, hata ve yükleme durumları (ayrı ADR task'ı)
 - `users` şemasının alanları (ortak katman ekibi)
 - `pizle_*_v1` görünümlerinin alanları (Tech Lead'ler)
 - Dosya aktarımı için okuma kütüphanesi (Tech Lead)
