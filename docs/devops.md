@@ -35,22 +35,24 @@ Model GitHub Flow'dur: korumalı bir `main` ve ondan açılan kısa ömürlü da
 - **`ci` kontrolü yeşil olmalıdır** ve dal `main`'in son hâliyle güncel olmalıdır.
 - Birleştirme yalnızca **squash merge** ile yapılır. Bir task, main'de tek commit olur.
 
-### Planlanan: katmanlı dal yapısı
+### Planlanan: dev dalı
 
-Ekip, değişikliklerin main'e doğrudan değil katman katman ilerlemesine karar verdi:
+Ekip, işlerin main'e doğrudan değil önce `dev` dalında birikip test edilmesine karar verdi:
 
 ```
-feature/… ─squash→ dev ─merge→ test ─merge→ pre-main ─merge→ main
+feature/CU-xxx ─squash→ dev ─merge commit→ main
+(lokal · önizleme)      (test ortamı)       (demo, Vercel)
 ```
 
-- `dev`: Geliştirme. Feature dalları buraya squash ile girer, varsayılan dal olur.
-- `test`: QA'nın test ettiği katman.
-- `pre-main`: Demo öncesi son kontrol.
-- `main`: Demo.
-- Katmanlar arasında merge commit kullanılır, squash kullanılmaz. Squash kullanılırsa dallar birbirinden kopar.
-- Bir katman atlanamaz. Bunu bir CI kontrolü (`sira`) denetleyecek.
+1. `dev`'den `feature/CU-xxx` dalı açılır. `dev` varsayılan dal olur, yeni PR'lar oraya açılır.
+2. feature → dev PR'ı: CI geçmeli, 1 onay alınmalı, **squash merge** ile birleşir.
+3. dev'de biriken işler test ortamında denenir.
+4. Hazır olunca dev → main **release PR**'ı açılır ve **merge commit** ile birleşir (squash değil; squash kullanılırsa dev ile main birbirinden kopar). main demoya çıkar.
 
-Bu yapı **henüz kurulmadı**. Kurulduğunda bu bölüm güncellenecek ve ADR-0008'in yerini yeni bir ADR alacak. O zamana kadar yukarıdaki GitHub Flow geçerlidir.
+- main'e yalnızca `dev`'den PR açılabilir. Bunu `sira` adlı CI kontrolü denetler.
+- Her iki dal da korumalıdır: doğrudan push, force push ve silme kapalı; 1 onay ve yeşil `ci` zorunlu.
+
+Bu yapı **henüz kurulmadı**. Kurulduğunda bu bölüm "Dallar" bölümüyle birleştirilecek ve ADR-0008'in yerini yeni bir ADR alacak. O zamana kadar yukarıdaki GitHub Flow geçerlidir.
 
 ## 2. Pull request
 
