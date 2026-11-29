@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 describe("cn", () => {
   it("joins valid class names and filters out falsy values", () => {
-    expect(cn("px-4", false, null, undefined, "py-2")).toBe("px-4 py-2");
+    expect(cn("px-4", false, null, undefined, "py-2")).toBe("KASITLI-HATA");
   });
 
   it("returns empty string when no truthy classes are given", () => {
