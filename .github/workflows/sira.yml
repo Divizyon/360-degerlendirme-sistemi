@@ -1,0 +1,30 @@
+# main'e yalnızca dev'den PR açılabilir (docs/devops.md → Dallar).
+# Job adı "sira", main ruleset'inde zorunlu kontrol olarak bu adla seçilir.
+name: sira
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  sira:
+    name: sira
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: PR dev'den mi geliyor?
+        # Dal adı PR'ı açan kişinin yazdığı bir değerdir; shell'e doğrudan
+        # gömülmez, env üzerinden okunur.
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" = "dev" ] && [ "$HEAD_REPO" = "$BASE_REPO" ]; then
+            echo "Sıra doğru: dev → main"
+          else
+            echo "::error::main'e yalnızca bu reponun dev dalından PR açılabilir (gelen: $HEAD_REPO:$HEAD_REF). PR'ı dev'e aç."
+            exit 1
+          fi

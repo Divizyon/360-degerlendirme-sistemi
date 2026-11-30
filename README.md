@@ -29,6 +29,10 @@ Ardından tarayıcıda http://localhost:3000 adresini aç.
 | `npm run typecheck` | Next tiplerini üretir ve TypeScript tip kontrolü yapar (`next typegen && tsc --noEmit`) |
 | `npm run test` | Vitest testlerini bir kez çalıştırır |
 
+## Katkı
+
+Dal adı, PR süreci, CI, ortamlar ve commit mesajı kuralları için [docs/devops.md](docs/devops.md) dosyasına bak.
+
 ## Teknoloji
 
 Next.js 16 (App Router), TypeScript, Tailwind CSS 4, ESLint, Vitest
