@@ -21,7 +21,7 @@ Eski ADR silinmez. Yeni bir ADR yazılır ve eskisinin durumu "Yerini aldı: ADR
 | [0005](0005-yetkilendirme-rbac-rls.md) | Yetkilendirme: sunucuda RBAC, veritabanında RLS | Kabul edildi |
 | [0006](0006-arayuz-tailwind-shadcn.md) | Arayüz: Tailwind CSS v4 ve shadcn/ui | Kabul edildi (font ve renkler karar bekliyor) |
 | [0007](0007-form-ve-dogrulama-zod.md) | Form ve doğrulama: Zod 4 ve React Hook Form 7 | Kabul edildi |
-| [0008](0008-branch-ve-merge-kurallari.md) | GitHub Flow, korumalı main ve squash merge | Kabul edildi (commit dili ve PR reviewer'ları karar bekliyor) |
+| [0008](0008-branch-ve-merge-kurallari.md) | GitHub Flow, korumalı main ve squash merge | Kabul edildi (PR reviewer'ları karar bekliyor) |
 | [0009](0009-ci-cd-github-actions-vercel.md) | CI: GitHub Actions, dağıtım: Vercel | Kabul edildi (geri alma yöntemi önerildi, onay bekliyor) |
 | [0010](0010-test-vitest.md) | Birim testler için Vitest | Kabul edildi (uçtan uca test aracı karar bekliyor) |
 | [0011](0011-kod-ici-adlandirma-ingilizce.md) | Kod içi adlandırma İngilizce | Kabul edildi |
@@ -34,7 +34,6 @@ Bu konular karar verildikçe yeni ADR olarak eklenecek:
 - `pizle_*_v1` görünümlerinin alanları (Tech Lead'ler)
 - Dosya aktarımı için okuma kütüphanesi (Tech Lead)
 - Font ve renkler (Tech Lead'ler)
-- Commit dili (Tech Lead + ekip)
 - Uçtan uca test aracı (Tech Lead + QA)
 - Formatlayıcı (Tech Lead)
 - PR reviewer'ları (Tech Lead)
