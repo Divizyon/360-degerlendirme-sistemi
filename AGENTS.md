@@ -7,3 +7,148 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# 360° Değerlendirme — Yapay zekâ araçları için proje kuralları
+
+Bu dosyayı kod yazan her yapay zekâ aracı (Claude Code, Cursor, Codex, Copilot…) okur. Kararların gerekçesi `docs/adr/` klasöründedir. Bu dosya ile bir ADR çelişirse ADR geçerlidir; çelişkiyi PR'da belirt.
+
+## 1. Proje
+
+Divizyon gelişim programındaki katılımcıların gelişimini her sprint sonunda dört açıdan (öz, akran, proje, yönetici) toplayan, rol bazlı bir web uygulaması. Yalnızca web; mobil uygulama yok.
+
+Kişisel ve hassas veri işlenir. Kimin kime hangi puanı verdiği hiçbir ekranda ve hiçbir veride anlaşılmamalıdır.
+
+## 2. Stack
+
+| Katman | Seçim | ADR |
+|---|---|---|
+| Uygulama | Next.js 16, App Router (`cacheComponents` açık) | 0001 |
+| Dil | TypeScript, strict mod; `any` lint hatası | 0001 |
+| Çalışma ortamı | Node.js 26 (`.nvmrc`), npm | 0001 |
+| Sunucu işleri | Next.js içinde: Server Component, Server Action, gerekirse Route Handler. Ayrı backend yok | 0002 |
+| Veri, giriş, dosya | Supabase: PostgreSQL, Auth, Storage. `supabase-js` + `@supabase/ssr`, ORM yok | 0003 |
+| Yetki | Sunucuda RBAC + veritabanında RLS | 0005 |
+| Arayüz | Tailwind CSS v4 + shadcn/ui (Base UI, lucide-react). Yalnızca açık tema | 0006 |
+| Grafik | shadcn Chart (Recharts v3), tamamlama oranı için Progress | 0006 |
+| Form ve doğrulama | React Hook Form 7 + Zod 4 | 0007 |
+| Test | Vitest | 0010 |
+| CI / dağıtım | GitHub Actions + Vercel | 0009 |
+
+Tablodakilerin hepsi kurulu; yalnızca grafik (shadcn Chart, Recharts) henüz eklenmedi, ihtiyaç olunca `npx shadcn add chart` ile eklenir. Yeni paket eklemek için 8. bölümdeki kurala uy.
+
+## 3. Komutlar
+
+İlk kurulumda `.env.example` dosyasını `.env.local` olarak kopyala; değerleri DevOps'tan al.
+
+```bash
+npm install          # bağımlılıkları kur
+npm run dev          # geliştirme sunucusu, http://localhost:3000
+npm run lint         # ESLint
+npm run typecheck    # next typegen && tsc --noEmit
+npm run build        # üretim derlemesi
+npm test             # Vitest, bir kez çalışır
+```
+
+PR açmadan önce CI'daki sırayı lokalde çalıştır: `npm run lint && npm run typecheck && npm run build && npm test`. Biri kırmızıysa iş bitmemiştir.
+
+## 4. Klasör yapısı
+
+Klasör yapısı henüz ayrı bir ADR ile kesinleşmedi. Şimdilik:
+
+```
+src/
+  app/              # sayfalar ve layout'lar (App Router)
+  components/ui/    # shadcn/ui bileşenleri (npx shadcn add ile eklenir)
+  features/<ad>/    # bir işe ait bileşen, Zod şeması (schemas.ts) ve testleri
+  lib/              # paylaşılan yardımcı fonksiyonlar
+  lib/supabase/     # Supabase bağlantısı: server.ts (sunucu), browser.ts (tarayıcı), proxy.ts (oturum yenileme)
+  proxy.ts          # her istekten önce çalışır, oturumu yeniler
+docs/
+  adr/              # mimari karar kayıtları
+  devops.md         # dal, PR, ortam, commit kuralları
+  test.md           # test planı ve QA akışı
+```
+
+Örnek: `src/features/example-form/` (bileşen + `schemas.ts` + `schemas.test.ts`). Yeni bir iş bu düzeni izler.
+
+- Import'larda `@/` kısayolunu kullan (`@/lib/utils`).
+- Test dosyası, test ettiği dosyanın yanında durur: `schemas.ts` → `schemas.test.ts`. Neyin test edileceği `docs/test.md`'dedir.
+- Yeni üst düzey klasör açma. Gerekiyorsa PR'da sor.
+- `src/types/database.ts` Supabase CLI ile üretilir, elle düzenlenmez.
+
+## 5. Kod kuralları
+
+- **Adlandırma İngilizce** (dosya, fonksiyon, değişken). Kullanıcıya görünen metinler ve hata mesajları **Türkçe**. Veritabanı şema adları Türkçe kalır (`deg360`, `users`). Bkz. ADR-0011 ve aşağıdaki sözlük.
+- **Hassas iş tarayıcıda yapılmaz.** Puan/sonuç hesaplama, dosya aktarımı ve yetki kontrolü yalnızca sunucuda çalışır. Tarayıcıya giden veri gizlense bile görülebilir.
+- **Her Server Action ilk adımda oturum ve rol kontrolü yapar.** Server Action dışarıdan çağrılabilir; butonu gizlemek yetki değildir.
+- **Oturum kontrolünde `getClaims()` kullan, `getSession()` kullanma.**
+- Oturum yenileme `proxy.ts` içinde yapılır (Next.js 16'da `middleware.ts`'nin yeni adı). `middleware.ts` oluşturma.
+- **Doğrulama Zod ile.** Aynı şema hem formda hem sunucuda kullanılır. Hata mesajları şemanın içinde, Türkçe yazılır.
+- **Sonuç hesaplama saf fonksiyon** olarak yazılır (veritabanına bağlanmaz) ve testi zorunludur.
+- Arayüz için önce shadcn/ui bileşeni ara, yoksa yaz. Font ve renkleri kendin seçme; karar bekliyor.
+
+## 6. Veritabanı kuralları
+
+- 360 yalnızca kendi şemasına (`deg360`) yazar. Ortak veri (kişi, ekip, mentor, sprint) `users` şemasından **okunur**; ayrı katılımcı listesi tutulmaz.
+- **Bu repoda migration yazılmaz.** Tablo değişikliği `divizyon-veri` reposunda ayrı PR ile yapılır. Veritabanına dokunan iş = iki PR (önce `divizyon-veri`, sonra bu repo).
+- Ham yanıt tablosu RLS ile kapalıdır; sonuçlar yalnızca toplu okunur.
+- **Admin client** (secret / service role key ile kurulan Supabase bağlantısı) RLS'yi atlar ve her veriyi görür. Varsayılan her zaman normal client'tır (publishable key + kullanıcının oturumu).
+  - Admin client yalnızca aşağıdaki listede yazan işlerde kullanılır. Listede olmayan bir yerde kullanma; RLS hatası alırsan admin client'a geçerek "çözme", dur ve sor.
+  - Yalnızca sunucu kodunda çalışır. Tarayıcıya giden bir dosyaya (Client Component) import edilmez. Anahtarı ortam değişkeninden okur; `NEXT_PUBLIC_` önekiyle adlandırılmaz.
+  - Kullanıcının isteğiyle çalışan bir işte (ör. Server Action) kullanılacaksa önce o işin normal yetki kontrolü yapılır.
+  - Listeye ekleme yalnızca Tech Lead onayıyla olur. Ekleyen PR'da şunu yazar: hangi iş, neden normal client yetmiyor, hangi tabloya dokunuyor.
+  - **Admin client kullanılan işler:**
+    - _Henüz yok._
+- Program İzleme bizim tablolarımızı okumaz; yalnızca `pizle_*_v1` görünümlerini okur. Bu görünümlerin alanlarını değiştirme.
+
+## 7. Git ve PR akışı
+
+Ayrıntı: `docs/devops.md`.
+
+```
+feature/CU-xxx ─squash→ dev ─merge commit→ main
+(lokal · önizleme)      (test ortamı)       (demo)
+```
+
+- Dalını **`dev`'den** aç, PR'ını **`dev`'e** aç. `main`'e PR açma; `main`'e yalnızca `dev`'den release PR'ı gider (`sira` kontrolü bunu denetler).
+- Dal adı: `<tür>/CU-<task-kimliği>-<kisa-ad>` → `feature/`, `fix/`, `chore/`. Kısa ad İngilizce, küçük harf, tireli.
+- Bir PR = bir ClickUp task'ı.
+- PR başlığı ve commit: Conventional Commits, **tür İngilizce, açıklama Türkçe**, küçük harfle başlar, sonda nokta yok. Örn. `feat: dönem açma formu`.
+- PR açıklaması `.github/pull_request_template.md` ile doldurulur; **AI notu** bölümü boş bırakılmaz.
+- `main`'e ve korumalı dallara doğrudan push yapılmaz, force push yapılmaz.
+- Birleştirmeyi (squash merge) yalnızca Tech Lead yapar.
+
+## 8. Yasaklar — ajan burada durur ve insana sorar
+
+- `.env*` dosyalarını okuma, yazdırma, commit'leme. Gizli anahtar (Supabase secret / service role key, şifre, token) koda, prompt'a, PR'a yazılmaz. `NEXT_PUBLIC_` önekli değer gizli sayılmaz; gizli değere bu önek verilmez.
+- Gerçek kişi verisi kullanma; yalnızca örnek ve test verisi.
+- Dosya silme, toplu yeniden adlandırma ve migration/SQL çalıştırma öncesinde dur ve onay iste.
+- Yeni paket eklemeden önce sor: gerçekten var mı, bakımı sürüyor mu, lisansı uygun mu, projede benzeri var mı?
+- Görevle ilgisi olmayan dosyayı değiştirme. Yapıya uymayan ikinci bir katman (ayrı API servisi, ORM, state kütüphanesi) kurma.
+- Testi, lint kuralını veya CI adımını kapatarak/atlatarak "geçirme".
+- Emin olmadığın Next.js 16 API'si için tahmin yürütme; `node_modules/next/dist/docs/` içine bak.
+
+## 9. Terim sözlüğü (Türkçe → kodda)
+
+| Türkçe | Kodda |
+|---|---|
+| Dönem | `period` |
+| Soru | `question` |
+| Yanıt | `response` |
+| Sonuç | `result` |
+| Değerlendirme | `evaluation` |
+| Öz değerlendirme | `selfEvaluation` |
+| Akran değerlendirmesi | `peerEvaluation` |
+| Katılımcı | `participant` |
+| Mentor | `mentor` |
+| Program ekibi | `programTeam` |
+| Direktörlük | `directorate` |
+| Aktarım (CSV/Excel) | `import` |
+
+Yeni bir kavram eklediğinde bu tabloya da ekle.
+
+## 10. Karar bekleyenler — bunlar için kendin seçim yapma
+
+Klasör yapısı ve veri erişim düzeni · `users` şeması alanları · `pizle_*_v1` görünüm alanları · CSV/Excel okuma kütüphanesi · font ve renkler · uçtan uca test aracı · formatlayıcı.
+
+Bu konulardan birine dokunan bir iş gelirse PR'da "karar bekliyor" diye not düş ve Tech Lead'e sor.
