@@ -25,7 +25,7 @@ Kişisel ve hassas veri işlenir. Kimin kime hangi puanı verdiği hiçbir ekran
 | Uygulama | Next.js 16, App Router (`cacheComponents` açık) | 0001 |
 | Dil | TypeScript, strict mod; `any` lint hatası | 0001 |
 | Çalışma ortamı | Node.js 26 (`.nvmrc`), npm | 0001 |
-| Sunucu işleri | Next.js içinde: Server Component, Server Action, gerekirse Route Handler. Ayrı backend yok | 0002 |
+| Sunucu işleri | Next.js içinde: Server Component, Server Action, gerekirse Route Handler. Ayrı backend yok. Next.js dışında çalışması gereken işler için Supabase Edge Function | 0002 |
 | Veri, giriş, dosya | Supabase: PostgreSQL, Auth, Storage. `supabase-js` + `@supabase/ssr`, ORM yok | 0003 |
 | Yetki | Sunucuda RBAC + veritabanında RLS | 0005 |
 | Arayüz | Tailwind CSS v4 + shadcn/ui (Base UI, lucide-react). Yalnızca açık tema | 0006 |
@@ -53,7 +53,7 @@ PR açmadan önce CI'daki sırayı lokalde çalıştır: `npm run lint && npm ru
 
 ## 4. Klasör yapısı
 
-Klasör yapısı henüz ayrı bir ADR ile kesinleşmedi. Şimdilik:
+Klasör yapısı ADR-0013'te önerildi, henüz kabul edilmedi. Kabul edilene kadar şimdilik:
 
 ```
 src/
@@ -81,8 +81,10 @@ docs/
 - **Adlandırma İngilizce** (dosya, fonksiyon, değişken). Kullanıcıya görünen metinler ve hata mesajları **Türkçe**. Veritabanı şema adları Türkçe kalır (`deg360`, `users`). Bkz. ADR-0011 ve aşağıdaki sözlük.
 - **Hassas iş tarayıcıda yapılmaz.** Puan/sonuç hesaplama, dosya aktarımı ve yetki kontrolü yalnızca sunucuda çalışır. Tarayıcıya giden veri gizlense bile görülebilir.
 - **Her Server Action ilk adımda oturum ve rol kontrolü yapar.** Server Action dışarıdan çağrılabilir; butonu gizlemek yetki değildir.
+- **Her kişinin tek rolü vardır.** Bir kişi hem katılımcı hem mentor olamaz. Yetki kontrolü tek role göre yazılır (ADR-0005).
 - **Oturum kontrolünde `getClaims()` kullan, `getSession()` kullanma.**
 - Oturum yenileme `proxy.ts` içinde yapılır (Next.js 16'da `middleware.ts`'nin yeni adı). `middleware.ts` oluşturma.
+- **`cacheComponents` açık** (ADR-0001). Veri varsayılan olarak önbelleğe alınmaz; önbelleğe alınacak bölümü `"use cache"` ile işaretle. `dynamic`, `revalidate`, `fetchCache` gibi route ayarlarını kullanma. İstek anında okunan veri (oturum, çerez, veritabanı sorgusu) kullanan bileşen `<Suspense>` içinde olmalı, yoksa derleme hata verir.
 - **Doğrulama Zod ile.** Aynı şema hem formda hem sunucuda kullanılır. Hata mesajları şemanın içinde, Türkçe yazılır.
 - **Sonuç hesaplama saf fonksiyon** olarak yazılır (veritabanına bağlanmaz) ve testi zorunludur.
 - Arayüz için önce shadcn/ui bileşeni ara, yoksa yaz. Font ve renkleri kendin seçme; karar bekliyor.
@@ -95,11 +97,11 @@ docs/
 - **Admin client** (secret / service role key ile kurulan Supabase bağlantısı) RLS'yi atlar ve her veriyi görür. Varsayılan her zaman normal client'tır (publishable key + kullanıcının oturumu).
   - Admin client yalnızca aşağıdaki listede yazan işlerde kullanılır. Listede olmayan bir yerde kullanma; RLS hatası alırsan admin client'a geçerek "çözme", dur ve sor.
   - Yalnızca sunucu kodunda çalışır. Tarayıcıya giden bir dosyaya (Client Component) import edilmez. Anahtarı ortam değişkeninden okur; `NEXT_PUBLIC_` önekiyle adlandırılmaz.
-  - Kullanıcının isteğiyle çalışan bir işte (ör. Server Action) kullanılacaksa önce o işin normal yetki kontrolü yapılır.
+  - Kullanıcının isteğiyle çalışan işlerde (Server Action, Route Handler, sayfa) admin client kullanılmaz; yalnızca sistem işlerinde kullanılır (ADR-0005). Normal client ile yapılamayan bir iş varsa dur ve sor.
   - Listeye ekleme yalnızca Tech Lead onayıyla olur. Ekleyen PR'da şunu yazar: hangi iş, neden normal client yetmiyor, hangi tabloya dokunuyor.
   - **Admin client kullanılan işler:**
     - _Henüz yok._
-- Program İzleme bizim tablolarımızı okumaz; yalnızca `pizle_*_v1` görünümlerini okur. Bu görünümlerin alanlarını değiştirme.
+- Program İzleme'nin bizim tablolarımız yerine yalnızca `pizle_*_v1` görünümlerini okuması planlanıyor; görünüm alanları Program İzleme ile birlikte kararlaştırılacak (karar bekliyor). Bu görünümleri oluşturma, alanlarını değiştirme; bu konuda bir iş gelirse dur ve sor.
 
 ## 7. Git ve PR akışı
 
