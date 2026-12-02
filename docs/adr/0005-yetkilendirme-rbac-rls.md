@@ -11,7 +11,7 @@ Kabul edildi
 Kişiye ait veri yalnızca o kişiye, mentoruna ve program ekibine gösterilmeli. Direktörlük yalnızca toplu sonucu görmeli. Kimin kime hangi puanı verdiği anlaşılmamalı (F3.2).
 
 ## Karar
-Rol bazlı erişim (RBAC) kullanılır. Roller: katılımcı, mentor, program ekibi, Direktörlük, ziyaretçi. Kontrol iki katmandır: (1) Her Server Action ilk adımda oturum ve rol kontrolü yapar, (2) Supabase RLS aynı kuralı veritabanında tekrar uygular. Bazı kurallar role ek olarak kişiye veya ekibe bakar. Ham yanıt tablosu RLS ile kapalıdır, sonuçlar yalnızca toplu okunur. Yetki kontrolünde `getClaims()` kullanılır, `getSession()` kullanılmaz.
+Rol bazlı erişim (RBAC) kullanılır. Roller: katılımcı, mentor, program ekibi, Direktörlük, ziyaretçi. Her kişinin tek rolü vardır; bir kişi hem katılımcı hem mentor olamaz. Kontrol iki katmandır: (1) Her Server Action ilk adımda oturum ve rol kontrolü yapar, (2) Supabase RLS aynı kuralı veritabanında tekrar uygular. Bazı kurallar role ek olarak kişiye veya ekibe bakar. Ham yanıt tablosu RLS ile kapalıdır, sonuçlar yalnızca toplu okunur. Yetki kontrolünde `getClaims()` kullanılır, `getSession()` kullanılmaz.
 
 ## Değerlendirilen seçenekler ve neden seçilmedikleri
 - **Yalnızca arayüzde gizlemek (butonu saklamak):** Yetki sayılmaz. Server Action dışarıdan çağrılabilir.
