@@ -218,7 +218,7 @@ Not / değişiklik: ……
 - **Neyi zorlaştırıyor:** Her Server Action'da yetki ve doğrulama adımı yazılmalı. Ortak kodu `lib/`'e taşıma disiplini gerekir. Suspense sınırları ve iskelet ekranlar ek arayüz işi demek.
 
 ## Açık kalanlar
-- ~~Bir kişinin birden fazla rolü olursa (hem katılımcı hem mentor) `lib/auth` kontrolü nasıl çalışır?~~ **Kapandı (Tech Lead):** Bir kişi hem katılımcı hem mentor olamaz, her kişinin tek rolü olur. `lib/auth` kontrolü tek role göre yazılır.
+- ~~Bir kişinin birden fazla rolü olursa (hem katılımcı hem mentor) `lib/auth` kontrolü nasıl çalışır?~~ **Kapandı (Tech Lead):** Bir kişi hem katılımcı hem mentor olamaz, her kişinin tek rolü olur. `lib/auth` kontrolü tek role göre yazılır. (ADR-0005'e işlendi)
 - ~~Kalıcı hata takibi aracı (ör. Sentry) gerekli mi, yoksa Vercel logları S4 için yeterli mi?~~ **Kapandı (Tech Lead):** Kalıcı hata takibi için Vercel logları yeterli. Sentry şimdilik kullanılmaz.
 
 ## Sahibi
