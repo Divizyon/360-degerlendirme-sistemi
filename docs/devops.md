@@ -1,12 +1,26 @@
 # DevOps
 
-Bu doküman 360° Değerlendirme reposunda kodun nasıl main'e girdiğini, nerede çalıştığını ve gizli değerlerin nerede durduğunu anlatır. Kararların gerekçeleri ADR'lerdedir: [ADR-0008](adr/0008-branch-ve-merge-kurallari.md) (branch ve merge), [ADR-0009](adr/0009-ci-cd-github-actions-vercel.md) (CI ve dağıtım), [ADR-0003](adr/0003-supabase-veritabani-giris-dosya.md) (Supabase).
+Bu doküman 360° Değerlendirme reposunda kodun nasıl `dev` ve `main` dallarına girdiğini, nerede çalıştığını ve gizli değerlerin nerede durduğunu anlatır. Kararların gerekçeleri ADR'lerdedir: [ADR-0008](adr/0008-branch-ve-merge-kurallari.md) (branch ve merge), [ADR-0009](adr/0009-ci-cd-github-actions-vercel.md) (CI ve dağıtım), [ADR-0003](adr/0003-supabase-veritabani-giris-dosya.md) (Supabase).
 
 **Sahibi:** DevOps (Taha Mehmet Barut)
 
 ## 1. Dallar
 
-Model GitHub Flow'dur: korumalı bir `main` ve ondan açılan kısa ömürlü dallar. Her dal bir ClickUp task'ına karşılık gelir.
+İşler önce `dev` dalında birikir ve test ortamında denenir, hazır olunca `main`'e (demo) çıkar:
+
+```
+feature/CU-xxx ─squash→ dev ─merge commit→ main
+(lokal · önizleme)      (test ortamı)       (demo, Vercel)
+```
+
+1. `dev`'den `feature/CU-xxx` dalı açılır. `dev` varsayılan daldır, yeni PR'lar oraya açılır.
+2. feature → dev PR'ı: `ci` yeşil olmalı, 1 onay alınmalı, **squash merge** ile birleşir. Bir task, `dev`'de tek commit olur.
+3. `dev`'de biriken işler test ortamında denenir.
+4. Hazır olunca dev → main **release PR**'ı açılır ve **merge commit** ile birleşir. `main` demoya çıkar.
+
+dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de yeni bir commit'e çevirir; iki dalın geçmişi ayrışır ve sonraki release PR'larında çakışma çıkar.
+
+Her dal bir ClickUp task'ına karşılık gelir.
 
 ### Dal adı
 
@@ -22,44 +36,33 @@ Model GitHub Flow'dur: korumalı bir `main` ve ondan açılan kısa ömürlü da
 
 - Task kimliği ClickUp linkinin sonundaki koddur (`app.clickup.com/t/z8r3fe7zk4` → `CU-z8r3fe7zk4`).
 - Kısa ad İngilizce, küçük harf ve tire ile yazılır ([ADR-0011](adr/0011-kod-ici-adlandirma-ingilizce.md)).
-- Dal `main`'den açılır, PR birleşince silinir.
+- Dal `dev`'den açılır, PR birleşince silinir.
 
-### main nasıl korunuyor
+### Dallar nasıl korunuyor
 
-`main`, GitHub'da `main-koruma` adlı ruleset ile korunur:
+İki dal da GitHub'da bir ruleset ile korunur. İkisinde de doğrudan push, force push ve dalı silmek kapalıdır; her değişiklik PR ile gelir.
 
-- Doğrudan push, force push ve dalı silmek kapalıdır. Her değişiklik PR ile gelir.
-- PR'ın birleşmesi için en az **1 onay** gerekir. Son push'u yapan kişi kendi PR'ını onaylayamaz.
-- PR'a yeni commit gelirse önceki onay düşer.
-- PR'daki tüm yorum başlıkları çözülmüş olmalıdır.
-- **`ci` kontrolü yeşil olmalıdır** ve dal `main`'in son hâliyle güncel olmalıdır.
-- Birleştirme yalnızca **squash merge** ile yapılır. Bir task, main'de tek commit olur.
+| Kural | `dev` (`dev-koruma`) | `main` (`main-koruma`) |
+|---|---|---|
+| PR nereden gelir | feature / fix / chore dalları | yalnızca `dev` (`sira` kontrolü) |
+| Birleştirme yöntemi | yalnızca **squash merge** | yalnızca **merge commit** |
+| En az 1 onay | ✓ | ✓ |
+| Son push'u yapan kendi PR'ını onaylayamaz | ✓ | — |
+| Yeni commit gelirse önceki onay düşer | ✓ | ✓ |
+| Tüm yorum başlıkları çözülmüş olmalı | ✓ | ✓ |
+| Zorunlu kontroller | `ci` | `ci` ve `sira` |
+| Dal, hedef dalın son hâliyle güncel olmalı | ✓ | — |
 
-### Planlanan: dev dalı
-
-Ekip, işlerin main'e doğrudan değil önce `dev` dalında birikip test edilmesine karar verdi:
-
-```
-feature/CU-xxx ─squash→ dev ─merge commit→ main
-(lokal · önizleme)      (test ortamı)       (demo, Vercel)
-```
-
-1. `dev`'den `feature/CU-xxx` dalı açılır. `dev` varsayılan dal olur, yeni PR'lar oraya açılır.
-2. feature → dev PR'ı: CI geçmeli, 1 onay alınmalı, **squash merge** ile birleşir.
-3. dev'de biriken işler test ortamında denenir.
-4. Hazır olunca dev → main **release PR**'ı açılır ve **merge commit** ile birleşir (squash değil; squash kullanılırsa dev ile main birbirinden kopar). main demoya çıkar.
-
-- main'e yalnızca `dev`'den PR açılabilir. Bunu `sira` adlı CI kontrolü denetler.
-- Her iki dal da korumalıdır: doğrudan push, force push ve silme kapalı; 1 onay ve yeşil `ci` zorunlu.
-
-Bu yapı **henüz kurulmadı**. Kurulduğunda bu bölüm "Dallar" bölümüyle birleştirilecek ve ADR-0008'in yerini yeni bir ADR alacak. O zamana kadar yukarıdaki GitHub Flow geçerlidir.
+- `sira`: [`.github/workflows/sira.yml`](../.github/workflows/sira.yml). `main`'e bu reponun `dev` dalı dışından açılan PR'ı kırmızı yakar. Örnek: `feature/CU-xxx` → `main` PR'ı birleşemez, önce `dev`'e açılmalıdır.
+- Ruleset'lerde `ci` ve `sira` bu adlarla zorunlu kontrol olarak seçilidir. Workflow'daki job adı değişirse ruleset de güncellenir.
 
 ## 2. Pull request
 
 ### Açarken
 
 - Bir PR, bir ClickUp task'ıdır.
-- PR başlığı commit mesajı kuralına uyar (bkz. [Commit mesajı](#6-commit-mesajı)). Squash merge'de main'e giren commit'in mesajı PR başlığıdır.
+- PR başlığı commit mesajı kuralına uyar (bkz. [Commit mesajı](#6-commit-mesajı)). Squash merge'de `dev`'e giren commit'in mesajı PR başlığıdır.
+- PR `dev`'e açılır. `main`'e yalnızca dev → main release PR'ı açılır.
 - Açıklama [PR şablonu](../.github/pull_request_template.md) ile doldurulur. Şablon PR açılınca otomatik gelir.
 - Veritabanına dokunan iş iki PR'dır: önce `divizyon-veri` reposunda migration, sonra bu repoda kod ([ADR-0004](adr/0004-repo-yapisi-ve-migrationlar.md)).
 
@@ -141,4 +144,4 @@ docs: DevOps dokümanı
 - Açıklama küçük harfle başlar, sonunda nokta olmaz.
 - Neyin değiştiğini söyler. "düzeltmeler", "güncelleme" gibi belirsiz açıklamalar kullanılmaz.
 - Gerekirse bir satır boşluk bırakılıp gövdede neden yazılır.
-- Squash merge'de main'e PR başlığı girer. Bu yüzden kurala en çok PR başlığında dikkat edilir. Dal içindeki ara commit'ler daha serbest olabilir.
+- Squash merge'de `dev`'e PR başlığı girer. Bu yüzden kurala en çok PR başlığında dikkat edilir. Dal içindeki ara commit'ler daha serbest olabilir.
