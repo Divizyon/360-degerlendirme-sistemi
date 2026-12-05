@@ -77,3 +77,28 @@ export function createPeriodFormSchema(now: () => Date = () => new Date()) {
 export const periodFormSchema = createPeriodFormSchema();
 
 export type PeriodFormValues = z.infer<typeof periodFormSchema>;
+
+// Default number of peers each member evaluates in a large team (DEG-1.12 AC3, AC4).
+export const DEFAULT_PEER_COUNT = 4;
+
+// Which relations are open in a period, and how many peers each member evaluates.
+// Every relation is open by default (DEG-1.12 AC1). User-facing messages are Turkish (ADR-0007).
+export const assignmentSettingsSchema = z.object({
+  self: z.boolean({ error: "Öz değerlendirme ayarı geçersiz." }).default(true),
+  peer: z.boolean({ error: "Akran değerlendirmesi ayarı geçersiz." }).default(true),
+  mentorToMember: z
+    .boolean({ error: "Mentor → üye ayarı geçersiz." })
+    .default(true),
+  memberToMentor: z
+    .boolean({ error: "Üye → mentor ayarı geçersiz." })
+    .default(true),
+  peerCount: z
+    .number({ error: "Akran sayısı bir sayı olmalıdır." })
+    .int({ error: "Akran sayısı tam sayı olmalıdır." })
+    .min(1, { error: "Akran sayısı en az 1 olmalıdır." })
+    .default(DEFAULT_PEER_COUNT),
+});
+
+// Input may omit fields (defaults apply); output always has every field.
+export type AssignmentSettingsInput = z.input<typeof assignmentSettingsSchema>;
+export type AssignmentSettings = z.output<typeof assignmentSettingsSchema>;
