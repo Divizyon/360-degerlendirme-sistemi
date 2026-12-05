@@ -14,27 +14,28 @@ feature/CU-xxx ─squash→ dev ─merge commit→ main
 ```
 
 1. `dev`'den `feature/CU-xxx` dalı açılır. `dev` varsayılan daldır, yeni PR'lar oraya açılır.
-2. feature → dev PR'ı: `ci` yeşil olmalı, 1 onay alınmalı, **squash merge** ile birleşir. Bir task, `dev`'de tek commit olur.
+2. feature → dev PR'ı: `ci` yeşil olmalı, 1 onay alınmalı, **squash merge** ile birleşir. Bir user story, `dev`'de tek commit olur.
 3. `dev`'de biriken işler test ortamında denenir.
 4. Hazır olunca dev → main **release PR**'ı açılır ve **merge commit** ile birleşir. `main` demoya çıkar.
 
 dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de yeni bir commit'e çevirir; iki dalın geçmişi ayrışır ve sonraki release PR'larında çakışma çıkar.
 
-Her dal bir ClickUp task'ına karşılık gelir.
+**Bir user story = bir dal = bir PR.** Story'nin altındaki task'ların hepsi aynı dalda yapılır ve her task ayrı bir commit olur. Squash merge'de bu commit'ler `dev`'de tek commit'e dönüşür.
 
 ### Dal adı
 
 ```
-<tür>/CU-<task-kimliği>-<kisa-ad>
+<tür>/CU-<user-story-kimliği>-<kisa-ad>
 ```
 
 | Tür | Ne için | Örnek |
 |---|---|---|
-| `feature/` | Yeni özellik | `feature/CU-z8r3fe7zka-supabase-client` |
+| `feature/` | Yeni özellik | `feature/CU-z8r3fe7zka-donem-olusturma` |
 | `fix/` | Hata düzeltme | `fix/CU-86b2kq-login-redirect` |
 | `chore/` | Kurulum, ayar, bağımlılık, doküman | `chore/CU-z8r3fe7zk3-pr-template` |
 
-- Task kimliği ClickUp linkinin sonundaki koddur (`app.clickup.com/t/z8r3fe7zk4` → `CU-z8r3fe7zk4`).
+- Kimlik, user story'nin ClickUp linkinin sonundaki koddur (`app.clickup.com/t/z8r3fe7zk4` → `CU-z8r3fe7zk4`).
+- Bir user story'ye bağlı olmayan işte (kurulum, ayar, doküman) task kimliği kullanılır.
 - Kısa ad İngilizce, küçük harf ve tire ile yazılır ([ADR-0011](adr/0011-kod-ici-adlandirma-ingilizce.md)).
 - Dal `dev`'den açılır, PR birleşince silinir.
 
@@ -60,7 +61,7 @@ Her dal bir ClickUp task'ına karşılık gelir.
 
 ### Açarken
 
-- Bir PR, bir ClickUp task'ıdır.
+- Bir PR, bir user story'dir. Açıklamanın "Task" bölümüne story'nin linki ve altındaki task'ların listesi yazılır.
 - PR başlığı commit mesajı kuralına uyar (bkz. [Commit mesajı](#6-commit-mesajı)). Squash merge'de `dev`'e giren commit'in mesajı PR başlığıdır.
 - PR `dev`'e açılır. `main`'e yalnızca dev → main release PR'ı açılır.
 - Açıklama [PR şablonu](../.github/pull_request_template.md) ile doldurulur. Şablon PR açılınca otomatik gelir.
@@ -80,7 +81,7 @@ Node sürümü `.nvmrc` dosyasından alınır. Aynı komutları lokalde çalış
 
 **İnsan (reviewer):**
 
-- Değişiklik bağlı task'ın "bitti sayılır" şartını karşılıyor mu?
+- Değişiklik user story'nin ve altındaki her task'ın "bitti sayılır" şartını karşılıyor mu?
 - Şablon dolu mu: nasıl test edildiği, AI notu, açık kalanlar yazılmış mı?
 - Yapay zekânın ürettiği her dosya okunmuş ve yazan kişi tarafından açıklanabilir mi?
 - Gizli değer ya da gerçek kişi verisi commit'lenmiş mi?
