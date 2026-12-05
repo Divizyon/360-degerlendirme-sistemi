@@ -47,6 +47,22 @@ describe("buildAssignments", () => {
       );
     });
 
+    it("never produces directorate relations (added by hand in US 1.3.3)", () => {
+      const result = buildAssignments({
+        periodId: PERIOD_ID,
+        members: [...team("a", 5), ...team("b", 9)],
+        teamMentors: { a: "mentor-a", b: "mentor-b" },
+      });
+
+      expect(
+        result.filter(
+          (a) =>
+            a.relation === "directorate_to_member" ||
+            a.relation === "member_to_directorate",
+        ),
+      ).toEqual([]);
+    });
+
     it.each([
       ["self", { self: false }],
       ["peer", { peer: false }],
