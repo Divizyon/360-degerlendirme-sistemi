@@ -7,12 +7,13 @@
 //   auth.user.id; auth.supabase.from(...)
 //
 // Expected denials (no session, wrong role) are returned. Unexpected
-// failures (database unreachable) are thrown, as ADR-0013 says.
+// failures (auth service or database unreachable) are thrown, as ADR-0013 says.
 import "server-only";
 
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 
+import { readUserId } from "./claims";
 import { APP_ID, AUTH_MESSAGES, pickActiveRole, type Role, userRoleRowsSchema } from "./roles";
 
 export type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -37,15 +38,16 @@ type Options = {
 /**
  * Reads the signed-in person and their role. Uses getClaims(), which
  * verifies the token; getSession() is not trusted on the server.
+ * A missing or invalid session is "signed-out"; a temporary auth error
+ * (network, Supabase 5xx) is thrown, not shown as "please sign in".
  * Pages and layouts can use this to decide what to show or where to redirect.
  */
 export async function getCurrentUser(
   supabase: ServerClient,
   now: Date = new Date(),
 ): Promise<CurrentUser> {
-  const { data, error } = await supabase.auth.getClaims();
-  const id = data?.claims.sub;
-  if (error || !id) return { status: "signed-out" };
+  const id = readUserId(await supabase.auth.getClaims());
+  if (!id) return { status: "signed-out" };
 
   const result = await supabase
     .schema("ortak")
