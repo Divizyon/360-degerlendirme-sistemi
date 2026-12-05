@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:types": "npx -y supabase@3.5.0 gen types typescript --remote=jfjokuwlnrewogmpdhix --schema deg360 --schema ortak > src/types/database.ts"
   },
   "engines": {
     "node": ">=26"
