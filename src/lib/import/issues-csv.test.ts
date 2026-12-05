@@ -6,18 +6,40 @@ describe("issuesToCsv", () => {
   it("writes a Turkish Excel friendly CSV", () => {
     const csv = issuesToCsv([
       { rowNumber: null, column: null, message: "Dosya boş.", severity: "error" },
-      { rowNumber: 4, column: "Puan", message: "Puan 1 ile 5 arasında olmalıdır.", severity: "error" },
+      {
+        rowNumber: 4,
+        column: "Puan",
+        message: "Puan 1 ile 5 arasında olmalıdır.",
+        severity: "error",
+        problem: "invalid",
+      },
+      { rowNumber: 5, column: "E-posta", message: "E-posta zorunludur.", severity: "error", problem: "invalid", missing: "required" },
+      {
+        rowNumber: 6,
+        column: "E-posta",
+        message: "Bu e-postayla bir katılımcı bulunamadı.",
+        severity: "error",
+        problem: "unmatched",
+      },
       { rowNumber: 7, column: "Soru metni", message: "Bu soru dönemde zaten var.", severity: "warning" },
-      { rowNumber: 8, column: "Not", message: "Not boş bırakılmış (isteğe bağlı).", severity: "info" },
+      {
+        rowNumber: 8,
+        column: "Not",
+        message: "Not boş bırakılmış (isteğe bağlı).",
+        severity: "info",
+        missing: "optional",
+      },
     ]);
 
     expect(csv.startsWith("﻿")).toBe(true);
     expect(csv.slice(1).split("\r\n")).toEqual([
       "Satır;Sütun;Tür;Neden",
       "Dosya;;Hata;Dosya boş.",
-      "4;Puan;Hata;Puan 1 ile 5 arasında olmalıdır.",
-      "7;Soru metni;Uyarı;Bu soru dönemde zaten var.",
-      "8;Not;Bilgi;Not boş bırakılmış (isteğe bağlı).",
+      "4;Puan;Geçersiz;Puan 1 ile 5 arasında olmalıdır.",
+      "5;E-posta;Zorunlu alan eksik;E-posta zorunludur.",
+      "6;E-posta;Eşleşmedi;Bu e-postayla bir katılımcı bulunamadı.",
+      "7;Soru metni;Atlandı;Bu soru dönemde zaten var.",
+      "8;Not;İsteğe bağlı alan boş;Not boş bırakılmış (isteğe bağlı).",
     ]);
   });
 

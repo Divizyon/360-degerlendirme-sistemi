@@ -1,13 +1,8 @@
 // Turns the issue list into a CSV the user can download (US 2.4.2 AC4).
 import Papa from "papaparse";
 
+import { issueKindLabel } from "./issue-kind";
 import type { ImportIssue } from "./types";
-
-const SEVERITY_LABELS: Record<ImportIssue["severity"], string> = {
-  error: "Hata",
-  warning: "Uyarı",
-  info: "Bilgi",
-};
 
 /**
  * Uses ";" and a UTF-8 BOM so Excel in Turkish opens it in columns
@@ -17,7 +12,7 @@ export function issuesToCsv(issues: ImportIssue[]): string {
   const rows = issues.map((issue) => [
     issue.rowNumber === null ? "Dosya" : String(issue.rowNumber),
     protectFormula(issue.column ?? ""),
-    SEVERITY_LABELS[issue.severity],
+    issueKindLabel(issue),
     protectFormula(issue.message),
   ]);
 
