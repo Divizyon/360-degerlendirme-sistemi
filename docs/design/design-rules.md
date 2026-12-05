@@ -1,0 +1,498 @@
+# 360° Değerlendirme — Design Rules (v3)
+
+PO özetindeki seçimlerle (Tema kararı, Divizyon renkleri, köşeli bileşenler). Bu dosya `design-rules-v2.md`'nin yerine geçer.
+
+| | |
+|---|---|
+| Tema | Divizyon (divizyon.org renkleri, renkler düzenlendi), açık tema |
+| Yazı | Başlık Manrope 600, gövde Inter 16px |
+| Bileşen kalıbı | buton **dolu** · orta boy · çip **köşeli** · rozet **köşeli** · alan **dolgulu** · tablo **satır çizgili** (bileşen stili: özel ayar) |
+| Köşeler | kart 4px · alan 4px · buton 4px (köşeli) |
+| Yoğunluk | normal (boşluk 20px, buton yüksekliği 46px) |
+| Grafik renkleri | Temadan: öz #83653a · ekip #212121 · yürütücü #888f9c |
+| Kaynak | Tema stüdyosu → Kod sekmesi ve PO özeti (CSS bloğu 9. bölümde). Canlı önizleme: https://claude.ai/artifact/BfBbgaXZFxSWPfhC54eHsZ |
+
+> Bu dosyadaki değerler stüdyoda seçilenlerdir. Stüdyo çıktısında olmayan yerler (hover, odak, devre dışı, kart stili, menü) **[öneri]** diye işaretlendi. PO onayı gerekir, 10. bölümde toplandı.
+
+---
+
+## 1. İlkeler
+
+1. **Tek odak rengi.** Bir ekranda dikkat çekilecek tek şey turuncudur (birincil buton, seçili öğe). Turuncuyu süs için kullanma.
+2. **Turuncu üstüne siyah yazı.** Turuncu zeminde beyaz yazı kullanılmaz (kontrast 1,9:1). Her zaman `--text-on-accent` (#111111).
+3. **Turuncu yazı olarak kullanılmaz.** Turuncu (#fab758) açık zeminde okunmaz (1,7:1). Turuncu tonunda yazı gerekirse `--accent-text` (#83653a) kullan.
+4. **Renk tek başına anlam taşımaz.** Durum, başarı, hata gibi bilgiler her zaman metin ya da ikonla da verilir.
+5. **Anonimlik kuralı görünür olmalı.** Kaynağı gizlenen geri bildirimde kimliğin saklandığı ekranda söylenir (7. bölümdeki grafik kuralları ve 6. bölümdeki mesajlar).
+6. **Önce token, sonra renk kodu.** Koda hex yazma, aşağıdaki CSS değişkenlerini kullan.
+
+---
+
+## 2. Renkler
+
+### Zemin ve yüzey
+
+| Token | Hex | Kullanım |
+|---|---|---|
+| `--bg-page` | #ffffff | Sayfa arka planı (saf beyaz) |
+| `--bg-surface` | #fffdf9 | Açılır pencere, kart içindeki form alanı |
+| `--bg-card` | #f8f0e2 | Sayfa üstündeki form alanı, soluk alanlar (kart zemini değil) |
+| `--bg-muted` | #f5e4c8 | Soluk dolgu: sekme zemini, ilerleme çubuğu zemini, rozet dolgusu |
+| `--bg-inverse` | #212121 | Koyu bloklar: özet kartı, seçili puan düğmesi, koyu yan menü |
+
+### Metin
+
+| Token | Hex | Kullanım |
+|---|---|---|
+| `--text-primary` | #212121 | Başlık ve gövde |
+| `--text-secondary` | #60697b | Yardımcı metin, etiket, tarih |
+| `--text-on-inverse` | #ffffff | Koyu zemin üstündeki yazı |
+| `--text-on-accent` | #111111 | Turuncu zemin üstündeki yazı |
+| `--accent-text` | #83653a | Turuncu tonunda yazı gerektiğinde (üst başlık etiketi) |
+
+### Vurgu
+
+| Token | Hex | Kullanım |
+|---|---|---|
+| `--accent-default` | #fab758 | Birincil buton zemini, seçili öğe çizgisi, odak halkası |
+| `--accent-subtle` | #fff8ee | Seçili satır, vurgulu bilgi kutusu zemini (sayfa beyaz olduğu için çok hafif, solda turuncu çizgiyle desteklenir) |
+| `--accent-on-inverse` | #fab758 | Koyu zemin üstünde vurgu (örn. "Yetkin" seviye etiketi) |
+
+### Kenarlık
+
+| Token | Hex | Kullanım |
+|---|---|---|
+| `--border-default` | #efe0c7 | Ayırıcı çizgiler, tablo satırları |
+| `--border-card` | #d6c6a8 | Kart kenarı |
+| `--border-strong` | #888f9c | Boş durum kenarı, hata dışındaki bilgi taşıyan kenarlar |
+
+### Durum
+
+| Token | Hex | Kullanım |
+|---|---|---|
+| `--status-success-fg` | #15803d | Başarılı, tamamlandı |
+| `--status-warning-fg` | #b54708 | Uyarı, bekliyor, süre dolmak üzere |
+| `--status-error-fg` | #b42318 | Hata, geciken, zorunlu alan |
+| `--status-info-fg` | #175cd3 | Bilgi |
+
+Durum zeminleri (rozet dolgusu, mesaj kutusu) ilgili rengin sayfa rengiyle karışımından türetilir, ayrı hex kodu yoktur. Yazı rengi her zaman yukarıdaki `-fg` tokenıdır.
+
+### Kontrast tablosu (WCAG AA)
+
+Metin için en az **4,5:1**, kenar ve ikon gibi metin dışı öğeler için en az **3:1**.
+
+| Çift | Oran | Sonuç |
+|---|---|---|
+| Metin / sayfa | 16,1:1 | Geçti |
+| Metin / kart | 14,2:1 | Geçti |
+| Metin / soluk dolgu | 12,9:1 | Geçti |
+| İkincil metin / sayfa | 5,5:1 | Geçti |
+| İkincil metin / yüzey | 5,4:1 | Geçti |
+| İkincil metin / kart | 4,9:1 | Geçti |
+| **İkincil metin / soluk dolgu** | **4,4:1** | **Kaldı** (aşağıdaki not) |
+| Buton yazısı / turuncu | 10,8:1 | Geçti |
+| Vurgu metni / sayfa | 5,4:1 | Geçti |
+| Vurgu metni / kart | 4,8:1 | Geçti |
+| Vurgu metni / vurgu zemini | 5,1:1 | Geçti |
+| Turuncu / koyu zemin | 9,2:1 | Geçti |
+| Beyaz / koyu zemin | 16,1:1 | Geçti |
+| Güçlü kenar / sayfa | 3,3:1 | Geçti (metin dışı) |
+| Güçlü kenar / kart | 2,9:1 | **Kaldı** (kart üstünde bilgi taşıyan kenar olarak kullanılmaz) |
+| Durum rengi / sayfa | 5,0 – 6,6:1 | Geçti |
+| Durum rengi / kart | 4,4 – 5,8:1 | Başarı yeşili **Kaldı** (4,4:1), diğerleri geçti |
+| Turuncu / sayfa | 1,7:1 | Yazı için kullanılmaz |
+| Varsayılan çizgi / sayfa | 1,3:1 | Sadece süs, bilgi taşımaz |
+
+**Kurallar**
+- İkincil metin soluk dolgu (`--bg-muted`) üstüne konmaz. Gerekirse `--text-primary` kullan.
+- Başarı yazısı kart üstünde kullanılacaksa ikonla birlikte ve kalın (600) yazılır. Alternatif: `#166534` (kart üstünde 5,5:1), 10. bölümde PO'ya soruldu.
+- Kart üstüne konan form alanının zemini `--bg-surface` olur (kartla aynı renk olmaz). Alan kenarsız olduğu için kenar kontrastı sorun çıkarmaz, alanın zeminle ayrışması yeter.
+- `--border-default` bilgi taşıyan kenar olarak kullanılmaz (3:1 sağlamaz).
+
+---
+
+## 3. Tipografi
+
+| Alan | Değer |
+|---|---|
+| Başlık | Manrope, ağırlık 600, harf aralığı 0 |
+| Gövde | Inter, ağırlık 400 (vurgu 600) |
+| Taban boyut | 16px |
+| Sayılar | `font-variant-numeric: tabular-nums` (puan, yüzde, tarih, tablo) |
+| Yedek | `system-ui, sans-serif` |
+
+Ölçek (taban 16px, stüdyo önizlemesindeki oranlar):
+
+| Rol | Boyut | Ağırlık | Satır yüksekliği | Font |
+|---|---|---|---|---|
+| Sayfa başlığı (h1) | 2,2em ≈ 35px | 600 | 1,1 | Manrope |
+| Büyük sayı (puan, KPI) | 2,4em ≈ 38px | 600 | 1 | Manrope |
+| Bölüm başlığı (h2) | 1,6em ≈ 26px | 600 | 1,2 | Manrope |
+| Kart başlığı (h3) | 1,15em ≈ 18px | 600 | 1,3 | Manrope |
+| Gövde | 1em = 16px | 400 | 1,5 | Inter |
+| Yardımcı metin | 0,875em = 14px | 400 | 1,45 | Inter |
+| Etiket, rozet, çip | 0,75 – 0,8em ≈ 12–13px | 600 | 1,3 | Inter |
+| Üst başlık etiketi (overline) | 0,75em ≈ 12px, büyük harf, `letter-spacing: .02em` | 600 | 1,3 | Inter, renk `--accent-text` |
+
+**Kurallar**
+- Gövde metni 16px'in altına inmez. 12–14px sadece yardımcı metin, etiket ve rozet içindir.
+- Satır uzunluğu 45–75 karakter arasında kalır (`max-width: 65ch`).
+- Türkçe karakterler (ı, İ, ş, ğ) iki fontta da tam desteklidir. Büyük harfe çevirirken `text-transform: uppercase` kullan, JS ile `toUpperCase()` yapma (İ/I sorunu).
+- Başlıkta harf aralığı daraltılmaz (Figma'daki −%4 bu temada uygulanmıyor).
+
+---
+
+## 4. Boşluk, köşe ve yerleşim
+
+### Boşluk (normal yoğunluk)
+
+| Değer | Kullanım |
+|---|---|
+| 20px (`--p`) | Kart iç boşluğu |
+| 20px (`--g`) | Bloklar arası boşluk, grid aralığı |
+| 8 / 12px | Buton grupları, çip grupları, ikon-yazı arası |
+| 32 / 36px | Sayfa içi dış boşluk (masaüstü) |
+| 16px | Sayfa içi dış boşluk (mobil) |
+| 46px | Buton ve alan yüksekliği (`--button-height`) |
+
+Yoğunluk ayarı (sıkı / ferah) kullanılmaz, tüm ekranlar normal yoğunluktadır.
+
+### Köşe
+
+| Eleman | Yarıçap |
+|---|---|
+| Kart, büyük panel | 4px (`--radius-card`) |
+| Form alanı | 4px (`--radius-field`) |
+| Buton | 4px (`--radius-button`) |
+| Çip, rozet | 4px (köşeli) |
+| Küçük öğeler (ilerleme çubuğu ucu, grafik sütunu, menü rozeti) | 4px |
+| Tek istisna: avatar | daire |
+
+Bu temada hap/yuvarlak biçim yoktur. Her yuvarlak köşe 4px'tir, yeni bileşen eklerken de aynı kalır.
+
+### Yerleşim
+
+- **Masaüstü:** solda sabit yan menü (236px), sağda içerik. İçerik en fazla 1200px genişlikte, ortalanmaz, sola yaslı.
+- **Mobil:** yan menü yerine üstte logo ve sayfa adı, altta sabit 4 sekmeli alt menü: Bugün · Değerlendir · Sonuçlar · Panel. Dokunma hedefi en az 44px.
+- **Yan menü rengi [öneri]:** koyu (`--bg-inverse`). Seçili öğenin solunda 3px turuncu çizgi. Menü yazısı `--text-on-inverse`, ikincil yazı %70 beyaz.
+- **Menü grupları:** KATILIMCI (Bugün, Değerlendirmelerim, Form, Gönderildi, Sonuçlarım) ve PROGRAM EKİBİ (Gösterge paneli, Dönemler, Soru havuzu, Atamalar, Veri aktarımı).
+- **Menü rozeti:** bekleyen sayısı için (örn. Bugün 3). Zemin `--bg-muted`, yazı `--text-primary`.
+- **Logo:** Divizyon logosu, açık zeminde koyu yazılı, koyu zeminde beyaz yazılı sürüm. Logonun çevresinde logo yüksekliği kadar boşluk bırakılır. Ürün adı ("360° Değerlendirme") logonun altında 12px, `--text-secondary` ya da koyu zeminde %70 beyaz.
+
+### Duyarlı kırılımlar
+
+| Genişlik | Düzen |
+|---|---|
+| ≥ 1024px | Yan menü + çok sütunlu içerik |
+| 640–1023px | Yan menü daralır (sadece ikon) ya da üstte menü, içerik 2 sütun |
+| < 640px | Alt menü, tek sütun, tablolar yatay kaydırılır |
+
+---
+
+## 5. Bileşenler
+
+### Buton · dolu · orta boy
+
+| Özellik | Değer |
+|---|---|
+| Yükseklik | 46px |
+| İç boşluk (yatay) | 20px |
+| Köşe | 4px |
+| Yazı | Inter 600, 16px, normal harf (büyük harf yok) |
+| İkon | yok (isteğe bağlı sadece ok ya da artı, yazının yanında) |
+
+| Tür | Zemin | Yazı | Kenar | Ne zaman |
+|---|---|---|---|---|
+| Birincil | `--accent-default` | `--text-on-accent` | yok | Ekranın tek ana eylemi (Gönder, Kaydet, Başla) |
+| İkincil | `--bg-inverse` | `--text-on-inverse` | yok | İkinci önemli eylem (Devam et) |
+| Hayalet | `--bg-muted` | `--text-primary` | yok | Vazgeç, geri, filtre |
+| Tehlikeli | `--status-error-fg` | `#ffffff` | yok | Silme, sıfırlama (onay penceresiyle) |
+
+Küçük boy (`sm`, 36px) sadece tablo satırı ve kart içi eylemde kullanılır. Küçük butonda yazı 14px.
+
+**Durumlar [öneri]**
+
+| Durum | Görünüm |
+|---|---|
+| Hover | Birincil: zemin %8 koyulaşır. Diğerleri: zemin %6 koyulaşır |
+| Odak (klavye) | 2px `--accent-default` halka + 2px boşluk (`outline-offset: 2px`). Turuncu halka açık zeminde 1,7:1 verdiği için halkanın dışına 1px `--text-primary` çizgi eklenir |
+| Basılı | Zemin %12 koyulaşır |
+| Devre dışı | Yazı ve zemin %45 saydamlık, imleç `not-allowed`, `aria-disabled="true"` |
+| Yükleniyor | Yazı yerine "Gönderiliyor…", buton genişliği sabit kalır, tekrar tıklanamaz |
+
+**Kurallar**
+- Bir bölümde en fazla **bir** birincil buton olur.
+- Buton yazısı eylemi söyler: "Gönder", "Değerlendirmeyi tamamla". "Tamam", "Evet" tek başına kullanılmaz.
+- Butonlar sağa hizalanır (diyalog, form altı). Mobilde tam genişlik, birincil üstte.
+
+### Çip · köşeli
+
+| Özellik | Değer |
+|---|---|
+| Yükseklik | 34px |
+| Köşe | 4px |
+| Zemin | `--bg-muted` (seçili değil) |
+| Kenar | yok |
+| Yazı | Inter 600, 14px, `--text-primary` |
+| Seçili | Zemin `--bg-inverse`, yazı `--text-on-inverse` |
+| Hover | Zemin %6 koyulaşır |
+
+Kullanım: dönem seçici, filtre, tür seçici. Çipler seçim yapar (tıklanır), bilgi vermez. Bilgi için rozet kullan. Seçili durum yalnızca renkle değil dolgu değişimiyle verilir, ekran okuyucu için `aria-pressed="true"` eklenir.
+
+### Rozet · köşeli
+
+| Özellik | Değer |
+|---|---|
+| Yükseklik | 24px |
+| Köşe | 4px |
+| Zemin | Durum renginin sayfa rengiyle karışımı (soluk dolgu). Nötr rozet: `--bg-muted` |
+| Kenar | yok |
+| Yazı | Inter 600, 12px, durum rengi (`-fg` token) |
+| İçerik | Nokta (8px, kare değil yuvarlak) + metin, her zaman metin içerir |
+
+Rozet renkleri durum tokenlarıdır: başarılı, uyarı, hata, bilgi, nötr (`--text-secondary`). Rozet tıklanmaz. Soluk zemin üstünde yazı kontrastı 4,5:1'in altına düşmemeli, nötr rozette `--text-primary` kullan.
+
+### Form alanı · dolgulu
+
+| Özellik | Değer |
+|---|---|
+| Yükseklik | 46px (çok satırlı alanda min. 112px) |
+| Köşe | 4px |
+| Zemin | `--bg-card` (sayfa üstünde), `--bg-surface` (kart üstünde) |
+| Kenar | yok (dolgulu kalıp), odakta 2px `--accent-default` |
+| Yazı | Inter 400, 16px, `--text-primary` |
+| Yer tutucu | `--text-secondary`, yer tutucu etiketin yerine geçmez |
+| Etiket | Alanın üstünde, 14px, 600, `--text-primary` |
+
+**Durumlar**
+
+| Durum | Görünüm |
+|---|---|
+| Odak | 2px turuncu halka |
+| Hata | 2px `--status-error-fg` kenar + alanın altında hata metni (ikonlu) |
+| Devre dışı | %45 saydamlık, düzenlenemez |
+| Salt okunur | Zemin `--bg-muted`, kenar yok |
+
+Sayfa artık beyaz olduğu için kart renkli alan sayfa üstünde net ayrışır. Kart içindeki alanda zemin `--bg-surface` (daha açık) olur.
+
+### Puan ölçeği (1–5 seçici)
+
+- 5 eşit düğme yan yana, aralık 10px, yükseklik en az 96px (mobilde 72px).
+- Her düğmede büyük sayı (1,6em) ve altında kısa etiket (0,75em).
+- Köşe 4px. Seçili düğme: zemin `--bg-inverse`, yazı `--text-on-inverse`. Seçilmemiş: zemin `--bg-card`.
+- Etiketler: Hiç katılmıyorum · Katılmıyorum · Kararsızım · Katılıyorum · Tamamen katılıyorum.
+- Klavye: ok tuşlarıyla geçiş, 1–5 tuşlarıyla seçim. `role="radiogroup"`.
+
+### Tablo · satır çizgili
+
+| Özellik | Değer |
+|---|---|
+| Başlık satırı | Zemin `--bg-muted`, yazı `--text-primary`, 14px, 600 |
+| Satır | Altında 1px `--border-default` |
+| Satır yüksekliği | 52px |
+| Hücre boşluğu | 16px yatay |
+| Zebra | yok |
+| Sayılar | Sağa hizalı, tabular-nums |
+| Hover | Satır zemini `--accent-subtle` |
+| Seçili satır | Zemin `--accent-subtle`, solda 3px turuncu çizgi |
+| Mobil | Tablo yatay kaydırılır, ilk sütun sabit kalır |
+
+### Kart · beyazımsı, kenarlı
+
+| Özellik | Değer |
+|---|---|
+| Zemin | `--bg-surface` (#fffdf9, krem değil beyazımsı) |
+| Kenar | 1px `#d6c6a8` (`--border-card`, belirgin ama sert değil) |
+| Köşe | 4px |
+| İç boşluk | 20px |
+| Gölge | yok |
+| Başlık | h3 (18px, Manrope 600) |
+
+Krem `--bg-card` (#f8f0e2) artık kart zemini olarak kullanılmaz. Soluk alanlar (form alanı, sekme zemini, çip) için kalır.
+
+Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak halkası butonla aynı.
+
+### Diğer bileşenler
+
+| Bileşen | Kural |
+|---|---|
+| İlerleme çubuğu | Yükseklik 12px, uç 4px, zemin `--bg-muted`, dolgu `--text-primary` (turuncu değil), yanında yüzde yazısı |
+| Avatar | 40px daire, zemin `--bg-inverse`, baş harfler `--text-on-inverse` 600 |
+| Sekmeler | Köşeli (4px) grup, zemin `--bg-muted`, seçili sekme `--bg-surface` + `--text-primary` |
+| Boş durum | Kesikli kenar (1.5px `--border-strong`), ortada ikon, başlık, 1 cümle açıklama, en fazla 1 eylem düğmesi |
+| Onay penceresi | Merkezde, 4px köşe, arka plan %55 siyah, odak pencereye hapsolur, Esc kapatır, birincil eylem sağda |
+| Toast | Sağ altta 4 sn, `--bg-inverse` zemin, `--text-on-inverse` yazı, kapatılabilir |
+
+---
+
+## 6. Durum etiketleri ve sistem mesajları
+
+### Dönem durumları
+
+| Durum | Rozet rengi | Metin |
+|---|---|---|
+| Taslak | nötr | Taslak |
+| Açık | başarılı | Açık |
+| Kapandı | nötr | Kapandı |
+| Yayımlandı | bilgi | Yayımlandı |
+
+### Görev durumları (değerlendirici)
+
+| Durum | Rozet rengi | Metin |
+|---|---|---|
+| Başlanmadı | nötr | Bekliyor |
+| Devam ediyor | uyarı | Devam ediyor (3/8 soru) |
+| Tamamlandı | başarılı | Tamamlandı |
+| Süresi geçti | hata | Süresi geçti |
+
+### Sistem mesajları
+
+| Tür | Biçim | Örnek |
+|---|---|---|
+| Başarı | ✓ ikon + yeşil yazı | "Değerlendirmen gönderildi." |
+| Bilgi | ⓘ ikon + mavi yazı | "Sonuçlar dönem yayımlanınca görünür." |
+| Uyarı | ! ikon + turuncu-kahve yazı | "Süre 2 gün sonra doluyor." |
+| Hata | ✕ ikon + kırmızı yazı | "Bu soruyu yanıtlamalısın." |
+
+**Kurallar**
+- Hata mesajı ne olduğunu ve ne yapılacağını söyler: "Puan seçilmedi. 1–5 arasında bir puan seç."
+- Mesajlar suçlayıcı olmaz ("Hatalı giriş yaptın" yerine "Bu alanı kontrol et").
+- Gönderim sonrası "Gönderildi" ekranı: başarı mesajı + sıradaki değerlendirmeye git butonu.
+- Anonimlik: Geri bildirim ekranında "Yanıtların kimliğin gizlenerek paylaşılır, en az 3 değerlendirici olmadan sonuç gösterilmez" bilgisi görünür kalır.
+
+---
+
+## 7. Grafik ve tablo kuralları
+
+### Sütun renkleri (kaynağa göre sabit)
+
+| Kaynak | Token | Hex |
+|---|---|---|
+| Öz değerlendirme | `--chart-self` | #83653a |
+| Ekip arkadaşları | `--chart-peer` | #212121 |
+| Program yürütücüleri | `--chart-lead` | #888f9c (kenar + saydam dolgu) |
+| Tek seri | `--chart-single` | #212121 |
+
+- Renkler türe göre **sabittir**, bir ekranda öz değerlendirme kahve, ekip siyah ise her ekranda öyledir.
+- Yürütücü sütunu çizgili kenar gösterir ki gri ile siyah yan yana ayırt edilsin (renk tek ayrım değil).
+- Her grafikte legend (renk açıklaması) görünür, grafiğin üstünde yer alır.
+- Her sütunun yanında sayısal değer yazılır, renk kontrastı yetmediği için değer okunur kalmalı.
+- Sütun yüksekliği 12px, uç 4px, sütunlar arası 3px, grup arası 14px.
+- Puan eksenleri 1–5 aralığında, 0'dan başlar. Eksen kırpılmaz.
+- Yetersiz veri (en az 3 değerlendirici yok): grafik yerine kesikli kenarlı "Yeterli yanıt yok" kartı.
+
+### Tablo
+
+- Tablo başlığı sütunun içeriğini söyler, birim varsa başlıkta yazar ("Puan (1–5)").
+- Karşılaştırma tablosunda fark sütunu işaretli gösterilir (+0,5 / −0,3) ve renk ek olarak ok ikonuyla desteklenir.
+- Boş hücre "—" ile gösterilir, boş bırakılmaz.
+
+---
+
+## 8. Erişilebilirlik
+
+- Metin kontrastı en az 4,5:1, metin dışı öğeler en az 3:1 (2. bölümdeki tablo).
+- Tüm etkileşimli öğeler klavyeyle ulaşılır, odak halkası her zaman görünür.
+- Dokunma hedefi en az 44×44px.
+- Sayfa başına tek `h1`, başlık sırası atlanmaz.
+- Form alanları `label` ile bağlıdır, hata mesajı `aria-describedby` ile alana bağlanır.
+- Durum değişiklikleri (gönderildi, kaydedildi) `role="status"` ile ekran okuyucuya duyurulur, hatalar `role="alert"`.
+- İkon tek başına kullanılırsa `aria-label` taşır.
+- Hareket: geçişler en fazla 250ms, `prefers-reduced-motion` açıksa kapatılır.
+- Yazı yakınlaştırma %200'e kadar düzenin bozulmaması gerekir.
+
+---
+
+## 9. Kod: token'lar
+
+```css
+/* Divizyon 360° tema · light · başlık Manrope 600 · gövde Inter 16px */
+/* buton: dolu · orta · çip: kose · rozet: kose · alan: dolgu · tablo: cizgi */
+:root {
+  --bg-page: #ffffff;
+  --bg-surface: #fffdf9;
+  --bg-card: #f8f0e2;
+  --bg-muted: #f5e4c8;
+  --bg-inverse: #212121;
+  --text-primary: #212121;
+  --text-secondary: #60697b;
+  --text-on-inverse: #ffffff;
+  --text-on-accent: #111111;
+  --accent-default: #fab758;
+  --accent-subtle: #fff8ee;
+  --accent-text: #83653a;
+  --accent-on-inverse: #fab758;
+  --border-default: #efe0c7;
+  --border-strong: #888f9c;
+  --border-card: #d6c6a8;
+  --status-success-fg: #15803d;
+  --status-warning-fg: #b54708;
+  --status-error-fg: #b42318;
+  --status-info-fg: #175cd3;
+  --chart-self: #83653a;
+  --chart-peer: #212121;
+  --chart-lead: #888f9c;
+  --chart-single: #212121;
+  --radius-card: 4px;
+  --radius-field: 4px;
+  --radius-button: 4px;
+  --font-heading: "Manrope", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-heading-weight: 600;
+  --font-heading-tracking: 0em;
+  --font-size-base: 16px;
+  --button-height: 46px;
+  --button-weight: 600;
+}
+```
+
+### shadcn/ui eşlemesi (`globals.css`)
+
+shadcn token'ları yukarıdaki değişkenlere bağlanır. Renk kodunu iki yerde tutma, shadcn'in değişkenleri bizim token'ları gösterir.
+
+```css
+:root {
+  --background: var(--bg-page);
+  --foreground: var(--text-primary);
+  --card: var(--bg-card);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--accent-default);
+  --primary-foreground: var(--text-on-accent);
+  --secondary: var(--bg-inverse);
+  --secondary-foreground: var(--text-on-inverse);
+  --muted: var(--bg-muted);
+  --muted-foreground: var(--text-secondary);
+  --accent: var(--accent-subtle);
+  --accent-foreground: var(--accent-text);
+  --destructive: var(--status-error-fg);
+  --border: var(--border-default);
+  --input: var(--border-strong);
+  --ring: var(--accent-default);
+  --radius: var(--radius-button);
+  --sidebar: var(--bg-inverse);
+  --sidebar-foreground: var(--text-on-inverse);
+}
+body { font-family: var(--font-body); font-size: var(--font-size-base); color: var(--text-primary); background: var(--bg-page); }
+h1, h2, h3 { font-family: var(--font-heading); font-weight: var(--font-heading-weight); letter-spacing: var(--font-heading-tracking); }
+```
+
+Fontlar: Manrope (600) ve Inter (400, 600) `next/font` ile yüklenir, `font-display: swap`, Latin ve Latin-ext alt kümeleri (Türkçe karakterler için `latin-ext` şart).
+
+---
+
+## 10. Açık notlar (PO / ekip kararı gerekir)
+
+| # | Konu | Durum | Öneri |
+|---|---|---|---|
+| 1 | İkincil metin soluk dolgu üstünde 4,4:1 | WCAG AA'nın biraz altında | Soluk dolgu üstünde ikincil metin yerine birincil metin kullan (kural olarak yazıldı) |
+| 2 | Başarı yeşili (#15803d) kart üstünde 4,4:1 | WCAG AA'nın biraz altında | `#166534` yap (kart üstünde 6,3:1) ya da kart üstünde ikonla kalın yaz |
+| 3 | Kart stili | PO krem zemini beğenmedi | Beyazımsı (#fffdf9) zemin + 1px #d6c6a8 kenar, 4px köşe |
+| 4 | Yan menü rengi | Çıktıda yok | Koyu menü önerildi (sayfa beyaz olduğu için menü ve sayfa ayrışır) |
+| 5 | Hover, odak, basılı, devre dışı durumları | Çıktıda yok | 5. bölümdeki değerler öneridir |
+| 6 | Koyu tema | Seçilen temada yok | v1'de sadece açık tema, koyu tema ayrı iş |
+| 7 | Sayfa zemini artık #ffffff | v2'de krem (#fef8ee) idi | Sıcak his azaldı. Kartlar ve alanlar krem kalarak dengeler, onay gerekir |
+| 8 | Çip (seçili değil) zemini | Çıktıda yok, `--bg-muted` önerildi | PO onayı |
+| 9 | Marka rengi birliği | Marketplace altın (#D4AF37), site #FAB758, Figma v2 #FF6B00 | Divizyon genelinde tek turuncu için Ahmet / Sueda ile netleşmeli |
+| 10 | Logo | Çözünürlüğü düşük kesit kullanıldı | Ekipten SVG ya da büyük PNG alınmalı |
+| 11 | Yazı tipi | Diğer takımın demosu sitenin Plus Jakarta Sans kullandığını söylüyor (doğrulanmadı), bu tema Manrope + Inter | Sitedeki font ile uyum istenirse PO'ya sorulmalı |
