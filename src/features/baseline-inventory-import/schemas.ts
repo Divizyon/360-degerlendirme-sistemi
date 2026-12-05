@@ -81,3 +81,11 @@ export const duplicateModeSchema = z.enum(["update", "skip"], {
   error: "Mevcut kayıtlar için güncelle ya da atla seçeneğini seçin.",
 });
 export type DuplicateMode = z.infer<typeof duplicateModeSchema>;
+
+const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
+
+/** Yükleme formu: hem ekranda hem Server Action'da aynı şema. */
+export const inventoryUploadSchema = z.object({
+  file: z.instanceof(File, { error: NO_FILE }).refine((file) => file.size > 0, { error: NO_FILE }),
+  mode: duplicateModeSchema,
+});
