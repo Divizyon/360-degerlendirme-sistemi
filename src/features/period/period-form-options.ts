@@ -1,0 +1,133 @@
+// Reads the sprint and team lists for the period form from Supabase.
+// Kept thin: the rules live in load-period-form-options.ts, this file only
+// connects them to the server client (the user's session, so RLS applies).
+import "server-only";
+
+import { connection } from "next/server";
+
+import type { ActionResult } from "@/lib/action-result";
+import { createClient } from "@/lib/supabase/server";
+
+import {
+  loadPeriodFormOptions,
+  type LoadPeriodFormOptionsDeps,
+  type PeriodFormOptions,
+  type SprintRow,
+  type TeamRow,
+} from "./load-period-form-options";
+
+type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/** The parts of a Supabase/Postgres error we keep. */
+type SupabaseError = { message: string; code?: string };
+
+class DatabaseError extends Error {
+  readonly code?: string;
+
+  constructor(error: SupabaseError) {
+    super(error.message);
+    this.name = "DatabaseError";
+    this.code = error.code;
+  }
+}
+
+export async function getPeriodFormOptions(): Promise<ActionResult<PeriodFormOptions>> {
+  // The lists depend on the signed-in user, so wait for a real request.
+  // During `next build` prerendering stops here, outside the try/catch in
+  // loadPeriodFormOptions; otherwise cookies() rejects inside it and the
+  // prerender bail-out is logged as an error. The caller sits in <Suspense>.
+  await connection();
+  return loadPeriodFormOptions(createSupabaseDeps());
+}
+
+function createSupabaseDeps(): LoadPeriodFormOptionsDeps {
+  // Created on first use, so a failure here is caught inside
+  // loadPeriodFormOptions and shown as the generic message.
+  let client: Promise<SupabaseServerClient> | undefined;
+  const supabase = () => (client ??= createClient());
+
+  return {
+    async getUserId() {
+      const { data, error } = await (await supabase()).auth.getClaims();
+      // A missing or invalid token means "not signed in".
+      if (error || !data) return null;
+      return data.claims.sub || null;
+    },
+
+    async canCreatePeriod() {
+      const { data, error } = await (await supabase())
+        .schema("ortak")
+        .rpc("has_permission", {
+          p_app: "degerlendirme",
+          p_resource: "periods",
+          p_action: "create",
+        });
+      if (error) throw new DatabaseError(error);
+      return data === true;
+    },
+
+    async listSprints() {
+      const { data, error } = await (await supabase())
+        .schema("ortak")
+        .from("sprints")
+        .select("id, name, starts_on")
+        .order("starts_on", { ascending: false });
+      if (error) throw new DatabaseError(error);
+      return readRows(data, readSprintRow);
+    },
+
+    async listTeams() {
+      const { data, error } = await (await supabase())
+        .schema("ortak")
+        .from("squads")
+        .select("id, name")
+        .order("name");
+      if (error) throw new DatabaseError(error);
+      return readRows(data, readTeamRow);
+    },
+
+    logError(error) {
+      // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
+      console.error("[getPeriodFormOptions]", error);
+    },
+  };
+}
+
+// Database types are not generated yet (src/types/database.ts), so each row's
+// shape is checked here. A wrong shape throws and ends as the generic message.
+
+function readRows<T>(data: unknown, readRow: (row: unknown) => T): T[] {
+  if (!Array.isArray(data)) throw new Error("Unexpected result: not a list");
+  return data.map(readRow);
+}
+
+function readTeamRow(row: unknown): TeamRow {
+  return readIdAndName(row);
+}
+
+function readIdAndName(row: unknown): { id: number; name: string } {
+  if (
+    typeof row === "object" &&
+    row !== null &&
+    "id" in row &&
+    "name" in row &&
+    typeof row.id === "number" &&
+    Number.isSafeInteger(row.id) &&
+    typeof row.name === "string"
+  ) {
+    return { id: row.id, name: row.name };
+  }
+  throw new Error("Unexpected row shape: expected numeric id and text name");
+}
+
+function readSprintRow(row: unknown): SprintRow {
+  const { id, name } = readIdAndName(row);
+  const startsOn =
+    typeof row === "object" && row !== null && "starts_on" in row
+      ? row.starts_on
+      : undefined;
+  if (startsOn !== null && typeof startsOn !== "string") {
+    throw new Error("Unexpected row shape: starts_on must be a date or null");
+  }
+  return { id, name, startsOn };
+}

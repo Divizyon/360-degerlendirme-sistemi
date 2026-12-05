@@ -33,8 +33,9 @@ Kişisel ve hassas veri işlenir. Kimin kime hangi puanı verdiği hiçbir ekran
 | Form ve doğrulama | React Hook Form 7 + Zod 4 | 0007 |
 | Test | Vitest | 0010 |
 | CI / dağıtım | GitHub Actions + Vercel | 0009 |
+| Dosya aktarımı | CSV: `papaparse`, Excel: `read-excel-file`. Önce Storage, sonra sunucu | 0012 |
 
-Tablodakilerin hepsi kurulu; yalnızca grafik (shadcn Chart, Recharts) henüz eklenmedi, ihtiyaç olunca `npx shadcn add chart` ile eklenir. Yeni paket eklemek için 8. bölümdeki kurala uy.
+Tablodakilerin hepsi kurulu; yalnızca grafik (shadcn Chart, Recharts) ve dosya okuma kütüphaneleri (`papaparse`, `read-excel-file`) henüz eklenmedi, ihtiyaç olunca eklenir. Yeni paket eklemek için 8. bölümdeki kurala uy.
 
 ## 3. Komutlar
 
@@ -78,21 +79,23 @@ docs/
 
 ## 5. Kod kuralları
 
-- **Adlandırma İngilizce** (dosya, fonksiyon, değişken). Kullanıcıya görünen metinler ve hata mesajları **Türkçe**. Veritabanı şema adları Türkçe kalır (`deg360`, `users`). Bkz. ADR-0011 ve aşağıdaki sözlük.
+- **Adlandırma İngilizce** (dosya, fonksiyon, değişken). Kullanıcıya görünen metinler ve hata mesajları **Türkçe**. Veritabanı şema adları Türkçe kalır (`deg360`, `ortak`); tablo ve kolon adları İngilizcedir. Bkz. ADR-0011 ve aşağıdaki sözlük.
 - **Hassas iş tarayıcıda yapılmaz.** Puan/sonuç hesaplama, dosya aktarımı ve yetki kontrolü yalnızca sunucuda çalışır. Tarayıcıya giden veri gizlense bile görülebilir.
 - **Her Server Action ilk adımda oturum ve rol kontrolü yapar.** Server Action dışarıdan çağrılabilir; butonu gizlemek yetki değildir.
 - **Her kişinin tek rolü vardır.** Bir kişi hem katılımcı hem mentor olamaz. Yetki kontrolü tek role göre yazılır (ADR-0005).
 - **Oturum kontrolünde `getClaims()` kullan, `getSession()` kullanma.**
 - Oturum yenileme `proxy.ts` içinde yapılır (Next.js 16'da `middleware.ts`'nin yeni adı). `middleware.ts` oluşturma.
 - **`cacheComponents` açık** (ADR-0001). Veri varsayılan olarak önbelleğe alınmaz; önbelleğe alınacak bölümü `"use cache"` ile işaretle. `dynamic`, `revalidate`, `fetchCache` gibi route ayarlarını kullanma. İstek anında okunan veri (oturum, çerez, veritabanı sorgusu) kullanan bileşen `<Suspense>` içinde olmalı, yoksa derleme hata verir.
+- **Dosya aktarımı tek akışla yapılır.** Dosya önce Storage'daki özel bucket'a yüklenir, sonra sunucuda okunur. Okuma, satır doğrulama ve hata listesi `src/lib/import/` içindeki ortak koddan gelir; epic içinde yeniden yazılmaz. Her yükleme `deg360.imports`'a, satır sorunları `import_rows`'a yazılır (ADR-0012).
 - **Doğrulama Zod ile.** Aynı şema hem formda hem sunucuda kullanılır. Hata mesajları şemanın içinde, Türkçe yazılır.
 - **Sonuç hesaplama saf fonksiyon** olarak yazılır (veritabanına bağlanmaz) ve testi zorunludur.
 - Arayüz için önce shadcn/ui bileşeni ara, yoksa yaz. Font ve renkleri kendin seçme; karar bekliyor.
 
 ## 6. Veritabanı kuralları
 
-- 360 yalnızca kendi şemasına (`deg360`) yazar. Ortak veri (kişi, ekip, mentor, sprint) `users` şemasından **okunur**; ayrı katılımcı listesi tutulmaz.
+- 360 yalnızca kendi şemasına (`deg360`) yazar. Ortak veri (kişi, ekip, mentor, sprint) `ortak` şemasından **okunur** (ör. `ortak.users`); ayrı katılımcı listesi tutulmaz.
 - **Bu repoda migration yazılmaz.** Tablo değişikliği `divizyon-veri` reposunda ayrı PR ile yapılır. Veritabanına dokunan iş = iki PR (önce `divizyon-veri`, sonra bu repo).
+- `divizyon-veri`'de bir tablo değişikliği birleşince `src/types/database.ts` Supabase CLI ile yeniden üretilir. Elle düzeltilmez.
 - Ham yanıt tablosu RLS ile kapalıdır; sonuçlar yalnızca toplu okunur.
 - **Admin client** (secret / service role key ile kurulan Supabase bağlantısı) RLS'yi atlar ve her veriyi görür. Varsayılan her zaman normal client'tır (publishable key + kullanıcının oturumu).
   - Admin client yalnızca aşağıdaki listede yazan işlerde kullanılır. Listede olmayan bir yerde kullanma; RLS hatası alırsan admin client'a geçerek "çözme", dur ve sor.
@@ -147,13 +150,15 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Katılımcı | `participant` |
 | Mentor | `mentor` |
 | Program ekibi | `programTeam` |
-| Direktörlük | `directorate` |
+| Direktörlük (kabul kriterlerinde “program yürütücüsü”) | `directorate` |
+| Atama | `assignment` |
+| Dönem durumu | `periodStatus` |
 | Aktarım (CSV/Excel) | `import` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
 
 ## 10. Karar bekleyenler — bunlar için kendin seçim yapma
 
-Klasör yapısı ve veri erişim düzeni · `users` şeması alanları · `pizle_*_v1` görünüm alanları · CSV/Excel okuma kütüphanesi · font ve renkler · uçtan uca test aracı · formatlayıcı.
+Klasör yapısı ve veri erişim düzeni · `ortak` şeması alanları · `pizle_*_v1` görünüm alanları · font ve renkler · uçtan uca test aracı · formatlayıcı.
 
 Bu konulardan birine dokunan bir iş gelirse PR'da "karar bekliyor" diye not düş ve Tech Lead'e sor.
