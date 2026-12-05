@@ -9,6 +9,16 @@ export type ParticipantRef = { id: string; email: string };
 export type CompetencyRef = { id: string; name: string };
 export type ScoreValue = number | "cannotEvaluate";
 
+/**
+ * Sorunun türü, deg360.import_row_status değerleriyle aynı adlarla:
+ * - unmatched: kişi ya da yetkinlik bulunamadı; elle eşleştirilerek düzeltilebilir (US 2.4.4).
+ * - invalid: değer bozuk ya da eksik; dosyada düzeltilmesi gerekir.
+ */
+export type ImportProblem = "unmatched" | "invalid";
+
+// Eşleşme hatalarına Zod'un `params` alanıyla eklenen etiket.
+const UNMATCHED_PARAMS = { problem: "unmatched" } as const;
+
 const MIN_SCORE = 1;
 const MAX_SCORE = 5;
 const CANNOT_EVALUATE = "değerlendiremiyorum";
@@ -48,6 +58,7 @@ export function participantEmail(participants: ParticipantRef[], label = "E-post
       ctx.addIssue({
         code: "custom",
         message: `Bu e-postayla bir katılımcı bulunamadı (girilen: ${value}).`,
+        params: UNMATCHED_PARAMS,
       });
       return z.NEVER;
     }
@@ -62,11 +73,31 @@ export function competencyName(competencies: CompetencyRef[], label = "Yetkinlik
   return requiredText(label).transform((value, ctx) => {
     const id = idByName.get(normalize(value));
     if (id === undefined) {
-      ctx.addIssue({ code: "custom", message: `'${value}' adında bir yetkinlik yok.` });
+      ctx.addIssue({
+        code: "custom",
+        message: `'${value}' adında bir yetkinlik yok.`,
+        params: UNMATCHED_PARAMS,
+      });
       return z.NEVER;
     }
     return id;
   });
+}
+
+/** Bir Zod hatasının türü: eşleşme hatası mı, geçersiz değer mi? */
+export function issueProblem(issue: z.core.$ZodIssue): ImportProblem {
+  return issue.code === "custom" && issue.params?.problem === UNMATCHED_PARAMS.problem
+    ? "unmatched"
+    : "invalid";
+}
+
+/**
+ * Bir satırın türü. Satırda tek bir geçersiz değer bile varsa satır "invalid"dır:
+ * eşleştirme yapılsa da satır kurtulmaz. Yalnızca eşleşme hatası varsa "unmatched".
+ */
+export function rowProblem(issues: readonly z.core.$ZodIssue[]): ImportProblem {
+  if (issues.length === 0) return "invalid";
+  return issues.every((issue) => issueProblem(issue) === "unmatched") ? "unmatched" : "invalid";
 }
 
 /** 1–5 arası tam sayı puanı ya da "Değerlendiremiyorum" cevabını kabul eder. */

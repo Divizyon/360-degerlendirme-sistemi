@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { competencyName, participantEmail, score } from "./rules";
+import {
+  competencyName,
+  issueProblem,
+  participantEmail,
+  rowProblem,
+  score,
+} from "./rules";
 
 const participants = [
   { id: "p-ayse", email: "ayse@ornek.com" },
@@ -144,5 +150,65 @@ describe("rules inside a row schema", () => {
         ["score", "Puan 1 ile 5 arasında tam sayı olmalıdır (girilen: 7)."],
       ]);
     }
+  });
+});
+
+describe("problem type of an issue", () => {
+  function problems(schema: z.ZodType, input: unknown) {
+    const result = schema.safeParse(input);
+    return result.success ? [] : result.error.issues.map(issueProblem);
+  }
+
+  it("marks an unknown participant as unmatched", () => {
+    expect(problems(participantEmail(participants), "zeynep@ornek.com")).toEqual(["unmatched"]);
+  });
+
+  it("marks an unknown competency as unmatched", () => {
+    expect(problems(competencyName(competencies), "Liderlikk")).toEqual(["unmatched"]);
+  });
+
+  it.each([
+    ["a badly written e-mail", participantEmail(participants), "ayse-ornek.com"],
+    ["an empty e-mail", participantEmail(participants), undefined],
+    ["an empty competency", competencyName(competencies), "  "],
+    ["a score that is not a number", score(), "çok iyi"],
+    ["a score out of range", score(), "7"],
+    ["an empty score", score(), undefined],
+  ])("marks %s as invalid", (_case, schema, input) => {
+    expect(problems(schema, input)).toEqual(["invalid"]);
+  });
+
+  it("marks problems from other schemas as invalid", () => {
+    expect(problems(z.object({ note: z.string() }), {})).toEqual(["invalid"]);
+  });
+});
+
+describe("rowProblem", () => {
+  const rowSchema = z.object({
+    email: participantEmail(participants),
+    competency: competencyName(competencies),
+    score: score(),
+  });
+
+  function problemOf(input: unknown) {
+    const result = rowSchema.safeParse(input);
+    return result.success ? null : rowProblem(result.error.issues);
+  }
+
+  it("is unmatched when only matching failed", () => {
+    expect(
+      problemOf({ email: "zeynep@ornek.com", competency: "Liderlikk", score: "4" })
+    ).toBe("unmatched");
+  });
+
+  it("is invalid when any value is invalid, even if matching also failed", () => {
+    // Fixing the match would not save the row: the score is still wrong.
+    expect(
+      problemOf({ email: "zeynep@ornek.com", competency: "İletişim", score: "7" })
+    ).toBe("invalid");
+  });
+
+  it("is invalid for an empty issue list", () => {
+    expect(rowProblem([])).toBe("invalid");
   });
 });
