@@ -1,0 +1,21 @@
+// US 2.1.1 – indirilebilir envanter şablonu.
+// Yalnızca CSV: read-excel-file XLSX yazamıyor; yazabilen kütüphaneler
+// (xlsx, exceljs) yasak (Tech Lead kararı).
+import Papa from "papaparse";
+
+import { EMAIL_COLUMN, type InventoryItem } from "./schemas";
+
+export const BASELINE_INVENTORY_TEMPLATE_FILE_NAME = "baslangic-envanteri-sablonu.csv";
+
+/** Başlık satırı ve bir örnek satır. Örnek e-posta gerçek bir kişiye ait değildir. */
+export function buildInventoryTemplateCsv(items: InventoryItem[]): string {
+  const csv = Papa.unparse(
+    {
+      fields: [EMAIL_COLUMN.header, ...items.map((item) => item.code)],
+      data: [["ornek.katilimci@example.com", ...items.map((item) => (item.scored ? "4" : ""))]],
+    },
+    // Hata listesiyle aynı biçim: Türkçe Excel sütunlara ayırarak açar.
+    { delimiter: ";" },
+  );
+  return `﻿${csv}`;
+}
