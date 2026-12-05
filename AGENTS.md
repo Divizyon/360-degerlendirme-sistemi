@@ -147,7 +147,9 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Katılımcı | `participant` |
 | Mentor | `mentor` |
 | Program ekibi | `programTeam` |
-| Direktörlük | `directorate` |
+| Direktörlük (kabul kriterlerinde "program yürütücüsü") | `directorate` |
+| Yetkinlik | `competency` |
+| İlişki (öz, akran, mentor, direktörlük) | `relation` |
 | Aktarım (CSV/Excel) | `import` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
