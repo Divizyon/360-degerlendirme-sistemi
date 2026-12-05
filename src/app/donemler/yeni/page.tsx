@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PeriodForm } from "@/features/period/period-form";
 import { getPeriodFormOptions } from "@/features/period/period-form-options";
 
@@ -56,10 +56,15 @@ async function NewPeriodContent() {
   return <PeriodForm sprints={sprints} teams={teams} />;
 }
 
-/** Same width as the form card, so the page does not jump between states. */
+/** Same width and heading as the form card, so the page does not jump between states. */
 function MessageCard({ children }: { children: React.ReactNode }) {
   return (
     <Card className="w-full max-w-md">
+      <CardHeader>
+        <CardTitle>
+          <h1>Yeni değerlendirme dönemi</h1>
+        </CardTitle>
+      </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
   );

@@ -15,8 +15,9 @@ import {
   type SprintRow,
   type TeamRow,
 } from "./load-period-form-options";
+import { readUserId } from "./session-user";
 
-type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
+export type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
 /** The parts of a Supabase/Postgres error we keep. */
 type SupabaseError = { message: string; code?: string };
@@ -48,10 +49,7 @@ function createSupabaseDeps(): LoadPeriodFormOptionsDeps {
 
   return {
     async getUserId() {
-      const { data, error } = await (await supabase()).auth.getClaims();
-      // A missing or invalid token means "not signed in".
-      if (error || !data) return null;
-      return data.claims.sub || null;
+      return readUserId(await (await supabase()).auth.getClaims());
     },
 
     async canCreatePeriod() {
@@ -66,31 +64,40 @@ function createSupabaseDeps(): LoadPeriodFormOptionsDeps {
       return data === true;
     },
 
-    async listSprints() {
-      const { data, error } = await (await supabase())
-        .schema("ortak")
-        .from("sprints")
-        .select("id, name, starts_on")
-        .order("starts_on", { ascending: false });
-      if (error) throw new DatabaseError(error);
-      return readRows(data, readSprintRow);
-    },
-
-    async listTeams() {
-      const { data, error } = await (await supabase())
-        .schema("ortak")
-        .from("squads")
-        .select("id, name")
-        .order("name");
-      if (error) throw new DatabaseError(error);
-      return readRows(data, readTeamRow);
-    },
+    listSprints: async () => querySprints(await supabase()),
+    listTeams: async () => queryTeams(await supabase()),
 
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
       console.error("[getPeriodFormOptions]", error);
     },
   };
+}
+
+/** All sprints from `ortak.sprints`. Also used by the period list (period-list-data.ts). */
+export async function querySprints(
+  supabase: SupabaseServerClient,
+): Promise<SprintRow[]> {
+  const { data, error } = await supabase
+    .schema("ortak")
+    .from("sprints")
+    .select("id, name, starts_on")
+    .order("starts_on", { ascending: false });
+  if (error) throw new DatabaseError(error);
+  return readRows(data, readSprintRow);
+}
+
+/** All teams from `ortak.squads`. Also used by the period list (period-list-data.ts). */
+export async function queryTeams(
+  supabase: SupabaseServerClient,
+): Promise<TeamRow[]> {
+  const { data, error } = await supabase
+    .schema("ortak")
+    .from("squads")
+    .select("id, name")
+    .order("name");
+  if (error) throw new DatabaseError(error);
+  return readRows(data, readTeamRow);
 }
 
 // Database types are not generated yet (src/types/database.ts), so each row's

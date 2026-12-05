@@ -8,18 +8,13 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import { parseIstanbulDateTime } from "./date-time";
+import { MESSAGES } from "./period-messages";
 import { createPeriodFormSchema, isPositiveIntegerText } from "./schemas";
+
+export { MESSAGES };
 
 /** Postgres error code for a unique constraint violation. */
 export const UNIQUE_VIOLATION = "23505";
-
-export const MESSAGES = {
-  notSignedIn: "Bu işlem için giriş yapmalısınız.",
-  forbidden: "Bu işlem için yetkiniz yok.",
-  invalidForm: "Formdaki hataları düzeltin.",
-  conflict: "Bu sprint ve ekip için zaten taslak veya açık bir dönem var.",
-  unexpected: "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
-} as const;
 
 /** The row sent to `deg360.periods`. `status` is left out: the database sets it to 'draft'. */
 export type NewPeriodRow = {

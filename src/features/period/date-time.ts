@@ -27,3 +27,17 @@ export function parseIstanbulDateTime(value: string): Date | null {
 
   return date;
 }
+
+/**
+ * Shows a moment as Turkey time in the "DD.MM.YYYY HH:mm" form used on screens,
+ * e.g. "05.12.2026 14:00". Accepts a Date or an ISO text from the database.
+ * Returns "—" for a value that is not a valid date.
+ */
+export function formatIstanbulDateTime(value: Date | string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+
+  const local = toIstanbulDateTimeLocal(date); // "YYYY-MM-DDTHH:mm"
+  const [year, month, day] = local.slice(0, 10).split("-");
+  return `${day}.${month}.${year} ${local.slice(11, 16)}`;
+}

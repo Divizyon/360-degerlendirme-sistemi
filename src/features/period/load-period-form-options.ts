@@ -51,6 +51,7 @@ export async function loadPeriodFormOptions(
 
     // 3. Read both lists. The order is set here, not left to the database:
     // newest sprint first, teams alphabetically by Turkish rules.
+    // (see toSprintOptions / toTeamOptions)
     const [sprintRows, teamRows] = await Promise.all([
       deps.listSprints(),
       deps.listTeams(),
@@ -58,16 +59,23 @@ export async function loadPeriodFormOptions(
 
     return {
       ok: true,
-      data: {
-        sprints: [...sprintRows].sort(byStartsOnNewestFirst).map(toOption),
-        teams: [...teamRows].sort(byName).map(toOption),
-      },
+      data: { sprints: toSprintOptions(sprintRows), teams: toTeamOptions(teamRows) },
     };
   } catch (error) {
     // 4. Anything unexpected: log the details, show a generic message.
     deps.logError?.(error);
     return { ok: false, message: OPTIONS_MESSAGES.unexpected };
   }
+}
+
+/** Sprint options, newest start date first. Also used by the period list filters. */
+export function toSprintOptions(rows: SprintRow[]): SelectOption[] {
+  return [...rows].sort(byStartsOnNewestFirst).map(toOption);
+}
+
+/** Team options, alphabetical by Turkish rules. Also used by the period list filters. */
+export function toTeamOptions(rows: TeamRow[]): SelectOption[] {
+  return [...rows].sort(byName).map(toOption);
 }
 
 // <select> values are text; the schema turns them back into numbers on save.

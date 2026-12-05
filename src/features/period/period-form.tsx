@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type FieldError } from "react-hook-form";
@@ -16,13 +17,11 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { createPeriodAction } from "./actions";
+import { selectClassName } from "./form-styles";
 import type { SelectOption } from "./load-period-form-options";
+import { PERIOD_LIST_PATH, periodListHref } from "./period-list-filters";
+import { MESSAGES } from "./period-messages";
 import { periodFormSchema, type PeriodFormValues } from "./schemas";
-
-// Same look as <Input>. There is no shadcn Select in the project yet, so a
-// native <select> is used to avoid adding a new package.
-const selectClassName =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm";
 
 const PERIOD_FORM_FIELDS: readonly (keyof PeriodFormValues)[] = [
   "sprintId",
@@ -31,9 +30,11 @@ const PERIOD_FORM_FIELDS: readonly (keyof PeriodFormValues)[] = [
   "endsAt",
 ];
 
+type FeedbackLink = { href: string; label: string };
+
 type FormFeedback =
-  | { type: "success"; message: string }
-  | { type: "error"; message: string };
+  | { type: "success"; message: string; link?: FeedbackLink }
+  | { type: "error"; message: string; link?: FeedbackLink };
 
 type PeriodFormProps = {
   sprints: SelectOption[];
@@ -67,6 +68,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
         setFeedback({
           type: "success",
           message: "Dönem taslak olarak oluşturuldu.",
+          link: { href: PERIOD_LIST_PATH, label: "Dönemleri gör" },
         });
         return;
       }
@@ -91,9 +93,23 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
         }
       }
 
-      // No period list page yet. When it exists, `existingPeriodId` on conflict
-      // results can be used to link to that period (US 1.1.1 AC4).
-      setFeedback({ type: "error", message: result.message });
+      // There is no period detail page yet, so a conflict links to the list
+      // filtered by the chosen sprint and team (US 1.1.1 AC4, US 1.1.5 AC4).
+      const isConflict =
+        "existingPeriodId" in result || result.message === MESSAGES.conflict;
+      setFeedback({
+        type: "error",
+        message: result.message,
+        link: isConflict
+          ? {
+              href: periodListHref({
+                sprintId: values.sprintId,
+                teamId: values.teamId,
+              }),
+              label: "Mevcut dönemi gör",
+            }
+          : undefined,
+      });
     } catch {
       setFeedback({
         type: "error",
@@ -105,7 +121,9 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>Yeni değerlendirme dönemi</CardTitle>
+        <CardTitle>
+          <h1>Yeni değerlendirme dönemi</h1>
+        </CardTitle>
         <CardDescription>
           Sprint, ekip ve tarih aralığını seçin. Dönem Taslak olarak oluşur.
         </CardDescription>
@@ -119,6 +137,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
             <select
               id="sprintId"
               className={selectClassName}
+              aria-required="true"
               aria-invalid={errors.sprintId ? true : undefined}
               aria-describedby={errors.sprintId ? "sprintId-error" : undefined}
               {...register("sprintId")}
@@ -136,6 +155,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
             <select
               id="teamId"
               className={selectClassName}
+              aria-required="true"
               aria-invalid={errors.teamId ? true : undefined}
               aria-describedby={errors.teamId ? "teamId-error" : undefined}
               {...register("teamId")}
@@ -157,6 +177,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
             <Input
               id="startsAt"
               type="datetime-local"
+              aria-required="true"
               aria-invalid={errors.startsAt ? true : undefined}
               aria-describedby={errors.startsAt ? "startsAt-error" : undefined}
               {...register("startsAt", {
@@ -174,6 +195,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
             <Input
               id="endsAt"
               type="datetime-local"
+              aria-required="true"
               aria-invalid={errors.endsAt ? true : undefined}
               aria-describedby={errors.endsAt ? "endsAt-error" : undefined}
               {...register("endsAt")}
@@ -187,17 +209,26 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
           </Button>
           {feedback?.type === "success" && (
             <p role="status" className="text-sm text-muted-foreground">
-              {feedback.message}
+              {feedback.message} <FeedbackLinkView link={feedback.link} />
             </p>
           )}
           {feedback?.type === "error" && (
             <p role="alert" className="text-sm text-destructive">
-              {feedback.message}
+              {feedback.message} <FeedbackLinkView link={feedback.link} />
             </p>
           )}
         </CardFooter>
       </form>
     </Card>
+  );
+}
+
+function FeedbackLinkView({ link }: { link?: FeedbackLink }) {
+  if (!link) return null;
+  return (
+    <Link href={link.href} className="font-medium text-foreground underline">
+      {link.label}
+    </Link>
   );
 }
 
