@@ -1,0 +1,10 @@
+name: Vercel Deploy
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS -X POST “${{ secrets.VERCEL_DEPLOY_HOOK }}”
