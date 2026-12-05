@@ -3,14 +3,17 @@ import {
   type AssignmentSettingsInput,
 } from "./schemas";
 
-// Relation between evaluator and evaluatee.
-// Add new relations here (e.g. program_lead_to_member and member_to_program_lead
-// in US 1.3.3); buildAssignments only produces the four below for now.
+// Relation between evaluator and evaluatee. Single source of truth for the
+// whole period feature; add new relations here.
+// buildAssignments only produces the first four; directorate relations
+// (US 1.3.3) are added by hand.
 export const ASSIGNMENT_RELATIONS = [
   "self",
   "peer",
   "mentor_to_member",
   "member_to_mentor",
+  "directorate_to_member",
+  "member_to_directorate",
 ] as const;
 
 export type AssignmentRelation = (typeof ASSIGNMENT_RELATIONS)[number];
