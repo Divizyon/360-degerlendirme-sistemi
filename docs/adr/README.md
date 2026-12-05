@@ -25,14 +25,13 @@ Eski ADR silinmez. Yeni bir ADR yazılır ve eskisinin durumu "Yerini aldı: ADR
 | [0009](0009-ci-cd-github-actions-vercel.md) | CI: GitHub Actions, dağıtım: Vercel | Kabul edildi (geri alma yöntemi önerildi, onay bekliyor) |
 | [0010](0010-test-vitest.md) | Birim testler için Vitest | Kabul edildi (uçtan uca test aracı karar bekliyor) |
 | [0011](0011-kod-ici-adlandirma-ingilizce.md) | Kod içi adlandırma İngilizce | Kabul edildi |
-| [0012](0012-dosya-aktarimi-csv-excel.md) | CSV ve Excel aktarımı Storage üzerinden | Kısmen kabul edildi |
+| [0012](0012-dosya-aktarimi-csv-excel.md) | CSV ve Excel aktarımı Storage üzerinden | Kabul edildi |
 | [0013](0013-klasor-yapisi-veri-erisimi-hata-yukleme.md) | Klasör yapısı, veri erişimi, hata ve yükleme durumları | Önerildi |
 
 ## Karar bekleyenler
 Bu konular karar verildikçe yeni ADR olarak eklenecek:
-- `users` şemasının alanları (ortak katman ekibi)
+- `ortak` şemasının alanları (ortak katman ekibi)
 - `pizle_*_v1` görünümlerinin alanları (Tech Lead'ler)
-- Dosya aktarımı için okuma kütüphanesi (Tech Lead)
 - Font ve renkler (Tech Lead'ler)
 - Uçtan uca test aracı (Tech Lead + QA)
 - Formatlayıcı (Tech Lead)
