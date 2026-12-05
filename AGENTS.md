@@ -149,6 +149,9 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Program ekibi | `programTeam` |
 | Direktörlük | `directorate` |
 | Aktarım (CSV/Excel) | `import` |
+| Yetkinlik | `competency` |
+| Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `relation` |
+| Seçenek | `option` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
 
