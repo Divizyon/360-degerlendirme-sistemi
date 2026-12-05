@@ -1,0 +1,74 @@
+import { z } from "zod";
+
+// Değerlendirme türleri ve genel puan ağırlıkları (US 1.2.3, T1.2.3-02).
+// Aynı şema formda ve sunucuda kullanılır; hata mesajları Türkçedir (ADR-0007).
+// Çıktı, genel puan hesabının (results/calculate-overall-score.ts) beklediği
+// { typeId, weight } biçimindedir.
+
+export const EVALUATION_TYPES = [
+  "peer",
+  "mentor",
+  "self",
+  "baselineInventory",
+  "endInventory",
+  "technical",
+] as const;
+export type EvaluationType = (typeof EVALUATION_TYPES)[number];
+
+export const EVALUATION_TYPE_LABELS: Record<EvaluationType, string> = {
+  peer: "Akran",
+  mentor: "Mentor",
+  self: "Öz değerlendirme",
+  baselineInventory: "Başlangıç envanteri",
+  endInventory: "Bitiş envanteri",
+  technical: "Teknik değerlendirme",
+};
+
+const TOTAL_WEIGHT = 100;
+// Ondalıklı ağırlıklar (33,3 + 33,3 + 33,4) toplanırken oluşan küçük kayma için.
+const WEIGHT_TOLERANCE = 1e-9;
+
+const weightMessage = "Ağırlık 0'dan büyük, en fazla 100 olmalıdır.";
+const requiredMessage = "En az bir değerlendirme türü seçin.";
+
+const typeWeightSchema = z.object({
+  typeId: z.enum(EVALUATION_TYPES, { error: "Geçersiz değerlendirme türü." }),
+  weight: z
+    .number({ error: weightMessage })
+    .gt(0, { error: weightMessage })
+    .max(TOTAL_WEIGHT, { error: weightMessage }),
+});
+
+/** Ekranda gösterim için: 90.5 → "90,5". */
+function formatPercent(value: number): string {
+  return String(Math.round(value * 100) / 100).replace(".", ",");
+}
+
+export const evaluationWeightsSchema = z.object({
+  weights: z
+    .array(typeWeightSchema, { error: requiredMessage })
+    .min(1, { error: requiredMessage })
+    .superRefine((weights, ctx) => {
+      // Boş listede yalnızca "En az bir tür seçin" görünsün, "toplam %0" değil.
+      if (weights.length === 0) return;
+
+      const typeIds = weights.map((item) => item.typeId);
+      if (new Set(typeIds).size !== typeIds.length) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Aynı değerlendirme türü birden fazla kez seçilemez.",
+        });
+      }
+
+      const total = weights.reduce((sum, item) => sum + item.weight, 0);
+      if (Math.abs(total - TOTAL_WEIGHT) > WEIGHT_TOLERANCE) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Ağırlıkların toplamı %${TOTAL_WEIGHT} olmalıdır (şu an %${formatPercent(total)}).`,
+        });
+      }
+    }),
+});
+
+export type EvaluationWeightsInput = z.input<typeof evaluationWeightsSchema>;
+export type EvaluationWeights = z.output<typeof evaluationWeightsSchema>;
