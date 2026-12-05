@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { createPeriodFormSchema } from "./schemas";
+
+// Fixed "now": 5 December 2026, 12:00 Turkey time.
+const NOW = new Date("2026-12-05T09:00:00Z");
+const schema = createPeriodFormSchema(() => NOW);
+
+const validInput = {
+  sprintId: "1",
+  teamId: "2",
+  startsAt: "2026-12-07T09:00",
+  endsAt: "2026-12-10T23:59",
+};
+
+function fieldErrors(input: unknown) {
+  const result = schema.safeParse(input);
+  expect(result.success).toBe(false);
+  return result.success ? {} : z.flattenError(result.error).fieldErrors;
+}
+
+describe("createPeriodFormSchema", () => {
+  it("passes for valid input", () => {
+    const result = schema.safeParse(validInput);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toEqual(validInput);
+    }
+  });
+
+  it("fails with Turkish messages when all fields are empty", () => {
+    expect(
+      fieldErrors({ sprintId: "", teamId: "", startsAt: "", endsAt: "" })
+    ).toEqual({
+      sprintId: ["Sprint seçimi zorunludur."],
+      teamId: ["Ekip seçimi zorunludur."],
+      startsAt: ["Başlangıç tarihi zorunludur."],
+      endsAt: ["Bitiş tarihi zorunludur."],
+    });
+  });
+
+  it("fails with required messages when fields are missing", () => {
+    expect(fieldErrors({})).toEqual({
+      sprintId: ["Sprint seçimi zorunludur."],
+      teamId: ["Ekip seçimi zorunludur."],
+      startsAt: ["Başlangıç tarihi zorunludur."],
+      endsAt: ["Bitiş tarihi zorunludur."],
+    });
+  });
+
+  it("treats whitespace-only sprint and team as empty", () => {
+    const errors = fieldErrors({ ...validInput, sprintId: "  ", teamId: " " });
+    expect(errors.sprintId).toEqual(["Sprint seçimi zorunludur."]);
+    expect(errors.teamId).toEqual(["Ekip seçimi zorunludur."]);
+  });
+
+  it.each(["abc", "12a", "0", "007", "-3", "1.5", "1e3", "9007199254740993"])(
+    "fails with 'valid' messages for sprint and team id %j",
+    (id) => {
+      const errors = fieldErrors({ ...validInput, sprintId: id, teamId: id });
+      expect(errors.sprintId).toEqual(["Geçerli bir sprint seçin."]);
+      expect(errors.teamId).toEqual(["Geçerli bir ekip seçin."]);
+    }
+  );
+
+  it("shows only the required message for an empty sprint or team", () => {
+    const errors = fieldErrors({ ...validInput, sprintId: "", teamId: "" });
+    expect(errors).toEqual({
+      sprintId: ["Sprint seçimi zorunludur."],
+      teamId: ["Ekip seçimi zorunludur."],
+    });
+  });
+
+  it("keeps sprint and team ids as trimmed text", () => {
+    const result = schema.safeParse({ ...validInput, sprintId: " 12 ", teamId: "345" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.sprintId).toBe("12");
+      expect(result.data.teamId).toBe("345");
+    }
+  });
+
+  it("fails for a date that does not exist", () => {
+    const errors = fieldErrors({ ...validInput, startsAt: "2026-02-30T10:00" });
+    expect(errors.startsAt).toEqual(["Geçerli bir tarih ve saat girin."]);
+  });
+
+  it("fails when the end is before the start", () => {
+    const errors = fieldErrors({
+      ...validInput,
+      startsAt: "2026-12-10T09:00",
+      endsAt: "2026-12-08T09:00",
+    });
+    expect(errors.endsAt).toEqual(["Bitiş, başlangıçtan sonra olmalıdır."]);
+  });
+
+  it("fails when the end is at the same moment as the start", () => {
+    const errors = fieldErrors({
+      ...validInput,
+      startsAt: "2026-12-08T09:00",
+      endsAt: "2026-12-08T09:00",
+    });
+    expect(errors.endsAt).toEqual(["Bitiş, başlangıçtan sonra olmalıdır."]);
+  });
+
+  it("passes when the end is later on the same day as the start", () => {
+    const result = schema.safeParse({
+      ...validInput,
+      startsAt: "2026-12-08T09:00",
+      endsAt: "2026-12-08T18:00",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("fails when the end is in the past", () => {
+    const errors = fieldErrors({
+      ...validInput,
+      startsAt: "2026-12-01T09:00",
+      endsAt: "2026-12-04T23:59",
+    });
+    expect(errors.endsAt).toEqual(["Bitiş tarihi geçmişte olamaz."]);
+  });
+
+  it("fails when the end is exactly now (same minute)", () => {
+    // NOW is 12:00 Turkey time on 5 December 2026.
+    const errors = fieldErrors({
+      ...validInput,
+      startsAt: "2026-12-05T09:00",
+      endsAt: "2026-12-05T12:00",
+    });
+    expect(errors.endsAt).toEqual(["Bitiş tarihi geçmişte olamaz."]);
+  });
+
+  it("passes when the start is in the past but the end is in the future", () => {
+    const result = schema.safeParse({
+      ...validInput,
+      startsAt: "2026-12-03T09:00",
+      endsAt: "2026-12-08T23:59",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("checks the date range even when sprint and team are empty", () => {
+    const errors = fieldErrors({
+      sprintId: "",
+      teamId: "",
+      startsAt: "2026-12-10T09:00",
+      endsAt: "2026-12-08T09:00",
+    });
+    expect(errors.sprintId).toEqual(["Sprint seçimi zorunludur."]);
+    expect(errors.endsAt).toEqual(["Bitiş, başlangıçtan sonra olmalıdır."]);
+  });
+});
