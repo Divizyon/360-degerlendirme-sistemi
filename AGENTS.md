@@ -155,6 +155,9 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | İlişki (öz, akran, mentor, direktörlük) | `relation` |
 | Atama | `assignment` |
 | Dönem durumu | `periodStatus` |
+| Değerlendirme türü (akran, mentor, envanter…) | `evaluationType` (kimliği `typeId`) |
+| Ağırlık | `weight` |
+| Genel puan | `overallScore` |
 | Aktarım (CSV/Excel) | `import` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.

@@ -52,7 +52,7 @@ function average(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-function assertValidScore(value: number): void {
+export function assertValidScore(value: number): void {
   if (!Number.isInteger(value) || value < MIN_SCORE || value > MAX_SCORE) {
     throw new RangeError(
       `Geçersiz puan: ${value}. Puan ${MIN_SCORE} ile ${MAX_SCORE} arasında tam sayı olmalıdır.`
