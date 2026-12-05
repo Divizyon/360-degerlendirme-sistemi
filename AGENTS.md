@@ -113,8 +113,9 @@ feature/CU-xxx ─squash→ dev ─merge commit→ main
 ```
 
 - Dalını **`dev`'den** aç, PR'ını **`dev`'e** aç. `main`'e PR açma; `main`'e yalnızca `dev`'den release PR'ı gider (`sira` kontrolü bunu denetler).
-- Dal adı: `<tür>/CU-<task-kimliği>-<kisa-ad>` → `feature/`, `fix/`, `chore/`. Kısa ad İngilizce, küçük harf, tireli.
-- Bir PR = bir ClickUp task'ı.
+- **Bir user story = bir dal = bir PR.** Story'nin altındaki task'ların hepsi aynı dalda yapılır; her task ayrı commit olur. Squash merge ile `dev`'de tek commit'e dönüşür.
+- Dal adı: `<tür>/CU-<user-story-kimliği>-<kisa-ad>` → `feature/`, `fix/`, `chore/`. Story'ye bağlı olmayan işte (kurulum, doküman) task kimliği kullanılır. Kısa ad İngilizce, küçük harf, tireli.
+- PR açıklamasının "Task" bölümüne user story'nin linki ve altındaki task'ların listesi yazılır.
 - PR başlığı ve commit: Conventional Commits, **tür İngilizce, açıklama Türkçe**, küçük harfle başlar, sonda nokta yok. Örn. `feat: dönem açma formu`.
 - PR açıklaması `.github/pull_request_template.md` ile doldurulur; **AI notu** bölümü boş bırakılmaz.
 - `main`'e ve korumalı dallara doğrudan push yapılmaz, force push yapılmaz.
