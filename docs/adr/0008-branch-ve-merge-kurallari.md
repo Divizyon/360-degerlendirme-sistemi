@@ -1,6 +1,6 @@
 # ADR-0008: dev dalı akışı, korumalı main ve dev, squash ve merge commit
 
-**Tarih:** 2026-11-26 · **Güncelleme:** 2026-12-05 (bir PR = bir task yerine bir PR = bir user story)
+**Tarih:** 2026-11-26 · **Güncelleme:** 2026-12-05 (bir PR = bir task yerine bir PR = bir user story; dal adında ClickUp kimliği yerine story numarası)
 **Karar veren:** DevOps (Taha Mehmet Barut) + Tech Lead; GitHub Flow dört squad için ortak standarttı; 360 ekibi dev akışına geçti.
 **Kaynak:** 360° Tech Stack ve Mimari → Repo ve Branch Kuralları · [docs/devops.md](../devops.md) → Dallar
 
@@ -14,12 +14,12 @@ Kabul edildi (PR reviewer'ları karar bekliyor)
 Branch modeli `dev` dalı üzerinden ilerler:
 
 ```
-feature/CU-xxx ─squash→ dev ─merge commit→ main
-(lokal · önizleme)      (test ortamı)       (demo, Vercel)
+feature/US-x.y.z ─squash→ dev ─merge commit→ main
+(lokal · önizleme)        (test ortamı)       (demo, Vercel)
 ```
 
-- `dev` varsayılan daldır. Kısa ömürlü dallar `dev`'den açılır. Dal adı `<tür>/CU-<user-story-kimliği>-<kisa-ad>` biçimindedir (ör. `feature/CU-z8r3fe7zka-donem-olusturma`); story'ye bağlı olmayan işte task kimliği kullanılır. Türler `feature/`, `fix/`, `chore/`'dur.
-- Bir user story, bir dal, bir PR. Story'nin altındaki task'lar aynı dalda ayrı commit'ler olarak yapılır.
+- `dev` varsayılan daldır. Kısa ömürlü dallar `dev`'den açılır. Dal adı `<tür>/US-<story-numarası>-<kisa-ad>` biçimindedir (ör. `feature/US-1.2.6-bulk-question-import`); story'ye bağlı olmayan işte ClickUp task kimliği kullanılır (`chore/CU-<task-kimliği>-<kisa-ad>`). Türler `feature/`, `fix/`, `chore/`'dur.
+- Bir user story, bir dal, bir PR. Story'nin altındaki task'lar aynı dalda ayrı commit'ler olarak yapılır; her commit'in gövdesinde o task'ın ClickUp kimliği (`CU-<kimlik>`) yazar.
 - PR `dev`'e açılır. Birleşmesi için `ci` kontrolü yeşil olmalı ve en az 1 onay alınmalıdır. **Squash merge** ile birleşir; bir user story `dev`'de tek commit olur.
 - `dev`'de biriken işler test ortamında denenir. Hazır olunca `dev` → `main` **release PR**'ı açılır ve **merge commit** ile birleşir. Squash kullanılmaz, çünkü squash `dev` ile `main`'in geçmişini birbirinden koparır.
 - `main`'e yalnızca `dev`'den PR açılabilir. Bunu `sira` adlı CI kontrolü denetler.
@@ -37,6 +37,7 @@ feature/CU-xxx ─squash→ dev ─merge commit→ main
 ## Sonuçlar
 - **Neyi kolaylaştırıyor:** `main` temiz ve çalışır, demoya yalnızca test ortamında denenmiş işler çıkar. `dev`'deki her commit bir user story'ye karşılık gelir, geri almak kolay.
 - **Neden task değil user story:** Bir story'nin task'ları tek başına çalışan bir parça oluşturmuyor (ör. API ve ekran ayrı task). Story'yi tek PR'da toplamak inceleyenin işi bütün olarak görmesini ve `dev`'e yarım özellik girmemesini sağlar.
+- **Neden dal adında story numarası:** User story'lerin ClickUp'ta ayrı kartı yok, task'lar story'ye bağlı değil; story'nin ClickUp kimliği olmadığı için dal adına konamıyor. Story numarası dal adına bakınca işin hangi story olduğunu gösteriyor. ClickUp bağlantısı commit'lerdeki task kimlikleriyle kuruluyor.
 - **Neyi zorlaştırıyor:** İki korumalı dal ve ek bir release PR adımı var. Merge yetkisi tek kişide olduğu için PR'lar Tech Lead'i bekler.
 
 ## Sahibi
