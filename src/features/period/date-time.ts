@@ -1,0 +1,29 @@
+// Date-time helpers for period forms.
+// Form fields use the <input type="datetime-local"> format: "YYYY-MM-DDTHH:mm".
+// Values are always interpreted as Turkey time. Turkey has used a fixed UTC+3
+// offset with no daylight saving since 2016, so a constant offset is enough.
+
+const ISTANBUL_OFFSET = "+03:00";
+const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
+const DATE_TIME_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/** Turns a Date into the "YYYY-MM-DDTHH:mm" form of the same moment in Turkey time. */
+export function toIstanbulDateTimeLocal(date: Date): string {
+  return new Date(date.getTime() + ISTANBUL_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/**
+ * Parses a "YYYY-MM-DDTHH:mm" value as Turkey time.
+ * Returns null for a wrong format or a date that does not exist (e.g. 2026-02-30).
+ */
+export function parseIstanbulDateTime(value: string): Date | null {
+  if (!DATE_TIME_LOCAL.test(value)) return null;
+
+  const date = new Date(`${value}:00${ISTANBUL_OFFSET}`);
+  if (Number.isNaN(date.getTime())) return null;
+
+  // Reject dates the engine silently rolls over (2026-02-30 → 2026-03-02).
+  if (toIstanbulDateTimeLocal(date) !== value) return null;
+
+  return date;
+}

@@ -1,0 +1,66 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { PeriodForm } from "@/features/period/period-form";
+import { getPeriodFormOptions } from "@/features/period/period-form-options";
+
+export const metadata: Metadata = {
+  title: "Yeni değerlendirme dönemi",
+};
+
+export default function NewPeriodPage() {
+  return (
+    <div className="flex justify-center">
+      {/* The lists are read per request (session + database), so with
+          cacheComponents they must stream in behind a Suspense boundary. */}
+      <Suspense
+        fallback={
+          <MessageCard>
+            <p role="status" className="text-sm text-muted-foreground">
+              Yükleniyor…
+            </p>
+          </MessageCard>
+        }
+      >
+        <NewPeriodContent />
+      </Suspense>
+    </div>
+  );
+}
+
+async function NewPeriodContent() {
+  const result = await getPeriodFormOptions();
+
+  if (!result.ok) {
+    return (
+      <MessageCard>
+        <p role="alert" className="text-sm text-destructive">
+          {result.message}
+        </p>
+      </MessageCard>
+    );
+  }
+
+  const { sprints, teams } = result.data;
+  if (sprints.length === 0 || teams.length === 0) {
+    return (
+      <MessageCard>
+        <p className="text-sm text-muted-foreground">
+          Dönem oluşturmak için önce sprint ve ekip tanımlanmalı.
+        </p>
+      </MessageCard>
+    );
+  }
+
+  return <PeriodForm sprints={sprints} teams={teams} />;
+}
+
+/** Same width as the form card, so the page does not jump between states. */
+function MessageCard({ children }: { children: React.ReactNode }) {
+  return (
+    <Card className="w-full max-w-md">
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
