@@ -8,6 +8,7 @@ describe("issuesToCsv", () => {
       { rowNumber: null, column: null, message: "Dosya boş.", severity: "error" },
       { rowNumber: 4, column: "Puan", message: "Puan 1 ile 5 arasında olmalıdır.", severity: "error" },
       { rowNumber: 7, column: "Soru metni", message: "Bu soru dönemde zaten var.", severity: "warning" },
+      { rowNumber: 8, column: "Not", message: "Not boş bırakılmış (isteğe bağlı).", severity: "info" },
     ]);
 
     expect(csv.startsWith("﻿")).toBe(true);
@@ -16,6 +17,7 @@ describe("issuesToCsv", () => {
       "Dosya;;Hata;Dosya boş.",
       "4;Puan;Hata;Puan 1 ile 5 arasında olmalıdır.",
       "7;Soru metni;Uyarı;Bu soru dönemde zaten var.",
+      "8;Not;Bilgi;Not boş bırakılmış (isteğe bağlı).",
     ]);
   });
 

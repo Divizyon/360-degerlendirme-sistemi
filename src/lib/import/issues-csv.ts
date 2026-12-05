@@ -6,6 +6,7 @@ import type { ImportIssue } from "./types";
 const SEVERITY_LABELS: Record<ImportIssue["severity"], string> = {
   error: "Hata",
   warning: "Uyarı",
+  info: "Bilgi",
 };
 
 /**

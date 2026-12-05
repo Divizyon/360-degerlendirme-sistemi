@@ -29,15 +29,30 @@ export type ImportTable = {
 };
 
 /**
+ * Why a row was not imported, with the same names as deg360.import_row_status:
+ * - unmatched: a person or competency was not found; can be fixed by matching by hand (US 2.4.4).
+ * - invalid: a value is wrong or missing; the file has to be fixed.
+ */
+export type ImportProblem = "unmatched" | "invalid";
+
+/** Which kind of field was left empty (US 2.4.2 AC2). */
+export type MissingField = "required" | "optional";
+
+/**
  * One problem found in the file. "error" rows are not imported;
- * "warning" rows are skipped with a note (e.g. duplicates).
+ * "warning" rows are skipped with a note (e.g. duplicates);
+ * "info" rows are imported and only listed (e.g. an empty optional field).
  * `rowNumber` is null when the problem is about the whole file.
  */
 export type ImportIssue = {
   rowNumber: number | null;
   column: string | null;
   message: string;
-  severity: "error" | "warning";
+  severity: "error" | "warning" | "info";
+  /** The row's status for deg360.import_rows. Set on "error" issues from validateRows. */
+  problem?: ImportProblem;
+  /** Set when the issue is an empty cell. */
+  missing?: MissingField;
 };
 
 export type ReadImportResult =
