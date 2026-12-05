@@ -1,3 +1,8 @@
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+} from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser, requirePermission, requireRole, type ServerClient } from "./guard";
@@ -6,6 +11,8 @@ const USER_ID = "11111111-1111-1111-1111-111111111111";
 
 type FakeOptions = {
   userId?: string | null;
+  /** The error getClaims() returns (it returns errors instead of throwing). */
+  claimsError?: Error;
   roles?: { expires_at: string | null; roles: { key: string; app_id: string } | null }[];
   rolesError?: string;
   permission?: boolean;
@@ -19,10 +26,12 @@ function fakeClient(options: FakeOptions = {}) {
 
   const client = {
     auth: {
-      getClaims: async () =>
-        userId === null
+      getClaims: async () => {
+        if (options.claimsError) return { data: null, error: options.claimsError };
+        return userId === null
           ? { data: null, error: null }
-          : { data: { claims: { sub: userId } }, error: null },
+          : { data: { claims: { sub: userId } }, error: null };
+      },
     },
     schema: (name: string) => {
       expect(name).toBe("ortak");
@@ -76,6 +85,30 @@ describe("getCurrentUser", () => {
     expect(await getCurrentUser(supabase)).toEqual({ status: "signed-out" });
   });
 
+  it("is signed out when there is no session", async () => {
+    const { supabase, calls } = fakeClient({ claimsError: new AuthSessionMissingError() });
+    expect(await getCurrentUser(supabase)).toEqual({ status: "signed-out" });
+    expect(calls.rolesFor).toBeUndefined();
+  });
+
+  it("is signed out with an empty sub", async () => {
+    const { supabase } = fakeClient({ userId: "" });
+    expect(await getCurrentUser(supabase)).toEqual({ status: "signed-out" });
+  });
+
+  it("throws a temporary auth error instead of signing out", async () => {
+    const error = new AuthRetryableFetchError("fetch failed", 0);
+    const { supabase, calls } = fakeClient({ claimsError: error });
+    await expect(getCurrentUser(supabase)).rejects.toBe(error);
+    expect(calls.rolesFor).toBeUndefined();
+  });
+
+  it("throws an auth server error (5xx)", async () => {
+    const error = new AuthApiError("Auth server error", 503, "unexpected_failure");
+    const { supabase } = fakeClient({ claimsError: error });
+    await expect(getCurrentUser(supabase)).rejects.toBe(error);
+  });
+
   it("logs and denies a person with two roles", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { supabase } = fakeClient({ roles: [role("mentor"), role("katilimci")] });
@@ -102,6 +135,12 @@ describe("requireRole", () => {
       ok: false,
       message: "Oturum açmanız gerekiyor.",
     });
+  });
+
+  it("throws, not asks to sign in, when the auth service is down", async () => {
+    const error = new AuthRetryableFetchError("Service unavailable", 503);
+    const { supabase } = fakeClient({ claimsError: error });
+    await expect(requireRole(["program_ekibi"], { supabase })).rejects.toBe(error);
   });
 
   it("explains a missing role", async () => {
