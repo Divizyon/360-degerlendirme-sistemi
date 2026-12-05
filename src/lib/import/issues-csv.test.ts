@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+
+import { issuesToCsv } from "./issues-csv";
+
+describe("issuesToCsv", () => {
+  it("writes a Turkish Excel friendly CSV", () => {
+    const csv = issuesToCsv([
+      { rowNumber: null, column: null, message: "Dosya boş.", severity: "error" },
+      { rowNumber: 4, column: "Puan", message: "Puan 1 ile 5 arasında olmalıdır.", severity: "error" },
+      { rowNumber: 7, column: "Soru metni", message: "Bu soru dönemde zaten var.", severity: "warning" },
+    ]);
+
+    expect(csv.startsWith("﻿")).toBe(true);
+    expect(csv.slice(1).split("\r\n")).toEqual([
+      "Satır;Sütun;Tür;Neden",
+      "Dosya;;Hata;Dosya boş.",
+      "4;Puan;Hata;Puan 1 ile 5 arasında olmalıdır.",
+      "7;Soru metni;Uyarı;Bu soru dönemde zaten var.",
+    ]);
+  });
+
+  it("stops text from the file running as an Excel formula", () => {
+    const csv = issuesToCsv([
+      { rowNumber: 2, column: "=HYPERLINK(1)", message: "-1+1", severity: "error" },
+    ]);
+
+    expect(csv.slice(1).split("\r\n")[1]).toBe("2;'=HYPERLINK(1);Hata;'-1+1");
+  });
+});
