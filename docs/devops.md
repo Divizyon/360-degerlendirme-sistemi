@@ -9,11 +9,11 @@ Bu doküman 360° Değerlendirme reposunda kodun nasıl `dev` ve `main` dalları
 İşler önce `dev` dalında birikir ve test ortamında denenir, hazır olunca `main`'e (demo) çıkar:
 
 ```
-feature/CU-xxx ─squash→ dev ─merge commit→ main
-(lokal · önizleme)      (test ortamı)       (demo, Vercel)
+feature/US-x.y.z ─squash→ dev ─merge commit→ main
+(lokal · önizleme)        (test ortamı)       (demo, Vercel)
 ```
 
-1. `dev`'den `feature/CU-xxx` dalı açılır. `dev` varsayılan daldır, yeni PR'lar oraya açılır.
+1. `dev`'den `feature/US-x.y.z-kisa-ad` dalı açılır. `dev` varsayılan daldır, yeni PR'lar oraya açılır.
 2. feature → dev PR'ı: `ci` yeşil olmalı, 1 onay alınmalı, **squash merge** ile birleşir. Bir user story, `dev`'de tek commit olur.
 3. `dev`'de biriken işler test ortamında denenir.
 4. Hazır olunca dev → main **release PR**'ı açılır ve **merge commit** ile birleşir. `main` demoya çıkar.
@@ -25,17 +25,19 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 ### Dal adı
 
 ```
-<tür>/CU-<user-story-kimliği>-<kisa-ad>
+<tür>/US-<story-numarası>-<kisa-ad>      # user story işi
+<tür>/CU-<task-kimliği>-<kisa-ad>        # story'ye bağlı olmayan iş
 ```
 
 | Tür | Ne için | Örnek |
 |---|---|---|
-| `feature/` | Yeni özellik | `feature/CU-z8r3fe7zka-donem-olusturma` |
-| `fix/` | Hata düzeltme | `fix/CU-86b2kq-login-redirect` |
+| `feature/` | Yeni özellik | `feature/US-1.2.6-bulk-question-import` |
+| `fix/` | Hata düzeltme | `fix/US-1.1.2-login-redirect` |
 | `chore/` | Kurulum, ayar, bağımlılık, doküman | `chore/CU-z8r3fe7zk3-pr-template` |
 
-- Kimlik, user story'nin ClickUp linkinin sonundaki koddur (`app.clickup.com/t/z8r3fe7zk4` → `CU-z8r3fe7zk4`).
-- Bir user story'ye bağlı olmayan işte (kurulum, ayar, doküman) task kimliği kullanılır.
+- Story numarası, user story'nin backlog'daki numarasıdır (`US 1.2.6` → `US-1.2.6`). User story'lerin ClickUp'ta ayrı kartı olmadığı için dal adında story'nin numarası kullanılır.
+- Bir user story'ye bağlı olmayan işte (kurulum, ayar, doküman) task kimliği kullanılır. Kimlik, task'ın ClickUp linkinin sonundaki koddur (`app.clickup.com/t/z8r3fe7zk4` → `CU-z8r3fe7zk4`).
+- ClickUp, dalı ve commit'i içindeki `CU-<kimlik>` ile task'a bağlar. Story dalında bu bağlantı commit'lerle kurulur: her task commit'inin gövdesine o task'ın kimliği yazılır (bkz. [Commit mesajı](#6-commit-mesajı)).
 - Kısa ad İngilizce, küçük harf ve tire ile yazılır ([ADR-0011](adr/0011-kod-ici-adlandirma-ingilizce.md)).
 - Dal `dev`'den açılır, PR birleşince silinir.
 
@@ -54,15 +56,15 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 | Zorunlu kontroller | `ci` | `ci` ve `sira` |
 | Dal, hedef dalın son hâliyle güncel olmalı | ✓ | — |
 
-- `sira`: [`.github/workflows/sira.yml`](../.github/workflows/sira.yml). `main`'e bu reponun `dev` dalı dışından açılan PR'ı kırmızı yakar. Örnek: `feature/CU-xxx` → `main` PR'ı birleşemez, önce `dev`'e açılmalıdır.
+- `sira`: [`.github/workflows/sira.yml`](../.github/workflows/sira.yml). `main`'e bu reponun `dev` dalı dışından açılan PR'ı kırmızı yakar. Örnek: `feature/US-x.y.z` → `main` PR'ı birleşemez, önce `dev`'e açılmalıdır.
 - Ruleset'lerde `ci` ve `sira` bu adlarla zorunlu kontrol olarak seçilidir. Workflow'daki job adı değişirse ruleset de güncellenir.
 
 ## 2. Pull request
 
 ### Açarken
 
-- Bir PR, bir user story'dir. Açıklamanın "Task" bölümüne story'nin linki ve altındaki task'ların listesi yazılır.
-- PR başlığı commit mesajı kuralına uyar (bkz. [Commit mesajı](#6-commit-mesajı)). Squash merge'de `dev`'e giren commit'in mesajı PR başlığıdır.
+- Bir PR, bir user story'dir. Açıklamanın "Task" bölümüne story'nin numarası ve adı, altındaki task'ların linkleri yazılır.
+- PR başlığı commit mesajı kuralına uyar (bkz. [Commit mesajı](#6-commit-mesajı)) ve story numarasını içerir: `feat: US 1.2.6 toplu soru yükleme`. Squash merge'de `dev`'e giren commit'in mesajı PR başlığıdır.
 - PR `dev`'e açılır. `main`'e yalnızca dev → main release PR'ı açılır.
 - Açıklama [PR şablonu](../.github/pull_request_template.md) ile doldurulur. Şablon PR açılınca otomatik gelir.
 - Veritabanına dokunan iş iki PR'dır: önce `divizyon-veri` reposunda migration, sonra bu repoda kod ([ADR-0004](adr/0004-repo-yapisi-ve-migrationlar.md)).
@@ -145,4 +147,11 @@ docs: DevOps dokümanı
 - Açıklama küçük harfle başlar, sonunda nokta olmaz.
 - Neyin değiştiğini söyler. "düzeltmeler", "güncelleme" gibi belirsiz açıklamalar kullanılmaz.
 - Gerekirse bir satır boşluk bırakılıp gövdede neden yazılır.
+- Story dalındaki her task commit'inin gövdesine o task'ın ClickUp kimliği yazılır. ClickUp commit'i bu kimlikle task'a bağlar:
+
+  ```
+  feat: soru şablonu ve doğrulama
+
+  CU-z8r3fe9hyq
+  ```
 - Squash merge'de `dev`'e PR başlığı girer. Bu yüzden kurala en çok PR başlığında dikkat edilir. Dal içindeki ara commit'ler daha serbest olabilir.
