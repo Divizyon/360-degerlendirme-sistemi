@@ -4,6 +4,8 @@
 // this file only connects them to Supabase (server client, RLS applies).
 import "server-only";
 
+import { revalidatePath } from "next/cache";
+
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -12,6 +14,8 @@ import {
   type CreatePeriodResult,
   type NewPeriodRow,
 } from "./create-period";
+import { PERIOD_LIST_PATH } from "./period-list-filters";
+import { readUserId } from "./session-user";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -32,8 +36,12 @@ export async function createPeriodAction(
   input: unknown,
 ): Promise<CreatePeriodResult> {
   const result = await createPeriod(input, createSupabaseDeps());
-  // No period list page yet. When it exists, call revalidatePath for it here
-  // after a successful create (ADR-0013, Server Action step 4).
+  if (result.ok) {
+    // The list must show the new draft without a manual reload (US 1.1.2 AC5,
+    // ADR-0013 Server Action step 4). In a Server Action this also drops the
+    // client router's copy of a /donemler visit made earlier in the session.
+    revalidatePath(PERIOD_LIST_PATH);
+  }
   return result;
 }
 
@@ -45,10 +53,7 @@ function createSupabaseDeps(): CreatePeriodDeps {
 
   return {
     async getUserId() {
-      const { data, error } = await (await supabase()).auth.getClaims();
-      // A missing or invalid token means "not signed in".
-      if (error || !data) return null;
-      return data.claims.sub || null;
+      return readUserId(await (await supabase()).auth.getClaims());
     },
 
     async canCreatePeriod() {

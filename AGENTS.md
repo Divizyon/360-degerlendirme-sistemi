@@ -154,6 +154,8 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Atama | `assignment` |
 | Dönem durumu | `periodStatus` |
 | Aktarım (CSV/Excel) | `import` |
+| Ekip | `team` |
+| Sprint | `sprint` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
 
