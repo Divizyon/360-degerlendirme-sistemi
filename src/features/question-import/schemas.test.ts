@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createQuestionRowSchema, parseOptions } from "./schemas";
+import { createQuestionRowSchema, parseOptions, RELATIONS } from "./schemas";
 
 const schema = createQuestionRowSchema([
   { id: "c-iletisim", name: "İletişim" },
@@ -33,12 +33,23 @@ describe("question row schema", () => {
       body: "Toplantılarda fikrini paylaşır",
       questionType: "multiple_choice",
       competencyId: "c-iletisim",
-      relations: ["peer", "mentor_to_member", "member_to_executive"],
+      relations: ["teammate", "mentor", "member_to_program_team"],
       options: [
         { label: "Her zaman", score: 5 },
         { label: "Bazen", score: 3 },
       ],
     });
+  });
+
+  it("writes only the six database rater types", () => {
+    expect(Object.values(RELATIONS).sort()).toEqual([
+      "member_to_mentor",
+      "member_to_program_team",
+      "mentor",
+      "program_team",
+      "self",
+      "teammate",
+    ]);
   });
 
   it("accepts a scale question without options", () => {

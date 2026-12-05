@@ -29,17 +29,18 @@ export const QUESTION_TYPES = {
 export type ImportQuestionType = (typeof QUESTION_TYPES)[keyof typeof QUESTION_TYPES];
 
 /**
- * The six relations in US 1.2.1 AC4.
- * Open question for the Tech Lead: the database has four rater types; if he
- * keeps four, only this list changes.
+ * The six relations in US 1.2.1 AC4: template label → database value
+ * (deg360.rater_type, divizyon-veri PR #43). Only these six values are
+ * written to the database; the Turkish labels belong to the interface.
+ * "Program yürütücüsü" and program_team are the same people.
  */
 export const RELATIONS = {
   Öz: "self",
-  Akran: "peer",
-  "Mentor -> Üye": "mentor_to_member",
+  Akran: "teammate",
+  "Mentor -> Üye": "mentor",
   "Üye -> Mentor": "member_to_mentor",
-  "Program yürütücüsü -> Üye": "executive_to_member",
-  "Üye -> Program yürütücüsü": "member_to_executive",
+  "Program yürütücüsü -> Üye": "program_team",
+  "Üye -> Program yürütücüsü": "member_to_program_team",
 } as const;
 
 export type Relation = (typeof RELATIONS)[keyof typeof RELATIONS];
