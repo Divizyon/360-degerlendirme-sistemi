@@ -1,13 +1,13 @@
 "use client";
 
-// US 1.2.6 – bulk question upload: choose a file, upload it, see the preview.
-// The file is checked on the server only; the browser just sends it to
-// Storage with the one-time address the Server Action gives.
-// The look is the shadcn default until the design tokens are applied (T0.1.1-2).
+// US 1.2.6 – bulk question upload: choose a file, upload it, check the
+// preview, save. The file is checked on the server only; the browser just
+// sends it to Storage with the one-time address the Server Action gives.
+import Link from "next/link";
 import { useId, useRef, useState } from "react";
 
 import { ImportIssueList } from "@/components/import-issue-list";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -16,29 +16,45 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { selectClassName } from "@/features/period/form-styles";
 
-import { previewQuestionImportAction, startQuestionUploadAction } from "./actions";
+import {
+  previewQuestionImportAction,
+  saveQuestionImportAction,
+  startQuestionUploadAction,
+} from "./actions";
 import type { PeriodOption } from "./period-option";
 import type { QuestionPreviewView } from "./preview-view";
+import type { QuestionSaveSummary } from "./save";
 import { buildQuestionTemplateCsv, QUESTION_TEMPLATE_FILE_NAME } from "./template";
 import { questionUploadSchema } from "./upload";
 
-// Same look as <Input>; there is no shadcn Select in the project yet (see period-form.tsx).
-const selectClassName =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
-
 const UPLOAD_FAILED_MESSAGE = "Dosya yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.";
+const SAVE_FAILED_MESSAGE = "Sorular kaydedilemedi. Bağlantınızı kontrol edip yeniden deneyin.";
+
+/** What the next steps need to know about the uploaded file. */
+type UploadedFile = {
+  importId: string;
+  periodId: string;
+  periodLabel: string;
+  fileName: string;
+  saveToBank: boolean;
+};
 
 type Step =
   | { kind: "choose" }
-  | {
-      kind: "preview";
-      view: QuestionPreviewView;
-      fileName: string;
-      periodLabel: string;
-      alsoToBank: boolean;
-    };
+  | { kind: "preview"; file: UploadedFile; view: QuestionPreviewView }
+  | { kind: "done"; file: UploadedFile; summary: QuestionSaveSummary };
 
 type QuestionImportFormProps = {
   periods: PeriodOption[];
@@ -47,22 +63,55 @@ type QuestionImportFormProps = {
 
 export function QuestionImportForm({ periods, exampleCompetency }: QuestionImportFormProps) {
   const [step, setStep] = useState<Step>({ kind: "choose" });
+  const restart = () => setStep({ kind: "choose" });
 
   if (step.kind === "preview") {
-    return <PreviewStep step={step} onRestart={() => setStep({ kind: "choose" })} />;
+    return (
+      <PreviewStep
+        file={step.file}
+        view={step.view}
+        onRestart={restart}
+        onSaved={(summary) => setStep({ kind: "done", file: step.file, summary })}
+      />
+    );
   }
-
+  if (step.kind === "done") {
+    return <DoneStep file={step.file} summary={step.summary} onRestart={restart} />;
+  }
   return (
     <ChooseStep
       periods={periods}
       exampleCompetency={exampleCompetency}
-      onPreview={(preview) => setStep({ kind: "preview", ...preview })}
+      onPreview={(file, view) => setStep({ kind: "preview", file, view })}
     />
   );
 }
 
+// ---- Messages (design rules §6: icon + what happened + what to do) ----
+
+type Tone = "success" | "info" | "warning" | "error";
+
+const TONES: Record<Tone, { icon: string; className: string }> = {
+  success: { icon: "✓", className: "text-[var(--status-success-fg)]" },
+  info: { icon: "ⓘ", className: "text-[var(--status-info-fg)]" },
+  warning: { icon: "!", className: "text-[var(--status-warning-fg)]" },
+  error: { icon: "✕", className: "text-[var(--status-error-fg)]" },
+};
+
+function Message({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+  const { icon, className } = TONES[tone];
+  return (
+    <p role={tone === "error" ? "alert" : "status"} className={`flex gap-2 text-sm font-medium ${className}`}>
+      <span aria-hidden="true">{icon}</span>
+      <span>{children}</span>
+    </p>
+  );
+}
+
+// ---- Step 1: choose the period and the file ----
+
 type ChooseStepProps = QuestionImportFormProps & {
-  onPreview: (preview: Omit<Extract<Step, { kind: "preview" }>, "kind">) => void;
+  onPreview: (file: UploadedFile, view: QuestionPreviewView) => void;
 };
 
 function ChooseStep({ periods, exampleCompetency, onPreview }: ChooseStepProps) {
@@ -76,7 +125,7 @@ function ChooseStep({ periods, exampleCompetency, onPreview }: ChooseStepProps) 
   };
   const fileInput = useRef<HTMLInputElement>(null);
   const [periodId, setPeriodId] = useState("");
-  const [alsoToBank, setAlsoToBank] = useState(false);
+  const [saveToBank, setSaveToBank] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"uploading" | "checking" | null>(null);
@@ -127,12 +176,16 @@ function ChooseStep({ periods, exampleCompetency, onPreview }: ChooseStepProps) 
         return;
       }
 
-      onPreview({
-        view: preview.data,
-        fileName: file.name,
-        periodLabel: periods.find((period) => period.id === periodId)?.label ?? "Yalnızca soru havuzu",
-        alsoToBank: periodId === "" || alsoToBank,
-      });
+      onPreview(
+        {
+          importId: ticket.data.importId,
+          periodId,
+          periodLabel: periods.find((period) => period.id === periodId)?.label ?? "Yalnızca soru havuzu",
+          fileName: file.name,
+          saveToBank: periodId !== "" && saveToBank,
+        },
+        preview.data,
+      );
     } catch {
       setFormError(UPLOAD_FAILED_MESSAGE);
     } finally {
@@ -164,10 +217,8 @@ function ChooseStep({ periods, exampleCompetency, onPreview }: ChooseStepProps) 
 
       <form onSubmit={onSubmit} noValidate aria-busy={busy !== null}>
         <CardContent className="flex flex-col gap-5">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={ids.period} className="text-sm font-medium">
-              Dönem
-            </label>
+          <Field>
+            <FieldLabel htmlFor={ids.period}>Dönem</FieldLabel>
             <select
               id={ids.period}
               className={selectClassName}
@@ -182,21 +233,21 @@ function ChooseStep({ periods, exampleCompetency, onPreview }: ChooseStepProps) 
                 </option>
               ))}
             </select>
-            <p id={ids.periodHint} className="text-sm text-muted-foreground">
+            <FieldDescription id={ids.periodHint}>
               {periods.length === 0
                 ? "Taslak dönem yok; sorular soru havuzuna eklenir."
                 : "Yalnızca taslak dönemler listelenir."}
-            </p>
-          </div>
+            </FieldDescription>
+          </Field>
 
           {periodId !== "" && (
             <div className="flex items-center gap-2">
               <input
                 id={ids.bank}
                 type="checkbox"
-                className="size-4"
-                checked={alsoToBank}
-                onChange={(event) => setAlsoToBank(event.target.checked)}
+                className="size-4 accent-[var(--accent-default)]"
+                checked={saveToBank}
+                onChange={(event) => setSaveToBank(event.target.checked)}
               />
               <label htmlFor={ids.bank} className="text-sm">
                 Soruları soru havuzuna da kaydet
@@ -204,10 +255,8 @@ function ChooseStep({ periods, exampleCompetency, onPreview }: ChooseStepProps) 
             </div>
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={ids.file} className="text-sm font-medium">
-              Dosya
-            </label>
+          <Field>
+            <FieldLabel htmlFor={ids.file}>Dosya</FieldLabel>
             <Input
               id={ids.file}
               ref={fileInput}
@@ -217,28 +266,20 @@ function ChooseStep({ periods, exampleCompetency, onPreview }: ChooseStepProps) 
               aria-describedby={fileError ? `${ids.fileHint} ${ids.fileError}` : ids.fileHint}
               onChange={() => setFileError(null)}
             />
-            <p id={ids.fileHint} className="text-sm text-muted-foreground">
+            <FieldDescription id={ids.fileHint}>
               .csv ya da .xlsx, en fazla 5 MB.{" "}
-              <button type="button" className="underline underline-offset-4" onClick={downloadTemplate}>
+              <Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={downloadTemplate}>
                 Şablonu indir
-              </button>
-            </p>
-            {fileError && (
-              <p id={ids.fileError} role="alert" className="text-sm text-destructive">
-                ✕ {fileError}
-              </p>
-            )}
-          </div>
+              </Button>
+            </FieldDescription>
+            <FieldError id={ids.fileError}>{fileError}</FieldError>
+          </Field>
 
-          {formError && (
-            <p role="alert" className="text-sm text-destructive">
-              ✕ {formError}
-            </p>
-          )}
+          {formError && <Message tone="error">{formError}</Message>}
           {busy && (
-            <p role="status" className="text-sm text-muted-foreground">
+            <Message tone="info">
               {busy === "uploading" ? "Dosya yükleniyor…" : "Dosya kontrol ediliyor…"}
-            </p>
+            </Message>
           )}
         </CardContent>
 
@@ -252,20 +293,43 @@ function ChooseStep({ periods, exampleCompetency, onPreview }: ChooseStepProps) 
   );
 }
 
+// ---- Step 2: preview, then save ----
+
 type PreviewStepProps = {
-  step: Extract<Step, { kind: "preview" }>;
+  file: UploadedFile;
+  view: QuestionPreviewView;
   onRestart: () => void;
+  onSaved: (summary: QuestionSaveSummary) => void;
 };
 
-function PreviewStep({ step, onRestart }: PreviewStepProps) {
-  const { view } = step;
-  const saveHintId = useId();
+function PreviewStep({ file, view, onRestart, onSaved }: PreviewStepProps) {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const summary: [string, number][] = [
     ["Dosyadaki satır", view.totalRows],
     ["Eklenecek soru", view.addCount],
     ["Hatalı satır", view.errorRowCount],
     ["Tekrar olduğu için atlanan", view.skippedCount],
   ];
+
+  async function save() {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const result = await saveQuestionImportAction({
+        importId: file.importId,
+        periodId: file.periodId,
+        fileName: file.fileName,
+        saveToBank: file.saveToBank,
+      });
+      if (result.ok) onSaved(result.data);
+      else setSaveError(result.message);
+    } catch {
+      setSaveError(SAVE_FAILED_MESSAGE);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <Card className="w-full">
@@ -274,34 +338,32 @@ function PreviewStep({ step, onRestart }: PreviewStepProps) {
           <h1>Önizleme</h1>
         </CardTitle>
         <CardDescription>
-          {step.fileName} · {step.periodLabel}
-          {step.alsoToBank ? " · soru havuzuna da kaydedilecek" : ""}
+          {file.fileName} · {file.periodLabel}
+          {file.saveToBank ? " · soru havuzuna da kaydedilecek" : ""}
         </CardDescription>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-6">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {summary.map(([label, value]) => (
-            <div key={label} className="rounded-lg border p-3">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
+            <div key={label} className="rounded-[var(--radius)] border border-[var(--border-card)] p-3">
+              <dt className="text-sm text-[var(--text-secondary)]">{label}</dt>
               <dd className="text-xl font-semibold tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
 
         {view.addCount === 0 ? (
-          <p role="alert" className="text-sm text-destructive">
-            ✕ Eklenebilecek soru yok. Aşağıdaki sorunları dosyada düzeltip yeniden yükleyin.
-          </p>
+          <Message tone="error">
+            Eklenebilecek soru yok. Aşağıdaki sorunları dosyada düzeltip yeniden yükleyin.
+          </Message>
         ) : view.issues.totalCount > 0 ? (
-          <p role="status" className="text-sm">
-            ! {view.addCount} soru eklenebilir. Sorunlu satırlar eklenmez; isterseniz dosyayı düzeltip
-            yeniden yükleyin.
-          </p>
+          <Message tone="warning">
+            {view.addCount} soru eklenebilir. Sorunlu satırlar eklenmez; isterseniz dosyayı düzeltip yeniden
+            yükleyin.
+          </Message>
         ) : (
-          <p role="status" className="text-sm">
-            ✓ Dosyada sorun yok. {view.addCount} soru eklenmeye hazır.
-          </p>
+          <Message tone="success">Dosyada sorun yok. {view.addCount} soru eklenmeye hazır.</Message>
         )}
 
         {view.issues.totalCount > 0 && (
@@ -315,54 +377,103 @@ function PreviewStep({ step, onRestart }: PreviewStepProps) {
           <section className="flex flex-col gap-2">
             <h2 className="font-semibold">Eklenecek sorular</h2>
             {view.addCount > view.rows.length && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-[var(--text-secondary)]">
                 {view.addCount} sorunun ilk {view.rows.length} tanesi gösteriliyor.
               </p>
             )}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b">
-                    <th scope="col" className="py-2 pr-3 font-medium">Satır</th>
-                    <th scope="col" className="py-2 pr-3 font-medium">Soru</th>
-                    <th scope="col" className="py-2 pr-3 font-medium">Tür</th>
-                    <th scope="col" className="py-2 pr-3 font-medium">Yetkinlik</th>
-                    <th scope="col" className="py-2 font-medium">İlişkiler</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {view.rows.map((row) => (
-                    <tr key={row.rowNumber} className="border-b align-top last:border-0">
-                      <td className="py-2 pr-3 tabular-nums">{row.rowNumber}</td>
-                      <td className="py-2 pr-3">
-                        {row.body}
-                        {row.options.length > 0 && (
-                          <span className="block text-muted-foreground">{row.options.join(" · ")}</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">{row.questionType}</td>
-                      <td className="py-2 pr-3">{row.competency}</td>
-                      <td className="py-2">{row.relations.join(", ")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Satır</TableHead>
+                  <TableHead scope="col">Soru</TableHead>
+                  <TableHead scope="col">Tür</TableHead>
+                  <TableHead scope="col">Yetkinlik</TableHead>
+                  <TableHead scope="col">İlişkiler</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {view.rows.map((row) => (
+                  <TableRow key={row.rowNumber} className="align-top">
+                    <TableCell>{row.rowNumber}</TableCell>
+                    <TableCell className="whitespace-normal">
+                      {row.body}
+                      {row.options.length > 0 && (
+                        <span className="block text-sm text-[var(--text-secondary)]">
+                          {row.options.join(" · ")}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>{row.questionType}</TableCell>
+                    <TableCell>{row.competency}</TableCell>
+                    <TableCell className="whitespace-normal">{row.raterTypes.join(", ")}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </section>
         )}
+
+        {saveError && <Message tone="error">{saveError}</Message>}
+        {saving && <Message tone="info">Sorular kaydediliyor…</Message>}
       </CardContent>
 
-      <CardFooter className="flex flex-wrap items-center gap-3">
-        {/* Saving needs the new database types (types PR); wired after it lands. */}
-        <Button type="button" disabled aria-describedby={saveHintId}>
-          Soruları ekle
+      <CardFooter className="flex flex-wrap gap-3">
+        <Button type="button" onClick={save} disabled={saving || view.addCount === 0}>
+          {view.addCount > 0 ? `${view.addCount} soruyu ekle` : "Soruları ekle"}
         </Button>
+        <Button type="button" variant="outline" onClick={onRestart} disabled={saving}>
+          Başka dosya yükle
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+// ---- Step 3: result ----
+
+type DoneStepProps = {
+  file: UploadedFile;
+  summary: QuestionSaveSummary;
+  onRestart: () => void;
+};
+
+function DoneStep({ file, summary, onRestart }: DoneStepProps) {
+  const target = file.periodId === "" ? "soru havuzuna" : "döneme";
+  const notAdded = summary.failedRows + summary.skippedRows;
+
+  return (
+    <Card className="w-full max-w-xl">
+      <CardHeader>
+        <CardTitle>
+          <h1>Sorular eklendi</h1>
+        </CardTitle>
+        <CardDescription>
+          {file.fileName} · {file.periodLabel}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <Message tone="success">
+          {summary.added} soru {target} eklendi.
+          {file.periodId !== "" && summary.addedToBank > 0
+            ? ` ${summary.addedToBank} soru soru havuzuna da kaydedildi.`
+            : ""}
+        </Message>
+        {notAdded > 0 && (
+          <Message tone="info">
+            {notAdded} satır eklenmedi ({summary.failedRows} hatalı, {summary.skippedRows} tekrar). Düzeltip
+            yalnızca o satırları yeniden yükleyebilirsiniz.
+          </Message>
+        )}
+      </CardContent>
+      <CardFooter className="flex flex-wrap gap-3">
+        {file.periodId !== "" && (
+          <Link href={`/donemler/${file.periodId}/sorular`} className={buttonVariants()}>
+            Dönemin sorularına git
+          </Link>
+        )}
         <Button type="button" variant="outline" onClick={onRestart}>
           Başka dosya yükle
         </Button>
-        <p id={saveHintId} className="text-sm text-muted-foreground">
-          Kaydetme adımı veritabanı güncellemesinden sonra açılacak.
-        </p>
       </CardFooter>
     </Card>
   );
