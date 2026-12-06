@@ -1,0 +1,110 @@
+import { CheckCircle2, Clock, FileEdit } from "lucide-react";
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+import {
+  formatEvaluationDeadline,
+  type AssignedEvaluationItem,
+  type AssignedEvaluationsSummary,
+  type EvaluationTaskStatus,
+} from "./assigned-evaluations";
+
+const STATUS_STYLES: Record<
+  EvaluationTaskStatus,
+  { className: string; icon: typeof Clock }
+> = {
+  assigned: {
+    className: "border-border bg-muted text-foreground",
+    icon: Clock,
+  },
+  draft: {
+    className: "border-amber-300 bg-amber-50 text-amber-900",
+    icon: FileEdit,
+  },
+  submitted: {
+    className: "border-emerald-300 bg-emerald-50 text-emerald-900",
+    icon: CheckCircle2,
+  },
+};
+
+export function AssignedEvaluationsList({
+  summary,
+}: {
+  summary: AssignedEvaluationsSummary;
+}) {
+  return (
+    <section className="w-full space-y-6" aria-labelledby="assigned-evaluations-heading">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 id="assigned-evaluations-heading" className="text-2xl font-semibold">
+            Değerlendirme Görevlerim
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Size atanan değerlendirme görevlerini ve son teslim tarihlerini buradan takip edebilirsiniz.
+          </p>
+        </div>
+        <div
+          aria-label="Tamamlanan görev sayısı"
+          className="inline-flex items-center gap-2 rounded border px-3 py-1.5 text-sm font-medium"
+        >
+          <span className="tabular-nums font-semibold">
+            {summary.completedCount}/{summary.totalCount}
+          </span>
+          <span className="text-muted-foreground">tamamlandı</span>
+        </div>
+      </div>
+
+      {summary.items.length === 0 ? (
+        <Card>
+          <CardContent className="py-8 text-center">
+            <p className="text-sm text-muted-foreground">
+              Size atanmış görünür bir değerlendirme görevi bulunmuyor.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <ul className="space-y-3">
+          {summary.items.map((item) => (
+            <AssignedEvaluationRow key={item.id} item={item} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function AssignedEvaluationRow({ item }: { item: AssignedEvaluationItem }) {
+  const statusConfig = STATUS_STYLES[item.status];
+  const StatusIcon = statusConfig.icon;
+
+  return (
+    <li>
+      <Card>
+        <CardHeader className="pb-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <CardTitle className="text-base">{item.rateeName}</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                {item.relationLabel} · {item.periodTitle}
+              </p>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium ${statusConfig.className}`}
+            >
+              <StatusIcon className="size-3.5" aria-hidden="true" />
+              {item.statusLabel}
+            </span>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <p className="text-sm text-muted-foreground">
+            Bitiş:{" "}
+            <time dateTime={item.periodEndsAt} className="font-medium text-foreground">
+              {formatEvaluationDeadline(item.periodEndsAt)}
+            </time>
+          </p>
+        </CardContent>
+      </Card>
+    </li>
+  );
+}

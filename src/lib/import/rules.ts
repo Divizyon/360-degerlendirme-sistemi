@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import type { ImportProblem } from "./types";
+
+export type { ImportProblem } from "./types";
+
 // Aktarımlarda ortak kullanılan satır kuralları (US 2.4.2, T2.4.2-1).
 // Her aktarım kendi Zod satır şemasını bu kurallarla kurar. Boş hücreler
 // undefined gelebilir; boşluktan ibaret değer de boş sayılır.
@@ -8,13 +12,6 @@ import { z } from "zod";
 export type ParticipantRef = { id: string; email: string };
 export type CompetencyRef = { id: string; name: string };
 export type ScoreValue = number | "cannotEvaluate";
-
-/**
- * Sorunun türü, deg360.import_row_status değerleriyle aynı adlarla:
- * - unmatched: kişi ya da yetkinlik bulunamadı; elle eşleştirilerek düzeltilebilir (US 2.4.4).
- * - invalid: değer bozuk ya da eksik; dosyada düzeltilmesi gerekir.
- */
-export type ImportProblem = "unmatched" | "invalid";
 
 // Eşleşme hatalarına Zod'un `params` alanıyla eklenen etiket.
 const UNMATCHED_PARAMS = { problem: "unmatched" } as const;
