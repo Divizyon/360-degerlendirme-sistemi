@@ -11,11 +11,11 @@ import {
   type FormAnswers,
 } from "./evaluation-form-types";
 
-export const REQUIRED_MESSAGE = "Bu soru zorunludur.";
-export const SCALE_MESSAGE = `Puan ${SCALE_MIN} ile ${SCALE_MAX} arasında bir tam sayı olmalıdır.`;
-export const OPTION_MESSAGE = "Bu soru için geçerli bir seçenek seçin.";
+export const REQUIRED_MESSAGE = "Bu soruyu yanıtlamalısın.";
+export const SCALE_MESSAGE = `${SCALE_MIN} ile ${SCALE_MAX} arasında bir tam sayı puan seç.`;
+export const OPTION_MESSAGE = "Bu sorudaki seçeneklerden birini seç.";
 export const TEXT_MAX_LENGTH = 5000;
-export const TEXT_MAX_MESSAGE = `Cevap en fazla ${TEXT_MAX_LENGTH} karakter olabilir.`;
+export const TEXT_MAX_MESSAGE = `Yanıtın en fazla ${TEXT_MAX_LENGTH} karakter olabilir. Metni biraz kısalt.`;
 
 const cannotEvaluateAnswer = z.object({ kind: z.literal("cannotEvaluate") });
 

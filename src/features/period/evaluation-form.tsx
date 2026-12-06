@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { AlertCircle } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,8 @@ import {
 import { buildAnswersSchema } from "./evaluation-answer-schemas";
 import type { EvaluationQuestion, FormAnswers } from "./evaluation-form-types";
 import { QuestionField } from "./evaluation-question-field";
+import { EvaluationSubmitDialog } from "./evaluation-submit-dialog";
+import { EvaluationSubmitted } from "./evaluation-submitted";
 
 type EvaluationFormProps = {
   questions: EvaluationQuestion[];
@@ -25,10 +28,18 @@ type EvaluationFormProps = {
   onAutosave: SaveAnswer;
   /** Called with valid answers when the form is sent. */
   onSubmit: (answers: FormAnswers) => Promise<void> | void;
+  /** When true, fields cannot be edited and submit/autosave are disabled. */
+  readOnly?: boolean;
 };
 
 /** Shows the questions in `position` order and validates them with Zod. */
-export function EvaluationForm({ questions, initialAnswers, onAutosave, onSubmit }: EvaluationFormProps) {
+export function EvaluationForm({
+  questions,
+  initialAnswers,
+  onAutosave,
+  onSubmit,
+  readOnly = false,
+}: EvaluationFormProps) {
   const sortedQuestions = useMemo(
     () => [...questions].sort((a, b) => a.position - b.position),
     [questions],
@@ -53,6 +64,7 @@ export function EvaluationForm({ questions, initialAnswers, onAutosave, onSubmit
   const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>("idle");
   const autosaverRef = useRef<Autosaver | null>(null);
   useEffect(() => {
+    if (readOnly) return;
     const autosaver = createAutosaver({
       save: (questionId, answer) => onAutosaveRef.current(questionId, answer),
       onStatusChange: setAutosaveStatus,
@@ -62,18 +74,61 @@ export function EvaluationForm({ questions, initialAnswers, onAutosave, onSubmit
       autosaver.cancel();
       autosaverRef.current = null;
     };
-  }, []);
+  }, [readOnly]);
 
-  async function submit(answers: FormAnswers) {
-    await autosaverRef.current?.flush();
-    await onSubmit(answers);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingAnswers, setPendingAnswers] = useState<FormAnswers | null>(null);
+  const [isConfirmSubmitting, setIsConfirmSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  function openConfirmDialog(answers: FormAnswers) {
+    if (readOnly) return;
+    setSubmitError(null);
+    setPendingAnswers(answers);
+    setConfirmOpen(true);
   }
 
+  async function confirmSubmit() {
+    if (readOnly || !pendingAnswers || isConfirmSubmitting) return;
+    setIsConfirmSubmitting(true);
+    setSubmitError(null);
+    try {
+      await autosaverRef.current?.flush();
+      await onSubmit(pendingAnswers);
+      setConfirmOpen(false);
+      setSubmitted(true);
+    } catch {
+      setConfirmOpen(false);
+      setSubmitError("Form gönderilemedi. Lütfen tekrar dene.");
+    } finally {
+      setIsConfirmSubmitting(false);
+    }
+  }
+
+  if (submitted) {
+    return <EvaluationSubmitted />;
+  }
+
+  const submitting = isSubmitting || isConfirmSubmitting;
+
   return (
-    <form noValidate onSubmit={(event) => void handleSubmit(submit)(event)} className="flex flex-col gap-6">
-      <p className="rounded-lg border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-        Formun ilk açılış ve gönderim zamanı kaydedilir.
-      </p>
+    <form
+      noValidate
+      onSubmit={(event) => {
+        if (readOnly) {
+          event.preventDefault();
+          return;
+        }
+        void handleSubmit(openConfirmDialog)(event);
+      }}
+      className="flex flex-col gap-6"
+    >
+      {!readOnly && (
+        <p className="rounded-sm border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+          Formun ilk açılış ve gönderim zamanı kaydedilir.
+        </p>
+      )}
 
       {sortedQuestions.map((question, index) => (
         <Controller
@@ -86,30 +141,56 @@ export function EvaluationForm({ questions, initialAnswers, onAutosave, onSubmit
               number={index + 1}
               value={field.value}
               onChange={(answer) => {
+                if (readOnly) return;
                 field.onChange(answer);
                 autosaverRef.current?.change(question.id, answer);
               }}
               onBlur={field.onBlur}
-              error={fieldState.error?.message}
+              error={readOnly ? undefined : fieldState.error?.message}
+              readOnly={readOnly}
             />
           )}
         />
       ))}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Gönderiliyor…" : "Gönder"}
-        </Button>
-        <p
-          role="status"
-          aria-live="polite"
-          className={
-            autosaveStatus === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"
-          }
-        >
-          {AUTOSAVE_STATUS_LABELS[autosaveStatus]}
+      {submitError && (
+        <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          <span>{submitError}</span>
         </p>
-      </div>
+      )}
+
+      {!readOnly && (
+        <>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <p
+              role="status"
+              aria-live="polite"
+              className={
+                autosaveStatus === "error"
+                  ? "text-sm text-destructive"
+                  : "text-sm text-muted-foreground"
+              }
+            >
+              {AUTOSAVE_STATUS_LABELS[autosaveStatus]}
+            </p>
+            <Button
+              type="submit"
+              disabled={submitting}
+              aria-disabled={submitting || undefined}
+              className="h-11 rounded-sm px-5 font-semibold"
+            >
+              {submitting ? "Gönderiliyor…" : "Gönder"}
+            </Button>
+          </div>
+          <EvaluationSubmitDialog
+            open={confirmOpen}
+            onOpenChange={setConfirmOpen}
+            onConfirm={() => void confirmSubmit()}
+            isSubmitting={submitting}
+          />
+        </>
+      )}
     </form>
   );
 }
