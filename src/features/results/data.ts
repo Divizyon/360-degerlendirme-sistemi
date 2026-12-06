@@ -28,7 +28,6 @@ export async function getResultsPageData(periodId: string): Promise<ActionResult
     },
 
     async listParticipantResults(id) {
-      // rater_id divizyon-veri #99 ile eklendi; tipler yeniden üretilene kadar satırlar Zod ile denetlenir.
       return check(
         await (await deg360())
           .from("participant_results")

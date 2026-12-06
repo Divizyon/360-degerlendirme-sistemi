@@ -4,10 +4,8 @@
 // Satırlar deg360.get_period_scores'tan gelir. Bu fonksiyon yalnızca tamamlanmış
 // görevlerin puanlı cevaplarını döndürür ve değerlendirici kimliği yerine dönem
 // içi bir anahtar (rater_key) verir; kimin kime puan verdiği buradan anlaşılmaz.
-//
-// period_question_id, AC3 (önce ölçüt ortalaması) için divizyon-veri #68 ile
-// fonksiyona eklendi. Migration veritabanına uygulanıp tipler yeniden üretilene
-// kadar bu dönüştürme Supabase'e bağlanmaz.
+// period_question_id AC3 (önce ölçüt ortalaması) için, rater_id mentor ve program
+// ekibini adıyla göstermek için gelir (divizyon-veri #68, #99).
 import type { Database } from "@/types/database";
 
 import { RELATIONS, type AnswerInput, type Relation } from "./calculate-results";
@@ -32,7 +30,7 @@ export type PeriodScoreRow = {
   competency_id: string;
   period_question_id: string;
   score: number;
-  /** Yalnız mentor ve program_team'de dolu (divizyon-veri 20261210150000); akranda boş. */
+  /** Yalnız mentor ve program_team'de dolu; akranda boş. */
   rater_id?: string | null;
 };
 

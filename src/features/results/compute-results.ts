@@ -65,7 +65,7 @@ const scoreRowsSchema = z.array(
     competency_id: z.string(),
     period_question_id: z.string(),
     score: z.coerce.number(),
-    // divizyon-veri #99 uygulanana kadar gelmez.
+    // Yalnız mentor ve program_team'de dolu; akranda boş gelir (tip "string" dese de).
     rater_id: z.string().nullish(),
   }),
 );

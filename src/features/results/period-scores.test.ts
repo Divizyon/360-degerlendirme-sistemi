@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { calculateCompetencyResults, RELATIONS } from "./calculate-results";
-import { isParticipantRelation, type PeriodScoreRow, type RaterType, toAnswerInputs } from "./period-scores";
+import { isParticipantRelation, type PeriodScoreRow, toAnswerInputs } from "./period-scores";
 
 function row(overrides: Partial<PeriodScoreRow>): PeriodScoreRow {
   return {
@@ -64,10 +64,9 @@ describe("toAnswerInputs", () => {
   });
 
   it("skips rows of evaluations that do not evaluate a participant (member_to_*)", () => {
-    // Veritabanının yeni değerleri; tipler yeniden üretilene kadar elle verilir.
     const answers = toAnswerInputs([
-      row({ rater_type: "member_to_mentor" as RaterType }),
-      row({ rater_type: "member_to_program_team" as RaterType }),
+      row({ rater_type: "member_to_mentor" }),
+      row({ rater_type: "member_to_program_team" }),
       row({ rater_type: "mentor" }),
     ]);
 

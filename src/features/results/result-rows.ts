@@ -6,10 +6,7 @@ import type { Database } from "@/types/database";
 import type { CompetencyResult, Relation } from "./calculate-results";
 import { findScoreLevelId, type ScoreLevel } from "./score-levels";
 
-// rater_id divizyon-veri 20261210150000 ile eklendi; tipler yeniden üretilince bu ek kaldırılır.
-export type ParticipantResultInsert = Database["deg360"]["Tables"]["participant_results"]["Insert"] & {
-  rater_id?: string | null;
-};
+export type ParticipantResultInsert = Database["deg360"]["Tables"]["participant_results"]["Insert"];
 
 /**
  * Anonim bir sonuç en az bu kadar farklı değerlendiriciden gelmelidir;
