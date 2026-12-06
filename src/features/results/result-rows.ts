@@ -3,21 +3,28 @@
 // Satırlarda değerlendirici kimliği yoktur; yalnızca değerlendirici sayısı vardır.
 import type { Database } from "@/types/database";
 
-import type { CompetencyResult } from "./calculate-results";
+import type { CompetencyResult, Relation } from "./calculate-results";
 import { RATER_TYPE_BY_RELATION } from "./period-scores";
 import { findScoreLevelId, type ScoreLevel } from "./score-levels";
 
 export type ParticipantResultInsert = Database["deg360"]["Tables"]["participant_results"]["Insert"];
 
+/**
+ * Anonim bir sonuç en az bu kadar farklı değerlendiriciden gelmelidir;
+ * azsa gizlenir (hidden_by_threshold). PO kararı, 6 Aralık 2026.
+ */
+export const MIN_ANONYMOUS_RATER_COUNT = 3;
+
+/**
+ * Eşiğin uygulandığı ilişkiler. Öz değerlendirme anonim değildir, eşiğe girmez (PO kararı).
+ * Karar bekliyor (PO): mentor ve program yürütücüsü eşiğe tabi mi? Tek kişi olduklarında
+ * sonuçları hep gizlenir. Gizlilik açısından güvenli olan seçenek olarak şimdilik tabidir.
+ */
+export const ANONYMOUS_RELATIONS: ReadonlySet<Relation> = new Set(["peer", "mentor", "directorate"]);
+
 export type ResultRowOptions = {
   periodId: string;
   levels: readonly ScoreLevel[];
-  /**
-   * Bu sayıdan az değerlendiricisi olan sonuç gizlenir (hidden_by_threshold).
-   * Karar bekliyor: kişi sonucu için eşik ve öz değerlendirmenin eşiğe dahil olup olmadığı.
-   * Bu yüzden varsayılan değer yok; çağıran taraf verir.
-   */
-  minRaterCount: number;
 };
 
 /** participant_results.avg_score numeric(5,2): iki ondalığa yuvarlanır. */
@@ -35,10 +42,6 @@ export function toParticipantResultRows(
   results: readonly CompetencyResult[],
   options: ResultRowOptions,
 ): ParticipantResultInsert[] {
-  if (!Number.isInteger(options.minRaterCount) || options.minRaterCount < 1) {
-    throw new RangeError(`Geçersiz eşik: ${options.minRaterCount}. Eşik 1 veya daha büyük bir tam sayı olmalıdır.`);
-  }
-
   return results.map((result) => {
     const avgScore = result.score === null ? null : toStoredScore(result.score);
     return {
@@ -48,7 +51,10 @@ export function toParticipantResultRows(
       rater_type: RATER_TYPE_BY_RELATION[result.relation],
       avg_score: avgScore,
       rater_count: result.formCount,
-      hidden_by_threshold: avgScore !== null && result.formCount < options.minRaterCount,
+      hidden_by_threshold:
+        avgScore !== null &&
+        ANONYMOUS_RELATIONS.has(result.relation) &&
+        result.formCount < MIN_ANONYMOUS_RATER_COUNT,
       level_id: findScoreLevelId(avgScore, options.levels),
     };
   });

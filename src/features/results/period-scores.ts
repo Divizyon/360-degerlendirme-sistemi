@@ -5,11 +5,9 @@
 // görevlerin puanlı cevaplarını döndürür ve değerlendirici kimliği yerine dönem
 // içi bir anahtar (rater_key) verir; kimin kime puan verdiği buradan anlaşılmaz.
 //
-// Karar bekliyor (Tech Lead):
-// - period_question_id: fonksiyon şu an soru kimliği döndürmüyor. AC3 (önce ölçüt
-//   ortalaması) için divizyon-veri'de eklenmesi gerekiyor; o zamana kadar bu
-//   dönüştürme Supabase'e bağlanmaz.
-// - İlişki adları: veritabanı ile kod arasındaki eşleme aşağıdaki tablodadır.
+// period_question_id, AC3 (önce ölçüt ortalaması) için divizyon-veri #68 ile
+// fonksiyona ekleniyor. O PR birleşip tipler yeniden üretilene kadar bu
+// dönüştürme Supabase'e bağlanmaz.
 import type { Database } from "@/types/database";
 
 import type { AnswerInput, Relation } from "./calculate-results";
@@ -17,8 +15,8 @@ import type { AnswerInput, Relation } from "./calculate-results";
 export type RaterType = Database["deg360"]["Enums"]["rater_type"];
 
 /**
- * Veritabanındaki değerlendirici türü → koddaki ilişki.
- * Karar bekliyor: program_team'in directorate'e karşılık gelip gelmediği.
+ * Veritabanındaki değerlendirici türü → koddaki ilişki (Tech Lead onayı).
+ * Program yürütücüsü (directorate) ile program_team aynı kişilerdir.
  */
 export const RELATION_BY_RATER_TYPE: Readonly<Record<RaterType, Relation>> = {
   self: "self",

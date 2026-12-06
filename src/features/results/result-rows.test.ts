@@ -9,7 +9,7 @@ const levels: ScoreLevel[] = [
   { id: "high", label: "Güçlü", minScore: 4, maxScore: 5 },
 ];
 
-const options = { periodId: "per1", levels, minRaterCount: 3 };
+const options = { periodId: "per1", levels };
 
 function result(overrides: Partial<CompetencyResult>): CompetencyResult {
   return {
@@ -46,10 +46,30 @@ describe("toParticipantResultRows", () => {
     expect(row.level_id).toBe("high");
   });
 
-  it("hides a result with fewer raters than the threshold", () => {
-    const [row] = toParticipantResultRows([result({ formCount: 2 })], options);
+  it("hides an anonymous result with fewer than 3 raters", () => {
+    const rows = toParticipantResultRows(
+      [
+        result({ relation: "peer", formCount: 2 }),
+        result({ relation: "mentor", formCount: 1 }),
+        result({ relation: "directorate", formCount: 2 }),
+      ],
+      options,
+    );
 
-    expect(row.hidden_by_threshold).toBe(true);
+    expect(rows.map((r) => r.hidden_by_threshold)).toEqual([true, true, true]);
+  });
+
+  it("shows an anonymous result with exactly 3 raters", () => {
+    const [row] = toParticipantResultRows([result({ relation: "peer", formCount: 3 })], options);
+
+    expect(row.hidden_by_threshold).toBe(false);
+  });
+
+  it("never hides the self evaluation: it is not anonymous", () => {
+    const [row] = toParticipantResultRows([result({ relation: "self", formCount: 1 })], options);
+
+    expect(row.hidden_by_threshold).toBe(false);
+    expect(row.avg_score).toBe(4);
   });
 
   it("keeps results without a score as empty rows, not zero", () => {
@@ -65,9 +85,5 @@ describe("toParticipantResultRows", () => {
       ["mentor", null, 0, false, null],
       ["self", null, 0, false, null],
     ]);
-  });
-
-  it.each([0, 1.5, Number.NaN])("rejects an invalid threshold (%s)", (minRaterCount) => {
-    expect(() => toParticipantResultRows([result({})], { ...options, minRaterCount })).toThrow(RangeError);
   });
 });
