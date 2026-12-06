@@ -1,7 +1,7 @@
 // US 1.2.6 AC4 – saving the questions after the preview is approved.
 // Business rules only: every database call comes in through `deps`, so the
 // flow can be tested with fakes (same pattern as period/create-period.ts).
-// The Supabase deps are wired in actions.ts once the types PR lands.
+// The Supabase deps are in actions.ts.
 //
 // The file is read and checked again here. The preview the browser saw is
 // never trusted: the browser could send anything.
@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import type { ImportIssue } from "@/lib/import/types";
+import type { Database } from "@/types/database";
 
 import { type ExistingQuestion } from "./duplicates";
 import { processQuestionFile } from "./process";
@@ -26,14 +27,19 @@ import { QUESTION_IMPORT_KIND, questionImportPath, questionPreviewSchema } from 
 
 /** Postgres error code for a unique constraint violation. */
 const UNIQUE_VIOLATION = "23505";
+/** deg360.imports: the same file only once per kind and period. */
+const SAME_FILE_INDEX = "imports_same_file_once";
 
 export const SAVE_MESSAGES = {
+  bankForbidden: "Soru havuzuna kaydetme yetkiniz yok. Havuz seçeneğini kapatıp yeniden deneyin.",
   periodNotDraft:
     "Seçilen dönem bulunamadı ya da başlamış. Sorular yalnızca taslak döneme eklenebilir.",
   fileNotFound: "Yüklenen dosya bulunamadı. Dosyayı yeniden yükleyin.",
   fileUnreadable: "Dosya okunamadı. Dosyayı düzeltip yeniden yükleyin.",
   nothingToAdd: "Eklenebilecek soru yok. Dosyadaki sorunları düzeltip yeniden yükleyin.",
   alreadySaved: "Bu dosyadaki sorular zaten kaydedildi.",
+  sameFile:
+    "Bu dosya bu dönem için daha önce aktarıldı. Değişiklik yaptıysanız güncel dosyayı yükleyin.",
   partlySaved:
     "Sorular kaydedilirken bir hata oldu; bir kısmı kaydedilmiş olabilir. Soru listesini kontrol edin, sorun sürerse teknik ekibe bildirin.",
   unexpected: "Sorular kaydedilemedi. Biraz sonra yeniden deneyin.",
@@ -53,11 +59,17 @@ export type ImportInsert = {
   source: null;
   period_id: string | null;
   file_name: string;
+  /** SHA-256 of the file; the database refuses the same file twice. */
+  file_hash: string;
   storage_path: string;
   row_count: number;
   status: "processing";
   uploaded_by: string;
 };
+
+/** Fails to compile when ImportInsert no longer fits deg360.imports. */
+type Fits<Row extends Insert, Insert> = Row;
+export type ImportInsertCheck = Fits<ImportInsert, Database["deg360"]["Tables"]["imports"]["Insert"]>;
 
 export type QuestionSaveSummary = {
   /** Questions added to the period, or to the bank when there is no period. */
@@ -76,6 +88,8 @@ export interface SaveQuestionImportDeps {
   /** Session and permission (period_questions:create); runs before anything else. */
   authorize(): Promise<{ ok: true; userId: string } | { ok: false; message: string }>;
   isDraftPeriod(periodId: string): Promise<boolean>;
+  /** question_bank:create; asked only when the questions go to the bank. */
+  canWriteBank(): Promise<boolean>;
   /** The file from the imports bucket; null when it is not there. */
   downloadFile(path: string): Promise<ArrayBuffer | Uint8Array | null>;
   listCompetencies(): Promise<CompetencyRef[]>;
@@ -116,6 +130,9 @@ export async function saveQuestionImport(
 
     if (periodId !== null && !(await deps.isDraftPeriod(periodId))) {
       return { ok: false, message: SAVE_MESSAGES.periodNotDraft };
+    }
+    if (toBank && !(await deps.canWriteBank())) {
+      return { ok: false, message: SAVE_MESSAGES.bankForbidden };
     }
 
     // 3. Read and check the file again (the path is rebuilt, never sent by the browser).
@@ -158,13 +175,17 @@ export async function saveQuestionImport(
         source: null,
         period_id: periodId,
         file_name: fileName,
+        file_hash: await sha256(bytes),
         storage_path: storagePath,
         row_count: checked.totalRows,
         status: "processing",
         uploaded_by: auth.userId,
       });
     } catch (error) {
-      if (hasCode(error, UNIQUE_VIOLATION)) return { ok: false, message: SAVE_MESSAGES.alreadySaved };
+      if (hasCode(error, UNIQUE_VIOLATION)) {
+        const sameFile = error instanceof Error && error.message.includes(SAME_FILE_INDEX);
+        return { ok: false, message: sameFile ? SAVE_MESSAGES.sameFile : SAVE_MESSAGES.alreadySaved };
+      }
       throw error;
     }
 
@@ -211,6 +232,16 @@ async function setStatusQuietly(
   } catch (error) {
     deps.logError?.(error);
   }
+}
+
+/**
+ * Lowercase hex SHA-256 of the file, computed from the bytes read on the
+ * server. Same result as lib/import/file-hash.ts in the shared import PR
+ * (CU-z8r3fe9xz3); switch to it once that is merged.
+ */
+async function sha256(bytes: ArrayBuffer | Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function hasCode(error: unknown, code: string): boolean {

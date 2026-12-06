@@ -11,7 +11,7 @@ const row = (rowNumber: number) => ({
     body: `Soru ${rowNumber}`,
     questionType: "multiple_choice" as const,
     competencyId: "c-iletisim",
-    relations: ["self" as const, "member_to_program_team" as const],
+    raterTypes: ["self" as const, "member_to_program_team" as const],
     options: [
       { label: "Her zaman", score: 5 },
       { label: "Bazen", score: 3 },
@@ -42,7 +42,7 @@ describe("toQuestionPreviewView", () => {
         body: "Soru 2",
         questionType: "Çoktan seçmeli",
         competency: "İletişim",
-        relations: ["Öz", "Üye -> Program yürütücüsü"],
+        raterTypes: ["Öz", "Üye → Program yürütücüsü"],
         options: ["Her zaman (5)", "Bazen (3)"],
       },
     ]);

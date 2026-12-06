@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createQuestionRowSchema, parseOptions, RELATIONS } from "./schemas";
+import { createQuestionRowSchema, parseOptions, RATER_TYPE_BY_LABEL } from "./schemas";
 
 const schema = createQuestionRowSchema([
   { id: "c-iletisim", name: "İletişim" },
@@ -11,7 +11,7 @@ const base = {
   body: "Geri bildirim verir.",
   questionType: "Ölçek",
   competency: "İletişim",
-  relations: "Öz",
+  raterTypes: "Öz",
 };
 
 function messages(input: Record<string, string | undefined>) {
@@ -25,7 +25,7 @@ describe("question row schema", () => {
       body: "  Toplantılarda   fikrini paylaşır  ",
       questionType: "çoktan SEÇMELİ",
       competency: " iletişim ",
-      relations: "akran; Mentor → Üye ; üye->program yürütücüsü; Akran",
+      raterTypes: "akran; Mentor → Üye ; üye->program yürütücüsü; Akran",
       options: "Her zaman=5; Bazen=3",
     });
 
@@ -33,7 +33,7 @@ describe("question row schema", () => {
       body: "Toplantılarda fikrini paylaşır",
       questionType: "multiple_choice",
       competencyId: "c-iletisim",
-      relations: ["teammate", "mentor", "member_to_program_team"],
+      raterTypes: ["teammate", "mentor", "member_to_program_team"],
       options: [
         { label: "Her zaman", score: 5 },
         { label: "Bazen", score: 3 },
@@ -42,7 +42,7 @@ describe("question row schema", () => {
   });
 
   it("writes only the six database rater types", () => {
-    expect(Object.values(RELATIONS).sort()).toEqual([
+    expect(Object.values(RATER_TYPE_BY_LABEL).sort()).toEqual([
       "member_to_mentor",
       "member_to_program_team",
       "mentor",
@@ -61,26 +61,26 @@ describe("question row schema", () => {
       ["body", "Soru metni zorunludur."],
       ["questionType", "Soru türü zorunludur."],
       ["competency", "Yetkinlik zorunludur."],
-      ["relations", "En az bir ilişki seçilmelidir."],
+      ["raterTypes", "En az bir ilişki seçilmelidir."],
     ]);
   });
 
-  it("rejects unknown question types, competencies and relations", () => {
+  it("rejects unknown question types, competencies and raterTypes", () => {
     expect(
-      messages({ ...base, questionType: "Doğru/Yanlış", competency: "Liderlik", relations: "Öz; Yönetici" }),
+      messages({ ...base, questionType: "Doğru/Yanlış", competency: "Liderlik", raterTypes: "Öz; Yönetici" }),
     ).toEqual([
       ["questionType", 'Soru türü şunlardan biri olmalıdır: "Ölçek", "Çoktan seçmeli", "Açık uçlu".'],
       ["competency", "'Liderlik' adında bir yetkinlik yok."],
       [
-        "relations",
-        'Tanınmayan ilişki: "Yönetici". Geçerli ilişkiler: "Öz", "Akran", "Mentor -> Üye", "Üye -> Mentor", "Program yürütücüsü -> Üye", "Üye -> Program yürütücüsü".',
+        "raterTypes",
+        'Tanınmayan ilişki: "Yönetici". Geçerli ilişkiler: "Öz", "Akran", "Mentor → Üye", "Üye → Mentor", "Program yürütücüsü → Üye", "Üye → Program yürütücüsü" ("→" yerine "->" yazılabilir).',
       ],
     ]);
   });
 
-  it("rejects a relations cell with only separators", () => {
-    expect(messages({ ...base, relations: " ; ;" })).toEqual([
-      ["relations", "En az bir ilişki seçilmelidir."],
+  it("rejects a raterTypes cell with only separators", () => {
+    expect(messages({ ...base, raterTypes: " ; ;" })).toEqual([
+      ["raterTypes", "En az bir ilişki seçilmelidir."],
     ]);
   });
 

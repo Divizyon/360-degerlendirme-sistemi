@@ -6,22 +6,22 @@
 //   1. startQuestionUploadAction  → id + one-time upload address
 //   2. the browser uploads the file to Storage with that address
 //   3. previewQuestionImportAction → reads the file from Storage and checks it
+//   4. saveQuestionImportAction    → checks it again and saves (rules in save.ts)
 //
 // The file does not pass through a Server Action: their request body is
 // limited to 1 MB, files may be 5 MB, and ADR-0012 says "Storage first".
-//
-// Not done yet: writing deg360.imports and saving the questions. Both need
-// the new database types (imports.kind, rater_types) from the types PR.
 import "server-only";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
-import { requirePermission } from "@/lib/auth/guard";
+import { requirePermission, type ServerClient } from "@/lib/auth/guard";
 
-import { isDraftPeriod, listActiveCompetencies, listExistingQuestions } from "./data";
+import * as queries from "./data";
 import { type QuestionPreviewView, toQuestionPreviewView } from "./preview-view";
 import { processQuestionFile } from "./process";
+import { type QuestionSaveSummary, saveQuestionImport } from "./save";
 import {
   IMPORT_BUCKET,
   importContentType,
@@ -61,7 +61,7 @@ export async function startQuestionUploadAction(
     if (!parsed.success) return invalid(parsed.error);
     const { periodId, fileName } = parsed.data;
 
-    if (periodId !== null && !(await isDraftPeriod(auth.supabase, periodId))) {
+    if (periodId !== null && !(await queries.isDraftPeriod(auth.supabase, periodId))) {
       return { ok: false, message: PERIOD_NOT_DRAFT_MESSAGE };
     }
 
@@ -93,7 +93,7 @@ export async function previewQuestionImportAction(
     if (!parsed.success) return invalid(parsed.error);
     const { importId, periodId, fileName } = parsed.data;
 
-    if (periodId !== null && !(await isDraftPeriod(auth.supabase, periodId))) {
+    if (periodId !== null && !(await queries.isDraftPeriod(auth.supabase, periodId))) {
       return { ok: false, message: PERIOD_NOT_DRAFT_MESSAGE };
     }
 
@@ -107,8 +107,8 @@ export async function previewQuestionImportAction(
     }
 
     const [competencies, existing] = await Promise.all([
-      listActiveCompetencies(auth.supabase),
-      listExistingQuestions(auth.supabase, periodId),
+      queries.listActiveCompetencies(auth.supabase),
+      queries.listExistingQuestions(auth.supabase, periodId),
     ]);
     const preview = await processQuestionFile(
       { name: fileName, bytes: await download.data.arrayBuffer() },
@@ -120,4 +120,42 @@ export async function previewQuestionImportAction(
     console.error("[previewQuestionImportAction]", error);
     return { ok: false, message: FAILED_MESSAGE };
   }
+}
+
+export async function saveQuestionImportAction(input: unknown): Promise<ActionResult<QuestionSaveSummary>> {
+  // Set by authorize(), which save.ts always calls first.
+  let client: ServerClient | undefined;
+  const db = () => {
+    if (!client) throw new Error("saveQuestionImport used the database before authorize()");
+    return client;
+  };
+
+  const result = await saveQuestionImport(input, {
+    async authorize() {
+      const auth = await requirePermission("period_questions", "create");
+      if (!auth.ok) return auth;
+      client = auth.supabase;
+      return { ok: true, userId: auth.user.id };
+    },
+    isDraftPeriod: (periodId) => queries.isDraftPeriod(db(), periodId),
+    canWriteBank: () => queries.canWriteBank(db()),
+    downloadFile: (path) => queries.downloadImportFile(db(), path),
+    listCompetencies: () => queries.listActiveCompetencies(db()),
+    listPeriodQuestions: (periodId) => queries.listPeriodQuestionRefs(db(), periodId),
+    listBankQuestions: () => queries.listBankQuestionRefs(db()),
+    insertImport: (row) => queries.insertImport(db(), row),
+    insertBankQuestions: (rows) => queries.insertBankQuestions(db(), rows),
+    insertPeriodQuestions: (rows) => queries.insertPeriodQuestions(db(), rows),
+    insertOptions: (rows) => queries.insertQuestionOptions(db(), rows),
+    insertImportRows: (rows) => queries.insertImportRows(db(), rows),
+    setImportStatus: (importId, status) => queries.setImportStatus(db(), importId, status),
+    logError: (error) => console.error("[saveQuestionImportAction]", error),
+  });
+
+  if (result.ok) {
+    const periodId = typeof input === "object" && input !== null && "periodId" in input ? input.periodId : null;
+    if (typeof periodId === "string" && periodId !== "") revalidatePath(`/donemler/${periodId}/sorular`);
+    revalidatePath("/soru-havuzu");
+  }
+  return result;
 }

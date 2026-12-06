@@ -8,7 +8,7 @@ import type { QuestionRow } from "./schemas";
 function row(rowNumber: number, body: string, competencyId = "c1"): ValidRow<QuestionRow> {
   return {
     rowNumber,
-    data: { body, competencyId, questionType: "scale", relations: ["self"], options: [] },
+    data: { body, competencyId, questionType: "scale", raterTypes: ["self"], options: [] },
   };
 }
 

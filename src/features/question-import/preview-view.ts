@@ -4,7 +4,9 @@
 import { type ImportIssueListData, toIssueListData } from "@/lib/import/issue-view";
 
 import type { QuestionImportPreview } from "./process";
-import { type CompetencyRef, QUESTION_TYPES, RELATIONS } from "./schemas";
+import { RATER_TYPE_LABELS } from "@/lib/rater-types";
+
+import { type CompetencyRef, QUESTION_TYPES } from "./schemas";
 
 /** Long files are not drawn in full; the counts above the table stay exact. */
 export const MAX_PREVIEW_ROWS = 200;
@@ -14,7 +16,7 @@ export type QuestionPreviewRow = {
   body: string;
   questionType: string;
   competency: string;
-  relations: string[];
+  raterTypes: string[];
   /** "Her zaman (5)"; empty for scale and open-ended questions. */
   options: string[];
 };
@@ -38,7 +40,6 @@ function reverse<T extends string>(table: Record<string, T>): Map<T, string> {
 }
 
 const questionTypeLabels = reverse(QUESTION_TYPES);
-const relationLabels = reverse(RELATIONS);
 
 export function toQuestionPreviewView(
   preview: QuestionImportPreview,
@@ -68,7 +69,7 @@ export function toQuestionPreviewView(
       body: data.body,
       questionType: questionTypeLabels.get(data.questionType) ?? data.questionType,
       competency: competencyNames.get(data.competencyId) ?? data.competencyId,
-      relations: data.relations.map((relation) => relationLabels.get(relation) ?? relation),
+      raterTypes: data.raterTypes.map((type) => RATER_TYPE_LABELS[type]),
       options: data.options.map((option) => `${option.label} (${option.score})`),
     })),
     issues: toIssueListData([...preview.errors, ...preview.warnings]),

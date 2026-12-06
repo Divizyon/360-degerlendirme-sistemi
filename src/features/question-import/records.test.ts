@@ -12,7 +12,7 @@ function row(rowNumber: number, data: Partial<QuestionRow>): ValidRow<QuestionRo
       body: "Geri bildirim verir",
       questionType: "scale",
       competencyId: "c1",
-      relations: ["self"],
+      raterTypes: ["self"],
       options: [],
       ...data,
     },
@@ -28,7 +28,7 @@ const choice = row(5, {
   body: "Sunum yapar",
   questionType: "multiple_choice",
   competencyId: "c2",
-  relations: ["teammate", "member_to_mentor"],
+  raterTypes: ["teammate", "member_to_mentor"],
   options: [
     { label: "Her zaman", score: 5 },
     { label: "Bazen", score: 3 },
@@ -49,7 +49,7 @@ function plan(input: Partial<BuildSavePlanInput>) {
 }
 
 describe("buildQuestionSavePlan", () => {
-  it("adds period questions after the existing ones, with relations and options", () => {
+  it("adds period questions after the existing ones, with raterTypes and options", () => {
     const result = plan({
       existingPositions: [1, 4, 2],
       rows: [row(2, {}), choice, row(6, { body: "Neyi geliştirmeli?", questionType: "open_ended" })],
@@ -62,6 +62,8 @@ describe("buildQuestionSavePlan", () => {
       { id: "id3", period_id: "p1", bank_question_id: null, body: "Neyi geliştirmeli?", competency_id: "c1", question_type: "open_ended", rater_types: ["self"], position: 7 },
     ]);
     expect(result.options).toEqual([
+      // Scale: 1–5, like a question added by hand (US 1.2.1). Open-ended: none.
+      ...[1, 2, 3, 4, 5].map((score) => ({ period_question_id: "id1", label: String(score), score, position: score })),
       { period_question_id: "id2", label: "Her zaman", score: 5, position: 1 },
       { period_question_id: "id2", label: "Bazen", score: 3, position: 2 },
     ]);

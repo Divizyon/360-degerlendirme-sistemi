@@ -22,6 +22,7 @@ function fakeDeps(overrides: Partial<Deps> = {}) {
   const base = {
     authorize: vi.fn(async () => ({ ok: true as const, userId: "u1" })),
     isDraftPeriod: vi.fn(async () => true),
+    canWriteBank: vi.fn(async () => true),
     downloadFile: vi.fn(async (): Promise<Uint8Array | null> => goodFile),
     listCompetencies: vi.fn(async () => [{ id: "c1", name: "İletişim" }]),
     listPeriodQuestions: vi.fn(async () => [{ body: "Takıma yardım eder", competencyId: "c1", position: 3 }]),
@@ -55,6 +56,7 @@ describe("saveQuestionImport", () => {
       source: null,
       period_id: PERIOD_ID,
       file_name: "sorular.csv",
+      file_hash: expect.stringMatching(/^[0-9a-f]{64}$/),
       storage_path: `questions/${IMPORT_ID}.csv`,
       row_count: 4,
       status: "processing",
@@ -65,7 +67,8 @@ describe("saveQuestionImport", () => {
       ["Geri bildirim verir", 4],
       ["Sunum yapar", 5],
     ]);
-    expect(deps.insertOptions.mock.calls[0][0]).toHaveLength(2);
+    // Scale 1–5 for the first question, two options for the multiple choice one.
+    expect(deps.insertOptions.mock.calls[0][0]).toHaveLength(7);
     expect(deps.insertImportRows.mock.calls[0][0].map((row) => [row.row_number, row.status])).toEqual([
       [4, "unmatched"],
       [5, "skipped"],
@@ -90,6 +93,16 @@ describe("saveQuestionImport", () => {
 
     expect(await saveQuestionImport(request, deps)).toEqual({ ok: false, message: "Bu işlem için yetkiniz yok." });
     expect(deps.downloadFile).not.toHaveBeenCalled();
+  });
+
+  it("needs the bank permission only when saving to the bank", async () => {
+    const deps = fakeDeps({ canWriteBank: async () => false });
+
+    expect(await saveQuestionImport(request, deps)).toMatchObject({ ok: true });
+    expect(await saveQuestionImport({ ...request, saveToBank: true }, deps)).toEqual({
+      ok: false,
+      message: SAVE_MESSAGES.bankForbidden,
+    });
   });
 
   it("refuses a period that is not a draft", async () => {
@@ -118,6 +131,18 @@ describe("saveQuestionImport", () => {
 
     expect(await saveQuestionImport(request, deps)).toEqual({ ok: false, message: SAVE_MESSAGES.alreadySaved });
     expect(deps.insertPeriodQuestions).not.toHaveBeenCalled();
+  });
+
+  it("tells when the same file was already imported for the period", async () => {
+    const deps = fakeDeps({
+      insertImport: async () => {
+        throw Object.assign(new Error("duplicate key value violates unique constraint \"imports_same_file_once\""), {
+          code: "23505",
+        });
+      },
+    });
+
+    expect(await saveQuestionImport(request, deps)).toEqual({ ok: false, message: SAVE_MESSAGES.sameFile });
   });
 
   it("marks the import failed and warns about a partial save", async () => {

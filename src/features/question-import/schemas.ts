@@ -5,6 +5,7 @@ import { z } from "zod";
 import { type CompetencyRef, competencyName } from "@/lib/import/rules";
 import type { ImportLimits } from "@/lib/import/types";
 import type { ImportColumns } from "@/lib/import/validate-rows";
+import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 
 /** Limits set by the Tech Lead for every import. */
 export const QUESTION_IMPORT_LIMITS: ImportLimits = {
@@ -16,7 +17,7 @@ export const QUESTION_IMPORT_COLUMNS = {
   body: { header: "Soru metni", required: true },
   questionType: { header: "Soru türü", required: true },
   competency: { header: "Yetkinlik", required: true },
-  relations: { header: "İlişkiler", required: true },
+  raterTypes: { header: "İlişkiler", required: true },
   options: { header: "Seçenekler", required: false },
 } satisfies ImportColumns<string>;
 
@@ -30,21 +31,14 @@ export const QUESTION_TYPES = {
 export type ImportQuestionType = (typeof QUESTION_TYPES)[keyof typeof QUESTION_TYPES];
 
 /**
- * The six relations in US 1.2.1 AC4: template label → database value
- * (deg360.rater_type, divizyon-veri PR #43). Only these six values are
- * written to the database; the Turkish labels belong to the interface.
- * "Program yürütücüsü" and program_team are the same people.
+ * The six relations come from the shared list (src/lib/rater-types.ts):
+ * label in the file → deg360.rater_type. "->" may be typed instead of "→".
  */
-export const RELATIONS = {
-  Öz: "self",
-  Akran: "teammate",
-  "Mentor -> Üye": "mentor",
-  "Üye -> Mentor": "member_to_mentor",
-  "Program yürütücüsü -> Üye": "program_team",
-  "Üye -> Program yürütücüsü": "member_to_program_team",
-} as const;
+export const RATER_TYPE_BY_LABEL: Record<string, RaterType> = Object.fromEntries(
+  RATER_TYPES.map((type) => [RATER_TYPE_LABELS[type], type]),
+);
 
-export type Relation = (typeof RELATIONS)[keyof typeof RELATIONS];
+export type { RaterType };
 
 export type ImportOption = { label: string; score: number };
 
@@ -52,7 +46,7 @@ export type QuestionRow = {
   body: string;
   questionType: ImportQuestionType;
   competencyId: string;
-  relations: Relation[];
+  raterTypes: RaterType[];
   options: ImportOption[];
 };
 
@@ -71,7 +65,7 @@ function lookup<T extends string>(table: Record<string, T>): Map<string, T> {
 }
 
 const questionTypeByLabel = lookup<ImportQuestionType>(QUESTION_TYPES);
-const relationByLabel = lookup<Relation>(RELATIONS);
+const relationByLabel = lookup<RaterType>(RATER_TYPE_BY_LABEL);
 
 const listOf = (labels: Record<string, string>) =>
   Object.keys(labels)
@@ -112,28 +106,28 @@ export function createQuestionRowSchema(competencies: CompetencyRef[]) {
       // Shared rule (src/lib/import/rules.ts): an unknown name is an "unmatched" problem.
       competency: competencyName(competencies),
 
-      relations: z
+      raterTypes: z
         .string({ error: "En az bir ilişki seçilmelidir." })
         .transform((value, ctx) => {
-          const relations = new Set<Relation>();
+          const raterTypes = new Set<RaterType>();
           const unknown: string[] = [];
           for (const part of splitList(value)) {
             const relation = relationByLabel.get(normalize(part));
-            if (relation) relations.add(relation);
+            if (relation) raterTypes.add(relation);
             else unknown.push(part);
           }
           if (unknown.length > 0) {
             ctx.addIssue({
               code: "custom",
-              message: `Tanınmayan ilişki: ${unknown.map((part) => `"${part}"`).join(", ")}. Geçerli ilişkiler: ${listOf(RELATIONS)}.`,
+              message: `Tanınmayan ilişki: ${unknown.map((part) => `"${part}"`).join(", ")}. Geçerli ilişkiler: ${listOf(RATER_TYPE_BY_LABEL)} ("→" yerine "->" yazılabilir).`,
             });
             return z.NEVER;
           }
-          if (relations.size === 0) {
+          if (raterTypes.size === 0) {
             ctx.addIssue({ code: "custom", message: "En az bir ilişki seçilmelidir." });
             return z.NEVER;
           }
-          return [...relations];
+          return [...raterTypes];
         }),
 
       options: z
@@ -178,7 +172,7 @@ export function createQuestionRowSchema(competencies: CompetencyRef[]) {
         body: row.body,
         questionType: row.questionType,
         competencyId: row.competency,
-        relations: row.relations,
+        raterTypes: row.raterTypes,
         options: row.options,
       }),
     );

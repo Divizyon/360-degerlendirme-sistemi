@@ -2,25 +2,26 @@
 //
 //   question_bank      – when there is no period, or "Soru havuzuna da kaydet" is on
 //   period_questions   – when a period is chosen; linked to its bank question
-//   question_options   – multiple choice options of the period questions
+//   question_options   – options of the period questions: multiple choice as
+//                        written, scale 1–5 (same as adding a question by hand)
 //   import_rows        – the rows that were not added, with their issues (ADR-0012)
 //
-// The row types below follow the database after divizyon-veri PR #43
-// (rater_types, imports.kind). src/types/database.ts gets those columns with
-// the types PR (CU-z8r3fe9xp0); then these types become
-// Database["deg360"]["Tables"][...]["Insert"].
+// The row types are stricter than the generated Insert types (every column
+// this import fills is required); RowTypeChecks below keeps them in line.
+import { SCALE_OPTIONS } from "@/features/period-question/schemas";
 import type { ImportIssue, ImportRow } from "@/lib/import/types";
 import type { ValidRow } from "@/lib/import/validate-rows";
+import type { Database } from "@/types/database";
 
 import { duplicateKey } from "./duplicates";
-import type { ImportOption, ImportQuestionType, QuestionRow, Relation } from "./schemas";
+import type { ImportOption, ImportQuestionType, QuestionRow, RaterType } from "./schemas";
 
 export type BankQuestionInsert = {
   id: string;
   body: string;
   competency_id: string;
   question_type: ImportQuestionType;
-  rater_types: Relation[];
+  rater_types: RaterType[];
   /** Multiple choice options as [{ label, score }]; [] for other types. */
   options: ImportOption[];
   created_by: string;
@@ -33,7 +34,7 @@ export type PeriodQuestionInsert = {
   body: string;
   competency_id: string;
   question_type: ImportQuestionType;
-  rater_types: Relation[];
+  rater_types: RaterType[];
   position: number;
 };
 
@@ -51,6 +52,16 @@ export type ImportRowInsert = {
   raw: Record<string, string>;
   issues: { column: string | null; message: string }[];
 };
+
+type Tables = Database["deg360"]["Tables"];
+/** Fails to compile when a row type no longer fits its table. */
+type Fits<Row extends Insert, Insert> = Row;
+export type RowTypeChecks = [
+  Fits<BankQuestionInsert, Tables["question_bank"]["Insert"]>,
+  Fits<PeriodQuestionInsert, Tables["period_questions"]["Insert"]>,
+  Fits<QuestionOptionInsert, Tables["question_options"]["Insert"]>,
+  Fits<ImportRowInsert, Tables["import_rows"]["Insert"]>,
+];
 
 /** A bank question that is already there; a new period question links to it. */
 export type ExistingBankQuestion = { id: string; body: string; competencyId: string };
@@ -107,7 +118,7 @@ export function buildQuestionSavePlan({
           body: data.body,
           competency_id: data.competencyId,
           question_type: data.questionType,
-          rater_types: data.relations,
+          rater_types: data.raterTypes,
           options: multipleChoice ? data.options : [],
           created_by: userId,
         });
@@ -124,13 +135,15 @@ export function buildQuestionSavePlan({
       body: data.body,
       competency_id: data.competencyId,
       question_type: data.questionType,
-      rater_types: data.relations,
+      rater_types: data.raterTypes,
       position: start + index,
     });
 
-    // A scale question is always 1–5; "Değerlendiremiyorum" is not stored.
-    if (!multipleChoice) return;
-    data.options.forEach((option, optionIndex) => {
+    // Scale: 1–5 with their scores, as US 1.2.1 stores them. Open-ended: none.
+    // "Değerlendiremiyorum" is never stored; the form adds it.
+    const options =
+      data.questionType === "scale" ? SCALE_OPTIONS : multipleChoice ? data.options : [];
+    options.forEach((option, optionIndex) => {
       plan.options.push({
         period_question_id: id,
         label: option.label,

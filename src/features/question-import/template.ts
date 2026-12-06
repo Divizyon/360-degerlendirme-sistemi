@@ -12,11 +12,11 @@ export const QUESTION_TEMPLATE_FILE_NAME = "soru-sablonu.csv";
  * competency name so the file can be uploaded as it is to try the flow.
  */
 export function buildQuestionTemplateCsv(exampleCompetency = "İletişim"): string {
-  const { body, questionType, competency, relations, options } = QUESTION_IMPORT_COLUMNS;
+  const { body, questionType, competency, raterTypes, options } = QUESTION_IMPORT_COLUMNS;
 
   const csv = Papa.unparse(
     {
-      fields: [body.header, questionType.header, competency.header, relations.header, options.header],
+      fields: [body.header, questionType.header, competency.header, raterTypes.header, options.header],
       data: [
         [
           "Ekip arkadaşlarına açık ve anlaşılır geri bildirim verir.",
