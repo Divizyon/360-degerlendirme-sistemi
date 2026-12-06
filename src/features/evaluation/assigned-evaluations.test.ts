@@ -18,6 +18,7 @@ function makeRow(overrides: Partial<RawAssignmentRow> = {}): RawAssignmentRow {
     rateeName: "Ayşe Yılmaz",
     raterType: "teammate",
     status: "pending",
+    removedAt: null,
     hasDraftResponses: false,
     periodId: "period-1",
     periodTitle: "Sprint 12",
@@ -67,6 +68,29 @@ describe("buildAssignedEvaluations", () => {
 
     expect(summary.totalCount).toBe(2);
     expect(summary.items.map((item) => item.id)).not.toContain("draft-task");
+  });
+
+  it("excludes removed assignments and keeps non-removed ones", () => {
+    const rows = [
+      makeRow({ id: "active-1", removedAt: null, status: "pending" }),
+      makeRow({ id: "active-2", removedAt: undefined, status: "completed" }),
+      makeRow({
+        id: "removed-pending",
+        removedAt: "2026-12-06T12:00:00.000Z",
+        status: "pending",
+      }),
+      makeRow({
+        id: "removed-completed",
+        removedAt: "2026-12-06T13:00:00.000Z",
+        status: "completed",
+      }),
+    ];
+
+    const summary = buildAssignedEvaluations(rows, "user-1");
+
+    expect(summary.totalCount).toBe(2);
+    expect(summary.completedCount).toBe(1);
+    expect(summary.items.map((item) => item.id)).toEqual(["active-1", "active-2"]);
   });
 
   it("maps evaluatee name, relation label, deadline, and Turkish statuses (AC2, AC3)", () => {

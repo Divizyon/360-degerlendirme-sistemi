@@ -30,6 +30,7 @@ type AssignmentRow = {
   rater_type: DbRaterType;
   status: DbAssignmentStatus;
   period_id: string;
+  removed_at: string | null;
 };
 
 export async function getAssignedEvaluations(): Promise<
@@ -53,8 +54,9 @@ export async function getAssignedEvaluations(): Promise<
       const assignmentsResult = await supabase
         .schema("deg360")
         .from("assignments")
-        .select("id, rater_id, ratee_id, rater_type, status, period_id")
-        .eq("rater_id", userId);
+        .select("id, rater_id, ratee_id, rater_type, status, period_id, removed_at")
+        .eq("rater_id", userId)
+        .is("removed_at", null);
 
       if (assignmentsResult.error) {
         throw new Error(`Could not read assignments: ${assignmentsResult.error.message}`);
@@ -128,6 +130,7 @@ export async function getAssignedEvaluations(): Promise<
           rateeName: userNamesById.get(assignment.ratee_id) ?? null,
           raterType: assignment.rater_type,
           status: assignment.status,
+          removedAt: assignment.removed_at,
           hasDraftResponses: draftAssignmentIds.has(assignment.id),
           periodId: period.id,
           periodTitle: period.title,

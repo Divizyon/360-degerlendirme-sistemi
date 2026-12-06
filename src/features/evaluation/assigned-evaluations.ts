@@ -33,6 +33,7 @@ export type RawAssignmentRow = {
   rateeName: string | null;
   raterType: DbRaterType;
   status: DbAssignmentStatus;
+  removedAt?: string | null;
   hasDraftResponses: boolean;
   periodId: string;
   periodTitle: string | null;
@@ -95,6 +96,8 @@ export function buildAssignedEvaluations(
     if (row.raterId !== currentUserId) continue;
     // Draft periods must not appear in the participant's list (AC5).
     if (row.periodStatus === "draft") continue;
+    // Soft-removed assignments must not appear in the participant's list or counts.
+    if (row.removedAt != null) continue;
 
     const status = deriveEvaluationTaskStatus(row.status, row.hasDraftResponses);
     const rateeName = row.rateeName?.trim() || "Bilinmeyen katılımcı";
