@@ -60,6 +60,14 @@ export const BANK_MESSAGES = {
   questionInvalid: "Soru bulunamadı. Sayfayı yenileyip tekrar deneyin.",
 } as const;
 
+/** Address of the bank list page. */
+export const QUESTION_BANK_PATH = "/soru-havuzu";
+
+/** Address of the edit page of one bank question. */
+export function bankQuestionEditPath(id: string): string {
+  return `${QUESTION_BANK_PATH}/${id}/duzenle`;
+}
+
 // ---------------------------------------------------------------------------
 // Filters (AC2). Read from the page URL, e.g. /soru-havuzu?yetkinlik=<id>&tur=scale
 

@@ -19,13 +19,13 @@ import {
 import type { QuestionBankPage } from "./question-bank";
 import {
   BANK_QUESTION_TYPES,
+  bankQuestionEditPath,
   EMPTY_BANK_FILTER,
   FILTER_PARAMS,
+  QUESTION_BANK_PATH,
   QUESTION_TYPE_LABELS,
 } from "./schemas";
 import { selectClassName } from "./select-class";
-
-export const QUESTION_BANK_PATH = "/soru-havuzu";
 
 export function QuestionBankList({ page }: { page: QuestionBankPage }) {
   const { filter, competencies, questions } = page;
@@ -140,7 +140,7 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
                   </TableCell>
                   <TableCell className="text-right">
                     <Link
-                      href={`${QUESTION_BANK_PATH}/${question.id}/duzenle`}
+                      href={bankQuestionEditPath(question.id)}
                       className={buttonVariants({ variant: "ghost", size: "sm" })}
                     >
                       Düzenle
