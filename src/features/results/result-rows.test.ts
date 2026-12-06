@@ -46,17 +46,25 @@ describe("toParticipantResultRows", () => {
     expect(row.level_id).toBe("high");
   });
 
-  it("hides an anonymous result with fewer than 3 raters", () => {
+  it.each([1, 2])("hides a peer result with %s raters (fewer than 3)", (formCount) => {
+    const [row] = toParticipantResultRows([result({ relation: "teammate", formCount })], options);
+
+    expect(row.hidden_by_threshold).toBe(true);
+  });
+
+  it("never hides mentor and program team results: they can be a single person", () => {
     const rows = toParticipantResultRows(
       [
-        result({ relation: "teammate", formCount: 2 }),
         result({ relation: "mentor", formCount: 1 }),
-        result({ relation: "program_team", formCount: 2 }),
+        result({ relation: "program_team", formCount: 1 }),
       ],
       options,
     );
 
-    expect(rows.map((r) => r.hidden_by_threshold)).toEqual([true, true, true]);
+    expect(rows.map((r) => [r.rater_type, r.hidden_by_threshold, r.avg_score])).toEqual([
+      ["mentor", false, 4],
+      ["program_team", false, 4],
+    ]);
   });
 
   it("shows an anonymous result with exactly 3 raters", () => {

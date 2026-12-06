@@ -15,11 +15,12 @@ export type ParticipantResultInsert = Database["deg360"]["Tables"]["participant_
 export const MIN_ANONYMOUS_RATER_COUNT = 3;
 
 /**
- * Eşiğin uygulandığı ilişkiler. Öz değerlendirme anonim değildir, eşiğe girmez (PO kararı).
- * Karar bekliyor (PO): mentor ve program yürütücüsü eşiğe tabi mi? Tek kişi olduklarında
- * sonuçları hep gizlenir. Gizlilik açısından güvenli olan seçenek olarak şimdilik tabidir.
+ * Eşiğin uygulandığı ilişkiler: yalnızca akran (PO kararı, 6 Aralık 2026).
+ * Öz değerlendirme anonim değildir. Mentor ve program yürütücüsü tek kişi olabileceği için
+ * eşik aranmaz; bu sonuçlar değerlendirici sayısından bağımsız olarak genel puana girer.
+ * Katılımcıya bireysel değerlendirici puanı gösterilmemesi ekranın işidir (program ekibi detayı görür).
  */
-export const ANONYMOUS_RELATIONS: ReadonlySet<Relation> = new Set(["teammate", "mentor", "program_team"]);
+export const ANONYMOUS_RELATIONS: ReadonlySet<Relation> = new Set(["teammate"]);
 
 export type ResultRowOptions = {
   periodId: string;
