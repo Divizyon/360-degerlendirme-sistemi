@@ -200,8 +200,8 @@ function PeriodTable({ periods }: { periods: PeriodListItem[] }) {
 }
 
 /**
- * Questions link for every period (US 1.2.1 page; it shows read-only when the
- * period is not a draft). Edit and delete for drafts only (US 1.1.3 AC4; the
+ * Questions and weights links for every period (US 1.2.1 and US 1.2.3 pages;
+ * they show read-only when the period is not a draft). Edit and delete for drafts only (US 1.1.3 AC4; the
  * server checks too).
  */
 function PeriodActions({ period }: { period: PeriodListItem }) {
@@ -215,6 +215,13 @@ function PeriodActions({ period }: { period: PeriodListItem }) {
         aria-label={`${names.genitive} soruları`}
       >
         Sorular
+      </Link>
+      <Link
+        href={`${PERIOD_LIST_PATH}/${period.id}/agirliklar`}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+        aria-label={`${names.genitive} puan ağırlıkları`}
+      >
+        Ağırlıklar
       </Link>
       {isEditablePeriodStatus(period.status) && (
         <>

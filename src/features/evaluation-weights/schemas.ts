@@ -1,11 +1,13 @@
 import { z } from "zod";
 
+import type { Database } from "@/types/database";
+
 // Değerlendirme türleri ve genel puan ağırlıkları (US 1.2.3, T1.2.3-02).
 // Model veritabanını izler (Tech Lead, 6 Aralık 2026): ağırlıklar dönem bazında
 // değerlendirme türlerine verilir ve deg360.period_type_weights tablosunda tutulur.
 // Tür adları deg360.evaluation_type değerleriyle aynıdır ("kod, ilişki adlarını
-// veritabanına uydurur"). Tipler yeniden üretilince bu liste
-// Database["deg360"]["Enums"]["evaluation_type"] ile değiştirilecek.
+// veritabanına uydurur"). Liste Database["deg360"]["Enums"]["evaluation_type"]
+// ile denetlenir: veritabanına tür eklenir ya da çıkarılırsa derleme hata verir.
 // Çıktı, genel puan hesabının beklediği { typeId, weight } biçimine kolayca çevrilir.
 //
 // Aynı şema formda ve sunucuda kullanılır; hata mesajları Türkçedir (ADR-0007).
@@ -17,7 +19,7 @@ export const EVALUATION_TYPES = [
   "baseline_inventory",
   "end_inventory",
   "technical",
-] as const;
+] as const satisfies readonly Database["deg360"]["Enums"]["evaluation_type"][];
 export type EvaluationType = (typeof EVALUATION_TYPES)[number];
 
 export const EVALUATION_TYPE_LABELS: Record<EvaluationType, string> = {
