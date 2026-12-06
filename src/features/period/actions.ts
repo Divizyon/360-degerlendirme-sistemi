@@ -4,6 +4,9 @@
 // this file only connects them to Supabase (server client, RLS applies).
 import "server-only";
 
+import { revalidatePath } from "next/cache";
+
+import { requirePermission } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -12,6 +15,8 @@ import {
   type CreatePeriodResult,
   type NewPeriodRow,
 } from "./create-period";
+import { toPeriodAuthorization } from "./period-access";
+import { PERIOD_LIST_PATH } from "./period-list-filters";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -32,8 +37,12 @@ export async function createPeriodAction(
   input: unknown,
 ): Promise<CreatePeriodResult> {
   const result = await createPeriod(input, createSupabaseDeps());
-  // No period list page yet. When it exists, call revalidatePath for it here
-  // after a successful create (ADR-0013, Server Action step 4).
+  if (result.ok) {
+    // The list must show the new draft without a manual reload (US 1.1.2 AC5,
+    // ADR-0013 Server Action step 4). In a Server Action this also drops the
+    // client router's copy of a /donemler visit made earlier in the session.
+    revalidatePath(PERIOD_LIST_PATH);
+  }
   return result;
 }
 
@@ -44,23 +53,12 @@ function createSupabaseDeps(): CreatePeriodDeps {
   const supabase = () => (client ??= createClient());
 
   return {
-    async getUserId() {
-      const { data, error } = await (await supabase()).auth.getClaims();
-      // A missing or invalid token means "not signed in".
-      if (error || !data) return null;
-      return data.claims.sub || null;
-    },
-
-    async canCreatePeriod() {
-      const { data, error } = await (await supabase())
-        .schema("ortak")
-        .rpc("has_permission", {
-          p_app: "degerlendirme",
-          p_resource: "periods",
-          p_action: "create",
-        });
-      if (error) throw new DatabaseError(error);
-      return data === true;
+    async authorize() {
+      return toPeriodAuthorization(
+        await requirePermission("periods", "create", {
+          supabase: await supabase(),
+        }),
+      );
     },
 
     async findOpenPeriod(sprintId, teamId) {
