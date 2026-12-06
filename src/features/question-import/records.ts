@@ -1,61 +1,137 @@
-// US 1.2.6 – turns preview rows into rows for deg360.period_questions and
-// deg360.question_options. Pure: the caller writes them after approval.
+// US 1.2.6 – turns the checked rows into the rows to write. Pure: no database.
 //
-// Not written yet: the relations of a question. The database has no relation
-// field (it has 4 rater types, the user stories need 6). Until the field is
-// added, questions must not be saved, or they could reach the wrong raters.
+//   question_bank      – when there is no period, or "Soru havuzuna da kaydet" is on
+//   period_questions   – when a period is chosen; linked to its bank question
+//   question_options   – multiple choice options of the period questions
+//   import_rows        – the rows that were not added, with their issues (ADR-0012)
+//
+// The row types below follow the database after divizyon-veri PR #43
+// (rater_types, imports.kind). src/types/database.ts gets those columns with
+// the types PR (CU-z8r3fe9xp0); then these types become
+// Database["deg360"]["Tables"][...]["Insert"].
+import type { ImportIssue, ImportRow } from "@/lib/import/types";
 import type { ValidRow } from "@/lib/import/validate-rows";
-import type { Database } from "@/types/database";
 
-import type { QuestionRow } from "./schemas";
+import { duplicateKey } from "./duplicates";
+import type { ImportOption, ImportQuestionType, QuestionRow, Relation } from "./schemas";
 
-type Tables = Database["deg360"]["Tables"];
-export type PeriodQuestionInsert = Tables["period_questions"]["Insert"];
-export type QuestionOptionInsert = Tables["question_options"]["Insert"];
+export type BankQuestionInsert = {
+  id: string;
+  body: string;
+  competency_id: string;
+  question_type: ImportQuestionType;
+  rater_types: Relation[];
+  /** Multiple choice options as [{ label, score }]; [] for other types. */
+  options: ImportOption[];
+  created_by: string;
+};
 
-export type QuestionRecords = {
-  questions: PeriodQuestionInsert[];
+export type PeriodQuestionInsert = {
+  id: string;
+  period_id: string;
+  bank_question_id: string | null;
+  body: string;
+  competency_id: string;
+  question_type: ImportQuestionType;
+  rater_types: Relation[];
+  position: number;
+};
+
+export type QuestionOptionInsert = {
+  period_question_id: string;
+  label: string;
+  score: number;
+  position: number;
+};
+
+export type ImportRowInsert = {
+  import_id: string;
+  row_number: number;
+  status: "invalid" | "unmatched" | "skipped";
+  raw: Record<string, string>;
+  issues: { column: string | null; message: string }[];
+};
+
+/** A bank question that is already there; a new period question links to it. */
+export type ExistingBankQuestion = { id: string; body: string; competencyId: string };
+
+export type QuestionSavePlan = {
+  bankQuestions: BankQuestionInsert[];
+  periodQuestions: PeriodQuestionInsert[];
   options: QuestionOptionInsert[];
 };
 
-export type BuildRecordsInput = {
-  periodId: string;
+export type BuildSavePlanInput = {
+  /** null: the questions go to the question bank only. */
+  periodId: string | null;
+  /** "Soru havuzuna da kaydet"; ignored when there is no period. */
+  saveToBank: boolean;
   rows: ValidRow<QuestionRow>[];
   /** Positions of the questions already in the period. */
   existingPositions: number[];
-  /** Ids are made here so options can point to their question in one write. */
+  /** Bank questions, to link instead of saving the same question twice. */
+  existingBank: ExistingBankQuestion[];
+  userId: string;
+  /** Ids are made here so rows can point to each other in one write. */
   newId?: () => string;
 };
 
-/**
- * New questions go after the existing ones, in file order.
- * Only multiple choice questions get option rows; a scale question is always
- * 1–5 and "Değerlendiremiyorum" is not stored as an option.
- */
-export function buildQuestionRecords({
+export function buildQuestionSavePlan({
   periodId,
+  saveToBank,
   rows,
   existingPositions,
+  existingBank,
+  userId,
   newId = () => crypto.randomUUID(),
-}: BuildRecordsInput): QuestionRecords {
+}: BuildSavePlanInput): QuestionSavePlan {
+  const toBank = periodId === null || saveToBank;
+  const bankIdByKey = new Map(
+    existingBank.map((question) => [duplicateKey(question.body, question.competencyId), question.id]),
+  );
   const start = existingPositions.length === 0 ? 1 : Math.max(...existingPositions) + 1;
-  const questions: PeriodQuestionInsert[] = [];
-  const options: QuestionOptionInsert[] = [];
+  const plan: QuestionSavePlan = { bankQuestions: [], periodQuestions: [], options: [] };
 
   rows.forEach(({ data }, index) => {
+    const multipleChoice = data.questionType === "multiple_choice";
+    let bankQuestionId: string | null = null;
+
+    if (toBank) {
+      const key = duplicateKey(data.body, data.competencyId);
+      bankQuestionId = bankIdByKey.get(key) ?? null;
+      if (bankQuestionId === null) {
+        bankQuestionId = newId();
+        bankIdByKey.set(key, bankQuestionId);
+        plan.bankQuestions.push({
+          id: bankQuestionId,
+          body: data.body,
+          competency_id: data.competencyId,
+          question_type: data.questionType,
+          rater_types: data.relations,
+          options: multipleChoice ? data.options : [],
+          created_by: userId,
+        });
+      }
+    }
+
+    if (periodId === null) return;
+
     const id = newId();
-    questions.push({
+    plan.periodQuestions.push({
       id,
       period_id: periodId,
+      bank_question_id: bankQuestionId,
       body: data.body,
-      question_type: data.questionType,
       competency_id: data.competencyId,
+      question_type: data.questionType,
+      rater_types: data.relations,
       position: start + index,
     });
 
-    if (data.questionType !== "multiple_choice") return;
+    // A scale question is always 1–5; "Değerlendiremiyorum" is not stored.
+    if (!multipleChoice) return;
     data.options.forEach((option, optionIndex) => {
-      options.push({
+      plan.options.push({
         period_question_id: id,
         label: option.label,
         score: option.score,
@@ -64,5 +140,42 @@ export function buildQuestionRecords({
     });
   });
 
-  return { questions, options };
+  return plan;
+}
+
+/**
+ * One import_rows row per row that was not added. A row with any error is
+ * "invalid", or "unmatched" when every error is an unknown name; a duplicate
+ * is "skipped". File-level issues have no row and are not written here.
+ */
+export function buildImportRows(
+  importId: string,
+  issues: readonly ImportIssue[],
+  sourceRows: readonly ImportRow[],
+): ImportRowInsert[] {
+  const cellsByRow = new Map(sourceRows.map((row) => [row.rowNumber, row.cells]));
+  const byRow = new Map<number, ImportIssue[]>();
+  for (const issue of issues) {
+    if (issue.rowNumber === null || issue.severity === "info") continue;
+    byRow.set(issue.rowNumber, [...(byRow.get(issue.rowNumber) ?? []), issue]);
+  }
+
+  return [...byRow.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([rowNumber, rowIssues]): ImportRowInsert => {
+      const errors = rowIssues.filter((issue) => issue.severity === "error");
+      const status =
+        errors.length === 0
+          ? "skipped"
+          : errors.every((issue) => issue.problem === "unmatched")
+            ? "unmatched"
+            : "invalid";
+      return {
+        import_id: importId,
+        row_number: rowNumber,
+        status,
+        raw: cellsByRow.get(rowNumber) ?? {},
+        issues: rowIssues.map((issue) => ({ column: issue.column, message: issue.message })),
+      };
+    });
 }

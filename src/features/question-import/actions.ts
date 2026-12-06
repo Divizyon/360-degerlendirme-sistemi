@@ -112,7 +112,7 @@ export async function previewQuestionImportAction(
     ]);
     const preview = await processQuestionFile(
       { name: fileName, bytes: await download.data.arrayBuffer() },
-      { competencies, existing },
+      { competencies, existing, existingIn: periodId === null ? "bank" : "period" },
     );
 
     return { ok: true, data: toQuestionPreviewView(preview, competencies) };

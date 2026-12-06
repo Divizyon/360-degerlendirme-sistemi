@@ -4,10 +4,10 @@
 import "server-only";
 
 import { readImportFile } from "@/lib/import/read-file";
-import type { ImportFile, ImportIssue } from "@/lib/import/types";
+import type { ImportFile, ImportIssue, ImportRow } from "@/lib/import/types";
 import { validateRows, type ValidRow } from "@/lib/import/validate-rows";
 
-import { type ExistingQuestion, skipDuplicates } from "./duplicates";
+import { type DuplicateScope, type ExistingQuestion, skipDuplicates } from "./duplicates";
 import {
   type CompetencyRef,
   createQuestionRowSchema,
@@ -19,8 +19,10 @@ import {
 export type QuestionImportContext = {
   /** Competencies of the period's framework (deg360.competencies). */
   competencies: CompetencyRef[];
-  /** Questions already in the period, for the duplicate check. */
+  /** Questions already in the period (or the bank when there is no period), for the duplicate check. */
   existing: ExistingQuestion[];
+  /** Where `existing` comes from; only changes the warning text. Default "period". */
+  existingIn?: DuplicateScope;
 };
 
 export type QuestionImportPreview =
@@ -34,6 +36,8 @@ export type QuestionImportPreview =
       warnings: ImportIssue[];
       /** Data rows in the file (empty rows not counted). */
       totalRows: number;
+      /** The file's rows as read; kept on the server for deg360.import_rows. */
+      sourceRows: ImportRow[];
     }
   | {
       /** The file itself could not be read; no row was checked. */
@@ -53,7 +57,7 @@ export async function processQuestionFile(
     QUESTION_IMPORT_COLUMNS,
     createQuestionRowSchema(context.competencies),
   );
-  const { rows, warnings } = skipDuplicates(validated.valid, context.existing);
+  const { rows, warnings } = skipDuplicates(validated.valid, context.existing, context.existingIn);
 
   return {
     ok: true,
@@ -64,5 +68,6 @@ export async function processQuestionFile(
     errors: validated.issues.filter((issue) => issue.severity === "error"),
     warnings,
     totalRows: read.table.rows.length,
+    sourceRows: read.table.rows,
   };
 }

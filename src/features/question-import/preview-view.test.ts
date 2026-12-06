@@ -30,6 +30,7 @@ describe("toQuestionPreviewView", () => {
         { rowNumber: 3, column: "Yetkinlik", message: "b", severity: "error" },
       ],
       warnings: [{ rowNumber: 4, column: "Soru metni", message: "c", severity: "warning" }],
+      sourceRows: [],
     };
 
     const view = toQuestionPreviewView(preview, competencies);
@@ -50,7 +51,7 @@ describe("toQuestionPreviewView", () => {
 
   it("draws at most MAX_PREVIEW_ROWS rows but counts all of them", () => {
     const rows = Array.from({ length: MAX_PREVIEW_ROWS + 5 }, (_, index) => row(index + 2));
-    const view = toQuestionPreviewView({ ok: true, totalRows: rows.length, rows, errors: [], warnings: [] }, competencies);
+    const view = toQuestionPreviewView({ ok: true, totalRows: rows.length, rows, errors: [], warnings: [], sourceRows: [] }, competencies);
 
     expect(view.addCount).toBe(MAX_PREVIEW_ROWS + 5);
     expect(view.rows).toHaveLength(MAX_PREVIEW_ROWS);

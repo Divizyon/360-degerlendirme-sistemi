@@ -8,6 +8,9 @@ import { QUESTION_IMPORT_COLUMNS, type QuestionRow } from "./schemas";
 
 export type ExistingQuestion = { body: string; competencyId: string };
 
+/** Where the existing questions come from: the chosen period or the question bank. */
+export type DuplicateScope = "period" | "bank";
+
 /** Case, extra spaces and the final "?" or "." do not make a new question. */
 export function duplicateKey(body: string, competencyId: string): string {
   const text = body
@@ -22,6 +25,7 @@ export function duplicateKey(body: string, competencyId: string): string {
 export function skipDuplicates(
   rows: ValidRow<QuestionRow>[],
   existing: ExistingQuestion[],
+  scope: DuplicateScope = "period",
 ): { rows: ValidRow<QuestionRow>[]; warnings: ImportIssue[] } {
   const inPeriod = new Set(existing.map((question) => duplicateKey(question.body, question.competencyId)));
   const firstRowByKey = new Map<string, number>();
@@ -37,7 +41,7 @@ export function skipDuplicates(
         rowNumber: row.rowNumber,
         column: QUESTION_IMPORT_COLUMNS.body.header,
         message: inPeriod.has(key)
-          ? "Bu soru aynı yetkinlikle dönemde zaten var; satır atlandı."
+          ? `Bu soru aynı yetkinlikle ${scope === "bank" ? "soru havuzunda" : "dönemde"} zaten var; satır atlandı.`
           : `Bu soru aynı yetkinlikle ${firstRow}. satırda da var; satır atlandı.`,
         severity: "warning",
       });

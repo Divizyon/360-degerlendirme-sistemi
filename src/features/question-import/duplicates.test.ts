@@ -40,4 +40,13 @@ describe("skipDuplicates", () => {
       },
     ]);
   });
+
+  it("names the question bank when the questions go to the bank", () => {
+    const result = skipDuplicates(
+      [row(2, "Geri bildirim verir")],
+      [{ body: "Geri bildirim verir", competencyId: "c1" }],
+      "bank",
+    );
+    expect(result.warnings[0].message).toBe("Bu soru aynı yetkinlikle soru havuzunda zaten var; satır atlandı.");
+  });
 });
