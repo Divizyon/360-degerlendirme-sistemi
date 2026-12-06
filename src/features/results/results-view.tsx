@@ -58,7 +58,6 @@ export function ResultsView({ data }: { data: ResultsPageData }) {
 /** Sprint toplamı ve ortalaması, ayrı etiketlerle ve katılımcı sayılarıyla (AC8). */
 function SprintSummary({ data }: { data: ResultsPageData }) {
   const { sprint, typeWeights } = data;
-  const missingCount = sprint.missingParticipantIds.length;
 
   return (
     <Card>
@@ -66,7 +65,10 @@ function SprintSummary({ data }: { data: ResultsPageData }) {
         <CardTitle>Sprint özeti</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {sprint.total === null || sprint.average === null ? (
+        {sprint === null ? (
+          // Bu özellikten önce hesaplanmış dönemlerde kayıt yoktur.
+          <p>Sprint özeti kaydedilmemiş. Görmek için sonuçları yeniden hesaplayın.</p>
+        ) : sprint.total === null || sprint.average === null ? (
           <p>Hiçbir katılımcının genel puanı hesaplanamadığı için sprint toplamı ve ortalaması gösterilemiyor.</p>
         ) : (
           <dl className="grid grid-cols-2 gap-4">
@@ -80,9 +82,11 @@ function SprintSummary({ data }: { data: ResultsPageData }) {
             </div>
           </dl>
         )}
-        <p className="text-sm">
-          Genel puanı hesaplanan: {sprint.scoredCount} katılımcı · Hesaplanamayan: {missingCount} katılımcı
-        </p>
+        {sprint && (
+          <p className="text-sm">
+            Genel puanı hesaplanan: {sprint.scoredCount} katılımcı · Hesaplanamayan: {sprint.unscoredCount} katılımcı
+          </p>
+        )}
         {typeWeights.length > 0 && (
           <p className="text-sm text-[var(--text-secondary)]">
             Genel puan ağırlıkları:{" "}

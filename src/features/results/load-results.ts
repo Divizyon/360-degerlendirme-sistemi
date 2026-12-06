@@ -8,7 +8,6 @@ import type { ActionResult } from "@/lib/action-result";
 import type { OverallScoreResult } from "./calculate-overall-score";
 import { RELATIONS, type Relation } from "./calculate-results";
 import { RESULT_MESSAGES } from "./messages";
-import { calculateSprintTotal, type SprintTotal } from "./sprint-total";
 
 export const RELATION_LABELS: Record<Relation, string> = {
   self: "Öz",
@@ -63,7 +62,16 @@ export type ResultsPageData = {
   computedAt: string | null;
   typeWeights: { typeId: string; weight: number }[];
   participants: ParticipantView[];
-  sprint: SprintTotal;
+  /** Kaydedilen sprint toplamı ve ortalaması (deg360.period_results, AC8); henüz kaydedilmediyse null. */
+  sprint: SprintResult | null;
+};
+
+export type SprintResult = {
+  /** Geçerli genel puan yoksa null (sıfır değil). */
+  total: number | null;
+  average: number | null;
+  scoredCount: number;
+  unscoredCount: number;
 };
 
 export interface LoadResultsDeps {
@@ -75,6 +83,8 @@ export interface LoadResultsDeps {
   getPeriod(periodId: string): Promise<unknown>;
   listParticipantResults(periodId: string): Promise<unknown>;
   listTypeScores(periodId: string): Promise<unknown>;
+  /** deg360.period_results satırı; yoksa null. */
+  getPeriodResult(periodId: string): Promise<unknown>;
   listTypeWeights(periodId: string): Promise<unknown>;
   /** Kaldırılmamış atamaların ratee_id'si (katılımcıyı değerlendiren ilişkiler). */
   listParticipantIds(periodId: string): Promise<unknown>;
@@ -117,6 +127,16 @@ const typeScoreRowsSchema = z.array(
   }),
 );
 
+const periodResultSchema = z
+  .object({
+    total_score: z.coerce.number().nullable(),
+    average_score: z.coerce.number().nullable(),
+    scored_count: z.number(),
+    unscored_count: z.number(),
+    computed_at: z.string(),
+  })
+  .nullable();
+
 const typeWeightRowsSchema = z.array(z.object({ evaluation_type: z.string(), weight: z.coerce.number() }));
 const participantRowsSchema = z.array(z.object({ ratee_id: z.string() }));
 const commentRowsSchema = z.array(
@@ -152,10 +172,12 @@ export async function loadResults(
     if (periodRow === null) return { ok: false, message: RESULT_MESSAGES.periodNotFound };
     const period = periodSchema.parse(periodRow);
 
-    const [canWrite, resultRows, typeScoreRows, typeWeightRows, participantRows, commentRows] = await Promise.all([
+    const [canWrite, resultRows, typeScoreRows, periodResultRow, typeWeightRows, participantRows, commentRows] =
+      await Promise.all([
       deps.canWriteResults(),
       deps.listParticipantResults(id.data),
       deps.listTypeScores(id.data),
+      deps.getPeriodResult(id.data),
       deps.listTypeWeights(id.data),
       deps.listParticipantIds(id.data),
       deps.listComments(id.data),
@@ -163,6 +185,7 @@ export async function loadResults(
 
     const results = resultRowsSchema.parse(resultRows);
     const typeScores = typeScoreRowsSchema.parse(typeScoreRows);
+    const periodResult = periodResultSchema.parse(periodResultRow ?? null);
     const typeWeights = typeWeightRowsSchema
       .parse(typeWeightRows)
       .map((w) => ({ typeId: w.evaluation_type, weight: w.weight }));
@@ -280,10 +303,19 @@ export async function loadResults(
         period: { id: period.id, title: period.title },
         canCompute: canWrite && computeBlockedReason === null,
         computeBlockedReason: canWrite ? computeBlockedReason : null,
-        computedAt: latest([...results.map((r) => r.computed_at), ...typeScores.map((t) => t.computed_at)]),
+        computedAt: latest([
+          ...results.map((r) => r.computed_at),
+          ...typeScores.map((t) => t.computed_at),
+          ...(periodResult ? [periodResult.computed_at] : []),
+        ]),
         typeWeights,
         participants,
-        sprint: calculateSprintTotal(participants.map((p) => ({ participantId: p.id, overall: p.overall }))),
+        sprint: periodResult && {
+          total: periodResult.total_score,
+          average: periodResult.average_score,
+          scoredCount: periodResult.scored_count,
+          unscoredCount: periodResult.unscored_count,
+        },
       },
     };
   } catch (error) {
