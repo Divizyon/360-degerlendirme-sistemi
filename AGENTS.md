@@ -154,6 +154,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Atama | `assignment` |
 | Dönem durumu | `periodStatus` |
 | Aktarım (CSV/Excel) | `import` |
+| Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; değerler ve etiketler `src/lib/rater-types.ts`) |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
 

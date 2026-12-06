@@ -1,0 +1,77 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { getQuestionPageData } from "@/features/period-question/data";
+import { QuestionForm } from "@/features/period-question/question-form";
+import { QuestionList } from "@/features/period-question/question-list";
+
+export const metadata: Metadata = {
+  title: "Dönem soruları",
+};
+
+export default function PeriodQuestionsPage({
+  params,
+}: {
+  params: Promise<{ periodId: string }>;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+      {/* Params, session and database are read per request, so with
+          cacheComponents the content streams in behind Suspense. */}
+      <Suspense
+        fallback={
+          <p role="status" className="text-sm text-muted-foreground">
+            Yükleniyor…
+          </p>
+        }
+      >
+        <PeriodQuestionsContent params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: string }> }) {
+  const { periodId } = await params;
+  const result = await getQuestionPageData(periodId);
+
+  if (!result.ok) {
+    return (
+      <Card>
+        <CardContent>
+          <p role="alert" className="text-sm text-destructive">
+            {result.message}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const { period, canEdit, competencies, questions } = result.data;
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold">{period.title ?? "Değerlendirme dönemi"} · Sorular</h1>
+
+      {canEdit ? (
+        competencies.length > 0 ? (
+          <QuestionForm periodId={period.id} competencies={competencies} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Soru eklemek için önce yetkinlik tanımlanmalı.
+          </p>
+        )
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Dönem taslak olmadığı için soru eklenemez ve düzenlenemez.
+        </p>
+      )}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">Dönemin soruları</h2>
+        <QuestionList periodId={period.id} questions={questions} canEdit={canEdit} />
+      </section>
+    </>
+  );
+}

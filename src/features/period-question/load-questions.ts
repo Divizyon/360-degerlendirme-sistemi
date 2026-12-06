@@ -1,0 +1,127 @@
+// Data for the period's question page (US 1.2.1 AC6).
+// Rules only; the real `deps` are in `data.ts`.
+
+import { z } from "zod";
+
+import type { ActionResult } from "@/lib/action-result";
+
+import { MESSAGES } from "./messages";
+import { RELATIONS, type QuestionType, type Relation } from "./schemas";
+
+export type SelectOption = { id: string; name: string };
+
+export type QuestionView = {
+  id: string;
+  position: number;
+  body: string;
+  questionType: QuestionType | "true_false";
+  competencyName: string;
+  relations: Relation[];
+  options: { id: string; label: string }[];
+};
+
+export type PeriodView = {
+  id: string;
+  title: string | null;
+  status: "draft" | "active" | "closed";
+};
+
+export type QuestionPageData = {
+  period: PeriodView;
+  /** True only for a draft period (questions can be added and edited). */
+  canEdit: boolean;
+  competencies: SelectOption[];
+  questions: QuestionView[];
+};
+
+export interface LoadQuestionsDeps {
+  getUserId(): Promise<string | null>;
+  /** ortak.has_permission('degerlendirme', 'period_questions', 'read'). */
+  canReadQuestions(): Promise<boolean>;
+  getPeriod(periodId: string): Promise<unknown>;
+  /** Active competencies, as raw rows. */
+  listCompetencies(): Promise<unknown>;
+  /** Questions of the period with competency and options, as raw rows. */
+  listQuestions(periodId: string): Promise<unknown>;
+  logError?(error: unknown): void;
+}
+
+// Rows are checked with Zod here (they can move to src/types/database.ts in a
+// later PR). A row in an unexpected shape is a bug, not a user error.
+const periodRowSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  status: z.enum(["draft", "active", "closed"]),
+});
+
+const competencyRowsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
+
+const questionRowsSchema = z.array(
+  z.object({
+    id: z.string(),
+    position: z.number(),
+    body: z.string(),
+    question_type: z.enum(["scale", "multiple_choice", "open_ended", "true_false"]),
+    // Values added to the enum later are skipped rather than breaking the page.
+    rater_types: z.array(z.string()),
+    competencies: z.object({ name: z.string() }).nullable(),
+    question_options: z.array(z.object({ id: z.string(), label: z.string(), position: z.number() })),
+  }),
+);
+
+const periodIdSchema = z.guid();
+
+export async function loadQuestions(
+  periodId: unknown,
+  deps: LoadQuestionsDeps,
+): Promise<ActionResult<QuestionPageData>> {
+  try {
+    if (!(await deps.getUserId())) return { ok: false, message: MESSAGES.notSignedIn };
+    if (!(await deps.canReadQuestions())) return { ok: false, message: MESSAGES.forbidden };
+
+    const id = periodIdSchema.safeParse(periodId);
+    if (!id.success) return { ok: false, message: MESSAGES.periodNotFound };
+
+    const periodRow = await deps.getPeriod(id.data);
+    if (periodRow === null) return { ok: false, message: MESSAGES.periodNotFound };
+    const period = periodRowSchema.parse(periodRow);
+
+    const [competencyRows, questionRows] = await Promise.all([
+      deps.listCompetencies(),
+      deps.listQuestions(id.data),
+    ]);
+
+    const questions = questionRowsSchema
+      .parse(questionRows)
+      .toSorted((a, b) => a.position - b.position)
+      .map(
+        (row): QuestionView => ({
+          id: row.id,
+          position: row.position,
+          body: row.body,
+          questionType: row.question_type,
+          competencyName: row.competencies?.name ?? "—",
+          // Shown in the fixed AC2 order, whatever order the database keeps.
+          relations: RELATIONS.filter((relation) => row.rater_types.includes(relation)),
+          options: row.question_options
+            .toSorted((a, b) => a.position - b.position)
+            .map((option) => ({ id: option.id, label: option.label })),
+        }),
+      );
+
+    return {
+      ok: true,
+      data: {
+        period,
+        canEdit: period.status === "draft",
+        competencies: competencyRowsSchema
+          .parse(competencyRows)
+          .toSorted((a, b) => a.name.localeCompare(b.name, "tr")),
+        questions,
+      },
+    };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: MESSAGES.loadFailed };
+  }
+}
