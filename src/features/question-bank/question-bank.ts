@@ -125,7 +125,7 @@ export async function loadQuestionBank(
       data: {
         filter,
         competencies: [...competencies].sort(byName),
-        questions: rows.map((row) => toView(row, names.get(row.competencyId) ?? "—")),
+        questions: rows.map((row) => toBankQuestionView(row, names.get(row.competencyId) ?? "—")),
       },
     };
   } catch (error) {
@@ -134,7 +134,8 @@ export async function loadQuestionBank(
   }
 }
 
-function toView(row: BankQuestionRow, competencyName: string): BankQuestionView {
+/** One bank row as a list line. Also used by the period picker (add-to-period.ts). */
+export function toBankQuestionView(row: BankQuestionRow, competencyName: string): BankQuestionView {
   return {
     id: row.id,
     body: row.body,

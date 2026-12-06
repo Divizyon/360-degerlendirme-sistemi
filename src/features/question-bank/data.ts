@@ -10,6 +10,12 @@ import type { ActionResult } from "@/lib/action-result";
 import { requirePermission, type ServerClient } from "@/lib/auth/guard";
 
 import {
+  loadBankPicker,
+  type AddToPeriodDeps,
+  type BankPicker,
+  type PeriodStatus,
+} from "./add-to-period";
+import {
   loadBankQuestionForEdit,
   loadQuestionBank,
   type Authorize,
@@ -33,6 +39,9 @@ const BANK_RESOURCE = "question_bank";
 
 type Action = "read" | "create" | "update";
 
+/** Adding to a period writes period_questions, so it needs that permission (as US 1.2.1). */
+const PERIOD_QUESTIONS_RESOURCE = "period_questions";
+
 /** Reads the bank list for the page. The caller sits in <Suspense>. */
 export async function getQuestionBank(filter: BankFilter): Promise<ActionResult<QuestionBankPage>> {
   // Per-request data (session + database): wait for a real request under cacheComponents.
@@ -46,15 +55,40 @@ export async function getBankQuestionForEdit(id: string): Promise<ActionResult<B
   return loadBankQuestionForEdit(id, createEditDeps("[getBankQuestionForEdit]"));
 }
 
+/** The bank picker on the period questions page (T1.2.4-02). The caller sits in <Suspense>. */
+export async function getBankPicker(periodId: string): Promise<ActionResult<BankPicker>> {
+  await connection();
+  const { authorize, deg360 } = createSession("read");
+
+  return loadBankPicker(periodId, {
+    authorize,
+    listCompetencies: () => listCompetencies(deg360()),
+
+    async listActiveBankQuestions() {
+      const { data, error } = await deg360()
+        .from("question_bank")
+        .select(BANK_COLUMNS)
+        .is("archived_at", null)
+        .order("created_at", { ascending: false });
+      if (error) throw new Error(`Could not read question bank: ${error.message}`);
+      return z.array(bankRowSchema).parse(data);
+    },
+
+    listLinkedBankQuestionIds: (id) => listLinkedBankQuestionIds(deg360(), id),
+
+    logError: (error) => console.error("[getBankPicker]", error),
+  });
+}
+
 /**
  * The permission check runs first and keeps the client it created, so every
  * later query uses the same session. A query before the check is a bug.
  */
-function createSession(action: Action) {
+function createSession(action: Action, resource: string = BANK_RESOURCE) {
   let client: ServerClient | undefined;
 
   const authorize: Authorize = async () => {
-    const auth = await requirePermission(BANK_RESOURCE, action);
+    const auth = await requirePermission(resource, action);
     if (!auth.ok) return { ok: false, message: auth.message };
     client = auth.supabase;
     return { ok: true, userId: auth.user.id };
@@ -74,6 +108,19 @@ async function listCompetencies(deg360: Deg360): Promise<BankCompetency[]> {
   const { data, error } = await deg360.from("competencies").select("id, name, is_active");
   if (error) throw new Error(`Could not read competencies: ${error.message}`);
   return competencyRowsSchema.parse(data);
+}
+
+async function listLinkedBankQuestionIds(deg360: Deg360, periodId: string): Promise<string[]> {
+  const { data, error } = await deg360
+    .from("period_questions")
+    .select("bank_question_id")
+    .eq("period_id", periodId)
+    .not("bank_question_id", "is", null);
+  if (error) throw new Error(`Could not read period questions: ${error.message}`);
+  return z
+    .array(z.object({ bank_question_id: z.string() }))
+    .parse(data)
+    .map((row) => row.bank_question_id);
 }
 
 function createListDeps(): LoadQuestionBankDeps {
@@ -207,10 +254,75 @@ export function createSetArchivedDeps(): SetArchivedDeps {
   };
 }
 
+/** Deps for "Seçilenleri döneme ekle" (T1.2.4-02). */
+export function createAddToPeriodDeps(): AddToPeriodDeps {
+  const { authorize, deg360 } = createSession("create", PERIOD_QUESTIONS_RESOURCE);
+
+  return {
+    authorize,
+
+    async getPeriodStatus(periodId) {
+      const { data, error } = await deg360().from("periods").select("status").eq("id", periodId).maybeSingle();
+      if (error) throw new Error(`Could not read period: ${error.message}`);
+      return data === null ? null : periodStatusSchema.parse(data).status;
+    },
+
+    async getBankQuestions(ids) {
+      const { data, error } = await deg360().from("question_bank").select(BANK_COLUMNS).in("id", ids);
+      if (error) throw new Error(`Could not read question bank: ${error.message}`);
+      return z.array(bankRowSchema).parse(data);
+    },
+
+    async listActiveCompetencyIds() {
+      return (await listCompetencies(deg360()))
+        .filter((competency) => competency.isActive)
+        .map((competency) => competency.id);
+    },
+
+    listLinkedBankQuestionIds: (periodId) => listLinkedBankQuestionIds(deg360(), periodId),
+
+    async getMaxPosition(periodId) {
+      const { data, error } = await deg360()
+        .from("period_questions")
+        .select("position")
+        .eq("period_id", periodId)
+        .order("position", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error(`Could not read period questions: ${error.message}`);
+      return data === null ? null : z.object({ position: z.number() }).parse(data).position;
+    },
+
+    async insertQuestions(rows) {
+      const { error } = await deg360().from("period_questions").insert(rows);
+      // The code (e.g. "23505") must survive: the rule retries on a position clash.
+      if (error) throw Object.assign(new Error(`Could not copy questions: ${error.message}`), { code: error.code });
+    },
+
+    async insertOptions(rows) {
+      const { error } = await deg360().from("question_options").insert(rows);
+      if (error) throw new Error(`Could not copy options: ${error.message}`);
+    },
+
+    async deleteQuestions(ids) {
+      const { error } = await deg360().from("period_questions").delete().in("id", ids);
+      if (error) throw new Error(`Could not undo copied questions: ${error.message}`);
+    },
+
+    newId: () => crypto.randomUUID(),
+
+    logError: (error) => console.error("[addBankQuestionsToPeriodAction]", error),
+  };
+}
+
 // The server client is not typed with src/types/database.ts, so each row's
 // shape is checked here. A wrong shape throws and ends as the generic message.
 
 const BANK_COLUMNS = "id, body, competency_id, question_type, rater_types, options, archived_at";
+
+const periodStatusSchema = z.object({
+  status: z.enum(["draft", "active", "closed"] satisfies PeriodStatus[]),
+});
 
 const competencyRowsSchema = z.array(
   z
