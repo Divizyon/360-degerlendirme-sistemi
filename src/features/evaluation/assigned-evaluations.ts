@@ -21,7 +21,9 @@ export const RATER_TYPE_LABELS: Record<DbRaterType, string> = {
   self: "Öz değerlendirme",
   teammate: "Akran değerlendirmesi",
   mentor: "Mentor",
+  member_to_mentor: "Mentoru değerlendirme",
   program_team: "Program ekibi",
+  member_to_program_team: "Program ekibini değerlendirme",
 };
 
 export type RawAssignmentRow = {
