@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type FieldError } from "react-hook-form";
@@ -32,7 +33,7 @@ const PERIOD_FORM_FIELDS: readonly (keyof PeriodFormValues)[] = [
 ];
 
 type FormFeedback =
-  | { type: "success"; message: string }
+  | { type: "success"; message: string; periodId: string }
   | { type: "error"; message: string };
 
 type PeriodFormProps = {
@@ -67,6 +68,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
         setFeedback({
           type: "success",
           message: "Dönem taslak olarak oluşturuldu.",
+          periodId: result.data.id,
         });
         return;
       }
@@ -187,7 +189,14 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
           </Button>
           {feedback?.type === "success" && (
             <p role="status" className="text-sm text-muted-foreground">
-              {feedback.message}
+              {feedback.message}{" "}
+              {/* Next step after creating a period: adding its questions (US 1.2.1). */}
+              <Link
+                href={`/donemler/${feedback.periodId}/sorular`}
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                Soruları ekle
+              </Link>
             </p>
           )}
           {feedback?.type === "error" && (
