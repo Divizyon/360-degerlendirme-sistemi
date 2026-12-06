@@ -85,6 +85,139 @@ describe("createAutosaver", () => {
     expect(statuses).toEqual(["saving", "error", "saving", "saved"]);
   });
 
+  it("retries a failed answer on flush and clears the error when the retry succeeds", async () => {
+    const save = vi
+      .fn<(questionId: string, answer: FormAnswer | undefined) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("temporary failure"))
+      .mockResolvedValueOnce();
+    const autosaver = createAutosaver({ save });
+    const answer: FormAnswer = { kind: "text", text: "Yanıt" };
+
+    autosaver.change("q-1", answer);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(autosaver.getStatus()).toBe("error");
+
+    await autosaver.flush();
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenNthCalledWith(2, "q-1", answer);
+    expect(autosaver.getStatus()).toBe("saved");
+  });
+
+  it("keeps error status when one answer failed even if another answer saved", async () => {
+    const save = vi.fn<(questionId: string, answer: FormAnswer | undefined) => Promise<void>>(
+      async (questionId) => {
+        if (questionId === "q-a") throw new Error("q-a failed");
+      },
+    );
+    const autosaver = createAutosaver({ save });
+
+    autosaver.change("q-a", { kind: "text", text: "A" });
+    autosaver.change("q-b", { kind: "text", text: "B" });
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(autosaver.getStatus()).toBe("error");
+  });
+
+  it("replaces a failed answer when that question changes and saves the new value", async () => {
+    const save = vi
+      .fn<(questionId: string, answer: FormAnswer | undefined) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("old answer failed"))
+      .mockResolvedValueOnce();
+    const autosaver = createAutosaver({ save });
+    const newerAnswer: FormAnswer = { kind: "text", text: "Düzeltilmiş yanıt" };
+
+    autosaver.change("q-1", { kind: "text", text: "Eski yanıt" });
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(autosaver.getStatus()).toBe("error");
+
+    autosaver.change("q-1", newerAnswer);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith("q-1", newerAnswer);
+    expect(autosaver.getStatus()).toBe("saved");
+  });
+
+  it("flushes only the replacement answer when a failed answer changes before flush", async () => {
+    const save = vi
+      .fn<(questionId: string, answer: FormAnswer | undefined) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("A1 failed"))
+      .mockResolvedValueOnce();
+    const autosaver = createAutosaver({ save });
+    const firstAnswer: FormAnswer = { kind: "text", text: "A1" };
+    const replacementAnswer: FormAnswer = { kind: "text", text: "A2" };
+
+    autosaver.change("question-a", firstAnswer);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(autosaver.getStatus()).toBe("error");
+
+    autosaver.change("question-a", replacementAnswer);
+    // Do not let the debounce timer run; flush should send only A2 immediately.
+    await autosaver.flush();
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls.slice(1)).toEqual([["question-a", replacementAnswer]]);
+    expect(autosaver.getStatus()).toBe("saved");
+  });
+
+  it("does not retry a failed answer automatically", async () => {
+    const save = vi
+      .fn<(questionId: string, answer: FormAnswer | undefined) => Promise<void>>()
+      .mockRejectedValue(new Error("still failing"));
+    const autosaver = createAutosaver({ save });
+
+    autosaver.change("q-1", { kind: "text", text: "Yanıt" });
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 10);
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(autosaver.getStatus()).toBe("error");
+  });
+
+  it("does not let an older failed send override a newer successful send", async () => {
+    let rejectOlder!: (error: Error) => void;
+    const olderSend = new Promise<void>((_resolve, reject) => {
+      rejectOlder = reject;
+    });
+    const save = vi
+      .fn<(questionId: string, answer: FormAnswer | undefined) => Promise<void>>()
+      .mockReturnValueOnce(olderSend)
+      .mockResolvedValueOnce();
+    const autosaver = createAutosaver({ save });
+
+    autosaver.change("q-1", { kind: "text", text: "Eski" });
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(autosaver.getStatus()).toBe("saving");
+
+    autosaver.change("q-1", { kind: "text", text: "Yeni" });
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(autosaver.getStatus()).toBe("saving");
+
+    rejectOlder(new Error("late failure from old send"));
+    await vi.runAllTimersAsync();
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(autosaver.getStatus()).toBe("saved");
+  });
+
+  it("does not retry a failed answer after cancel and flush", async () => {
+    const save = vi
+      .fn<(questionId: string, answer: FormAnswer | undefined) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("failed before cancel"));
+    const autosaver = createAutosaver({ save });
+
+    autosaver.change("q-1", { kind: "text", text: "Yanıt" });
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(autosaver.getStatus()).toBe("error");
+
+    autosaver.cancel();
+    await autosaver.flush();
+
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("flushes pending answers immediately without waiting for the debounce timer", async () => {
     const save = vi.fn<(questionId: string, answer: FormAnswer | undefined) => Promise<void>>(
       async () => {},

@@ -8,6 +8,7 @@ import {
   deriveReadOnlyReason,
   deriveTaskStatus,
   EVALUATION_FORM_MESSAGES,
+  loadRaterQuestions,
   loadEvaluationForm,
   type FormAssignmentRow,
   type FormOptionRow,
@@ -31,6 +32,7 @@ const assignment: FormAssignmentRow = {
   rater_type: "teammate",
   status: "pending",
   period_id: periodId,
+  removed_at: null,
 };
 
 const period: FormPeriodRow = {
@@ -45,18 +47,21 @@ const questions: FormQuestionRow[] = [
     body: "İletişimi açıktır.",
     position: 2,
     question_type: "scale",
+    rater_types: ["teammate"],
   },
   {
     id: "q-choice",
     body: "Görevlerini zamanında tamamlar.",
     position: 1,
     question_type: "multiple_choice",
+    rater_types: ["teammate"],
   },
   {
     id: "q-text",
     body: "Eklemek istediğiniz görüşler nelerdir?",
     position: 3,
     question_type: "open_ended",
+    rater_types: ["teammate"],
   },
 ];
 
@@ -89,25 +94,37 @@ function makeDeps(overrides: Partial<LoadEvaluationFormDeps> = {}): LoadEvaluati
     fetchQuestions: async () => questions,
     fetchOptions: async () => options,
     fetchResponses: async () => [],
+    openAssignment: async () => {},
     ...overrides,
   };
 }
 
 describe("deriveTaskStatus", () => {
-  it("maps completed tasks to submitted regardless of saved answers", () => {
-    expect(deriveTaskStatus("completed", false)).toBe("submitted");
-    expect(deriveTaskStatus("completed", true)).toBe("submitted");
+  it("maps each database status to the task status", () => {
+    expect(deriveTaskStatus("completed")).toBe("submitted");
+    expect(deriveTaskStatus("not_completed")).toBe("notCompleted");
   });
 
-  it("maps pending tasks with answers to draft and without answers to assigned", () => {
-    expect(deriveTaskStatus("pending", true)).toBe("draft");
-    expect(deriveTaskStatus("pending", false)).toBe("assigned");
+  it("maps draft to draft and pending to assigned", () => {
+    expect(deriveTaskStatus("draft")).toBe("draft");
+    expect(deriveTaskStatus("pending")).toBe("assigned");
+  });
+
+  it("maps completed and not_completed to their final statuses", () => {
+    expect(deriveTaskStatus("completed")).toBe("submitted");
+    expect(deriveTaskStatus("not_completed")).toBe("notCompleted");
   });
 });
 
 describe("deriveReadOnlyReason", () => {
   it("makes a submitted task read-only even when the period is active", () => {
     expect(deriveReadOnlyReason("submitted", period, now)).toBe("submitted");
+  });
+
+  it("uses the priority submitted, notCompleted, then periodClosed", () => {
+    expect(deriveReadOnlyReason("submitted", { ...period, status: "closed" }, now)).toBe("submitted");
+    expect(deriveReadOnlyReason("notCompleted", { ...period, status: "closed" }, now)).toBe("notCompleted");
+    expect(deriveReadOnlyReason("assigned", { ...period, status: "closed" }, now)).toBe("periodClosed");
   });
 
   it.each(["draft", "closed"] as const)("closes a %s period", (status) => {
@@ -145,6 +162,36 @@ describe("buildQuestions", () => {
     expect(result[0]?.options.map(({ id }) => id)).toEqual(["opt-early", "opt-late"]);
     expect(result[1]?.options).toEqual([]);
   });
+
+  it("filters questions by relation and excludes an empty relation list", async () => {
+    const relationQuestions: FormQuestionRow[] = [
+      ...questions,
+      { ...questions[0]!, id: "q-mentor-only", rater_types: ["mentor"] },
+      { ...questions[0]!, id: "q-no-raters", rater_types: [] },
+    ];
+    const fetchOptions = vi.fn(async () => options);
+    const result = await loadRaterQuestions(assignment, makeDeps({
+      fetchQuestions: async () => relationQuestions,
+      fetchOptions,
+    }));
+
+    expect(result.map(({ id }) => id)).toEqual(["q-choice", "q-scale", "q-text"]);
+    expect(fetchOptions).toHaveBeenCalledWith(["q-scale", "q-choice", "q-text"]);
+  });
+
+  it("does not fetch options when no question matches the relation", async () => {
+    const fetchOptions = vi.fn(async () => options);
+    const result = await loadRaterQuestions(assignment, makeDeps({
+      fetchQuestions: async () => [
+        { ...questions[0]!, rater_types: [] },
+        { ...questions[1]!, rater_types: ["mentor"] },
+      ],
+      fetchOptions,
+    }));
+
+    expect(result).toEqual([]);
+    expect(fetchOptions).not.toHaveBeenCalled();
+  });
 });
 
 describe("buildInitialAnswers", () => {
@@ -172,27 +219,26 @@ describe("buildInitialAnswers", () => {
     },
   ];
 
-  it("maps option, text, and scale responses to their matching form answers", () => {
+  it("maps option and text responses to their matching form answers", () => {
     const responses: FormResponseRow[] = [
-      { period_question_id: "q-choice", option_id: "opt-1", score: null, text_answer: null },
-      { period_question_id: "q-text", option_id: null, score: null, text_answer: "İyi çalışır." },
-      { period_question_id: "q-scale", option_id: null, score: 4, text_answer: null },
+      { period_question_id: "q-choice", option_id: "opt-1", text_answer: null },
+      { period_question_id: "q-text", option_id: null, text_answer: "İyi çalışır." },
+      { period_question_id: "q-scale", option_id: null, text_answer: null },
     ];
 
+    // TODO(US-1.5.1): scale answers are not restored until get_my_responses returns them.
     expect(buildInitialAnswers(questionSet, responses)).toEqual({
       "q-choice": { kind: "option", optionId: "opt-1" },
       "q-text": { kind: "text", text: "İyi çalışır." },
-      "q-scale": { kind: "score", value: 4 },
     });
   });
 
-  it("ignores unknown questions, mismatched answer kinds, and invalid scale scores", () => {
+  it("ignores unknown questions and mismatched answer kinds", () => {
     const responses: FormResponseRow[] = [
-      { period_question_id: "missing", option_id: "opt-1", score: null, text_answer: null },
-      { period_question_id: "q-choice", option_id: "other-option", score: null, text_answer: null },
-      { period_question_id: "q-text", option_id: null, score: 4, text_answer: null },
-      { period_question_id: "q-scale", option_id: null, score: 6, text_answer: null },
-      { period_question_id: "q-scale", option_id: null, score: 2.5, text_answer: null },
+      { period_question_id: "missing", option_id: "opt-1", text_answer: null },
+      { period_question_id: "q-choice", option_id: "other-option", text_answer: null },
+      { period_question_id: "q-text", option_id: "opt-1", text_answer: null },
+      { period_question_id: "q-scale", option_id: null, text_answer: "Metin" },
     ];
 
     expect(buildInitialAnswers(questionSet, responses)).toEqual({});
@@ -252,6 +298,13 @@ describe("loadEvaluationForm", () => {
       makeDeps({ fetchPeriod: async () => ({ ...period, status: "draft" }) }),
       now,
     );
+    const removedAssignment = await loadEvaluationForm(
+      assignmentId,
+      makeDeps({
+        fetchAssignment: async () => ({ ...assignment, removed_at: "2026-12-01T00:00:00.000Z" }),
+      }),
+      now,
+    );
 
     expect(missing).toEqual({
       ok: false,
@@ -260,12 +313,13 @@ describe("loadEvaluationForm", () => {
     });
     expect(someoneElses).toEqual(missing);
     expect(draftPeriod).toEqual(missing);
+    expect(removedAssignment).toEqual(missing);
   });
 
   it("returns sorted form data, initial answers, and editable state for an open task", async () => {
     const fetchOptions = vi.fn(async () => options);
     const fetchResponses = vi.fn(async () => [
-      { period_question_id: "q-choice", option_id: "opt-early", score: null, text_answer: null },
+      { period_question_id: "q-choice", option_id: "opt-early", text_answer: null },
     ] satisfies FormResponseRow[]);
     const result = await loadEvaluationForm(
       assignmentId,
@@ -297,14 +351,17 @@ describe("loadEvaluationForm", () => {
 
   it.each([
     { status: "completed" as const, periodStatus: "active" as const, expected: "submitted" },
+    { status: "not_completed" as const, periodStatus: "active" as const, expected: "notCompleted" },
     { status: "pending" as const, periodStatus: "closed" as const, expected: "periodClosed" },
     { status: "pending" as const, periodStatus: "active" as const, expected: null },
   ])("sets read-only reason for $status / $periodStatus", async ({ status, periodStatus, expected }) => {
+    const openAssignment = vi.fn(async () => {});
     const result = await loadEvaluationForm(
       assignmentId,
       makeDeps({
         fetchAssignment: async () => ({ ...assignment, status }),
         fetchPeriod: async () => ({ ...period, status: periodStatus }),
+        openAssignment,
       }),
       now,
     );
@@ -313,8 +370,53 @@ describe("loadEvaluationForm", () => {
     if (result.ok) {
       expect(result.data.readOnlyReason).toBe(expected);
       expect(result.data.readOnly).toBe(expected !== null);
-      expect(result.data.taskStatus).toBe(status === "completed" ? "submitted" : "assigned");
+      // An editable form is opened (open_assignment), so its task becomes a draft.
+      const openedStatus = expected === null ? "draft" : "assigned";
+      const expectedTaskStatus =
+        status === "completed" ? "submitted" : status === "not_completed" ? "notCompleted" : openedStatus;
+      expect(result.data.taskStatus).toBe(expectedTaskStatus);
     }
+    expect(openAssignment).toHaveBeenCalledTimes(expected === null ? 1 : 0);
+  });
+
+  it("opens a draft task and keeps it draft", async () => {
+    const openAssignment = vi.fn(async () => {});
+    const result = await loadEvaluationForm(
+      assignmentId,
+      makeDeps({ fetchAssignment: async () => ({ ...assignment, status: "draft" }), openAssignment }),
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: true, data: { taskStatus: "draft", readOnly: false } });
+    expect(openAssignment).toHaveBeenCalledWith(assignmentId);
+  });
+
+  it("does not open an assignment after its period deadline", async () => {
+    const openAssignment = vi.fn(async () => {});
+    const result = await loadEvaluationForm(
+      assignmentId,
+      makeDeps({
+        fetchPeriod: async () => ({ ...period, ends_at: "2026-12-06T11:59:59.999Z" }),
+        openAssignment,
+      }),
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: true, data: { readOnly: true, readOnlyReason: "periodClosed" } });
+    expect(openAssignment).not.toHaveBeenCalled();
+  });
+
+  it("returns unexpected without exposing an open_assignment error", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await loadEvaluationForm(
+      assignmentId,
+      makeDeps({ openAssignment: async () => { throw new Error("private RPC details"); } }),
+      now,
+    );
+
+    expect(result).toEqual({ ok: false, message: EVALUATION_FORM_MESSAGES.unexpected });
+    expect(JSON.stringify(result)).not.toContain("private RPC details");
+    consoleSpy.mockRestore();
   });
 
   it("uses safe fallback names and returns a generic error without technical details", async () => {

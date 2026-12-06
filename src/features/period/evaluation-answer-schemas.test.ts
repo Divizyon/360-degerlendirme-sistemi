@@ -222,6 +222,28 @@ describe("buildAnswersSchema", () => {
     }
   });
 
+  it("accepts 600 emoji as 600 code points", () => {
+    const text = "😀".repeat(600);
+    const result = buildAnswersSchema([openEndedQuestion]).safeParse({
+      [openEndedQuestion.id]: { kind: "text", text },
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects 601 emoji as more than 600 code points", () => {
+    const result = buildAnswersSchema([openEndedQuestion]).safeParse({
+      [openEndedQuestion.id]: { kind: "text", text: "😀".repeat(601) },
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.flatten().fieldErrors[openEndedQuestion.id]).toEqual([
+        TEXT_MAX_MESSAGE,
+      ]);
+    }
+  });
+
   it("passes and trims open_ended text when all questions are validly answered", () => {
     const schema = buildAnswersSchema(allQuestions);
 
