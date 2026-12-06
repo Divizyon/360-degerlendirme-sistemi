@@ -3,6 +3,7 @@
 // rows to objects and turns Zod errors into "row number + reason" issues.
 import type { z } from "zod";
 
+import { rowProblem } from "./rules";
 import { normalizeHeader } from "./table";
 import type { ImportIssue, ImportTable } from "./types";
 
@@ -41,6 +42,7 @@ export function validateRows<Key extends string, T>(
         column: column.header,
         message: `"${column.header}" sütunu dosyada yok. Şablondaki başlıkları değiştirmeyin.`,
         severity: "error" as const,
+        problem: "invalid" as const,
       })),
     };
   }
@@ -58,19 +60,42 @@ export function validateRows<Key extends string, T>(
       input[key] = value === "" ? undefined : value;
     }
 
+    const isEmpty = (key: PropertyKey | undefined) =>
+      typeof key === "string" && (input[key] ?? "").trim() === "";
+
     const result = schema.safeParse(input);
+    const failedKeys = new Set<PropertyKey>();
+
     if (result.success) {
       valid.push({ rowNumber: row.rowNumber, data: result.data });
-      continue;
+    } else {
+      // One status for the whole row: deg360.import_rows keeps a status per row.
+      const problem = rowProblem(result.error.issues);
+      for (const issue of result.error.issues) {
+        const key = issue.path[0];
+        if (key !== undefined) failedKeys.add(key);
+        issues.push({
+          rowNumber: row.rowNumber,
+          column: typeof key === "string" ? (headerByKey.get(key) ?? null) : null,
+          message: issue.message,
+          severity: "error",
+          problem,
+          ...(isEmpty(key) ? { missing: "required" as const } : {}),
+        });
+      }
     }
 
-    for (const issue of result.error.issues) {
-      const key = issue.path[0];
+    // An empty cell the schema accepted is an optional field: listed, but the row is imported.
+    // Columns that are not in the file at all are not listed row by row.
+    for (const [key, column] of entries) {
+      if (!fileHeaders.has(normalizeHeader(column.header))) continue;
+      if (!isEmpty(key) || failedKeys.has(key)) continue;
       issues.push({
         rowNumber: row.rowNumber,
-        column: typeof key === "string" ? (headerByKey.get(key) ?? null) : null,
-        message: issue.message,
-        severity: "error",
+        column: column.header,
+        message: `${column.header} boş bırakılmış (isteğe bağlı).`,
+        severity: "info",
+        missing: "optional",
       });
     }
   }
