@@ -13,7 +13,7 @@ import {
 } from "./load-period-form-options";
 import type { PeriodAuthorization } from "./period-access";
 import type { PeriodListFilters } from "./period-list-filters";
-import { toPeriodStatus, type PeriodStatus } from "./period-status";
+import { toPeriodListStatus, UNKNOWN_PERIOD_STATUS, type PeriodListStatus } from "./period-status";
 
 /** A row of `deg360.periods` as read from the database. */
 export type PeriodRow = {
@@ -35,7 +35,8 @@ export type PeriodListItem = {
   teamName: string;
   startsAt: string;
   endsAt: string;
-  status: PeriodStatus;
+  /** "unknown" for database values that are not a valid combination (logged). */
+  status: PeriodListStatus;
 };
 
 export type PeriodList = {
@@ -93,7 +94,7 @@ export async function loadPeriodList(
         teamName: nameOf(teamNames, row.teamId),
         startsAt: row.startsAt,
         endsAt: row.endsAt,
-        status: toPeriodStatus(row.status, row.resultStatus),
+        status: listStatusOf(row, deps),
       }));
 
     return {
@@ -106,7 +107,7 @@ export async function loadPeriodList(
       },
     };
   } catch (error) {
-    // 3. Anything unexpected (including a status the database should not allow).
+    // 3. Anything unexpected.
     deps.logError?.(error);
     return { ok: false, message: LIST_MESSAGES.unexpected };
   }
@@ -194,6 +195,24 @@ function sprintNameOf(
 
 function nameOf(names: ReadonlyMap<number, string>, id: number | null): string {
   return id === null ? MISSING_NAME : (names.get(id) ?? MISSING_NAME);
+}
+
+/**
+ * A row whose status columns are not a valid combination (or not enum values)
+ * is shown as "unknown" and logged with its id and values; the rest of the
+ * list is shown as usual (Tech Lead decision).
+ */
+function listStatusOf(row: PeriodRow, deps: LoadPeriodListDeps): PeriodListStatus {
+  const status = toPeriodListStatus(row.status, row.resultStatus);
+  if (status === UNKNOWN_PERIOD_STATUS) {
+    deps.logError?.(
+      new Error(
+        `Unexpected period status combination for period ${row.id}: ` +
+          `status=${row.status}, result_status=${row.resultStatus}`,
+      ),
+    );
+  }
+  return status;
 }
 
 function byStartsAtNewestFirst(a: PeriodRow, b: PeriodRow): number {

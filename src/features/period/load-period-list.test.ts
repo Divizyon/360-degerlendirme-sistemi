@@ -101,7 +101,7 @@ describe("loadPeriodList", () => {
 
   it("passes known filters to the database query and returns appliedFilters", async () => {
     const deps = fakeDeps();
-    const filters = { sprintId: 2, teamId: 11, status: "open" as const };
+    const filters = { sprintId: 2, teamId: 11, status: "active" as const };
 
     const result = await loadPeriodList(filters, deps);
 
@@ -113,16 +113,16 @@ describe("loadPeriodList", () => {
     const deps = fakeDeps();
 
     const partial = await loadPeriodList(
-      { sprintId: 999, teamId: 11, status: "open" },
+      { sprintId: 999, teamId: 11, status: "active" },
       deps,
     );
     expect(deps.listPeriods).toHaveBeenLastCalledWith({
       teamId: 11,
-      status: "open",
+      status: "active",
     });
     expect(partial).toMatchObject({
       ok: true,
-      data: { appliedFilters: { teamId: 11, status: "open" } },
+      data: { appliedFilters: { teamId: 11, status: "active" } },
     });
 
     const none = await loadPeriodList({ sprintId: 999, teamId: 888 }, deps);
@@ -133,7 +133,7 @@ describe("loadPeriodList", () => {
     });
   });
 
-  it.each([{}, { status: "open" as const }])(
+  it.each([{}, { status: "active" as const }])(
     "reads periods, sprints and teams in parallel when no sprint or team filter is set: %j",
     async (filters) => {
       const periods = deferred<PeriodRow[]>();
@@ -185,16 +185,16 @@ describe("loadPeriodList", () => {
 
   it.each([
     {
-      filters: { sprintId: 999, status: "open" as const },
-      expected: { status: "open" as const },
+      filters: { sprintId: 999, status: "active" as const },
+      expected: { status: "active" as const },
     },
     {
       filters: { teamId: 888 },
       expected: {},
     },
     {
-      filters: { sprintId: 999, teamId: 11, status: "open" as const },
-      expected: { teamId: 11, status: "open" as const },
+      filters: { sprintId: 999, teamId: 11, status: "active" as const },
+      expected: { teamId: 11, status: "active" as const },
     },
   ])(
     "waits for sprint/team lists and cleans filters before calling listPeriods: %j",
@@ -239,7 +239,7 @@ describe("loadPeriodList", () => {
         teamName: "Çınar",
         startsAt: "2026-12-07T06:00:00+00:00",
         endsAt: "2026-12-10T20:59:00+00:00",
-        status: "open",
+        status: "active",
       },
       {
         id: "unknown-ids",
@@ -369,16 +369,51 @@ describe("loadPeriodList", () => {
     expect(deps.logError).toHaveBeenCalledWith(error);
   });
 
-  it("treats a status combination the database should not allow as unexpected", async () => {
+  it("shows a bad status combination as unknown, logs it, and keeps the rest of the list", async () => {
     const deps = fakeDeps({
       listPeriods: vi.fn<Deps["listPeriods"]>(async () => [
-        periodRow({ status: "active", resultStatus: "approved" }),
+        periodRow({ id: "ok", startsAt: "2026-12-07T06:00:00+00:00", status: "active" }),
+        periodRow({
+          id: "bad",
+          startsAt: "2026-11-01T06:00:00+00:00",
+          status: "draft",
+          resultStatus: "published",
+        }),
       ]),
     });
 
     const result = await loadPeriodList({}, deps);
 
-    expect(result).toEqual({ ok: false, message: LIST_MESSAGES.unexpected });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.periods.map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: "ok", status: "active" },
+      { id: "bad", status: "unknown" },
+    ]);
     expect(deps.logError).toHaveBeenCalledTimes(1);
+    const logged = (deps.logError as Mock).mock.calls[0][0] as Error;
+    expect(logged.message).toContain("bad");
+    expect(logged.message).toContain("status=draft");
+    expect(logged.message).toContain("result_status=published");
   });
+
+  it.each([
+    { status: "active", resultStatus: "approved" },
+    { status: "archived", resultStatus: "pending" },
+    { status: "closed", resultStatus: "rejected" },
+  ])(
+    "shows $status + $resultStatus as unknown without failing the list",
+    async ({ status, resultStatus }) => {
+      const deps = fakeDeps({
+        listPeriods: vi.fn<Deps["listPeriods"]>(async () => [
+          periodRow({ status, resultStatus }),
+        ]),
+      });
+
+      const result = await loadPeriodList({}, deps);
+
+      expect(result).toMatchObject({ ok: true, data: { periods: [{ status: "unknown" }] } });
+      expect(deps.logError).toHaveBeenCalledTimes(1);
+    },
+  );
 });

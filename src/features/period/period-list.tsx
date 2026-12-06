@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getPeriodStatusMeta, PERIOD_DISPLAY_STATUSES } from "@/lib/status-labels";
 
 import { formatIstanbulDateTime } from "./date-time";
 import { DeletePeriodButton } from "./delete-period-button";
@@ -30,10 +31,9 @@ import {
   type PeriodListFilters,
 } from "./period-list-filters";
 import {
+  getPeriodListStatusMeta,
   isEditablePeriodStatus,
-  PERIOD_STATUS_BADGE_VARIANTS,
-  PERIOD_STATUS_LABELS,
-  PERIOD_STATUSES,
+  type PeriodListStatus,
 } from "./period-status";
 
 type PeriodListProps = PeriodListData;
@@ -111,9 +111,10 @@ function PeriodListFilterForm({
         name="status"
         label="Durum"
         defaultValue={filters.status ?? ""}
-        options={PERIOD_STATUSES.map((status) => ({
+        // Shared statuses only; "unknown" is not something to filter by.
+        options={PERIOD_DISPLAY_STATUSES.map((status) => ({
           id: status,
-          name: PERIOD_STATUS_LABELS[status],
+          name: getPeriodStatusMeta(status).label,
         }))}
       />
       {/* Design Rules, section 5: "Hayalet" for filters. */}
@@ -186,9 +187,7 @@ function PeriodTable({ periods }: { periods: PeriodListItem[] }) {
             <TableCell>{formatIstanbulDateTime(period.startsAt)}</TableCell>
             <TableCell>{formatIstanbulDateTime(period.endsAt)}</TableCell>
             <TableCell>
-              <Badge variant={PERIOD_STATUS_BADGE_VARIANTS[period.status]}>
-                {PERIOD_STATUS_LABELS[period.status]}
-              </Badge>
+              <PeriodStatusBadge status={period.status} />
             </TableCell>
             <TableCell>
               <PeriodActions period={period} />
@@ -270,4 +269,10 @@ function periodNames(period: PeriodListItem): {
     accusative: `${base} dönemi`,
     genitive: `${base} dönemin`,
   };
+}
+
+/** Shared label and colour, or a neutral "Bilinmiyor" for bad data. */
+function PeriodStatusBadge({ status }: { status: PeriodListStatus }) {
+  const { label, variant } = getPeriodListStatusMeta(status);
+  return <Badge variant={variant}>{label}</Badge>;
 }
