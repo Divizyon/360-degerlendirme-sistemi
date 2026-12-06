@@ -14,7 +14,7 @@ function score(
     participantId: "p1",
     formId: "f1",
     formStatus: "submitted",
-    relation: "peer",
+    relation: "teammate",
     competencyId: "communication",
     questionId: "q1",
     answer: { kind: "score", value },
@@ -49,10 +49,10 @@ describe("calculateCompetencyResults", () => {
       score(2, { formId: "f1", questionId: "q2" }),
     ]);
 
-    expect(findResult(results, "communication", "peer")).toEqual({
+    expect(findResult(results, "communication", "teammate")).toEqual({
       participantId: "p1",
       competencyId: "communication",
-      relation: "peer",
+      relation: "teammate",
       score: 3,
       status: "scored",
       formCount: 2,
@@ -66,7 +66,7 @@ describe("calculateCompetencyResults", () => {
       score(1, { formId: "f3", formStatus: "notCompleted" }),
     ]);
 
-    const result = findResult(results, "communication", "peer");
+    const result = findResult(results, "communication", "teammate");
     expect(result?.score).toBe(4);
     expect(result?.formCount).toBe(1);
   });
@@ -77,7 +77,7 @@ describe("calculateCompetencyResults", () => {
       score(0, { formId: "f2", answer: cannotEvaluate }),
     ]);
 
-    expect(findResult(results, "communication", "peer")?.score).toBe(4);
+    expect(findResult(results, "communication", "teammate")?.score).toBe(4);
   });
 
   it("ignores open-ended answers in the average (AC2)", () => {
@@ -86,7 +86,7 @@ describe("calculateCompetencyResults", () => {
       score(0, { questionId: "q2", answer: text("Güzel sunum yaptı.") }),
     ]);
 
-    expect(findResult(results, "communication", "peer")?.score).toBe(2);
+    expect(findResult(results, "communication", "teammate")?.score).toBe(2);
   });
 
   it("returns no score, not zero, when every answer is 'cannot evaluate'", () => {
@@ -95,10 +95,10 @@ describe("calculateCompetencyResults", () => {
       score(0, { answer: cannotEvaluate, questionId: "q2" }),
     ]);
 
-    expect(findResult(results, "communication", "peer")).toEqual({
+    expect(findResult(results, "communication", "teammate")).toEqual({
       participantId: "p1",
       competencyId: "communication",
-      relation: "peer",
+      relation: "teammate",
       score: null,
       status: "noScore",
       formCount: 0,
@@ -108,15 +108,15 @@ describe("calculateCompetencyResults", () => {
   it("calculates each relation separately (AC4)", () => {
     const results = calculateCompetencyResults([
       score(5, { relation: "self", formId: "f1" }),
-      score(3, { relation: "peer", formId: "f2" }),
+      score(3, { relation: "teammate", formId: "f2" }),
       score(4, { relation: "mentor", formId: "f3" }),
-      score(2, { relation: "directorate", formId: "f4" }),
+      score(2, { relation: "program_team", formId: "f4" }),
     ]);
 
     expect(findResult(results, "communication", "self")?.score).toBe(5);
-    expect(findResult(results, "communication", "peer")?.score).toBe(3);
+    expect(findResult(results, "communication", "teammate")?.score).toBe(3);
     expect(findResult(results, "communication", "mentor")?.score).toBe(4);
-    expect(findResult(results, "communication", "directorate")?.score).toBe(2);
+    expect(findResult(results, "communication", "program_team")?.score).toBe(2);
   });
 
   it("marks a relation without submitted forms as 'no evaluation' (AC5)", () => {
@@ -133,10 +133,10 @@ describe("calculateCompetencyResults", () => {
       status: "noEvaluation",
       formCount: 0,
     });
-    expect(findResult(results, "communication", "peer")?.status).toBe(
+    expect(findResult(results, "communication", "teammate")?.status).toBe(
       "noEvaluation"
     );
-    expect(findResult(results, "communication", "directorate")?.status).toBe(
+    expect(findResult(results, "communication", "program_team")?.status).toBe(
       "noEvaluation"
     );
   });
@@ -149,8 +149,8 @@ describe("calculateCompetencyResults", () => {
 
     // 2 yetkinlik × 4 ilişki
     expect(results).toHaveLength(8);
-    expect(findResult(results, "communication", "peer")?.score).toBe(4);
-    expect(findResult(results, "teamwork", "peer")?.score).toBe(2);
+    expect(findResult(results, "communication", "teammate")?.score).toBe(4);
+    expect(findResult(results, "teamwork", "teammate")?.score).toBe(2);
   });
 
   it("keeps the unrounded score", () => {
@@ -163,7 +163,7 @@ describe("calculateCompetencyResults", () => {
       score(4, { formId: "f1", questionId: "q4" }),
     ]);
 
-    expect(findResult(results, "communication", "peer")?.score).toBe(3.625);
+    expect(findResult(results, "communication", "teammate")?.score).toBe(3.625);
   });
 
   it("returns an empty list when there are no answers", () => {
@@ -185,8 +185,8 @@ describe("calculateCompetencyResults", () => {
         score(1, { participantId: "mehmet", formId: "f3" }),
       ]);
 
-      expect(findResult(results, "communication", "peer", "ayse")?.score).toBe(5);
-      expect(findResult(results, "communication", "peer", "mehmet")?.score).toBe(1);
+      expect(findResult(results, "communication", "teammate", "ayse")?.score).toBe(5);
+      expect(findResult(results, "communication", "teammate", "mehmet")?.score).toBe(1);
       // 2 katılımcı × 1 yetkinlik × 4 ilişki
       expect(results).toHaveLength(8);
     });
@@ -197,9 +197,9 @@ describe("calculateCompetencyResults", () => {
         score(3, { participantId: "mehmet", competencyId: "teamwork" }),
       ]);
 
-      expect(findResult(results, "teamwork", "peer", "ayse")).toBeUndefined();
+      expect(findResult(results, "teamwork", "teammate", "ayse")).toBeUndefined();
       expect(
-        findResult(results, "communication", "peer", "mehmet")
+        findResult(results, "communication", "teammate", "mehmet")
       ).toBeUndefined();
     });
   });
@@ -213,7 +213,7 @@ describe("calculateCompetencyResults", () => {
         score(5, { formId: "f2", questionId: "q1" }),
       ]);
 
-      expect(findResult(results, "communication", "peer")?.formCount).toBe(2);
+      expect(findResult(results, "communication", "teammate")?.formCount).toBe(2);
     });
 
     it("does not count a form whose answers in this competency are all 'cannot evaluate'", () => {
@@ -223,18 +223,18 @@ describe("calculateCompetencyResults", () => {
         score(0, { formId: "f3", answer: text("Yorum") }),
       ]);
 
-      expect(findResult(results, "communication", "peer")?.formCount).toBe(1);
+      expect(findResult(results, "communication", "teammate")?.formCount).toBe(1);
     });
 
     it("counts forms separately for each relation", () => {
       const results = calculateCompetencyResults([
-        score(4, { relation: "peer", formId: "f1" }),
-        score(4, { relation: "peer", formId: "f2" }),
-        score(4, { relation: "peer", formId: "f3" }),
+        score(4, { relation: "teammate", formId: "f1" }),
+        score(4, { relation: "teammate", formId: "f2" }),
+        score(4, { relation: "teammate", formId: "f3" }),
         score(5, { relation: "self", formId: "f4" }),
       ]);
 
-      expect(findResult(results, "communication", "peer")?.formCount).toBe(3);
+      expect(findResult(results, "communication", "teammate")?.formCount).toBe(3);
       expect(findResult(results, "communication", "self")?.formCount).toBe(1);
     });
   });
@@ -266,7 +266,7 @@ describe("groupComments", () => {
       {
         participantId: "p1",
         competencyId: "communication",
-        relation: "peer",
+        relation: "teammate",
         texts: ["Açık iletişim kuruyor.", "Toplantılarda net."],
       },
       {
@@ -278,7 +278,7 @@ describe("groupComments", () => {
       {
         participantId: "p1",
         competencyId: "teamwork",
-        relation: "peer",
+        relation: "teammate",
         texts: ["Yardımsever."],
       },
     ]);

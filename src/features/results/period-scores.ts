@@ -6,29 +6,23 @@
 // içi bir anahtar (rater_key) verir; kimin kime puan verdiği buradan anlaşılmaz.
 //
 // period_question_id, AC3 (önce ölçüt ortalaması) için divizyon-veri #68 ile
-// fonksiyona ekleniyor. O PR birleşip tipler yeniden üretilene kadar bu
-// dönüştürme Supabase'e bağlanmaz.
+// fonksiyona eklendi. Migration veritabanına uygulanıp tipler yeniden üretilene
+// kadar bu dönüştürme Supabase'e bağlanmaz.
 import type { Database } from "@/types/database";
 
-import type { AnswerInput, Relation } from "./calculate-results";
+import { RELATIONS, type AnswerInput, type Relation } from "./calculate-results";
 
 export type RaterType = Database["deg360"]["Enums"]["rater_type"];
 
 /**
- * Veritabanındaki değerlendirici türü → koddaki ilişki (Tech Lead onayı).
- * Program yürütücüsü (directorate) ile program_team aynı kişilerdir.
+ * Satır, katılımcının değerlendirildiği bir ilişkiden mi geliyor?
+ * Kodda ilişki adları veritabanıyla aynıdır, çeviri gerekmez. Veritabanındaki
+ * üye → mentor ve üye → program ekibi değerlendirmeleri (member_to_*) katılımcıyı
+ * değil mentoru ve program ekibini değerlendirir; katılımcı sonucuna girmez.
  */
-export const RELATION_BY_RATER_TYPE: Readonly<Record<RaterType, Relation>> = {
-  self: "self",
-  teammate: "peer",
-  mentor: "mentor",
-  program_team: "directorate",
-};
-
-/** Ters eşleme: sonucu veritabanına yazarken kullanılır. */
-export const RATER_TYPE_BY_RELATION: Readonly<Record<Relation, RaterType>> = Object.fromEntries(
-  Object.entries(RELATION_BY_RATER_TYPE).map(([raterType, relation]) => [relation, raterType]),
-) as Record<Relation, RaterType>;
+export function isParticipantRelation(raterType: string): raterType is Relation {
+  return (RELATIONS as readonly string[]).includes(raterType);
+}
 
 /** get_period_scores'un bir satırı, soru kimliği eklendikten sonraki haliyle. */
 export type PeriodScoreRow = {
@@ -45,15 +39,21 @@ export type PeriodScoreRow = {
  * - formId olarak rater_key kullanılır: aynı değerlendiricinin cevapları bir form sayılır.
  *   rater_key sonuca yazılmaz, yalnızca değerlendirici saymak için kullanılır.
  * - Fonksiyon yalnızca tamamlanmış görevleri döndürdüğü için her satır "submitted"tır.
+ * - Katılımcıyı değerlendirmeyen ilişkilerin satırları atlanır.
  */
 export function toAnswerInputs(rows: readonly PeriodScoreRow[]): AnswerInput[] {
-  return rows.map((row) => ({
-    participantId: row.participant_id,
-    formId: row.rater_key,
-    formStatus: "submitted",
-    relation: RELATION_BY_RATER_TYPE[row.rater_type],
-    competencyId: row.competency_id,
-    questionId: row.period_question_id,
-    answer: { kind: "score", value: Number(row.score) },
-  }));
+  const answers: AnswerInput[] = [];
+  for (const row of rows) {
+    if (!isParticipantRelation(row.rater_type)) continue;
+    answers.push({
+      participantId: row.participant_id,
+      formId: row.rater_key,
+      formStatus: "submitted",
+      relation: row.rater_type,
+      competencyId: row.competency_id,
+      questionId: row.period_question_id,
+      answer: { kind: "score", value: Number(row.score) },
+    });
+  }
+  return answers;
 }

@@ -4,7 +4,6 @@
 import type { Database } from "@/types/database";
 
 import type { CompetencyResult, Relation } from "./calculate-results";
-import { RATER_TYPE_BY_RELATION } from "./period-scores";
 import { findScoreLevelId, type ScoreLevel } from "./score-levels";
 
 export type ParticipantResultInsert = Database["deg360"]["Tables"]["participant_results"]["Insert"];
@@ -20,7 +19,7 @@ export const MIN_ANONYMOUS_RATER_COUNT = 3;
  * Karar bekliyor (PO): mentor ve program yürütücüsü eşiğe tabi mi? Tek kişi olduklarında
  * sonuçları hep gizlenir. Gizlilik açısından güvenli olan seçenek olarak şimdilik tabidir.
  */
-export const ANONYMOUS_RELATIONS: ReadonlySet<Relation> = new Set(["peer", "mentor", "directorate"]);
+export const ANONYMOUS_RELATIONS: ReadonlySet<Relation> = new Set(["teammate", "mentor", "program_team"]);
 
 export type ResultRowOptions = {
   periodId: string;
@@ -48,7 +47,7 @@ export function toParticipantResultRows(
       period_id: options.periodId,
       participant_id: result.participantId,
       competency_id: result.competencyId,
-      rater_type: RATER_TYPE_BY_RELATION[result.relation],
+      rater_type: result.relation,
       avg_score: avgScore,
       rater_count: result.formCount,
       hidden_by_threshold:

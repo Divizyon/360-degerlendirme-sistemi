@@ -15,7 +15,7 @@ function result(overrides: Partial<CompetencyResult>): CompetencyResult {
   return {
     participantId: "p1",
     competencyId: "c1",
-    relation: "peer",
+    relation: "teammate",
     score: 4,
     status: "scored",
     formCount: 3,
@@ -49,9 +49,9 @@ describe("toParticipantResultRows", () => {
   it("hides an anonymous result with fewer than 3 raters", () => {
     const rows = toParticipantResultRows(
       [
-        result({ relation: "peer", formCount: 2 }),
+        result({ relation: "teammate", formCount: 2 }),
         result({ relation: "mentor", formCount: 1 }),
-        result({ relation: "directorate", formCount: 2 }),
+        result({ relation: "program_team", formCount: 2 }),
       ],
       options,
     );
@@ -60,7 +60,7 @@ describe("toParticipantResultRows", () => {
   });
 
   it("shows an anonymous result with exactly 3 raters", () => {
-    const [row] = toParticipantResultRows([result({ relation: "peer", formCount: 3 })], options);
+    const [row] = toParticipantResultRows([result({ relation: "teammate", formCount: 3 })], options);
 
     expect(row.hidden_by_threshold).toBe(false);
   });

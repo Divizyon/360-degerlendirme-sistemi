@@ -76,14 +76,14 @@ describe("calculateTypeScore", () => {
 
 describe("calculateOverallScore", () => {
   const weights = [
-    { typeId: "peer", weight: 50 },
+    { typeId: "teammate", weight: 50 },
     { typeId: "mentor", weight: 30 },
     { typeId: "self", weight: 20 },
   ];
 
   it("combines type scores with the program team's weights (AC3)", () => {
     // 4 × 0.5 + 3.5 × 0.3 + 4.5 × 0.2 = 3.95
-    const result = calculateOverallScore({ peer: 4, mentor: 3.5, self: 4.5 }, weights);
+    const result = calculateOverallScore({ teammate: 4, mentor: 3.5, self: 4.5 }, weights);
 
     expect(result.status).toBe("scored");
     if (result.status !== "scored") return;
@@ -92,14 +92,14 @@ describe("calculateOverallScore", () => {
   });
 
   it("keeps the exact value; only the display is rounded (AC5)", () => {
-    const result = calculateOverallScore({ peer: 3.65 }, [{ typeId: "peer", weight: 100 }]);
+    const result = calculateOverallScore({ teammate: 3.65 }, [{ typeId: "teammate", weight: 100 }]);
 
     expect(result).toEqual({ status: "scored", score: 3.65 });
     expect(formatScore(3.65)).toBe("3,7");
   });
 
   it("gives no overall score and lists the types without scores (AC4)", () => {
-    const result = calculateOverallScore({ peer: 4, mentor: null }, weights);
+    const result = calculateOverallScore({ teammate: 4, mentor: null }, weights);
 
     expect(result).toEqual({ status: "missingData", missingTypeIds: ["mentor", "self"] });
   });
@@ -107,8 +107,8 @@ describe("calculateOverallScore", () => {
   it.each(["constructor", "toString", "__proto__"])(
     "treats a built-in property name (%s) as a missing type, not as a score",
     (typeId) => {
-      const result = calculateOverallScore({ peer: 4 }, [
-        { typeId: "peer", weight: 50 },
+      const result = calculateOverallScore({ teammate: 4 }, [
+        { typeId: "teammate", weight: 50 },
         { typeId, weight: 50 },
       ]);
 
@@ -118,8 +118,8 @@ describe("calculateOverallScore", () => {
 
   it("ignores types that are not part of the calculation", () => {
     const result = calculateOverallScore(
-      { peer: 4, baselineInventory: null },
-      [{ typeId: "peer", weight: 100 }]
+      { teammate: 4, baseline_inventory: null },
+      [{ typeId: "teammate", weight: 100 }]
     );
 
     expect(result).toEqual({ status: "scored", score: 4 });
@@ -138,17 +138,17 @@ describe("calculateOverallScore", () => {
   });
 
   it.each([
-    ["do not add up to 100", [{ typeId: "peer", weight: 60 }]],
+    ["do not add up to 100", [{ typeId: "teammate", weight: 60 }]],
     ["are empty", []],
-    ["contain zero", [{ typeId: "peer", weight: 100 }, { typeId: "self", weight: 0 }]],
-    ["contain a negative value", [{ typeId: "peer", weight: 110 }, { typeId: "self", weight: -10 }]],
-    ["repeat a type", [{ typeId: "peer", weight: 50 }, { typeId: "peer", weight: 50 }]],
+    ["contain zero", [{ typeId: "teammate", weight: 100 }, { typeId: "self", weight: 0 }]],
+    ["contain a negative value", [{ typeId: "teammate", weight: 110 }, { typeId: "self", weight: -10 }]],
+    ["repeat a type", [{ typeId: "teammate", weight: 50 }, { typeId: "teammate", weight: 50 }]],
   ])("rejects weights that %s", (_case, badWeights) => {
-    expect(() => calculateOverallScore({ peer: 4, self: 4 }, badWeights)).toThrow(RangeError);
+    expect(() => calculateOverallScore({ teammate: 4, self: 4 }, badWeights)).toThrow(RangeError);
   });
 
   it.each([0.5, 5.5, Number.NaN])("rejects type score %s", (score) => {
-    expect(() => calculateOverallScore({ peer: score }, [{ typeId: "peer", weight: 100 }])).toThrow(
+    expect(() => calculateOverallScore({ teammate: score }, [{ typeId: "teammate", weight: 100 }])).toThrow(
       RangeError
     );
   });

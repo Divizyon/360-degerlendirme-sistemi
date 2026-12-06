@@ -10,7 +10,7 @@ const scored = (participantId: string, score: number) => ({
 
 const missing = (participantId: string) => ({
   participantId,
-  overall: { status: "missingData" as const, missingTypeIds: ["peer"] },
+  overall: { status: "missingData" as const, missingTypeIds: ["teammate"] },
 });
 
 describe("calculateSprintTotal", () => {

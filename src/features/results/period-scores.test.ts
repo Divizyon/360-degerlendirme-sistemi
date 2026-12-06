@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { calculateCompetencyResults, RELATIONS } from "./calculate-results";
-import {
-  type PeriodScoreRow,
-  RATER_TYPE_BY_RELATION,
-  RELATION_BY_RATER_TYPE,
-  toAnswerInputs,
-} from "./period-scores";
+import { isParticipantRelation, type PeriodScoreRow, type RaterType, toAnswerInputs } from "./period-scores";
 
 function row(overrides: Partial<PeriodScoreRow>): PeriodScoreRow {
   return {
@@ -20,13 +15,18 @@ function row(overrides: Partial<PeriodScoreRow>): PeriodScoreRow {
   };
 }
 
-describe("rater type mapping", () => {
-  it("maps every rater type to a relation and back", () => {
-    for (const [raterType, relation] of Object.entries(RELATION_BY_RATER_TYPE)) {
-      expect(RATER_TYPE_BY_RELATION[relation]).toBe(raterType);
-    }
-    expect(Object.keys(RATER_TYPE_BY_RELATION).sort()).toEqual([...RELATIONS].sort());
+describe("isParticipantRelation", () => {
+  it("uses the database names for the four relations that evaluate a participant", () => {
+    expect(RELATIONS).toEqual(["self", "teammate", "mentor", "program_team"]);
+    for (const relation of RELATIONS) expect(isParticipantRelation(relation)).toBe(true);
   });
+
+  it.each(["member_to_mentor", "member_to_program_team", "peer", "directorate"])(
+    "rejects %s: it does not evaluate a participant",
+    (raterType) => {
+      expect(isParticipantRelation(raterType)).toBe(false);
+    },
+  );
 });
 
 describe("toAnswerInputs", () => {
@@ -58,8 +58,19 @@ describe("toAnswerInputs", () => {
       row({ rater_key: "k1", period_question_id: "q2", score: 5 }),
     ]);
 
-    const peer = calculateCompetencyResults(answers).find((r) => r.relation === "peer");
+    const teammate = calculateCompetencyResults(answers).find((r) => r.relation === "teammate");
 
-    expect(peer).toMatchObject({ score: 4, status: "scored", formCount: 2 });
+    expect(teammate).toMatchObject({ score: 4, status: "scored", formCount: 2 });
+  });
+
+  it("skips rows of evaluations that do not evaluate a participant (member_to_*)", () => {
+    // Veritabanının yeni değerleri; tipler yeniden üretilene kadar elle verilir.
+    const answers = toAnswerInputs([
+      row({ rater_type: "member_to_mentor" as RaterType }),
+      row({ rater_type: "member_to_program_team" as RaterType }),
+      row({ rater_type: "mentor" }),
+    ]);
+
+    expect(answers.map((a) => a.relation)).toEqual(["mentor"]);
   });
 });

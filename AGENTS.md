@@ -152,10 +152,10 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Program ekibi | `programTeam` |
 | Direktörlük (kabul kriterlerinde “program yürütücüsü”) | `directorate` |
 | Yetkinlik | `competency` |
-| İlişki (öz, akran, mentor, direktörlük) | `relation` |
+| İlişki (öz, akran, mentor, direktörlük) | `relation`; değerleri veritabanıyla aynı: `self`, `teammate`, `mentor`, `program_team` (Tech Lead, 6 Aralık) |
 | Atama | `assignment` |
 | Dönem durumu | `periodStatus` |
-| Değerlendirme türü (akran, mentor, envanter…) | `evaluationType` (kimliği `typeId`) |
+| Değerlendirme türü (akran, mentor, envanter…) | `evaluationType` (kimliği `typeId`); değerleri `deg360.evaluation_type` ile aynı |
 | Ağırlık | `weight` |
 | Genel puan | `overallScore` |
 | Sprint toplam puanı | `sprintTotal` |

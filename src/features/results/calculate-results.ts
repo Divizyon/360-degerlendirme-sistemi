@@ -2,7 +2,10 @@
 // yalnızca sunucuda çağrılır. Girdide değerlendiren kişinin kimliği yoktur;
 // formId yalnızca form saymak için kullanılır ve sonuca yazılmaz.
 
-export const RELATIONS = ["self", "peer", "mentor", "directorate"] as const;
+// Katılımcının değerlendirildiği ilişkiler. Adlar deg360.rater_type değerleriyle aynıdır
+// (Tech Lead: kod, ilişki adlarını veritabanına uydurur). teammate = akran,
+// program_team = program yürütücüsü (direktörlük).
+export const RELATIONS = ["self", "teammate", "mentor", "program_team"] as const;
 
 export type Relation = (typeof RELATIONS)[number];
 
