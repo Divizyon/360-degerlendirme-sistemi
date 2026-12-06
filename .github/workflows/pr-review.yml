@@ -1,0 +1,138 @@
+name: PR Review (Gemini)
+
+# Her PR'a Gemini ile otomatik inceleme yorumu bırakır.
+# Yalnızca yorum yazar: onaylayamaz, birleştiremez, dosya değiştiremez.
+# Bu kontrolü branch korumasında "zorunlu" yapma, bilgilendirme amaçlıdır.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    # Taslak PR'larda ve fork'lardan gelen PR'larda çalışmaz (fork'larda secret yok).
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # İnceleme çalışmazsa PR'ı engellemesin.
+    continue-on-error: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # Modeli kod değiştirmeden değiştirmek için: Settings > Variables > GEMINI_MODEL
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      # PR başlığı ve açıklaması güvenilmeyen girdidir: komuta değil ortam değişkenine konur.
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+      MAX_DIFF_BYTES: "120000"
+    steps:
+      # Prompt dosyası PR'dan değil base daldan okunur; PR yazarı prompt'u değiştiremez.
+      - name: Checkout (base)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      - name: Anahtar var mı?
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY tanımlı değil, inceleme atlandı."
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Diff hazırla
+        if: env.SKIP != 'true'
+        run: |
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head:pr-head"
+          git diff "${BASE_SHA}...pr-head" -- . \
+            ':(exclude)package-lock.json' ':(exclude)pnpm-lock.yaml' ':(exclude)yarn.lock' \
+            > diff_full.txt
+          size=$(wc -c < diff_full.txt)
+          head -c "$MAX_DIFF_BYTES" diff_full.txt > diff_cut.txt
+          {
+            echo "## PR başlığı"
+            printf '%s\n' "$PR_TITLE"
+            echo
+            echo "## PR açıklaması"
+            printf '%s\n' "$PR_BODY"
+            echo
+            echo "## Değişen dosyalar"
+            git diff --stat "${BASE_SHA}...pr-head" -- . \
+              ':(exclude)package-lock.json' ':(exclude)pnpm-lock.yaml' ':(exclude)yarn.lock'
+            echo
+            echo "## Diff"
+            cat diff_cut.txt
+            if [ "$size" -gt "$MAX_DIFF_BYTES" ]; then
+              echo
+              echo "(Diff çok uzun olduğu için ${MAX_DIFF_BYTES} bayttan sonrası kısaltıldı.)"
+            fi
+          } > input.txt
+
+      - name: Gemini'ye sor
+        if: env.SKIP != 'true'
+        run: |
+          jq -n \
+            --arg model "$GEMINI_MODEL" \
+            --rawfile sys .github/pr-review-prompt.md \
+            --rawfile input input.txt \
+            '{model: $model, system_instruction: $sys, input: $input}' > request.json
+
+          code=$(curl --silent --show-error --max-time 180 \
+            --retry 3 --retry-delay 5 --retry-all-errors \
+            -o response.json -w '%{http_code}' \
+            -X POST "https://generativelanguage.googleapis.com/v1beta/interactions" \
+            -H "x-goog-api-key: ${GEMINI_API_KEY}" \
+            -H 'Content-Type: application/json' \
+            -d @request.json) || code="curl-hata"
+
+          if [ "$code" != "200" ]; then
+            echo "Gemini isteği başarısız (durum: $code)."
+            head -c 500 response.json 2>/dev/null || true
+            echo "SKIP=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          # Yanıt biçimi: önce steps[-1].content[0].text, yoksa son "text" alanı.
+          jq -r '(.steps[-1].content[0].text?) // ([.. | objects | .text? | strings] | last) // empty' \
+            response.json > review.md
+
+          if [ ! -s review.md ]; then
+            echo "Yanıttan metin çıkarılamadı. Yanıtın başı:"
+            head -c 500 response.json
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: PR'a yorum yaz
+        if: env.SKIP != 'true'
+        run: |
+          {
+            echo "<!-- gemini-pr-review -->"
+            echo "## 🤖 Otomatik PR incelemesi (Gemini)"
+            echo "> Bu bir öneridir. Onay kararı reviewer'a aittir. Kod çalıştırılmadı, çalıştığını önizleme linkinde sen dene."
+            echo
+            cat review.md
+            echo
+            echo "<sub>Model: ${GEMINI_MODEL} · Commit: ${HEAD_SHA:0:7}</sub>"
+          } > comment.md
+
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq '.[] | select(.body | contains("<!-- gemini-pr-review -->")) | .id' | head -n1)
+
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -F body=@comment.md > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --body-file comment.md
+          fi
