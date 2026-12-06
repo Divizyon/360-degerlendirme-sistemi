@@ -498,3 +498,4 @@ Fontlar: Manrope (600) ve Inter (400, 600) `next/font` ile yüklenir, `font-disp
 | 9 | Marka rengi birliği | Marketplace altın (#D4AF37), site #FAB758, Figma v2 #FF6B00 | Divizyon genelinde tek turuncu için Ahmet / Sueda ile netleşmeli |
 | 10 | Logo | Çözünürlüğü düşük kesit kullanıldı | Ekipten SVG ya da büyük PNG alınmalı |
 | 11 | Yazı tipi | Diğer takımın demosu sitenin Plus Jakarta Sans kullandığını söylüyor (doğrulanmadı), bu tema Manrope + Inter | Sitedeki font ile uyum istenirse PO'ya sorulmalı |
+| 12 | Onaylandı rozet rengi | Çıktıda yok, `warning` önerildi | PO onayı |
