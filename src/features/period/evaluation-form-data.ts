@@ -10,7 +10,13 @@ import type { ActionResult } from "@/lib/action-result";
 import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 import type { Database } from "@/types/database";
 
-import type { EvaluationQuestion, FormAnswer, FormAnswers } from "./evaluation-form-types";
+import {
+  SCALE_MAX,
+  SCALE_MIN,
+  type EvaluationQuestion,
+  type FormAnswer,
+  type FormAnswers,
+} from "./evaluation-form-types";
 
 type Enums = Database["deg360"]["Enums"];
 type Tables = Database["deg360"]["Tables"];
@@ -229,7 +235,8 @@ export async function loadRaterQuestions(
 /**
  * Turns saved responses into form answers. A row is used only if it fits its
  * question: an option of that question for a multiple choice or true/false
- * question, a text for an open ended question. Other rows are skipped.
+ * question, an option of that question with a 1–5 score for a scale question,
+ * a text for an open ended question. Other rows are skipped.
  */
 export function buildInitialAnswers(
   questions: readonly EvaluationQuestion[],
@@ -256,16 +263,25 @@ function toFormAnswer(
   const type = question.question_type;
 
   if (response.option_id !== null) {
-    const isChoice = type === "multiple_choice" || type === "true_false";
-    const belongs = question.options.some((option) => option.id === response.option_id);
-    return isChoice && belongs ? { kind: "option", optionId: response.option_id } : undefined;
+    const option = question.options.find((item) => item.id === response.option_id);
+    if (!option) return undefined;
+    if (type === "multiple_choice" || type === "true_false") {
+      return { kind: "option", optionId: option.id };
+    }
+    // A scale score is saved as the option with that score (1–5).
+    if (type === "scale") {
+      const score = option.score;
+      return score !== null && Number.isInteger(score) && score >= SCALE_MIN && score <= SCALE_MAX
+        ? { kind: "score", value: score }
+        : undefined;
+    }
+    return undefined;
   }
   if (response.text_answer !== null) {
     return type === "open_ended" ? { kind: "text", text: response.text_answer } : undefined;
   }
-  // TODO(US-1.5.1): Ahmet'in cevabı bekleniyor (ölçek puanı, cannot_evaluate).
-  // get_my_responses ölçek puanını ve "Değerlendiremiyorum"u döndürmüyor;
-  // gelince { kind: "score" } ve { kind: "cannotEvaluate" } buradan okunacak.
+  // TODO(US-1.5.1): cannot_evaluate gelince "Değerlendiremiyorum"
+  // ({ kind: "cannotEvaluate" }) buradan okunacak.
   return undefined;
 }
 

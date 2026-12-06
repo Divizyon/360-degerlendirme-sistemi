@@ -99,9 +99,25 @@ export async function saveEvaluationAnswer(
 
     if (value?.kind === "option") {
       optionId = value.optionId;
-    } else if (value?.kind === "score" || value?.kind === "cannotEvaluate") {
-      // TODO(US-1.5.1): Ahmet'in cevabı bekleniyor. submit_response ölçek
-      // puanını ve "Değerlendiremiyorum"u nasıl alacak, henüz belli değil.
+    } else if (value?.kind === "score") {
+      // A scale score is saved as the option of that question with the same
+      // score (Tech Lead, 2026-12-06: no p_score; scale questions get 1–5
+      // option rows). The schema already refuses an option answer on a scale
+      // question, so the form sends only { kind: "score" } here.
+      const matches = question.options.filter((option) => option.score === value.value);
+      if (matches.length !== 1) {
+        // The option rows of this question are missing or duplicated.
+        deps.logError(
+          new Error(
+            `Scale question ${questionId} has ${matches.length} option rows with score ${value.value}; expected 1.`,
+          ),
+        );
+        return { ok: false, message: EVALUATION_ACTION_MESSAGES.notSupportedYet };
+      }
+      optionId = matches[0].id;
+    } else if (value?.kind === "cannotEvaluate") {
+      // TODO(US-1.5.1): Ahmet p_cannot_evaluate ekleyecek; gelince
+      // "Değerlendiremiyorum" submit_response ile kaydedilecek.
       return { ok: false, message: EVALUATION_ACTION_MESSAGES.notSupportedYet };
     } else {
       // Open ended. An empty or missing text clears the answer (both null).

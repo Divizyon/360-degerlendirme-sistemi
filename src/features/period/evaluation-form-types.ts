@@ -11,7 +11,10 @@ type PeriodQuestionRow = Database["deg360"]["Tables"]["period_questions"]["Row"]
 /** deg360.question_options Row */
 type QuestionOptionRow = Database["deg360"]["Tables"]["question_options"]["Row"];
 
-/** An option shown under a multiple choice or true/false question. */
+/**
+ * An option row of a question: the choices of a multiple choice or true/false
+ * question, or the 1–5 rows of a scale question (`score` is the point).
+ */
 export type EvaluationOption = Pick<QuestionOptionRow, "id" | "label" | "position" | "score">;
 
 /** A question as the form needs it. */
@@ -19,7 +22,7 @@ export type EvaluationQuestion = Pick<
   PeriodQuestionRow,
   "id" | "body" | "position" | "question_type"
 > & {
-  /** Rows from question_options. Empty for scale and open ended questions. */
+  /** Rows from question_options. A scale question has 1–5 rows; open ended has none. */
   options: EvaluationOption[];
 };
 
@@ -32,7 +35,10 @@ export function isScoredQuestion(type: QuestionType): type is ScoredQuestionType
   return (SCORED_QUESTION_TYPES as readonly QuestionType[]).includes(type);
 }
 
-/** A scale question is always 1–5 and has no option rows. */
+/**
+ * A scale question is always 1–5. Its points are stored as option rows
+ * (question_options, score 1–5); the answer is saved as that option's id.
+ */
 export const SCALE_MIN = 1;
 export const SCALE_MAX = 5;
 
@@ -44,9 +50,11 @@ export const CANNOT_EVALUATE_LABEL = "Değerlendiremiyorum";
  * (features/results/calculate-results.ts), with one difference: a multiple
  * choice or true/false answer keeps the chosen option's id (responses.option_id),
  * so the server can check it belongs to the question and read its score.
+ * A scale answer keeps the score; the server saves it as the option with that
+ * score.
  */
 export type FormAnswer =
-  | { kind: "score"; value: number } // scale, 1–5
+  | { kind: "score"; value: number } // scale, 1–5 (saved as the option with this score)
   | { kind: "option"; optionId: string } // multiple choice, true/false
   | { kind: "cannotEvaluate" }
   | { kind: "text"; text: string }; // open ended
