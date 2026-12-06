@@ -19,7 +19,6 @@ function makeRow(overrides: Partial<RawAssignmentRow> = {}): RawAssignmentRow {
     raterType: "teammate",
     status: "pending",
     removedAt: null,
-    hasDraftResponses: false,
     periodId: "period-1",
     periodTitle: "Sprint 12",
     periodStatus: "active",
@@ -29,17 +28,11 @@ function makeRow(overrides: Partial<RawAssignmentRow> = {}): RawAssignmentRow {
 }
 
 describe("deriveEvaluationTaskStatus", () => {
-  it("maps completed assignments to submitted (Gönderildi)", () => {
-    expect(deriveEvaluationTaskStatus("completed", false)).toBe("submitted");
-    expect(deriveEvaluationTaskStatus("completed", true)).toBe("submitted");
-  });
-
-  it("maps pending assignments with responses to draft (Taslak)", () => {
-    expect(deriveEvaluationTaskStatus("pending", true)).toBe("draft");
-  });
-
-  it("maps pending assignments without responses to assigned (Atandı)", () => {
-    expect(deriveEvaluationTaskStatus("pending", false)).toBe("assigned");
+  it("maps each database assignment_status to its user-facing task status", () => {
+    expect(deriveEvaluationTaskStatus("pending")).toBe("assigned");
+    expect(deriveEvaluationTaskStatus("draft")).toBe("draft");
+    expect(deriveEvaluationTaskStatus("completed")).toBe("submitted");
+    expect(deriveEvaluationTaskStatus("not_completed")).toBe("not_completed");
   });
 });
 
@@ -100,21 +93,24 @@ describe("buildAssignedEvaluations", () => {
         raterType: "self",
         rateeName: "Yusuf Taşçı",
         status: "pending",
-        hasDraftResponses: false,
       }),
       makeRow({
         id: "t-draft",
         raterType: "mentor",
         rateeName: "Deniz Kaya",
-        status: "pending",
-        hasDraftResponses: true,
+        status: "draft",
       }),
       makeRow({
         id: "t-submitted",
         raterType: "program_team",
         rateeName: "Efe Çamlıtepe",
         status: "completed",
-        hasDraftResponses: true,
+      }),
+      makeRow({
+        id: "t-not-completed",
+        raterType: "teammate",
+        rateeName: "Kerem Arslan",
+        status: "not_completed",
       }),
     ];
 
@@ -140,6 +136,12 @@ describe("buildAssignedEvaluations", () => {
       status: "submitted",
       statusLabel: "Gönderildi",
     });
+    expect(byId["t-not-completed"]).toMatchObject({
+      rateeName: "Kerem Arslan",
+      relationLabel: "Akran değerlendirmesi",
+      status: "not_completed",
+      statusLabel: "Tamamlanmadı",
+    });
   });
 
   it("computes completed and total counts accurately (AC4)", () => {
@@ -147,9 +149,9 @@ describe("buildAssignedEvaluations", () => {
       makeRow({ id: "1", status: "completed" }),
       makeRow({ id: "2", status: "completed" }),
       makeRow({ id: "3", status: "completed" }),
-      makeRow({ id: "4", status: "pending", hasDraftResponses: true }),
-      makeRow({ id: "5", status: "pending", hasDraftResponses: false }),
-      makeRow({ id: "6", status: "pending", hasDraftResponses: false }),
+      makeRow({ id: "4", status: "draft" }),
+      makeRow({ id: "5", status: "pending" }),
+      makeRow({ id: "6", status: "not_completed" }),
       // Draft period row must not count toward total or completed.
       makeRow({ id: "7", status: "completed", periodStatus: "draft" }),
     ];

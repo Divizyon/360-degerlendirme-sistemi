@@ -9,12 +9,13 @@ export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
 export type DbRaterType = Database["deg360"]["Enums"]["rater_type"];
 
-export type EvaluationTaskStatus = "assigned" | "draft" | "submitted";
+export type EvaluationTaskStatus = "assigned" | "draft" | "submitted" | "not_completed";
 
 export const EVALUATION_TASK_STATUS_LABELS: Record<EvaluationTaskStatus, string> = {
   assigned: "Atandı",
   draft: "Taslak",
   submitted: "Gönderildi",
+  not_completed: "Tamamlanmadı",
 };
 
 export const RATER_TYPE_LABELS: Record<DbRaterType, string> = {
@@ -34,7 +35,6 @@ export type RawAssignmentRow = {
   raterType: DbRaterType;
   status: DbAssignmentStatus;
   removedAt?: string | null;
-  hasDraftResponses: boolean;
   periodId: string;
   periodTitle: string | null;
   periodStatus: DbPeriodStatus;
@@ -69,13 +69,20 @@ export type LoadAssignedEvaluationsDeps = {
   fetchAssignmentsForRater: (userId: string) => Promise<RawAssignmentRow[]>;
 };
 
-/** Maps DB assignment status + draft response presence to user-facing task status (AC3). */
+/** Maps DB `deg360.assignments.status` directly to the user-facing task status (AC3). */
 export function deriveEvaluationTaskStatus(
   status: DbAssignmentStatus,
-  hasDraftResponses: boolean,
 ): EvaluationTaskStatus {
-  if (status === "completed") return "submitted";
-  return hasDraftResponses ? "draft" : "assigned";
+  switch (status) {
+    case "completed":
+      return "submitted";
+    case "draft":
+      return "draft";
+    case "not_completed":
+      return "not_completed";
+    case "pending":
+      return "assigned";
+  }
 }
 
 /**
@@ -99,7 +106,7 @@ export function buildAssignedEvaluations(
     // Soft-removed assignments must not appear in the participant's list or counts.
     if (row.removedAt != null) continue;
 
-    const status = deriveEvaluationTaskStatus(row.status, row.hasDraftResponses);
+    const status = deriveEvaluationTaskStatus(row.status);
     const rateeName = row.rateeName?.trim() || "Bilinmeyen katılımcı";
     const periodTitle = row.periodTitle?.trim() || "Değerlendirme dönemi";
 
@@ -117,10 +124,10 @@ export function buildAssignedEvaluations(
     });
   }
 
-  // Show pending/draft tasks before submitted ones, then earliest deadline first.
+  // Show pending/draft tasks before completed or closed (not_completed) ones, then earliest deadline first.
   items.sort((a, b) => {
-    const aDone = a.status === "submitted" ? 1 : 0;
-    const bDone = b.status === "submitted" ? 1 : 0;
+    const aDone = a.status === "submitted" || a.status === "not_completed" ? 1 : 0;
+    const bDone = b.status === "submitted" || b.status === "not_completed" ? 1 : 0;
     if (aDone !== bDone) return aDone - bDone;
 
     const timeDiff = Date.parse(a.periodEndsAt) - Date.parse(b.periodEndsAt);
