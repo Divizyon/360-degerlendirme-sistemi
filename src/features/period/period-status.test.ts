@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  EDITABLE_DB_STATUS,
+  isEditablePeriodStatus,
   isPeriodStatus,
   PERIOD_STATUS_BADGE_VARIANTS,
   PERIOD_STATUS_LABELS,
@@ -75,6 +77,12 @@ describe("labels and badges", () => {
       approved: "neutral",
       published: "info",
     });
+  });
+
+  it("allows editing and deleting drafts only", () => {
+    expect(PERIOD_STATUSES.filter(isEditablePeriodStatus)).toEqual(["draft"]);
+    // The database value means the same status.
+    expect(toPeriodStatus(EDITABLE_DB_STATUS, "pending")).toBe("draft");
   });
 
   it("recognises only the five statuses", () => {
