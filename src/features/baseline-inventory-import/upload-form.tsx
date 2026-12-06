@@ -1,9 +1,11 @@
 "use client";
 
-// T2.1.1-2: başlangıç envanteri yükleme ekranı. Dosyayı ve güncelle/atla
-// seçimini Server Action'a gönderir; sonuç sayılarını ve sorunları gösterir.
+// T2.1.1-2: başlangıç envanteri yükleme ekranı. Dosya önce Storage'daki özel
+// bucket'a yüklenir (ADR-0012): sunucu yolu ve tek kullanımlık anahtarı verir,
+// tarayıcı yalnızca o yola yükler. Sonra önizleme Server Action'ı o dosyayı okur;
+// ekran sonuç sayılarını ve sorunları gösterir.
 // Görünüm shadcn bileşenlerinin varsayılanıdır (tasarım kuralı bekleniyor).
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { ImportIssueList } from "@/components/import-issue-list";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,24 +18,38 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { IMPORT_BUCKET } from "@/lib/import/schemas";
+import { createClient } from "@/lib/supabase/browser";
 
-import { previewBaselineInventoryAction } from "./actions";
+import { prepareBaselineInventoryUploadAction, previewBaselineInventoryAction } from "./actions";
 import type { InventoryPreviewState } from "./preview";
 
 const TEMPLATE_URL = "/aktarim/baslangic-envanteri/sablon";
 
+const UPLOAD_ERROR = "Dosya yüklenemedi. Lütfen tekrar deneyin.";
+
 /**
- * Server Action istekleri varsayılan olarak 1 MB ile sınırlı. Dosya Storage
- * üzerinden işlenene kadar (ADR-0012, bucket adı bekleniyor) bu sınır geçerli;
- * sonra şablonun 5 MB sınırına çıkar.
+ * Dosyayı sunucunun verdiği yola yükler ve önizleme için yolu döndürür.
+ * Tarayıcı istemcisi burada yalnızca imzalı yükleme yapar; veri okumaz.
  */
-const MAX_UPLOAD_BYTES = 1024 * 1024;
+async function uploadFile(file: File): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
+  const target = await prepareBaselineInventoryUploadAction({ fileName: file.name, sizeBytes: file.size });
+  if (!target.ok) return target;
+
+  const { error } = await createClient()
+    .storage.from(IMPORT_BUCKET)
+    .uploadToSignedUrl(target.path, target.token, file);
+  if (error) return { ok: false, message: UPLOAD_ERROR };
+  return { ok: true, path: target.path };
+}
 
 const initialState: InventoryPreviewState = { status: "idle" };
 
 export function BaselineInventoryUploadForm() {
   const [state, formAction, pending] = useActionState(previewBaselineInventoryAction, initialState);
-  const [sizeError, setSizeError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const busy = uploading || pending;
 
   return (
     <Card className="w-full max-w-2xl">
@@ -46,15 +62,32 @@ export function BaselineInventoryUploadForm() {
       </CardHeader>
 
       <form
-        action={formAction}
-        onSubmit={(event) => {
-          const file = new FormData(event.currentTarget).get("file");
-          if (file instanceof File && file.size > MAX_UPLOAD_BYTES) {
-            event.preventDefault();
-            setSizeError("Dosya şimdilik en fazla 1 MB olabilir.");
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const file = form.get("file");
+          if (!(file instanceof File) || file.size === 0) {
+            setUploadError("Yüklenecek CSV ya da XLSX dosyasını seçin.");
             return;
           }
-          setSizeError(null);
+
+          setUploadError(null);
+          setUploading(true);
+          try {
+            const upload = await uploadFile(file);
+            if (!upload.ok) {
+              setUploadError(upload.message);
+              return;
+            }
+            const request = new FormData();
+            request.set("path", upload.path);
+            request.set("mode", String(form.get("mode") ?? ""));
+            startTransition(() => formAction(request));
+          } catch {
+            setUploadError(UPLOAD_ERROR);
+          } finally {
+            setUploading(false);
+          }
         }}
       >
         <CardContent className="flex flex-col gap-4">
@@ -81,17 +114,17 @@ export function BaselineInventoryUploadForm() {
             </label>
           </fieldset>
 
-          {sizeError !== null && (
+          {uploadError !== null && (
             <p role="alert" className="text-sm text-destructive">
-              {sizeError}
+              {uploadError}
             </p>
           )}
           <PreviewResult state={state} />
         </CardContent>
 
         <CardFooter>
-          <Button type="submit" disabled={pending}>
-            {pending ? "İşleniyor…" : "Dosyayı kontrol et"}
+          <Button type="submit" disabled={busy}>
+            {uploading ? "Yükleniyor…" : pending ? "İşleniyor…" : "Dosyayı kontrol et"}
           </Button>
         </CardFooter>
       </form>
@@ -118,6 +151,11 @@ function PreviewResult({ state }: { state: InventoryPreviewState }) {
   const { summary } = state;
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
+      {state.duplicateMessage !== null && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.duplicateMessage}
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         Önizleme: dosya kontrol edildi, henüz hiçbir kayıt yazılmadı.
       </p>

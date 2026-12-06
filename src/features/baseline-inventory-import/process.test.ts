@@ -34,7 +34,7 @@ describe("processBaselineInventoryFile", () => {
         "ayse@example.com;1;1;1;",
         "zeynep@example.com;5;Değerlendiremiyorum;2;",
       ]),
-      { participants, items, existingParticipantIds: ["p-zeynep"] },
+      { periodId: null, participants, items, existingParticipantIds: ["p-zeynep"] },
       "update",
     );
 
@@ -61,7 +61,7 @@ describe("processBaselineInventoryFile", () => {
   it("keeps the raw cells and scores each competency", async () => {
     const result = await processBaselineInventoryFile(
       csvFile([header, "ayse@example.com;4;5;3;Açık cevap"]),
-      { participants, items, existingParticipantIds: [] },
+      { periodId: null, participants, items, existingParticipantIds: [] },
       "skip",
     );
 
@@ -78,7 +78,7 @@ describe("processBaselineInventoryFile", () => {
   it("rejects the whole file when a template column is missing", async () => {
     const result = await processBaselineInventoryFile(
       csvFile(["E-posta;M1;M2;M4", "ayse@example.com;4;5;"]),
-      { participants, items, existingParticipantIds: [] },
+      { periodId: null, participants, items, existingParticipantIds: [] },
       "skip",
     );
 

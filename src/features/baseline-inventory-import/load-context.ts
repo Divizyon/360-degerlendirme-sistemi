@@ -18,14 +18,19 @@ export async function loadInventoryContext(
   supabase: ServerClient,
   now: Date = new Date(),
 ): Promise<InventoryImportContext> {
-  const [items, participants] = await Promise.all([
-    loadInventoryItems(supabase),
+  const [period, participants] = await Promise.all([
+    loadInventoryPeriod(supabase),
     loadParticipants(supabase, now),
   ]);
-  return { items, participants, existingParticipantIds: [] };
+  return { ...period, participants, existingParticipantIds: [] };
 }
 
 export async function loadInventoryItems(supabase: ServerClient) {
+  return (await loadInventoryPeriod(supabase)).items;
+}
+
+/** En son başlangıç envanteri dönemi ve maddeleri (varsayım, karar bekliyor). */
+async function loadInventoryPeriod(supabase: ServerClient) {
   const period = await supabase
     .schema("deg360")
     .from("periods")
@@ -35,7 +40,7 @@ export async function loadInventoryItems(supabase: ServerClient) {
     .limit(1)
     .maybeSingle();
   if (period.error) fail("baseline inventory period", period.error.message);
-  if (period.data === null) return [];
+  if (period.data === null) return { periodId: null, items: [] };
 
   const questions = await supabase
     .schema("deg360")
@@ -43,7 +48,7 @@ export async function loadInventoryItems(supabase: ServerClient) {
     .select("position, competency_id, question_type")
     .eq("period_id", period.data.id);
   if (questions.error) fail("baseline inventory items", questions.error.message);
-  return toInventoryItems(questions.data);
+  return { periodId: period.data.id, items: toInventoryItems(questions.data) };
 }
 
 async function loadParticipants(supabase: ServerClient, now: Date) {

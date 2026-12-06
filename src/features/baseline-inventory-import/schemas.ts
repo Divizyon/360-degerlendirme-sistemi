@@ -84,8 +84,12 @@ export type DuplicateMode = z.infer<typeof duplicateModeSchema>;
 
 const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
 
-/** Yükleme formu: hem ekranda hem Server Action'da aynı şema. */
-export const inventoryUploadSchema = z.object({
-  file: z.instanceof(File, { error: NO_FILE }).refine((file) => file.size > 0, { error: NO_FILE }),
+/**
+ * Önizleme isteği: dosya önce tarayıcıdan Storage'a yüklenir (ADR-0012), Server
+ * Action'a yalnızca sunucunun verdiği yol gelir. Yolun bize ait olduğunu ortak
+ * akış (parseImportPath) ayrıca denetler.
+ */
+export const inventoryPreviewSchema = z.object({
+  path: z.string({ error: NO_FILE }).trim().min(1, { error: NO_FILE }),
   mode: duplicateModeSchema,
 });
