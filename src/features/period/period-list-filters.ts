@@ -1,10 +1,11 @@
 // Filters of the period list, read from the address bar (US 1.1.2 AC3).
-// Example: /donemler?sprint=12&team=3&status=open
+// Example: /donemler?sprint=12&team=3&status=active
 // A wrong or empty parameter is not an error: that filter is simply ignored.
 
 import { z } from "zod";
 
-import { PERIOD_STATUSES, type PeriodStatus } from "./period-status";
+import { PERIOD_DISPLAY_STATUSES, type PeriodDisplayStatus } from "@/lib/status-labels";
+
 import { isPositiveIntegerText } from "./schemas";
 
 export const PERIOD_LIST_PATH = "/donemler";
@@ -12,7 +13,7 @@ export const PERIOD_LIST_PATH = "/donemler";
 export type PeriodListFilters = {
   sprintId?: number;
   teamId?: number;
-  status?: PeriodStatus;
+  status?: PeriodDisplayStatus;
 };
 
 /** What Next.js gives a page as `searchParams` (after awaiting it). */
@@ -24,7 +25,7 @@ const idParam = z
   .refine(isPositiveIntegerText)
   .transform((value) => Number(value));
 
-const statusParam = z.enum(PERIOD_STATUSES);
+const statusParam = z.enum(PERIOD_DISPLAY_STATUSES);
 
 /**
  * Reads the filters. A repeated parameter (`?status=a&status=b`) uses its
@@ -57,7 +58,7 @@ export function hasPeriodListFilters(filters: PeriodListFilters): boolean {
 export function periodListHref(filters: {
   sprintId?: number | string;
   teamId?: number | string;
-  status?: PeriodStatus;
+  status?: PeriodDisplayStatus;
 }): string {
   const query = new URLSearchParams();
   if (filters.sprintId !== undefined && filters.sprintId !== "") {
