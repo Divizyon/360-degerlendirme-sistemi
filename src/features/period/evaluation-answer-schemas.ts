@@ -3,6 +3,8 @@
 // messages are Turkish (ADR-0007).
 import { z } from "zod";
 
+import { countCharacters, OPEN_ENDED_MAX_LENGTH } from "@/lib/answer-rules";
+
 import {
   SCALE_MAX,
   SCALE_MIN,
@@ -14,7 +16,7 @@ import {
 export const REQUIRED_MESSAGE = "Bu soruyu yanıtlamalısın.";
 export const SCALE_MESSAGE = `${SCALE_MIN} ile ${SCALE_MAX} arasında bir tam sayı puan seç.`;
 export const OPTION_MESSAGE = "Bu sorudaki seçeneklerden birini seç.";
-export const TEXT_MAX_LENGTH = 600;
+export const TEXT_MAX_LENGTH = OPEN_ENDED_MAX_LENGTH;
 export const TEXT_MAX_MESSAGE = `Yanıtın en fazla ${TEXT_MAX_LENGTH} karakter olabilir. Metni biraz kısalt.`;
 
 const cannotEvaluateAnswer = z.object({ kind: z.literal("cannotEvaluate") });
@@ -26,7 +28,10 @@ const scaleAnswer = z.object({
 
 const textAnswer = z.object({
   kind: z.literal("text"),
-  text: z.string().trim().max(TEXT_MAX_LENGTH, TEXT_MAX_MESSAGE),
+  text: z
+    .string()
+    .trim()
+    .refine((value) => countCharacters(value) <= TEXT_MAX_LENGTH, TEXT_MAX_MESSAGE),
 });
 
 function optionAnswer(question: EvaluationQuestion) {

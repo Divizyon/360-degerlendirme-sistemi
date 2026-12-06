@@ -75,9 +75,11 @@ async function EvaluationFormContent({
   const readOnlyMessage =
     view.readOnlyReason === "submitted"
       ? "Bu formu gönderdin."
-      : view.readOnlyReason === "periodClosed"
-        ? "Dönem kapandı."
-        : null;
+      : view.readOnlyReason === "notCompleted"
+        ? "Bu değerlendirme tamamlanmadan kapandı."
+        : view.readOnlyReason === "periodClosed"
+          ? "Dönem kapandı."
+          : null;
 
   return (
     <Card className="w-full">
@@ -107,6 +109,7 @@ async function EvaluationFormContent({
           </p>
         ) : (
           <EvaluationFormClient
+            assignmentId={view.assignmentId}
             questions={view.questions}
             initialAnswers={view.initialAnswers}
             readOnly={view.readOnly}

@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { countCharacters } from "@/lib/answer-rules";
 
 import { TEXT_MAX_LENGTH } from "./evaluation-answer-schemas";
 import {
@@ -71,7 +72,7 @@ export function QuestionField({
   const invalid = error ? true : undefined;
   const describedBy = error ? errorId : undefined;
   const textValue = value?.kind === "text" ? value.text : "";
-  const textLength = textValue.length;
+  const textLength = countCharacters(textValue);
   const isNearLimit = textLength >= Math.ceil(TEXT_MAX_LENGTH * 0.9);
   const openEndedDescribedBy = error ? `${counterId} ${errorId}` : counterId;
 
@@ -91,7 +92,6 @@ export function QuestionField({
           </Label>
           <Textarea
             id={fieldId}
-            maxLength={TEXT_MAX_LENGTH}
             readOnly={readOnly}
             aria-readonly={readOnly || undefined}
             value={textValue}

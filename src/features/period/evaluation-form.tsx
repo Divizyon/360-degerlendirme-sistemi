@@ -6,6 +6,7 @@ import { AlertCircle } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import type { ActionResult } from "@/lib/action-result";
 
 import {
   AUTOSAVE_STATUS_LABELS,
@@ -27,7 +28,7 @@ type EvaluationFormProps = {
   /** Called a short time after an answer changes. The form does not write to the database. */
   onAutosave: SaveAnswer;
   /** Called with valid answers when the form is sent. */
-  onSubmit: (answers: FormAnswers) => Promise<void> | void;
+  onSubmit: (answers: FormAnswers) => Promise<ActionResult | void> | ActionResult | void;
   /** When true, fields cannot be edited and submit/autosave are disabled. */
   readOnly?: boolean;
 };
@@ -49,6 +50,7 @@ export function EvaluationForm({
   const {
     control,
     handleSubmit,
+    setError,
     formState: { isSubmitting },
   } = useForm<FormAnswers>({
     resolver: zodResolver(schema),
@@ -95,7 +97,25 @@ export function EvaluationForm({
     setSubmitError(null);
     try {
       await autosaverRef.current?.flush();
-      await onSubmit(pendingAnswers);
+      if (autosaverRef.current?.getStatus() === "error") {
+        setConfirmOpen(false);
+        setSubmitError("Bazı cevapların kaydedilemedi. Göndermeden önce tekrar dene.");
+        return;
+      }
+      const result = await onSubmit(pendingAnswers);
+      if (result && !result.ok) {
+        setConfirmOpen(false);
+        setSubmitError(result.message);
+        if (result.fieldErrors) {
+          for (const [questionId, messages] of Object.entries(result.fieldErrors)) {
+            const message = messages[0];
+            if (message) {
+              setError(questionId, { message });
+            }
+          }
+        }
+        return;
+      }
       setConfirmOpen(false);
       setSubmitted(true);
     } catch {

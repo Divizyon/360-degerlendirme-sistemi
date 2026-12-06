@@ -1,4 +1,5 @@
-// US 1.5.1 – reading one evaluation form for the signed-in rater.
+// US 1.5.1 – reading one evaluation form for the signed-in rater, and the
+// checks that reading, saving and sending share (assignment, period, questions).
 // Pure business logic: no database or Next.js imports. Everything that needs
 // Supabase comes in through `deps`, so the rules can be unit tested with fakes.
 // The real `deps` are built in get-evaluation-form.ts.
@@ -9,18 +10,14 @@ import type { ActionResult } from "@/lib/action-result";
 import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 import type { Database } from "@/types/database";
 
-import {
-  SCALE_MAX,
-  SCALE_MIN,
-  type EvaluationQuestion,
-  type FormAnswer,
-  type FormAnswers,
-} from "./evaluation-form-types";
+import type { EvaluationQuestion, FormAnswer, FormAnswers } from "./evaluation-form-types";
 
 type Enums = Database["deg360"]["Enums"];
 type Tables = Database["deg360"]["Tables"];
 
-export type EvaluationTaskStatus = "assigned" | "draft" | "submitted";
+export type EvaluationTaskStatus = "assigned" | "draft" | "submitted" | "notCompleted";
+
+export type EvaluationReadOnlyReason = "submitted" | "notCompleted" | "periodClosed";
 
 export type EvaluationFormView = {
   assignmentId: string;
@@ -29,16 +26,16 @@ export type EvaluationFormView = {
   periodTitle: string; // boşsa "Değerlendirme dönemi"
   periodEndsAt: string; // ISO
   taskStatus: EvaluationTaskStatus;
-  readOnly: boolean; // gönderilmişse ya da dönem açık değilse true
-  readOnlyReason: "submitted" | "periodClosed" | null;
+  readOnly: boolean; // gönderilmiş, tamamlanmamış ya da dönem açık değilse true
+  readOnlyReason: EvaluationReadOnlyReason | null;
   questions: EvaluationQuestion[]; // position sırasıyla, seçenekler de position sırasıyla
   initialAnswers: FormAnswers;
 };
 
 /**
  * Same shape as ActionResult, plus one failure that the page can tell apart:
- * `notFound: true` (show notFound()). Missing assignment, someone else's
- * assignment and a draft period all give this same result, so the answer
+ * `notFound: true` (show notFound()). Missing, someone else's and removed
+ * assignments and a draft period all give this same result, so the answer
  * never tells whose assignment an id belongs to.
  */
 export type EvaluationFormNotFound = { ok: false; message: string; notFound: true };
@@ -56,35 +53,45 @@ export const DEFAULT_PERIOD_TITLE = "Değerlendirme dönemi";
 // Rows as the adapter reads them. Field names are the database column names.
 export type FormAssignmentRow = Pick<
   Tables["assignments"]["Row"],
-  "id" | "rater_id" | "ratee_id" | "rater_type" | "status" | "period_id"
+  "id" | "rater_id" | "ratee_id" | "rater_type" | "status" | "period_id" | "removed_at"
 >;
 export type FormPeriodRow = Pick<Tables["periods"]["Row"], "title" | "status" | "ends_at">;
 export type FormQuestionRow = Pick<
   Tables["period_questions"]["Row"],
-  "id" | "body" | "position" | "question_type"
+  "id" | "body" | "position" | "question_type" | "rater_types"
 >;
 export type FormOptionRow = Pick<
   Tables["question_options"]["Row"],
   "id" | "period_question_id" | "label" | "position" | "score"
 >;
-export type FormResponseRow = Pick<
-  Tables["responses"]["Row"],
-  "period_question_id" | "option_id" | "score" | "text_answer"
->;
+/** A row of deg360.get_my_responses (the rater's own saved answers). */
+export type FormResponseRow = {
+  period_question_id: string;
+  option_id: string | null;
+  text_answer: string | null;
+};
 
-export type LoadEvaluationFormDeps = {
-  getCurrentUser: () => Promise<
-    | { status: "signed-out" }
-    | { status: "no-role"; id: string }
-    | { status: "ok"; user: { id: string; role: Role } }
-  >;
+export type CurrentUserResult =
+  | { status: "signed-out" }
+  | { status: "no-role"; id: string }
+  | { status: "ok"; user: { id: string; role: Role } };
+
+/** Reads shared by loading, saving and sending. */
+export type EvaluationReadDeps = {
+  getCurrentUser: () => Promise<CurrentUserResult>;
   fetchAssignment: (assignmentId: string) => Promise<FormAssignmentRow | null>;
   fetchPeriod: (periodId: string) => Promise<FormPeriodRow | null>;
-  /** Full name of the person being evaluated, or null if it cannot be read. */
-  fetchRateeName: (rateeId: string) => Promise<string | null>;
   fetchQuestions: (periodId: string) => Promise<FormQuestionRow[]>;
   fetchOptions: (questionIds: string[]) => Promise<FormOptionRow[]>;
+  /** deg360.get_my_responses: the signed-in rater's saved answers. */
   fetchResponses: (assignmentId: string) => Promise<FormResponseRow[]>;
+};
+
+export type LoadEvaluationFormDeps = EvaluationReadDeps & {
+  /** Full name of the person being evaluated, or null if it cannot be read. */
+  fetchRateeName: (rateeId: string) => Promise<string | null>;
+  /** deg360.open_assignment: records the first opening and sets the task to draft. */
+  openAssignment: (assignmentId: string) => Promise<void>;
 };
 
 const NOT_FOUND: EvaluationFormNotFound = {
@@ -95,31 +102,89 @@ const NOT_FOUND: EvaluationFormNotFound = {
 
 const assignmentIdSchema = z.uuid();
 
-/**
- * Maps the assignment status and the presence of saved answers to the task
- * status. Same rule as deriveEvaluationTaskStatus in features/evaluation
- * (US 1.3.2); written again here because epics do not import each other
- * (ADR-0013). Can move to lib/ later.
- */
-export function deriveTaskStatus(
-  status: Enums["assignment_status"],
-  hasResponses: boolean,
-): EvaluationTaskStatus {
-  if (status === "completed") return "submitted";
-  return hasResponses ? "draft" : "assigned";
+// ---------------------------------------------------------------------------
+// Shared checks (loading, saving, sending)
+// ---------------------------------------------------------------------------
+
+/** The session check every entry point starts with: user id, or the message to show. */
+export function readSignedInUser(
+  current: CurrentUserResult,
+): { ok: true; userId: string } | { ok: false; message: string } {
+  if (current.status === "signed-out") return { ok: false, message: AUTH_MESSAGES.notSignedIn };
+  if (current.status === "no-role") return { ok: false, message: AUTH_MESSAGES.noRole };
+  return { ok: true, userId: current.user.id };
 }
 
-/** Why the form can only be read: already sent, or the period is not open. */
+export type RaterAssignment = { assignment: FormAssignmentRow; period: FormPeriodRow };
+
+/**
+ * The assignment and its period, if the signed-in user may see them: the
+ * assignment exists, is theirs, is not removed, and its period is not a draft.
+ * Otherwise null. Every "no" looks the same, so nothing leaks about whose
+ * assignment an id is. A malformed id is not sent to the database.
+ */
+export async function findRaterAssignment(
+  assignmentId: string,
+  userId: string,
+  deps: Pick<EvaluationReadDeps, "fetchAssignment" | "fetchPeriod">,
+): Promise<RaterAssignment | null> {
+  if (!assignmentIdSchema.safeParse(assignmentId).success) return null;
+
+  const assignment = await deps.fetchAssignment(assignmentId);
+  if (!assignment || assignment.rater_id !== userId || assignment.removed_at !== null) return null;
+
+  const period = await deps.fetchPeriod(assignment.period_id);
+  if (!period || period.status === "draft") return null;
+
+  return { assignment, period };
+}
+
+/** Task status for the rater, straight from the database status. */
+export function deriveTaskStatus(status: Enums["assignment_status"]): EvaluationTaskStatus {
+  switch (status) {
+    case "pending":
+      return "assigned";
+    case "draft":
+      return "draft";
+    case "completed":
+      return "submitted";
+    case "not_completed":
+      return "notCompleted";
+  }
+}
+
+/**
+ * Why the form can only be read, in this order: already sent, closed without
+ * being sent, or the period is not open (not active, or past its end time).
+ * null means the rater can still answer.
+ */
 export function deriveReadOnlyReason(
   taskStatus: EvaluationTaskStatus,
   period: Pick<FormPeriodRow, "status" | "ends_at">,
   now: Date,
-): EvaluationFormView["readOnlyReason"] {
+): EvaluationReadOnlyReason | null {
   if (taskStatus === "submitted") return "submitted";
+  if (taskStatus === "notCompleted") return "notCompleted";
   if (period.status !== "active") return "periodClosed";
   const endsAt = Date.parse(period.ends_at);
   if (Number.isNaN(endsAt) || now.getTime() > endsAt) return "periodClosed";
   return null;
+}
+
+/** True when answers can no longer be saved or sent for this assignment. */
+export function isAssignmentLocked(
+  { assignment, period }: RaterAssignment,
+  now: Date,
+): boolean {
+  return deriveReadOnlyReason(deriveTaskStatus(assignment.status), period, now) !== null;
+}
+
+/** Only the questions asked in this relation (AC1). */
+export function filterQuestionsForRater(
+  questions: readonly FormQuestionRow[],
+  raterType: Enums["rater_type"],
+): FormQuestionRow[] {
+  return questions.filter((question) => question.rater_types.includes(raterType));
 }
 
 /** Questions in `position` order, each with its options in `position` order. */
@@ -147,10 +212,24 @@ export function buildQuestions(
     }));
 }
 
+/** The questions of the assignment's period that its relation answers, with options. */
+export async function loadRaterQuestions(
+  assignment: FormAssignmentRow,
+  deps: Pick<EvaluationReadDeps, "fetchQuestions" | "fetchOptions">,
+): Promise<EvaluationQuestion[]> {
+  const questionRows = filterQuestionsForRater(
+    await deps.fetchQuestions(assignment.period_id),
+    assignment.rater_type,
+  );
+  const optionRows =
+    questionRows.length > 0 ? await deps.fetchOptions(questionRows.map((row) => row.id)) : [];
+  return buildQuestions(questionRows, optionRows);
+}
+
 /**
  * Turns saved responses into form answers. A row is used only if it fits its
- * question: an option of that question, a text for an open ended question, a
- * 1–5 whole number for a scale question. Other rows are skipped.
+ * question: an option of that question for a multiple choice or true/false
+ * question, a text for an open ended question. Other rows are skipped.
  */
 export function buildInitialAnswers(
   questions: readonly EvaluationQuestion[],
@@ -184,53 +263,46 @@ function toFormAnswer(
   if (response.text_answer !== null) {
     return type === "open_ended" ? { kind: "text", text: response.text_answer } : undefined;
   }
-  if (response.score !== null && type === "scale" && Number.isInteger(response.score)) {
-    return response.score >= SCALE_MIN && response.score <= SCALE_MAX
-      ? { kind: "score", value: response.score }
-      : undefined;
-  }
-  // TODO(US-1.5.1): cannot_evaluate alanı gelince "Değerlendiremiyorum" cevabını
-  // ({ kind: "cannotEvaluate" }) buradan oku. Şimdilik veritabanında alanı yok.
+  // TODO(US-1.5.1): Ahmet'in cevabı bekleniyor (ölçek puanı, cannot_evaluate).
+  // get_my_responses ölçek puanını ve "Değerlendiremiyorum"u döndürmüyor;
+  // gelince { kind: "score" } ve { kind: "cannotEvaluate" } buradan okunacak.
   return undefined;
 }
 
-/** Loads the evaluation form of one assignment for the signed-in rater. */
+// ---------------------------------------------------------------------------
+// Loading the form
+// ---------------------------------------------------------------------------
+
+/**
+ * Loads the evaluation form of one assignment for the signed-in rater. If the
+ * rater can still answer, the assignment is opened (open_assignment) and the
+ * task becomes a draft.
+ */
 export async function loadEvaluationForm(
   assignmentId: string,
   deps: LoadEvaluationFormDeps,
   now: Date = new Date(),
 ): Promise<EvaluationFormResult> {
   try {
-    const current = await deps.getCurrentUser();
-    if (current.status === "signed-out") {
-      return { ok: false, message: AUTH_MESSAGES.notSignedIn };
-    }
-    if (current.status === "no-role") {
-      return { ok: false, message: AUTH_MESSAGES.noRole };
-    }
+    const signedIn = readSignedInUser(await deps.getCurrentUser());
+    if (!signedIn.ok) return signedIn;
 
-    // A malformed id cannot be an assignment; do not send it to the database.
-    if (!assignmentIdSchema.safeParse(assignmentId).success) return NOT_FOUND;
+    const found = await findRaterAssignment(assignmentId, signedIn.userId, deps);
+    if (!found) return NOT_FOUND;
+    const { assignment, period } = found;
 
-    const assignment = await deps.fetchAssignment(assignmentId);
-    // Missing and someone else's assignment look the same (no leak).
-    if (!assignment || assignment.rater_id !== current.user.id) return NOT_FOUND;
-
-    const period = await deps.fetchPeriod(assignment.period_id);
-    if (!period || period.status === "draft") return NOT_FOUND;
-
-    // TODO(US-1.5.1): database.ts yenilenince rater_types ile süz (AC1)
-    const [rateeName, questionRows, responses] = await Promise.all([
+    const [rateeName, questions, responses] = await Promise.all([
       deps.fetchRateeName(assignment.ratee_id),
-      deps.fetchQuestions(assignment.period_id),
+      loadRaterQuestions(assignment, deps),
       deps.fetchResponses(assignment.id),
     ]);
-    const optionRows =
-      questionRows.length > 0 ? await deps.fetchOptions(questionRows.map((row) => row.id)) : [];
 
-    const questions = buildQuestions(questionRows, optionRows);
-    const taskStatus = deriveTaskStatus(assignment.status, responses.length > 0);
+    let taskStatus = deriveTaskStatus(assignment.status);
     const readOnlyReason = deriveReadOnlyReason(taskStatus, period, now);
+    if (readOnlyReason === null) {
+      await deps.openAssignment(assignment.id);
+      taskStatus = "draft";
+    }
 
     return {
       ok: true,
