@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { Database } from "@/types/database";
+
 // What the browser asks for before it uploads an import file (ADR-0012).
 // The same schema runs in the form and in the Server Action; the server
 // decides the Storage path, so the browser never chooses where a file goes.
@@ -10,11 +12,13 @@ export const IMPORT_BUCKET = "deg360-imports";
 /** The bucket's own limit; an import may set a lower one (ImportLimits). */
 export const IMPORT_BUCKET_MAX_BYTES = 5 * 1024 * 1024;
 
-/**
- * deg360.import_kind values. Replace with Database["deg360"]["Enums"]["import_kind"]
- * once the types are regenerated (end_inventory comes with 20261210100000).
- */
-export const IMPORT_KINDS = ["questions", "baseline_inventory", "end_inventory", "peer_import"] as const;
+/** deg360.import_kind values; `satisfies` keeps the list in step with the generated types. */
+export const IMPORT_KINDS = [
+  "questions",
+  "baseline_inventory",
+  "end_inventory",
+  "peer_import",
+] as const satisfies readonly Database["deg360"]["Enums"]["import_kind"][];
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
 export const IMPORT_EXTENSIONS = [".csv", ".xlsx"] as const;
