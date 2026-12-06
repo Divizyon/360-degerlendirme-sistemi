@@ -23,6 +23,12 @@ const textId = "00000000-0000-4000-8000-000000000011";
 const scaleId = "00000000-0000-4000-8000-000000000012";
 const optionId = "00000000-0000-4000-8000-000000000101";
 const otherOptionId = "00000000-0000-4000-8000-000000000102";
+const scaleOption1Id = "00000000-0000-4000-8000-000000000103";
+const scaleOptionId = "00000000-0000-4000-8000-000000000104";
+const duplicateScaleOptionId = "00000000-0000-4000-8000-000000000105";
+const scaleOption2Id = "00000000-0000-4000-8000-000000000106";
+const scaleOption3Id = "00000000-0000-4000-8000-000000000107";
+const scaleOption5Id = "00000000-0000-4000-8000-000000000108";
 const now = new Date("2026-12-06T12:00:00.000Z");
 
 const assignment: FormAssignmentRow = {
@@ -68,6 +74,11 @@ const questions: FormQuestionRow[] = [
 const options: FormOptionRow[] = [
   { id: optionId, period_question_id: choiceId, label: "Evet", position: 1, score: 5 },
   { id: otherOptionId, period_question_id: choiceId, label: "Bazen", position: 2, score: 3 },
+  { id: scaleOption3Id, period_question_id: scaleId, label: "3", position: 1, score: 3 },
+  { id: scaleOption1Id, period_question_id: scaleId, label: "1", position: 2, score: 1 },
+  { id: scaleOption5Id, period_question_id: scaleId, label: "5", position: 3, score: 5 },
+  { id: scaleOption2Id, period_question_id: scaleId, label: "2", position: 4, score: 2 },
+  { id: scaleOptionId, period_question_id: scaleId, label: "4", position: 5, score: 4 },
 ];
 
 function makeDeps(overrides: Partial<SaveEvaluationAnswerDeps> = {}): SaveEvaluationAnswerDeps {
@@ -206,6 +217,92 @@ describe("saveEvaluationAnswer", () => {
     });
   });
 
+  it("saves a scale score as the matching option id with null text", async () => {
+    const submitResponse = vi.fn(async () => {});
+    const result = await saveEvaluationAnswer(
+      { assignmentId, questionId: scaleId, answer: { kind: "score", value: 4 } },
+      makeDeps({ submitResponse }),
+    );
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(submitResponse).toHaveBeenCalledWith({
+      assignmentId,
+      questionId: scaleId,
+      optionId: scaleOptionId,
+      text: null,
+      durationMs: 0,
+    });
+  });
+
+  it("matches the requested score rather than the first option in position order", async () => {
+    const submitResponse = vi.fn(async () => {});
+    const result = await saveEvaluationAnswer(
+      { assignmentId, questionId: scaleId, answer: { kind: "score", value: 2 } },
+      makeDeps({ submitResponse }),
+    );
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(submitResponse).toHaveBeenCalledWith({
+      assignmentId,
+      questionId: scaleId,
+      optionId: scaleOption2Id,
+      text: null,
+      durationMs: 0,
+    });
+  });
+
+  it("logs and returns notSupportedYet when a scale score has no matching option", async () => {
+    const submitResponse = vi.fn(async () => {});
+    const logError = vi.fn();
+    const result = await saveEvaluationAnswer(
+      { assignmentId, questionId: scaleId, answer: { kind: "score", value: 4 } },
+      makeDeps({
+        fetchOptions: async () => options.filter((option) => option.period_question_id !== scaleId),
+        submitResponse,
+        logError,
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, message: EVALUATION_ACTION_MESSAGES.notSupportedYet });
+    expect(submitResponse).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith(expect.any(Error));
+  });
+
+  it("logs and returns notSupportedYet when a scale score has duplicate options", async () => {
+    const submitResponse = vi.fn(async () => {});
+    const logError = vi.fn();
+    const result = await saveEvaluationAnswer(
+      { assignmentId, questionId: scaleId, answer: { kind: "score", value: 4 } },
+      makeDeps({
+        fetchOptions: async () => [
+          ...options,
+          { id: duplicateScaleOptionId, period_question_id: scaleId, label: "Four", position: 2, score: 4 },
+        ],
+        submitResponse,
+        logError,
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, message: EVALUATION_ACTION_MESSAGES.notSupportedYet });
+    expect(submitResponse).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith(expect.any(Error));
+  });
+
+  it("rejects an option answer for a scale question", async () => {
+    const submitResponse = vi.fn(async () => {});
+    const result = await saveEvaluationAnswer(
+      { assignmentId, questionId: scaleId, answer: { kind: "option", optionId: scaleOptionId } },
+      makeDeps({ submitResponse }),
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      message: EVALUATION_ACTION_MESSAGES.invalid,
+      fieldErrors: { [scaleId]: [expect.any(String)] },
+    });
+    expect(submitResponse).not.toHaveBeenCalled();
+  });
+
   it("trims open-ended text and saves exactly 600 characters", async () => {
     const submitResponse = vi.fn(async () => {});
     const result = await saveEvaluationAnswer(
@@ -273,13 +370,10 @@ describe("saveEvaluationAnswer", () => {
     });
   });
 
-  it.each([
-    { kind: "score", value: 4 },
-    { kind: "cannotEvaluate" },
-  ])("does not yet support saving $kind", async (answer) => {
+  it("does not yet support saving cannotEvaluate", async () => {
     const submitResponse = vi.fn(async () => {});
     const result = await saveEvaluationAnswer(
-      { assignmentId, questionId: scaleId, answer },
+      { assignmentId, questionId: scaleId, answer: { kind: "cannotEvaluate" } },
       makeDeps({ submitResponse }),
     );
 

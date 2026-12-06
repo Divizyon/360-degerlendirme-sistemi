@@ -215,21 +215,27 @@ describe("buildInitialAnswers", () => {
       body: "Ölçek",
       position: 3,
       question_type: "scale",
-      options: [],
+      options: [
+        { id: "scale-4", label: "4", position: 4, score: 4 },
+        { id: "scale-null", label: "Bilinmiyor", position: 5, score: null },
+        { id: "scale-zero", label: "0", position: 6, score: 0 },
+        { id: "scale-high", label: "6", position: 7, score: 6 },
+        { id: "scale-fractional", label: "2.5", position: 8, score: 2.5 },
+      ],
     },
   ];
 
-  it("maps option and text responses to their matching form answers", () => {
+  it("maps choice, text, and a scale option response to form answers", () => {
     const responses: FormResponseRow[] = [
       { period_question_id: "q-choice", option_id: "opt-1", text_answer: null },
       { period_question_id: "q-text", option_id: null, text_answer: "İyi çalışır." },
-      { period_question_id: "q-scale", option_id: null, text_answer: null },
+      { period_question_id: "q-scale", option_id: "scale-4", text_answer: null },
     ];
 
-    // TODO(US-1.5.1): scale answers are not restored until get_my_responses returns them.
     expect(buildInitialAnswers(questionSet, responses)).toEqual({
       "q-choice": { kind: "option", optionId: "opt-1" },
       "q-text": { kind: "text", text: "İyi çalışır." },
+      "q-scale": { kind: "score", value: 4 },
     });
   });
 
@@ -239,9 +245,23 @@ describe("buildInitialAnswers", () => {
       { period_question_id: "q-choice", option_id: "other-option", text_answer: null },
       { period_question_id: "q-text", option_id: "opt-1", text_answer: null },
       { period_question_id: "q-scale", option_id: null, text_answer: "Metin" },
+      { period_question_id: "q-scale", option_id: "opt-1", text_answer: null },
     ];
 
     expect(buildInitialAnswers(questionSet, responses)).toEqual({});
+  });
+
+  it.each([
+    "scale-null",
+    "scale-zero",
+    "scale-high",
+    "scale-fractional",
+  ])("ignores a scale option with invalid score: %s", (optionId) => {
+    expect(
+      buildInitialAnswers(questionSet, [
+        { period_question_id: "q-scale", option_id: optionId, text_answer: null },
+      ]),
+    ).toEqual({});
   });
 });
 

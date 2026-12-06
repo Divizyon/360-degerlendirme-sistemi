@@ -20,6 +20,7 @@ const choiceId = "00000000-0000-4000-8000-000000000010";
 const textId = "00000000-0000-4000-8000-000000000011";
 const scaleId = "00000000-0000-4000-8000-000000000012";
 const optionId = "00000000-0000-4000-8000-000000000101";
+const scaleOptionId = "00000000-0000-4000-8000-000000000104";
 const now = new Date("2026-12-06T12:00:00.000Z");
 
 const assignment: FormAssignmentRow = {
@@ -61,6 +62,7 @@ const scaleQuestion: FormQuestionRow = {
 };
 const options: FormOptionRow[] = [
   { id: optionId, period_question_id: choiceId, label: "Evet", position: 1, score: 5 },
+  { id: scaleOptionId, period_question_id: scaleId, label: "4", position: 1, score: 4 },
 ];
 const savedChoice: FormResponseRow = {
   period_question_id: choiceId,
@@ -197,24 +199,21 @@ describe("submitEvaluation", () => {
     expect(submitAssignment).toHaveBeenCalledWith(assignmentId);
   });
 
-  it("reports an unanswered scale question as missing while responses do not include scores", async () => {
+  it("submits when a saved scale option restores its required score", async () => {
     const submitAssignment = vi.fn(async () => {});
     const result = await submitEvaluation(
       { assignmentId },
       makeDeps({
         fetchQuestions: async () => [scaleQuestion],
-        fetchResponses: async () => [{ period_question_id: scaleId, option_id: null, text_answer: null }],
+        fetchResponses: async () => [
+          { period_question_id: scaleId, option_id: scaleOptionId, text_answer: null },
+        ],
         submitAssignment,
       }),
     );
 
-    // get_my_responses has no score field yet, so the saved scale answer cannot be reconstructed.
-    expect(result).toEqual({
-      ok: false,
-      message: EVALUATION_ACTION_MESSAGES.missingRequired,
-      fieldErrors: { [scaleId]: [expect.any(String)] },
-    });
-    expect(submitAssignment).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(submitAssignment).toHaveBeenCalledWith(assignmentId);
   });
 
   it("checks saved responses instead of answers supplied by the caller", async () => {
