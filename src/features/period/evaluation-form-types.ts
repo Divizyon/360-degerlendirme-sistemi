@@ -1,35 +1,15 @@
-// TODO(US-1.5.1): src/types/database.ts dev'e girince bu tipler oradan türetilecek.
-//
-// US 1.5.1 – types used by the evaluation form. The Row types below copy the
-// field names of deg360.period_questions and deg360.question_options one to
-// one, so switching to `Database["deg360"]["Tables"][...]["Row"]` later only
-// changes this block.
+// US 1.5.1 – types used by the evaluation form, derived from the generated
+// database types (src/types/database.ts, never edited by hand).
+import type { Database } from "@/types/database";
 
 /** deg360.question_type */
-export type QuestionType = "multiple_choice" | "open_ended" | "true_false" | "scale";
+export type QuestionType = Database["deg360"]["Enums"]["question_type"];
 
 /** deg360.period_questions Row */
-type PeriodQuestionRow = {
-  bank_question_id: string | null;
-  body: string;
-  competency_id: string;
-  created_at: string;
-  default_next_question_id: string | null;
-  id: string;
-  period_id: string;
-  position: number;
-  question_type: QuestionType;
-};
+type PeriodQuestionRow = Database["deg360"]["Tables"]["period_questions"]["Row"];
 
 /** deg360.question_options Row */
-type QuestionOptionRow = {
-  id: string;
-  label: string;
-  next_question_id: string | null;
-  period_question_id: string;
-  position: number;
-  score: number | null;
-};
+type QuestionOptionRow = Database["deg360"]["Tables"]["question_options"]["Row"];
 
 /** An option shown under a multiple choice or true/false question. */
 export type EvaluationOption = Pick<QuestionOptionRow, "id" | "label" | "position" | "score">;

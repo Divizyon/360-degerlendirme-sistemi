@@ -12,10 +12,10 @@ import {
   type Autosaver,
   type AutosaveStatus,
   type SaveAnswer,
-} from "../autosave";
-import { buildAnswersSchema } from "../schemas";
-import type { EvaluationQuestion, FormAnswers } from "../types";
-import { QuestionField } from "./question-field";
+} from "./evaluation-autosave";
+import { buildAnswersSchema } from "./evaluation-answer-schemas";
+import type { EvaluationQuestion, FormAnswers } from "./evaluation-form-types";
+import { QuestionField } from "./evaluation-question-field";
 
 type EvaluationFormProps = {
   questions: EvaluationQuestion[];

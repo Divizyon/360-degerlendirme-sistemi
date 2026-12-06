@@ -7,8 +7,8 @@ import {
   SCALE_MESSAGE,
   TEXT_MAX_LENGTH,
   TEXT_MAX_MESSAGE,
-} from "./schemas";
-import type { EvaluationQuestion } from "./types";
+} from "./evaluation-answer-schemas";
+import type { EvaluationQuestion } from "./evaluation-form-types";
 
 const scaleQuestion: EvaluationQuestion = {
   id: "q-scale",

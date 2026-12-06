@@ -4,8 +4,8 @@
 import { useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { EvaluationForm } from "@/features/evaluation-form/components/evaluation-form";
-import type { EvaluationQuestion, FormAnswers } from "@/features/evaluation-form/types";
+import { EvaluationForm } from "@/features/period/evaluation-form";
+import type { EvaluationQuestion, FormAnswers } from "@/features/period/evaluation-form-types";
 
 // Made-up sample data: no real people, no database.
 const SAMPLE_QUESTIONS: EvaluationQuestion[] = [

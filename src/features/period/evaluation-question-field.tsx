@@ -4,14 +4,14 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 
-import { TEXT_MAX_LENGTH } from "../schemas";
+import { TEXT_MAX_LENGTH } from "./evaluation-answer-schemas";
 import {
   CANNOT_EVALUATE_LABEL,
   SCALE_MAX,
   SCALE_MIN,
   type EvaluationQuestion,
   type FormAnswer,
-} from "../types";
+} from "./evaluation-form-types";
 
 type QuestionFieldProps = {
   question: EvaluationQuestion;

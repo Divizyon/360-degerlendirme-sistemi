@@ -6,7 +6,7 @@
 // - An answer equal to the last one sent for that question is not sent again.
 // - The status (idle | saving | saved | error) is reported through `onStatusChange`.
 
-import type { FormAnswer } from "./types";
+import type { FormAnswer } from "./evaluation-form-types";
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AUTOSAVE_DELAY_MS, createAutosaver, type AutosaveStatus } from "./autosave";
-import type { FormAnswer } from "./types";
+import { AUTOSAVE_DELAY_MS, createAutosaver, type AutosaveStatus } from "./evaluation-autosave";
+import type { FormAnswer } from "./evaluation-form-types";
 
 describe("createAutosaver", () => {
   beforeEach(() => {

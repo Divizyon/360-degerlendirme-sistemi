@@ -9,7 +9,7 @@ import {
   type EvaluationQuestion,
   type FormAnswer,
   type FormAnswers,
-} from "./types";
+} from "./evaluation-form-types";
 
 export const REQUIRED_MESSAGE = "Bu soru zorunludur.";
 export const SCALE_MESSAGE = `Puan ${SCALE_MIN} ile ${SCALE_MAX} arasında bir tam sayı olmalıdır.`;
