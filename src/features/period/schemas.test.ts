@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { createPeriodFormSchema } from "./schemas";
+import { createPeriodFormSchema, periodIdSchema } from "./schemas";
 
 // Fixed "now": 5 December 2026, 12:00 Turkey time.
 const NOW = new Date("2026-12-05T09:00:00Z");
@@ -151,4 +151,18 @@ describe("createPeriodFormSchema", () => {
     expect(errors.sprintId).toEqual(["Sprint seçimi zorunludur."]);
     expect(errors.endsAt).toEqual(["Bitiş, başlangıçtan sonra olmalıdır."]);
   });
+});
+
+describe("periodIdSchema", () => {
+  it("accepts a valid uuid", () => {
+    const id = "00000000-0000-4000-8000-000000000101";
+    expect(periodIdSchema.safeParse(id)).toEqual({ success: true, data: id });
+  });
+
+  it.each(["", "123", "not-a-uuid", null, undefined])(
+    "rejects a non-uuid value: %j",
+    (value) => {
+      expect(periodIdSchema.safeParse(value).success).toBe(false);
+    },
+  );
 });

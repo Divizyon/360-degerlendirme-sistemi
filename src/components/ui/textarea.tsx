@@ -1,13 +1,9 @@
 import * as React from "react";
 import { cn } from "cn";
 
-type TextareaProps = React.ComponentProps<"textarea"> & {
-  /** Kept for compatibility; filled textareas always use `--bg-card` so they contrast with both page (`--bg-page`) and card (`--bg-surface`). */
-  surface?: "page" | "card";
-};
+type TextareaProps = React.ComponentProps<"textarea">;
 
-function Textarea({ className, surface: _surface, ...props }: TextareaProps) {
-  void _surface;
+function Textarea({ className, ...props }: TextareaProps) {
   return (
     <textarea
       data-slot="textarea"

@@ -1,0 +1,251 @@
+import { describe, expect, it, vi, type Mock } from "vitest";
+
+import { AUTH_MESSAGES } from "@/lib/auth/roles";
+
+import { updatePeriod, type UpdatePeriodDeps } from "./edit-period";
+import { EDIT_MESSAGES, MESSAGES } from "./period-messages";
+
+// Fixed "now": 5 December 2026, 12:00 Turkey time.
+const NOW = new Date("2026-12-05T09:00:00Z");
+const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
+const OTHER_PERIOD_ID = "00000000-0000-4000-8000-000000000202";
+
+const validInput = {
+  sprintId: "12",
+  teamId: "34",
+  startsAt: "2026-12-07T09:00",
+  endsAt: "2026-12-10T23:59",
+};
+
+function uniqueViolation() {
+  return Object.assign(new Error("duplicate key value"), { code: "23505" });
+}
+
+type Deps = Required<UpdatePeriodDeps>;
+type FakeDeps = {
+  authorize: Mock<Deps["authorize"]>;
+  findOpenPeriod: Mock<Deps["findOpenPeriod"]>;
+  updateDraftPeriod: Mock<Deps["updateDraftPeriod"]>;
+  now: Deps["now"];
+  logError: Mock<Deps["logError"]>;
+};
+
+/** Fake deps for an allowed user, a draft period and no other open period. */
+function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
+  return {
+    authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: true, userId: "user-1" })),
+    findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => null),
+    updateDraftPeriod: vi.fn<Deps["updateDraftPeriod"]>(async (id) => ({ id })),
+    now: () => NOW,
+    logError: vi.fn<Deps["logError"]>(),
+    ...overrides,
+  };
+}
+
+function denied(message: string) {
+  return vi.fn<Deps["authorize"]>(async () => ({ ok: false, message }));
+}
+
+describe("updatePeriod", () => {
+  it.each([
+    AUTH_MESSAGES.notSignedIn,
+    AUTH_MESSAGES.noRole,
+    AUTH_MESSAGES.forbidden,
+  ])(
+    "returns the authorization denial message as-is (%s) and touches nothing else",
+    async (message) => {
+      const deps = fakeDeps({ authorize: denied(message) });
+
+      const result = await updatePeriod(PERIOD_ID, validInput, deps);
+
+      expect(result).toEqual({ ok: false, message });
+      expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+      expect(deps.updateDraftPeriod).not.toHaveBeenCalled();
+      expect(deps.logError).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects without permission, before validating id or input", async () => {
+    const deps = fakeDeps({ authorize: denied(AUTH_MESSAGES.forbidden) });
+
+    const result = await updatePeriod("not-a-uuid", {}, deps);
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.updateDraftPeriod).not.toHaveBeenCalled();
+  });
+
+  it.each([["not-a-uuid"], [""], [42], [undefined]])(
+    "answers 'not found' for an id that is not a uuid: %s",
+    async (periodId) => {
+      const deps = fakeDeps();
+
+      const result = await updatePeriod(periodId, validInput, deps);
+
+      expect(result).toEqual({ ok: false, message: EDIT_MESSAGES.notFound });
+      expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+      expect(deps.updateDraftPeriod).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns field errors with the same rules as creating a period", async () => {
+    const deps = fakeDeps();
+
+    const result = await updatePeriod(
+      PERIOD_ID,
+      { ...validInput, sprintId: "", endsAt: "2026-12-06T09:00" },
+      deps,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      message: MESSAGES.invalidForm,
+      fieldErrors: {
+        sprintId: ["Sprint seçimi zorunludur."],
+        endsAt: ["Bitiş, başlangıçtan sonra olmalıdır."],
+      },
+    });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.updateDraftPeriod).not.toHaveBeenCalled();
+  });
+
+  it("uses the injected now for the past end date rule", async () => {
+    const deps = fakeDeps();
+
+    const result = await updatePeriod(
+      PERIOD_ID,
+      { ...validInput, startsAt: "2026-12-01T09:00", endsAt: "2026-12-05T11:59" },
+      deps,
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      fieldErrors: { endsAt: ["Bitiş tarihi geçmişte olamaz."] },
+    });
+  });
+
+  it("leaves the period itself out of the open period check", async () => {
+    const deps = fakeDeps();
+
+    await updatePeriod(PERIOD_ID, validInput, deps);
+
+    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, PERIOD_ID);
+  });
+
+  it("rejects when another period of the sprint and team is draft or active", async () => {
+    const deps = fakeDeps({
+      findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => ({ id: OTHER_PERIOD_ID })),
+    });
+
+    const result = await updatePeriod(PERIOD_ID, validInput, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      message: MESSAGES.conflict,
+      existingPeriodId: OTHER_PERIOD_ID,
+    });
+    expect(deps.updateDraftPeriod).not.toHaveBeenCalled();
+  });
+
+  it("saves the changes and returns the id", async () => {
+    const deps = fakeDeps();
+
+    const result = await updatePeriod(PERIOD_ID, validInput, deps);
+
+    expect(result).toEqual({ ok: true, data: { id: PERIOD_ID } });
+    expect(deps.updateDraftPeriod).toHaveBeenCalledTimes(1);
+    // Turkey time (UTC+3) is stored as UTC; ids are numbers; no status or created_by.
+    expect(deps.updateDraftPeriod.mock.calls[0]).toStrictEqual([
+      PERIOD_ID,
+      {
+        sprint_id: 12,
+        team_id: 34,
+        starts_at: "2026-12-07T06:00:00.000Z",
+        ends_at: "2026-12-10T20:59:00.000Z",
+      },
+    ]);
+  });
+
+  it("answers 'not found or no longer a draft' when no draft row was updated", async () => {
+    const deps = fakeDeps({
+      updateDraftPeriod: vi.fn<Deps["updateDraftPeriod"]>(async () => null),
+    });
+
+    const result = await updatePeriod(PERIOD_ID, validInput, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      message: "Dönem bulunamadı ya da artık taslak değil.",
+    });
+    expect(deps.logError).not.toHaveBeenCalled();
+  });
+
+  it("returns the conflict message when a parallel change wins (23505)", async () => {
+    const findOpenPeriod = vi
+      .fn<Deps["findOpenPeriod"]>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: OTHER_PERIOD_ID });
+    const deps = fakeDeps({
+      findOpenPeriod,
+      updateDraftPeriod: vi.fn<Deps["updateDraftPeriod"]>(async () => {
+        throw uniqueViolation();
+      }),
+    });
+
+    const result = await updatePeriod(PERIOD_ID, validInput, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      message: MESSAGES.conflict,
+      existingPeriodId: OTHER_PERIOD_ID,
+    });
+    expect(findOpenPeriod).toHaveBeenNthCalledWith(2, 12, 34, PERIOD_ID);
+    expect(deps.logError).not.toHaveBeenCalled();
+  });
+
+  it("still returns the conflict message if the id cannot be looked up after 23505", async () => {
+    const findOpenPeriod = vi
+      .fn<Deps["findOpenPeriod"]>()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error("connection lost"));
+    const deps = fakeDeps({
+      findOpenPeriod,
+      updateDraftPeriod: vi.fn<Deps["updateDraftPeriod"]>(async () => {
+        throw uniqueViolation();
+      }),
+    });
+
+    const result = await updatePeriod(PERIOD_ID, validInput, deps);
+
+    expect(result).toEqual({ ok: false, message: MESSAGES.conflict });
+  });
+
+  it("hides unexpected update errors behind a generic message and logs them", async () => {
+    const error = Object.assign(new Error("relation does not exist"), { code: "42P01" });
+    const deps = fakeDeps({
+      updateDraftPeriod: vi.fn<Deps["updateDraftPeriod"]>(async () => {
+        throw error;
+      }),
+    });
+
+    const result = await updatePeriod(PERIOD_ID, validInput, deps);
+
+    expect(result).toEqual({ ok: false, message: EDIT_MESSAGES.unexpected });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+  });
+
+  it("hides an error thrown by the permission check", async () => {
+    const error = new Error("Could not check permission: timeout");
+    const deps = fakeDeps({
+      authorize: vi.fn<Deps["authorize"]>(async () => {
+        throw error;
+      }),
+    });
+
+    const result = await updatePeriod(PERIOD_ID, validInput, deps);
+
+    expect(result).toEqual({ ok: false, message: EDIT_MESSAGES.unexpected });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+    expect(deps.updateDraftPeriod).not.toHaveBeenCalled();
+  });
+});

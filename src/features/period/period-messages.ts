@@ -1,0 +1,32 @@
+// User-facing messages for period creation (US 1.1.1).
+// Kept in a plain module so Client Components can read them without pulling
+// server-side creation rules into the browser bundle. Session and permission
+// messages come from `AUTH_MESSAGES` (`@/lib/auth/roles`).
+
+export const MESSAGES = {
+  invalidForm: "Formdaki hataları düzeltin.",
+  conflict: "Bu sprint ve ekip için zaten taslak veya açık bir dönem var.",
+  unexpected: "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
+} as const;
+
+// Editing and deleting a draft period (US 1.1.3). Session, role and permission
+// messages come from lib/auth (AUTH_MESSAGES); the form and conflict messages
+// above are reused.
+
+export const EDIT_MESSAGES = {
+  notFound: "Dönem bulunamadı.",
+  notEditable: "Yalnızca taslak dönemler düzenlenebilir.",
+  /** Saving changed no row: missing or no longer a draft (one query cannot tell which). */
+  notFoundOrNotDraft: "Dönem bulunamadı ya da artık taslak değil.",
+  updated: "Dönem güncellendi.",
+  unexpected: "Dönem güncellenemedi. Lütfen tekrar deneyin.",
+  /** The edit page could not be loaded. */
+  loadFailed: "Dönem yüklenemedi. Lütfen sayfayı yenileyin.",
+} as const;
+
+export const DELETE_MESSAGES = {
+  notFound: "Dönem bulunamadı.",
+  /** Deleting removed no row: missing or no longer a draft (one query cannot tell which). */
+  notFoundOrNotDraft: "Dönem bulunamadı ya da artık taslak değil.",
+  unexpected: "Dönem silinemedi. Lütfen tekrar deneyin.",
+} as const;

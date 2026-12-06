@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { parseIstanbulDateTime, toIstanbulDateTimeLocal } from "./date-time";
+import {
+  formatIstanbulDateTime,
+  parseIstanbulDateTime,
+  toIstanbulDateTimeLocal,
+} from "./date-time";
 
 describe("parseIstanbulDateTime", () => {
   it("reads the value as Turkey time (UTC+3)", () => {
@@ -39,5 +43,35 @@ describe("toIstanbulDateTimeLocal", () => {
     const value = "2026-12-07T09:30";
     const date = parseIstanbulDateTime(value);
     expect(date && toIstanbulDateTimeLocal(date)).toBe(value);
+  });
+});
+
+describe("formatIstanbulDateTime", () => {
+  it("shows a database timestamp as Turkey time", () => {
+    expect(formatIstanbulDateTime("2026-12-05T11:00:00+00:00")).toBe(
+      "05.12.2026 14:00",
+    );
+  });
+
+  it("formats a Postgres timestamp with microseconds as Turkey time", () => {
+    expect(formatIstanbulDateTime("2026-12-05T11:00:00.123456+00:00")).toBe(
+      "05.12.2026 14:00",
+    );
+  });
+
+  it("moves to the next day when Turkey time passes midnight", () => {
+    expect(formatIstanbulDateTime("2026-12-10T21:30:00.000Z")).toBe(
+      "11.12.2026 00:30",
+    );
+  });
+
+  it("accepts a Date", () => {
+    expect(formatIstanbulDateTime(new Date("2026-01-02T06:05:00Z"))).toBe(
+      "02.01.2026 09:05",
+    );
+  });
+
+  it("returns a dash for an invalid value", () => {
+    expect(formatIstanbulDateTime("not a date")).toBe("—");
   });
 });
