@@ -1,27 +1,23 @@
 import { z } from "zod";
 
-// Değerlendirme türleri ve genel puan ağırlıkları (US 1.2.3, T1.2.3-02).
+// Genel puan ağırlıkları (US 1.2.3, T1.2.3-02).
+// PO kararı (6 Aralık 2026): ağırlıklar değerlendirme türlerine değil, ilişkilere
+// (öz, akran, mentor, program yürütücüsü) ve yetkinliklere verilir. Program ekibi
+// genel puana girecek ilişkileri dönem bazında seçer; öz değerlendirme isteğe bağlıdır.
+// Karar bekliyor (PO): ilişki ve yetkinlik ağırlıklarının nasıl birleşeceği.
+// O netleşince yetkinlik ağırlıkları bu şemaya eklenir.
+//
 // Aynı şema formda ve sunucuda kullanılır; hata mesajları Türkçedir (ADR-0007).
-// Çıktı, genel puan hesabının (results/calculate-overall-score.ts) beklediği
-// { typeId, weight } biçimindedir.
 
-export const EVALUATION_TYPES = [
-  "peer",
-  "mentor",
-  "self",
-  "baselineInventory",
-  "endInventory",
-  "technical",
-] as const;
-export type EvaluationType = (typeof EVALUATION_TYPES)[number];
+/** Genel puana girebilen ilişkiler. Adlar sözlükteki gibidir (AGENTS.md → Terim sözlüğü). */
+export const WEIGHT_RELATIONS = ["self", "peer", "mentor", "directorate"] as const;
+export type WeightRelation = (typeof WEIGHT_RELATIONS)[number];
 
-export const EVALUATION_TYPE_LABELS: Record<EvaluationType, string> = {
+export const RELATION_LABELS: Record<WeightRelation, string> = {
+  self: "Öz değerlendirme",
   peer: "Akran",
   mentor: "Mentor",
-  self: "Öz değerlendirme",
-  baselineInventory: "Başlangıç envanteri",
-  endInventory: "Bitiş envanteri",
-  technical: "Teknik değerlendirme",
+  directorate: "Program yürütücüsü",
 };
 
 const TOTAL_WEIGHT = 100;
@@ -29,10 +25,10 @@ const TOTAL_WEIGHT = 100;
 const WEIGHT_TOLERANCE = 1e-9;
 
 const weightMessage = "Ağırlık 0'dan büyük, en fazla 100 olmalıdır.";
-const requiredMessage = "En az bir değerlendirme türü seçin.";
+const requiredMessage = "En az bir ilişki seçin.";
 
-const typeWeightSchema = z.object({
-  typeId: z.enum(EVALUATION_TYPES, { error: "Geçersiz değerlendirme türü." }),
+const relationWeightSchema = z.object({
+  relation: z.enum(WEIGHT_RELATIONS, { error: "Geçersiz ilişki." }),
   weight: z
     .number({ error: weightMessage })
     .gt(0, { error: weightMessage })
@@ -46,17 +42,17 @@ function formatPercent(value: number): string {
 
 export const evaluationWeightsSchema = z.object({
   weights: z
-    .array(typeWeightSchema, { error: requiredMessage })
+    .array(relationWeightSchema, { error: requiredMessage })
     .min(1, { error: requiredMessage })
     .superRefine((weights, ctx) => {
-      // Boş listede yalnızca "En az bir tür seçin" görünsün, "toplam %0" değil.
+      // Boş listede yalnızca "En az bir ilişki seçin" görünsün, "toplam %0" değil.
       if (weights.length === 0) return;
 
-      const typeIds = weights.map((item) => item.typeId);
-      if (new Set(typeIds).size !== typeIds.length) {
+      const relations = weights.map((item) => item.relation);
+      if (new Set(relations).size !== relations.length) {
         ctx.addIssue({
           code: "custom",
-          message: "Aynı değerlendirme türü birden fazla kez seçilemez.",
+          message: "Aynı ilişki birden fazla kez seçilemez.",
         });
       }
 
