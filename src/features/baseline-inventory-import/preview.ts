@@ -3,8 +3,7 @@
 // önizleme o yoldaki dosyayı okur. Supabase'e bağlanan kısımlar (yetki, listeler,
 // ortak akış) dışarıdan verilir; böylece test edilebilir. Bağlantı actions.ts'de.
 //
-// Şimdilik yalnızca önizleme: hiçbir şey kaydedilmez. Kaydetme, envanter
-// cevaplarının nasıl yazılacağı kararlaşınca eklenecek (karar bekliyor).
+// Önizleme hiçbir şey yazmaz; kaydetme save.ts'de.
 import "server-only";
 
 import type { ImportSpec } from "@/lib/import/check-file";

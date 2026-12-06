@@ -6,7 +6,7 @@
 import "server-only";
 
 import { requirePermission, type ServerClient } from "@/lib/auth/guard";
-import { prepareImportUpload, previewImport } from "@/lib/import/import-supabase";
+import { finishImport, prepareImportUpload, previewImport, saveImport } from "@/lib/import/import-supabase";
 
 import { loadInventoryContext } from "./load-context";
 import {
@@ -15,6 +15,8 @@ import {
   previewInventoryUpload,
   type UploadTarget,
 } from "./preview";
+import { type InventorySaveContext, type InventorySaveState, saveInventoryUpload } from "./save";
+import { ensureInventoryAssignments, importInventoryResponses } from "./save-supabase";
 
 const IMPORTS = "imports";
 
@@ -69,6 +71,54 @@ export async function previewBaselineInventoryAction(
     logError(error) {
       // Yalnızca sunucu günlüğü; tarayıcıya gönderilmez.
       console.error("[previewBaselineInventoryAction]", error);
+    },
+  });
+}
+
+/**
+ * 3. adım: dosyayı yeniden okuyup kaydeder (imports, import_rows), envanter görevlerini
+ * açar ve cevapları import_responses ile yazar. import_responses responses:create ister.
+ */
+export async function saveBaselineInventoryAction(
+  _previous: InventorySaveState,
+  formData: FormData,
+): Promise<InventorySaveState> {
+  let supabase: ServerClient | undefined;
+  let context: InventorySaveContext | undefined;
+  const client = () => {
+    if (supabase === undefined) throw new Error("authorize must run first");
+    return supabase;
+  };
+
+  return saveInventoryUpload(formData, {
+    async authorize() {
+      const auth = await requirePermission("responses", "create");
+      if (!auth.ok) return auth;
+      supabase = auth.supabase;
+      return { ok: true };
+    },
+    async loadContext() {
+      context = await loadInventoryContext(client());
+      return context;
+    },
+    saveFile(path, spec, options) {
+      return saveImport(client(), path, spec, { ...options, kind: "baseline_inventory" });
+    },
+    ensureAssignments(periodId, participantIds) {
+      return ensureInventoryAssignments(
+        client(),
+        { id: periodId, status: context?.periodStatus ?? null },
+        participantIds,
+      );
+    },
+    importResponses(rows, overwrite) {
+      return importInventoryResponses(client(), rows, overwrite);
+    },
+    finish(importId, status) {
+      return finishImport(client(), importId, status);
+    },
+    logError(error) {
+      console.error("[saveBaselineInventoryAction]", error);
     },
   });
 }

@@ -89,3 +89,27 @@ describe("processBaselineInventoryFile", () => {
     ]);
   });
 });
+
+describe("processBaselineInventoryFile with question options", () => {
+  const questions = {
+    M1: { periodQuestionId: "q1", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4" } },
+    M2: { periodQuestionId: "q2", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4", 5: "o5" } },
+    M3: { periodQuestionId: "q3", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4", 5: "o5" } },
+    M4: { periodQuestionId: "q4", optionIdByScore: {} },
+  };
+
+  it("fails a row whose score is not an option or whose text is too long", async () => {
+    const result = await processBaselineInventoryFile(
+      csvFile([header, "ayse@example.com;5;5;5;", `mehmet@example.com;1;1;1;${"a".repeat(601)}`]),
+      { periodId: null, participants, items, existingParticipantIds: [], questions },
+      "skip",
+    );
+
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.errors.map((issue) => [issue.rowNumber, issue.column])).toEqual([
+      [2, "M1"],
+      [3, "M4"],
+    ]);
+    expect(result.summary).toMatchObject({ created: 0, failed: 2 });
+  });
+});

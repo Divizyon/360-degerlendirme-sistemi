@@ -93,3 +93,8 @@ export const inventoryPreviewSchema = z.object({
   path: z.string({ error: NO_FILE }).trim().min(1, { error: NO_FILE }),
   mode: duplicateModeSchema,
 });
+
+/** Kaydetme isteği: önizlenen dosyanın yolu, özgün adı (imports.file_name) ve seçim. */
+export const inventorySaveSchema = inventoryPreviewSchema.extend({
+  fileName: z.string({ error: NO_FILE }).trim().min(1, { error: NO_FILE }).max(255, { error: "Dosya adı çok uzun." }),
+});

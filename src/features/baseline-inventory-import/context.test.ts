@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeParticipantIds, toInventoryItems, toParticipants } from "./context";
+import { activeParticipantIds, toInventoryItems, toParticipants, toQuestionRefs } from "./context";
 
 describe("toInventoryItems", () => {
   it("orders by position and scores only scale questions", () => {
@@ -42,5 +42,25 @@ describe("toParticipants", () => {
         { id: "b", email: "b@example.com", is_active: false },
       ]),
     ).toEqual([{ id: "a", email: "a@example.com" }]);
+  });
+});
+
+describe("toQuestionRefs", () => {
+  it("maps each item code to its question and scored options", () => {
+    expect(
+      toQuestionRefs([
+        {
+          id: "q1",
+          position: 1,
+          competency_id: "c-a",
+          question_type: "scale",
+          question_options: [
+            { id: "o1", score: 1 },
+            { id: "o2", score: 2 },
+            { id: "o-na", score: null },
+          ],
+        },
+      ]),
+    ).toEqual({ M1: { periodQuestionId: "q1", optionIdByScore: { 1: "o1", 2: "o2" } } });
   });
 });

@@ -21,8 +21,13 @@ import { Input } from "@/components/ui/input";
 import { IMPORT_BUCKET } from "@/lib/import/schemas";
 import { createClient } from "@/lib/supabase/browser";
 
-import { prepareBaselineInventoryUploadAction, previewBaselineInventoryAction } from "./actions";
+import {
+  prepareBaselineInventoryUploadAction,
+  previewBaselineInventoryAction,
+  saveBaselineInventoryAction,
+} from "./actions";
 import type { InventoryPreviewState } from "./preview";
+import type { InventorySaveState } from "./save";
 
 const TEMPLATE_URL = "/aktarim/baslangic-envanteri/sablon";
 
@@ -44,12 +49,38 @@ async function uploadFile(file: File): Promise<{ ok: true; path: string } | { ok
 }
 
 const initialState: InventoryPreviewState = { status: "idle" };
+const initialSaveState: InventorySaveState = { status: "idle" };
+
+/** Önizlenen yükleme: kaydetme aynı dosyayı ve aynı seçimi kullanır. */
+type PreviewedUpload = { path: string; fileName: string; mode: string };
 
 export function BaselineInventoryUploadForm() {
   const [state, formAction, pending] = useActionState(previewBaselineInventoryAction, initialState);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const busy = uploading || pending;
+  const [previewed, setPreviewed] = useState<PreviewedUpload | null>(null);
+  const [saveState, saveAction, saving] = useActionState(saveBaselineInventoryAction, initialSaveState);
+  /** Kayıt sonucu yalnızca kaydedilen dosya hâlâ ekrandaysa gösterilir. */
+  const [savedPath, setSavedPath] = useState<string | null>(null);
+  const busy = uploading || pending || saving;
+
+  const canSave =
+    previewed !== null &&
+    state.status === "done" &&
+    state.duplicateMessage === null &&
+    state.summary.created + state.summary.updated > 0 &&
+    // Hata olursa aynı dosya yeniden kaydedilebilir (import_responses tek işlemdir).
+    (savedPath !== previewed.path || saveState.status === "error");
+
+  function save() {
+    if (previewed === null) return;
+    const request = new FormData();
+    request.set("path", previewed.path);
+    request.set("fileName", previewed.fileName);
+    request.set("mode", previewed.mode);
+    setSavedPath(previewed.path);
+    startTransition(() => saveAction(request));
+  }
 
   return (
     <Card className="w-full max-w-2xl">
@@ -72,6 +103,7 @@ export function BaselineInventoryUploadForm() {
           }
 
           setUploadError(null);
+          setPreviewed(null);
           setUploading(true);
           try {
             const upload = await uploadFile(file);
@@ -79,9 +111,11 @@ export function BaselineInventoryUploadForm() {
               setUploadError(upload.message);
               return;
             }
+            const mode = String(form.get("mode") ?? "");
             const request = new FormData();
             request.set("path", upload.path);
-            request.set("mode", String(form.get("mode") ?? ""));
+            request.set("mode", mode);
+            setPreviewed({ path: upload.path, fileName: file.name, mode });
             startTransition(() => formAction(request));
           } catch {
             setUploadError(UPLOAD_ERROR);
@@ -120,12 +154,18 @@ export function BaselineInventoryUploadForm() {
             </p>
           )}
           <PreviewResult state={state} />
+          {previewed !== null && savedPath === previewed.path && <SaveResult state={saveState} />}
         </CardContent>
 
-        <CardFooter>
-          <Button type="submit" disabled={busy}>
+        <CardFooter className="gap-2">
+          <Button type="submit" variant={canSave ? "outline" : "default"} disabled={busy}>
             {uploading ? "Yükleniyor…" : pending ? "İşleniyor…" : "Dosyayı kontrol et"}
           </Button>
+          {canSave && (
+            <Button type="button" onClick={save} disabled={busy}>
+              {saving ? "Kaydediliyor…" : "Kaydet"}
+            </Button>
+          )}
         </CardFooter>
       </form>
     </Card>
@@ -177,6 +217,33 @@ function Count({ label, value }: { label: string; value: number }) {
     <div className="flex justify-between gap-2">
       <dt>{label}</dt>
       <dd className="font-medium tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function SaveResult({ state }: { state: InventorySaveState }) {
+  if (state.status === "idle") return null;
+
+  if (state.status === "error") {
+    return (
+      <div className="flex flex-col gap-3">
+        <p role="alert" className="text-sm text-destructive">
+          {state.message}
+        </p>
+        {state.issueList !== null && <ImportIssueList data={state.issueList} fileName={ISSUES_FILE_NAME} />}
+      </div>
+    );
+  }
+
+  const { responses } = state;
+  return (
+    <div className="flex flex-col gap-3" aria-live="polite">
+      <p className="text-sm font-medium">Kaydedildi: {state.savedRows} katılımcının envanteri yazıldı.</p>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+        <Count label="Yeni cevap" value={responses.inserted} />
+        <Count label="Güncellenen cevap" value={responses.updated} />
+        <Count label="Atlanan cevap" value={responses.skipped} />
+      </dl>
     </div>
   );
 }

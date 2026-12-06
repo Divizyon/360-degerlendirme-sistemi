@@ -7,13 +7,28 @@
 //   ortak.users'ta aktif kişi.
 // - Madde listesi: kaynağı "baseline_inventory" olan en son dönemin soruları.
 //   Madde kodu "M" + sıra; yalnızca ölçek soruları puanlanır.
-// - Mevcut kayıtlar: envanterin nereye kaydedileceği belli olmadığı için boş.
+// - Mevcut kayıtlar: envanter döneminde katılımcının kendisine açılmış (self),
+//   tamamlanmış ve kaldırılmamış görevi olanlar (cevaplar import_responses ile
+//   bu göreve yazılır).
 import type { InventoryItem, ParticipantRef } from "./schemas";
 
 export type InventoryQuestionRow = {
   position: number;
   competency_id: string;
   question_type: string;
+};
+
+/** Kaydetmek için soru kimliği ve seçenekleri de gerekir. */
+export type InventoryQuestionWithOptionsRow = InventoryQuestionRow & {
+  id: string;
+  question_options: { id: string; score: number | null }[];
+};
+
+/** Bir maddenin veritabanındaki karşılığı: import_responses satırı bunlarla kurulur. */
+export type InventoryQuestionRef = {
+  periodQuestionId: string;
+  /** Puan → seçenek; import_responses puanı yalnızca seçenekten alır. */
+  optionIdByScore: Record<number, string>;
 };
 
 export type ParticipantRoleRow = { user_id: string; expires_at: string | null };
@@ -44,4 +59,19 @@ export function activeParticipantIds(rows: ParticipantRoleRow[], now: Date): str
 
 export function toParticipants(users: UserRow[]): ParticipantRef[] {
   return users.filter((user) => user.is_active).map(({ id, email }) => ({ id, email }));
+}
+
+/** Madde kodu → soru kimliği ve puanlı seçenekleri. */
+export function toQuestionRefs(
+  questions: InventoryQuestionWithOptionsRow[],
+): Record<string, InventoryQuestionRef> {
+  const refs: Record<string, InventoryQuestionRef> = {};
+  for (const question of questions) {
+    const optionIdByScore: Record<number, string> = {};
+    for (const option of question.question_options) {
+      if (option.score !== null) optionIdByScore[option.score] = option.id;
+    }
+    refs[itemCode(question.position)] = { periodQuestionId: question.id, optionIdByScore };
+  }
+  return refs;
 }

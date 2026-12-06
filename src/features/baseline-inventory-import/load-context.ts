@@ -5,8 +5,8 @@ import "server-only";
 import { APP_ID } from "@/lib/auth/roles";
 import type { ServerClient } from "@/lib/auth/guard";
 
-import { activeParticipantIds, toInventoryItems, toParticipants } from "./context";
-import type { InventoryImportContext } from "./process";
+import { activeParticipantIds, toInventoryItems, toParticipants, toQuestionRefs } from "./context";
+import type { InventorySaveContext } from "./save";
 
 const PARTICIPANT_ROLE = "katilimci";
 
@@ -17,12 +17,32 @@ function fail(what: string, message: string): never {
 export async function loadInventoryContext(
   supabase: ServerClient,
   now: Date = new Date(),
-): Promise<InventoryImportContext> {
+): Promise<InventorySaveContext> {
   const [period, participants] = await Promise.all([
     loadInventoryPeriod(supabase),
     loadParticipants(supabase, now),
   ]);
-  return { ...period, participants, existingParticipantIds: [] };
+  const assignments = period.periodId === null ? [] : await loadSelfAssignments(supabase, period.periodId);
+  const existingParticipantIds = assignments
+    .filter((assignment) => assignment.status === "completed")
+    .map((assignment) => assignment.ratee_id);
+  return { ...period, participants, existingParticipantIds };
+}
+
+/**
+ * Envanter görevleri: katılımcının kendisine açılmış (self), kaldırılmamış görevler.
+ * Varsayım (karar bekliyor): envanter görevi rater = ratee = katılımcı, rater_type = self.
+ */
+export async function loadSelfAssignments(supabase: ServerClient, periodId: string) {
+  const { data, error } = await supabase
+    .schema("deg360")
+    .from("assignments")
+    .select("id, ratee_id, status")
+    .eq("period_id", periodId)
+    .eq("rater_type", "self")
+    .is("removed_at", null);
+  if (error) fail("inventory assignments", error.message);
+  return data;
 }
 
 export async function loadInventoryItems(supabase: ServerClient) {
@@ -34,21 +54,26 @@ async function loadInventoryPeriod(supabase: ServerClient) {
   const period = await supabase
     .schema("deg360")
     .from("periods")
-    .select("id")
+    .select("id, status")
     .eq("source", "baseline_inventory")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (period.error) fail("baseline inventory period", period.error.message);
-  if (period.data === null) return { periodId: null, items: [] };
+  if (period.data === null) return { periodId: null, periodStatus: null, items: [], questions: {} };
 
   const questions = await supabase
     .schema("deg360")
     .from("period_questions")
-    .select("position, competency_id, question_type")
+    .select("id, position, competency_id, question_type, question_options(id, score)")
     .eq("period_id", period.data.id);
   if (questions.error) fail("baseline inventory items", questions.error.message);
-  return { periodId: period.data.id, items: toInventoryItems(questions.data) };
+  return {
+    periodId: period.data.id,
+    periodStatus: period.data.status,
+    items: toInventoryItems(questions.data),
+    questions: toQuestionRefs(questions.data),
+  };
 }
 
 async function loadParticipants(supabase: ServerClient, now: Date) {
