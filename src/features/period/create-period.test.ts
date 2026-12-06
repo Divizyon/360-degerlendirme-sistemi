@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 
+import { AUTH_MESSAGES } from "@/lib/auth/roles";
+
 import {
   createPeriod,
   MESSAGES,
@@ -23,8 +25,7 @@ function uniqueViolation() {
 
 type Deps = Required<CreatePeriodDeps>;
 type FakeDeps = {
-  getUserId: Mock<Deps["getUserId"]>;
-  canCreatePeriod: Mock<Deps["canCreatePeriod"]>;
+  authorize: Mock<Deps["authorize"]>;
   findOpenPeriod: Mock<Deps["findOpenPeriod"]>;
   insertPeriod: Mock<Deps["insertPeriod"]>;
   now: Deps["now"];
@@ -34,8 +35,10 @@ type FakeDeps = {
 /** Fake deps for a signed-in user with permission and no open period. */
 function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
   return {
-    getUserId: vi.fn<Deps["getUserId"]>(async () => USER_ID),
-    canCreatePeriod: vi.fn<Deps["canCreatePeriod"]>(async () => true),
+    authorize: vi.fn<Deps["authorize"]>(async () => ({
+      ok: true,
+      userId: USER_ID,
+    })),
     findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => null),
     insertPeriod: vi.fn<Deps["insertPeriod"]>(async () => ({
       id: "new-period-id",
@@ -47,33 +50,39 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
 }
 
 describe("createPeriod", () => {
-  it("rejects when nobody is signed in and touches nothing else", async () => {
-    const deps = fakeDeps({ getUserId: vi.fn<Deps["getUserId"]>(async () => null) });
+  it.each([
+    AUTH_MESSAGES.notSignedIn,
+    AUTH_MESSAGES.noRole,
+    AUTH_MESSAGES.forbidden,
+  ])(
+    "returns the authorization denial message as-is (%s) and touches no period data",
+    async (message) => {
+      const deps = fakeDeps({
+        authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: false, message })),
+      });
 
-    const result = await createPeriod(validInput, deps);
+      const result = await createPeriod(validInput, deps);
 
-    expect(result).toEqual({ ok: false, message: MESSAGES.notSignedIn });
-    expect(deps.canCreatePeriod).not.toHaveBeenCalled();
-    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
-    expect(deps.insertPeriod).not.toHaveBeenCalled();
-  });
+      expect(result).toEqual({ ok: false, message });
+      expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+      expect(deps.insertPeriod).not.toHaveBeenCalled();
+      expect(deps.logError).not.toHaveBeenCalled();
+    },
+  );
 
-  it("rejects without permission and touches no period data", async () => {
-    const deps = fakeDeps({ canCreatePeriod: vi.fn<Deps["canCreatePeriod"]>(async () => false) });
-
-    const result = await createPeriod(validInput, deps);
-
-    expect(result).toEqual({ ok: false, message: MESSAGES.forbidden });
-    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
-    expect(deps.insertPeriod).not.toHaveBeenCalled();
-  });
-
-  it("checks session and permission before validating the input", async () => {
-    const deps = fakeDeps({ canCreatePeriod: vi.fn<Deps["canCreatePeriod"]>(async () => false) });
+  it("checks authorization before validating the input", async () => {
+    const deps = fakeDeps({
+      authorize: vi.fn<Deps["authorize"]>(async () => ({
+        ok: false,
+        message: AUTH_MESSAGES.forbidden,
+      })),
+    });
 
     const result = await createPeriod({}, deps);
 
-    expect(result).toEqual({ ok: false, message: MESSAGES.forbidden });
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
   });
 
   it("returns field errors for an invalid form", async () => {
@@ -146,8 +155,14 @@ describe("createPeriod", () => {
     expect(deps.insertPeriod).not.toHaveBeenCalled();
   });
 
-  it("saves the period and returns its id", async () => {
-    const deps = fakeDeps();
+  it("saves the period with userId from authorize and returns its id", async () => {
+    const authorizedUserId = "00000000-0000-4000-8000-000000000099";
+    const deps = fakeDeps({
+      authorize: vi.fn<Deps["authorize"]>(async () => ({
+        ok: true,
+        userId: authorizedUserId,
+      })),
+    });
 
     const result = await createPeriod(validInput, deps);
 
@@ -159,7 +174,7 @@ describe("createPeriod", () => {
       team_id: 34,
       starts_at: "2026-12-07T06:00:00.000Z",
       ends_at: "2026-12-10T20:59:00.000Z",
-      created_by: USER_ID,
+      created_by: authorizedUserId,
     });
   });
 
@@ -229,26 +244,20 @@ describe("createPeriod", () => {
     expect(deps.logError).toHaveBeenCalledWith(error);
   });
 
-  it("hides unexpected errors from the session or permission check", async () => {
-    const sessionDeps = fakeDeps({
-      getUserId: vi.fn<Deps["getUserId"]>(async () => {
-        throw new Error("auth down");
-      }),
-    });
-    const permissionDeps = fakeDeps({
-      canCreatePeriod: vi.fn<Deps["canCreatePeriod"]>(async () => {
-        throw new Error("rpc failed");
+  it("hides unexpected errors thrown by authorize behind a generic message and logs them", async () => {
+    const error = new Error("auth down");
+    const deps = fakeDeps({
+      authorize: vi.fn<Deps["authorize"]>(async () => {
+        throw error;
       }),
     });
 
-    expect(await createPeriod(validInput, sessionDeps)).toEqual({
+    expect(await createPeriod(validInput, deps)).toEqual({
       ok: false,
       message: MESSAGES.unexpected,
     });
-    expect(await createPeriod(validInput, permissionDeps)).toEqual({
-      ok: false,
-      message: MESSAGES.unexpected,
-    });
-    expect(permissionDeps.insertPeriod).not.toHaveBeenCalled();
+    expect(deps.logError).toHaveBeenCalledWith(error);
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
   });
 });

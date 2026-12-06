@@ -8,18 +8,14 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import { parseIstanbulDateTime } from "./date-time";
+import type { PeriodAuthorization } from "./period-access";
+import { MESSAGES } from "./period-messages";
 import { createPeriodFormSchema, isPositiveIntegerText } from "./schemas";
+
+export { MESSAGES };
 
 /** Postgres error code for a unique constraint violation. */
 export const UNIQUE_VIOLATION = "23505";
-
-export const MESSAGES = {
-  notSignedIn: "Bu işlem için giriş yapmalısınız.",
-  forbidden: "Bu işlem için yetkiniz yok.",
-  invalidForm: "Formdaki hataları düzeltin.",
-  conflict: "Bu sprint ve ekip için zaten taslak veya açık bir dönem var.",
-  unexpected: "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
-} as const;
 
 /** The row sent to `deg360.periods`. `status` is left out: the database sets it to 'draft'. */
 export type NewPeriodRow = {
@@ -31,10 +27,8 @@ export type NewPeriodRow = {
 };
 
 export interface CreatePeriodDeps {
-  /** Id of the signed-in user, or null when there is no session. */
-  getUserId(): Promise<string | null>;
-  /** Result of `ortak.has_permission('degerlendirme', 'periods', 'create')`. */
-  canCreatePeriod(): Promise<boolean>;
+  /** Checks session, active role, and `periods:create` permission (`lib/auth`). */
+  authorize(): Promise<PeriodAuthorization>;
   /** A draft or active period of the same sprint and team, if there is one. */
   findOpenPeriod(sprintId: number, teamId: number): Promise<{ id: string } | null>;
   /** Saves the row. Must throw an error carrying `code` (e.g. "23505") on failure. */
@@ -58,15 +52,11 @@ export async function createPeriod(
   deps: CreatePeriodDeps,
 ): Promise<CreatePeriodResult> {
   try {
-    // 1. Session. 2. Permission. Both before reading the input or the database.
-    const userId = await deps.getUserId();
-    if (!userId) return { ok: false, message: MESSAGES.notSignedIn };
+    // 1. Session, role and permission check before reading the input or period data.
+    const auth = await deps.authorize();
+    if (!auth.ok) return { ok: false, message: auth.message };
 
-    if (!(await deps.canCreatePeriod())) {
-      return { ok: false, message: MESSAGES.forbidden };
-    }
-
-    // 3. Validate with the same schema the form uses (ADR-0007).
+    // 2. Validate with the same schema the form uses (ADR-0007).
     const parsed = createPeriodFormSchema(deps.now).safeParse(input);
     if (!parsed.success) {
       return {
@@ -81,26 +71,26 @@ export async function createPeriod(
     const teamId = toId(parsed.data.teamId);
     const { startsAt, endsAt } = parsed.data;
 
-    // 4. Only one draft or active period per sprint and team.
+    // 3. Only one draft or active period per sprint and team.
     const openPeriod = await deps.findOpenPeriod(sprintId, teamId);
     if (openPeriod) return conflict(openPeriod.id);
 
-    // 5. Save. Form values are Turkey time; the database gets UTC ISO text.
+    // 4. Save. Form values are Turkey time; the database gets UTC ISO text.
     const row: NewPeriodRow = {
       sprint_id: sprintId,
       team_id: teamId,
       starts_at: toIsoString(startsAt),
       ends_at: toIsoString(endsAt),
-      created_by: userId,
+      created_by: auth.userId,
     };
 
     try {
       const { id } = await deps.insertPeriod(row);
-      // 8. Success.
+      // 5. Success.
       return { ok: true, data: { id } };
     } catch (error) {
       // 6. Someone else opened a period for the same sprint and team between
-      // step 4 and the insert; the unique index
+      // step 3 and the insert; the unique index
       // `periods_one_open_per_sprint_team` stopped it.
       if (!isUniqueViolation(error)) throw error;
       return conflict(await findOpenPeriodId(sprintId, teamId, deps));
@@ -132,7 +122,7 @@ async function findOpenPeriodId(
   }
 }
 
-function toId(value: string): number {
+export function toId(value: string): number {
   // The schema has already checked this, so it should never throw.
   if (!isPositiveIntegerText(value)) {
     throw new Error(`Invalid id after validation: ${value}`);
@@ -140,7 +130,7 @@ function toId(value: string): number {
   return Number(value);
 }
 
-function toIsoString(value: string): string {
+export function toIsoString(value: string): string {
   const date = parseIstanbulDateTime(value);
   // The schema has already rejected invalid dates, so this should never happen.
   if (!date) throw new Error(`Invalid date-time after validation: ${value}`);

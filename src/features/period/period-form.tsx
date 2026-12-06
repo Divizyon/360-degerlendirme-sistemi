@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type FieldError } from "react-hook-form";
 
@@ -16,14 +16,12 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-import { createPeriodAction } from "./actions";
+import { createPeriodAction, updatePeriodAction } from "./actions";
+import { selectClassName } from "./form-styles";
 import type { SelectOption } from "./load-period-form-options";
+import { PERIOD_LIST_PATH, periodListHref } from "./period-list-filters";
+import { EDIT_MESSAGES, MESSAGES } from "./period-messages";
 import { periodFormSchema, type PeriodFormValues } from "./schemas";
-
-// Same look as <Input>. There is no shadcn Select in the project yet, so a
-// native <select> is used to avoid adding a new package.
-const selectClassName =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm";
 
 const PERIOD_FORM_FIELDS: readonly (keyof PeriodFormValues)[] = [
   "sprintId",
@@ -32,16 +30,23 @@ const PERIOD_FORM_FIELDS: readonly (keyof PeriodFormValues)[] = [
   "endsAt",
 ];
 
+type FeedbackLink = { href: string; label: string };
+
 type FormFeedback =
-  | { type: "success"; message: string; periodId: string }
-  | { type: "error"; message: string };
+  | { type: "success"; message: string; links: readonly FeedbackLink[] }
+  | { type: "error"; message: string; links?: readonly FeedbackLink[] };
 
 type PeriodFormProps = {
   sprints: SelectOption[];
   teams: SelectOption[];
+  /** Given: edit this draft period (US 1.1.3). Left out: create a new one. */
+  period?: { id: string; values: PeriodFormValues };
 };
 
-export function PeriodForm({ sprints, teams }: PeriodFormProps) {
+const EMPTY_VALUES: PeriodFormValues = { sprintId: "", teamId: "", startsAt: "", endsAt: "" };
+
+export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
+  const isEdit = period !== undefined;
   const [feedback, setFeedback] = useState<FormFeedback | null>(null);
   const {
     register,
@@ -54,21 +59,53 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
     resolver: zodResolver(periodFormSchema),
     // Show a field's error after the user leaves it (US 1.1.5 AC1).
     mode: "onTouched",
-    defaultValues: { sprintId: "", teamId: "", startsAt: "", endsAt: "" },
+    defaultValues: period?.values ?? EMPTY_VALUES,
   });
+
+  // Edit mode: check the loaded values once, so a draft whose end date has
+  // passed or whose sprint/team is empty shows why it cannot be saved yet,
+  // instead of a silently disabled button. Create mode starts empty and keeps
+  // showing errors only after a field is left.
+  useEffect(() => {
+    if (isEdit) void trigger();
+  }, [isEdit, trigger]);
 
   async function onSubmit(values: PeriodFormValues) {
     setFeedback(null);
 
     try {
-      const result = await createPeriodAction(values);
+      const result = isEdit
+        ? await updatePeriodAction(period.id, values)
+        : await createPeriodAction(values);
+
+      if (result.ok && isEdit) {
+        // The saved values stay in the form. Same next steps as after
+        // creating: the period's questions (US 1.2.1), then the list.
+        setFeedback({
+          type: "success",
+          message: EDIT_MESSAGES.updated,
+          links: [
+            { href: `/donemler/${period.id}/sorular`, label: "Soruları gör" },
+            { href: PERIOD_LIST_PATH, label: "Dönemleri gör" },
+          ],
+        });
+        return;
+      }
 
       if (result.ok) {
         reset();
         setFeedback({
           type: "success",
           message: "Dönem taslak olarak oluşturuldu.",
-          periodId: result.data.id,
+          // Next step after creating a period: adding its questions (US 1.2.1),
+          // followed by viewing the period list (US 1.1.2).
+          links: [
+            {
+              href: `/donemler/${result.data.id}/sorular`,
+              label: "Soruları ekle",
+            },
+            { href: PERIOD_LIST_PATH, label: "Dönemleri gör" },
+          ],
         });
         return;
       }
@@ -93,13 +130,39 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
         }
       }
 
-      // No period list page yet. When it exists, `existingPeriodId` on conflict
-      // results can be used to link to that period (US 1.1.1 AC4).
-      setFeedback({ type: "error", message: result.message });
+      // There is no period detail page yet, so a conflict links to the list
+      // filtered by the chosen sprint and team (US 1.1.1 AC4, US 1.1.5 AC4).
+      const isConflict =
+        "existingPeriodId" in result || result.message === MESSAGES.conflict;
+      // Editing a period that was deleted or opened meanwhile: the form can
+      // no longer be saved, so offer the way back to the list.
+      const isGone =
+        isEdit &&
+        (result.message === EDIT_MESSAGES.notFoundOrNotDraft ||
+          result.message === EDIT_MESSAGES.notFound);
+      setFeedback({
+        type: "error",
+        message: result.message,
+        links: isConflict
+          ? [
+              {
+                href: periodListHref({
+                  sprintId: values.sprintId,
+                  teamId: values.teamId,
+                }),
+                label: "Mevcut dönemi gör",
+              },
+            ]
+          : isGone
+            ? [{ href: PERIOD_LIST_PATH, label: "Dönemlere dön" }]
+            : undefined,
+      });
     } catch {
       setFeedback({
         type: "error",
-        message: "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
+        message: isEdit
+          ? EDIT_MESSAGES.unexpected
+          : "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
       });
     }
   }
@@ -107,9 +170,13 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>Yeni değerlendirme dönemi</CardTitle>
+        <CardTitle>
+          <h1>{isEdit ? "Dönemi düzenle" : "Yeni değerlendirme dönemi"}</h1>
+        </CardTitle>
         <CardDescription>
-          Sprint, ekip ve tarih aralığını seçin. Dönem Taslak olarak oluşur.
+          {isEdit
+            ? "Taslak dönemin sprint, ekip ve tarih aralığını değiştirebilirsiniz."
+            : "Sprint, ekip ve tarih aralığını seçin. Dönem Taslak olarak oluşur."}
         </CardDescription>
       </CardHeader>
       <form
@@ -121,6 +188,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
             <select
               id="sprintId"
               className={selectClassName}
+              aria-required="true"
               aria-invalid={errors.sprintId ? true : undefined}
               aria-describedby={errors.sprintId ? "sprintId-error" : undefined}
               {...register("sprintId")}
@@ -138,6 +206,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
             <select
               id="teamId"
               className={selectClassName}
+              aria-required="true"
               aria-invalid={errors.teamId ? true : undefined}
               aria-describedby={errors.teamId ? "teamId-error" : undefined}
               {...register("teamId")}
@@ -159,6 +228,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
             <Input
               id="startsAt"
               type="datetime-local"
+              aria-required="true"
               aria-invalid={errors.startsAt ? true : undefined}
               aria-describedby={errors.startsAt ? "startsAt-error" : undefined}
               {...register("startsAt", {
@@ -176,6 +246,7 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
             <Input
               id="endsAt"
               type="datetime-local"
+              aria-required="true"
               aria-invalid={errors.endsAt ? true : undefined}
               aria-describedby={errors.endsAt ? "endsAt-error" : undefined}
               {...register("endsAt")}
@@ -184,30 +255,46 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
         </CardContent>
         <CardFooter className="mt-4 flex flex-col items-start gap-3">
           {/* Disabled until every field is valid (US 1.1.5 AC1). */}
-          <Button type="submit" disabled={!isValid || isSubmitting}>
-            {isSubmitting ? "Kaydediliyor…" : "Oluştur"}
+          {/* loading keeps the button width and sets aria-busy (Design Rules, section 5). */}
+          <Button
+            type="submit"
+            disabled={!isValid}
+            loading={isSubmitting}
+            loadingText="Kaydediliyor…"
+          >
+            {isEdit ? "Değişiklikleri kaydet" : "Oluştur"}
           </Button>
           {feedback?.type === "success" && (
             <p role="status" className="text-sm text-muted-foreground">
-              {feedback.message}{" "}
-              {/* Next step after creating a period: adding its questions (US 1.2.1). */}
-              <Link
-                href={`/donemler/${feedback.periodId}/sorular`}
-                className="font-medium text-foreground underline underline-offset-4"
-              >
-                Soruları ekle
-              </Link>
+              {feedback.message}
+              <FeedbackLinks links={feedback.links} />
             </p>
           )}
           {feedback?.type === "error" && (
             <p role="alert" className="text-sm text-destructive">
               {feedback.message}
+              <FeedbackLinks links={feedback.links} />
             </p>
           )}
         </CardFooter>
       </form>
     </Card>
   );
+}
+
+function FeedbackLinks({ links }: { links?: readonly FeedbackLink[] }) {
+  if (!links || links.length === 0) return null;
+  return links.map((link, index) => (
+    <span key={link.href}>
+      {index === 0 ? " " : " · "}
+      <Link
+        href={link.href}
+        className="font-medium text-foreground underline underline-offset-4"
+      >
+        {link.label}
+      </Link>
+    </span>
+  ));
 }
 
 type FieldProps = {

@@ -78,6 +78,9 @@ export const periodFormSchema = createPeriodFormSchema();
 
 export type PeriodFormValues = z.infer<typeof periodFormSchema>;
 
+/** A period id (`deg360.periods.id` is a uuid). It comes from the address bar or the browser. */
+export const periodIdSchema = z.uuid();
+
 // Default number of peers each member evaluates in a large team (DEG-1.12 AC3, AC4).
 export const DEFAULT_PEER_COUNT = 4;
 

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 
+import { AUTH_MESSAGES } from "@/lib/auth/roles";
+
 import {
   loadPeriodFormOptions,
   OPTIONS_MESSAGES,
@@ -12,8 +14,10 @@ type FakeDeps = { [K in keyof Deps]: Mock<Deps[K]> };
 /** Fake deps for a signed-in user with permission and a few sample rows. */
 function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
   return {
-    getUserId: vi.fn<Deps["getUserId"]>(async () => "sample-user"),
-    canCreatePeriod: vi.fn<Deps["canCreatePeriod"]>(async () => true),
+    authorize: vi.fn<Deps["authorize"]>(async () => ({
+      ok: true,
+      userId: "sample-user",
+    })),
     listSprints: vi.fn<Deps["listSprints"]>(async () => [
       { id: 1, name: "Sprint 1", startsOn: "2026-10-05" },
       { id: 3, name: "Sprint 3", startsOn: "2026-11-30" },
@@ -32,30 +36,25 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
 }
 
 describe("loadPeriodFormOptions", () => {
-  it("rejects when nobody is signed in and reads no list", async () => {
-    const deps = fakeDeps({
-      getUserId: vi.fn<Deps["getUserId"]>(async () => null),
-    });
+  it.each([
+    AUTH_MESSAGES.notSignedIn,
+    AUTH_MESSAGES.noRole,
+    AUTH_MESSAGES.forbidden,
+  ])(
+    "returns the authorization denial message as-is (%s) and reads no list",
+    async (message) => {
+      const deps = fakeDeps({
+        authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: false, message })),
+      });
 
-    const result = await loadPeriodFormOptions(deps);
+      const result = await loadPeriodFormOptions(deps);
 
-    expect(result).toEqual({ ok: false, message: OPTIONS_MESSAGES.notSignedIn });
-    expect(deps.canCreatePeriod).not.toHaveBeenCalled();
-    expect(deps.listSprints).not.toHaveBeenCalled();
-    expect(deps.listTeams).not.toHaveBeenCalled();
-  });
-
-  it("rejects without permission and reads no list", async () => {
-    const deps = fakeDeps({
-      canCreatePeriod: vi.fn<Deps["canCreatePeriod"]>(async () => false),
-    });
-
-    const result = await loadPeriodFormOptions(deps);
-
-    expect(result).toEqual({ ok: false, message: OPTIONS_MESSAGES.forbidden });
-    expect(deps.listSprints).not.toHaveBeenCalled();
-    expect(deps.listTeams).not.toHaveBeenCalled();
-  });
+      expect(result).toEqual({ ok: false, message });
+      expect(deps.listSprints).not.toHaveBeenCalled();
+      expect(deps.listTeams).not.toHaveBeenCalled();
+      expect(deps.logError).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns both lists with ids as text, sorted", async () => {
     const result = await loadPeriodFormOptions(fakeDeps());
@@ -106,10 +105,11 @@ describe("loadPeriodFormOptions", () => {
     expect(deps.logError).toHaveBeenCalledWith(error);
   });
 
-  it("hides errors from the session or permission check too", async () => {
+  it("hides unexpected errors thrown by authorize behind a generic message and logs them", async () => {
+    const error = new Error("rpc failed");
     const deps = fakeDeps({
-      canCreatePeriod: vi.fn<Deps["canCreatePeriod"]>(async () => {
-        throw new Error("rpc failed");
+      authorize: vi.fn<Deps["authorize"]>(async () => {
+        throw error;
       }),
     });
 
@@ -117,6 +117,7 @@ describe("loadPeriodFormOptions", () => {
 
     expect(result).toEqual({ ok: false, message: OPTIONS_MESSAGES.unexpected });
     expect(deps.listSprints).not.toHaveBeenCalled();
-    expect(deps.logError).toHaveBeenCalledTimes(1);
+    expect(deps.listTeams).not.toHaveBeenCalled();
+    expect(deps.logError).toHaveBeenCalledWith(error);
   });
 });
