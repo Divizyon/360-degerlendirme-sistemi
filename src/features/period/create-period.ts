@@ -122,7 +122,7 @@ async function findOpenPeriodId(
   }
 }
 
-function toId(value: string): number {
+export function toId(value: string): number {
   // The schema has already checked this, so it should never throw.
   if (!isPositiveIntegerText(value)) {
     throw new Error(`Invalid id after validation: ${value}`);
@@ -130,7 +130,7 @@ function toId(value: string): number {
   return Number(value);
 }
 
-function toIsoString(value: string): string {
+export function toIsoString(value: string): string {
   const date = parseIstanbulDateTime(value);
   // The schema has already rejected invalid dates, so this should never happen.
   if (!date) throw new Error(`Invalid date-time after validation: ${value}`);

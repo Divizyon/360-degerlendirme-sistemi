@@ -41,6 +41,18 @@ export const PERIOD_STATUS_BADGE_VARIANTS: Record<PeriodStatus, BadgeVariant> = 
   published: "info",
 };
 
+// Which periods can be edited or deleted (US 1.1.3 AC4): drafts only.
+// The database does not enforce this, so the update and delete queries also
+// filter on it. Both values below say the same thing; keep them together.
+
+/** `deg360.periods.status` of a period that can be edited or deleted. */
+export const EDITABLE_DB_STATUS: DbPeriodStatus = "draft";
+
+/** True when the list may show edit and delete for a period of this status. */
+export function isEditablePeriodStatus(status: PeriodStatus): boolean {
+  return status === "draft";
+}
+
 export function isPeriodStatus(value: string): value is PeriodStatus {
   return (PERIOD_STATUSES as readonly string[]).includes(value);
 }
