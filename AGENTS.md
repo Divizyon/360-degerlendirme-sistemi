@@ -16,7 +16,7 @@ Bu dosyayı kod yazan her yapay zekâ aracı (Claude Code, Cursor, Codex, Copilo
 
 Divizyon gelişim programındaki katılımcıların gelişimini her sprint sonunda altı ilişkiden (öz, akran, mentor → üye, üye → mentor, program ekibi → üye, üye → program ekibi) toplayan, rol bazlı bir web uygulaması. Yalnızca web; mobil uygulama yok.
 
-Kişisel ve hassas veri işlenir. Kimin kime hangi puanı verdiği hiçbir ekranda ve hiçbir veride anlaşılmamalıdır.
+Kişisel ve hassas veri işlenir. Anonim ilişkilerde (akran, üye → mentor, üye → program ekibi) kimin kime hangi puanı verdiği hiçbir ekranda ve hiçbir veride anlaşılmamalıdır. Öz, mentor ve program yürütücüsü değerlendirmesi anonim değildir (6. bölüm, Anonimlik).
 
 ## 2. Stack
 
@@ -108,7 +108,7 @@ docs/
 - **İlişki adları veritabanındaki gibi kullanılır.** Kod `rater_type` değerlerini aynen kullanır (`self`, `teammate`, `mentor`, `member_to_mentor`, `program_team`, `member_to_program_team`; bkz. `src/lib/rater-types.ts`). "Program yürütücüsü" = `program_team`; direktörlük rolü değildir.
 - **Genel puan türleri (`evaluation_type`) ile ilişkiler (`rater_type`) farklı şeylerdir.** Altı puan türü: `self`, `teammate`, `mentor`, `baseline_inventory`, `end_inventory`, `technical`.
 - **Görev (`assignments`) durumları:** `pending` Atandı · `draft` Taslak · `completed` Gönderildi · `not_completed` Tamamlanmadı. Görev tablosuna doğrudan yazılmaz; katılımcı formu şu fonksiyonlarla çalışır: `open_assignment`, `submit_response`, `submit_assignment`, `get_my_responses`, `get_my_comments`. Atama kaydı `insert_assignments` ile yapılır. Kaldırılan atama (`removed_at` dolu) puana, yoruma ve tamamlanma oranına girmez.
-- **Anonimlik eşiği veritabanında uygulanır:** anonim ilişkilerde (akran, üye → mentor, üye → program ekibi) en az 3 gönderilmiş form yoksa puan gelmez (`hidden_by_threshold`). Bunu kodda yeniden hesaplama.
+- **Anonimlik (PO kararı, 6 Aralık):** en az 3 farklı değerlendirici şartı yalnızca akranda (`teammate`) aranır. Azsa sonuç satırı `hidden_by_threshold = true` yazılır; değeri sonuç hesaplaması yazar (`src/features/results/result-rows.ts`), veritabanında bunu dolduran bir şey yoktur. Öz değerlendirme ile mentorun ve program yürütücüsünün katılımcıya yaptığı değerlendirme anonim değildir; birden fazla mentor ayrı, adıyla gösterilir (`participant_results.rater_id`). Üye → mentor ve üye → program ekibi anonimdir ama 3 kişi şartı aranmaz. Eşik yalnızca katılımcının göreceğini sınırlar; yetkili program ekibi sonuçları ve değerlendirici kimliklerini görebilir.
 - **Reddedilen erişim** `deg360.audit_log`'a `log_access_denied` ile yazılır; tablo yalnızca eklemeye açıktır.
 - **Aktarım dosyaları** Storage'daki `deg360-imports` bucket'ına `<kind>/<import_id>.<uzantı>` yoluyla yüklenir. Aynı dosya (`file_hash`) aynı döneme ikinci kez aktarılamaz. Bitiş envanteri başlangıç envanteriyle aynı yoldan gelir.
 - Veritabanı kararlarının tamamı: https://claude.ai/artifact/Y7g2diAetMD7sSZjV71W7C. Orada olmayan bir veritabanı sorusunu Tech Lead'e sor.
@@ -157,8 +157,14 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Katılımcı | `participant` |
 | Mentor | `mentor` |
 | Program ekibi (kabul kriterlerinde “program yürütücüsü”) | `programTeam` (veritabanında `program_team`) |
+| Yetkinlik | `competency` |
+| İlişki (öz, akran, mentor, program yürütücüsü) | `relation`; değerleri veritabanıyla aynı: `self`, `teammate`, `mentor`, `program_team` (Tech Lead, 6 Aralık) |
 | Atama | `assignment` |
 | Dönem durumu | `periodStatus` |
+| Değerlendirme türü (akran, mentor, envanter…) | `evaluationType` (kimliği `typeId`); değerleri `deg360.evaluation_type` ile aynı |
+| Ağırlık | `weight` |
+| Genel puan | `overallScore` |
+| Sprint toplam puanı | `sprintTotal` |
 | Aktarım (CSV/Excel) | `import` |
 | Başlangıç envanteri | `baselineInventory` |
 | Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; değerler ve etiketler `src/lib/rater-types.ts`) |
