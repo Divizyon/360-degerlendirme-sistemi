@@ -2,13 +2,9 @@ import * as React from "react";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cn } from "cn";
 
-type InputProps = React.ComponentProps<"input"> & {
-  /** Kept for compatibility; filled inputs always use `--bg-card` so they contrast with both page (`--bg-page`) and card (`--bg-surface`). */
-  surface?: "page" | "card";
-};
+type InputProps = React.ComponentProps<"input">;
 
-function Input({ className, type, surface: _surface, ...props }: InputProps) {
-  void _surface;
+function Input({ className, type, ...props }: InputProps) {
   return (
     <InputPrimitive
       type={type}

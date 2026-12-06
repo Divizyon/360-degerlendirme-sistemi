@@ -34,8 +34,8 @@ PO özetindeki seçimlerle (Tema kararı, Divizyon renkleri, köşeli bileşenle
 | Token | Hex | Kullanım |
 |---|---|---|
 | `--bg-page` | #ffffff | Sayfa arka planı (saf beyaz) |
-| `--bg-surface` | #fffdf9 | Açılır pencere, kart içindeki form alanı |
-| `--bg-card` | #f8f0e2 | Sayfa üstündeki form alanı, soluk alanlar (kart zemini değil) |
+| `--bg-surface` | #fffdf9 | Kart zemini, açılır pencere |
+| `--bg-card` | #f8f0e2 | Form alanı (sayfa ve kart üstünde), soluk alanlar (kart zemini değil) |
 | `--bg-muted` | #f5e4c8 | Soluk dolgu: sekme zemini, ilerleme çubuğu zemini, rozet dolgusu |
 | `--bg-inverse` | #212121 | Koyu bloklar: özet kartı, seçili puan düğmesi, koyu yan menü |
 
@@ -83,29 +83,31 @@ Metin için en az **4,5:1**, kenar ve ikon gibi metin dışı öğeler için en 
 | Çift | Oran | Sonuç |
 |---|---|---|
 | Metin / sayfa | 16,1:1 | Geçti |
-| Metin / kart | 14,2:1 | Geçti |
+| Metin / kart (`--bg-surface`) | 15,9:1 | Geçti |
+| Metin / form alanı (`--bg-card`) | 14,2:1 | Geçti |
 | Metin / soluk dolgu | 12,9:1 | Geçti |
 | İkincil metin / sayfa | 5,5:1 | Geçti |
 | İkincil metin / yüzey | 5,4:1 | Geçti |
-| İkincil metin / kart | 4,9:1 | Geçti |
+| İkincil metin / kart (`--bg-surface`) | 5,4:1 | Geçti |
+| İkincil metin / form alanı (`--bg-card`) | 4,9:1 | Geçti |
 | **İkincil metin / soluk dolgu** | **4,4:1** | **Kaldı** (aşağıdaki not) |
 | Buton yazısı / turuncu | 10,8:1 | Geçti |
 | Vurgu metni / sayfa | 5,4:1 | Geçti |
-| Vurgu metni / kart | 4,8:1 | Geçti |
+| Vurgu metni / kart (`--bg-surface`) | 5,3:1 | Geçti |
 | Vurgu metni / vurgu zemini | 5,1:1 | Geçti |
 | Turuncu / koyu zemin | 9,2:1 | Geçti |
 | Beyaz / koyu zemin | 16,1:1 | Geçti |
 | Güçlü kenar / sayfa | 3,3:1 | Geçti (metin dışı) |
-| Güçlü kenar / kart | 2,9:1 | **Kaldı** (kart üstünde bilgi taşıyan kenar olarak kullanılmaz) |
+| Güçlü kenar / kart (`--bg-surface`) | 3,2:1 | Geçti (metin dışı) |
 | Durum rengi / sayfa | 5,0 – 6,6:1 | Geçti |
-| Durum rengi / kart | 4,4 – 5,8:1 | Başarı yeşili **Kaldı** (4,4:1), diğerleri geçti |
+| Durum rengi / kart (`--bg-surface`) | 4,9 – 6,5:1 | Geçti (tüm durum renkleri ≥ 4,5:1) |
 | Turuncu / sayfa | 1,7:1 | Yazı için kullanılmaz |
 | Varsayılan çizgi / sayfa | 1,3:1 | Sadece süs, bilgi taşımaz |
 
 **Kurallar**
 - İkincil metin soluk dolgu (`--bg-muted`) üstüne konmaz. Gerekirse `--text-primary` kullan.
-- Başarı yazısı kart üstünde kullanılacaksa ikonla birlikte ve kalın (600) yazılır. Alternatif: `#166534` (kart üstünde 5,5:1), 10. bölümde PO'ya soruldu.
-- Kart üstüne konan form alanının zemini `--bg-surface` olur (kartla aynı renk olmaz). Alan kenarsız olduğu için kenar kontrastı sorun çıkarmaz, alanın zeminle ayrışması yeter.
+- Başarı yeşili (`--status-success-fg`, `#15803d`) yeni kart zemini `--bg-surface` üstünde `4,9:1` ile WCAG AA'yı geçer; yine de durum bilgisinde metin yanında ikon kullanılır.
+- Form alanının zemini hem sayfa (`--bg-page`) hem kart (`--bg-surface`) üstünde `--bg-card` olur; böylece kartla aynı renkte birleşmez. Alan kenarsız olduğu için kenar kontrastı sorun çıkarmaz, alanın zeminle ayrışması yeter.
 - `--border-default` bilgi taşıyan kenar olarak kullanılmaz (3:1 sağlamaz).
 
 ---
@@ -257,7 +259,7 @@ Rozet renkleri durum tokenlarıdır: başarılı, uyarı, hata, bilgi, nötr (`-
 |---|---|
 | Yükseklik | 46px (çok satırlı alanda min. 112px) |
 | Köşe | 4px |
-| Zemin | `--bg-card` (sayfa üstünde), `--bg-surface` (kart üstünde) |
+| Zemin | `--bg-card` (hem sayfa hem kart üstünde) |
 | Kenar | yok (dolgulu kalıp), odakta 2px `--accent-default` |
 | Yazı | Inter 400, 16px, `--text-primary` |
 | Yer tutucu | `--text-secondary`, yer tutucu etiketin yerine geçmez |
@@ -272,7 +274,7 @@ Rozet renkleri durum tokenlarıdır: başarılı, uyarı, hata, bilgi, nötr (`-
 | Devre dışı | %45 saydamlık, düzenlenemez |
 | Salt okunur | Zemin `--bg-muted`, kenar yok |
 
-Sayfa artık beyaz olduğu için kart renkli alan sayfa üstünde net ayrışır. Kart içindeki alanda zemin `--bg-surface` (daha açık) olur.
+Sayfa (`--bg-page`) beyaz, kart (`--bg-surface`) beyazımsı olduğu için `--bg-card` zeminli form alanı her ikisinin üstünde de net ayrışır.
 
 ### Puan ölçeği (1–5 seçici)
 
@@ -307,7 +309,7 @@ Sayfa artık beyaz olduğu için kart renkli alan sayfa üstünde net ayrışır
 | Gölge | yok |
 | Başlık | h3 (18px, Manrope 600) |
 
-Krem `--bg-card` (#f8f0e2) artık kart zemini olarak kullanılmaz. Soluk alanlar (form alanı, sekme zemini, çip) için kalır.
+Krem `--bg-card` (#f8f0e2) artık kart zemini olarak kullanılmaz. Form alanları ve soluk yüzeyler için kalır; sekme grubu ve seçili olmayan çip zemini `--bg-muted` kullanır.
 
 Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak halkası butonla aynı.
 
@@ -486,13 +488,14 @@ Fontlar: Manrope (600) ve Inter (400, 600) `next/font` ile yüklenir, `font-disp
 | # | Konu | Durum | Öneri |
 |---|---|---|---|
 | 1 | İkincil metin soluk dolgu üstünde 4,4:1 | WCAG AA'nın biraz altında | Soluk dolgu üstünde ikincil metin yerine birincil metin kullan (kural olarak yazıldı) |
-| 2 | Başarı yeşili (#15803d) kart üstünde 4,4:1 | WCAG AA'nın biraz altında | `#166534` yap (kart üstünde 6,3:1) ya da kart üstünde ikonla kalın yaz |
+| 2 | Başarı yeşili (`#15803d`) kart üstünde | Çözüldü (4,9:1, WCAG AA geçti) | Kart zemini `--bg-surface` olunca kontrast `4,9:1`'e çıktı; ek koyulaştırma gerekmiyor |
 | 3 | Kart stili | PO krem zemini beğenmedi | Beyazımsı (#fffdf9) zemin + 1px #d6c6a8 kenar, 4px köşe |
 | 4 | Yan menü rengi | Çıktıda yok | Koyu menü önerildi (sayfa beyaz olduğu için menü ve sayfa ayrışır) |
 | 5 | Hover, odak, basılı, devre dışı durumları | Çıktıda yok | 5. bölümdeki değerler öneridir |
 | 6 | Koyu tema | Seçilen temada yok | v1'de sadece açık tema, koyu tema ayrı iş |
-| 7 | Sayfa zemini artık #ffffff | v2'de krem (#fef8ee) idi | Sıcak his azaldı. Kartlar ve alanlar krem kalarak dengeler, onay gerekir |
+| 7 | Sayfa zemini artık #ffffff | v2'de krem (#fef8ee) idi | Sıcak his azaldı. Kartlar beyazımsı (`--bg-surface`), form alanları ve soluk yüzeyler krem (`--bg-card` / `--bg-muted`) kalarak dengeler, onay gerekir |
 | 8 | Çip (seçili değil) zemini | Çıktıda yok, `--bg-muted` önerildi | PO onayı |
 | 9 | Marka rengi birliği | Marketplace altın (#D4AF37), site #FAB758, Figma v2 #FF6B00 | Divizyon genelinde tek turuncu için Ahmet / Sueda ile netleşmeli |
 | 10 | Logo | Çözünürlüğü düşük kesit kullanıldı | Ekipten SVG ya da büyük PNG alınmalı |
 | 11 | Yazı tipi | Diğer takımın demosu sitenin Plus Jakarta Sans kullandığını söylüyor (doğrulanmadı), bu tema Manrope + Inter | Sitedeki font ile uyum istenirse PO'ya sorulmalı |
+| 12 | Onaylandı rozet rengi | Çıktıda yok, `warning` önerildi | PO onayı |
