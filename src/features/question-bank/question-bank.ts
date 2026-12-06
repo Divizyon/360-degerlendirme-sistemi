@@ -1,6 +1,7 @@
-// Question bank rules (US 1.2.4, T1.2.4-01): listing with filters (AC2) and
-// editing (AC4, edit part). No database access here: Supabase comes in
-// through `deps` (see data.ts), so the rules can be unit tested with fakes.
+// Question bank rules (US 1.2.4, T1.2.4-01): saving a period question to the
+// bank (AC1), listing with filters (AC2) and editing (AC4, edit part).
+// No database access here: Supabase comes in through `deps` (see data.ts),
+// so the rules can be unit tested with fakes.
 //
 // A period keeps its own copy of a question (period_questions), so editing a
 // bank question never changes past periods.
@@ -11,12 +12,16 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   buildStoredOptions,
   isEditableQuestionType,
+  normalizeLabel,
   parseStoredOptions,
   QUESTION_TYPE_LABELS,
+  readRelations,
+  RELATION_LABELS,
   updateBankQuestionSchema,
   type BankFilter,
   type BankQuestionType,
   type EditableQuestionType,
+  type Relation,
   type StoredOption,
 } from "./schemas";
 
@@ -28,6 +33,8 @@ export type BankQuestionRow = {
   body: string;
   competencyId: string;
   questionType: BankQuestionType;
+  /** rater_types as stored; unknown values are skipped when read. */
+  raterTypes: string[];
   /** The raw jsonb value; read with parseStoredOptions. */
   options: unknown;
 };
@@ -39,6 +46,7 @@ export type BankQuestionView = {
   competencyName: string;
   questionType: BankQuestionType;
   questionTypeLabel: string;
+  relationLabels: string[];
   optionLabels: string[];
 };
 
@@ -56,14 +64,15 @@ export type BankQuestionEdit = {
     competencyId: string;
     /** "" when the saved type is not offered in the form (true_false). */
     questionType: EditableQuestionType | "";
+    relations: Relation[];
     optionLabels: string[];
   };
   /** Active competencies, plus the question's own one if it is inactive. */
   competencies: BankCompetency[];
 };
 
-/** Session and permission check: ok, or the Turkish message to show. */
-export type Authorize = () => Promise<{ ok: true } | { ok: false; message: string }>;
+/** Session and permission check: the signed-in user's id, or the Turkish message to show. */
+export type Authorize = () => Promise<{ ok: true; userId: string } | { ok: false; message: string }>;
 
 export const QUESTION_BANK_MESSAGES = {
   loadFailed: "Soru havuzu yüklenemedi. Lütfen sayfayı yenileyin.",
@@ -71,6 +80,10 @@ export const QUESTION_BANK_MESSAGES = {
   competencyInactive: "Seçilen yetkinlik artık kullanılmıyor. Başka bir yetkinlik seçin.",
   invalidForm: "Formda düzeltilmesi gereken alanlar var.",
   updateFailed: "Soru kaydedilemedi. Lütfen tekrar deneyin.",
+  periodQuestionNotFound: "Dönem sorusu bulunamadı. Sayfayı yenileyip tekrar deneyin.",
+  noRelations: "Sorunun ilişkisi olmadığı için havuza kaydedilemez.",
+  alreadyInBank: "Bu soru zaten havuzda.",
+  saveToBankFailed: "Soru havuza kaydedilemedi. Lütfen tekrar deneyin.",
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -121,11 +134,15 @@ function toView(row: BankQuestionRow, competencyName: string): BankQuestionView 
     competencyName,
     questionType: row.questionType,
     questionTypeLabel: QUESTION_TYPE_LABELS[row.questionType],
-    optionLabels:
-      row.questionType === "multiple_choice"
-        ? parseStoredOptions(row.options).map((option) => option.label)
-        : [],
+    relationLabels: readRelations(row.raterTypes).map((relation) => RELATION_LABELS[relation]),
+    optionLabels: optionLabels(row),
   };
+}
+
+function optionLabels(row: BankQuestionRow): string[] {
+  return row.questionType === "multiple_choice"
+    ? parseStoredOptions(row.options).map((option) => option.label)
+    : [];
 }
 
 function byName(a: BankCompetency, b: BankCompetency): number {
@@ -170,10 +187,8 @@ export async function loadBankQuestionForEdit(
           body: row.body,
           competencyId: row.competencyId,
           questionType: isEditableQuestionType(row.questionType) ? row.questionType : "",
-          optionLabels:
-            row.questionType === "multiple_choice"
-              ? parseStoredOptions(row.options).map((option) => option.label)
-              : [],
+          relations: readRelations(row.raterTypes),
+          optionLabels: optionLabels(row),
         },
         competencies: competencies
           .filter((competency) => competency.isActive || competency.id === row.competencyId)
@@ -191,6 +206,7 @@ export type BankQuestionUpdate = {
   body: string;
   competency_id: string;
   question_type: EditableQuestionType;
+  rater_types: Relation[];
   options: StoredOption[];
 };
 
@@ -241,6 +257,7 @@ export async function updateBankQuestion(
       body: values.body,
       competency_id: values.competencyId,
       question_type: values.questionType,
+      rater_types: values.relations,
       options: buildStoredOptions(
         values.questionType,
         values.options,
@@ -253,5 +270,96 @@ export async function updateBankQuestion(
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: QUESTION_BANK_MESSAGES.updateFailed };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Save a period question to the bank (AC1)
+
+/** A row of deg360.period_questions with its options, as the data layer returns it. */
+export type PeriodQuestionSource = {
+  body: string;
+  competencyId: string;
+  questionType: BankQuestionType;
+  raterTypes: string[];
+  /** Options in position order. */
+  options: { label: string; score: number | null }[];
+};
+
+/** Columns written when a question is saved to the bank. */
+export type BankQuestionInsert = {
+  id: string;
+  body: string;
+  competency_id: string;
+  question_type: BankQuestionType;
+  rater_types: Relation[];
+  options: StoredOption[];
+  created_by: string;
+};
+
+export interface SaveToBankDeps {
+  /** Session and create permission on the bank. */
+  authorize: Authorize;
+  getPeriodQuestion(id: string): Promise<PeriodQuestionSource | null>;
+  /** Bank questions with the same competency and type, to find a duplicate. */
+  listSimilarBankQuestions(competencyId: string, questionType: BankQuestionType): Promise<{ body: string }[]>;
+  insertBankQuestion(values: BankQuestionInsert): Promise<void>;
+  newId(): string;
+  logError?(error: unknown): void;
+}
+
+/**
+ * Copies a period question into the bank: text, type, competency, relations
+ * and (multiple choice only) options with their scores. "Değerlendiremiyorum"
+ * and the fixed 1–5 scale options are not stored; they come with the type.
+ * The period question itself is not changed.
+ */
+export async function saveQuestionToBank(
+  periodQuestionId: unknown,
+  deps: SaveToBankDeps,
+): Promise<ActionResult<{ bankQuestionId: string }>> {
+  try {
+    // 1. Session and permission, before anything else.
+    const auth = await deps.authorize();
+    if (!auth.ok) return auth;
+
+    // 2. The question must exist.
+    const id = z.guid().safeParse(periodQuestionId);
+    if (!id.success) return { ok: false, message: QUESTION_BANK_MESSAGES.periodQuestionNotFound };
+
+    const source = await deps.getPeriodQuestion(id.data);
+    if (!source) return { ok: false, message: QUESTION_BANK_MESSAGES.periodQuestionNotFound };
+
+    // 3. rater_types cannot be empty in the bank either.
+    const relations = readRelations(source.raterTypes);
+    if (relations.length === 0) return { ok: false, message: QUESTION_BANK_MESSAGES.noRelations };
+
+    // 4. The same text with the same competency and type is already in the bank
+    // (case and spaces ignored). Assumption, recorded in the PR.
+    const similar = await deps.listSimilarBankQuestions(source.competencyId, source.questionType);
+    const key = normalizeLabel(source.body);
+    if (similar.some((question) => normalizeLabel(question.body) === key)) {
+      return { ok: false, message: QUESTION_BANK_MESSAGES.alreadyInBank };
+    }
+
+    // 5. Save. The id is made here, so the insert needs no returning select.
+    const bankQuestionId = deps.newId();
+    await deps.insertBankQuestion({
+      id: bankQuestionId,
+      body: source.body,
+      competency_id: source.competencyId,
+      question_type: source.questionType,
+      rater_types: relations,
+      options:
+        source.questionType === "multiple_choice"
+          ? source.options.map((option) => ({ label: option.label, score: option.score }))
+          : [],
+      created_by: auth.userId,
+    });
+
+    return { ok: true, data: { bankQuestionId } };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: QUESTION_BANK_MESSAGES.saveToBankFailed };
   }
 }

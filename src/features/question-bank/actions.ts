@@ -8,12 +8,21 @@ import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/action-result";
 
-import { createDeps } from "./data";
-import { updateBankQuestion } from "./question-bank";
+import { createEditDeps, createSaveToBankDeps } from "./data";
+import { saveQuestionToBank, updateBankQuestion } from "./question-bank";
 import { QUESTION_BANK_PATH } from "./schemas";
 
 export async function updateBankQuestionAction(input: unknown): Promise<ActionResult> {
-  const result = await updateBankQuestion(input, createDeps("update", "[updateBankQuestionAction]"));
+  const result = await updateBankQuestion(input, createEditDeps("[updateBankQuestionAction]"));
+  if (result.ok) revalidatePath(QUESTION_BANK_PATH);
+  return result;
+}
+
+/** "Havuza kaydet" on a period question (AC1). */
+export async function saveQuestionToBankAction(
+  periodQuestionId: unknown,
+): Promise<ActionResult<{ bankQuestionId: string }>> {
+  const result = await saveQuestionToBank(periodQuestionId, createSaveToBankDeps());
   if (result.ok) revalidatePath(QUESTION_BANK_PATH);
   return result;
 }

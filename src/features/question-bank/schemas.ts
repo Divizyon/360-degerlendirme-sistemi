@@ -1,51 +1,52 @@
 import { z } from "zod";
 
+import {
+  CANNOT_EVALUATE_LABEL,
+  checkOptions,
+  MIN_OPTIONS,
+  normalizeLabel,
+  QUESTION_TYPE_LABELS as FORM_QUESTION_TYPE_LABELS,
+  QUESTION_TYPES,
+  RELATION_LABELS,
+  RELATIONS,
+  type QuestionType,
+  type Relation,
+} from "@/features/period-question/schemas";
+
 // Question bank management (US 1.2.4, T1.2.4-01).
 // The same schemas run in the form and on the server (ADR-0007).
 // User-facing messages are Turkish; code names are English (ADR-0011).
-//
-// The option rules below match US 1.2.1 (src/features/period-question on its
-// branch). When that branch is in dev, both should share one copy.
+// Question types, relations and option rules come from US 1.2.1, so a bank
+// question and a period question follow the same rules.
+
+export { CANNOT_EVALUATE_LABEL, MIN_OPTIONS, normalizeLabel, RELATION_LABELS, RELATIONS };
+export type { Relation };
 
 /** Every value of deg360.question_type, as the bank may hold any of them. */
-export const BANK_QUESTION_TYPES = [
-  "scale",
-  "multiple_choice",
-  "open_ended",
-  "true_false",
-] as const;
+export const BANK_QUESTION_TYPES = [...QUESTION_TYPES, "true_false"] as const;
 
 export type BankQuestionType = (typeof BANK_QUESTION_TYPES)[number];
 
 export const QUESTION_TYPE_LABELS: Record<BankQuestionType, string> = {
-  scale: "Ölçek (1–5)",
-  multiple_choice: "Çoktan seçmeli",
-  open_ended: "Açık uçlu",
+  ...FORM_QUESTION_TYPE_LABELS,
   true_false: "Doğru / yanlış",
 };
 
-/** Types offered in the edit form, the same three as US 1.2.1 AC1. */
-export const EDITABLE_QUESTION_TYPES = ["scale", "multiple_choice", "open_ended"] as const;
+/** Types offered in the edit form: the same three as US 1.2.1 AC1. */
+export const EDITABLE_QUESTION_TYPES = QUESTION_TYPES;
 
-export type EditableQuestionType = (typeof EDITABLE_QUESTION_TYPES)[number];
+export type EditableQuestionType = QuestionType;
 
 export function isEditableQuestionType(value: string): value is EditableQuestionType {
   return (EDITABLE_QUESTION_TYPES as readonly string[]).includes(value);
 }
 
-/** Shown with every scale and multiple choice question; never stored as an option. */
-export const CANNOT_EVALUATE_LABEL = "Değerlendiremiyorum";
-
-export const MIN_OPTIONS = 2;
-
-/** Lower case, single spaces: "Her  Zaman" and "her zaman" are the same option. */
-export function normalizeLabel(value: string): string {
-  return value.toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
-}
-
-/** Cleans a label the same way the checks read it. */
-function cleanText(value: string): string {
-  return value.replace(/\s+/g, " ").trim();
+/**
+ * Reads rater_types from the database. Values added to the enum later are
+ * skipped, and the rest come in the fixed AC2 order.
+ */
+export function readRelations(values: readonly string[]): Relation[] {
+  return RELATIONS.filter((relation) => values.includes(relation));
 }
 
 export const BANK_MESSAGES = {
@@ -53,10 +54,8 @@ export const BANK_MESSAGES = {
   typeRequired: "Soru türü seçilmelidir.",
   competencyRequired: "Yetkinlik seçilmelidir.",
   competencyInvalid: "Geçerli bir yetkinlik seçin.",
-  optionEmpty: "Seçenek boş olamaz.",
-  optionDuplicate: "Bu seçenek zaten var.",
-  optionReserved: `"${CANNOT_EVALUATE_LABEL}" seçeneği sistem tarafından eklenir.`,
-  optionsTooFew: `En az ${MIN_OPTIONS} farklı seçenek olmalıdır.`,
+  relationRequired: "En az bir ilişki seçilmelidir.",
+  relationInvalid: "Geçersiz ilişki.",
   questionInvalid: "Soru bulunamadı. Sayfayı yenileyip tekrar deneyin.",
 } as const;
 
@@ -69,17 +68,26 @@ export function bankQuestionEditPath(id: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Filters (AC2). Read from the page URL, e.g. /soru-havuzu?yetkinlik=<id>&tur=scale
+// Filters (AC2). Read from the page URL, e.g. /soru-havuzu?yetkinlik=<id>&tur=scale&iliski=self
 
 export type BankFilter = {
   competencyId: string | null;
   questionType: BankQuestionType | null;
+  relation: Relation | null;
 };
 
-export const EMPTY_BANK_FILTER: BankFilter = { competencyId: null, questionType: null };
+export const EMPTY_BANK_FILTER: BankFilter = {
+  competencyId: null,
+  questionType: null,
+  relation: null,
+};
 
 /** URL parameter names. The URL is visible to users, so the names are Turkish. */
-export const FILTER_PARAMS = { competency: "yetkinlik", questionType: "tur" } as const;
+export const FILTER_PARAMS = {
+  competency: "yetkinlik",
+  questionType: "tur",
+  relation: "iliski",
+} as const;
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -89,14 +97,18 @@ type SearchParams = Record<string, string | string[] | undefined>;
  */
 export function parseBankFilter(params: SearchParams): BankFilter {
   const competency = z.guid().safeParse(params[FILTER_PARAMS.competency]);
-  const questionType = z
-    .enum(BANK_QUESTION_TYPES)
-    .safeParse(params[FILTER_PARAMS.questionType]);
+  const questionType = z.enum(BANK_QUESTION_TYPES).safeParse(params[FILTER_PARAMS.questionType]);
+  const relation = z.enum(RELATIONS).safeParse(params[FILTER_PARAMS.relation]);
 
   return {
     competencyId: competency.success ? competency.data : null,
     questionType: questionType.success ? questionType.data : null,
+    relation: relation.success ? relation.data : null,
   };
+}
+
+export function isFiltered(filter: BankFilter): boolean {
+  return filter.competencyId !== null || filter.questionType !== null || filter.relation !== null;
 }
 
 /** Builds the URL query for a filter: the reverse of parseBankFilter. */
@@ -104,6 +116,7 @@ export function bankFilterQuery(filter: BankFilter): string {
   const params = new URLSearchParams();
   if (filter.competencyId) params.set(FILTER_PARAMS.competency, filter.competencyId);
   if (filter.questionType) params.set(FILTER_PARAMS.questionType, filter.questionType);
+  if (filter.relation) params.set(FILTER_PARAMS.relation, filter.relation);
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -112,46 +125,13 @@ export function bankFilterQuery(filter: BankFilter): string {
 // Editing a bank question (AC4, edit part).
 
 // Options are objects so react-hook-form's useFieldArray can track them.
-const optionField = z.object({
-  label: z.string({ error: BANK_MESSAGES.optionEmpty }),
-});
-
-type OptionValue = z.infer<typeof optionField>;
-
-/**
- * At least two different, non-empty options. "Değerlendiremiyorum" may not
- * be typed in; the system shows it separately.
- */
-function checkOptions(options: OptionValue[], ctx: z.RefinementCtx) {
-  const seen = new Set<string>();
-  let validCount = 0;
-
-  options.forEach((option, index) => {
-    const key = normalizeLabel(option.label);
-    const path = ["options", index, "label"];
-
-    if (key === "") {
-      ctx.addIssue({ code: "custom", path, message: BANK_MESSAGES.optionEmpty });
-    } else if (key === normalizeLabel(CANNOT_EVALUATE_LABEL)) {
-      ctx.addIssue({ code: "custom", path, message: BANK_MESSAGES.optionReserved });
-    } else if (seen.has(key)) {
-      ctx.addIssue({ code: "custom", path, message: BANK_MESSAGES.optionDuplicate });
-    } else {
-      seen.add(key);
-      validCount += 1;
-    }
-  });
-
-  if (validCount < MIN_OPTIONS) {
-    ctx.addIssue({ code: "custom", path: ["options"], message: BANK_MESSAGES.optionsTooFew });
-  }
-}
+const optionField = z.object({ label: z.string() });
 
 export const bankQuestionFormSchema = z
   .object({
     body: z
       .string({ error: BANK_MESSAGES.bodyRequired })
-      .transform(cleanText)
+      .transform((value) => value.replace(/\s+/g, " ").trim())
       .pipe(z.string().min(1, { error: BANK_MESSAGES.bodyRequired })),
 
     // The form starts with "" when the saved type is not offered (true_false).
@@ -163,7 +143,15 @@ export const bankQuestionFormSchema = z
       .min(1, { error: BANK_MESSAGES.competencyRequired })
       .pipe(z.guid({ error: BANK_MESSAGES.competencyInvalid })),
 
-    // Only read for multiple choice questions.
+    // rater_types: the database refuses an empty list.
+    relations: z
+      .array(z.enum(RELATIONS, { error: BANK_MESSAGES.relationInvalid }), {
+        error: BANK_MESSAGES.relationRequired,
+      })
+      .min(1, { error: BANK_MESSAGES.relationRequired })
+      .transform((values) => readRelations(values)),
+
+    // Only read for multiple choice questions (rules of US 1.2.1 AC4).
     options: z.array(optionField).default([]),
   })
   .superRefine((values, ctx) => {
@@ -173,9 +161,10 @@ export const bankQuestionFormSchema = z
     body: values.body,
     questionType: values.questionType,
     competencyId: values.competencyId,
+    relations: values.relations,
     options:
       values.questionType === "multiple_choice"
-        ? values.options.map((option) => cleanText(option.label))
+        ? values.options.map((option) => option.label.replace(/\s+/g, " ").trim())
         : [],
   }));
 

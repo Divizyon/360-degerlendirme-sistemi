@@ -6,7 +6,10 @@ import {
   QUESTION_BANK_MESSAGES,
   updateBankQuestion,
   type BankCompetency,
+  saveQuestionToBank,
   type BankQuestionRow,
+  type PeriodQuestionSource,
+  type SaveToBankDeps,
   type UpdateBankQuestionDeps,
 } from "./question-bank";
 import { BANK_MESSAGES, EMPTY_BANK_FILTER } from "./schemas";
@@ -27,13 +30,15 @@ const multipleChoiceRow: BankQuestionRow = {
   body: "Toplantılara hazırlıklı gelir.",
   competencyId: ACTIVE_ID,
   questionType: "multiple_choice",
+  raterTypes: ["mentor", "self", "future_value"],
   options: [
     { label: "Her zaman", score: 5 },
     { label: "Bazen", score: null },
   ],
 };
 
-const allow = async () => ({ ok: true as const });
+const USER_ID = "66666666-6666-4666-8666-666666666666";
+const allow = async () => ({ ok: true as const, userId: USER_ID });
 const deny = async () => ({ ok: false as const, message: "Bu işlem için yetkiniz yok." });
 
 describe("loadQuestionBank", () => {
@@ -49,7 +54,7 @@ describe("loadQuestionBank", () => {
   });
 
   it("passes the filter on and builds the list", async () => {
-    const filter = { competencyId: ACTIVE_ID, questionType: null };
+    const filter = { competencyId: ACTIVE_ID, questionType: null, relation: "self" as const };
     const listBankQuestions = vi.fn(async () => [
       multipleChoiceRow,
       { ...multipleChoiceRow, id: "q2", questionType: "scale" as const, competencyId: "unknown" },
@@ -74,6 +79,7 @@ describe("loadQuestionBank", () => {
             competencyName: "Çözüm odaklılık",
             questionType: "multiple_choice",
             questionTypeLabel: "Çoktan seçmeli",
+            relationLabels: ["Öz", "Mentor → Üye"],
             optionLabels: ["Her zaman", "Bazen"],
           },
           {
@@ -82,6 +88,7 @@ describe("loadQuestionBank", () => {
             competencyName: "—",
             questionType: "scale",
             questionTypeLabel: "Ölçek (1–5)",
+            relationLabels: ["Öz", "Mentor → Üye"],
             optionLabels: [],
           },
         ],
@@ -121,6 +128,7 @@ describe("loadBankQuestionForEdit", () => {
           body: "Toplantılara hazırlıklı gelir.",
           competencyId: ACTIVE_ID,
           questionType: "multiple_choice",
+          relations: ["self", "mentor"],
           optionLabels: ["Her zaman", "Bazen"],
         },
         competencies: [competencies[1], competencies[0]],
@@ -179,6 +187,7 @@ describe("updateBankQuestion", () => {
     body: " Toplantılara  hazırlıklı gelir. ",
     competencyId: OTHER_ID,
     questionType: "multiple_choice",
+    relations: ["member_to_mentor", "self"],
     options: [{ label: "her zaman" }, { label: "Hiç" }],
   };
 
@@ -189,6 +198,7 @@ describe("updateBankQuestion", () => {
       body: "Toplantılara hazırlıklı gelir.",
       competency_id: OTHER_ID,
       question_type: "multiple_choice",
+      rater_types: ["self", "member_to_mentor"],
       options: [
         { label: "her zaman", score: 5 },
         { label: "Hiç", score: null },
@@ -250,6 +260,117 @@ describe("updateBankQuestion", () => {
     expect(await updateBankQuestion(input, deps)).toEqual({
       ok: false,
       message: QUESTION_BANK_MESSAGES.updateFailed,
+    });
+    expect(deps.logError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("saveQuestionToBank", () => {
+  const PERIOD_QUESTION_ID = "77777777-7777-4777-8777-777777777777";
+  const NEW_ID = "88888888-8888-4888-8888-888888888888";
+
+  const source: PeriodQuestionSource = {
+    body: "Toplantılara hazırlıklı gelir.",
+    competencyId: ACTIVE_ID,
+    questionType: "multiple_choice",
+    raterTypes: ["teammate", "self"],
+    options: [
+      { label: "Her zaman", score: null },
+      { label: "Bazen", score: 3 },
+    ],
+  };
+
+  function makeDeps(overrides: Partial<SaveToBankDeps> = {}) {
+    return {
+      authorize: allow,
+      getPeriodQuestion: vi.fn(async (id: string) => (id === PERIOD_QUESTION_ID ? source : null)),
+      listSimilarBankQuestions: vi.fn(async () => [{ body: "Başka bir soru" }]),
+      insertBankQuestion: vi.fn(async () => {}),
+      newId: () => NEW_ID,
+      logError: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  it("copies the question with relations and options", async () => {
+    const deps = makeDeps();
+    expect(await saveQuestionToBank(PERIOD_QUESTION_ID, deps)).toEqual({
+      ok: true,
+      data: { bankQuestionId: NEW_ID },
+    });
+    expect(deps.listSimilarBankQuestions).toHaveBeenCalledWith(ACTIVE_ID, "multiple_choice");
+    expect(deps.insertBankQuestion).toHaveBeenCalledWith({
+      id: NEW_ID,
+      body: "Toplantılara hazırlıklı gelir.",
+      competency_id: ACTIVE_ID,
+      question_type: "multiple_choice",
+      rater_types: ["self", "teammate"],
+      options: [
+        { label: "Her zaman", score: null },
+        { label: "Bazen", score: 3 },
+      ],
+      created_by: USER_ID,
+    });
+  });
+
+  it("does not store options for a scale question", async () => {
+    const deps = makeDeps({
+      getPeriodQuestion: vi.fn(async () => ({
+        ...source,
+        questionType: "scale" as const,
+        options: [{ label: "1", score: 1 }],
+      })),
+    });
+    await saveQuestionToBank(PERIOD_QUESTION_ID, deps);
+    expect(deps.insertBankQuestion).toHaveBeenCalledWith(expect.objectContaining({ options: [] }));
+  });
+
+  it("checks permission first", async () => {
+    const deps = makeDeps({ authorize: deny });
+    expect(await saveQuestionToBank(PERIOD_QUESTION_ID, deps)).toEqual({
+      ok: false,
+      message: "Bu işlem için yetkiniz yok.",
+    });
+    expect(deps.getPeriodQuestion).not.toHaveBeenCalled();
+  });
+
+  it("says not found for an unknown or broken id", async () => {
+    const notFound = { ok: false, message: QUESTION_BANK_MESSAGES.periodQuestionNotFound };
+    expect(await saveQuestionToBank(OTHER_ID, makeDeps())).toEqual(notFound);
+    expect(await saveQuestionToBank("abc", makeDeps())).toEqual(notFound);
+  });
+
+  it("refuses a question without known relations", async () => {
+    const deps = makeDeps({
+      getPeriodQuestion: vi.fn(async () => ({ ...source, raterTypes: ["future_value"] })),
+    });
+    expect(await saveQuestionToBank(PERIOD_QUESTION_ID, deps)).toEqual({
+      ok: false,
+      message: QUESTION_BANK_MESSAGES.noRelations,
+    });
+    expect(deps.insertBankQuestion).not.toHaveBeenCalled();
+  });
+
+  it("refuses a question already in the bank, ignoring case and spaces", async () => {
+    const deps = makeDeps({
+      listSimilarBankQuestions: vi.fn(async () => [{ body: "toplantılara  hazırlıklı gelir." }]),
+    });
+    expect(await saveQuestionToBank(PERIOD_QUESTION_ID, deps)).toEqual({
+      ok: false,
+      message: QUESTION_BANK_MESSAGES.alreadyInBank,
+    });
+    expect(deps.insertBankQuestion).not.toHaveBeenCalled();
+  });
+
+  it("logs unexpected errors and shows a generic message", async () => {
+    const deps = makeDeps({
+      insertBankQuestion: vi.fn(async () => {
+        throw new Error("db down");
+      }),
+    });
+    expect(await saveQuestionToBank(PERIOD_QUESTION_ID, deps)).toEqual({
+      ok: false,
+      message: QUESTION_BANK_MESSAGES.saveToBankFailed,
     });
     expect(deps.logError).toHaveBeenCalledOnce();
   });

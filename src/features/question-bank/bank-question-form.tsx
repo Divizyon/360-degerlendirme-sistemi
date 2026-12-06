@@ -23,12 +23,14 @@ import {
   MIN_OPTIONS,
   QUESTION_BANK_PATH,
   QUESTION_TYPE_LABELS,
+  RELATION_LABELS,
+  RELATIONS,
   type BankQuestionFormInput,
   type BankQuestionInput,
 } from "./schemas";
 import { selectClassName } from "./select-class";
 
-const FORM_FIELDS = ["body", "competencyId", "questionType", "options"] as const;
+const FORM_FIELDS = ["body", "competencyId", "questionType", "relations", "options"] as const;
 
 export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
   const router = useRouter();
@@ -46,6 +48,7 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
     defaultValues: {
       body: question.body,
       competencyId: question.competencyId,
+      relations: question.relations,
       questionType: question.questionType as BankQuestionFormInput["questionType"],
       options: startingOptions(question.optionLabels),
     },
@@ -139,6 +142,28 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
             </select>
             <FieldError id="questionType-error">{errors.questionType?.message}</FieldError>
           </Field>
+
+          <fieldset
+            className="flex flex-col gap-2"
+            aria-describedby={errors.relations ? "relations-error" : undefined}
+          >
+            <legend className="mb-1 text-sm font-semibold text-[var(--text-primary)]">İlişkiler</legend>
+            <FieldDescription>Soru hangi değerlendirmelerde sorulacak? En az birini seçin.</FieldDescription>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {RELATIONS.map((relation) => (
+                <label key={relation} className="flex items-center gap-2 text-base">
+                  <input
+                    type="checkbox"
+                    value={relation}
+                    className="size-4 accent-[var(--accent-default)]"
+                    {...register("relations")}
+                  />
+                  {RELATION_LABELS[relation]}
+                </label>
+              ))}
+            </div>
+            <FieldError id="relations-error">{errors.relations?.message}</FieldError>
+          </fieldset>
 
           {questionType === "multiple_choice" && (
             <fieldset className="flex flex-col gap-3">

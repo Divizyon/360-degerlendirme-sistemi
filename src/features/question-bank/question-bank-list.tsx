@@ -20,18 +20,18 @@ import type { QuestionBankPage } from "./question-bank";
 import {
   BANK_QUESTION_TYPES,
   bankQuestionEditPath,
-  EMPTY_BANK_FILTER,
   FILTER_PARAMS,
+  isFiltered as hasFilter,
   QUESTION_BANK_PATH,
   QUESTION_TYPE_LABELS,
+  RELATION_LABELS,
+  RELATIONS,
 } from "./schemas";
 import { selectClassName } from "./select-class";
 
 export function QuestionBankList({ page }: { page: QuestionBankPage }) {
   const { filter, competencies, questions } = page;
-  const isFiltered =
-    filter.competencyId !== EMPTY_BANK_FILTER.competencyId ||
-    filter.questionType !== EMPTY_BANK_FILTER.questionType;
+  const isFiltered = hasFilter(filter);
 
   return (
     <div className="flex flex-col gap-6">
@@ -50,7 +50,7 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
         action={QUESTION_BANK_PATH}
         role="search"
         aria-label="Soru havuzu filtresi"
-        className="flex flex-col gap-4 sm:flex-row sm:items-end"
+        className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end"
       >
         <Field className="sm:w-64">
           <FieldLabel htmlFor="filter-competency">Yetkinlik</FieldLabel>
@@ -86,6 +86,23 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
           </select>
         </Field>
 
+        <Field className="sm:w-64">
+          <FieldLabel htmlFor="filter-relation">İlişki</FieldLabel>
+          <select
+            id="filter-relation"
+            name={FILTER_PARAMS.relation}
+            defaultValue={filter.relation ?? ""}
+            className={selectClassName}
+          >
+            <option value="">Tümü</option>
+            {RELATIONS.map((relation) => (
+              <option key={relation} value={relation}>
+                {RELATION_LABELS[relation]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
         <div className="flex gap-3">
           <button type="submit" className={buttonVariants({ variant: "ghost" })}>
             Filtrele
@@ -103,7 +120,7 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
           title={isFiltered ? "Bu filtreye uyan soru yok" : "Havuzda henüz soru yok"}
           description={
             isFiltered
-              ? "Başka bir yetkinlik ya da soru türü seçin."
+              ? "Başka bir yetkinlik, soru türü ya da ilişki seçin."
               : "Döneme eklenen sorular havuza kaydedildikçe burada listelenir."
           }
         />
@@ -118,6 +135,7 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
                 <TableHead>Soru</TableHead>
                 <TableHead>Yetkinlik</TableHead>
                 <TableHead>Tür</TableHead>
+                <TableHead>İlişkiler</TableHead>
                 <TableHead>
                   <span className="sr-only">İşlem</span>
                 </TableHead>
@@ -137,6 +155,9 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
                   <TableCell>{question.competencyName}</TableCell>
                   <TableCell>
                     <Badge>{question.questionTypeLabel}</Badge>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {question.relationLabels.length > 0 ? question.relationLabels.join(", ") : "—"}
                   </TableCell>
                   <TableCell className="text-right">
                     <Link

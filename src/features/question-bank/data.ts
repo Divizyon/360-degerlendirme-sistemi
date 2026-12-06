@@ -16,8 +16,10 @@ import {
   type BankCompetency,
   type BankQuestionEdit,
   type BankQuestionRow,
-  type BankQuestionUpdate,
+  type LoadQuestionBankDeps,
+  type PeriodQuestionSource,
   type QuestionBankPage,
+  type SaveToBankDeps,
   type UpdateBankQuestionDeps,
 } from "./question-bank";
 import { BANK_QUESTION_TYPES, type BankFilter } from "./schemas";
@@ -28,70 +30,87 @@ import { BANK_QUESTION_TYPES, type BankFilter } from "./schemas";
  */
 const BANK_RESOURCE = "question_bank";
 
-type Action = "read" | "update";
+type Action = "read" | "create" | "update";
 
 /** Reads the bank list for the page. The caller sits in <Suspense>. */
 export async function getQuestionBank(filter: BankFilter): Promise<ActionResult<QuestionBankPage>> {
   // Per-request data (session + database): wait for a real request under cacheComponents.
   await connection();
-  return loadQuestionBank(filter, createDeps("read", "[getQuestionBank]"));
+  return loadQuestionBank(filter, createListDeps());
 }
 
 /** Reads one bank question for the edit page. The caller sits in <Suspense>. */
 export async function getBankQuestionForEdit(id: string): Promise<ActionResult<BankQuestionEdit>> {
   await connection();
-  return loadBankQuestionForEdit(id, createDeps("update", "[getBankQuestionForEdit]"));
+  return loadBankQuestionForEdit(id, createEditDeps("[getBankQuestionForEdit]"));
 }
 
 /**
- * Database access for the rules. The permission check runs first and keeps
- * the client it created, so every later query uses the same session.
+ * The permission check runs first and keeps the client it created, so every
+ * later query uses the same session. A query before the check is a bug.
  */
-export function createDeps(action: Action, logLabel: string): UpdateBankQuestionDeps & {
-  listBankQuestions(filter: BankFilter): Promise<BankQuestionRow[]>;
-} {
+function createSession(action: Action) {
   let client: ServerClient | undefined;
-  const supabase = () => {
-    if (!client) throw new Error("Question bank query before the permission check");
-    return client;
-  };
 
   const authorize: Authorize = async () => {
     const auth = await requirePermission(BANK_RESOURCE, action);
     if (!auth.ok) return { ok: false, message: auth.message };
     client = auth.supabase;
-    return { ok: true };
+    return { ok: true, userId: auth.user.id };
   };
+
+  const deg360 = () => {
+    if (!client) throw new Error("Question bank query before the permission check");
+    return client.schema("deg360");
+  };
+
+  return { authorize, deg360 };
+}
+
+type Deg360 = ReturnType<ReturnType<typeof createSession>["deg360"]>;
+
+async function listCompetencies(deg360: Deg360): Promise<BankCompetency[]> {
+  const { data, error } = await deg360.from("competencies").select("id, name, is_active");
+  if (error) throw new Error(`Could not read competencies: ${error.message}`);
+  return competencyRowsSchema.parse(data);
+}
+
+function createListDeps(): LoadQuestionBankDeps {
+  const { authorize, deg360 } = createSession("read");
 
   return {
     authorize,
-
-    async listCompetencies() {
-      const { data, error } = await supabase()
-        .schema("deg360")
-        .from("competencies")
-        .select("id, name, is_active");
-      if (error) throw new Error(`Could not read competencies: ${error.message}`);
-      return competencyRowsSchema.parse(data);
-    },
+    listCompetencies: () => listCompetencies(deg360()),
 
     async listBankQuestions(filter) {
-      let query = supabase()
-        .schema("deg360")
+      let query = deg360()
         .from("question_bank")
         .select(BANK_COLUMNS)
         .order("created_at", { ascending: false });
       if (filter.competencyId) query = query.eq("competency_id", filter.competencyId);
       if (filter.questionType) query = query.eq("question_type", filter.questionType);
+      // rater_types is an array: keep questions whose list holds the relation.
+      if (filter.relation) query = query.contains("rater_types", [filter.relation]);
 
       const { data, error } = await query;
       if (error) throw new Error(`Could not read question bank: ${error.message}`);
-      return bankRowsSchema.parse(data);
+      return z.array(bankRowSchema).parse(data);
     },
 
+    logError: (error) => console.error("[getQuestionBank]", error),
+  };
+}
+
+/** Deps for the edit page and the edit Server Action. */
+export function createEditDeps(logLabel: string): UpdateBankQuestionDeps {
+  const { authorize, deg360 } = createSession("update");
+
+  return {
+    authorize,
+    listCompetencies: () => listCompetencies(deg360()),
+
     async getBankQuestion(id) {
-      const { data, error } = await supabase()
-        .schema("deg360")
+      const { data, error } = await deg360()
         .from("question_bank")
         .select(BANK_COLUMNS)
         .eq("id", id)
@@ -100,11 +119,10 @@ export function createDeps(action: Action, logLabel: string): UpdateBankQuestion
       return data === null ? null : bankRowSchema.parse(data);
     },
 
-    async updateBankQuestion(id: string, values: BankQuestionUpdate) {
+    async updateBankQuestion(id, values) {
       // .select() returns the changed rows: none means the row is gone or
       // RLS hid it, and the user sees "not found" instead of a false success.
-      const { data, error } = await supabase()
-        .schema("deg360")
+      const { data, error } = await deg360()
         .from("question_bank")
         .update(values)
         .eq("id", id)
@@ -113,17 +131,53 @@ export function createDeps(action: Action, logLabel: string): UpdateBankQuestion
       return Array.isArray(data) && data.length > 0;
     },
 
-    logError(error) {
-      // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
-      console.error(logLabel, error);
+    // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
+    logError: (error) => console.error(logLabel, error),
+  };
+}
+
+/** Deps for the "Havuza kaydet" Server Action (AC1). */
+export function createSaveToBankDeps(): SaveToBankDeps {
+  const { authorize, deg360 } = createSession("create");
+
+  return {
+    authorize,
+
+    async getPeriodQuestion(id) {
+      const { data, error } = await deg360()
+        .from("period_questions")
+        .select("body, competency_id, question_type, rater_types, question_options(label, score, position)")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error(`Could not read period question: ${error.message}`);
+      return data === null ? null : periodQuestionSchema.parse(data);
     },
+
+    async listSimilarBankQuestions(competencyId, questionType) {
+      const { data, error } = await deg360()
+        .from("question_bank")
+        .select("body")
+        .eq("competency_id", competencyId)
+        .eq("question_type", questionType);
+      if (error) throw new Error(`Could not read question bank: ${error.message}`);
+      return z.array(z.object({ body: z.string() })).parse(data);
+    },
+
+    async insertBankQuestion(values) {
+      const { error } = await deg360().from("question_bank").insert(values);
+      if (error) throw new Error(`Could not save bank question: ${error.message}`);
+    },
+
+    newId: () => crypto.randomUUID(),
+
+    logError: (error) => console.error("[saveQuestionToBankAction]", error),
   };
 }
 
 // The server client is not typed with src/types/database.ts, so each row's
 // shape is checked here. A wrong shape throws and ends as the generic message.
 
-const BANK_COLUMNS = "id, body, competency_id, question_type, options";
+const BANK_COLUMNS = "id, body, competency_id, question_type, rater_types, options";
 
 const competencyRowsSchema = z.array(
   z
@@ -137,6 +191,7 @@ const bankRowSchema = z
     body: z.string(),
     competency_id: z.string(),
     question_type: z.enum(BANK_QUESTION_TYPES),
+    rater_types: z.array(z.string()),
     options: z.unknown(),
   })
   .transform(
@@ -145,8 +200,29 @@ const bankRowSchema = z
       body: row.body,
       competencyId: row.competency_id,
       questionType: row.question_type,
+      raterTypes: row.rater_types,
       options: row.options,
     }),
   );
 
-const bankRowsSchema = z.array(bankRowSchema);
+const periodQuestionSchema = z
+  .object({
+    body: z.string(),
+    competency_id: z.string(),
+    question_type: z.enum(BANK_QUESTION_TYPES),
+    rater_types: z.array(z.string()),
+    question_options: z.array(
+      z.object({ label: z.string(), score: z.number().nullable(), position: z.number() }),
+    ),
+  })
+  .transform(
+    (row): PeriodQuestionSource => ({
+      body: row.body,
+      competencyId: row.competency_id,
+      questionType: row.question_type,
+      raterTypes: row.rater_types,
+      options: row.question_options
+        .toSorted((a, b) => a.position - b.position)
+        .map((option) => ({ label: option.label, score: option.score })),
+    }),
+  );

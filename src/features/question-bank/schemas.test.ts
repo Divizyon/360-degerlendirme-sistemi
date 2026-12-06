@@ -5,8 +5,10 @@ import {
   bankFilterQuery,
   bankQuestionFormSchema,
   buildStoredOptions,
+  isFiltered,
   parseBankFilter,
   parseStoredOptions,
+  readRelations,
   updateBankQuestionSchema,
 } from "./schemas";
 
@@ -20,30 +22,43 @@ function issues(input: unknown) {
 }
 
 describe("parseBankFilter", () => {
-  it("reads competency and type from the URL", () => {
-    expect(parseBankFilter({ yetkinlik: COMPETENCY_ID, tur: "scale" })).toEqual({
+  it("reads competency, type and relation from the URL", () => {
+    expect(parseBankFilter({ yetkinlik: COMPETENCY_ID, tur: "scale", iliski: "member_to_mentor" })).toEqual({
       competencyId: COMPETENCY_ID,
       questionType: "scale",
+      relation: "member_to_mentor",
     });
   });
 
   it("ignores missing, repeated and invalid values", () => {
-    expect(parseBankFilter({})).toEqual({ competencyId: null, questionType: null });
-    expect(parseBankFilter({ yetkinlik: "abc", tur: "essay" })).toEqual({
-      competencyId: null,
-      questionType: null,
-    });
-    expect(parseBankFilter({ yetkinlik: [COMPETENCY_ID, COMPETENCY_ID], tur: ["scale"] })).toEqual({
-      competencyId: null,
-      questionType: null,
-    });
+    const empty = { competencyId: null, questionType: null, relation: null };
+    expect(parseBankFilter({})).toEqual(empty);
+    expect(parseBankFilter({ yetkinlik: "abc", tur: "essay", iliski: "peer" })).toEqual(empty);
+    expect(
+      parseBankFilter({ yetkinlik: [COMPETENCY_ID, COMPETENCY_ID], tur: ["scale"], iliski: ["self"] }),
+    ).toEqual(empty);
   });
 
   it("round-trips with bankFilterQuery", () => {
-    const filter = { competencyId: COMPETENCY_ID, questionType: "open_ended" as const };
+    const filter = { competencyId: COMPETENCY_ID, questionType: "open_ended" as const, relation: "self" as const };
     const query = bankFilterQuery(filter);
     expect(parseBankFilter(Object.fromEntries(new URLSearchParams(query)))).toEqual(filter);
-    expect(bankFilterQuery({ competencyId: null, questionType: null })).toBe("");
+    expect(bankFilterQuery({ competencyId: null, questionType: null, relation: null })).toBe("");
+  });
+
+  it("tells whether any filter is set", () => {
+    expect(isFiltered({ competencyId: null, questionType: null, relation: null })).toBe(false);
+    expect(isFiltered({ competencyId: null, questionType: null, relation: "self" })).toBe(true);
+  });
+});
+
+describe("readRelations", () => {
+  it("keeps known values in the fixed AC2 order", () => {
+    expect(readRelations(["member_to_program_team", "future_value", "self", "teammate"])).toEqual([
+      "self",
+      "teammate",
+      "member_to_program_team",
+    ]);
   });
 });
 
@@ -52,25 +67,31 @@ describe("bankQuestionFormSchema", () => {
     body: "  Ekip   arkadaşlarına yardım eder.  ",
     questionType: "scale",
     competencyId: COMPETENCY_ID,
+    relations: ["mentor", "self", "self"],
   };
 
-  it("cleans the text and drops options for non multiple choice types", () => {
+  it("cleans the text, orders relations and drops options for non multiple choice types", () => {
     expect(bankQuestionFormSchema.parse({ ...valid, options: [{ label: "x" }] })).toEqual({
       body: "Ekip arkadaşlarına yardım eder.",
       questionType: "scale",
       competencyId: COMPETENCY_ID,
+      relations: ["self", "mentor"],
       options: [],
     });
   });
 
-  it("requires text, type and competency", () => {
-    expect(issues({ body: "   ", questionType: "", competencyId: "" })).toEqual([
+  it("requires text, type, competency and at least one relation", () => {
+    expect(issues({ body: "   ", questionType: "", competencyId: "", relations: [] })).toEqual([
       { path: "body", message: BANK_MESSAGES.bodyRequired },
       { path: "questionType", message: BANK_MESSAGES.typeRequired },
       { path: "competencyId", message: BANK_MESSAGES.competencyRequired },
+      { path: "relations", message: BANK_MESSAGES.relationRequired },
     ]);
     expect(issues({ ...valid, competencyId: "not-a-uuid" })).toEqual([
       { path: "competencyId", message: BANK_MESSAGES.competencyInvalid },
+    ]);
+    expect(issues({ ...valid, relations: ["peer"] })).toEqual([
+      { path: "relations.0", message: BANK_MESSAGES.relationInvalid },
     ]);
   });
 
@@ -89,10 +110,10 @@ describe("bankQuestionFormSchema", () => {
     expect(result.options).toEqual(["Her zaman", "Bazen"]);
   });
 
-  it("checks multiple choice options", () => {
+  it("checks multiple choice options with the US 1.2.1 rules", () => {
     const multipleChoice = { ...valid, questionType: "multiple_choice" };
     expect(issues({ ...multipleChoice, options: [{ label: "Bazen" }] })).toEqual([
-      { path: "options", message: BANK_MESSAGES.optionsTooFew },
+      { path: "options", message: "En az 2 farklı seçenek olmalıdır." },
     ]);
     expect(
       issues({
@@ -106,51 +127,42 @@ describe("bankQuestionFormSchema", () => {
         ],
       }),
     ).toEqual([
-      { path: "options.1.label", message: BANK_MESSAGES.optionDuplicate },
-      { path: "options.2.label", message: BANK_MESSAGES.optionEmpty },
-      { path: "options.3.label", message: BANK_MESSAGES.optionReserved },
+      { path: "options.1.label", message: "Bu seçenek zaten var." },
+      { path: "options.2.label", message: "Seçenek boş olamaz." },
+      { path: "options.3.label", message: '"Değerlendiremiyorum" seçeneği sistem tarafından eklenir.' },
     ]);
   });
 });
 
 describe("updateBankQuestionSchema", () => {
+  const values = {
+    body: "Soru",
+    questionType: "open_ended",
+    competencyId: COMPETENCY_ID,
+    relations: ["teammate"],
+  };
+
   it("adds the question id to the form values", () => {
-    expect(
-      updateBankQuestionSchema.parse({
-        id: QUESTION_ID,
-        body: "Soru",
-        questionType: "open_ended",
-        competencyId: COMPETENCY_ID,
-      }),
-    ).toEqual({
+    expect(updateBankQuestionSchema.parse({ id: QUESTION_ID, ...values })).toEqual({
       id: QUESTION_ID,
       body: "Soru",
       questionType: "open_ended",
       competencyId: COMPETENCY_ID,
+      relations: ["teammate"],
       options: [],
     });
   });
 
   it("rejects a missing or invalid id", () => {
-    const result = updateBankQuestionSchema.safeParse({
-      id: "x",
-      body: "Soru",
-      questionType: "open_ended",
-      competencyId: COMPETENCY_ID,
-    });
-    expect(result.success).toBe(false);
+    expect(updateBankQuestionSchema.safeParse({ id: "x", ...values }).success).toBe(false);
+    expect(updateBankQuestionSchema.safeParse(values).success).toBe(false);
   });
 });
 
 describe("parseStoredOptions", () => {
   it("reads labels and scores, skipping broken entries", () => {
     expect(
-      parseStoredOptions([
-        { label: "Her zaman", score: 5 },
-        { label: "Bazen" },
-        { score: 2 },
-        "text",
-      ]),
+      parseStoredOptions([{ label: "Her zaman", score: 5 }, { label: "Bazen" }, { score: 2 }, "text"]),
     ).toEqual([
       { label: "Her zaman", score: 5 },
       { label: "Bazen", score: null },
