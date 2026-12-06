@@ -1,0 +1,177 @@
+// Pure business logic for listing a participant's assigned evaluations (US 1.3.2).
+// No direct database/Next.js imports so all rules and edge cases can be unit-tested.
+
+import type { ActionResult } from "@/lib/action-result";
+import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
+import type { Database } from "@/types/database";
+
+export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
+export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
+export type DbRaterType = Database["deg360"]["Enums"]["rater_type"];
+
+export type EvaluationTaskStatus = "assigned" | "draft" | "submitted";
+
+export const EVALUATION_TASK_STATUS_LABELS: Record<EvaluationTaskStatus, string> = {
+  assigned: "Atandı",
+  draft: "Taslak",
+  submitted: "Gönderildi",
+};
+
+export const RATER_TYPE_LABELS: Record<DbRaterType, string> = {
+  self: "Öz değerlendirme",
+  teammate: "Akran değerlendirmesi",
+  mentor: "Mentor",
+  program_team: "Program ekibi",
+};
+
+export type RawAssignmentRow = {
+  id: string;
+  raterId: string | null;
+  rateeId: string;
+  rateeName: string | null;
+  raterType: DbRaterType;
+  status: DbAssignmentStatus;
+  hasDraftResponses: boolean;
+  periodId: string;
+  periodTitle: string | null;
+  periodStatus: DbPeriodStatus;
+  periodEndsAt: string;
+};
+
+export type AssignedEvaluationItem = {
+  id: string;
+  rateeName: string;
+  relation: DbRaterType;
+  relationLabel: string;
+  periodId: string;
+  periodTitle: string;
+  periodStatus: Exclude<DbPeriodStatus, "draft">;
+  periodEndsAt: string;
+  status: EvaluationTaskStatus;
+  statusLabel: string;
+};
+
+export type AssignedEvaluationsSummary = {
+  completedCount: number;
+  totalCount: number;
+  items: AssignedEvaluationItem[];
+};
+
+export type LoadAssignedEvaluationsDeps = {
+  getCurrentUser: () => Promise<
+    | { status: "signed-out" }
+    | { status: "no-role"; id: string }
+    | { status: "ok"; user: { id: string; role: Role } }
+  >;
+  fetchAssignmentsForRater: (userId: string) => Promise<RawAssignmentRow[]>;
+};
+
+/** Maps DB assignment status + draft response presence to user-facing task status (AC3). */
+export function deriveEvaluationTaskStatus(
+  status: DbAssignmentStatus,
+  hasDraftResponses: boolean,
+): EvaluationTaskStatus {
+  if (status === "completed") return "submitted";
+  return hasDraftResponses ? "draft" : "assigned";
+}
+
+/**
+ * Filters and transforms raw assignment rows for a signed-in user:
+ * - AC1: Keeps only rows belonging to `currentUserId`
+ * - AC5: Excludes rows whose period is in `"draft"` status
+ * - AC2/AC3: Maps evaluatee name, relation label, period end date-time, and task status
+ * - AC4: Computes `completedCount` and `totalCount`
+ */
+export function buildAssignedEvaluations(
+  rows: readonly RawAssignmentRow[],
+  currentUserId: string,
+): AssignedEvaluationsSummary {
+  const items: AssignedEvaluationItem[] = [];
+
+  for (const row of rows) {
+    // Defense in depth: never expose another user's assignment (AC1).
+    if (row.raterId !== currentUserId) continue;
+    // Draft periods must not appear in the participant's list (AC5).
+    if (row.periodStatus === "draft") continue;
+
+    const status = deriveEvaluationTaskStatus(row.status, row.hasDraftResponses);
+    const rateeName = row.rateeName?.trim() || "Bilinmeyen katılımcı";
+    const periodTitle = row.periodTitle?.trim() || "Değerlendirme dönemi";
+
+    items.push({
+      id: row.id,
+      rateeName,
+      relation: row.raterType,
+      relationLabel: RATER_TYPE_LABELS[row.raterType],
+      periodId: row.periodId,
+      periodTitle,
+      periodStatus: row.periodStatus,
+      periodEndsAt: row.periodEndsAt,
+      status,
+      statusLabel: EVALUATION_TASK_STATUS_LABELS[status],
+    });
+  }
+
+  // Show pending/draft tasks before submitted ones, then earliest deadline first.
+  items.sort((a, b) => {
+    const aDone = a.status === "submitted" ? 1 : 0;
+    const bDone = b.status === "submitted" ? 1 : 0;
+    if (aDone !== bDone) return aDone - bDone;
+
+    const timeDiff = Date.parse(a.periodEndsAt) - Date.parse(b.periodEndsAt);
+    if (!Number.isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
+
+    return a.rateeName.localeCompare(b.rateeName, "tr");
+  });
+
+  const completedCount = items.filter((item) => item.status === "submitted").length;
+
+  return {
+    completedCount,
+    totalCount: items.length,
+    items,
+  };
+}
+
+/** Loads and validates the current user's assigned evaluations. */
+export async function loadAssignedEvaluations(
+  deps: LoadAssignedEvaluationsDeps,
+): Promise<ActionResult<AssignedEvaluationsSummary>> {
+  try {
+    const current = await deps.getCurrentUser();
+    if (current.status === "signed-out") {
+      return { ok: false, message: AUTH_MESSAGES.notSignedIn };
+    }
+    if (current.status === "no-role") {
+      return { ok: false, message: AUTH_MESSAGES.noRole };
+    }
+
+    const rows = await deps.fetchAssignmentsForRater(current.user.id);
+    return {
+      ok: true,
+      data: buildAssignedEvaluations(rows, current.user.id),
+    };
+  } catch (error) {
+    console.error("Failed to load assigned evaluations", error);
+    return {
+      ok: false,
+      message: "Değerlendirme görevleri yüklenemedi. Lütfen tekrar deneyin.",
+    };
+  }
+}
+
+const ISTANBUL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Formats an ISO timestamp in Turkey time (DD.MM.YYYY HH:mm) for display (AC2). */
+export function formatEvaluationDeadline(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  return ISTANBUL_DATE_TIME_FORMATTER.format(date);
+}
