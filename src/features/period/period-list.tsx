@@ -4,7 +4,7 @@
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -16,15 +16,21 @@ import {
 } from "@/components/ui/table";
 
 import { formatIstanbulDateTime } from "./date-time";
+import { DeletePeriodButton } from "./delete-period-button";
 import { selectClassName } from "./form-styles";
 import type { SelectOption } from "./load-period-form-options";
-import type { PeriodList as PeriodListData, PeriodListItem } from "./load-period-list";
+import {
+  MISSING_NAME,
+  type PeriodList as PeriodListData,
+  type PeriodListItem,
+} from "./load-period-list";
 import {
   hasPeriodListFilters,
   PERIOD_LIST_PATH,
   type PeriodListFilters,
 } from "./period-list-filters";
 import {
+  isEditablePeriodStatus,
   PERIOD_STATUS_BADGE_VARIANTS,
   PERIOD_STATUS_LABELS,
   PERIOD_STATUSES,
@@ -110,7 +116,8 @@ function PeriodListFilterForm({
           name: PERIOD_STATUS_LABELS[status],
         }))}
       />
-      <Button type="submit" variant="outline">
+      {/* Design Rules, section 5: "Hayalet" for filters. */}
+      <Button type="submit" variant="ghost">
         Filtrele
       </Button>
       {hasPeriodListFilters(filters) && <ClearFiltersLink />}
@@ -168,6 +175,7 @@ function PeriodTable({ periods }: { periods: PeriodListItem[] }) {
           <TableHead scope="col">Başlangıç (Türkiye saati)</TableHead>
           <TableHead scope="col">Bitiş (Türkiye saati)</TableHead>
           <TableHead scope="col">Durum</TableHead>
+          <TableHead scope="col">İşlemler</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -182,9 +190,84 @@ function PeriodTable({ periods }: { periods: PeriodListItem[] }) {
                 {PERIOD_STATUS_LABELS[period.status]}
               </Badge>
             </TableCell>
+            <TableCell>
+              <PeriodActions period={period} />
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
   );
+}
+
+/**
+ * Questions link for every period (US 1.2.1 page; it shows read-only when the
+ * period is not a draft). Edit and delete for drafts only (US 1.1.3 AC4; the
+ * server checks too).
+ */
+function PeriodActions({ period }: { period: PeriodListItem }) {
+  // Each row has the same visible texts, so the accessible names say which period.
+  const names = periodNames(period);
+  return (
+    <div className="flex gap-2">
+      <Link
+        href={`${PERIOD_LIST_PATH}/${period.id}/sorular`}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+        aria-label={`${names.genitive} soruları`}
+      >
+        Sorular
+      </Link>
+      {isEditablePeriodStatus(period.status) && (
+        <>
+          <Link
+            href={`${PERIOD_LIST_PATH}/${period.id}/duzenle`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+            aria-label={`${names.accusative} düzenle`}
+          >
+            Düzenle
+          </Link>
+          <DeletePeriodButton
+            periodId={period.id}
+            periodName={names.nominative}
+            periodNameAccusative={names.accusative}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * How a row's period is named in accessible names and in the delete dialog.
+ * With sprint and team: "Sprint 3 – Ekip A dönemi". An imported period may
+ * have no names ("—"); then the start date tells the rows apart:
+ * "05.12.2026 başlangıçlı dönem" (with the one known name in front, if any).
+ */
+function periodNames(period: PeriodListItem): {
+  nominative: string;
+  accusative: string;
+  genitive: string;
+} {
+  const known = [period.sprintName, period.teamName].filter(
+    (name) => name !== MISSING_NAME,
+  );
+
+  if (known.length === 2) {
+    const base = known.join(" – ");
+    return {
+      nominative: `${base} dönemi`,
+      accusative: `${base} dönemini`,
+      genitive: `${base} döneminin`,
+    };
+  }
+
+  // "DD.MM.YYYY HH:mm" -> "DD.MM.YYYY"
+  const startDate = formatIstanbulDateTime(period.startsAt).split(" ")[0];
+  const prefix = known.length === 1 ? `${known[0]}, ` : "";
+  const base = `${prefix}${startDate} başlangıçlı`;
+  return {
+    nominative: `${base} dönem`,
+    accusative: `${base} dönemi`,
+    genitive: `${base} dönemin`,
+  };
 }
