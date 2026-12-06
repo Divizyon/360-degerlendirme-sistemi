@@ -14,7 +14,7 @@ Bu dosyayı kod yazan her yapay zekâ aracı (Claude Code, Cursor, Codex, Copilo
 
 ## 1. Proje
 
-Divizyon gelişim programındaki katılımcıların gelişimini her sprint sonunda dört açıdan (öz, akran, proje, yönetici) toplayan, rol bazlı bir web uygulaması. Yalnızca web; mobil uygulama yok.
+Divizyon gelişim programındaki katılımcıların gelişimini her sprint sonunda altı ilişkiden (öz, akran, mentor → üye, üye → mentor, program ekibi → üye, üye → program ekibi) toplayan, rol bazlı bir web uygulaması. Yalnızca web; mobil uygulama yok.
 
 Kişisel ve hassas veri işlenir. Kimin kime hangi puanı verdiği hiçbir ekranda ve hiçbir veride anlaşılmamalıdır.
 
@@ -35,7 +35,7 @@ Kişisel ve hassas veri işlenir. Kimin kime hangi puanı verdiği hiçbir ekran
 | CI / dağıtım | GitHub Actions + Vercel | 0009 |
 | Dosya aktarımı | CSV: `papaparse`, Excel: `read-excel-file`. Önce Storage, sonra sunucu | 0012 |
 
-Tablodakilerin hepsi kurulu; yalnızca grafik (shadcn Chart, Recharts) ve dosya okuma kütüphaneleri (`papaparse`, `read-excel-file`) henüz eklenmedi, ihtiyaç olunca eklenir. Yeni paket eklemek için 8. bölümdeki kurala uy.
+Tablodakilerin hepsi kurulu; yalnızca grafik (shadcn Chart, Recharts) henüz eklenmedi, ihtiyaç olunca `npx shadcn add chart` ile eklenir. Dosya okuma kütüphaneleri (`papaparse`, `read-excel-file`) kuruludur. Yeni paket eklemek için 8. bölümdeki kurala uy.
 
 ## 3. Komutlar
 
@@ -104,7 +104,14 @@ docs/
   - Listeye ekleme yalnızca Tech Lead onayıyla olur. Ekleyen PR'da şunu yazar: hangi iş, neden normal client yetmiyor, hangi tabloya dokunuyor.
   - **Admin client kullanılan işler:**
     - _Henüz yok._
-- Program İzleme'nin bizim tablolarımız yerine yalnızca `pizle_*_v1` görünümlerini okuması planlanıyor; görünüm alanları Program İzleme ile birlikte kararlaştırılacak (karar bekliyor). Bu görünümleri oluşturma, alanlarını değiştirme; bu konuda bir iş gelirse dur ve sor.
+- Program İzleme bizim tablolarımızı değil, yalnızca `pizle_*_v1` görünümlerini okur. Görünümler kuruldu (`divizyon-veri` PR #51); alanları sözleşmedir. `_v1` değiştirilmez, değişiklik yalnızca yeni bir `_v2` ile yapılır. Bu görünümleri bu repoda oluşturma ya da değiştirme; bu konuda bir iş gelirse dur ve sor.
+- **İlişki adları veritabanındaki gibi kullanılır.** Kod `rater_type` değerlerini aynen kullanır (`self`, `teammate`, `mentor`, `member_to_mentor`, `program_team`, `member_to_program_team`; bkz. `src/lib/rater-types.ts`). "Program yürütücüsü" = `program_team`; direktörlük rolü değildir.
+- **Genel puan türleri (`evaluation_type`) ile ilişkiler (`rater_type`) farklı şeylerdir.** Altı puan türü: `self`, `teammate`, `mentor`, `baseline_inventory`, `end_inventory`, `technical`.
+- **Görev (`assignments`) durumları:** `pending` Atandı · `draft` Taslak · `completed` Gönderildi · `not_completed` Tamamlanmadı. Görev tablosuna doğrudan yazılmaz; katılımcı formu şu fonksiyonlarla çalışır: `open_assignment`, `submit_response`, `submit_assignment`, `get_my_responses`, `get_my_comments`. Atama kaydı `insert_assignments` ile yapılır. Kaldırılan atama (`removed_at` dolu) puana, yoruma ve tamamlanma oranına girmez.
+- **Anonimlik eşiği veritabanında uygulanır:** anonim ilişkilerde (akran, üye → mentor, üye → program ekibi) en az 3 gönderilmiş form yoksa puan gelmez (`hidden_by_threshold`). Bunu kodda yeniden hesaplama.
+- **Reddedilen erişim** `deg360.audit_log`'a `log_access_denied` ile yazılır; tablo yalnızca eklemeye açıktır.
+- **Aktarım dosyaları** Storage'daki `deg360-imports` bucket'ına `<kind>/<import_id>.<uzantı>` yoluyla yüklenir. Aynı dosya (`file_hash`) aynı döneme ikinci kez aktarılamaz. Bitiş envanteri başlangıç envanteriyle aynı yoldan gelir.
+- Veritabanı kararlarının tamamı: https://claude.ai/artifact/Y7g2diAetMD7sSZjV71W7C. Orada olmayan bir veritabanı sorusunu Tech Lead'e sor.
 
 ## 7. Git ve PR akışı
 
@@ -149,10 +156,9 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Akran değerlendirmesi | `peerEvaluation` |
 | Katılımcı | `participant` |
 | Mentor | `mentor` |
-| Program ekibi | `programTeam` |
-| Direktörlük (kabul kriterlerinde “program yürütücüsü”) | `directorate` |
+| Program ekibi (kabul kriterlerinde “program yürütücüsü”) | `programTeam` (veritabanında `program_team`) |
 | Yetkinlik | `competency` |
-| İlişki (öz, akran, mentor, direktörlük) | `relation`; değerleri veritabanıyla aynı: `self`, `teammate`, `mentor`, `program_team` (Tech Lead, 6 Aralık) |
+| İlişki (öz, akran, mentor, program yürütücüsü) | `relation`; değerleri veritabanıyla aynı: `self`, `teammate`, `mentor`, `program_team` (Tech Lead, 6 Aralık) |
 | Atama | `assignment` |
 | Dönem durumu | `periodStatus` |
 | Değerlendirme türü (akran, mentor, envanter…) | `evaluationType` (kimliği `typeId`); değerleri `deg360.evaluation_type` ile aynı |
@@ -160,11 +166,14 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Genel puan | `overallScore` |
 | Sprint toplam puanı | `sprintTotal` |
 | Aktarım (CSV/Excel) | `import` |
+| Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; değerler ve etiketler `src/lib/rater-types.ts`) |
+| Ekip | `team` |
+| Sprint | `sprint` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
 
 ## 10. Karar bekleyenler — bunlar için kendin seçim yapma
 
-Klasör yapısı ve veri erişim düzeni · `ortak` şeması alanları · `pizle_*_v1` görünüm alanları · font ve renkler · uçtan uca test aracı · formatlayıcı.
+Klasör yapısı ve veri erişim düzeni · font ve renkler · uçtan uca test aracı · formatlayıcı.
 
 Bu konulardan birine dokunan bir iş gelirse PR'da "karar bekliyor" diye not düş ve Tech Lead'e sor.

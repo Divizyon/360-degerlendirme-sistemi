@@ -4,6 +4,8 @@
 
 import type { ActionResult } from "@/lib/action-result";
 
+import type { PeriodAuthorization } from "./period-access";
+
 export type SelectOption = {
   id: string;
   name: string;
@@ -21,16 +23,12 @@ export type SprintRow = { id: number; name: string; startsOn: string | null };
 export type TeamRow = { id: number; name: string };
 
 export const OPTIONS_MESSAGES = {
-  notSignedIn: "Bu işlem için giriş yapmalısınız.",
-  forbidden: "Bu işlem için yetkiniz yok.",
   unexpected: "Sprint ve ekip listesi yüklenemedi. Lütfen sayfayı yenileyin.",
 } as const;
 
 export interface LoadPeriodFormOptionsDeps {
-  /** Id of the signed-in user, or null when there is no session. */
-  getUserId(): Promise<string | null>;
-  /** Result of `ortak.has_permission('degerlendirme', 'periods', 'create')`. */
-  canCreatePeriod(): Promise<boolean>;
+  /** Checks session, active role, and `periods:create` permission (`lib/auth`). */
+  authorize(): Promise<PeriodAuthorization>;
   listSprints(): Promise<SprintRow[]>;
   listTeams(): Promise<TeamRow[]>;
   /** Writes technical details to the server log. Never shown to the user. */
@@ -41,16 +39,13 @@ export async function loadPeriodFormOptions(
   deps: LoadPeriodFormOptionsDeps,
 ): Promise<ActionResult<PeriodFormOptions>> {
   try {
-    // 1. Session. 2. Permission. Both before reading any list.
-    const userId = await deps.getUserId();
-    if (!userId) return { ok: false, message: OPTIONS_MESSAGES.notSignedIn };
+    // 1. Session, role and permission check before reading any list.
+    const auth = await deps.authorize();
+    if (!auth.ok) return { ok: false, message: auth.message };
 
-    if (!(await deps.canCreatePeriod())) {
-      return { ok: false, message: OPTIONS_MESSAGES.forbidden };
-    }
-
-    // 3. Read both lists. The order is set here, not left to the database:
+    // 2. Read both lists. The order is set here, not left to the database:
     // newest sprint first, teams alphabetically by Turkish rules.
+    // (see toSprintOptions / toTeamOptions)
     const [sprintRows, teamRows] = await Promise.all([
       deps.listSprints(),
       deps.listTeams(),
@@ -58,16 +53,23 @@ export async function loadPeriodFormOptions(
 
     return {
       ok: true,
-      data: {
-        sprints: [...sprintRows].sort(byStartsOnNewestFirst).map(toOption),
-        teams: [...teamRows].sort(byName).map(toOption),
-      },
+      data: { sprints: toSprintOptions(sprintRows), teams: toTeamOptions(teamRows) },
     };
   } catch (error) {
-    // 4. Anything unexpected: log the details, show a generic message.
+    // 3. Anything unexpected: log the details, show a generic message.
     deps.logError?.(error);
     return { ok: false, message: OPTIONS_MESSAGES.unexpected };
   }
+}
+
+/** Sprint options, newest start date first. Also used by the period list filters. */
+export function toSprintOptions(rows: SprintRow[]): SelectOption[] {
+  return [...rows].sort(byStartsOnNewestFirst).map(toOption);
+}
+
+/** Team options, alphabetical by Turkish rules. Also used by the period list filters. */
+export function toTeamOptions(rows: TeamRow[]): SelectOption[] {
+  return [...rows].sort(byName).map(toOption);
 }
 
 // <select> values are text; the schema turns them back into numbers on save.
