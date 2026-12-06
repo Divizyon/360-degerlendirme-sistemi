@@ -1,23 +1,32 @@
 import { z } from "zod";
 
-// Genel puan ağırlıkları (US 1.2.3, T1.2.3-02).
-// PO kararı (6 Aralık 2026): ağırlıklar değerlendirme türlerine değil, ilişkilere
-// (öz, akran, mentor, program yürütücüsü) ve yetkinliklere verilir. Program ekibi
-// genel puana girecek ilişkileri dönem bazında seçer; öz değerlendirme isteğe bağlıdır.
-// Karar bekliyor (PO): ilişki ve yetkinlik ağırlıklarının nasıl birleşeceği.
-// O netleşince yetkinlik ağırlıkları bu şemaya eklenir.
+// Değerlendirme türleri ve genel puan ağırlıkları (US 1.2.3, T1.2.3-02).
+// Model veritabanını izler (Tech Lead, 6 Aralık 2026): ağırlıklar dönem bazında
+// değerlendirme türlerine verilir ve deg360.period_type_weights tablosunda tutulur.
+// Tür adları deg360.evaluation_type değerleriyle aynıdır ("kod, ilişki adlarını
+// veritabanına uydurur"). Tipler yeniden üretilince bu liste
+// Database["deg360"]["Enums"]["evaluation_type"] ile değiştirilecek.
+// Çıktı, genel puan hesabının beklediği { typeId, weight } biçimine kolayca çevrilir.
 //
 // Aynı şema formda ve sunucuda kullanılır; hata mesajları Türkçedir (ADR-0007).
 
-/** Genel puana girebilen ilişkiler. Adlar sözlükteki gibidir (AGENTS.md → Terim sözlüğü). */
-export const WEIGHT_RELATIONS = ["self", "peer", "mentor", "directorate"] as const;
-export type WeightRelation = (typeof WEIGHT_RELATIONS)[number];
+export const EVALUATION_TYPES = [
+  "self",
+  "teammate",
+  "mentor",
+  "baseline_inventory",
+  "end_inventory",
+  "technical",
+] as const;
+export type EvaluationType = (typeof EVALUATION_TYPES)[number];
 
-export const RELATION_LABELS: Record<WeightRelation, string> = {
+export const EVALUATION_TYPE_LABELS: Record<EvaluationType, string> = {
   self: "Öz değerlendirme",
-  peer: "Akran",
+  teammate: "Akran",
   mentor: "Mentor",
-  directorate: "Program yürütücüsü",
+  baseline_inventory: "Başlangıç envanteri",
+  end_inventory: "Bitiş envanteri",
+  technical: "Teknik değerlendirme",
 };
 
 const TOTAL_WEIGHT = 100;
@@ -25,10 +34,10 @@ const TOTAL_WEIGHT = 100;
 const WEIGHT_TOLERANCE = 1e-9;
 
 const weightMessage = "Ağırlık 0'dan büyük, en fazla 100 olmalıdır.";
-const requiredMessage = "En az bir ilişki seçin.";
+const requiredMessage = "En az bir değerlendirme türü seçin.";
 
-const relationWeightSchema = z.object({
-  relation: z.enum(WEIGHT_RELATIONS, { error: "Geçersiz ilişki." }),
+const typeWeightSchema = z.object({
+  evaluationType: z.enum(EVALUATION_TYPES, { error: "Geçersiz değerlendirme türü." }),
   weight: z
     .number({ error: weightMessage })
     .gt(0, { error: weightMessage })
@@ -42,20 +51,21 @@ function formatPercent(value: number): string {
 
 export const evaluationWeightsSchema = z.object({
   weights: z
-    .array(relationWeightSchema, { error: requiredMessage })
+    .array(typeWeightSchema, { error: requiredMessage })
     .min(1, { error: requiredMessage })
     .superRefine((weights, ctx) => {
-      // Boş listede yalnızca "En az bir ilişki seçin" görünsün, "toplam %0" değil.
+      // Boş listede yalnızca "En az bir tür seçin" görünsün, "toplam %0" değil.
       if (weights.length === 0) return;
 
-      const relations = weights.map((item) => item.relation);
-      if (new Set(relations).size !== relations.length) {
+      const types = weights.map((item) => item.evaluationType);
+      if (new Set(types).size !== types.length) {
         ctx.addIssue({
           code: "custom",
-          message: "Aynı ilişki birden fazla kez seçilemez.",
+          message: "Aynı değerlendirme türü birden fazla kez seçilemez.",
         });
       }
 
+      // Veritabanı satır satır yazdığı için %100 kuralını tabloda zorlamaz; burada kontrol edilir.
       const total = weights.reduce((sum, item) => sum + item.weight, 0);
       if (Math.abs(total - TOTAL_WEIGHT) > WEIGHT_TOLERANCE) {
         ctx.addIssue({
