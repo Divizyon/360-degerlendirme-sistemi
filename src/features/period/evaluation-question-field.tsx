@@ -66,9 +66,14 @@ export function QuestionField({
 }: QuestionFieldProps) {
   const fieldId = `question-${question.id}`;
   const labelId = `${fieldId}-label`;
+  const counterId = `${fieldId}-counter`;
   const errorId = `${fieldId}-error`;
   const invalid = error ? true : undefined;
   const describedBy = error ? errorId : undefined;
+  const textValue = value?.kind === "text" ? value.text : "";
+  const textLength = textValue.length;
+  const isNearLimit = textLength >= Math.ceil(TEXT_MAX_LENGTH * 0.9);
+  const openEndedDescribedBy = error ? `${counterId} ${errorId}` : counterId;
 
   const heading = (
     <span className="text-sm font-medium">
@@ -89,18 +94,31 @@ export function QuestionField({
             maxLength={TEXT_MAX_LENGTH}
             readOnly={readOnly}
             aria-readonly={readOnly || undefined}
-            value={value?.kind === "text" ? value.text : ""}
+            value={textValue}
             onChange={(event) => {
               if (!readOnly) onChange({ kind: "text", text: event.target.value });
             }}
             onBlur={onBlur}
             aria-invalid={invalid}
-            aria-describedby={describedBy}
+            aria-describedby={openEndedDescribedBy}
             className={cn(
               "min-h-28",
               readOnly && "cursor-default border-transparent bg-muted focus-visible:ring-0",
             )}
           />
+          <p
+            id={counterId}
+            className={cn(
+              "text-right text-xs tabular-nums",
+              textLength > TEXT_MAX_LENGTH
+                ? "font-semibold text-destructive"
+                : isNearLimit
+                  ? "font-semibold text-amber-700"
+                  : "text-muted-foreground",
+            )}
+          >
+            {textLength}/{TEXT_MAX_LENGTH}
+          </p>
         </>
       ) : question.question_type === "scale" ? (
         <>

@@ -178,6 +178,50 @@ describe("buildAnswersSchema", () => {
     }
   });
 
+  it("sets the open_ended maximum length to exactly 600 characters", () => {
+    expect(TEXT_MAX_LENGTH).toBe(600);
+  });
+
+  it("accepts exactly 600 open_ended characters", () => {
+    const text = "a".repeat(600);
+    const result = buildAnswersSchema([openEndedQuestion]).safeParse({
+      [openEndedQuestion.id]: { kind: "text", text },
+    });
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data[openEndedQuestion.id]).toEqual({ kind: "text", text });
+    }
+  });
+
+  it("rejects 601 open_ended characters with the shared maximum message", () => {
+    const result = buildAnswersSchema([openEndedQuestion]).safeParse({
+      [openEndedQuestion.id]: { kind: "text", text: "a".repeat(601) },
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.flatten().fieldErrors[openEndedQuestion.id]).toEqual([
+        TEXT_MAX_MESSAGE,
+      ]);
+    }
+  });
+
+  it("trims whitespace before checking the 600-character limit", () => {
+    const text = `  ${"a".repeat(600)}  `;
+    const result = buildAnswersSchema([openEndedQuestion]).safeParse({
+      [openEndedQuestion.id]: { kind: "text", text },
+    });
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data[openEndedQuestion.id]).toEqual({
+        kind: "text",
+        text: "a".repeat(600),
+      });
+    }
+  });
+
   it("passes and trims open_ended text when all questions are validly answered", () => {
     const schema = buildAnswersSchema(allQuestions);
 
