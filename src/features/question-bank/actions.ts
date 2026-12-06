@@ -8,8 +8,8 @@ import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/action-result";
 
-import { createEditDeps, createSaveToBankDeps } from "./data";
-import { saveQuestionToBank, updateBankQuestion } from "./question-bank";
+import { createEditDeps, createSaveToBankDeps, createSetArchivedDeps } from "./data";
+import { saveQuestionToBank, setBankQuestionArchived, updateBankQuestion } from "./question-bank";
 import { QUESTION_BANK_PATH } from "./schemas";
 
 export async function updateBankQuestionAction(input: unknown): Promise<ActionResult> {
@@ -23,6 +23,13 @@ export async function saveQuestionToBankAction(
   periodQuestionId: unknown,
 ): Promise<ActionResult<{ bankQuestionId: string }>> {
   const result = await saveQuestionToBank(periodQuestionId, createSaveToBankDeps());
+  if (result.ok) revalidatePath(QUESTION_BANK_PATH);
+  return result;
+}
+
+/** "Arşivle" / "Arşivden çıkar" on a bank question (AC4). */
+export async function setBankQuestionArchivedAction(input: unknown): Promise<ActionResult> {
+  const result = await setBankQuestionArchived(input, createSetArchivedDeps());
   if (result.ok) revalidatePath(QUESTION_BANK_PATH);
   return result;
 }

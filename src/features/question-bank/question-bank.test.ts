@@ -7,9 +7,11 @@ import {
   updateBankQuestion,
   type BankCompetency,
   saveQuestionToBank,
+  setBankQuestionArchived,
   type BankQuestionRow,
   type PeriodQuestionSource,
   type SaveToBankDeps,
+  type SetArchivedDeps,
   type UpdateBankQuestionDeps,
 } from "./question-bank";
 import { BANK_MESSAGES, EMPTY_BANK_FILTER } from "./schemas";
@@ -35,6 +37,7 @@ const multipleChoiceRow: BankQuestionRow = {
     { label: "Her zaman", score: 5 },
     { label: "Bazen", score: null },
   ],
+  archivedAt: null,
 };
 
 const USER_ID = "66666666-6666-4666-8666-666666666666";
@@ -54,10 +57,16 @@ describe("loadQuestionBank", () => {
   });
 
   it("passes the filter on and builds the list", async () => {
-    const filter = { competencyId: ACTIVE_ID, questionType: null, relation: "self" as const };
+    const filter = { ...EMPTY_BANK_FILTER, competencyId: ACTIVE_ID, relation: "self" as const };
     const listBankQuestions = vi.fn(async () => [
       multipleChoiceRow,
-      { ...multipleChoiceRow, id: "q2", questionType: "scale" as const, competencyId: "unknown" },
+      {
+        ...multipleChoiceRow,
+        id: "q2",
+        questionType: "scale" as const,
+        competencyId: "unknown",
+        archivedAt: "2026-12-01T10:00:00Z",
+      },
     ]);
 
     const result = await loadQuestionBank(filter, {
@@ -81,6 +90,7 @@ describe("loadQuestionBank", () => {
             questionTypeLabel: "Çoktan seçmeli",
             relationLabels: ["Öz", "Mentor → Üye"],
             optionLabels: ["Her zaman", "Bazen"],
+            isArchived: false,
           },
           {
             id: "q2",
@@ -90,6 +100,7 @@ describe("loadQuestionBank", () => {
             questionTypeLabel: "Ölçek (1–5)",
             relationLabels: ["Öz", "Mentor → Üye"],
             optionLabels: [],
+            isArchived: true,
           },
         ],
       },
@@ -284,7 +295,7 @@ describe("saveQuestionToBank", () => {
     return {
       authorize: allow,
       getPeriodQuestion: vi.fn(async (id: string) => (id === PERIOD_QUESTION_ID ? source : null)),
-      listSimilarBankQuestions: vi.fn(async () => [{ body: "Başka bir soru" }]),
+      listSimilarBankQuestions: vi.fn(async () => [{ body: "Başka bir soru", archivedAt: null }]),
       insertBankQuestion: vi.fn(async () => {}),
       newId: () => NEW_ID,
       logError: vi.fn(),
@@ -353,11 +364,27 @@ describe("saveQuestionToBank", () => {
 
   it("refuses a question already in the bank, ignoring case and spaces", async () => {
     const deps = makeDeps({
-      listSimilarBankQuestions: vi.fn(async () => [{ body: "toplantılara  hazırlıklı gelir." }]),
+      listSimilarBankQuestions: vi.fn(async () => [
+        { body: "toplantılara  hazırlıklı gelir.", archivedAt: "2026-12-01T10:00:00Z" },
+        { body: "toplantılara  hazırlıklı gelir.", archivedAt: null },
+      ]),
     });
     expect(await saveQuestionToBank(PERIOD_QUESTION_ID, deps)).toEqual({
       ok: false,
       message: QUESTION_BANK_MESSAGES.alreadyInBank,
+    });
+    expect(deps.insertBankQuestion).not.toHaveBeenCalled();
+  });
+
+  it("tells the user when the same question is only in the archive", async () => {
+    const deps = makeDeps({
+      listSimilarBankQuestions: vi.fn(async () => [
+        { body: "Toplantılara hazırlıklı gelir.", archivedAt: "2026-12-01T10:00:00Z" },
+      ]),
+    });
+    expect(await saveQuestionToBank(PERIOD_QUESTION_ID, deps)).toEqual({
+      ok: false,
+      message: QUESTION_BANK_MESSAGES.alreadyArchived,
     });
     expect(deps.insertBankQuestion).not.toHaveBeenCalled();
   });
@@ -371,6 +398,71 @@ describe("saveQuestionToBank", () => {
     expect(await saveQuestionToBank(PERIOD_QUESTION_ID, deps)).toEqual({
       ok: false,
       message: QUESTION_BANK_MESSAGES.saveToBankFailed,
+    });
+    expect(deps.logError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("setBankQuestionArchived", () => {
+  const NOW = "2026-12-06T09:30:00.000Z";
+
+  function makeDeps(overrides: Partial<SetArchivedDeps> = {}) {
+    return {
+      authorize: allow,
+      setArchivedAt: vi.fn(async () => true),
+      now: () => NOW,
+      logError: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  it("archives with the current time", async () => {
+    const deps = makeDeps();
+    expect(await setBankQuestionArchived({ id: QUESTION_ID, archived: true }, deps)).toEqual({
+      ok: true,
+      data: undefined,
+    });
+    expect(deps.setArchivedAt).toHaveBeenCalledWith(QUESTION_ID, NOW);
+  });
+
+  it("takes a question out of the archive", async () => {
+    const deps = makeDeps();
+    await setBankQuestionArchived({ id: QUESTION_ID, archived: false }, deps);
+    expect(deps.setArchivedAt).toHaveBeenCalledWith(QUESTION_ID, null);
+  });
+
+  it("checks permission first", async () => {
+    const deps = makeDeps({ authorize: deny });
+    expect(await setBankQuestionArchived({ id: QUESTION_ID, archived: true }, deps)).toEqual({
+      ok: false,
+      message: "Bu işlem için yetkiniz yok.",
+    });
+    expect(deps.setArchivedAt).not.toHaveBeenCalled();
+  });
+
+  it("says not found for a broken input or a missing row", async () => {
+    const notFound = { ok: false, message: QUESTION_BANK_MESSAGES.notFound };
+    const deps = makeDeps();
+    expect(await setBankQuestionArchived({ id: "abc", archived: true }, deps)).toEqual(notFound);
+    expect(await setBankQuestionArchived({ id: QUESTION_ID }, deps)).toEqual(notFound);
+    expect(deps.setArchivedAt).not.toHaveBeenCalled();
+    expect(
+      await setBankQuestionArchived(
+        { id: QUESTION_ID, archived: true },
+        makeDeps({ setArchivedAt: vi.fn(async () => false) }),
+      ),
+    ).toEqual(notFound);
+  });
+
+  it("logs unexpected errors and shows a generic message", async () => {
+    const deps = makeDeps({
+      setArchivedAt: vi.fn(async () => {
+        throw new Error("db down");
+      }),
+    });
+    expect(await setBankQuestionArchived({ id: QUESTION_ID, archived: true }, deps)).toEqual({
+      ok: false,
+      message: QUESTION_BANK_MESSAGES.archiveFailed,
     });
     expect(deps.logError).toHaveBeenCalledOnce();
   });

@@ -5,10 +5,12 @@ import {
   bankFilterQuery,
   bankQuestionFormSchema,
   buildStoredOptions,
+  EMPTY_BANK_FILTER,
   isFiltered,
   parseBankFilter,
   parseStoredOptions,
   readRelations,
+  setArchivedSchema,
   updateBankQuestionSchema,
 } from "./schemas";
 
@@ -27,11 +29,18 @@ describe("parseBankFilter", () => {
       competencyId: COMPETENCY_ID,
       questionType: "scale",
       relation: "member_to_mentor",
+      status: "active",
     });
   });
 
+  it("reads the archive view only from durum=arsiv", () => {
+    expect(parseBankFilter({ durum: "arsiv" }).status).toBe("archived");
+    expect(parseBankFilter({ durum: "archived" }).status).toBe("active");
+    expect(parseBankFilter({ durum: ["arsiv", "arsiv"] }).status).toBe("active");
+  });
+
   it("ignores missing, repeated and invalid values", () => {
-    const empty = { competencyId: null, questionType: null, relation: null };
+    const empty = { competencyId: null, questionType: null, relation: null, status: "active" };
     expect(parseBankFilter({})).toEqual(empty);
     expect(parseBankFilter({ yetkinlik: "abc", tur: "essay", iliski: "peer" })).toEqual(empty);
     expect(
@@ -40,15 +49,22 @@ describe("parseBankFilter", () => {
   });
 
   it("round-trips with bankFilterQuery", () => {
-    const filter = { competencyId: COMPETENCY_ID, questionType: "open_ended" as const, relation: "self" as const };
+    const filter = {
+      competencyId: COMPETENCY_ID,
+      questionType: "open_ended" as const,
+      relation: "self" as const,
+      status: "archived" as const,
+    };
     const query = bankFilterQuery(filter);
     expect(parseBankFilter(Object.fromEntries(new URLSearchParams(query)))).toEqual(filter);
-    expect(bankFilterQuery({ competencyId: null, questionType: null, relation: null })).toBe("");
+    expect(bankFilterQuery(EMPTY_BANK_FILTER)).toBe("");
+    expect(bankFilterQuery({ ...EMPTY_BANK_FILTER, status: "archived" })).toBe("?durum=arsiv");
   });
 
-  it("tells whether any filter is set", () => {
-    expect(isFiltered({ competencyId: null, questionType: null, relation: null })).toBe(false);
-    expect(isFiltered({ competencyId: null, questionType: null, relation: "self" })).toBe(true);
+  it("tells whether any filter is set, not counting the status", () => {
+    expect(isFiltered(EMPTY_BANK_FILTER)).toBe(false);
+    expect(isFiltered({ ...EMPTY_BANK_FILTER, status: "archived" })).toBe(false);
+    expect(isFiltered({ ...EMPTY_BANK_FILTER, relation: "self" })).toBe(true);
   });
 });
 
@@ -156,6 +172,17 @@ describe("updateBankQuestionSchema", () => {
   it("rejects a missing or invalid id", () => {
     expect(updateBankQuestionSchema.safeParse({ id: "x", ...values }).success).toBe(false);
     expect(updateBankQuestionSchema.safeParse(values).success).toBe(false);
+  });
+});
+
+describe("setArchivedSchema", () => {
+  it("needs a question id and a yes/no value", () => {
+    expect(setArchivedSchema.parse({ id: QUESTION_ID, archived: true })).toEqual({
+      id: QUESTION_ID,
+      archived: true,
+    });
+    expect(setArchivedSchema.safeParse({ id: "x", archived: true }).success).toBe(false);
+    expect(setArchivedSchema.safeParse({ id: QUESTION_ID, archived: "true" }).success).toBe(false);
   });
 });
 

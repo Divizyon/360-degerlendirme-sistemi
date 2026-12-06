@@ -1,4 +1,4 @@
-// The bank list with its filters (US 1.2.4 AC2). A Server Component: the
+// The bank list with its filters (US 1.2.4 AC2) and the archive view (AC4). A Server Component: the
 // filter is a plain GET form, so it works without JavaScript and the URL can
 // be shared or bookmarked.
 import Link from "next/link";
@@ -16,10 +16,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import { ArchiveButton } from "./archive-button";
 import type { QuestionBankPage } from "./question-bank";
 import {
+  ARCHIVED_STATUS_PARAM,
   BANK_QUESTION_TYPES,
+  bankFilterQuery,
   bankQuestionEditPath,
+  EMPTY_BANK_FILTER,
   FILTER_PARAMS,
   isFiltered as hasFilter,
   QUESTION_BANK_PATH,
@@ -32,6 +36,7 @@ import { selectClassName } from "./select-class";
 export function QuestionBankList({ page }: { page: QuestionBankPage }) {
   const { filter, competencies, questions } = page;
   const isFiltered = hasFilter(filter);
+  const isArchiveView = filter.status === "archived";
 
   return (
     <div className="flex flex-col gap-6">
@@ -40,10 +45,28 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
           Soru havuzu
         </h1>
         <p className="text-base text-[var(--text-secondary)]">
-          Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek geçmiş dönemleri
-          değiştirmez.
+          Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek
+          geçmiş dönemleri değiştirmez.
         </p>
       </div>
+
+      {/* Active / archived view. The other filters are kept when switching. */}
+      <nav aria-label="Soru durumu" className="flex gap-2">
+        <Link
+          href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, status: "active" })}`}
+          aria-current={isArchiveView ? undefined : "page"}
+          className={buttonVariants({ variant: isArchiveView ? "ghost" : "default", size: "sm" })}
+        >
+          Aktif sorular
+        </Link>
+        <Link
+          href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, status: "archived" })}`}
+          aria-current={isArchiveView ? "page" : undefined}
+          className={buttonVariants({ variant: isArchiveView ? "default" : "ghost", size: "sm" })}
+        >
+          Arşiv
+        </Link>
+      </nav>
 
       <form
         method="get"
@@ -52,6 +75,9 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
         aria-label="Soru havuzu filtresi"
         className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end"
       >
+        {isArchiveView && (
+          <input type="hidden" name={FILTER_PARAMS.status} value={ARCHIVED_STATUS_PARAM} />
+        )}
         <Field className="sm:w-64">
           <FieldLabel htmlFor="filter-competency">Yetkinlik</FieldLabel>
           <select
@@ -108,7 +134,10 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
             Filtrele
           </button>
           {isFiltered && (
-            <Link href={QUESTION_BANK_PATH} className={buttonVariants({ variant: "link" })}>
+            <Link
+              href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...EMPTY_BANK_FILTER, status: filter.status })}`}
+              className={buttonVariants({ variant: "link" })}
+            >
               Filtreyi temizle
             </Link>
           )}
@@ -117,17 +146,19 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
 
       {questions.length === 0 ? (
         <EmptyState
-          title={isFiltered ? "Bu filtreye uyan soru yok" : "Havuzda henüz soru yok"}
+          title={emptyTitle(isFiltered, isArchiveView)}
           description={
             isFiltered
               ? "Başka bir yetkinlik, soru türü ya da ilişki seçin."
-              : "Döneme eklenen sorular havuza kaydedildikçe burada listelenir."
+              : isArchiveView
+                ? "Arşivlenen sorular burada listelenir ve yeni dönemlere eklenemez."
+                : "Döneme eklenen sorular havuza kaydedildikçe burada listelenir."
           }
         />
       ) : (
         <div className="overflow-x-auto">
           <p role="status" className="mb-2 text-sm text-[var(--text-secondary)]">
-            {questions.length} soru
+            {questions.length} {isArchiveView ? "arşivlenmiş soru" : "soru"}
           </p>
           <Table>
             <TableHeader>
@@ -159,7 +190,7 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
                   <TableCell className="text-sm">
                     {question.relationLabels.length > 0 ? question.relationLabels.join(", ") : "—"}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right whitespace-nowrap">
                     <Link
                       href={bankQuestionEditPath(question.id)}
                       className={buttonVariants({ variant: "ghost", size: "sm" })}
@@ -167,6 +198,11 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
                       Düzenle
                       <span className="sr-only">: {question.body}</span>
                     </Link>
+                    <ArchiveButton
+                      questionId={question.id}
+                      questionBody={question.body}
+                      isArchived={question.isArchived}
+                    />
                   </TableCell>
                 </TableRow>
               ))}
@@ -176,4 +212,9 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
       )}
     </div>
   );
+}
+
+function emptyTitle(isFiltered: boolean, isArchiveView: boolean): string {
+  if (isFiltered) return "Bu filtreye uyan soru yok";
+  return isArchiveView ? "Arşivde soru yok" : "Havuzda henüz soru yok";
 }

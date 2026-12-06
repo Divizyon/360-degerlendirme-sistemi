@@ -1,10 +1,11 @@
 // Question bank rules (US 1.2.4, T1.2.4-01): saving a period question to the
-// bank (AC1), listing with filters (AC2) and editing (AC4, edit part).
+// bank (AC1), listing with filters (AC2), editing and archiving (AC4).
 // No database access here: Supabase comes in through `deps` (see data.ts),
 // so the rules can be unit tested with fakes.
 //
 // A period keeps its own copy of a question (period_questions), so editing a
-// bank question never changes past periods.
+// bank question never changes past periods. Archiving only sets
+// question_bank.archived_at; nothing is deleted.
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -17,6 +18,7 @@ import {
   QUESTION_TYPE_LABELS,
   readRelations,
   RELATION_LABELS,
+  setArchivedSchema,
   updateBankQuestionSchema,
   type BankFilter,
   type BankQuestionType,
@@ -37,6 +39,8 @@ export type BankQuestionRow = {
   raterTypes: string[];
   /** The raw jsonb value; read with parseStoredOptions. */
   options: unknown;
+  /** When the question was archived; null while it is active. */
+  archivedAt: string | null;
 };
 
 /** One line of the bank list. */
@@ -48,6 +52,7 @@ export type BankQuestionView = {
   questionTypeLabel: string;
   relationLabels: string[];
   optionLabels: string[];
+  isArchived: boolean;
 };
 
 export type QuestionBankPage = {
@@ -84,6 +89,8 @@ export const QUESTION_BANK_MESSAGES = {
   noRelations: "Sorunun ilişkisi olmadığı için havuza kaydedilemez.",
   alreadyInBank: "Bu soru zaten havuzda.",
   saveToBankFailed: "Soru havuza kaydedilemedi. Lütfen tekrar deneyin.",
+  alreadyArchived: "Bu soru havuzda arşivlenmiş. Arşivden çıkararak tekrar kullanabilirsiniz.",
+  archiveFailed: "Sorunun arşiv durumu değiştirilemedi. Lütfen tekrar deneyin.",
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -136,6 +143,7 @@ function toView(row: BankQuestionRow, competencyName: string): BankQuestionView 
     questionTypeLabel: QUESTION_TYPE_LABELS[row.questionType],
     relationLabels: readRelations(row.raterTypes).map((relation) => RELATION_LABELS[relation]),
     optionLabels: optionLabels(row),
+    isArchived: row.archivedAt !== null,
   };
 }
 
@@ -301,8 +309,11 @@ export interface SaveToBankDeps {
   /** Session and create permission on the bank. */
   authorize: Authorize;
   getPeriodQuestion(id: string): Promise<PeriodQuestionSource | null>;
-  /** Bank questions with the same competency and type, to find a duplicate. */
-  listSimilarBankQuestions(competencyId: string, questionType: BankQuestionType): Promise<{ body: string }[]>;
+  /** Bank questions with the same competency and type (archived too), to find a duplicate. */
+  listSimilarBankQuestions(
+    competencyId: string,
+    questionType: BankQuestionType,
+  ): Promise<{ body: string; archivedAt: string | null }[]>;
   insertBankQuestion(values: BankQuestionInsert): Promise<void>;
   newId(): string;
   logError?(error: unknown): void;
@@ -335,11 +346,17 @@ export async function saveQuestionToBank(
     if (relations.length === 0) return { ok: false, message: QUESTION_BANK_MESSAGES.noRelations };
 
     // 4. The same text with the same competency and type is already in the bank
-    // (case and spaces ignored). Assumption, recorded in the PR.
+    // (case and spaces ignored). Assumption, recorded in the PR. An archived
+    // copy also counts: the user is told to take it out of the archive.
     const similar = await deps.listSimilarBankQuestions(source.competencyId, source.questionType);
     const key = normalizeLabel(source.body);
-    if (similar.some((question) => normalizeLabel(question.body) === key)) {
-      return { ok: false, message: QUESTION_BANK_MESSAGES.alreadyInBank };
+    const duplicates = similar.filter((question) => normalizeLabel(question.body) === key);
+    if (duplicates.length > 0) {
+      const isActive = duplicates.some((question) => question.archivedAt === null);
+      return {
+        ok: false,
+        message: isActive ? QUESTION_BANK_MESSAGES.alreadyInBank : QUESTION_BANK_MESSAGES.alreadyArchived,
+      };
     }
 
     // 5. Save. The id is made here, so the insert needs no returning select.
@@ -361,5 +378,50 @@ export async function saveQuestionToBank(
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: QUESTION_BANK_MESSAGES.saveToBankFailed };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Archive and unarchive (AC4, archive part)
+
+export interface SetArchivedDeps {
+  /** Session and update permission on the bank. */
+  authorize: Authorize;
+  /**
+   * Writes archived_at (a time, or null to unarchive). Returns false when no
+   * row was changed (deleted meanwhile, or RLS).
+   */
+  setArchivedAt(id: string, archivedAt: string | null): Promise<boolean>;
+  /** The current time as an ISO string. */
+  now(): string;
+  logError?(error: unknown): void;
+}
+
+/**
+ * Archives a bank question, or takes it out of the archive. Past periods are
+ * not touched: they hold their own copy of the question.
+ */
+export async function setBankQuestionArchived(
+  input: unknown,
+  deps: SetArchivedDeps,
+): Promise<ActionResult> {
+  try {
+    // 1. Session and permission, before anything else.
+    const auth = await deps.authorize();
+    if (!auth.ok) return auth;
+
+    // 2. A broken id is "not found".
+    const parsed = setArchivedSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, message: QUESTION_BANK_MESSAGES.notFound };
+
+    // 3. Save.
+    const { id, archived } = parsed.data;
+    const changed = await deps.setArchivedAt(id, archived ? deps.now() : null);
+    if (!changed) return { ok: false, message: QUESTION_BANK_MESSAGES.notFound };
+
+    return { ok: true, data: undefined };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: QUESTION_BANK_MESSAGES.archiveFailed };
   }
 }

@@ -20,6 +20,7 @@ import {
   type PeriodQuestionSource,
   type QuestionBankPage,
   type SaveToBankDeps,
+  type SetArchivedDeps,
   type UpdateBankQuestionDeps,
 } from "./question-bank";
 import { BANK_QUESTION_TYPES, type BankFilter } from "./schemas";
@@ -91,6 +92,11 @@ function createListDeps(): LoadQuestionBankDeps {
       if (filter.questionType) query = query.eq("question_type", filter.questionType);
       // rater_types is an array: keep questions whose list holds the relation.
       if (filter.relation) query = query.contains("rater_types", [filter.relation]);
+      // AC4: archived questions are listed only in the archive view.
+      query =
+        filter.status === "archived"
+          ? query.not("archived_at", "is", null)
+          : query.is("archived_at", null);
 
       const { data, error } = await query;
       if (error) throw new Error(`Could not read question bank: ${error.message}`);
@@ -156,11 +162,14 @@ export function createSaveToBankDeps(): SaveToBankDeps {
     async listSimilarBankQuestions(competencyId, questionType) {
       const { data, error } = await deg360()
         .from("question_bank")
-        .select("body")
+        .select("body, archived_at")
         .eq("competency_id", competencyId)
         .eq("question_type", questionType);
       if (error) throw new Error(`Could not read question bank: ${error.message}`);
-      return z.array(z.object({ body: z.string() })).parse(data);
+      return z
+        .array(z.object({ body: z.string(), archived_at: z.string().nullable() }))
+        .parse(data)
+        .map((row) => ({ body: row.body, archivedAt: row.archived_at }));
     },
 
     async insertBankQuestion(values) {
@@ -174,10 +183,34 @@ export function createSaveToBankDeps(): SaveToBankDeps {
   };
 }
 
+/** Deps for the archive / unarchive Server Action (AC4). */
+export function createSetArchivedDeps(): SetArchivedDeps {
+  const { authorize, deg360 } = createSession("update");
+
+  return {
+    authorize,
+
+    async setArchivedAt(id, archivedAt) {
+      // .select() returns the changed rows: none means the row is gone or RLS hid it.
+      const { data, error } = await deg360()
+        .from("question_bank")
+        .update({ archived_at: archivedAt })
+        .eq("id", id)
+        .select("id");
+      if (error) throw new Error(`Could not change archive state: ${error.message}`);
+      return Array.isArray(data) && data.length > 0;
+    },
+
+    now: () => new Date().toISOString(),
+
+    logError: (error) => console.error("[setBankQuestionArchivedAction]", error),
+  };
+}
+
 // The server client is not typed with src/types/database.ts, so each row's
 // shape is checked here. A wrong shape throws and ends as the generic message.
 
-const BANK_COLUMNS = "id, body, competency_id, question_type, rater_types, options";
+const BANK_COLUMNS = "id, body, competency_id, question_type, rater_types, options, archived_at";
 
 const competencyRowsSchema = z.array(
   z
@@ -193,6 +226,7 @@ const bankRowSchema = z
     question_type: z.enum(BANK_QUESTION_TYPES),
     rater_types: z.array(z.string()),
     options: z.unknown(),
+    archived_at: z.string().nullable(),
   })
   .transform(
     (row): BankQuestionRow => ({
@@ -202,6 +236,7 @@ const bankRowSchema = z
       questionType: row.question_type,
       raterTypes: row.rater_types,
       options: row.options,
+      archivedAt: row.archived_at,
     }),
   );
 

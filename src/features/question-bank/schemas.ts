@@ -69,24 +69,36 @@ export function bankQuestionEditPath(id: string): string {
 
 // ---------------------------------------------------------------------------
 // Filters (AC2). Read from the page URL, e.g. /soru-havuzu?yetkinlik=<id>&tur=scale&iliski=self
+// The status (AC4) picks active or archived questions; it is not counted as a
+// filter, so "Filtreyi temizle" keeps the user on the same view.
+
+export const BANK_STATUSES = ["active", "archived"] as const;
+
+export type BankStatus = (typeof BANK_STATUSES)[number];
 
 export type BankFilter = {
   competencyId: string | null;
   questionType: BankQuestionType | null;
   relation: Relation | null;
+  status: BankStatus;
 };
 
 export const EMPTY_BANK_FILTER: BankFilter = {
   competencyId: null,
   questionType: null,
   relation: null,
+  status: "active",
 };
+
+/** The status in the URL: only the archive view is written (?durum=arsiv). */
+export const ARCHIVED_STATUS_PARAM = "arsiv";
 
 /** URL parameter names. The URL is visible to users, so the names are Turkish. */
 export const FILTER_PARAMS = {
   competency: "yetkinlik",
   questionType: "tur",
   relation: "iliski",
+  status: "durum",
 } as const;
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -104,6 +116,7 @@ export function parseBankFilter(params: SearchParams): BankFilter {
     competencyId: competency.success ? competency.data : null,
     questionType: questionType.success ? questionType.data : null,
     relation: relation.success ? relation.data : null,
+    status: params[FILTER_PARAMS.status] === ARCHIVED_STATUS_PARAM ? "archived" : "active",
   };
 }
 
@@ -117,6 +130,7 @@ export function bankFilterQuery(filter: BankFilter): string {
   if (filter.competencyId) params.set(FILTER_PARAMS.competency, filter.competencyId);
   if (filter.questionType) params.set(FILTER_PARAMS.questionType, filter.questionType);
   if (filter.relation) params.set(FILTER_PARAMS.relation, filter.relation);
+  if (filter.status === "archived") params.set(FILTER_PARAMS.status, ARCHIVED_STATUS_PARAM);
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -175,6 +189,17 @@ export type BankQuestionInput = z.output<typeof bankQuestionFormSchema>;
 export const updateBankQuestionSchema = z
   .object({ id: z.guid({ error: BANK_MESSAGES.questionInvalid }) })
   .and(bankQuestionFormSchema);
+
+// ---------------------------------------------------------------------------
+// Archiving (AC4). An archived question stays in the bank (archived_at is set)
+// but cannot be added to new periods. Past periods keep their own copy.
+
+export const setArchivedSchema = z.object({
+  id: z.guid({ error: BANK_MESSAGES.questionInvalid }),
+  archived: z.boolean(),
+});
+
+export type SetArchivedInput = z.input<typeof setArchivedSchema>;
 
 // ---------------------------------------------------------------------------
 // question_bank.options (jsonb). Saved as [{ label, score }]; score is null
