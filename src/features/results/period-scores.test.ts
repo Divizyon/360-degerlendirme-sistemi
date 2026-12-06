@@ -73,4 +73,25 @@ describe("toAnswerInputs", () => {
 
     expect(answers.map((a) => a.relation)).toEqual(["mentor"]);
   });
+
+  it("adds the question weight from period_questions", () => {
+    const weights = new Map([["q1", 2]]);
+    const [withWeight, withoutWeight] = toAnswerInputs(
+      [row({ period_question_id: "q1" }), row({ period_question_id: "q2" })],
+      weights,
+    );
+
+    expect(withWeight.questionWeight).toBe(2);
+    expect(withoutWeight.questionWeight).toBeUndefined();
+  });
+
+  it("passes the rater id through for mentor rows only when the database gives it", () => {
+    const [mentor, teammate] = toAnswerInputs([
+      row({ rater_type: "mentor", rater_id: "m1" }),
+      row({ rater_type: "teammate", rater_id: null }),
+    ]);
+
+    expect(mentor.raterId).toBe("m1");
+    expect(teammate.raterId).toBeUndefined();
+  });
 });

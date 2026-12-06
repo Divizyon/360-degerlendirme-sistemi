@@ -31,6 +31,7 @@ describe("toParticipantResultRows", () => {
         participant_id: "p1",
         competency_id: "c1",
         rater_type: "teammate",
+        rater_id: null,
         avg_score: 4,
         rater_count: 3,
         hidden_by_threshold: false,
@@ -93,5 +94,14 @@ describe("toParticipantResultRows", () => {
       ["mentor", null, 0, false, null],
       ["self", null, 0, false, null],
     ]);
+  });
+
+  it("writes the rater of a mentor's own result and never hides it", () => {
+    const [row] = toParticipantResultRows(
+      [result({ relation: "mentor", raterId: "m1", formCount: 1 })],
+      options,
+    );
+
+    expect(row).toMatchObject({ rater_type: "mentor", rater_id: "m1", rater_count: 1, hidden_by_threshold: false });
   });
 });

@@ -17,6 +17,7 @@ describe("calculateSprintTotal", () => {
   it("adds up the participants' overall scores", () => {
     expect(calculateSprintTotal([scored("p1", 4), scored("p2", 3.5), scored("p3", 2.25)])).toEqual({
       total: 9.75,
+      average: 3.25,
       scoredCount: 3,
       missingParticipantIds: [],
     });
@@ -30,9 +31,17 @@ describe("calculateSprintTotal", () => {
     expect(formatScore(total!)).toBe("10,0");
   });
 
+  it("averages only over participants with an overall score", () => {
+    // (4 + 3) / 2 = 3,5; eksik katılımcı sıfır sayılsaydı 7 / 3 = 2,33 olurdu
+    const { average } = calculateSprintTotal([scored("p1", 4), missing("p2"), scored("p3", 3)]);
+
+    expect(average).toBe(3.5);
+  });
+
   it("leaves out participants without an overall score and lists them, not as zero", () => {
     expect(calculateSprintTotal([scored("p1", 4), missing("p2"), scored("p3", 3)])).toEqual({
       total: 7,
+      average: 3.5,
       scoredCount: 2,
       missingParticipantIds: ["p2"],
     });
@@ -41,13 +50,19 @@ describe("calculateSprintTotal", () => {
   it("returns no total when nobody has an overall score", () => {
     expect(calculateSprintTotal([missing("p1"), missing("p2")])).toEqual({
       total: null,
+      average: null,
       scoredCount: 0,
       missingParticipantIds: ["p1", "p2"],
     });
   });
 
   it("returns no total for an empty sprint", () => {
-    expect(calculateSprintTotal([])).toEqual({ total: null, scoredCount: 0, missingParticipantIds: [] });
+    expect(calculateSprintTotal([])).toEqual({
+      total: null,
+      average: null,
+      scoredCount: 0,
+      missingParticipantIds: [],
+    });
   });
 
   it("rejects the same participant twice instead of counting them double", () => {

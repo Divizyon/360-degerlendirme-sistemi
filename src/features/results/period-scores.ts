@@ -32,7 +32,12 @@ export type PeriodScoreRow = {
   competency_id: string;
   period_question_id: string;
   score: number;
+  /** Yalnız mentor ve program_team'de dolu (divizyon-veri 20261210150000); akranda boş. */
+  rater_id?: string | null;
 };
+
+/** Dönem sorularının ağırlıkları: period_question_id → deg360.period_questions.weight. */
+export type QuestionWeights = ReadonlyMap<string, number>;
 
 /**
  * Puan satırlarını hesaplama girdisine çevirir.
@@ -40,8 +45,13 @@ export type PeriodScoreRow = {
  *   rater_key sonuca yazılmaz, yalnızca değerlendirici saymak için kullanılır.
  * - Fonksiyon yalnızca tamamlanmış görevleri döndürdüğü için her satır "submitted"tır.
  * - Katılımcıyı değerlendirmeyen ilişkilerin satırları atlanır.
+ * - Soru ağırlığı get_period_scores'ta yok; period_questions'tan okunup verilir.
+ *   Haritada olmayan soru 1 ağırlıkla sayılır (veritabanı varsayılanı).
  */
-export function toAnswerInputs(rows: readonly PeriodScoreRow[]): AnswerInput[] {
+export function toAnswerInputs(
+  rows: readonly PeriodScoreRow[],
+  questionWeights?: QuestionWeights,
+): AnswerInput[] {
   const answers: AnswerInput[] = [];
   for (const row of rows) {
     if (!isParticipantRelation(row.rater_type)) continue;
@@ -53,6 +63,10 @@ export function toAnswerInputs(rows: readonly PeriodScoreRow[]): AnswerInput[] {
       competencyId: row.competency_id,
       questionId: row.period_question_id,
       answer: { kind: "score", value: Number(row.score) },
+      ...(row.rater_id && { raterId: row.rater_id }),
+      ...(questionWeights?.has(row.period_question_id) && {
+        questionWeight: Number(questionWeights.get(row.period_question_id)),
+      }),
     });
   }
   return answers;

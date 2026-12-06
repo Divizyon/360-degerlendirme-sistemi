@@ -9,6 +9,14 @@ export const RELATIONS = ["self", "teammate", "mentor", "program_team"] as const
 
 export type Relation = (typeof RELATIONS)[number];
 
+/**
+ * Anonim olmayan ve birden fazla değerlendiricisi olabilen ilişkiler (PO kararı, 6 Aralık 2026):
+ * sonuçta her değerlendiricinin puanı ve yorumu ayrı, adıyla gösterilir. Öz değerlendirme de
+ * anonim değildir ama tek kişidir (katılımcının kendisi); ayrı satır gerekmez.
+ * Akran anonimdir: değerlendirici bazında sonuç üretilmez.
+ */
+export const IDENTIFIED_RELATIONS: ReadonlySet<Relation> = new Set(["mentor", "program_team"]);
+
 export type FormStatus = "submitted" | "draft" | "notCompleted";
 
 export type Answer =
@@ -25,6 +33,13 @@ export type AnswerInput = {
   questionId: string;
   answer: Answer;
   comment?: string;
+  /** Soru (ölçüt) ağırlığı, çarpan olarak; deg360.period_questions.weight. Girilmezse 1. */
+  questionWeight?: number;
+  /**
+   * Değerlendiricinin kimliği; yalnızca IDENTIFIED_RELATIONS'ta kullanılır (get_period_scores.rater_id).
+   * Akranda verilse de yok sayılır.
+   */
+  raterId?: string;
 };
 
 export type ResultStatus =
@@ -39,6 +54,8 @@ export type CompetencyResult = {
   score: number | null; // yuvarlanmamış; gösterimde formatScore kullanılır
   status: ResultStatus;
   formCount: number; // puana katkı veren gönderilmiş form sayısı (anonimlik eşiği için)
+  /** Doluysa tek değerlendiricinin sonucu (mentor, program_team). Yoksa ilişkinin birleşik sonucu. */
+  raterId?: string;
 };
 
 export type CommentGroup = {
@@ -46,9 +63,12 @@ export type CommentGroup = {
   competencyId: string;
   relation: Relation;
   texts: string[];
+  /** Doluysa tek değerlendiricinin yorumları (mentor, program_team). */
+  raterId?: string;
 };
 
 const MIN_SCORE = 1;
+const DEFAULT_QUESTION_WEIGHT = 1;
 const MAX_SCORE = 5;
 
 function average(values: number[]): number {
@@ -67,11 +87,59 @@ function uniqueInOrder(values: string[]): string[] {
   return [...new Set(values)];
 }
 
+function identifiedRaterId(a: AnswerInput): string | undefined {
+  return IDENTIFIED_RELATIONS.has(a.relation) ? a.raterId : undefined;
+}
+
+type GroupScore = Pick<CompetencyResult, "score" | "status" | "formCount">;
+
+/** Bir cevap grubunun puanı: soru ortalamalarının soru ağırlıklı ortalaması. */
+function scoreGroup(group: AnswerInput[]): GroupScore {
+  if (group.length === 0) return { score: null, status: "noEvaluation", formCount: 0 };
+
+  const questions = new Map<string, { scores: number[]; weight: number }>();
+  const scoredFormIds = new Set<string>();
+  for (const a of group) {
+    if (a.answer.kind !== "score") continue;
+    const weight = questionWeightOf(a);
+    const question = questions.get(a.questionId) ?? { scores: [], weight };
+    if (question.weight !== weight) {
+      throw new RangeError(
+        `Aynı soruya farklı ağırlıklar verildi (${a.questionId}): ${question.weight} ve ${weight}.`
+      );
+    }
+    question.scores.push(a.answer.value);
+    questions.set(a.questionId, question);
+    scoredFormIds.add(a.formId);
+  }
+
+  if (questions.size === 0) return { score: null, status: "noScore", formCount: 0 };
+
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (const { scores, weight } of questions.values()) {
+    weightedSum += average(scores) * weight;
+    totalWeight += weight;
+  }
+  return { score: weightedSum / totalWeight, status: "scored", formCount: scoredFormIds.size };
+}
+
+function questionWeightOf(a: AnswerInput): number {
+  const weight = a.questionWeight ?? DEFAULT_QUESTION_WEIGHT;
+  if (!Number.isFinite(weight) || weight <= 0) {
+    throw new RangeError(
+      `Geçersiz soru ağırlığı (${a.questionId}): ${weight}. Ağırlık sıfırdan büyük olmalıdır.`
+    );
+  }
+  return weight;
+}
+
 /**
  * Her katılımcı, yetkinlik ve ilişki için puanı hesaplar.
- * Önce her sorunun (ölçütün) ortalaması, sonra bu ortalamaların ortalaması alınır.
- * Yalnızca gönderilmiş formlar ve puanlı cevaplar hesaba girer; ağırlık yoktur.
- * Genel bir dönem puanı hesaplanmaz.
+ * Önce her sorunun (ölçütün) ortalaması, sonra bu ortalamaların soru ağırlıklı
+ * ortalaması alınır (PO kararı, 6 Aralık 2026). Yetkinliklere ayrıca ağırlık verilmez.
+ * Yalnızca gönderilmiş formlar ve puanlı cevaplar hesaba girer.
+ * Genel dönem puanı burada değil, calculateOverallScore'da hesaplanır.
  */
 export function calculateCompetencyResults(
   answers: AnswerInput[]
@@ -101,34 +169,16 @@ export function calculateCompetencyResults(
             a.relation === relation
         );
         const base = { participantId, competencyId, relation };
+        results.push({ ...base, ...scoreGroup(group) });
 
-        if (group.length === 0) {
-          results.push({ ...base, score: null, status: "noEvaluation", formCount: 0 });
-          continue;
+        // Anonim olmayan ilişkide her değerlendiriciye ayrıca bir sonuç (birden fazla mentor).
+        const raterIds = uniqueInOrder(
+          group.map(identifiedRaterId).filter((id): id is string => id !== undefined)
+        );
+        for (const raterId of raterIds) {
+          const own = group.filter((a) => identifiedRaterId(a) === raterId);
+          results.push({ ...base, raterId, ...scoreGroup(own) });
         }
-
-        const scoresByQuestion = new Map<string, number[]>();
-        const scoredFormIds = new Set<string>();
-        for (const a of group) {
-          if (a.answer.kind !== "score") continue;
-          const scores = scoresByQuestion.get(a.questionId) ?? [];
-          scores.push(a.answer.value);
-          scoresByQuestion.set(a.questionId, scores);
-          scoredFormIds.add(a.formId);
-        }
-
-        if (scoresByQuestion.size === 0) {
-          results.push({ ...base, score: null, status: "noScore", formCount: 0 });
-          continue;
-        }
-
-        const questionAverages = [...scoresByQuestion.values()].map(average);
-        results.push({
-          ...base,
-          score: average(questionAverages),
-          status: "scored",
-          formCount: scoredFormIds.size,
-        });
       }
     }
   }
@@ -144,6 +194,7 @@ export function formatScore(score: number): string {
 
 /**
  * Açık uçlu cevapları ve yorumları katılımcı, yetkinlik ve ilişkiye göre gruplar.
+ * Mentor ve program yürütücüsü yorumları değerlendirici bazında ayrı gruptadır (anonim değil).
  * Yalnızca gönderilmiş formlar alınır; boş metinler atlanır.
  */
 export function groupComments(answers: AnswerInput[]): CommentGroup[] {
@@ -161,12 +212,14 @@ export function groupComments(answers: AnswerInput[]): CommentGroup[] {
 
     if (texts.length === 0) continue;
 
-    const key = [a.participantId, a.competencyId, a.relation].join("\u0000");
+    const raterId = identifiedRaterId(a);
+    const key = [a.participantId, a.competencyId, a.relation, raterId ?? ""].join("\u0000");
     const group = groups.get(key) ?? {
       participantId: a.participantId,
       competencyId: a.competencyId,
       relation: a.relation,
       texts: [],
+      ...(raterId !== undefined && { raterId }),
     };
     group.texts.push(...texts);
     groups.set(key, group);

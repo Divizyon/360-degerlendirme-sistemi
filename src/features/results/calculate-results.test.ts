@@ -238,6 +238,63 @@ describe("calculateCompetencyResults", () => {
       expect(findResult(results, "communication", "self")?.formCount).toBe(1);
     });
   });
+
+  it("weights each question's average by its question weight (PO, 6 Aralık)", () => {
+    // q1: 5 (ağırlık 3) · q2: (2 + 4) / 2 = 3 (ağırlık 1) → (5×3 + 3×1) / 4 = 4,5
+    const results = calculateCompetencyResults([
+      score(5, { formId: "f1", questionId: "q1", questionWeight: 3 }),
+      score(2, { formId: "f1", questionId: "q2", questionWeight: 1 }),
+      score(4, { formId: "f2", questionId: "q2", questionWeight: 1 }),
+    ]);
+
+    expect(findResult(results, "communication", "teammate")?.score).toBe(4.5);
+  });
+
+  it("treats a missing question weight as 1", () => {
+    const results = calculateCompetencyResults([
+      score(5, { questionId: "q1", questionWeight: 1 }),
+      score(3, { questionId: "q2" }),
+    ]);
+
+    expect(findResult(results, "communication", "teammate")?.score).toBe(4);
+  });
+
+  it.each([0, -1, Number.NaN])("throws for a question weight that is not positive: %s", (questionWeight) => {
+    expect(() => calculateCompetencyResults([score(4, { questionWeight })])).toThrow(RangeError);
+  });
+
+  it("throws when the same question comes with different weights", () => {
+    expect(() =>
+      calculateCompetencyResults([
+        score(4, { formId: "f1", questionWeight: 1 }),
+        score(4, { formId: "f2", questionWeight: 2 }),
+      ]),
+    ).toThrow(RangeError);
+  });
+  it("adds a separate result for each mentor besides the combined one (PO, 6 Aralık)", () => {
+    // m1: 5 · m2: 3 → birleşik mentor puanı (5 + 3) / 2 = 4
+    const results = calculateCompetencyResults([
+      score(5, { relation: "mentor", formId: "f1", raterId: "m1" }),
+      score(3, { relation: "mentor", formId: "f2", raterId: "m2" }),
+    ]);
+    const mentor = results.filter((r) => r.relation === "mentor");
+
+    expect(mentor.map((r) => [r.raterId, r.score, r.formCount])).toEqual([
+      [undefined, 4, 2],
+      ["m1", 5, 1],
+      ["m2", 3, 1],
+    ]);
+  });
+
+  it("does not split a teammate result by rater, even if an id comes in", () => {
+    const results = calculateCompetencyResults([
+      score(5, { formId: "f1", raterId: "t1" }),
+      score(3, { formId: "f2", raterId: "t2" }),
+    ]);
+
+    expect(results.filter((r) => r.relation === "teammate")).toHaveLength(1);
+    expect(findResult(results, "communication", "teammate")?.raterId).toBeUndefined();
+  });
 });
 
 describe("formatScore", () => {
@@ -304,5 +361,20 @@ describe("groupComments", () => {
     ]);
 
     expect(groups).toEqual([]);
+  });
+
+  it("keeps each mentor's comments apart and leaves teammates together", () => {
+    const groups = groupComments([
+      score(0, { relation: "mentor", raterId: "m1", answer: text("Birinci mentor") }),
+      score(0, { relation: "mentor", raterId: "m2", answer: text("İkinci mentor") }),
+      score(0, { raterId: "t1", answer: text("Akran 1") }),
+      score(0, { raterId: "t2", answer: text("Akran 2") }),
+    ]);
+
+    expect(groups.map((g) => [g.relation, g.raterId, g.texts])).toEqual([
+      ["mentor", "m1", ["Birinci mentor"]],
+      ["mentor", "m2", ["İkinci mentor"]],
+      ["teammate", undefined, ["Akran 1", "Akran 2"]],
+    ]);
   });
 });

@@ -6,7 +6,10 @@ import type { Database } from "@/types/database";
 import type { CompetencyResult, Relation } from "./calculate-results";
 import { findScoreLevelId, type ScoreLevel } from "./score-levels";
 
-export type ParticipantResultInsert = Database["deg360"]["Tables"]["participant_results"]["Insert"];
+// rater_id divizyon-veri 20261210150000 ile eklendi; tipler yeniden üretilince bu ek kaldırılır.
+export type ParticipantResultInsert = Database["deg360"]["Tables"]["participant_results"]["Insert"] & {
+  rater_id?: string | null;
+};
 
 /**
  * Anonim bir sonuç en az bu kadar farklı değerlendiriciden gelmelidir;
@@ -16,8 +19,9 @@ export const MIN_ANONYMOUS_RATER_COUNT = 3;
 
 /**
  * Eşiğin uygulandığı ilişkiler: yalnızca akran (PO kararı, 6 Aralık 2026).
- * Öz değerlendirme anonim değildir. Mentor ve program yürütücüsü tek kişi olabileceği için
- * eşik aranmaz; bu sonuçlar değerlendirici sayısından bağımsız olarak genel puana girer.
+ * Öz değerlendirme, mentorun ve program yürütücüsünün katılımcıya yaptığı değerlendirme
+ * anonim değildir; eşik aranmaz ve değerlendirici sayısından bağımsız olarak genel puana girer.
+ * Bir katılımcının birden fazla mentoru olabilir; mentor puanı hepsinin ortalamasıdır.
  * Katılımcıya bireysel değerlendirici puanı gösterilmemesi ekranın işidir (program ekibi detayı görür).
  */
 export const ANONYMOUS_RELATIONS: ReadonlySet<Relation> = new Set(["teammate"]);
@@ -33,7 +37,9 @@ function toStoredScore(score: number): number {
 }
 
 /**
- * Her yetkinlik × ilişki sonucu için bir satır.
+ * Her yetkinlik × ilişki sonucu için bir satır; mentor ve program yürütücüsünde ayrıca
+ * her değerlendiriciye bir satır (rater_id dolu). Eşik yalnızca akranda uygulandığı için
+ * değerlendirici bazındaki satırlar gizlenmez.
  * Puanı olmayan sonuç (değerlendirme yok ya da puanlı cevap yok) da yazılır:
  * avg_score boş, rater_count 0. Böylece ekran "değerlendirme yok" durumunu gösterebilir.
  * Seviye, kaydedilen (yuvarlanmış) puana göre seçilir; ekranda görünen puanla aynı olsun.
@@ -49,6 +55,7 @@ export function toParticipantResultRows(
       participant_id: result.participantId,
       competency_id: result.competencyId,
       rater_type: result.relation,
+      rater_id: result.raterId ?? null,
       avg_score: avgScore,
       rater_count: result.formCount,
       hidden_by_threshold:
