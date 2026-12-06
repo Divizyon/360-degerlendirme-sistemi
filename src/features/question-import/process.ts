@@ -58,7 +58,10 @@ export async function processQuestionFile(
   return {
     ok: true,
     rows,
-    errors: validated.issues,
+    // validateRows also lists empty optional cells as "info". For questions the
+    // only optional column is "Seçenekler", which is empty for every scale and
+    // open-ended question, so those notes are not shown.
+    errors: validated.issues.filter((issue) => issue.severity === "error"),
     warnings,
     totalRows: read.table.rows.length,
   };

@@ -34,8 +34,9 @@ describe("processQuestionFile", () => {
       {
         rowNumber: 4,
         column: "Yetkinlik",
-        message: '"Liderlik" yetkinliği çerçevede bulunamadı.',
+        message: "'Liderlik' adında bir yetkinlik yok.",
         severity: "error",
+        problem: "unmatched",
       },
     ]);
     expect(result.warnings.map((warning) => warning.rowNumber)).toEqual([3, 5]);

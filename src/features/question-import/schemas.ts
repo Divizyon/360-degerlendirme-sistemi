@@ -2,6 +2,7 @@
 // User-facing messages are Turkish (ADR-0007); code names are English (ADR-0011).
 import { z } from "zod";
 
+import { type CompetencyRef, competencyName } from "@/lib/import/rules";
 import type { ImportLimits } from "@/lib/import/types";
 import type { ImportColumns } from "@/lib/import/validate-rows";
 
@@ -55,7 +56,7 @@ export type QuestionRow = {
   options: ImportOption[];
 };
 
-export type CompetencyRef = { id: string; name: string };
+export type { CompetencyRef };
 
 const CANNOT_EVALUATE = "değerlendiremiyorum";
 const MIN_OPTIONS = 2;
@@ -90,10 +91,6 @@ function splitList(value: string): string[] {
  * (deg360.competencies), so the schema is created per import.
  */
 export function createQuestionRowSchema(competencies: CompetencyRef[]) {
-  const competencyByName = new Map(
-    competencies.map((competency) => [normalize(competency.name), competency.id]),
-  );
-
   return z
     .object({
       body: z
@@ -112,17 +109,8 @@ export function createQuestionRowSchema(competencies: CompetencyRef[]) {
           return z.NEVER;
         }),
 
-      competency: z
-        .string({ error: "Yetkinlik zorunludur." })
-        .transform((value, ctx) => {
-          const id = competencyByName.get(normalize(value));
-          if (id) return id;
-          ctx.addIssue({
-            code: "custom",
-            message: `"${value}" yetkinliği çerçevede bulunamadı.`,
-          });
-          return z.NEVER;
-        }),
+      // Shared rule (src/lib/import/rules.ts): an unknown name is an "unmatched" problem.
+      competency: competencyName(competencies),
 
       relations: z
         .string({ error: "En az bir ilişki seçilmelidir." })

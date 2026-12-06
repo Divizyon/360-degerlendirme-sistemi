@@ -20,7 +20,8 @@ describe("question template", () => {
       createQuestionRowSchema([{ id: "c1", name: "Sorumluluk" }]),
     );
 
-    expect(result.issues).toEqual([]);
+    // Only "info" notes may remain: scale and open-ended rows leave "Seçenekler" empty.
+    expect(result.issues.filter((issue) => issue.severity !== "info")).toEqual([]);
     expect(result.valid.map((row) => [row.rowNumber, row.data.questionType])).toEqual([
       [2, "scale"],
       [3, "multiple_choice"],

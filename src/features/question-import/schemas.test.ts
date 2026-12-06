@@ -70,7 +70,7 @@ describe("question row schema", () => {
       messages({ ...base, questionType: "Doğru/Yanlış", competency: "Liderlik", relations: "Öz; Yönetici" }),
     ).toEqual([
       ["questionType", 'Soru türü şunlardan biri olmalıdır: "Ölçek", "Çoktan seçmeli", "Açık uçlu".'],
-      ["competency", '"Liderlik" yetkinliği çerçevede bulunamadı.'],
+      ["competency", "'Liderlik' adında bir yetkinlik yok."],
       [
         "relations",
         'Tanınmayan ilişki: "Yönetici". Geçerli ilişkiler: "Öz", "Akran", "Mentor -> Üye", "Üye -> Mentor", "Program yürütücüsü -> Üye", "Üye -> Program yürütücüsü".',
