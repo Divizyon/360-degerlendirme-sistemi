@@ -155,6 +155,8 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Dönem durumu | `periodStatus` |
 | Aktarım (CSV/Excel) | `import` |
 | Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; değerler ve etiketler `src/lib/rater-types.ts`) |
+| Ekip | `team` |
+| Sprint | `sprint` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
 
