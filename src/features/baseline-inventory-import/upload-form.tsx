@@ -5,6 +5,7 @@
 // Görünüm shadcn bileşenlerinin varsayılanıdır (tasarım kuralı bekleniyor).
 import { useActionState, useState } from "react";
 
+import { ImportIssueList } from "@/components/import-issue-list";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -98,6 +99,8 @@ export function BaselineInventoryUploadForm() {
   );
 }
 
+const ISSUES_FILE_NAME = "envanter-sorunlari.csv";
+
 function PreviewResult({ state }: { state: InventoryPreviewState }) {
   if (state.status === "idle") return null;
 
@@ -107,8 +110,7 @@ function PreviewResult({ state }: { state: InventoryPreviewState }) {
         <p role="alert" className="text-sm text-destructive">
           {state.message}
         </p>
-        <IssueList issues={state.issues} />
-        <IssuesDownload csv={state.issuesCsv} />
+        {state.issueList !== null && <ImportIssueList data={state.issueList} fileName={ISSUES_FILE_NAME} />}
       </div>
     );
   }
@@ -127,13 +129,7 @@ function PreviewResult({ state }: { state: InventoryPreviewState }) {
         <Count label="Atlanan" value={summary.skipped} />
         <Count label="Hatalı" value={summary.failed} />
       </dl>
-      {state.issueCount > state.issues.length && (
-        <p className="text-sm text-muted-foreground">
-          {state.issueCount} sorunun ilk {state.issues.length} tanesi gösteriliyor; tamamı indirilen listede.
-        </p>
-      )}
-      <IssueList issues={state.issues} />
-      <IssuesDownload csv={state.issuesCsv} />
+      <ImportIssueList data={state.issueList} fileName={ISSUES_FILE_NAME} />
     </div>
   );
 }
@@ -144,54 +140,5 @@ function Count({ label, value }: { label: string; value: number }) {
       <dt>{label}</dt>
       <dd className="font-medium tabular-nums">{value}</dd>
     </div>
-  );
-}
-
-type Issue = Extract<InventoryPreviewState, { status: "error" }>["issues"][number];
-
-function IssueList({ issues }: { issues: Issue[] }) {
-  if (issues.length === 0) return null;
-  return (
-    <table className="w-full text-left text-sm">
-      <thead>
-        <tr className="border-b">
-          <th className="py-1 pr-2 font-medium">Satır</th>
-          <th className="py-1 pr-2 font-medium">Sütun</th>
-          <th className="py-1 pr-2 font-medium">Tür</th>
-          <th className="py-1 font-medium">Neden</th>
-        </tr>
-      </thead>
-      <tbody>
-        {issues.map((issue, index) => (
-          <tr key={index} className="border-b last:border-0">
-            <td className="py-1 pr-2 tabular-nums">{issue.rowNumber ?? "-"}</td>
-            <td className="py-1 pr-2">{issue.column ?? "-"}</td>
-            <td className="py-1 pr-2">{issue.severity === "error" ? "Hata" : "Atlandı"}</td>
-            <td className="py-1">{issue.message}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function IssuesDownload({ csv }: { csv: string | null }) {
-  if (csv === null) return null;
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className="self-start"
-      onClick={() => {
-        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "envanter-sorunlari.csv";
-        link.click();
-        URL.revokeObjectURL(url);
-      }}
-    >
-      Sorun listesini indir
-    </Button>
   );
 }

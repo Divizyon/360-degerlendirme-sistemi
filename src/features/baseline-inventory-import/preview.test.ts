@@ -35,7 +35,7 @@ describe("previewInventoryUpload", () => {
       deps({ authorize: async () => ({ ok: false, message: "Yetkiniz yok." }), loadContext }),
     );
 
-    expect(result).toEqual({ status: "error", message: "Yetkiniz yok.", issues: [], issuesCsv: null });
+    expect(result).toEqual({ status: "error", message: "Yetkiniz yok.", issueList: null });
     expect(loadContext).not.toHaveBeenCalled();
   });
 
@@ -59,11 +59,31 @@ describe("previewInventoryUpload", () => {
     expect(result).toMatchObject({
       status: "done",
       summary: { totalRows: 2, created: 1, updated: 0, skipped: 0, failed: 1 },
-      issueCount: 1,
-      issues: [expect.objectContaining({ rowNumber: 3, column: "E-posta" })],
+      issueList: {
+        totalCount: 1,
+        rows: [expect.objectContaining({ rowNumber: 3, column: "E-posta", severity: "error" })],
+      },
     });
     if (result.status !== "done") return;
-    expect(result.issuesCsv).toContain("yok@example.com");
+    expect(result.issueList.csv).toContain("yok@example.com");
+  });
+
+  it("lists an empty unscored item without failing the row", async () => {
+    const result = await previewInventoryUpload(
+      form(["E-posta;M1;M2", "ayse@example.com;4;"]),
+      deps({
+        loadContext: async () => ({
+          ...context,
+          items: [...context.items, { code: "M2", competencyId: "c-a", scored: false }],
+        }),
+      }),
+    );
+
+    expect(result).toMatchObject({
+      status: "done",
+      summary: { created: 1, failed: 0 },
+      issueList: { rows: [expect.objectContaining({ rowNumber: 2, column: "M2", severity: "info" })] },
+    });
   });
 
   it("explains when there are no inventory items yet", async () => {

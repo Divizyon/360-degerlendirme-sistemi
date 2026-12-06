@@ -6,31 +6,20 @@
 // ve envanterin saklanacağı yer kararlaşınca eklenecek (karar bekliyor).
 import "server-only";
 
-import { issuesToCsv } from "@/lib/import/issues-csv";
-import type { ImportIssue } from "@/lib/import/types";
+import { type ImportIssueListData, toIssueListData } from "@/lib/import/issue-view";
 
 import { type InventoryImportContext, processBaselineInventoryFile } from "./process";
 import { inventoryUploadSchema } from "./schemas";
 import type { InventoryImportSummary } from "./summary";
 
-/** Ekranda listelenen en fazla sorun; tamamı CSV'de. */
-export const MAX_ISSUES_ON_SCREEN = 100;
-
+/**
+ * Sorun listesi ortak biçimde (US 2.4.2, toIssueListData) sunucuda hazırlanır;
+ * ekran onu <ImportIssueList> ile gösterir.
+ */
 export type InventoryPreviewState =
   | { status: "idle" }
-  | {
-      status: "error";
-      message: string;
-      issues: ImportIssue[];
-      issuesCsv: string | null;
-    }
-  | {
-      status: "done";
-      summary: InventoryImportSummary;
-      issues: ImportIssue[];
-      issueCount: number;
-      issuesCsv: string | null;
-    };
+  | { status: "error"; message: string; issueList: ImportIssueListData | null }
+  | { status: "done"; summary: InventoryImportSummary; issueList: ImportIssueListData };
 
 export type PreviewDeps = {
   /** Oturum ve rol kontrolü; ok değilse Türkçe mesaj döner. */
@@ -43,8 +32,8 @@ const GENERIC_ERROR = "Dosya işlenirken beklenmeyen bir hata oluştu. Lütfen t
 const NO_ITEMS =
   "Başlangıç envanteri maddeleri bulunamadı. Önce envanter dönemi ve maddeleri tanımlanmalı.";
 
-function sortIssues(issues: ImportIssue[]): ImportIssue[] {
-  return [...issues].sort((a, b) => (a.rowNumber ?? 0) - (b.rowNumber ?? 0));
+function fail(message: string): InventoryPreviewState {
+  return { status: "error", message, issueList: null };
 }
 
 export async function previewInventoryUpload(
@@ -53,27 +42,18 @@ export async function previewInventoryUpload(
 ): Promise<InventoryPreviewState> {
   // 1. Yetki: Server Action dışarıdan da çağrılabilir.
   const auth = await deps.authorize();
-  if (!auth.ok) return { status: "error", message: auth.message, issues: [], issuesCsv: null };
+  if (!auth.ok) return fail(auth.message);
 
   // 2. Form.
   const parsed = inventoryUploadSchema.safeParse({
     file: formData.get("file"),
     mode: formData.get("mode"),
   });
-  if (!parsed.success) {
-    return {
-      status: "error",
-      message: parsed.error.issues[0]?.message ?? GENERIC_ERROR,
-      issues: [],
-      issuesCsv: null,
-    };
-  }
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? GENERIC_ERROR);
 
   try {
     const context = await deps.loadContext();
-    if (context.items.length === 0) {
-      return { status: "error", message: NO_ITEMS, issues: [], issuesCsv: null };
-    }
+    if (context.items.length === 0) return fail(NO_ITEMS);
 
     const { file, mode } = parsed.data;
     const preview = await processBaselineInventoryFile(
@@ -86,21 +66,17 @@ export async function previewInventoryUpload(
       return {
         status: "error",
         message: "Dosya aktarılamadı. Sorunları düzeltip tekrar yükleyin.",
-        issues: preview.errors,
-        issuesCsv: issuesToCsv(preview.errors),
+        issueList: toIssueListData(preview.errors),
       };
     }
 
-    const issues = sortIssues([...preview.errors, ...preview.warnings]);
     return {
       status: "done",
       summary: preview.summary,
-      issues: issues.slice(0, MAX_ISSUES_ON_SCREEN),
-      issueCount: issues.length,
-      issuesCsv: issues.length === 0 ? null : issuesToCsv(issues),
+      issueList: toIssueListData([...preview.errors, ...preview.warnings, ...preview.notes]),
     };
   } catch (error) {
     deps.logError(error);
-    return { status: "error", message: GENERIC_ERROR, issues: [], issuesCsv: null };
+    return fail(GENERIC_ERROR);
   }
 }

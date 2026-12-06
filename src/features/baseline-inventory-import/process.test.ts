@@ -48,6 +48,13 @@ describe("processBaselineInventoryFile", () => {
       [4, "E-posta"],
     ]);
     expect(result.warnings.map((issue) => issue.rowNumber)).toEqual([5]);
+    // Boş puansız madde (M4) yalnızca listelenir, satırı hatalı yapmaz.
+    expect(result.notes.map((issue) => [issue.rowNumber, issue.column, issue.severity])).toEqual([
+      [3, "M4", "info"],
+      [4, "M4", "info"],
+      [5, "M4", "info"],
+      [6, "M4", "info"],
+    ]);
     expect(result.summary).toEqual({ totalRows: 5, created: 1, updated: 1, skipped: 1, failed: 2 });
   });
 

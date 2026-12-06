@@ -40,6 +40,8 @@ export type InventoryImportPreview =
       rows: InventoryPreviewRow[];
       errors: ImportIssue[];
       warnings: ImportIssue[];
+      /** Aktarılan ama listelenen satırlar (ör. boş isteğe bağlı alan). */
+      notes: ImportIssue[];
       summary: InventoryImportSummary;
     }
   | {
@@ -74,6 +76,9 @@ export async function processBaselineInventoryFile(
     mode,
   );
   const rawByRow = new Map(read.table.rows.map((row) => [row.rowNumber, row.cells]));
+  // "info" (boş isteğe bağlı alan) satırı engellemez; yalnızca listelenir.
+  const errors = validated.issues.filter((issue) => issue.severity === "error");
+  const notes = validated.issues.filter((issue) => issue.severity === "info");
 
   return {
     ok: true,
@@ -82,8 +87,9 @@ export async function processBaselineInventoryFile(
       raw: rawByRow.get(row.rowNumber) ?? {},
       competencyScores: scoreInventory(row.data, context.items),
     })),
-    errors: validated.issues,
+    errors,
     warnings,
-    summary: summarizeInventoryImport(read.table.rows.length, rows, validated.issues, warnings),
+    notes,
+    summary: summarizeInventoryImport(read.table.rows.length, rows, errors, warnings),
   };
 }
