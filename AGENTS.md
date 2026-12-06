@@ -158,6 +158,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Değerlendirme türü (akran, mentor, envanter…) | `evaluationType` (kimliği `typeId`) |
 | Ağırlık | `weight` |
 | Genel puan | `overallScore` |
+| Sprint toplam puanı | `sprintTotal` |
 | Aktarım (CSV/Excel) | `import` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.

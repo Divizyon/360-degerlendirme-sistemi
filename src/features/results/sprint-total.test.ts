@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+
+import { formatScore } from "./calculate-results";
+import { calculateSprintTotal } from "./sprint-total";
+
+const scored = (participantId: string, score: number) => ({
+  participantId,
+  overall: { status: "scored" as const, score },
+});
+
+const missing = (participantId: string) => ({
+  participantId,
+  overall: { status: "missingData" as const, missingTypeIds: ["peer"] },
+});
+
+describe("calculateSprintTotal", () => {
+  it("adds up the participants' overall scores", () => {
+    expect(calculateSprintTotal([scored("p1", 4), scored("p2", 3.5), scored("p3", 2.25)])).toEqual({
+      total: 9.75,
+      scoredCount: 3,
+      missingParticipantIds: [],
+    });
+  });
+
+  it("does not round in between; only the display rounds", () => {
+    // 3.33 + 3.33 + 3.33 = 9.99 → "10,0" on screen, not 3 × "3,3" = 9.9
+    const { total } = calculateSprintTotal([scored("p1", 3.33), scored("p2", 3.33), scored("p3", 3.33)]);
+
+    expect(total).toBeCloseTo(9.99, 10);
+    expect(formatScore(total!)).toBe("10,0");
+  });
+
+  it("leaves out participants without an overall score and lists them, not as zero", () => {
+    expect(calculateSprintTotal([scored("p1", 4), missing("p2"), scored("p3", 3)])).toEqual({
+      total: 7,
+      scoredCount: 2,
+      missingParticipantIds: ["p2"],
+    });
+  });
+
+  it("returns no total when nobody has an overall score", () => {
+    expect(calculateSprintTotal([missing("p1"), missing("p2")])).toEqual({
+      total: null,
+      scoredCount: 0,
+      missingParticipantIds: ["p1", "p2"],
+    });
+  });
+
+  it("returns no total for an empty sprint", () => {
+    expect(calculateSprintTotal([])).toEqual({ total: null, scoredCount: 0, missingParticipantIds: [] });
+  });
+
+  it("rejects the same participant twice instead of counting them double", () => {
+    expect(() => calculateSprintTotal([scored("p1", 4), scored("p1", 4)])).toThrow(RangeError);
+  });
+});
