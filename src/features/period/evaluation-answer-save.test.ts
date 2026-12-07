@@ -5,7 +5,9 @@ import { AUTH_MESSAGES } from "@/lib/auth/roles";
 import {
   EVALUATION_ACTION_MESSAGES,
   saveEvaluationAnswer,
+  toSubmitResponseRpcArgs,
   type SaveEvaluationAnswerDeps,
+  type SubmitResponseArgs,
 } from "./evaluation-answer-save";
 import type {
   FormAssignmentRow,
@@ -21,6 +23,7 @@ const rateeId = "00000000-0000-4000-8000-000000000004";
 const choiceId = "00000000-0000-4000-8000-000000000010";
 const textId = "00000000-0000-4000-8000-000000000011";
 const scaleId = "00000000-0000-4000-8000-000000000012";
+const trueFalseId = "00000000-0000-4000-8000-000000000013";
 const optionId = "00000000-0000-4000-8000-000000000101";
 const otherOptionId = "00000000-0000-4000-8000-000000000102";
 const scaleOption1Id = "00000000-0000-4000-8000-000000000103";
@@ -69,6 +72,13 @@ const questions: FormQuestionRow[] = [
     question_type: "scale",
     rater_types: ["teammate"],
   },
+  {
+    id: trueFalseId,
+    body: "Toplantılara hazırlıklı katılır.",
+    position: 4,
+    question_type: "true_false",
+    rater_types: ["teammate"],
+  },
 ];
 
 const options: FormOptionRow[] = [
@@ -96,6 +106,48 @@ function makeDeps(overrides: Partial<SaveEvaluationAnswerDeps> = {}): SaveEvalua
 }
 
 const choiceInput = (answer: unknown) => ({ assignmentId, questionId: choiceId, answer });
+
+describe("toSubmitResponseRpcArgs", () => {
+  it("maps every RPC argument and preserves null option/text for cannotEvaluate", () => {
+    const args: SubmitResponseArgs = {
+      assignmentId,
+      questionId: scaleId,
+      optionId: null,
+      text: null,
+      cannotEvaluate: true,
+      durationMs: 246,
+    };
+
+    expect(toSubmitResponseRpcArgs(args)).toEqual({
+      p_assignment_id: assignmentId,
+      p_period_question_id: scaleId,
+      p_option_id: null,
+      p_text: null,
+      p_duration_ms: 246,
+      p_cannot_evaluate: true,
+    });
+  });
+
+  it("maps a normal answer with non-null option and text and cannotEvaluate false", () => {
+    const args: SubmitResponseArgs = {
+      assignmentId,
+      questionId: textId,
+      optionId,
+      text: "Yanıt metni",
+      cannotEvaluate: false,
+      durationMs: 987,
+    };
+
+    expect(toSubmitResponseRpcArgs(args)).toEqual({
+      p_assignment_id: assignmentId,
+      p_period_question_id: textId,
+      p_option_id: optionId,
+      p_text: "Yanıt metni",
+      p_duration_ms: 987,
+      p_cannot_evaluate: false,
+    });
+  });
+});
 
 describe("saveEvaluationAnswer", () => {
   it("returns the shared signed-out message before reading the assignment", async () => {
@@ -213,6 +265,7 @@ describe("saveEvaluationAnswer", () => {
       questionId: choiceId,
       optionId,
       text: null,
+      cannotEvaluate: false,
       durationMs: 0,
     });
   });
@@ -230,6 +283,7 @@ describe("saveEvaluationAnswer", () => {
       questionId: scaleId,
       optionId: scaleOptionId,
       text: null,
+      cannotEvaluate: false,
       durationMs: 0,
     });
   });
@@ -247,6 +301,7 @@ describe("saveEvaluationAnswer", () => {
       questionId: scaleId,
       optionId: scaleOption2Id,
       text: null,
+      cannotEvaluate: false,
       durationMs: 0,
     });
   });
@@ -316,6 +371,7 @@ describe("saveEvaluationAnswer", () => {
       questionId: textId,
       optionId: null,
       text: "a".repeat(600),
+      cannotEvaluate: false,
       durationMs: 0,
     });
   });
@@ -333,6 +389,7 @@ describe("saveEvaluationAnswer", () => {
       questionId: textId,
       optionId: null,
       text: null,
+      cannotEvaluate: false,
       durationMs: 0,
     });
   });
@@ -366,18 +423,44 @@ describe("saveEvaluationAnswer", () => {
       questionId: textId,
       optionId: null,
       text,
+      cannotEvaluate: false,
       durationMs: 0,
     });
   });
 
-  it("does not yet support saving cannotEvaluate", async () => {
+  it.each([scaleId, choiceId, trueFalseId])(
+    "saves cannotEvaluate with null option and text for scored question %s",
+    async (questionId) => {
     const submitResponse = vi.fn(async () => {});
     const result = await saveEvaluationAnswer(
-      { assignmentId, questionId: scaleId, answer: { kind: "cannotEvaluate" } },
+      { assignmentId, questionId, answer: { kind: "cannotEvaluate" } },
       makeDeps({ submitResponse }),
     );
 
-    expect(result).toEqual({ ok: false, message: EVALUATION_ACTION_MESSAGES.notSupportedYet });
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(submitResponse).toHaveBeenCalledWith({
+      assignmentId,
+      questionId,
+      optionId: null,
+      text: null,
+      cannotEvaluate: true,
+      durationMs: 0,
+    });
+    },
+  );
+
+  it("rejects cannotEvaluate on an open-ended question", async () => {
+    const submitResponse = vi.fn(async () => {});
+    const result = await saveEvaluationAnswer(
+      { assignmentId, questionId: textId, answer: { kind: "cannotEvaluate" } },
+      makeDeps({ submitResponse }),
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      message: EVALUATION_ACTION_MESSAGES.invalid,
+      fieldErrors: { [textId]: expect.arrayContaining([expect.any(String)]) },
+    });
     expect(submitResponse).not.toHaveBeenCalled();
   });
 

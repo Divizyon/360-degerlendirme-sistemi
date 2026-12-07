@@ -68,6 +68,7 @@ const savedChoice: FormResponseRow = {
   period_question_id: choiceId,
   option_id: optionId,
   text_answer: null,
+  cannot_evaluate: false,
 };
 
 function makeDeps(overrides: Partial<SubmitEvaluationDeps> = {}): SubmitEvaluationDeps {
@@ -190,7 +191,7 @@ describe("submitEvaluation", () => {
       { assignmentId },
       makeDeps({
         fetchQuestions: async () => [textQuestion],
-        fetchResponses: async () => [{ period_question_id: textId, option_id: null, text_answer: "" }],
+        fetchResponses: async () => [{ period_question_id: textId, option_id: null, text_answer: "", cannot_evaluate: false }],
         submitAssignment,
       }),
     );
@@ -206,7 +207,29 @@ describe("submitEvaluation", () => {
       makeDeps({
         fetchQuestions: async () => [scaleQuestion],
         fetchResponses: async () => [
-          { period_question_id: scaleId, option_id: scaleOptionId, text_answer: null },
+          { period_question_id: scaleId, option_id: scaleOptionId, text_answer: null, cannot_evaluate: false },
+        ],
+        submitAssignment,
+      }),
+    );
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(submitAssignment).toHaveBeenCalledWith(assignmentId);
+  });
+
+  it("submits when a required question is saved as cannotEvaluate", async () => {
+    const submitAssignment = vi.fn(async () => {});
+    const result = await submitEvaluation(
+      { assignmentId },
+      makeDeps({
+        fetchQuestions: async () => [choiceQuestion],
+        fetchResponses: async () => [
+          {
+            period_question_id: choiceId,
+            option_id: null,
+            text_answer: null,
+            cannot_evaluate: true,
+          },
         ],
         submitAssignment,
       }),

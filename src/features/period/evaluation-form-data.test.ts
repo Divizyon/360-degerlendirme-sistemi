@@ -10,12 +10,14 @@ import {
   EVALUATION_FORM_MESSAGES,
   loadRaterQuestions,
   loadEvaluationForm,
+  toFormResponseRow,
   type FormAssignmentRow,
   type FormOptionRow,
   type FormPeriodRow,
   type FormQuestionRow,
   type FormResponseRow,
   type LoadEvaluationFormDeps,
+  type MyResponseRow,
 } from "./evaluation-form-data";
 import type { EvaluationQuestion } from "./evaluation-form-types";
 
@@ -24,6 +26,50 @@ const periodId = "00000000-0000-4000-8000-000000000002";
 const userId = "00000000-0000-4000-8000-000000000003";
 const rateeId = "00000000-0000-4000-8000-000000000004";
 const now = new Date("2026-12-06T12:00:00.000Z");
+
+const adapterRow: MyResponseRow = {
+  period_question_id: "00000000-0000-4000-8000-000000000020",
+  option_id: "00000000-0000-4000-8000-000000000021",
+  text_answer: "Kaydedilmiş cevap",
+  cannot_evaluate: false,
+  duration_ms: 4321,
+};
+
+describe("toFormResponseRow", () => {
+  it("copies response fields to the form row", () => {
+    expect(toFormResponseRow(adapterRow)).toEqual({
+      period_question_id: adapterRow.period_question_id,
+      option_id: adapterRow.option_id,
+      text_answer: adapterRow.text_answer,
+      cannot_evaluate: false,
+    });
+  });
+
+  it("defaults undefined option and text fields to null and cannot_evaluate to false", () => {
+    const legacyRow = {
+      ...adapterRow,
+      option_id: undefined,
+      text_answer: undefined,
+      cannot_evaluate: undefined,
+    } as unknown as MyResponseRow;
+
+    expect(toFormResponseRow(legacyRow)).toEqual({
+      period_question_id: adapterRow.period_question_id,
+      option_id: null,
+      text_answer: null,
+      cannot_evaluate: false,
+    });
+  });
+
+  it("preserves cannot_evaluate true", () => {
+    expect(toFormResponseRow({ ...adapterRow, cannot_evaluate: true })).toEqual({
+      period_question_id: adapterRow.period_question_id,
+      option_id: adapterRow.option_id,
+      text_answer: adapterRow.text_answer,
+      cannot_evaluate: true,
+    });
+  });
+});
 
 const assignment: FormAssignmentRow = {
   id: assignmentId,
@@ -223,13 +269,20 @@ describe("buildInitialAnswers", () => {
         { id: "scale-fractional", label: "2.5", position: 8, score: 2.5 },
       ],
     },
+    {
+      id: "q-true-false",
+      body: "Doğru mu?",
+      position: 4,
+      question_type: "true_false",
+      options: [{ id: "tf-yes", label: "Evet", position: 1, score: 5 }],
+    },
   ];
 
   it("maps choice, text, and a scale option response to form answers", () => {
     const responses: FormResponseRow[] = [
-      { period_question_id: "q-choice", option_id: "opt-1", text_answer: null },
-      { period_question_id: "q-text", option_id: null, text_answer: "İyi çalışır." },
-      { period_question_id: "q-scale", option_id: "scale-4", text_answer: null },
+      { period_question_id: "q-choice", option_id: "opt-1", text_answer: null, cannot_evaluate: false },
+      { period_question_id: "q-text", option_id: null, text_answer: "İyi çalışır.", cannot_evaluate: false },
+      { period_question_id: "q-scale", option_id: "scale-4", text_answer: null, cannot_evaluate: false },
     ];
 
     expect(buildInitialAnswers(questionSet, responses)).toEqual({
@@ -241,14 +294,44 @@ describe("buildInitialAnswers", () => {
 
   it("ignores unknown questions and mismatched answer kinds", () => {
     const responses: FormResponseRow[] = [
-      { period_question_id: "missing", option_id: "opt-1", text_answer: null },
-      { period_question_id: "q-choice", option_id: "other-option", text_answer: null },
-      { period_question_id: "q-text", option_id: "opt-1", text_answer: null },
-      { period_question_id: "q-scale", option_id: null, text_answer: "Metin" },
-      { period_question_id: "q-scale", option_id: "opt-1", text_answer: null },
+      { period_question_id: "missing", option_id: "opt-1", text_answer: null, cannot_evaluate: false },
+      { period_question_id: "q-choice", option_id: "other-option", text_answer: null, cannot_evaluate: false },
+      { period_question_id: "q-text", option_id: "opt-1", text_answer: null, cannot_evaluate: false },
+      { period_question_id: "q-scale", option_id: null, text_answer: "Metin", cannot_evaluate: false },
+      { period_question_id: "q-scale", option_id: "opt-1", text_answer: null, cannot_evaluate: false },
     ];
 
     expect(buildInitialAnswers(questionSet, responses)).toEqual({});
+  });
+
+  it.each([
+    { questionId: "q-scale", optionId: "scale-4" },
+    { questionId: "q-choice", optionId: "opt-1" },
+    { questionId: "q-true-false", optionId: "tf-yes" },
+  ])("restores cannotEvaluate before an existing option for $questionId", ({ questionId, optionId }) => {
+    expect(
+      buildInitialAnswers(questionSet, [
+        {
+          period_question_id: questionId,
+          option_id: optionId,
+          text_answer: null,
+          cannot_evaluate: true,
+        },
+      ]),
+    ).toEqual({ [questionId]: { kind: "cannotEvaluate" } });
+  });
+
+  it("does not restore cannotEvaluate for an open-ended question", () => {
+    expect(
+      buildInitialAnswers(questionSet, [
+        {
+          period_question_id: "q-text",
+          option_id: null,
+          text_answer: "Bu metin işaret nedeniyle kullanılmamalı.",
+          cannot_evaluate: true,
+        },
+      ]),
+    ).toEqual({});
   });
 
   it.each([
@@ -259,7 +342,7 @@ describe("buildInitialAnswers", () => {
   ])("ignores a scale option with invalid score: %s", (optionId) => {
     expect(
       buildInitialAnswers(questionSet, [
-        { period_question_id: "q-scale", option_id: optionId, text_answer: null },
+        { period_question_id: "q-scale", option_id: optionId, text_answer: null, cannot_evaluate: false },
       ]),
     ).toEqual({});
   });
@@ -339,7 +422,7 @@ describe("loadEvaluationForm", () => {
   it("returns sorted form data, initial answers, and editable state for an open task", async () => {
     const fetchOptions = vi.fn(async () => options);
     const fetchResponses = vi.fn(async () => [
-      { period_question_id: "q-choice", option_id: "opt-early", text_answer: null },
+      { period_question_id: "q-choice", option_id: "opt-early", text_answer: null, cannot_evaluate: false },
     ] satisfies FormResponseRow[]);
     const result = await loadEvaluationForm(
       assignmentId,
