@@ -63,7 +63,7 @@ export async function getOverallCompletion(
       const { data: assignmentRows, error: assignmentsError } = await supabase
         .schema("deg360")
         .from("assignments")
-        .select("rater_id, rater_team_id, status, removed_at")
+        .select("rater_id, rater_team_id, status, removed_at, last_reminded_at")
         .eq("period_id", periodId)
         .is("removed_at", null);
 
@@ -79,6 +79,7 @@ export async function getOverallCompletion(
           raterTeamId: row.rater_team_id,
           status: row.status as DbAssignmentStatus,
           removedAt: row.removed_at,
+          lastRemindedAt: row.last_reminded_at,
         }),
       );
 
@@ -92,7 +93,7 @@ export async function getOverallCompletion(
 
       // Fetch all squads so teams with zero assignments in this period still
       // appear with "Atama yok" (US 3.4.2 AC3).
-      const [squadsResult, usersResult] = await Promise.all([
+      const [squadsResult, usersResult, remindersResult] = await Promise.all([
         supabase.schema("ortak").from("squads").select("id, name"),
         userIds.length > 0
           ? supabase
@@ -104,6 +105,12 @@ export async function getOverallCompletion(
               data: [] as { id: string; name: string; surname: string }[],
               error: null,
             }),
+        supabase
+          .schema("deg360")
+          .from("notifications")
+          .select("user_id, created_at")
+          .eq("period_id", periodId)
+          .eq("kind", "reminder"),
       ]);
 
       if (squadsResult.error) {
@@ -111,6 +118,11 @@ export async function getOverallCompletion(
       }
       if (usersResult.error) {
         throw new Error(`Could not read users: ${usersResult.error.message}`);
+      }
+      if (remindersResult.error) {
+        throw new Error(
+          `Could not read reminder notifications: ${remindersResult.error.message}`,
+        );
       }
 
       const teamNamesById = new Map<number, string>();
@@ -123,7 +135,18 @@ export async function getOverallCompletion(
         userNamesById.set(user.id, `${user.name} ${user.surname}`.trim());
       }
 
-      return { assignments, teamNamesById, userNamesById };
+      const lastRemindedByUserId = new Map<string, string>();
+      for (const notification of remindersResult.data ?? []) {
+        const previous = lastRemindedByUserId.get(notification.user_id);
+        if (
+          !previous ||
+          Date.parse(notification.created_at) > Date.parse(previous)
+        ) {
+          lastRemindedByUserId.set(notification.user_id, notification.created_at);
+        }
+      }
+
+      return { assignments, teamNamesById, userNamesById, lastRemindedByUserId };
     },
   });
 }

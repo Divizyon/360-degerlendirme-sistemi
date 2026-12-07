@@ -56,6 +56,7 @@ export type CompletionAssignmentRow = {
   raterTeamId: number | null;
   status: DbAssignmentStatus;
   removedAt?: string | null;
+  lastRemindedAt?: string | null;
 };
 
 export type TeamCompletionSummary = {
@@ -71,6 +72,7 @@ export type IncompleteParticipantItem = {
   userName: string;
   completed: number;
   total: number;
+  lastRemindedAt: string | null;
 };
 
 export type IncompleteTeamGroup = {
@@ -84,6 +86,7 @@ export type PeriodCompletionSnapshot = {
   assignments: readonly CompletionAssignmentRow[];
   teamNamesById: ReadonlyMap<number, string>;
   userNamesById: ReadonlyMap<string, string>;
+  lastRemindedByUserId?: ReadonlyMap<string, string>;
 };
 
 export const UNASSIGNED_TEAM_NAME = "Ekipsiz";
@@ -234,6 +237,7 @@ export function buildIncompleteParticipantsByTeam(
   rows: readonly CompletionAssignmentRow[],
   teamNamesById: ReadonlyMap<number, string>,
   userNamesById: ReadonlyMap<string, string>,
+  lastRemindedByUserId?: ReadonlyMap<string, string>,
 ): IncompleteTeamGroup[] {
   const teamCompletions = calculateTeamCompletionRates(rows, teamNamesById);
   const completionByTeamId = new Map<number | null, TeamCompletionSummary>(
@@ -242,7 +246,7 @@ export function buildIncompleteParticipantsByTeam(
 
   const byTeamAndUser = new Map<
     number | null,
-    Map<string, { completed: number; total: number }>
+    Map<string, { completed: number; total: number; lastRemindedAt: string | null }>
   >();
 
   for (const row of rows) {
@@ -252,9 +256,17 @@ export function buildIncompleteParticipantsByTeam(
       userMap = new Map();
       byTeamAndUser.set(row.raterTeamId, userMap);
     }
-    const current = userMap.get(row.raterId) ?? { completed: 0, total: 0 };
+    const current = userMap.get(row.raterId) ?? {
+      completed: 0,
+      total: 0,
+      lastRemindedAt: null,
+    };
     current.total += 1;
     if (row.status === "completed") current.completed += 1;
+    current.lastRemindedAt = pickLatestTimestamp(
+      current.lastRemindedAt,
+      row.lastRemindedAt ?? null,
+    );
     userMap.set(row.raterId, current);
   }
 
@@ -273,6 +285,10 @@ export function buildIncompleteParticipantsByTeam(
         userName: userNamesById.get(userId)?.trim() || UNKNOWN_PARTICIPANT_NAME,
         completed: counts.completed,
         total: counts.total,
+        lastRemindedAt: pickLatestTimestamp(
+          counts.lastRemindedAt,
+          lastRemindedByUserId?.get(userId) ?? null,
+        ),
       });
     }
 
@@ -325,6 +341,19 @@ export function selectVisiblePeriods(
   });
 
   return visible;
+}
+
+function pickLatestTimestamp(
+  first: string | null,
+  second: string | null,
+): string | null {
+  if (!first) return second;
+  if (!second) return first;
+  const firstMs = Date.parse(first);
+  const secondMs = Date.parse(second);
+  if (Number.isNaN(firstMs)) return second;
+  if (Number.isNaN(secondMs)) return first;
+  return secondMs > firstMs ? second : first;
 }
 
 /** Picks the requested period if present, otherwise defaults to the first visible period. */
@@ -386,6 +415,7 @@ export async function loadOverallCompletion(
         snapshot.assignments,
         snapshot.teamNamesById,
         snapshot.userNamesById,
+        snapshot.lastRemindedByUserId,
       );
 
       return {

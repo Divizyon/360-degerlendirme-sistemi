@@ -7,13 +7,34 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/action-result";
+import { requireRole } from "@/lib/auth/guard";
 
 import { type ComputeResultsDeps, computeResults, type ComputeSummary } from "./compute-results";
+import {
+  sendManualReminder,
+  type SendManualReminderDeps,
+  type SendReminderResult,
+} from "./reminders";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 
 export async function computeResultsAction(periodId: string): Promise<ActionResult<ComputeSummary>> {
   const result = await computeResults(periodId, computeResultsDeps());
   if (result.ok) revalidatePath(`/donemler/${periodId}/sonuclar`);
+  return result;
+}
+
+export async function sendReminderAction(
+  periodId: unknown,
+  userId: unknown,
+): Promise<ActionResult<SendReminderResult>> {
+  const result = await sendManualReminder(
+    { periodId, userId },
+    sendManualReminderDeps(),
+  );
+  if (result.ok) {
+    revalidatePath("/ilerleme");
+    revalidatePath("/degerlendirmelerim");
+  }
   return result;
 }
 
@@ -85,5 +106,72 @@ function computeResultsDeps(): ComputeResultsDeps {
     },
 
     logError: logTo("computeResultsAction"),
+  };
+}
+
+function sendManualReminderDeps(): SendManualReminderDeps {
+  const supabase = lazyClient();
+  const deg360 = async () => (await supabase()).schema("deg360");
+
+  return {
+    async authorize() {
+      const auth = await requireRole(["program_ekibi"], {
+        supabase: await supabase(),
+      });
+      if (!auth.ok) return { ok: false, message: auth.message };
+      return { ok: true, userId: auth.user.id };
+    },
+
+    async getPeriod(periodId) {
+      const row = check(
+        await (await deg360())
+          .from("periods")
+          .select("id, status")
+          .eq("id", periodId)
+          .maybeSingle(),
+      );
+      return row ? { id: row.id, status: row.status } : null;
+    },
+
+    async listUserAssignments(periodId, userId) {
+      const rows = check(
+        await (await deg360())
+          .from("assignments")
+          .select("id, status, removed_at")
+          .eq("period_id", periodId)
+          .eq("rater_id", userId)
+          .is("removed_at", null),
+      );
+      return (rows ?? []).map((row) => ({
+        id: row.id,
+        status: row.status,
+        removedAt: row.removed_at,
+      }));
+    },
+
+    async insertReminderNotification({ userId, periodId, remainingCount }) {
+      check(
+        await (await deg360()).from("notifications").insert({
+          user_id: userId,
+          period_id: periodId,
+          kind: "reminder",
+          remaining_count: remainingCount,
+        }),
+      );
+    },
+
+    async markAssignmentsReminded(assignmentIds, remindedAtIso) {
+      if (assignmentIds.length === 0) return;
+      check(
+        await (await deg360())
+          .from("assignments")
+          .update({ last_reminded_at: remindedAtIso })
+          .in("id", [...assignmentIds])
+          .is("removed_at", null),
+      );
+    },
+
+    now: () => new Date(),
+    logError: logTo("sendReminderAction"),
   };
 }
