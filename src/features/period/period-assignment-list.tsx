@@ -28,6 +28,7 @@ import type {
   PeriodAssignmentsPageData,
 } from "./load-period-assignments";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
+import { ReopenAssignmentButton } from "./reopen-assignment-button";
 
 type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -108,7 +109,10 @@ export function PeriodAssignmentList({
           }
         />
       ) : (
-        <AssignmentsTable assignments={assignments} />
+        <AssignmentsTable
+          assignments={assignments}
+          canReopen={period.status === "active"}
+        />
       )}
     </div>
   );
@@ -161,8 +165,11 @@ function RelationFilterBar({
 
 function AssignmentsTable({
   assignments,
+  canReopen,
 }: {
   assignments: readonly PeriodAssignmentItem[];
+  /** True when the period is active (T1.5.1-03); the server checks again. */
+  canReopen: boolean;
 }) {
   return (
     <Table>
@@ -174,6 +181,7 @@ function AssignmentsTable({
           <TableHead scope="col">İlişki</TableHead>
           <TableHead scope="col">Durum</TableHead>
           <TableHead scope="col">Süre</TableHead>
+          <TableHead scope="col">İşlem</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -188,6 +196,16 @@ function AssignmentsTable({
                 <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
               </TableCell>
               <TableCell>{formatFormDuration(assignment.durationMs)}</TableCell>
+              <TableCell>
+                {canReopen && assignment.status === "completed" ? (
+                  <ReopenAssignmentButton
+                    assignmentId={assignment.id}
+                    raterName={assignment.raterName}
+                  />
+                ) : (
+                  <span className="sr-only">İşlem yok</span>
+                )}
+              </TableCell>
             </TableRow>
           );
         })}

@@ -68,7 +68,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
         )
       ) : (
         <p className="text-sm text-muted-foreground">
-          Dönem taslak olmadığı için soru eklenemez ve düzenlenemez.
+          Dönem taslak olmadığı için soru eklenemez, düzenlenemez ve kaldırılamaz.
         </p>
       )}
 
@@ -100,7 +100,12 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-medium">Dönemin soruları</h2>
-        <QuestionList periodId={period.id} questions={questions} canEdit={canEdit} />
+        <QuestionList
+          periodId={period.id}
+          questions={questions}
+          competencies={competencies}
+          canEdit={canEdit}
+        />
       </section>
     </>
   );
