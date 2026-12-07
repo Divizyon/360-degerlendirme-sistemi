@@ -8,7 +8,11 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 
-import { buildPeriodResults, type ParticipantTypeScoreInsert } from "./build-period-results";
+import {
+  buildPeriodResults,
+  type ParticipantTypeScoreInsert,
+  type PeriodResultInsert,
+} from "./build-period-results";
 import { RESULT_MESSAGES } from "./messages";
 import type { PeriodScoreRow } from "./period-scores";
 import type { ParticipantResultInsert } from "./result-rows";
@@ -16,6 +20,8 @@ import type { ParticipantResultInsert } from "./result-rows";
 export type ComputedRows = {
   participantResults: ParticipantResultInsert[];
   typeScores: ParticipantTypeScoreInsert[];
+  /** Sprint toplamı, ortalaması ve katılımcı sayıları (deg360.period_results, AC8). */
+  periodResult: PeriodResultInsert;
 };
 
 export interface ComputeResultsDeps {
@@ -130,6 +136,7 @@ export async function computeResults(
     await deps.replaceResults(id.data, {
       participantResults: results.participantResults,
       typeScores: results.typeScores,
+      periodResult: results.periodResult,
     });
 
     return {

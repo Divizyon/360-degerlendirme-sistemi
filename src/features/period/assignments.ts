@@ -1,5 +1,11 @@
 import {
+  ASSIGNMENT_RELATION_TO_RATER_TYPE,
+  type RaterType,
+} from "@/lib/rater-types";
+
+import {
   assignmentSettingsSchema,
+  type AssignmentSettings,
   type AssignmentSettingsInput,
 } from "./schemas";
 
@@ -164,4 +170,64 @@ function compareIds(a: string, b: string): number {
   if (a < b) return -1;
   if (a > b) return 1;
   return 0;
+}
+
+/** Row format expected by `deg360.insert_assignments(p_period_id, p_rows)`. */
+export type InsertAssignmentRow = {
+  rater_id: string;
+  ratee_id: string;
+  rater_type: RaterType;
+  rater_team_id: number;
+  ratee_team_id: number;
+};
+
+/**
+ * Converts `deg360.periods.assignment_rater_types` and `periods.peer_count`
+ * into the validated settings used by `buildAssignments`.
+ *
+ * Directorate / program team directions (`program_team`, `member_to_program_team`)
+ * are intentionally skipped here — they are added manually in US 1.3.3.
+ */
+export function assignmentSettingsFromPeriod(
+  assignmentRaterTypes: readonly RaterType[],
+  peerCount: number,
+): AssignmentSettings {
+  const open = new Set<RaterType>(assignmentRaterTypes);
+  return assignmentSettingsSchema.parse({
+    self: open.has("self"),
+    peer: open.has("teammate"),
+    mentorToMember: open.has("mentor"),
+    memberToMentor: open.has("member_to_mentor"),
+    peerCount,
+  });
+}
+
+/**
+ * Maps generated assignments into `deg360.insert_assignments` RPC payload rows.
+ * Skips directorate directions (manual-only in US 1.3.3).
+ */
+export function toInsertAssignmentRows(
+  assignments: readonly Assignment[],
+  teamId: number,
+): InsertAssignmentRow[] {
+  const rows: InsertAssignmentRow[] = [];
+
+  for (const assignment of assignments) {
+    if (
+      assignment.relation === "directorate_to_member" ||
+      assignment.relation === "member_to_directorate"
+    ) {
+      continue;
+    }
+
+    rows.push({
+      rater_id: assignment.evaluatorId,
+      ratee_id: assignment.evaluateeId,
+      rater_type: ASSIGNMENT_RELATION_TO_RATER_TYPE[assignment.relation],
+      rater_team_id: teamId,
+      ratee_team_id: teamId,
+    });
+  }
+
+  return rows;
 }

@@ -30,6 +30,7 @@ type AssignmentRow = {
   rater_type: DbRaterType;
   status: DbAssignmentStatus;
   period_id: string;
+  removed_at: string | null;
 };
 
 export async function getAssignedEvaluations(): Promise<
@@ -53,8 +54,9 @@ export async function getAssignedEvaluations(): Promise<
       const assignmentsResult = await supabase
         .schema("deg360")
         .from("assignments")
-        .select("id, rater_id, ratee_id, rater_type, status, period_id")
-        .eq("rater_id", userId);
+        .select("id, rater_id, ratee_id, rater_type, status, period_id, removed_at")
+        .eq("rater_id", userId)
+        .is("removed_at", null);
 
       if (assignmentsResult.error) {
         throw new Error(`Could not read assignments: ${assignmentsResult.error.message}`);
@@ -65,11 +67,8 @@ export async function getAssignedEvaluations(): Promise<
 
       const periodIds = [...new Set(assignments.map((row) => row.period_id))];
       const rateeIds = [...new Set(assignments.map((row) => row.ratee_id))];
-      const pendingIds = assignments
-        .filter((row) => row.status === "pending")
-        .map((row) => row.id);
 
-      const [periodsResult, usersResult, responsesResult] = await Promise.all([
+      const [periodsResult, usersResult] = await Promise.all([
         supabase
           .schema("deg360")
           .from("periods")
@@ -81,13 +80,6 @@ export async function getAssignedEvaluations(): Promise<
           .from("users")
           .select("id, name, surname")
           .in("id", rateeIds),
-        pendingIds.length > 0
-          ? supabase
-              .schema("deg360")
-              .from("responses")
-              .select("assignment_id")
-              .in("assignment_id", pendingIds)
-          : Promise.resolve({ data: [] as { assignment_id: string }[], error: null }),
       ]);
 
       if (periodsResult.error) {
@@ -95,9 +87,6 @@ export async function getAssignedEvaluations(): Promise<
       }
       if (usersResult.error) {
         throw new Error(`Could not read users: ${usersResult.error.message}`);
-      }
-      if (responsesResult.error) {
-        throw new Error(`Could not read responses: ${responsesResult.error.message}`);
       }
 
       const periodsById = new Map<string, PeriodRow>();
@@ -108,11 +97,6 @@ export async function getAssignedEvaluations(): Promise<
       const userNamesById = new Map<string, string>();
       for (const user of usersResult.data ?? []) {
         userNamesById.set(user.id, `${user.name} ${user.surname}`.trim());
-      }
-
-      const draftAssignmentIds = new Set<string>();
-      for (const response of responsesResult.data ?? []) {
-        draftAssignmentIds.add(response.assignment_id);
       }
 
       const rows: RawAssignmentRow[] = [];
@@ -128,7 +112,7 @@ export async function getAssignedEvaluations(): Promise<
           rateeName: userNamesById.get(assignment.ratee_id) ?? null,
           raterType: assignment.rater_type,
           status: assignment.status,
-          hasDraftResponses: draftAssignmentIds.has(assignment.id),
+          removedAt: assignment.removed_at,
           periodId: period.id,
           periodTitle: period.title,
           periodStatus: period.status,
