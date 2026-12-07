@@ -20,6 +20,7 @@ import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-type
 import { getPeriodStatusMeta } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
+import { formatFormDuration } from "./form-duration";
 import { GenerateAssignmentsButton } from "./generate-assignments-button";
 import type {
   DbAssignmentStatus,
@@ -179,6 +180,7 @@ function AssignmentsTable({
           <TableHead scope="col">Değerlendirilen</TableHead>
           <TableHead scope="col">İlişki</TableHead>
           <TableHead scope="col">Durum</TableHead>
+          <TableHead scope="col">Süre</TableHead>
           <TableHead scope="col">İşlem</TableHead>
         </TableRow>
       </TableHeader>
@@ -193,6 +195,7 @@ function AssignmentsTable({
               <TableCell>
                 <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
               </TableCell>
+              <TableCell>{formatFormDuration(assignment.durationMs)}</TableCell>
               <TableCell>
                 {canReopen && assignment.status === "completed" ? (
                   <ReopenAssignmentButton
