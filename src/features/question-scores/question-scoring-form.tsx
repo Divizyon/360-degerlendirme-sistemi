@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AlertCircle, Check, CheckCircle2, LoaderCircle, RotateCw } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 
@@ -17,6 +18,8 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
+
+import { SCORING_MESSAGES } from "./save-scoring";
 
 import {
   CANNOT_EVALUATE_LABEL,
@@ -63,10 +66,19 @@ type QuestionScoringFormProps = {
    * column for them, so the form does not offer text that would not be saved.
    */
   showLevelDescriptions?: boolean;
+  /**
+   * Loads the page again when the form is out of date (options or question type
+   * changed since the page was opened). Defaults to a full page reload.
+   */
+  onReload?: () => void;
   onSave: (input: unknown) => Promise<ActionResult>;
 };
 
 type Feedback = { type: "success" | "error"; message: string };
+
+// The saved question changed since the page was opened: this form cannot be
+// saved any more, only loaded again.
+const STALE_MESSAGES: readonly string[] = [SCORING_MESSAGES.optionsStale, SCORING_MESSAGES.typeChanged];
 
 // What the inputs hold. Every question gets an `options` list (empty for
 // scale) so the fields have one shape; the schema ignores options on scale.
@@ -116,16 +128,20 @@ export function QuestionScoringForm({
   editable,
   title = "Puanlama",
   showLevelDescriptions = false,
+  onReload,
   onSave,
 }: QuestionScoringFormProps) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const stale = feedback?.type === "error" && STALE_MESSAGES.includes(feedback.message);
   const {
     control,
     register,
     getValues,
     handleSubmit,
+    reset,
+    watch,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<ScoringFormValues, unknown, QuestionScoringInput>({
     resolver,
     mode: "onTouched",
@@ -135,6 +151,29 @@ export function QuestionScoringForm({
   const { fields } = useFieldArray({ control, name: "options" });
   const watchedOptions = useWatch({ control, name: "options" });
   const missingCount = watchedOptions.filter((option) => option.score.trim() === "").length;
+
+  // The success message is about the values just saved: hide it once the user
+  // changes something again, so it never claims unsaved changes are saved.
+  useEffect(() => {
+    const subscription = watch(() =>
+      setFeedback((current) => (current?.type === "success" ? null : current)),
+    );
+    return () => subscription.unsubscribe();
+  }, [watch]);
+
+  // Unsaved changes: the browser asks before the page is reloaded or left.
+  useEffect(() => {
+    // An out of date form cannot be saved, so it must not stop the reload either.
+    if (!isDirty || stale) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty, stale]);
+
+  function reload() {
+    if (onReload) onReload();
+    else window.location.reload();
+  }
 
   const labels = new Map(options.map((option) => [option.optionId, option.label]));
   const optionErrors = errors.options;
@@ -147,6 +186,8 @@ export function QuestionScoringForm({
     try {
       const result = await onSave(getValues());
       if (result.ok) {
+        // The saved values become the form's starting point, so it is no longer "unsaved".
+        reset(getValues());
         setFeedback({ type: "success", message: "Puanlama kaydedildi." });
         return;
       }
@@ -173,7 +214,10 @@ export function QuestionScoringForm({
           &quot;{CANNOT_EVALUATE_LABEL}&quot; yanıtı puanlanmaz ve hesaplamaya girmez.
         </CardDescription>
       </CardHeader>
-      <form noValidate onSubmit={handleSubmit(onSubmit, () => setFeedback(null))}>
+      <form
+        noValidate
+        data-unsaved={isDirty && !stale ? "true" : undefined}
+        onSubmit={handleSubmit(onSubmit, () => setFeedback(null))}>
         <fieldset disabled={disabled} className="contents">
           <CardContent className="flex flex-col gap-4">
             {/* AC6 */}
@@ -271,23 +315,55 @@ export function QuestionScoringForm({
           </CardContent>
           <CardFooter className="mt-4 flex flex-col items-start gap-3">
             {editable ? (
-              <Button type="submit">{isSubmitting ? "Kaydediliyor…" : "Puanlamayı kaydet"}</Button>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="submit" aria-busy={isSubmitting || undefined}>
+                  {isSubmitting ? (
+                    <>
+                      <LoaderCircle aria-hidden className="size-4 animate-spin" />
+                      Kaydediliyor…
+                    </>
+                  ) : feedback?.type === "success" ? (
+                    <>
+                      <Check aria-hidden className="size-4" />
+                      Kaydedildi
+                    </>
+                  ) : (
+                    "Puanlamayı kaydet"
+                  )}
+                </Button>
+                {isDirty && !isSubmitting && !stale && (
+                  <span className="text-sm font-medium text-[var(--status-warning-fg)]">
+                    Kaydedilmemiş değişiklikler var.
+                  </span>
+                )}
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">
                 Dönem başladığı için puanlama değiştirilemez.
               </p>
             )}
-            {feedback && (
+            {feedback?.type === "success" && (
               <p
-                role={feedback.type === "error" ? "alert" : "status"}
-                className={
-                  feedback.type === "error"
-                    ? "text-sm text-destructive"
-                    : "text-sm text-muted-foreground"
-                }
+                role="status"
+                className="flex items-center gap-2 rounded-md border border-[var(--status-success-fg)] bg-[color-mix(in_srgb,var(--status-success-fg)_10%,transparent)] px-3 py-2 text-sm font-medium text-[var(--status-success-fg)]"
               >
+                <CheckCircle2 aria-hidden className="size-4 shrink-0" />
                 {feedback.message}
               </p>
+            )}
+            {feedback?.type === "error" && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p role="alert" className="flex items-center gap-2 text-sm font-medium text-destructive">
+                  <AlertCircle aria-hidden className="size-4 shrink-0" />
+                  {stale ? "Bu soru siz sayfayı açtıktan sonra değişti; değişiklikleriniz kaydedilemedi." : feedback.message}
+                </p>
+                {stale && (
+                  <Button type="button" variant="outline" size="sm" onClick={reload}>
+                    <RotateCw aria-hidden className="size-4" />
+                    Güncel hali yükle
+                  </Button>
+                )}
+              </div>
             )}
           </CardFooter>
         </fieldset>
