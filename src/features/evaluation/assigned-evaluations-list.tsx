@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, FileEdit } from "lucide-react";
+import { CheckCircle2, Clock, FileEdit, XCircle } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -24,6 +24,10 @@ const STATUS_STYLES: Record<
   submitted: {
     className: "border-emerald-300 bg-emerald-50 text-emerald-900",
     icon: CheckCircle2,
+  },
+  not_completed: {
+    className: "border-red-300 bg-red-50 text-red-900",
+    icon: XCircle,
   },
 };
 
