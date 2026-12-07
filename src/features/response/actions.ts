@@ -11,13 +11,6 @@ import type { ActionResult } from "@/lib/action-result";
 import { requireRole, type ServerClient } from "@/lib/auth/guard";
 import { ROLES } from "@/lib/auth/roles";
 
-import {
-  type AssignmentFormDeps,
-  loadMyResponses,
-  openAssignment,
-  type SavedAnswer,
-  submitAssignment,
-} from "./assignment-form";
 import { submitResponse } from "./submit-response";
 
 const questionRowSchema = z.object({
@@ -65,57 +58,4 @@ export async function submitResponseAction(input: unknown): Promise<ActionResult
       console.error("[submitResponseAction]", error);
     },
   });
-}
-
-/** Opens the participant's form for the first time: the task becomes Taslak (US 1.5.1). */
-export async function openAssignmentAction(assignmentId: unknown): Promise<ActionResult> {
-  return openAssignment(assignmentId, formDeps());
-}
-
-/** The participant's own saved answers, so the form continues where the person stopped (US 1.5.1 AC2). */
-export async function getMyResponsesAction(assignmentId: unknown): Promise<ActionResult<SavedAnswer[]>> {
-  return loadMyResponses(assignmentId, formDeps());
-}
-
-/** Sends the form: the task becomes Gönderildi (US 1.5.1). */
-export async function submitAssignmentAction(assignmentId: unknown): Promise<ActionResult> {
-  return submitAssignment(assignmentId, formDeps());
-}
-
-function formDeps(): AssignmentFormDeps {
-  let supabase: ServerClient | undefined;
-  const client = () => {
-    if (!supabase) throw new Error("authorize must run first");
-    return supabase.schema("deg360");
-  };
-
-  return {
-    async authorize() {
-      // Every role can be a rater; the database checks the assignment itself.
-      const auth = await requireRole(ROLES);
-      if (auth.ok) supabase = auth.supabase;
-      return auth.ok ? { ok: true } : { ok: false, message: auth.message };
-    },
-
-    async open(assignmentId) {
-      const { error } = await client().rpc("open_assignment", { p_assignment_id: assignmentId });
-      if (error) throw Object.assign(new Error(error.message), { code: error.code });
-    },
-
-    async getMyResponses(assignmentId) {
-      const { data, error } = await client().rpc("get_my_responses", { p_assignment_id: assignmentId });
-      if (error) throw Object.assign(new Error(error.message), { code: error.code });
-      return data;
-    },
-
-    async submit(assignmentId) {
-      const { error } = await client().rpc("submit_assignment", { p_assignment_id: assignmentId });
-      if (error) throw Object.assign(new Error(error.message), { code: error.code });
-    },
-
-    logError(error) {
-      // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
-      console.error("[assignmentFormAction]", error);
-    },
-  };
 }
