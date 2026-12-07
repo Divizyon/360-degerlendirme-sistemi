@@ -1,0 +1,136 @@
+// Server-only Supabase query adapter for chronological competency development (US 2.3.4).
+// Read-only, uses normal server client (RLS applies, no admin client).
+import "server-only";
+
+import { connection } from "next/server";
+
+import type { ActionResult } from "@/lib/action-result";
+import { getCurrentUser } from "@/lib/auth/guard";
+import { createClient } from "@/lib/supabase/server";
+
+import type {
+  BaselineComparisonPeriodRow,
+  BaselineComparisonResultRow,
+  CompetencyOption,
+  ParticipantOption,
+} from "./baseline-comparison";
+import {
+  loadCompetencyTrend,
+  type CompetencyTrendData,
+} from "./competency-trend";
+
+export async function getCompetencyTrendData(request: {
+  participantId?: string;
+  competencyId?: string;
+}): Promise<ActionResult<CompetencyTrendData>> {
+  await connection();
+
+  let clientPromise: ReturnType<typeof createClient> | undefined;
+  const getSupabase = () => (clientPromise ??= createClient());
+
+  return loadCompetencyTrend(request, {
+    async getCurrentUser() {
+      return getCurrentUser(await getSupabase());
+    },
+
+    async listParticipants(): Promise<ParticipantOption[]> {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .schema("ortak")
+        .from("users")
+        .select("id, name, surname")
+        .eq("is_active", true);
+      if (error) throw new Error(`Could not list participants: ${error.message}`);
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        name: `${row.name} ${row.surname}`.trim() || "Katılımcı",
+      }));
+    },
+
+    async getParticipant(userId: string): Promise<ParticipantOption | null> {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .schema("ortak")
+        .from("users")
+        .select("id, name, surname")
+        .eq("id", userId)
+        .maybeSingle();
+      if (error) throw new Error(`Could not read participant: ${error.message}`);
+      if (!data) return null;
+      return {
+        id: data.id,
+        name: `${data.name} ${data.surname}`.trim() || "Katılımcı",
+      };
+    },
+
+    async listPeriods(): Promise<BaselineComparisonPeriodRow[]> {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .schema("deg360")
+        .from("periods")
+        .select(
+          "id, title, source, status, result_status, starts_at, ends_at, published_at",
+        )
+        .neq("status", "draft")
+        .order("starts_at", { ascending: true });
+      if (error) throw new Error(`Could not list periods: ${error.message}`);
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        title: row.title,
+        source: row.source,
+        status: row.status,
+        resultStatus: row.result_status,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        publishedAt: row.published_at,
+      }));
+    },
+
+    async listParticipantResults(
+      participantId: string,
+      periodIds: readonly string[],
+    ): Promise<BaselineComparisonResultRow[]> {
+      if (periodIds.length === 0) return [];
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .schema("deg360")
+        .from("participant_results")
+        .select(
+          "period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold, computed_at",
+        )
+        .eq("participant_id", participantId)
+        .in("period_id", [...periodIds])
+        .is("rater_id", null);
+      if (error) {
+        throw new Error(`Could not read participant results: ${error.message}`);
+      }
+      return (data ?? []).map((row) => ({
+        periodId: row.period_id,
+        participantId: row.participant_id,
+        competencyId: row.competency_id,
+        raterType: row.rater_type,
+        raterId: row.rater_id,
+        avgScore: row.avg_score === null ? null : Number(row.avg_score),
+        raterCount: row.rater_count,
+        hiddenByThreshold: row.hidden_by_threshold,
+        computedAt: row.computed_at,
+      }));
+    },
+
+    async listCompetencies(ids: readonly string[]): Promise<CompetencyOption[]> {
+      if (ids.length === 0) return [];
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .schema("deg360")
+        .from("competencies")
+        .select("id, name")
+        .in("id", [...ids]);
+      if (error) throw new Error(`Could not read competencies: ${error.message}`);
+      return (data ?? []).map((row) => ({ id: row.id, name: row.name }));
+    },
+
+    logError(error) {
+      console.error("[getCompetencyTrendData]", error);
+    },
+  });
+}

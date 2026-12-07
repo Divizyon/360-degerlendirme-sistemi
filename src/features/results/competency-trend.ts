@@ -1,0 +1,403 @@
+// Pure business logic for chronological competency development across periods
+// including baseline inventory (US 2.3.4, T2.3.4-1).
+// Reuses shared delta, scale, and anonymity threshold rules from `comparison-shared.ts`.
+
+import { z } from "zod";
+
+import type { ActionResult } from "@/lib/action-result";
+import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
+
+import type {
+  BaselineComparisonPeriodRow,
+  BaselineComparisonResultRow,
+  CompetencyOption,
+  ParticipantOption,
+} from "./baseline-comparison";
+import {
+  computeScoreDelta,
+  DEFAULT_SCALE_KEY,
+  formatTurkishDate,
+  isHiddenFromViewer,
+  PERIOD_SOURCE_LABELS,
+  roundTwoDecimals,
+  type DbPeriodSource,
+  type DbRaterType,
+} from "./comparison-shared";
+
+export type TrendPointStatus =
+  | "comparable"
+  | "missing"
+  | "scale_mismatch"
+  | "hidden";
+
+export type TrendSeriesPoint = {
+  /** Numeric score plotted on the chart, or null when missing/incomparable/hidden (breaks line, AC4). */
+  score: number | null;
+  status: TrendPointStatus;
+  /** Difference vs the immediately preceding period when both are comparable on the same scale (AC3). */
+  deltaFromPrevious: number | null;
+  isProgress: boolean;
+};
+
+export type CompetencyTrendPeriodPoint = {
+  periodId: string;
+  periodTitle: string;
+  source: DbPeriodSource;
+  sourceLabel: string;
+  dateIso: string;
+  dateLabel: string;
+  scaleKey: string | null;
+  self: TrendSeriesPoint;
+  peer: TrendSeriesPoint;
+  lead: TrendSeriesPoint;
+};
+
+export type CompetencyTrendData = {
+  viewerRole: Role;
+  canSelectParticipant: boolean;
+  participants: ParticipantOption[];
+  selectedParticipant: ParticipantOption;
+  competencies: CompetencyOption[];
+  selectedCompetency: CompetencyOption | null;
+  /** Reference scale key used by the chart (e.g. "1-5"); periods with other scales break the line (AC4). */
+  referenceScaleKey: string;
+  /** Chronological points (oldest → newest), baseline inventory included (AC1). */
+  points: CompetencyTrendPeriodPoint[];
+};
+
+export interface LoadCompetencyTrendDeps {
+  getCurrentUser: () => Promise<
+    | { status: "signed-out" }
+    | { status: "no-role"; id: string }
+    | { status: "ok"; user: { id: string; role: Role } }
+  >;
+  listParticipants: () => Promise<readonly ParticipantOption[]>;
+  getParticipant: (userId: string) => Promise<ParticipantOption | null>;
+  listPeriods: () => Promise<readonly BaselineComparisonPeriodRow[]>;
+  listParticipantResults: (
+    participantId: string,
+    periodIds: readonly string[],
+  ) => Promise<readonly BaselineComparisonResultRow[]>;
+  listCompetencies: (ids: readonly string[]) => Promise<readonly CompetencyOption[]>;
+  logError?: (error: unknown) => void;
+}
+
+const uuidSchema = z.uuid();
+
+const LEAD_RATER_TYPES: ReadonlySet<DbRaterType> = new Set([
+  "mentor",
+  "program_team",
+]);
+
+function periodDateIso(period: BaselineComparisonPeriodRow): string {
+  return period.publishedAt ?? period.endsAt ?? period.startsAt;
+}
+
+type RawSeriesBucket = {
+  score: number | null;
+  scaleKey: string | null;
+  hidden: boolean;
+};
+
+function readSeriesBucket(input: {
+  rows: readonly BaselineComparisonResultRow[];
+  period: BaselineComparisonPeriodRow;
+  series: "self" | "peer" | "lead";
+  viewerRole: Role;
+}): RawSeriesBucket {
+  const aggregate = input.rows.filter((row) => row.raterId === null);
+  const matching = aggregate.filter((row) => {
+    if (input.series === "self") {
+      return row.raterType === "self" || row.raterType === null;
+    }
+    if (input.series === "peer") {
+      return row.raterType === "teammate";
+    }
+    return row.raterType !== null && LEAD_RATER_TYPES.has(row.raterType);
+  });
+
+  if (matching.length === 0) {
+    return { score: null, scaleKey: null, hidden: false };
+  }
+
+  let anyHidden = false;
+  const scores: number[] = [];
+  const scales = new Set<string | null>();
+
+  for (const row of matching) {
+    const hidden = isHiddenFromViewer({
+      raterType: row.raterType,
+      raterCount: row.raterCount,
+      hiddenByThreshold: row.hiddenByThreshold,
+      viewerRole: input.viewerRole,
+    });
+    if (hidden) {
+      anyHidden = true;
+      continue;
+    }
+    if (row.avgScore === null) continue;
+    scores.push(row.avgScore);
+
+    const resolvedScale =
+      row.scaleKey !== undefined
+        ? row.scaleKey
+        : input.period.scaleKey !== undefined
+          ? input.period.scaleKey
+          : DEFAULT_SCALE_KEY;
+    scales.add(resolvedScale);
+  }
+
+  if (scores.length === 0) {
+    return { score: null, scaleKey: null, hidden: anyHidden };
+  }
+
+  const avg = roundTwoDecimals(
+    scores.reduce((sum, s) => sum + s, 0) / scores.length,
+  );
+  const singleScale = scales.size === 1 ? [...scales][0] : null;
+  return { score: avg, scaleKey: singleScale, hidden: false };
+}
+
+function resolveSeriesPoint(input: {
+  current: RawSeriesBucket;
+  previous: TrendSeriesPoint | null;
+  referenceScaleKey: string;
+}): TrendSeriesPoint {
+  const { current, previous, referenceScaleKey } = input;
+
+  if (current.hidden) {
+    return {
+      score: null,
+      status: "hidden",
+      deltaFromPrevious: null,
+      isProgress: false,
+    };
+  }
+
+  if (current.score === null) {
+    return {
+      score: null,
+      status: "missing",
+      deltaFromPrevious: null,
+      isProgress: false,
+    };
+  }
+
+  if (current.scaleKey !== referenceScaleKey) {
+    return {
+      score: null,
+      status: "scale_mismatch",
+      deltaFromPrevious: null,
+      isProgress: false,
+    };
+  }
+
+  // AC3: compute delta vs immediately preceding period if that period was also comparable.
+  const prevScore =
+    previous && previous.status === "comparable" ? previous.score : null;
+  const calc = computeScoreDelta({
+    baselineScore: prevScore,
+    currentScore: current.score,
+    baselineScaleKey: prevScore !== null ? referenceScaleKey : null,
+    currentScaleKey: referenceScaleKey,
+  });
+
+  return {
+    score: current.score,
+    status: "comparable",
+    deltaFromPrevious: calc.comparable ? calc.delta : null,
+    isProgress: calc.comparable ? calc.isProgress : false,
+  };
+}
+
+/**
+ * Builds chronological competency development points across all periods
+ * (including `baseline_inventory`, US 2.3.4 AC1–AC4).
+ *
+ * Non-comparable, missing, or threshold-hidden periods receive `score: null`
+ * and an explicit `status` so the chart breaks the line (`connectNulls={false}`).
+ */
+export function buildCompetencyTrend(input: {
+  periods: readonly BaselineComparisonPeriodRow[];
+  results: readonly BaselineComparisonResultRow[];
+  competencyId: string;
+  viewerRole: Role;
+  referenceScaleKey?: string;
+}): CompetencyTrendPeriodPoint[] {
+  const referenceScaleKey = input.referenceScaleKey ?? DEFAULT_SCALE_KEY;
+
+  // AC1: chronological order (oldest → newest), baseline_inventory naturally first when earliest.
+  const chronologicalPeriods = [...input.periods].sort((a, b) => {
+    const diff = Date.parse(periodDateIso(a)) - Date.parse(periodDateIso(b));
+    if (!Number.isNaN(diff) && diff !== 0) return diff;
+    // Tie-breaker: baseline_inventory before other sources.
+    if (a.source === "baseline_inventory" && b.source !== "baseline_inventory") {
+      return -1;
+    }
+    if (b.source === "baseline_inventory" && a.source !== "baseline_inventory") {
+      return 1;
+    }
+    return a.id.localeCompare(b.id);
+  });
+
+  const points: CompetencyTrendPeriodPoint[] = [];
+
+  for (const period of chronologicalPeriods) {
+    const periodRows = input.results.filter(
+      (row) =>
+        row.periodId === period.id && row.competencyId === input.competencyId,
+    );
+
+    const prevPoint = points.length > 0 ? points[points.length - 1] : null;
+
+    const selfBucket = readSeriesBucket({
+      rows: periodRows,
+      period,
+      series: "self",
+      viewerRole: input.viewerRole,
+    });
+    const peerBucket = readSeriesBucket({
+      rows: periodRows,
+      period,
+      series: "peer",
+      viewerRole: input.viewerRole,
+    });
+    const leadBucket = readSeriesBucket({
+      rows: periodRows,
+      period,
+      series: "lead",
+      viewerRole: input.viewerRole,
+    });
+
+    const dateIso = periodDateIso(period);
+    points.push({
+      periodId: period.id,
+      periodTitle: period.title?.trim() || PERIOD_SOURCE_LABELS[period.source],
+      source: period.source,
+      sourceLabel: PERIOD_SOURCE_LABELS[period.source],
+      dateIso,
+      dateLabel: formatTurkishDate(dateIso),
+      scaleKey: period.scaleKey !== undefined ? period.scaleKey : DEFAULT_SCALE_KEY,
+      self: resolveSeriesPoint({
+        current: selfBucket,
+        previous: prevPoint?.self ?? null,
+        referenceScaleKey,
+      }),
+      peer: resolveSeriesPoint({
+        current: peerBucket,
+        previous: prevPoint?.peer ?? null,
+        referenceScaleKey,
+      }),
+      lead: resolveSeriesPoint({
+        current: leadBucket,
+        previous: prevPoint?.lead ?? null,
+        referenceScaleKey,
+      }),
+    });
+  }
+
+  return points;
+}
+
+/** Loads authorized chronological competency development data (US 2.3.4). */
+export async function loadCompetencyTrend(
+  request: { participantId?: string; competencyId?: string },
+  deps: LoadCompetencyTrendDeps,
+): Promise<ActionResult<CompetencyTrendData>> {
+  try {
+    const current = await deps.getCurrentUser();
+    if (current.status === "signed-out") {
+      return { ok: false, message: AUTH_MESSAGES.notSignedIn };
+    }
+    if (current.status === "no-role") {
+      return { ok: false, message: AUTH_MESSAGES.noRole };
+    }
+
+    const viewerRole = current.user.role;
+    const isProgramTeam = viewerRole === "program_ekibi";
+
+    let targetParticipantId = current.user.id;
+    if (request.participantId) {
+      const parsed = uuidSchema.safeParse(request.participantId);
+      if (!parsed.success) {
+        return { ok: false, message: "Geçersiz katılımcı kimliği." };
+      }
+      if (!isProgramTeam && parsed.data !== current.user.id) {
+        return { ok: false, message: AUTH_MESSAGES.forbidden };
+      }
+      targetParticipantId = parsed.data;
+    }
+
+    const [participants, targetParticipant, allPeriods] = await Promise.all([
+      isProgramTeam ? deps.listParticipants() : Promise.resolve([]),
+      deps.getParticipant(targetParticipantId),
+      deps.listPeriods(),
+    ]);
+
+    const resolvedParticipant =
+      targetParticipant ?? { id: targetParticipantId, name: "Katılımcı" };
+
+    const visiblePeriods = allPeriods.filter((period) => {
+      if (isProgramTeam) return period.status !== "draft";
+      if (period.source === "baseline_inventory") return period.status !== "draft";
+      return period.resultStatus === "published";
+    });
+
+    const periodIds = visiblePeriods.map((p) => p.id);
+    const results =
+      periodIds.length > 0
+        ? await deps.listParticipantResults(resolvedParticipant.id, periodIds)
+        : [];
+
+    const competencyIds = [
+      ...new Set(
+        results
+          .map((row) => row.competencyId)
+          .filter((id): id is string => id !== null),
+      ),
+    ];
+
+    const competencies = (
+      competencyIds.length > 0 ? await deps.listCompetencies(competencyIds) : []
+    ).toSorted((a, b) => a.name.localeCompare(b.name, "tr"));
+
+    const requestedCompetencyId = request.competencyId?.trim();
+    const selectedCompetency =
+      (requestedCompetencyId
+        ? competencies.find((c) => c.id === requestedCompetencyId)
+        : undefined) ??
+      competencies[0] ??
+      null;
+
+    const points = selectedCompetency
+      ? buildCompetencyTrend({
+          periods: visiblePeriods,
+          results,
+          competencyId: selectedCompetency.id,
+          viewerRole,
+        })
+      : [];
+
+    return {
+      ok: true,
+      data: {
+        viewerRole,
+        canSelectParticipant: isProgramTeam,
+        participants: [...participants].sort((a, b) =>
+          a.name.localeCompare(b.name, "tr"),
+        ),
+        selectedParticipant: resolvedParticipant,
+        competencies,
+        selectedCompetency,
+        referenceScaleKey: DEFAULT_SCALE_KEY,
+        points,
+      },
+    };
+  } catch (error) {
+    deps.logError?.(error);
+    return {
+      ok: false,
+      message: "Yetkinlik gelişimi verileri yüklenemedi. Lütfen tekrar deneyin.",
+    };
+  }
+}
