@@ -10,19 +10,16 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/action-result";
-import type { Database } from "@/types/database";
 
 import {
   saveEvaluationAnswer,
+  toSubmitResponseRpcArgs,
   type SaveEvaluationAnswerDeps,
   type SaveEvaluationAnswerInput,
-  type SubmitResponseArgs,
 } from "./evaluation-answer-save";
 import { submitEvaluation, type SubmitEvaluationDeps } from "./evaluation-submit";
 import { createEvaluationReadDeps } from "./get-evaluation-form";
 import { createLazyClient, DatabaseError } from "./supabase-deps";
-
-type SubmitResponseRpcArgs = Database["deg360"]["Functions"]["submit_response"]["Args"];
 
 export async function saveEvaluationAnswerAction(
   input: SaveEvaluationAnswerInput,
@@ -84,21 +81,4 @@ function createSubmitDeps(): SubmitEvaluationDeps {
       console.error("[submitEvaluationAction]", error);
     },
   };
-}
-
-/**
- * The only type override for submit_response. The generated types show
- * p_option_id and p_text as `string`, because Supabase CLI does not mark
- * function arguments as nullable. The SQL function takes null for both: an
- * option answer has no text, an open ended answer has no option, and a cleared
- * open ended answer has neither. So null is sent on purpose here.
- */
-function toSubmitResponseRpcArgs(args: SubmitResponseArgs): SubmitResponseRpcArgs {
-  return {
-    p_assignment_id: args.assignmentId,
-    p_period_question_id: args.questionId,
-    p_option_id: args.optionId,
-    p_text: args.text,
-    p_duration_ms: args.durationMs,
-  } as unknown as SubmitResponseRpcArgs;
 }

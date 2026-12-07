@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { checkAnswerText } from "@/lib/answer-rules";
+import type { Database } from "@/types/database";
 
 import { buildAnswerSchema } from "./evaluation-answer-schemas";
 import {
@@ -41,8 +42,30 @@ export type SubmitResponseArgs = {
   questionId: string;
   optionId: string | null;
   text: string | null;
+  /** "Değerlendiremiyorum": option and text are null when this is true. */
+  cannotEvaluate: boolean;
   durationMs: number;
 };
+
+type SubmitResponseRpcArgs = Database["deg360"]["Functions"]["submit_response"]["Args"];
+
+/**
+ * The only type override for submit_response. The generated types show
+ * p_option_id and p_text as `string`, because Supabase CLI does not mark
+ * function arguments as nullable. The SQL function takes null for both: an
+ * option answer has no text, an open ended answer has no option, and a cleared
+ * open ended answer has neither. So null is sent on purpose here.
+ */
+export function toSubmitResponseRpcArgs(args: SubmitResponseArgs): SubmitResponseRpcArgs {
+  return {
+    p_assignment_id: args.assignmentId,
+    p_period_question_id: args.questionId,
+    p_option_id: args.optionId,
+    p_text: args.text,
+    p_cannot_evaluate: args.cannotEvaluate,
+    p_duration_ms: args.durationMs,
+  } as unknown as SubmitResponseRpcArgs;
+}
 
 export type SaveEvaluationAnswerDeps = Pick<
   EvaluationReadDeps,
@@ -95,6 +118,9 @@ export async function saveEvaluationAnswer(
 
     let optionId: string | null = null;
     let text: string | null = null;
+    // Sent as false on every other answer, so a rater who first picked
+    // "Değerlendiremiyorum" and then answered clears the mark.
+    let cannotEvaluate = false;
     const value = checked.data;
 
     if (value?.kind === "option") {
@@ -116,9 +142,9 @@ export async function saveEvaluationAnswer(
       }
       optionId = matches[0].id;
     } else if (value?.kind === "cannotEvaluate") {
-      // TODO(US-1.5.1): Ahmet p_cannot_evaluate ekleyecek; gelince
-      // "Değerlendiremiyorum" submit_response ile kaydedilecek.
-      return { ok: false, message: EVALUATION_ACTION_MESSAGES.notSupportedYet };
+      // "Değerlendiremiyorum" is a valid answer (AC3). The schema allows it
+      // only on scored questions; option and text stay null.
+      cannotEvaluate = true;
     } else {
       // Open ended. An empty or missing text clears the answer (both null).
       const textResult = checkAnswerText("open_ended", value?.text);
@@ -137,6 +163,7 @@ export async function saveEvaluationAnswer(
       questionId,
       optionId,
       text,
+      cannotEvaluate,
       // TODO(US-3.1.8): soru süresi ölçme (question-timer) bağlanınca gerçek süre gönderilecek.
       durationMs: 0,
     });

@@ -11,6 +11,7 @@ import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 import type { Database } from "@/types/database";
 
 import {
+  isScoredQuestion,
   SCALE_MAX,
   SCALE_MIN,
   type EvaluationQuestion,
@@ -75,7 +76,26 @@ export type FormResponseRow = {
   period_question_id: string;
   option_id: string | null;
   text_answer: string | null;
+  /** "Değerlendiremiyorum": option and text are null when this is true. */
+  cannot_evaluate: boolean;
 };
+
+/** A row as deg360.get_my_responses returns it (generated types). */
+export type MyResponseRow = Database["deg360"]["Functions"]["get_my_responses"]["Returns"][number];
+
+/**
+ * Maps a get_my_responses row to a FormResponseRow. The generated types show
+ * option_id and text_answer as string, but a saved answer has only one of
+ * them, so the other is null. cannot_evaluate defaults to false.
+ */
+export function toFormResponseRow(row: MyResponseRow): FormResponseRow {
+  return {
+    period_question_id: row.period_question_id,
+    option_id: row.option_id ?? null,
+    text_answer: row.text_answer ?? null,
+    cannot_evaluate: row.cannot_evaluate ?? false,
+  };
+}
 
 export type CurrentUserResult =
   | { status: "signed-out" }
@@ -236,7 +256,8 @@ export async function loadRaterQuestions(
  * Turns saved responses into form answers. A row is used only if it fits its
  * question: an option of that question for a multiple choice or true/false
  * question, an option of that question with a 1–5 score for a scale question,
- * a text for an open ended question. Other rows are skipped.
+ * a text for an open ended question, and "Değerlendiremiyorum" for a scored
+ * question. Other rows are skipped.
  */
 export function buildInitialAnswers(
   questions: readonly EvaluationQuestion[],
@@ -262,6 +283,10 @@ function toFormAnswer(
 ): FormAnswer | undefined {
   const type = question.question_type;
 
+  // "Değerlendiremiyorum" comes first: it is only valid on a scored question.
+  if (response.cannot_evaluate) {
+    return isScoredQuestion(type) ? { kind: "cannotEvaluate" } : undefined;
+  }
   if (response.option_id !== null) {
     const option = question.options.find((item) => item.id === response.option_id);
     if (!option) return undefined;
@@ -280,8 +305,6 @@ function toFormAnswer(
   if (response.text_answer !== null) {
     return type === "open_ended" ? { kind: "text", text: response.text_answer } : undefined;
   }
-  // TODO(US-1.5.1): cannot_evaluate gelince "Değerlendiremiyorum"
-  // ({ kind: "cannotEvaluate" }) buradan okunacak.
   return undefined;
 }
 

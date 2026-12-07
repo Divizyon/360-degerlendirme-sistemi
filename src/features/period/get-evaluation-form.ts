@@ -7,10 +7,10 @@ import "server-only";
 import { connection } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth/guard";
-import type { Database } from "@/types/database";
 
 import {
   loadEvaluationForm,
+  toFormResponseRow,
   type EvaluationFormResult,
   type EvaluationReadDeps,
   type FormAssignmentRow,
@@ -18,10 +18,9 @@ import {
   type FormPeriodRow,
   type FormQuestionRow,
   type FormResponseRow,
+  type MyResponseRow,
 } from "./evaluation-form-data";
 import { createLazyClient, DatabaseError, type SupabaseServerClient } from "./supabase-deps";
-
-type MyResponseRow = Database["deg360"]["Functions"]["get_my_responses"]["Returns"][number];
 
 /**
  * Reads shared by loading, saving and sending the form (evaluation-actions.ts
@@ -86,14 +85,8 @@ export function createEvaluationReadDeps(
         .schema("deg360")
         .rpc("get_my_responses", { p_assignment_id: assignmentId });
       if (error) throw new DatabaseError(error);
-      // The generated types show option_id and text_answer as string, but a
-      // saved answer has only one of them, so the other is null.
       const rows: MyResponseRow[] = data ?? [];
-      return rows.map((row) => ({
-        period_question_id: row.period_question_id,
-        option_id: row.option_id ?? null,
-        text_answer: row.text_answer ?? null,
-      }));
+      return rows.map(toFormResponseRow);
     },
   };
 }
