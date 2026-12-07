@@ -28,7 +28,8 @@ function makeDeps(
         removedAt: "2026-12-06T10:00:00.000Z",
       },
     ]),
-    sendReminderRpc: vi.fn(async () => undefined),
+    insertReminderNotification: vi.fn(async () => undefined),
+    markAssignmentsReminded: vi.fn(async () => undefined),
     now: () => new Date("2026-12-07T12:00:00.000Z"),
     logError: vi.fn(),
     ...overrides,
@@ -67,7 +68,8 @@ describe("sendManualReminder (US 3.4.5 T3.4.5-1)", () => {
       ok: false,
       message: REMINDER_MESSAGES.onlyActiveAllowed,
     });
-    expect(deps.sendReminderRpc).not.toHaveBeenCalled();
+    expect(deps.insertReminderNotification).not.toHaveBeenCalled();
+    expect(deps.markAssignmentsReminded).not.toHaveBeenCalled();
   });
 
   it("AC2: refuses to send a reminder when the participant has completed all active tasks", async () => {
@@ -91,24 +93,11 @@ describe("sendManualReminder (US 3.4.5 T3.4.5-1)", () => {
       ok: false,
       message: REMINDER_MESSAGES.alreadyCompleted,
     });
-    expect(deps.sendReminderRpc).not.toHaveBeenCalled();
+    expect(deps.insertReminderNotification).not.toHaveBeenCalled();
+    expect(deps.markAssignmentsReminded).not.toHaveBeenCalled();
   });
 
-  it("returns rpcPending when send_reminder RPC is not yet available", async () => {
-    const deps = makeDeps({ sendReminderRpc: undefined });
-
-    const result = await sendManualReminder(
-      { periodId: PERIOD_ID, userId: USER_ID },
-      deps,
-    );
-
-    expect(result).toEqual({
-      ok: false,
-      message: REMINDER_MESSAGES.rpcPending,
-    });
-  });
-
-  it("AC1 & AC4: dispatches reminder via single send_reminder RPC with remaining count", async () => {
+  it("AC1 & AC4: inserts reminder notification with remaining count and stamps last_reminded_at", async () => {
     const deps = makeDeps();
 
     const result = await sendManualReminder(
@@ -120,17 +109,21 @@ describe("sendManualReminder (US 3.4.5 T3.4.5-1)", () => {
       ok: true,
       data: { remainingCount: 2, sentAt: "2026-12-07T12:00:00.000Z" },
     });
-    expect(deps.sendReminderRpc).toHaveBeenCalledWith({
-      periodId: PERIOD_ID,
+    expect(deps.insertReminderNotification).toHaveBeenCalledWith({
       userId: USER_ID,
+      periodId: PERIOD_ID,
       remainingCount: 2,
     });
+    expect(deps.markAssignmentsReminded).toHaveBeenCalledWith(
+      ["a-2", "a-3"],
+      "2026-12-07T12:00:00.000Z",
+    );
   });
 
   it("logs unexpected failures and returns a generic Turkish error", async () => {
     const deps = makeDeps({
-      sendReminderRpc: vi.fn(async () => {
-        throw new Error("rpc failed");
+      insertReminderNotification: vi.fn(async () => {
+        throw new Error("insert failed");
       }),
     });
 

@@ -15,8 +15,6 @@ export const REMINDER_MESSAGES = {
   onlyActiveAllowed: "Hatırlatma yalnızca açık dönemlerde gönderilebilir.",
   alreadyCompleted:
     "Bu kişi tüm değerlendirmelerini tamamladığı için hatırlatma gönderilemez.",
-  rpcPending:
-    "Hatırlatma gönderme işlemi deg360.send_reminder RPC'si eklendikten sonra açılacaktır.",
   sendFailed: "Hatırlatma gönderilemedi. Lütfen tekrar deneyin.",
   sent: "Hatırlatma gönderildi.",
 } as const;
@@ -50,16 +48,17 @@ export interface SendManualReminderDeps {
     periodId: string,
     userId: string,
   ): Promise<readonly ReminderAssignmentRow[]>;
-  /**
-   * Calls `deg360.send_reminder` RPC (handles notification insert and
-   * `last_reminded_at` update atomically in the database).
-   * Temporarily optional until the RPC is added in `divizyon-veri`.
-   */
-  sendReminderRpc?: (input: {
-    periodId: string;
+  /** Inserts a `kind: "reminder"` notification row for `userId` with `remainingCount`. */
+  insertReminderNotification(input: {
     userId: string;
+    periodId: string;
     remainingCount: number;
-  }) => Promise<void>;
+  }): Promise<void>;
+  /** Sets `last_reminded_at` on the participant's unsubmitted assignments. */
+  markAssignmentsReminded(
+    assignmentIds: readonly string[],
+    remindedAtIso: string,
+  ): Promise<void>;
   now(): Date;
   logError?(error: unknown): void;
 }
@@ -99,19 +98,15 @@ export async function sendManualReminder(
       return { ok: false, message: REMINDER_MESSAGES.alreadyCompleted };
     }
 
-    // 5. Temporarily disabled until `deg360.send_reminder` RPC is deployed.
-    if (!deps.sendReminderRpc) {
-      return { ok: false, message: REMINDER_MESSAGES.rpcPending };
-    }
-
     const sentAt = deps.now().toISOString();
 
-    // 6. AC1 & AC4: dispatch via single database RPC.
-    await deps.sendReminderRpc({
-      periodId,
+    // 5. AC1 & AC4: insert reminder notification and stamp last_reminded_at.
+    await deps.insertReminderNotification({
       userId,
+      periodId,
       remainingCount: incompleteIds.length,
     });
+    await deps.markAssignmentsReminded(incompleteIds, sentAt);
 
     return {
       ok: true,

@@ -149,32 +149,29 @@ function sendManualReminderDeps(): SendManualReminderDeps {
       }));
     },
 
-    // send_reminder RPC'si bekleniyor (divizyon-veri).
-    // Uygulama tarafından deg360.notifications ve deg360.assignments.last_reminded_at
-    // tablolarına doğrudan yazılmaz; RPC eklenip tipler yenilenince aşağıdaki tek yerden bağlanır.
-    sendReminderRpc: createPendingSendReminderRpc(),
+    async insertReminderNotification({ userId, periodId, remainingCount }) {
+      check(
+        await (await deg360()).from("notifications").insert({
+          user_id: userId,
+          period_id: periodId,
+          kind: "reminder",
+          remaining_count: remainingCount,
+        }),
+      );
+    },
+
+    async markAssignmentsReminded(assignmentIds, remindedAtIso) {
+      if (assignmentIds.length === 0) return;
+      check(
+        await (await deg360())
+          .from("assignments")
+          .update({ last_reminded_at: remindedAtIso })
+          .in("id", [...assignmentIds])
+          .is("removed_at", null),
+      );
+    },
 
     now: () => new Date(),
     logError: logTo("sendReminderAction"),
   };
-}
-
-/**
- * Single integration point for `deg360.send_reminder` RPC.
- * Returns `undefined` while the RPC is not yet present in `src/types/database.ts`.
- */
-function createPendingSendReminderRpc():
-  | ((input: {
-      periodId: string;
-      userId: string;
-      remainingCount: number;
-    }) => Promise<void>)
-  | undefined {
-  // send_reminder RPC'si bekleniyor:
-  // const { error } = await (await deg360()).rpc("send_reminder", {
-  //   p_period_id: input.periodId,
-  //   p_user_id: input.userId,
-  // });
-  // if (error) throw new DatabaseError(error);
-  return undefined;
 }

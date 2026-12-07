@@ -176,9 +176,7 @@ export function OverallCompletionView({
       {completion.assigned > 0 && (
         <IncompleteParticipantsSection
           periodId={selectedPeriod.id}
-          // Geçici kapalı: deg360.send_reminder RPC'si bekleniyor.
-          canSendReminder={false}
-          isActivePeriod={selectedPeriod.status === "active"}
+          canSendReminder={selectedPeriod.status === "active"}
           groups={incompleteByTeam}
         />
       )}
@@ -284,12 +282,10 @@ function TeamCompletionSection({
 function IncompleteParticipantsSection({
   periodId,
   canSendReminder,
-  isActivePeriod,
   groups,
 }: {
   periodId: string;
   canSendReminder: boolean;
-  isActivePeriod: boolean;
   groups: readonly IncompleteTeamGroup[];
 }) {
   return (
@@ -307,11 +303,6 @@ function IncompleteParticipantsSection({
         <p className="text-sm text-muted-foreground">
           En az bir gönderilmemiş değerlendirme görevi bulunan kişiler ekip bazında listelenir.
         </p>
-        {isActivePeriod && !canSendReminder && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            Manuel hatırlatma gönderimi deg360.send_reminder RPC&apos;si eklendikten sonra açılacaktır.
-          </p>
-        )}
       </div>
 
       {groups.length === 0 ? (
