@@ -44,6 +44,15 @@ function makeDeps(overrides: Partial<LoadResultsDeps> = {}) {
       { participant_id: "p1", evaluation_type: null, score: 4, computed_at: AT },
       { participant_id: "p2", evaluation_type: "teammate", score: 3, computed_at: AT },
     ]),
+    getPeriodResult: vi.fn(
+      async (): Promise<unknown> => ({
+        total_score: "4",
+        average_score: "4",
+        scored_count: 1,
+        unscored_count: 1,
+        computed_at: AT,
+      }),
+    ),
     listTypeWeights: vi.fn(async (): Promise<unknown> => [
       { evaluation_type: "teammate", weight: 60 },
       { evaluation_type: "mentor", weight: 40 },
@@ -112,10 +121,26 @@ describe("loadResults", () => {
     ]);
   });
 
-  it("gives the sprint total and average over scored participants only (AC8)", async () => {
+  it("shows the saved sprint total, average and counts (AC8)", async () => {
     const data = await load();
 
-    expect(data.sprint).toEqual({ total: 4, average: 4, scoredCount: 1, missingParticipantIds: ["p2"] });
+    expect(data.sprint).toEqual({ total: 4, average: 4, scoredCount: 1, unscoredCount: 1 });
+  });
+
+  it("keeps an empty total as empty, not zero, when no participant has an overall score", async () => {
+    const data = await load({
+      getPeriodResult: vi.fn(
+        async (): Promise<unknown> => ({
+          total_score: null,
+          average_score: null,
+          scored_count: 0,
+          unscored_count: 2,
+          computed_at: AT,
+        }),
+      ),
+    });
+
+    expect(data.sprint).toEqual({ total: null, average: null, scoredCount: 0, unscoredCount: 2 });
   });
 
   it("lists each participant once, sorted by name", async () => {
@@ -140,10 +165,14 @@ describe("loadResults", () => {
   });
 
   it("reports when results have not been computed yet", async () => {
-    const data = await load({ listParticipantResults: vi.fn(async () => []), listTypeScores: vi.fn(async () => []) });
+    const data = await load({
+      listParticipantResults: vi.fn(async () => []),
+      listTypeScores: vi.fn(async () => []),
+      getPeriodResult: vi.fn(async () => null),
+    });
 
     expect(data.computedAt).toBeNull();
-    expect(data.sprint).toMatchObject({ total: null, average: null, scoredCount: 0 });
+    expect(data.sprint).toBeNull();
   });
 
   it("checks the session and read permission first", async () => {
