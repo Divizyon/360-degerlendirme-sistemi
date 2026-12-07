@@ -11,6 +11,7 @@ const questionRows = [
     position: 2,
     body: "Seçenekli soru",
     question_type: "multiple_choice",
+    competency_id: "c1",
     rater_types: ["member_to_program_team", "self"],
     competencies: { name: "İletişim" },
     question_options: [
@@ -23,6 +24,7 @@ const questionRows = [
     position: 1,
     body: "Ölçek sorusu",
     question_type: "scale",
+    competency_id: "c2",
     rater_types: ["teammate", "some_future_value"],
     competencies: { name: "Takım çalışması" },
     question_options: [],
@@ -57,6 +59,7 @@ describe("loadQuestions (AC6)", () => {
         position: 1,
         body: "Ölçek sorusu",
         questionType: "scale",
+        competencyId: "c2",
         competencyName: "Takım çalışması",
         relations: ["teammate"],
         options: [],
@@ -66,6 +69,7 @@ describe("loadQuestions (AC6)", () => {
         position: 2,
         body: "Seçenekli soru",
         questionType: "multiple_choice",
+        competencyId: "c1",
         competencyName: "İletişim",
         relations: ["self", "member_to_program_team"],
         options: [
