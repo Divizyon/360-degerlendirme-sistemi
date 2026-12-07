@@ -179,4 +179,33 @@ describe("createQuestionTimer", () => {
     expect(timer.takeElapsed("q-never")).toBe(0);
     expect(timer.activeQuestionId()).toBeNull();
   });
+
+  it("adds returned whole milliseconds to the question's unsent total", () => {
+    const timer = createQuestionTimer();
+    timer.giveBack("q1", 120);
+    timer.giveBack("q1", 35);
+
+    expect(timer.takeElapsed("q1")).toBe(155);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])("ignores invalid returned duration %s", (ms) => {
+    const timer = createQuestionTimer();
+    timer.giveBack("q1", ms);
+
+    expect(timer.takeElapsed("q1")).toBe(0);
+  });
+
+  it("keeps returned time separate by question and adds it to a running question", () => {
+    const clock = makeClock();
+    const timer = createQuestionTimer({ now: clock.now });
+    timer.activate("q1");
+    clock.advance(5);
+
+    timer.giveBack("q1", 7);
+    timer.giveBack("q2", 11);
+    clock.advance(3);
+
+    expect(timer.takeElapsed("q2")).toBe(11);
+    expect(timer.takeElapsed("q1")).toBe(15);
+  });
 });
