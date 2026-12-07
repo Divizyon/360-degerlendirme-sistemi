@@ -8,7 +8,8 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/action-result";
-import { requirePermission } from "@/lib/auth/guard";
+import { requirePermission, requireRole } from "@/lib/auth/guard";
+import type { Json } from "@/types/database";
 
 import {
   createPeriod,
@@ -22,6 +23,11 @@ import {
   type UpdatePeriodDeps,
   type UpdatePeriodResult,
 } from "./edit-period";
+import {
+  generatePeriodAssignments,
+  type GenerateAssignmentsData,
+  type GenerateAssignmentsDeps,
+} from "./generate-assignments";
 import { toPeriodAuthorization } from "./period-access";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { EDITABLE_DB_STATUS } from "./period-status";
@@ -106,6 +112,20 @@ export async function deletePeriodAction(periodId: unknown): Promise<ActionResul
   return result;
 }
 
+// Default assignment generation for a draft period (US 1.3.1).
+export async function generatePeriodAssignmentsAction(
+  periodId: unknown,
+): Promise<ActionResult<GenerateAssignmentsData>> {
+  const result = await generatePeriodAssignments(
+    periodId,
+    createGenerateAssignmentsDeps(),
+  );
+  if (result.ok && typeof periodId === "string") {
+    revalidatePath(`${PERIOD_LIST_PATH}/${periodId}/atamalar`);
+  }
+  return result;
+}
+
 function createUpdateDeps(): UpdatePeriodDeps {
   const supabase = createLazyClient();
 
@@ -183,6 +203,72 @@ function createDeleteDeps(): DeletePeriodDeps {
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
       console.error("[deletePeriodAction]", error);
+    },
+  };
+}
+
+function createGenerateAssignmentsDeps(): GenerateAssignmentsDeps {
+  const supabase = createLazyClient();
+
+  return {
+    async authorize() {
+      return toPeriodAuthorization(
+        await requireRole(["program_ekibi"], { supabase: await supabase() }),
+      );
+    },
+
+    async getPeriod(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("periods")
+        .select("id, status, team_id, peer_count, assignment_rater_types")
+        .eq("id", periodId)
+        .maybeSingle();
+      if (error) throw new DatabaseError(error);
+      if (!data) return null;
+
+      return {
+        id: data.id,
+        status: data.status,
+        teamId: data.team_id,
+        peerCount: data.peer_count,
+        assignmentRaterTypes: data.assignment_rater_types,
+      };
+    },
+
+    async listSquadMembers(teamId) {
+      const { data, error } = await (await supabase())
+        .schema("ortak")
+        .from("squad_members")
+        .select("user_id, member_role, left_on")
+        .eq("squad_id", teamId)
+        .is("left_on", null);
+      if (error) throw new DatabaseError(error);
+
+      return data.map((row) => ({
+        userId: row.user_id,
+        memberRole: row.member_role,
+        leftOn: row.left_on,
+      }));
+    },
+
+    async insertAssignments(periodId, rows) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .rpc("insert_assignments", {
+          p_period_id: periodId,
+          p_rows: rows as unknown as Json,
+        });
+      if (error) throw new DatabaseError(error);
+      if (typeof data !== "number") {
+        throw new Error("Unexpected insert_assignments result: expected number");
+      }
+      return data;
+    },
+
+    logError(error) {
+      // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
+      console.error("[generatePeriodAssignmentsAction]", error);
     },
   };
 }

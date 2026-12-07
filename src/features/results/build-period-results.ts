@@ -6,6 +6,8 @@
 //   ayrıca her değerlendiriciye bir satır).
 // - deg360.participant_type_scores: değerlendirme türü puanları ve ağırlıklı genel puan
 //   (evaluation_type boş). Genel puanı oluşmayan katılımcıya genel puan satırı yazılmaz.
+// - deg360.period_results: sprint toplamı, ortalaması ve puanı hesaplanan/hesaplanamayan
+//   katılımcı sayıları (AC8). Geçerli genel puan yoksa toplam ve ortalama boş.
 import type { Database } from "@/types/database";
 
 import {
@@ -19,11 +21,14 @@ import { type AnswerInput, calculateCompetencyResults } from "./calculate-result
 import { type PeriodScoreRow, type QuestionWeights, toAnswerInputs } from "./period-scores";
 import { type ParticipantResultInsert, toParticipantResultRows } from "./result-rows";
 import type { ScoreLevel } from "./score-levels";
+import { calculateSprintTotal } from "./sprint-total";
 
 export type EvaluationType = Database["deg360"]["Enums"]["evaluation_type"];
 
 export type ParticipantTypeScoreInsert =
   Database["deg360"]["Tables"]["participant_type_scores"]["Insert"];
+
+export type PeriodResultInsert = Database["deg360"]["Tables"]["period_results"]["Insert"];
 
 /**
  * Bu dönemin cevaplarından hesaplanan türler: ilişki adlarıyla aynıdır.
@@ -48,6 +53,7 @@ export type PeriodResults = {
   participantResults: ParticipantResultInsert[];
   typeScores: ParticipantTypeScoreInsert[];
   overall: { participantId: string; overall: OverallScoreResult }[];
+  periodResult: PeriodResultInsert;
 };
 
 function typeScore(answers: readonly AnswerInput[], type: EvaluationType): number | null {
@@ -104,5 +110,14 @@ export function buildPeriodResults(input: PeriodResultsInput): PeriodResults {
     }
   }
 
-  return { participantResults, typeScores, overall };
+  const sprint = calculateSprintTotal(overall);
+  const periodResult: PeriodResultInsert = {
+    period_id: input.periodId,
+    total_score: sprint.total,
+    average_score: sprint.average,
+    scored_count: sprint.scoredCount,
+    unscored_count: sprint.missingParticipantIds.length,
+  };
+
+  return { participantResults, typeScores, overall, periodResult };
 }

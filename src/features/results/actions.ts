@@ -76,6 +76,12 @@ function computeResultsDeps(): ComputeResultsDeps {
       if (rows.typeScores.length > 0) {
         check(await db.from("participant_type_scores").insert(rows.typeScores));
       }
+      // Dönem başına tek satır: yeniden hesaplamada güncellenir.
+      check(
+        await db
+          .from("period_results")
+          .upsert({ ...rows.periodResult, computed_at: new Date().toISOString() }, { onConflict: "period_id" }),
+      );
     },
 
     logError: logTo("computeResultsAction"),

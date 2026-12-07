@@ -49,6 +49,13 @@ describe("computeResults", () => {
       expect.objectContaining({ participant_id: "p1", evaluation_type: "teammate", score: 4 }),
       expect.objectContaining({ participant_id: "p1", evaluation_type: null, score: 4 }),
     ]);
+    expect(rows.periodResult).toEqual({
+      period_id: PERIOD_ID,
+      total_score: 4,
+      average_score: 4,
+      scored_count: 1,
+      unscored_count: 1,
+    });
   });
 
   it("checks the session and permission before anything else", async () => {
