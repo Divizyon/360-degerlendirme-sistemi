@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
@@ -24,9 +26,11 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import {
   isBelowFullCompletion,
+  sortTeamCompletionRates,
   type IncompleteTeamGroup,
   type OverallCompletionData,
   type TeamCompletionSummary,
+  type TeamSortDirection,
 } from "./completion";
 
 export function OverallCompletionView({
@@ -179,21 +183,45 @@ function TeamCompletionSection({
 }: {
   teams: readonly TeamCompletionSummary[];
 }) {
+  const [sortDirection, setSortDirection] = useState<TeamSortDirection>("asc");
+  const sortedTeams = sortTeamCompletionRates(teams, sortDirection);
+
   return (
     <section
       className="space-y-4"
       aria-labelledby="team-completion-heading"
     >
-      <div>
-        <h2
-          id="team-completion-heading"
-          className="text-lg font-semibold"
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2
+            id="team-completion-heading"
+            className="text-lg font-semibold"
+          >
+            Ekip bazında tamamlama oranları
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Her görev değerlendirmeyi yapacak kişinin ekibine sayılır.
+          </p>
+        </div>
+
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Ekip tamamlama oranı sıralaması"
         >
-          Ekip bazında tamamlama oranları
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Her görev değerlendirmeyi yapacak kişinin ekibine sayılır.
-        </p>
+          <Chip
+            selected={sortDirection === "asc"}
+            onClick={() => setSortDirection("asc")}
+          >
+            Düşükten yükseğe
+          </Chip>
+          <Chip
+            selected={sortDirection === "desc"}
+            onClick={() => setSortDirection("desc")}
+          >
+            Yüksekten düşüğe
+          </Chip>
+        </div>
       </div>
 
       <Card>
@@ -214,7 +242,7 @@ function TeamCompletionSection({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {teams.map((team) => {
+              {sortedTeams.map((team) => {
                 const { percent, completed, assigned } = team.completion;
                 const belowFull = isBelowFullCompletion(team.completion);
                 return (

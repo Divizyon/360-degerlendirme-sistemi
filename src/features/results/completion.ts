@@ -64,6 +64,8 @@ export type TeamCompletionSummary = {
   completion: CompletionRate;
 };
 
+export type TeamSortDirection = "asc" | "desc";
+
 export type IncompleteParticipantItem = {
   userId: string;
   userName: string;
@@ -194,6 +196,33 @@ export function calculateTeamCompletionRates(
   });
 
   return summaries;
+}
+
+/**
+ * Sorts team completion summaries by completion rate (US 3.4.3 AC1–AC3):
+ * - AC1: ascending ("asc") or descending ("desc") by percentage
+ * - AC2: ties broken alphabetically by Turkish team name
+ * - AC3: teams with `percent === null` ("Atama yok") always appear at the end
+ */
+export function sortTeamCompletionRates(
+  teams: readonly TeamCompletionSummary[],
+  direction: TeamSortDirection,
+): TeamCompletionSummary[] {
+  return [...teams].sort((a, b) => {
+    const aPercent = a.completion.percent;
+    const bPercent = b.completion.percent;
+
+    if (aPercent === null && bPercent === null) {
+      return a.teamName.localeCompare(b.teamName, "tr");
+    }
+    if (aPercent === null) return 1;
+    if (bPercent === null) return -1;
+
+    const diff = direction === "asc" ? aPercent - bPercent : bPercent - aPercent;
+    if (diff !== 0) return diff;
+
+    return a.teamName.localeCompare(b.teamName, "tr");
+  });
 }
 
 /**
