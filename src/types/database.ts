@@ -299,6 +299,7 @@ export type Database = {
           participant_id: string
           period_id: string
           rater_count: number
+          rater_id: string | null
           rater_type: Database["deg360"]["Enums"]["rater_type"] | null
         }
         ComputedFields: never
@@ -312,6 +313,7 @@ export type Database = {
           participant_id: string
           period_id: string
           rater_count: number
+          rater_id?: string | null
           rater_type?: Database["deg360"]["Enums"]["rater_type"] | null
         }
         Update: {
@@ -324,6 +326,7 @@ export type Database = {
           participant_id?: string
           period_id?: string
           rater_count?: number
+          rater_id?: string | null
           rater_type?: Database["deg360"]["Enums"]["rater_type"] | null
         }
         Relationships: [
@@ -908,6 +911,7 @@ export type Database = {
         Args: { p_period_id: string }
         Returns: {
           competency_id: string
+          rater_id: string
           rater_type: Database["deg360"]["Enums"]["rater_type"]
           texts: string[]
         }[]
@@ -926,6 +930,7 @@ export type Database = {
         Returns: {
           competency_id: string
           participant_id: string
+          rater_id: string
           rater_type: Database["deg360"]["Enums"]["rater_type"]
           texts: string[]
         }[]
@@ -937,10 +942,15 @@ export type Database = {
           participant_id: string
           period_question_id: string
           ratee_team_id: number
+          rater_id: string
           rater_key: string
           rater_type: Database["deg360"]["Enums"]["rater_type"]
           score: number
         }[]
+      }
+      import_responses: {
+        Args: { p_overwrite?: boolean; p_rows: Json }
+        Returns: Json
       }
       insert_assignments: {
         Args: { p_period_id: string; p_rows: Json }

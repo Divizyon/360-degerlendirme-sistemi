@@ -1,0 +1,276 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { AUTH_MESSAGES } from "@/lib/auth/roles";
+
+import type { InsertAssignmentRow } from "./assignments";
+import {
+  generatePeriodAssignments,
+  type GenerateAssignmentsDeps,
+  type PeriodForAssignmentGeneration,
+  type SquadMemberRow,
+} from "./generate-assignments";
+import { ASSIGNMENT_MESSAGES } from "./period-messages";
+
+const PERIOD_ID = "11111111-1111-4111-8111-111111111111";
+
+function createPeriod(
+  overrides: Partial<PeriodForAssignmentGeneration> = {},
+): PeriodForAssignmentGeneration {
+  return {
+    id: PERIOD_ID,
+    status: "draft",
+    teamId: 42,
+    peerCount: 4,
+    assignmentRaterTypes: ["self", "teammate", "mentor", "member_to_mentor"],
+    ...overrides,
+  };
+}
+
+function createMembers(count: number, mentorId?: string): SquadMemberRow[] {
+  const rows: SquadMemberRow[] = Array.from({ length: count }, (_, index) => ({
+    userId: `member-${String(index + 1).padStart(2, "0")}`,
+    memberRole: "uye",
+    leftOn: null,
+  }));
+  if (mentorId) {
+    rows.push({ userId: mentorId, memberRole: "mentor", leftOn: null });
+  }
+  return rows;
+}
+
+function createDeps(
+  overrides: Partial<GenerateAssignmentsDeps> = {},
+): GenerateAssignmentsDeps {
+  return {
+    authorize: vi.fn(async () => ({ ok: true as const, userId: "admin-1" })),
+    getPeriod: vi.fn(async () => createPeriod()),
+    listSquadMembers: vi.fn(async () => createMembers(3, "mentor-01")),
+    insertAssignments: vi.fn(async (_periodId, rows) => rows.length),
+    logError: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe("generatePeriodAssignments", () => {
+  it("rejects unauthorized users before reading period or squad data", async () => {
+    const deps = createDeps({
+      authorize: vi.fn(async () => ({
+        ok: false as const,
+        message: AUTH_MESSAGES.forbidden,
+      })),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(deps.getPeriod).not.toHaveBeenCalled();
+    expect(deps.insertAssignments).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid period id and missing period", async () => {
+    const deps = createDeps({ getPeriod: vi.fn(async () => null) });
+
+    expect(await generatePeriodAssignments("not-a-uuid", deps)).toEqual({
+      ok: false,
+      message: ASSIGNMENT_MESSAGES.periodNotFound,
+    });
+    expect(await generatePeriodAssignments(PERIOD_ID, deps)).toEqual({
+      ok: false,
+      message: ASSIGNMENT_MESSAGES.periodNotFound,
+    });
+  });
+
+  it.each(["active", "closed"] as const)(
+    "rejects non-draft period (%s)",
+    async (status) => {
+      const deps = createDeps({
+        getPeriod: vi.fn(async () => createPeriod({ status })),
+      });
+
+      const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+      expect(result).toEqual({
+        ok: false,
+        message: ASSIGNMENT_MESSAGES.onlyDraftAllowed,
+      });
+      expect(deps.insertAssignments).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects period with no linked team (team_id is null)", async () => {
+    const deps = createDeps({
+      getPeriod: vi.fn(async () => createPeriod({ teamId: null })),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      message: ASSIGNMENT_MESSAGES.missingTeam,
+    });
+    expect(deps.listSquadMembers).not.toHaveBeenCalled();
+  });
+
+  it("rejects when the team has no active uye members", async () => {
+    const deps = createDeps({
+      listSquadMembers: vi.fn(async () => [
+        { userId: "left-1", memberRole: "uye", leftOn: "2026-11-01" },
+        { userId: "mentor-01", memberRole: "mentor", leftOn: null },
+      ]),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      message: ASSIGNMENT_MESSAGES.noTeamMembers,
+    });
+    expect(deps.insertAssignments).not.toHaveBeenCalled();
+  });
+
+  it("maps all 4 relations to database rater_types and sets team ids", async () => {
+    let capturedRows: readonly InsertAssignmentRow[] = [];
+    const deps = createDeps({
+      listSquadMembers: vi.fn(async () => createMembers(3, "mentor-01")),
+      insertAssignments: vi.fn(async (_periodId, rows) => {
+        capturedRows = rows;
+        return rows.length;
+      }),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    // 3 self + 6 teammate (3*2) + 3 mentor + 3 member_to_mentor = 15
+    expect(result).toEqual({ ok: true, data: { created: 15 } });
+    expect(deps.insertAssignments).toHaveBeenCalledTimes(1);
+
+    const byType = (type: InsertAssignmentRow["rater_type"]) =>
+      capturedRows.filter((row) => row.rater_type === type);
+
+    expect(byType("self")).toHaveLength(3);
+    expect(byType("teammate")).toHaveLength(6);
+    expect(byType("mentor")).toHaveLength(3);
+    expect(byType("member_to_mentor")).toHaveLength(3);
+
+    for (const row of capturedRows) {
+      expect(row.rater_team_id).toBe(42);
+      expect(row.ratee_team_id).toBe(42);
+    }
+
+    // No duplicate (rater_id, ratee_id, rater_type) triples.
+    const keys = capturedRows.map(
+      (row) => `${row.rater_id}|${row.ratee_id}|${row.rater_type}`,
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("skips program_team and member_to_program_team directions in assignment_rater_types", async () => {
+    let capturedRows: readonly InsertAssignmentRow[] = [];
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({
+          assignmentRaterTypes: [
+            "self",
+            "program_team",
+            "member_to_program_team",
+          ],
+        }),
+      ),
+      listSquadMembers: vi.fn(async () => createMembers(3, "mentor-01")),
+      insertAssignments: vi.fn(async (_periodId, rows) => {
+        capturedRows = rows;
+        return rows.length;
+      }),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({ ok: true, data: { created: 3 } });
+    expect(capturedRows.every((row) => row.rater_type === "self")).toBe(true);
+  });
+
+  it("still produces self and teammate assignments when team has no mentor", async () => {
+    let capturedRows: readonly InsertAssignmentRow[] = [];
+    const deps = createDeps({
+      listSquadMembers: vi.fn(async () => createMembers(3)),
+      insertAssignments: vi.fn(async (_periodId, rows) => {
+        capturedRows = rows;
+        return rows.length;
+      }),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    // 3 self + 6 teammate, 0 mentor tasks
+    expect(result).toEqual({ ok: true, data: { created: 9 } });
+    expect(
+      capturedRows.filter(
+        (row) =>
+          row.rater_type === "mentor" || row.rater_type === "member_to_mentor",
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("uses peer_count from the period for large teams", async () => {
+    let capturedRows: readonly InsertAssignmentRow[] = [];
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({
+          peerCount: 2,
+          assignmentRaterTypes: ["teammate"],
+        }),
+      ),
+      listSquadMembers: vi.fn(async () => createMembers(6)),
+      insertAssignments: vi.fn(async (_periodId, rows) => {
+        capturedRows = rows;
+        return rows.length;
+      }),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({ ok: true, data: { created: 12 } });
+    expect(capturedRows.every((row) => row.rater_type === "teammate")).toBe(
+      true,
+    );
+  });
+
+  it("returns the inserted count from RPC when duplicates are skipped", async () => {
+    const deps = createDeps({
+      insertAssignments: vi.fn(async () => 0),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({ ok: true, data: { created: 0 } });
+  });
+
+  it("returns created: 0 without calling RPC when no relations are open", async () => {
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({ assignmentRaterTypes: [] }),
+      ),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({ ok: true, data: { created: 0 } });
+    expect(deps.insertAssignments).not.toHaveBeenCalled();
+  });
+
+  it("logs unexpected errors and returns a generic Turkish message", async () => {
+    const deps = createDeps({
+      insertAssignments: vi.fn(async () => {
+        throw new Error("db connection lost");
+      }),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      message: ASSIGNMENT_MESSAGES.generateFailed,
+    });
+    expect(deps.logError).toHaveBeenCalledTimes(1);
+  });
+});

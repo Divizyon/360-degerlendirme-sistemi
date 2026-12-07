@@ -30,3 +30,14 @@ export const DELETE_MESSAGES = {
   notFoundOrNotDraft: "Dönem bulunamadı ya da artık taslak değil.",
   unexpected: "Dönem silinemedi. Lütfen tekrar deneyin.",
 } as const;
+
+// Default assignment generation and listing (US 1.3.1). Session and role
+// messages come from lib/auth (AUTH_MESSAGES).
+export const ASSIGNMENT_MESSAGES = {
+  periodNotFound: "Dönem bulunamadı.",
+  onlyDraftAllowed: "Atamalar yalnızca taslak dönemde oluşturulabilir.",
+  missingTeam: "Bu döneme bağlı bir ekip bulunamadı.",
+  noTeamMembers: "Ekibe bağlı aktif üye bulunmadığı için atama oluşturulamadı.",
+  generateFailed: "Atamalar oluşturulamadı. Lütfen tekrar deneyin.",
+  loadFailed: "Atamalar yüklenemedi. Lütfen sayfayı yenileyin.",
+} as const;
