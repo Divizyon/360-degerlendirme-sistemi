@@ -5,8 +5,12 @@
 // with is_framework = true. Adding one to a period goes through the same rule
 // as the bank picker (addBankQuestionsToPeriod), which checks that the period
 // is a draft (AC5), refuses a criterion already in the period (AC3) and copies
-// the question with its type, scores and behavior definitions (AC2). Because
-// the period keeps a copy, later framework changes do not reach it (AC4).
+// the question with its type and scores (AC2). Because the period keeps a
+// copy, later framework changes do not reach it (AC4).
+//
+// Behavior definitions (AC2) are shown in the picker but not copied yet: they
+// belong in question_options.description, which is not in the database yet
+// (DB decision 7 Dec, karar bekliyor). They never go into the option label.
 import type { ActionResult } from "@/lib/action-result";
 import {
   QUESTION_TYPE_LABELS,
@@ -43,7 +47,7 @@ export type FrameworkCriterion = {
   body: string;
   questionTypeLabel: string;
   relationLabels: string[];
-  /** Scale questions: what each score 1–5 means. Empty when not defined. */
+  /** Scale questions: what each score 1–5 means, shown only. Empty when not defined. */
   behaviorLevels: BehaviorLevel[];
   /** Multiple choice questions: the answer options. */
   optionLabels: string[];

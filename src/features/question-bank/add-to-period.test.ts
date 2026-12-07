@@ -104,7 +104,7 @@ describe("addBankQuestionsToPeriod", () => {
     expect(options?.some((option) => option.period_question_id === "copy-3")).toBe(false);
   });
 
-  it("copies the behavior definitions of a framework scale question as its option labels (US 1.2.5 AC2)", async () => {
+  it("never writes behavior definitions into the labels of a scale question (DB decision 7 Dec)", async () => {
     const behaviors = [1, 2, 3, 4, 5].map((score) => ({ label: `Davranış ${score}`, score }));
     const insertOptions = vi.fn(async (rows: CopiedOptionRow[]) => {
       void rows;
@@ -116,11 +116,11 @@ describe("addBankQuestionsToPeriod", () => {
     await addBankQuestionsToPeriod({ periodId: PERIOD_ID, bankQuestionIds: [SCALE_ID] }, deps);
 
     expect(insertOptions.mock.calls[0]?.[0]).toEqual(
-      behaviors.map((behavior, index) => ({
+      [1, 2, 3, 4, 5].map((score, index) => ({
         period_question_id: "copy-1",
-        label: behavior.label,
+        label: String(score),
         position: index + 1,
-        score: behavior.score,
+        score,
       })),
     );
   });

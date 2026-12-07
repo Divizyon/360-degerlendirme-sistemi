@@ -47,8 +47,9 @@ export function FrameworkPicker({ periodId, picker }: { periodId: string; picker
       <CardHeader>
         <CardTitle>Yetkinlik çerçevesinden ekle</CardTitle>
         <CardDescription>
-          Seçilen ölçütler türü, puanları ve davranış tanımlarıyla döneme kopya olarak eklenir. Dönem
-          başladıktan sonra çerçevede yapılan değişiklik bu dönemi etkilemez.
+          Seçilen ölçütler türü ve puanlarıyla döneme kopya olarak eklenir. Dönem başladıktan sonra
+          çerçevede yapılan değişiklik bu dönemi etkilemez. Davranış tanımları şimdilik yalnızca
+          burada gösterilir, döneme eklenmez.
         </CardDescription>
       </CardHeader>
 
