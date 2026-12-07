@@ -66,7 +66,9 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("assignments")
-        .select("id, rater_id, ratee_id, rater_type, status, removed_at")
+        .select(
+          "id, rater_id, ratee_id, rater_type, status, removed_at, first_opened_at, completed_at",
+        )
         .eq("period_id", periodId)
         .is("removed_at", null);
       if (error) throw new DatabaseError(error);
@@ -78,6 +80,8 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
         raterType: row.rater_type,
         status: row.status,
         removedAt: row.removed_at,
+        firstOpenedAt: row.first_opened_at,
+        completedAt: row.completed_at,
       }));
     },
 

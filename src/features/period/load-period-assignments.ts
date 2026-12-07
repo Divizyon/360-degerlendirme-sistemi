@@ -11,6 +11,7 @@ import {
 } from "@/lib/status-labels";
 import type { Database } from "@/types/database";
 
+import { calculateFormDurationMs } from "./form-duration";
 import type { PeriodAuthorization } from "./period-access";
 import { ASSIGNMENT_MESSAGES } from "./period-messages";
 import { periodIdSchema } from "./schemas";
@@ -34,6 +35,10 @@ export type RawPeriodAssignmentRow = {
   raterType: RaterType;
   status: DbAssignmentStatus;
   removedAt: string | null;
+  /** When the rater first opened the form (assignments.first_opened_at). */
+  firstOpenedAt: string | null;
+  /** When the rater sent the form (assignments.completed_at). */
+  completedAt: string | null;
 };
 
 export type UserNameRow = {
@@ -50,6 +55,8 @@ export type PeriodAssignmentItem = {
   rateeName: string;
   raterType: RaterType;
   status: DbAssignmentStatus;
+  /** Form filling time (US 3.4.6): only for sent forms, otherwise null. */
+  durationMs: number | null;
 };
 
 export type PeriodAssignmentsPageData = {
@@ -151,6 +158,10 @@ export async function loadPeriodAssignments(
         rateeName: userNameById.get(row.rateeId) ?? MISSING_USER_NAME,
         raterType: row.raterType,
         status: row.status,
+        durationMs:
+          row.status === "completed"
+            ? calculateFormDurationMs(row.firstOpenedAt, row.completedAt)
+            : null,
       }))
       .sort(compareAssignments);
 
