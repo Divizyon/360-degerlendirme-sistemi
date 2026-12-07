@@ -9,8 +9,8 @@ import {
 describe("parsePeriodListFilters", () => {
   it("reads sprint, team and status", () => {
     expect(
-      parsePeriodListFilters({ sprint: "12", team: "3", status: "open" }),
-    ).toEqual({ sprintId: 12, teamId: 3, status: "open" });
+      parsePeriodListFilters({ sprint: "12", team: "3", status: "active" }),
+    ).toEqual({ sprintId: 12, teamId: 3, status: "active" });
   });
 
   it("returns no filters for no parameters", () => {
@@ -30,7 +30,8 @@ describe("parsePeriodListFilters", () => {
     },
   );
 
-  it.each(["active", "Open", "deleted"])("ignores an unknown status %j", (status) => {
+  // "open" was the old code name of the open status; it is now "active".
+  it.each(["open", "Open", "ACTIVE", "deleted"])("ignores an unknown status %j", (status) => {
     expect(parsePeriodListFilters({ sprint: "4", status })).toEqual({ sprintId: 4 });
   });
 

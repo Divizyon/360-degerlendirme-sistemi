@@ -78,7 +78,7 @@ type OptionValue = z.infer<typeof optionField>;
  * AC4: at least two different, non-empty options. "Değerlendiremiyorum" may
  * not be typed in; the system shows it separately.
  */
-function checkOptions(options: OptionValue[], ctx: z.RefinementCtx) {
+export function checkOptions(options: OptionValue[], ctx: z.RefinementCtx) {
   const seen = new Set<string>();
   let validCount = 0;
 

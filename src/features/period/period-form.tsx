@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type FieldError } from "react-hook-form";
 
@@ -16,11 +16,11 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-import { createPeriodAction } from "./actions";
+import { createPeriodAction, updatePeriodAction } from "./actions";
 import { selectClassName } from "./form-styles";
 import type { SelectOption } from "./load-period-form-options";
 import { PERIOD_LIST_PATH, periodListHref } from "./period-list-filters";
-import { MESSAGES } from "./period-messages";
+import { EDIT_MESSAGES, MESSAGES } from "./period-messages";
 import { periodFormSchema, type PeriodFormValues } from "./schemas";
 
 const PERIOD_FORM_FIELDS: readonly (keyof PeriodFormValues)[] = [
@@ -39,9 +39,14 @@ type FormFeedback =
 type PeriodFormProps = {
   sprints: SelectOption[];
   teams: SelectOption[];
+  /** Given: edit this draft period (US 1.1.3). Left out: create a new one. */
+  period?: { id: string; values: PeriodFormValues };
 };
 
-export function PeriodForm({ sprints, teams }: PeriodFormProps) {
+const EMPTY_VALUES: PeriodFormValues = { sprintId: "", teamId: "", startsAt: "", endsAt: "" };
+
+export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
+  const isEdit = period !== undefined;
   const [feedback, setFeedback] = useState<FormFeedback | null>(null);
   const {
     register,
@@ -54,14 +59,38 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
     resolver: zodResolver(periodFormSchema),
     // Show a field's error after the user leaves it (US 1.1.5 AC1).
     mode: "onTouched",
-    defaultValues: { sprintId: "", teamId: "", startsAt: "", endsAt: "" },
+    defaultValues: period?.values ?? EMPTY_VALUES,
   });
+
+  // Edit mode: check the loaded values once, so a draft whose end date has
+  // passed or whose sprint/team is empty shows why it cannot be saved yet,
+  // instead of a silently disabled button. Create mode starts empty and keeps
+  // showing errors only after a field is left.
+  useEffect(() => {
+    if (isEdit) void trigger();
+  }, [isEdit, trigger]);
 
   async function onSubmit(values: PeriodFormValues) {
     setFeedback(null);
 
     try {
-      const result = await createPeriodAction(values);
+      const result = isEdit
+        ? await updatePeriodAction(period.id, values)
+        : await createPeriodAction(values);
+
+      if (result.ok && isEdit) {
+        // The saved values stay in the form. Same next steps as after
+        // creating: the period's questions (US 1.2.1), then the list.
+        setFeedback({
+          type: "success",
+          message: EDIT_MESSAGES.updated,
+          links: [
+            { href: `/donemler/${period.id}/sorular`, label: "Soruları gör" },
+            { href: PERIOD_LIST_PATH, label: "Dönemleri gör" },
+          ],
+        });
+        return;
+      }
 
       if (result.ok) {
         reset();
@@ -105,6 +134,12 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
       // filtered by the chosen sprint and team (US 1.1.1 AC4, US 1.1.5 AC4).
       const isConflict =
         "existingPeriodId" in result || result.message === MESSAGES.conflict;
+      // Editing a period that was deleted or opened meanwhile: the form can
+      // no longer be saved, so offer the way back to the list.
+      const isGone =
+        isEdit &&
+        (result.message === EDIT_MESSAGES.notFoundOrNotDraft ||
+          result.message === EDIT_MESSAGES.notFound);
       setFeedback({
         type: "error",
         message: result.message,
@@ -118,12 +153,16 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
                 label: "Mevcut dönemi gör",
               },
             ]
-          : undefined,
+          : isGone
+            ? [{ href: PERIOD_LIST_PATH, label: "Dönemlere dön" }]
+            : undefined,
       });
     } catch {
       setFeedback({
         type: "error",
-        message: "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
+        message: isEdit
+          ? EDIT_MESSAGES.unexpected
+          : "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
       });
     }
   }
@@ -132,10 +171,12 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
     <Card className="w-full max-w-md">
       <CardHeader>
         <CardTitle>
-          <h1>Yeni değerlendirme dönemi</h1>
+          <h1>{isEdit ? "Dönemi düzenle" : "Yeni değerlendirme dönemi"}</h1>
         </CardTitle>
         <CardDescription>
-          Sprint, ekip ve tarih aralığını seçin. Dönem Taslak olarak oluşur.
+          {isEdit
+            ? "Taslak dönemin sprint, ekip ve tarih aralığını değiştirebilirsiniz."
+            : "Sprint, ekip ve tarih aralığını seçin. Dönem Taslak olarak oluşur."}
         </CardDescription>
       </CardHeader>
       <form
@@ -214,8 +255,14 @@ export function PeriodForm({ sprints, teams }: PeriodFormProps) {
         </CardContent>
         <CardFooter className="mt-4 flex flex-col items-start gap-3">
           {/* Disabled until every field is valid (US 1.1.5 AC1). */}
-          <Button type="submit" disabled={!isValid || isSubmitting}>
-            {isSubmitting ? "Kaydediliyor…" : "Oluştur"}
+          {/* loading keeps the button width and sets aria-busy (Design Rules, section 5). */}
+          <Button
+            type="submit"
+            disabled={!isValid}
+            loading={isSubmitting}
+            loadingText="Kaydediliyor…"
+          >
+            {isEdit ? "Değişiklikleri kaydet" : "Oluştur"}
           </Button>
           {feedback?.type === "success" && (
             <p role="status" className="text-sm text-muted-foreground">

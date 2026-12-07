@@ -18,44 +18,53 @@ export type Database = {
         Row: {
           completed_at: string | null
           created_at: string
+          first_opened_at: string | null
           id: string
           is_manual: boolean
           last_reminded_at: string | null
           period_id: string
           ratee_id: string
-          ratee_team_id: string | null
+          ratee_team_id: number | null
           rater_id: string | null
-          rater_team_id: string | null
+          rater_team_id: number | null
           rater_type: Database["deg360"]["Enums"]["rater_type"]
+          removed_at: string | null
+          removed_by: string | null
           status: Database["deg360"]["Enums"]["assignment_status"]
         }
         ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
+          first_opened_at?: string | null
           id?: string
           is_manual?: boolean
           last_reminded_at?: string | null
           period_id: string
           ratee_id: string
-          ratee_team_id?: string | null
+          ratee_team_id?: number | null
           rater_id?: string | null
-          rater_team_id?: string | null
+          rater_team_id?: number | null
           rater_type: Database["deg360"]["Enums"]["rater_type"]
+          removed_at?: string | null
+          removed_by?: string | null
           status?: Database["deg360"]["Enums"]["assignment_status"]
         }
         Update: {
           completed_at?: string | null
           created_at?: string
+          first_opened_at?: string | null
           id?: string
           is_manual?: boolean
           last_reminded_at?: string | null
           period_id?: string
           ratee_id?: string
-          ratee_team_id?: string | null
+          ratee_team_id?: number | null
           rater_id?: string | null
-          rater_team_id?: string | null
+          rater_team_id?: number | null
           rater_type?: Database["deg360"]["Enums"]["rater_type"]
+          removed_at?: string | null
+          removed_by?: string | null
           status?: Database["deg360"]["Enums"]["assignment_status"]
         }
         Relationships: [
@@ -66,18 +75,52 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          entity: string
+          entity_id: string | null
+          id: string
+          new_value: Json | null
+          old_value: Json | null
+          period_id: string | null
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          entity: string
+          entity_id?: string | null
+          id?: string
+          new_value?: Json | null
+          old_value?: Json | null
+          period_id?: string | null
+          reason?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          entity?: string
+          entity_id?: string | null
+          id?: string
+          new_value?: Json | null
+          old_value?: Json | null
+          period_id?: string | null
+          reason?: string | null
+        }
+        Relationships: [
           {
-            foreignKeyName: "assignments_ratee_team_id_fkey"
-            columns: ["ratee_team_id"]
+            foreignKeyName: "audit_log_period_id_fkey"
+            columns: ["period_id"]
             isOneToOne: false
-            referencedRelation: "teams"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "assignments_rater_team_id_fkey"
-            columns: ["rater_team_id"]
-            isOneToOne: false
-            referencedRelation: "teams"
+            referencedRelation: "periods"
             referencedColumns: ["id"]
           },
         ]
@@ -158,11 +201,13 @@ export type Database = {
       imports: {
         Row: {
           created_at: string
+          file_hash: string | null
           file_name: string
           id: string
+          kind: Database["deg360"]["Enums"]["import_kind"]
           period_id: string | null
           row_count: number | null
-          source: Database["deg360"]["Enums"]["period_source"]
+          source: Database["deg360"]["Enums"]["period_source"] | null
           status: Database["deg360"]["Enums"]["import_status"]
           storage_path: string
           uploaded_by: string | null
@@ -170,22 +215,26 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          file_hash?: string | null
           file_name: string
           id?: string
+          kind: Database["deg360"]["Enums"]["import_kind"]
           period_id?: string | null
           row_count?: number | null
-          source: Database["deg360"]["Enums"]["period_source"]
+          source?: Database["deg360"]["Enums"]["period_source"] | null
           status?: Database["deg360"]["Enums"]["import_status"]
           storage_path: string
           uploaded_by?: string | null
         }
         Update: {
           created_at?: string
+          file_hash?: string | null
           file_name?: string
           id?: string
+          kind?: Database["deg360"]["Enums"]["import_kind"]
           period_id?: string | null
           row_count?: number | null
-          source?: Database["deg360"]["Enums"]["period_source"]
+          source?: Database["deg360"]["Enums"]["period_source"] | null
           status?: Database["deg360"]["Enums"]["import_status"]
           storage_path?: string
           uploaded_by?: string | null
@@ -204,26 +253,29 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          kind: Database["deg360"]["Enums"]["notification_kind"]
           period_id: string
           read_at: string | null
-          remaining_count: number
+          remaining_count: number | null
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
+          kind?: Database["deg360"]["Enums"]["notification_kind"]
           period_id: string
           read_at?: string | null
-          remaining_count: number
+          remaining_count?: number | null
           user_id: string
         }
         Update: {
           created_at?: string
           id?: string
+          kind?: Database["deg360"]["Enums"]["notification_kind"]
           period_id?: string
           read_at?: string | null
-          remaining_count?: number
+          remaining_count?: number | null
           user_id?: string
         }
         Relationships: [
@@ -247,6 +299,7 @@ export type Database = {
           participant_id: string
           period_id: string
           rater_count: number
+          rater_id: string | null
           rater_type: Database["deg360"]["Enums"]["rater_type"] | null
         }
         ComputedFields: never
@@ -260,6 +313,7 @@ export type Database = {
           participant_id: string
           period_id: string
           rater_count: number
+          rater_id?: string | null
           rater_type?: Database["deg360"]["Enums"]["rater_type"] | null
         }
         Update: {
@@ -272,6 +326,7 @@ export type Database = {
           participant_id?: string
           period_id?: string
           rater_count?: number
+          rater_id?: string | null
           rater_type?: Database["deg360"]["Enums"]["rater_type"] | null
         }
         Relationships: [
@@ -298,6 +353,56 @@ export type Database = {
           },
         ]
       }
+      participant_type_scores: {
+        Row: {
+          computed_at: string
+          evaluation_type: Database["deg360"]["Enums"]["evaluation_type"] | null
+          id: string
+          participant_id: string
+          period_id: string
+          score: number
+          source_period_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          computed_at?: string
+          evaluation_type?:
+            | Database["deg360"]["Enums"]["evaluation_type"]
+            | null
+          id?: string
+          participant_id: string
+          period_id: string
+          score: number
+          source_period_id?: string | null
+        }
+        Update: {
+          computed_at?: string
+          evaluation_type?:
+            | Database["deg360"]["Enums"]["evaluation_type"]
+            | null
+          id?: string
+          participant_id?: string
+          period_id?: string
+          score?: number
+          source_period_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "participant_type_scores_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_type_scores_source_period_id_fkey"
+            columns: ["source_period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       period_questions: {
         Row: {
           bank_question_id: string | null
@@ -309,6 +414,8 @@ export type Database = {
           period_id: string
           position: number
           question_type: Database["deg360"]["Enums"]["question_type"]
+          rater_types: Database["deg360"]["Enums"]["rater_type"][]
+          weight: number
         }
         ComputedFields: never
         Insert: {
@@ -321,6 +428,8 @@ export type Database = {
           period_id: string
           position: number
           question_type: Database["deg360"]["Enums"]["question_type"]
+          rater_types: Database["deg360"]["Enums"]["rater_type"][]
+          weight?: number
         }
         Update: {
           bank_question_id?: string | null
@@ -332,6 +441,8 @@ export type Database = {
           period_id?: string
           position?: number
           question_type?: Database["deg360"]["Enums"]["question_type"]
+          rater_types?: Database["deg360"]["Enums"]["rater_type"][]
+          weight?: number
         }
         Relationships: [
           {
@@ -364,50 +475,143 @@ export type Database = {
           },
         ]
       }
+      period_results: {
+        Row: {
+          average_score: number | null
+          computed_at: string
+          period_id: string
+          scored_count: number
+          total_score: number | null
+          unscored_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          average_score?: number | null
+          computed_at?: string
+          period_id: string
+          scored_count: number
+          total_score?: number | null
+          unscored_count: number
+        }
+        Update: {
+          average_score?: number | null
+          computed_at?: string
+          period_id?: string
+          scored_count?: number
+          total_score?: number | null
+          unscored_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "period_results_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      period_type_weights: {
+        Row: {
+          created_at: string
+          evaluation_type: Database["deg360"]["Enums"]["evaluation_type"]
+          id: string
+          period_id: string
+          updated_at: string
+          weight: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          evaluation_type: Database["deg360"]["Enums"]["evaluation_type"]
+          id?: string
+          period_id: string
+          updated_at?: string
+          weight: number
+        }
+        Update: {
+          created_at?: string
+          evaluation_type?: Database["deg360"]["Enums"]["evaluation_type"]
+          id?: string
+          period_id?: string
+          updated_at?: string
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "period_type_weights_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       periods: {
         Row: {
+          approved_at: string | null
+          approved_by: string | null
+          assignment_rater_types: Database["deg360"]["Enums"]["rater_type"][]
           closed_at: string | null
           created_at: string
           created_by: string | null
           ends_at: string
           id: string
+          original_ends_at: string
+          peer_count: number
+          published_at: string | null
           result_status: Database["deg360"]["Enums"]["result_status"]
           results_updated_at: string | null
           source: Database["deg360"]["Enums"]["period_source"]
-          sprint_id: string | null
+          sprint_id: number | null
           starts_at: string
           status: Database["deg360"]["Enums"]["period_status"]
+          team_id: number | null
           title: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          assignment_rater_types?: Database["deg360"]["Enums"]["rater_type"][]
           closed_at?: string | null
           created_at?: string
           created_by?: string | null
           ends_at: string
           id?: string
+          original_ends_at: string
+          peer_count?: number
+          published_at?: string | null
           result_status?: Database["deg360"]["Enums"]["result_status"]
           results_updated_at?: string | null
           source?: Database["deg360"]["Enums"]["period_source"]
-          sprint_id?: string | null
+          sprint_id?: number | null
           starts_at: string
           status?: Database["deg360"]["Enums"]["period_status"]
+          team_id?: number | null
           title?: string | null
           updated_at?: string
         }
         Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          assignment_rater_types?: Database["deg360"]["Enums"]["rater_type"][]
           closed_at?: string | null
           created_at?: string
           created_by?: string | null
           ends_at?: string
           id?: string
+          original_ends_at?: string
+          peer_count?: number
+          published_at?: string | null
           result_status?: Database["deg360"]["Enums"]["result_status"]
           results_updated_at?: string | null
           source?: Database["deg360"]["Enums"]["period_source"]
-          sprint_id?: string | null
+          sprint_id?: number | null
           starts_at?: string
           status?: Database["deg360"]["Enums"]["period_status"]
+          team_id?: number | null
           title?: string | null
           updated_at?: string
         }
@@ -415,30 +619,23 @@ export type Database = {
       }
       profiles: {
         Row: {
-          team_id: string | null
+          team_id: number | null
           user_id: string
         }
         ComputedFields: never
         Insert: {
-          team_id?: string | null
+          team_id?: number | null
           user_id: string
         }
         Update: {
-          team_id?: string | null
+          team_id?: number | null
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "profiles_team_id_fkey"
-            columns: ["team_id"]
-            isOneToOne: false
-            referencedRelation: "teams"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       question_bank: {
         Row: {
+          archived_at: string | null
           body: string
           competency_id: string
           created_at: string
@@ -447,9 +644,11 @@ export type Database = {
           is_framework: boolean
           options: NonNullable<Json>
           question_type: Database["deg360"]["Enums"]["question_type"]
+          rater_types: Database["deg360"]["Enums"]["rater_type"][]
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           body: string
           competency_id: string
           created_at?: string
@@ -458,8 +657,10 @@ export type Database = {
           is_framework?: boolean
           options?: NonNullable<Json>
           question_type: Database["deg360"]["Enums"]["question_type"]
+          rater_types: Database["deg360"]["Enums"]["rater_type"][]
         }
         Update: {
+          archived_at?: string | null
           body?: string
           competency_id?: string
           created_at?: string
@@ -468,6 +669,7 @@ export type Database = {
           is_framework?: boolean
           options?: NonNullable<Json>
           question_type?: Database["deg360"]["Enums"]["question_type"]
+          rater_types?: Database["deg360"]["Enums"]["rater_type"][]
         }
         Relationships: [
           {
@@ -525,6 +727,7 @@ export type Database = {
       responses: {
         Row: {
           assignment_id: string
+          cannot_evaluate: boolean
           created_at: string
           duration_ms: number
           id: string
@@ -538,6 +741,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assignment_id: string
+          cannot_evaluate?: boolean
           created_at?: string
           duration_ms?: number
           id?: string
@@ -550,6 +754,7 @@ export type Database = {
         }
         Update: {
           assignment_id?: string
+          cannot_evaluate?: boolean
           created_at?: string
           duration_ms?: number
           id?: string
@@ -634,7 +839,7 @@ export type Database = {
           period_id: string
           rater_count: number
           self_avg: number | null
-          team_id: string
+          team_id: number
         }
         ComputedFields: never
         Insert: {
@@ -646,7 +851,7 @@ export type Database = {
           period_id: string
           rater_count: number
           self_avg?: number | null
-          team_id: string
+          team_id: number
         }
         Update: {
           avg_score?: number
@@ -657,7 +862,7 @@ export type Database = {
           period_id?: string
           rater_count?: number
           self_avg?: number | null
-          team_id?: string
+          team_id?: number
         }
         Relationships: [
           {
@@ -674,54 +879,144 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+        ]
+      }
+    }
+    Views: {
+      pizle_360_iliski_v1: {
+        Row: {
+          completed_at: string | null
+          period_id: string | null
+          period_source: Database["deg360"]["Enums"]["period_source"] | null
+          ratee_id: string | null
+          rater_id: string | null
+          rater_type: Database["deg360"]["Enums"]["rater_type"] | null
+          source_updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
           {
-            foreignKeyName: "team_results_team_id_fkey"
-            columns: ["team_id"]
+            foreignKeyName: "assignments_period_id_fkey"
+            columns: ["period_id"]
             isOneToOne: false
-            referencedRelation: "teams"
+            referencedRelation: "periods"
             referencedColumns: ["id"]
           },
         ]
       }
-      teams: {
+      pizle_360_seviye_v1: {
         Row: {
-          id: string
-          name: string
+          level_label: string | null
+          level_rank: number | null
+          period_id: string | null
         }
         ComputedFields: never
-        Insert: {
-          id?: string
-          name: string
+        Relationships: [
+          {
+            foreignKeyName: "score_levels_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pizle_360_v1: {
+        Row: {
+          competency_id: string | null
+          competency_name: string | null
+          competency_type: Database["deg360"]["Enums"]["competency_type"] | null
+          completion_rate: number | null
+          indicator: string | null
+          level_label: string | null
+          level_rank: number | null
+          participant_id: string | null
+          period_id: string | null
+          period_source: Database["deg360"]["Enums"]["period_source"] | null
+          period_title: string | null
+          result_status: Database["deg360"]["Enums"]["result_status"] | null
+          source_updated_at: string | null
+          sprint_id: number | null
+          team_id: number | null
+          team_key: string | null
+          team_name: string | null
         }
-        Update: {
-          id?: string
-          name?: string
-        }
+        ComputedFields: never
         Relationships: []
       }
     }
-    Views: {
-      [_ in never]: never
-    }
     Functions: {
+      get_my_comments: {
+        Args: { p_period_id: string }
+        Returns: {
+          competency_id: string
+          rater_id: string
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+          texts: string[]
+        }[]
+      }
+      get_my_responses: {
+        Args: { p_assignment_id: string }
+        Returns: {
+          cannot_evaluate: boolean
+          duration_ms: number
+          option_id: string
+          period_question_id: string
+          text_answer: string
+        }[]
+      }
+      get_period_comments: {
+        Args: { p_period_id: string }
+        Returns: {
+          competency_id: string
+          participant_id: string
+          rater_id: string
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+          texts: string[]
+        }[]
+      }
       get_period_scores: {
         Args: { p_period_id: string }
         Returns: {
           competency_id: string
           participant_id: string
-          ratee_team_id: string
+          period_question_id: string
+          ratee_team_id: number
+          rater_id: string
           rater_key: string
           rater_type: Database["deg360"]["Enums"]["rater_type"]
           score: number
         }[]
       }
+      import_responses: {
+        Args: { p_overwrite?: boolean; p_rows: Json }
+        Returns: Json
+      }
+      insert_assignments: {
+        Args: { p_period_id: string; p_rows: Json }
+        Returns: number
+      }
       is_member_of_period: { Args: { p_period_id: string }; Returns: boolean }
       is_rater_in_period: { Args: { p_period_id: string }; Returns: boolean }
+      log_access_denied: {
+        Args: { p_detail?: Json; p_resource: string }
+        Returns: undefined
+      }
+      open_assignment: { Args: { p_assignment_id: string }; Returns: undefined }
       period_is_open: { Args: { p_period_id: string }; Returns: boolean }
       period_is_published: { Args: { p_period_id: string }; Returns: boolean }
+      reopen_assignment: {
+        Args: { p_assignment_id: string; p_reason: string }
+        Returns: undefined
+      }
+      submit_assignment: {
+        Args: { p_assignment_id: string }
+        Returns: undefined
+      }
       submit_response: {
         Args: {
           p_assignment_id: string
+          p_cannot_evaluate?: boolean
           p_duration_ms: number
           p_option_id: string
           p_period_question_id: string
@@ -731,8 +1026,20 @@ export type Database = {
       }
     }
     Enums: {
-      assignment_status: "pending" | "completed"
+      assignment_status: "pending" | "draft" | "completed" | "not_completed"
       competency_type: "common" | "domain_specific"
+      evaluation_type:
+        | "self"
+        | "teammate"
+        | "mentor"
+        | "baseline_inventory"
+        | "end_inventory"
+        | "technical"
+      import_kind:
+        | "questions"
+        | "baseline_inventory"
+        | "peer_import"
+        | "end_inventory"
       import_row_status:
         | "valid"
         | "invalid"
@@ -740,10 +1047,27 @@ export type Database = {
         | "resolved"
         | "skipped"
       import_status: "uploaded" | "processing" | "done" | "failed"
-      period_source: "system" | "baseline_inventory" | "peer_import"
+      notification_kind:
+        | "reminder"
+        | "period_created"
+        | "period_started"
+        | "period_extended"
+        | "period_closed"
+        | "results_published"
+      period_source:
+        | "system"
+        | "baseline_inventory"
+        | "peer_import"
+        | "end_inventory"
       period_status: "draft" | "active" | "closed"
       question_type: "multiple_choice" | "open_ended" | "true_false" | "scale"
-      rater_type: "self" | "teammate" | "mentor" | "program_team"
+      rater_type:
+        | "self"
+        | "teammate"
+        | "mentor"
+        | "program_team"
+        | "member_to_mentor"
+        | "member_to_program_team"
       result_status: "pending" | "approved" | "published"
     }
     CompositeTypes: {
@@ -1254,8 +1578,22 @@ export type CompositeTypes<
 export const Constants = {
   deg360: {
     Enums: {
-      assignment_status: ["pending", "completed"],
+      assignment_status: ["pending", "draft", "completed", "not_completed"],
       competency_type: ["common", "domain_specific"],
+      evaluation_type: [
+        "self",
+        "teammate",
+        "mentor",
+        "baseline_inventory",
+        "end_inventory",
+        "technical",
+      ],
+      import_kind: [
+        "questions",
+        "baseline_inventory",
+        "peer_import",
+        "end_inventory",
+      ],
       import_row_status: [
         "valid",
         "invalid",
@@ -1264,10 +1602,30 @@ export const Constants = {
         "skipped",
       ],
       import_status: ["uploaded", "processing", "done", "failed"],
-      period_source: ["system", "baseline_inventory", "peer_import"],
+      notification_kind: [
+        "reminder",
+        "period_created",
+        "period_started",
+        "period_extended",
+        "period_closed",
+        "results_published",
+      ],
+      period_source: [
+        "system",
+        "baseline_inventory",
+        "peer_import",
+        "end_inventory",
+      ],
       period_status: ["draft", "active", "closed"],
       question_type: ["multiple_choice", "open_ended", "true_false", "scale"],
-      rater_type: ["self", "teammate", "mentor", "program_team"],
+      rater_type: [
+        "self",
+        "teammate",
+        "mentor",
+        "program_team",
+        "member_to_mentor",
+        "member_to_program_team",
+      ],
       result_status: ["pending", "approved", "published"],
     },
   },

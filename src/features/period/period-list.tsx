@@ -4,7 +4,7 @@
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -14,20 +14,26 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getPeriodStatusMeta, PERIOD_DISPLAY_STATUSES } from "@/lib/status-labels";
 
 import { formatIstanbulDateTime } from "./date-time";
+import { DeletePeriodButton } from "./delete-period-button";
 import { selectClassName } from "./form-styles";
 import type { SelectOption } from "./load-period-form-options";
-import type { PeriodList as PeriodListData, PeriodListItem } from "./load-period-list";
+import {
+  MISSING_NAME,
+  type PeriodList as PeriodListData,
+  type PeriodListItem,
+} from "./load-period-list";
 import {
   hasPeriodListFilters,
   PERIOD_LIST_PATH,
   type PeriodListFilters,
 } from "./period-list-filters";
 import {
-  PERIOD_STATUS_BADGE_VARIANTS,
-  PERIOD_STATUS_LABELS,
-  PERIOD_STATUSES,
+  getPeriodListStatusMeta,
+  isEditablePeriodStatus,
+  type PeriodListStatus,
 } from "./period-status";
 
 type PeriodListProps = PeriodListData;
@@ -105,12 +111,14 @@ function PeriodListFilterForm({
         name="status"
         label="Durum"
         defaultValue={filters.status ?? ""}
-        options={PERIOD_STATUSES.map((status) => ({
+        // Shared statuses only; "unknown" is not something to filter by.
+        options={PERIOD_DISPLAY_STATUSES.map((status) => ({
           id: status,
-          name: PERIOD_STATUS_LABELS[status],
+          name: getPeriodStatusMeta(status).label,
         }))}
       />
-      <Button type="submit" variant="outline">
+      {/* Design Rules, section 5: "Hayalet" for filters. */}
+      <Button type="submit" variant="ghost">
         Filtrele
       </Button>
       {hasPeriodListFilters(filters) && <ClearFiltersLink />}
@@ -168,6 +176,7 @@ function PeriodTable({ periods }: { periods: PeriodListItem[] }) {
           <TableHead scope="col">Başlangıç (Türkiye saati)</TableHead>
           <TableHead scope="col">Bitiş (Türkiye saati)</TableHead>
           <TableHead scope="col">Durum</TableHead>
+          <TableHead scope="col">İşlemler</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -178,13 +187,112 @@ function PeriodTable({ periods }: { periods: PeriodListItem[] }) {
             <TableCell>{formatIstanbulDateTime(period.startsAt)}</TableCell>
             <TableCell>{formatIstanbulDateTime(period.endsAt)}</TableCell>
             <TableCell>
-              <Badge variant={PERIOD_STATUS_BADGE_VARIANTS[period.status]}>
-                {PERIOD_STATUS_LABELS[period.status]}
-              </Badge>
+              <PeriodStatusBadge status={period.status} />
+            </TableCell>
+            <TableCell>
+              <PeriodActions period={period} />
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
   );
+}
+
+/** Statuses of a closed period, where the results page has something to show (US 3.1.2). */
+const RESULT_STATUSES: ReadonlySet<PeriodListItem["status"]> = new Set(["closed", "approved", "published"]);
+
+/**
+ * Questions and assignments links for every period (US 1.2.1 and US 1.3.1
+ * pages; non-draft periods open in read-only mode). Edit and delete for drafts
+ * only (US 1.1.3 AC4; the server checks too).
+ */
+function PeriodActions({ period }: { period: PeriodListItem }) {
+  // Each row has the same visible texts, so the accessible names say which period.
+  const names = periodNames(period);
+  return (
+    <div className="flex gap-2">
+      <Link
+        href={`${PERIOD_LIST_PATH}/${period.id}/sorular`}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+        aria-label={`${names.genitive} soruları`}
+      >
+        Sorular
+      </Link>
+      <Link
+        href={`${PERIOD_LIST_PATH}/${period.id}/atamalar`}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+        aria-label={`${names.genitive} atamaları`}
+      >
+        Atamalar
+      </Link>
+      {RESULT_STATUSES.has(period.status) && (
+        // US 3.1.2: sonuçlar dönem kapandıktan sonra hesaplanır ve görülür.
+        <Link
+          href={`${PERIOD_LIST_PATH}/${period.id}/sonuclar`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          aria-label={`${names.genitive} sonuçları`}
+        >
+          Sonuçlar
+        </Link>
+      )}
+      {isEditablePeriodStatus(period.status) && (
+        <>
+          <Link
+            href={`${PERIOD_LIST_PATH}/${period.id}/duzenle`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+            aria-label={`${names.accusative} düzenle`}
+          >
+            Düzenle
+          </Link>
+          <DeletePeriodButton
+            periodId={period.id}
+            periodName={names.nominative}
+            periodNameAccusative={names.accusative}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * How a row's period is named in accessible names and in the delete dialog.
+ * With sprint and team: "Sprint 3 – Ekip A dönemi". An imported period may
+ * have no names ("—"); then the start date tells the rows apart:
+ * "05.12.2026 başlangıçlı dönem" (with the one known name in front, if any).
+ */
+function periodNames(period: PeriodListItem): {
+  nominative: string;
+  accusative: string;
+  genitive: string;
+} {
+  const known = [period.sprintName, period.teamName].filter(
+    (name) => name !== MISSING_NAME,
+  );
+
+  if (known.length === 2) {
+    const base = known.join(" – ");
+    return {
+      nominative: `${base} dönemi`,
+      accusative: `${base} dönemini`,
+      genitive: `${base} döneminin`,
+    };
+  }
+
+  // "DD.MM.YYYY HH:mm" -> "DD.MM.YYYY"
+  const startDate = formatIstanbulDateTime(period.startsAt).split(" ")[0];
+  const prefix = known.length === 1 ? `${known[0]}, ` : "";
+  const base = `${prefix}${startDate} başlangıçlı`;
+  return {
+    nominative: `${base} dönem`,
+    accusative: `${base} dönemi`,
+    genitive: `${base} dönemin`,
+  };
+}
+
+/** Shared label and colour, or a neutral "Bilinmiyor" for bad data. */
+function PeriodStatusBadge({ status }: { status: PeriodListStatus }) {
+  const { label, variant } = getPeriodListStatusMeta(status);
+  return <Badge variant={variant}>{label}</Badge>;
 }

@@ -1,39 +1,75 @@
 import { describe, expect, it } from "vitest";
 
+import { PERIOD_DISPLAY_STATUSES, PERIOD_STATUS_META } from "@/lib/status-labels";
+
 import {
-  isPeriodStatus,
-  PERIOD_STATUS_BADGE_VARIANTS,
-  PERIOD_STATUS_LABELS,
-  PERIOD_STATUSES,
+  EDITABLE_DB_STATUS,
+  getPeriodListStatusMeta,
+  isEditablePeriodStatus,
+  isValidPeriodStatusCombination,
   periodStatusFilter,
-  toPeriodStatus,
+  toPeriodListStatus,
+  UNKNOWN_PERIOD_STATUS,
 } from "./period-status";
 
-describe("toPeriodStatus", () => {
-  it.each([
-    ["draft", "pending", "draft"],
-    ["active", "pending", "open"],
-    ["closed", "pending", "closed"],
-    ["closed", "approved", "approved"],
-    ["closed", "published", "published"],
-  ] as const)("%s + %s -> %s", (status, resultStatus, expected) => {
-    expect(toPeriodStatus(status, resultStatus)).toBe(expected);
+const VALID = [
+  ["draft", "pending", "draft"],
+  ["active", "pending", "active"],
+  ["closed", "pending", "closed"],
+  ["closed", "approved", "approved"],
+  ["closed", "published", "published"],
+] as const;
+
+const INVALID = [
+  ["draft", "approved"],
+  ["draft", "published"],
+  ["active", "approved"],
+  ["active", "published"],
+  ["archived", "pending"],
+  ["closed", "unknown"],
+  ["open", "pending"],
+  ["", ""],
+] as const;
+
+describe("isValidPeriodStatusCombination", () => {
+  it.each(VALID)("allows %s + %s", (status, resultStatus) => {
+    expect(isValidPeriodStatusCombination(status, resultStatus)).toBe(true);
   });
 
-  it.each([
-    ["active", "approved"],
-    ["draft", "published"],
-    ["archived", "pending"],
-    ["closed", "unknown"],
-  ])("throws for an unexpected combination: %s + %s", (status, resultStatus) => {
-    expect(() => toPeriodStatus(status, resultStatus)).toThrow();
+  it.each(INVALID)("rejects %j + %j", (status, resultStatus) => {
+    expect(isValidPeriodStatusCombination(status, resultStatus)).toBe(false);
+  });
+});
+
+describe("toPeriodListStatus", () => {
+  it.each(VALID)("%s + %s -> %s", (status, resultStatus, expected) => {
+    expect(toPeriodListStatus(status, resultStatus)).toBe(expected);
+  });
+
+  it.each(INVALID)("%j + %j -> unknown (does not throw)", (status, resultStatus) => {
+    expect(toPeriodListStatus(status, resultStatus)).toBe(UNKNOWN_PERIOD_STATUS);
+  });
+});
+
+describe("getPeriodListStatusMeta", () => {
+  it("uses the shared label and badge for every shared status", () => {
+    for (const status of PERIOD_DISPLAY_STATUSES) {
+      expect(getPeriodListStatusMeta(status)).toEqual(PERIOD_STATUS_META[status]);
+    }
+  });
+
+  it("shows unknown as a neutral 'Bilinmiyor' badge", () => {
+    expect(getPeriodListStatusMeta(UNKNOWN_PERIOD_STATUS)).toEqual({
+      label: "Bilinmiyor",
+      variant: "neutral",
+    });
   });
 });
 
 describe("periodStatusFilter", () => {
   it("maps every status back to the database columns", () => {
     expect(periodStatusFilter("draft")).toEqual({ status: "draft" });
-    expect(periodStatusFilter("open")).toEqual({ status: "active" });
+    expect(periodStatusFilter("active")).toEqual({ status: "active" });
     expect(periodStatusFilter("closed")).toEqual({
       status: "closed",
       result_status: "pending",
@@ -48,38 +84,25 @@ describe("periodStatusFilter", () => {
     });
   });
 
-  it("round-trips through toPeriodStatus", () => {
-    for (const periodStatus of PERIOD_STATUSES) {
+  it("round-trips through toPeriodListStatus", () => {
+    for (const periodStatus of PERIOD_DISPLAY_STATUSES) {
       const { status, result_status } = periodStatusFilter(periodStatus);
-      expect(toPeriodStatus(status, result_status ?? "pending")).toBe(periodStatus);
+      expect(toPeriodListStatus(status, result_status ?? "pending")).toBe(periodStatus);
     }
   });
 });
 
-describe("labels and badges", () => {
-  it("has Turkish labels for every status", () => {
-    expect(PERIOD_STATUS_LABELS).toEqual({
-      draft: "Taslak",
-      open: "Açık",
-      closed: "Kapandı",
-      approved: "Onaylandı",
-      published: "Yayımlandı",
-    });
+describe("isEditablePeriodStatus", () => {
+  it("allows editing and deleting drafts only", () => {
+    const statuses = [...PERIOD_DISPLAY_STATUSES, UNKNOWN_PERIOD_STATUS] as const;
+    expect(statuses.filter(isEditablePeriodStatus)).toEqual(["draft"]);
   });
 
-  it("maps each status to its Design Rules section 6 badge variant", () => {
-    expect(PERIOD_STATUS_BADGE_VARIANTS).toEqual({
-      draft: "neutral",
-      open: "success",
-      closed: "neutral",
-      approved: "neutral",
-      published: "info",
-    });
+  it("never allows it for an unknown status (bad data)", () => {
+    expect(isEditablePeriodStatus(UNKNOWN_PERIOD_STATUS)).toBe(false);
   });
 
-  it("recognises only the five statuses", () => {
-    expect(isPeriodStatus("open")).toBe(true);
-    expect(isPeriodStatus("active")).toBe(false);
-    expect(isPeriodStatus("")).toBe(false);
+  it("means the same status as the database value the queries filter on", () => {
+    expect(toPeriodListStatus(EDITABLE_DB_STATUS, "pending")).toBe("draft");
   });
 });

@@ -1,77 +1,81 @@
-// Period status as the program team sees it (US 1.1.2).
-// The database keeps two columns: `status` (draft | active | closed) and
-// `result_status` (pending | approved | published, only past 'pending' once the
-// period is closed). The screen shows one combined status.
+// Period status in the period list (US 1.1.2).
+// Statuses, labels and badge colours come from the shared source
+// `@/lib/status-labels` (Tech Lead decision). This file keeps only what the
+// list needs on top of it:
+// - which database combinations are valid, and an "unknown" status for the
+//   rest, so one bad row does not break the whole list;
+// - the reverse mapping for the status filter (screen status -> columns);
+// - which statuses can be edited or deleted (US 1.1.3).
 
-import type { BadgeProps } from "@/components/ui/badge";
+import {
+  derivePeriodDisplayStatus,
+  getPeriodStatusMeta,
+  type DbPeriodStatus,
+  type DbResultStatus,
+  type PeriodDisplayStatus,
+  type StatusBadgeMeta,
+} from "@/lib/status-labels";
 
-export const PERIOD_STATUSES = [
-  "draft",
-  "open",
-  "closed",
-  "approved",
-  "published",
-] as const;
+/** Shown for a row whose database values are not a valid combination. */
+export const UNKNOWN_PERIOD_STATUS = "unknown";
 
-export type PeriodStatus = (typeof PERIOD_STATUSES)[number];
+/** A status in the list: one of the shared statuses, or "unknown". */
+export type PeriodListStatus = PeriodDisplayStatus | typeof UNKNOWN_PERIOD_STATUS;
 
-/** `deg360.periods.status` */
-export type DbPeriodStatus = "draft" | "active" | "closed";
-/** `deg360.periods.result_status` */
-export type DbResultStatus = "pending" | "approved" | "published";
+const UNKNOWN_STATUS_META: StatusBadgeMeta = { label: "Bilinmiyor", variant: "neutral" };
 
-export const PERIOD_STATUS_LABELS: Record<PeriodStatus, string> = {
-  draft: "Taslak",
-  open: "Açık",
-  closed: "Kapandı",
-  approved: "Onaylandı",
-  published: "Yayımlandı",
-};
+// Which periods can be edited or deleted (US 1.1.3 AC4): drafts only.
+// The database does not enforce this, so the update and delete queries also
+// filter on it. Both values below say the same thing; keep them together.
 
-type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+/** `deg360.periods.status` of a period that can be edited or deleted. */
+export const EDITABLE_DB_STATUS: DbPeriodStatus = "draft";
 
-// Badge variants follow docs/design/design-rules.md, section 6 ("Dönem durumları").
-// Design Rules does not define `approved` yet; it uses `neutral` for now and
-// will be asked in the PR.
-export const PERIOD_STATUS_BADGE_VARIANTS: Record<PeriodStatus, BadgeVariant> = {
-  draft: "neutral",
-  open: "success",
-  closed: "neutral",
-  approved: "neutral",
-  published: "info",
-};
-
-export function isPeriodStatus(value: string): value is PeriodStatus {
-  return (PERIOD_STATUSES as readonly string[]).includes(value);
+/** True when the list may show edit and delete for a period of this status (never for "unknown"). */
+export function isEditablePeriodStatus(status: PeriodListStatus): boolean {
+  return status === "draft";
 }
 
 /**
- * Combines the two database columns into the status shown on screen.
- * Throws for a combination the database check does not allow
- * (e.g. active + approved), so bad data is not shown as a wrong status.
+ * True for the combinations the database check allows: `result_status` is
+ * 'pending', or `status` is 'closed'. Also false for text outside the enums.
  */
-export function toPeriodStatus(status: string, resultStatus: string): PeriodStatus {
-  if (status === "draft" && resultStatus === "pending") return "draft";
-  if (status === "active" && resultStatus === "pending") return "open";
-  if (status === "closed") {
-    if (resultStatus === "pending") return "closed";
-    if (resultStatus === "approved") return "approved";
-    if (resultStatus === "published") return "published";
+export function isValidPeriodStatusCombination(
+  status: string,
+  resultStatus: string,
+): boolean {
+  if (resultStatus === "pending") {
+    return status === "draft" || status === "active" || status === "closed";
   }
-  throw new Error(
-    `Unexpected period status combination: ${status} / ${resultStatus}`,
+  return (
+    status === "closed" && (resultStatus === "approved" || resultStatus === "published")
   );
 }
 
+/**
+ * The status shown in the list for a row's two columns. A combination the
+ * database should not allow (e.g. draft + published) becomes "unknown"; the
+ * caller logs it.
+ */
+export function toPeriodListStatus(status: string, resultStatus: string): PeriodListStatus {
+  if (!isValidPeriodStatusCombination(status, resultStatus)) return UNKNOWN_PERIOD_STATUS;
+  return derivePeriodDisplayStatus(status as DbPeriodStatus, resultStatus as DbResultStatus);
+}
+
+/** Label and badge colour: shared ones, plus "Bilinmiyor" (neutral). */
+export function getPeriodListStatusMeta(status: PeriodListStatus): StatusBadgeMeta {
+  return status === UNKNOWN_PERIOD_STATUS ? UNKNOWN_STATUS_META : getPeriodStatusMeta(status);
+}
+
 /** The other direction, for filtering: which column values a status means. */
-export function periodStatusFilter(periodStatus: PeriodStatus): {
+export function periodStatusFilter(periodStatus: PeriodDisplayStatus): {
   status: DbPeriodStatus;
   result_status?: DbResultStatus;
 } {
   switch (periodStatus) {
     case "draft":
       return { status: "draft" };
-    case "open":
+    case "active":
       return { status: "active" };
     case "closed":
       return { status: "closed", result_status: "pending" };

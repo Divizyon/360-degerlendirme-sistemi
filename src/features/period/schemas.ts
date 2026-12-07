@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { RATER_TYPES } from "@/lib/rater-types";
+
 import { parseIstanbulDateTime } from "./date-time";
 
 // Period creation form (US 1.1.1 / US 1.1.5).
@@ -78,6 +80,9 @@ export const periodFormSchema = createPeriodFormSchema();
 
 export type PeriodFormValues = z.infer<typeof periodFormSchema>;
 
+/** A period id (`deg360.periods.id` is a uuid). It comes from the address bar or the browser. */
+export const periodIdSchema = z.uuid();
+
 // Default number of peers each member evaluates in a large team (DEG-1.12 AC3, AC4).
 export const DEFAULT_PEER_COUNT = 4;
 
@@ -102,3 +107,15 @@ export const assignmentSettingsSchema = z.object({
 // Input may omit fields (defaults apply); output always has every field.
 export type AssignmentSettingsInput = z.input<typeof assignmentSettingsSchema>;
 export type AssignmentSettings = z.output<typeof assignmentSettingsSchema>;
+
+// Period-level assignment configuration read from `deg360.periods`
+// (`assignment_rater_types` and `peer_count`).
+export const periodAssignmentConfigSchema = z.object({
+  assignmentRaterTypes: z
+    .array(z.enum(RATER_TYPES, { error: "Geçersiz değerlendirme ilişkisi." }))
+    .default(["self", "teammate", "mentor", "member_to_mentor"]),
+  peerCount: assignmentSettingsSchema.shape.peerCount,
+});
+
+export type PeriodAssignmentConfigInput = z.input<typeof periodAssignmentConfigSchema>;
+export type PeriodAssignmentConfig = z.output<typeof periodAssignmentConfigSchema>;

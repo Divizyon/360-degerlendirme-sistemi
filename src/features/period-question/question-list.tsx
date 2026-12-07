@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SaveToBankButton } from "@/features/question-bank/save-to-bank-button";
 
 import type { QuestionView, SelectOption } from "./load-questions";
 import { QuestionActions } from "./question-actions";
@@ -72,6 +73,9 @@ export function QuestionList({ periodId, questions, competencies, canEdit }: Que
                   Cevap {OPEN_ENDED_MAX_LENGTH} karakter veya daha az
                 </p>
               )}
+
+              {/* US 1.2.4 AC1: any period's question can be saved to the bank. */}
+              <SaveToBankButton periodQuestionId={question.id} />
             </CardContent>
           </Card>
         );
