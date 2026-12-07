@@ -173,6 +173,18 @@ export type AssignmentForRemoval = {
   removedAt: string | null;
 };
 
+export type RemovalAuditEntry = {
+  actorId: string;
+  periodId: string;
+  assignmentId: string;
+  oldValue: {
+    rater_id: string | null;
+    ratee_id: string;
+    rater_type: RaterType;
+    status: DbAssignmentStatus;
+  };
+};
+
 export interface RemoveAssignmentDeps {
   /** Checks session and `program_ekibi` role (`requireRole(["program_ekibi"])`). */
   authorize(): Promise<PeriodAuthorization>;
@@ -182,11 +194,19 @@ export interface RemoveAssignmentDeps {
     assignmentId: string,
   ): Promise<AssignmentForRemoval | null>;
   /**
-   * Calls `deg360.remove_assignment(p_assignment_id)` RPC (handles `removed_at`,
-   * draft response cleanup, and `audit_log` atomically in the database).
-   * Temporarily optional until the RPC is added in `divizyon-veri`.
+   * Soft-removes the assignment (`removed_at`, `removed_by`) when still active.
+   * Draft responses are intentionally preserved: removed assignments are
+   * excluded from all reads and score calculations.
    */
-  removeAssignmentRpc?: (assignmentId: string) => Promise<void>;
+  softRemoveAssignment(
+    periodId: string,
+    assignmentId: string,
+    removedBy: string,
+    removedAtIso: string,
+  ): Promise<boolean>;
+  /** Writes an `audit_log` row (`action: "remove"`, `entity: "assignments"`) for active-period removals. */
+  logRemovalAudit(entry: RemovalAuditEntry): Promise<void>;
+  now(): Date;
   logError?(error: unknown): void;
 }
 
@@ -237,12 +257,32 @@ export async function removeAssignment(
       return { ok: false, message: ASSIGNMENT_MESSAGES.assignmentNotFound };
     }
 
-    // 5. Temporarily disabled until `deg360.remove_assignment` RPC is deployed.
-    if (!deps.removeAssignmentRpc) {
-      return { ok: false, message: ASSIGNMENT_MESSAGES.removeRpcPending };
+    // 5. Soft-remove assignment via normal server client (draft responses are kept).
+    const removed = await deps.softRemoveAssignment(
+      period.id,
+      assignment.id,
+      auth.userId,
+      deps.now().toISOString(),
+    );
+    if (!removed) {
+      return { ok: false, message: ASSIGNMENT_MESSAGES.assignmentNotFound };
     }
 
-    await deps.removeAssignmentRpc(assignment.id);
+    // 6. Audit active-period removals (`action: "remove"`, `entity: "assignments"`).
+    if (displayStatus === "active") {
+      await deps.logRemovalAudit({
+        actorId: auth.userId,
+        periodId: period.id,
+        assignmentId: assignment.id,
+        oldValue: {
+          rater_id: assignment.raterId,
+          ratee_id: assignment.rateeId,
+          rater_type: assignment.raterType,
+          status: assignment.status,
+        },
+      });
+    }
+
     return { ok: true, data: undefined };
   } catch (error) {
     deps.logError?.(error);

@@ -65,7 +65,9 @@ function makeRemoveDeps(
     authorize: vi.fn(async () => ({ ok: true as const, userId: "admin-1" })),
     getPeriod: vi.fn(async () => makePeriod()),
     getAssignment: vi.fn(async () => makeAssignment()),
-    removeAssignmentRpc: vi.fn(async () => undefined),
+    softRemoveAssignment: vi.fn(async () => true),
+    logRemovalAudit: vi.fn(async () => undefined),
+    now: () => new Date("2026-12-07T10:00:00.000Z"),
     logError: vi.fn(),
     ...overrides,
   };
@@ -222,37 +224,64 @@ describe("removeAssignment (US 1.3.3)", () => {
     const result = await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, deps);
 
     expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-    expect(deps.removeAssignmentRpc).not.toHaveBeenCalled();
+    expect(deps.softRemoveAssignment).not.toHaveBeenCalled();
   });
 
-  it("AC4 & AC5: invokes remove_assignment RPC in draft and active periods", async () => {
-    const draftDeps = makeRemoveDeps();
-    expect(await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, draftDeps)).toEqual({
-      ok: true,
-      data: undefined,
-    });
-    expect(draftDeps.removeAssignmentRpc).toHaveBeenCalledWith(ASSIGNMENT_ID);
+  it("AC4: soft-removes assignment in draft period without writing audit_log", async () => {
+    const deps = makeRemoveDeps();
 
-    const activeDeps = makeRemoveDeps({
+    const result = await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, deps);
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(deps.softRemoveAssignment).toHaveBeenCalledWith(
+      PERIOD_ID,
+      ASSIGNMENT_ID,
+      "admin-1",
+      "2026-12-07T10:00:00.000Z",
+    );
+    expect(deps.logRemovalAudit).not.toHaveBeenCalled();
+  });
+
+  it("AC5: soft-removes assignment in active period and writes audit_log entry", async () => {
+    const deps = makeRemoveDeps({
       getPeriod: vi.fn(async () => makePeriod({ status: "active" })),
       getAssignment: vi.fn(async () => makeAssignment({ status: "draft" })),
     });
-    expect(await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, activeDeps)).toEqual({
-      ok: true,
-      data: undefined,
+
+    const result = await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, deps);
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(deps.softRemoveAssignment).toHaveBeenCalledWith(
+      PERIOD_ID,
+      ASSIGNMENT_ID,
+      "admin-1",
+      "2026-12-07T10:00:00.000Z",
+    );
+    expect(deps.logRemovalAudit).toHaveBeenCalledWith({
+      actorId: "admin-1",
+      periodId: PERIOD_ID,
+      assignmentId: ASSIGNMENT_ID,
+      oldValue: {
+        rater_id: USER_A,
+        ratee_id: USER_B,
+        rater_type: "teammate",
+        status: "draft",
+      },
     });
-    expect(activeDeps.removeAssignmentRpc).toHaveBeenCalledWith(ASSIGNMENT_ID);
   });
 
-  it("returns removeRpcPending when remove_assignment RPC is not yet available", async () => {
-    const deps = makeRemoveDeps({ removeAssignmentRpc: undefined });
+  it("returns assignmentNotFound if concurrent removal already updated the row", async () => {
+    const deps = makeRemoveDeps({
+      softRemoveAssignment: vi.fn(async () => false),
+    });
 
     const result = await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, deps);
 
     expect(result).toEqual({
       ok: false,
-      message: ASSIGNMENT_MESSAGES.removeRpcPending,
+      message: ASSIGNMENT_MESSAGES.assignmentNotFound,
     });
+    expect(deps.logRemovalAudit).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -272,7 +301,7 @@ describe("removeAssignment (US 1.3.3)", () => {
         ok: false,
         message: ASSIGNMENT_RULE_MESSAGES.removeNotAllowed,
       });
-      expect(deps.removeAssignmentRpc).not.toHaveBeenCalled();
+      expect(deps.softRemoveAssignment).not.toHaveBeenCalled();
     },
   );
 
@@ -289,6 +318,6 @@ describe("removeAssignment (US 1.3.3)", () => {
       ok: false,
       message: ASSIGNMENT_MESSAGES.assignmentNotFound,
     });
-    expect(deps.removeAssignmentRpc).not.toHaveBeenCalled();
+    expect(deps.softRemoveAssignment).not.toHaveBeenCalled();
   });
 });

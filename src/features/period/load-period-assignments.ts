@@ -69,10 +69,7 @@ export type PeriodAssignmentsPageData = {
   canGenerate: boolean;
   /** True only when the period is in `"draft"` status (US 1.3.3 AC1). */
   canAdd: boolean;
-  /**
-   * Temporarily disabled (`false`) until `deg360.remove_assignment` RPC is
-   * deployed in `divizyon-veri` (otherwise true in `"draft"` or `"active"`).
-   */
+  /** True when the period is in `"draft"` or `"active"` status (US 1.3.3 AC4–AC5). */
   canRemove: boolean;
   /** Active program users selectable in the manual-add form (draft only). */
   people: PeriodPersonOption[];
@@ -157,8 +154,7 @@ export async function loadPeriodAssignments(
       period.resultStatus,
     );
     const canAdd = displayStatus === "draft";
-    // Geçici kapalı: deg360.remove_assignment(p_assignment_id) RPC'si bekleniyor.
-    const canRemove = false;
+    const canRemove = displayStatus === "draft" || displayStatus === "active";
 
     // 6. Resolve user names for shown rows and (in draft) active program users + program_team role holders.
     const userIds = collectUserIds(filteredAssignments);

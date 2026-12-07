@@ -78,12 +78,7 @@ export function PeriodAssignmentList({
           </div>
           {isActivePeriod && (
             <p className="text-sm text-muted-foreground">
-              Açık dönemde yeni atama eklenemez. Atama kaldırma işlemi deg360.remove_assignment RPC&apos;si eklendikten sonra açılacaktır.
-            </p>
-          )}
-          {period.displayStatus === "draft" && !canRemove && (
-            <p className="text-sm text-muted-foreground">
-              Atama kaldırma işlemi deg360.remove_assignment RPC&apos;si eklendikten sonra açılacaktır.
+              Açık dönemde yeni atama eklenemez; yalnızca mevcut atamalar kaldırılabilir.
             </p>
           )}
           {isClosedOrLater && (

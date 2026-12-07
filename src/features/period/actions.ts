@@ -425,30 +425,40 @@ function createRemoveAssignmentDeps(): RemoveAssignmentDeps {
       };
     },
 
-    // remove_assignment RPC'si bekleniyor (divizyon-veri).
-    // Uygulama tarafından deg360.assignments ve deg360.audit_log tablolarına
-    // doğrudan yazılmaz; RPC eklenip tipler yenilenince aşağıdaki tek yerden bağlanır.
-    removeAssignmentRpc: createPendingRemoveAssignmentRpc(),
+    async softRemoveAssignment(periodId, assignmentId, removedBy, removedAtIso) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("assignments")
+        .update({ removed_at: removedAtIso, removed_by: removedBy })
+        .eq("id", assignmentId)
+        .eq("period_id", periodId)
+        .is("removed_at", null)
+        .select("id");
+      if (error) throw new DatabaseError(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+
+    async logRemovalAudit(entry) {
+      const { error } = await (await supabase())
+        .schema("deg360")
+        .from("audit_log")
+        .insert({
+          action: "remove",
+          actor_id: entry.actorId,
+          entity: "assignments",
+          entity_id: entry.assignmentId,
+          period_id: entry.periodId,
+          old_value: entry.oldValue as unknown as Json,
+        });
+      if (error) throw new DatabaseError(error);
+    },
+
+    now: () => new Date(),
 
     logError(error) {
       console.error("[removeAssignmentAction]", error);
     },
   };
-}
-
-/**
- * Single integration point for `deg360.remove_assignment(p_assignment_id)` RPC.
- * Returns `undefined` while the RPC is not yet present in `src/types/database.ts`.
- */
-function createPendingRemoveAssignmentRpc():
-  | ((assignmentId: string) => Promise<void>)
-  | undefined {
-  // remove_assignment RPC'si bekleniyor:
-  // const { error } = await (await supabase())
-  //   .schema("deg360")
-  //   .rpc("remove_assignment", { p_assignment_id: assignmentId });
-  // if (error) throw new DatabaseError(error);
-  return undefined;
 }
 
 /** Database types are not generated yet (src/types/database.ts), so check the shape here. */

@@ -43,8 +43,6 @@ export const ASSIGNMENT_MESSAGES = {
   invalidAddForm: "Lütfen değerlendiren, değerlendirilen ve ilişki alanlarını kontrol edin.",
   added: "Atama eklendi.",
   addFailed: "Atama eklenemedi. Lütfen tekrar deneyin.",
-  removeRpcPending:
-    "Atama kaldırma işlemi deg360.remove_assignment RPC'si eklendikten sonra açılacaktır.",
   removeFailed: "Atama kaldırılamadı. Lütfen tekrar deneyin.",
   generateFailed: "Atamalar oluşturulamadı. Lütfen tekrar deneyin.",
   loadFailed: "Atamalar yüklenemedi. Lütfen sayfayı yenileyin.",
