@@ -41,6 +41,7 @@ describe("submitResponse (AC5)", () => {
       p_option_id: null,
       p_text: "a".repeat(600),
       p_duration_ms: 1200,
+      p_cannot_evaluate: false,
     });
   });
 
@@ -154,5 +155,47 @@ describe("submitResponse (AC5)", () => {
       message: RESPONSE_MESSAGES.saveFailed,
     });
     expect(deps.logError).toHaveBeenCalled();
+  });
+});
+
+describe("submitResponse: Değerlendiremiyorum (US 1.5.1)", () => {
+  const cannotEvaluate = { assignmentId: ASSIGNMENT_ID, periodQuestionId: QUESTION_ID, cannotEvaluate: true, durationMs: 800 };
+
+  it("sends no option and no text, with the flag set", async () => {
+    const deps = makeDeps({
+      getQuestion: vi.fn(async () => ({ questionType: "scale" as const, optionIds: [OPTION_ID] })),
+    });
+    // The option and text in the input are ignored: the database stores neither.
+    const result = await submitResponse({ ...cannotEvaluate, optionId: OPTION_ID, text: "Yorum" }, deps);
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(deps.submit).toHaveBeenCalledWith({
+      p_assignment_id: ASSIGNMENT_ID,
+      p_period_question_id: QUESTION_ID,
+      p_option_id: null,
+      p_text: null,
+      p_duration_ms: 800,
+      p_cannot_evaluate: true,
+    });
+  });
+
+  it("still refuses a question the person cannot read", async () => {
+    const deps = makeDeps({ getQuestion: vi.fn(async () => null) });
+    expect(await submitResponse(cannotEvaluate, deps)).toEqual({
+      ok: false,
+      message: RESPONSE_MESSAGES.questionNotFound,
+    });
+    expect(deps.submit).not.toHaveBeenCalled();
+  });
+
+  it("turns a 42501 from the database into the forbidden message", async () => {
+    const deps = makeDeps({
+      submit: vi.fn(async () => {
+        throw Object.assign(new Error("denied"), { code: "42501" });
+      }),
+    });
+    expect(await submitResponse(cannotEvaluate, deps)).toEqual({
+      ok: false,
+      message: RESPONSE_MESSAGES.forbidden,
+    });
   });
 });

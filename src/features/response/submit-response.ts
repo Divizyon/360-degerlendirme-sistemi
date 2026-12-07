@@ -25,8 +25,10 @@ const INSUFFICIENT_PRIVILEGE = "42501";
 export const responseInputSchema = z.object({
   assignmentId: z.guid({ error: RESPONSE_MESSAGES.invalid }),
   periodQuestionId: z.guid({ error: RESPONSE_MESSAGES.invalid }),
-  /** Chosen option. Empty on a scored question means "Değerlendiremiyorum". */
+  /** Chosen option. Empty on a scored question with no `cannotEvaluate` is an unanswered question. */
   optionId: z.guid({ error: RESPONSE_MESSAGES.invalid }).nullable().default(null),
+  /** "Değerlendiremiyorum" (US 1.5.1): no score, no option, no text; the time is still added. */
+  cannotEvaluate: z.boolean({ error: RESPONSE_MESSAGES.invalid }).default(false),
   text: z.string({ error: RESPONSE_MESSAGES.invalid }).nullable().default(null),
   /** Time spent on the question; added to the earlier time when the answer changes (US 3.1.8). */
   durationMs: z.number({ error: RESPONSE_MESSAGES.invalid }).int().min(0).default(0),
@@ -41,6 +43,7 @@ export type SubmitResponseArgs = {
   p_option_id: string | null;
   p_text: string | null;
   p_duration_ms: number;
+  p_cannot_evaluate: boolean;
 };
 
 export interface SubmitResponseDeps {
@@ -74,6 +77,18 @@ export async function submitResponse(
     if (!question) return { ok: false, message: RESPONSE_MESSAGES.questionNotFound };
     const { questionType } = question;
 
+    // "Değerlendiremiyorum": the database stores no option and no text, so there is nothing to check.
+    if (answer.cannotEvaluate) {
+      return submitToDatabase(deps, {
+        p_assignment_id: answer.assignmentId,
+        p_period_question_id: answer.periodQuestionId,
+        p_option_id: null,
+        p_text: null,
+        p_duration_ms: answer.durationMs,
+        p_cannot_evaluate: true,
+      });
+    }
+
     // submit_response would store an option of another question as "no score"
     // without an error, so the option is checked here.
     if (
@@ -88,26 +103,34 @@ export async function submitResponse(
     const text = checkAnswerText(questionType, answer.text);
     if (!text.ok) return { ok: false, message: text.message, fieldErrors: { text: [text.message] } };
 
-    try {
-      await deps.submit({
-        p_assignment_id: answer.assignmentId,
-        p_period_question_id: answer.periodQuestionId,
-        p_option_id: questionType === "open_ended" ? null : answer.optionId,
-        p_text: text.text,
-        p_duration_ms: answer.durationMs,
-      });
-    } catch (error) {
-      if (hasCode(error, INSUFFICIENT_PRIVILEGE)) {
-        return { ok: false, message: RESPONSE_MESSAGES.forbidden };
-      }
-      throw error;
-    }
-
-    return { ok: true, data: undefined };
+    return await submitToDatabase(deps, {
+      p_assignment_id: answer.assignmentId,
+      p_period_question_id: answer.periodQuestionId,
+      p_option_id: questionType === "open_ended" ? null : answer.optionId,
+      p_text: text.text,
+      p_duration_ms: answer.durationMs,
+      p_cannot_evaluate: false,
+    });
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: RESPONSE_MESSAGES.saveFailed };
   }
+}
+
+/** Calls the database; "may not answer" (42501) becomes a user message, anything else is thrown. */
+async function submitToDatabase(
+  deps: SubmitResponseDeps,
+  args: SubmitResponseArgs,
+): Promise<ActionResult> {
+  try {
+    await deps.submit(args);
+  } catch (error) {
+    if (hasCode(error, INSUFFICIENT_PRIVILEGE)) {
+      return { ok: false, message: RESPONSE_MESSAGES.forbidden };
+    }
+    throw error;
+  }
+  return { ok: true, data: undefined };
 }
 
 function hasCode(error: unknown, code: string): boolean {
