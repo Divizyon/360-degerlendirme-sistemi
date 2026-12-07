@@ -31,7 +31,7 @@ export async function loadInventoryContext(
 
 /**
  * Envanter görevleri: katılımcının kendisine açılmış (self), kaldırılmamış görevler.
- * Varsayım (karar bekliyor): envanter görevi rater = ratee = katılımcı, rater_type = self.
+ * Envanter görevi rater = ratee = katılımcı, rater_type = self (360 Veritabanı Kararları).
  */
 export async function loadSelfAssignments(supabase: ServerClient, periodId: string) {
   const { data, error } = await supabase

@@ -2,7 +2,8 @@
 // madde listesi ve envanteri zaten kayıtlı olanlar. Saf dönüştürücüler;
 // Supabase'den okuma load-context.ts'de.
 //
-// Karar bekliyor (Tech Lead'e soruldu), şimdilik varsayım:
+// İlk ikisi karar bekliyor (şimdilik varsayım), üçüncüsü 360 Veritabanı
+// Kararları'na göre:
 // - Katılımcı: ortak.user_roles'ta rolü "katilimci" olan, süresi dolmamış,
 //   ortak.users'ta aktif kişi.
 // - Madde listesi: kaynağı "baseline_inventory" olan en son dönemin soruları.

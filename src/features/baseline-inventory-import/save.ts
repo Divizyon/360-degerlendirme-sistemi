@@ -5,9 +5,10 @@
 // Supabase'e bağlanan kısımlar dışarıdan verilir (test edilebilir); bağlantı
 // actions.ts ve save-supabase.ts'de.
 //
-// Karar bekliyor (Ahmet'e soruldu), şimdilik varsayım: envanter görevi
-// katılımcının kendisine açılır (rater = ratee = katılımcı, rater_type = self).
-// insert_assignments yalnızca taslak dönemde görev açar.
+// Envanter görevi katılımcının kendisine açılır (rater = ratee = katılımcı,
+// rater_type = self): "kişi kendine yalnız self ile atanır" (360 Veritabanı
+// Kararları, 7 Aralık). insert_assignments yalnızca taslak dönemde görev açar;
+// import_responses yalnızca sistem dışı ve sonucu yayımlanmamış döneme yazar.
 import "server-only";
 
 import type { ImportSpec } from "@/lib/import/check-file";
@@ -55,7 +56,7 @@ export class InventorySaveError extends Error {
 // Saf fonksiyonlar
 // ---------------------------------------------------------------------------
 
-/** Görevi olmayan katılımcılar için açılacak envanter görevleri (varsayım: self). */
+/** Görevi olmayan katılımcılar için açılacak envanter görevleri (self). */
 export function buildInventoryAssignments(
   participantIds: readonly string[],
   existingAssignments: readonly { ratee_id: string }[],
