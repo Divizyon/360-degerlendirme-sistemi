@@ -17,13 +17,21 @@ import { type ImportIssueListData, toIssueListData } from "@/lib/import/issue-vi
 import type { ImportIssue } from "@/lib/import/types";
 
 import type { InventoryQuestionRef } from "./context";
-import { type InventoryImportContext, inventoryRowIssues, inventorySpec } from "./process";
-import { type InventoryItem, type InventoryRow, inventorySaveSchema } from "./schemas";
+import { type InventoryImportContext, inventoryRowIssues, inventorySpec, periodBlockMessage, RESULTS_PUBLISHED } from "./process";
+import {
+  CANNOT_EVALUATE_CHOICE,
+  type InventoryItem,
+  type InventoryRow,
+  inventorySaveSchema,
+  isChoiceItem,
+} from "./schemas";
 
 export type InventorySaveContext = InventoryImportContext & {
   periodId: string | null;
   periodStatus: string | null;
+  resultsPublished: boolean;
   questions: Record<string, InventoryQuestionRef>;
+  assignedParticipantIds: string[];
 };
 
 /** insert_assignments satırı. */
@@ -69,8 +77,14 @@ export function buildInventoryAssignments(
 
 /**
  * Kaydedilen satırları import_responses satırlarına çevirir. Her cevap dosyadaki
- * satırına (import_row_id) bağlanır. Puanlı madde seçenekle yazılır (puan seçenekten
- * gelir); "Değerlendiremiyorum" ve boş hücre yazılmaz; puansız madde metin olarak yazılır.
+ * satırına (import_row_id) bağlanır. Ölçek maddesi puanın seçeneğiyle, seçenekli madde
+ * (çoktan seçmeli, doğru/yanlış) seçeneğin adıyla bulunan seçenekle yazılır; puan
+ * seçenekten gelir. Açık uçlu madde metin olarak yazılır.
+ *
+ * Her madde için satır yazılır. "Değerlendiremiyorum" ve boş hücre seçeneksiz ve
+ * metinsiz (puansız) yazılır: "güncelle" seçiliyken eski puan böylece silinir ve
+ * bütün cevapları boş olan katılımcının görevi de tamamlanmış sayılır (import_responses
+ * yazdığı görevi tamamlar). Aktarım "Değerlendiremiyorum"u ayrıca taşımaz (DB kararı).
  */
 export function toImportResponseRows(
   rows: readonly SavedRow<InventoryRow>[],
@@ -88,23 +102,42 @@ export function toImportResponseRows(
     for (const item of items) {
       const question = questions[item.code];
       if (question === undefined) throw new Error(`No question for item ${item.code}.`);
-      const base = { assignment_id: assignmentId, period_question_id: question.periodQuestionId, import_row_id: row.importRowId };
-
-      if (item.scored) {
-        const value = row.data.scores[item.code];
-        if (typeof value !== "number") continue;
-        const optionId = question.optionIdByScore[value];
-        if (optionId === undefined) throw new Error(`No option for score ${value} in item ${item.code}.`);
-        result.push({ ...base, option_id: optionId, text_answer: null });
-        continue;
-      }
-
-      const text = row.data.texts[item.code]?.trim();
-      if (!text) continue;
-      result.push({ ...base, option_id: null, text_answer: text });
+      result.push({
+        assignment_id: assignmentId,
+        period_question_id: question.periodQuestionId,
+        import_row_id: row.importRowId,
+        ...answer(row.data, item, question),
+      });
     }
   }
   return result;
+}
+
+function answer(
+  data: InventoryRow,
+  item: InventoryItem,
+  question: InventoryQuestionRef,
+): Pick<ImportResponseRow, "option_id" | "text_answer"> {
+  const empty = { option_id: null, text_answer: null };
+
+  if (item.scored) {
+    const value = data.scores[item.code];
+    if (typeof value !== "number") return empty;
+    const optionId = question.optionIdByScore[value];
+    if (optionId === undefined) throw new Error(`No option for score ${value} in item ${item.code}.`);
+    return { option_id: optionId, text_answer: null };
+  }
+
+  if (isChoiceItem(item)) {
+    const label = data.choices[item.code];
+    if (label === undefined || label === CANNOT_EVALUATE_CHOICE) return empty;
+    const optionId = question.optionIdByLabel[label];
+    if (optionId === undefined) throw new Error(`No option "${label}" in item ${item.code}.`);
+    return { option_id: optionId, text_answer: null };
+  }
+
+  const text = data.texts[item.code]?.trim();
+  return text ? { option_id: null, text_answer: text } : empty;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,7 +156,7 @@ export type InventorySaveState =
     };
 
 export type SaveDeps = {
-  /** Oturum ve responses:create izni (import_responses bunu ister). */
+  /** Oturum ve izinler: imports:create, assignments:create, responses:create (import_responses). */
   authorize: () => Promise<{ ok: true } | { ok: false; message: string }>;
   loadContext: () => Promise<InventorySaveContext>;
   /** Ortak akışın saveImport adımı. */
@@ -167,14 +200,15 @@ export async function saveInventoryUpload(formData: FormData, deps: SaveDeps): P
     const context = await deps.loadContext();
     const periodId = context.periodId;
     if (periodId === null || context.items.length === 0) return fail(NO_ITEMS);
+    if (context.resultsPublished) return fail(RESULTS_PUBLISHED);
 
     // 3. imports + import_rows. Tekrar eden / kayıtlı katılımcılar ve yazılamayacak
     //    cevaplar import_rows'a yazılmadan önce ayıklanır (classify).
     const saved = await deps.saveFile(path, inventorySpec(context), {
       periodId,
       fileName,
-      async classify(valid) {
-        const { errors, warnings } = inventoryRowIssues(valid, context, mode);
+      async classify(valid, table) {
+        const { errors, warnings } = inventoryRowIssues(valid, context, mode, table);
         return [...errors, ...warnings];
       },
     });
@@ -189,6 +223,9 @@ export async function saveInventoryUpload(formData: FormData, deps: SaveDeps): P
     let responses: ImportResponsesResult = { inserted: 0, updated: 0, skipped: 0 };
     if (saved.valid.length > 0) {
       const participantIds = saved.valid.map((row) => row.data.participantId);
+      // Önizlemeyle aynı kural; arada dönem değiştiyse aktarım "başarısız" kapanır.
+      const blocked = periodBlockMessage(context, participantIds);
+      if (blocked !== null) throw new InventorySaveError(blocked);
       const assignments = await deps.ensureAssignments(periodId, participantIds);
       const rows = toImportResponseRows(saved.valid, context.items, context.questions, assignments);
       responses = await deps.importResponses(rows, mode === "update");

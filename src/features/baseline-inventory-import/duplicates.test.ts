@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { resolveDuplicates } from "./duplicates";
 
 function row(rowNumber: number, participantId: string) {
-  return { rowNumber, data: { participantId, scores: {}, texts: {} } };
+  return { rowNumber, data: { participantId, scores: {}, choices: {}, texts: {} } };
 }
 
 describe("resolveDuplicates", () => {

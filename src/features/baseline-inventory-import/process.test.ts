@@ -92,10 +92,10 @@ describe("processBaselineInventoryFile", () => {
 
 describe("processBaselineInventoryFile with question options", () => {
   const questions = {
-    M1: { periodQuestionId: "q1", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4" } },
-    M2: { periodQuestionId: "q2", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4", 5: "o5" } },
-    M3: { periodQuestionId: "q3", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4", 5: "o5" } },
-    M4: { periodQuestionId: "q4", optionIdByScore: {} },
+    M1: { periodQuestionId: "q1", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4" }, optionIdByLabel: {} },
+    M2: { periodQuestionId: "q2", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4", 5: "o5" }, optionIdByLabel: {} },
+    M3: { periodQuestionId: "q3", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4", 5: "o5" }, optionIdByLabel: {} },
+    M4: { periodQuestionId: "q4", optionIdByScore: {}, optionIdByLabel: {} },
   };
 
   it("fails a row whose score is not an option or whose text is too long", async () => {
@@ -111,5 +111,45 @@ describe("processBaselineInventoryFile with question options", () => {
       [3, "M4"],
     ]);
     expect(result.summary).toMatchObject({ created: 0, failed: 2 });
+  });
+});
+
+describe("processBaselineInventoryFile with multiple choice items", () => {
+  const choiceItems: InventoryItem[] = [
+    { code: "M1", competencyId: "c-a", scored: false, choices: [{ label: "Evet", score: 5 }, { label: "Hayır", score: 1 }] },
+  ];
+
+  it("accepts an option name in any case and scores it from the option", async () => {
+    const result = await processBaselineInventoryFile(
+      csvFile(["E-posta;M1", "ayse@example.com;evet", "mehmet@example.com;Belki"]),
+      { periodId: null, participants, items: choiceItems, existingParticipantIds: [] },
+      "skip",
+    );
+
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.rows).toEqual([
+      expect.objectContaining({
+        rowNumber: 2,
+        data: expect.objectContaining({ choices: { M1: "Evet" } }),
+        competencyScores: [{ competencyId: "c-a", score: 5, answerCount: 1 }],
+      }),
+    ]);
+    expect(result.errors).toEqual([expect.objectContaining({ rowNumber: 3, column: "M1" })]);
+  });
+});
+
+describe("processBaselineInventoryFile with an invalid first row", () => {
+  it("skips a later row of the same participant with a warning", async () => {
+    const result = await processBaselineInventoryFile(
+      csvFile([header, "ayse@example.com;9;4;4;", "AYSE@example.com;4;4;4;", "mehmet@example.com;4;4;4;"]),
+      { periodId: null, participants, items, existingParticipantIds: [] },
+      "skip",
+    );
+
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.rows.map((row) => row.rowNumber)).toEqual([4]);
+    expect(result.warnings).toEqual([
+      expect.objectContaining({ rowNumber: 3, message: expect.stringContaining("2. satırı hatalı") }),
+    ]);
   });
 });

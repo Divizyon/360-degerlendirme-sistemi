@@ -12,7 +12,7 @@ const items: InventoryItem[] = [
 
 describe("scoreInventory", () => {
   it("averages the scored items of each competency", () => {
-    const scores = scoreInventory({ participantId: "p", scores: { M1: 3, M2: 4, M3: 5 }, texts: {} }, items);
+    const scores = scoreInventory({ participantId: "p", scores: { M1: 3, M2: 4, M3: 5 }, choices: {}, texts: {} }, items);
 
     expect(scores).toEqual([
       { competencyId: "c-a", score: 3.5, answerCount: 2 },
@@ -22,7 +22,7 @@ describe("scoreInventory", () => {
 
   it("does not count 'cannot evaluate' as zero", () => {
     const scores = scoreInventory(
-      { participantId: "p", scores: { M1: 4, M2: "cannotEvaluate", M3: "cannotEvaluate" }, texts: {} },
+      { participantId: "p", scores: { M1: 4, M2: "cannotEvaluate", M3: "cannotEvaluate" }, choices: {}, texts: {} },
       items,
     );
 

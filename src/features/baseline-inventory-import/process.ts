@@ -4,7 +4,8 @@
 import "server-only";
 
 import { checkImportFile, type ImportCheck, type ImportSpec } from "@/lib/import/check-file";
-import type { ImportFile, ImportIssue } from "@/lib/import/types";
+import { normalizeHeader } from "@/lib/import/table";
+import type { ImportFile, ImportIssue, ImportTable } from "@/lib/import/types";
 import type { ValidRow } from "@/lib/import/validate-rows";
 
 import type { InventoryQuestionRef } from "./context";
@@ -13,7 +14,10 @@ import { type PlannedRow, resolveDuplicates } from "./duplicates";
 import {
   BASELINE_INVENTORY_LIMITS,
   buildInventoryColumns,
+  CANNOT_EVALUATE_CHOICE,
   createInventoryRowSchema,
+  EMAIL_COLUMN,
+  isChoiceItem,
   type DuplicateMode,
   type InventoryItem,
   type InventoryRow,
@@ -36,7 +40,32 @@ export type InventoryImportContext = {
    * puan satırı hatalı yapar (import_responses puanı yalnızca seçenekten alır).
    */
   questions?: Record<string, InventoryQuestionRef>;
+  /** Envanter görevi (tamamlanmış ya da değil) zaten açılmış katılımcılar. */
+  assignedParticipantIds?: string[];
+  /** Dönem durumu: yeni görev yalnızca taslak dönemde açılabilir (insert_assignments). */
+  periodStatus?: string | null;
+  /** Sonucu yayımlanmış döneme cevap yazılamaz (import_responses). */
+  resultsPublished?: boolean;
 };
+
+export const PERIOD_NOT_DRAFT =
+  "Envanter dönemi taslak durumda olmadığı için yeni katılımcılara görev açılamaz. Dosyada yalnızca görevi açılmış katılımcılar olabilir ya da dönem taslağa alınmalı.";
+export const RESULTS_PUBLISHED = "Envanter döneminin sonuçları yayımlanmış; cevap aktarılamaz.";
+
+/**
+ * Kaydı dönem yüzünden yapılamayacaksa nedeni: sonuç yayımlanmış ya da dönem taslak
+ * değilken görevi olmayan katılımcıya görev açılması gerekiyor. Önizleme bunu baştan
+ * gösterir; kaydetme de aynı kurala bakar.
+ */
+export function periodBlockMessage(
+  context: Pick<InventoryImportContext, "assignedParticipantIds" | "periodStatus" | "resultsPublished">,
+  participantIds: readonly string[],
+): string | null {
+  if (context.resultsPublished === true) return RESULTS_PUBLISHED;
+  if (context.periodStatus === undefined || context.periodStatus === "draft") return null;
+  const assigned = new Set(context.assignedParticipantIds ?? []);
+  return participantIds.some((id) => !assigned.has(id)) ? PERIOD_NOT_DRAFT : null;
+}
 
 export type InventoryPreviewRow = PlannedRow & {
   /** AC2: dosyadaki hücreler; okuyucu yalnızca baştaki ve sondaki boşluğu kırpar (import_rows.raw). */
@@ -96,6 +125,19 @@ function answerIssues(
           problem: "invalid",
         });
       }
+      const label = row.data.choices[item.code];
+      if (isChoiceItem(item) && label !== undefined && label !== CANNOT_EVALUATE_CHOICE) {
+        if (questions[item.code]?.optionIdByLabel[label] === undefined) {
+          issues.push({
+            rowNumber: row.rowNumber,
+            column: item.code,
+            message: `"${label}" seçeneği bu maddede bulunamadı.`,
+            severity: "error",
+            problem: "invalid",
+          });
+        }
+        continue;
+      }
       const value = row.data.scores[item.code];
       if (typeof value !== "number") continue;
       if (questions[item.code]?.optionIdByScore[value] !== undefined) continue;
@@ -120,15 +162,57 @@ export function inventoryRowIssues(
   valid: ValidRow<InventoryRow>[],
   context: InventoryImportContext,
   mode: DuplicateMode,
+  table?: ImportTable,
 ): { rows: PlannedRow[]; errors: ImportIssue[]; warnings: ImportIssue[] } {
   const errors = context.questions ? answerIssues(valid, context.items, context.questions) : [];
-  const failed = new Set(errors.map((issue) => issue.rowNumber));
+  const failed = new Set(errors.flatMap((issue) => (issue.rowNumber === null ? [] : [issue.rowNumber])));
   const { rows, warnings } = resolveDuplicates(
     valid.filter((row) => !failed.has(row.rowNumber)),
     context.existingParticipantIds,
     mode,
+    failedRowsByParticipant(valid, failed, context.participants, table),
   );
   return { rows, errors, warnings };
+}
+
+/**
+ * Hatalı satırların katılımcısı → ilk hatalı satır. Şemadan geçmeyen satırların
+ * katılımcısı dosyadaki e-postadan bulunur (table); seçeneği olmayan puan gibi
+ * sonradan hatalı sayılan satırlarınki zaten bellidir.
+ */
+function failedRowsByParticipant(
+  valid: ValidRow<InventoryRow>[],
+  failed: ReadonlySet<number>,
+  participants: ParticipantRef[],
+  table: ImportTable | undefined,
+): Map<string, number> {
+  const result = new Map<string, number>();
+  const note = (participantId: string | undefined, rowNumber: number) => {
+    if (participantId === undefined) return;
+    const known = result.get(participantId);
+    if (known === undefined || rowNumber < known) result.set(participantId, rowNumber);
+  };
+
+  for (const row of valid) {
+    if (failed.has(row.rowNumber)) note(row.data.participantId, row.rowNumber);
+  }
+  if (table === undefined) return result;
+
+  const emailHeader = table.headers.find(
+    (header) => normalizeHeader(header) === normalizeHeader(EMAIL_COLUMN.header),
+  );
+  if (emailHeader === undefined) return result;
+  const idByEmail = new Map(participants.map((p) => [normalizeEmail(p.email), p.id]));
+  const validRows = new Set(valid.map((row) => row.rowNumber));
+  for (const row of table.rows) {
+    if (validRows.has(row.rowNumber)) continue;
+    note(idByEmail.get(normalizeEmail(row.cells[emailHeader] ?? "")), row.rowNumber);
+  }
+  return result;
+}
+
+function normalizeEmail(value: string): string {
+  return value.trim().toLocaleLowerCase("tr");
 }
 
 /**
@@ -142,7 +226,7 @@ export function planInventoryImport(
 ): InventoryImportPreview {
   if (!check.ok) return { ok: false, errors: check.issues };
 
-  const { rows, errors: optionErrors, warnings } = inventoryRowIssues(check.valid, context, mode);
+  const { rows, errors: optionErrors, warnings } = inventoryRowIssues(check.valid, context, mode, check.table);
   const cellsByRow = new Map(check.valid.map((row) => [row.rowNumber, row.cells]));
   // "info" (boş isteğe bağlı alan) satırı engellemez; yalnızca listelenir.
   const errors = [...check.issues.filter((issue) => issue.severity === "error"), ...optionErrors];

@@ -12,7 +12,7 @@ import type { PreviewImportResult } from "@/lib/import/import-flow";
 import { type ImportIssueListData, toIssueListData } from "@/lib/import/issue-view";
 import type { ImportUploadInput } from "@/lib/import/schemas";
 
-import { type InventoryImportContext, inventorySpec, planInventoryImport } from "./process";
+import { type InventoryImportContext, inventorySpec, periodBlockMessage, planInventoryImport } from "./process";
 import { type InventoryRow, inventoryPreviewSchema } from "./schemas";
 import type { InventoryImportSummary } from "./summary";
 
@@ -131,10 +131,18 @@ export async function previewInventoryUpload(
       };
     }
 
+    const issueList = toIssueListData([...preview.errors, ...preview.warnings, ...preview.notes]);
+    // Dönem kaydı engelliyorsa (taslak değil, sonuç yayımlanmış) Kaydet hiç gösterilmez.
+    const blocked = periodBlockMessage(
+      context,
+      preview.rows.map((row) => row.data.participantId),
+    );
+    if (blocked !== null) return { status: "error", message: blocked, issueList };
+
     return {
       status: "done",
       summary: preview.summary,
-      issueList: toIssueListData([...preview.errors, ...preview.warnings, ...preview.notes]),
+      issueList,
       duplicateMessage: alreadyImported ? DUPLICATE_IMPORT_MESSAGE : null,
     };
   } catch (error) {

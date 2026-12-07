@@ -92,8 +92,13 @@ export async function saveBaselineInventoryAction(
 
   return saveInventoryUpload(formData, {
     async authorize() {
+      // Kayıt üç şey yazar: aktarım kaydı (imports), görev (assignments), cevap (responses).
       const auth = await requirePermission("responses", "create");
       if (!auth.ok) return auth;
+      for (const resource of [IMPORTS, "assignments"]) {
+        const more = await requirePermission(resource, "create", { supabase: auth.supabase });
+        if (!more.ok) return more;
+      }
       supabase = auth.supabase;
       return { ok: true };
     },

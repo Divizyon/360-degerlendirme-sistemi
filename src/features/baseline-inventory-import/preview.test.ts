@@ -129,6 +129,33 @@ describe("previewInventoryUpload", () => {
     });
   });
 
+  it("blocks saving up front when the period is not a draft and a new assignment is needed", async () => {
+    const lines = ["E-posta;M1", "ayse@example.com;4"];
+    const blocked = await previewInventoryUpload(
+      form(),
+      deps(lines, { loadContext: async () => ({ ...context, periodStatus: "active", assignedParticipantIds: [] }) }),
+    );
+    expect(blocked).toMatchObject({ status: "error", message: expect.stringContaining("taslak") });
+
+    const assigned = await previewInventoryUpload(
+      form(),
+      deps(lines, {
+        loadContext: async () => ({ ...context, periodStatus: "active", assignedParticipantIds: ["p-ayse"] }),
+      }),
+    );
+    expect(assigned).toMatchObject({ status: "done" });
+  });
+
+  it("blocks saving when the period's results are published", async () => {
+    const result = await previewInventoryUpload(
+      form(),
+      deps(["E-posta;M1", "ayse@example.com;4"], {
+        loadContext: async () => ({ ...context, periodStatus: "draft", resultsPublished: true }),
+      }),
+    );
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("yayımlanmış") });
+  });
+
   it("explains when there are no inventory items yet", async () => {
     const result = await previewInventoryUpload(
       form(),

@@ -21,8 +21,8 @@ const items: InventoryItem[] = [
 ];
 
 const questions = {
-  M1: { periodQuestionId: "q1", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4", 5: "o5" } },
-  M2: { periodQuestionId: "q2", optionIdByScore: {} },
+  M1: { periodQuestionId: "q1", optionIdByScore: { 1: "o1", 2: "o2", 3: "o3", 4: "o4", 5: "o5" }, optionIdByLabel: {} },
+  M2: { periodQuestionId: "q2", optionIdByScore: {}, optionIdByLabel: {} },
 };
 
 const context: InventorySaveContext = {
@@ -35,6 +35,8 @@ const context: InventorySaveContext = {
   items,
   questions,
   existingParticipantIds: [],
+  assignedParticipantIds: [],
+  resultsPublished: false,
 };
 
 const PATH = "baseline_inventory/00000000-0000-4000-8000-000000000001.csv";
@@ -56,7 +58,7 @@ describe("toImportResponseRows", () => {
 
   it("writes scores as options and texts as answers, linked to their import row", () => {
     const rows = toImportResponseRows(
-      [savedRow(2, { participantId: "p-ayse", scores: { M1: 4 }, texts: { M2: "Açık cevap" } })],
+      [savedRow(2, { participantId: "p-ayse", scores: { M1: 4 }, choices: {}, texts: { M2: "Açık cevap" } })],
       items,
       questions,
       assignments,
@@ -68,19 +70,39 @@ describe("toImportResponseRows", () => {
     ]);
   });
 
-  it("leaves out 'cannot evaluate' and empty answers", () => {
+  it("writes 'cannot evaluate' and empty answers without a score, so an update clears the old one", () => {
     const rows = toImportResponseRows(
-      [savedRow(2, { participantId: "p-ayse", scores: { M1: "cannotEvaluate" }, texts: { M2: "  " } })],
+      [savedRow(2, { participantId: "p-ayse", scores: { M1: "cannotEvaluate" }, choices: {}, texts: { M2: "  " } })],
       items,
       questions,
       assignments,
     );
-    expect(rows).toEqual([]);
+    // Bütün cevapları boş olan katılımcı için de satır yazılır: görevi tamamlanır.
+    expect(rows).toEqual([
+      { assignment_id: "a-ayse", period_question_id: "q1", option_id: null, text_answer: null, import_row_id: "ir-2" },
+      { assignment_id: "a-ayse", period_question_id: "q2", option_id: null, text_answer: null, import_row_id: "ir-2" },
+    ]);
+  });
+
+  it("writes a multiple choice answer as the option with that name", () => {
+    const choiceItems: InventoryItem[] = [
+      { code: "M1", competencyId: "c-a", scored: false, choices: [{ label: "Evet", score: 1 }, { label: "Hayır", score: 0 }] },
+    ];
+    const rows = toImportResponseRows(
+      [
+        savedRow(2, { participantId: "p-ayse", scores: {}, choices: { M1: "Hayır" }, texts: {} }),
+        savedRow(3, { participantId: "p-ayse", scores: {}, choices: { M1: "cannotEvaluate" }, texts: {} }),
+      ],
+      choiceItems,
+      { M1: { periodQuestionId: "q1", optionIdByScore: { 1: "o-evet", 0: "o-hayir" }, optionIdByLabel: { Evet: "o-evet", Hayır: "o-hayir" } } },
+      assignments,
+    );
+    expect(rows.map((row) => row.option_id)).toEqual(["o-hayir", null]);
   });
 
   it("fails loudly when a participant has no assignment", () => {
     expect(() =>
-      toImportResponseRows([savedRow(2, { participantId: "p-mehmet", scores: {}, texts: {} })], items, questions, assignments),
+      toImportResponseRows([savedRow(2, { participantId: "p-mehmet", scores: {}, choices: {}, texts: {} })], items, questions, assignments),
     ).toThrow();
   });
 });
@@ -95,7 +117,7 @@ function fakeSaveFile(lines: string[]): SaveDeps["saveFile"] {
       spec,
     );
     if (!check.ok) return { ok: false, reason: "invalid", issues: check.issues };
-    const extra: ImportIssue[] = options.classify ? await options.classify(check.valid) : [];
+    const extra: ImportIssue[] = options.classify ? await options.classify(check.valid, check.table) : [];
     const leftOut = new Set(extra.filter((issue) => issue.severity !== "info").map((issue) => issue.rowNumber));
     return {
       ok: true,
@@ -155,9 +177,10 @@ describe("saveInventoryUpload", () => {
 
     expect(ensureAssignments).toHaveBeenCalledWith("period-baseline", ["p-ayse", "p-mehmet"]);
     expect(importResponses).toHaveBeenCalledWith(expect.any(Array), false);
-    expect(importResponses.mock.calls[0][0]).toHaveLength(3);
+    // İki katılımcı × iki madde; Mehmet'in boş metni de (puansız) yazılır.
+    expect(importResponses.mock.calls[0][0]).toHaveLength(4);
     expect(finish).toHaveBeenCalledWith("import-1", "done");
-    expect(result).toMatchObject({ status: "saved", savedRows: 2, responses: { inserted: 3 } });
+    expect(result).toMatchObject({ status: "saved", savedRows: 2, responses: { inserted: 4 } });
   });
 
   it("overwrites existing answers when update is chosen", async () => {
@@ -195,7 +218,7 @@ describe("saveInventoryUpload", () => {
       deps([header, "ayse@example.com;5;"], {
         loadContext: async () => ({
           ...context,
-          questions: { ...questions, M1: { periodQuestionId: "q1", optionIdByScore: { 1: "o1", 2: "o2" } } },
+          questions: { ...questions, M1: { periodQuestionId: "q1", optionIdByScore: { 1: "o1", 2: "o2" }, optionIdByLabel: {} } },
         }),
       }),
     );
@@ -232,6 +255,59 @@ describe("saveInventoryUpload", () => {
     expect(finish).toHaveBeenCalledWith("import-1", "failed");
     expect(logError).toHaveBeenCalled();
     expect(result).toMatchObject({ status: "error", message: expect.stringContaining("hiçbir cevap yazılmadı") });
+  });
+
+  it("skips a later row of a participant whose first row is invalid", async () => {
+    const ensureAssignments = vi.fn(deps([]).ensureAssignments);
+    const result = await saveInventoryUpload(
+      form(),
+      deps([header, "ayse@example.com;9;", "ayse@example.com;4;", "mehmet@example.com;2;"], { ensureAssignments }),
+    );
+
+    expect(ensureAssignments).toHaveBeenCalledWith("period-baseline", ["p-mehmet"]);
+    if (result.status !== "saved") throw new Error(result.status);
+    expect(result.issueList.rows.filter((row) => row.severity === "warning").map((row) => row.rowNumber)).toEqual([3]);
+  });
+
+  it("does not write anything when the period's results are published", async () => {
+    const saveFile = vi.fn(deps([]).saveFile);
+    const result = await saveInventoryUpload(
+      form(),
+      deps([header, "ayse@example.com;4;"], {
+        loadContext: async () => ({ ...context, resultsPublished: true }),
+        saveFile,
+      }),
+    );
+
+    expect(saveFile).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("yayımlanmış") });
+  });
+
+  it("stops when the period is not a draft and a participant has no assignment yet", async () => {
+    const finish = vi.fn(async () => {});
+    const importResponses = vi.fn(deps([]).importResponses);
+    const result = await saveInventoryUpload(
+      form(),
+      deps([header, "ayse@example.com;4;"], {
+        loadContext: async () => ({ ...context, periodStatus: "active" }),
+        finish,
+        importResponses,
+      }),
+    );
+
+    expect(importResponses).not.toHaveBeenCalled();
+    expect(finish).toHaveBeenCalledWith("import-1", "failed");
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("taslak") });
+  });
+
+  it("writes to a period that is not a draft when every participant already has an assignment", async () => {
+    const result = await saveInventoryUpload(
+      form("update"),
+      deps([header, "ayse@example.com;4;"], {
+        loadContext: async () => ({ ...context, periodStatus: "active", assignedParticipantIds: ["p-ayse"] }),
+      }),
+    );
+    expect(result).toMatchObject({ status: "saved", savedRows: 1 });
   });
 
   it("shows a user-facing reason such as a period that is not a draft", async () => {

@@ -18,7 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { IMPORT_BUCKET } from "@/lib/import/schemas";
+import { IMPORT_BUCKET, importUploadSchema } from "@/lib/import/schemas";
 import { createClient } from "@/lib/supabase/browser";
 
 import {
@@ -32,6 +32,7 @@ import type { InventorySaveState } from "./save";
 const TEMPLATE_URL = "/aktarim/baslangic-envanteri/sablon";
 
 const UPLOAD_ERROR = "Dosya yüklenemedi. Lütfen tekrar deneyin.";
+const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
 
 /**
  * Dosyayı sunucunun verdiği yola yükler ve önizleme için yolu döndürür.
@@ -97,13 +98,23 @@ export function BaselineInventoryUploadForm() {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           const file = form.get("file");
-          if (!(file instanceof File) || file.size === 0) {
-            setUploadError("Yüklenecek CSV ya da XLSX dosyasını seçin.");
+          setPreviewed(null);
+          if (!(file instanceof File)) {
+            setUploadError(NO_FILE);
+            return;
+          }
+          // Sunucudaki şemanın aynısı (ad, uzantı, boyut); sunucu yine ayrıca denetler.
+          const checked = importUploadSchema.safeParse({
+            kind: "baseline_inventory",
+            fileName: file.name,
+            sizeBytes: file.size,
+          });
+          if (!checked.success) {
+            setUploadError(checked.error.issues[0]?.message ?? NO_FILE);
             return;
           }
 
           setUploadError(null);
-          setPreviewed(null);
           setUploading(true);
           try {
             const upload = await uploadFile(file);
@@ -153,7 +164,8 @@ export function BaselineInventoryUploadForm() {
               {uploadError}
             </p>
           )}
-          <PreviewResult state={state} />
+          {/* Yeni yükleme başarısız olursa önceki dosyanın önizlemesi gösterilmez. */}
+          {previewed !== null && !pending && <PreviewResult state={state} />}
           {previewed !== null && savedPath === previewed.path && <SaveResult state={saveState} />}
         </CardContent>
 

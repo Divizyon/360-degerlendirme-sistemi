@@ -18,9 +18,22 @@ export type InventoryItem = {
   code: string;
   /** Maddenin bağlı olduğu yetkinlik (deg360.competencies.id). */
   competencyId: string;
-  /** false ise madde puanlanmaz; cevabı yalnızca saklanır. */
+  /** true: 1–5 ölçek sorusu; puan dosyadaki sayıdır. */
   scored: boolean;
+  /**
+   * Çoktan seçmeli ve doğru/yanlış sorularda seçenekler: dosyada seçeneğin adı yazılır,
+   * puan seçenekten gelir (puansız seçenek hesaplamaya girmez). scored false ve
+   * seçenek yoksa madde açık uçludur; cevabı metin olarak saklanır.
+   */
+  choices?: InventoryChoice[];
 };
+
+export type InventoryChoice = { label: string; score: number | null };
+
+/** Seçenekli madde mi (çoktan seçmeli, doğru/yanlış)? */
+export function isChoiceItem(item: InventoryItem): item is InventoryItem & { choices: InventoryChoice[] } {
+  return !item.scored && item.choices !== undefined;
+}
 
 export const BASELINE_INVENTORY_LIMITS: ImportLimits = {
   maxFileSizeBytes: 5 * 1024 * 1024,
@@ -49,9 +62,42 @@ export type InventoryRow = {
   participantId: string;
   /** Puanlı maddelerin cevabı; "cannotEvaluate" hesaplamaya girmez. */
   scores: Record<string, ScoreValue>;
-  /** Puansız maddelerin cevabı, olduğu gibi. */
+  /** Seçenekli maddelerin cevabı: seçeneğin listedeki adı ya da "cannotEvaluate". */
+  choices: Record<string, ChoiceValue>;
+  /** Açık uçlu maddelerin cevabı, olduğu gibi. */
   texts: Record<string, string>;
 };
+
+export type ChoiceValue = string;
+export const CANNOT_EVALUATE_CHOICE = "cannotEvaluate";
+
+const CANNOT_EVALUATE = "değerlendiremiyorum";
+
+function normalizeChoice(value: string): string {
+  return value.trim().toLocaleLowerCase("tr");
+}
+
+/** Seçeneğin adını (büyük-küçük harfe bakmadan) ya da "Değerlendiremiyorum"u kabul eder. */
+export function choice(label: string, choices: InventoryChoice[]) {
+  const byName = new Map(choices.map((option) => [normalizeChoice(option.label), option.label]));
+  const required = `${label} zorunludur.`;
+  return z
+    .string({ error: required })
+    .trim()
+    .min(1, { error: required })
+    .transform((value, ctx): ChoiceValue => {
+      const normalized = normalizeChoice(value);
+      if (normalized === CANNOT_EVALUATE) return CANNOT_EVALUATE_CHOICE;
+      const match = byName.get(normalized);
+      if (match !== undefined) return match;
+      const names = choices.map((option) => option.label).join(", ");
+      ctx.addIssue({
+        code: "custom",
+        message: `${label} şu seçeneklerden biri ya da "Değerlendiremiyorum" olmalıdır: ${names} (girilen: ${value}).`,
+      });
+      return z.NEVER;
+    });
+}
 
 export function createInventoryRowSchema(
   participants: ParticipantRef[],
@@ -61,18 +107,24 @@ export function createInventoryRowSchema(
     [EMAIL_COLUMN.key]: participantEmail(participants, EMAIL_COLUMN.header),
   };
   for (const item of items) {
-    shape[itemKey(item.code)] = item.scored ? score(item.code) : z.string().optional();
+    shape[itemKey(item.code)] = item.scored
+      ? score(item.code)
+      : isChoiceItem(item)
+        ? choice(item.code, item.choices)
+        : z.string().optional();
   }
 
   return z.object(shape).transform((parsed): InventoryRow => {
     const scores: Record<string, ScoreValue> = {};
+    const choices: Record<string, ChoiceValue> = {};
     const texts: Record<string, string> = {};
     for (const item of items) {
       const value = parsed[itemKey(item.code)];
       if (item.scored) scores[item.code] = value as ScoreValue;
+      else if (isChoiceItem(item)) choices[item.code] = value as ChoiceValue;
       else if (typeof value === "string") texts[item.code] = value;
     }
-    return { participantId: parsed[EMAIL_COLUMN.key] as string, scores, texts };
+    return { participantId: parsed[EMAIL_COLUMN.key] as string, scores, choices, texts };
   });
 }
 

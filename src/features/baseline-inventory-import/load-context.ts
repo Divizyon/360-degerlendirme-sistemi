@@ -2,13 +2,27 @@
 // çalışan normal client kullanılır; RLS geçerlidir. Kurallar context.ts'de.
 import "server-only";
 
+import { z } from "zod";
+
 import { APP_ID } from "@/lib/auth/roles";
 import type { ServerClient } from "@/lib/auth/guard";
 
-import { activeParticipantIds, toInventoryItems, toParticipants, toQuestionRefs } from "./context";
+import { toInventoryItems, toParticipants, toQuestionRefs } from "./context";
 import type { InventorySaveContext } from "./save";
 
 const PARTICIPANT_ROLE = "katilimci";
+
+// Üretilen tipler gömülü kişiyi dizi sanıyor; PostgREST tek kişiyi nesne olarak verir.
+// Satırlar bu yüzden çalışma anında doğrulanır (guard.ts'deki rol sorgusu gibi).
+const userSchema = z.object({ id: z.string(), email: z.string(), is_active: z.boolean() });
+const participantRowsSchema = z.array(
+  z.object({
+    expires_at: z.string().nullable(),
+    users: z
+      .union([userSchema, z.array(userSchema).transform((users) => users[0] ?? null)])
+      .nullable(),
+  }),
+);
 
 function fail(what: string, message: string): never {
   throw new Error(`Could not read ${what}: ${message}`);
@@ -26,7 +40,12 @@ export async function loadInventoryContext(
   const existingParticipantIds = assignments
     .filter((assignment) => assignment.status === "completed")
     .map((assignment) => assignment.ratee_id);
-  return { ...period, participants, existingParticipantIds };
+  return {
+    ...period,
+    participants,
+    existingParticipantIds,
+    assignedParticipantIds: assignments.map((assignment) => assignment.ratee_id),
+  };
 }
 
 /**
@@ -54,45 +73,42 @@ async function loadInventoryPeriod(supabase: ServerClient) {
   const period = await supabase
     .schema("deg360")
     .from("periods")
-    .select("id, status")
+    .select("id, status, result_status")
     .eq("source", "baseline_inventory")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (period.error) fail("baseline inventory period", period.error.message);
-  if (period.data === null) return { periodId: null, periodStatus: null, items: [], questions: {} };
+  if (period.data === null) {
+    return { periodId: null, periodStatus: null, resultsPublished: false, items: [], questions: {} };
+  }
 
   const questions = await supabase
     .schema("deg360")
     .from("period_questions")
-    .select("id, position, competency_id, question_type, question_options(id, score)")
+    .select("id, position, competency_id, question_type, question_options(id, label, score, position)")
     .eq("period_id", period.data.id);
   if (questions.error) fail("baseline inventory items", questions.error.message);
   return {
     periodId: period.data.id,
     periodStatus: period.data.status,
+    resultsPublished: period.data.result_status === "published",
     items: toInventoryItems(questions.data),
     questions: toQuestionRefs(questions.data),
   };
 }
 
+/**
+ * Katılımcılar tek sorguda: rol satırına kişi de eklenir. Kimlik listesini adrese
+ * yazan ikinci bir sorgu (`in("id", …)`) kalabalık programda adres sınırını aşıyordu.
+ */
 async function loadParticipants(supabase: ServerClient, now: Date) {
-  const roles = await supabase
+  const { data, error } = await supabase
     .schema("ortak")
     .from("user_roles")
-    .select("user_id, expires_at, roles!inner(key, app_id)")
+    .select("expires_at, roles!inner(key, app_id), users!user_id(id, email, is_active)")
     .eq("roles.key", PARTICIPANT_ROLE)
     .eq("roles.app_id", APP_ID);
-  if (roles.error) fail("participant roles", roles.error.message);
-
-  const ids = activeParticipantIds(roles.data, now);
-  if (ids.length === 0) return [];
-
-  const users = await supabase
-    .schema("ortak")
-    .from("users")
-    .select("id, email, is_active")
-    .in("id", ids);
-  if (users.error) fail("participants", users.error.message);
-  return toParticipants(users.data);
+  if (error) fail("participants", error.message);
+  return toParticipants(participantRowsSchema.parse(data), now);
 }

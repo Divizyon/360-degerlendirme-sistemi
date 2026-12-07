@@ -7,34 +7,45 @@
 // - Katılımcı: ortak.user_roles'ta rolü "katilimci" olan, süresi dolmamış,
 //   ortak.users'ta aktif kişi.
 // - Madde listesi: kaynağı "baseline_inventory" olan en son dönemin soruları.
-//   Madde kodu "M" + sıra; yalnızca ölçek soruları puanlanır.
+//   Madde kodu "M" + sıra. Ölçek soruları 1–5 puanla, çoktan seçmeli ve
+//   doğru/yanlış sorular seçeneğin adıyla cevaplanır (puan seçenekten gelir);
+//   açık uçlu sorular metindir.
 // - Mevcut kayıtlar: envanter döneminde katılımcının kendisine açılmış (self),
 //   tamamlanmış ve kaldırılmamış görevi olanlar (cevaplar import_responses ile
 //   bu göreve yazılır).
 import type { InventoryItem, ParticipantRef } from "./schemas";
 
+export type InventoryOptionRow = { id: string; label: string; score: number | null; position: number };
+
 export type InventoryQuestionRow = {
   position: number;
   competency_id: string;
   question_type: string;
+  question_options: Omit<InventoryOptionRow, "id">[];
 };
 
-/** Kaydetmek için soru kimliği ve seçenekleri de gerekir. */
-export type InventoryQuestionWithOptionsRow = InventoryQuestionRow & {
+/** Kaydetmek için soru ve seçenek kimlikleri de gerekir. */
+export type InventoryQuestionWithOptionsRow = Omit<InventoryQuestionRow, "question_options"> & {
   id: string;
-  question_options: { id: string; score: number | null }[];
+  question_options: InventoryOptionRow[];
 };
 
 /** Bir maddenin veritabanındaki karşılığı: import_responses satırı bunlarla kurulur. */
 export type InventoryQuestionRef = {
   periodQuestionId: string;
-  /** Puan → seçenek; import_responses puanı yalnızca seçenekten alır. */
+  /** Puan → seçenek (ölçek soruları); import_responses puanı yalnızca seçenekten alır. */
   optionIdByScore: Record<number, string>;
+  /** Seçeneğin adı → seçenek (çoktan seçmeli, doğru/yanlış). */
+  optionIdByLabel: Record<string, string>;
 };
 
-export type ParticipantRoleRow = { user_id: string; expires_at: string | null };
+/** Rol sorgusunun satırı; kişi aynı sorguda gelir (bkz. load-context.ts). */
+export type ParticipantRoleRow = {
+  expires_at: string | null;
+  users: { id: string; email: string; is_active: boolean } | null;
+};
 
-export type UserRow = { id: string; email: string; is_active: boolean };
+const CHOICE_TYPES = new Set(["multiple_choice", "true_false"]);
 
 export function itemCode(position: number): string {
   return `M${position}`;
@@ -43,36 +54,45 @@ export function itemCode(position: number): string {
 export function toInventoryItems(questions: InventoryQuestionRow[]): InventoryItem[] {
   return [...questions]
     .sort((a, b) => a.position - b.position)
-    .map((question) => ({
-      code: itemCode(question.position),
-      competencyId: question.competency_id,
-      scored: question.question_type === "scale",
-    }));
+    .map((question) => {
+      const item: InventoryItem = {
+        code: itemCode(question.position),
+        competencyId: question.competency_id,
+        scored: question.question_type === "scale",
+      };
+      if (CHOICE_TYPES.has(question.question_type)) {
+        item.choices = [...question.question_options]
+          .sort((a, b) => a.position - b.position)
+          .map(({ label, score }) => ({ label, score }));
+      }
+      return item;
+    });
 }
 
-/** Süresi dolmamış katılımcı rollerinin kişi kimlikleri. */
-export function activeParticipantIds(rows: ParticipantRoleRow[], now: Date): string[] {
-  const ids = rows
-    .filter((row) => row.expires_at === null || new Date(row.expires_at) > now)
-    .map((row) => row.user_id);
-  return [...new Set(ids)];
+/** Rolü süresi dolmamış, aktif katılımcılar; aynı kişi bir kez. */
+export function toParticipants(rows: ParticipantRoleRow[], now: Date): ParticipantRef[] {
+  const byId = new Map<string, ParticipantRef>();
+  for (const row of rows) {
+    if (row.users === null || !row.users.is_active) continue;
+    if (row.expires_at !== null && new Date(row.expires_at) <= now) continue;
+    byId.set(row.users.id, { id: row.users.id, email: row.users.email });
+  }
+  return [...byId.values()];
 }
 
-export function toParticipants(users: UserRow[]): ParticipantRef[] {
-  return users.filter((user) => user.is_active).map(({ id, email }) => ({ id, email }));
-}
-
-/** Madde kodu → soru kimliği ve puanlı seçenekleri. */
+/** Madde kodu → soru kimliği ve seçenekleri. */
 export function toQuestionRefs(
   questions: InventoryQuestionWithOptionsRow[],
 ): Record<string, InventoryQuestionRef> {
   const refs: Record<string, InventoryQuestionRef> = {};
   for (const question of questions) {
     const optionIdByScore: Record<number, string> = {};
+    const optionIdByLabel: Record<string, string> = {};
     for (const option of question.question_options) {
       if (option.score !== null) optionIdByScore[option.score] = option.id;
+      optionIdByLabel[option.label] = option.id;
     }
-    refs[itemCode(question.position)] = { periodQuestionId: question.id, optionIdByScore };
+    refs[itemCode(question.position)] = { periodQuestionId: question.id, optionIdByScore, optionIdByLabel };
   }
   return refs;
 }

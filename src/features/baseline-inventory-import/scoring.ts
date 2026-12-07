@@ -3,8 +3,10 @@
 //
 // Kural (karar bekliyor: onaylı puanlama kuralları gelmedi): bir yetkinliğin
 // puanı, o yetkinliğe ait puanlı maddelerdeki geçerli cevapların ortalamasıdır.
-// "Değerlendiremiyorum" ve puansız maddeler hesaplamaya girmez, sıfır sayılmaz.
-import type { InventoryItem, InventoryRow } from "./schemas";
+// Ölçek maddesinde puan dosyadaki sayı, seçenekli maddede seçeneğin puanıdır.
+// "Değerlendiremiyorum", puansız seçenek ve açık uçlu maddeler hesaplamaya girmez,
+// sıfır sayılmaz.
+import { type InventoryItem, type InventoryRow, isChoiceItem } from "./schemas";
 
 export type CompetencyScore = {
   competencyId: string;
@@ -14,13 +16,25 @@ export type CompetencyScore = {
   answerCount: number;
 };
 
+/** Maddenin puanı: ölçekte dosyadaki sayı, seçenekli maddede seçeneğin puanı; yoksa null. */
+function answerScore(row: InventoryRow, item: InventoryItem): number | null {
+  if (item.scored) {
+    const value = row.scores[item.code];
+    return typeof value === "number" ? value : null;
+  }
+  if (isChoiceItem(item)) {
+    const label = row.choices[item.code];
+    return item.choices.find((option) => option.label === label)?.score ?? null;
+  }
+  return null;
+}
+
 export function scoreInventory(row: InventoryRow, items: InventoryItem[]): CompetencyScore[] {
   const totals = new Map<string, { sum: number; count: number }>();
 
   for (const item of items) {
-    if (!item.scored) continue;
-    const value = row.scores[item.code];
-    if (typeof value !== "number") continue;
+    const value = answerScore(row, item);
+    if (value === null) continue;
 
     const total = totals.get(item.competencyId) ?? { sum: 0, count: 0 };
     total.sum += value;

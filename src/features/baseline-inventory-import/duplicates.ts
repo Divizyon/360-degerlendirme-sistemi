@@ -11,10 +11,15 @@ export type InventoryAction = "create" | "update";
 
 export type PlannedRow = ValidRow<InventoryRow> & { action: InventoryAction };
 
+/**
+ * `failedRows`: hatalı satırların katılımcısı → ilk hatalı satır numarası. Katılımcının
+ * ilk satırı hatalıysa sonraki satırı da alınmaz (hangi satırın doğru olduğu belirsiz).
+ */
 export function resolveDuplicates(
   rows: ValidRow<InventoryRow>[],
   existingParticipantIds: Iterable<string>,
   mode: DuplicateMode,
+  failedRows: ReadonlyMap<string, number> = new Map(),
 ): { rows: PlannedRow[]; warnings: ImportIssue[] } {
   const existing = new Set(existingParticipantIds);
   const firstRowByParticipant = new Map<string, number>();
@@ -24,6 +29,18 @@ export function resolveDuplicates(
   for (const row of rows) {
     const { participantId } = row.data;
     const firstRow = firstRowByParticipant.get(participantId);
+    const failedRow = failedRows.get(participantId);
+
+    if (firstRow === undefined && failedRow !== undefined && failedRow < row.rowNumber) {
+      firstRowByParticipant.set(participantId, failedRow);
+      warnings.push({
+        rowNumber: row.rowNumber,
+        column: EMAIL_COLUMN.header,
+        message: `Bu katılımcının ${failedRow}. satırı hatalı; satır atlandı. Hatalı satırı düzeltip dosyayı yeniden yükleyin.`,
+        severity: "warning",
+      });
+      continue;
+    }
 
     if (firstRow !== undefined) {
       warnings.push({

@@ -3,7 +3,14 @@
 // (xlsx, exceljs) yasak (Tech Lead kararı).
 import Papa from "papaparse";
 
-import { EMAIL_COLUMN, type InventoryItem } from "./schemas";
+import { EMAIL_COLUMN, type InventoryItem, isChoiceItem } from "./schemas";
+
+/** Örnek satırdaki cevap: ölçekte 4, seçenekli maddede ilk seçenek, açık uçluda boş. */
+function exampleAnswer(item: InventoryItem): string {
+  if (item.scored) return "4";
+  if (isChoiceItem(item)) return item.choices[0]?.label ?? "";
+  return "";
+}
 
 export const BASELINE_INVENTORY_TEMPLATE_FILE_NAME = "baslangic-envanteri-sablonu.csv";
 
@@ -12,7 +19,7 @@ export function buildInventoryTemplateCsv(items: InventoryItem[]): string {
   const csv = Papa.unparse(
     {
       fields: [EMAIL_COLUMN.header, ...items.map((item) => item.code)],
-      data: [["ornek.katilimci@example.com", ...items.map((item) => (item.scored ? "4" : ""))]],
+      data: [["ornek.katilimci@example.com", ...items.map(exampleAnswer)]],
     },
     // Hata listesiyle aynı biçim: Türkçe Excel sütunlara ayırarak açar.
     { delimiter: ";" },
