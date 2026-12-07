@@ -21,6 +21,7 @@ import { getPeriodStatusMeta } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import { AddAssignmentForm } from "./add-assignment-form";
+import { formatFormDuration } from "./form-duration";
 import { GenerateAssignmentsButton } from "./generate-assignments-button";
 import type {
   DbAssignmentStatus,
@@ -29,6 +30,7 @@ import type {
 } from "./load-period-assignments";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { RemoveAssignmentButton } from "./remove-assignment-button";
+import { ReopenAssignmentButton } from "./reopen-assignment-button";
 
 type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -134,6 +136,7 @@ export function PeriodAssignmentList({
           assignments={assignments}
           canRemove={canRemove}
           isActivePeriod={isActivePeriod}
+          canReopen={period.status === "active"}
         />
       )}
     </div>
@@ -190,11 +193,14 @@ function AssignmentsTable({
   assignments,
   canRemove,
   isActivePeriod,
+  canReopen,
 }: {
   periodId: string;
   assignments: readonly PeriodAssignmentItem[];
   canRemove: boolean;
   isActivePeriod: boolean;
+  /** True when the period is active (T1.5.1-03); the server checks again. */
+  canReopen: boolean;
 }) {
   return (
     <Table>
@@ -205,13 +211,15 @@ function AssignmentsTable({
           <TableHead scope="col">Değerlendirilen</TableHead>
           <TableHead scope="col">İlişki</TableHead>
           <TableHead scope="col">Durum</TableHead>
-          {canRemove && <TableHead scope="col">İşlemler</TableHead>}
+          <TableHead scope="col">Süre</TableHead>
+          <TableHead scope="col">İşlem</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {assignments.map((assignment) => {
           const statusMeta = ASSIGNMENT_STATUS_META[assignment.status];
           const summary = `${assignment.raterName} → ${assignment.rateeName} (${RATER_TYPE_LABELS[assignment.raterType]})`;
+          const showReopen = canReopen && assignment.status === "completed";
           return (
             <TableRow key={assignment.id}>
               <TableCell>{assignment.raterName}</TableCell>
@@ -220,16 +228,29 @@ function AssignmentsTable({
               <TableCell>
                 <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
               </TableCell>
-              {canRemove && (
-                <TableCell>
-                  <RemoveAssignmentButton
-                    periodId={periodId}
-                    assignmentId={assignment.id}
-                    summary={summary}
-                    isActivePeriod={isActivePeriod}
-                  />
-                </TableCell>
-              )}
+              <TableCell>{formatFormDuration(assignment.durationMs)}</TableCell>
+              <TableCell>
+                {showReopen || canRemove ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {showReopen && (
+                      <ReopenAssignmentButton
+                        assignmentId={assignment.id}
+                        raterName={assignment.raterName}
+                      />
+                    )}
+                    {canRemove && (
+                      <RemoveAssignmentButton
+                        periodId={periodId}
+                        assignmentId={assignment.id}
+                        summary={summary}
+                        isActivePeriod={isActivePeriod}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <span className="sr-only">İşlem yok</span>
+                )}
+              </TableCell>
             </TableRow>
           );
         })}

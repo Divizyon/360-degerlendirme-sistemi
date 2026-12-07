@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CheckCircle2, Clock, FileEdit, XCircle } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,32 +84,37 @@ function AssignedEvaluationRow({ item }: { item: AssignedEvaluationItem }) {
 
   return (
     <li>
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <CardTitle className="text-base">{item.rateeName}</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {item.relationLabel} · {item.periodTitle}
-              </p>
+      <Link
+        href={`/degerlendirmeler/${item.id}`}
+        className="block rounded outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <Card className="transition-colors hover:bg-muted/50">
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <CardTitle className="text-base">{item.rateeName}</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {item.relationLabel} · {item.periodTitle}
+                </p>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium ${statusConfig.className}`}
+              >
+                <StatusIcon className="size-3.5" aria-hidden="true" />
+                {item.statusLabel}
+              </span>
             </div>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium ${statusConfig.className}`}
-            >
-              <StatusIcon className="size-3.5" aria-hidden="true" />
-              {item.statusLabel}
-            </span>
-          </div>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <p className="text-sm text-muted-foreground">
-            Bitiş:{" "}
-            <time dateTime={item.periodEndsAt} className="font-medium text-foreground">
-              {formatEvaluationDeadline(item.periodEndsAt)}
-            </time>
-          </p>
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <p className="text-sm text-muted-foreground">
+              Bitiş:{" "}
+              <time dateTime={item.periodEndsAt} className="font-medium text-foreground">
+                {formatEvaluationDeadline(item.periodEndsAt)}
+              </time>
+            </p>
+          </CardContent>
+        </Card>
+      </Link>
     </li>
   );
 }

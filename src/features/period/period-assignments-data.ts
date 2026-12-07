@@ -12,6 +12,7 @@ import {
   loadPeriodAssignments,
   type LoadPeriodAssignmentsDeps,
   type PeriodAssignmentsPageData,
+  toRawPeriodAssignmentRow,
 } from "./load-period-assignments";
 import { toPeriodAuthorization } from "./period-access";
 import { createLazyClient, DatabaseError } from "./supabase-deps";
@@ -66,19 +67,14 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("assignments")
-        .select("id, rater_id, ratee_id, rater_type, status, removed_at")
+        .select(
+          "id, rater_id, ratee_id, rater_type, status, removed_at, first_opened_at, completed_at",
+        )
         .eq("period_id", periodId)
         .is("removed_at", null);
       if (error) throw new DatabaseError(error);
 
-      return data.map((row) => ({
-        id: row.id,
-        raterId: row.rater_id,
-        rateeId: row.ratee_id,
-        raterType: row.rater_type,
-        status: row.status,
-        removedAt: row.removed_at,
-      }));
+      return data.map(toRawPeriodAssignmentRow);
     },
 
     async listUsersByIds(userIds) {

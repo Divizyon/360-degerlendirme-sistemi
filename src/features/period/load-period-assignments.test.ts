@@ -6,13 +6,65 @@ import {
   loadPeriodAssignments,
   MISSING_USER_NAME,
   parseRelationFilter,
+  toRawPeriodAssignmentRow,
   type LoadPeriodAssignmentsDeps,
   type PeriodAssignmentHeaderRow,
+  type PeriodAssignmentDbRow,
   type RawPeriodAssignmentRow,
 } from "./load-period-assignments";
 import { ASSIGNMENT_MESSAGES } from "./period-messages";
 
 const PERIOD_ID = "22222222-2222-4222-8222-222222222222";
+
+describe("toRawPeriodAssignmentRow", () => {
+  it("maps all database columns to their raw assignment fields", () => {
+    const row: PeriodAssignmentDbRow = {
+      id: "33333333-3333-4333-8333-333333333333",
+      rater_id: "44444444-4444-4444-8444-444444444444",
+      ratee_id: "55555555-5555-4555-8555-555555555555",
+      rater_type: "teammate",
+      status: "completed",
+      removed_at: "2026-12-06T10:00:00.000Z",
+      first_opened_at: "2026-12-07T10:00:00.000Z",
+      completed_at: "2026-12-07T10:30:00.000Z",
+    };
+
+    expect(toRawPeriodAssignmentRow(row)).toEqual({
+      id: row.id,
+      raterId: row.rater_id,
+      rateeId: row.ratee_id,
+      raterType: row.rater_type,
+      status: row.status,
+      removedAt: row.removed_at,
+      firstOpenedAt: row.first_opened_at,
+      completedAt: row.completed_at,
+    });
+  });
+
+  it("preserves null values in nullable database columns", () => {
+    const row: PeriodAssignmentDbRow = {
+      id: "33333333-3333-4333-8333-333333333333",
+      rater_id: null,
+      ratee_id: "55555555-5555-4555-8555-555555555555",
+      rater_type: "self",
+      status: "draft",
+      removed_at: null,
+      first_opened_at: null,
+      completed_at: null,
+    };
+
+    expect(toRawPeriodAssignmentRow(row)).toEqual({
+      id: row.id,
+      raterId: null,
+      rateeId: row.ratee_id,
+      raterType: row.rater_type,
+      status: row.status,
+      removedAt: null,
+      firstOpenedAt: null,
+      completedAt: null,
+    });
+  });
+});
 
 function createPeriodHeader(
   overrides: Partial<PeriodAssignmentHeaderRow> = {},
@@ -38,6 +90,8 @@ function createSampleAssignments(): RawPeriodAssignmentRow[] {
       raterType: "self",
       status: "pending",
       removedAt: null,
+      firstOpenedAt: null,
+      completedAt: null,
     },
     {
       id: "a-2",
@@ -46,6 +100,8 @@ function createSampleAssignments(): RawPeriodAssignmentRow[] {
       raterType: "teammate",
       status: "draft",
       removedAt: null,
+      firstOpenedAt: null,
+      completedAt: null,
     },
     {
       id: "a-3",
@@ -54,6 +110,8 @@ function createSampleAssignments(): RawPeriodAssignmentRow[] {
       raterType: "mentor",
       status: "completed",
       removedAt: null,
+      firstOpenedAt: null,
+      completedAt: null,
     },
     {
       id: "a-removed",
@@ -62,6 +120,8 @@ function createSampleAssignments(): RawPeriodAssignmentRow[] {
       raterType: "teammate",
       status: "pending",
       removedAt: "2026-12-06T10:00:00Z",
+      firstOpenedAt: null,
+      completedAt: null,
     },
   ];
 }
@@ -198,6 +258,8 @@ describe("loadPeriodAssignments", () => {
           raterType: "self",
           status: "pending",
           removedAt: null,
+          firstOpenedAt: null,
+          completedAt: null,
         },
       ]),
       listUsersByIds: vi.fn(async () => []),
@@ -212,6 +274,76 @@ describe("loadPeriodAssignments", () => {
       raterName: "—",
       rateeName: MISSING_USER_NAME,
     });
+  });
+
+  it("calculates duration only for completed rows with both timestamps", async () => {
+    const timestampedRow = {
+      firstOpenedAt: "2026-12-07T10:00:00.000Z",
+      completedAt: "2026-12-07T11:30:00.000Z",
+    };
+    const deps = createDeps({
+      listAssignments: vi.fn(async (): Promise<RawPeriodAssignmentRow[]> => [
+        {
+          id: "completed",
+          raterId: "u-1",
+          rateeId: "u-2",
+          raterType: "teammate",
+          status: "completed",
+          removedAt: null,
+          ...timestampedRow,
+        },
+        {
+          id: "pending",
+          raterId: "u-1",
+          rateeId: "u-2",
+          raterType: "teammate",
+          status: "pending",
+          removedAt: null,
+          ...timestampedRow,
+        },
+        {
+          id: "draft",
+          raterId: "u-1",
+          rateeId: "u-2",
+          raterType: "teammate",
+          status: "draft",
+          removedAt: null,
+          ...timestampedRow,
+        },
+        {
+          id: "not-completed",
+          raterId: "u-1",
+          rateeId: "u-2",
+          raterType: "teammate",
+          status: "not_completed",
+          removedAt: null,
+          ...timestampedRow,
+        },
+        {
+          id: "legacy-completed",
+          raterId: "u-1",
+          rateeId: "u-2",
+          raterType: "teammate",
+          status: "completed",
+          removedAt: null,
+          firstOpenedAt: null,
+          completedAt: "2026-12-07T11:30:00.000Z",
+        },
+      ]),
+    });
+
+    const result = await loadPeriodAssignments(PERIOD_ID, undefined, deps);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data.assignments.map(({ id, durationMs }) => ({ id, durationMs }))).toEqual([
+      { id: "completed", durationMs: 90 * 60_000 },
+      { id: "pending", durationMs: null },
+      { id: "draft", durationMs: null },
+      { id: "not-completed", durationMs: null },
+      { id: "legacy-completed", durationMs: null },
+    ]);
   });
 
   it("logs unexpected errors and returns a generic Turkish message", async () => {
