@@ -238,4 +238,15 @@ describe("buildStoredOptions", () => {
   it("saves no options for other types", () => {
     expect(buildStoredOptions("scale", ["a", "b"], previous)).toEqual([]);
   });
+
+  it("keeps the behavior definitions of a scale question (US 1.2.5)", () => {
+    const behaviors = [1, 2, 3, 4, 5].map((score) => ({ label: `Davranış ${score}`, score }));
+    expect(buildStoredOptions("scale", [], behaviors)).toEqual(behaviors);
+    expect(buildStoredOptions("open_ended", [], behaviors)).toEqual([]);
+  });
+
+  it("drops a half-filled set of behavior definitions on a scale question", () => {
+    const partial = [1, 2, 3].map((score) => ({ label: `Davranış ${score}`, score }));
+    expect(buildStoredOptions("scale", [], partial)).toEqual([]);
+  });
 });

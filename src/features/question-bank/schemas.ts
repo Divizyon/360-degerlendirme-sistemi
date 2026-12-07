@@ -248,14 +248,18 @@ export function readBehaviorLevels(value: unknown): BehaviorLevel[] | null {
 
 /**
  * Options to save after an edit. An option whose label is kept (ignoring case
- * and spaces) keeps its score; a new option has none yet. Types other than
- * multiple choice save no options.
+ * and spaces) keeps its score; a new option has none yet.
+ *
+ * A scale question keeps its behavior definitions (US 1.2.5 AC2): the form
+ * cannot show or edit them, so saving it must not erase them. Other types
+ * save no options.
  */
 export function buildStoredOptions(
   questionType: EditableQuestionType,
   labels: readonly string[],
   previous: readonly StoredOption[],
 ): StoredOption[] {
+  if (questionType === "scale") return readBehaviorLevels(previous) ?? [];
   if (questionType !== "multiple_choice") return [];
 
   const scores = new Map(previous.map((option) => [normalizeLabel(option.label), option.score]));
