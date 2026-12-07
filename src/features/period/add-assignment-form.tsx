@@ -20,15 +20,34 @@ type Feedback =
 type AddAssignmentFormProps = {
   periodId: string;
   people: readonly PeriodPersonOption[];
+  programTeamPeople: readonly PeriodPersonOption[];
 };
 
-export function AddAssignmentForm({ periodId, people }: AddAssignmentFormProps) {
+export function AddAssignmentForm({
+  periodId,
+  people,
+  programTeamPeople,
+}: AddAssignmentFormProps) {
   const router = useRouter();
   const [raterId, setRaterId] = useState("");
   const [rateeId, setRateeId] = useState("");
   const [raterType, setRaterType] = useState<RaterType>("teammate");
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [isPending, startTransition] = useTransition();
+
+  const raterOptions =
+    raterType === "program_team" ? programTeamPeople : people;
+  const rateeOptions =
+    raterType === "member_to_program_team" ? programTeamPeople : people;
+
+  function handleRaterTypeChange(nextType: RaterType) {
+    setRaterType(nextType);
+    const nextRaters = nextType === "program_team" ? programTeamPeople : people;
+    const nextRatees =
+      nextType === "member_to_program_team" ? programTeamPeople : people;
+    if (raterId && !nextRaters.some((p) => p.id === raterId)) setRaterId("");
+    if (rateeId && !nextRatees.some((p) => p.id === rateeId)) setRateeId("");
+  }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,7 +104,7 @@ export function AddAssignmentForm({ periodId, people }: AddAssignmentFormProps) 
                   disabled={isPending}
                 >
                   <option value="">Kişi seçin</option>
-                  {people.map((person) => (
+                  {raterOptions.map((person) => (
                     <option key={person.id} value={person.id}>
                       {person.name}
                     </option>
@@ -106,7 +125,7 @@ export function AddAssignmentForm({ periodId, people }: AddAssignmentFormProps) 
                   disabled={isPending}
                 >
                   <option value="">Kişi seçin</option>
-                  {people.map((person) => (
+                  {rateeOptions.map((person) => (
                     <option key={person.id} value={person.id}>
                       {person.name}
                     </option>
@@ -121,7 +140,9 @@ export function AddAssignmentForm({ periodId, people }: AddAssignmentFormProps) 
                 <select
                   id="manual-relation"
                   value={raterType}
-                  onChange={(event) => setRaterType(event.target.value as RaterType)}
+                  onChange={(event) =>
+                    handleRaterTypeChange(event.target.value as RaterType)
+                  }
                   className={selectClassName}
                   required
                   disabled={isPending}

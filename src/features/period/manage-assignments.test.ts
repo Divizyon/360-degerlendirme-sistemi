@@ -65,9 +65,7 @@ function makeRemoveDeps(
     authorize: vi.fn(async () => ({ ok: true as const, userId: "admin-1" })),
     getPeriod: vi.fn(async () => makePeriod()),
     getAssignment: vi.fn(async () => makeAssignment()),
-    softRemoveAssignment: vi.fn(async () => true),
-    logRemovalAudit: vi.fn(async () => undefined),
-    now: () => new Date("2026-12-07T12:00:00.000Z"),
+    removeAssignmentRpc: vi.fn(async () => undefined),
     logError: vi.fn(),
     ...overrides,
   };
@@ -224,44 +222,36 @@ describe("removeAssignment (US 1.3.3)", () => {
     const result = await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, deps);
 
     expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-    expect(deps.softRemoveAssignment).not.toHaveBeenCalled();
+    expect(deps.removeAssignmentRpc).not.toHaveBeenCalled();
   });
 
-  it("AC4: removes assignment in draft period without writing active-period audit log", async () => {
-    const deps = makeRemoveDeps();
+  it("AC4 & AC5: invokes remove_assignment RPC in draft and active periods", async () => {
+    const draftDeps = makeRemoveDeps();
+    expect(await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, draftDeps)).toEqual({
+      ok: true,
+      data: undefined,
+    });
+    expect(draftDeps.removeAssignmentRpc).toHaveBeenCalledWith(ASSIGNMENT_ID);
 
-    const result = await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, deps);
-
-    expect(result).toEqual({ ok: true, data: undefined });
-    expect(deps.softRemoveAssignment).toHaveBeenCalledWith(
-      PERIOD_ID,
-      ASSIGNMENT_ID,
-      "admin-1",
-      "2026-12-07T12:00:00.000Z",
-    );
-    expect(deps.logRemovalAudit).not.toHaveBeenCalled();
-  });
-
-  it("AC5: removes assignment in active period and writes audit log", async () => {
-    const deps = makeRemoveDeps({
+    const activeDeps = makeRemoveDeps({
       getPeriod: vi.fn(async () => makePeriod({ status: "active" })),
       getAssignment: vi.fn(async () => makeAssignment({ status: "draft" })),
     });
+    expect(await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, activeDeps)).toEqual({
+      ok: true,
+      data: undefined,
+    });
+    expect(activeDeps.removeAssignmentRpc).toHaveBeenCalledWith(ASSIGNMENT_ID);
+  });
+
+  it("returns removeRpcPending when remove_assignment RPC is not yet available", async () => {
+    const deps = makeRemoveDeps({ removeAssignmentRpc: undefined });
 
     const result = await removeAssignment(PERIOD_ID, ASSIGNMENT_ID, deps);
 
-    expect(result).toEqual({ ok: true, data: undefined });
-    expect(deps.softRemoveAssignment).toHaveBeenCalledTimes(1);
-    expect(deps.logRemovalAudit).toHaveBeenCalledWith({
-      periodId: PERIOD_ID,
-      actorId: "admin-1",
-      assignmentId: ASSIGNMENT_ID,
-      oldValue: {
-        rater_id: USER_A,
-        ratee_id: USER_B,
-        rater_type: "teammate",
-        status: "draft",
-      },
+    expect(result).toEqual({
+      ok: false,
+      message: ASSIGNMENT_MESSAGES.removeRpcPending,
     });
   });
 
@@ -282,8 +272,7 @@ describe("removeAssignment (US 1.3.3)", () => {
         ok: false,
         message: ASSIGNMENT_RULE_MESSAGES.removeNotAllowed,
       });
-      expect(deps.softRemoveAssignment).not.toHaveBeenCalled();
-      expect(deps.logRemovalAudit).not.toHaveBeenCalled();
+      expect(deps.removeAssignmentRpc).not.toHaveBeenCalled();
     },
   );
 
@@ -300,6 +289,6 @@ describe("removeAssignment (US 1.3.3)", () => {
       ok: false,
       message: ASSIGNMENT_MESSAGES.assignmentNotFound,
     });
-    expect(deps.softRemoveAssignment).not.toHaveBeenCalled();
+    expect(deps.removeAssignmentRpc).not.toHaveBeenCalled();
   });
 });

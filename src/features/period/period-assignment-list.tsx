@@ -48,6 +48,7 @@ export function PeriodAssignmentList({
   canAdd,
   canRemove,
   people,
+  programTeamPeople,
   selectedRelation,
   totalCount,
   countsByRelation,
@@ -56,6 +57,8 @@ export function PeriodAssignmentList({
   const periodStatusMeta = getPeriodStatusMeta(period.displayStatus);
   const basePath = `${PERIOD_LIST_PATH}/${period.id}/atamalar`;
   const isActivePeriod = period.displayStatus === "active";
+  const isClosedOrLater =
+    period.displayStatus !== "draft" && period.displayStatus !== "active";
 
   return (
     <div className="flex flex-col gap-6">
@@ -73,12 +76,17 @@ export function PeriodAssignmentList({
               {periodStatusMeta.label}
             </Badge>
           </div>
-          {!canAdd && canRemove && (
+          {isActivePeriod && (
             <p className="text-sm text-muted-foreground">
-              Açık dönemde yeni atama eklenemez; yalnızca mevcut atamalar kaldırılabilir.
+              Açık dönemde yeni atama eklenemez. Atama kaldırma işlemi deg360.remove_assignment RPC&apos;si eklendikten sonra açılacaktır.
             </p>
           )}
-          {!canRemove && (
+          {period.displayStatus === "draft" && !canRemove && (
+            <p className="text-sm text-muted-foreground">
+              Atama kaldırma işlemi deg360.remove_assignment RPC&apos;si eklendikten sonra açılacaktır.
+            </p>
+          )}
+          {isClosedOrLater && (
             <p className="text-sm text-muted-foreground">
               Dönem kapandığı için atamalar değiştirilemez.
             </p>
@@ -88,7 +96,13 @@ export function PeriodAssignmentList({
         {canGenerate && <GenerateAssignmentsButton periodId={period.id} />}
       </div>
 
-      {canAdd && <AddAssignmentForm periodId={period.id} people={people} />}
+      {canAdd && (
+        <AddAssignmentForm
+          periodId={period.id}
+          people={people}
+          programTeamPeople={programTeamPeople}
+        />
+      )}
 
       <RelationFilterBar
         basePath={basePath}

@@ -229,4 +229,26 @@ describe("loadPeriodAssignments", () => {
     });
     expect(deps.logError).toHaveBeenCalledTimes(1);
   });
+
+  it("filters programTeamPeople by program_team role ids and keeps canRemove false while RPC is pending", async () => {
+    const deps = createDeps({
+      listActiveUsers: vi.fn(async () => [
+        { id: "u-1", name: "Ada", surname: "Yılmaz" },
+        { id: "pt-1", name: "Ece", surname: "Aydın" },
+      ]),
+      listProgramTeamUserIds: vi.fn(async () => ["pt-1"]),
+    });
+
+    const result = await loadPeriodAssignments(PERIOD_ID, undefined, deps);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data.canAdd).toBe(true);
+    expect(result.data.canRemove).toBe(false);
+    expect(result.data.people).toHaveLength(2);
+    expect(result.data.programTeamPeople).toEqual([
+      { id: "pt-1", name: "Ece Aydın" },
+    ]);
+  });
 });

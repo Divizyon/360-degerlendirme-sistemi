@@ -69,10 +69,15 @@ export type PeriodAssignmentsPageData = {
   canGenerate: boolean;
   /** True only when the period is in `"draft"` status (US 1.3.3 AC1). */
   canAdd: boolean;
-  /** True when the period is in `"draft"` or `"active"` status (US 1.3.3 AC4, AC5). */
+  /**
+   * Temporarily disabled (`false`) until `deg360.remove_assignment` RPC is
+   * deployed in `divizyon-veri` (otherwise true in `"draft"` or `"active"`).
+   */
   canRemove: boolean;
   /** Active program users selectable in the manual-add form (draft only). */
   people: PeriodPersonOption[];
+  /** Active users holding the `program_team` role in `ortak.user_roles` (for program_team relations). */
+  programTeamPeople: PeriodPersonOption[];
   selectedRelation: RaterType | null;
   totalCount: number;
   countsByRelation: Record<RaterType, number>;
@@ -89,6 +94,8 @@ export interface LoadPeriodAssignmentsDeps {
   listUsersByIds(userIds: readonly string[]): Promise<readonly UserNameRow[]>;
   /** Lists active program users (`ortak.users`, `is_active = true`) for manual addition in draft periods. */
   listActiveUsers?(): Promise<readonly UserNameRow[]>;
+  /** Lists active user ids holding `program_team` role in `ortak.user_roles`. */
+  listProgramTeamUserIds?(): Promise<readonly string[]>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -150,13 +157,17 @@ export async function loadPeriodAssignments(
       period.resultStatus,
     );
     const canAdd = displayStatus === "draft";
-    const canRemove = displayStatus === "draft" || displayStatus === "active";
+    // Geçici kapalı: deg360.remove_assignment(p_assignment_id) RPC'si bekleniyor.
+    const canRemove = false;
 
-    // 6. Resolve user names for shown rows and (in draft) active program users.
+    // 6. Resolve user names for shown rows and (in draft) active program users + program_team role holders.
     const userIds = collectUserIds(filteredAssignments);
-    const [users, activeUsers] = await Promise.all([
+    const [users, activeUsers, programTeamUserIds] = await Promise.all([
       userIds.length > 0 ? deps.listUsersByIds(userIds) : Promise.resolve([]),
       canAdd && deps.listActiveUsers ? deps.listActiveUsers() : Promise.resolve([]),
+      canAdd && deps.listProgramTeamUserIds
+        ? deps.listProgramTeamUserIds()
+        : Promise.resolve([]),
     ]);
     const userNameById = new Map<string, string>(
       users.map((user) => [user.id, formatUserName(user)]),
@@ -165,6 +176,11 @@ export async function loadPeriodAssignments(
     const people: PeriodPersonOption[] = activeUsers
       .map((user) => ({ id: user.id, name: formatUserName(user) }))
       .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+
+    const programTeamIdSet = new Set(programTeamUserIds);
+    const programTeamPeople = people.filter((person) =>
+      programTeamIdSet.has(person.id),
+    );
 
     const assignments: PeriodAssignmentItem[] = filteredAssignments
       .map((row) => ({
@@ -195,6 +211,7 @@ export async function loadPeriodAssignments(
         canAdd,
         canRemove,
         people,
+        programTeamPeople,
         selectedRelation,
         totalCount: activeAssignments.length,
         countsByRelation,

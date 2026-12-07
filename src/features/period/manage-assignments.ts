@@ -173,18 +173,6 @@ export type AssignmentForRemoval = {
   removedAt: string | null;
 };
 
-export type AssignmentRemovalAuditEntry = {
-  periodId: string;
-  actorId: string;
-  assignmentId: string;
-  oldValue: {
-    rater_id: string | null;
-    ratee_id: string;
-    rater_type: RaterType;
-    status: DbAssignmentStatus;
-  };
-};
-
 export interface RemoveAssignmentDeps {
   /** Checks session and `program_ekibi` role (`requireRole(["program_ekibi"])`). */
   authorize(): Promise<PeriodAuthorization>;
@@ -193,16 +181,12 @@ export interface RemoveAssignmentDeps {
     periodId: string,
     assignmentId: string,
   ): Promise<AssignmentForRemoval | null>;
-  /** Sets `removed_at` and `removed_by` on an active assignment; returns true if updated. */
-  softRemoveAssignment(
-    periodId: string,
-    assignmentId: string,
-    removedBy: string,
-    removedAtIso: string,
-  ): Promise<boolean>;
-  /** Writes an append-only audit_log row when removing during an active period (AC5). */
-  logRemovalAudit(entry: AssignmentRemovalAuditEntry): Promise<void>;
-  now(): Date;
+  /**
+   * Calls `deg360.remove_assignment(p_assignment_id)` RPC (handles `removed_at`,
+   * draft response cleanup, and `audit_log` atomically in the database).
+   * Temporarily optional until the RPC is added in `divizyon-veri`.
+   */
+  removeAssignmentRpc?: (assignmentId: string) => Promise<void>;
   logError?(error: unknown): void;
 }
 
@@ -253,34 +237,12 @@ export async function removeAssignment(
       return { ok: false, message: ASSIGNMENT_MESSAGES.assignmentNotFound };
     }
 
-    // 5. Soft-remove (sets removed_at and removed_by).
-    const removed = await deps.softRemoveAssignment(
-      period.id,
-      assignment.id,
-      auth.userId,
-      deps.now().toISOString(),
-    );
-    if (!removed) {
-      return { ok: false, message: ASSIGNMENT_MESSAGES.assignmentNotFound };
+    // 5. Temporarily disabled until `deg360.remove_assignment` RPC is deployed.
+    if (!deps.removeAssignmentRpc) {
+      return { ok: false, message: ASSIGNMENT_MESSAGES.removeRpcPending };
     }
 
-    // 6. AC5: record audit log when removing during an active period.
-    // Note: deleting draft rows from RLS-closed `deg360.responses` requires a
-    // dedicated database RPC that does not exist yet (documented in PR).
-    if (displayStatus === "active") {
-      await deps.logRemovalAudit({
-        periodId: period.id,
-        actorId: auth.userId,
-        assignmentId: assignment.id,
-        oldValue: {
-          rater_id: assignment.raterId,
-          ratee_id: assignment.rateeId,
-          rater_type: assignment.raterType,
-          status: assignment.status,
-        },
-      });
-    }
-
+    await deps.removeAssignmentRpc(assignment.id);
     return { ok: true, data: undefined };
   } catch (error) {
     deps.logError?.(error);
