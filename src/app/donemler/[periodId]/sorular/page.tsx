@@ -5,6 +5,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getQuestionPageData } from "@/features/period-question/data";
 import { QuestionForm } from "@/features/period-question/question-form";
 import { QuestionList } from "@/features/period-question/question-list";
+import { BankQuestionPicker } from "@/features/question-bank/bank-question-picker";
+import { getBankPicker } from "@/features/question-bank/data";
 
 export const metadata: Metadata = {
   title: "Dönem soruları",
@@ -68,10 +70,35 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
         </p>
       )}
 
+      {/* US 1.2.4 AC3: copy bank questions into a draft period. */}
+      {canEdit && (
+        <Suspense
+          fallback={
+            <p role="status" className="text-sm text-muted-foreground">
+              Soru havuzu yükleniyor…
+            </p>
+          }
+        >
+          <BankPickerSection periodId={period.id} />
+        </Suspense>
+      )}
+
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-medium">Dönemin soruları</h2>
         <QuestionList periodId={period.id} questions={questions} canEdit={canEdit} />
       </section>
     </>
   );
+}
+
+async function BankPickerSection({ periodId }: { periodId: string }) {
+  const result = await getBankPicker(periodId);
+  if (!result.ok) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {result.message}
+      </p>
+    );
+  }
+  return <BankQuestionPicker periodId={periodId} picker={result.data} />;
 }
