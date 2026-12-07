@@ -20,6 +20,7 @@ import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-type
 import { getPeriodStatusMeta } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
+import { AddAssignmentForm } from "./add-assignment-form";
 import { GenerateAssignmentsButton } from "./generate-assignments-button";
 import type {
   DbAssignmentStatus,
@@ -27,6 +28,7 @@ import type {
   PeriodAssignmentsPageData,
 } from "./load-period-assignments";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
+import { RemoveAssignmentButton } from "./remove-assignment-button";
 
 type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -43,6 +45,9 @@ const ASSIGNMENT_STATUS_META: Record<
 export function PeriodAssignmentList({
   period,
   canGenerate,
+  canAdd,
+  canRemove,
+  people,
   selectedRelation,
   totalCount,
   countsByRelation,
@@ -50,6 +55,7 @@ export function PeriodAssignmentList({
 }: PeriodAssignmentsPageData) {
   const periodStatusMeta = getPeriodStatusMeta(period.displayStatus);
   const basePath = `${PERIOD_LIST_PATH}/${period.id}/atamalar`;
+  const isActivePeriod = period.displayStatus === "active";
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,15 +73,22 @@ export function PeriodAssignmentList({
               {periodStatusMeta.label}
             </Badge>
           </div>
-          {!canGenerate && (
+          {!canAdd && canRemove && (
             <p className="text-sm text-muted-foreground">
-              Dönem taslak olmadığı için yeni atama oluşturulamaz.
+              Açık dönemde yeni atama eklenemez; yalnızca mevcut atamalar kaldırılabilir.
+            </p>
+          )}
+          {!canRemove && (
+            <p className="text-sm text-muted-foreground">
+              Dönem kapandığı için atamalar değiştirilemez.
             </p>
           )}
         </div>
 
         {canGenerate && <GenerateAssignmentsButton periodId={period.id} />}
       </div>
+
+      {canAdd && <AddAssignmentForm periodId={period.id} people={people} />}
 
       <RelationFilterBar
         basePath={basePath}
@@ -107,7 +120,12 @@ export function PeriodAssignmentList({
           }
         />
       ) : (
-        <AssignmentsTable assignments={assignments} />
+        <AssignmentsTable
+          periodId={period.id}
+          assignments={assignments}
+          canRemove={canRemove}
+          isActivePeriod={isActivePeriod}
+        />
       )}
     </div>
   );
@@ -159,9 +177,15 @@ function RelationFilterBar({
 }
 
 function AssignmentsTable({
+  periodId,
   assignments,
+  canRemove,
+  isActivePeriod,
 }: {
+  periodId: string;
   assignments: readonly PeriodAssignmentItem[];
+  canRemove: boolean;
+  isActivePeriod: boolean;
 }) {
   return (
     <Table>
@@ -172,11 +196,13 @@ function AssignmentsTable({
           <TableHead scope="col">Değerlendirilen</TableHead>
           <TableHead scope="col">İlişki</TableHead>
           <TableHead scope="col">Durum</TableHead>
+          {canRemove && <TableHead scope="col">İşlemler</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
         {assignments.map((assignment) => {
           const statusMeta = ASSIGNMENT_STATUS_META[assignment.status];
+          const summary = `${assignment.raterName} → ${assignment.rateeName} (${RATER_TYPE_LABELS[assignment.raterType]})`;
           return (
             <TableRow key={assignment.id}>
               <TableCell>{assignment.raterName}</TableCell>
@@ -185,6 +211,16 @@ function AssignmentsTable({
               <TableCell>
                 <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
               </TableCell>
+              {canRemove && (
+                <TableCell>
+                  <RemoveAssignmentButton
+                    periodId={periodId}
+                    assignmentId={assignment.id}
+                    summary={summary}
+                    isActivePeriod={isActivePeriod}
+                  />
+                </TableCell>
+              )}
             </TableRow>
           );
         })}

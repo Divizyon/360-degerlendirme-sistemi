@@ -28,6 +28,12 @@ import {
   type GenerateAssignmentsData,
   type GenerateAssignmentsDeps,
 } from "./generate-assignments";
+import {
+  addManualAssignment,
+  removeAssignment,
+  type AddManualAssignmentDeps,
+  type RemoveAssignmentDeps,
+} from "./manage-assignments";
 import { toPeriodAuthorization } from "./period-access";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { EDITABLE_DB_STATUS } from "./period-status";
@@ -119,6 +125,37 @@ export async function generatePeriodAssignmentsAction(
   const result = await generatePeriodAssignments(
     periodId,
     createGenerateAssignmentsDeps(),
+  );
+  if (result.ok && typeof periodId === "string") {
+    revalidatePath(`${PERIOD_LIST_PATH}/${periodId}/atamalar`);
+  }
+  return result;
+}
+
+// Exceptional manual assignment addition & removal (US 1.3.3, T1.3.3-01).
+export async function addManualAssignmentAction(
+  periodId: unknown,
+  input: unknown,
+): Promise<ActionResult<{ created: number }>> {
+  const result = await addManualAssignment(
+    periodId,
+    input,
+    createAddManualAssignmentDeps(),
+  );
+  if (result.ok && typeof periodId === "string") {
+    revalidatePath(`${PERIOD_LIST_PATH}/${periodId}/atamalar`);
+  }
+  return result;
+}
+
+export async function removeAssignmentAction(
+  periodId: unknown,
+  assignmentId: unknown,
+): Promise<ActionResult> {
+  const result = await removeAssignment(
+    periodId,
+    assignmentId,
+    createRemoveAssignmentDeps(),
   );
   if (result.ok && typeof periodId === "string") {
     revalidatePath(`${PERIOD_LIST_PATH}/${periodId}/atamalar`);
@@ -269,6 +306,157 @@ function createGenerateAssignmentsDeps(): GenerateAssignmentsDeps {
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
       console.error("[generatePeriodAssignmentsAction]", error);
+    },
+  };
+}
+
+function createAddManualAssignmentDeps(): AddManualAssignmentDeps {
+  const supabase = createLazyClient();
+
+  return {
+    async authorize() {
+      return toPeriodAuthorization(
+        await requireRole(["program_ekibi"], { supabase: await supabase() }),
+      );
+    },
+
+    async getPeriod(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("periods")
+        .select("id, status, result_status, team_id")
+        .eq("id", periodId)
+        .maybeSingle();
+      if (error) throw new DatabaseError(error);
+      if (!data) return null;
+
+      return {
+        id: data.id,
+        status: data.status,
+        resultStatus: data.result_status,
+        teamId: data.team_id,
+      };
+    },
+
+    async listActiveAssignments(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("assignments")
+        .select("rater_id, ratee_id, rater_type, removed_at")
+        .eq("period_id", periodId)
+        .is("removed_at", null);
+      if (error) throw new DatabaseError(error);
+
+      return data.map((row) => ({
+        raterId: row.rater_id,
+        rateeId: row.ratee_id,
+        raterType: row.rater_type,
+        removedAt: row.removed_at,
+      }));
+    },
+
+    async insertManualAssignment(periodId, row) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .rpc("insert_assignments", {
+          p_period_id: periodId,
+          p_rows: [row] as unknown as Json,
+        });
+      if (error) throw new DatabaseError(error);
+      if (typeof data !== "number") {
+        throw new Error("Unexpected insert_assignments result: expected number");
+      }
+      return data;
+    },
+
+    logError(error) {
+      console.error("[addManualAssignmentAction]", error);
+    },
+  };
+}
+
+function createRemoveAssignmentDeps(): RemoveAssignmentDeps {
+  const supabase = createLazyClient();
+
+  return {
+    async authorize() {
+      return toPeriodAuthorization(
+        await requireRole(["program_ekibi"], { supabase: await supabase() }),
+      );
+    },
+
+    async getPeriod(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("periods")
+        .select("id, status, result_status, team_id")
+        .eq("id", periodId)
+        .maybeSingle();
+      if (error) throw new DatabaseError(error);
+      if (!data) return null;
+
+      return {
+        id: data.id,
+        status: data.status,
+        resultStatus: data.result_status,
+        teamId: data.team_id,
+      };
+    },
+
+    async getAssignment(periodId, assignmentId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("assignments")
+        .select("id, period_id, rater_id, ratee_id, rater_type, status, removed_at")
+        .eq("id", assignmentId)
+        .eq("period_id", periodId)
+        .maybeSingle();
+      if (error) throw new DatabaseError(error);
+      if (!data) return null;
+
+      return {
+        id: data.id,
+        periodId: data.period_id,
+        raterId: data.rater_id,
+        rateeId: data.ratee_id,
+        raterType: data.rater_type,
+        status: data.status,
+        removedAt: data.removed_at,
+      };
+    },
+
+    async softRemoveAssignment(periodId, assignmentId, removedBy, removedAtIso) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("assignments")
+        .update({ removed_at: removedAtIso, removed_by: removedBy })
+        .eq("id", assignmentId)
+        .eq("period_id", periodId)
+        .is("removed_at", null)
+        .select("id");
+      if (error) throw new DatabaseError(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+
+    async logRemovalAudit(entry) {
+      const { error } = await (await supabase())
+        .schema("deg360")
+        .from("audit_log")
+        .insert({
+          action: "assignment_removed",
+          actor_id: entry.actorId,
+          entity: "assignments",
+          entity_id: entry.assignmentId,
+          period_id: entry.periodId,
+          old_value: entry.oldValue as unknown as Json,
+        });
+      if (error) throw new DatabaseError(error);
+    },
+
+    now: () => new Date(),
+
+    logError(error) {
+      console.error("[removeAssignmentAction]", error);
     },
   };
 }

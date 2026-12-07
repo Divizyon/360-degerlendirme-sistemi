@@ -97,6 +97,21 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
       }));
     },
 
+    async listActiveUsers() {
+      const { data, error } = await (await supabase())
+        .schema("ortak")
+        .from("users")
+        .select("id, name, surname")
+        .eq("is_active", true);
+      if (error) throw new DatabaseError(error);
+
+      return data.map((row) => ({
+        id: row.id,
+        name: row.name,
+        surname: row.surname,
+      }));
+    },
+
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
       console.error("[getPeriodAssignmentsData]", error);
