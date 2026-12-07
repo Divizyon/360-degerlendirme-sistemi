@@ -199,6 +199,9 @@ function PeriodTable({ periods }: { periods: PeriodListItem[] }) {
   );
 }
 
+/** Statuses of a closed period, where the results page has something to show (US 3.1.2). */
+const RESULT_STATUSES: ReadonlySet<PeriodListItem["status"]> = new Set(["closed", "approved", "published"]);
+
 /**
  * Questions and assignments links for every period (US 1.2.1 and US 1.3.1
  * pages; non-draft periods open in read-only mode). Edit and delete for drafts
@@ -223,6 +226,16 @@ function PeriodActions({ period }: { period: PeriodListItem }) {
       >
         Atamalar
       </Link>
+      {RESULT_STATUSES.has(period.status) && (
+        // US 3.1.2: sonuçlar dönem kapandıktan sonra hesaplanır ve görülür.
+        <Link
+          href={`${PERIOD_LIST_PATH}/${period.id}/sonuclar`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          aria-label={`${names.genitive} sonuçları`}
+        >
+          Sonuçlar
+        </Link>
+      )}
       {isEditablePeriodStatus(period.status) && (
         <>
           <Link
