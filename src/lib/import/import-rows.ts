@@ -29,7 +29,7 @@ export function rowStatus(issues: readonly ImportIssue[]): ImportRowStatus {
 }
 
 /** What is stored in import_rows.issues: what the screen and the CSV show, nothing else. */
-function toStoredIssue(issue: ImportIssue): Json {
+export function toStoredIssue(issue: ImportIssue): Json {
   return {
     column: issue.column,
     message: issue.message,
