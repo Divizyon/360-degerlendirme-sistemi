@@ -21,6 +21,7 @@ function fakeDeps(overrides: Partial<ReopenAssignmentDeps> = {}) {
     fetchAssignment: vi.fn<ReopenAssignmentDeps["fetchAssignment"]>(async () => ({
       id: ASSIGNMENT_ID,
       period_id: PERIOD_ID,
+      rater_id: "rater-1",
       status: "completed",
       removed_at: null,
     })),
@@ -128,6 +129,7 @@ describe("reopenAssignment", () => {
       fetchAssignment: vi.fn<ReopenAssignmentDeps["fetchAssignment"]>(async () => ({
         id: ASSIGNMENT_ID,
         period_id: PERIOD_ID,
+        rater_id: "rater-1",
         status: "completed",
         removed_at: "2026-12-01T00:00:00.000Z",
       })),
@@ -139,6 +141,42 @@ describe("reopenAssignment", () => {
     expect(removedDeps.reopenAssignment).not.toHaveBeenCalled();
   });
 
+  it("does not allow a user to reopen their own completed form", async () => {
+    const deps = fakeDeps({
+      fetchAssignment: vi.fn<ReopenAssignmentDeps["fetchAssignment"]>(async () => ({
+        id: ASSIGNMENT_ID,
+        period_id: PERIOD_ID,
+        rater_id: "user-1",
+        status: "completed",
+        removed_at: null,
+      })),
+    });
+
+    await expect(
+      reopenAssignment({ assignmentId: ASSIGNMENT_ID, reason: "Düzeltme" }, deps),
+    ).resolves.toEqual({ ok: false, message: REOPEN_MESSAGES.ownForm });
+    expect(deps.fetchPeriod).not.toHaveBeenCalled();
+    expect(deps.reopenAssignment).not.toHaveBeenCalled();
+  });
+
+  it("checks own-form access before rejecting an incomplete assignment", async () => {
+    const deps = fakeDeps({
+      fetchAssignment: vi.fn<ReopenAssignmentDeps["fetchAssignment"]>(async () => ({
+        id: ASSIGNMENT_ID,
+        period_id: PERIOD_ID,
+        rater_id: "user-1",
+        status: "draft",
+        removed_at: null,
+      })),
+    });
+
+    await expect(
+      reopenAssignment({ assignmentId: ASSIGNMENT_ID, reason: "Düzeltme" }, deps),
+    ).resolves.toEqual({ ok: false, message: REOPEN_MESSAGES.ownForm });
+    expect(deps.fetchPeriod).not.toHaveBeenCalled();
+    expect(deps.reopenAssignment).not.toHaveBeenCalled();
+  });
+
   it.each(["pending", "draft", "not_completed"] as const)(
     "rejects a %s assignment without calling the RPC",
     async (status) => {
@@ -146,6 +184,7 @@ describe("reopenAssignment", () => {
         fetchAssignment: vi.fn(async () => ({
           id: ASSIGNMENT_ID,
           period_id: PERIOD_ID,
+          rater_id: "rater-1",
           status,
           removed_at: null,
         })),

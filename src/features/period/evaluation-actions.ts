@@ -120,7 +120,7 @@ function createReopenDeps(): ReopenAssignmentDeps {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("assignments")
-        .select("id, period_id, status, removed_at")
+        .select("id, period_id, rater_id, status, removed_at")
         .eq("id", assignmentId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);

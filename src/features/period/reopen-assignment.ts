@@ -18,6 +18,7 @@ export const REOPEN_MESSAGES = {
   reasonRequired: "Geri açma gerekçesi yazmalısın.",
   reasonTooLong: `Gerekçe en fazla ${REOPEN_REASON_MAX_LENGTH} karakter olabilir.`,
   notFound: "Görev bulunamadı.",
+  ownForm: "Kendi formunu geri açamazsın.",
   notCompleted: "Yalnızca gönderilmiş form geri açılabilir.",
   periodNotActive: "Form yalnızca dönem açıkken geri açılabilir.",
   periodEnded: "Dönemin bitiş zamanı geçtiği için form geri açılamaz.",
@@ -28,7 +29,7 @@ type Tables = Database["deg360"]["Tables"];
 
 export type ReopenAssignmentRow = Pick<
   Tables["assignments"]["Row"],
-  "id" | "period_id" | "status" | "removed_at"
+  "id" | "period_id" | "rater_id" | "status" | "removed_at"
 >;
 export type ReopenPeriodRow = Pick<Tables["periods"]["Row"], "status" | "ends_at">;
 
@@ -84,6 +85,11 @@ export async function reopenAssignment(
     const assignment = await deps.fetchAssignment(assignmentId);
     if (!assignment || assignment.removed_at !== null) {
       return { ok: false, message: REOPEN_MESSAGES.notFound };
+    }
+    // Nobody reopens their own form (Tech Lead, 2026-12-07); the database
+    // refuses it too, this gives a clear message instead of a general error.
+    if (assignment.rater_id === auth.userId) {
+      return { ok: false, message: REOPEN_MESSAGES.ownForm };
     }
     if (assignment.status !== "completed") {
       return { ok: false, message: REOPEN_MESSAGES.notCompleted };
