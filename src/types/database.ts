@@ -299,6 +299,7 @@ export type Database = {
           participant_id: string
           period_id: string
           rater_count: number
+          rater_id: string | null
           rater_type: Database["deg360"]["Enums"]["rater_type"] | null
         }
         ComputedFields: never
@@ -312,6 +313,7 @@ export type Database = {
           participant_id: string
           period_id: string
           rater_count: number
+          rater_id?: string | null
           rater_type?: Database["deg360"]["Enums"]["rater_type"] | null
         }
         Update: {
@@ -324,6 +326,7 @@ export type Database = {
           participant_id?: string
           period_id?: string
           rater_count?: number
+          rater_id?: string | null
           rater_type?: Database["deg360"]["Enums"]["rater_type"] | null
         }
         Relationships: [
@@ -467,6 +470,42 @@ export type Database = {
             foreignKeyName: "period_questions_period_id_fkey"
             columns: ["period_id"]
             isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      period_results: {
+        Row: {
+          average_score: number | null
+          computed_at: string
+          period_id: string
+          scored_count: number
+          total_score: number | null
+          unscored_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          average_score?: number | null
+          computed_at?: string
+          period_id: string
+          scored_count: number
+          total_score?: number | null
+          unscored_count: number
+        }
+        Update: {
+          average_score?: number | null
+          computed_at?: string
+          period_id?: string
+          scored_count?: number
+          total_score?: number | null
+          unscored_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "period_results_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
@@ -688,6 +727,7 @@ export type Database = {
       responses: {
         Row: {
           assignment_id: string
+          cannot_evaluate: boolean
           created_at: string
           duration_ms: number
           id: string
@@ -701,6 +741,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assignment_id: string
+          cannot_evaluate?: boolean
           created_at?: string
           duration_ms?: number
           id?: string
@@ -713,6 +754,7 @@ export type Database = {
         }
         Update: {
           assignment_id?: string
+          cannot_evaluate?: boolean
           created_at?: string
           duration_ms?: number
           id?: string
@@ -908,6 +950,7 @@ export type Database = {
         Args: { p_period_id: string }
         Returns: {
           competency_id: string
+          rater_id: string
           rater_type: Database["deg360"]["Enums"]["rater_type"]
           texts: string[]
         }[]
@@ -915,6 +958,7 @@ export type Database = {
       get_my_responses: {
         Args: { p_assignment_id: string }
         Returns: {
+          cannot_evaluate: boolean
           duration_ms: number
           option_id: string
           period_question_id: string
@@ -926,6 +970,7 @@ export type Database = {
         Returns: {
           competency_id: string
           participant_id: string
+          rater_id: string
           rater_type: Database["deg360"]["Enums"]["rater_type"]
           texts: string[]
         }[]
@@ -937,10 +982,15 @@ export type Database = {
           participant_id: string
           period_question_id: string
           ratee_team_id: number
+          rater_id: string
           rater_key: string
           rater_type: Database["deg360"]["Enums"]["rater_type"]
           score: number
         }[]
+      }
+      import_responses: {
+        Args: { p_overwrite?: boolean; p_rows: Json }
+        Returns: Json
       }
       insert_assignments: {
         Args: { p_period_id: string; p_rows: Json }
@@ -955,6 +1005,10 @@ export type Database = {
       open_assignment: { Args: { p_assignment_id: string }; Returns: undefined }
       period_is_open: { Args: { p_period_id: string }; Returns: boolean }
       period_is_published: { Args: { p_period_id: string }; Returns: boolean }
+      reopen_assignment: {
+        Args: { p_assignment_id: string; p_reason: string }
+        Returns: undefined
+      }
       submit_assignment: {
         Args: { p_assignment_id: string }
         Returns: undefined
@@ -962,6 +1016,7 @@ export type Database = {
       submit_response: {
         Args: {
           p_assignment_id: string
+          p_cannot_evaluate?: boolean
           p_duration_ms: number
           p_option_id: string
           p_period_question_id: string

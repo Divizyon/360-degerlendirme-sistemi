@@ -1,0 +1,195 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { loadResults, type LoadResultsDeps } from "./load-results";
+import { RESULT_MESSAGES } from "./messages";
+
+const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
+const AT = "2026-12-06T10:00:00Z";
+
+function result(overrides: Record<string, unknown>) {
+  return {
+    participant_id: "p1",
+    competency_id: "c1",
+    rater_type: "teammate",
+    rater_id: null,
+    avg_score: 4,
+    rater_count: 3,
+    computed_at: AT,
+    ...overrides,
+  };
+}
+
+function makeDeps(overrides: Partial<LoadResultsDeps> = {}) {
+  return {
+    getUserId: vi.fn(async () => "user-1"),
+    canReadResults: vi.fn(async () => true),
+    canWriteResults: vi.fn(async () => true),
+    getPeriod: vi.fn(async (): Promise<unknown> => ({
+      id: PERIOD_ID,
+      title: "Sprint 3",
+      status: "closed",
+      result_status: "pending",
+    })),
+    listParticipantResults: vi.fn(async (): Promise<unknown> => [
+      result({}),
+      result({ rater_type: "self", avg_score: 5, rater_count: 1 }),
+      result({ rater_type: "mentor", avg_score: "4.00", rater_count: 2 }),
+      result({ rater_type: "mentor", rater_id: "m2", avg_score: 3, rater_count: 1 }),
+      result({ rater_type: "mentor", rater_id: "m1", avg_score: 5, rater_count: 1 }),
+      result({ rater_type: "program_team", avg_score: null, rater_count: 0 }),
+    ]),
+    listTypeScores: vi.fn(async (): Promise<unknown> => [
+      { participant_id: "p1", evaluation_type: "teammate", score: 4, computed_at: AT },
+      { participant_id: "p1", evaluation_type: "mentor", score: 4, computed_at: AT },
+      { participant_id: "p1", evaluation_type: null, score: 4, computed_at: AT },
+      { participant_id: "p2", evaluation_type: "teammate", score: 3, computed_at: AT },
+    ]),
+    getPeriodResult: vi.fn(
+      async (): Promise<unknown> => ({
+        total_score: "4",
+        average_score: "4",
+        scored_count: 1,
+        unscored_count: 1,
+        computed_at: AT,
+      }),
+    ),
+    listTypeWeights: vi.fn(async (): Promise<unknown> => [
+      { evaluation_type: "teammate", weight: 60 },
+      { evaluation_type: "mentor", weight: 40 },
+    ]),
+    listParticipantIds: vi.fn(async (): Promise<unknown> => [{ ratee_id: "p1" }, { ratee_id: "p2" }, { ratee_id: "p1" }]),
+    listComments: vi.fn(async (): Promise<unknown> => [
+      { participant_id: "p1", competency_id: "c1", rater_type: "mentor", texts: ["İkinci"], rater_id: "m2" },
+      { participant_id: "p1", competency_id: "c1", rater_type: "teammate", texts: ["Alfa", "Zebra"], rater_id: null },
+      { participant_id: "p1", competency_id: "c1", rater_type: "member_to_mentor", texts: ["Gizli"], rater_id: null },
+    ]),
+    listCompetencies: vi.fn(async (): Promise<unknown> => [{ id: "c1", name: "İletişim" }]),
+    listUsers: vi.fn(async (): Promise<unknown> => [
+      { id: "p1", name: "Ayşe", surname: "Kaya" },
+      { id: "p2", name: "Burak", surname: "Demir" },
+      { id: "m1", name: "Cem", surname: "Arslan" },
+      { id: "m2", name: "Deniz", surname: "Yıldız" },
+    ]),
+    logError: vi.fn(),
+    ...overrides,
+  } satisfies LoadResultsDeps;
+}
+
+async function load(overrides: Partial<LoadResultsDeps> = {}) {
+  const result = await loadResults(PERIOD_ID, makeDeps(overrides));
+  if (!result.ok) throw new Error(result.message);
+  return result.data;
+}
+
+describe("loadResults", () => {
+  it("shows each relation separately and every mentor by name (AC4)", async () => {
+    const data = await load();
+    const ayse = data.participants.find((p) => p.name === "Ayşe Kaya")!;
+    const cells = ayse.competencies[0].relations;
+
+    expect(cells.map((c) => [c.relation, c.score, c.raterCount])).toEqual([
+      ["self", 5, 1],
+      ["teammate", 4, 3],
+      ["mentor", 4, 2],
+      ["program_team", null, 0],
+    ]);
+    expect(cells.find((c) => c.relation === "mentor")?.raters).toEqual([
+      { raterId: "m1", name: "Cem Arslan", score: 5 },
+      { raterId: "m2", name: "Deniz Yıldız", score: 3 },
+    ]);
+  });
+
+  it("groups comments by competency and relation, mentors with their names (AC6)", async () => {
+    const data = await load();
+    const ayse = data.participants.find((p) => p.id === "p1")!;
+
+    expect(ayse.competencies[0].comments).toEqual([
+      { relation: "teammate", raterName: null, texts: ["Alfa", "Zebra"] },
+      { relation: "mentor", raterName: "Deniz Yıldız", texts: ["İkinci"] },
+    ]);
+  });
+
+  it("shows the overall score, or what is missing instead of zero (AC7, AC8)", async () => {
+    const data = await load();
+    const [ayse, burak] = [data.participants.find((p) => p.id === "p1")!, data.participants.find((p) => p.id === "p2")!];
+
+    expect(ayse.overall).toEqual({ status: "scored", score: 4 });
+    expect(burak.overall).toEqual({ status: "missingData", missingTypeIds: ["mentor"] });
+    expect(burak.typeScores).toEqual([
+      { typeId: "teammate", score: 3 },
+      { typeId: "mentor", score: null },
+    ]);
+  });
+
+  it("shows the saved sprint total, average and counts (AC8)", async () => {
+    const data = await load();
+
+    expect(data.sprint).toEqual({ total: 4, average: 4, scoredCount: 1, unscoredCount: 1 });
+  });
+
+  it("keeps an empty total as empty, not zero, when no participant has an overall score", async () => {
+    const data = await load({
+      getPeriodResult: vi.fn(
+        async (): Promise<unknown> => ({
+          total_score: null,
+          average_score: null,
+          scored_count: 0,
+          unscored_count: 2,
+          computed_at: AT,
+        }),
+      ),
+    });
+
+    expect(data.sprint).toEqual({ total: null, average: null, scoredCount: 0, unscoredCount: 2 });
+  });
+
+  it("lists each participant once, sorted by name", async () => {
+    const data = await load();
+
+    expect(data.participants.map((p) => p.name)).toEqual(["Ayşe Kaya", "Burak Demir"]);
+  });
+
+  it("lets only a writer compute, and only for a closed, unapproved period", async () => {
+    expect((await load()).canCompute).toBe(true);
+    expect((await load({ canWriteResults: vi.fn(async () => false) })).canCompute).toBe(false);
+
+    const active = await load({
+      getPeriod: vi.fn(async () => ({ id: PERIOD_ID, title: null, status: "active", result_status: "pending" })),
+    });
+    expect(active).toMatchObject({ canCompute: false, computeBlockedReason: RESULT_MESSAGES.periodNotClosed });
+
+    const published = await load({
+      getPeriod: vi.fn(async () => ({ id: PERIOD_ID, title: null, status: "closed", result_status: "published" })),
+    });
+    expect(published).toMatchObject({ canCompute: false, computeBlockedReason: RESULT_MESSAGES.resultsLocked });
+  });
+
+  it("reports when results have not been computed yet", async () => {
+    const data = await load({
+      listParticipantResults: vi.fn(async () => []),
+      listTypeScores: vi.fn(async () => []),
+      getPeriodResult: vi.fn(async () => null),
+    });
+
+    expect(data.computedAt).toBeNull();
+    expect(data.sprint).toBeNull();
+  });
+
+  it("checks the session and read permission first", async () => {
+    expect(await loadResults(PERIOD_ID, makeDeps({ getUserId: vi.fn(async () => null) }))).toEqual({
+      ok: false,
+      message: RESULT_MESSAGES.notSignedIn,
+    });
+    const noRead = makeDeps({ canReadResults: vi.fn(async () => false) });
+    expect(await loadResults(PERIOD_ID, noRead)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
+    expect(noRead.getPeriod).not.toHaveBeenCalled();
+  });
+
+  it("logs a database failure and shows a plain message", async () => {
+    const error = new Error("down");
+    const deps = makeDeps({ listComments: vi.fn(async () => Promise.reject(error)) });
+
+    expect(await loadResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.loadFailed });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+  });
+});

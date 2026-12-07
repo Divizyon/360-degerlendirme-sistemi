@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { RATER_TYPES } from "@/lib/rater-types";
+
 import { parseIstanbulDateTime } from "./date-time";
 
 // Period creation form (US 1.1.1 / US 1.1.5).
@@ -105,3 +107,15 @@ export const assignmentSettingsSchema = z.object({
 // Input may omit fields (defaults apply); output always has every field.
 export type AssignmentSettingsInput = z.input<typeof assignmentSettingsSchema>;
 export type AssignmentSettings = z.output<typeof assignmentSettingsSchema>;
+
+// Period-level assignment configuration read from `deg360.periods`
+// (`assignment_rater_types` and `peer_count`).
+export const periodAssignmentConfigSchema = z.object({
+  assignmentRaterTypes: z
+    .array(z.enum(RATER_TYPES, { error: "Geçersiz değerlendirme ilişkisi." }))
+    .default(["self", "teammate", "mentor", "member_to_mentor"]),
+  peerCount: assignmentSettingsSchema.shape.peerCount,
+});
+
+export type PeriodAssignmentConfigInput = z.input<typeof periodAssignmentConfigSchema>;
+export type PeriodAssignmentConfig = z.output<typeof periodAssignmentConfigSchema>;

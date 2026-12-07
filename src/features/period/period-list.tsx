@@ -199,10 +199,13 @@ function PeriodTable({ periods }: { periods: PeriodListItem[] }) {
   );
 }
 
+/** Statuses of a closed period, where the results page has something to show (US 3.1.2). */
+const RESULT_STATUSES: ReadonlySet<PeriodListItem["status"]> = new Set(["closed", "approved", "published"]);
+
 /**
- * Questions, scoring and weights links for every period (US 1.2.1 and US 1.2.3 pages;
- * they show read-only when the period is not a draft). Edit and delete for drafts only (US 1.1.3 AC4; the
- * server checks too).
+ * Questions, scoring, weights and assignments links for every period (US 1.2.1,
+ * US 1.2.3 and US 1.3.1 pages; non-draft periods open in read-only mode). Edit
+ * and delete for drafts only (US 1.1.3 AC4; the server checks too).
  */
 function PeriodActions({ period }: { period: PeriodListItem }) {
   // Each row has the same visible texts, so the accessible names say which period.
@@ -230,6 +233,23 @@ function PeriodActions({ period }: { period: PeriodListItem }) {
       >
         Ağırlıklar
       </Link>
+      <Link
+        href={`${PERIOD_LIST_PATH}/${period.id}/atamalar`}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+        aria-label={`${names.genitive} atamaları`}
+      >
+        Atamalar
+      </Link>
+      {RESULT_STATUSES.has(period.status) && (
+        // US 3.1.2: sonuçlar dönem kapandıktan sonra hesaplanır ve görülür.
+        <Link
+          href={`${PERIOD_LIST_PATH}/${period.id}/sonuclar`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          aria-label={`${names.genitive} sonuçları`}
+        >
+          Sonuçlar
+        </Link>
+      )}
       {isEditablePeriodStatus(period.status) && (
         <>
           <Link
