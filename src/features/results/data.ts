@@ -45,6 +45,16 @@ export async function getResultsPageData(periodId: string): Promise<ActionResult
       );
     },
 
+    async getPeriodResult(id) {
+      return check(
+        await (await deg360())
+          .from("period_results")
+          .select("total_score, average_score, scored_count, unscored_count, computed_at")
+          .eq("period_id", id)
+          .maybeSingle(),
+      );
+    },
+
     async listTypeWeights(id) {
       return check(
         await (await deg360()).from("period_type_weights").select("evaluation_type, weight").eq("period_id", id),

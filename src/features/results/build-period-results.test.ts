@@ -71,16 +71,28 @@ describe("buildPeriodResults", () => {
   });
 
   it("writes no overall row when a weighted type has no score, and lists what is missing", () => {
-    const { typeScores, overall } = buildPeriodResults(
+    const { typeScores, overall, periodResult } = buildPeriodResults(
       input({ scoreRows: [row({ rater_type: "teammate", score: 4 })] }),
     );
 
     expect(typeScores.some((t) => t.evaluation_type === null)).toBe(false);
     expect(overall[0].overall).toEqual({ status: "missingData", missingTypeIds: ["self", "mentor"] });
+    // No valid overall score: total and average stay empty, never zero (AC8).
+    expect(periodResult).toMatchObject({ total_score: null, average_score: null, scored_count: 0, unscored_count: 1 });
   });
 
   it("counts a participant without any answer as missing, not as zero", () => {
-    const { participantResults, overall } = buildPeriodResults(input({ participantIds: ["p1", "p2"], scoreRows: fullRows }));
+    const { participantResults, overall, periodResult } = buildPeriodResults(
+      input({ participantIds: ["p1", "p2"], scoreRows: fullRows }),
+    );
+    // AC8: the sprint total is over scored participants; the missing one is counted apart.
+    expect(periodResult).toEqual({
+      period_id: expect.any(String),
+      total_score: expect.closeTo(3.7, 10),
+      average_score: expect.closeTo(3.7, 10),
+      scored_count: 1,
+      unscored_count: 1,
+    });
 
     expect(overall.map((o) => [o.participantId, o.overall.status])).toEqual([
       ["p1", "scored"],
