@@ -3,10 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 import {
+  calculateCompletionFromAssignments,
   calculateCompletionRate,
+  calculateTeamCompletionRates,
   loadOverallCompletion,
   resolveSelectedPeriod,
   selectVisiblePeriods,
+  type CompletionAssignmentRow,
   type LoadOverallCompletionDeps,
   type RawPeriodRow,
 } from "./completion";
@@ -91,6 +94,51 @@ describe("calculateCompletionRate", () => {
       remaining: 5,
       percent: 38,
     });
+  });
+});
+
+describe("calculateCompletionFromAssignments & calculateTeamCompletionRates", () => {
+  it("computes overall and team-level completion rates while excluding removed rows", () => {
+    const rows: CompletionAssignmentRow[] = [
+      { raterId: "u1", raterTeamId: 2, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 2, status: "pending", removedAt: null },
+      { raterId: "u3", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u4", raterTeamId: 1, status: "completed", removedAt: null },
+      {
+        raterId: "u5",
+        raterTeamId: 2,
+        status: "pending",
+        removedAt: "2026-12-06T10:00:00.000Z",
+      },
+    ];
+
+    expect(calculateCompletionFromAssignments(rows)).toEqual({
+      assigned: 4,
+      completed: 3,
+      remaining: 1,
+      percent: 75,
+    });
+
+    const teams = calculateTeamCompletionRates(
+      rows,
+      new Map([
+        [1, "Alfa"],
+        [2, "Beta"],
+      ]),
+    );
+
+    expect(teams).toEqual([
+      {
+        teamId: 1,
+        teamName: "Alfa",
+        completion: { assigned: 2, completed: 2, remaining: 0, percent: 100 },
+      },
+      {
+        teamId: 2,
+        teamName: "Beta",
+        completion: { assigned: 2, completed: 1, remaining: 1, percent: 50 },
+      },
+    ]);
   });
 });
 

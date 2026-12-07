@@ -48,6 +48,22 @@ export type AssignmentCounts = {
   completed: number;
 };
 
+/** Minimal assignment shape shared by period, team, and participant completion calculations. */
+export type CompletionAssignmentRow = {
+  raterId: string | null;
+  raterTeamId: number | null;
+  status: DbAssignmentStatus;
+  removedAt?: string | null;
+};
+
+export type TeamCompletionSummary = {
+  teamId: number | null;
+  teamName: string;
+  completion: CompletionRate;
+};
+
+export const UNASSIGNED_TEAM_NAME = "Ekipsiz";
+
 export type LoadOverallCompletionDeps = {
   getCurrentUser: () => Promise<
     | { status: "signed-out" }
@@ -79,6 +95,66 @@ export function calculateCompletionRate(
     remaining,
     percent,
   };
+}
+
+/**
+ * Computes completion rate directly from raw assignment rows, excluding any
+ * soft-removed rows (`removedAt != null`). Shared across US 3.4.1–3.4.4.
+ */
+export function calculateCompletionFromAssignments(
+  rows: readonly CompletionAssignmentRow[],
+): CompletionRate {
+  let assigned = 0;
+  let completed = 0;
+
+  for (const row of rows) {
+    if (row.removedAt != null) continue;
+    assigned += 1;
+    if (row.status === "completed") completed += 1;
+  }
+
+  return calculateCompletionRate(completed, assigned);
+}
+
+/**
+ * Groups active (`removedAt == null`) assignments by team (`raterTeamId`) and
+ * computes each team's completion rate. Reusable for US 3.4.2, 3.4.3 and 3.4.4.
+ */
+export function calculateTeamCompletionRates(
+  rows: readonly CompletionAssignmentRow[],
+  teamNamesById: ReadonlyMap<number, string>,
+): TeamCompletionSummary[] {
+  const countsByTeam = new Map<number | null, { assigned: number; completed: number }>();
+
+  for (const row of rows) {
+    if (row.removedAt != null) continue;
+    const key = row.raterTeamId;
+    const current = countsByTeam.get(key) ?? { assigned: 0, completed: 0 };
+    current.assigned += 1;
+    if (row.status === "completed") current.completed += 1;
+    countsByTeam.set(key, current);
+  }
+
+  const summaries: TeamCompletionSummary[] = [];
+  for (const [teamId, counts] of countsByTeam) {
+    const teamName =
+      teamId === null
+        ? UNASSIGNED_TEAM_NAME
+        : (teamNamesById.get(teamId)?.trim() || `Ekip #${teamId}`);
+    summaries.push({
+      teamId,
+      teamName,
+      completion: calculateCompletionRate(counts.completed, counts.assigned),
+    });
+  }
+
+  summaries.sort((a, b) => {
+    if (a.teamId === null && b.teamId !== null) return 1;
+    if (a.teamId !== null && b.teamId === null) return -1;
+    return a.teamName.localeCompare(b.teamName, "tr");
+  });
+
+  return summaries;
 }
 
 /** Excludes draft periods (AC1) and orders active periods first, then newest first. */

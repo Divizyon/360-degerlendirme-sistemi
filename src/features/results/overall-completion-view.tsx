@@ -10,6 +10,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+
 import type { OverallCompletionData } from "./completion";
 
 export function OverallCompletionView({
@@ -89,7 +91,7 @@ export function OverallCompletionView({
         <CardContent className="space-y-5">
           {completion.percent === null ? (
             <p className="text-base font-medium text-muted-foreground">
-              Atama yok
+              {SYSTEM_MESSAGES.noAssignments}
             </p>
           ) : (
             <div className="space-y-3">
