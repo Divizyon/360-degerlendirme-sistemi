@@ -34,10 +34,9 @@ import {
 // Missing option scores can be saved in a draft period (AC2); the form only
 // warns, and starting the period is blocked by checkScoresComplete (rules.ts).
 //
-// Saving is passed in as `onSave`: the Server Action is added once
-// period_questions.weight is in src/types/database.ts (Ahmet's migration).
-// That action checks the draft period rule with checkScoringEditable (AC5);
-// `editable` here only disables the form so the user is not surprised.
+// Saving is passed in as `onSave` (saveScoringAction bound to the period and
+// question). The action checks session, permission and the draft period rule
+// (AC5) again; `editable` here only disables the form so the user is not surprised.
 
 export type ScoringOption = {
   optionId: string;
@@ -57,6 +56,13 @@ type QuestionScoringFormProps = {
   levelDescriptions?: (string | null)[];
   /** False once the period has started (AC5). */
   editable: boolean;
+  /** Card title, for example the question text. */
+  title?: string;
+  /**
+   * Behaviour descriptions of scale levels (AC1). Off until the database has a
+   * column for them, so the form does not offer text that would not be saved.
+   */
+  showLevelDescriptions?: boolean;
   onSave: (input: unknown) => Promise<ActionResult>;
 };
 
@@ -108,6 +114,8 @@ export function QuestionScoringForm({
   options = [],
   levelDescriptions = [],
   editable,
+  title = "Puanlama",
+  showLevelDescriptions = false,
   onSave,
 }: QuestionScoringFormProps) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -160,7 +168,7 @@ export function QuestionScoringForm({
   return (
     <Card size="sm" className="w-full">
       <CardHeader>
-        <CardTitle>Puanlama</CardTitle>
+        <CardTitle>{title}</CardTitle>
         <CardDescription>
           &quot;{CANNOT_EVALUATE_LABEL}&quot; yanıtı puanlanmaz ve hesaplamaya girmez.
         </CardDescription>
@@ -185,7 +193,12 @@ export function QuestionScoringForm({
             </Field>
 
             {/* AC1 */}
-            {questionType === "scale" && (
+            {questionType === "scale" && !showLevelDescriptions && (
+              <FieldDescription>
+                Ölçek puanları {SCORE_MIN}–{SCORE_MAX} arasıdır; seçilen seviye puan olarak sayılır.
+              </FieldDescription>
+            )}
+            {questionType === "scale" && showLevelDescriptions && (
               <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
                   <p className="text-sm font-semibold">
