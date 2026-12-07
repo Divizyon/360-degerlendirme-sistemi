@@ -6,13 +6,65 @@ import {
   loadPeriodAssignments,
   MISSING_USER_NAME,
   parseRelationFilter,
+  toRawPeriodAssignmentRow,
   type LoadPeriodAssignmentsDeps,
   type PeriodAssignmentHeaderRow,
+  type PeriodAssignmentDbRow,
   type RawPeriodAssignmentRow,
 } from "./load-period-assignments";
 import { ASSIGNMENT_MESSAGES } from "./period-messages";
 
 const PERIOD_ID = "22222222-2222-4222-8222-222222222222";
+
+describe("toRawPeriodAssignmentRow", () => {
+  it("maps all database columns to their raw assignment fields", () => {
+    const row: PeriodAssignmentDbRow = {
+      id: "33333333-3333-4333-8333-333333333333",
+      rater_id: "44444444-4444-4444-8444-444444444444",
+      ratee_id: "55555555-5555-4555-8555-555555555555",
+      rater_type: "teammate",
+      status: "completed",
+      removed_at: "2026-12-06T10:00:00.000Z",
+      first_opened_at: "2026-12-07T10:00:00.000Z",
+      completed_at: "2026-12-07T10:30:00.000Z",
+    };
+
+    expect(toRawPeriodAssignmentRow(row)).toEqual({
+      id: row.id,
+      raterId: row.rater_id,
+      rateeId: row.ratee_id,
+      raterType: row.rater_type,
+      status: row.status,
+      removedAt: row.removed_at,
+      firstOpenedAt: row.first_opened_at,
+      completedAt: row.completed_at,
+    });
+  });
+
+  it("preserves null values in nullable database columns", () => {
+    const row: PeriodAssignmentDbRow = {
+      id: "33333333-3333-4333-8333-333333333333",
+      rater_id: null,
+      ratee_id: "55555555-5555-4555-8555-555555555555",
+      rater_type: "self",
+      status: "draft",
+      removed_at: null,
+      first_opened_at: null,
+      completed_at: null,
+    };
+
+    expect(toRawPeriodAssignmentRow(row)).toEqual({
+      id: row.id,
+      raterId: null,
+      rateeId: row.ratee_id,
+      raterType: row.rater_type,
+      status: row.status,
+      removedAt: null,
+      firstOpenedAt: null,
+      completedAt: null,
+    });
+  });
+});
 
 function createPeriodHeader(
   overrides: Partial<PeriodAssignmentHeaderRow> = {},

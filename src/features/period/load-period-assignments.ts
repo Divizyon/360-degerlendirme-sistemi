@@ -41,6 +41,33 @@ export type RawPeriodAssignmentRow = {
   completedAt: string | null;
 };
 
+/** The assignments columns the list reads (generated database types). */
+export type PeriodAssignmentDbRow = Pick<
+  Database["deg360"]["Tables"]["assignments"]["Row"],
+  | "id"
+  | "rater_id"
+  | "ratee_id"
+  | "rater_type"
+  | "status"
+  | "removed_at"
+  | "first_opened_at"
+  | "completed_at"
+>;
+
+/** Maps an assignments row to the list's raw row (used by period-assignments-data.ts). */
+export function toRawPeriodAssignmentRow(row: PeriodAssignmentDbRow): RawPeriodAssignmentRow {
+  return {
+    id: row.id,
+    raterId: row.rater_id,
+    rateeId: row.ratee_id,
+    raterType: row.rater_type,
+    status: row.status,
+    removedAt: row.removed_at,
+    firstOpenedAt: row.first_opened_at,
+    completedAt: row.completed_at,
+  };
+}
+
 export type UserNameRow = {
   id: string;
   name: string;
