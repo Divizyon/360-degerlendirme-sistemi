@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { getFrameworkPicker } from "@/features/competency-framework/data";
+import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
 import { getQuestionPageData } from "@/features/period-question/data";
 import { QuestionForm } from "@/features/period-question/question-form";
 import { QuestionList } from "@/features/period-question/question-list";
@@ -70,6 +72,19 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
         </p>
       )}
 
+      {/* US 1.2.5: copy competency framework criteria into a draft period. */}
+      {canEdit && (
+        <Suspense
+          fallback={
+            <p role="status" className="text-sm text-muted-foreground">
+              Yetkinlik çerçevesi yükleniyor…
+            </p>
+          }
+        >
+          <FrameworkPickerSection periodId={period.id} />
+        </Suspense>
+      )}
+
       {/* US 1.2.4 AC3: copy bank questions into a draft period. */}
       {canEdit && (
         <Suspense
@@ -101,4 +116,16 @@ async function BankPickerSection({ periodId }: { periodId: string }) {
     );
   }
   return <BankQuestionPicker periodId={periodId} picker={result.data} />;
+}
+
+async function FrameworkPickerSection({ periodId }: { periodId: string }) {
+  const result = await getFrameworkPicker(periodId);
+  if (!result.ok) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {result.message}
+      </p>
+    );
+  }
+  return <FrameworkPicker periodId={periodId} picker={result.data} />;
 }

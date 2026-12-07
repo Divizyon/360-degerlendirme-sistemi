@@ -9,6 +9,7 @@ import {
   isFiltered,
   parseBankFilter,
   parseStoredOptions,
+  readBehaviorLevels,
   readRelations,
   setArchivedSchema,
   updateBankQuestionSchema,
@@ -199,6 +200,25 @@ describe("parseStoredOptions", () => {
   it("returns an empty list for anything but an array", () => {
     expect(parseStoredOptions(null)).toEqual([]);
     expect(parseStoredOptions({ label: "x" })).toEqual([]);
+  });
+});
+
+describe("readBehaviorLevels", () => {
+  const levels = [5, 4, 3, 2, 1].map((score) => ({ label: `Seviye  ${score} `, score }));
+
+  it("reads one cleaned behavior definition for each score 1–5, in score order", () => {
+    expect(readBehaviorLevels(levels)).toEqual(
+      [1, 2, 3, 4, 5].map((score) => ({ label: `Seviye ${score}`, score })),
+    );
+  });
+
+  it("returns null for a missing, repeated, blank or extra level", () => {
+    expect(readBehaviorLevels([])).toBeNull();
+    expect(readBehaviorLevels(levels.slice(1))).toBeNull();
+    expect(readBehaviorLevels([...levels.slice(1), { label: "Tekrar", score: 4 }])).toBeNull();
+    expect(readBehaviorLevels([...levels.slice(1), { label: "  ", score: 5 }])).toBeNull();
+    expect(readBehaviorLevels([...levels, { label: "Fazla", score: 6 }])).toBeNull();
+    expect(readBehaviorLevels(null)).toBeNull();
   });
 });
 

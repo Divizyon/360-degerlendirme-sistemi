@@ -21,6 +21,7 @@ import {
 } from "./question-bank";
 import {
   parseStoredOptions,
+  readBehaviorLevels,
   readRelations,
   type BankQuestionType,
   type Relation,
@@ -183,9 +184,10 @@ function addProblem(row: BankQuestionRow, activeCompetencyIds: Set<string>, link
 }
 
 function optionRows(questionId: string, row: BankQuestionRow): CopiedOptionRow[] {
-  // Scale: the fixed 1–5 options with their scores, the same as US 1.2.1.
+  // Scale: the 1–5 options with their scores, the same as US 1.2.1. A
+  // framework criterion brings its behavior definitions as the labels (US 1.2.5 AC2).
   if (row.questionType === "scale") {
-    return SCALE_OPTIONS.map((option, index) => ({
+    return (readBehaviorLevels(row.options) ?? SCALE_OPTIONS).map((option, index) => ({
       period_question_id: questionId,
       label: option.label,
       position: index + 1,
