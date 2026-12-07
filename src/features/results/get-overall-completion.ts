@@ -82,13 +82,6 @@ export async function getOverallCompletion(
         }),
       );
 
-      const teamIds = [
-        ...new Set(
-          assignments
-            .map((row) => row.raterTeamId)
-            .filter((id): id is number => id !== null),
-        ),
-      ];
       const userIds = [
         ...new Set(
           assignments
@@ -97,14 +90,10 @@ export async function getOverallCompletion(
         ),
       ];
 
+      // Fetch all squads so teams with zero assignments in this period still
+      // appear with "Atama yok" (US 3.4.2 AC3).
       const [squadsResult, usersResult] = await Promise.all([
-        teamIds.length > 0
-          ? supabase
-              .schema("ortak")
-              .from("squads")
-              .select("id, name")
-              .in("id", teamIds)
-          : Promise.resolve({ data: [] as { id: number; name: string }[], error: null }),
+        supabase.schema("ortak").from("squads").select("id, name"),
         userIds.length > 0
           ? supabase
               .schema("ortak")
