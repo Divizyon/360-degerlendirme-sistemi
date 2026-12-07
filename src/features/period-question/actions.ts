@@ -1,7 +1,8 @@
 "use server";
 
-// Server Actions for period questions (US 1.2.1). Kept thin: the rules live in
-// add-question.ts and update-options.ts; this file connects them to Supabase.
+// Server Actions for period questions (US 1.2.1, US 1.2.7). Kept thin: the
+// rules live in add-question.ts, update-options.ts, edit-question.ts and
+// remove-question.ts; this file connects them to Supabase.
 import "server-only";
 
 import { revalidatePath } from "next/cache";
@@ -10,6 +11,8 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import { addQuestion, type AddQuestionDeps } from "./add-question";
+import { editQuestion, type EditQuestionDeps } from "./edit-question";
+import { removeQuestion, type RemoveQuestionDeps } from "./remove-question";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 import {
   type QuestionState,
@@ -36,6 +39,30 @@ export async function updateOptionsAction(
   if (result.ok) revalidatePath(`/donemler/${periodId}/sorular`);
   return result;
 }
+
+export async function editQuestionAction(
+  periodId: string,
+  questionId: string,
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  const result = await editQuestion(periodId, questionId, input, editQuestionDeps());
+  if (result.ok) revalidatePath(`/donemler/${periodId}/sorular`);
+  return result;
+}
+
+export async function removeQuestionAction(
+  periodId: string,
+  questionId: string,
+): Promise<ActionResult> {
+  const result = await removeQuestion(periodId, questionId, removeQuestionDeps());
+  if (result.ok) revalidatePath(`/donemler/${periodId}/sorular`);
+  return result;
+}
+
+function deg360Of(supabase: ReturnType<typeof lazyClient>) {
+  return async () => (await supabase()).schema("deg360");
+}
+type Deg360 = ReturnType<typeof deg360Of>;
 
 function addQuestionDeps(): AddQuestionDeps {
   const supabase = lazyClient();
@@ -104,16 +131,7 @@ function updateOptionsDeps(): UpdateOptionsDeps {
     getUserId: session.getUserId,
     canEditOptions: () => session.hasPermission("question_options", "update"),
 
-    async getQuestion(questionId) {
-      const row = check(
-        await (await deg360())
-          .from("period_questions")
-          .select("question_type, periods(status), question_options(id, position)")
-          .eq("id", questionId)
-          .maybeSingle(),
-      );
-      return row === null ? null : readQuestionState(row);
-    },
+    getQuestion: (questionId) => getQuestionState(deg360, questionId),
 
     async deleteOptions(questionId, optionIds) {
       check(
@@ -134,6 +152,126 @@ function updateOptionsDeps(): UpdateOptionsDeps {
     newId: () => crypto.randomUUID(),
     logError: logTo("updateOptionsAction"),
   };
+}
+
+function editQuestionDeps(): EditQuestionDeps {
+  const supabase = lazyClient();
+  const session = sessionDeps(supabase);
+  const deg360 = deg360Of(supabase);
+
+  return {
+    getUserId: session.getUserId,
+    canEditQuestion: () => session.hasPermission("period_questions", "update"),
+    getQuestion: (periodId, questionId) => getQuestionState(deg360, questionId, periodId),
+
+    async isActiveCompetency(competencyId) {
+      const row = check(
+        await (await deg360())
+          .from("competencies")
+          .select("id")
+          .eq("id", competencyId)
+          .eq("is_active", true)
+          .maybeSingle(),
+      );
+      return row !== null;
+    },
+
+    async updateQuestion(questionId, row) {
+      // Only the columns in `row`; bank_question_id stays as it is (AC2).
+      const rows = check(
+        await (await deg360()).from("period_questions").update(row).eq("id", questionId).select("id"),
+      );
+      return (rows ?? []).length > 0;
+    },
+
+    async deleteOptions(questionId, optionIds) {
+      check(
+        await (await deg360())
+          .from("question_options")
+          .delete()
+          .eq("period_question_id", questionId)
+          .in("id", optionIds),
+      );
+    },
+
+    async saveOptions(rows) {
+      check(await (await deg360()).from("question_options").upsert(rows, { onConflict: "id" }));
+    },
+
+    async insertOptions(rows) {
+      check(await (await deg360()).from("question_options").insert(rows));
+    },
+
+    newId: () => crypto.randomUUID(),
+    logError: logTo("editQuestionAction"),
+  };
+}
+
+function removeQuestionDeps(): RemoveQuestionDeps {
+  const supabase = lazyClient();
+  const session = sessionDeps(supabase);
+  const deg360 = deg360Of(supabase);
+
+  return {
+    getUserId: session.getUserId,
+    canRemoveQuestion: () => session.hasPermission("period_questions", "delete"),
+
+    async getQuestion(periodId, questionId) {
+      const state = await getQuestionState(deg360, questionId, periodId);
+      return state === null ? null : { periodStatus: state.periodStatus };
+    },
+
+    async clearRoutesTo(periodId, questionId) {
+      const db = await deg360();
+      check(
+        await db
+          .from("question_options")
+          .update({ next_question_id: null })
+          .eq("next_question_id", questionId),
+      );
+      check(
+        await db
+          .from("period_questions")
+          .update({ default_next_question_id: null })
+          .eq("period_id", periodId)
+          .eq("default_next_question_id", questionId),
+      );
+    },
+
+    async deleteAllOptions(questionId) {
+      check(
+        await (await deg360()).from("question_options").delete().eq("period_question_id", questionId),
+      );
+    },
+
+    async deleteQuestion(questionId) {
+      // Only the period's copy. deg360.question_bank is never touched (AC2).
+      const rows = check(
+        await (await deg360()).from("period_questions").delete().eq("id", questionId).select("id"),
+      );
+      return (rows ?? []).length > 0;
+    },
+
+    logError: logTo("removeQuestionAction"),
+  };
+}
+
+/**
+ * Type, period status and saved options of a question. With `periodId`, a
+ * question of another period counts as not found.
+ */
+async function getQuestionState(
+  deg360: Deg360,
+  questionId: string,
+  periodId?: string,
+): Promise<QuestionState | null> {
+  let query = (await deg360())
+    .from("period_questions")
+    .select("question_type, periods(status), question_options(id, position)")
+    .eq("id", questionId);
+  if (periodId) query = query.eq("period_id", periodId);
+  const row = check(await query.maybeSingle());
+  return row === null ? null : readQuestionState(row);
 }
 
 // Embedded rows are checked with Zod here. They can move to the generated
