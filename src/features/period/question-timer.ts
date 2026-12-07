@@ -43,6 +43,12 @@ export type QuestionTimer = {
    * now on.
    */
   takeElapsed(questionId: string): number;
+  /**
+   * Puts time back for this question, e.g. time taken with `takeElapsed`
+   * whose save failed, so it is sent with the next save. Adds `ms` to the
+   * question's gathered time; a negative or not whole number is ignored.
+   */
+  giveBack(questionId: string, ms: number): void;
   /** Same number as `takeElapsed`, without setting it to zero. */
   peekElapsed(questionId: string): number;
   /** The active question, or null before the first `activate()`. */
@@ -98,6 +104,11 @@ export function createQuestionTimer({ now = Date.now }: QuestionTimerOptions = {
       const ms = gathered.get(questionId) ?? 0;
       gathered.delete(questionId);
       return ms;
+    },
+
+    giveBack(questionId, ms) {
+      if (!Number.isInteger(ms) || ms <= 0) return;
+      gathered.set(questionId, (gathered.get(questionId) ?? 0) + ms);
     },
 
     peekElapsed(questionId) {
