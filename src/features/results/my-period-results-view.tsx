@@ -26,7 +26,14 @@ import { RELATION_LABELS } from "./load-results";
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
 
-export function MyPeriodResultsView({ data }: { data: MyPeriodResultView }) {
+export function MyPeriodResultsView({
+  data,
+  summary,
+}: {
+  data: MyPeriodResultView;
+  /** Shown under the page heading, above the scores (US 3.3.1: overall period score). */
+  summary?: React.ReactNode;
+}) {
   const publishedBadge = PERIOD_STATUS_META.published;
 
   return (
@@ -55,6 +62,8 @@ export function MyPeriodResultsView({ data }: { data: MyPeriodResultView }) {
           değerlendirici olmadan akran puanı ve yorumları gösterilmez.
         </p>
       </div>
+
+      {summary}
 
       {data.competencies.length === 0 ? (
         <EmptyState
