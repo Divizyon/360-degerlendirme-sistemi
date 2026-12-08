@@ -166,6 +166,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Genel puan | `overallScore` |
 | Sprint toplam puanı | `sprintTotal` |
 | Aktarım (CSV/Excel) | `import` |
+| Başlangıç envanteri | `baselineInventory` |
 | Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; değerler ve etiketler `src/lib/rater-types.ts`) |
 | Ekip | `team` |
 | Sprint | `sprint` |
@@ -174,6 +175,8 @@ Yeni bir kavram eklediğinde bu tabloya da ekle.
 
 ## 10. Karar bekleyenler — bunlar için kendin seçim yapma
 
-Klasör yapısı ve veri erişim düzeni · font ve renkler · uçtan uca test aracı · formatlayıcı.
+Klasör yapısı ve veri erişim düzeni · font ve renkler · formatlayıcı.
+
+Uçtan uca test aracı karara bağlandı: Playwright ([ADR-0010](docs/adr/0010-test-vitest.md)). Testler `tests/e2e/` klasöründe, `*.e2e.ts` adıyla yazılır; kurallar `tests/e2e/README.md` içinde.
 
 Bu konulardan birine dokunan bir iş gelirse PR'da "karar bekliyor" diye not düş ve Tech Lead'e sor.
