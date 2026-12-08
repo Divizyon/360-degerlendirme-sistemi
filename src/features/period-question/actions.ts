@@ -267,7 +267,7 @@ async function getQuestionState(
 ): Promise<QuestionState | null> {
   let query = (await deg360())
     .from("period_questions")
-    .select("question_type, periods(status), question_options(id, position)")
+    .select("question_type, periods(status), question_options!question_options_period_question_id_fkey(id, position)")
     .eq("id", questionId);
   if (periodId) query = query.eq("period_id", periodId);
   const row = check(await query.maybeSingle());
