@@ -43,3 +43,7 @@ next-env.d.ts
 
 # supabase CLI cache (npm run db:types)
 /supabase/.temp/
+
+/test-results/
+/playwright-report/
+/tests/e2e/.auth/

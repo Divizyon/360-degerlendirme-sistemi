@@ -29,7 +29,7 @@ export async function getScoringPageData(periodId: string): Promise<ActionResult
       return check(
         await (await deg360())
           .from("period_questions")
-          .select("id, position, body, question_type, weight, question_options(id, label, position, score)")
+          .select("id, position, body, question_type, weight, question_options!question_options_period_question_id_fkey(id, label, position, score)")
           .eq("period_id", id)
           .order("position"),
       );

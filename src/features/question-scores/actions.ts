@@ -37,7 +37,7 @@ export async function saveScoringAction(
       const row = check(
         await (await deg360())
           .from("period_questions")
-          .select("period_id, question_type, periods(status), question_options(id)")
+          .select("period_id, question_type, periods(status), question_options!question_options_period_question_id_fkey(id)")
           .eq("id", id)
           .maybeSingle(),
       );

@@ -71,6 +71,7 @@ function makeDeps(overrides: Partial<LoadResultsDeps> = {}) {
       { id: "m1", name: "Cem", surname: "Arslan" },
       { id: "m2", name: "Deniz", surname: "Yıldız" },
     ]),
+    logAccessDenied: vi.fn(async () => {}),
     logError: vi.fn(),
     ...overrides,
   } satisfies LoadResultsDeps;
@@ -108,6 +109,64 @@ describe("loadResults", () => {
       { relation: "teammate", raterName: null, texts: ["Alfa", "Zebra"] },
       { relation: "mentor", raterName: "Deniz Yıldız", texts: ["İkinci"] },
     ]);
+  });
+
+  it("never exposes rater identities on teammate, self, or member_to_* rows even if rater_id is present (AC1, AC2, AC4)", async () => {
+    const deps = makeDeps({
+      listParticipantResults: vi.fn(async (): Promise<unknown> => [
+        result({ rater_type: "teammate", rater_id: "peer-secret", avg_score: 2, rater_count: 1 }),
+        result({ rater_type: "teammate", rater_id: null, avg_score: 4, rater_count: 3 }),
+        result({ rater_type: "self", rater_id: "self-secret", avg_score: 1, rater_count: 1 }),
+        result({ rater_type: "self", rater_id: null, avg_score: 5, rater_count: 1 }),
+        result({ rater_type: "member_to_mentor", rater_id: "member-secret-1", avg_score: 2, rater_count: 1 }),
+        result({ rater_type: "member_to_program_team", rater_id: "member-secret-2", avg_score: 3, rater_count: 1 }),
+        result({ rater_type: "mentor", rater_id: null, avg_score: 4, rater_count: 1 }),
+        result({ rater_type: "mentor", rater_id: "m1", avg_score: 4, rater_count: 1 }),
+      ]),
+      listComments: vi.fn(async (): Promise<unknown> => [
+        { participant_id: "p1", competency_id: "c1", rater_type: "self", texts: ["Öz 1"], rater_id: "self-secret" },
+        { participant_id: "p1", competency_id: "c1", rater_type: "self", texts: ["Öz 2"], rater_id: "p1" },
+        { participant_id: "p1", competency_id: "c1", rater_type: "teammate", texts: ["Alfa"], rater_id: "peer-secret-1" },
+        { participant_id: "p1", competency_id: "c1", rater_type: "teammate", texts: ["Zebra"], rater_id: "peer-secret-2" },
+        { participant_id: "p1", competency_id: "c1", rater_type: "member_to_mentor", texts: ["Mentora"], rater_id: "member-secret-1" },
+        { participant_id: "p1", competency_id: "c1", rater_type: "member_to_program_team", texts: ["Ekibe"], rater_id: "member-secret-2" },
+        { participant_id: "p1", competency_id: "c1", rater_type: "mentor", texts: ["Mentor yorumu"], rater_id: "m1" },
+      ]),
+    });
+    const res = await loadResults(PERIOD_ID, deps);
+    if (!res.ok) throw new Error(res.message);
+
+    const ayse = res.data.participants.find((p) => p.id === "p1")!;
+    const selfCell = ayse.competencies[0].relations.find((r) => r.relation === "self")!;
+    const peerCell = ayse.competencies[0].relations.find((r) => r.relation === "teammate")!;
+    const mentorCell = ayse.competencies[0].relations.find((r) => r.relation === "mentor")!;
+
+    expect(selfCell).toEqual({ relation: "self", score: 5, raterCount: 1, raters: [] });
+    expect(peerCell).toEqual({ relation: "teammate", score: 4, raterCount: 3, raters: [] });
+    expect(mentorCell.raters).toEqual([{ raterId: "m1", name: "Cem Arslan", score: 4 }]);
+    expect(ayse.competencies[0].comments).toEqual([
+      { relation: "self", raterName: null, texts: ["Öz 1", "Öz 2"] },
+      { relation: "teammate", raterName: null, texts: ["Alfa", "Zebra"] },
+      { relation: "mentor", raterName: "Cem Arslan", texts: ["Mentor yorumu"] },
+    ]);
+    expect(deps.listUsers).toHaveBeenCalledWith(["p1", "p2", "m1"]);
+
+    const serialized = JSON.stringify(res.data);
+    expect(serialized).not.toContain("peer-secret");
+    expect(serialized).not.toContain("self-secret");
+    expect(serialized).not.toContain("member-secret");
+  });
+
+  it("keeps below-threshold peer scores visible to the authorized program team (US 3.2.2 AC2)", async () => {
+    const data = await load({
+      listParticipantResults: vi.fn(async (): Promise<unknown> => [
+        result({ rater_type: "teammate", avg_score: 4.5, rater_count: 2, hidden_by_threshold: true }),
+      ]),
+    });
+
+    const ayse = data.participants.find((p) => p.id === "p1")!;
+    const peerCell = ayse.competencies[0].relations.find((r) => r.relation === "teammate")!;
+    expect(peerCell).toEqual({ relation: "teammate", score: 4.5, raterCount: 2, raters: [] });
   });
 
   it("shows the overall score, or what is missing instead of zero (AC7, AC8)", async () => {
@@ -216,6 +275,84 @@ describe("loadResults", () => {
     expect(data.approval).toEqual({ approvedAt: "2026-12-08T09:00:00Z", approverName: null });
   });
 
+  it("returns the last update time after a correction (US 3.1.4 AC4)", async () => {
+    const period = { id: PERIOD_ID, title: null, status: "closed", result_status: "approved" };
+
+    const updated = await load({
+      getPeriod: vi.fn(async () => ({ ...period, results_updated_at: "2026-12-08T17:00:00Z" })),
+    });
+    expect(updated.resultsUpdatedAt).toBe("2026-12-08T17:00:00Z");
+
+    const never = await load({ getPeriod: vi.fn(async () => period) });
+    expect(never.resultsUpdatedAt).toBeNull();
+  });
+
+  it("lets only a period updater publish, and only an approved period (US 3.1.6 AC1)", async () => {
+    const approved = { id: PERIOD_ID, title: null, status: "closed", result_status: "approved" };
+
+    expect(await load()).toMatchObject({ canPublish: false, publishedAt: null });
+    expect(await load({ getPeriod: vi.fn(async () => approved) })).toMatchObject({
+      canPublish: true,
+      canApprove: false,
+      publishedAt: null,
+    });
+    expect((await load({ getPeriod: vi.fn(async () => approved), canApproveResults: vi.fn(async () => false) })).canPublish).toBe(
+      false,
+    );
+  });
+
+  it("shows when a published period was published (US 3.1.6 AC3)", async () => {
+    const data = await load({
+      getPeriod: vi.fn(async () => ({
+        id: PERIOD_ID,
+        title: null,
+        status: "closed",
+        result_status: "published",
+        approved_by: null,
+        approved_at: "2026-12-08T09:00:00Z",
+        published_at: "2026-12-08T10:00:00Z",
+      })),
+    });
+
+    expect(data).toMatchObject({ canPublish: false, canApprove: false, publishedAt: "2026-12-08T10:00:00Z" });
+  });
+
+  it("lets only a period updater unpublish, and only a published period (US 3.1.7 AC1)", async () => {
+    const published = { id: PERIOD_ID, title: null, status: "closed", result_status: "published" };
+    const approved = { ...published, result_status: "approved" };
+
+    expect((await load()).canUnpublish).toBe(false);
+    expect((await load({ getPeriod: vi.fn(async () => approved) })).canUnpublish).toBe(false);
+    expect(await load({ getPeriod: vi.fn(async () => published) })).toMatchObject({
+      canUnpublish: true,
+      canPublish: false,
+    });
+    expect(
+      (await load({ getPeriod: vi.fn(async () => published), canApproveResults: vi.fn(async () => false) })).canUnpublish,
+    ).toBe(false);
+  });
+
+  it("after unpublishing, shows the approval, hides the publish date and offers publishing again (US 3.1.7 AC4)", async () => {
+    const data = await load({
+      getPeriod: vi.fn(async () => ({
+        id: PERIOD_ID,
+        title: null,
+        status: "closed",
+        result_status: "approved",
+        approved_by: null,
+        approved_at: "2026-12-08T09:00:00Z",
+        published_at: null,
+      })),
+    });
+
+    expect(data).toMatchObject({
+      canPublish: true,
+      canUnpublish: false,
+      publishedAt: null,
+      approval: { approvedAt: "2026-12-08T09:00:00Z", approverName: null },
+    });
+  });
+
   it("reports when results have not been computed yet", async () => {
     const data = await load({
       listParticipantResults: vi.fn(async () => []),
@@ -242,6 +379,45 @@ describe("loadResults", () => {
     const deps = makeDeps({ listComments: vi.fn(async () => Promise.reject(error)) });
 
     expect(await loadResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.loadFailed });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+  });
+});
+
+describe("loadResults access denial log (US 3.2.3 AC2, AC3)", () => {
+  it("logs a person without results permission opening the page, with the requested period", async () => {
+    const denied = makeDeps({ canReadResults: vi.fn(async () => false) });
+    expect(await loadResults(PERIOD_ID, denied)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
+    expect(denied.logAccessDenied).toHaveBeenCalledExactlyOnceWith({
+      resource: "results_page",
+      reason: "forbidden",
+      periodId: PERIOD_ID,
+    });
+  });
+
+  it("does not put an address value that is not a uuid into the log", async () => {
+    const denied = makeDeps({ canReadResults: vi.fn(async () => false) });
+    await loadResults("<script>", denied);
+    expect(denied.logAccessDenied).toHaveBeenCalledWith({ resource: "results_page", reason: "forbidden", periodId: null });
+  });
+
+  it("does not log a signed-out or an authorized request", async () => {
+    const signedOut = makeDeps({ getUserId: vi.fn(async () => null) });
+    await loadResults(PERIOD_ID, signedOut);
+    expect(signedOut.logAccessDenied).not.toHaveBeenCalled();
+
+    const allowed = makeDeps();
+    expect((await loadResults(PERIOD_ID, allowed)).ok).toBe(true);
+    expect(allowed.logAccessDenied).not.toHaveBeenCalled();
+  });
+
+  it("still shows 'no permission' when writing the log fails", async () => {
+    const error = new Error("audit down");
+    const deps = makeDeps({
+      canReadResults: vi.fn(async () => false),
+      logAccessDenied: vi.fn(async () => Promise.reject(error)),
+    });
+
+    expect(await loadResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
     expect(deps.logError).toHaveBeenCalledWith(error);
   });
 });

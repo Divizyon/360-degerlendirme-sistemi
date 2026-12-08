@@ -105,7 +105,17 @@ export function createInventoryRowSchema(
 ): z.ZodType<InventoryRow> {
   const shape: Record<string, z.ZodType> = {
     [EMAIL_COLUMN.key]: participantEmail(participants, EMAIL_COLUMN.header),
+    ...itemShape(items),
   };
+
+  return z.object(shape).transform(
+    (parsed): InventoryRow => ({ participantId: parsed[EMAIL_COLUMN.key] as string, ...pickAnswers(parsed, items) }),
+  );
+}
+
+/** Madde sütunlarının şeması: ölçekte puan, seçenekli maddede seçenek adı, açık uçluda metin. */
+export function itemShape(items: readonly InventoryItem[]): Record<string, z.ZodType> {
+  const shape: Record<string, z.ZodType> = {};
   for (const item of items) {
     shape[itemKey(item.code)] = item.scored
       ? score(item.code)
@@ -113,19 +123,23 @@ export function createInventoryRowSchema(
         ? choice(item.code, item.choices)
         : z.string().optional();
   }
+  return shape;
+}
 
-  return z.object(shape).transform((parsed): InventoryRow => {
-    const scores: Record<string, ScoreValue> = {};
-    const choices: Record<string, ChoiceValue> = {};
-    const texts: Record<string, string> = {};
-    for (const item of items) {
-      const value = parsed[itemKey(item.code)];
-      if (item.scored) scores[item.code] = value as ScoreValue;
-      else if (isChoiceItem(item)) choices[item.code] = value as ChoiceValue;
-      else if (typeof value === "string") texts[item.code] = value;
-    }
-    return { participantId: parsed[EMAIL_COLUMN.key] as string, scores, choices, texts };
-  });
+export type ItemAnswers = Pick<InventoryRow, "scores" | "choices" | "texts">;
+
+/** Şemadan geçen satırdaki madde cevaplarını türlerine göre ayırır. */
+export function pickAnswers(parsed: Record<string, unknown>, items: readonly InventoryItem[]): ItemAnswers {
+  const scores: Record<string, ScoreValue> = {};
+  const choices: Record<string, ChoiceValue> = {};
+  const texts: Record<string, string> = {};
+  for (const item of items) {
+    const value = parsed[itemKey(item.code)];
+    if (item.scored) scores[item.code] = value as ScoreValue;
+    else if (isChoiceItem(item)) choices[item.code] = value as ChoiceValue;
+    else if (typeof value === "string") texts[item.code] = value;
+  }
+  return { scores, choices, texts };
 }
 
 /** AC4: aynı katılımcı tekrar yüklenirse ne yapılacağı. */

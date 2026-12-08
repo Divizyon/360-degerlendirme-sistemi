@@ -199,7 +199,11 @@ export function createSaveToBankDeps(): SaveToBankDeps {
     async getPeriodQuestion(id) {
       const { data, error } = await deg360()
         .from("period_questions")
-        .select("body, competency_id, question_type, rater_types, question_options(label, score, position)")
+        // question_options'tan period_questions'a iki FK var (period_question_id,
+        // next_question_id); hangisi olduğu yazılmazsa Supabase PGRST201 verir.
+        .select(
+          "body, competency_id, question_type, rater_types, question_options!question_options_period_question_id_fkey(label, score, position)",
+        )
         .eq("id", id)
         .maybeSingle();
       if (error) throw new Error(`Could not read period question: ${error.message}`);

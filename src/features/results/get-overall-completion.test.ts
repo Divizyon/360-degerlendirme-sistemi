@@ -87,18 +87,36 @@ describe("getOverallCompletion", () => {
                     rater_team_id: 1,
                     status: "completed",
                     removed_at: null,
+                    last_reminded_at: null,
                   },
                   {
                     rater_id: "u-1",
                     rater_team_id: 1,
                     status: "pending",
                     removed_at: null,
+                    last_reminded_at: "2026-12-06T09:00:00.000Z",
                   },
                   {
                     rater_id: "u-2",
                     rater_team_id: 1,
                     status: "completed",
                     removed_at: null,
+                    last_reminded_at: null,
+                  },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
+
+          if (schema === "deg360" && table === "notifications") {
+            return createQueryStub(
+              {
+                data: [
+                  {
+                    user_id: "u-1",
+                    created_at: "2026-12-07T10:30:00.000Z",
                   },
                 ],
                 error: null,
@@ -110,7 +128,10 @@ describe("getOverallCompletion", () => {
           if (schema === "ortak" && table === "squads") {
             return createQueryStub(
               {
-                data: [{ id: 1, name: "Squad 02" }],
+                data: [
+                  { id: 1, name: "Squad 02" },
+                  { id: 2, name: "Squad 03" },
+                ],
                 error: null,
               },
               calls,
@@ -153,6 +174,11 @@ describe("getOverallCompletion", () => {
           teamName: "Squad 02",
           completion: { assigned: 3, completed: 2, remaining: 1, percent: 67 },
         },
+        {
+          teamId: 2,
+          teamName: "Squad 03",
+          completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+        },
       ]);
       expect(result.data.incompleteByTeam).toEqual([
         {
@@ -160,7 +186,13 @@ describe("getOverallCompletion", () => {
           teamName: "Squad 02",
           completion: { assigned: 3, completed: 2, remaining: 1, percent: 67 },
           participants: [
-            { userId: "u-1", userName: "Ada Yılmaz", completed: 1, total: 2 },
+            {
+              userId: "u-1",
+              userName: "Ada Yılmaz",
+              completed: 1,
+              total: 2,
+              lastRemindedAt: "2026-12-07T10:30:00.000Z",
+            },
           ],
         },
       ]);
@@ -172,5 +204,58 @@ describe("getOverallCompletion", () => {
     expect(assignmentQuery).toBeDefined();
     expect(assignmentQuery?.calls).toContainEqual(["eq", "period_id", "p-1"]);
     expect(assignmentQuery?.calls).toContainEqual(["is", "removed_at", null]);
+  });
+});
+
+describe("getOverallCompletion access denial log (US 3.2.3 AC3)", () => {
+  const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
+
+  function fakeRpcClient(error: { message: string } | null = null) {
+    const schemas: string[] = [];
+    const rpc = vi.fn<(fn: string, args: unknown) => Promise<{ data: null; error: typeof error }>>(async () => ({
+      data: null,
+      error,
+    }));
+    const from = vi.fn();
+    const client = {
+      schema: (name: string) => {
+        schemas.push(name);
+        return { rpc, from };
+      },
+    } as unknown as ServerClient;
+    return { client, schemas, rpc, from };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.connection.mockResolvedValue(undefined);
+  });
+
+  it("calls deg360.log_access_denied for a participant and reads no data", async () => {
+    const { client, schemas, rpc, from } = fakeRpcClient();
+    mocks.createClient.mockResolvedValue(client);
+    mocks.getCurrentUser.mockResolvedValue({ status: "ok", user: { id: "u1", role: "katilimci" } });
+
+    expect(await getOverallCompletion(PERIOD_ID)).toEqual({ ok: false, message: "Bu işlem için yetkiniz yok." });
+    expect(schemas).toEqual(["deg360"]);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("log_access_denied", {
+      p_resource: "completion_page",
+      p_detail: { reason: "forbidden", period_id: PERIOD_ID },
+    });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("keeps the denial when the log write fails", async () => {
+    const { client, rpc } = fakeRpcClient({ message: "audit down" });
+    mocks.createClient.mockResolvedValue(client);
+    mocks.getCurrentUser.mockResolvedValue({ status: "no-role", id: "u1" });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await getOverallCompletion();
+
+    expect(result.ok).toBe(false);
+    expect(rpc).toHaveBeenCalledWith("log_access_denied", { p_resource: "completion_page", p_detail: { reason: "no_role" } });
+    expect(consoleError).toHaveBeenCalledWith("[getOverallCompletion]", expect.any(Error));
+    consoleError.mockRestore();
   });
 });

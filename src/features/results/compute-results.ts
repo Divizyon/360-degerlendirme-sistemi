@@ -3,15 +3,18 @@
 // Gerçek `deps` actions.ts'dedir.
 //
 // Program ekibi dönem kapandıktan sonra sonuç ekranındaki butonla başlatır. Onaylanmış ya da
-// yayımlanmış dönem yeniden hesaplanmaz (düzeltme T3.1.4'ün işi).
+// yayımlanmış dönem bu butonla yeniden hesaplanmaz; düzeltme sonrası güncelleme
+// recalculate-results.ts'dedir (T3.1.4-1).
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 
+import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "./access-denied";
 import {
   buildPeriodResults,
   type ParticipantTypeScoreInsert,
   type PeriodResultInsert,
+  type PeriodResults,
 } from "./build-period-results";
 import { RESULT_MESSAGES } from "./messages";
 import type { PeriodScoreRow } from "./period-scores";
@@ -24,12 +27,8 @@ export type ComputedRows = {
   periodResult: PeriodResultInsert;
 };
 
-export interface ComputeResultsDeps {
-  getUserId(): Promise<string | null>;
-  /** ortak.has_permission('degerlendirme', 'participant_results', 'create'). */
-  canWriteResults(): Promise<boolean>;
-  /** Dönem satırı (status, result_status); yoksa ya da okunamıyorsa null. */
-  getPeriod(periodId: string): Promise<unknown>;
+/** Hesaplamanın okuduğu kaynaklar; düzeltme sonrası yeniden hesaplama da (T3.1.4-1) aynılarını okur. */
+export interface ResultSourceDeps {
   /** deg360.get_period_scores satırları. */
   listScores(periodId: string): Promise<unknown>;
   /** Dönem soruları: id, weight. */
@@ -40,6 +39,14 @@ export interface ComputeResultsDeps {
   listTypeWeights(periodId: string): Promise<unknown>;
   /** Dönemde değerlendirilen katılımcılar: kaldırılmamış atamaların ratee_id'si. */
   listParticipantIds(periodId: string): Promise<unknown>;
+}
+
+export interface ComputeResultsDeps extends AccessDeniedDeps, ResultSourceDeps {
+  getUserId(): Promise<string | null>;
+  /** ortak.has_permission('degerlendirme', 'participant_results', 'create'). */
+  canWriteResults(): Promise<boolean>;
+  /** Dönem satırı (status, result_status); yoksa ya da okunamıyorsa null. */
+  getPeriod(periodId: string): Promise<unknown>;
   /** Dönemin eski sonuçlarını silip yenilerini yazar. */
   replaceResults(periodId: string, rows: ComputedRows): Promise<void>;
   logError?(error: unknown): void;
@@ -95,7 +102,11 @@ export async function computeResults(
   try {
     // 1. Oturum ve yetki, girdiden ve veritabanından önce.
     if (!(await deps.getUserId())) return { ok: false, message: RESULT_MESSAGES.notSignedIn };
-    if (!(await deps.canWriteResults())) return { ok: false, message: RESULT_MESSAGES.forbidden };
+    if (!(await deps.canWriteResults())) {
+      // Reddedilen istek kayda geçer (US 3.2.3 AC3); kayıt hatası reddi değiştirmez.
+      await recordAccessDenied(deps, { resource: "compute_results", reason: "forbidden", periodId: periodIdForLog(periodId) });
+      return { ok: false, message: RESULT_MESSAGES.forbidden };
+    }
 
     const id = periodIdSchema.safeParse(periodId);
     if (!id.success) return { ok: false, message: RESULT_MESSAGES.periodNotFound };
@@ -107,30 +118,9 @@ export async function computeResults(
     if (period.status !== "closed") return { ok: false, message: RESULT_MESSAGES.periodNotClosed };
     if (period.result_status !== "pending") return { ok: false, message: RESULT_MESSAGES.resultsLocked };
 
-    const [scoreRows, questionRows, levelRows, typeWeightRows, participantRows] = await Promise.all([
-      deps.listScores(id.data),
-      deps.listQuestionWeights(id.data),
-      deps.listScoreLevels(id.data),
-      deps.listTypeWeights(id.data),
-      deps.listParticipantIds(id.data),
-    ]);
-
-    const typeWeights = typeWeightRowsSchema
-      .parse(typeWeightRows)
-      .map((w) => ({ typeId: w.evaluation_type, weight: w.weight }));
-    if (typeWeights.length === 0) return { ok: false, message: RESULT_MESSAGES.noTypeWeights };
-
     // 3. Hesaplama (saf fonksiyon).
-    const results = buildPeriodResults({
-      periodId: id.data,
-      participantIds: participantRowsSchema.parse(participantRows).map((r) => r.ratee_id),
-      scoreRows: scoreRowsSchema.parse(scoreRows) as PeriodScoreRow[],
-      questionWeights: new Map(questionWeightRowsSchema.parse(questionRows).map((q) => [q.id, q.weight])),
-      levels: levelRowsSchema
-        .parse(levelRows)
-        .map((l) => ({ id: l.id, label: l.label, minScore: l.min_score, maxScore: l.max_score })),
-      typeWeights,
-    });
+    const results = await buildResultsFromSources(id.data, deps);
+    if (results === null) return { ok: false, message: RESULT_MESSAGES.noTypeWeights };
 
     // 4. Kaydetme.
     await deps.replaceResults(id.data, {
@@ -150,4 +140,34 @@ export async function computeResults(
     deps.logError?.(error);
     return { ok: false, message: RESULT_MESSAGES.computeFailed };
   }
+}
+
+/**
+ * Dönemin bütün kaynaklarını okuyup sonuçları hesaplar. Değerlendirme türü ağırlığı yoksa null döner
+ * (genel puan hesaplanamaz). Okuma hatası fırlatılır; çağıran yakalar.
+ */
+export async function buildResultsFromSources(periodId: string, deps: ResultSourceDeps): Promise<PeriodResults | null> {
+  const [scoreRows, questionRows, levelRows, typeWeightRows, participantRows] = await Promise.all([
+    deps.listScores(periodId),
+    deps.listQuestionWeights(periodId),
+    deps.listScoreLevels(periodId),
+    deps.listTypeWeights(periodId),
+    deps.listParticipantIds(periodId),
+  ]);
+
+  const typeWeights = typeWeightRowsSchema
+    .parse(typeWeightRows)
+    .map((w) => ({ typeId: w.evaluation_type, weight: w.weight }));
+  if (typeWeights.length === 0) return null;
+
+  return buildPeriodResults({
+    periodId,
+    participantIds: participantRowsSchema.parse(participantRows).map((r) => r.ratee_id),
+    scoreRows: scoreRowsSchema.parse(scoreRows) as PeriodScoreRow[],
+    questionWeights: new Map(questionWeightRowsSchema.parse(questionRows).map((q) => [q.id, q.weight])),
+    levels: levelRowsSchema
+      .parse(levelRows)
+      .map((l) => ({ id: l.id, label: l.label, minScore: l.min_score, maxScore: l.max_score })),
+    typeWeights,
+  });
 }

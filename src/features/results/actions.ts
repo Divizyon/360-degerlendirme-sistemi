@@ -1,6 +1,7 @@
 "use server";
 
-// Sonuç Server Action'ları (US 3.1.2, US 3.1.5). İnce tutulur: kurallar compute-results.ts ve approve-results.ts'de,
+// Sonuç Server Action'ları (US 3.1.2, US 3.1.5, US 3.1.6, US 3.1.7). İnce tutulur: kurallar compute-results.ts,
+// approve-results.ts, publish-results.ts ve unpublish-results.ts'de,
 // bu dosya onları Supabase'e bağlar.
 import "server-only";
 
@@ -8,16 +9,38 @@ import { revalidatePath } from "next/cache";
 
 import { toPeriodAuthorization } from "@/features/period/period-access";
 import type { ActionResult } from "@/lib/action-result";
-import { requirePermission } from "@/lib/auth/guard";
+import { requirePermission, requireRole } from "@/lib/auth/guard";
 
 import { approveResults, type ApproveResultsDeps } from "./approve-results";
 import { type ComputeResultsDeps, computeResults, type ComputeSummary } from "./compute-results";
 import { RESULT_MESSAGES } from "./messages";
-import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
+import { publishResults, type PublishResultsDeps, type PublishSummary } from "./publish-results";
+import {
+  sendManualReminder,
+  type SendManualReminderDeps,
+  type SendReminderResult,
+} from "./reminders";
+import { check, lazyClient, logAccessDeniedWith, logTo, sessionDeps } from "./supabase-deps";
+import { unpublishResults, type UnpublishResultsDeps } from "./unpublish-results";
 
 export async function computeResultsAction(periodId: string): Promise<ActionResult<ComputeSummary>> {
   const result = await computeResults(periodId, computeResultsDeps());
   if (result.ok) revalidatePath(`/donemler/${periodId}/sonuclar`);
+  return result;
+}
+
+export async function sendReminderAction(
+  periodId: unknown,
+  userId: unknown,
+): Promise<ActionResult<SendReminderResult>> {
+  const result = await sendManualReminder(
+    { periodId, userId },
+    sendManualReminderDeps(),
+  );
+  if (result.ok) {
+    revalidatePath("/ilerleme");
+    revalidatePath("/degerlendirmelerim");
+  }
   return result;
 }
 
@@ -34,6 +57,121 @@ export async function approveResultsAction(periodId: unknown): Promise<ActionRes
     revalidatePath("/donemler");
   }
   return result;
+}
+
+// Program ekibi onaylanmış dönem sonuçlarını yayımlar ve katılımcılara bildirir (US 3.1.6).
+export async function publishResultsAction(periodId: unknown): Promise<ActionResult<PublishSummary>> {
+  const result = await publishResults(periodId, publishResultsDeps());
+  // Başarıda durum "Yayımlandı" olur; dönem başka biri tarafından değiştirildiyse de ekran yenilenir.
+  const periodChanged = !result.ok && result.message === RESULT_MESSAGES.publishNotAllowed;
+  if ((result.ok || periodChanged) && typeof periodId === "string") {
+    revalidatePath(`/donemler/${periodId}/sonuclar`);
+    revalidatePath("/donemler");
+  }
+  return result;
+}
+
+// Program ekibi yayımlanmış dönem sonuçlarını yayından kaldırır (US 3.1.7). Bildirim gönderilmez.
+export async function unpublishResultsAction(periodId: unknown): Promise<ActionResult<{ id: string }>> {
+  const result = await unpublishResults(periodId, unpublishResultsDeps());
+  // Başarıda durum "Onaylandı"ya döner; dönem başka biri tarafından değiştirildiyse de ekran yenilenir.
+  const periodChanged = !result.ok && result.message === RESULT_MESSAGES.unpublishNotAllowed;
+  if ((result.ok || periodChanged) && typeof periodId === "string") {
+    revalidatePath(`/donemler/${periodId}/sonuclar`);
+    revalidatePath("/donemler");
+  }
+  return result;
+}
+
+function unpublishResultsDeps(): UnpublishResultsDeps {
+  const supabase = lazyClient();
+
+  return {
+    async authorize() {
+      return toPeriodAuthorization(await requirePermission("periods", "update", { supabase: await supabase() }));
+    },
+
+    async unpublishPeriodResults(periodId) {
+      // Tek sorgu: koşul sağlanmıyorsa hiçbir satır değişmez ve null döner (AC1).
+      // approved_by ve approved_at yazılmaz, böylece onay bilgisi korunur (AC4).
+      return check(
+        await (await supabase())
+          .schema("deg360")
+          .from("periods")
+          .update({ result_status: "approved", published_at: null })
+          .eq("id", periodId)
+          .eq("status", "closed")
+          .eq("result_status", "published")
+          .select("id")
+          .maybeSingle(),
+      );
+    },
+
+    logAccessDenied: logAccessDeniedWith(supabase),
+    logError: logTo("unpublishResultsAction"),
+  };
+}
+
+function publishResultsDeps(): PublishResultsDeps {
+  const supabase = lazyClient();
+  const deg360 = async () => (await supabase()).schema("deg360");
+
+  return {
+    async authorize() {
+      return toPeriodAuthorization(await requirePermission("periods", "update", { supabase: await supabase() }));
+    },
+
+    async publishPeriodResults(periodId) {
+      // Tek sorgu: koşul sağlanmıyorsa hiçbir satır değişmez ve null döner (AC1, AC3).
+      return check(
+        await (await deg360())
+          .from("periods")
+          .update({ result_status: "published", published_at: new Date().toISOString() })
+          .eq("id", periodId)
+          .eq("status", "closed")
+          .eq("result_status", "approved")
+          .select("id")
+          .maybeSingle(),
+      );
+    },
+
+    async listParticipantIds(periodId) {
+      // Değerlendirilen katılımcılar: katılımcıyı değerlendiren ilişkiler (load-results ile aynı).
+      // member_to_* ilişkilerinde değerlendirilen mentor ya da program ekibidir; onlar bildirim almaz.
+      const rows = check(
+        await (await deg360())
+          .from("assignments")
+          .select("ratee_id")
+          .eq("period_id", periodId)
+          .is("removed_at", null)
+          .in("rater_type", ["self", "teammate", "mentor", "program_team"]),
+      );
+      return (rows ?? []).map((row) => row.ratee_id);
+    },
+
+    async listNotifiedUserIds(periodId) {
+      // Program ekibi notifications:read izniyle ("notifications: read izni" RLS) herkesin bildirimini okur.
+      const rows = check(
+        await (await deg360())
+          .from("notifications")
+          .select("user_id")
+          .eq("period_id", periodId)
+          .eq("kind", "results_published"),
+      );
+      return (rows ?? []).map((row) => row.user_id);
+    },
+
+    async insertResultsPublishedNotifications(periodId, userIds) {
+      check(
+        await (await deg360())
+          .from("notifications")
+          .insert(userIds.map((userId) => ({ user_id: userId, period_id: periodId, kind: "results_published" as const }))),
+      );
+    },
+
+    logAccessDenied: logAccessDeniedWith(supabase),
+    logError: logTo("publishResultsAction"),
+  };
 }
 
 function approveResultsDeps(): ApproveResultsDeps {
@@ -69,10 +207,10 @@ function approveResultsDeps(): ApproveResultsDeps {
       );
     },
 
+    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("approveResultsAction"),
   };
 }
-
 function computeResultsDeps(): ComputeResultsDeps {
   const supabase = lazyClient();
   const session = sessionDeps(supabase);
@@ -140,6 +278,75 @@ function computeResultsDeps(): ComputeResultsDeps {
       );
     },
 
+    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("computeResultsAction"),
+  };
+}
+
+function sendManualReminderDeps(): SendManualReminderDeps {
+  const supabase = lazyClient();
+  const deg360 = async () => (await supabase()).schema("deg360");
+
+  return {
+    async authorize() {
+      const auth = await requireRole(["program_ekibi"], {
+        supabase: await supabase(),
+      });
+      if (!auth.ok) return { ok: false, message: auth.message };
+      return { ok: true, userId: auth.user.id };
+    },
+
+    async getPeriod(periodId) {
+      const row = check(
+        await (await deg360())
+          .from("periods")
+          .select("id, status")
+          .eq("id", periodId)
+          .maybeSingle(),
+      );
+      return row ? { id: row.id, status: row.status } : null;
+    },
+
+    async listUserAssignments(periodId, userId) {
+      const rows = check(
+        await (await deg360())
+          .from("assignments")
+          .select("id, status, removed_at")
+          .eq("period_id", periodId)
+          .eq("rater_id", userId)
+          .is("removed_at", null),
+      );
+      return (rows ?? []).map((row) => ({
+        id: row.id,
+        status: row.status,
+        removedAt: row.removed_at,
+      }));
+    },
+
+    async insertReminderNotification({ userId, periodId, remainingCount }) {
+      check(
+        await (await deg360()).from("notifications").insert({
+          user_id: userId,
+          period_id: periodId,
+          kind: "reminder",
+          remaining_count: remainingCount,
+        }),
+      );
+    },
+
+    async markAssignmentsReminded(assignmentIds, remindedAtIso) {
+      if (assignmentIds.length === 0) return;
+      check(
+        await (await deg360())
+          .from("assignments")
+          .update({ last_reminded_at: remindedAtIso })
+          .in("id", [...assignmentIds])
+          .is("removed_at", null),
+      );
+    },
+
+    now: () => new Date(),
+    logAccessDenied: logAccessDeniedWith(supabase),
+    logError: logTo("sendReminderAction"),
   };
 }

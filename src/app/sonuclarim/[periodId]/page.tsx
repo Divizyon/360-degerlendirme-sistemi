@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { MyPeriodResultsView } from "@/features/results/my-period-results-view";
+import { MyOverallScore } from "@/features/results/my-overall-score";
+import { getMyPeriodScoresData } from "@/features/results/my-period-scores-data";
+import { MyQuestionDetails } from "@/features/results/my-question-details";
+import { getMyPeriodResultsData } from "@/features/results/my-results-data";
+
+export const metadata: Metadata = {
+  title: "Dönem Sonuçlarım",
+};
+
+export default function MyPeriodResultsPage({
+  params,
+}: {
+  params: Promise<{ periodId: string }>;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      {/* Params, session, and database queries run per request behind Suspense under cacheComponents. */}
+      <Suspense
+        fallback={
+          <Card>
+            <CardContent>
+              <p role="status" className="text-sm text-muted-foreground">
+                Yükleniyor…
+              </p>
+            </CardContent>
+          </Card>
+        }
+      >
+        <MyPeriodResultsContent params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function MyPeriodResultsContent({
+  params,
+}: {
+  params: Promise<{ periodId: string }>;
+}) {
+  const { periodId } = await params;
+  const result = await getMyPeriodResultsData(periodId);
+
+  if (!result.ok) {
+    return (
+      <Card>
+        <CardContent>
+          <p role="alert" className="text-sm text-destructive">
+            {result.message}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // US 3.3.1: overall score (AC5) and question detail (AC1). If this extra data
+  // fails, the rest of the page still shows; only these sections show a message.
+  const scores = await getMyPeriodScoresData(periodId);
+
+  return (
+    <>
+      <MyPeriodResultsView
+        data={result.data}
+        summary={
+          scores.ok ? (
+            <MyOverallScore overall={scores.data.overall} />
+          ) : (
+            <MyOverallScore errorMessage={scores.message} />
+          )
+        }
+      />
+      {scores.ok ? (
+        <MyQuestionDetails
+          details={scores.data.questionDetails}
+          competencies={result.data.competencies}
+        />
+      ) : (
+        <MyQuestionDetails errorMessage={scores.message} />
+      )}
+    </>
+  );
+}
