@@ -7,6 +7,7 @@ import {
   calculateCompletionFromAssignments,
   calculateCompletionRate,
   calculateTeamCompletionRates,
+  isBelowFullCompletion,
   loadOverallCompletion,
   resolveSelectedPeriod,
   selectVisiblePeriods,
@@ -141,6 +142,44 @@ describe("calculateCompletionFromAssignments & calculateTeamCompletionRates", ()
         completion: { assigned: 2, completed: 1, remaining: 1, percent: 50 },
       },
     ]);
+  });
+
+  it("US 3.4.2 AC2 & AC3: includes teams without assignments as percent: null and flags < 100%", () => {
+    const rows: CompletionAssignmentRow[] = [
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 2, status: "pending", removedAt: null },
+    ];
+
+    const teams = calculateTeamCompletionRates(
+      rows,
+      new Map([
+        [1, "Alfa"],
+        [2, "Beta"],
+        [3, "Gama"],
+      ]),
+    );
+
+    expect(teams).toEqual([
+      {
+        teamId: 1,
+        teamName: "Alfa",
+        completion: { assigned: 1, completed: 1, remaining: 0, percent: 100 },
+      },
+      {
+        teamId: 2,
+        teamName: "Beta",
+        completion: { assigned: 1, completed: 0, remaining: 1, percent: 0 },
+      },
+      {
+        teamId: 3,
+        teamName: "Gama",
+        completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+      },
+    ]);
+
+    expect(isBelowFullCompletion(teams[0].completion)).toBe(false);
+    expect(isBelowFullCompletion(teams[1].completion)).toBe(true);
+    expect(isBelowFullCompletion(teams[2].completion)).toBe(false);
   });
 });
 

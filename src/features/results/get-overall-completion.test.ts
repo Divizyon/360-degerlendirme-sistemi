@@ -110,7 +110,10 @@ describe("getOverallCompletion", () => {
           if (schema === "ortak" && table === "squads") {
             return createQueryStub(
               {
-                data: [{ id: 1, name: "Squad 02" }],
+                data: [
+                  { id: 1, name: "Squad 02" },
+                  { id: 2, name: "Squad 03" },
+                ],
                 error: null,
               },
               calls,
@@ -152,6 +155,11 @@ describe("getOverallCompletion", () => {
           teamId: 1,
           teamName: "Squad 02",
           completion: { assigned: 3, completed: 2, remaining: 1, percent: 67 },
+        },
+        {
+          teamId: 2,
+          teamName: "Squad 03",
+          completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
         },
       ]);
       expect(result.data.incompleteByTeam).toEqual([

@@ -146,15 +146,26 @@ export function calculateCompletionFromAssignments(
   return calculateCompletionRate(completed, assigned);
 }
 
+/** True when a team has assignments and has not reached 100% completion (US 3.4.2 AC2). */
+export function isBelowFullCompletion(completion: CompletionRate): boolean {
+  return completion.percent !== null && completion.percent < 100;
+}
+
 /**
- * Groups active (`removedAt == null`) assignments by team (`raterTeamId`) and
- * computes each team's completion rate. Reusable for US 3.4.2, 3.4.3 and 3.4.4.
+ * Groups active (`removedAt == null`) assignments by evaluator's team
+ * (`raterTeamId`, US 3.4.2 AC1) and computes each team's completion rate.
+ * Also includes teams in `teamNamesById` with zero assignments (`percent: null`,
+ * US 3.4.2 AC3). Reusable across US 3.4.2, 3.4.3 and 3.4.4.
  */
 export function calculateTeamCompletionRates(
   rows: readonly CompletionAssignmentRow[],
   teamNamesById: ReadonlyMap<number, string>,
 ): TeamCompletionSummary[] {
   const countsByTeam = new Map<number | null, { assigned: number; completed: number }>();
+
+  for (const teamId of teamNamesById.keys()) {
+    countsByTeam.set(teamId, { assigned: 0, completed: 0 });
+  }
 
   for (const row of rows) {
     if (row.removedAt != null) continue;
