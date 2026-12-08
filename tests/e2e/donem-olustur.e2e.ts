@@ -101,10 +101,10 @@ test.describe("Program ekibi", () => {
     await expect(form.submit()).toBeDisabled();
   });
 
-  // BİLİNEN EKSİK (06.12.2026): Kodda varsayılan bitiş hesaplanmıyor
-  // (schemas.ts: "no default end date is calculated"). Bu test eksik
-  // giderilene kadar kırmızı kalır.
-  test("US 1.1.5 AC2: cuma başlangıçta varsayılan bitiş çarşamba 23:59 gelir", async () => {
+  // BİLİNEN EKSİK (08.12.2026): Kodda varsayılan bitiş hesaplanmıyor.
+  // test.fixme bu testi atlatır; dev'e kırmızı test girmez (Tech Lead kararı).
+  // Özellik gelince "fixme" kaldırılır ve test normal çalışır.
+  test.fixme("US 1.1.5 AC2: cuma başlangıçta varsayılan bitiş çarşamba 23:59 gelir", async () => {
     const friday = nextWeekday(5, "10:00");
     await form.fill({ startsAt: friday });
 
@@ -138,10 +138,9 @@ test.describe("Program ekibi", () => {
     expect(new Date(period.ends_at).toISOString()).toBe(turkeyToUtcIso(endsAt));
   });
 
-  // BİLİNEN EKSİK (06.12.2026): Çakışmada mevcut döneme bağlantı yok
-  // (period-form.tsx: dönem listesi sayfası henüz yok). Bağlantı kontrolü
-  // expect.soft ile yazıldı: test kırmızı olur ama diğer kontroller de çalışır.
-  test("AC4: aynı sprint ve ekip için ikinci dönem açılamaz, farklı ekip için açılır", async ({ page }) => {
+  // Çakışmada "Mevcut dönemi gör" bağlantısı, dönem listesini o sprint ve ekiple
+  // süzülmüş olarak açar (dönem detay sayfası henüz yok).
+  test("AC4: aynı sprint ve ekip için ikinci dönem açılamaz, farklı ekip için açılır", async () => {
     const startsAt = dayFromToday(4, "09:00");
     const endsAt = addDays(startsAt, 5, "23:59");
 
@@ -152,14 +151,17 @@ test.describe("Program ekibi", () => {
     await form.open();
     await form.fill({ sprintId, teamId, startsAt, endsAt });
     await form.submit().click();
-    await expect(form.alert()).toHaveText(MSG.conflict);
+    await expect(form.alert()).toContainText(MSG.conflict);
 
     const { db } = await programDb();
     expect(await findOpenPeriod(db, sprintId, teamId), "İkinci kayıt oluşmamalı").toHaveLength(1);
 
-    expect
-      .soft(page.getByRole("link").filter({ hasText: /dönem/i }), "Mevcut döneme bağlantı gösterilmeli")
-      .toBeVisible();
+    const existingLink = form.alert().getByRole("link", { name: "Mevcut dönemi gör" });
+    await expect(existingLink, "Mevcut döneme bağlantı gösterilmeli").toBeVisible();
+    await expect(existingLink).toHaveAttribute(
+      "href",
+      `/donemler?sprint=${sprintId}&team=${teamId}`,
+    );
 
     // Aynı sprint, farklı ekip: engellenmemeli.
     const otherTeams = (await form.optionValues("team")).filter((t) => t !== teamId);

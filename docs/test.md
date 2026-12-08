@@ -136,7 +136,7 @@ Yetki testleri bu tabloya göre yapılır. Değerler user story'lerden alınmı�
 
 ## 4. Uçtan uca test aracı
 
-**Durum:** Karar bekliyor (Tech Lead + QA)
+**Durum:** Karar verildi: Playwright (Tech Lead onayı, 2026-12-08). Bkz. [ADR-0010](adr/0010-test-vitest.md).
 
 ### Gerekli mi?
 
@@ -154,7 +154,7 @@ Evet, ama bu iterasyonda değil. S4 beklentisi temel akış için yazılı test 
 | Maliyet | Ücretsiz, açık kaynak | Araç ücretsiz. Bulut panel (Cypress Cloud) ücretli. |
 | Öğrenme | Orta. Görsel arayüz (`--ui`) ile kolaylaşır. | Kolay. Görsel arayüzü güçlü. |
 
-### Öneri: Playwright
+### Karar: Playwright
 
 1. **Birden fazla kullanıcıyla çalışabilmesi.** 360'ın temel akışı tek kullanıcıyla bitmiyor: program ekibi dönemi başlatıyor, katılımcılar formu dolduruyor, program ekibi yayımlıyor, katılımcı sonucu görüyor. Playwright bu akışı tek testte çalıştırabiliyor.
 2. **Düşük kod bilgisiyle başlanabilmesi.** Senaryolar `codegen` ile kaydedilip temizlenebilir. Takımda kodu yapay zekâ araçları ürettiği için yazılı senaryodan teste geçmek kolay.
@@ -164,7 +164,7 @@ Evet, ama bu iterasyonda değil. S4 beklentisi temel akış için yazılı test 
 
 | Ne zaman | Ne yapılır |
 |---|---|
-| **Bu iterasyon** | Uçtan uca testler yazılı senaryolarla elle yapılır. QA Playwright'ı yerelde kurar ve demo ortamında temel akışı kaydetmeyi dener. |
+| **Bu iterasyon** | Uçtan uca testler yazılı senaryolarla elle yapılır. Playwright yerelde kuruldu; test hesabıyla giriş ve T1.1.1 testleri `tests/e2e/` klasöründe (#65). |
 | **Ekranlar oturunca** | Temel akış ve en kritik 3-5 senaryo Playwright ile otomatikleşir. Testler 360 reposunda `tests/e2e/` klasörüne konur. |
 | **Sonraki aşama** | Playwright testleri CI'a eklenir: her PR'da ya da `main`'e birleşince çalışır. Yeri ve sıklığı Tech Lead ve DevOps ile belirlenir. |
 
@@ -333,13 +333,14 @@ Her test çalıştırması `docs/qa/test-cases.md` dosyasındaki tabloya ya da C
 | Kritik set için test hesapları ve aktarım dosyaları | QA + DevOps / ortak katman ekibi |
 | Rol ve yetki matrisinin onayı | Product Owner |
 | Önem seviyelerinin ve QA onay sürecinin ekipçe onayı | Tech Lead + QA |
-| Playwright yerel kurulumu ve ilk deneme testi | QA |
+| ~~Playwright yerel kurulumu ve ilk deneme testi~~ Yapıldı (#65) | QA |
+| Playwright testlerini CI'a eklemek (ekranlar oturunca) | Tech Lead + DevOps |
 
 ---
 
 ## 10. Açık sorular
 
-1. Uçtan uca test aracı için Playwright önerisi onaylanıyor mu? (Tech Lead)
+1. ~~Uçtan uca test aracı için Playwright önerisi onaylanıyor mu? (Tech Lead)~~ Onaylandı: Playwright (2026-12-08).
 2. Demo ortamının adresi ne, test hesaplarını kim açacak? (DevOps, ortak katman ekibi)
 3. Resmi tatiller iş günü sayılıyor mu? (DEG-1.1, 1.2, 1.16 · Product Owner)
 4. Aynı gün içinde farklı saatlerde başlayan ve biten dönem kaydedilebilir mi? (DEG-1.2 AC3 · Product Owner)
