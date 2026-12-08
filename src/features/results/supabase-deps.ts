@@ -8,7 +8,7 @@ import { DatabaseError } from "./messages";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
-export type Resource = "participant_results" | "participant_type_scores";
+export type Resource = "participant_results" | "participant_type_scores" | "periods";
 export type Action = "create" | "read" | "update" | "delete";
 
 /** Client ilk kullanımda kurulur; kurulurken çıkan hata kural fonksiyonunda yakalanır. */

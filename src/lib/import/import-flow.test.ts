@@ -149,10 +149,11 @@ describe("saveImportWith", () => {
 
     const result = await saveImportWith(store, PATH, spec, { ...options, classify });
 
-    expect(classify).toHaveBeenCalledWith([
-      expect.objectContaining({ rowNumber: 2 }),
-      expect.objectContaining({ rowNumber: 4 }),
-    ]);
+    expect(classify).toHaveBeenCalledWith(
+      [expect.objectContaining({ rowNumber: 2 }), expect.objectContaining({ rowNumber: 4 })],
+      // Bütün dosya da verilir (ilk satırı hatalı katılımcı gibi kurallar için).
+      expect.objectContaining({ rows: expect.any(Array) }),
+    );
     expect(rows.find((r) => r.row_number === 4)).toMatchObject({
       status: "skipped",
       issues: [expect.objectContaining({ message: "Katılımcı dosyada iki kez geçiyor.", severity: "warning" })],

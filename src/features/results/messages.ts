@@ -1,4 +1,4 @@
-// Sonuç ekranı ve hesaplama mesajları (US 3.1.2). Kullanıcıya gösterilir: Türkçe, teknik ayrıntısız.
+// Sonuç ekranı, hesaplama ve onay mesajları (US 3.1.2, US 3.1.5). Kullanıcıya gösterilir: Türkçe, teknik ayrıntısız.
 
 export const RESULT_MESSAGES = {
   notSignedIn: "Bu işlem için giriş yapmalısınız.",
@@ -11,6 +11,10 @@ export const RESULT_MESSAGES = {
   computeFailed: "Sonuçlar hesaplanamadı. Lütfen tekrar deneyin.",
   loadFailed: "Sonuçlar yüklenemedi. Lütfen sayfayı yenileyin.",
   unexpected: "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.",
+  // US 3.1.5 AC1: onay yalnızca kapanmış ve henüz onaylanmamış dönemde.
+  approveNotAllowed: "Yalnızca kapanmış ve henüz onaylanmamış dönemin sonuçları onaylanabilir.",
+  // Onaydan sonra yeniden hesaplama kapalıdır; hesaplanmamış sonuç onaylanırsa geri dönülmez.
+  resultsNotComputed: "Sonuçlar henüz hesaplanmadı; önce sonuçları hesaplayın.",
 } as const;
 
 /** Supabase/Postgres hatasından saklanan kısım. */

@@ -119,3 +119,15 @@ export const periodAssignmentConfigSchema = z.object({
 
 export type PeriodAssignmentConfigInput = z.input<typeof periodAssignmentConfigSchema>;
 export type PeriodAssignmentConfig = z.output<typeof periodAssignmentConfigSchema>;
+
+// Manual assignment addition form & server validation (US 1.3.3 AC1–AC3).
+export const addManualAssignmentSchema = z.object({
+  raterId: z.uuid({ error: "Geçerli bir değerlendiren seçin." }),
+  rateeId: z.uuid({ error: "Geçerli bir değerlendirilen seçin." }),
+  raterType: z.enum(RATER_TYPES, { error: "Geçerli bir ilişki seçin." }),
+});
+
+export type AddManualAssignmentValues = z.infer<typeof addManualAssignmentSchema>;
+
+/** An assignment id (`deg360.assignments.id` is a uuid). */
+export const assignmentIdSchema = z.uuid();

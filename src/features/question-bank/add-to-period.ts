@@ -184,6 +184,9 @@ function addProblem(row: BankQuestionRow, activeCompetencyIds: Set<string>, link
 
 function optionRows(questionId: string, row: BankQuestionRow): CopiedOptionRow[] {
   // Scale: the fixed 1–5 options with their scores, the same as US 1.2.1.
+  // Behavior definitions never go into the label: they belong in
+  // question_options.description, which is not in the database yet
+  // (DB decision 7 Dec, karar bekliyor). Until then they are not copied.
   if (row.questionType === "scale") {
     return SCALE_OPTIONS.map((option, index) => ({
       period_question_id: questionId,
