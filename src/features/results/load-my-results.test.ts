@@ -8,8 +8,11 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import {
   loadMyPeriodResults,
   loadMyResultPeriods,
+  toMyResultPeriodRow,
+  toMyResultRow,
   type LoadMyPeriodResultsDeps,
   type LoadMyResultPeriodsDeps,
+  type MyResultRpcRow,
 } from "./load-my-results";
 import { RESULT_MESSAGES } from "./messages";
 import { MyPeriodResultsView } from "./my-period-results-view";
@@ -25,6 +28,56 @@ const MEMBER_ID = "00000000-0000-4000-8000-000000000031";
 const MENTOR_1_ID = "00000000-0000-4000-8000-000000000041";
 const MENTOR_2_ID = "00000000-0000-4000-8000-000000000042";
 const PROGRAM_TEAM_ID = "00000000-0000-4000-8000-000000000051";
+
+const RPC_RESULT_ROW: MyResultRpcRow = {
+  period_id: PERIOD_ID,
+  competency_id: "c1",
+  rater_type: "teammate",
+  rater_id: PEER_1_ID,
+  avg_score: 4.25,
+  rater_count: 3,
+  hidden_by_threshold: true,
+};
+
+describe("get_my_results row mapping", () => {
+  it("maps only the period id and signed-in participant id for the period list", () => {
+    expect(toMyResultPeriodRow(RPC_RESULT_ROW, USER_ID)).toEqual({
+      period_id: PERIOD_ID,
+      participant_id: USER_ID,
+    });
+  });
+
+  it("maps every result field and always uses the signed-in participant id", () => {
+    expect(toMyResultRow(RPC_RESULT_ROW, USER_ID)).toEqual({
+      participant_id: USER_ID,
+      competency_id: "c1",
+      rater_type: "teammate",
+      rater_id: PEER_1_ID,
+      avg_score: 4.25,
+      rater_count: 3,
+      hidden_by_threshold: true,
+    });
+  });
+
+  it.each([null, undefined])(
+    "normalizes nullish competency, rater and score fields (%s) to null",
+    (value) => {
+      const row = {
+        ...RPC_RESULT_ROW,
+        competency_id: value,
+        rater_id: value,
+        avg_score: value,
+      } as unknown as MyResultRpcRow;
+
+      expect(toMyResultRow(row, USER_ID)).toMatchObject({
+        participant_id: USER_ID,
+        competency_id: null,
+        rater_id: null,
+        avg_score: null,
+      });
+    },
+  );
+});
 
 function makeDetailDeps(
   overrides: Partial<LoadMyPeriodResultsDeps> = {},
@@ -51,7 +104,6 @@ function makeDetailDeps(
         avg_score: 4,
         rater_count: 1,
         hidden_by_threshold: false,
-        level_id: "lvl-high",
       },
       {
         participant_id: USER_ID,
@@ -61,7 +113,6 @@ function makeDetailDeps(
         avg_score: "4.33",
         rater_count: 3,
         hidden_by_threshold: false,
-        level_id: "lvl-high",
       },
       {
         participant_id: USER_ID,
@@ -71,7 +122,6 @@ function makeDetailDeps(
         avg_score: 4,
         rater_count: 2,
         hidden_by_threshold: false,
-        level_id: "lvl-high",
       },
       {
         participant_id: USER_ID,
@@ -81,7 +131,6 @@ function makeDetailDeps(
         avg_score: 5,
         rater_count: 1,
         hidden_by_threshold: false,
-        level_id: "lvl-high",
       },
       {
         participant_id: USER_ID,
@@ -91,7 +140,6 @@ function makeDetailDeps(
         avg_score: 3,
         rater_count: 1,
         hidden_by_threshold: false,
-        level_id: null,
       },
       {
         participant_id: USER_ID,
@@ -101,7 +149,6 @@ function makeDetailDeps(
         avg_score: 4.5,
         rater_count: 1,
         hidden_by_threshold: false,
-        level_id: "lvl-high",
       },
       {
         participant_id: USER_ID,
@@ -111,7 +158,6 @@ function makeDetailDeps(
         avg_score: 4.5,
         rater_count: 1,
         hidden_by_threshold: false,
-        level_id: "lvl-high",
       },
     ]),
     listMyComments: vi.fn(async () => [
@@ -140,7 +186,6 @@ function makeDetailDeps(
         rater_id: PROGRAM_TEAM_ID,
       },
     ]),
-    listScoreLevels: vi.fn(async () => [{ id: "lvl-high", label: "Güçlü" }]),
     listCompetencies: vi.fn(async () => [{ id: "c1", name: "İletişim" }]),
     listUsers: vi.fn(async () => [
       { id: MENTOR_1_ID, name: "Cem", surname: "Arslan" },
@@ -213,7 +258,6 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
           avg_score: "4.33",
           rater_count: 3,
           hidden_by_threshold: false,
-          level_id: "lvl-high",
         },
       ]),
     });
@@ -229,7 +273,6 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
       relation: "teammate",
       status: "scored",
       score: 4.33,
-      levelLabel: "Güçlü",
       raterCount: 3,
       raters: [],
     });
@@ -238,7 +281,8 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
       createElement(MyPeriodResultsView, { data: res.data }),
     );
     expect(html).toContain("4,3");
-    expect(html).toContain("Güçlü");
+    // Level labels are no longer shown to the participant (Tech Lead, 2026-12-08).
+    expect(html).not.toContain("Güçlü");
     expect(html).not.toContain(PEER_1_ID);
   });
 
@@ -253,7 +297,6 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
           avg_score: 4.5,
           rater_count: 2,
           hidden_by_threshold: true,
-          level_id: "lvl-high",
         },
         {
           participant_id: USER_ID,
@@ -263,7 +306,6 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
           avg_score: 4,
           rater_count: 1,
           hidden_by_threshold: false,
-          level_id: "lvl-high",
         },
         {
           participant_id: USER_ID,
@@ -301,7 +343,6 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
       relation: "teammate",
       status: "insufficient_responses",
       score: null,
-      levelLabel: null,
       raterCount: null,
       raters: [],
     });
@@ -469,6 +510,52 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
     expect(serialized).not.toContain("rater_id");
     expect(serialized).not.toContain("Mentora yazılan geri bildirim");
     expect(serialized).not.toContain("Program ekibine yazılan geri bildirim");
+  });
+
+  it("strips anonymous rater identity and exposes no levelLabel fields in the view model", async () => {
+    const deps = makeDetailDeps({
+      listMyParticipantResults: vi.fn(async () => [
+        {
+          participant_id: USER_ID,
+          competency_id: "c1",
+          rater_type: "teammate",
+          rater_id: PEER_1_ID,
+          avg_score: 1,
+          rater_count: 1,
+          hidden_by_threshold: false,
+        },
+        {
+          participant_id: USER_ID,
+          competency_id: "c1",
+          rater_type: "teammate",
+          rater_id: null,
+          avg_score: 4.2,
+          rater_count: 3,
+          hidden_by_threshold: false,
+        },
+      ]),
+      listMyComments: vi.fn(async () => [
+        {
+          competency_id: "c1",
+          rater_type: "teammate",
+          texts: ["Akran yorumu"],
+          rater_id: PEER_1_ID,
+        },
+      ]),
+      listUsers: vi.fn(async () => [{ id: PEER_1_ID, name: "Gizli", surname: "Akran" }]),
+    });
+
+    const res = await loadMyPeriodResults(PERIOD_ID, deps);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(deps.listUsers).not.toHaveBeenCalled();
+    const serialized = JSON.stringify(res.data);
+    expect(serialized).not.toContain(PEER_1_ID);
+    expect(serialized).not.toContain("Gizli Akran");
+    for (const cell of res.data.competencies.flatMap((item) => item.relations)) {
+      expect(cell).not.toHaveProperty("levelLabel");
+    }
   });
 
   it("excludes rows belonging to another participant_id (defense in depth)", async () => {
