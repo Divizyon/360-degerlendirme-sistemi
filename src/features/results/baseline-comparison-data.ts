@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { loadParticipants } from "@/features/baseline-inventory-import/load-context";
 import type { ActionResult } from "@/lib/action-result";
-import { getCurrentUser } from "@/lib/auth/guard";
+import { getCurrentUser, type ServerClient } from "@/lib/auth/guard";
 import { RATER_TYPES } from "@/lib/rater-types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,6 +39,62 @@ const questionWeightRowSchema = z.object({
   weight: z.coerce.number(),
 });
 
+export async function listComparisonParticipants(
+  supabase: ServerClient,
+): Promise<ParticipantOption[]> {
+  const participantRefs = await loadParticipants(supabase);
+  if (participantRefs.length === 0) return [];
+
+  const ids = participantRefs.map((ref) => ref.id);
+  const rows: ParticipantOption[] = [];
+  for (let start = 0; start < ids.length; start += IDS_PER_REQUEST) {
+    const { data, error } = await supabase
+      .schema("ortak")
+      .from("users")
+      .select("id, name, surname")
+      .in("id", ids.slice(start, start + IDS_PER_REQUEST));
+    if (error) {
+      throw new Error(`Could not list participants: ${error.message}`);
+    }
+    for (const row of data ?? []) {
+      rows.push({
+        id: row.id,
+        name: `${row.name} ${row.surname}`.trim() || "Katılımcı",
+      });
+    }
+  }
+  return rows;
+}
+
+export async function listPeriodScores(
+  supabase: ServerClient,
+  periodId: string,
+): Promise<PeriodScoreRow[]> {
+  const { data, error } = await supabase
+    .schema("deg360")
+    .rpc("get_period_scores", { p_period_id: periodId });
+  if (error) {
+    throw new Error(`Could not read period scores: ${error.message}`);
+  }
+  return z.array(periodScoreRowSchema).parse(data ?? []);
+}
+
+export async function listQuestionWeights(
+  supabase: ServerClient,
+  periodId: string,
+): Promise<QuestionWeights> {
+  const { data, error } = await supabase
+    .schema("deg360")
+    .from("period_questions")
+    .select("id, weight")
+    .eq("period_id", periodId);
+  if (error) {
+    throw new Error(`Could not read period questions: ${error.message}`);
+  }
+  const rows = z.array(questionWeightRowSchema).parse(data ?? []);
+  return new Map(rows.map((row) => [row.id, row.weight]));
+}
+
 export async function getBaselineComparisonData(request: {
   participantId?: string;
   currentPeriodId?: string;
@@ -54,29 +110,7 @@ export async function getBaselineComparisonData(request: {
     },
 
     async listParticipants(): Promise<ParticipantOption[]> {
-      const supabase = await getSupabase();
-      const participantRefs = await loadParticipants(supabase);
-      if (participantRefs.length === 0) return [];
-
-      const ids = participantRefs.map((ref) => ref.id);
-      const rows: ParticipantOption[] = [];
-      for (let start = 0; start < ids.length; start += IDS_PER_REQUEST) {
-        const { data, error } = await supabase
-          .schema("ortak")
-          .from("users")
-          .select("id, name, surname")
-          .in("id", ids.slice(start, start + IDS_PER_REQUEST));
-        if (error) {
-          throw new Error(`Could not list participants: ${error.message}`);
-        }
-        for (const row of data ?? []) {
-          rows.push({
-            id: row.id,
-            name: `${row.name} ${row.surname}`.trim() || "Katılımcı",
-          });
-        }
-      }
-      return rows;
+      return listComparisonParticipants(await getSupabase());
     },
 
     async getParticipant(userId: string): Promise<ParticipantOption | null> {
@@ -153,28 +187,11 @@ export async function getBaselineComparisonData(request: {
     },
 
     async listPeriodScores(periodId: string): Promise<PeriodScoreRow[]> {
-      const supabase = await getSupabase();
-      const { data, error } = await supabase
-        .schema("deg360")
-        .rpc("get_period_scores", { p_period_id: periodId });
-      if (error) {
-        throw new Error(`Could not read period scores: ${error.message}`);
-      }
-      return z.array(periodScoreRowSchema).parse(data ?? []);
+      return listPeriodScores(await getSupabase(), periodId);
     },
 
     async listQuestionWeights(periodId: string): Promise<QuestionWeights> {
-      const supabase = await getSupabase();
-      const { data, error } = await supabase
-        .schema("deg360")
-        .from("period_questions")
-        .select("id, weight")
-        .eq("period_id", periodId);
-      if (error) {
-        throw new Error(`Could not read period questions: ${error.message}`);
-      }
-      const rows = z.array(questionWeightRowSchema).parse(data ?? []);
-      return new Map(rows.map((row) => [row.id, row.weight]));
+      return listQuestionWeights(await getSupabase(), periodId);
     },
 
     async listCompetencies(ids: readonly string[]): Promise<CompetencyOption[]> {
