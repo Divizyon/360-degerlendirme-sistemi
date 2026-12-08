@@ -19,6 +19,8 @@ export type InventoryOptionRow = { id: string; label: string; score: number | nu
 
 export type InventoryQuestionRow = {
   position: number;
+  /** Akran aktarımında sütun başlığı soru metnidir (codeOf ile). */
+  body?: string;
   competency_id: string;
   question_type: string;
   question_options: Omit<InventoryOptionRow, "id">[];
@@ -51,12 +53,17 @@ export function itemCode(position: number): string {
   return `M${position}`;
 }
 
-export function toInventoryItems(questions: InventoryQuestionRow[]): InventoryItem[] {
+/** Sorunun dosyadaki sütun adı; envanterde "M" + sıra. */
+export type QuestionCode = (question: Pick<InventoryQuestionRow, "position" | "body">) => string;
+
+const byPosition: QuestionCode = (question) => itemCode(question.position);
+
+export function toInventoryItems(questions: InventoryQuestionRow[], codeOf: QuestionCode = byPosition): InventoryItem[] {
   return [...questions]
     .sort((a, b) => a.position - b.position)
     .map((question) => {
       const item: InventoryItem = {
-        code: itemCode(question.position),
+        code: codeOf(question),
         competencyId: question.competency_id,
         scored: question.question_type === "scale",
       };
@@ -83,6 +90,7 @@ export function toParticipants(rows: ParticipantRoleRow[], now: Date): Participa
 /** Madde kodu → soru kimliği ve seçenekleri. */
 export function toQuestionRefs(
   questions: InventoryQuestionWithOptionsRow[],
+  codeOf: QuestionCode = byPosition,
 ): Record<string, InventoryQuestionRef> {
   const refs: Record<string, InventoryQuestionRef> = {};
   for (const question of questions) {
@@ -92,7 +100,7 @@ export function toQuestionRefs(
       if (option.score !== null) optionIdByScore[option.score] = option.id;
       optionIdByLabel[option.label] = option.id;
     }
-    refs[itemCode(question.position)] = { periodQuestionId: question.id, optionIdByScore, optionIdByLabel };
+    refs[codeOf(question)] = { periodQuestionId: question.id, optionIdByScore, optionIdByLabel };
   }
   return refs;
 }
