@@ -68,7 +68,10 @@ export function QuestionBankList({ page }: { page: QuestionBankPage }) {
         </Link>
       </nav>
 
+      {/* Kutular defaultValue ile dolar; Link ile adres değişince form yeniden çizilmez.
+          key filtreye bağlı: "Filtreyi temizle" ve sekme geçişinde kutular yeni değeri alır. */}
       <form
+        key={bankFilterQuery(filter)}
         method="get"
         action={QUESTION_BANK_PATH}
         role="search"
