@@ -10,8 +10,8 @@ function makeQuestions(): ReadinessQuestion[] {
       questionType: "multiple_choice",
       relations: ["self"],
       options: [
-        { id: "o1", nextQuestionId: "q3", score: 5 },
-        { id: "o2", nextQuestionId: null, score: 1 },
+        { id: "o1", nextQuestionId: "q3", endsForm: false, score: 5 },
+        { id: "o2", nextQuestionId: null, endsForm: false, score: 1 },
       ],
     },
     {
@@ -19,7 +19,7 @@ function makeQuestions(): ReadinessQuestion[] {
       position: 2,
       questionType: "scale",
       relations: ["self"],
-      options: [1, 2, 3, 4, 5].map((score) => ({ id: `s${score}`, nextQuestionId: null, score })),
+      options: [1, 2, 3, 4, 5].map((score) => ({ id: `s${score}`, nextQuestionId: null, endsForm: false, score })),
     },
     { id: "q3", position: 3, questionType: "open_ended", relations: ["self"], options: [] },
   ];
@@ -40,7 +40,7 @@ describe("findStartProblems (AC4)", () => {
 
   it("blocks a missing score", () => {
     const questions = makeQuestions();
-    questions[0] = { ...questions[0], options: [{ id: "o1", nextQuestionId: null, score: null }] };
+    questions[0] = { ...questions[0], options: [{ id: "o1", nextQuestionId: null, endsForm: false, score: null }] };
     expect(findStartProblems(questions)).toEqual([
       { kind: "missing_scores", message: START_PROBLEM_MESSAGES.missing_scores, questionIds: ["q1"] },
     ]);

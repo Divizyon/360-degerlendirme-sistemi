@@ -25,6 +25,10 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
   const form = questionsForRelation(questions, relation);
   const formNumber = new Map(form.map((question, index) => [question.id, index + 1]));
   const byId = new Map(questions.map((question) => [question.id, question]));
+  // The number shown in the question list (1..n); position may have gaps.
+  const listNumber = new Map(
+    questions.toSorted((a, b) => a.position - b.position).map((question, index) => [question.id, index + 1]),
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -40,8 +44,8 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
                     {" "}
                     (Soru{" "}
                     {problem.questionIds
-                      .map((id) => byId.get(id)?.position)
-                      .filter((position) => position !== undefined)
+                      .map((id) => listNumber.get(id))
+                      .filter((number) => number !== undefined)
                       .join(", ")}
                     )
                   </span>
@@ -85,7 +89,7 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
                 ) : (
                   <ul className="flex flex-col gap-1">
                     {(view.questionType === "scale"
-                      ? view.options.map((option) => ({ ...option, nextQuestionId: null }))
+                      ? view.options.map((option) => ({ ...option, nextQuestionId: null, endsForm: false }))
                       : view.options
                     ).map((option) => {
                       const target = option.nextQuestionId ? formNumber.get(option.nextQuestionId) : undefined;
@@ -93,8 +97,13 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
                         <li key={option.id} className="flex items-center gap-2">
                           <span aria-hidden className="size-4 shrink-0 rounded-full border border-[var(--bg-inverse)]" />
                           {option.label}
-                          {target !== undefined && target > index + 1 && (
-                            <span className="text-muted-foreground">→ {target}. soruya geçer</span>
+                          {option.endsForm ? (
+                            <span className="text-muted-foreground">→ Formu bitirir</span>
+                          ) : (
+                            target !== undefined &&
+                            target > index + 1 && (
+                              <span className="text-muted-foreground">→ {target}. soruya geçer</span>
+                            )
                           )}
                         </li>
                       );
