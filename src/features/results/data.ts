@@ -20,10 +20,15 @@ export async function getResultsPageData(periodId: string): Promise<ActionResult
     getUserId: session.getUserId,
     canReadResults: () => session.hasPermission("participant_results", "read"),
     canWriteResults: () => session.hasPermission("participant_results", "create"),
+    canApproveResults: () => session.hasPermission("periods", "update"),
 
     async getPeriod(id) {
       return check(
-        await (await deg360()).from("periods").select("id, title, status, result_status").eq("id", id).maybeSingle(),
+        await (await deg360())
+          .from("periods")
+          .select("id, title, status, result_status, approved_by, approved_at")
+          .eq("id", id)
+          .maybeSingle(),
       );
     },
 

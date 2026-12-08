@@ -1,20 +1,76 @@
 "use server";
 
-// Sonuç Server Action'ları (US 3.1.2). İnce tutulur: kurallar compute-results.ts'de,
+// Sonuç Server Action'ları (US 3.1.2, US 3.1.5). İnce tutulur: kurallar compute-results.ts ve approve-results.ts'de,
 // bu dosya onları Supabase'e bağlar.
 import "server-only";
 
 import { revalidatePath } from "next/cache";
 
+import { toPeriodAuthorization } from "@/features/period/period-access";
 import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
 
+import { approveResults, type ApproveResultsDeps } from "./approve-results";
 import { type ComputeResultsDeps, computeResults, type ComputeSummary } from "./compute-results";
+import { RESULT_MESSAGES } from "./messages";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 
 export async function computeResultsAction(periodId: string): Promise<ActionResult<ComputeSummary>> {
   const result = await computeResults(periodId, computeResultsDeps());
   if (result.ok) revalidatePath(`/donemler/${periodId}/sonuclar`);
   return result;
+}
+
+// Program ekibi dönem sonuçlarını onaylar (US 3.1.5).
+export async function approveResultsAction(periodId: unknown): Promise<ActionResult<{ id: string }>> {
+  const result = await approveResults(periodId, approveResultsDeps());
+  // Başarıda liste "Onaylandı" olur. Dönem başka biri tarafından değiştirildiği için reddedildiyse de
+  // ekran yenilenir; yoksa eski buton kalır ve kullanıcı aynı hatayı tekrar alır.
+  const periodChanged =
+    !result.ok &&
+    (result.message === RESULT_MESSAGES.approveNotAllowed || result.message === RESULT_MESSAGES.resultsNotComputed);
+  if ((result.ok || periodChanged) && typeof periodId === "string") {
+    revalidatePath(`/donemler/${periodId}/sonuclar`);
+    revalidatePath("/donemler");
+  }
+  return result;
+}
+
+function approveResultsDeps(): ApproveResultsDeps {
+  const supabase = lazyClient();
+
+  return {
+    async authorize() {
+      return toPeriodAuthorization(await requirePermission("periods", "update", { supabase: await supabase() }));
+    },
+
+    async hasComputedResults(periodId) {
+      // load-results.ts'deki computedAt ile aynı ölçüt: üç sonuç tablosundan birinde satır olması.
+      const db = (await supabase()).schema("deg360");
+      for (const table of ["period_results", "participant_type_scores", "participant_results"] as const) {
+        const rows = check(await db.from(table).select("period_id").eq("period_id", periodId).limit(1));
+        if (rows && rows.length > 0) return true;
+      }
+      return false;
+    },
+
+    async approvePeriodResults(periodId, userId) {
+      // Tek sorgu: koşul sağlanmıyorsa hiçbir satır değişmez ve null döner (AC1, AC3).
+      return check(
+        await (await supabase())
+          .schema("deg360")
+          .from("periods")
+          .update({ result_status: "approved", approved_by: userId, approved_at: new Date().toISOString() })
+          .eq("id", periodId)
+          .eq("status", "closed")
+          .eq("result_status", "pending")
+          .select("id")
+          .maybeSingle(),
+      );
+    },
+
+    logError: logTo("approveResultsAction"),
+  };
 }
 
 function computeResultsDeps(): ComputeResultsDeps {

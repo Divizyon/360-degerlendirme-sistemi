@@ -24,6 +24,7 @@ function makeDeps(overrides: Partial<LoadResultsDeps> = {}) {
     getUserId: vi.fn(async () => "user-1"),
     canReadResults: vi.fn(async () => true),
     canWriteResults: vi.fn(async () => true),
+    canApproveResults: vi.fn(async () => true),
     getPeriod: vi.fn(async (): Promise<unknown> => ({
       id: PERIOD_ID,
       title: "Sprint 3",
@@ -162,6 +163,57 @@ describe("loadResults", () => {
       getPeriod: vi.fn(async () => ({ id: PERIOD_ID, title: null, status: "closed", result_status: "published" })),
     });
     expect(published).toMatchObject({ canCompute: false, computeBlockedReason: RESULT_MESSAGES.resultsLocked });
+  });
+
+  it("lets only a period updater approve, and only a closed, pending period (US 3.1.5 AC1)", async () => {
+    expect(await load()).toMatchObject({ canApprove: true, approval: null });
+    expect((await load({ canApproveResults: vi.fn(async () => false) })).canApprove).toBe(false);
+
+    const active = await load({
+      getPeriod: vi.fn(async () => ({ id: PERIOD_ID, title: null, status: "active", result_status: "pending" })),
+    });
+    expect(active.canApprove).toBe(false);
+  });
+
+  it("shows who approved and when, without the approve button (US 3.1.5 AC3)", async () => {
+    const approvedPeriod = {
+      id: PERIOD_ID,
+      title: null,
+      status: "closed",
+      result_status: "approved",
+      approved_by: "a1",
+      approved_at: "2026-12-08T09:00:00Z",
+    };
+    const listUsers = vi.fn<LoadResultsDeps["listUsers"]>(async () => [
+      { id: "p1", name: "Ayşe", surname: "Kaya" },
+      { id: "a1", name: "Ece", surname: "Tan" },
+    ]);
+    const deps = makeDeps({ getPeriod: vi.fn(async () => approvedPeriod), listUsers });
+
+    const result = await loadResults(PERIOD_ID, deps);
+    if (!result.ok) throw new Error(result.message);
+
+    expect(result.data).toMatchObject({
+      canApprove: false,
+      canCompute: false,
+      approval: { approvedAt: "2026-12-08T09:00:00Z", approverName: "Ece Tan" },
+    });
+    expect(listUsers.mock.calls[0]).toEqual([expect.arrayContaining(["a1"])]);
+  });
+
+  it("shows only the date when the approver's name is unknown", async () => {
+    const data = await load({
+      getPeriod: vi.fn(async () => ({
+        id: PERIOD_ID,
+        title: null,
+        status: "closed",
+        result_status: "published",
+        approved_by: null,
+        approved_at: "2026-12-08T09:00:00Z",
+      })),
+    });
+
+    expect(data.approval).toEqual({ approvedAt: "2026-12-08T09:00:00Z", approverName: null });
   });
 
   it("reports when results have not been computed yet", async () => {

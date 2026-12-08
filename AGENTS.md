@@ -166,6 +166,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Genel puan | `overallScore` |
 | Sprint toplam puanı | `sprintTotal` |
 | Aktarım (CSV/Excel) | `import` |
+| Başlangıç envanteri | `baselineInventory` |
 | Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; değerler ve etiketler `src/lib/rater-types.ts`) |
 | Ekip | `team` |
 | Sprint | `sprint` |

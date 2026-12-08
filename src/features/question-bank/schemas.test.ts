@@ -9,6 +9,7 @@ import {
   isFiltered,
   parseBankFilter,
   parseStoredOptions,
+  readBehaviorLevels,
   readRelations,
   setArchivedSchema,
   updateBankQuestionSchema,
@@ -202,6 +203,25 @@ describe("parseStoredOptions", () => {
   });
 });
 
+describe("readBehaviorLevels", () => {
+  const levels = [5, 4, 3, 2, 1].map((score) => ({ label: `Seviye  ${score} `, score }));
+
+  it("reads one cleaned behavior definition for each score 1–5, in score order", () => {
+    expect(readBehaviorLevels(levels)).toEqual(
+      [1, 2, 3, 4, 5].map((score) => ({ label: `Seviye ${score}`, score })),
+    );
+  });
+
+  it("returns null for a missing, repeated, blank or extra level", () => {
+    expect(readBehaviorLevels([])).toBeNull();
+    expect(readBehaviorLevels(levels.slice(1))).toBeNull();
+    expect(readBehaviorLevels([...levels.slice(1), { label: "Tekrar", score: 4 }])).toBeNull();
+    expect(readBehaviorLevels([...levels.slice(1), { label: "  ", score: 5 }])).toBeNull();
+    expect(readBehaviorLevels([...levels, { label: "Fazla", score: 6 }])).toBeNull();
+    expect(readBehaviorLevels(null)).toBeNull();
+  });
+});
+
 describe("buildStoredOptions", () => {
   const previous = [
     { label: "Her zaman", score: 5 },
@@ -217,5 +237,16 @@ describe("buildStoredOptions", () => {
 
   it("saves no options for other types", () => {
     expect(buildStoredOptions("scale", ["a", "b"], previous)).toEqual([]);
+  });
+
+  it("keeps the behavior definitions of a scale question (US 1.2.5)", () => {
+    const behaviors = [1, 2, 3, 4, 5].map((score) => ({ label: `Davranış ${score}`, score }));
+    expect(buildStoredOptions("scale", [], behaviors)).toEqual(behaviors);
+    expect(buildStoredOptions("open_ended", [], behaviors)).toEqual([]);
+  });
+
+  it("drops a half-filled set of behavior definitions on a scale question", () => {
+    const partial = [1, 2, 3].map((score) => ({ label: `Davranış ${score}`, score }));
+    expect(buildStoredOptions("scale", [], partial)).toEqual([]);
   });
 });
