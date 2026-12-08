@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -9,10 +10,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-
+import { EmptyState } from "@/components/ui/empty-state";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
-import type { OverallCompletionData } from "./completion";
+import type { IncompleteTeamGroup, OverallCompletionData } from "./completion";
 
 export function OverallCompletionView({
   data,
@@ -20,7 +30,7 @@ export function OverallCompletionView({
   data: OverallCompletionData;
 }) {
   const router = useRouter();
-  const { periods, selectedPeriod, completion } = data;
+  const { periods, selectedPeriod, completion, incompleteByTeam } = data;
 
   if (!selectedPeriod || !completion) {
     return (
@@ -141,6 +151,83 @@ export function OverallCompletionView({
           </dl>
         </CardContent>
       </Card>
+
+      {completion.assigned > 0 && (
+        <IncompleteParticipantsSection groups={incompleteByTeam} />
+      )}
+    </section>
+  );
+}
+
+function IncompleteParticipantsSection({
+  groups,
+}: {
+  groups: readonly IncompleteTeamGroup[];
+}) {
+  return (
+    <section
+      className="space-y-4"
+      aria-labelledby="incomplete-participants-heading"
+    >
+      <div>
+        <h2
+          id="incomplete-participants-heading"
+          className="text-lg font-semibold"
+        >
+          Tamamlamayan katılımcılar
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          En az bir gönderilmemiş değerlendirme görevi bulunan kişiler ekip bazında listelenir.
+        </p>
+      </div>
+
+      {groups.length === 0 ? (
+        <EmptyState
+          title="Tüm değerlendirmeler tamamlandı"
+          description="Bu dönemde gönderilmemiş değerlendirme görevi kalan katılımcı bulunmuyor."
+        />
+      ) : (
+        <div className="space-y-4">
+          {groups.map((group) => (
+            <Card key={group.teamId ?? "unassigned"}>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+                <CardTitle>{group.teamName}</CardTitle>
+                {group.completion.percent !== null && (
+                  <Badge variant="neutral">
+                    %{group.completion.percent} ({group.completion.completed}/
+                    {group.completion.assigned})
+                  </Badge>
+                )}
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableCaption className="sr-only">
+                    {group.teamName} tamamlamayan katılımcılar
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead scope="col">Katılımcı</TableHead>
+                      <TableHead scope="col" numeric>
+                        Gönderilen / Toplam
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {group.participants.map((participant) => (
+                      <TableRow key={participant.userId}>
+                        <TableCell>{participant.userName}</TableCell>
+                        <TableCell numeric>
+                          {participant.completed}/{participant.total}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

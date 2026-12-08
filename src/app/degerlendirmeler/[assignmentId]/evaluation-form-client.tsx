@@ -30,11 +30,12 @@ export function EvaluationFormClient({
       questions={questions}
       initialAnswers={initialAnswers}
       readOnly={readOnly}
-      onAutosave={async (questionId, answer) => {
+      onAutosave={async (questionId, answer, durationMs) => {
         const result = await saveEvaluationAnswerAction({
           assignmentId,
           questionId,
           answer,
+          durationMs,
         });
         if (!result.ok) {
           throw new Error(result.message);

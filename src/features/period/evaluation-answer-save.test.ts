@@ -270,6 +270,78 @@ describe("saveEvaluationAnswer", () => {
     });
   });
 
+  it.each([1234, 0, 86_400_000])("passes valid duration %s to submitResponse", async (durationMs) => {
+    const submitResponse = vi.fn(async () => {});
+    const result = await saveEvaluationAnswer(
+      { ...choiceInput({ kind: "option", optionId }), durationMs },
+      makeDeps({ submitResponse }),
+    );
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(submitResponse).toHaveBeenCalledWith({
+      assignmentId,
+      questionId: choiceId,
+      optionId,
+      text: null,
+      cannotEvaluate: false,
+      durationMs,
+    });
+  });
+
+  it.each([86_400_001, -1, 1.5, "100"])(
+    "rejects invalid duration %s without calling submitResponse",
+    async (durationMs) => {
+      const submitResponse = vi.fn(async () => {});
+      const result = await saveEvaluationAnswer(
+        { ...choiceInput({ kind: "option", optionId }), durationMs },
+        makeDeps({ submitResponse }),
+      );
+
+      expect(result).toEqual({ ok: false, message: EVALUATION_ACTION_MESSAGES.invalid });
+      expect(submitResponse).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    {
+      questionId: scaleId,
+      answer: { kind: "cannotEvaluate" },
+      durationMs: 246,
+      optionId: null,
+      text: null,
+      cannotEvaluate: true,
+    },
+    {
+      questionId: textId,
+      answer: { kind: "text", text: "Açık uçlu cevap" },
+      durationMs: 357,
+      optionId: null,
+      text: "Açık uçlu cevap",
+      cannotEvaluate: false,
+    },
+  ])("passes duration for $questionId answer type", async (input) => {
+    const submitResponse = vi.fn(async () => {});
+    const result = await saveEvaluationAnswer(
+      {
+        assignmentId,
+        questionId: input.questionId,
+        answer: input.answer,
+        durationMs: input.durationMs,
+      },
+      makeDeps({ submitResponse }),
+    );
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(submitResponse).toHaveBeenCalledWith({
+      assignmentId,
+      questionId: input.questionId,
+      optionId: input.optionId,
+      text: input.text,
+      cannotEvaluate: input.cannotEvaluate,
+      durationMs: input.durationMs,
+    });
+  });
+
   it("saves a scale score as the matching option id with null text", async () => {
     const submitResponse = vi.fn(async () => {});
     const result = await saveEvaluationAnswer(
