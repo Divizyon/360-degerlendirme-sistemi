@@ -13,20 +13,31 @@ import {
   createAutosaver,
   type Autosaver,
   type AutosaveStatus,
-  type SaveAnswer,
 } from "./evaluation-autosave";
+import { MAX_SAVE_DURATION_MS } from "./evaluation-answer-save";
 import { buildAnswersSchema } from "./evaluation-answer-schemas";
-import type { EvaluationQuestion, FormAnswers } from "./evaluation-form-types";
+import type { EvaluationQuestion, FormAnswer, FormAnswers } from "./evaluation-form-types";
 import { QuestionField } from "./evaluation-question-field";
 import { EvaluationSubmitDialog } from "./evaluation-submit-dialog";
 import { EvaluationSubmitted } from "./evaluation-submitted";
+import { createQuestionTimer, type QuestionTimer } from "./question-timer";
+
+/** Saves one answer with the time spent on the question since its last save (US 3.1.8). */
+export type SaveAnswerWithDuration = (
+  questionId: string,
+  answer: FormAnswer | undefined,
+  durationMs: number,
+) => Promise<void> | void;
 
 type EvaluationFormProps = {
   questions: EvaluationQuestion[];
   /** Saved answers to start from (e.g. when the form is opened again). */
   initialAnswers?: FormAnswers;
-  /** Called a short time after an answer changes. The form does not write to the database. */
-  onAutosave: SaveAnswer;
+  /**
+   * Called a short time after an answer changes, with the time spent on that
+   * question since its last save. The form does not write to the database.
+   */
+  onAutosave: SaveAnswerWithDuration;
   /** Called with valid answers when the form is sent. */
   onSubmit: (answers: FormAnswers) => Promise<ActionResult | void> | ActionResult | void;
   /** When true, fields cannot be edited and submit/autosave are disabled. */
@@ -65,18 +76,50 @@ export function EvaluationForm({
 
   const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>("idle");
   const autosaverRef = useRef<Autosaver | null>(null);
+  // Time spent per question (US 3.1.8). A question counts while it is the
+  // active one (focused or clicked) and the tab is visible.
+  const timerRef = useRef<QuestionTimer | null>(null);
   useEffect(() => {
     if (readOnly) return;
+    const timer = createQuestionTimer();
+    timerRef.current = timer;
+
     const autosaver = createAutosaver({
-      save: (questionId, answer) => onAutosaveRef.current(questionId, answer),
+      async save(questionId, answer) {
+        // The server refuses more than 24 hours per save. Send at most that;
+        // the rest is dropped, otherwise this question could never be saved.
+        const durationMs = Math.min(timer.takeElapsed(questionId), MAX_SAVE_DURATION_MS);
+        try {
+          await onAutosaveRef.current(questionId, answer, durationMs);
+        } catch (error) {
+          // Not saved: keep the time for the next save of this question.
+          timer.giveBack(questionId, durationMs);
+          throw error;
+        }
+      },
       onStatusChange: setAutosaveStatus,
     });
     autosaverRef.current = autosaver;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden") timer.pause();
+      else timer.resume();
+    }
+    if (document.visibilityState === "hidden") timer.pause();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       autosaver.cancel();
       autosaverRef.current = null;
+      timerRef.current = null;
     };
   }, [readOnly]);
+
+  /** Starts counting again after a failed submit, if the tab is visible. */
+  function resumeTimerAfterFailedSubmit() {
+    if (document.visibilityState === "visible") timerRef.current?.resume();
+  }
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingAnswers, setPendingAnswers] = useState<FormAnswers | null>(null);
@@ -95,15 +138,20 @@ export function EvaluationForm({
     if (readOnly || !pendingAnswers || isConfirmSubmitting) return;
     setIsConfirmSubmitting(true);
     setSubmitError(null);
+    // Sending the form ends the time of the active question (AC2); flush then
+    // sends the time gathered with the waiting answers.
+    timerRef.current?.pause();
     try {
       await autosaverRef.current?.flush();
       if (autosaverRef.current?.getStatus() === "error") {
+        resumeTimerAfterFailedSubmit();
         setConfirmOpen(false);
         setSubmitError("Bazı cevapların kaydedilemedi. Göndermeden önce tekrar dene.");
         return;
       }
       const result = await onSubmit(pendingAnswers);
       if (result && !result.ok) {
+        resumeTimerAfterFailedSubmit();
         setConfirmOpen(false);
         setSubmitError(result.message);
         if (result.fieldErrors) {
@@ -119,6 +167,7 @@ export function EvaluationForm({
       setConfirmOpen(false);
       setSubmitted(true);
     } catch {
+      resumeTimerAfterFailedSubmit();
       setConfirmOpen(false);
       setSubmitError("Form gönderilemedi. Lütfen tekrar dene.");
     } finally {
@@ -151,26 +200,33 @@ export function EvaluationForm({
       )}
 
       {sortedQuestions.map((question, index) => (
-        <Controller
+        // Focus or click anywhere in the question makes it the active one
+        // for the timer (AC1). Capture, so QuestionField needs no change.
+        <div
           key={question.id}
-          control={control}
-          name={question.id}
-          render={({ field, fieldState }) => (
-            <QuestionField
-              question={question}
-              number={index + 1}
-              value={field.value}
-              onChange={(answer) => {
-                if (readOnly) return;
-                field.onChange(answer);
-                autosaverRef.current?.change(question.id, answer);
-              }}
-              onBlur={field.onBlur}
-              error={readOnly ? undefined : fieldState.error?.message}
-              readOnly={readOnly}
-            />
-          )}
-        />
+          onFocusCapture={() => timerRef.current?.activate(question.id)}
+          onPointerDownCapture={() => timerRef.current?.activate(question.id)}
+        >
+          <Controller
+            control={control}
+            name={question.id}
+            render={({ field, fieldState }) => (
+              <QuestionField
+                question={question}
+                number={index + 1}
+                value={field.value}
+                onChange={(answer) => {
+                  if (readOnly) return;
+                  field.onChange(answer);
+                  autosaverRef.current?.change(question.id, answer);
+                }}
+                onBlur={field.onBlur}
+                error={readOnly ? undefined : fieldState.error?.message}
+                readOnly={readOnly}
+              />
+            )}
+          />
+        </div>
       ))}
 
       {submitError && (
