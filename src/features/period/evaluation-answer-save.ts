@@ -34,7 +34,12 @@ export type SaveEvaluationAnswerInput = {
   assignmentId: string;
   questionId: string;
   answer: FormAnswer | undefined;
+  /** Time spent on the question since the last save (US 3.1.8), whole ms. Default 0. */
+  durationMs?: number;
 };
+
+/** Upper limit for the time sent with one save: 24 hours. */
+export const MAX_SAVE_DURATION_MS = 86_400_000;
 
 /** Arguments of deg360.submit_response, with the nulls it accepts. */
 export type SubmitResponseArgs = {
@@ -81,7 +86,11 @@ const inputSchema = z.object({
   assignmentId: z.uuid(),
   questionId: z.uuid(),
   answer: z.unknown(),
+  // Checked below with durationSchema, so a bad value is "invalid", not "not found".
+  durationMs: z.unknown().optional(),
 });
+
+const durationSchema = z.number().int().min(0).max(MAX_SAVE_DURATION_MS).default(0);
 
 /** Saves one answer. Expected problems come back as `ok: false` with a Turkish message. */
 export async function saveEvaluationAnswer(
@@ -95,6 +104,10 @@ export async function saveEvaluationAnswer(
     const parsed = inputSchema.safeParse(input);
     if (!parsed.success) return { ok: false, message: EVALUATION_ACTION_MESSAGES.notFound };
     const { assignmentId, questionId, answer } = parsed.data;
+
+    const duration = durationSchema.safeParse(parsed.data.durationMs);
+    if (!duration.success) return { ok: false, message: EVALUATION_ACTION_MESSAGES.invalid };
+    const durationMs = duration.data;
 
     const found = await findRaterAssignment(assignmentId, signedIn.userId, deps);
     if (!found) return { ok: false, message: EVALUATION_ACTION_MESSAGES.notFound };
@@ -164,8 +177,8 @@ export async function saveEvaluationAnswer(
       optionId,
       text,
       cannotEvaluate,
-      // TODO(US-3.1.8): soru süresi ölçme (question-timer) bağlanınca gerçek süre gönderilecek.
-      durationMs: 0,
+      // Added to the stored duration by submit_response (AC4).
+      durationMs,
     });
     return { ok: true, data: undefined };
   } catch (error) {

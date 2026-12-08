@@ -31,13 +31,19 @@ export const DELETE_MESSAGES = {
   unexpected: "Dönem silinemedi. Lütfen tekrar deneyin.",
 } as const;
 
-// Default assignment generation and listing (US 1.3.1). Session and role
-// messages come from lib/auth (AUTH_MESSAGES).
+// Default assignment generation and listing (US 1.3.1) and manual management (US 1.3.3).
+// Session and role messages come from lib/auth (AUTH_MESSAGES); rule messages
+// come from assignment-rules.ts (ASSIGNMENT_RULE_MESSAGES).
 export const ASSIGNMENT_MESSAGES = {
   periodNotFound: "Dönem bulunamadı.",
+  assignmentNotFound: "Atama bulunamadı ya da zaten kaldırılmış.",
   onlyDraftAllowed: "Atamalar yalnızca taslak dönemde oluşturulabilir.",
   missingTeam: "Bu döneme bağlı bir ekip bulunamadı.",
   noTeamMembers: "Ekibe bağlı aktif üye bulunmadığı için atama oluşturulamadı.",
+  invalidAddForm: "Lütfen değerlendiren, değerlendirilen ve ilişki alanlarını kontrol edin.",
+  added: "Atama eklendi.",
+  addFailed: "Atama eklenemedi. Lütfen tekrar deneyin.",
+  removeFailed: "Atama kaldırılamadı. Lütfen tekrar deneyin.",
   generateFailed: "Atamalar oluşturulamadı. Lütfen tekrar deneyin.",
   loadFailed: "Atamalar yüklenemedi. Lütfen sayfayı yenileyin.",
 } as const;

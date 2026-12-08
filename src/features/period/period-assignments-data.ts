@@ -93,6 +93,42 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
       }));
     },
 
+    async listActiveUsers() {
+      const { data, error } = await (await supabase())
+        .schema("ortak")
+        .from("users")
+        .select("id, name, surname")
+        .eq("is_active", true);
+      if (error) throw new DatabaseError(error);
+
+      return data.map((row) => ({
+        id: row.id,
+        name: row.name,
+        surname: row.surname,
+      }));
+    },
+
+    async listProgramTeamUserIds() {
+      const { data, error } = await (await supabase())
+        .schema("ortak")
+        .from("user_roles")
+        .select("user_id, expires_at, roles(key)");
+      if (error) throw new DatabaseError(error);
+
+      const nowMs = Date.now();
+      const ids: string[] = [];
+      for (const row of data) {
+        if (row.expires_at !== null && Date.parse(row.expires_at) <= nowMs) {
+          continue;
+        }
+        const role = Array.isArray(row.roles) ? row.roles[0] : row.roles;
+        if (role?.key === "program_team") {
+          ids.push(row.user_id);
+        }
+      }
+      return ids;
+    },
+
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
       console.error("[getPeriodAssignmentsData]", error);
