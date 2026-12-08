@@ -15,6 +15,8 @@ export type QuestionView = {
   position: number;
   body: string;
   questionType: QuestionType | "true_false";
+  /** Pre-fills the edit form (US 1.2.7). */
+  competencyId: string;
   competencyName: string;
   relations: Relation[];
   options: { id: string; label: string }[];
@@ -28,7 +30,7 @@ export type PeriodView = {
 
 export type QuestionPageData = {
   period: PeriodView;
-  /** True only for a draft period (questions can be added and edited). */
+  /** True only for a draft period (questions can be added, edited and removed). */
   canEdit: boolean;
   competencies: SelectOption[];
   questions: QuestionView[];
@@ -62,6 +64,7 @@ const questionRowsSchema = z.array(
     position: z.number(),
     body: z.string(),
     question_type: z.enum(["scale", "multiple_choice", "open_ended", "true_false"]),
+    competency_id: z.string(),
     // Values added to the enum later are skipped rather than breaking the page.
     rater_types: z.array(z.string()),
     competencies: z.object({ name: z.string() }).nullable(),
@@ -100,6 +103,7 @@ export async function loadQuestions(
           position: row.position,
           body: row.body,
           questionType: row.question_type,
+          competencyId: row.competency_id,
           competencyName: row.competencies?.name ?? "—",
           // Shown in the fixed AC2 order, whatever order the database keeps.
           relations: RELATIONS.filter((relation) => row.rater_types.includes(relation)),
