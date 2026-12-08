@@ -346,6 +346,7 @@ function sendManualReminderDeps(): SendManualReminderDeps {
     },
 
     now: () => new Date(),
+    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("sendReminderAction"),
   };
 }

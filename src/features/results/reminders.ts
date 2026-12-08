@@ -6,6 +6,8 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import type { Database } from "@/types/database";
 
+import { type AccessDeniedDeps, recordAuthDenial } from "./access-denied";
+
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
 export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
 
@@ -39,7 +41,7 @@ export type SendReminderResult = {
   sentAt: string;
 };
 
-export interface SendManualReminderDeps {
+export interface SendManualReminderDeps extends AccessDeniedDeps {
   /** Checks session and `program_ekibi` role (`requireRole(["program_ekibi"])`). */
   authorize(): Promise<ReminderAuthorization>;
   getPeriod(periodId: string): Promise<{ id: string; status: DbPeriodStatus } | null>;
@@ -70,7 +72,15 @@ export async function sendManualReminder(
   try {
     // 1. Session and role check first (ADR-0005, ADR-0013).
     const auth = await deps.authorize();
-    if (!auth.ok) return { ok: false, message: auth.message };
+    if (!auth.ok) {
+      // Reddedilen istek kayda geçer (US 3.2.3 AC3); kayıt hatası reddi değiştirmez.
+      const rawPeriodId =
+        typeof input === "object" && input !== null && "periodId" in input
+          ? (input as { periodId?: unknown }).periodId
+          : undefined;
+      await recordAuthDenial(deps, auth.message, "send_reminder", rawPeriodId);
+      return { ok: false, message: auth.message };
+    }
 
     // 2. Validate periodId and userId.
     const parsed = sendReminderInputSchema.safeParse(input);
