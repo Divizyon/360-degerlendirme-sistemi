@@ -36,7 +36,7 @@ export type InventoryImportContext = {
   /** Envanteri zaten kayıtlı olan katılımcılar. */
   existingParticipantIds: string[];
   /**
-   * Madde kodu → soru ve seçenekler. Verilirse karşılığı olan seçeneği bulunmayan
+   * Soru metni (sütun adı) → soru ve seçenekler. Verilirse karşılığı olan seçeneği bulunmayan
    * puan satırı hatalı yapar (import_responses puanı yalnızca seçenekten alır).
    */
   questions?: Record<string, InventoryQuestionRef>;

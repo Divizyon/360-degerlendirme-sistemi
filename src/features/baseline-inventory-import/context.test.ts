@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 import { toInventoryItems, toParticipants, toQuestionRefs } from "./context";
 
 describe("toInventoryItems", () => {
-  it("orders by position and scores only scale questions", () => {
+  it("orders by position, uses the trimmed question text as column and scores only scale questions", () => {
     expect(
       toInventoryItems([
-        { position: 2, competency_id: "c-b", question_type: "open_ended", question_options: [] },
-        { position: 1, competency_id: "c-a", question_type: "scale", question_options: [] },
+        { position: 2, body: "Yorum ", competency_id: "c-b", question_type: "open_ended", question_options: [] },
+        { position: 1, body: " Kendi işin [Görevi teslim etmek]", competency_id: "c-a", question_type: "scale", question_options: [] },
       ]),
     ).toEqual([
-      { code: "M1", competencyId: "c-a", scored: true },
-      { code: "M2", competencyId: "c-b", scored: false },
+      { code: "Kendi işin [Görevi teslim etmek]", competencyId: "c-a", scored: true },
+      { code: "Yorum", competencyId: "c-b", scored: false },
     ]);
   });
 
@@ -20,6 +20,7 @@ describe("toInventoryItems", () => {
       toInventoryItems([
         {
           position: 1,
+          body: "Soru 1",
           competency_id: "c-a",
           question_type: "multiple_choice",
           question_options: [
@@ -29,6 +30,7 @@ describe("toInventoryItems", () => {
         },
         {
           position: 2,
+          body: "Soru 2",
           competency_id: "c-b",
           question_type: "true_false",
           question_options: [
@@ -39,7 +41,7 @@ describe("toInventoryItems", () => {
       ]),
     ).toEqual([
       {
-        code: "M1",
+        code: "Soru 1",
         competencyId: "c-a",
         scored: false,
         choices: [
@@ -48,7 +50,7 @@ describe("toInventoryItems", () => {
         ],
       },
       {
-        code: "M2",
+        code: "Soru 2",
         competencyId: "c-b",
         scored: false,
         choices: [
@@ -91,6 +93,7 @@ describe("toQuestionRefs", () => {
         {
           id: "q1",
           position: 1,
+          body: "Soru 1",
           competency_id: "c-a",
           question_type: "scale",
           question_options: [
@@ -101,7 +104,7 @@ describe("toQuestionRefs", () => {
         },
       ]),
     ).toEqual({
-      M1: {
+      "Soru 1": {
         periodQuestionId: "q1",
         optionIdByScore: { 1: "o1", 2: "o2" },
         optionIdByLabel: { 1: "o1", 2: "o2", Bilmiyorum: "o-na" },

@@ -21,6 +21,7 @@ import { type InventoryImportContext, inventoryRowIssues, inventorySpec, periodB
 import {
   CANNOT_EVALUATE_CHOICE,
   type InventoryItem,
+  inventoryHeaderProblem,
   type InventoryRow,
   inventorySaveSchema,
   isChoiceItem,
@@ -200,6 +201,8 @@ export async function saveInventoryUpload(formData: FormData, deps: SaveDeps): P
     const context = await deps.loadContext();
     const periodId = context.periodId;
     if (periodId === null || context.items.length === 0) return fail(NO_ITEMS);
+    const headerProblem = inventoryHeaderProblem(context.items);
+    if (headerProblem !== null) return fail(headerProblem);
     if (context.resultsPublished) return fail(RESULTS_PUBLISHED);
 
     // 3. imports + import_rows. Tekrar eden / kayıtlı katılımcılar ve yazılamayacak

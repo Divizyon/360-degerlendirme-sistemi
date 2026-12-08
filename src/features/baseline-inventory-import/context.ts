@@ -7,7 +7,7 @@
 // - Katılımcı: ortak.user_roles'ta rolü "katilimci" olan, süresi dolmamış,
 //   ortak.users'ta aktif kişi.
 // - Madde listesi: kaynağı "baseline_inventory" olan en son dönemin soruları.
-//   Madde kodu "M" + sıra. Ölçek soruları 1–5 puanla, çoktan seçmeli ve
+//   Sütun adı sorunun metnidir (Google Forms başlığı gibi). Ölçek soruları 1–5 puanla, çoktan seçmeli ve
 //   doğru/yanlış sorular seçeneğin adıyla cevaplanır (puan seçenekten gelir);
 //   açık uçlu sorular metindir.
 // - Mevcut kayıtlar: envanter döneminde katılımcının kendisine açılmış (self),
@@ -19,8 +19,8 @@ export type InventoryOptionRow = { id: string; label: string; score: number | nu
 
 export type InventoryQuestionRow = {
   position: number;
-  /** Akran aktarımında sütun başlığı soru metnidir (codeOf ile). */
-  body?: string;
+  /** Sorunun metni; dosyadaki sütun başlığıdır. */
+  body: string;
   competency_id: string;
   question_type: string;
   question_options: Omit<InventoryOptionRow, "id">[];
@@ -49,21 +49,22 @@ export type ParticipantRoleRow = {
 
 const CHOICE_TYPES = new Set(["multiple_choice", "true_false"]);
 
-export function itemCode(position: number): string {
-  return `M${position}`;
+/**
+ * Sorunun dosyadaki sütun adı: dönemdeki metni (baştaki ve sondaki boşluk olmadan).
+ * Google Forms dışa aktarımı da başlık olarak soru metnini yazar; tablo (ızgara)
+ * sorularında her satır "Soru [Satır]" biçiminde ayrı bir sütundur ve dönemde ayrı
+ * bir soru olarak tanımlanır.
+ */
+export function questionHeader(question: Pick<InventoryQuestionRow, "body">): string {
+  return question.body.trim();
 }
 
-/** Sorunun dosyadaki sütun adı; envanterde "M" + sıra. */
-export type QuestionCode = (question: Pick<InventoryQuestionRow, "position" | "body">) => string;
-
-const byPosition: QuestionCode = (question) => itemCode(question.position);
-
-export function toInventoryItems(questions: InventoryQuestionRow[], codeOf: QuestionCode = byPosition): InventoryItem[] {
+export function toInventoryItems(questions: InventoryQuestionRow[]): InventoryItem[] {
   return [...questions]
     .sort((a, b) => a.position - b.position)
     .map((question) => {
       const item: InventoryItem = {
-        code: codeOf(question),
+        code: questionHeader(question),
         competencyId: question.competency_id,
         scored: question.question_type === "scale",
       };
@@ -87,10 +88,9 @@ export function toParticipants(rows: ParticipantRoleRow[], now: Date): Participa
   return [...byId.values()];
 }
 
-/** Madde kodu → soru kimliği ve seçenekleri. */
+/** Soru metni (sütun adı) → soru kimliği ve seçenekleri. */
 export function toQuestionRefs(
   questions: InventoryQuestionWithOptionsRow[],
-  codeOf: QuestionCode = byPosition,
 ): Record<string, InventoryQuestionRef> {
   const refs: Record<string, InventoryQuestionRef> = {};
   for (const question of questions) {
@@ -100,7 +100,7 @@ export function toQuestionRefs(
       if (option.score !== null) optionIdByScore[option.score] = option.id;
       optionIdByLabel[option.label] = option.id;
     }
-    refs[codeOf(question)] = { periodQuestionId: question.id, optionIdByScore, optionIdByLabel };
+    refs[questionHeader(question)] = { periodQuestionId: question.id, optionIdByScore, optionIdByLabel };
   }
   return refs;
 }

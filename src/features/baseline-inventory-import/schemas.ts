@@ -1,12 +1,15 @@
 // US 2.1.1 – Başlangıç envanteri aktarımı: şablon sütunları ve satır kuralları.
 //
-// Şablon (karar bekliyor: onaylı şablon henüz gelmedi):
-// her satır bir katılımcı; ilk sütun "E-posta", sonraki sütunlar madde
-// kodları (M1, M2, …). Hangi maddenin hangi yetkinliğe ait olduğu ve puanlı
-// olup olmadığı dosyada değil, onaylı madde listesinde (InventoryItem) durur.
+// Şablon: her satır bir katılımcı; "E-posta" sütunu ve her soru için bir sütun.
+// Soru sütununun başlığı sorunun dönemdeki metnidir; Google Forms dışa aktarımı
+// da başlık olarak soru metnini yazar (Ömer, 8 Aralık: form başlıkları). Dosyadaki
+// fazladan sütunlar (ör. "Zaman damgası") görmezden gelinir. Hangi sorunun hangi
+// yetkinliğe ait olduğu ve puanlı olup olmadığı dosyada değil, dönemin soru
+// listesinde (InventoryItem) durur.
 import { z } from "zod";
 
 import { type ParticipantRef, score, type ScoreValue, participantEmail } from "@/lib/import/rules";
+import { normalizeHeader } from "@/lib/import/table";
 import type { ImportLimits } from "@/lib/import/types";
 import type { ImportColumns } from "@/lib/import/validate-rows";
 
@@ -14,7 +17,7 @@ export type { ParticipantRef };
 
 /** Onaylı madde listesindeki bir madde. */
 export type InventoryItem = {
-  /** Şablondaki sütun başlığı, ör. "M1". */
+  /** Şablondaki sütun başlığı: sorunun metni. */
   code: string;
   /** Maddenin bağlı olduğu yetkinlik (deg360.competencies.id). */
   competencyId: string;
@@ -45,6 +48,32 @@ export const EMAIL_COLUMN = { key: "email", header: "E-posta" } as const;
 /** Madde sütunlarının anahtarı; "email" ile çakışmasın diye önekli. */
 export function itemKey(code: string): string {
   return `item:${code}`;
+}
+
+/**
+ * Sütun başlıkları birbirinden ayrılmalı. Dönemde aynı metne sahip iki soru (ya da
+ * sabit sütunlardan biriyle aynı metin, ya da boş metin) varsa dosyadaki sütunun hangi
+ * soruya ait olduğu bilinemez; aktarım başlamadan durdurulur. Büyük/küçük harf fark etmez.
+ */
+export function ambiguousQuestions(items: readonly InventoryItem[], fixedHeaders: readonly string[]): string[] {
+  const seen = new Set(fixedHeaders.map(normalizeHeader));
+  const ambiguous: string[] = [];
+  for (const item of items) {
+    const header = normalizeHeader(item.code);
+    if (header === "" || seen.has(header)) ambiguous.push(item.code);
+    seen.add(header);
+  }
+  return ambiguous;
+}
+
+export function ambiguousQuestionsMessage(names: readonly string[]): string {
+  return `Dönemde aynı metne sahip sorular var; dosyadaki sütunlar eşleştirilemez: ${names.join(", ")}. Soru metinleri birbirinden farklı olmalı.`;
+}
+
+/** Envanter dönemindeki sorular sütunlara ayrılamıyorsa nedeni. */
+export function inventoryHeaderProblem(items: readonly InventoryItem[]): string | null {
+  const ambiguous = ambiguousQuestions(items, [EMAIL_COLUMN.header]);
+  return ambiguous.length > 0 ? ambiguousQuestionsMessage(ambiguous) : null;
 }
 
 export function buildInventoryColumns(items: InventoryItem[]): ImportColumns<string> {

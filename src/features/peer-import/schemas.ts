@@ -13,6 +13,8 @@
 import { z } from "zod";
 
 import {
+  ambiguousQuestions as ambiguousInventoryQuestions,
+  ambiguousQuestionsMessage,
   duplicateModeSchema,
   type InventoryItem,
   type ItemAnswers,
@@ -21,7 +23,6 @@ import {
   pickAnswers,
 } from "@/features/baseline-inventory-import/schemas";
 import { type ParticipantRef, participantEmail } from "@/lib/import/rules";
-import { normalizeHeader } from "@/lib/import/table";
 import type { ImportLimits } from "@/lib/import/types";
 import type { ImportColumns } from "@/lib/import/validate-rows";
 
@@ -39,30 +40,12 @@ export const RATER_COLUMN = { key: "rater", header: "Değerlendiren (e-posta)" }
 
 const FIXED_HEADERS = [TIMESTAMP_COLUMN.header, RATEE_COLUMN.header, RATER_COLUMN.header];
 
-/** Sorunun sütun adı: dönemdeki metni (baştaki ve sondaki boşluk olmadan). */
-export function questionCode(question: { body?: string }): string {
-  return (question.body ?? "").trim();
-}
-
-/**
- * Sütun başlıkları birbirinden ayrılmalı. Dönemde aynı metne sahip iki soru (ya da
- * sabit sütunlardan biriyle aynı metin) varsa dosyadaki sütunun hangi soruya ait
- * olduğu bilinemez; aktarım başlamadan durdurulur. Büyük/küçük harf fark etmez.
- */
+/** Dönemdeki sorular sütunlara ayrılamıyorsa (aynı metin, boş metin) aynı metinler. */
 export function ambiguousQuestions(items: readonly InventoryItem[]): string[] {
-  const seen = new Set(FIXED_HEADERS.map(normalizeHeader));
-  const ambiguous: string[] = [];
-  for (const item of items) {
-    const header = normalizeHeader(item.code);
-    if (header === "" || seen.has(header)) ambiguous.push(item.code);
-    seen.add(header);
-  }
-  return ambiguous;
+  return ambiguousInventoryQuestions(items, FIXED_HEADERS);
 }
 
-export function ambiguousQuestionsMessage(names: readonly string[]): string {
-  return `Dönemde aynı metne sahip sorular var; dosyadaki sütunlar eşleştirilemez: ${names.join(", ")}. Soru metinleri birbirinden farklı olmalı.`;
-}
+export { ambiguousQuestionsMessage };
 
 export function buildPeerColumns(items: readonly InventoryItem[]): ImportColumns<string> {
   const columns: ImportColumns<string> = {

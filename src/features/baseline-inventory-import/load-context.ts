@@ -86,7 +86,7 @@ async function loadInventoryPeriod(supabase: ServerClient) {
   const questions = await supabase
     .schema("deg360")
     .from("period_questions")
-    .select("id, position, competency_id, question_type, question_options(id, label, score, position)")
+    .select("id, body, position, competency_id, question_type, question_options(id, label, score, position)")
     .eq("period_id", period.data.id);
   if (questions.error) fail("baseline inventory items", questions.error.message);
   return {

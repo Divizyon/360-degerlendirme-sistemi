@@ -8,7 +8,6 @@ import type { ServerClient } from "@/lib/auth/guard";
 
 import type { PeerAssignment } from "./assignments";
 import type { PeerImportContext } from "./process";
-import { questionCode } from "./schemas";
 
 const PEER_SOURCE = "peer_import";
 
@@ -57,7 +56,7 @@ async function loadPeriodQuestions(supabase: ServerClient, periodId: string) {
 
 /** Dönemin soruları, şablon için (sütun adı soru metni). */
 export async function loadPeerItems(supabase: ServerClient, periodId: string) {
-  return toInventoryItems(await loadPeriodQuestions(supabase, periodId), questionCode);
+  return toInventoryItems(await loadPeriodQuestions(supabase, periodId));
 }
 
 export async function loadPeerAssignments(supabase: ServerClient, periodId: string): Promise<PeerAssignment[]> {
@@ -96,8 +95,8 @@ export async function loadPeerContext(supabase: ServerClient, periodId: string):
       resultsPublished: period.data.result_status === "published",
     },
     participants,
-    items: toInventoryItems(questions, questionCode),
-    questions: toQuestionRefs(questions, questionCode),
+    items: toInventoryItems(questions),
+    questions: toQuestionRefs(questions),
     assignments,
   };
 }

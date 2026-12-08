@@ -13,7 +13,7 @@ import { type ImportIssueListData, toIssueListData } from "@/lib/import/issue-vi
 import type { ImportUploadInput } from "@/lib/import/schemas";
 
 import { type InventoryImportContext, inventorySpec, periodBlockMessage, planInventoryImport } from "./process";
-import { type InventoryRow, inventoryPreviewSchema } from "./schemas";
+import { inventoryHeaderProblem, type InventoryRow, inventoryPreviewSchema } from "./schemas";
 import type { InventoryImportSummary } from "./summary";
 
 type AuthorizeResult = { ok: true } | { ok: false; message: string };
@@ -118,6 +118,8 @@ export async function previewInventoryUpload(
   try {
     const context = await deps.loadContext();
     if (context.items.length === 0) return fail(NO_ITEMS);
+    const headerProblem = inventoryHeaderProblem(context.items);
+    if (headerProblem !== null) return fail(headerProblem);
 
     const { path, mode } = parsed.data;
     const { check, alreadyImported } = await deps.previewFile(path, inventorySpec(context), context.periodId);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { processBaselineInventoryFile } from "./process";
-import type { InventoryItem } from "./schemas";
+import { type InventoryItem, inventoryHeaderProblem } from "./schemas";
 
 // Örnek veri; gerçek kişi değildir.
 const participants = [
@@ -151,5 +151,53 @@ describe("processBaselineInventoryFile with an invalid first row", () => {
     expect(result.warnings).toEqual([
       expect.objectContaining({ rowNumber: 3, message: expect.stringContaining("2. satırı hatalı") }),
     ]);
+  });
+});
+
+describe("processBaselineInventoryFile with a Google Forms export", () => {
+  // Forms başlık olarak soru metnini yazar; tablo (ızgara) sorusunun her satırı
+  // "Soru [Satır]" biçiminde ayrı sütundur. Örnek sorular gerçek formdan değildir.
+  const formItems: InventoryItem[] = [
+    { code: "Kendi işin [Görevi baştan sona teslim etmek]", competencyId: "c-a", scored: false, choices: [
+      { label: "Yalnız yapabilirim", score: 4 },
+      { label: "Destekle yapabilirim", score: 2 },
+    ] },
+    { code: "Daha önce hiç yapmadığın ama denemek istediğin iş hangisi?", competencyId: "c-a", scored: false },
+  ];
+
+  it("matches question text headers, ignores the timestamp column and keeps open answers", async () => {
+    const result = await processBaselineInventoryFile(
+      csvFile([
+        `Zaman damgası;E-posta;KENDİ İŞİN [Görevi baştan sona teslim etmek];Daha önce hiç yapmadığın ama denemek istediğin iş hangisi?`,
+        "12.12.2026 10:00;ayse@example.com;yalnız yapabilirim;Veri analizi",
+      ]),
+      { periodId: null, participants, items: formItems, existingParticipantIds: [] },
+      "skip",
+    );
+
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.rows).toEqual([
+      expect.objectContaining({
+        rowNumber: 2,
+        data: {
+          participantId: "p-ayse",
+          scores: {},
+          choices: { "Kendi işin [Görevi baştan sona teslim etmek]": "Yalnız yapabilirim" },
+          texts: { "Daha önce hiç yapmadığın ama denemek istediğin iş hangisi?": "Veri analizi" },
+        },
+      }),
+    ]);
+    expect(result.errors).toEqual([]);
+  });
+});
+
+describe("inventoryHeaderProblem", () => {
+  it("stops the import when two questions share a text or one is named like the e-mail column", () => {
+    const same = (code: string): InventoryItem => ({ code, competencyId: "c", scored: true });
+
+    expect(inventoryHeaderProblem([same("Soru A"), same("Soru B")])).toBeNull();
+    expect(inventoryHeaderProblem([same("Soru A"), same(" soru a"), same("E-posta")])).toBe(
+      'Dönemde aynı metne sahip sorular var; dosyadaki sütunlar eşleştirilemez:  soru a, E-posta. Soru metinleri birbirinden farklı olmalı.',
+    );
   });
 });
