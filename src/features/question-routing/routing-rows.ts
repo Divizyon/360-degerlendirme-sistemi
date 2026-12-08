@@ -10,7 +10,7 @@ import type { RoutingQuestion } from "./routing-rules";
 
 /** The columns to select for routing: `period_questions` + embedded options. */
 export const ROUTING_QUESTION_COLUMNS =
-  "id, position, question_type, rater_types, question_options(id, next_question_id, ends_form)";
+  "id, position, question_type, rater_types, question_options!question_options_period_question_id_fkey(id, next_question_id, ends_form)";
 
 const routingRowsSchema = z.array(
   z.object({
