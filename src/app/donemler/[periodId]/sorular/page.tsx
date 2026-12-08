@@ -9,6 +9,9 @@ import { QuestionForm } from "@/features/period-question/question-form";
 import { QuestionList } from "@/features/period-question/question-list";
 import { BankQuestionPicker } from "@/features/question-bank/bank-question-picker";
 import { getBankPicker } from "@/features/question-bank/data";
+import { QuestionOrderEditor } from "@/features/question-order/question-order-editor";
+import { QuestionPreview } from "@/features/question-order/question-preview";
+import { findStartProblems } from "@/features/question-order/start-readiness";
 
 export const metadata: Metadata = {
   title: "Dönem soruları",
@@ -100,11 +103,30 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-medium">Dönemin soruları</h2>
+        {/* US 1.2.8 AC1: the order can be changed only in a draft period. The
+            key resets the editor after the saved order comes back. */}
+        {canEdit && (
+          <QuestionOrderEditor
+            key={questions.map((question) => question.id).join()}
+            periodId={period.id}
+            questions={questions.map((question) => ({ id: question.id, body: question.body }))}
+          />
+        )}
         <QuestionList
           periodId={period.id}
           questions={questions}
           competencies={competencies}
           canEdit={canEdit}
+        />
+      </section>
+
+      {/* US 1.2.8 AC2–AC4: the form as each relation will see it, and what
+          blocks the start (only a draft period can still be started). */}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">Form önizleme</h2>
+        <QuestionPreview
+          questions={questions}
+          problems={period.status === "draft" ? findStartProblems(questions) : []}
         />
       </section>
     </>

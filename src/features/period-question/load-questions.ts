@@ -19,8 +19,17 @@ export type QuestionView = {
   competencyId: string;
   competencyName: string;
   relations: Relation[];
-  /** nextQuestionId and endsForm: the option's routing rule (US 1.2.2). */
-  options: { id: string; label: string; nextQuestionId: string | null; endsForm: boolean }[];
+  /**
+   * nextQuestionId and endsForm: the option's routing rule (US 1.2.2).
+   * score: for the start check of the preview (US 1.2.8 AC4); null = no score.
+   */
+  options: {
+    id: string;
+    label: string;
+    nextQuestionId: string | null;
+    endsForm: boolean;
+    score: number | null;
+  }[];
 };
 
 export type PeriodView = {
@@ -76,6 +85,7 @@ const questionRowsSchema = z.array(
         position: z.number(),
         next_question_id: z.string().nullable(),
         ends_form: z.boolean(),
+        score: z.number().nullable(),
       }),
     ),
   }),
@@ -123,6 +133,7 @@ export async function loadQuestions(
               label: option.label,
               nextQuestionId: option.next_question_id,
               endsForm: option.ends_form,
+              score: option.score,
             })),
         }),
       );
