@@ -1,0 +1,191 @@
+"use client";
+
+// Aktarımın cevapları ve tek tek düzeltme formu (US 2.4.5, T2.4.5-1). Kontrol ve yazma sunucuda
+// (correctImportedResponseAction); bu bileşen yalnız seçilen değeri ve gerekçeyi gönderir.
+// Görünüm, tasarım kuralları kararlaşana kadar shadcn varsayılanıdır.
+import { useRouter } from "next/navigation";
+import { useId, useState, useTransition } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
+import { selectClassName } from "@/features/period/form-styles";
+import type { ActionResult } from "@/lib/action-result";
+
+import type { CorrectableAnswer, CorrectionGroup } from "./load-correction";
+import { correctionSchema, type CorrectionInput, MAX_REASON_LENGTH, MAX_TEXT_LENGTH } from "./schemas";
+
+type OnCorrect = (input: CorrectionInput) => Promise<ActionResult>;
+
+const dateTimeFormat = new Intl.DateTimeFormat("tr-TR", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Europe/Istanbul",
+});
+
+export function CorrectionList({
+  groups,
+  editable,
+  onCorrect,
+}: {
+  groups: CorrectionGroup[];
+  editable: boolean;
+  onCorrect: OnCorrect;
+}) {
+  if (groups.length === 0) {
+    return <p className="text-sm text-muted-foreground">Bu aktarımda düzeltilebilecek cevap yok.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {groups.map((group) => (
+        <Card key={group.key}>
+          <CardHeader>
+            <CardTitle>
+              Satır {group.rowNumber} · {group.rateeName}
+            </CardTitle>
+            <CardDescription>
+              {group.raterTypeLabel}
+              {/* AC5: kimlik yalnız yetkili program ekibine gelir. */}
+              {group.raterName && <> · Değerlendiren: {group.raterName}</>}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex flex-col divide-y">
+              {group.answers.map((answer) => (
+                <AnswerItem key={answer.responseId} answer={answer} editable={editable} onCorrect={onCorrect} />
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function AnswerItem({ answer, editable, onCorrect }: { answer: CorrectableAnswer; editable: boolean; onCorrect: OnCorrect }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-sm font-medium">
+            {answer.questionPosition}. {answer.questionBody}
+          </p>
+          <p className="text-sm break-words text-muted-foreground">{answer.displayValue ?? "Cevap yok"}</p>
+          {answer.lastCorrectedAt && (
+            <Badge variant="info" className="w-fit">
+              Düzeltildi · {dateTimeFormat.format(new Date(answer.lastCorrectedAt))}
+            </Badge>
+          )}
+        </div>
+        {editable && !open && (
+          <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+            Düzelt
+          </Button>
+        )}
+      </div>
+      {editable && open && <CorrectionForm answer={answer} onCorrect={onCorrect} onClose={() => setOpen(false)} />}
+    </li>
+  );
+}
+
+function CorrectionForm({
+  answer,
+  onCorrect,
+  onClose,
+}: {
+  answer: CorrectableAnswer;
+  onCorrect: OnCorrect;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const formId = useId();
+  const [optionId, setOptionId] = useState(answer.optionId ?? "");
+  const [text, setText] = useState(answer.text ?? "");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const input: CorrectionInput = {
+      responseId: answer.responseId,
+      // Açık uçlu soruda seçenek, diğerlerinde metin değişmez (yalnız cevap değeri, AC7).
+      optionId: answer.kind === "option" ? optionId || null : answer.optionId,
+      text: answer.kind === "text" ? text : answer.text,
+      reason,
+    };
+    // Aynı şema sunucuda da çalışır; burada yalnız hızlı geri bildirim için.
+    const parsed = correctionSchema.safeParse(input);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? null);
+      return;
+    }
+    startTransition(async () => {
+      const result = await onCorrect(input);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setError(null);
+      onClose();
+      router.refresh();
+    });
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3 rounded-lg border p-3">
+      {answer.kind === "option" ? (
+        <Field>
+          <FieldLabel htmlFor={`${formId}-option`}>Yeni cevap</FieldLabel>
+          <select
+            id={`${formId}-option`}
+            value={optionId}
+            onChange={(event) => setOptionId(event.target.value)}
+            className={selectClassName}
+          >
+            <option value="">Cevap yok</option>
+            {answer.options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : (
+        <Field>
+          <FieldLabel htmlFor={`${formId}-text`}>Yeni cevap</FieldLabel>
+          <Textarea
+            id={`${formId}-text`}
+            value={text}
+            maxLength={MAX_TEXT_LENGTH}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </Field>
+      )}
+      <Field>
+        <FieldLabel htmlFor={`${formId}-reason`}>Düzeltme gerekçesi (zorunlu)</FieldLabel>
+        <Textarea
+          id={`${formId}-reason`}
+          value={reason}
+          maxLength={MAX_REASON_LENGTH}
+          required
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${formId}-error` : undefined}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </Field>
+      {error && <FieldError id={`${formId}-error`}>{error}</FieldError>}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={isPending}>
+          {isPending ? "Kaydediliyor…" : "Düzeltmeyi kaydet"}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" disabled={isPending} onClick={onClose}>
+          Vazgeç
+        </Button>
+      </div>
+    </form>
+  );
+}

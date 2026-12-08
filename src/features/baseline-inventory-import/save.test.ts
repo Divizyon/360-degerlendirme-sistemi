@@ -180,7 +180,7 @@ describe("saveInventoryUpload", () => {
     // İki katılımcı × iki madde; Mehmet'in boş metni de (puansız) yazılır.
     expect(importResponses.mock.calls[0][0]).toHaveLength(4);
     expect(finish).toHaveBeenCalledWith("import-1", "done");
-    expect(result).toMatchObject({ status: "saved", savedRows: 2, responses: { inserted: 4 } });
+    expect(result).toMatchObject({ status: "saved", importId: "import-1", savedRows: 2, responses: { inserted: 4 } });
   });
 
   it("overwrites existing answers when update is chosen", async () => {

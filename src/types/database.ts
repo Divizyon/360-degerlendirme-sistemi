@@ -983,7 +983,38 @@ export type Database = {
         Args: { p_sprint_ends_on: string }
         Returns: Record<string, unknown>
       }
+      correct_imported_response: {
+        Args: {
+          p_option_id: string
+          p_reason: string
+          p_response_id: string
+          p_text: string
+        }
+        Returns: undefined
+      }
       create_auto_draft_periods: { Args: { p_today?: string }; Returns: number }
+      get_imported_responses: {
+        Args: { p_import_id: string }
+        Returns: {
+          assignment_id: string
+          import_row_id: string
+          last_corrected_at: string
+          option_id: string
+          period_question_id: string
+          question_body: string
+          question_position: number
+          question_type: Database["deg360"]["Enums"]["question_type"]
+          ratee_id: string
+          ratee_name: string
+          rater_id: string
+          rater_name: string
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+          response_id: string
+          row_number: number
+          score: number
+          text_answer: string
+        }[]
+      }
       get_my_comments: {
         Args: { p_period_id: string }
         Returns: {
