@@ -117,7 +117,6 @@ function MyRelationScoreCell({ cell }: { cell: MyRelationCell }) {
     <div className="flex flex-col items-start gap-1 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold tabular-nums">{formatScore(cell.score)}</span>
-        {cell.levelLabel ? <Badge variant="neutral">{cell.levelLabel}</Badge> : null}
       </div>
       {cell.raterCount !== null ? (
         <span className="text-xs text-[var(--text-secondary)] tabular-nums">
