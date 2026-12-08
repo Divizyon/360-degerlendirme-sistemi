@@ -104,7 +104,7 @@ function createPeriodDetailDeps(): LoadMyPeriodResultsDeps {
       return check(
         await (await deg360())
           .from("periods")
-          .select("id, title, sprint_id, team_id, status, result_status, source")
+          .select("id, title, sprint_id, team_id, status, result_status, source, results_updated_at")
           .eq("id", id)
           .maybeSingle(),
       );

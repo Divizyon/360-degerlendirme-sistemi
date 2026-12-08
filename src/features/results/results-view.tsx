@@ -1,4 +1,4 @@
-// Program ekibi sonuç ekranı (US 3.1.2, T3.1.2-2; onay US 3.1.5; yayın US 3.1.6; yayından kaldırma US 3.1.7). Yalnızca gösterir; veri load-results.ts'den gelir.
+// Program ekibi sonuç ekranı (US 3.1.2, T3.1.2-2; düzeltme sonrası güncelleme US 3.1.4; onay US 3.1.5; yayın US 3.1.6; yayından kaldırma US 3.1.7). Yalnızca gösterir; veri load-results.ts'den gelir.
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -36,6 +36,11 @@ export function ResultsView({ data }: { data: ResultsPageData }) {
         <p className="text-sm text-[var(--text-secondary)]">
           {hasResults ? `Son hesaplama: ${formatDateTime(data.computedAt!)}` : "Sonuçlar henüz hesaplanmadı."}
         </p>
+        {data.resultsUpdatedAt && (
+          <p className="text-sm text-[var(--status-info-fg)]">
+            ⓘ Düzeltme sonrası güncellendi: {formatDateTime(data.resultsUpdatedAt)}
+          </p>
+        )}
         {data.approval && <ApprovalNote approval={data.approval} />}
         {data.publishedAt && (
           <p className="text-sm text-[var(--status-success-fg)]">✓ Yayımlandı — {formatDate(data.publishedAt)}</p>

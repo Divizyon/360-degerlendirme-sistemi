@@ -275,6 +275,18 @@ describe("loadResults", () => {
     expect(data.approval).toEqual({ approvedAt: "2026-12-08T09:00:00Z", approverName: null });
   });
 
+  it("returns the last update time after a correction (US 3.1.4 AC4)", async () => {
+    const period = { id: PERIOD_ID, title: null, status: "closed", result_status: "approved" };
+
+    const updated = await load({
+      getPeriod: vi.fn(async () => ({ ...period, results_updated_at: "2026-12-08T17:00:00Z" })),
+    });
+    expect(updated.resultsUpdatedAt).toBe("2026-12-08T17:00:00Z");
+
+    const never = await load({ getPeriod: vi.fn(async () => period) });
+    expect(never.resultsUpdatedAt).toBeNull();
+  });
+
   it("lets only a period updater publish, and only an approved period (US 3.1.6 AC1)", async () => {
     const approved = { id: PERIOD_ID, title: null, status: "closed", result_status: "approved" };
 
