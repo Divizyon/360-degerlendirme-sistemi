@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 import {
+  buildIncompleteParticipantsByTeam,
   calculateCompletionFromAssignments,
   calculateCompletionRate,
   calculateTeamCompletionRates,
@@ -139,6 +140,75 @@ describe("calculateCompletionFromAssignments & calculateTeamCompletionRates", ()
         completion: { assigned: 2, completed: 1, remaining: 1, percent: 50 },
       },
     ]);
+  });
+});
+
+describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
+  it("groups incomplete participants by team with submitted/total counts and excludes completed & removed", () => {
+    const rows: CompletionAssignmentRow[] = [
+      // Team 1 (Alfa): u1 completed all (2/2 -> excluded), u2 incomplete (1/2 -> included)
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "draft", removedAt: null },
+      // Team 2 (Beta): u3 completed all (1/1 -> team omitted)
+      { raterId: "u3", raterTeamId: 2, status: "completed", removedAt: null },
+      // Soft-removed pending task for u3 must not put u3 back in the list
+      {
+        raterId: "u3",
+        raterTeamId: 2,
+        status: "pending",
+        removedAt: "2026-12-07T08:00:00.000Z",
+      },
+    ];
+
+    const groups = buildIncompleteParticipantsByTeam(
+      rows,
+      new Map([
+        [1, "Alfa"],
+        [2, "Beta"],
+      ]),
+      new Map([
+        ["u1", "Ada Yılmaz"],
+        ["u2", "Deniz Kaya"],
+        ["u3", "Mert Demir"],
+      ]),
+    );
+
+    expect(groups).toEqual([
+      {
+        teamId: 1,
+        teamName: "Alfa",
+        completion: { assigned: 4, completed: 3, remaining: 1, percent: 75 },
+        participants: [
+          { userId: "u2", userName: "Deniz Kaya", completed: 1, total: 2 },
+        ],
+      },
+    ]);
+  });
+
+  it("AC3: removes participant and updates team & period rates once all tasks are submitted", () => {
+    const updatedRows: CompletionAssignmentRow[] = [
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "completed", removedAt: null },
+    ];
+
+    expect(calculateCompletionFromAssignments(updatedRows)).toEqual({
+      assigned: 2,
+      completed: 2,
+      remaining: 0,
+      percent: 100,
+    });
+    expect(
+      buildIncompleteParticipantsByTeam(
+        updatedRows,
+        new Map([[1, "Alfa"]]),
+        new Map([
+          ["u1", "Ada Yılmaz"],
+          ["u2", "Deniz Kaya"],
+        ]),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -309,7 +379,13 @@ describe("loadOverallCompletion", () => {
     expect(fetchAssignmentCounts).not.toHaveBeenCalled();
     expect(result).toEqual({
       ok: true,
-      data: { periods: [], selectedPeriod: null, completion: null },
+      data: {
+        periods: [],
+        selectedPeriod: null,
+        completion: null,
+        teamCompletions: [],
+        incompleteByTeam: [],
+      },
     });
   });
 
