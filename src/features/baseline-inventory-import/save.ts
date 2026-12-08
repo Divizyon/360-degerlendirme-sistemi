@@ -113,8 +113,8 @@ export function toImportResponseRows(
   return result;
 }
 
-function answer(
-  data: InventoryRow,
+export function answer(
+  data: Pick<InventoryRow, "scores" | "choices" | "texts">,
   item: InventoryItem,
   question: InventoryQuestionRef,
 ): Pick<ImportResponseRow, "option_id" | "text_answer"> {

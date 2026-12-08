@@ -107,8 +107,8 @@ export const MAX_TEXT_LENGTH = 600;
  * Veritabanına yazılamayacak cevaplar: puanı soruda seçenek olarak bulunmayan hücre
  * (ör. seçenekleri 1–4 olan soruya 5) ve 600 karakteri aşan metin.
  */
-function answerIssues(
-  rows: ValidRow<InventoryRow>[],
+export function answerIssues(
+  rows: ValidRow<Pick<InventoryRow, "scores" | "choices" | "texts">>[],
   items: InventoryItem[],
   questions: Record<string, InventoryQuestionRef>,
 ): ImportIssue[] {

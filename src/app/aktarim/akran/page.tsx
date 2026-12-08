@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { loadPeerPeriods } from "@/features/peer-import/load-context";
+import { PeerImportUploadForm } from "@/features/peer-import/upload-form";
+import { requireRole } from "@/lib/auth/guard";
+
+export const metadata: Metadata = {
+  title: "Akran değerlendirmesi aktarımı",
+};
+
+const NO_PERIODS =
+  "Akran aktarımı için dönem yok. Önce kaynağı akran aktarımı olan bir dönem açılmalı ve sorular eklenmeli.";
+const LOAD_ERROR = "Dönemler yüklenemedi. Lütfen sayfayı yenileyin.";
+
+export default function PeerImportPage() {
+  return (
+    <div className="flex justify-center">
+      {/* Oturum istek anında okunur; cacheComponents açıkken Suspense içinde olmalı. */}
+      <Suspense
+        fallback={
+          <MessageCard>
+            <p role="status" className="text-sm text-muted-foreground">
+              Yükleniyor…
+            </p>
+          </MessageCard>
+        }
+      >
+        <PeerImportContent />
+      </Suspense>
+    </div>
+  );
+}
+
+async function PeerImportContent() {
+  await connection();
+  // Ekranı gizlemek yetki değildir; Server Action'lar da ayrıca kontrol eder.
+  const auth = await requireRole(["program_ekibi"]);
+  if (!auth.ok) return <ErrorCard message={auth.message} />;
+
+  let periods;
+  try {
+    periods = await loadPeerPeriods(auth.supabase);
+  } catch (error) {
+    console.error("[PeerImportPage]", error);
+    return <ErrorCard message={LOAD_ERROR} />;
+  }
+  if (periods.length === 0) return <ErrorCard message={NO_PERIODS} />;
+  return <PeerImportUploadForm periods={periods} />;
+}
+
+function ErrorCard({ message }: { message: string }) {
+  return (
+    <MessageCard>
+      <p role="alert" className="text-sm text-destructive">
+        {message}
+      </p>
+    </MessageCard>
+  );
+}
+
+function MessageCard({ children }: { children: React.ReactNode }) {
+  return (
+    <Card className="w-full max-w-2xl">
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
