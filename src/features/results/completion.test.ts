@@ -11,9 +11,11 @@ import {
   loadOverallCompletion,
   resolveSelectedPeriod,
   selectVisiblePeriods,
+  sortTeamCompletionRates,
   type CompletionAssignmentRow,
   type LoadOverallCompletionDeps,
   type RawPeriodRow,
+  type TeamCompletionSummary,
 } from "./completion";
 
 function makeDeps(
@@ -183,6 +185,65 @@ describe("calculateCompletionFromAssignments & calculateTeamCompletionRates", ()
   });
 });
 
+describe("sortTeamCompletionRates (US 3.4.3)", () => {
+  const sample: TeamCompletionSummary[] = [
+    {
+      teamId: 1,
+      teamName: "Çınar",
+      completion: { assigned: 4, completed: 2, remaining: 2, percent: 50 },
+    },
+    {
+      teamId: 2,
+      teamName: "Zeytin",
+      completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+    },
+    {
+      teamId: 3,
+      teamName: "Bursa",
+      completion: { assigned: 2, completed: 1, remaining: 1, percent: 50 },
+    },
+    {
+      teamId: 4,
+      teamName: "Alfa",
+      completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+    },
+    {
+      teamId: 5,
+      teamName: "Delta",
+      completion: { assigned: 4, completed: 4, remaining: 0, percent: 100 },
+    },
+    {
+      teamId: 6,
+      teamName: "Gama",
+      completion: { assigned: 4, completed: 1, remaining: 3, percent: 25 },
+    },
+  ];
+
+  it("AC1–AC3: sorts ascending by percent, ties alphabetically (tr), and keeps 'Atama yok' last", () => {
+    const asc = sortTeamCompletionRates(sample, "asc");
+    expect(asc.map((t) => t.teamName)).toEqual([
+      "Gama",
+      "Bursa",
+      "Çınar",
+      "Delta",
+      "Alfa",
+      "Zeytin",
+    ]);
+  });
+
+  it("AC1–AC3: sorts descending by percent, ties alphabetically (tr), and keeps 'Atama yok' last", () => {
+    const desc = sortTeamCompletionRates(sample, "desc");
+    expect(desc.map((t) => t.teamName)).toEqual([
+      "Delta",
+      "Bursa",
+      "Çınar",
+      "Gama",
+      "Alfa",
+      "Zeytin",
+    ]);
+  });
+});
+
 describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
   it("groups incomplete participants by team with submitted/total counts and excludes completed & removed", () => {
     const rows: CompletionAssignmentRow[] = [
@@ -221,7 +282,13 @@ describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
         teamName: "Alfa",
         completion: { assigned: 4, completed: 3, remaining: 1, percent: 75 },
         participants: [
-          { userId: "u2", userName: "Deniz Kaya", completed: 1, total: 2 },
+          {
+            userId: "u2",
+            userName: "Deniz Kaya",
+            completed: 1,
+            total: 2,
+            lastRemindedAt: null,
+          },
         ],
       },
     ]);

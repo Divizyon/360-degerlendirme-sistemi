@@ -87,18 +87,36 @@ describe("getOverallCompletion", () => {
                     rater_team_id: 1,
                     status: "completed",
                     removed_at: null,
+                    last_reminded_at: null,
                   },
                   {
                     rater_id: "u-1",
                     rater_team_id: 1,
                     status: "pending",
                     removed_at: null,
+                    last_reminded_at: "2026-12-06T09:00:00.000Z",
                   },
                   {
                     rater_id: "u-2",
                     rater_team_id: 1,
                     status: "completed",
                     removed_at: null,
+                    last_reminded_at: null,
+                  },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
+
+          if (schema === "deg360" && table === "notifications") {
+            return createQueryStub(
+              {
+                data: [
+                  {
+                    user_id: "u-1",
+                    created_at: "2026-12-07T10:30:00.000Z",
                   },
                 ],
                 error: null,
@@ -168,7 +186,13 @@ describe("getOverallCompletion", () => {
           teamName: "Squad 02",
           completion: { assigned: 3, completed: 2, remaining: 1, percent: 67 },
           participants: [
-            { userId: "u-1", userName: "Ada Yılmaz", completed: 1, total: 2 },
+            {
+              userId: "u-1",
+              userName: "Ada Yılmaz",
+              completed: 1,
+              total: 2,
+              lastRemindedAt: "2026-12-07T10:30:00.000Z",
+            },
           ],
         },
       ]);
