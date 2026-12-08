@@ -16,7 +16,10 @@ import {
   type LoadMyResultPeriodsDeps,
   type MyPeriodResultView,
   type MyResultPeriodListItem,
+  type MyResultRpcRow,
   type MyResultsAuthorization,
+  toMyResultPeriodRow,
+  toMyResultRow,
 } from "./load-my-results";
 import { check, lazyClient, logTo } from "./supabase-deps";
 
@@ -60,12 +63,9 @@ function createPeriodListDeps(): LoadMyResultPeriodsDeps {
     authorize: createAuthorize(supabase),
 
     async listMyResultPeriodRows(userId) {
-      return check(
-        await (await deg360())
-          .from("participant_results")
-          .select("period_id, participant_id")
-          .eq("participant_id", userId),
-      );
+      // Without a period id the function returns the user's rows of every published period.
+      const rows: MyResultRpcRow[] = check(await (await deg360()).rpc("get_my_results")) ?? [];
+      return rows.map((row) => toMyResultPeriodRow(row, userId));
     },
 
     async listPublishedPeriods(periodIds) {
@@ -119,28 +119,13 @@ function createPeriodDetailDeps(): LoadMyPeriodResultsDeps {
     },
 
     async listMyParticipantResults(id, userId) {
-      return check(
-        await (await deg360())
-          .from("participant_results")
-          .select(
-            "participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold, level_id",
-          )
-          .eq("period_id", id)
-          .eq("participant_id", userId),
-      );
+      const rows: MyResultRpcRow[] =
+        check(await (await deg360()).rpc("get_my_results", { p_period_id: id })) ?? [];
+      return rows.map((row) => toMyResultRow(row, userId));
     },
 
     async listMyComments(id) {
       return check(await (await deg360()).rpc("get_my_comments", { p_period_id: id }));
-    },
-
-    async listScoreLevels(id) {
-      return check(
-        await (await deg360())
-          .from("score_levels")
-          .select("id, label")
-          .eq("period_id", id),
-      );
     },
 
     async listCompetencies(ids) {
