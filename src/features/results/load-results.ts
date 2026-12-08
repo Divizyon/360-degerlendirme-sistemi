@@ -55,6 +55,10 @@ export type ParticipantView = {
 
 export type ResultsPageData = {
   period: { id: string; title: string | null };
+  /** "Sonuçları onayla" butonu: periods.update izni var, dönem kapalı, sonuç onay bekliyor (US 3.1.5 AC1). */
+  canApprove: boolean;
+  /** Sonuç onaylandıysa kim ve ne zaman onayladı (US 3.1.5 AC3); onaylanmadıysa null. */
+  approval: ResultsApproval | null;
   /** Hesaplama butonu: yetki var, dönem kapalı, sonuç onaylanmamış. */
   canCompute: boolean;
   /** Dönem kapanmadıysa ya da sonuç onaylandıysa butonun yerine yazılan açıklama. */
@@ -64,6 +68,12 @@ export type ResultsPageData = {
   participants: ParticipantView[];
   /** Kaydedilen sprint toplamı ve ortalaması (deg360.period_results, AC8); henüz kaydedilmediyse null. */
   sprint: SprintResult | null;
+};
+
+export type ResultsApproval = {
+  approvedAt: string;
+  /** Onaylayanın adı; kayıt silindiyse ya da okunamıyorsa null (yalnızca tarih gösterilir). */
+  approverName: string | null;
 };
 
 export type SprintResult = {
@@ -80,6 +90,8 @@ export interface LoadResultsDeps {
   canReadResults(): Promise<boolean>;
   /** ortak.has_permission('degerlendirme', 'participant_results', 'create'). */
   canWriteResults(): Promise<boolean>;
+  /** ortak.has_permission('degerlendirme', 'periods', 'update'): sonucu onaylama izni (US 3.1.5). */
+  canApproveResults(): Promise<boolean>;
   getPeriod(periodId: string): Promise<unknown>;
   listParticipantResults(periodId: string): Promise<unknown>;
   listTypeScores(periodId: string): Promise<unknown>;
@@ -102,6 +114,8 @@ const periodSchema = z.object({
   title: z.string().nullable(),
   status: z.enum(["draft", "active", "closed"]),
   result_status: z.enum(["pending", "approved", "published"]),
+  approved_by: z.string().nullish(),
+  approved_at: z.string().nullish(),
 });
 
 const relationSchema = z.enum(RELATIONS);
@@ -172,9 +186,10 @@ export async function loadResults(
     if (periodRow === null) return { ok: false, message: RESULT_MESSAGES.periodNotFound };
     const period = periodSchema.parse(periodRow);
 
-    const [canWrite, resultRows, typeScoreRows, periodResultRow, typeWeightRows, participantRows, commentRows] =
+    const [canWrite, canApprove, resultRows, typeScoreRows, periodResultRow, typeWeightRows, participantRows, commentRows] =
       await Promise.all([
       deps.canWriteResults(),
+      deps.canApproveResults(),
       deps.listParticipantResults(id.data),
       deps.listTypeScores(id.data),
       deps.getPeriodResult(id.data),
@@ -208,6 +223,7 @@ export async function loadResults(
         ...participantIds,
         ...results.flatMap((r) => (r.rater_id ? [r.rater_id] : [])),
         ...comments.flatMap((c) => (c.rater_id ? [c.rater_id] : [])),
+        ...(period.approved_by ? [period.approved_by] : []),
       ]),
     ];
 
@@ -302,6 +318,14 @@ export async function loadResults(
       data: {
         period: { id: period.id, title: period.title },
         canCompute: canWrite && computeBlockedReason === null,
+        canApprove: canApprove && period.status === "closed" && period.result_status === "pending",
+        approval:
+          period.result_status !== "pending" && period.approved_at
+            ? {
+                approvedAt: period.approved_at,
+                approverName: period.approved_by ? userNames.get(period.approved_by) || null : null,
+              }
+            : null,
         computeBlockedReason: canWrite ? computeBlockedReason : null,
         computedAt: latest([
           ...results.map((r) => r.computed_at),
