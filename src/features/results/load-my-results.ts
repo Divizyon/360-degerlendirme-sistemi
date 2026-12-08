@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { RATER_TYPES } from "@/lib/rater-types";
+import type { Database } from "@/types/database";
 
 import { RELATIONS, type Relation } from "./calculate-results";
 import { RESULT_MESSAGES } from "./messages";
@@ -36,9 +37,8 @@ export type MyNamedRaterScore = {
 export type MyRelationCell = {
   relation: Relation;
   status: MyRelationStatus;
-  /** Stored average from `deg360.participant_results` (AC1, AC4); null unless `status === "scored"`. */
+  /** Stored average from `deg360.get_my_results` (AC1, AC4); null unless `status === "scored"`. */
   score: number | null;
-  levelLabel: string | null;
   raterCount: number | null;
   /** Individual named scores only for `mentor` and `program_team`; always empty for `teammate` and `self` (AC1, AC3). */
   raters: MyNamedRaterScore[];
@@ -68,7 +68,7 @@ export type MyPeriodResultView = {
 
 export interface LoadMyResultPeriodsDeps {
   authorize(): Promise<MyResultsAuthorization>;
-  /** `deg360.participant_results` rows (`period_id`, `participant_id`) for the signed-in user. */
+  /** The signed-in user's result rows from `deg360.get_my_results()` (all published periods), mapped with `toMyResultPeriodRow`. */
   listMyResultPeriodRows(userId: string): Promise<unknown>;
   /** `deg360.periods` rows for `periodIds` where `result_status = 'published'`. */
   listPublishedPeriods(periodIds: string[]): Promise<unknown>;
@@ -82,16 +82,59 @@ export interface LoadMyPeriodResultsDeps {
   getPeriod(periodId: string): Promise<unknown>;
   listSprints(ids: number[]): Promise<unknown>;
   listTeams(ids: number[]): Promise<unknown>;
-  /** `deg360.participant_results` rows for `(periodId, userId)`. */
+  /** The signed-in user's rows from `deg360.get_my_results(periodId)`, mapped with `toMyResultRow`. */
   listMyParticipantResults(periodId: string, userId: string): Promise<unknown>;
   /** `deg360.get_my_comments` rows for `periodId`. */
   listMyComments(periodId: string): Promise<unknown>;
-  /** `deg360.score_levels` rows for `periodId`. */
-  listScoreLevels(periodId: string): Promise<unknown>;
   listCompetencies(ids: string[]): Promise<unknown>;
   /** Looks up `id, name, surname` from `ortak.users` (called only for `mentor` and `program_team`). */
   listUsers(ids: string[]): Promise<unknown>;
   logError?(error: unknown): void;
+}
+
+/** A row of `deg360.get_my_results` (the signed-in user's own rows, published periods only). */
+export type MyResultRpcRow = Database["deg360"]["Functions"]["get_my_results"]["Returns"][number];
+
+/**
+ * Maps a `get_my_results` row to the period list row the loader reads. The
+ * function returns only the caller's own rows, so `participant_id` is the
+ * signed-in user; the loader still checks it (defense in depth).
+ */
+export function toMyResultPeriodRow(
+  row: MyResultRpcRow,
+  userId: string,
+): { period_id: string; participant_id: string } {
+  return { period_id: row.period_id, participant_id: userId };
+}
+
+/**
+ * Maps a `get_my_results` row to the result row the loader reads. The
+ * generated types show the columns as not null, but `competency_id`,
+ * `rater_id` and `avg_score` can be null (combined rows, no score), so they
+ * are kept as null. `rater_id` is still cleaned per relation by
+ * `stripAnonymousRaterId` in the loader.
+ */
+export function toMyResultRow(
+  row: MyResultRpcRow,
+  userId: string,
+): {
+  participant_id: string;
+  competency_id: string | null;
+  rater_type: MyResultRpcRow["rater_type"] | null;
+  rater_id: string | null;
+  avg_score: number | null;
+  rater_count: number;
+  hidden_by_threshold: boolean;
+} {
+  return {
+    participant_id: userId,
+    competency_id: row.competency_id ?? null,
+    rater_type: row.rater_type ?? null,
+    rater_id: row.rater_id ?? null,
+    avg_score: row.avg_score ?? null,
+    rater_count: row.rater_count,
+    hidden_by_threshold: row.hidden_by_threshold ?? false,
+  };
 }
 
 const UNKNOWN_NAME = "Adı bilinmeyen kişi";
@@ -148,7 +191,6 @@ const resultRowsSchema = z.array(
     avg_score: z.coerce.number().nullable(),
     rater_count: z.number(),
     hidden_by_threshold: z.boolean().optional().default(false),
-    level_id: z.string().nullish(),
   }),
 );
 
@@ -160,13 +202,6 @@ const commentRowsSchema = z.array(
     // `get_my_comments` returns null for anonymous types and `self`, even though
     // generated Supabase types declare `rater_id: string`.
     rater_id: z.string().nullish(),
-  }),
-);
-
-const scoreLevelRowsSchema = z.array(
-  z.object({
-    id: z.string(),
-    label: z.string(),
   }),
 );
 
@@ -297,15 +332,14 @@ export async function loadMyPeriodResults(
       return { ok: false, message: RESULT_MESSAGES.notPublished };
     }
 
-    // 4. Load the signed-in user's own stored results, comments, levels, and sprint/team labels.
+    // 4. Load the signed-in user's own stored results, comments, and sprint/team labels.
     const sprintIds = period.sprint_id != null ? [period.sprint_id] : [];
     const teamIds = period.team_id != null ? [period.team_id] : [];
 
-    const [rawResultRows, rawCommentRows, rawScoreLevels, rawSprints, rawTeams] =
+    const [rawResultRows, rawCommentRows, rawSprints, rawTeams] =
       await Promise.all([
         deps.listMyParticipantResults(period.id, auth.userId),
         deps.listMyComments(period.id),
-        deps.listScoreLevels(period.id),
         sprintIds.length > 0 ? deps.listSprints(sprintIds) : [],
         teamIds.length > 0 ? deps.listTeams(teamIds) : [],
       ]);
@@ -325,7 +359,6 @@ export async function loadMyPeriodResults(
       .parse(rawCommentRows)
       .filter((row) => isParticipantRelation(row.rater_type));
 
-    const scoreLevels = scoreLevelRowsSchema.parse(rawScoreLevels);
     const sprintNames = new Map(
       namedIdRowsSchema.parse(rawSprints).map((s) => [s.id, s.name]),
     );
@@ -362,7 +395,6 @@ export async function loadMyPeriodResults(
     const competencyNames = new Map(
       competencyRowsSchema.parse(rawCompetencies).map((c) => [c.id, c.name]),
     );
-    const levelLabels = new Map(scoreLevels.map((l) => [l.id, l.label]));
     const usersById = new Map(
       userRowsSchema
         .parse(rawUsers)
@@ -423,7 +455,6 @@ export async function loadMyPeriodResults(
               relation,
               status: "insufficient_responses",
               score: null,
-              levelLabel: null,
               raterCount: null,
               raters: [],
             };
@@ -434,7 +465,6 @@ export async function loadMyPeriodResults(
               relation,
               status: "no_evaluation",
               score: null,
-              levelLabel: null,
               raterCount: null,
               raters: [],
             };
@@ -454,11 +484,8 @@ export async function loadMyPeriodResults(
           return {
             relation,
             status: "scored",
-            // AC4: Use the exact stored average from `deg360.participant_results` without recalculation.
+            // AC4: Use the exact stored average from `deg360.get_my_results` without recalculation.
             score: combined.avg_score,
-            levelLabel: combined.level_id
-              ? (levelLabels.get(combined.level_id) ?? null)
-              : null,
             raterCount: combined.rater_count,
             raters,
           };

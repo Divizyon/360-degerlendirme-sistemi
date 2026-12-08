@@ -15,8 +15,8 @@ const questionRows = [
     rater_types: ["member_to_program_team", "self"],
     competencies: { name: "İletişim" },
     question_options: [
-      { id: "o2", label: "Hayır", position: 2 },
-      { id: "o1", label: "Evet", position: 1 },
+      { id: "o2", label: "Hayır", position: 2, next_question_id: null, ends_form: true, score: 1 },
+      { id: "o1", label: "Evet", position: 1, next_question_id: "q3", ends_form: false, score: null },
     ],
   },
   {
@@ -73,8 +73,8 @@ describe("loadQuestions (AC6)", () => {
         competencyName: "İletişim",
         relations: ["self", "member_to_program_team"],
         options: [
-          { id: "o1", label: "Evet" },
-          { id: "o2", label: "Hayır" },
+          { id: "o1", label: "Evet", nextQuestionId: "q3", endsForm: false, score: null },
+          { id: "o2", label: "Hayır", nextQuestionId: null, endsForm: true, score: 1 },
         ],
       },
     ]);
