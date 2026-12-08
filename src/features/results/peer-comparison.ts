@@ -7,9 +7,10 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 
-import type {
-  CompetencyOption,
-  ParticipantOption,
+import {
+  computeResultsFromPeriodScores,
+  type CompetencyOption,
+  type ParticipantOption,
 } from "./baseline-comparison";
 import {
   canRevealThresholdHidden,
@@ -21,7 +22,11 @@ import {
   type DbPeriodStatus,
   type DbResultStatus,
 } from "./comparison-shared";
+import type { PeriodScoreRow, QuestionWeights } from "./period-scores";
 import { MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
+
+export const INCOMPARABLE_BELOW_THRESHOLD_LABEL =
+  "Karşılaştırılamaz (eşik altı)";
 
 export type PeerComparisonPeriodRow = {
   id: string;
@@ -80,7 +85,12 @@ export type PeerComparisonRow = {
   comparable: boolean;
   delta: number | null;
   isProgress: boolean;
-  incomparableReason: "missing" | "scale_mismatch" | "hidden" | null;
+  incomparableReason:
+    | "missing"
+    | "scale_mismatch"
+    | "hidden"
+    | "below_threshold"
+    | null;
   /** AC3: true when rater counts differ between the two periods (only revealed if viewer can see counts). */
   raterCountDiffers: boolean;
   /** AC3: true when the teammate question set differs between the two periods. */
@@ -113,6 +123,8 @@ export interface LoadPeerComparisonDeps {
     participantId: string,
     periodIds: readonly string[],
   ) => Promise<readonly PeerResultRow[]>;
+  listPeriodScores: (periodId: string) => Promise<readonly PeriodScoreRow[]>;
+  listQuestionWeights: (periodId: string) => Promise<QuestionWeights>;
   listPeriodQuestions: (
     periodIds: readonly string[],
   ) => Promise<readonly PeerQuestionRow[]>;
@@ -232,6 +244,10 @@ export function buildPeerComparison(input: {
     const secondPoint = toPoint(secondRow, viewerRole);
 
     const hidden = Boolean(firstPoint?.hidden || secondPoint?.hidden);
+    const belowThreshold = Boolean(
+      firstPoint?.belowThresholdForParticipant ||
+        secondPoint?.belowThresholdForParticipant,
+    );
 
     const firstScale =
       firstRow?.scaleKey !== undefined
@@ -246,13 +262,29 @@ export function buildPeerComparison(input: {
           ? secondPeriod.scaleKey
           : DEFAULT_SCALE_KEY;
 
-    const calc = computeScoreDelta({
-      baselineScore: firstPoint?.score ?? null,
-      currentScore: secondPoint?.score ?? null,
-      baselineScaleKey: firstRow ? firstScale : null,
-      currentScaleKey: secondRow ? secondScale : null,
-      hidden,
-    });
+    // AC4: if either period is below the anonymity threshold (< 3 raters), do not compute
+    // a delta or "İlerleme" even when program_ekibi views the individual scores.
+    const calc = hidden
+      ? ({
+          comparable: false,
+          delta: null,
+          isProgress: false,
+          reason: "hidden",
+        } as const)
+      : belowThreshold
+        ? ({
+            comparable: false,
+            delta: null,
+            isProgress: false,
+            reason: "below_threshold",
+          } as const)
+        : computeScoreDelta({
+            baselineScore: firstPoint?.score ?? null,
+            currentScore: secondPoint?.score ?? null,
+            baselineScaleKey: firstRow ? firstScale : null,
+            currentScaleKey: secondRow ? secondScale : null,
+            hidden: false,
+          });
 
     // AC3: check rater count difference when both periods have non-hidden results
     // (or program_ekibi is viewing). Never leak exact rater counts of hidden rows to participants.
@@ -372,35 +404,50 @@ export async function loadPeerComparison(
     }
 
     const viewerRole = current.user.role;
-    const isProgramTeam = viewerRole === "program_ekibi";
+    if (viewerRole !== "program_ekibi") {
+      return { ok: false, message: AUTH_MESSAGES.forbidden };
+    }
 
-    let targetParticipantId = current.user.id;
+    let requestedParticipantId: string | null = null;
     if (request.participantId) {
       const parsed = uuidSchema.safeParse(request.participantId);
       if (!parsed.success) {
         return { ok: false, message: "Geçersiz katılımcı kimliği." };
       }
-      if (!isProgramTeam && parsed.data !== current.user.id) {
-        return { ok: false, message: AUTH_MESSAGES.forbidden };
-      }
-      targetParticipantId = parsed.data;
+      requestedParticipantId = parsed.data;
     }
 
-    const [participants, targetParticipant, allPeriods] = await Promise.all([
-      isProgramTeam ? deps.listParticipants() : Promise.resolve([]),
-      deps.getParticipant(targetParticipantId),
+    const [participants, allPeriods] = await Promise.all([
+      deps.listParticipants(),
       deps.listPeriods(),
     ]);
 
-    const resolvedParticipant =
-      targetParticipant ?? { id: targetParticipantId, name: "Katılımcı" };
+    const sortedParticipants = [...participants].sort((a, b) =>
+      a.name.localeCompare(b.name, "tr"),
+    );
+    const targetParticipantId =
+      requestedParticipantId ?? sortedParticipants[0]?.id ?? null;
 
-    // AC1: include both system periods and imported Google Forms (`peer_import`) periods.
+    let resolvedParticipant: ParticipantOption;
+    if (targetParticipantId === null) {
+      resolvedParticipant = { id: current.user.id, name: "Katılımcı" };
+    } else {
+      const matched = sortedParticipants.find((p) => p.id === targetParticipantId);
+      resolvedParticipant =
+        matched ??
+        (await deps.getParticipant(targetParticipantId)) ?? {
+          id: targetParticipantId,
+          name: "Katılımcı",
+        };
+    }
+
+    // AC1: include both system periods (non-draft) and imported Google Forms
+    // (`peer_import`) periods (no draft filter, matching US 2.2.1 / US 2.3.1).
     const peerPeriods = allPeriods
       .filter((period) => {
         if (!PEER_COMPARABLE_SOURCES.has(period.source)) return false;
-        if (isProgramTeam) return period.status !== "draft";
-        return period.resultStatus === "published";
+        if (period.source === "peer_import") return true;
+        return period.status !== "draft";
       })
       .sort((a, b) => Date.parse(periodDateIso(a)) - Date.parse(periodDateIso(b)));
 
@@ -418,21 +465,65 @@ export async function loadPeerComparison(
       peerPeriods.find((p) => p.id !== secondPeriodRow?.id) ??
       null;
 
-    const selectedPeriodIds = [
-      ...new Set(
-        [firstPeriodRow?.id, secondPeriodRow?.id].filter((id): id is string =>
-          Boolean(id),
-        ),
-      ),
-    ];
+    const selectedPeriods = [firstPeriodRow, secondPeriodRow].filter(
+      (period, index, arr): period is PeerComparisonPeriodRow =>
+        period !== null && arr.findIndex((item) => item?.id === period.id) === index,
+    );
+    const selectedPeriodIds = selectedPeriods.map((period) => period.id);
 
-    const [results, questions] =
-      selectedPeriodIds.length > 0
-        ? await Promise.all([
-            deps.listPeerResults(resolvedParticipant.id, selectedPeriodIds),
-            deps.listPeriodQuestions(selectedPeriodIds),
-          ])
-        : [[], []];
+    let results: PeerResultRow[] = [];
+    let questions: readonly PeerQuestionRow[] = [];
+    if (selectedPeriods.length > 0) {
+      const peerImportPeriods =
+        targetParticipantId !== null
+          ? selectedPeriods.filter((period) => period.source === "peer_import")
+          : [];
+      const systemPeriodIds =
+        targetParticipantId !== null
+          ? selectedPeriods
+              .filter((period) => period.source === "system")
+              .map((period) => period.id)
+          : [];
+
+      const [importResultArrays, systemResults, loadedQuestions] =
+        await Promise.all([
+          Promise.all(
+            peerImportPeriods.map(async (period) => {
+              const [scoreRows, questionWeights] = await Promise.all([
+                deps.listPeriodScores(period.id),
+                deps.listQuestionWeights(period.id),
+              ]);
+              return computeResultsFromPeriodScores({
+                period,
+                participantId: targetParticipantId!,
+                scoreRows,
+                questionWeights,
+              })
+                .filter((row) => row.raterType === "teammate")
+                .map(
+                  (row): PeerResultRow => ({
+                    periodId: row.periodId,
+                    participantId: row.participantId,
+                    competencyId: row.competencyId,
+                    raterId: row.raterId,
+                    avgScore: row.avgScore,
+                    raterCount: row.raterCount,
+                    hiddenByThreshold: row.hiddenByThreshold,
+                    computedAt: row.computedAt,
+                    scaleKey: row.scaleKey,
+                  }),
+                );
+            }),
+          ),
+          systemPeriodIds.length > 0
+            ? deps.listPeerResults(targetParticipantId!, systemPeriodIds)
+            : Promise.resolve([]),
+          deps.listPeriodQuestions(selectedPeriodIds),
+        ]);
+
+      results = [...importResultArrays.flat(), ...systemResults];
+      questions = loadedQuestions;
+    }
 
     const competencyIds = [
       ...new Set(
@@ -459,10 +550,8 @@ export async function loadPeerComparison(
       ok: true,
       data: {
         viewerRole,
-        canSelectParticipant: isProgramTeam,
-        participants: [...participants].sort((a, b) =>
-          a.name.localeCompare(b.name, "tr"),
-        ),
+        canSelectParticipant: true,
+        participants: sortedParticipants,
         selectedParticipant: resolvedParticipant,
         availablePeriods: peerPeriods.map(toSummary),
         firstPeriod: firstPeriodRow ? toSummary(firstPeriodRow) : null,

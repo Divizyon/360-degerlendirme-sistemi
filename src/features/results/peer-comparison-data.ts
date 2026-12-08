@@ -10,12 +10,18 @@ import { createClient } from "@/lib/supabase/server";
 
 import type { CompetencyOption, ParticipantOption } from "./baseline-comparison";
 import {
+  listComparisonParticipants,
+  listPeriodScores,
+  listQuestionWeights,
+} from "./baseline-comparison-data";
+import {
   loadPeerComparison,
   type PeerComparisonData,
   type PeerComparisonPeriodRow,
   type PeerQuestionRow,
   type PeerResultRow,
 } from "./peer-comparison";
+import type { PeriodScoreRow, QuestionWeights } from "./period-scores";
 
 export async function getPeerComparisonData(request: {
   participantId?: string;
@@ -33,17 +39,7 @@ export async function getPeerComparisonData(request: {
     },
 
     async listParticipants(): Promise<ParticipantOption[]> {
-      const supabase = await getSupabase();
-      const { data, error } = await supabase
-        .schema("ortak")
-        .from("users")
-        .select("id, name, surname")
-        .eq("is_active", true);
-      if (error) throw new Error(`Could not list participants: ${error.message}`);
-      return (data ?? []).map((row) => ({
-        id: row.id,
-        name: `${row.name} ${row.surname}`.trim() || "Katılımcı",
-      }));
+      return listComparisonParticipants(await getSupabase());
     },
 
     async getParticipant(userId: string): Promise<ParticipantOption | null> {
@@ -64,6 +60,9 @@ export async function getPeerComparisonData(request: {
 
     async listPeriods(): Promise<PeerComparisonPeriodRow[]> {
       const supabase = await getSupabase();
+      // Do not filter out draft periods here: peer_import periods are imported
+      // in draft status (US 2.2.1). Non-import (system) draft periods are
+      // filtered in loadPeerComparison.
       const { data, error } = await supabase
         .schema("deg360")
         .from("periods")
@@ -71,7 +70,6 @@ export async function getPeerComparisonData(request: {
           "id, title, source, status, result_status, starts_at, ends_at, published_at",
         )
         .in("source", ["system", "peer_import"])
-        .neq("status", "draft")
         .order("starts_at", { ascending: true });
       if (error) throw new Error(`Could not list periods: ${error.message}`);
       return (data ?? []).map((row) => ({
@@ -115,6 +113,14 @@ export async function getPeerComparisonData(request: {
         hiddenByThreshold: row.hidden_by_threshold,
         computedAt: row.computed_at,
       }));
+    },
+
+    async listPeriodScores(periodId: string): Promise<PeriodScoreRow[]> {
+      return listPeriodScores(await getSupabase(), periodId);
+    },
+
+    async listQuestionWeights(periodId: string): Promise<QuestionWeights> {
+      return listQuestionWeights(await getSupabase(), periodId);
     },
 
     async listPeriodQuestions(

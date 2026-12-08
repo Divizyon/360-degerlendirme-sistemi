@@ -34,10 +34,11 @@ import {
   formatTurkishDate,
   INCOMPARABLE_LABEL,
 } from "./comparison-shared";
-import type {
-  PeerComparisonData,
-  PeerComparisonRow,
-  PeerPointView,
+import {
+  INCOMPARABLE_BELOW_THRESHOLD_LABEL,
+  type PeerComparisonData,
+  type PeerComparisonRow,
+  type PeerPointView,
 } from "./peer-comparison";
 
 export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
@@ -268,6 +269,11 @@ function PeerDeltaCell({ row }: { row: PeerComparisonRow }) {
   if (row.incomparableReason === "hidden") {
     return (
       <Badge variant="neutral">{SYSTEM_MESSAGES.insufficientResponses}</Badge>
+    );
+  }
+  if (row.incomparableReason === "below_threshold") {
+    return (
+      <Badge variant="neutral">{INCOMPARABLE_BELOW_THRESHOLD_LABEL}</Badge>
     );
   }
   if (!row.comparable || row.delta === null) {
