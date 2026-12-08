@@ -27,11 +27,11 @@ import { getOverallCompletion } from "./get-overall-completion";
 type RecordedCall = [string, ...unknown[]];
 
 function createQueryStub(
-  result: { data?: unknown; count?: number | null; error: null },
+  result: { data?: unknown; error: null },
   calls: RecordedCall[],
 ) {
   const builder: Record<string, unknown> = {};
-  for (const method of ["select", "eq", "neq", "is", "order"]) {
+  for (const method of ["select", "eq", "neq", "is", "in", "order"]) {
     builder[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);
       return builder;
@@ -52,50 +52,108 @@ describe("getOverallCompletion", () => {
     });
   });
 
-  it("filters both total and completed assignment counts with removed_at IS NULL", async () => {
-    const queryCalls: { table: string; calls: RecordedCall[] }[] = [];
-    let assignmentQueryIndex = 0;
+  it("queries active assignments with removed_at IS NULL and computes overall, team, and incomplete lists", async () => {
+    const queryCalls: { schema: string; table: string; calls: RecordedCall[] }[] = [];
 
     const fakeSupabase = {
-      schema: (schemaName: string) => {
-        expect(schemaName).toBe("deg360");
-        return {
-          from: (table: string) => {
-            const calls: RecordedCall[] = [];
-            queryCalls.push({ table, calls });
+      schema: (schema: string) => ({
+        from: (table: string) => {
+          const calls: RecordedCall[] = [];
+          queryCalls.push({ schema, table, calls });
 
-            if (table === "periods") {
-              return createQueryStub(
-                {
-                  data: [
-                    {
-                      id: "p-1",
-                      title: "Sprint 14",
-                      status: "active",
-                      starts_at: "2026-12-01T09:00:00.000Z",
-                    },
-                  ],
-                  error: null,
-                },
-                calls,
-              );
-            }
+          if (schema === "deg360" && table === "periods") {
+            return createQueryStub(
+              {
+                data: [
+                  {
+                    id: "p-1",
+                    title: "Sprint 14",
+                    status: "active",
+                    starts_at: "2026-12-01T09:00:00.000Z",
+                  },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
 
-            if (table === "assignments") {
-              assignmentQueryIndex += 1;
-              return createQueryStub(
-                {
-                  count: assignmentQueryIndex === 1 ? 10 : 4,
-                  error: null,
-                },
-                calls,
-              );
-            }
+          if (schema === "deg360" && table === "assignments") {
+            return createQueryStub(
+              {
+                data: [
+                  {
+                    rater_id: "u-1",
+                    rater_team_id: 1,
+                    status: "completed",
+                    removed_at: null,
+                    last_reminded_at: null,
+                  },
+                  {
+                    rater_id: "u-1",
+                    rater_team_id: 1,
+                    status: "pending",
+                    removed_at: null,
+                    last_reminded_at: "2026-12-06T09:00:00.000Z",
+                  },
+                  {
+                    rater_id: "u-2",
+                    rater_team_id: 1,
+                    status: "completed",
+                    removed_at: null,
+                    last_reminded_at: null,
+                  },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
 
-            throw new Error(`Unexpected table: ${table}`);
-          },
-        };
-      },
+          if (schema === "deg360" && table === "notifications") {
+            return createQueryStub(
+              {
+                data: [
+                  {
+                    user_id: "u-1",
+                    created_at: "2026-12-07T10:30:00.000Z",
+                  },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
+
+          if (schema === "ortak" && table === "squads") {
+            return createQueryStub(
+              {
+                data: [
+                  { id: 1, name: "Squad 02" },
+                  { id: 2, name: "Squad 03" },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
+
+          if (schema === "ortak" && table === "users") {
+            return createQueryStub(
+              {
+                data: [
+                  { id: "u-1", name: "Ada", surname: "Yılmaz" },
+                  { id: "u-2", name: "Deniz", surname: "Kaya" },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
+
+          throw new Error(`Unexpected query: ${schema}.${table}`);
+        },
+      }),
     } as unknown as ServerClient;
 
     mocks.createClient.mockResolvedValue(fakeSupabase);
@@ -105,23 +163,99 @@ describe("getOverallCompletion", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.completion).toEqual({
-        assigned: 10,
-        completed: 4,
-        remaining: 6,
-        percent: 40,
+        assigned: 3,
+        completed: 2,
+        remaining: 1,
+        percent: 67,
       });
+      expect(result.data.teamCompletions).toEqual([
+        {
+          teamId: 1,
+          teamName: "Squad 02",
+          completion: { assigned: 3, completed: 2, remaining: 1, percent: 67 },
+        },
+        {
+          teamId: 2,
+          teamName: "Squad 03",
+          completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+        },
+      ]);
+      expect(result.data.incompleteByTeam).toEqual([
+        {
+          teamId: 1,
+          teamName: "Squad 02",
+          completion: { assigned: 3, completed: 2, remaining: 1, percent: 67 },
+          participants: [
+            {
+              userId: "u-1",
+              userName: "Ada Yılmaz",
+              completed: 1,
+              total: 2,
+              lastRemindedAt: "2026-12-07T10:30:00.000Z",
+            },
+          ],
+        },
+      ]);
     }
 
-    const assignmentQueries = queryCalls.filter((q) => q.table === "assignments");
-    expect(assignmentQueries).toHaveLength(2);
+    const assignmentQuery = queryCalls.find(
+      (q) => q.schema === "deg360" && q.table === "assignments",
+    );
+    expect(assignmentQuery).toBeDefined();
+    expect(assignmentQuery?.calls).toContainEqual(["eq", "period_id", "p-1"]);
+    expect(assignmentQuery?.calls).toContainEqual(["is", "removed_at", null]);
+  });
+});
 
-    // Total assigned count query
-    expect(assignmentQueries[0].calls).toContainEqual(["eq", "period_id", "p-1"]);
-    expect(assignmentQueries[0].calls).toContainEqual(["is", "removed_at", null]);
+describe("getOverallCompletion access denial log (US 3.2.3 AC3)", () => {
+  const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
 
-    // Completed count query
-    expect(assignmentQueries[1].calls).toContainEqual(["eq", "period_id", "p-1"]);
-    expect(assignmentQueries[1].calls).toContainEqual(["eq", "status", "completed"]);
-    expect(assignmentQueries[1].calls).toContainEqual(["is", "removed_at", null]);
+  function fakeRpcClient(error: { message: string } | null = null) {
+    const schemas: string[] = [];
+    const rpc = vi.fn<(fn: string, args: unknown) => Promise<{ data: null; error: typeof error }>>(async () => ({
+      data: null,
+      error,
+    }));
+    const from = vi.fn();
+    const client = {
+      schema: (name: string) => {
+        schemas.push(name);
+        return { rpc, from };
+      },
+    } as unknown as ServerClient;
+    return { client, schemas, rpc, from };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.connection.mockResolvedValue(undefined);
+  });
+
+  it("calls deg360.log_access_denied for a participant and reads no data", async () => {
+    const { client, schemas, rpc, from } = fakeRpcClient();
+    mocks.createClient.mockResolvedValue(client);
+    mocks.getCurrentUser.mockResolvedValue({ status: "ok", user: { id: "u1", role: "katilimci" } });
+
+    expect(await getOverallCompletion(PERIOD_ID)).toEqual({ ok: false, message: "Bu işlem için yetkiniz yok." });
+    expect(schemas).toEqual(["deg360"]);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("log_access_denied", {
+      p_resource: "completion_page",
+      p_detail: { reason: "forbidden", period_id: PERIOD_ID },
+    });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("keeps the denial when the log write fails", async () => {
+    const { client, rpc } = fakeRpcClient({ message: "audit down" });
+    mocks.createClient.mockResolvedValue(client);
+    mocks.getCurrentUser.mockResolvedValue({ status: "no-role", id: "u1" });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await getOverallCompletion();
+
+    expect(result.ok).toBe(false);
+    expect(rpc).toHaveBeenCalledWith("log_access_denied", { p_resource: "completion_page", p_detail: { reason: "no_role" } });
+    expect(consoleError).toHaveBeenCalledWith("[getOverallCompletion]", expect.any(Error));
+    consoleError.mockRestore();
   });
 });

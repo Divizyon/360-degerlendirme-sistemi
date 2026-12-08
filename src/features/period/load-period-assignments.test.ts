@@ -361,4 +361,35 @@ describe("loadPeriodAssignments", () => {
     });
     expect(deps.logError).toHaveBeenCalledTimes(1);
   });
+
+  it("filters programTeamPeople by program_team role ids and enables canRemove in draft/active", async () => {
+    const deps = createDeps({
+      listActiveUsers: vi.fn(async () => [
+        { id: "u-1", name: "Ada", surname: "Yılmaz" },
+        { id: "pt-1", name: "Ece", surname: "Aydın" },
+      ]),
+      listProgramTeamUserIds: vi.fn(async () => ["pt-1"]),
+    });
+
+    const draftResult = await loadPeriodAssignments(PERIOD_ID, undefined, deps);
+
+    expect(draftResult.ok).toBe(true);
+    if (!draftResult.ok) return;
+
+    expect(draftResult.data.canAdd).toBe(true);
+    expect(draftResult.data.canRemove).toBe(true);
+    expect(draftResult.data.people).toHaveLength(2);
+    expect(draftResult.data.programTeamPeople).toEqual([
+      { id: "pt-1", name: "Ece Aydın" },
+    ]);
+
+    const activeDeps = createDeps({
+      getPeriod: vi.fn(async () => createPeriodHeader({ status: "active" })),
+    });
+    const activeResult = await loadPeriodAssignments(PERIOD_ID, undefined, activeDeps);
+    expect(activeResult.ok).toBe(true);
+    if (!activeResult.ok) return;
+    expect(activeResult.data.canAdd).toBe(false);
+    expect(activeResult.data.canRemove).toBe(true);
+  });
 });

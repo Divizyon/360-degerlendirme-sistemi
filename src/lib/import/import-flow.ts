@@ -11,7 +11,7 @@ import { hashFileContent } from "./file-hash";
 import { type ImportRowInsert, toImportRowInserts } from "./import-rows";
 import { type ImportKind, type ImportUploadInput, importUploadSchema } from "./schemas";
 import { buildImportPath, parseImportPath } from "./storage-path";
-import type { ImportIssue } from "./types";
+import type { ImportIssue, ImportTable } from "./types";
 
 export type ImportSource = "baseline_inventory" | "end_inventory" | "peer_import";
 export type ImportStatus = "uploaded" | "processing" | "done" | "failed";
@@ -66,9 +66,11 @@ export type SaveImportOptions<T> = ImportOptions & {
    * rows the import decides to leave out (e.g. a participant twice in the file, or one
    * that already has data while "skip" is chosen). A "warning" makes the row "skipped",
    * an "error" makes it "invalid"; either way the row is not in the returned `valid`.
-   * Async, because it may read the database.
+   * Async, because it may read the database. `table` is the whole file, for rules that
+   * also look at rows that failed the schema (e.g. a participant whose first row is invalid);
+   * fixing a single row (fix-row.ts) does not pass it.
    */
-  classify?(valid: CheckedRow<T>[]): Promise<ImportIssue[]>;
+  classify?(valid: CheckedRow<T>[], table?: ImportTable): Promise<ImportIssue[]>;
 };
 
 /** A valid row after saving: it points to its import_rows row (e.g. responses.import_row_id). */
@@ -172,7 +174,7 @@ export async function saveImportWith<Key extends string, T>(
   }
 
   const validRowNumbers = new Set(check.valid.map((row) => row.rowNumber));
-  const extra = options.classify ? await options.classify(check.valid) : [];
+  const extra = options.classify ? await options.classify(check.valid, check.table) : [];
   for (const issue of extra) {
     if (issue.rowNumber === null || !validRowNumbers.has(issue.rowNumber)) {
       throw new ImportFlowError(`classify returned an issue for row ${issue.rowNumber}, which is not a valid row.`);

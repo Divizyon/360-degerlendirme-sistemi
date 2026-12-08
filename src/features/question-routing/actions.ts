@@ -11,13 +11,14 @@ import type { ActionResult } from "@/lib/action-result";
 
 import { ROUTING_QUESTION_COLUMNS, toRoutingQuestions } from "./routing-rows";
 import { saveRoute, type SaveRouteDeps } from "./save-route";
+import type { RouteChoice } from "./schemas";
 
 export async function saveRouteAction(
   periodId: string,
   questionId: string,
   optionId: string,
   input: unknown,
-): Promise<ActionResult<{ targetQuestionId: string | null }>> {
+): Promise<ActionResult<RouteChoice>> {
   const result = await saveRoute(periodId, questionId, optionId, input, saveRouteDeps());
   if (result.ok) revalidatePath(`/donemler/${periodId}/sorular`);
   return result;
@@ -49,12 +50,13 @@ function saveRouteDeps(): SaveRouteDeps {
       return { status: period.status, questions: toRoutingQuestions(rows) };
     },
 
-    async setNextQuestion(questionId, optionId, targetQuestionId) {
-      // Only next_question_id is written; label, position and score stay.
+    async setRoute(questionId, optionId, route) {
+      // Only the two routing columns are written; label, position and score
+      // stay. ends_form = true needs next_question_id empty (database check).
       check(
         await (await deg360())
           .from("question_options")
-          .update({ next_question_id: targetQuestionId })
+          .update({ next_question_id: route.nextQuestionId, ends_form: route.endsForm })
           .eq("id", optionId)
           .eq("period_question_id", questionId),
       );

@@ -8,12 +8,14 @@ import { selectClassName } from "@/features/period/form-styles";
 import { saveRouteAction } from "./actions";
 import { ROUTE_PROBLEM_MESSAGES, ROUTING_MESSAGES } from "./messages";
 import type { RouteTargetChoice } from "./route-targets";
-import { DEFAULT_ORDER_VALUE } from "./schemas";
+import { DEFAULT_ORDER_VALUE, END_FORM_VALUE, toRouteValue } from "./schemas";
+
+export type RouteOption = { id: string; label: string; nextQuestionId: string | null; endsForm: boolean };
 
 type RouteEditorProps = {
   periodId: string;
   questionId: string;
-  options: { id: string; label: string; nextQuestionId: string | null }[];
+  options: RouteOption[];
   /** Questions this question may route to (AC2), in order. */
   targets: RouteTargetChoice[];
   /** Option id → why its saved rule is no longer valid (AC5). */
@@ -53,8 +55,9 @@ export function RouteEditor({ periodId, questionId, options, targets, invalidOpt
             />
           ))}
           <p className="text-xs text-muted-foreground">
-            Kural seçilmeyen cevaplarda form varsayılan sırayla devam eder. &quot;Değerlendiremiyorum&quot;
-            her zaman varsayılan sırayla devam eder.
+            Kural seçilmeyen cevaplarda form varsayılan sırayla devam eder. &quot;Formu bitir&quot; seçilen
+            cevaptan sonra başka soru gösterilmez. &quot;Değerlendiremiyorum&quot; her zaman varsayılan sırayla
+            devam eder.
           </p>
         </fieldset>
       )}
@@ -65,13 +68,13 @@ export function RouteEditor({ periodId, questionId, options, targets, invalidOpt
 type OptionRouteProps = {
   periodId: string;
   questionId: string;
-  option: { id: string; label: string; nextQuestionId: string | null };
+  option: RouteOption;
   targets: RouteTargetChoice[];
   problem: keyof typeof ROUTE_PROBLEM_MESSAGES | undefined;
 };
 
 function OptionRoute({ periodId, questionId, option, targets, problem }: OptionRouteProps) {
-  const [value, setValue] = useState(option.nextQuestionId ?? DEFAULT_ORDER_VALUE);
+  const [value, setValue] = useState(toRouteValue(option));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const selectId = `route-${option.id}`;
@@ -79,7 +82,8 @@ function OptionRoute({ periodId, questionId, option, targets, problem }: OptionR
 
   // A saved rule that is no longer a valid choice stays visible so it can be
   // fixed or removed (AC5).
-  const savedIsTarget = targets.some((target) => target.id === option.nextQuestionId);
+  const savedIsTarget =
+    option.nextQuestionId === null || targets.some((target) => target.id === option.nextQuestionId);
   const shownError = message ?? (problem ? ROUTE_PROBLEM_MESSAGES[problem] : null);
 
   async function onChange(next: string) {
@@ -127,6 +131,7 @@ function OptionRoute({ periodId, questionId, option, targets, problem }: OptionR
             {target.label}
           </option>
         ))}
+        <option value={END_FORM_VALUE}>Formu bitir</option>
       </select>
       {shownError && (
         <p id={errorId} role="alert" className="text-sm text-destructive">

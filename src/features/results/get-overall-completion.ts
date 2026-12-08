@@ -1,4 +1,5 @@
-// Server-only Supabase query adapter for program-wide evaluation completion (US 3.4.1).
+// Server-only Supabase query adapter for program-wide evaluation completion
+// and team-grouped incomplete participants (US 3.4.1, US 3.4.4).
 import "server-only";
 
 import { connection } from "next/server";
@@ -9,24 +10,31 @@ import { createClient } from "@/lib/supabase/server";
 
 import {
   loadOverallCompletion,
-  type AssignmentCounts,
+  type CompletionAssignmentRow,
+  type DbAssignmentStatus,
   type DbPeriodStatus,
   type OverallCompletionData,
+  type PeriodCompletionSnapshot,
   type RawPeriodRow,
 } from "./completion";
+import { logAccessDeniedWith, logTo } from "./supabase-deps";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
 export async function getOverallCompletion(
   requestedPeriodId?: string,
 ): Promise<ActionResult<OverallCompletionData>> {
-  // Always read fresh data per request so newly submitted forms update the rate immediately (AC3).
+  // Always read fresh data per request so newly submitted forms update rates and lists immediately (AC3).
   await connection();
 
   let clientPromise: Promise<SupabaseServerClient> | undefined;
   const getSupabase = () => (clientPromise ??= createClient());
 
   return loadOverallCompletion(requestedPeriodId, {
+    // US 3.2.3 AC3: reddedilen erişim deg360.log_access_denied ile kayda geçer.
+    logAccessDenied: logAccessDeniedWith(getSupabase),
+    logError: logTo("getOverallCompletion"),
+
     async getCurrentUser() {
       const supabase = await getSupabase();
       return getCurrentUser(supabase);
@@ -53,39 +61,97 @@ export async function getOverallCompletion(
       }));
     },
 
-    async fetchAssignmentCounts(periodId: string): Promise<AssignmentCounts> {
+    async fetchPeriodCompletionSnapshot(
+      periodId: string,
+    ): Promise<PeriodCompletionSnapshot> {
       const supabase = await getSupabase();
-      const [assignedResult, completedResult] = await Promise.all([
+      const { data: assignmentRows, error: assignmentsError } = await supabase
+        .schema("deg360")
+        .from("assignments")
+        .select("rater_id, rater_team_id, status, removed_at, last_reminded_at")
+        .eq("period_id", periodId)
+        .is("removed_at", null);
+
+      if (assignmentsError) {
+        throw new Error(
+          `Could not read period assignments: ${assignmentsError.message}`,
+        );
+      }
+
+      const assignments: CompletionAssignmentRow[] = (assignmentRows ?? []).map(
+        (row) => ({
+          raterId: row.rater_id,
+          raterTeamId: row.rater_team_id,
+          status: row.status as DbAssignmentStatus,
+          removedAt: row.removed_at,
+          lastRemindedAt: row.last_reminded_at,
+        }),
+      );
+
+      const userIds = [
+        ...new Set(
+          assignments
+            .map((row) => row.raterId)
+            .filter((id): id is string => id !== null),
+        ),
+      ];
+
+      // Fetch all squads so teams with zero assignments in this period still
+      // appear with "Atama yok" (US 3.4.2 AC3).
+      const [squadsResult, usersResult, remindersResult] = await Promise.all([
+        supabase.schema("ortak").from("squads").select("id, name"),
+        userIds.length > 0
+          ? supabase
+              .schema("ortak")
+              .from("users")
+              .select("id, name, surname")
+              .in("id", userIds)
+          : Promise.resolve({
+              data: [] as { id: string; name: string; surname: string }[],
+              error: null,
+            }),
         supabase
           .schema("deg360")
-          .from("assignments")
-          .select("id", { count: "exact", head: true })
+          .from("notifications")
+          .select("user_id, created_at")
           .eq("period_id", periodId)
-          .is("removed_at", null),
-        supabase
-          .schema("deg360")
-          .from("assignments")
-          .select("id", { count: "exact", head: true })
-          .eq("period_id", periodId)
-          .eq("status", "completed")
-          .is("removed_at", null),
+          .eq("kind", "reminder"),
       ]);
 
-      if (assignedResult.error) {
-        throw new Error(
-          `Could not count assigned evaluations: ${assignedResult.error.message}`,
-        );
+      if (squadsResult.error) {
+        throw new Error(`Could not read squads: ${squadsResult.error.message}`);
       }
-      if (completedResult.error) {
+      if (usersResult.error) {
+        throw new Error(`Could not read users: ${usersResult.error.message}`);
+      }
+      if (remindersResult.error) {
         throw new Error(
-          `Could not count completed evaluations: ${completedResult.error.message}`,
+          `Could not read reminder notifications: ${remindersResult.error.message}`,
         );
       }
 
-      return {
-        assigned: assignedResult.count ?? 0,
-        completed: completedResult.count ?? 0,
-      };
+      const teamNamesById = new Map<number, string>();
+      for (const squad of squadsResult.data ?? []) {
+        teamNamesById.set(squad.id, squad.name);
+      }
+
+      const userNamesById = new Map<string, string>();
+      for (const user of usersResult.data ?? []) {
+        userNamesById.set(user.id, `${user.name} ${user.surname}`.trim());
+      }
+
+      const lastRemindedByUserId = new Map<string, string>();
+      for (const notification of remindersResult.data ?? []) {
+        const previous = lastRemindedByUserId.get(notification.user_id);
+        if (
+          !previous ||
+          Date.parse(notification.created_at) > Date.parse(previous)
+        ) {
+          lastRemindedByUserId.set(notification.user_id, notification.created_at);
+        }
+      }
+
+      return { assignments, teamNamesById, userNamesById, lastRemindedByUserId };
     },
   });
 }

@@ -16,7 +16,7 @@ const questions: RoutingQuestion[] = [
     position: 1,
     questionType: "multiple_choice",
     relations: ["self"],
-    options: [{ id: OPTION, nextQuestionId: null }],
+    options: [{ id: OPTION, nextQuestionId: null, endsForm: false }],
   },
   { id: Q2, position: 2, questionType: "scale", relations: ["self"], options: [] },
   { id: Q3, position: 3, questionType: "scale", relations: ["mentor"], options: [] },
@@ -27,7 +27,7 @@ function makeDeps(overrides: Partial<SaveRouteDeps> = {}) {
     getUserId: vi.fn(async () => "user-1"),
     canEditRoutes: vi.fn(async () => true),
     getPeriodRouting: vi.fn(async (): Promise<PeriodRouting | null> => ({ status: "draft", questions })),
-    setNextQuestion: vi.fn(async () => undefined),
+    setRoute: vi.fn(async () => undefined),
     logError: vi.fn(),
     ...overrides,
   } satisfies SaveRouteDeps;
@@ -37,15 +37,22 @@ describe("saveRoute", () => {
   it("saves a valid rule (AC1)", async () => {
     const deps = makeDeps();
     const result = await saveRoute(PERIOD_ID, Q1, OPTION, { targetQuestionId: Q2 }, deps);
-    expect(result).toEqual({ ok: true, data: { targetQuestionId: Q2 } });
-    expect(deps.setNextQuestion).toHaveBeenCalledWith(Q1, OPTION, Q2);
+    expect(result).toEqual({ ok: true, data: { nextQuestionId: Q2, endsForm: false } });
+    expect(deps.setRoute).toHaveBeenCalledWith(Q1, OPTION, { nextQuestionId: Q2, endsForm: false });
   });
 
   it("removes a rule with the default order value", async () => {
     const deps = makeDeps();
     const result = await saveRoute(PERIOD_ID, Q1, OPTION, { targetQuestionId: "" }, deps);
-    expect(result).toEqual({ ok: true, data: { targetQuestionId: null } });
-    expect(deps.setNextQuestion).toHaveBeenCalledWith(Q1, OPTION, null);
+    expect(result).toEqual({ ok: true, data: { nextQuestionId: null, endsForm: false } });
+    expect(deps.setRoute).toHaveBeenCalledWith(Q1, OPTION, { nextQuestionId: null, endsForm: false });
+  });
+
+  it("saves 'Formu bitir' with an empty target (AC1)", async () => {
+    const deps = makeDeps();
+    const result = await saveRoute(PERIOD_ID, Q1, OPTION, { targetQuestionId: "end" }, deps);
+    expect(result).toEqual({ ok: true, data: { nextQuestionId: null, endsForm: true } });
+    expect(deps.setRoute).toHaveBeenCalledWith(Q1, OPTION, { nextQuestionId: null, endsForm: true });
   });
 
   it("does not save an invalid rule and says why (AC2)", async () => {
@@ -53,7 +60,7 @@ describe("saveRoute", () => {
     const result = await saveRoute(PERIOD_ID, Q1, OPTION, { targetQuestionId: Q3 }, deps);
     const message = ROUTE_PROBLEM_MESSAGES.no_shared_relation;
     expect(result).toEqual({ ok: false, message, fieldErrors: { targetQuestionId: [message] } });
-    expect(deps.setNextQuestion).not.toHaveBeenCalled();
+    expect(deps.setRoute).not.toHaveBeenCalled();
   });
 
   it("works only in a draft period", async () => {
@@ -107,7 +114,7 @@ describe("saveRoute", () => {
 
   it("logs a database error and shows a generic message", async () => {
     const deps = makeDeps({
-      setNextQuestion: vi.fn(async () => {
+      setRoute: vi.fn(async () => {
         throw new Error("db down");
       }),
     });

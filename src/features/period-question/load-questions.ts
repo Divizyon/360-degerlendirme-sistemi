@@ -15,9 +15,12 @@ export type QuestionView = {
   position: number;
   body: string;
   questionType: QuestionType | "true_false";
+  /** Pre-fills the edit form (US 1.2.7). */
+  competencyId: string;
   competencyName: string;
   relations: Relation[];
-  options: { id: string; label: string }[];
+  /** nextQuestionId and endsForm: the option's routing rule (US 1.2.2). */
+  options: { id: string; label: string; nextQuestionId: string | null; endsForm: boolean }[];
 };
 
 export type PeriodView = {
@@ -28,7 +31,7 @@ export type PeriodView = {
 
 export type QuestionPageData = {
   period: PeriodView;
-  /** True only for a draft period (questions can be added and edited). */
+  /** True only for a draft period (questions can be added, edited and removed). */
   canEdit: boolean;
   competencies: SelectOption[];
   questions: QuestionView[];
@@ -62,10 +65,19 @@ const questionRowsSchema = z.array(
     position: z.number(),
     body: z.string(),
     question_type: z.enum(["scale", "multiple_choice", "open_ended", "true_false"]),
+    competency_id: z.string(),
     // Values added to the enum later are skipped rather than breaking the page.
     rater_types: z.array(z.string()),
     competencies: z.object({ name: z.string() }).nullable(),
-    question_options: z.array(z.object({ id: z.string(), label: z.string(), position: z.number() })),
+    question_options: z.array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        position: z.number(),
+        next_question_id: z.string().nullable(),
+        ends_form: z.boolean(),
+      }),
+    ),
   }),
 );
 
@@ -100,12 +112,18 @@ export async function loadQuestions(
           position: row.position,
           body: row.body,
           questionType: row.question_type,
+          competencyId: row.competency_id,
           competencyName: row.competencies?.name ?? "—",
           // Shown in the fixed AC2 order, whatever order the database keeps.
           relations: RELATIONS.filter((relation) => row.rater_types.includes(relation)),
           options: row.question_options
             .toSorted((a, b) => a.position - b.position)
-            .map((option) => ({ id: option.id, label: option.label })),
+            .map((option) => ({
+              id: option.id,
+              label: option.label,
+              nextQuestionId: option.next_question_id,
+              endsForm: option.ends_form,
+            })),
         }),
       );
 

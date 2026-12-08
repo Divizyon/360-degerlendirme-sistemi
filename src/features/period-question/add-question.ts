@@ -130,7 +130,7 @@ export async function addQuestion(
   }
 }
 
-function optionRows(questionId: string, type: QuestionType, labels: string[]): NewOptionRow[] {
+export function optionRows(questionId: string, type: QuestionType, labels: string[]): NewOptionRow[] {
   if (type === "scale") {
     return SCALE_OPTIONS.map((option, index) => ({
       period_question_id: questionId,

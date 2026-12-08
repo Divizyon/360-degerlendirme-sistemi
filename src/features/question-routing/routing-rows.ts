@@ -10,7 +10,7 @@ import type { RoutingQuestion } from "./routing-rules";
 
 /** The columns to select for routing: `period_questions` + embedded options. */
 export const ROUTING_QUESTION_COLUMNS =
-  "id, position, question_type, rater_types, question_options(id, next_question_id)";
+  "id, position, question_type, rater_types, question_options(id, next_question_id, ends_form)";
 
 const routingRowsSchema = z.array(
   z.object({
@@ -19,7 +19,9 @@ const routingRowsSchema = z.array(
     question_type: z.enum(["scale", "multiple_choice", "open_ended", "true_false"]),
     // Values added to the enum later are skipped rather than breaking the page.
     rater_types: z.array(z.string()),
-    question_options: z.array(z.object({ id: z.string(), next_question_id: z.string().nullable() })),
+    question_options: z.array(
+      z.object({ id: z.string(), next_question_id: z.string().nullable(), ends_form: z.boolean() }),
+    ),
   }),
 );
 
@@ -32,6 +34,7 @@ export function toRoutingQuestions(rows: unknown): RoutingQuestion[] {
     options: row.question_options.map((option) => ({
       id: option.id,
       nextQuestionId: option.next_question_id,
+      endsForm: option.ends_form,
     })),
   }));
 }
