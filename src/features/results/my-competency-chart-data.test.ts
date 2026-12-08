@@ -15,7 +15,7 @@ function cell(
   score: number | null,
   raters: MyRelationCell["raters"] = [],
 ): MyRelationCell {
-  return { relation, status, score, levelLabel: null, raterCount: null, raters };
+  return { relation, status, score, raterCount: null, raters };
 }
 
 function competency(
