@@ -108,35 +108,46 @@ function cleanLabel(label: string): string {
   return label.replace(/\s+/g, " ").trim();
 }
 
+/** Fields shared by the add form (US 1.2.1) and the edit form (US 1.2.7 AC1). */
+const questionFields = {
+  // AC1: text, type and competency are required; empty or only spaces is not saved.
+  body: z
+    .string({ error: MESSAGES.bodyRequired })
+    .transform((value) => value.replace(/\s+/g, " ").trim())
+    .pipe(z.string().min(1, { error: MESSAGES.bodyRequired })),
+
+  // AC1. The form starts with "" (nothing selected).
+  questionType: z.enum(QUESTION_TYPES, { error: MESSAGES.typeRequired }),
+
+  // AC1.
+  competencyId: z
+    .string({ error: MESSAGES.competencyRequired })
+    .trim()
+    .min(1, { error: MESSAGES.competencyRequired })
+    .pipe(z.guid({ error: MESSAGES.competencyInvalid })),
+
+  // AC2.
+  relations: z
+    .array(z.enum(RELATIONS, { error: MESSAGES.relationInvalid }), {
+      error: MESSAGES.relationRequired,
+    })
+    .min(1, { error: MESSAGES.relationRequired })
+    .transform((values) => [...new Set(values)]),
+
+  // AC4: only read for multiple choice questions.
+  options: z.array(optionField).default([]),
+};
+
+/** The same saved option cannot appear twice. */
+function checkOptionIds(options: OptionValue[], ctx: z.RefinementCtx) {
+  const ids = options.flatMap((option) => (option.optionId ? [option.optionId] : []));
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({ code: "custom", path: ["options"], message: MESSAGES.optionIdDuplicate });
+  }
+}
+
 export const questionFormSchema = z
-  .object({
-    // AC1: text, type and competency are required; empty or only spaces is not saved.
-    body: z
-      .string({ error: MESSAGES.bodyRequired })
-      .transform((value) => value.replace(/\s+/g, " ").trim())
-      .pipe(z.string().min(1, { error: MESSAGES.bodyRequired })),
-
-    // AC1. The form starts with "" (nothing selected).
-    questionType: z.enum(QUESTION_TYPES, { error: MESSAGES.typeRequired }),
-
-    // AC1.
-    competencyId: z
-      .string({ error: MESSAGES.competencyRequired })
-      .trim()
-      .min(1, { error: MESSAGES.competencyRequired })
-      .pipe(z.guid({ error: MESSAGES.competencyInvalid })),
-
-    // AC2.
-    relations: z
-      .array(z.enum(RELATIONS, { error: MESSAGES.relationInvalid }), {
-        error: MESSAGES.relationRequired,
-      })
-      .min(1, { error: MESSAGES.relationRequired })
-      .transform((values) => [...new Set(values)]),
-
-    // AC4: only read for multiple choice questions.
-    options: z.array(optionField).default([]),
-  })
+  .object(questionFields)
   .superRefine((values, ctx) => {
     if (values.questionType === "multiple_choice") checkOptions(values.options, ctx);
   })
@@ -159,11 +170,7 @@ export const optionsFormSchema = z
   .object({ options: z.array(optionField) })
   .superRefine((values, ctx) => {
     checkOptions(values.options, ctx);
-    // The same saved option cannot appear twice.
-    const ids = values.options.flatMap((option) => (option.optionId ? [option.optionId] : []));
-    if (new Set(ids).size !== ids.length) {
-      ctx.addIssue({ code: "custom", path: ["options"], message: MESSAGES.optionIdDuplicate });
-    }
+    checkOptionIds(values.options, ctx);
   })
   .transform((values) => ({
     options: values.options.map((option) => ({
@@ -174,3 +181,33 @@ export const optionsFormSchema = z
 
 export type OptionsFormInput = z.input<typeof optionsFormSchema>;
 export type OptionsInput = z.output<typeof optionsFormSchema>;
+
+/**
+ * Editing a saved question in a draft period (US 1.2.7 AC1). The rules are the
+ * add form's rules; options also keep their `optionId` so a kept option keeps
+ * its score (T1.2.3) and routing (T1.2.2).
+ */
+export const editQuestionFormSchema = z
+  .object(questionFields)
+  .superRefine((values, ctx) => {
+    if (values.questionType === "multiple_choice") {
+      checkOptions(values.options, ctx);
+      checkOptionIds(values.options, ctx);
+    }
+  })
+  .transform((values) => ({
+    body: values.body,
+    questionType: values.questionType,
+    competencyId: values.competencyId,
+    relations: values.relations,
+    options:
+      values.questionType === "multiple_choice"
+        ? values.options.map((option) => ({
+            optionId: option.optionId,
+            label: cleanLabel(option.label),
+          }))
+        : [],
+  }));
+
+export type EditQuestionFormInput = z.input<typeof editQuestionFormSchema>;
+export type EditQuestionInput = z.output<typeof editQuestionFormSchema>;

@@ -8,6 +8,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 
+import { calculateCompetencyResults } from "./calculate-results";
 import {
   computeScoreDelta,
   DEFAULT_SCALE_KEY,
@@ -19,6 +20,15 @@ import {
   type DbRaterType,
   type DbResultStatus,
 } from "./comparison-shared";
+import {
+  toAnswerInputs,
+  type PeriodScoreRow,
+  type QuestionWeights,
+} from "./period-scores";
+import {
+  ANONYMOUS_RELATIONS,
+  MIN_ANONYMOUS_RATER_COUNT,
+} from "./result-rows";
 
 export type ComparisonTrack = "self" | "other";
 
@@ -31,6 +41,7 @@ export type BaselineComparisonPeriodRow = {
   startsAt: string;
   endsAt: string;
   publishedAt: string | null;
+  createdAt?: string;
   /** Explicit scale identifier when known (e.g. "1-5"); null means incomparable. */
   scaleKey?: string | null;
 };
@@ -114,6 +125,8 @@ export interface LoadBaselineComparisonDeps {
     participantId: string,
     periodIds: readonly string[],
   ) => Promise<readonly BaselineComparisonResultRow[]>;
+  listPeriodScores: (periodId: string) => Promise<readonly PeriodScoreRow[]>;
+  listQuestionWeights: (periodId: string) => Promise<QuestionWeights>;
   listCompetencies: (ids: readonly string[]) => Promise<readonly CompetencyOption[]>;
   logError?: (error: unknown) => void;
 }
@@ -126,8 +139,68 @@ const OTHER_SOURCE_RATER_TYPES: ReadonlySet<DbRaterType> = new Set([
   "program_team",
 ]);
 
+/**
+ * Sources whose answers are imported via `import_responses` and read from
+ * `get_period_scores` (US 2.1.1/2.1.2 & US 2.2.1) without a draft status filter.
+ */
+export function isImportScoredSource(source: DbPeriodSource): boolean {
+  return source === "baseline_inventory" || source === "peer_import";
+}
+
 function periodDateIso(period: BaselineComparisonPeriodRow): string {
   return period.publishedAt ?? period.endsAt ?? period.startsAt;
+}
+
+function baselineOrderIso(period: BaselineComparisonPeriodRow): string {
+  return period.createdAt ?? periodDateIso(period);
+}
+
+/**
+ * Computes participant competency result rows from `deg360.get_period_scores`
+ * and `deg360.period_questions` weights using the shared calculation pipeline
+ * (`calculateCompetencyResults(toAnswerInputs(...))`, same as US 2.1.2).
+ */
+export function computeResultsFromPeriodScores(input: {
+  period: BaselineComparisonPeriodRow;
+  participantId: string;
+  scoreRows: readonly PeriodScoreRow[];
+  questionWeights: QuestionWeights;
+}): BaselineComparisonResultRow[] {
+  const participantScores = input.scoreRows.filter(
+    (row) => row.participant_id === input.participantId,
+  );
+  if (participantScores.length === 0) return [];
+
+  const computed = calculateCompetencyResults(
+    toAnswerInputs(participantScores, input.questionWeights),
+  );
+  const computedAt = periodDateIso(input.period);
+  const rows: BaselineComparisonResultRow[] = [];
+
+  for (const item of computed) {
+    if (item.raterId !== undefined || item.score === null) continue;
+    // Baseline inventory is strictly a self assessment (US 2.1.2).
+    if (input.period.source === "baseline_inventory" && item.relation !== "self") {
+      continue;
+    }
+
+    rows.push({
+      periodId: input.period.id,
+      participantId: item.participantId,
+      competencyId: item.competencyId,
+      raterType: item.relation,
+      raterId: null,
+      avgScore: roundTwoDecimals(item.score),
+      raterCount: item.formCount,
+      hiddenByThreshold:
+        ANONYMOUS_RELATIONS.has(item.relation) &&
+        item.formCount < MIN_ANONYMOUS_RATER_COUNT,
+      computedAt,
+      scaleKey: input.period.scaleKey,
+    });
+  }
+
+  return rows;
 }
 
 function toPeriodSummary(
@@ -357,41 +430,54 @@ export async function loadBaselineComparison(
     }
 
     const viewerRole = current.user.role;
-    const isProgramTeam = viewerRole === "program_ekibi";
+    if (viewerRole !== "program_ekibi") {
+      return { ok: false, message: AUTH_MESSAGES.forbidden };
+    }
 
-    let targetParticipantId = current.user.id;
+    let requestedParticipantId: string | null = null;
     if (request.participantId) {
       const parsedParticipant = uuidSchema.safeParse(request.participantId);
       if (!parsedParticipant.success) {
         return { ok: false, message: "Geçersiz katılımcı kimliği." };
       }
-      if (!isProgramTeam && parsedParticipant.data !== current.user.id) {
-        return { ok: false, message: AUTH_MESSAGES.forbidden };
-      }
-      targetParticipantId = parsedParticipant.data;
+      requestedParticipantId = parsedParticipant.data;
     }
 
-    const [participants, targetParticipant, allPeriods] = await Promise.all([
-      isProgramTeam ? deps.listParticipants() : Promise.resolve([]),
-      deps.getParticipant(targetParticipantId),
+    const [participants, allPeriods] = await Promise.all([
+      deps.listParticipants(),
       deps.listPeriods(),
     ]);
 
-    const resolvedParticipant =
-      targetParticipant ?? { id: targetParticipantId, name: "Katılımcı" };
+    const sortedParticipants = [...participants].sort((a, b) =>
+      a.name.localeCompare(b.name, "tr"),
+    );
+    const targetParticipantId =
+      requestedParticipantId ?? sortedParticipants[0]?.id ?? null;
 
-    // Non-program-team viewers only see published system/imported periods (and baseline inventory).
-    const visiblePeriods = allPeriods.filter((period) => {
-      if (isProgramTeam) return period.status !== "draft";
-      if (period.source === "baseline_inventory") return period.status !== "draft";
-      return period.resultStatus === "published";
-    });
+    let resolvedParticipant: ParticipantOption;
+    if (targetParticipantId === null) {
+      resolvedParticipant = { id: current.user.id, name: "Katılımcı" };
+    } else {
+      const matched = sortedParticipants.find((p) => p.id === targetParticipantId);
+      resolvedParticipant =
+        matched ??
+        (await deps.getParticipant(targetParticipantId)) ?? {
+          id: targetParticipantId,
+          name: "Katılımcı",
+        };
+    }
+
+    // baseline_inventory and peer_import have no status filter (draft included, like US 2.1.2).
+    // system (and other non-import) periods keep the existing non-draft filter.
+    const visiblePeriods = allPeriods.filter((period) =>
+      isImportScoredSource(period.source) ? true : period.status !== "draft",
+    );
 
     const baselinePeriods = visiblePeriods
       .filter((period) => period.source === "baseline_inventory")
       .sort(
         (a, b) =>
-          Date.parse(periodDateIso(b)) - Date.parse(periodDateIso(a)),
+          Date.parse(baselineOrderIso(b)) - Date.parse(baselineOrderIso(a)),
       );
     const baselinePeriod = baselinePeriods[0] ?? null;
 
@@ -410,18 +496,41 @@ export async function loadBaselineComparison(
       currentCandidates[0] ??
       null;
 
-    const periodIdsToLoad = [
-      baselinePeriod?.id,
-      selectedCurrentPeriodRow?.id,
-    ].filter((id): id is string => Boolean(id));
+    const periodsToLoad = [baselinePeriod, selectedCurrentPeriodRow].filter(
+      (period): period is BaselineComparisonPeriodRow => period !== null,
+    );
 
-    const results =
-      periodIdsToLoad.length > 0
-        ? await deps.listParticipantResults(
-            resolvedParticipant.id,
-            periodIdsToLoad,
-          )
-        : [];
+    let results: BaselineComparisonResultRow[] = [];
+    if (targetParticipantId !== null && periodsToLoad.length > 0) {
+      const scoreRpcPeriods = periodsToLoad.filter((period) =>
+        isImportScoredSource(period.source),
+      );
+      const tableResultPeriodIds = periodsToLoad
+        .filter((period) => !isImportScoredSource(period.source))
+        .map((period) => period.id);
+
+      const [rpcResultArrays, tableResults] = await Promise.all([
+        Promise.all(
+          scoreRpcPeriods.map(async (period) => {
+            const [scoreRows, questionWeights] = await Promise.all([
+              deps.listPeriodScores(period.id),
+              deps.listQuestionWeights(period.id),
+            ]);
+            return computeResultsFromPeriodScores({
+              period,
+              participantId: targetParticipantId,
+              scoreRows,
+              questionWeights,
+            });
+          }),
+        ),
+        tableResultPeriodIds.length > 0
+          ? deps.listParticipantResults(targetParticipantId, tableResultPeriodIds)
+          : Promise.resolve([]),
+      ]);
+
+      results = [...rpcResultArrays.flat(), ...tableResults];
+    }
 
     const competencyIds = [
       ...new Set(
@@ -447,10 +556,8 @@ export async function loadBaselineComparison(
       ok: true,
       data: {
         viewerRole,
-        canSelectParticipant: isProgramTeam,
-        participants: [...participants].sort((a, b) =>
-          a.name.localeCompare(b.name, "tr"),
-        ),
+        canSelectParticipant: true,
+        participants: sortedParticipants,
         selectedParticipant: resolvedParticipant,
         baselinePeriod: baselinePeriod ? toPeriodSummary(baselinePeriod) : null,
         availableCurrentPeriods: currentCandidates.map(toPeriodSummary),
