@@ -156,6 +156,18 @@ describe("loadResults", () => {
     expect(serialized).not.toContain("member-secret");
   });
 
+  it("keeps below-threshold peer scores visible to the authorized program team (US 3.2.2 AC2)", async () => {
+    const data = await load({
+      listParticipantResults: vi.fn(async (): Promise<unknown> => [
+        result({ rater_type: "teammate", avg_score: 4.5, rater_count: 2, hidden_by_threshold: true }),
+      ]),
+    });
+
+    const ayse = data.participants.find((p) => p.id === "p1")!;
+    const peerCell = ayse.competencies[0].relations.find((r) => r.relation === "teammate")!;
+    expect(peerCell).toEqual({ relation: "teammate", score: 4.5, raterCount: 2, raters: [] });
+  });
+
   it("shows the overall score, or what is missing instead of zero (AC7, AC8)", async () => {
     const data = await load();
     const [ayse, burak] = [data.participants.find((p) => p.id === "p1")!, data.participants.find((p) => p.id === "p2")!];
@@ -260,6 +272,36 @@ describe("loadResults", () => {
     });
 
     expect(data.approval).toEqual({ approvedAt: "2026-12-08T09:00:00Z", approverName: null });
+  });
+
+  it("lets only a period updater publish, and only an approved period (US 3.1.6 AC1)", async () => {
+    const approved = { id: PERIOD_ID, title: null, status: "closed", result_status: "approved" };
+
+    expect(await load()).toMatchObject({ canPublish: false, publishedAt: null });
+    expect(await load({ getPeriod: vi.fn(async () => approved) })).toMatchObject({
+      canPublish: true,
+      canApprove: false,
+      publishedAt: null,
+    });
+    expect((await load({ getPeriod: vi.fn(async () => approved), canApproveResults: vi.fn(async () => false) })).canPublish).toBe(
+      false,
+    );
+  });
+
+  it("shows when a published period was published (US 3.1.6 AC3)", async () => {
+    const data = await load({
+      getPeriod: vi.fn(async () => ({
+        id: PERIOD_ID,
+        title: null,
+        status: "closed",
+        result_status: "published",
+        approved_by: null,
+        approved_at: "2026-12-08T09:00:00Z",
+        published_at: "2026-12-08T10:00:00Z",
+      })),
+    });
+
+    expect(data).toMatchObject({ canPublish: false, canApprove: false, publishedAt: "2026-12-08T10:00:00Z" });
   });
 
   it("reports when results have not been computed yet", async () => {
