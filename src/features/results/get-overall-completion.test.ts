@@ -27,11 +27,11 @@ import { getOverallCompletion } from "./get-overall-completion";
 type RecordedCall = [string, ...unknown[]];
 
 function createQueryStub(
-  result: { data?: unknown; count?: number | null; error: null },
+  result: { data?: unknown; error: null },
   calls: RecordedCall[],
 ) {
   const builder: Record<string, unknown> = {};
-  for (const method of ["select", "eq", "neq", "is", "order"]) {
+  for (const method of ["select", "eq", "neq", "is", "in", "order"]) {
     builder[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);
       return builder;
@@ -52,50 +52,87 @@ describe("getOverallCompletion", () => {
     });
   });
 
-  it("filters both total and completed assignment counts with removed_at IS NULL", async () => {
-    const queryCalls: { table: string; calls: RecordedCall[] }[] = [];
-    let assignmentQueryIndex = 0;
+  it("queries active assignments with removed_at IS NULL and computes overall, team, and incomplete lists", async () => {
+    const queryCalls: { schema: string; table: string; calls: RecordedCall[] }[] = [];
 
     const fakeSupabase = {
-      schema: (schemaName: string) => {
-        expect(schemaName).toBe("deg360");
-        return {
-          from: (table: string) => {
-            const calls: RecordedCall[] = [];
-            queryCalls.push({ table, calls });
+      schema: (schema: string) => ({
+        from: (table: string) => {
+          const calls: RecordedCall[] = [];
+          queryCalls.push({ schema, table, calls });
 
-            if (table === "periods") {
-              return createQueryStub(
-                {
-                  data: [
-                    {
-                      id: "p-1",
-                      title: "Sprint 14",
-                      status: "active",
-                      starts_at: "2026-12-01T09:00:00.000Z",
-                    },
-                  ],
-                  error: null,
-                },
-                calls,
-              );
-            }
+          if (schema === "deg360" && table === "periods") {
+            return createQueryStub(
+              {
+                data: [
+                  {
+                    id: "p-1",
+                    title: "Sprint 14",
+                    status: "active",
+                    starts_at: "2026-12-01T09:00:00.000Z",
+                  },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
 
-            if (table === "assignments") {
-              assignmentQueryIndex += 1;
-              return createQueryStub(
-                {
-                  count: assignmentQueryIndex === 1 ? 10 : 4,
-                  error: null,
-                },
-                calls,
-              );
-            }
+          if (schema === "deg360" && table === "assignments") {
+            return createQueryStub(
+              {
+                data: [
+                  {
+                    rater_id: "u-1",
+                    rater_team_id: 1,
+                    status: "completed",
+                    removed_at: null,
+                  },
+                  {
+                    rater_id: "u-1",
+                    rater_team_id: 1,
+                    status: "pending",
+                    removed_at: null,
+                  },
+                  {
+                    rater_id: "u-2",
+                    rater_team_id: 1,
+                    status: "completed",
+                    removed_at: null,
+                  },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
 
-            throw new Error(`Unexpected table: ${table}`);
-          },
-        };
-      },
+          if (schema === "ortak" && table === "squads") {
+            return createQueryStub(
+              {
+                data: [{ id: 1, name: "Squad 02" }],
+                error: null,
+              },
+              calls,
+            );
+          }
+
+          if (schema === "ortak" && table === "users") {
+            return createQueryStub(
+              {
+                data: [
+                  { id: "u-1", name: "Ada", surname: "Yılmaz" },
+                  { id: "u-2", name: "Deniz", surname: "Kaya" },
+                ],
+                error: null,
+              },
+              calls,
+            );
+          }
+
+          throw new Error(`Unexpected query: ${schema}.${table}`);
+        },
+      }),
     } as unknown as ServerClient;
 
     mocks.createClient.mockResolvedValue(fakeSupabase);
@@ -105,23 +142,35 @@ describe("getOverallCompletion", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.completion).toEqual({
-        assigned: 10,
-        completed: 4,
-        remaining: 6,
-        percent: 40,
+        assigned: 3,
+        completed: 2,
+        remaining: 1,
+        percent: 67,
       });
+      expect(result.data.teamCompletions).toEqual([
+        {
+          teamId: 1,
+          teamName: "Squad 02",
+          completion: { assigned: 3, completed: 2, remaining: 1, percent: 67 },
+        },
+      ]);
+      expect(result.data.incompleteByTeam).toEqual([
+        {
+          teamId: 1,
+          teamName: "Squad 02",
+          completion: { assigned: 3, completed: 2, remaining: 1, percent: 67 },
+          participants: [
+            { userId: "u-1", userName: "Ada Yılmaz", completed: 1, total: 2 },
+          ],
+        },
+      ]);
     }
 
-    const assignmentQueries = queryCalls.filter((q) => q.table === "assignments");
-    expect(assignmentQueries).toHaveLength(2);
-
-    // Total assigned count query
-    expect(assignmentQueries[0].calls).toContainEqual(["eq", "period_id", "p-1"]);
-    expect(assignmentQueries[0].calls).toContainEqual(["is", "removed_at", null]);
-
-    // Completed count query
-    expect(assignmentQueries[1].calls).toContainEqual(["eq", "period_id", "p-1"]);
-    expect(assignmentQueries[1].calls).toContainEqual(["eq", "status", "completed"]);
-    expect(assignmentQueries[1].calls).toContainEqual(["is", "removed_at", null]);
+    const assignmentQuery = queryCalls.find(
+      (q) => q.schema === "deg360" && q.table === "assignments",
+    );
+    expect(assignmentQuery).toBeDefined();
+    expect(assignmentQuery?.calls).toContainEqual(["eq", "period_id", "p-1"]);
+    expect(assignmentQuery?.calls).toContainEqual(["is", "removed_at", null]);
   });
 });
