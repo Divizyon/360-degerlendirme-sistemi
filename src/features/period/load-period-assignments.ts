@@ -11,6 +11,7 @@ import {
 } from "@/lib/status-labels";
 import type { Database } from "@/types/database";
 
+import { calculateFormDurationMs } from "./form-duration";
 import type { PeriodAuthorization } from "./period-access";
 import { ASSIGNMENT_MESSAGES } from "./period-messages";
 import { periodIdSchema } from "./schemas";
@@ -34,7 +35,38 @@ export type RawPeriodAssignmentRow = {
   raterType: RaterType;
   status: DbAssignmentStatus;
   removedAt: string | null;
+  /** When the rater first opened the form (assignments.first_opened_at). */
+  firstOpenedAt: string | null;
+  /** When the rater sent the form (assignments.completed_at). */
+  completedAt: string | null;
 };
+
+/** The assignments columns the list reads (generated database types). */
+export type PeriodAssignmentDbRow = Pick<
+  Database["deg360"]["Tables"]["assignments"]["Row"],
+  | "id"
+  | "rater_id"
+  | "ratee_id"
+  | "rater_type"
+  | "status"
+  | "removed_at"
+  | "first_opened_at"
+  | "completed_at"
+>;
+
+/** Maps an assignments row to the list's raw row (used by period-assignments-data.ts). */
+export function toRawPeriodAssignmentRow(row: PeriodAssignmentDbRow): RawPeriodAssignmentRow {
+  return {
+    id: row.id,
+    raterId: row.rater_id,
+    rateeId: row.ratee_id,
+    raterType: row.rater_type,
+    status: row.status,
+    removedAt: row.removed_at,
+    firstOpenedAt: row.first_opened_at,
+    completedAt: row.completed_at,
+  };
+}
 
 export type UserNameRow = {
   id: string;
@@ -50,6 +82,13 @@ export type PeriodAssignmentItem = {
   rateeName: string;
   raterType: RaterType;
   status: DbAssignmentStatus;
+  /** Form filling time (US 3.4.6): only for sent forms, otherwise null. */
+  durationMs: number | null;
+};
+
+export type PeriodPersonOption = {
+  id: string;
+  name: string;
 };
 
 export type PeriodAssignmentsPageData = {
@@ -62,6 +101,14 @@ export type PeriodAssignmentsPageData = {
   };
   /** True only when the period is in `"draft"` status. */
   canGenerate: boolean;
+  /** True only when the period is in `"draft"` status (US 1.3.3 AC1). */
+  canAdd: boolean;
+  /** True when the period is in `"draft"` or `"active"` status (US 1.3.3 AC4–AC5). */
+  canRemove: boolean;
+  /** Active program users selectable in the manual-add form (draft only). */
+  people: PeriodPersonOption[];
+  /** Active users holding the `program_team` role in `ortak.user_roles` (for program_team relations). */
+  programTeamPeople: PeriodPersonOption[];
   selectedRelation: RaterType | null;
   totalCount: number;
   countsByRelation: Record<RaterType, number>;
@@ -76,6 +123,10 @@ export interface LoadPeriodAssignmentsDeps {
   listAssignments(periodId: string): Promise<readonly RawPeriodAssignmentRow[]>;
   /** Looks up display names from `ortak.users` for the given user ids. */
   listUsersByIds(userIds: readonly string[]): Promise<readonly UserNameRow[]>;
+  /** Lists active program users (`ortak.users`, `is_active = true`) for manual addition in draft periods. */
+  listActiveUsers?(): Promise<readonly UserNameRow[]>;
+  /** Lists active user ids holding `program_team` role in `ortak.user_roles`. */
+  listProgramTeamUserIds?(): Promise<readonly string[]>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -132,11 +183,33 @@ export async function loadPeriodAssignments(
       ? activeAssignments.filter((row) => row.raterType === selectedRelation)
       : activeAssignments;
 
-    // 6. Resolve user names only for the rows being shown.
+    const displayStatus = derivePeriodDisplayStatus(
+      period.status,
+      period.resultStatus,
+    );
+    const canAdd = displayStatus === "draft";
+    const canRemove = displayStatus === "draft" || displayStatus === "active";
+
+    // 6. Resolve user names for shown rows and (in draft) active program users + program_team role holders.
     const userIds = collectUserIds(filteredAssignments);
-    const users = userIds.length > 0 ? await deps.listUsersByIds(userIds) : [];
+    const [users, activeUsers, programTeamUserIds] = await Promise.all([
+      userIds.length > 0 ? deps.listUsersByIds(userIds) : Promise.resolve([]),
+      canAdd && deps.listActiveUsers ? deps.listActiveUsers() : Promise.resolve([]),
+      canAdd && deps.listProgramTeamUserIds
+        ? deps.listProgramTeamUserIds()
+        : Promise.resolve([]),
+    ]);
     const userNameById = new Map<string, string>(
       users.map((user) => [user.id, formatUserName(user)]),
+    );
+
+    const people: PeriodPersonOption[] = activeUsers
+      .map((user) => ({ id: user.id, name: formatUserName(user) }))
+      .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+
+    const programTeamIdSet = new Set(programTeamUserIds);
+    const programTeamPeople = people.filter((person) =>
+      programTeamIdSet.has(person.id),
     );
 
     const assignments: PeriodAssignmentItem[] = filteredAssignments
@@ -151,6 +224,10 @@ export async function loadPeriodAssignments(
         rateeName: userNameById.get(row.rateeId) ?? MISSING_USER_NAME,
         raterType: row.raterType,
         status: row.status,
+        durationMs:
+          row.status === "completed"
+            ? calculateFormDurationMs(row.firstOpenedAt, row.completedAt)
+            : null,
       }))
       .sort(compareAssignments);
 
@@ -161,10 +238,14 @@ export async function loadPeriodAssignments(
           id: period.id,
           title: formatPeriodTitle(period),
           status: period.status,
-          displayStatus: derivePeriodDisplayStatus(period.status, period.resultStatus),
+          displayStatus,
           teamName: period.teamName,
         },
-        canGenerate: period.status === "draft",
+        canGenerate: canAdd,
+        canAdd,
+        canRemove,
+        people,
+        programTeamPeople,
         selectedRelation,
         totalCount: activeAssignments.length,
         countsByRelation,
