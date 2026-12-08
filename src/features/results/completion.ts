@@ -66,6 +66,8 @@ export type TeamCompletionSummary = {
   completion: CompletionRate;
 };
 
+export type TeamSortDirection = "asc" | "desc";
+
 export type IncompleteParticipantItem = {
   userId: string;
   userName: string;
@@ -146,15 +148,26 @@ export function calculateCompletionFromAssignments(
   return calculateCompletionRate(completed, assigned);
 }
 
+/** True when a team has assignments and has not reached 100% completion (US 3.4.2 AC2). */
+export function isBelowFullCompletion(completion: CompletionRate): boolean {
+  return completion.percent !== null && completion.percent < 100;
+}
+
 /**
- * Groups active (`removedAt == null`) assignments by team (`raterTeamId`) and
- * computes each team's completion rate. Reusable for US 3.4.2, 3.4.3 and 3.4.4.
+ * Groups active (`removedAt == null`) assignments by evaluator's team
+ * (`raterTeamId`, US 3.4.2 AC1) and computes each team's completion rate.
+ * Also includes teams in `teamNamesById` with zero assignments (`percent: null`,
+ * US 3.4.2 AC3). Reusable across US 3.4.2, 3.4.3 and 3.4.4.
  */
 export function calculateTeamCompletionRates(
   rows: readonly CompletionAssignmentRow[],
   teamNamesById: ReadonlyMap<number, string>,
 ): TeamCompletionSummary[] {
   const countsByTeam = new Map<number | null, { assigned: number; completed: number }>();
+
+  for (const teamId of teamNamesById.keys()) {
+    countsByTeam.set(teamId, { assigned: 0, completed: 0 });
+  }
 
   for (const row of rows) {
     if (row.removedAt != null) continue;
@@ -185,6 +198,33 @@ export function calculateTeamCompletionRates(
   });
 
   return summaries;
+}
+
+/**
+ * Sorts team completion summaries by completion rate (US 3.4.3 AC1–AC3):
+ * - AC1: ascending ("asc") or descending ("desc") by percentage
+ * - AC2: ties broken alphabetically by Turkish team name
+ * - AC3: teams with `percent === null` ("Atama yok") always appear at the end
+ */
+export function sortTeamCompletionRates(
+  teams: readonly TeamCompletionSummary[],
+  direction: TeamSortDirection,
+): TeamCompletionSummary[] {
+  return [...teams].sort((a, b) => {
+    const aPercent = a.completion.percent;
+    const bPercent = b.completion.percent;
+
+    if (aPercent === null && bPercent === null) {
+      return a.teamName.localeCompare(b.teamName, "tr");
+    }
+    if (aPercent === null) return 1;
+    if (bPercent === null) return -1;
+
+    const diff = direction === "asc" ? aPercent - bPercent : bPercent - aPercent;
+    if (diff !== 0) return diff;
+
+    return a.teamName.localeCompare(b.teamName, "tr");
+  });
 }
 
 /**
