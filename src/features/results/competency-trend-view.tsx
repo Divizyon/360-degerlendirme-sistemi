@@ -37,9 +37,10 @@ import {
   formatSignedDelta,
   INCOMPARABLE_LABEL,
 } from "./comparison-shared";
-import type {
-  CompetencyTrendData,
-  TrendSeriesPoint,
+import {
+  INCOMPARABLE_BELOW_THRESHOLD_LABEL,
+  type CompetencyTrendData,
+  type TrendSeriesPoint,
 } from "./competency-trend";
 
 // Design Rules Section 7: fixed source colors from theme tokens.
@@ -286,6 +287,11 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
 }
 
 function TrendSeriesCell({ point }: { point: TrendSeriesPoint }) {
+  if (point.status === "below_threshold") {
+    return (
+      <Badge variant="neutral">{INCOMPARABLE_BELOW_THRESHOLD_LABEL}</Badge>
+    );
+  }
   if (point.status === "hidden") {
     return (
       <Badge variant="neutral">{SYSTEM_MESSAGES.insufficientResponses}</Badge>

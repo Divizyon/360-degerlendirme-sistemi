@@ -15,6 +15,11 @@ import type {
   ParticipantOption,
 } from "./baseline-comparison";
 import {
+  listComparisonParticipants,
+  listPeriodScores,
+  listQuestionWeights,
+} from "./baseline-comparison-data";
+import {
   loadCompetencyTrend,
   type CompetencyTrendData,
 } from "./competency-trend";
@@ -34,17 +39,7 @@ export async function getCompetencyTrendData(request: {
     },
 
     async listParticipants(): Promise<ParticipantOption[]> {
-      const supabase = await getSupabase();
-      const { data, error } = await supabase
-        .schema("ortak")
-        .from("users")
-        .select("id, name, surname")
-        .eq("is_active", true);
-      if (error) throw new Error(`Could not list participants: ${error.message}`);
-      return (data ?? []).map((row) => ({
-        id: row.id,
-        name: `${row.name} ${row.surname}`.trim() || "Katılımcı",
-      }));
+      return listComparisonParticipants(await getSupabase());
     },
 
     async getParticipant(userId: string): Promise<ParticipantOption | null> {
@@ -65,13 +60,15 @@ export async function getCompetencyTrendData(request: {
 
     async listPeriods(): Promise<BaselineComparisonPeriodRow[]> {
       const supabase = await getSupabase();
+      // Do not filter out draft periods here: baseline_inventory and peer_import
+      // periods are imported in draft status (US 2.1.1, US 2.1.2, US 2.2.1).
+      // Non-import (system) draft periods are filtered in loadCompetencyTrend.
       const { data, error } = await supabase
         .schema("deg360")
         .from("periods")
         .select(
-          "id, title, source, status, result_status, starts_at, ends_at, published_at",
+          "id, title, source, status, result_status, starts_at, ends_at, published_at, created_at",
         )
-        .neq("status", "draft")
         .order("starts_at", { ascending: true });
       if (error) throw new Error(`Could not list periods: ${error.message}`);
       return (data ?? []).map((row) => ({
@@ -83,6 +80,7 @@ export async function getCompetencyTrendData(request: {
         startsAt: row.starts_at,
         endsAt: row.ends_at,
         publishedAt: row.published_at,
+        createdAt: row.created_at,
       }));
     },
 
@@ -115,6 +113,14 @@ export async function getCompetencyTrendData(request: {
         hiddenByThreshold: row.hidden_by_threshold,
         computedAt: row.computed_at,
       }));
+    },
+
+    async listPeriodScores(periodId: string) {
+      return listPeriodScores(await getSupabase(), periodId);
+    },
+
+    async listQuestionWeights(periodId: string) {
+      return listQuestionWeights(await getSupabase(), periodId);
     },
 
     async listCompetencies(ids: readonly string[]): Promise<CompetencyOption[]> {

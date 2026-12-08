@@ -7,11 +7,13 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 
-import type {
-  BaselineComparisonPeriodRow,
-  BaselineComparisonResultRow,
-  CompetencyOption,
-  ParticipantOption,
+import {
+  computeResultsFromPeriodScores,
+  isImportScoredSource,
+  type BaselineComparisonPeriodRow,
+  type BaselineComparisonResultRow,
+  type CompetencyOption,
+  type ParticipantOption,
 } from "./baseline-comparison";
 import {
   computeScoreDelta,
@@ -23,11 +25,17 @@ import {
   type DbPeriodSource,
   type DbRaterType,
 } from "./comparison-shared";
+import type { PeriodScoreRow, QuestionWeights } from "./period-scores";
+import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
+
+export const INCOMPARABLE_BELOW_THRESHOLD_LABEL =
+  "Karşılaştırılamaz (eşik altı)";
 
 export type TrendPointStatus =
   | "comparable"
   | "missing"
   | "scale_mismatch"
+  | "below_threshold"
   | "hidden";
 
 export type TrendSeriesPoint = {
@@ -78,6 +86,8 @@ export interface LoadCompetencyTrendDeps {
     participantId: string,
     periodIds: readonly string[],
   ) => Promise<readonly BaselineComparisonResultRow[]>;
+  listPeriodScores: (periodId: string) => Promise<readonly PeriodScoreRow[]>;
+  listQuestionWeights: (periodId: string) => Promise<QuestionWeights>;
   listCompetencies: (ids: readonly string[]) => Promise<readonly CompetencyOption[]>;
   logError?: (error: unknown) => void;
 }
@@ -97,6 +107,7 @@ type RawSeriesBucket = {
   score: number | null;
   scaleKey: string | null;
   hidden: boolean;
+  belowThreshold: boolean;
 };
 
 function readSeriesBucket(input: {
@@ -117,14 +128,26 @@ function readSeriesBucket(input: {
   });
 
   if (matching.length === 0) {
-    return { score: null, scaleKey: null, hidden: false };
+    return { score: null, scaleKey: null, hidden: false, belowThreshold: false };
   }
 
   let anyHidden = false;
+  let anyBelowThreshold = false;
   const scores: number[] = [];
   const scales = new Set<string | null>();
 
   for (const row of matching) {
+    const isAnonymous =
+      row.raterType !== null &&
+      (ANONYMOUS_RELATIONS as ReadonlySet<string>).has(row.raterType);
+    const belowThreshold =
+      isAnonymous &&
+      (row.hiddenByThreshold ||
+        (row.avgScore !== null && row.raterCount < MIN_ANONYMOUS_RATER_COUNT));
+    if (belowThreshold) {
+      anyBelowThreshold = true;
+      continue;
+    }
     const hidden = isHiddenFromViewer({
       raterType: row.raterType,
       raterCount: row.raterCount,
@@ -148,14 +171,24 @@ function readSeriesBucket(input: {
   }
 
   if (scores.length === 0) {
-    return { score: null, scaleKey: null, hidden: anyHidden };
+    return {
+      score: null,
+      scaleKey: null,
+      hidden: anyHidden,
+      belowThreshold: anyBelowThreshold,
+    };
   }
 
   const avg = roundTwoDecimals(
     scores.reduce((sum, s) => sum + s, 0) / scores.length,
   );
   const singleScale = scales.size === 1 ? [...scales][0] : null;
-  return { score: avg, scaleKey: singleScale, hidden: false };
+  return {
+    score: avg,
+    scaleKey: singleScale,
+    hidden: false,
+    belowThreshold: false,
+  };
 }
 
 function resolveSeriesPoint(input: {
@@ -164,6 +197,15 @@ function resolveSeriesPoint(input: {
   referenceScaleKey: string;
 }): TrendSeriesPoint {
   const { current, previous, referenceScaleKey } = input;
+
+  if (current.belowThreshold) {
+    return {
+      score: null,
+      status: "below_threshold",
+      deltaFromPrevious: null,
+      isProgress: false,
+    };
+  }
 
   if (current.hidden) {
     return {
@@ -314,40 +356,90 @@ export async function loadCompetencyTrend(
     }
 
     const viewerRole = current.user.role;
-    const isProgramTeam = viewerRole === "program_ekibi";
+    if (viewerRole !== "program_ekibi") {
+      return { ok: false, message: AUTH_MESSAGES.forbidden };
+    }
 
-    let targetParticipantId = current.user.id;
+    const [rawParticipants, allPeriods] = await Promise.all([
+      deps.listParticipants(),
+      deps.listPeriods(),
+    ]);
+
+    const participants = [...rawParticipants].sort((a, b) =>
+      a.name.localeCompare(b.name, "tr"),
+    );
+
+    let targetParticipantId: string | undefined;
     if (request.participantId) {
       const parsed = uuidSchema.safeParse(request.participantId);
       if (!parsed.success) {
         return { ok: false, message: "Geçersiz katılımcı kimliği." };
       }
-      if (!isProgramTeam && parsed.data !== current.user.id) {
-        return { ok: false, message: AUTH_MESSAGES.forbidden };
-      }
       targetParticipantId = parsed.data;
+    } else {
+      targetParticipantId = participants[0]?.id;
     }
 
-    const [participants, targetParticipant, allPeriods] = await Promise.all([
-      isProgramTeam ? deps.listParticipants() : Promise.resolve([]),
-      deps.getParticipant(targetParticipantId),
-      deps.listPeriods(),
+    if (!targetParticipantId) {
+      return {
+        ok: true,
+        data: {
+          viewerRole,
+          canSelectParticipant: true,
+          participants,
+          selectedParticipant: { id: "", name: "Katılımcı" },
+          competencies: [],
+          selectedCompetency: null,
+          referenceScaleKey: DEFAULT_SCALE_KEY,
+          points: [],
+        },
+      };
+    }
+
+    const targetFromList = participants.find(
+      (participant) => participant.id === targetParticipantId,
+    );
+    const resolvedParticipant =
+      targetFromList ??
+      (await deps.getParticipant(targetParticipantId)) ?? {
+        id: targetParticipantId,
+        name: "Katılımcı",
+      };
+
+    const visiblePeriods = allPeriods.filter(
+      (period) =>
+        isImportScoredSource(period.source) || period.status !== "draft",
+    );
+
+    const importPeriods = visiblePeriods.filter((period) =>
+      isImportScoredSource(period.source),
+    );
+    const systemPeriodIds = visiblePeriods
+      .filter((period) => !isImportScoredSource(period.source))
+      .map((period) => period.id);
+
+    const [systemResults, ...importResultsPerPeriod] = await Promise.all([
+      systemPeriodIds.length > 0
+        ? deps.listParticipantResults(resolvedParticipant.id, systemPeriodIds)
+        : Promise.resolve([]),
+      ...importPeriods.map(async (period) => {
+        const [scoreRows, questionWeights] = await Promise.all([
+          deps.listPeriodScores(period.id),
+          deps.listQuestionWeights(period.id),
+        ]);
+        return computeResultsFromPeriodScores({
+          period,
+          participantId: resolvedParticipant.id,
+          scoreRows,
+          questionWeights,
+        });
+      }),
     ]);
 
-    const resolvedParticipant =
-      targetParticipant ?? { id: targetParticipantId, name: "Katılımcı" };
-
-    const visiblePeriods = allPeriods.filter((period) => {
-      if (isProgramTeam) return period.status !== "draft";
-      if (period.source === "baseline_inventory") return period.status !== "draft";
-      return period.resultStatus === "published";
-    });
-
-    const periodIds = visiblePeriods.map((p) => p.id);
-    const results =
-      periodIds.length > 0
-        ? await deps.listParticipantResults(resolvedParticipant.id, periodIds)
-        : [];
+    const results: BaselineComparisonResultRow[] = [
+      ...systemResults,
+      ...importResultsPerPeriod.flat(),
+    ];
 
     const competencyIds = [
       ...new Set(
@@ -382,10 +474,8 @@ export async function loadCompetencyTrend(
       ok: true,
       data: {
         viewerRole,
-        canSelectParticipant: isProgramTeam,
-        participants: [...participants].sort((a, b) =>
-          a.name.localeCompare(b.name, "tr"),
-        ),
+        canSelectParticipant: true,
+        participants,
         selectedParticipant: resolvedParticipant,
         competencies,
         selectedCompetency,

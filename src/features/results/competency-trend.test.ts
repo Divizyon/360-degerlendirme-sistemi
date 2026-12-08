@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { AUTH_MESSAGES } from "@/lib/auth/roles";
+import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 
 import type {
   BaselineComparisonPeriodRow,
@@ -11,6 +11,7 @@ import {
   loadCompetencyTrend,
   type LoadCompetencyTrendDeps,
 } from "./competency-trend";
+import type { PeriodScoreRow } from "./period-scores";
 
 const USER_1 = "11111111-1111-4111-8111-111111111111";
 const USER_2 = "22222222-2222-4222-8222-222222222222";
@@ -162,7 +163,7 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
     });
   });
 
-  it("AC4: marks scale-mismatched and threshold-hidden periods with score: null to break the chart line", () => {
+  it("AC4: marks scale-mismatched and below-threshold peer periods with score: null to break the chart line (even for program_ekibi)", () => {
     const results: BaselineComparisonResultRow[] = [
       {
         periodId: P_BASE,
@@ -187,23 +188,18 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
         hiddenByThreshold: true,
         computedAt: "2026-10-21T09:00:00.000Z",
       },
+      {
+        periodId: P_LAST,
+        participantId: USER_1,
+        competencyId: "c-1",
+        raterType: "teammate",
+        raterId: null,
+        avgScore: 4.1,
+        raterCount: 4,
+        hiddenByThreshold: false,
+        computedAt: "2026-12-06T09:00:00.000Z",
+      },
     ];
-
-    const forParticipant = buildCompetencyTrend({
-      periods: PERIODS,
-      results,
-      competencyId: "c-1",
-      viewerRole: "katilimci",
-    });
-
-    expect(forParticipant[0].self).toMatchObject({
-      score: null,
-      status: "scale_mismatch",
-    });
-    expect(forParticipant[1].peer).toMatchObject({
-      score: null,
-      status: "hidden",
-    });
 
     const forProgramTeam = buildCompetencyTrend({
       periods: PERIODS,
@@ -211,9 +207,23 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
       competencyId: "c-1",
       viewerRole: "program_ekibi",
     });
-    expect(forProgramTeam[1].peer).toMatchObject({
-      score: 3.5,
+
+    expect(forProgramTeam[0].self).toMatchObject({
+      score: null,
+      status: "scale_mismatch",
+    });
+    expect(forProgramTeam[1].peer).toEqual({
+      score: null,
+      status: "below_threshold",
+      deltaFromPrevious: null,
+      isProgress: false,
+    });
+    // Next comparable period after a below_threshold period has no delta (line restarted).
+    expect(forProgramTeam[2].peer).toEqual({
+      score: 4.1,
       status: "comparable",
+      deltaFromPrevious: null,
+      isProgress: false,
     });
   });
 });
@@ -225,35 +235,56 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     return {
       getCurrentUser: vi.fn(async () => ({
         status: "ok" as const,
-        user: { id: USER_1, role: "katilimci" as const },
+        user: { id: USER_1, role: "program_ekibi" as const },
       })),
-      listParticipants: vi.fn(async () => [{ id: USER_1, name: "Ada Yılmaz" }]),
+      listParticipants: vi.fn(async () => [{ id: USER_2, name: "Ada Yılmaz" }]),
       getParticipant: vi.fn(async (id) => ({ id, name: "Ada Yılmaz" })),
       listPeriods: vi.fn(async () => PERIODS),
-      listParticipantResults: vi.fn(async () => [
-        {
-          periodId: P_BASE,
-          participantId: USER_1,
-          competencyId: "c-1",
-          raterType: "self" as const,
-          raterId: null,
-          avgScore: 3.2,
-          raterCount: 1,
-          hiddenByThreshold: false,
-          computedAt: "2026-09-06T09:00:00.000Z",
+      listParticipantResults: vi.fn<LoadCompetencyTrendDeps["listParticipantResults"]>(
+        async (): Promise<BaselineComparisonResultRow[]> => [
+          {
+            periodId: P_LAST,
+            participantId: USER_2,
+            competencyId: "c-1",
+            raterType: "self",
+            raterId: null,
+            avgScore: 4.4,
+            raterCount: 1,
+            hiddenByThreshold: false,
+            computedAt: "2026-12-06T09:00:00.000Z",
+          },
+        ],
+      ),
+      listPeriodScores: vi.fn<LoadCompetencyTrendDeps["listPeriodScores"]>(
+        async (periodId: string): Promise<PeriodScoreRow[]> => {
+          if (periodId === P_BASE) {
+            return [
+              {
+                participant_id: USER_2,
+                rater_type: "self",
+                rater_key: "self:u2",
+                competency_id: "c-1",
+                period_question_id: "q-1",
+                score: 3,
+                rater_id: USER_2,
+              },
+              {
+                participant_id: USER_2,
+                rater_type: "self",
+                rater_key: "self:u2",
+                competency_id: "c-2",
+                period_question_id: "q-2",
+                score: 4,
+                rater_id: USER_2,
+              },
+            ];
+          }
+          return [];
         },
-        {
-          periodId: P_BASE,
-          participantId: USER_1,
-          competencyId: "c-2",
-          raterType: "self" as const,
-          raterId: null,
-          avgScore: 4.0,
-          raterCount: 1,
-          hiddenByThreshold: false,
-          computedAt: "2026-09-06T09:00:00.000Z",
-        },
-      ]),
+      ),
+      listQuestionWeights: vi.fn<LoadCompetencyTrendDeps["listQuestionWeights"]>(
+        async () => new Map([["q-1", 1], ["q-2", 1]]),
+      ),
       listCompetencies: vi.fn(async () => [
         { id: "c-1", name: "İletişim" },
         { id: "c-2", name: "Liderlik" },
@@ -264,7 +295,10 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
   }
 
   it("allows selecting a specific competency (AC2)", async () => {
-    const result = await loadCompetencyTrend({ competencyId: "c-2" }, makeDeps());
+    const result = await loadCompetencyTrend(
+      { participantId: USER_2, competencyId: "c-2" },
+      makeDeps(),
+    );
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -276,11 +310,182 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     }
   });
 
-  it("blocks participants from inspecting another participant's trend", async () => {
-    const deps = makeDeps();
-    const result = await loadCompetencyTrend({ participantId: USER_2 }, deps);
+  it("denies non-program-team roles (katilimci and mentor)", async () => {
+    for (const role of ["katilimci", "mentor"] as const satisfies readonly Role[]) {
+      const deps = makeDeps({
+        getCurrentUser: vi.fn(async () => ({
+          status: "ok" as const,
+          user: { id: USER_1, role },
+        })),
+      });
+      const result = await loadCompetencyTrend({}, deps);
 
-    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-    expect(deps.listParticipantResults).not.toHaveBeenCalled();
+      expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+      expect(deps.listPeriods).not.toHaveBeenCalled();
+      expect(deps.listParticipantResults).not.toHaveBeenCalled();
+      expect(deps.listPeriodScores).not.toHaveBeenCalled();
+    }
+  });
+
+  it("reads draft baseline_inventory and peer_import via get_period_scores, skips draft system periods, and marks <3 peer raters by rater_key as below_threshold", async () => {
+    const P_DRAFT_SYS = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const draftImportPeriods: BaselineComparisonPeriodRow[] = [
+      {
+        ...PERIODS[1], // baseline_inventory
+        status: "draft",
+        resultStatus: "pending",
+      },
+      {
+        ...PERIODS[2], // peer_import
+        status: "draft",
+        resultStatus: "pending",
+      },
+      {
+        id: P_DRAFT_SYS,
+        title: "Taslak Sistem",
+        source: "system",
+        status: "draft",
+        resultStatus: "pending",
+        startsAt: "2026-11-01T09:00:00.000Z",
+        endsAt: "2026-11-05T18:00:00.000Z",
+        publishedAt: null,
+      },
+      PERIODS[0], // system closed
+    ];
+
+    const deps = makeDeps({
+      listPeriods: vi.fn(async () => draftImportPeriods),
+      listPeriodScores: vi.fn<LoadCompetencyTrendDeps["listPeriodScores"]>(
+        async (periodId: string): Promise<PeriodScoreRow[]> => {
+          if (periodId === P_BASE) {
+            return [
+              {
+                participant_id: USER_2,
+                rater_type: "self",
+                rater_key: "import:row-1",
+                competency_id: "c-1",
+                period_question_id: "q-1",
+                score: 3,
+                rater_id: null,
+              },
+            ];
+          }
+          if (periodId === P_MID) {
+            // Only 2 distinct rater_keys with rater_id: null -> below threshold (<3)!
+            return [
+              {
+                participant_id: USER_2,
+                rater_type: "teammate",
+                rater_key: "anon-peer-1",
+                competency_id: "c-1",
+                period_question_id: "q-1",
+                score: 3,
+                rater_id: null,
+              },
+              {
+                participant_id: USER_2,
+                rater_type: "teammate",
+                rater_key: "anon-peer-2",
+                competency_id: "c-1",
+                period_question_id: "q-1",
+                score: 4,
+                rater_id: null,
+              },
+            ];
+          }
+          return [];
+        },
+      ),
+      listParticipantResults: vi.fn<LoadCompetencyTrendDeps["listParticipantResults"]>(
+        async (_participantId, periodIds): Promise<BaselineComparisonResultRow[]> => {
+          expect(periodIds).toEqual([P_LAST]); // P_DRAFT_SYS excluded
+          return [
+            {
+              periodId: P_LAST,
+              participantId: USER_2,
+              competencyId: "c-1",
+              raterType: "teammate",
+              raterId: null,
+              avgScore: 4.2,
+              raterCount: 4,
+              hiddenByThreshold: false,
+              computedAt: "2026-12-06T09:00:00.000Z",
+            },
+          ];
+        },
+      ),
+    });
+
+    const result = await loadCompetencyTrend({ competencyId: "c-1" }, deps);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.points.map((p) => p.periodId)).toEqual([
+        P_BASE,
+        P_MID,
+        P_LAST,
+      ]);
+      expect(result.data.points[0].self).toMatchObject({
+        score: 3.0,
+        status: "comparable",
+      });
+      expect(result.data.points[1].peer).toEqual({
+        score: null,
+        status: "below_threshold",
+        deltaFromPrevious: null,
+        isProgress: false,
+      });
+      expect(result.data.points[2].peer).toEqual({
+        score: 4.2,
+        status: "comparable",
+        deltaFromPrevious: null,
+        isProgress: false,
+      });
+    }
+  });
+
+  it("computes weighted scores for peer_import with >=3 distinct rater_keys (rater_id: null)", async () => {
+    const deps = makeDeps({
+      listPeriods: vi.fn(async () => [PERIODS[2]]),
+      listPeriodScores: vi.fn<LoadCompetencyTrendDeps["listPeriodScores"]>(
+        async (): Promise<PeriodScoreRow[]> => [
+          {
+            participant_id: USER_2,
+            rater_type: "teammate",
+            rater_key: "anon-peer-1",
+            competency_id: "c-1",
+            period_question_id: "q-1",
+            score: 3,
+            rater_id: null,
+          },
+          {
+            participant_id: USER_2,
+            rater_type: "teammate",
+            rater_key: "anon-peer-2",
+            competency_id: "c-1",
+            period_question_id: "q-1",
+            score: 4,
+            rater_id: null,
+          },
+          {
+            participant_id: USER_2,
+            rater_type: "teammate",
+            rater_key: "anon-peer-3",
+            competency_id: "c-1",
+            period_question_id: "q-1",
+            score: 5,
+            rater_id: null,
+          },
+        ],
+      ),
+    });
+
+    const result = await loadCompetencyTrend({ competencyId: "c-1" }, deps);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.points[0].peer).toMatchObject({
+        score: 4,
+        status: "comparable",
+      });
+    }
   });
 });
