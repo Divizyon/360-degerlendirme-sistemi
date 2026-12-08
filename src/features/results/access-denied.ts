@@ -16,7 +16,8 @@ export type AccessDeniedResource =
   | "compute_results"
   | "approve_results"
   | "publish_results"
-  | "unpublish_results";
+  | "unpublish_results"
+  | "send_reminder";
 
 /** no_role: kişinin bu uygulamada rolü yok; forbidden: rolü var ama izni yok. */
 export type AccessDeniedReason = "no_role" | "forbidden";

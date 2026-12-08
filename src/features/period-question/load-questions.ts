@@ -19,7 +19,17 @@ export type QuestionView = {
   competencyId: string;
   competencyName: string;
   relations: Relation[];
-  options: { id: string; label: string }[];
+  /**
+   * nextQuestionId and endsForm: the option's routing rule (US 1.2.2).
+   * score: for the start check of the preview (US 1.2.8 AC4); null = no score.
+   */
+  options: {
+    id: string;
+    label: string;
+    nextQuestionId: string | null;
+    endsForm: boolean;
+    score: number | null;
+  }[];
 };
 
 export type PeriodView = {
@@ -68,7 +78,16 @@ const questionRowsSchema = z.array(
     // Values added to the enum later are skipped rather than breaking the page.
     rater_types: z.array(z.string()),
     competencies: z.object({ name: z.string() }).nullable(),
-    question_options: z.array(z.object({ id: z.string(), label: z.string(), position: z.number() })),
+    question_options: z.array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        position: z.number(),
+        next_question_id: z.string().nullable(),
+        ends_form: z.boolean(),
+        score: z.number().nullable(),
+      }),
+    ),
   }),
 );
 
@@ -109,7 +128,13 @@ export async function loadQuestions(
           relations: RELATIONS.filter((relation) => row.rater_types.includes(relation)),
           options: row.question_options
             .toSorted((a, b) => a.position - b.position)
-            .map((option) => ({ id: option.id, label: option.label })),
+            .map((option) => ({
+              id: option.id,
+              label: option.label,
+              nextQuestionId: option.next_question_id,
+              endsForm: option.ends_form,
+              score: option.score,
+            })),
         }),
       );
 

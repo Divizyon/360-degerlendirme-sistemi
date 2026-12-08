@@ -282,7 +282,13 @@ describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
         teamName: "Alfa",
         completion: { assigned: 4, completed: 3, remaining: 1, percent: 75 },
         participants: [
-          { userId: "u2", userName: "Deniz Kaya", completed: 1, total: 2 },
+          {
+            userId: "u2",
+            userName: "Deniz Kaya",
+            completed: 1,
+            total: 2,
+            lastRemindedAt: null,
+          },
         ],
       },
     ]);

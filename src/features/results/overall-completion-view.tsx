@@ -32,6 +32,8 @@ import {
   type TeamCompletionSummary,
   type TeamSortDirection,
 } from "./completion";
+import { formatReminderDateTime } from "./reminders";
+import { SendReminderButton } from "./send-reminder-button";
 
 export function OverallCompletionView({
   data,
@@ -172,7 +174,11 @@ export function OverallCompletionView({
       )}
 
       {completion.assigned > 0 && (
-        <IncompleteParticipantsSection groups={incompleteByTeam} />
+        <IncompleteParticipantsSection
+          periodId={selectedPeriod.id}
+          canSendReminder={selectedPeriod.status === "active"}
+          groups={incompleteByTeam}
+        />
       )}
     </section>
   );
@@ -274,8 +280,12 @@ function TeamCompletionSection({
 }
 
 function IncompleteParticipantsSection({
+  periodId,
+  canSendReminder,
   groups,
 }: {
+  periodId: string;
+  canSendReminder: boolean;
   groups: readonly IncompleteTeamGroup[];
 }) {
   return (
@@ -324,6 +334,12 @@ function IncompleteParticipantsSection({
                       <TableHead scope="col" numeric>
                         Gönderilen / Toplam
                       </TableHead>
+                      <TableHead scope="col">Son hatırlatma</TableHead>
+                      {canSendReminder && (
+                        <TableHead scope="col" numeric>
+                          İşlem
+                        </TableHead>
+                      )}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -333,6 +349,18 @@ function IncompleteParticipantsSection({
                         <TableCell numeric>
                           {participant.completed}/{participant.total}
                         </TableCell>
+                        <TableCell className="tabular-nums text-sm text-muted-foreground">
+                          {formatReminderDateTime(participant.lastRemindedAt)}
+                        </TableCell>
+                        {canSendReminder && (
+                          <TableCell numeric>
+                            <SendReminderButton
+                              periodId={periodId}
+                              userId={participant.userId}
+                              userName={participant.userName}
+                            />
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>

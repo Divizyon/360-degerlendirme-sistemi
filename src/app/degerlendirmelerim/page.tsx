@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluations-list";
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
+import { getMyReminderNotifications } from "@/features/evaluation/get-my-notifications";
+import { ReminderNotificationsBanner } from "@/features/evaluation/notifications-banner";
 
 export const metadata: Metadata = {
   title: "Değerlendirme Görevlerim",
@@ -29,7 +31,10 @@ export default function AssignedEvaluationsPage() {
 }
 
 async function AssignedEvaluationsContent() {
-  const result = await getAssignedEvaluations();
+  const [result, notificationsResult] = await Promise.all([
+    getAssignedEvaluations(),
+    getMyReminderNotifications(),
+  ]);
 
   if (!result.ok) {
     return (
@@ -41,7 +46,14 @@ async function AssignedEvaluationsContent() {
     );
   }
 
-  return <AssignedEvaluationsList summary={result.data} />;
+  return (
+    <div className="space-y-6">
+      {notificationsResult.ok && (
+        <ReminderNotificationsBanner notifications={notificationsResult.data} />
+      )}
+      <AssignedEvaluationsList summary={result.data} />
+    </div>
+  );
 }
 
 function MessageCard({ children }: { children: React.ReactNode }) {
