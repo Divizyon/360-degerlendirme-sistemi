@@ -3,9 +3,12 @@
 import "server-only";
 
 import { connection } from "next/server";
+import { z } from "zod";
 
+import { loadParticipants } from "@/features/baseline-inventory-import/load-context";
 import type { ActionResult } from "@/lib/action-result";
 import { getCurrentUser } from "@/lib/auth/guard";
+import { RATER_TYPES } from "@/lib/rater-types";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -16,6 +19,25 @@ import {
   type CompetencyOption,
   type ParticipantOption,
 } from "./baseline-comparison";
+import type { PeriodScoreRow, QuestionWeights } from "./period-scores";
+
+/** Chunk size for `.in("id", ...)` user lookups (same guard as US 2.1.2). */
+const IDS_PER_REQUEST = 100;
+
+const periodScoreRowSchema = z.object({
+  participant_id: z.string(),
+  rater_type: z.enum(RATER_TYPES),
+  rater_key: z.string(),
+  competency_id: z.string(),
+  period_question_id: z.string(),
+  score: z.coerce.number(),
+  rater_id: z.string().nullable().optional(),
+});
+
+const questionWeightRowSchema = z.object({
+  id: z.string(),
+  weight: z.coerce.number(),
+});
 
 export async function getBaselineComparisonData(request: {
   participantId?: string;
@@ -33,16 +55,28 @@ export async function getBaselineComparisonData(request: {
 
     async listParticipants(): Promise<ParticipantOption[]> {
       const supabase = await getSupabase();
-      const { data, error } = await supabase
-        .schema("ortak")
-        .from("users")
-        .select("id, name, surname")
-        .eq("is_active", true);
-      if (error) throw new Error(`Could not list participants: ${error.message}`);
-      return (data ?? []).map((row) => ({
-        id: row.id,
-        name: `${row.name} ${row.surname}`.trim() || "Katılımcı",
-      }));
+      const participantRefs = await loadParticipants(supabase);
+      if (participantRefs.length === 0) return [];
+
+      const ids = participantRefs.map((ref) => ref.id);
+      const rows: ParticipantOption[] = [];
+      for (let start = 0; start < ids.length; start += IDS_PER_REQUEST) {
+        const { data, error } = await supabase
+          .schema("ortak")
+          .from("users")
+          .select("id, name, surname")
+          .in("id", ids.slice(start, start + IDS_PER_REQUEST));
+        if (error) {
+          throw new Error(`Could not list participants: ${error.message}`);
+        }
+        for (const row of data ?? []) {
+          rows.push({
+            id: row.id,
+            name: `${row.name} ${row.surname}`.trim() || "Katılımcı",
+          });
+        }
+      }
+      return rows;
     },
 
     async getParticipant(userId: string): Promise<ParticipantOption | null> {
@@ -63,11 +97,15 @@ export async function getBaselineComparisonData(request: {
 
     async listPeriods(): Promise<BaselineComparisonPeriodRow[]> {
       const supabase = await getSupabase();
+      // Do not filter out draft periods here: baseline_inventory and peer_import
+      // periods are imported in draft status (US 2.1.1, US 2.1.2, US 2.2.1).
+      // Non-import (system) draft periods are filtered in loadBaselineComparison.
       const { data, error } = await supabase
         .schema("deg360")
         .from("periods")
-        .select("id, title, source, status, result_status, starts_at, ends_at, published_at")
-        .neq("status", "draft")
+        .select(
+          "id, title, source, status, result_status, starts_at, ends_at, published_at, created_at",
+        )
         .order("starts_at", { ascending: false });
       if (error) throw new Error(`Could not list periods: ${error.message}`);
       return (data ?? []).map((row) => ({
@@ -79,6 +117,7 @@ export async function getBaselineComparisonData(request: {
         startsAt: row.starts_at,
         endsAt: row.ends_at,
         publishedAt: row.published_at,
+        createdAt: row.created_at,
       }));
     },
 
@@ -111,6 +150,31 @@ export async function getBaselineComparisonData(request: {
         hiddenByThreshold: row.hidden_by_threshold,
         computedAt: row.computed_at,
       }));
+    },
+
+    async listPeriodScores(periodId: string): Promise<PeriodScoreRow[]> {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .schema("deg360")
+        .rpc("get_period_scores", { p_period_id: periodId });
+      if (error) {
+        throw new Error(`Could not read period scores: ${error.message}`);
+      }
+      return z.array(periodScoreRowSchema).parse(data ?? []);
+    },
+
+    async listQuestionWeights(periodId: string): Promise<QuestionWeights> {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .schema("deg360")
+        .from("period_questions")
+        .select("id, weight")
+        .eq("period_id", periodId);
+      if (error) {
+        throw new Error(`Could not read period questions: ${error.message}`);
+      }
+      const rows = z.array(questionWeightRowSchema).parse(data ?? []);
+      return new Map(rows.map((row) => [row.id, row.weight]));
     },
 
     async listCompetencies(ids: readonly string[]): Promise<CompetencyOption[]> {
