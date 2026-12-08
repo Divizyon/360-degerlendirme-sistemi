@@ -23,6 +23,8 @@ import type {
   MyRelationCell,
 } from "./load-my-results";
 import { RELATION_LABELS } from "./load-results";
+import { MyCompetencyChart } from "./my-competency-chart";
+import { buildCompetencyChartData } from "./my-competency-chart-data";
 
 function formatUpdatedAt(value: string): string {
   return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(
@@ -30,7 +32,14 @@ function formatUpdatedAt(value: string): string {
   );
 }
 
-export function MyPeriodResultsView({ data }: { data: MyPeriodResultView }) {
+export function MyPeriodResultsView({
+  data,
+  summary,
+}: {
+  data: MyPeriodResultView;
+  /** Shown under the page heading, above the scores (US 3.3.1: overall period score). */
+  summary?: React.ReactNode;
+}) {
   const publishedBadge = PERIOD_STATUS_META.published;
 
   return (
@@ -67,6 +76,8 @@ export function MyPeriodResultsView({ data }: { data: MyPeriodResultView }) {
         </p>
       </div>
 
+      {summary}
+
       {data.competencies.length === 0 ? (
         <EmptyState
           title="Sonuç bulunamadı"
@@ -78,6 +89,8 @@ export function MyPeriodResultsView({ data }: { data: MyPeriodResultView }) {
             <h2 id="competency-scores-heading" className="text-lg font-semibold">
               Yetkinlik puanları
             </h2>
+            {/* US 3.3.1 AC1: the same scores as a chart, above the table. */}
+            <MyCompetencyChart rows={buildCompetencyChartData(data)} />
             <Table>
               <TableHeader>
                 <TableRow>

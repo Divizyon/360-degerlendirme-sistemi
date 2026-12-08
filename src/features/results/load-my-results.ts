@@ -64,9 +64,10 @@ export type MyPeriodResultView = {
     title: string;
     /**
      * Sonuç düzeltme sonrası güncellendiyse o zaman (deg360.periods.results_updated_at, US 3.1.4 AC4);
-     * yoksa null. Ekranda "Güncellendi" tarihi olarak gösterilir.
+     * yoksa null. Ekranda "Güncellendi" tarihi olarak gösterilir. İsteğe bağlı: bu tipi kuran
+     * başka kodlar (ör. grafik verisi testleri) alanı vermeyebilir.
      */
-    updatedAt: string | null;
+    updatedAt?: string | null;
   };
   competencies: MyCompetencyResultView[];
 };

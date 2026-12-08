@@ -34,7 +34,7 @@ export async function submitResponseAction(input: unknown): Promise<ActionResult
       const { data, error } = await supabase
         .schema("deg360")
         .from("period_questions")
-        .select("question_type, question_options(id)")
+        .select("question_type, question_options!question_options_period_question_id_fkey(id)")
         .eq("id", periodQuestionId)
         .maybeSingle();
       if (error) throw new Error(`Could not read question: ${error.message}`);
