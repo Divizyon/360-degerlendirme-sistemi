@@ -102,7 +102,7 @@ async function loadInventoryPeriod(supabase: ServerClient) {
  * Katılımcılar tek sorguda: rol satırına kişi de eklenir. Kimlik listesini adrese
  * yazan ikinci bir sorgu (`in("id", …)`) kalabalık programda adres sınırını aşıyordu.
  */
-async function loadParticipants(supabase: ServerClient, now: Date) {
+export async function loadParticipants(supabase: ServerClient, now: Date = new Date()) {
   const { data, error } = await supabase
     .schema("ortak")
     .from("user_roles")
