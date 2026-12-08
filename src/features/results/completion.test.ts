@@ -45,6 +45,7 @@ function makeDeps(
       },
     ],
     fetchAssignmentCounts: async () => ({ assigned: 8, completed: 3 }),
+    logAccessDenied: async () => {},
     ...overrides,
   };
 }
@@ -445,5 +446,69 @@ describe("loadOverallCompletion", () => {
       message: "Tamamlama oranı yüklenemedi. Lütfen tekrar deneyin.",
     });
     consoleSpy.mockRestore();
+  });
+});
+
+describe("loadOverallCompletion access denial log (US 3.2.3 AC2, AC3)", () => {
+  const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
+
+  it("logs a participant opening the completion page, with the requested period", async () => {
+    const logAccessDenied = vi.fn(async () => {});
+    const result = await loadOverallCompletion(
+      PERIOD_ID,
+      makeDeps({
+        getCurrentUser: async () => ({ status: "ok", user: { id: "u1", role: "katilimci" } }),
+        logAccessDenied,
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(logAccessDenied).toHaveBeenCalledExactlyOnceWith({
+      resource: "completion_page",
+      reason: "forbidden",
+      periodId: PERIOD_ID,
+    });
+  });
+
+  it("logs a person without a role, and not a signed-out or program team request", async () => {
+    // no_role and forbidden write the period the same way: a valid uuid is kept, anything else is null.
+    const noRoleLog = vi.fn(async () => {});
+    const noRoleDeps = makeDeps({
+      getCurrentUser: async () => ({ status: "no-role", id: "u1" }),
+      logAccessDenied: noRoleLog,
+    });
+    await loadOverallCompletion(PERIOD_ID, noRoleDeps);
+    await loadOverallCompletion("not-a-uuid", noRoleDeps);
+    expect(noRoleLog.mock.calls).toEqual([
+      [{ resource: "completion_page", reason: "no_role", periodId: PERIOD_ID }],
+      [{ resource: "completion_page", reason: "no_role", periodId: null }],
+    ]);
+
+    const signedOutLog = vi.fn(async () => {});
+    await loadOverallCompletion(
+      undefined,
+      makeDeps({ getCurrentUser: async () => ({ status: "signed-out" }), logAccessDenied: signedOutLog }),
+    );
+    expect(signedOutLog).not.toHaveBeenCalled();
+
+    const teamLog = vi.fn(async () => {});
+    expect((await loadOverallCompletion(undefined, makeDeps({ logAccessDenied: teamLog }))).ok).toBe(true);
+    expect(teamLog).not.toHaveBeenCalled();
+  });
+
+  it("still denies when writing the log fails", async () => {
+    const error = new Error("audit down");
+    const logError = vi.fn();
+    const result = await loadOverallCompletion(
+      undefined,
+      makeDeps({
+        getCurrentUser: async () => ({ status: "ok", user: { id: "u1", role: "mentor" } }),
+        logAccessDenied: async () => Promise.reject(error),
+        logError,
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(logError).toHaveBeenCalledWith(error);
   });
 });

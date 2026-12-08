@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import type { ActionResult } from "@/lib/action-result";
 
 import { loadResults, type ResultsPageData } from "./load-results";
-import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
+import { check, lazyClient, logAccessDeniedWith, logTo, sessionDeps } from "./supabase-deps";
 
 export async function getResultsPageData(periodId: string): Promise<ActionResult<ResultsPageData>> {
   // Kişiye özel veri: gerçek bir istek beklenir (bkz. period-form-options.ts).
@@ -26,7 +26,7 @@ export async function getResultsPageData(periodId: string): Promise<ActionResult
       return check(
         await (await deg360())
           .from("periods")
-          .select("id, title, status, result_status, approved_by, approved_at")
+          .select("id, title, status, result_status, approved_by, approved_at, published_at")
           .eq("id", id)
           .maybeSingle(),
       );
@@ -89,6 +89,7 @@ export async function getResultsPageData(periodId: string): Promise<ActionResult
       return check(await (await supabase()).schema("ortak").from("users").select("id, name, surname").in("id", ids));
     },
 
+    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("getResultsPageData"),
   });
 }
