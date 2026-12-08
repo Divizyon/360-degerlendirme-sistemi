@@ -40,7 +40,7 @@ export async function getQuestionPageData(
         await (await deg360())
           .from("period_questions")
           .select(
-            "id, position, body, question_type, rater_types, competencies(name), question_options(id, label, position)",
+            "id, position, body, question_type, competency_id, rater_types, competencies(name), question_options(id, label, position)",
           )
           .eq("period_id", id)
           .order("position"),
