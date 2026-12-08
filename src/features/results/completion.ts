@@ -41,6 +41,8 @@ export type OverallCompletionData = {
   periods: SelectablePeriod[];
   selectedPeriod: SelectablePeriod | null;
   completion: CompletionRate | null;
+  teamCompletions: TeamCompletionSummary[];
+  incompleteByTeam: IncompleteTeamGroup[];
 };
 
 export type AssignmentCounts = {
@@ -62,7 +64,28 @@ export type TeamCompletionSummary = {
   completion: CompletionRate;
 };
 
+export type IncompleteParticipantItem = {
+  userId: string;
+  userName: string;
+  completed: number;
+  total: number;
+};
+
+export type IncompleteTeamGroup = {
+  teamId: number | null;
+  teamName: string;
+  completion: CompletionRate;
+  participants: IncompleteParticipantItem[];
+};
+
+export type PeriodCompletionSnapshot = {
+  assignments: readonly CompletionAssignmentRow[];
+  teamNamesById: ReadonlyMap<number, string>;
+  userNamesById: ReadonlyMap<string, string>;
+};
+
 export const UNASSIGNED_TEAM_NAME = "Ekipsiz";
+export const UNKNOWN_PARTICIPANT_NAME = "Bilinmeyen katılımcı";
 
 export type LoadOverallCompletionDeps = {
   getCurrentUser: () => Promise<
@@ -71,7 +94,12 @@ export type LoadOverallCompletionDeps = {
     | { status: "ok"; user: { id: string; role: Role } }
   >;
   fetchPeriods: () => Promise<RawPeriodRow[]>;
-  fetchAssignmentCounts: (periodId: string) => Promise<AssignmentCounts>;
+  /** Legacy counts-only hook (kept optional for tests that only exercise US 3.4.1). */
+  fetchAssignmentCounts?: (periodId: string) => Promise<AssignmentCounts>;
+  /** Unified period snapshot feeding overall rate, team rates, and incomplete list (US 3.4.1–3.4.4). */
+  fetchPeriodCompletionSnapshot?: (
+    periodId: string,
+  ) => Promise<PeriodCompletionSnapshot>;
 };
 
 /**
@@ -157,6 +185,77 @@ export function calculateTeamCompletionRates(
   return summaries;
 }
 
+/**
+ * Builds team-grouped list of participants who still have at least one
+ * unsubmitted assignment (US 3.4.4 AC1–AC3). Excludes soft-removed rows
+ * (`removedAt != null`) and participants who have completed all assignments.
+ */
+export function buildIncompleteParticipantsByTeam(
+  rows: readonly CompletionAssignmentRow[],
+  teamNamesById: ReadonlyMap<number, string>,
+  userNamesById: ReadonlyMap<string, string>,
+): IncompleteTeamGroup[] {
+  const teamCompletions = calculateTeamCompletionRates(rows, teamNamesById);
+  const completionByTeamId = new Map<number | null, TeamCompletionSummary>(
+    teamCompletions.map((summary) => [summary.teamId, summary]),
+  );
+
+  const byTeamAndUser = new Map<
+    number | null,
+    Map<string, { completed: number; total: number }>
+  >();
+
+  for (const row of rows) {
+    if (row.removedAt != null || row.raterId === null) continue;
+    let userMap = byTeamAndUser.get(row.raterTeamId);
+    if (!userMap) {
+      userMap = new Map();
+      byTeamAndUser.set(row.raterTeamId, userMap);
+    }
+    const current = userMap.get(row.raterId) ?? { completed: 0, total: 0 };
+    current.total += 1;
+    if (row.status === "completed") current.completed += 1;
+    userMap.set(row.raterId, current);
+  }
+
+  const groups: IncompleteTeamGroup[] = [];
+
+  for (const teamSummary of teamCompletions) {
+    const userMap = byTeamAndUser.get(teamSummary.teamId);
+    if (!userMap) continue;
+
+    const participants: IncompleteParticipantItem[] = [];
+    for (const [userId, counts] of userMap) {
+      // AC1 & AC3: only include people with at least one unsubmitted assignment.
+      if (counts.completed >= counts.total) continue;
+      participants.push({
+        userId,
+        userName: userNamesById.get(userId)?.trim() || UNKNOWN_PARTICIPANT_NAME,
+        completed: counts.completed,
+        total: counts.total,
+      });
+    }
+
+    if (participants.length === 0) continue;
+
+    participants.sort((a, b) => {
+      const remainingDiff = b.total - b.completed - (a.total - a.completed);
+      if (remainingDiff !== 0) return remainingDiff;
+      return a.userName.localeCompare(b.userName, "tr");
+    });
+
+    const summary = completionByTeamId.get(teamSummary.teamId)!;
+    groups.push({
+      teamId: summary.teamId,
+      teamName: summary.teamName,
+      completion: summary.completion,
+      participants,
+    });
+  }
+
+  return groups;
+}
+
 /** Excludes draft periods (AC1) and orders active periods first, then newest first. */
 export function selectVisiblePeriods(
   rows: readonly RawPeriodRow[],
@@ -230,8 +329,39 @@ export async function loadOverallCompletion(
           periods: [],
           selectedPeriod: null,
           completion: null,
+          teamCompletions: [],
+          incompleteByTeam: [],
         },
       };
+    }
+
+    if (deps.fetchPeriodCompletionSnapshot) {
+      const snapshot = await deps.fetchPeriodCompletionSnapshot(selectedPeriod.id);
+      const completion = calculateCompletionFromAssignments(snapshot.assignments);
+      const teamCompletions = calculateTeamCompletionRates(
+        snapshot.assignments,
+        snapshot.teamNamesById,
+      );
+      const incompleteByTeam = buildIncompleteParticipantsByTeam(
+        snapshot.assignments,
+        snapshot.teamNamesById,
+        snapshot.userNamesById,
+      );
+
+      return {
+        ok: true,
+        data: {
+          periods,
+          selectedPeriod,
+          completion,
+          teamCompletions,
+          incompleteByTeam,
+        },
+      };
+    }
+
+    if (!deps.fetchAssignmentCounts) {
+      throw new Error("Missing completion data loader dependency");
     }
 
     const { assigned, completed } = await deps.fetchAssignmentCounts(
@@ -245,6 +375,8 @@ export async function loadOverallCompletion(
         periods,
         selectedPeriod,
         completion,
+        teamCompletions: [],
+        incompleteByTeam: [],
       },
     };
   } catch (error) {
