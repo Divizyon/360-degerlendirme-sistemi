@@ -26,6 +26,12 @@ import { RELATION_LABELS } from "./load-results";
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
 
+function formatUpdatedAt(value: string): string {
+  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(
+    new Date(value),
+  );
+}
+
 export function MyPeriodResultsView({
   data,
   summary,
@@ -52,6 +58,13 @@ export function MyPeriodResultsView({
           <h1 className="text-2xl font-semibold">{data.period.title} · Sonuçlarım</h1>
           <Badge variant={publishedBadge.variant}>{publishedBadge.label}</Badge>
         </div>
+
+        {/* US 3.1.4 AC4: yayımlanmış sonuç düzeltme sonrası değiştiyse güncellenme tarihi. */}
+        {data.period.updatedAt && (
+          <p className="text-sm text-[var(--text-secondary)]">
+            Güncellendi: {formatUpdatedAt(data.period.updatedAt)}
+          </p>
+        )}
 
         {/* design-rules.md Section 1.5 & Section 6: anonymity rule must remain visible. */}
         <p className="rounded-[var(--radius-card)] border-l-[3px] border-[var(--accent-default)] bg-[var(--accent-subtle)] px-4 py-3 text-sm text-[var(--text-primary)]">

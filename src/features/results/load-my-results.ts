@@ -62,6 +62,12 @@ export type MyPeriodResultView = {
   period: {
     id: string;
     title: string;
+    /**
+     * Sonuç düzeltme sonrası güncellendiyse o zaman (deg360.periods.results_updated_at, US 3.1.4 AC4);
+     * yoksa null. Ekranda "Güncellendi" tarihi olarak gösterilir. İsteğe bağlı: bu tipi kuran
+     * başka kodlar (ör. grafik verisi testleri) alanı vermeyebilir.
+     */
+    updatedAt?: string | null;
   };
   competencies: MyCompetencyResultView[];
 };
@@ -173,6 +179,7 @@ const periodDetailSchema = z.object({
   source: z
     .enum(["system", "baseline_inventory", "peer_import", "end_inventory"])
     .optional(),
+  results_updated_at: z.string().nullish(),
 });
 
 const namedIdRowsSchema = z.array(
@@ -551,6 +558,7 @@ export async function loadMyPeriodResults(
             period.sprint_id != null ? sprintNames.get(period.sprint_id) : undefined,
             period.team_id != null ? teamNames.get(period.team_id) : undefined,
           ),
+          updatedAt: period.results_updated_at ?? null,
         },
         competencies,
       },
