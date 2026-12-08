@@ -91,7 +91,7 @@ export type InventoryRow = {
   participantId: string;
   /** Puanlı maddelerin cevabı; "cannotEvaluate" hesaplamaya girmez. */
   scores: Record<string, ScoreValue>;
-  /** Seçenekli maddelerin cevabı: seçeneğin listedeki adı ya da "cannotEvaluate". */
+  /** Seçenekli maddelerin cevabı: seçeneğin listedeki adı ya da "cannotEvaluate"; boşsa yok. */
   choices: Record<string, ChoiceValue>;
   /** Açık uçlu maddelerin cevabı, olduğu gibi. */
   texts: Record<string, string>;
@@ -142,14 +142,20 @@ export function createInventoryRowSchema(
   );
 }
 
-/** Madde sütunlarının şeması: ölçekte puan, seçenekli maddede seçenek adı, açık uçluda metin. */
+/**
+ * Madde sütunlarının şeması: ölçekte puan (zorunlu), seçenekli maddede seçenek adı,
+ * açık uçluda metin. Seçenekli madde boş bırakılabilir (Büşra, 8 Aralık: isteğe bağlı
+ * tek seçimli soru); boş hücre sorun listesinde "isteğe bağlı" notu olarak görünür ve
+ * cevap puansız yazılır. Veritabanında sorunun zorunlu olup olmadığı tutulmuyor;
+ * zorunlu soruyu Google Forms boş bıraktırmaz.
+ */
 export function itemShape(items: readonly InventoryItem[]): Record<string, z.ZodType> {
   const shape: Record<string, z.ZodType> = {};
   for (const item of items) {
     shape[itemKey(item.code)] = item.scored
       ? score(item.code)
       : isChoiceItem(item)
-        ? choice(item.code, item.choices)
+        ? choice(item.code, item.choices).optional()
         : z.string().optional();
   }
   return shape;
@@ -165,7 +171,9 @@ export function pickAnswers(parsed: Record<string, unknown>, items: readonly Inv
   for (const item of items) {
     const value = parsed[itemKey(item.code)];
     if (item.scored) scores[item.code] = value as ScoreValue;
-    else if (isChoiceItem(item)) choices[item.code] = value as ChoiceValue;
+    else if (isChoiceItem(item)) {
+      if (typeof value === "string") choices[item.code] = value;
+    }
     else if (typeof value === "string") texts[item.code] = value;
   }
   return { scores, choices, texts };

@@ -191,6 +191,35 @@ describe("processBaselineInventoryFile with a Google Forms export", () => {
   });
 });
 
+describe("processBaselineInventoryFile with an optional single choice question", () => {
+  // Büşra, 8 Aralık: "Varsa, başka hangi konuda desteğe ihtiyacın var?" isteğe bağlı.
+  const support: InventoryItem[] = [
+    { code: "İlk haftalarda en çok hangi konuda desteğe ihtiyacın var?", competencyId: "c-a", scored: false, choices: [
+      { label: "Git", score: null },
+      { label: "Test", score: null },
+    ] },
+    { code: "Varsa, başka hangi konuda desteğe ihtiyacın var?", competencyId: "c-a", scored: false, choices: [
+      { label: "Git", score: null },
+      { label: "Test", score: null },
+    ] },
+  ];
+
+  it("imports an empty choice cell as no answer and lists it as optional", async () => {
+    const result = await processBaselineInventoryFile(
+      csvFile([`E-posta;${support[0]?.code};${support[1]?.code}`, "ayse@example.com;Git;"]),
+      { periodId: null, participants, items: support, existingParticipantIds: [] },
+      "skip",
+    );
+
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.errors).toEqual([]);
+    expect(result.rows.map((row) => row.data.choices)).toEqual([{ [support[0]?.code ?? ""]: "Git" }]);
+    expect(result.notes).toEqual([
+      expect.objectContaining({ rowNumber: 2, column: support[1]?.code, severity: "info", missing: "optional" }),
+    ]);
+  });
+});
+
 describe("inventoryHeaderProblem", () => {
   it("stops the import when two questions share a text or one is named like the e-mail column", () => {
     const same = (code: string): InventoryItem => ({ code, competencyId: "c", scored: true });
