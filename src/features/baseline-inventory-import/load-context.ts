@@ -86,7 +86,11 @@ async function loadInventoryPeriod(supabase: ServerClient) {
   const questions = await supabase
     .schema("deg360")
     .from("period_questions")
-    .select("id, position, competency_id, question_type, question_options(id, label, score, position)")
+    // question_options'tan period_questions'a iki FK var (period_question_id,
+    // next_question_id); hangisi olduğu yazılmazsa Supabase PGRST201 verir.
+    .select(
+      "id, position, competency_id, question_type, question_options!question_options_period_question_id_fkey(id, label, score, position)",
+    )
     .eq("period_id", period.data.id);
   if (questions.error) fail("baseline inventory items", questions.error.message);
   return {
