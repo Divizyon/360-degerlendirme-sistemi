@@ -2,6 +2,7 @@
 // the comparison and masking are done on the server (compare-my-periods.ts,
 // load-my-results.ts). The selection form is a plain GET form, so it works
 // without JavaScript.
+import { ArrowDown, ArrowUp } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -154,7 +155,7 @@ function PeriodSelect({
 }
 
 function ComparisonTable({ comparison }: { comparison: MyPeriodComparison }) {
-  if (comparison.rows.length === 0) {
+  if (comparison.rows.length === 0 && comparison.overall === null) {
     return (
       <EmptyState
         title="Karşılaştırılacak sonuç bulunamadı"
@@ -169,7 +170,7 @@ function ComparisonTable({ comparison }: { comparison: MyPeriodComparison }) {
         {comparison.first.title} → {comparison.second.title}
       </h2>
       <p className="text-sm text-[var(--text-secondary)]">
-        Fark = 2. dönem − 1. dönem. Artış + ile, azalış − ile gösterilir.
+        Fark = 2. dönem − 1. dönem. Artış + ve yukarı okla, azalış − ve aşağı okla gösterilir.
       </p>
       <Table>
         <TableCaption className="sr-only">
@@ -185,6 +186,18 @@ function ComparisonTable({ comparison }: { comparison: MyPeriodComparison }) {
           </TableRow>
         </TableHeader>
         <TableBody>
+          {comparison.overall && (
+            <TableRow>
+              <TableHead scope="row" colSpan={2}>
+                Genel dönem puanı
+              </TableHead>
+              <TableCell>{formatOptionalScore(comparison.overall.first)}</TableCell>
+              <TableCell>{formatOptionalScore(comparison.overall.second)}</TableCell>
+              <TableCell>
+                <DifferenceCell cell={comparison.overall} />
+              </TableCell>
+            </TableRow>
+          )}
           {comparison.rows.flatMap((row) =>
             row.cells.map((cell, index) => (
               <TableRow key={`${row.competencyId}-${cell.relation}`}>
@@ -196,7 +209,9 @@ function ComparisonTable({ comparison }: { comparison: MyPeriodComparison }) {
                 <TableCell>{RELATION_LABELS[cell.relation]}</TableCell>
                 <TableCell>{formatOptionalScore(cell.first)}</TableCell>
                 <TableCell>{formatOptionalScore(cell.second)}</TableCell>
-                <TableCell>{formatDifferenceCell(cell)}</TableCell>
+                <TableCell>
+                  <DifferenceCell cell={cell} />
+                </TableCell>
               </TableRow>
             )),
           )}
@@ -210,8 +225,29 @@ function formatOptionalScore(score: number | null): string {
   return score === null ? "—" : formatScore(score);
 }
 
-/** The sign is in the text, so the change is clear without colour. */
-function formatDifferenceCell(cell: MyComparisonCell): string {
-  if (cell.difference !== null) return formatDifference(cell.difference);
-  return cell.reason ?? "—";
+/**
+ * Signed difference (+0,5 / −0,3). Colour and an arrow only support the sign
+ * in the text (design rules section 7); the arrow is hidden from screen readers.
+ */
+function DifferenceCell({ cell }: { cell: Pick<MyComparisonCell, "difference" | "reason"> }) {
+  if (cell.difference === null) return <>{cell.reason ?? "—"}</>;
+
+  const text = formatDifference(cell.difference);
+  if (cell.difference > 0) {
+    return (
+      <span className="inline-flex items-center gap-1 font-semibold text-[var(--status-success-fg)] tabular-nums">
+        <ArrowUp className="size-4 shrink-0" aria-hidden="true" />
+        {text}
+      </span>
+    );
+  }
+  if (cell.difference < 0) {
+    return (
+      <span className="inline-flex items-center gap-1 font-semibold text-[var(--status-error-fg)] tabular-nums">
+        <ArrowDown className="size-4 shrink-0" aria-hidden="true" />
+        {text}
+      </span>
+    );
+  }
+  return <span className="tabular-nums">{text}</span>;
 }

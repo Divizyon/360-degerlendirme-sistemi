@@ -9,6 +9,7 @@ import type { ActionResult } from "@/lib/action-result";
 
 import { compareMyPeriods, type MyPeriodComparison } from "./compare-my-periods";
 import type { MyResultPeriodListItem } from "./load-my-results";
+import { getMyOverallScoresData } from "./my-period-scores-data";
 import { getMyPeriodResultsData, getMyResultPeriodsData } from "./my-results-data";
 
 export type MyComparisonPageData = {
@@ -56,16 +57,30 @@ export async function getMyComparisonData(
   if (first === null || second === null) return { ok: true, data: selected };
   if (first === second) return { ok: true, data: { ...selected, samePeriodChosen: true } };
 
-  const [firstResult, secondResult] = await Promise.all([
+  const [firstResult, secondResult, firstScores, secondScores] = await Promise.all([
     getMyPeriodResultsData(first),
     getMyPeriodResultsData(second),
+    // US 3.3.1 overall period score (get_my_scores), already masked there.
+    getMyOverallScoresData(first),
+    getMyOverallScoresData(second),
   ]);
   if (!firstResult.ok) return firstResult;
   if (!secondResult.ok) return secondResult;
 
   return {
     ok: true,
-    data: { ...selected, comparison: compareMyPeriods(firstResult.data, secondResult.data) },
+    data: {
+      ...selected,
+      comparison: compareMyPeriods(
+        firstResult.data,
+        secondResult.data,
+        // If the overall scores fail, the competency comparison still shows; the
+        // overall row is left out (the error is already in the server log).
+        firstScores.ok && secondScores.ok
+          ? { first: firstScores.data, second: secondScores.data }
+          : null,
+      ),
+    },
   };
 }
 
