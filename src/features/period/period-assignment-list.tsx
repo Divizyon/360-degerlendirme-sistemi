@@ -20,6 +20,7 @@ import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-type
 import { getPeriodStatusMeta } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
+import { AddAssignmentForm } from "./add-assignment-form";
 import { formatFormDuration } from "./form-duration";
 import { GenerateAssignmentsButton } from "./generate-assignments-button";
 import type {
@@ -28,6 +29,7 @@ import type {
   PeriodAssignmentsPageData,
 } from "./load-period-assignments";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
+import { RemoveAssignmentButton } from "./remove-assignment-button";
 import { ReopenAssignmentButton } from "./reopen-assignment-button";
 
 type BadgeVariant = NonNullable<BadgeProps["variant"]>;
@@ -45,6 +47,10 @@ const ASSIGNMENT_STATUS_META: Record<
 export function PeriodAssignmentList({
   period,
   canGenerate,
+  canAdd,
+  canRemove,
+  people,
+  programTeamPeople,
   selectedRelation,
   totalCount,
   countsByRelation,
@@ -52,6 +58,9 @@ export function PeriodAssignmentList({
 }: PeriodAssignmentsPageData) {
   const periodStatusMeta = getPeriodStatusMeta(period.displayStatus);
   const basePath = `${PERIOD_LIST_PATH}/${period.id}/atamalar`;
+  const isActivePeriod = period.displayStatus === "active";
+  const isClosedOrLater =
+    period.displayStatus !== "draft" && period.displayStatus !== "active";
 
   return (
     <div className="flex flex-col gap-6">
@@ -69,15 +78,28 @@ export function PeriodAssignmentList({
               {periodStatusMeta.label}
             </Badge>
           </div>
-          {!canGenerate && (
+          {isActivePeriod && (
             <p className="text-sm text-muted-foreground">
-              Dönem taslak olmadığı için yeni atama oluşturulamaz.
+              Açık dönemde yeni atama eklenemez; yalnızca mevcut atamalar kaldırılabilir.
+            </p>
+          )}
+          {isClosedOrLater && (
+            <p className="text-sm text-muted-foreground">
+              Dönem kapandığı için atamalar değiştirilemez.
             </p>
           )}
         </div>
 
         {canGenerate && <GenerateAssignmentsButton periodId={period.id} />}
       </div>
+
+      {canAdd && (
+        <AddAssignmentForm
+          periodId={period.id}
+          people={people}
+          programTeamPeople={programTeamPeople}
+        />
+      )}
 
       <RelationFilterBar
         basePath={basePath}
@@ -110,7 +132,10 @@ export function PeriodAssignmentList({
         />
       ) : (
         <AssignmentsTable
+          periodId={period.id}
           assignments={assignments}
+          canRemove={canRemove}
+          isActivePeriod={isActivePeriod}
           canReopen={period.status === "active"}
         />
       )}
@@ -164,10 +189,16 @@ function RelationFilterBar({
 }
 
 function AssignmentsTable({
+  periodId,
   assignments,
+  canRemove,
+  isActivePeriod,
   canReopen,
 }: {
+  periodId: string;
   assignments: readonly PeriodAssignmentItem[];
+  canRemove: boolean;
+  isActivePeriod: boolean;
   /** True when the period is active (T1.5.1-03); the server checks again. */
   canReopen: boolean;
 }) {
@@ -187,6 +218,8 @@ function AssignmentsTable({
       <TableBody>
         {assignments.map((assignment) => {
           const statusMeta = ASSIGNMENT_STATUS_META[assignment.status];
+          const summary = `${assignment.raterName} → ${assignment.rateeName} (${RATER_TYPE_LABELS[assignment.raterType]})`;
+          const showReopen = canReopen && assignment.status === "completed";
           return (
             <TableRow key={assignment.id}>
               <TableCell>{assignment.raterName}</TableCell>
@@ -197,11 +230,23 @@ function AssignmentsTable({
               </TableCell>
               <TableCell>{formatFormDuration(assignment.durationMs)}</TableCell>
               <TableCell>
-                {canReopen && assignment.status === "completed" ? (
-                  <ReopenAssignmentButton
-                    assignmentId={assignment.id}
-                    raterName={assignment.raterName}
-                  />
+                {showReopen || canRemove ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {showReopen && (
+                      <ReopenAssignmentButton
+                        assignmentId={assignment.id}
+                        raterName={assignment.raterName}
+                      />
+                    )}
+                    {canRemove && (
+                      <RemoveAssignmentButton
+                        periodId={periodId}
+                        assignmentId={assignment.id}
+                        summary={summary}
+                        isActivePeriod={isActivePeriod}
+                      />
+                    )}
+                  </div>
                 ) : (
                   <span className="sr-only">İşlem yok</span>
                 )}
