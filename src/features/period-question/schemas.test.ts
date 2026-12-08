@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   CANNOT_EVALUATE_LABEL,
+  editQuestionFormSchema,
   optionsFormSchema,
   questionFormSchema,
   type QuestionFormInput,
@@ -169,5 +170,56 @@ describe("optionsFormSchema (AC4)", () => {
 
   it("rejects an empty list", () => {
     expect(issuePaths(optionsFormSchema, { options: [] })).toEqual(["options"]);
+  });
+});
+
+describe("editQuestionFormSchema (US 1.2.7 AC1)", () => {
+  const OPTION_A = "5eed3000-0000-4000-8000-0000000000c1";
+
+  it("applies the add rules", () => {
+    expect(
+      issuePaths(editQuestionFormSchema, valid({ body: "  ", relations: [], competencyId: "" })),
+    ).toEqual(expect.arrayContaining(["body", "relations", "competencyId"]));
+    expect(
+      issuePaths(
+        editQuestionFormSchema,
+        valid({ questionType: "multiple_choice", options: [{ label: CANNOT_EVALUATE_LABEL }] }),
+      ),
+    ).toEqual(expect.arrayContaining(["options", "options.0.label"]));
+  });
+
+  it("keeps the id of saved options and cleans labels", () => {
+    const parsed = editQuestionFormSchema.parse(
+      valid({
+        questionType: "multiple_choice",
+        options: [{ optionId: OPTION_A, label: "  Evet  " }, { label: "Hayır" }],
+      }),
+    );
+    expect(parsed.options).toEqual([
+      { optionId: OPTION_A, label: "Evet" },
+      { optionId: undefined, label: "Hayır" },
+    ]);
+  });
+
+  it("rejects the same saved option twice", () => {
+    expect(
+      issuePaths(
+        editQuestionFormSchema,
+        valid({
+          questionType: "multiple_choice",
+          options: [
+            { optionId: OPTION_A, label: "Evet" },
+            { optionId: OPTION_A, label: "Hayır" },
+          ],
+        }),
+      ),
+    ).toEqual(["options"]);
+  });
+
+  it("drops options for other question types", () => {
+    const parsed = editQuestionFormSchema.parse(
+      valid({ questionType: "open_ended", options: [{ optionId: OPTION_A, label: "Evet" }] }),
+    );
+    expect(parsed.options).toEqual([]);
   });
 });
