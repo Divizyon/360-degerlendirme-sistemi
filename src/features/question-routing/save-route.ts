@@ -1,4 +1,5 @@
-// Saving the routing rule of one option (US 1.2.2 AC1, AC2).
+// Saving the routing rule of one option (US 1.2.2 AC1, AC2): a later
+// question, "Formu bitir", or no rule (default order).
 // Business rules only; the real `deps` are in `actions.ts`.
 
 import { z } from "zod";
@@ -6,8 +7,8 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import { ROUTE_PROBLEM_MESSAGES, ROUTING_MESSAGES } from "./messages";
-import { checkRoute, type RoutingQuestion } from "./routing-rules";
-import { routeFormSchema } from "./schemas";
+import { checkEndRoute, checkRoute, type RoutingQuestion } from "./routing-rules";
+import { routeFormSchema, toRouteChoice, type RouteChoice } from "./schemas";
 
 export type PeriodRouting = {
   status: "draft" | "active" | "closed";
@@ -21,8 +22,8 @@ export interface SaveRouteDeps {
   canEditRoutes(): Promise<boolean>;
   /** Null when the period does not exist or the user cannot read it. */
   getPeriodRouting(periodId: string): Promise<PeriodRouting | null>;
-  /** Writes question_options.next_question_id of one option only. */
-  setNextQuestion(questionId: string, optionId: string, targetQuestionId: string | null): Promise<void>;
+  /** Writes question_options.next_question_id and ends_form of one option only. */
+  setRoute(questionId: string, optionId: string, route: RouteChoice): Promise<void>;
   logError?(error: unknown): void;
 }
 
@@ -34,7 +35,7 @@ export async function saveRoute(
   optionId: unknown,
   input: unknown,
   deps: SaveRouteDeps,
-): Promise<ActionResult<{ targetQuestionId: string | null }>> {
+): Promise<ActionResult<RouteChoice>> {
   try {
     if (!(await deps.getUserId())) return { ok: false, message: ROUTING_MESSAGES.notSignedIn };
     if (!(await deps.canEditRoutes())) return { ok: false, message: ROUTING_MESSAGES.forbidden };
@@ -54,7 +55,7 @@ export async function saveRoute(
         fieldErrors: z.flattenError(parsed.error).fieldErrors,
       };
     }
-    const { targetQuestionId } = parsed.data;
+    const route = toRouteChoice(parsed.data.targetQuestionId);
 
     const routing = await deps.getPeriodRouting(period.data);
     if (!routing) return { ok: false, message: ROUTING_MESSAGES.periodNotFound };
@@ -67,16 +68,18 @@ export async function saveRoute(
     }
 
     // AC2: an invalid rule is not saved. Removing a rule is always allowed.
-    if (targetQuestionId !== null) {
-      const problem = checkRoute(routing.questions, source, targetQuestionId);
-      if (problem) {
-        const message = ROUTE_PROBLEM_MESSAGES[problem];
-        return { ok: false, message, fieldErrors: { targetQuestionId: [message] } };
-      }
+    const problem = route.endsForm
+      ? checkEndRoute(source)
+      : route.nextQuestionId !== null
+        ? checkRoute(routing.questions, source, route.nextQuestionId)
+        : null;
+    if (problem) {
+      const message = ROUTE_PROBLEM_MESSAGES[problem];
+      return { ok: false, message, fieldErrors: { targetQuestionId: [message] } };
     }
 
-    await deps.setNextQuestion(source.id, option.data, targetQuestionId);
-    return { ok: true, data: { targetQuestionId } };
+    await deps.setRoute(source.id, option.data, route);
+    return { ok: true, data: route };
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: ROUTING_MESSAGES.saveFailed };

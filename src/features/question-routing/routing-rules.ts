@@ -3,9 +3,11 @@
 // the question page (load-questions.ts) and later the answer form (US 1.5.1)
 // and the start check (T1.2.8-01) all use these rules.
 //
-// How a rule is stored: question_options.next_question_id. An option of a
-// multiple choice question points to a later question of the same period.
-// Empty means "no rule": the form goes on in the default order.
+// How a rule is stored: question_options.next_question_id and ends_form. An
+// option of a multiple choice question either points to a later question of
+// the same period, or ends the form ("Formu bitir", ends_form = true; then
+// next_question_id is empty, the database checks this). Neither means
+// "no rule": the form goes on in the default order.
 //
 // A rule is not tied to one relation in the database. It applies in every
 // relation (rater_type) that both the source and the target question have
@@ -16,8 +18,10 @@ import type { RaterType } from "@/lib/rater-types";
 
 export type RoutingOption = {
   id: string;
-  /** question_options.next_question_id; null = no rule. */
+  /** question_options.next_question_id; null = no rule (or the form ends). */
   nextQuestionId: string | null;
+  /** question_options.ends_form: choosing this option ends the form (AC1). */
+  endsForm: boolean;
 };
 
 export type RoutingQuestion = {
@@ -39,7 +43,8 @@ export type RouteProblem =
 export type InvalidRoute = {
   questionId: string;
   optionId: string;
-  targetQuestionId: string;
+  /** Null when the invalid rule is "end the form". */
+  targetQuestionId: string | null;
   problem: RouteProblem;
 };
 
@@ -66,6 +71,14 @@ export function checkRoute(
 }
 
 /**
+ * Checks an "end the form" rule on `source` (AC1). Only multiple choice
+ * questions have rules. Returns null when the rule is valid.
+ */
+export function checkEndRoute(source: RoutingQuestion): RouteProblem | null {
+  return source.questionType === "multiple_choice" ? null : "source_not_multiple_choice";
+}
+
+/**
  * Every saved rule that is no longer valid, for example after the questions
  * were reordered (T1.2.8-01), or a relation was removed from a question
  * (T1.2.7-01). These rules are not deleted; they are shown and block the
@@ -75,6 +88,13 @@ export function findInvalidRoutes(questions: readonly RoutingQuestion[]): Invali
   const invalid: InvalidRoute[] = [];
   for (const question of sortByPosition(questions)) {
     for (const option of question.options) {
+      if (option.endsForm) {
+        const problem = checkEndRoute(question);
+        if (problem) {
+          invalid.push({ questionId: question.id, optionId: option.id, targetQuestionId: null, problem });
+        }
+        continue;
+      }
       if (option.nextQuestionId === null) continue;
       const problem = checkRoute(questions, question, option.nextQuestionId);
       if (problem) {
@@ -108,8 +128,9 @@ export function questionsForRelation(
  * `chosenOptionId` is the answer to the current question; null means no
  * option was chosen ("Değerlendiremiyorum" or not a multiple choice question).
  *
- * A valid rule whose target is in this relation's form wins; otherwise the
- * next question in the default order. Returns null at the end of the form.
+ * An option that ends the form returns null. A valid rule whose target is in
+ * this relation's form wins; otherwise the next question in the default order.
+ * Returns null at the end of the form.
  */
 export function nextQuestionId(
   questions: readonly RoutingQuestion[],
@@ -126,6 +147,10 @@ export function nextQuestionId(
     chosenOptionId === null
       ? undefined
       : current.options.find((candidate) => candidate.id === chosenOptionId);
+
+  // "Formu bitir" (AC1): no question comes after this one.
+  if (option?.endsForm && checkEndRoute(current) === null) return null;
+
   const targetId = option?.nextQuestionId ?? null;
 
   // An invalid rule is never applied; the form uses the default order (AC2, AC5).

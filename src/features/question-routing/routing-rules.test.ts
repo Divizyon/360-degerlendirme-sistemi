@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   answersToClear,
   buildFormPath,
+  checkEndRoute,
   checkRoute,
   findInvalidRoutes,
   nextQuestionId,
@@ -10,7 +11,7 @@ import {
   type RoutingQuestion,
 } from "./routing-rules";
 
-// q1 (multiple choice: o1 → q3, o2 no rule) · q2 · q3 · q4. All for self and mentor.
+// q1 (multiple choice: o1 → q3, o2 no rule, o3 ends the form) · q2 · q3 · q4. All for self and mentor.
 function makeQuestions(overrides: Partial<Record<string, Partial<RoutingQuestion>>> = {}) {
   const base: RoutingQuestion[] = [
     {
@@ -19,8 +20,9 @@ function makeQuestions(overrides: Partial<Record<string, Partial<RoutingQuestion
       questionType: "multiple_choice",
       relations: ["self", "mentor"],
       options: [
-        { id: "o1", nextQuestionId: "q3" },
-        { id: "o2", nextQuestionId: null },
+        { id: "o1", nextQuestionId: "q3", endsForm: false },
+        { id: "o2", nextQuestionId: null, endsForm: false },
+        { id: "o3", nextQuestionId: null, endsForm: true },
       ],
     },
     { id: "q2", position: 2, questionType: "scale", relations: ["self", "mentor"], options: [] },
@@ -64,6 +66,14 @@ describe("checkRoute (AC2)", () => {
   });
 });
 
+describe("checkEndRoute (AC1)", () => {
+  it("allows 'Formu bitir' only on multiple choice questions", () => {
+    const questions = makeQuestions();
+    expect(checkEndRoute(source(questions))).toBeNull();
+    expect(checkEndRoute(source(questions, "q2"))).toBe("source_not_multiple_choice");
+  });
+});
+
 describe("findInvalidRoutes (AC5)", () => {
   it("is empty when every rule is valid", () => {
     expect(findInvalidRoutes(makeQuestions())).toEqual([]);
@@ -75,6 +85,16 @@ describe("findInvalidRoutes (AC5)", () => {
       { questionId: "q1", optionId: "o1", targetQuestionId: "q3", problem: "target_not_after" },
     ]);
     expect(source(questions).options[0].nextQuestionId).toBe("q3");
+  });
+
+  it("reports 'Formu bitir' on a question that is no longer multiple choice", () => {
+    const questions = makeQuestions({ q1: { questionType: "scale" } });
+    expect(findInvalidRoutes(questions)).toContainEqual({
+      questionId: "q1",
+      optionId: "o3",
+      targetQuestionId: null,
+      problem: "source_not_multiple_choice",
+    });
   });
 
   it("reports a rule whose target lost the shared relation", () => {
@@ -114,6 +134,10 @@ describe("nextQuestionId (AC3)", () => {
     expect(nextQuestionId(questions, "self", "q1", "o1")).toBe("q4");
   });
 
+  it("ends the form after an option with 'Formu bitir' (AC1)", () => {
+    expect(nextQuestionId(makeQuestions(), "self", "q1", "o3")).toBeNull();
+  });
+
   it("returns null at the end of the form", () => {
     expect(nextQuestionId(makeQuestions(), "self", "q4", null)).toBeNull();
   });
@@ -130,6 +154,11 @@ describe("buildFormPath (AC3, AC4)", () => {
     expect(path).toEqual({ shown: ["q1", "q2", "q3", "q4"], skipped: [] });
   });
 
+  it("skips every later question after 'Formu bitir' (AC1, AC4)", () => {
+    const path = buildFormPath(makeQuestions(), "self", new Map([["q1", "o3"]]));
+    expect(path).toEqual({ shown: ["q1"], skipped: ["q2", "q3", "q4"] });
+  });
+
   it("only walks the questions of the relation", () => {
     const questions = makeQuestions({ q2: { relations: ["teammate"] } });
     expect(buildFormPath(questions, "self", new Map()).shown).toEqual(["q1", "q3", "q4"]);
@@ -144,6 +173,15 @@ describe("answersToClear (AC4)", () => {
       ["q3", null],
     ]);
     expect(answersToClear(makeQuestions(), "self", answers)).toEqual(["q2"]);
+  });
+
+  it("clears every later answer when the new answer ends the form", () => {
+    const answers = new Map<string, string | null>([
+      ["q1", "o3"],
+      ["q2", null],
+      ["q4", null],
+    ]);
+    expect(answersToClear(makeQuestions(), "self", answers)).toEqual(["q2", "q4"]);
   });
 
   it("clears nothing when the path keeps every answered question", () => {
