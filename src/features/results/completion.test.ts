@@ -3,15 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 import {
+  buildIncompleteParticipantsByTeam,
   calculateCompletionFromAssignments,
   calculateCompletionRate,
   calculateTeamCompletionRates,
+  isBelowFullCompletion,
   loadOverallCompletion,
   resolveSelectedPeriod,
   selectVisiblePeriods,
+  sortTeamCompletionRates,
   type CompletionAssignmentRow,
   type LoadOverallCompletionDeps,
   type RawPeriodRow,
+  type TeamCompletionSummary,
 } from "./completion";
 
 function makeDeps(
@@ -43,6 +47,7 @@ function makeDeps(
       },
     ],
     fetchAssignmentCounts: async () => ({ assigned: 8, completed: 3 }),
+    logAccessDenied: async () => {},
     ...overrides,
   };
 }
@@ -139,6 +144,172 @@ describe("calculateCompletionFromAssignments & calculateTeamCompletionRates", ()
         completion: { assigned: 2, completed: 1, remaining: 1, percent: 50 },
       },
     ]);
+  });
+
+  it("US 3.4.2 AC2 & AC3: includes teams without assignments as percent: null and flags < 100%", () => {
+    const rows: CompletionAssignmentRow[] = [
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 2, status: "pending", removedAt: null },
+    ];
+
+    const teams = calculateTeamCompletionRates(
+      rows,
+      new Map([
+        [1, "Alfa"],
+        [2, "Beta"],
+        [3, "Gama"],
+      ]),
+    );
+
+    expect(teams).toEqual([
+      {
+        teamId: 1,
+        teamName: "Alfa",
+        completion: { assigned: 1, completed: 1, remaining: 0, percent: 100 },
+      },
+      {
+        teamId: 2,
+        teamName: "Beta",
+        completion: { assigned: 1, completed: 0, remaining: 1, percent: 0 },
+      },
+      {
+        teamId: 3,
+        teamName: "Gama",
+        completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+      },
+    ]);
+
+    expect(isBelowFullCompletion(teams[0].completion)).toBe(false);
+    expect(isBelowFullCompletion(teams[1].completion)).toBe(true);
+    expect(isBelowFullCompletion(teams[2].completion)).toBe(false);
+  });
+});
+
+describe("sortTeamCompletionRates (US 3.4.3)", () => {
+  const sample: TeamCompletionSummary[] = [
+    {
+      teamId: 1,
+      teamName: "Çınar",
+      completion: { assigned: 4, completed: 2, remaining: 2, percent: 50 },
+    },
+    {
+      teamId: 2,
+      teamName: "Zeytin",
+      completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+    },
+    {
+      teamId: 3,
+      teamName: "Bursa",
+      completion: { assigned: 2, completed: 1, remaining: 1, percent: 50 },
+    },
+    {
+      teamId: 4,
+      teamName: "Alfa",
+      completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+    },
+    {
+      teamId: 5,
+      teamName: "Delta",
+      completion: { assigned: 4, completed: 4, remaining: 0, percent: 100 },
+    },
+    {
+      teamId: 6,
+      teamName: "Gama",
+      completion: { assigned: 4, completed: 1, remaining: 3, percent: 25 },
+    },
+  ];
+
+  it("AC1–AC3: sorts ascending by percent, ties alphabetically (tr), and keeps 'Atama yok' last", () => {
+    const asc = sortTeamCompletionRates(sample, "asc");
+    expect(asc.map((t) => t.teamName)).toEqual([
+      "Gama",
+      "Bursa",
+      "Çınar",
+      "Delta",
+      "Alfa",
+      "Zeytin",
+    ]);
+  });
+
+  it("AC1–AC3: sorts descending by percent, ties alphabetically (tr), and keeps 'Atama yok' last", () => {
+    const desc = sortTeamCompletionRates(sample, "desc");
+    expect(desc.map((t) => t.teamName)).toEqual([
+      "Delta",
+      "Bursa",
+      "Çınar",
+      "Gama",
+      "Alfa",
+      "Zeytin",
+    ]);
+  });
+});
+
+describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
+  it("groups incomplete participants by team with submitted/total counts and excludes completed & removed", () => {
+    const rows: CompletionAssignmentRow[] = [
+      // Team 1 (Alfa): u1 completed all (2/2 -> excluded), u2 incomplete (1/2 -> included)
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "draft", removedAt: null },
+      // Team 2 (Beta): u3 completed all (1/1 -> team omitted)
+      { raterId: "u3", raterTeamId: 2, status: "completed", removedAt: null },
+      // Soft-removed pending task for u3 must not put u3 back in the list
+      {
+        raterId: "u3",
+        raterTeamId: 2,
+        status: "pending",
+        removedAt: "2026-12-07T08:00:00.000Z",
+      },
+    ];
+
+    const groups = buildIncompleteParticipantsByTeam(
+      rows,
+      new Map([
+        [1, "Alfa"],
+        [2, "Beta"],
+      ]),
+      new Map([
+        ["u1", "Ada Yılmaz"],
+        ["u2", "Deniz Kaya"],
+        ["u3", "Mert Demir"],
+      ]),
+    );
+
+    expect(groups).toEqual([
+      {
+        teamId: 1,
+        teamName: "Alfa",
+        completion: { assigned: 4, completed: 3, remaining: 1, percent: 75 },
+        participants: [
+          { userId: "u2", userName: "Deniz Kaya", completed: 1, total: 2 },
+        ],
+      },
+    ]);
+  });
+
+  it("AC3: removes participant and updates team & period rates once all tasks are submitted", () => {
+    const updatedRows: CompletionAssignmentRow[] = [
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "completed", removedAt: null },
+    ];
+
+    expect(calculateCompletionFromAssignments(updatedRows)).toEqual({
+      assigned: 2,
+      completed: 2,
+      remaining: 0,
+      percent: 100,
+    });
+    expect(
+      buildIncompleteParticipantsByTeam(
+        updatedRows,
+        new Map([[1, "Alfa"]]),
+        new Map([
+          ["u1", "Ada Yılmaz"],
+          ["u2", "Deniz Kaya"],
+        ]),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -309,7 +480,13 @@ describe("loadOverallCompletion", () => {
     expect(fetchAssignmentCounts).not.toHaveBeenCalled();
     expect(result).toEqual({
       ok: true,
-      data: { periods: [], selectedPeriod: null, completion: null },
+      data: {
+        periods: [],
+        selectedPeriod: null,
+        completion: null,
+        teamCompletions: [],
+        incompleteByTeam: [],
+      },
     });
   });
 
@@ -330,5 +507,69 @@ describe("loadOverallCompletion", () => {
       message: "Tamamlama oranı yüklenemedi. Lütfen tekrar deneyin.",
     });
     consoleSpy.mockRestore();
+  });
+});
+
+describe("loadOverallCompletion access denial log (US 3.2.3 AC2, AC3)", () => {
+  const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
+
+  it("logs a participant opening the completion page, with the requested period", async () => {
+    const logAccessDenied = vi.fn(async () => {});
+    const result = await loadOverallCompletion(
+      PERIOD_ID,
+      makeDeps({
+        getCurrentUser: async () => ({ status: "ok", user: { id: "u1", role: "katilimci" } }),
+        logAccessDenied,
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(logAccessDenied).toHaveBeenCalledExactlyOnceWith({
+      resource: "completion_page",
+      reason: "forbidden",
+      periodId: PERIOD_ID,
+    });
+  });
+
+  it("logs a person without a role, and not a signed-out or program team request", async () => {
+    // no_role and forbidden write the period the same way: a valid uuid is kept, anything else is null.
+    const noRoleLog = vi.fn(async () => {});
+    const noRoleDeps = makeDeps({
+      getCurrentUser: async () => ({ status: "no-role", id: "u1" }),
+      logAccessDenied: noRoleLog,
+    });
+    await loadOverallCompletion(PERIOD_ID, noRoleDeps);
+    await loadOverallCompletion("not-a-uuid", noRoleDeps);
+    expect(noRoleLog.mock.calls).toEqual([
+      [{ resource: "completion_page", reason: "no_role", periodId: PERIOD_ID }],
+      [{ resource: "completion_page", reason: "no_role", periodId: null }],
+    ]);
+
+    const signedOutLog = vi.fn(async () => {});
+    await loadOverallCompletion(
+      undefined,
+      makeDeps({ getCurrentUser: async () => ({ status: "signed-out" }), logAccessDenied: signedOutLog }),
+    );
+    expect(signedOutLog).not.toHaveBeenCalled();
+
+    const teamLog = vi.fn(async () => {});
+    expect((await loadOverallCompletion(undefined, makeDeps({ logAccessDenied: teamLog }))).ok).toBe(true);
+    expect(teamLog).not.toHaveBeenCalled();
+  });
+
+  it("still denies when writing the log fails", async () => {
+    const error = new Error("audit down");
+    const logError = vi.fn();
+    const result = await loadOverallCompletion(
+      undefined,
+      makeDeps({
+        getCurrentUser: async () => ({ status: "ok", user: { id: "u1", role: "mentor" } }),
+        logAccessDenied: async () => Promise.reject(error),
+        logError,
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(logError).toHaveBeenCalledWith(error);
   });
 });

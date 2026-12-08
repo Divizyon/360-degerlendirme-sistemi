@@ -125,6 +125,39 @@ export type Database = {
           },
         ]
       }
+      auto_draft_runs: {
+        Row: {
+          created_at: string
+          outcome: string
+          period_id: string | null
+          sprint_id: number
+          team_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          outcome: string
+          period_id?: string | null
+          sprint_id: number
+          team_id: number
+        }
+        Update: {
+          created_at?: string
+          outcome?: string
+          period_id?: string | null
+          sprint_id?: number
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auto_draft_runs_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       competencies: {
         Row: {
           created_at: string
@@ -946,6 +979,11 @@ export type Database = {
       }
     }
     Functions: {
+      auto_draft_period_dates: {
+        Args: { p_sprint_ends_on: string }
+        Returns: Record<string, unknown>
+      }
+      create_auto_draft_periods: { Args: { p_today?: string }; Returns: number }
       get_my_comments: {
         Args: { p_period_id: string }
         Returns: {

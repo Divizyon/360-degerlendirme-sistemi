@@ -75,44 +75,60 @@ export async function updateOptions(
     }
     if (question.periodStatus !== "draft") return { ok: false, message: MESSAGES.periodNotDraft };
 
-    // An id that is not one of this question's options means the form is stale
-    // (someone else removed it) or was tampered with.
-    const saved = new Set(question.optionIds);
-    if (parsed.data.options.some((option) => option.optionId && !saved.has(option.optionId))) {
-      return { ok: false, message: MESSAGES.optionsStale };
-    }
-
-    const options: SavedOption[] = parsed.data.options.map((option) => ({
-      id: option.optionId ?? deps.newId(),
-      label: option.label,
-    }));
-    const kept = new Set(options.map((option) => option.id));
-    const removed = question.optionIds.filter((optionId) => !kept.has(optionId));
-
-    // 1. Removed options go first so their positions are free.
-    if (removed.length > 0) await deps.deleteOptions(id, removed);
-
-    // 2. Park above every position in use (updates kept options, inserts new
-    // ones). (period_question_id, position) is unique and checked row by row,
-    // so moving straight to 1..n could clash (A takes 2 while B still holds it).
-    // Parking above the current maximum never clashes, even after an earlier
-    // save stopped half way. If step 3 fails the order is still right and
-    // saving again fixes it.
-    const rows = (offset: number) =>
-      options.map((option, index) => ({
-        id: option.id,
-        period_question_id: id,
-        label: option.label,
-        position: offset + index + 1,
-      }));
-    await deps.saveOptions(rows(question.maxPosition));
-
-    // 3. Final positions 1..n.
-    await deps.saveOptions(rows(0));
+    const options = await applyOptionChanges(id, question, parsed.data.options, deps);
+    if (!options) return { ok: false, message: MESSAGES.optionsStale };
 
     return { ok: true, data: { options } };
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: MESSAGES.optionsSaveFailed };
   }
+}
+
+export type OptionChangeDeps = Pick<UpdateOptionsDeps, "deleteOptions" | "saveOptions" | "newId">;
+
+/**
+ * Saves a multiple choice question's new option list, matching options by id.
+ * Shared by the options editor (US 1.2.1 AC4) and the question edit form
+ * (US 1.2.7 AC1). Returns null, and writes nothing, when an id is not one of
+ * the question's saved options (the form is stale or was tampered with).
+ */
+export async function applyOptionChanges(
+  questionId: string,
+  saved: Pick<QuestionState, "optionIds" | "maxPosition">,
+  input: { optionId?: string; label: string }[],
+  deps: OptionChangeDeps,
+): Promise<SavedOption[] | null> {
+  const savedIds = new Set(saved.optionIds);
+  if (input.some((option) => option.optionId && !savedIds.has(option.optionId))) return null;
+
+  const options: SavedOption[] = input.map((option) => ({
+    id: option.optionId ?? deps.newId(),
+    label: option.label,
+  }));
+  const kept = new Set(options.map((option) => option.id));
+  const removed = saved.optionIds.filter((optionId) => !kept.has(optionId));
+
+  // 1. Removed options go first so their positions are free.
+  if (removed.length > 0) await deps.deleteOptions(questionId, removed);
+
+  // 2. Park above every position in use (updates kept options, inserts new
+  // ones). (period_question_id, position) is unique and checked row by row,
+  // so moving straight to 1..n could clash (A takes 2 while B still holds it).
+  // Parking above the current maximum never clashes, even after an earlier
+  // save stopped half way. If step 3 fails the order is still right and
+  // saving again fixes it.
+  const rows = (offset: number): OptionSaveRow[] =>
+    options.map((option, index) => ({
+      id: option.id,
+      period_question_id: questionId,
+      label: option.label,
+      position: offset + index + 1,
+    }));
+  await deps.saveOptions(rows(saved.maxPosition));
+
+  // 3. Final positions 1..n.
+  await deps.saveOptions(rows(0));
+
+  return options;
 }
