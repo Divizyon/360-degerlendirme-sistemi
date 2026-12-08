@@ -59,36 +59,48 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
     expect(schema).not.toHaveBeenCalled();
   });
 
-  it("getMyResultPeriodsData filters participant_results by session userId and periods by result_status = published", async () => {
-    const participantEq: [string, unknown][] = [];
+  it("getMyResultPeriodsData reads get_my_results without a period and periods by result_status = published", async () => {
+    const rpcCalls: [string, unknown][] = [];
     const periodsEq: [string, unknown][] = [];
+    const fromCalls: string[] = [];
 
     const fakeSupabase = {
       schema: (schemaName: string) => {
         if (schemaName === "ortak") {
           return {
-            from: () => ({
-              select: () => ({
-                in: async () => ({ data: [], error: null }),
-              }),
-            }),
+            from: (table: string) => {
+              fromCalls.push(`ortak.${table}`);
+              return {
+                select: () => ({
+                  in: async () => ({ data: [], error: null }),
+                }),
+              };
+            },
           };
         }
 
         return {
-          from: (table: string) => ({
-            select: () => {
-              if (table === "participant_results") {
-                return {
-                  eq: async (col: string, val: unknown) => {
-                    participantEq.push([col, val]);
-                    return {
-                      data: [{ period_id: PERIOD_ID, participant_id: USER_ID }],
-                      error: null,
-                    };
-                  },
-                };
-              }
+          rpc: async (fn: string, args: unknown) => {
+            rpcCalls.push([fn, args]);
+            return {
+              data: [
+                {
+                  period_id: PERIOD_ID,
+                  competency_id: "c1",
+                  rater_type: "teammate",
+                  rater_id: null,
+                  avg_score: 4.2,
+                  rater_count: 3,
+                  hidden_by_threshold: false,
+                },
+              ],
+              error: null,
+            };
+          },
+          from: (table: string) => {
+            fromCalls.push(`deg360.${table}`);
+            return {
+              select: () => {
               if (table === "periods") {
                 return {
                   in: () => ({
@@ -114,8 +126,9 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
                 };
               }
               throw new Error(`Unexpected table: ${table}`);
-            },
-          }),
+              },
+            };
+          },
         };
       },
     } as unknown as ServerClient;
@@ -132,21 +145,25 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
       ok: true,
       data: [{ id: PERIOD_ID, title: "Sprint 4" }],
     });
-    expect(participantEq).toEqual([["participant_id", USER_ID]]);
+    expect(rpcCalls).toEqual([["get_my_results", undefined]]);
     expect(periodsEq).toEqual([["result_status", "published"]]);
+    expect(fromCalls).not.toContain("deg360.participant_results");
+    expect(fromCalls).not.toContain("deg360.score_levels");
   });
 
-  it("getMyPeriodResultsData filters participant_results by (period_id, userId), calls get_my_comments, and selects only id, name, surname from ortak.users", async () => {
+  it("getMyPeriodResultsData reads get_my_results(p_period_id), calls get_my_comments, and selects only id, name, surname from ortak.users", async () => {
     const selectedColumns = new Map<string, string>();
-    const participantResultsEq: [string, unknown][] = [];
     const rpcCalls: [string, unknown][] = [];
+    const fromCalls: string[] = [];
 
     const fakeSupabase = {
       schema: (schemaName: string) => {
         if (schemaName === "ortak") {
           return {
-            from: (table: string) => ({
-              select: (columns: string) => {
+            from: (table: string) => {
+              fromCalls.push(`ortak.${table}`);
+              return {
+                select: (columns: string) => {
                 selectedColumns.set(`ortak.${table}`, columns);
                 return {
                   in: async () => ({
@@ -154,14 +171,49 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
                     error: null,
                   }),
                 };
-              },
-            }),
+                },
+              };
+            },
           };
         }
 
         return {
           rpc: async (fn: string, args: unknown) => {
             rpcCalls.push([fn, args]);
+            if (fn === "get_my_results") {
+              return {
+                data: [
+                  {
+                    period_id: PERIOD_ID,
+                    competency_id: "c1",
+                    rater_type: "teammate",
+                    rater_id: null,
+                    avg_score: 4.2,
+                    rater_count: 3,
+                    hidden_by_threshold: false,
+                  },
+                  {
+                    period_id: PERIOD_ID,
+                    competency_id: "c1",
+                    rater_type: "mentor",
+                    rater_id: null,
+                    avg_score: 4.5,
+                    rater_count: 1,
+                    hidden_by_threshold: false,
+                  },
+                  {
+                    period_id: PERIOD_ID,
+                    competency_id: "c1",
+                    rater_type: "mentor",
+                    rater_id: MENTOR_ID,
+                    avg_score: 4.5,
+                    rater_count: 1,
+                    hidden_by_threshold: false,
+                  },
+                ],
+                error: null,
+              };
+            }
             return {
               data: [
                 {
@@ -174,8 +226,10 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
               error: null,
             };
           },
-          from: (table: string) => ({
-            select: (columns: string) => {
+          from: (table: string) => {
+            fromCalls.push(`deg360.${table}`);
+            return {
+              select: (columns: string) => {
               selectedColumns.set(`deg360.${table}`, columns);
               if (table === "periods") {
                 return {
@@ -195,61 +249,6 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
                   }),
                 };
               }
-              if (table === "participant_results") {
-                const chain = {
-                  eq: (col: string, val: unknown) => {
-                    participantResultsEq.push([col, val]);
-                    return chain;
-                  },
-                  then: (
-                    resolve: (val: { data: unknown[]; error: null }) => unknown,
-                  ) =>
-                    Promise.resolve({
-                      data: [
-                        {
-                          participant_id: USER_ID,
-                          competency_id: "c1",
-                          rater_type: "teammate",
-                          rater_id: null,
-                          avg_score: 4.2,
-                          rater_count: 3,
-                          hidden_by_threshold: false,
-                          level_id: "lvl-1",
-                        },
-                        {
-                          participant_id: USER_ID,
-                          competency_id: "c1",
-                          rater_type: "mentor",
-                          rater_id: null,
-                          avg_score: 4.5,
-                          rater_count: 1,
-                          hidden_by_threshold: false,
-                          level_id: "lvl-1",
-                        },
-                        {
-                          participant_id: USER_ID,
-                          competency_id: "c1",
-                          rater_type: "mentor",
-                          rater_id: MENTOR_ID,
-                          avg_score: 4.5,
-                          rater_count: 1,
-                          hidden_by_threshold: false,
-                          level_id: "lvl-1",
-                        },
-                      ],
-                      error: null,
-                    }).then(resolve),
-                };
-                return chain;
-              }
-              if (table === "score_levels") {
-                return {
-                  eq: async () => ({
-                    data: [{ id: "lvl-1", label: "Güçlü" }],
-                    error: null,
-                  }),
-                };
-              }
               if (table === "competencies") {
                 return {
                   in: async () => ({
@@ -259,8 +258,9 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
                 };
               }
               throw new Error(`Unexpected table: ${table}`);
-            },
-          }),
+              },
+            };
+          },
         };
       },
     } as unknown as ServerClient;
@@ -274,14 +274,15 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
 
     const res = await getMyPeriodResultsData(PERIOD_ID);
     expect(res.ok).toBe(true);
-    expect(participantResultsEq).toEqual([
-      ["period_id", PERIOD_ID],
-      ["participant_id", USER_ID],
-    ]);
-    expect(rpcCalls).toEqual([["get_my_comments", { p_period_id: PERIOD_ID }]]);
-    expect(selectedColumns.get("ortak.users")).toBe("id, name, surname");
-    expect(selectedColumns.get("deg360.participant_results")).not.toContain(
-      "computed_at",
+    expect(rpcCalls).toEqual(
+      expect.arrayContaining([
+        ["get_my_results", { p_period_id: PERIOD_ID }],
+        ["get_my_comments", { p_period_id: PERIOD_ID }],
+      ]),
     );
+    expect(rpcCalls).toHaveLength(2);
+    expect(selectedColumns.get("ortak.users")).toBe("id, name, surname");
+    expect(fromCalls).not.toContain("deg360.participant_results");
+    expect(fromCalls).not.toContain("deg360.score_levels");
   });
 });
