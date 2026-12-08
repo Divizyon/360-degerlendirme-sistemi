@@ -19,7 +19,6 @@ function relationCell(
     relation,
     status,
     score,
-    levelLabel: null,
     raterCount: null,
     raters,
   };
@@ -46,6 +45,61 @@ function comparisonCell(result: ReturnType<typeof compareMyPeriods>, relation = 
 }
 
 describe("compareMyPeriods", () => {
+  it("compares overall scores using the rounded displayed values", () => {
+    const result = compareMyPeriods(
+      period("first"),
+      period("second"),
+      {
+        first: { status: "scored", score: 3.04 },
+        second: { status: "scored", score: 3.46 },
+      },
+    );
+
+    expect(result.overall?.difference).toBe(0.5);
+  });
+
+  it("hides an overall score when either period is hidden", () => {
+    const result = compareMyPeriods(
+      period("first"),
+      period("second"),
+      {
+        first: { status: "hidden" },
+        second: { status: "scored", score: 3.46 },
+      },
+    );
+
+    expect(result.overall).toMatchObject({
+      first: null,
+      second: 3.46,
+      difference: null,
+      reason: "Yeterli yanıt yok.",
+    });
+  });
+
+  it("reports missing data when an overall score was not computed", () => {
+    const result = compareMyPeriods(
+      period("first"),
+      period("second"),
+      {
+        first: { status: "scored", score: 3.04 },
+        second: { status: "not_computed" },
+      },
+    );
+
+    expect(result.overall).toMatchObject({
+      first: 3.04,
+      second: null,
+      difference: null,
+      reason: "Bu dönemlerden birinde veri yok.",
+    });
+  });
+
+  it("returns a null overall comparison when no overall scores are provided", () => {
+    const result = compareMyPeriods(period("first"), period("second"));
+
+    expect(result.overall).toBeNull();
+  });
+
   it.each([
     [3.04, 3.46, 0.5],
     [3.1, 3.4, 0.3],

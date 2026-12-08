@@ -25,7 +25,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: mocks.createClient,
 }));
 
-import { getMyPeriodScoresData } from "./my-period-scores-data";
+import { getMyOverallScoresData, getMyPeriodScoresData } from "./my-period-scores-data";
 import { RESULT_MESSAGES } from "./messages";
 
 const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
@@ -39,6 +39,57 @@ describe("my-period-scores-data Supabase wiring", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("loads only the overall score RPC with the period id", async () => {
+    const rpc = vi.fn(async () => ({ data: [], error: null }));
+    const fakeSupabase = {
+      schema: vi.fn(() => ({ rpc })),
+    } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "katilimci" },
+      supabase: fakeSupabase,
+    });
+
+    const result = await getMyOverallScoresData(PERIOD_ID);
+
+    expect(result).toEqual({ ok: true, data: { status: "not_computed" } });
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(rpc).toHaveBeenCalledWith("get_my_scores", { p_period_id: PERIOD_ID });
+  });
+
+  it("does not call any RPC when authorization is denied for the overall score", async () => {
+    const rpc = vi.fn();
+    const schema = vi.fn(() => ({ rpc }));
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requireRole.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
+
+    const result = await getMyOverallScoresData(PERIOD_ID);
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(schema).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid period id without calling an RPC", async () => {
+    const rpc = vi.fn();
+    const schema = vi.fn(() => ({ rpc }));
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "katilimci" },
+      supabase: fakeSupabase,
+    });
+
+    const result = await getMyOverallScoresData("invalid-period-id");
+
+    expect(result).toEqual({ ok: false, message: RESULT_MESSAGES.periodNotFound });
+    expect(schema).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("does not call either RPC when authorization is denied", async () => {
