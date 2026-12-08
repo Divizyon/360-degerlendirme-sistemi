@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { correctImportedResponseAction } from "@/features/import-correction/actions";
+import { correctImportedResponseAction, retryResultsUpdateAction } from "@/features/import-correction/actions";
 import { CorrectionList } from "@/features/import-correction/correction-list";
 import { getImportCorrectionData } from "@/features/import-correction/data";
 
@@ -75,6 +75,7 @@ async function ImportDetailContent({ params }: { params: Promise<{ importId: str
         groups={data.groups}
         editable={data.editable}
         onCorrect={correctImportedResponseAction.bind(null, data.importId)}
+        onRetry={retryResultsUpdateAction.bind(null, data.importId)}
       />
     </>
   );

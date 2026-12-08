@@ -2,6 +2,8 @@
 
 // Aktarımın cevapları ve tek tek düzeltme formu (US 2.4.5, T2.4.5-1). Kontrol ve yazma sunucuda
 // (correctImportedResponseAction); bu bileşen yalnız seçilen değeri ve gerekçeyi gönderir.
+// Düzeltmeden sonra sonuçların güncellenip güncellenmediği gösterilir; güncellenemediyse
+// "Sonuçları yeniden hesapla" ile tekrar denenir (T2.4.5-2).
 // Görünüm, tasarım kuralları kararlaşana kadar shadcn varsayılanıdır.
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
@@ -14,10 +16,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { selectClassName } from "@/features/period/form-styles";
 import type { ActionResult } from "@/lib/action-result";
 
+import type { CorrectionOutcome } from "./correct-response";
 import type { CorrectableAnswer, CorrectionGroup } from "./load-correction";
 import { correctionSchema, type CorrectionInput, MAX_REASON_LENGTH, MAX_TEXT_LENGTH } from "./schemas";
+import type { ResultsUpdate } from "./update-results";
 
-type OnCorrect = (input: CorrectionInput) => Promise<ActionResult>;
+type OnCorrect = (input: CorrectionInput) => Promise<ActionResult<CorrectionOutcome>>;
+type OnRetry = (input: { responseId: string }) => Promise<ActionResult<ResultsUpdate>>;
+
+/** Düzeltmeden sonra cevabın altında gösterilen not. */
+type Notice = { kind: "updated" } | { kind: "failed"; message: string } | null;
+
+function noticeFrom(update: ResultsUpdate): Notice {
+  if (update.status === "updated") return { kind: "updated" };
+  if (update.status === "failed") return { kind: "failed", message: update.message };
+  // Sonuçlar henüz hesaplanmamış: güncellenecek bir şey yok, "Düzeltildi" rozeti yeterli.
+  return null;
+}
 
 const dateTimeFormat = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "medium",
@@ -29,10 +44,12 @@ export function CorrectionList({
   groups,
   editable,
   onCorrect,
+  onRetry,
 }: {
   groups: CorrectionGroup[];
   editable: boolean;
   onCorrect: OnCorrect;
+  onRetry: OnRetry;
 }) {
   if (groups.length === 0) {
     return <p className="text-sm text-muted-foreground">Bu aktarımda düzeltilebilecek cevap yok.</p>;
@@ -54,7 +71,13 @@ export function CorrectionList({
           <CardContent>
             <ul className="flex flex-col divide-y">
               {group.answers.map((answer) => (
-                <AnswerItem key={answer.responseId} answer={answer} editable={editable} onCorrect={onCorrect} />
+                <AnswerItem
+                  key={answer.responseId}
+                  answer={answer}
+                  editable={editable}
+                  onCorrect={onCorrect}
+                  onRetry={onRetry}
+                />
               ))}
             </ul>
           </CardContent>
@@ -64,8 +87,19 @@ export function CorrectionList({
   );
 }
 
-function AnswerItem({ answer, editable, onCorrect }: { answer: CorrectableAnswer; editable: boolean; onCorrect: OnCorrect }) {
+function AnswerItem({
+  answer,
+  editable,
+  onCorrect,
+  onRetry,
+}: {
+  answer: CorrectableAnswer;
+  editable: boolean;
+  onCorrect: OnCorrect;
+  onRetry: OnRetry;
+}) {
   const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -86,8 +120,56 @@ function AnswerItem({ answer, editable, onCorrect }: { answer: CorrectableAnswer
           </Button>
         )}
       </div>
-      {editable && open && <CorrectionForm answer={answer} onCorrect={onCorrect} onClose={() => setOpen(false)} />}
+      {editable && open && (
+        <CorrectionForm
+          answer={answer}
+          onCorrect={onCorrect}
+          onClose={() => setOpen(false)}
+          onSaved={(outcome) => setNotice(noticeFrom(outcome.results))}
+        />
+      )}
+      {notice && <ResultsNotice notice={notice} responseId={answer.responseId} onRetry={onRetry} onChange={setNotice} />}
     </li>
+  );
+}
+
+function ResultsNotice({
+  notice,
+  responseId,
+  onRetry,
+  onChange,
+}: {
+  notice: NonNullable<Notice>;
+  responseId: string;
+  onRetry: OnRetry;
+  onChange: (notice: Notice) => void;
+}) {
+  const [isPending, startTransition] = useTransition();
+
+  if (notice.kind === "updated") {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Düzeltme kaydedildi; katılımcının sonuçları yeniden hesaplandı.
+      </p>
+    );
+  }
+
+  function retry() {
+    startTransition(async () => {
+      const result = await onRetry({ responseId });
+      onChange(result.ok ? noticeFrom(result.data) : { kind: "failed", message: result.message });
+    });
+  }
+
+  return (
+    <div role="alert" className="flex flex-col gap-2 rounded-lg border border-destructive/40 p-3">
+      <p className="text-sm">
+        Düzeltme kaydedildi ancak sonuçlar güncellenmedi. <span className="text-destructive">{notice.message}</span>
+      </p>
+      <Button type="button" variant="outline" size="sm" className="w-fit" disabled={isPending} onClick={retry}>
+        {isPending ? "Hesaplanıyor…" : "Sonuçları yeniden hesapla"}
+      </Button>
+    </div>
   );
 }
 
@@ -95,10 +177,12 @@ function CorrectionForm({
   answer,
   onCorrect,
   onClose,
+  onSaved,
 }: {
   answer: CorrectableAnswer;
   onCorrect: OnCorrect;
   onClose: () => void;
+  onSaved: (outcome: CorrectionOutcome) => void;
 }) {
   const router = useRouter();
   const formId = useId();
@@ -130,6 +214,7 @@ function CorrectionForm({
         return;
       }
       setError(null);
+      onSaved(result.data);
       onClose();
       router.refresh();
     });
