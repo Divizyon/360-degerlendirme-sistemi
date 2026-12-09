@@ -5,9 +5,10 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { FixColumn } from "@/components/import-fix-row-form";
-import { requirePermission } from "@/lib/auth/guard";
+import { checkPermission } from "@/lib/auth/guard";
 import type { FixableRow } from "@/lib/import/fix-row";
 import { listFixableRows } from "@/lib/import/fix-row-supabase";
+import { createClient } from "@/lib/supabase/server";
 
 import { rowFormColumns } from "./form-columns";
 import { loadFixSpec } from "./fix-spec";
@@ -19,9 +20,10 @@ export type FixableRowsData = { rows: { row: FixableRow; columns: FixColumn[] }[
 export async function getFixableRowsData(importId: string): Promise<FixableRowsData | null> {
   await connection();
 
-  const auth = await requirePermission("import_rows", "update");
-  if (!auth.ok) return null;
-  const supabase = auth.supabase;
+  // Only decides whether the section is shown, so a "no" is not logged as a denial
+  // (CU-z8r3feamuj). fixImportRowAction checks, and logs, on its own.
+  const supabase = await createClient();
+  if (!(await checkPermission("import_rows", "update", { supabase }))) return null;
 
   const importRecord = await loadFixableImport(supabase, importId);
   if (importRecord === null || importRecord.status !== "done") return null;
