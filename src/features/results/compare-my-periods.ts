@@ -115,7 +115,11 @@ function compareOverall(first: MyOverallScore, second: MyOverallScore): MyOveral
   };
 }
 
-function compareCells(
+/**
+ * One relation's two cells (older, newer): the difference of the shown scores,
+ * or the reason there is none. Also used by US 3.3.5 (my-competency-progress.ts).
+ */
+export function compareCells(
   relation: Relation,
   firstCell: MyRelationCell | undefined,
   secondCell: MyRelationCell | undefined,

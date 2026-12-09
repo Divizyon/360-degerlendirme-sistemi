@@ -39,7 +39,7 @@ export const COMPARISON_MESSAGES = {
 
 // Same look as <Input> (design rules section 5). Kept here instead of
 // importing another epic's select style (ADR-0013).
-const selectClassName = [
+export const selectClassName = [
   "h-[var(--button-height)] w-full min-w-0 rounded-[var(--radius-field)] border-0 bg-[var(--bg-card)] px-3.5 py-2 text-base text-[var(--text-primary)] transition-colors outline-none",
   "focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]",
   "aria-invalid:ring-2 aria-invalid:ring-[var(--status-error-fg)]",
@@ -229,7 +229,7 @@ function formatOptionalScore(score: number | null): string {
  * Signed difference (+0,5 / −0,3). Colour and an arrow only support the sign
  * in the text (design rules section 7); the arrow is hidden from screen readers.
  */
-function DifferenceCell({ cell }: { cell: Pick<MyComparisonCell, "difference" | "reason"> }) {
+export function DifferenceCell({ cell }: { cell: Pick<MyComparisonCell, "difference" | "reason"> }) {
   if (cell.difference === null) return <>{cell.reason ?? "—"}</>;
 
   const text = formatDifference(cell.difference);
