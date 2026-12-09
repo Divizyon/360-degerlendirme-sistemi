@@ -17,6 +17,7 @@ import {
 import { getPeriodStatusMeta, PERIOD_DISPLAY_STATUSES } from "@/lib/status-labels";
 
 import { formatIstanbulDateTime } from "./date-time";
+import { ClosePeriodButton } from "./close-period-button";
 import { DeletePeriodButton } from "./delete-period-button";
 import { ExtendPeriodButton } from "./extend-period-button";
 import { selectClassName } from "./form-styles";
@@ -45,6 +46,7 @@ export function PeriodList({
   sprints,
   teams,
   canUpdatePeriods,
+  canClosePeriods,
 }: PeriodListProps) {
   const filtered = hasPeriodListFilters(appliedFilters);
 
@@ -71,7 +73,11 @@ export function PeriodList({
           <ClearFiltersLink />
         </p>
       ) : (
-        <PeriodTable periods={periods} canUpdatePeriods={canUpdatePeriods} />
+        <PeriodTable
+          periods={periods}
+          canUpdatePeriods={canUpdatePeriods}
+          canClosePeriods={canClosePeriods}
+        />
       )}
     </div>
   );
@@ -170,9 +176,11 @@ function ClearFiltersLink() {
 function PeriodTable({
   periods,
   canUpdatePeriods,
+  canClosePeriods,
 }: {
   periods: PeriodListItem[];
   canUpdatePeriods: boolean;
+  canClosePeriods: boolean;
 }) {
   return (
     <Table>
@@ -201,6 +209,7 @@ function PeriodTable({
               <PeriodActions
                 period={period}
                 canUpdatePeriods={canUpdatePeriods}
+                canClosePeriods={canClosePeriods}
               />
             </TableCell>
           </TableRow>
@@ -221,9 +230,11 @@ const RESULT_STATUSES: ReadonlySet<PeriodListItem["status"]> = new Set(["closed"
 function PeriodActions({
   period,
   canUpdatePeriods,
+  canClosePeriods,
 }: {
   period: PeriodListItem;
   canUpdatePeriods: boolean;
+  canClosePeriods: boolean;
 }) {
   // Each row has the same visible texts, so the accessible names say which period.
   const names = periodNames(period);
@@ -291,6 +302,15 @@ function PeriodActions({
             periodNameAccusative={names.accusative}
           />
         </>
+      )}
+      {/* US 1.4.3: close an active period by hand (periods:update only; the server checks too).
+          Kept in the row after the close so the result message stays. */}
+      {canClosePeriods && (
+        <ClosePeriodButton
+          periodId={period.id}
+          periodNameAccusative={names.accusative}
+          isActive={period.status === "active"}
+        />
       )}
     </div>
   );

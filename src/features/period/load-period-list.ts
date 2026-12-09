@@ -50,6 +50,11 @@ export type PeriodList = {
   teams: SelectOption[];
   /** True when the signed-in user has `periods:update` permission (e.g. to extend an active period). */
   canUpdatePeriods: boolean;
+  /**
+   * periods:update: the "Dönemi kapat" button is shown for active periods (US 1.4.3).
+   * Same check as canUpdatePeriods; kept as its own field so each button says what it needs.
+   */
+  canClosePeriods: boolean;
 };
 
 /** Shown when a period has no sprint (and no title) or team, or the id is not in the list. */
@@ -82,6 +87,7 @@ export async function loadPeriodList(
     if (!auth.ok) return { ok: false, message: auth.message };
 
     // 2. Read periods, option lists and update permission in parallel.
+    // periods:update allows both extending (US 1.4.2) and closing (US 1.4.3) an active period.
     const [
       {
         periodRows,
@@ -114,6 +120,7 @@ export async function loadPeriodList(
         sprints: toSprintOptions(sprintRows),
         teams: toTeamOptions(teamRows),
         canUpdatePeriods,
+        canClosePeriods: canUpdatePeriods,
       },
     };
   } catch (error) {
