@@ -30,6 +30,22 @@ export type MyOverallScore =
   | { status: "hidden" }
   | { status: "not_computed" };
 
+/** Evaluation types in display order (US 3.3.2, task 042). */
+export const MY_TYPE_SCORE_ORDER = [
+  "self",
+  "teammate",
+  "mentor",
+  "technical",
+  "baseline_inventory",
+  "end_inventory",
+] as const;
+
+export type MyScoreType = (typeof MY_TYPE_SCORE_ORDER)[number];
+
+export type MyTypeScore =
+  | { type: MyScoreType; status: "scored"; score: number }
+  | { type: MyScoreType; status: "hidden" };
+
 export type MyQuestionCell =
   | { relation: Relation; status: "scored"; score: number }
   | { relation: Relation; status: "hidden" }
@@ -52,7 +68,8 @@ export type MyCompetencyQuestionDetails = {
 /**
  * The overall period score (AC5): the row with an empty `evaluation_type`.
  * Hidden (or peer hidden) → "hidden"; no row or no number → "not_computed"
- * (never 0). Type score rows (US 3.3.2) are read only to see if peer is hidden.
+ * (never 0). Type score rows are read here only to see if peer is hidden
+ * (their own scores: buildMyTypeScores).
  */
 export function buildMyOverallScore(rows: readonly MyScoreRpcRow[] | null | undefined): MyOverallScore {
   const list = rows ?? [];
@@ -65,6 +82,35 @@ export function buildMyOverallScore(rows: readonly MyScoreRpcRow[] | null | unde
   return isScore(overall.score)
     ? { status: "scored", score: overall.score }
     : { status: "not_computed" };
+}
+
+/**
+ * One score per evaluation type (US 3.3.2): rows with a filled
+ * `evaluation_type`, in MY_TYPE_SCORE_ORDER. A type with no row (or no number)
+ * is left out; an unknown type is dropped. A hidden row never passes on its
+ * score, and hidden wins over a duplicate row. Defense in depth: when the
+ * overall score row is hidden (the function hides it only for peer), peer is
+ * shown hidden too, so the two never disagree.
+ */
+export function buildMyTypeScores(rows: readonly MyScoreRpcRow[] | null | undefined): MyTypeScore[] {
+  const list = rows ?? [];
+  const overallHidden = list.some((row) => row.evaluation_type == null && row.hidden);
+  const byType = new Map<MyScoreType, MyTypeScore>();
+
+  for (const row of list) {
+    const type = row.evaluation_type;
+    if (!isScoreType(type)) continue;
+    if (row.hidden || (type === "teammate" && overallHidden)) {
+      byType.set(type, { type, status: "hidden" });
+    } else if (isScore(row.score) && byType.get(type)?.status !== "hidden") {
+      byType.set(type, { type, status: "scored", score: row.score });
+    }
+  }
+
+  return MY_TYPE_SCORE_ORDER.flatMap((type) => {
+    const score = byType.get(type);
+    return score ? [score] : [];
+  });
 }
 
 /**
@@ -122,6 +168,10 @@ export function buildMyQuestionDetails(
 
 function isScore(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+function isScoreType(value: unknown): value is MyScoreType {
+  return typeof value === "string" && (MY_TYPE_SCORE_ORDER as readonly string[]).includes(value);
 }
 
 function isRelation(value: unknown): value is Relation {
