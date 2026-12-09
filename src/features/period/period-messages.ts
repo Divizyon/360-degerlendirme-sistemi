@@ -16,6 +16,8 @@ export const MESSAGES = {
 export const EDIT_MESSAGES = {
   notFound: "Dönem bulunamadı.",
   notEditable: "Yalnızca taslak dönemler düzenlenebilir.",
+  /** Import periods (US 2.2.1) have no sprint or team; this form edits system periods only. */
+  importPeriod: "Aktarım dönemleri bu ekrandan düzenlenemez.",
   /** Saving changed no row: missing or no longer a draft (one query cannot tell which). */
   notFoundOrNotDraft: "Dönem bulunamadı ya da artık taslak değil.",
   updated: "Dönem güncellendi.",
@@ -39,6 +41,8 @@ export const ASSIGNMENT_MESSAGES = {
   assignmentNotFound: "Atama bulunamadı ya da zaten kaldırılmış.",
   onlyDraftAllowed: "Atamalar yalnızca taslak dönemde oluşturulabilir.",
   missingTeam: "Bu döneme bağlı bir ekip bulunamadı.",
+  /** US 2.2.1: an import period's assignments are opened by the import, not generated. */
+  importPeriod: "Aktarım dönemlerinde değerlendirme görevleri sistemde oluşturulmaz; görevler aktarımla açılır.",
   noTeamMembers: "Ekibe bağlı aktif üye bulunmadığı için atama oluşturulamadı.",
   invalidAddForm: "Lütfen değerlendiren, değerlendirilen ve ilişki alanlarını kontrol edin.",
   added: "Atama eklendi.",

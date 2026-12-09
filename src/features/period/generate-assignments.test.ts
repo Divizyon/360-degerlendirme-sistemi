@@ -18,6 +18,7 @@ function createPeriod(
 ): PeriodForAssignmentGeneration {
   return {
     id: PERIOD_ID,
+    source: "system",
     status: "draft",
     teamId: 42,
     peerCount: 4,
@@ -96,6 +97,18 @@ describe("generatePeriodAssignments", () => {
       expect(deps.insertAssignments).not.toHaveBeenCalled();
     },
   );
+
+  it("rejects an import period: its assignments come from the import (US 2.2.1)", async () => {
+    const deps = createDeps({
+      getPeriod: vi.fn(async () => createPeriod({ source: "peer_import", teamId: null })),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({ ok: false, message: ASSIGNMENT_MESSAGES.importPeriod });
+    expect(deps.listSquadMembers).not.toHaveBeenCalled();
+    expect(deps.insertAssignments).not.toHaveBeenCalled();
+  });
 
   it("rejects period with no linked team (team_id is null)", async () => {
     const deps = createDeps({

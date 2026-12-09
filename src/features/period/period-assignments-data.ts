@@ -42,7 +42,7 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
       const { data, error } = await client
         .schema("deg360")
         .from("periods")
-        .select("id, title, status, result_status, team_id, sprint_id")
+        .select("id, source, title, status, result_status, team_id, sprint_id")
         .eq("id", periodId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
@@ -55,6 +55,7 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
 
       return {
         id: data.id,
+        source: data.source,
         title: data.title,
         status: data.status,
         resultStatus: data.result_status,

@@ -20,6 +20,8 @@ export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"
 
 export type PeriodAssignmentHeaderRow = {
   id: string;
+  /** deg360.period_source; default assignments are generated only for "system" periods (US 2.2.1). */
+  source: string;
   title: string | null;
   status: DbPeriodStatus;
   resultStatus: DbResultStatus;
@@ -99,7 +101,7 @@ export type PeriodAssignmentsPageData = {
     displayStatus: PeriodDisplayStatus;
     teamName: string | null;
   };
-  /** True only when the period is in `"draft"` status. */
+  /** True only for a `"draft"` system period (import periods get their assignments from the import). */
   canGenerate: boolean;
   /** True only when the period is in `"draft"` status (US 1.3.3 AC1). */
   canAdd: boolean;
@@ -241,7 +243,7 @@ export async function loadPeriodAssignments(
           displayStatus,
           teamName: period.teamName,
         },
-        canGenerate: canAdd,
+        canGenerate: canAdd && period.source === "system",
         canAdd,
         canRemove,
         people,

@@ -16,6 +16,8 @@ import { createLazyClient, DatabaseError } from "./supabase-deps";
 export type StartPeriodInfo = {
   /** periods:update: the button is shown only to people who may start a period. */
   canStart: boolean;
+  /** deg360.period_source; import periods are never started (US 2.2.1). Null when not read. */
+  source: string | null;
   /** Active (not removed) assignments; null when not read (no permission or not a draft). */
   activeAssignmentCount: number | null;
 };
@@ -34,10 +36,19 @@ export async function getStartPeriodInfo(
   const supabase = createLazyClient();
   try {
     const auth = await requirePermission("periods", "update", { supabase: await supabase() });
-    if (!auth.ok) return { ok: true, data: { canStart: false, activeAssignmentCount: null } };
+    if (!auth.ok) return { ok: true, data: { canStart: false, source: null, activeAssignmentCount: null } };
 
     // Only a draft period can be started (AC1); no need to count otherwise.
-    if (status !== "draft") return { ok: true, data: { canStart: true, activeAssignmentCount: null } };
+    if (status !== "draft") return { ok: true, data: { canStart: true, source: null, activeAssignmentCount: null } };
+
+    const period = await (await supabase())
+      .schema("deg360")
+      .from("periods")
+      .select("source")
+      .eq("id", periodId)
+      .maybeSingle();
+    if (period.error) throw new DatabaseError(period.error);
+    const source = period.data?.source ?? null;
 
     const { count, error } = await (await supabase())
       .schema("deg360")
@@ -47,7 +58,7 @@ export async function getStartPeriodInfo(
       .is("removed_at", null);
     if (error) throw new DatabaseError(error);
 
-    return { ok: true, data: { canStart: true, activeAssignmentCount: count ?? 0 } };
+    return { ok: true, data: { canStart: true, source, activeAssignmentCount: count ?? 0 } };
   } catch (error) {
     // Server log only (Vercel, ADR-0013); the page shows a plain message.
     console.error("[getStartPeriodInfo]", error);

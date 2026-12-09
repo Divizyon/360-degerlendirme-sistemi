@@ -27,8 +27,11 @@ const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
 
 type Call = [string, ...unknown[]];
 
-/** Fake client: records the assignments count query and answers with `count` or `error`. */
-function fakeClient(result: { count: number | null; error: { message: string } | null }) {
+/**
+ * Fake client: records the period source query (answered with `source`) and the
+ * assignments count query (answered with `count` or `error`).
+ */
+function fakeClient(result: { count: number | null; error: { message: string } | null }, source = "system") {
   const calls: Call[] = [];
   const tables: string[] = [];
   const schemas: string[] = [];
@@ -36,6 +39,7 @@ function fakeClient(result: { count: number | null; error: { message: string } |
     select: (...args: unknown[]) => (calls.push(["select", ...args]), chain),
     eq: (...args: unknown[]) => (calls.push(["eq", ...args]), chain),
     is: async (...args: unknown[]) => (calls.push(["is", ...args]), { data: null, ...result }),
+    maybeSingle: async () => (calls.push(["maybeSingle"]), { data: { source }, error: null }),
   };
   const schema = vi.fn((name: string) => {
     schemas.push(name);
@@ -66,13 +70,16 @@ describe("getStartPeriodInfo", () => {
 
     expect(await getStartPeriodInfo(PERIOD_ID, "draft")).toEqual({
       ok: true,
-      data: { canStart: true, activeAssignmentCount: 7 },
+      data: { canStart: true, source: "system", activeAssignmentCount: 7 },
     });
     expect(mocks.connection).toHaveBeenCalled();
     expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", { supabase: client });
-    expect(schemas).toEqual(["deg360"]);
-    expect(tables).toEqual(["assignments"]);
+    expect(schemas).toEqual(["deg360", "deg360"]);
+    expect(tables).toEqual(["periods", "assignments"]);
     expect(calls).toEqual([
+      ["select", "source"],
+      ["eq", "id", PERIOD_ID],
+      ["maybeSingle"],
       ["select", "id", { count: "exact", head: true }],
       ["eq", "period_id", PERIOD_ID],
       ["is", "removed_at", null],
@@ -86,7 +93,18 @@ describe("getStartPeriodInfo", () => {
 
     expect(await getStartPeriodInfo(PERIOD_ID, "draft")).toEqual({
       ok: true,
-      data: { canStart: true, activeAssignmentCount: 0 },
+      data: { canStart: true, source: "system", activeAssignmentCount: 0 },
+    });
+  });
+
+  it("returns the period source, so the page can block an import period (US 2.2.1)", async () => {
+    const { client } = fakeClient({ count: 2, error: null }, "peer_import");
+    mocks.createClient.mockResolvedValue(client);
+    allow(client);
+
+    expect(await getStartPeriodInfo(PERIOD_ID, "draft")).toEqual({
+      ok: true,
+      data: { canStart: true, source: "peer_import", activeAssignmentCount: 2 },
     });
   });
 
@@ -99,7 +117,7 @@ describe("getStartPeriodInfo", () => {
 
       expect(await getStartPeriodInfo(PERIOD_ID, "draft")).toEqual({
         ok: true,
-        data: { canStart: false, activeAssignmentCount: null },
+        data: { canStart: false, source: null, activeAssignmentCount: null },
       });
       expect(schema).not.toHaveBeenCalled();
     },
@@ -112,7 +130,7 @@ describe("getStartPeriodInfo", () => {
 
     expect(await getStartPeriodInfo(PERIOD_ID, status)).toEqual({
       ok: true,
-      data: { canStart: true, activeAssignmentCount: null },
+      data: { canStart: true, source: null, activeAssignmentCount: null },
     });
     expect(schema).not.toHaveBeenCalled();
   });

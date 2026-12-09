@@ -13,6 +13,7 @@ const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
 
 const draftRow: PeriodForEditRow = {
   id: PERIOD_ID,
+  source: "system",
   sprintId: 3,
   teamId: 11,
   startsAt: "2026-12-07T06:00:00+00:00",
@@ -99,6 +100,14 @@ describe("loadPeriodForEdit", () => {
     },
   );
 
+  it("does not open an import period here (US 2.2.1)", async () => {
+    const deps = fakeDeps({
+      getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({ ...draftRow, source: "peer_import", sprintId: null, teamId: null })),
+    });
+
+    expect(await loadPeriodForEdit(PERIOD_ID, deps)).toEqual({ ok: false, message: EDIT_MESSAGES.importPeriod });
+  });
+
   it("returns form values in Turkey time and the sorted lists", async () => {
     const deps = fakeDeps();
 
@@ -110,6 +119,8 @@ describe("loadPeriodForEdit", () => {
         period: {
           id: PERIOD_ID,
           values: {
+            source: "system",
+            title: "",
             sprintId: "3",
             teamId: "11",
             startsAt: "2026-12-07T09:00",
