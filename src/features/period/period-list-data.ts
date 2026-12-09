@@ -6,7 +6,7 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { requirePermission } from "@/lib/auth/guard";
+import { checkPermission, requirePermission } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -67,11 +67,10 @@ function createSupabaseDeps(): LoadPeriodListDeps {
     },
 
     async canUpdatePeriods() {
-      // Used for both "Uzat" (US 1.4.2) and "Dönemi kapat" (US 1.4.3).
-      const auth = await requirePermission("periods", "update", {
-        supabase: await supabase(),
-      });
-      return auth.ok;
+      // Used for both "Uzat" (US 1.4.2) and "Dönemi kapat" (US 1.4.3). Only decides
+      // whether the buttons are shown, so a "no" is not logged as a denial
+      // (CU-z8r3feamuj); the actions check, and log, on their own.
+      return checkPermission("periods", "update", { supabase: await supabase() });
     },
 
     async listPeriods(filters) {

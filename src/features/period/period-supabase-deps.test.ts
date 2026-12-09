@@ -11,6 +11,13 @@ const mocks = vi.hoisted(() => ({
       options?: { supabase?: ServerClient },
     ) => Promise<AuthResult>
   >(),
+  checkPermission: vi.fn<
+    (
+      resource: string,
+      action: "create" | "read" | "update" | "delete",
+      options?: { supabase?: ServerClient },
+    ) => Promise<boolean>
+  >(),
   createClient: vi.fn<() => Promise<ServerClient>>(),
   revalidatePath: vi.fn<(path: string) => void>(),
   connection: vi.fn<() => Promise<void>>(),
@@ -18,6 +25,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth/guard", () => ({
   requirePermission: mocks.requirePermission,
+  checkPermission: mocks.checkPermission,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -127,6 +135,41 @@ describe("period Supabase/auth wiring", () => {
     });
     expect(schema).not.toHaveBeenCalled();
   });
+
+  it.each([true, false])(
+    "getPeriodList shows Uzat and Kapat (%s) with checkPermission, so a hidden button is not logged",
+    async (allowed) => {
+      // Every query answers an empty list.
+      const chain: object = new Proxy(
+        {},
+        {
+          get: (_target, key) =>
+            key === "then"
+              ? (resolve: (value: unknown) => void) => resolve({ data: [], error: null })
+              : () => chain,
+        },
+      );
+      const fakeSupabase = { schema: () => chain } as unknown as ServerClient;
+      mocks.createClient.mockResolvedValue(fakeSupabase);
+      mocks.requirePermission.mockResolvedValue({
+        ok: true,
+        user: { id: "u1", role: "program_ekibi" },
+        supabase: fakeSupabase,
+      });
+      mocks.checkPermission.mockResolvedValue(allowed);
+
+      const result = await getPeriodList({});
+
+      expect(result.ok).toBe(true);
+      expect(result.ok && result.data.canUpdatePeriods).toBe(allowed);
+      expect(result.ok && result.data.canClosePeriods).toBe(allowed);
+      expect(mocks.checkPermission).toHaveBeenCalledExactlyOnceWith("periods", "update", {
+        supabase: fakeSupabase,
+      });
+      // The page gate stays requirePermission (periods:read); periods:update is never a logged gate here.
+      expect(mocks.requirePermission.mock.calls.map((call) => call.slice(0, 2))).toEqual([["periods", "read"]]);
+    },
+  );
 
   it("updatePeriodAction checks periods:update with the server client and queries nothing when denied", async () => {
     const schema = vi.fn();
