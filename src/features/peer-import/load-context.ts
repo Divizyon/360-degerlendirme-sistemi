@@ -49,7 +49,7 @@ async function loadPeriodQuestions(supabase: ServerClient, periodId: string) {
   const { data, error } = await supabase
     .schema("deg360")
     .from("period_questions")
-    .select("id, body, position, competency_id, question_type, question_options(id, label, score, position)")
+    .select("id, body, position, competency_id, question_type, question_options!question_options_period_question_id_fkey(id, label, score, position)")
     .eq("period_id", periodId);
   if (error) fail("peer import questions", error.message);
   return data;

@@ -35,6 +35,7 @@ vi.mock("next/server", () => ({
 import {
   createPeriodAction,
   deletePeriodAction,
+  startPeriodAction,
   updatePeriodAction,
 } from "./actions";
 import { getPeriodForEdit } from "./period-edit-data";
@@ -395,5 +396,192 @@ describe("period Supabase/auth wiring", () => {
       supabase: fakeSupabase,
     });
     expect(schema).toHaveBeenCalledTimes(2);
+  });
+
+  it("startPeriodAction checks periods:update with the server client and queries nothing when denied", async () => {
+    const schema = vi.fn();
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requirePermission.mockResolvedValue({
+      ok: false,
+      message: AUTH_MESSAGES.forbidden,
+    });
+
+    const result = await startPeriodAction(PERIOD_ID);
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(mocks.createClient).toHaveBeenCalledTimes(1);
+    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", {
+      supabase: fakeSupabase,
+    });
+    expect(schema).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("startPeriodAction enforces eq(status, 'draft'), filters assignments by removed_at is null, writes period_started notifications, and revalidates paths", async () => {
+    const raterOne = "00000000-0000-4000-8000-000000000301";
+    const raterTwo = "00000000-0000-4000-8000-000000000302";
+
+    const updatePayloads: unknown[] = [];
+    const updateEq: [string, unknown][] = [];
+    const assignmentsIs: [string, unknown][] = [];
+    const notificationsSelectEq: [string, unknown][] = [];
+    const insertedNotifications: unknown[] = [];
+
+    const schema = vi.fn((schemaName: string) => {
+      expect(schemaName).toBe("deg360");
+      return {
+        from: (table: string) => {
+          if (table === "periods") {
+            return {
+              select: () => ({
+                eq: (col: string, val: unknown) => {
+                  expect([col, val]).toEqual(["id", PERIOD_ID]);
+                  return {
+                    maybeSingle: async () => ({
+                      data: { id: PERIOD_ID, status: "draft" },
+                      error: null,
+                    }),
+                  };
+                },
+              }),
+              update: (changes: unknown) => {
+                updatePayloads.push(changes);
+                const chain = {
+                  eq: (col: string, val: unknown) => {
+                    updateEq.push([col, val]);
+                    return chain;
+                  },
+                  select: () => ({
+                    maybeSingle: async () => ({
+                      data: { id: PERIOD_ID },
+                      error: null,
+                    }),
+                  }),
+                };
+                return chain;
+              },
+            };
+          }
+
+          if (table === "period_questions") {
+            return {
+              select: () => ({
+                eq: (col: string, val: unknown) => {
+                  expect([col, val]).toEqual(["period_id", PERIOD_ID]);
+                  return {
+                    order: async () => ({
+                      data: [
+                        {
+                          id: "00000000-0000-4000-8000-000000000401",
+                          position: 1,
+                          question_type: "open_ended",
+                          rater_types: ["self"],
+                          question_options: [],
+                        },
+                      ],
+                      error: null,
+                    }),
+                  };
+                },
+              }),
+            };
+          }
+
+          if (table === "assignments") {
+            return {
+              select: (columns: string, opts?: { count?: string; head?: boolean }) => ({
+                eq: (col: string, val: unknown) => {
+                  expect([col, val]).toEqual(["period_id", PERIOD_ID]);
+                  return {
+                    is: async (isCol: string, isVal: unknown) => {
+                      assignmentsIs.push([isCol, isVal]);
+                      if (opts?.head) {
+                        return { count: 3, error: null };
+                      }
+                      expect(columns).toBe("rater_id");
+                      return {
+                        data: [
+                          { rater_id: raterOne },
+                          { rater_id: raterTwo },
+                          { rater_id: raterOne },
+                          { rater_id: null },
+                        ],
+                        error: null,
+                      };
+                    },
+                  };
+                },
+              }),
+            };
+          }
+
+          if (table === "notifications") {
+            return {
+              select: () => {
+                const chain = {
+                  eq: (col: string, val: unknown) => {
+                    notificationsSelectEq.push([col, val]);
+                    if (notificationsSelectEq.length === 2) {
+                      return Promise.resolve({
+                        data: [{ user_id: raterTwo }],
+                        error: null,
+                      });
+                    }
+                    return chain;
+                  },
+                };
+                return chain;
+              },
+              insert: async (rows: unknown) => {
+                insertedNotifications.push(rows);
+                return { error: null };
+              },
+            };
+          }
+
+          throw new Error(`Unexpected table: ${table}`);
+        },
+      };
+    });
+
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requirePermission.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "program_ekibi" },
+      supabase: fakeSupabase,
+    });
+
+    const result = await startPeriodAction(PERIOD_ID);
+
+    expect(result).toEqual({
+      ok: true,
+      data: { notified: 1, notifyFailed: false },
+    });
+    expect(mocks.createClient).toHaveBeenCalledTimes(1);
+    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", {
+      supabase: fakeSupabase,
+    });
+    expect(updatePayloads).toStrictEqual([{ status: "active" }]);
+    expect(updateEq).toEqual([
+      ["id", PERIOD_ID],
+      ["status", "draft"],
+    ]);
+    expect(assignmentsIs).toEqual([
+      ["removed_at", null],
+      ["removed_at", null],
+    ]);
+    expect(notificationsSelectEq).toEqual([
+      ["period_id", PERIOD_ID],
+      ["kind", "period_started"],
+    ]);
+    expect(insertedNotifications).toStrictEqual([
+      [{ user_id: raterOne, period_id: PERIOD_ID, kind: "period_started" }],
+    ]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      `/donemler/${PERIOD_ID}/sorular`,
+    );
   });
 });

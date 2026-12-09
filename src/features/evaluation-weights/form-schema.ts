@@ -69,9 +69,11 @@ export const weightFormSchema = z
     // Position in the included list → position in the form.
     const rowIndexes = rows.flatMap((row, index) => (row.included ? [index] : []));
     for (const issue of result.error.issues) {
-      const [field, position] = issue.path;
+      const [field, position, rowField] = issue.path;
       if (field === "weights" && typeof position === "number") {
-        ctx.addIssue({ code: "custom", message: issue.message, path: ["rows", rowIndexes[position], "weight"] });
+        // A type that cannot be chosen is shown on its checkbox; a bad percent on its field.
+        const target = rowField === "evaluationType" ? "included" : "weight";
+        ctx.addIssue({ code: "custom", message: issue.message, path: ["rows", rowIndexes[position], target] });
       } else {
         // Whole-list rules: at least one type, total of 100 %.
         ctx.addIssue({ code: "custom", message: issue.message, path: ["rows"] });
