@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthResult, ServerClient } from "@/lib/auth/guard";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
@@ -35,9 +35,11 @@ vi.mock("next/server", () => ({
 import {
   createPeriodAction,
   deletePeriodAction,
+  extendPeriodAction,
   startPeriodAction,
   updatePeriodAction,
 } from "./actions";
+import { EXTEND_PERIOD_MESSAGES } from "./extend-period";
 import { getPeriodForEdit } from "./period-edit-data";
 import { getPeriodFormOptions } from "./period-form-options";
 import { getPeriodList } from "./period-list-data";
@@ -56,6 +58,14 @@ describe("period Supabase/auth wiring", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.connection.mockResolvedValue(undefined);
+    // Fixed clock: the extension rule refuses a new end that is not after now.
+    // Wednesday 09.12.2026 12:00 Turkey time, before the period ends used below.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T09:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("createPeriodAction checks periods:create with the server client and queries nothing when denied", async () => {
@@ -585,5 +595,245 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       `/donemler/${PERIOD_ID}/sorular`,
     );
+  });
+
+  it("extendPeriodAction checks periods:update with the server client and queries nothing when denied", async () => {
+    const schema = vi.fn();
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requirePermission.mockResolvedValue({
+      ok: false,
+      message: AUTH_MESSAGES.forbidden,
+    });
+
+    const result = await extendPeriodAction(PERIOD_ID, {
+      endsAt: "2099-12-15T18:00",
+    });
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(mocks.createClient).toHaveBeenCalledTimes(1);
+    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", {
+      supabase: fakeSupabase,
+    });
+    expect(schema).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("extendPeriodAction enforces active status and old ends_at on update, writes extend audit log, notifies incomplete raters, and revalidates paths", async () => {
+    const oldEndsAt = "2026-12-11T15:00:00.000Z"; // Friday 18:00 Istanbul
+    const newEndsAtLocal = "2026-12-15T18:00"; // Tuesday 18:00 Istanbul (+2 business days)
+    const newEndsAtIso = "2026-12-15T15:00:00.000Z";
+    const raterOne = "00000000-0000-4000-8000-000000000301";
+    const raterTwo = "00000000-0000-4000-8000-000000000302";
+
+    const updatePayloads: unknown[] = [];
+    const updateEq: [string, unknown][] = [];
+    const auditInserts: unknown[] = [];
+    const assignmentsEq: [string, unknown][] = [];
+    const assignmentsIs: [string, unknown][] = [];
+    const assignmentsIn: [string, unknown][] = [];
+    const notificationInserts: unknown[] = [];
+
+    const schema = vi.fn((schemaName: string) => {
+      expect(schemaName).toBe("deg360");
+      return {
+        from: (table: string) => {
+          if (table === "periods") {
+            return {
+              select: (cols: string) => {
+                expect(cols).toBe("id, status, ends_at, original_ends_at");
+                return {
+                  eq: (col: string, val: unknown) => {
+                    expect([col, val]).toEqual(["id", PERIOD_ID]);
+                    return {
+                      maybeSingle: async () => ({
+                        data: {
+                          id: PERIOD_ID,
+                          status: "active",
+                          ends_at: oldEndsAt,
+                          original_ends_at: oldEndsAt,
+                        },
+                        error: null,
+                      }),
+                    };
+                  },
+                };
+              },
+              update: (changes: unknown) => {
+                updatePayloads.push(changes);
+                const chain = {
+                  eq: (col: string, val: unknown) => {
+                    updateEq.push([col, val]);
+                    return chain;
+                  },
+                  select: () => ({
+                    maybeSingle: async () => ({
+                      data: { id: PERIOD_ID },
+                      error: null,
+                    }),
+                  }),
+                };
+                return chain;
+              },
+            };
+          }
+
+          if (table === "audit_log") {
+            return {
+              insert: async (row: unknown) => {
+                auditInserts.push(row);
+                return { error: null };
+              },
+            };
+          }
+
+          if (table === "assignments") {
+            return {
+              select: (cols: string) => {
+                expect(cols).toBe("rater_id");
+                const chain = {
+                  eq: (col: string, val: unknown) => {
+                    assignmentsEq.push([col, val]);
+                    return chain;
+                  },
+                  is: (col: string, val: unknown) => {
+                    assignmentsIs.push([col, val]);
+                    return chain;
+                  },
+                  in: async (col: string, val: unknown) => {
+                    assignmentsIn.push([col, val]);
+                    return {
+                      data: [
+                        { rater_id: raterOne },
+                        { rater_id: raterTwo },
+                        { rater_id: raterOne },
+                        { rater_id: null },
+                      ],
+                      error: null,
+                    };
+                  },
+                };
+                return chain;
+              },
+            };
+          }
+
+          if (table === "notifications") {
+            return {
+              insert: async (rows: unknown) => {
+                notificationInserts.push(rows);
+                return { error: null };
+              },
+            };
+          }
+
+          throw new Error(`Unexpected table: ${table}`);
+        },
+      };
+    });
+
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requirePermission.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "program_ekibi" },
+      supabase: fakeSupabase,
+    });
+
+    const result = await extendPeriodAction(PERIOD_ID, {
+      endsAt: newEndsAtLocal,
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        id: PERIOD_ID,
+        endsAt: newEndsAtIso,
+        notifiedCount: 2,
+        warning: null,
+      },
+    });
+    expect(mocks.createClient).toHaveBeenCalledTimes(1);
+    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", {
+      supabase: fakeSupabase,
+    });
+    expect(updatePayloads).toStrictEqual([{ ends_at: newEndsAtIso }]);
+    expect(updateEq).toEqual([
+      ["id", PERIOD_ID],
+      ["status", "active"],
+      ["ends_at", oldEndsAt],
+    ]);
+    expect(auditInserts).toStrictEqual([
+      {
+        period_id: PERIOD_ID,
+        entity: "periods",
+        entity_id: PERIOD_ID,
+        action: "extend",
+        old_value: { ends_at: oldEndsAt },
+        new_value: { ends_at: newEndsAtIso },
+        actor_id: USER_ID,
+      },
+    ]);
+    expect(assignmentsEq).toEqual([["period_id", PERIOD_ID]]);
+    expect(assignmentsIs).toEqual([["removed_at", null]]);
+    expect(assignmentsIn).toEqual([["status", ["pending", "draft"]]]);
+    expect(notificationInserts).toStrictEqual([
+      [
+        { user_id: raterOne, period_id: PERIOD_ID, kind: "period_extended" },
+        { user_id: raterTwo, period_id: PERIOD_ID, kind: "period_extended" },
+      ],
+    ]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/degerlendirmelerim");
+  });
+
+  it("extendPeriodAction revalidates paths when the period changed concurrently, without audit or notifications", async () => {
+    const oldEndsAt = "2026-12-11T15:00:00.000Z"; // Friday 18:00 Istanbul
+    const tables: string[] = [];
+
+    const schema = vi.fn(() => ({
+      from: (table: string) => {
+        tables.push(table);
+        if (table !== "periods") throw new Error(`Unexpected table: ${table}`);
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: PERIOD_ID,
+                  status: "active",
+                  ends_at: oldEndsAt,
+                  original_ends_at: oldEndsAt,
+                },
+                error: null,
+              }),
+            }),
+          }),
+          // Another admin extended or closed it first: the conditional update matches no row.
+          update: () => {
+            const chain = {
+              eq: () => chain,
+              select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+            };
+            return chain;
+          },
+        };
+      },
+    }));
+
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requirePermission.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "program_ekibi" },
+      supabase: fakeSupabase,
+    });
+
+    const result = await extendPeriodAction(PERIOD_ID, { endsAt: "2026-12-15T18:00" });
+
+    expect(result).toEqual({ ok: false, message: EXTEND_PERIOD_MESSAGES.changedConcurrently });
+    expect(tables).toEqual(["periods", "periods"]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/degerlendirmelerim");
   });
 });
