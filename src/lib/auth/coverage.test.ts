@@ -3,6 +3,9 @@
 // another way is not logged. The lists below are the known ones (to be moved
 // in a later task); a new file in either list fails this test.
 //
+// A third check keeps checkPermission (no log, no message) out of Server
+// Actions, where it would be a silent gate.
+//
 // It does not find an action with no check at all: that is the rule in
 // AGENTS.md (every Server Action checks the session and role first) and review.
 import { readdirSync, readFileSync } from "node:fs";
@@ -35,6 +38,8 @@ const KNOWN_OWN_ROLE_CHECK = [
 ];
 
 const OWN_PERMISSION_CHECK = /\.rpc\(\s*"has_permission"/;
+const SERVER_ACTION = /["']use server["']/;
+const UNLOGGED_CHECK = /\bcheckPermission\b/;
 const OWN_ROLE_CHECK = /import\s*\{[^}]*\bgetCurrentUser\b[^}]*\}\s*from\s*"@\/lib\/auth\/guard"/;
 
 function sourceFiles(dir: string): string[] {
@@ -45,11 +50,14 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-function matching(pattern: RegExp): string[] {
+function matching(...patterns: RegExp[]): string[] {
   return sourceFiles(SRC)
     .map((path) => relative(SRC, path).replaceAll("\\", "/"))
     .filter((path) => !path.startsWith("lib/auth/"))
-    .filter((path) => pattern.test(readFileSync(join(SRC, path), "utf8")))
+    .filter((path) => {
+      const text = readFileSync(join(SRC, path), "utf8");
+      return patterns.every((pattern) => pattern.test(text));
+    })
     .sort();
 }
 
@@ -64,5 +72,13 @@ describe("access checks outside lib/auth", () => {
 
   it(`no new file checks the role with getCurrentUser. ${HINT}`, () => {
     expect(matching(OWN_ROLE_CHECK)).toEqual([...KNOWN_OWN_ROLE_CHECK].sort());
+  });
+
+  it("no Server Action file uses checkPermission", () => {
+    expect(
+      matching(SERVER_ACTION, UNLOGGED_CHECK),
+      "checkPermission only decides what to show: it neither logs the denial nor returns a message. " +
+        "A Server Action must gate with requirePermission/requireRole, which log the denial once.",
+    ).toEqual([]);
   });
 });
