@@ -36,6 +36,16 @@ export type ActiveRole =
   | { ok: false; reason: "none" | "several" };
 
 /**
+ * True when the row gives `role` in this app and has not expired.
+ * Rows of other apps (e.g. marketplace's `program_team`) never match.
+ */
+export function rowHoldsRole(row: UserRoleRow, role: Role, now: Date): boolean {
+  if (row.roles === null || row.roles.app_id !== APP_ID) return false;
+  if (row.expires_at !== null && new Date(row.expires_at) <= now) return false;
+  return row.roles.key === role;
+}
+
+/**
  * Picks the person's role in this app from their role rows.
  * Rows of other apps, expired rows and unknown keys are ignored.
  * More than one role breaks the one-role rule, so no role is chosen.
