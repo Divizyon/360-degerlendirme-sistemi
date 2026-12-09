@@ -6,8 +6,6 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import type { Database } from "@/types/database";
 
-import { type AccessDeniedDeps, recordAuthDenial } from "./access-denied";
-
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
 export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
 
@@ -41,9 +39,9 @@ export type SendReminderResult = {
   sentAt: string;
 };
 
-export interface SendManualReminderDeps extends AccessDeniedDeps {
-  /** Checks session and `program_ekibi` role (`requireRole(["program_ekibi"])`). */
-  authorize(): Promise<ReminderAuthorization>;
+export interface SendManualReminderDeps {
+  /** Checks session and `program_ekibi` role (`requireRole(["program_ekibi"])`). The guard logs a denial once; `periodId` is the raw value from the browser (US 3.2.3 AC3). */
+  authorize(periodId: unknown): Promise<ReminderAuthorization>;
   getPeriod(periodId: string): Promise<{ id: string; status: DbPeriodStatus } | null>;
   /** Lists active (`removed_at IS NULL`) assignments of `userId` in `periodId`. */
   listUserAssignments(
@@ -71,16 +69,13 @@ export async function sendManualReminder(
 ): Promise<ActionResult<SendReminderResult>> {
   try {
     // 1. Session and role check first (ADR-0005, ADR-0013).
-    const auth = await deps.authorize();
-    if (!auth.ok) {
-      // Reddedilen istek kayda geçer (US 3.2.3 AC3); kayıt hatası reddi değiştirmez.
-      const rawPeriodId =
-        typeof input === "object" && input !== null && "periodId" in input
-          ? (input as { periodId?: unknown }).periodId
-          : undefined;
-      await recordAuthDenial(deps, auth.message, "send_reminder", rawPeriodId);
-      return { ok: false, message: auth.message };
-    }
+    // A denial is logged once by lib/auth under "send_reminder" (US 3.2.3 AC3).
+    const rawPeriodId =
+      typeof input === "object" && input !== null && "periodId" in input
+        ? (input as { periodId?: unknown }).periodId
+        : undefined;
+    const auth = await deps.authorize(rawPeriodId);
+    if (!auth.ok) return { ok: false, message: auth.message };
 
     // 2. Validate periodId and userId.
     const parsed = sendReminderInputSchema.safeParse(input);

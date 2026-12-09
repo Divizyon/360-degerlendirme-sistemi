@@ -127,7 +127,7 @@ describe("approveResultsAction Supabase/auth wiring", () => {
     vi.clearAllMocks();
   });
 
-  it("checks periods:update with the server client, writes nothing and logs the denial (US 3.2.3 AC3)", async () => {
+  it("checks periods:update with the server client and writes nothing when denied", async () => {
     const { client, calls } = fakeClient(null);
     mocks.createClient.mockResolvedValue(client);
     mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
@@ -136,47 +136,28 @@ describe("approveResultsAction Supabase/auth wiring", () => {
 
     expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
     expect(mocks.createClient).toHaveBeenCalledTimes(1);
-    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", { supabase: client });
+    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", {
+      supabase: client,
+      audit: { resource: "approve_results", periodId: PERIOD_ID },
+    });
     expect(calls.tables).toEqual([]);
-    expect(calls.schemas).toEqual(["deg360"]);
-    expect(rpc.calls).toEqual([deniedLog("approve_results", "forbidden")]);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("logs a no-role denial with its reason, and does not log a signed-out request", async () => {
+  // US 3.2.3 AC3: requirePermission logs the denial once under the old name; the action does not log again.
+  it("leaves the log to lib/auth: passes the raw id and writes no log row itself", async () => {
     const { client } = fakeClient(null);
     mocks.createClient.mockResolvedValue(client);
 
-    mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.noRole });
-    expect(await approveResultsAction(PERIOD_ID)).toEqual({ ok: false, message: AUTH_MESSAGES.noRole });
-    expect(rpc.calls).toEqual([deniedLog("approve_results", "no_role")]);
-
-    resetRpc();
-    mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.notSignedIn });
-    expect(await approveResultsAction(PERIOD_ID)).toEqual({ ok: false, message: AUTH_MESSAGES.notSignedIn });
+    for (const message of [AUTH_MESSAGES.forbidden, AUTH_MESSAGES.noRole, AUTH_MESSAGES.notSignedIn]) {
+      mocks.requirePermission.mockResolvedValue({ ok: false, message });
+      expect(await approveResultsAction("../baska-donem")).toEqual({ ok: false, message });
+    }
+    expect(mocks.requirePermission).toHaveBeenLastCalledWith("periods", "update", {
+      supabase: client,
+      audit: { resource: "approve_results", periodId: "../baska-donem" },
+    });
     expect(rpc.calls).toEqual([]);
-  });
-
-  it("keeps the denial when writing the log fails, and logs the error to the server", async () => {
-    const { client } = fakeClient(null);
-    mocks.createClient.mockResolvedValue(client);
-    mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
-    rpc.error = { message: "audit down" };
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    expect(await approveResultsAction(PERIOD_ID)).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-    expect(rpc.calls).toHaveLength(1);
-    expect(consoleError).toHaveBeenCalledWith("[approveResultsAction]", expect.any(Error));
-    consoleError.mockRestore();
-  });
-
-  it("logs a denied request with an invalid id without the id", async () => {
-    const { client } = fakeClient(null);
-    mocks.createClient.mockResolvedValue(client);
-    mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
-
-    expect(await approveResultsAction("../baska-donem")).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-    expect(rpc.calls).toEqual([deniedLog("approve_results", "forbidden", null)]);
   });
 
   it("updates only a closed, pending period with approved_by and approved_at, then revalidates", async () => {
@@ -350,10 +331,14 @@ describe("publishResultsAction Supabase/auth wiring", () => {
     mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
 
     expect(await publishResultsAction(PERIOD_ID)).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", { supabase: client });
+    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", {
+      supabase: client,
+      audit: { resource: "publish_results", periodId: PERIOD_ID },
+    });
     expect(calls.tables).toEqual([]);
     expect(calls.inserted).toEqual([]);
-    expect(rpc.calls).toEqual([deniedLog("publish_results", "forbidden")]);
+    // Logged once inside lib/auth, not here (US 3.2.3 AC3).
+    expect(rpc.calls).toEqual([]);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -526,10 +511,14 @@ describe("unpublishResultsAction Supabase/auth wiring", () => {
     mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
 
     expect(await unpublishResultsAction(PERIOD_ID)).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", { supabase: client });
+    expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", {
+      supabase: client,
+      audit: { resource: "unpublish_results", periodId: PERIOD_ID },
+    });
     expect(calls.tables).toEqual([]);
     expect(calls.payloads).toEqual([]);
-    expect(rpc.calls).toEqual([deniedLog("unpublish_results", "forbidden")]);
+    // Logged once inside lib/auth, not here (US 3.2.3 AC3).
+    expect(rpc.calls).toEqual([]);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -679,49 +668,26 @@ describe("sendReminderAction Supabase/auth wiring (US 3.4.5, US 3.2.3 AC3)", () 
     vi.clearAllMocks();
   });
 
-  it("checks program_ekibi role and logs forbidden / no_role denials via log_access_denied", async () => {
+  it("checks program_ekibi role and leaves the denial log to lib/auth (US 3.2.3 AC3)", async () => {
     const { client, calls } = fakeClient(null);
     mocks.createClient.mockResolvedValue(client);
-    mocks.requireRole.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
 
-    expect(await sendReminderAction(PERIOD_ID, TARGET_USER_ID)).toEqual({
-      ok: false,
-      message: AUTH_MESSAGES.forbidden,
+    for (const message of [AUTH_MESSAGES.forbidden, AUTH_MESSAGES.noRole, AUTH_MESSAGES.notSignedIn]) {
+      mocks.requireRole.mockResolvedValue({ ok: false, message });
+      expect(await sendReminderAction(PERIOD_ID, TARGET_USER_ID)).toEqual({ ok: false, message });
+    }
+    expect(mocks.requireRole).toHaveBeenCalledWith(["program_ekibi"], {
+      supabase: client,
+      audit: { resource: "send_reminder", periodId: PERIOD_ID },
     });
-    expect(mocks.requireRole).toHaveBeenCalledWith(["program_ekibi"], { supabase: client });
+
+    mocks.requireRole.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
+    await sendReminderAction("not-a-uuid", TARGET_USER_ID);
+    expect(mocks.requireRole).toHaveBeenLastCalledWith(["program_ekibi"], {
+      supabase: client,
+      audit: { resource: "send_reminder", periodId: "not-a-uuid" },
+    });
     expect(calls.tables).toEqual([]);
-    expect(rpc.calls).toEqual([deniedLog("send_reminder", "forbidden")]);
-
-    resetRpc();
-    mocks.requireRole.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.noRole });
-    expect(await sendReminderAction("not-a-uuid", TARGET_USER_ID)).toEqual({
-      ok: false,
-      message: AUTH_MESSAGES.noRole,
-    });
-    expect(rpc.calls).toEqual([deniedLog("send_reminder", "no_role", null)]);
-  });
-
-  it("does not log signed-out requests and keeps the denial when audit logging fails", async () => {
-    const { client } = fakeClient(null);
-    mocks.createClient.mockResolvedValue(client);
-    mocks.requireRole.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.notSignedIn });
-
-    expect(await sendReminderAction(PERIOD_ID, TARGET_USER_ID)).toEqual({
-      ok: false,
-      message: AUTH_MESSAGES.notSignedIn,
-    });
     expect(rpc.calls).toEqual([]);
-
-    mocks.requireRole.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
-    rpc.error = { message: "audit down" };
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    expect(await sendReminderAction(PERIOD_ID, TARGET_USER_ID)).toEqual({
-      ok: false,
-      message: AUTH_MESSAGES.forbidden,
-    });
-    expect(rpc.calls).toHaveLength(1);
-    expect(consoleError).toHaveBeenCalledWith("[sendReminderAction]", expect.any(Error));
-    consoleError.mockRestore();
   });
 });

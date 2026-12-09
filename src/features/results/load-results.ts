@@ -4,8 +4,8 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "@/lib/auth/access-denied";
 
-import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "./access-denied";
 import { ANSWER_EVALUATION_TYPES } from "./build-period-results";
 import type { OverallScoreResult } from "./calculate-overall-score";
 import { RELATIONS, type Relation } from "./calculate-results";

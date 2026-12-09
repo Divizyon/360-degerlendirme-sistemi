@@ -8,7 +8,6 @@ import { z } from "zod";
 import type { PeriodAuthorization } from "@/features/period/period-access";
 import type { ActionResult } from "@/lib/action-result";
 
-import { type AccessDeniedDeps, recordAuthDenial } from "./access-denied";
 import { RESULT_MESSAGES } from "./messages";
 
 export type PublishSummary = {
@@ -22,9 +21,9 @@ export type PublishSummary = {
   warning: string | null;
 };
 
-export interface PublishResultsDeps extends AccessDeniedDeps {
-  /** Oturum ve `periods.update` izni (lib/auth requirePermission). */
-  authorize(): Promise<PeriodAuthorization>;
+export interface PublishResultsDeps {
+  /** Oturum ve `periods.update` izni (lib/auth requirePermission). Ret orada bir kez kaydedilir; `periodId` tarayıcıdan gelen ham değerdir (US 3.2.3 AC3). */
+  authorize(periodId: unknown): Promise<PeriodAuthorization>;
   /**
    * Dönem kapalı ve sonucu onaylıysa result_status = 'published' ve published_at yazar.
    * Hiçbir satır değişmediyse (dönem yok, görünmüyor ya da onaylı değil) null döner.
@@ -50,12 +49,9 @@ export async function publishResults(
   let published: { id: string } | null;
   try {
     // 1. Oturum ve yetki, veritabanına dokunmadan önce.
-    const auth = await deps.authorize();
-    if (!auth.ok) {
-      // Reddedilen istek kayda geçer (US 3.2.3 AC3); kayıt hatası reddi değiştirmez.
-      await recordAuthDenial(deps, auth.message, "publish_results", periodId);
-      return { ok: false, message: auth.message };
-    }
+    // Ret lib/auth'ta "publish_results" adıyla bir kez kaydedilir (US 3.2.3 AC3).
+    const auth = await deps.authorize(periodId);
+    if (!auth.ok) return { ok: false, message: auth.message };
 
     // 2. Kimlik tarayıcıdan gelir; uuid değilse dönem olamaz.
     const id = periodIdSchema.safeParse(periodId);

@@ -87,8 +87,14 @@ function unpublishResultsDeps(): UnpublishResultsDeps {
   const supabase = lazyClient();
 
   return {
-    async authorize() {
-      return toPeriodAuthorization(await requirePermission("periods", "update", { supabase: await supabase() }));
+    async authorize(periodId) {
+      // US 3.2.3 name kept; the guard logs the denial once.
+      return toPeriodAuthorization(
+        await requirePermission("periods", "update", {
+          supabase: await supabase(),
+          audit: { resource: "unpublish_results", periodId },
+        }),
+      );
     },
 
     async unpublishPeriodResults(periodId) {
@@ -107,7 +113,6 @@ function unpublishResultsDeps(): UnpublishResultsDeps {
       );
     },
 
-    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("unpublishResultsAction"),
   };
 }
@@ -117,8 +122,14 @@ function publishResultsDeps(): PublishResultsDeps {
   const deg360 = async () => (await supabase()).schema("deg360");
 
   return {
-    async authorize() {
-      return toPeriodAuthorization(await requirePermission("periods", "update", { supabase: await supabase() }));
+    async authorize(periodId) {
+      // US 3.2.3 name kept; the guard logs the denial once.
+      return toPeriodAuthorization(
+        await requirePermission("periods", "update", {
+          supabase: await supabase(),
+          audit: { resource: "publish_results", periodId },
+        }),
+      );
     },
 
     async publishPeriodResults(periodId) {
@@ -169,7 +180,6 @@ function publishResultsDeps(): PublishResultsDeps {
       );
     },
 
-    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("publishResultsAction"),
   };
 }
@@ -178,8 +188,14 @@ function approveResultsDeps(): ApproveResultsDeps {
   const supabase = lazyClient();
 
   return {
-    async authorize() {
-      return toPeriodAuthorization(await requirePermission("periods", "update", { supabase: await supabase() }));
+    async authorize(periodId) {
+      // US 3.2.3 name kept; the guard logs the denial once.
+      return toPeriodAuthorization(
+        await requirePermission("periods", "update", {
+          supabase: await supabase(),
+          audit: { resource: "approve_results", periodId },
+        }),
+      );
     },
 
     async hasComputedResults(periodId) {
@@ -207,7 +223,6 @@ function approveResultsDeps(): ApproveResultsDeps {
       );
     },
 
-    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("approveResultsAction"),
   };
 }
@@ -288,9 +303,10 @@ function sendManualReminderDeps(): SendManualReminderDeps {
   const deg360 = async () => (await supabase()).schema("deg360");
 
   return {
-    async authorize() {
+    async authorize(periodId) {
       const auth = await requireRole(["program_ekibi"], {
         supabase: await supabase(),
+        audit: { resource: "send_reminder", periodId },
       });
       if (!auth.ok) return { ok: false, message: auth.message };
       return { ok: true, userId: auth.user.id };
@@ -346,7 +362,6 @@ function sendManualReminderDeps(): SendManualReminderDeps {
     },
 
     now: () => new Date(),
-    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("sendReminderAction"),
   };
 }
