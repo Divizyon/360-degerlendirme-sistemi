@@ -10,17 +10,22 @@ import type { ActionResult } from "@/lib/action-result";
 import { parseIstanbulDateTime } from "./date-time";
 import type { PeriodAuthorization } from "./period-access";
 import { MESSAGES } from "./period-messages";
-import { createPeriodFormSchema, isPositiveIntegerText } from "./schemas";
+import { createPeriodFormSchema, isPositiveIntegerText, type PeriodFormSource } from "./schemas";
 
 export { MESSAGES };
 
 /** Postgres error code for a unique constraint violation. */
 export const UNIQUE_VIOLATION = "23505";
 
-/** The row sent to `deg360.periods`. `status` is left out: the database sets it to 'draft'. */
+/**
+ * The row sent to `deg360.periods`. `status` is left out: the database sets it to 'draft'.
+ * A system period has a sprint and a team; an import period (US 2.2.1) has a title instead.
+ */
 export type NewPeriodRow = {
-  sprint_id: number;
-  team_id: number;
+  source: PeriodFormSource;
+  sprint_id: number | null;
+  team_id: number | null;
+  title: string | null;
   starts_at: string;
   ends_at: string;
   created_by: string;
@@ -66,10 +71,26 @@ export async function createPeriod(
       };
     }
 
+    const { startsAt, endsAt } = parsed.data;
+
+    // An import period (US 2.2.1) has no sprint or team, so the one-open-period rule
+    // does not apply. The app never opens its assignments: the import does.
+    if (parsed.data.source !== "system") {
+      const { id } = await deps.insertPeriod({
+        source: parsed.data.source,
+        sprint_id: null,
+        team_id: null,
+        title: parsed.data.title,
+        starts_at: toIsoString(startsAt),
+        ends_at: toIsoString(endsAt),
+        created_by: auth.userId,
+      });
+      return { ok: true, data: { id } };
+    }
+
     // The schema keeps ids as text (form values); the database wants numbers.
     const sprintId = toId(parsed.data.sprintId);
     const teamId = toId(parsed.data.teamId);
-    const { startsAt, endsAt } = parsed.data;
 
     // 3. Only one draft or active period per sprint and team.
     const openPeriod = await deps.findOpenPeriod(sprintId, teamId);
@@ -77,8 +98,10 @@ export async function createPeriod(
 
     // 4. Save. Form values are Turkey time; the database gets UTC ISO text.
     const row: NewPeriodRow = {
+      source: "system",
       sprint_id: sprintId,
       team_id: teamId,
+      title: null,
       starts_at: toIsoString(startsAt),
       ends_at: toIsoString(endsAt),
       created_by: auth.userId,

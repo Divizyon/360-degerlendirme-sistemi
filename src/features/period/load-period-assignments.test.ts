@@ -71,6 +71,7 @@ function createPeriodHeader(
 ): PeriodAssignmentHeaderRow {
   return {
     id: PERIOD_ID,
+    source: "system",
     title: null,
     status: "draft",
     resultStatus: "pending",
@@ -205,6 +206,18 @@ describe("loadPeriodAssignments", () => {
     ]);
     expect(result.data.period.title).toBe("Sprint 3 – Squad 02");
     expect(result.data.canGenerate).toBe(true);
+  });
+
+  it("does not offer default assignments for an import period (US 2.2.1)", async () => {
+    const deps = createDeps({
+      getPeriod: vi.fn(async () => createPeriodHeader({ source: "peer_import", teamId: null })),
+    });
+
+    const result = await loadPeriodAssignments(PERIOD_ID, undefined, deps);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.canGenerate).toBe(false);
   });
 
   it("filters rows by relation while preserving overall counts", async () => {

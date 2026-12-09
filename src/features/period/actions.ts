@@ -280,11 +280,11 @@ function createStartPeriodDeps(): StartPeriodDeps {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("id, status")
+        .select("id, source, status")
         .eq("id", periodId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
-      return data === null ? null : { id: data.id, status: data.status };
+      return data === null ? null : { id: data.id, source: data.source, status: data.status };
     },
 
     async listQuestions(periodId) {
@@ -396,7 +396,7 @@ function createGenerateAssignmentsDeps(): GenerateAssignmentsDeps {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("id, status, team_id, peer_count, assignment_rater_types")
+        .select("id, source, status, team_id, peer_count, assignment_rater_types")
         .eq("id", periodId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
@@ -404,6 +404,7 @@ function createGenerateAssignmentsDeps(): GenerateAssignmentsDeps {
 
       return {
         id: data.id,
+        source: data.source,
         status: data.status,
         teamId: data.team_id,
         peerCount: data.peer_count,
