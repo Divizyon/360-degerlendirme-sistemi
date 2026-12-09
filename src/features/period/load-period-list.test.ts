@@ -454,3 +454,37 @@ describe("loadPeriodList", () => {
     });
   });
 });
+
+describe("loadPeriodList close permission (US 1.4.3)", () => {
+  it("tells the list whether the person may close active periods", async () => {
+    // One periods:update check feeds both buttons: "Uzat" (US 1.4.2) and "Dönemi kapat" (US 1.4.3).
+    expect(await loadPeriodList({}, fakeDeps())).toMatchObject({
+      ok: true,
+      data: { canUpdatePeriods: true, canClosePeriods: true },
+    });
+
+    const noUpdate = fakeDeps({ canUpdatePeriods: vi.fn<Deps["canUpdatePeriods"]>(async () => false) });
+    expect(await loadPeriodList({}, noUpdate)).toMatchObject({
+      ok: true,
+      data: { canUpdatePeriods: false, canClosePeriods: false },
+    });
+    expect(noUpdate.canUpdatePeriods).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not check the close permission when reading is denied", async () => {
+    const deps = fakeDeps({
+      authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: false, message: AUTH_MESSAGES.forbidden })),
+    });
+
+    expect((await loadPeriodList({}, deps)).ok).toBe(false);
+    expect(deps.canUpdatePeriods).not.toHaveBeenCalled();
+  });
+
+  it("shows the generic message when the permission check fails", async () => {
+    const error = new Error("rpc down");
+    const deps = fakeDeps({ canUpdatePeriods: vi.fn<Deps["canUpdatePeriods"]>(async () => Promise.reject(error)) });
+
+    expect(await loadPeriodList({}, deps)).toEqual({ ok: false, message: LIST_MESSAGES.unexpected });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+  });
+});

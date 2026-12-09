@@ -67,6 +67,7 @@ function createSupabaseDeps(): LoadPeriodListDeps {
     },
 
     async canUpdatePeriods() {
+      // Used for both "Uzat" (US 1.4.2) and "Dönemi kapat" (US 1.4.3).
       const auth = await requirePermission("periods", "update", {
         supabase: await supabase(),
       });
