@@ -5,6 +5,7 @@
 // tarayıcı yalnızca o yola yükler. Sonra önizleme Server Action'ı o dosyayı okur;
 // ekran sonuç sayılarını ve sorunları gösterir.
 // Görünüm shadcn bileşenlerinin varsayılanıdır (tasarım kuralı bekleniyor).
+import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 
 import { ImportIssueList } from "@/components/import-issue-list";
@@ -256,6 +257,10 @@ function SaveResult({ state }: { state: InventorySaveState }) {
         <Count label="Güncellenen cevap" value={responses.updated} />
         <Count label="Atlanan cevap" value={responses.skipped} />
       </dl>
+      {/* US 2.4.5: hatalı aktarılmış cevaplar aktarımın detay ekranından düzeltilir. */}
+      <Link href={`/aktarim/${state.importId}`} className={buttonVariants({ variant: "outline", className: "w-fit" })}>
+        Aktarım detayı ve düzeltme
+      </Link>
     </div>
   );
 }
