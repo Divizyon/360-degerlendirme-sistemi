@@ -16,7 +16,12 @@ import type { ActionResult } from "@/lib/action-result";
 
 import { parsePercent, toFormValues, toWeightsInput, weightFormSchema, type WeightFormValues } from "./form-schema";
 import { WEIGHT_RULE_MESSAGES } from "./rules";
-import { EVALUATION_TYPE_LABELS, type EvaluationWeightsInput } from "./schemas";
+import {
+  EVALUATION_TYPE_LABELS,
+  type EvaluationWeightsInput,
+  isEvaluationTypeAvailable,
+  UNAVAILABLE_TYPE_HINT,
+} from "./schemas";
 
 type WeightsFormProps = {
   /** Weights already saved for the period; empty for a new period. */
@@ -87,7 +92,9 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
             {rows.map((row, index) => {
               const checkboxId = `weight-${row.evaluationType}-included`;
               const inputId = `weight-${row.evaluationType}`;
-              const error = errors.rows?.[index]?.weight?.message;
+              const error = errors.rows?.[index]?.weight?.message ?? errors.rows?.[index]?.included?.message;
+              const available = isEvaluationTypeAvailable(row.evaluationType);
+              const hintId = `${checkboxId}-hint`;
               return (
                 <div key={row.evaluationType} className="flex flex-col gap-1">
                   <div className="flex items-center gap-3">
@@ -95,6 +102,9 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
                       id={checkboxId}
                       type="checkbox"
                       className="size-4 accent-[var(--accent-default)]"
+                      // Not selectable; left enabled only so an old weight can be removed.
+                      disabled={!available && !row.included}
+                      aria-describedby={available ? undefined : hintId}
                       {...register(`rows.${index}.included`)}
                     />
                     <label htmlFor={checkboxId} className="flex-1 text-sm font-semibold">
@@ -114,6 +124,11 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
                       {...register(`rows.${index}.weight`)}
                     />
                   </div>
+                  {!available && (
+                    <p id={hintId} className="pl-7 text-xs text-[var(--text-secondary)]">
+                      {UNAVAILABLE_TYPE_HINT}
+                    </p>
+                  )}
                   {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
                 </div>
               );
