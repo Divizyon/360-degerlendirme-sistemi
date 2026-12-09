@@ -1,4 +1,5 @@
 // Program ekibi sonuç ekranı (US 3.1.2, T3.1.2-2; düzeltme sonrası güncelleme US 3.1.4; onay US 3.1.5; yayın US 3.1.6; yayından kaldırma US 3.1.7). Yalnızca gösterir; veri load-results.ts'den gelir.
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,6 +17,7 @@ import {
   type RelationCell,
   type ResultsApproval,
   type ResultsPageData,
+  type TypeScoreView,
 } from "./load-results";
 
 const typeLabel = (typeId: string) => EVALUATION_TYPE_LABELS[typeId] ?? typeId;
@@ -160,13 +162,7 @@ function ParticipantSection({ participant }: { participant: ParticipantView }) {
         </p>
       )}
 
-      {participant.typeScores.length > 0 && (
-        <p className="text-sm text-[var(--text-secondary)]">
-          {participant.typeScores
-            .map((t) => `${typeLabel(t.typeId)}: ${t.score === null ? "—" : formatScore(t.score)}`)
-            .join(" · ")}
-        </p>
-      )}
+      {participant.typeScores.length > 0 && <TypeScores typeScores={participant.typeScores} />}
 
       {participant.competencies.length === 0 ? (
         <p className="text-sm">{SYSTEM_MESSAGES.noEvaluation}</p>
@@ -199,6 +195,49 @@ function ParticipantSection({ participant }: { participant: ParticipantView }) {
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * US 3.1.1 (T3.1.1-1): değerlendirme türlerine göre puanlar.
+ * Puan bir ondalıkla (AC5), değerlendirme yoksa "Değerlendirme yok" (AC3);
+ * türün adının yanında genel puana dahil olup olmadığı ve ağırlık oranı (AC6).
+ */
+function TypeScores({ typeScores }: { typeScores: TypeScoreView[] }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Değerlendirme türü</TableHead>
+          <TableHead>Puan (1–5)</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {typeScores.map((type) => (
+          <TableRow key={type.typeId}>
+            <TableCell>
+              {/* AC6: türün adının yanında genel puana dahil olup olmadığı ve ağırlık oranı. */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{typeLabel(type.typeId)}</span>
+                {type.includedInOverall ? (
+                  <Badge variant="success">Genel puana dahil</Badge>
+                ) : (
+                  <Badge>Genel puana dahil değil</Badge>
+                )}
+                {type.weight !== null && <Badge variant="info">Ağırlık %{type.weight.toLocaleString("tr-TR")}</Badge>}
+              </div>
+            </TableCell>
+            <TableCell>
+              {type.score === null ? (
+                <span className="text-sm">{SYSTEM_MESSAGES.noEvaluation}</span>
+              ) : (
+                <span className="font-semibold tabular-nums">{formatScore(type.score)}</span>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
