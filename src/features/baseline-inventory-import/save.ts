@@ -149,6 +149,8 @@ export type InventorySaveState =
   | { status: "error"; message: string; issueList: ImportIssueListData | null }
   | {
       status: "saved";
+      /** deg360.imports kimliği: aktarım detay ekranına (düzeltme, US 2.4.5) bağlantı için. */
+      importId: string;
       /** Cevabı yazılan katılımcı (satır) sayısı. */
       savedRows: number;
       responses: ImportResponsesResult;
@@ -235,6 +237,7 @@ export async function saveInventoryUpload(formData: FormData, deps: SaveDeps): P
     await deps.finish(importId, "done");
     return {
       status: "saved",
+      importId,
       savedRows: saved.valid.length,
       responses,
       issueList: toIssueListData(saved.issues),
