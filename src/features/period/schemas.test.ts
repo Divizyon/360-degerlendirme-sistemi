@@ -21,11 +21,48 @@ function fieldErrors(input: unknown) {
 }
 
 describe("createPeriodFormSchema", () => {
+  describe("import period (US 2.2.1)", () => {
+    const importInput = {
+      source: "peer_import",
+      title: "2025 Güz akran değerlendirmesi",
+      sprintId: "",
+      teamId: "",
+      startsAt: "2026-12-07T09:00",
+      endsAt: "2026-12-10T23:59",
+    };
+
+    it("needs no sprint or team", () => {
+      expect(schema.safeParse(importInput).success).toBe(true);
+    });
+
+    it("asks for a title instead", () => {
+      expect(fieldErrors({ ...importInput, title: "  " })).toEqual({ title: ["Dönem adı zorunludur."] });
+    });
+
+    it("limits the title to 120 characters", () => {
+      expect(fieldErrors({ ...importInput, title: "a".repeat(121) })).toEqual({
+        title: ["Dönem adı en fazla 120 karakter olabilir."],
+      });
+    });
+
+    it("still asks for sprint and team when the source is system", () => {
+      expect(fieldErrors({ ...importInput, source: "system" })).toEqual({
+        sprintId: ["Sprint seçimi zorunludur."],
+        teamId: ["Ekip seçimi zorunludur."],
+      });
+    });
+
+    it("rejects an unknown source", () => {
+      expect(fieldErrors({ ...importInput, source: "baseline_inventory" })).toHaveProperty("source");
+    });
+  });
+
   it("passes for valid input", () => {
     const result = schema.safeParse(validInput);
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data).toEqual(validInput);
+      // Left out source and title mean a system period.
+      expect(result.data).toEqual({ ...validInput, source: "system", title: "" });
     }
   });
 

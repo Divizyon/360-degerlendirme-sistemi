@@ -14,7 +14,7 @@ import type { ActionResult } from "@/lib/action-result";
 
 import type { PeriodAuthorization } from "./period-access";
 
-export type StartBlockerKind = StartProblemKind | "no_assignments" | "not_draft";
+export type StartBlockerKind = StartProblemKind | "no_assignments" | "not_draft" | "import_period";
 
 export type StartBlocker = {
   kind: StartBlockerKind;
@@ -24,6 +24,8 @@ export type StartBlocker = {
 export const START_PERIOD_MESSAGES = {
   notFound: "Dönem bulunamadı.",
   notDraft: "Yalnızca taslak durumundaki dönemler başlatılabilir.",
+  /** US 2.2.1: an import period's answers come from a file; it is never started. */
+  importPeriod: "Aktarım dönemleri başlatılmaz; cevapları dosyadan aktarılır.",
   noAssignments: "Dönemde hiç atama yok. Atama yapmadan dönem başlatılamaz.",
   changedConcurrently:
     "Dönem başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.",
@@ -40,10 +42,15 @@ export const RAISE_EXCEPTION = "P0001";
 const periodIdSchema = z.guid();
 
 export function findStartBlockers(input: {
+  /** deg360.period_source; left out means a system period. */
+  source?: string;
   status: "draft" | "active" | "closed";
   questions: readonly ReadinessQuestion[];
   activeAssignmentCount: number;
 }): StartBlocker[] {
+  if (input.source !== undefined && input.source !== "system") {
+    return [{ kind: "import_period", message: START_PERIOD_MESSAGES.importPeriod }];
+  }
   if (input.status !== "draft") {
     return [{ kind: "not_draft", message: START_PERIOD_MESSAGES.notDraft }];
   }
@@ -71,7 +78,7 @@ export interface StartPeriodDeps {
   /** Current status of the period, or null when missing / hidden by RLS. */
   getPeriod(
     periodId: string,
-  ): Promise<{ id: string; status: "draft" | "active" | "closed" } | null>;
+  ): Promise<{ id: string; source: string; status: "draft" | "active" | "closed" } | null>;
   /** Questions of the period with their options, for `findStartBlockers`. */
   listQuestions(periodId: string): Promise<readonly ReadinessQuestion[]>;
   /** Count of non-removed (`removed_at is null`) assignments of the period. */
@@ -113,6 +120,7 @@ export async function startPeriod(
     // 3. Period must exist and still be a draft (AC1).
     const period = await deps.getPeriod(id.data);
     if (!period) return { ok: false, message: START_PERIOD_MESSAGES.notFound };
+    if (period.source !== "system") return { ok: false, message: START_PERIOD_MESSAGES.importPeriod };
 
     if (period.status !== "draft") {
       const [blocker] = findStartBlockers({

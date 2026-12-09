@@ -176,9 +176,57 @@ describe("loadResults", () => {
     expect(ayse.overall).toEqual({ status: "scored", score: 4 });
     expect(burak.overall).toEqual({ status: "missingData", missingTypeIds: ["mentor"] });
     expect(burak.typeScores).toEqual([
-      { typeId: "teammate", score: 3 },
-      { typeId: "mentor", score: null },
+      { typeId: "self", score: null, includedInOverall: false, weight: null },
+      { typeId: "teammate", score: 3, includedInOverall: true, weight: 60 },
+      { typeId: "mentor", score: null, includedInOverall: true, weight: 40 },
     ]);
+  });
+
+  describe("type scores (US 3.1.1, T3.1.1-1)", () => {
+    it("lists a type without a weight as not included in the overall score (AC6)", async () => {
+      const data = await load({
+        listTypeScores: vi.fn(async (): Promise<unknown> => [
+          { participant_id: "p1", evaluation_type: "self", score: 5, computed_at: AT },
+        ]),
+      });
+      const ayse = data.participants.find((p) => p.id === "p1")!;
+
+      expect(ayse.typeScores.find((t) => t.typeId === "self")).toEqual({
+        typeId: "self",
+        score: 5,
+        includedInOverall: false,
+        weight: null,
+      });
+    });
+
+    it("also lists weighted types that are not calculated from answers, without a score (AC3, AC6)", async () => {
+      const data = await load({
+        listTypeWeights: vi.fn(async (): Promise<unknown> => [
+          { evaluation_type: "teammate", weight: 50 },
+          { evaluation_type: "technical", weight: 50 },
+        ]),
+      });
+      const burak = data.participants.find((p) => p.id === "p2")!;
+
+      expect(burak.typeScores.map((t) => t.typeId)).toEqual(["self", "teammate", "mentor", "technical"]);
+      expect(burak.typeScores.find((t) => t.typeId === "technical")).toEqual({
+        typeId: "technical",
+        score: null,
+        includedInOverall: true,
+        weight: 50,
+      });
+    });
+
+    it("keeps the type score unrounded (AC5)", async () => {
+      const data = await load({
+        listTypeScores: vi.fn(async (): Promise<unknown> => [
+          { participant_id: "p1", evaluation_type: "teammate", score: "3.6666666667", computed_at: AT },
+        ]),
+      });
+      const ayse = data.participants.find((p) => p.id === "p1")!;
+
+      expect(ayse.typeScores.find((t) => t.typeId === "teammate")?.score).toBe(3.6666666667);
+    });
   });
 
   it("shows the saved sprint total, average and counts (AC8)", async () => {

@@ -5,6 +5,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { correctImportedResponseAction, retryResultsUpdateAction } from "@/features/import-correction/actions";
 import { CorrectionList } from "@/features/import-correction/correction-list";
 import { getImportCorrectionData } from "@/features/import-correction/data";
+import { fixImportRowAction } from "@/features/import-row-fix/actions";
+import { getFixableRowsData } from "@/features/import-row-fix/data";
+import { FixableRows } from "@/features/import-row-fix/fixable-rows";
 
 export const metadata: Metadata = {
   title: "Aktarım detayı",
@@ -71,6 +74,7 @@ async function ImportDetailContent({ params }: { params: Promise<{ importId: str
           </CardContent>
         </Card>
       )}
+      <FixableRowsSection importId={data.importId} />
       <CorrectionList
         groups={data.groups}
         editable={data.editable}
@@ -79,4 +83,11 @@ async function ImportDetailContent({ params }: { params: Promise<{ importId: str
       />
     </>
   );
+}
+
+/** US 2.4.4: aktarılamayan satırlar. Yetkisi olmayana ya da satırı düzeltilemeyen aktarımda gösterilmez. */
+async function FixableRowsSection({ importId }: { importId: string }) {
+  const data = await getFixableRowsData(importId);
+  if (data === null || data.rows.length === 0) return null;
+  return <FixableRows rows={data.rows} onFix={fixImportRowAction.bind(null, importId)} />;
 }

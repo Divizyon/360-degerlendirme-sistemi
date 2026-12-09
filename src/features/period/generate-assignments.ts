@@ -20,6 +20,8 @@ export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
 
 export type PeriodForAssignmentGeneration = {
   id: string;
+  /** deg360.period_source; assignments are generated only for "system" periods (US 2.2.1). */
+  source: string;
   status: DbPeriodStatus;
   teamId: number | null;
   peerCount: number;
@@ -71,6 +73,9 @@ export async function generatePeriodAssignments(
     const period = await deps.getPeriod(parsedId.data);
     if (!period) {
       return { ok: false, message: ASSIGNMENT_MESSAGES.periodNotFound };
+    }
+    if (period.source !== "system") {
+      return { ok: false, message: ASSIGNMENT_MESSAGES.importPeriod };
     }
     if (period.status !== "draft") {
       return { ok: false, message: ASSIGNMENT_MESSAGES.onlyDraftAllowed };

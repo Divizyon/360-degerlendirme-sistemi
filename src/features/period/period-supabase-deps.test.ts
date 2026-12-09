@@ -244,8 +244,10 @@ describe("period Supabase/auth wiring", () => {
     ]);
     expect(insertedRows).toStrictEqual([
       {
+        source: "system",
         sprint_id: 12,
         team_id: 34,
+        title: null,
         starts_at: "2099-12-07T06:00:00.000Z",
         ends_at: "2099-12-10T20:59:00.000Z",
         created_by: USER_ID,
@@ -449,7 +451,7 @@ describe("period Supabase/auth wiring", () => {
                   expect([col, val]).toEqual(["id", PERIOD_ID]);
                   return {
                     maybeSingle: async () => ({
-                      data: { id: PERIOD_ID, status: "draft" },
+                      data: { id: PERIOD_ID, source: "system", status: "draft" },
                       error: null,
                     }),
                   };
