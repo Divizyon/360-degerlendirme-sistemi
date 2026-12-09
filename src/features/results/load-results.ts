@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "./access-denied";
+import { ANSWER_EVALUATION_TYPES } from "./build-period-results";
 import type { OverallScoreResult } from "./calculate-overall-score";
 import { RELATIONS, type Relation } from "./calculate-results";
 import { RESULT_MESSAGES } from "./messages";
@@ -47,11 +48,23 @@ export type CompetencyView = {
   comments: CommentView[];
 };
 
+/** Bir değerlendirme türünün puanı ve genel puandaki yeri (US 3.1.1, T3.1.1-1). */
+export type TypeScoreView = {
+  typeId: string;
+  /** Yuvarlanmamış puan; gösterimde formatScore kullanılır (AC5). Değerlendirme yoksa null (AC3). */
+  score: number | null;
+  /** Tür, dönemin ağırlık listesinde var mı (AC6, T1.2.3-02)? */
+  includedInOverall: boolean;
+  /** Genel puandaki yüzde ağırlığı; genel puana dahil değilse null (AC6). */
+  weight: number | null;
+};
+
 export type ParticipantView = {
   id: string;
   name: string;
   overall: OverallScoreResult;
-  typeScores: { typeId: string; score: number | null }[];
+  /** Cevaplardan hesaplanan türler ve ağırlığı tanımlı türler; ağırlığı olmayan tür de gösterilir (AC6). */
+  typeScores: TypeScoreView[];
   competencies: CompetencyView[];
 };
 
@@ -221,6 +234,9 @@ export async function loadResults(
       .parse(typeWeightRows)
       .map((w) => ({ typeId: w.evaluation_type, weight: w.weight }));
     const comments = commentRowsSchema.parse(commentRows);
+    // Gösterilecek türler: cevaplardan hesaplananlar, sonra ağırlığı olan diğer türler (envanter, teknik).
+    const typeIds = [...new Set<string>([...ANSWER_EVALUATION_TYPES, ...typeWeights.map((w) => w.typeId)])];
+    const weightOf = new Map(typeWeights.map((w) => [w.typeId, w.weight]));
 
     const participantIds = [
       ...new Set([
@@ -338,7 +354,15 @@ export async function loadResults(
           id: participantId,
           name: nameOf(participantId),
           overall,
-          typeScores: typeWeights.map((w) => ({ typeId: w.typeId, score: scoreOf(w.typeId) })),
+          typeScores: typeIds.map((typeId) => {
+            const weight = weightOf.get(typeId);
+            return {
+              typeId,
+              score: scoreOf(typeId),
+              includedInOverall: weight !== undefined,
+              weight: weight ?? null,
+            };
+          }),
           competencies,
         };
       })
