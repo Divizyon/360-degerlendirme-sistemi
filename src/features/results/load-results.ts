@@ -72,6 +72,8 @@ export type ResultsPageData = {
   /** Dönem kapanmadıysa ya da sonuç onaylandıysa butonun yerine yazılan açıklama. */
   computeBlockedReason: string | null;
   computedAt: string | null;
+  /** Düzeltme sonrası son güncellenme zamanı (deg360.periods.results_updated_at, US 3.1.4 AC4); yoksa null. */
+  resultsUpdatedAt: string | null;
   typeWeights: { typeId: string; weight: number }[];
   participants: ParticipantView[];
   /** Kaydedilen sprint toplamı ve ortalaması (deg360.period_results, AC8); henüz kaydedilmediyse null. */
@@ -125,6 +127,7 @@ const periodSchema = z.object({
   approved_by: z.string().nullish(),
   approved_at: z.string().nullish(),
   published_at: z.string().nullish(),
+  results_updated_at: z.string().nullish(),
 });
 
 const relationSchema = z.enum(RELATIONS);
@@ -370,6 +373,7 @@ export async function loadResults(
           ...typeScores.map((t) => t.computed_at),
           ...(periodResult ? [periodResult.computed_at] : []),
         ]),
+        resultsUpdatedAt: period.results_updated_at ?? null,
         typeWeights,
         participants,
         sprint: periodResult && {

@@ -107,7 +107,7 @@ export type PeriodAssignmentsPageData = {
   canRemove: boolean;
   /** Active program users selectable in the manual-add form (draft only). */
   people: PeriodPersonOption[];
-  /** Active users holding the `program_team` role in `ortak.user_roles` (for program_team relations). */
+  /** Active users holding the `program_ekibi` role (app `degerlendirme`) in `ortak.user_roles` (for program_team relations). */
   programTeamPeople: PeriodPersonOption[];
   selectedRelation: RaterType | null;
   totalCount: number;
@@ -125,7 +125,7 @@ export interface LoadPeriodAssignmentsDeps {
   listUsersByIds(userIds: readonly string[]): Promise<readonly UserNameRow[]>;
   /** Lists active program users (`ortak.users`, `is_active = true`) for manual addition in draft periods. */
   listActiveUsers?(): Promise<readonly UserNameRow[]>;
-  /** Lists active user ids holding `program_team` role in `ortak.user_roles`. */
+  /** Lists active user ids holding the `program_ekibi` role in `ortak.user_roles`. */
   listProgramTeamUserIds?(): Promise<readonly string[]>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;

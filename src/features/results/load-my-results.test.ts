@@ -578,10 +578,27 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
     expect(res).toEqual({
       ok: true,
       data: {
-        period: { id: PERIOD_ID, title: "Sprint 4" },
+        period: { id: PERIOD_ID, title: "Sprint 4", updatedAt: null },
         competencies: [],
       },
     });
+  });
+
+  it("returns the update time of a published result changed after a correction (US 3.1.4 AC4)", async () => {
+    const deps = makeDetailDeps({
+      getPeriod: vi.fn(async () => ({
+        id: PERIOD_ID,
+        title: "Sprint 4",
+        status: "closed",
+        result_status: "published",
+        results_updated_at: "2026-12-08T17:00:00Z",
+      })),
+      listMyParticipantResults: vi.fn(async () => []),
+      listMyComments: vi.fn(async () => []),
+    });
+
+    const res = await loadMyPeriodResults(PERIOD_ID, deps);
+    expect(res.ok && res.data.period.updatedAt).toBe("2026-12-08T17:00:00Z");
   });
 
   it.each(["pending", "approved"] as const)(

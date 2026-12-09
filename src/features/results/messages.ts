@@ -22,6 +22,10 @@ export const RESULT_MESSAGES = {
   notificationsFailed: "Sonuçlar yayımlandı ancak katılımcılara bildirim gönderilemedi.",
   // US 3.1.7 AC1: yalnızca yayımlanmış dönem yayından kaldırılır.
   unpublishNotAllowed: "Yalnızca yayımlanmış dönemin sonuçları yayından kaldırılabilir.",
+  // US 3.1.4: düzeltme sonrası güncelleme. Yayımlanmış sonuç önce yayından kaldırılır (veritabanı da böyle ister).
+  recalculatePublished: "Yayımlanmış sonuçlar güncellenemez. Önce sonuçları yayından kaldırın.",
+  noCorrectedParticipants: "Sonucu güncellenecek katılımcı belirtilmedi.",
+  recalculateFailed: "Düzeltme sonrası sonuçlar güncellenemedi. Lütfen tekrar deneyin.",
 } as const;
 
 /** Supabase/Postgres hatasından saklanan kısım. */

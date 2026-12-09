@@ -14,6 +14,7 @@ export type AccessDeniedResource =
   | "results_page"
   | "completion_page"
   | "compute_results"
+  | "recalculate_results"
   | "approve_results"
   | "publish_results"
   | "unpublish_results"
