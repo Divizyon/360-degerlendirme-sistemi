@@ -84,6 +84,14 @@ describe("weightFormSchema", () => {
     ]);
   });
 
+  it("puts a type that cannot be chosen yet on its checkbox", () => {
+    // technical is row 5 (order of EVALUATION_TYPES).
+    expect(issues(form({ self: "85", technical: "15" }))).toContainEqual([
+      "rows.5.included",
+      "Bu türün puanı henüz sisteme girilemiyor; genel puana dahil edilemez. Seçimi kaldırın.",
+    ]);
+  });
+
   it("shows a wrong total for the whole list", () => {
     expect(issues(form({ teammate: "60", mentor: "30" }))).toEqual([
       ["rows", "Ağırlıkların toplamı %100 olmalıdır (şu an %90)."],

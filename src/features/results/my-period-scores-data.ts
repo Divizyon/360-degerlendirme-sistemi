@@ -15,8 +15,10 @@ import { RESULT_MESSAGES } from "./messages";
 import {
   buildMyOverallScore,
   buildMyQuestionDetails,
+  buildMyTypeScores,
   type MyCompetencyQuestionDetails,
   type MyOverallScore,
+  type MyTypeScore,
 } from "./my-period-scores";
 import { check, lazyClient, logTo } from "./supabase-deps";
 
@@ -25,6 +27,8 @@ const MY_RESULTS_ROLES: readonly Role[] = ["katilimci", "mentor", "program_ekibi
 
 export type MyPeriodScoresView = {
   overall: MyOverallScore;
+  /** US 3.3.2: one score per evaluation type, from the same get_my_scores rows. */
+  typeScores: MyTypeScore[];
   questionDetails: MyCompetencyQuestionDetails[];
 };
 
@@ -61,9 +65,13 @@ async function loadForMyPeriod<T>(
   }
 }
 
+/** The caller's get_my_scores rows for one period (overall and type scores). */
+async function loadScoreRows(deg360: Deg360Client, periodId: string) {
+  return deg360.rpc("get_my_scores", { p_period_id: periodId }).then(check);
+}
+
 async function loadOverall(deg360: Deg360Client, periodId: string): Promise<MyOverallScore> {
-  const rows = await deg360.rpc("get_my_scores", { p_period_id: periodId }).then(check);
-  return buildMyOverallScore(rows);
+  return buildMyOverallScore(await loadScoreRows(deg360, periodId));
 }
 
 /** Overall period score only (US 3.3.4 comparison): no question scores read. */
@@ -79,10 +87,14 @@ export async function getMyPeriodScoresData(
   periodId: string,
 ): Promise<ActionResult<MyPeriodScoresView>> {
   return loadForMyPeriod(periodId, logTo("getMyPeriodScoresData"), async (deg360) => {
-    const [overall, questionRows] = await Promise.all([
-      loadOverall(deg360, periodId),
+    const [scoreRows, questionRows] = await Promise.all([
+      loadScoreRows(deg360, periodId),
       deg360.rpc("get_my_question_scores", { p_period_id: periodId }).then(check),
     ]);
-    return { overall, questionDetails: buildMyQuestionDetails(questionRows) };
+    return {
+      overall: buildMyOverallScore(scoreRows),
+      typeScores: buildMyTypeScores(scoreRows),
+      questionDetails: buildMyQuestionDetails(questionRows),
+    };
   });
 }

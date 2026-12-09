@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { EVALUATION_TYPES, EVALUATION_TYPE_LABELS, evaluationWeightsSchema } from "./schemas";
+import {
+  EVALUATION_TYPE_LABELS,
+  EVALUATION_TYPES,
+  evaluationWeightsSchema,
+  isEvaluationTypeAvailable,
+  UNAVAILABLE_TYPE_MESSAGE,
+} from "./schemas";
 
 const validInput = {
   weights: [
@@ -47,8 +53,23 @@ describe("evaluationWeightsSchema", () => {
   });
 
   it("accepts a single type with 100", () => {
-    const input = { weights: [{ evaluationType: "technical", weight: 100 }] };
+    const input = { weights: [{ evaluationType: "mentor", weight: 100 }] };
     expect(evaluationWeightsSchema.parse(input)).toEqual(input);
+  });
+
+  it("marks only technical and end inventory as not available yet", () => {
+    expect(EVALUATION_TYPES.filter((type) => !isEvaluationTypeAvailable(type))).toEqual(["end_inventory", "technical"]);
+  });
+
+  it.each(["technical", "end_inventory"])("rejects %s: its score cannot be entered yet", (evaluationType) => {
+    const result = evaluationWeightsSchema.safeParse({
+      weights: [
+        { evaluationType: "self", weight: 85 },
+        { evaluationType, weight: 15 },
+      ],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.message)).toContain(UNAVAILABLE_TYPE_MESSAGE);
   });
 
   it("accepts decimal weights that add up to 100", () => {

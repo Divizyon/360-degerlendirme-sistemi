@@ -113,7 +113,16 @@ describe("my-period-scores-data Supabase wiring", () => {
     const rpcCalls: [string, unknown][] = [];
     const rpc = vi.fn(async (name: string, args: unknown) => {
       rpcCalls.push([name, args]);
-      return { data: [], error: null };
+      return {
+        data:
+          name === "get_my_scores"
+            ? [
+                { evaluation_type: null, score: 3.8, hidden: false },
+                { evaluation_type: "self", score: 4, hidden: false },
+              ]
+            : [],
+        error: null,
+      };
     });
     const fakeSupabase = {
       schema: vi.fn(() => ({ rpc })),
@@ -130,7 +139,8 @@ describe("my-period-scores-data Supabase wiring", () => {
     expect(result).toEqual({
       ok: true,
       data: {
-        overall: { status: "not_computed" },
+        overall: { status: "scored", score: 3.8 },
+        typeScores: [{ type: "self", status: "scored", score: 4 }],
         questionDetails: [],
       },
     });
