@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, type FieldError } from "react-hook-form";
+import { useForm, useWatch, type FieldError } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -21,9 +21,18 @@ import { selectClassName } from "./form-styles";
 import type { SelectOption } from "./load-period-form-options";
 import { PERIOD_LIST_PATH, periodListHref } from "./period-list-filters";
 import { EDIT_MESSAGES, MESSAGES } from "./period-messages";
-import { periodFormSchema, type PeriodFormValues } from "./schemas";
+import {
+  PERIOD_FORM_SOURCES,
+  PERIOD_SOURCE_LABELS,
+  PERIOD_TITLE_MAX_LENGTH,
+  periodFormSchema,
+  type PeriodFormInput,
+  type PeriodFormValues,
+} from "./schemas";
 
 const PERIOD_FORM_FIELDS: readonly (keyof PeriodFormValues)[] = [
+  "source",
+  "title",
   "sprintId",
   "teamId",
   "startsAt",
@@ -43,24 +52,34 @@ type PeriodFormProps = {
   period?: { id: string; values: PeriodFormValues };
 };
 
-const EMPTY_VALUES: PeriodFormValues = { sprintId: "", teamId: "", startsAt: "", endsAt: "" };
+const EMPTY_VALUES: PeriodFormValues = {
+  source: "system",
+  title: "",
+  sprintId: "",
+  teamId: "",
+  startsAt: "",
+  endsAt: "",
+};
 
 export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
   const isEdit = period !== undefined;
   const [feedback, setFeedback] = useState<FormFeedback | null>(null);
   const {
+    control,
     register,
     handleSubmit,
     reset,
     setError,
     trigger,
     formState: { errors, isValid, isSubmitting, touchedFields },
-  } = useForm<PeriodFormValues>({
+  } = useForm<PeriodFormInput, unknown, PeriodFormValues>({
     resolver: zodResolver(periodFormSchema),
     // Show a field's error after the user leaves it (US 1.1.5 AC1).
     mode: "onTouched",
     defaultValues: period?.values ?? EMPTY_VALUES,
   });
+  // US 2.2.1: an import period has a title instead of sprint and team.
+  const isImport = useWatch({ control, name: "source" }) === "peer_import";
 
   // Edit mode: check the loaded values once, so a draft whose end date has
   // passed or whose sprint/team is empty shows why it cannot be saved yet,
@@ -176,7 +195,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
         <CardDescription>
           {isEdit
             ? "Taslak dönemin sprint, ekip ve tarih aralığını değiştirebilirsiniz."
-            : "Sprint, ekip ve tarih aralığını seçin. Dönem Taslak olarak oluşur."}
+            : "Dönem kaynağını, sprint ve ekibi (ya da aktarım döneminin adını) ve tarih aralığını seçin. Dönem Taslak olarak oluşur."}
         </CardDescription>
       </CardHeader>
       <form
@@ -184,6 +203,50 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
         onSubmit={handleSubmit(onSubmit, () => setFeedback(null))}
       >
         <CardContent className="flex flex-col gap-4">
+          {/* The source is chosen only when creating; the edit form keeps system periods. */}
+          {!isEdit && (
+            <Field id="source" label="Dönem kaynağı" error={errors.source}>
+              <select
+                id="source"
+                className={selectClassName}
+                aria-required="true"
+                aria-invalid={errors.source ? true : undefined}
+                aria-describedby={errors.source ? "source-error" : "source-hint"}
+                {...register("source", {
+                  // Fields of the other source are hidden; re-check so their old errors go away.
+                  onChange: () => void trigger(),
+                })}
+              >
+                {PERIOD_FORM_SOURCES.map((source) => (
+                  <option key={source} value={source}>
+                    {PERIOD_SOURCE_LABELS[source]}
+                  </option>
+                ))}
+              </select>
+              {!errors.source && (
+                <p id="source-hint" className="text-sm text-muted-foreground">
+                  {isImport
+                    ? "Geçmiş akran değerlendirmesi dosyasının aktarılacağı dönem. Değerlendirme görevleri aktarımla açılır."
+                    : "Sprint ve ekip için uygulamada doldurulacak değerlendirme dönemi."}
+                </p>
+              )}
+            </Field>
+          )}
+
+          {isImport && (
+            <Field id="title" label="Dönem adı" error={errors.title}>
+              <Input
+                id="title"
+                maxLength={PERIOD_TITLE_MAX_LENGTH}
+                aria-required="true"
+                aria-invalid={errors.title ? true : undefined}
+                aria-describedby={errors.title ? "title-error" : undefined}
+                {...register("title")}
+              />
+            </Field>
+          )}
+
+          {!isImport && (
           <Field id="sprintId" label="Sprint" error={errors.sprintId}>
             <select
               id="sprintId"
@@ -201,7 +264,9 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               ))}
             </select>
           </Field>
+          )}
 
+          {!isImport && (
           <Field id="teamId" label="Ekip" error={errors.teamId}>
             <select
               id="teamId"
@@ -219,6 +284,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               ))}
             </select>
           </Field>
+          )}
 
           <Field
             id="startsAt"

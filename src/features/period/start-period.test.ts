@@ -65,6 +65,7 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
     })),
     getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({
       id: PERIOD_ID,
+      source: "system",
       status: "draft",
     })),
     listQuestions: vi.fn<Deps["listQuestions"]>(async () =>
@@ -198,6 +199,27 @@ describe("startPeriod", () => {
     },
   );
 
+  it("never starts an import period (US 2.2.1)", async () => {
+    const deps = fakeDeps({
+      getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({
+        id: PERIOD_ID,
+        source: "peer_import",
+        status: "draft",
+      })),
+    });
+
+    const result = await startPeriod(PERIOD_ID, deps);
+
+    expect(result).toEqual({ ok: false, message: START_PERIOD_MESSAGES.importPeriod });
+    expect(deps.activateDraftPeriod).not.toHaveBeenCalled();
+  });
+
+  it("shows only the import blocker for an import period (US 2.2.1)", () => {
+    expect(
+      findStartBlockers({ source: "peer_import", status: "draft", questions: [], activeAssignmentCount: 3 }),
+    ).toEqual([{ kind: "import_period", message: START_PERIOD_MESSAGES.importPeriod }]);
+  });
+
   it("returns notFound when the period does not exist", async () => {
     const deps = fakeDeps({
       getPeriod: vi.fn<Deps["getPeriod"]>(async () => null),
@@ -220,6 +242,7 @@ describe("startPeriod", () => {
       const deps = fakeDeps({
         getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({
           id: PERIOD_ID,
+          source: "system",
           status,
         })),
       });
@@ -282,6 +305,7 @@ describe("startPeriod", () => {
     const deps = fakeDeps({
       getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({
         id: SEED_PERIOD_ID,
+        source: "system",
         status: "draft",
       })),
       listActiveRaterIds: vi.fn<Deps["listActiveRaterIds"]>(async () => [

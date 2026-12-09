@@ -169,7 +169,12 @@ async function StartPeriodSection({
 
   const isDraft = status === "draft";
   const blockers = isDraft
-    ? findStartBlockers({ status, questions, activeAssignmentCount: result.data.activeAssignmentCount ?? 0 })
+    ? findStartBlockers({
+        source: result.data.source ?? undefined,
+        status,
+        questions,
+        activeAssignmentCount: result.data.activeAssignmentCount ?? 0,
+      })
     : [];
   return <StartPeriodButton periodId={periodId} isDraft={isDraft} blockers={blockers} />;
 }

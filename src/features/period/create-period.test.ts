@@ -155,6 +155,27 @@ describe("createPeriod", () => {
     expect(deps.insertPeriod).not.toHaveBeenCalled();
   });
 
+  it("saves an import period without sprint, team or the one-open-period check (US 2.2.1)", async () => {
+    const deps = fakeDeps();
+
+    const result = await createPeriod(
+      { ...validInput, source: "peer_import", title: " 2025 Güz akran ", sprintId: "", teamId: "" },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: true, data: { id: "new-period-id" } });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.insertPeriod.mock.calls[0][0]).toStrictEqual({
+      source: "peer_import",
+      sprint_id: null,
+      team_id: null,
+      title: "2025 Güz akran",
+      starts_at: "2026-12-07T06:00:00.000Z",
+      ends_at: "2026-12-10T20:59:00.000Z",
+      created_by: USER_ID,
+    });
+  });
+
   it("saves the period with userId from authorize and returns its id", async () => {
     const authorizedUserId = "00000000-0000-4000-8000-000000000099";
     const deps = fakeDeps({
@@ -170,8 +191,10 @@ describe("createPeriod", () => {
     expect(deps.insertPeriod).toHaveBeenCalledTimes(1);
     // Turkey time (UTC+3) is stored as UTC; ids are numbers; no status.
     expect(deps.insertPeriod.mock.calls[0][0]).toStrictEqual({
+      source: "system",
       sprint_id: 12,
       team_id: 34,
+      title: null,
       starts_at: "2026-12-07T06:00:00.000Z",
       ends_at: "2026-12-10T20:59:00.000Z",
       created_by: authorizedUserId,

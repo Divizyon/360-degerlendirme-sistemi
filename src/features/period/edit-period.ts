@@ -71,6 +71,9 @@ export async function updatePeriod(
       };
     }
 
+    // Import periods (US 2.2.1) have no sprint or team; this screen edits system periods only.
+    if (parsed.data.source !== "system") return { ok: false, message: EDIT_MESSAGES.importPeriod };
+
     const sprintId = toId(parsed.data.sprintId);
     const teamId = toId(parsed.data.teamId);
 

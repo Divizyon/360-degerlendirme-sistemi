@@ -44,7 +44,7 @@ function createSupabaseDeps(): LoadPeriodForEditDeps {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("id, sprint_id, team_id, starts_at, ends_at, status")
+        .select("id, source, sprint_id, team_id, starts_at, ends_at, status")
         .eq("id", periodId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
@@ -76,6 +76,7 @@ function readPeriodForEditRow(row: unknown): PeriodForEditRow {
   const startsAt = value("starts_at");
   const endsAt = value("ends_at");
   const status = value("status");
+  const source = value("source");
 
   if (
     typeof id === "string" &&
@@ -83,9 +84,10 @@ function readPeriodForEditRow(row: unknown): PeriodForEditRow {
     isIdOrNull(teamId) &&
     typeof startsAt === "string" &&
     typeof endsAt === "string" &&
-    typeof status === "string"
+    typeof status === "string" &&
+    typeof source === "string"
   ) {
-    return { id, sprintId, teamId, startsAt, endsAt, status };
+    return { id, source, sprintId, teamId, startsAt, endsAt, status };
   }
   throw new Error("Unexpected period row shape");
 }

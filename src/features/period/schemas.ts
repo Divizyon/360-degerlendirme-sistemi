@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { RATER_TYPES } from "@/lib/rater-types";
+import type { Database } from "@/types/database";
 
 import { parseIstanbulDateTime } from "./date-time";
 
@@ -40,14 +41,67 @@ const dateFields = z.object({
   endsAt: requiredDateTime("Bitiş tarihi zorunludur."),
 });
 
+/**
+ * Where a period's answers come from (US 2.2.1). "system": evaluations filled in the app,
+ * tied to a sprint and a team. "peer_import": past peer evaluations imported from a file;
+ * no sprint or team, and its assignments are opened by the import, not by the app.
+ * Values are the same as deg360.period_source.
+ */
+export const PERIOD_FORM_SOURCES = ["system", "peer_import"] as const satisfies readonly Database["deg360"]["Enums"]["period_source"][];
+export type PeriodFormSource = (typeof PERIOD_FORM_SOURCES)[number];
+
+export const PERIOD_SOURCE_LABELS: Record<PeriodFormSource, string> = {
+  system: "Sistem dönemi",
+  peer_import: "Geçmiş akran aktarımı",
+};
+
+export const PERIOD_TITLE_MAX_LENGTH = 120;
+
+const sprintIdField = requiredId("Sprint seçimi zorunludur.", "Geçerli bir sprint seçin.");
+const teamIdField = requiredId("Ekip seçimi zorunludur.", "Geçerli bir ekip seçin.");
+const titleField = requiredText("Dönem adı zorunludur.").max(PERIOD_TITLE_MAX_LENGTH, {
+  error: `Dönem adı en fazla ${PERIOD_TITLE_MAX_LENGTH} karakter olabilir.`,
+});
+
+/** Source-dependent fields, read as plain text so they can be checked even when a date is still empty. */
+const sourceFields = z.object({
+  source: z.enum(PERIOD_FORM_SOURCES),
+  sprintId: z.string(),
+  teamId: z.string(),
+  title: z.string(),
+});
+
+/** Copies the first error of `schema` for `value` onto `path`. */
+function checkField(ctx: z.RefinementCtx, schema: z.ZodType, value: unknown, path: string) {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    ctx.addIssue({ code: "custom", path: [path], message: result.error.issues[0]?.message ?? "Geçersiz değer." });
+  }
+}
+
 /** `now` is injectable so tests do not depend on the current date. */
 export function createPeriodFormSchema(now: () => Date = () => new Date()) {
   return z
     .object({
-      sprintId: requiredId("Sprint seçimi zorunludur.", "Geçerli bir sprint seçin."),
-      teamId: requiredId("Ekip seçimi zorunludur.", "Geçerli bir ekip seçin."),
+      // Left out (older callers, edit form): a system period.
+      source: z.enum(PERIOD_FORM_SOURCES, { error: "Dönem kaynağını seçin." }).default("system"),
+      // A system period needs sprint and team; an import period needs a title instead.
+      sprintId: z.string().trim().default(""),
+      teamId: z.string().trim().default(""),
+      title: z.string().trim().default(""),
       startsAt: dateFields.shape.startsAt,
       endsAt: dateFields.shape.endsAt,
+    })
+    .superRefine((values, ctx) => {
+      if (values.source === "system") {
+        checkField(ctx, sprintIdField, values.sprintId, "sprintId");
+        checkField(ctx, teamIdField, values.teamId, "teamId");
+      } else {
+        checkField(ctx, titleField, values.title, "title");
+      }
+    }, {
+      // Check these even when a date is still empty, so every field shows its error.
+      when: (payload) => sourceFields.safeParse(payload.value).success,
     })
     .superRefine((values, ctx) => {
       const startsAt = parseIstanbulDateTime(values.startsAt);
@@ -71,14 +125,18 @@ export function createPeriodFormSchema(now: () => Date = () => new Date()) {
         });
       }
     }, {
-      // Check the date range even when sprint or team is still empty.
+      // Check the date range even when another field is still empty.
       when: (payload) => dateFields.safeParse(payload.value).success,
     });
 }
 
 export const periodFormSchema = createPeriodFormSchema();
 
-export type PeriodFormValues = z.infer<typeof periodFormSchema>;
+/** What the form fields hold before the schema runs. */
+export type PeriodFormInput = z.input<typeof periodFormSchema>;
+
+/** What the form holds and sends (every field filled in, "" when empty). */
+export type PeriodFormValues = z.output<typeof periodFormSchema>;
 
 /** A period id (`deg360.periods.id` is a uuid). It comes from the address bar or the browser. */
 export const periodIdSchema = z.uuid();
