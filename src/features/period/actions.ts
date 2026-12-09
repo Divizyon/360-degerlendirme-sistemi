@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/action-result";
 import { requirePermission, requireRole } from "@/lib/auth/guard";
+import { RATER_TYPES } from "@/lib/rater-types";
 import type { Json } from "@/types/database";
 
 import {
@@ -37,6 +38,11 @@ import {
 import { toPeriodAuthorization } from "./period-access";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { EDITABLE_DB_STATUS } from "./period-status";
+import {
+  START_PERIOD_MESSAGES,
+  startPeriod,
+  type StartPeriodDeps,
+} from "./start-period";
 import { createLazyClient, DatabaseError } from "./supabase-deps";
 
 export async function createPeriodAction(
@@ -115,6 +121,20 @@ export async function updatePeriodAction(
 export async function deletePeriodAction(periodId: unknown): Promise<ActionResult> {
   const result = await deletePeriod(periodId, createDeleteDeps());
   if (result.ok) revalidatePath(PERIOD_LIST_PATH);
+  return result;
+}
+
+// Manually starting a prepared draft period (US 1.4.1, T1.4.1-01).
+export async function startPeriodAction(
+  periodId: unknown,
+): Promise<ActionResult<{ notified: number; notifyFailed: boolean }>> {
+  const result = await startPeriod(periodId, createStartPeriodDeps());
+  const periodChanged =
+    !result.ok && result.message === START_PERIOD_MESSAGES.changedConcurrently;
+  if ((result.ok || periodChanged) && typeof periodId === "string") {
+    revalidatePath(PERIOD_LIST_PATH);
+    revalidatePath(`${PERIOD_LIST_PATH}/${periodId}/sorular`);
+  }
   return result;
 }
 
@@ -240,6 +260,124 @@ function createDeleteDeps(): DeletePeriodDeps {
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
       console.error("[deletePeriodAction]", error);
+    },
+  };
+}
+
+function createStartPeriodDeps(): StartPeriodDeps {
+  const supabase = createLazyClient();
+
+  return {
+    async authorize() {
+      return toPeriodAuthorization(
+        await requirePermission("periods", "update", {
+          supabase: await supabase(),
+        }),
+      );
+    },
+
+    async getPeriod(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("periods")
+        .select("id, status")
+        .eq("id", periodId)
+        .maybeSingle();
+      if (error) throw new DatabaseError(error);
+      return data === null ? null : { id: data.id, status: data.status };
+    },
+
+    async listQuestions(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("period_questions")
+        .select(
+          "id, position, question_type, rater_types, question_options!question_options_period_question_id_fkey(id, position, next_question_id, ends_form, score)",
+        )
+        .eq("period_id", periodId)
+        .order("position");
+      if (error) throw new DatabaseError(error);
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        position: row.position,
+        questionType: row.question_type,
+        relations: RATER_TYPES.filter((relation) =>
+          row.rater_types.includes(relation),
+        ),
+        options: [...(row.question_options ?? [])]
+          .sort((a, b) => a.position - b.position)
+          .map((option) => ({
+            id: option.id,
+            nextQuestionId: option.next_question_id,
+            endsForm: option.ends_form,
+            score: option.score,
+          })),
+      }));
+    },
+
+    async countActiveAssignments(periodId) {
+      const { count, error } = await (await supabase())
+        .schema("deg360")
+        .from("assignments")
+        .select("id", { count: "exact", head: true })
+        .eq("period_id", periodId)
+        .is("removed_at", null);
+      if (error) throw new DatabaseError(error);
+      return count ?? 0;
+    },
+
+    async activateDraftPeriod(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("periods")
+        .update({ status: "active" })
+        .eq("id", periodId)
+        .eq("status", EDITABLE_DB_STATUS)
+        .select("id")
+        .maybeSingle();
+      if (error) throw new DatabaseError(error);
+      return data === null ? null : { id: readId(data) };
+    },
+
+    async listActiveRaterIds(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("assignments")
+        .select("rater_id")
+        .eq("period_id", periodId)
+        .is("removed_at", null);
+      if (error) throw new DatabaseError(error);
+      return (data ?? []).flatMap((row) => (row.rater_id ? [row.rater_id] : []));
+    },
+
+    async listNotifiedUserIds(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("notifications")
+        .select("user_id")
+        .eq("period_id", periodId)
+        .eq("kind", "period_started");
+      if (error) throw new DatabaseError(error);
+      return (data ?? []).map((row) => row.user_id);
+    },
+
+    async insertPeriodStartedNotifications(periodId, userIds) {
+      const { error } = await (await supabase())
+        .schema("deg360")
+        .from("notifications")
+        .insert(
+          userIds.map((userId) => ({
+            user_id: userId,
+            period_id: periodId,
+            kind: "period_started" as const,
+          })),
+        );
+      if (error) throw new DatabaseError(error);
+    },
+
+    logError(error) {
+      // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
+      console.error("[startPeriodAction]", error);
     },
   };
 }

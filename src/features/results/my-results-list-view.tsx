@@ -25,6 +25,15 @@ export function MyResultsListView({
         <p className="text-sm text-[var(--text-secondary)]">
           Yayımlanan değerlendirme dönemlerine ait sonuçlarınızı buradan görüntüleyebilirsiniz.
         </p>
+        {/* US 3.3.4: comparing needs at least two published periods (AC4). */}
+        {periods.length >= 2 && (
+          <Link
+            href="/sonuclarim/karsilastir"
+            className="w-fit text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
+          >
+            Dönemleri karşılaştır
+          </Link>
+        )}
       </div>
 
       {periods.length === 0 ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pickActiveRole, type UserRoleRow } from "./roles";
+import { pickActiveRole, rowHoldsRole, type UserRoleRow } from "./roles";
 
 const now = new Date("2026-12-05T12:00:00Z");
 
@@ -48,5 +48,30 @@ describe("pickActiveRole", () => {
 
   it("counts the same role twice as one role", () => {
     expect(pickActiveRole([row("mentor"), row("mentor")], now)).toEqual({ ok: true, role: "mentor" });
+  });
+});
+
+describe("rowHoldsRole", () => {
+  it("matches the role in this app", () => {
+    expect(rowHoldsRole(row("program_ekibi"), "program_ekibi", now)).toBe(true);
+  });
+
+  it("does not match the same idea under another app's key", () => {
+    expect(rowHoldsRole(row("program_team", "marketplace"), "program_ekibi", now)).toBe(false);
+    expect(rowHoldsRole(row("program_ekibi", "marketplace"), "program_ekibi", now)).toBe(false);
+  });
+
+  it("does not match another role, a missing role or an expired row", () => {
+    expect(rowHoldsRole(row("mentor"), "program_ekibi", now)).toBe(false);
+    expect(rowHoldsRole({ expires_at: null, roles: null }, "program_ekibi", now)).toBe(false);
+    expect(
+      rowHoldsRole(row("program_ekibi", "degerlendirme", now.toISOString()), "program_ekibi", now),
+    ).toBe(false);
+  });
+
+  it("matches a row that expires later", () => {
+    expect(
+      rowHoldsRole(row("program_ekibi", "degerlendirme", "2027-01-01T00:00:00Z"), "program_ekibi", now),
+    ).toBe(true);
   });
 });

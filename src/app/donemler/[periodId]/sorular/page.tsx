@@ -4,7 +4,11 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { getFrameworkPicker } from "@/features/competency-framework/data";
 import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
+import { findStartBlockers } from "@/features/period/start-period";
+import { StartPeriodButton } from "@/features/period/start-period-button";
+import { getStartPeriodInfo } from "@/features/period/start-period-data";
 import { getQuestionPageData } from "@/features/period-question/data";
+import type { QuestionView } from "@/features/period-question/load-questions";
 import { QuestionForm } from "@/features/period-question/question-form";
 import { QuestionList } from "@/features/period-question/question-list";
 import { BankQuestionPicker } from "@/features/question-bank/bank-question-picker";
@@ -128,9 +132,46 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
           questions={questions}
           problems={period.status === "draft" ? findStartProblems(questions) : []}
         />
+        {/* US 1.4.1: start the period, under the preview that shows what the raters will see. */}
+        <Suspense
+          fallback={
+            <p role="status" className="text-sm text-muted-foreground">
+              Dönem başlatma bilgisi yükleniyor…
+            </p>
+          }
+        >
+          <StartPeriodSection periodId={period.id} status={period.status} questions={questions} />
+        </Suspense>
       </section>
     </>
   );
+}
+
+async function StartPeriodSection({
+  periodId,
+  status,
+  questions,
+}: {
+  periodId: string;
+  status: "draft" | "active" | "closed";
+  questions: QuestionView[];
+}) {
+  const result = await getStartPeriodInfo(periodId, status);
+  if (!result.ok) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {result.message}
+      </p>
+    );
+  }
+  // Only people with periods:update see the button.
+  if (!result.data.canStart) return null;
+
+  const isDraft = status === "draft";
+  const blockers = isDraft
+    ? findStartBlockers({ status, questions, activeAssignmentCount: result.data.activeAssignmentCount ?? 0 })
+    : [];
+  return <StartPeriodButton periodId={periodId} isDraft={isDraft} blockers={blockers} />;
 }
 
 async function BankPickerSection({ periodId }: { periodId: string }) {

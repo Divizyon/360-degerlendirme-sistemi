@@ -6,6 +6,7 @@ import { MyPeriodResultsView } from "@/features/results/my-period-results-view";
 import { MyOverallScore } from "@/features/results/my-overall-score";
 import { getMyPeriodScoresData } from "@/features/results/my-period-scores-data";
 import { MyQuestionDetails } from "@/features/results/my-question-details";
+import { MyTypeScores } from "@/features/results/my-type-scores";
 import { getMyPeriodResultsData } from "@/features/results/my-results-data";
 
 export const metadata: Metadata = {
@@ -57,7 +58,7 @@ async function MyPeriodResultsContent({
     );
   }
 
-  // US 3.3.1: overall score (AC5) and question detail (AC1). If this extra data
+  // US 3.3.1: overall score (AC5) and question detail (AC1); US 3.3.2: type scores. If this extra data
   // fails, the rest of the page still shows; only these sections show a message.
   const scores = await getMyPeriodScoresData(periodId);
 
@@ -67,9 +68,15 @@ async function MyPeriodResultsContent({
         data={result.data}
         summary={
           scores.ok ? (
-            <MyOverallScore overall={scores.data.overall} />
+            <>
+              <MyOverallScore overall={scores.data.overall} />
+              <MyTypeScores typeScores={scores.data.typeScores} />
+            </>
           ) : (
-            <MyOverallScore errorMessage={scores.message} />
+            <>
+              <MyOverallScore errorMessage={scores.message} />
+              <MyTypeScores errorMessage={scores.message} />
+            </>
           )
         }
       />
