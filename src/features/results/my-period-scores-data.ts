@@ -15,8 +15,10 @@ import { RESULT_MESSAGES } from "./messages";
 import {
   buildMyOverallScore,
   buildMyQuestionDetails,
+  buildMyTypeScores,
   type MyCompetencyQuestionDetails,
   type MyOverallScore,
+  type MyTypeScore,
 } from "./my-period-scores";
 import { check, lazyClient, logTo } from "./supabase-deps";
 
@@ -25,6 +27,8 @@ const MY_RESULTS_ROLES: readonly Role[] = ["katilimci", "mentor", "program_ekibi
 
 export type MyPeriodScoresView = {
   overall: MyOverallScore;
+  /** US 3.3.2: one score per evaluation type, from the same get_my_scores rows. */
+  typeScores: MyTypeScore[];
   questionDetails: MyCompetencyQuestionDetails[];
 };
 
@@ -57,6 +61,7 @@ export async function getMyPeriodScoresData(
       ok: true,
       data: {
         overall: buildMyOverallScore(scoreRows),
+        typeScores: buildMyTypeScores(scoreRows),
         questionDetails: buildMyQuestionDetails(questionRows),
       },
     };
