@@ -31,6 +31,21 @@ export const EVALUATION_TYPE_LABELS: Record<EvaluationType, string> = {
   technical: "Teknik değerlendirme",
 };
 
+/**
+ * Henüz puanı sisteme girilemeyen türler. Ağırlık verilirse genel puan hesabı eksik tür yüzünden
+ * hiçbir katılımcı için genel puan üretmez (calculate-overall-score). Teknik değerlendirmenin
+ * kaynağı ve bitiş envanterinin yükleme ekranı PO kararını bekliyor; karar gelince tür buradan çıkarılır.
+ */
+export const UNAVAILABLE_EVALUATION_TYPES: readonly EvaluationType[] = ["end_inventory", "technical"];
+
+export function isEvaluationTypeAvailable(type: EvaluationType): boolean {
+  return !UNAVAILABLE_EVALUATION_TYPES.includes(type);
+}
+
+export const UNAVAILABLE_TYPE_MESSAGE =
+  "Bu türün puanı henüz sisteme girilemiyor; genel puana dahil edilemez. Seçimi kaldırın.";
+export const UNAVAILABLE_TYPE_HINT = "Henüz bu türün puanı sisteme girilemiyor.";
+
 const TOTAL_WEIGHT = 100;
 // Ondalıklı ağırlıklar (33,3 + 33,3 + 33,4) toplanırken oluşan küçük kayma için.
 const WEIGHT_TOLERANCE = 1e-9;
@@ -39,7 +54,9 @@ const weightMessage = "Ağırlık 0'dan büyük, en fazla 100 olmalıdır.";
 const requiredMessage = "En az bir değerlendirme türü seçin.";
 
 const typeWeightSchema = z.object({
-  evaluationType: z.enum(EVALUATION_TYPES, { error: "Geçersiz değerlendirme türü." }),
+  evaluationType: z
+    .enum(EVALUATION_TYPES, { error: "Geçersiz değerlendirme türü." })
+    .refine(isEvaluationTypeAvailable, { error: UNAVAILABLE_TYPE_MESSAGE }),
   weight: z
     .number({ error: weightMessage })
     .gt(0, { error: weightMessage })
