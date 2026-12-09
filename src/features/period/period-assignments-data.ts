@@ -7,6 +7,7 @@ import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
 import { requireRole } from "@/lib/auth/guard";
+import { rowHoldsRole } from "@/lib/auth/roles";
 
 import {
   loadPeriodAssignments,
@@ -112,17 +113,14 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
       const { data, error } = await (await supabase())
         .schema("ortak")
         .from("user_roles")
-        .select("user_id, expires_at, roles(key)");
+        .select("user_id, expires_at, roles(key, app_id)");
       if (error) throw new DatabaseError(error);
 
-      const nowMs = Date.now();
+      const now = new Date();
       const ids: string[] = [];
       for (const row of data) {
-        if (row.expires_at !== null && Date.parse(row.expires_at) <= nowMs) {
-          continue;
-        }
-        const role = Array.isArray(row.roles) ? row.roles[0] : row.roles;
-        if (role?.key === "program_team") {
+        const role = Array.isArray(row.roles) ? (row.roles[0] ?? null) : row.roles;
+        if (rowHoldsRole({ expires_at: row.expires_at, roles: role }, "program_ekibi", now)) {
           ids.push(row.user_id);
         }
       }
