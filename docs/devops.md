@@ -99,12 +99,50 @@ Node sürümü `.nvmrc` dosyasından alınır. Aynı komutları lokalde çalış
 | Ortam | Nerede çalışır | Veritabanı | Ne zaman güncellenir |
 |---|---|---|---|
 | Yerel | Geliştiricinin bilgisayarı (`npm run dev`) | Supabase `dev` | Geliştirici çalıştırınca |
-| Önizleme | Vercel, her PR'a ayrı link | Supabase `dev` | PR'a her push'ta |
+| Test | Vercel, `dev` dalı | Supabase `dev` | `dev`'e her birleştirmede, otomatik (PR'lar ayrı önizleme açmaz, bkz. [ADR-0009](adr/0009-ci-cd-github-actions-vercel.md)) |
 | Demo | Vercel, production | Supabase `demo` | `main`'e her birleştirmede, otomatik |
 
 - `dev` veritabanı dört ürün arasında ortaktır. Yerelde ve önizlemede **yalnızca test hesaplarıyla** denenir, gerçek kişi verisi girilmez.
-- Demo adresi ve demoda bir sorun çıkarsa geri alma yöntemi henüz kesinleşmedi ([ADR-0009](adr/0009-ci-cd-github-actions-vercel.md)). Karar verilince buraya yazılacak.
+- Demo adresi henüz kesinleşmedi. Karar verilince buraya yazılacak.
 - Vercel takımını program ekibi yönetir. Tech Lead ve DevOps Vercel'de viewer'dır.
+
+### Geri alma: demoda hatalı yayın
+
+Demoda bir şey bozulduysa iki adım yapılır: **önce demoyu hızla eski hâline döndür, sonra hatayı kodda kalıcı olarak geri al.** Gerekçe: [ADR-0009](adr/0009-ci-cd-github-actions-vercel.md).
+
+**Adım 1 · Hızlı yol: Vercel'de Instant Rollback (program ekibi yapar)**
+
+1. Vercel'de **360-degerlendirme-sistemi** projesini aç. **Production Deployment** kutusunda **Instant Rollback**'e bas (ya da **Deployments** sekmesinde bir yayının sağındaki **⋮** menüsünden).
+2. Dönülecek yayını seç, **Continue** → **Confirm Rollback**.
+3. Demo adresini aç, eski sürümün geldiğini kontrol et.
+
+Dikkat:
+- Yalnızca daha önce demoya (Production) çıkmış bir yayına dönülebilir. Hobby planda yalnızca **bir önceki** yayına dönülebilir.
+- Rollback'ten sonra Vercel `main`'e gelen yeni yayını demoya **otomatik koymaz**. Düzeltme `main`'e gelince **Production Deployment** kutusunda **Manage**'e bas, yeni yayını seç, **Confirm** de. Bu otomatik çıkışı da yeniden açar; yapılmazsa demo eski sürümde kalır.
+- Test ortamında (`dev`) rollback gerekmez: düzeltme `dev`'e birleşince test ortamı kendiliğinden güncellenir.
+
+**Adım 2 · Kalıcı yol: `git revert` ile PR**
+
+Hatalı değişikliği geri alan yeni bir commit açılır; geçmiş silinmez, force push gerekmez.
+
+```bash
+git switch dev
+git pull origin dev
+git switch -c fix/US-x.y.z-revert-kisa-ad
+git revert <hatali-commit-sha>
+git push -u origin fix/US-x.y.z-revert-kisa-ad
+```
+
+1. PR'ı `dev`'e aç. Başlık: `fix: <konu> geri alındı`. Açıklamaya neyin neden geri alındığını yaz.
+2. `ci` yeşil olunca Tech Lead birleştirir.
+3. Demoyu düzeltmek için `dev` → `main` release PR'ı açılır. 1. adımda rollback yapıldıysa birleşince yeni yayın **Manage** ile demoya bağlanır (yukarıdaki not).
+
+Hata küçükse ve demo o sırada gösterilmiyorsa Tech Lead 1. adımı atlayıp doğrudan düzeltmeyi release etmeye karar verebilir.
+
+**Veritabanı**
+
+- Kod geri alınınca veritabanı geri alınmaz. Bu yüzden veritabanı değişikliği bir önceki sürümün koduyla da çalışacak şekilde yapılır (ör. kolon önce eklenir, eskisi sonraki bir sürümde kaldırılır).
+- Migration'lar `divizyon-veri`'dedir. Eski migration silinmez, değiştirilmez; geri alma yeni bir migration ile, `divizyon-veri`'de PR olarak yapılır.
 
 ## 4. Şifreler ve anahtarlar
 
