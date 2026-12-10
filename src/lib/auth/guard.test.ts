@@ -5,7 +5,7 @@ import {
 } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getCurrentUser, requirePermission, requireRole, type ServerClient } from "./guard";
+import { checkPermission, getCurrentUser, requirePermission, requireRole, type ServerClient } from "./guard";
 
 const USER_ID = "11111111-1111-1111-1111-111111111111";
 
@@ -17,12 +17,14 @@ type FakeOptions = {
   rolesError?: string;
   permission?: boolean;
   permissionError?: string;
+  /** The error deg360.log_access_denied returns. */
+  logError?: string;
 };
 
 /** A stand-in for the Supabase server client with only the calls lib/auth makes. */
 function fakeClient(options: FakeOptions = {}) {
   const { userId = USER_ID, roles = [], permission = false } = options;
-  const calls: { rolesFor?: string; rpc?: unknown } = {};
+  const calls: { rolesFor?: string; rpc?: unknown; logged: unknown[] } = { logged: [] };
 
   const client = {
     auth: {
@@ -34,6 +36,15 @@ function fakeClient(options: FakeOptions = {}) {
       },
     },
     schema: (name: string) => {
+      if (name === "deg360") {
+        return {
+          rpc: async (fn: string, args: unknown) => {
+            expect(fn).toBe("log_access_denied");
+            calls.logged.push(args);
+            return { data: null, error: options.logError ? { message: options.logError } : null };
+          },
+        };
+      }
       expect(name).toBe("ortak");
       return {
         from: (table: string) => {
@@ -191,5 +202,104 @@ describe("requirePermission", () => {
     await expect(requirePermission("period_questions", "create", { supabase })).rejects.toThrow(
       "Could not check permission",
     );
+  });
+});
+
+// CU-z8r3feamuj: every denial is logged here once, so screens and actions do not log on their own.
+describe("denial log", () => {
+  const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
+  const logged = (resource: string, reason: string, periodId?: string) => ({
+    p_resource: resource,
+    p_detail: periodId ? { reason, period_id: periodId } : { reason },
+  });
+
+  it("logs a missing permission once as <resource>:<action>", async () => {
+    const { supabase, calls } = fakeClient({ roles: [role("mentor")], permission: false });
+    await requirePermission("periods", "update", { supabase });
+    expect(calls.logged).toEqual([logged("periods:update", "forbidden")]);
+  });
+
+  it("logs a role that is not listed once as role:<roles>", async () => {
+    const { supabase, calls } = fakeClient({ roles: [role("katilimci")] });
+    await requireRole(["program_ekibi", "direktor"], { supabase });
+    expect(calls.logged).toEqual([logged("role:program_ekibi,direktor", "forbidden")]);
+  });
+
+  it("logs a person without a role as no_role, from both guards", async () => {
+    const forRole = fakeClient({ roles: [] });
+    await requireRole(["program_ekibi"], { supabase: forRole.supabase });
+    expect(forRole.calls.logged).toEqual([logged("role:program_ekibi", "no_role")]);
+
+    const forPermission = fakeClient({ roles: [], permission: true });
+    await requirePermission("periods", "read", { supabase: forPermission.supabase });
+    expect(forPermission.calls.logged).toEqual([logged("periods:read", "no_role")]);
+    expect(forPermission.calls.rpc).toBeUndefined();
+  });
+
+  it("does not log a signed-out request", async () => {
+    const { supabase, calls } = fakeClient({ userId: null });
+    await requireRole(["program_ekibi"], { supabase, audit: { resource: "x" } });
+    await requirePermission("periods", "update", { supabase, audit: { resource: "x" } });
+    expect(calls.logged).toEqual([]);
+  });
+
+  it("does not log an allowed request", async () => {
+    const { supabase, calls } = fakeClient({ roles: [role("program_ekibi")], permission: true });
+    expect((await requireRole(["program_ekibi"], { supabase })).ok).toBe(true);
+    expect((await requirePermission("periods", "update", { supabase })).ok).toBe(true);
+    expect(calls.logged).toEqual([]);
+  });
+
+  it("uses the name and the period given in audit; an invalid period id is left out", async () => {
+    const { supabase, calls } = fakeClient({ roles: [role("mentor")], permission: false });
+    await requirePermission("periods", "update", {
+      supabase,
+      audit: { resource: "approve_results", periodId: PERIOD_ID },
+    });
+    await requireRole(["program_ekibi"], { supabase, audit: { resource: "send_reminder", periodId: "../x" } });
+    expect(calls.logged).toEqual([
+      logged("approve_results", "forbidden", PERIOD_ID),
+      logged("send_reminder", "forbidden"),
+    ]);
+  });
+
+  it("keeps the denial and writes only to the server log when the log fails", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { supabase, calls } = fakeClient({ roles: [role("mentor")], permission: false, logError: "audit down" });
+
+    expect(await requirePermission("periods", "update", { supabase })).toEqual({
+      ok: false,
+      message: "Bu işlem için yetkiniz yok.",
+    });
+    expect(await requireRole([], { supabase })).toEqual({ ok: false, message: "Bu işlem için yetkiniz yok." });
+    expect(calls.logged).toHaveLength(2);
+    expect(consoleError).toHaveBeenCalledWith("[access-denied]", expect.any(Error));
+  });
+});
+
+describe("checkPermission", () => {
+  it("answers the permission question without logging", async () => {
+    const yes = fakeClient({ roles: [role("program_ekibi")], permission: true });
+    expect(await checkPermission("periods", "update", { supabase: yes.supabase })).toBe(true);
+    expect(yes.calls.rpc).toEqual({ p_app: "degerlendirme", p_resource: "periods", p_action: "update" });
+
+    const no = fakeClient({ roles: [role("mentor")], permission: false });
+    expect(await checkPermission("periods", "update", { supabase: no.supabase })).toBe(false);
+    expect(no.calls.logged).toEqual([]);
+  });
+
+  it("is false without a session or a role, without asking the database or logging", async () => {
+    const cases: FakeOptions[] = [{ userId: null }, { roles: [] }];
+    for (const options of cases) {
+      const { supabase, calls } = fakeClient({ ...options, permission: true });
+      expect(await checkPermission("periods", "update", { supabase })).toBe(false);
+      expect(calls.rpc).toBeUndefined();
+      expect(calls.logged).toEqual([]);
+    }
+  });
+
+  it("throws when the permission cannot be checked", async () => {
+    const { supabase } = fakeClient({ roles: [role("mentor")], permissionError: "timeout" });
+    await expect(checkPermission("periods", "update", { supabase })).rejects.toThrow("Could not check permission");
   });
 });

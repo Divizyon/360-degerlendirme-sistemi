@@ -2,10 +2,9 @@
 // rate (US 3.4.1, AC1–AC3). No Supabase/Next.js imports for direct unit testing.
 
 import type { ActionResult } from "@/lib/action-result";
+import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "@/lib/auth/access-denied";
 import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 import type { Database } from "@/types/database";
-
-import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "./access-denied";
 
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
 export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];

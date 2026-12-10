@@ -15,8 +15,8 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "@/lib/auth/access-denied";
 
-import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "./access-denied";
 import type { PeriodResults } from "./build-period-results";
 import { buildResultsFromSources, type ComputedRows, type ResultSourceDeps } from "./compute-results";
 import { RESULT_MESSAGES } from "./messages";

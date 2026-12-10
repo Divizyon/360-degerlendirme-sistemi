@@ -2,9 +2,9 @@
 // kullanılır; RLS geçerlidir (ADR-0005).
 import "server-only";
 
+import { type AccessDeniedEntry, writeAccessDenied } from "@/lib/auth/access-denied";
 import { createClient } from "@/lib/supabase/server";
 
-import type { AccessDeniedEntry } from "./access-denied";
 import { DatabaseError } from "./messages";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -44,17 +44,12 @@ export function check<T>({ data, error }: { data: T; error: { message: string; c
 }
 
 /**
- * Reddedilen erişimi deg360.log_access_denied ile audit_log'a yazar (US 3.2.3 AC3). Fonksiyon security definer'dır:
- * izni olmayan kullanıcı da kendi reddini yazabilir; kişi auth.uid() ile kaydedilir.
+ * Reddedilen erişimi deg360.log_access_denied ile audit_log'a yazar (US 3.2.3 AC3). Yalnızca lib/auth'tan
+ * geçmeyen yetki kapıları (load-results, compute-results, recalculate-results, completion) kullanır;
+ * requirePermission/requireRole reddi kendisi kaydeder.
  */
 export function logAccessDeniedWith(supabase: () => Promise<SupabaseServerClient>) {
-  return async (entry: AccessDeniedEntry) => {
-    const detail: Record<string, string> = { reason: entry.reason };
-    if (entry.periodId) detail.period_id = entry.periodId;
-    check(
-      await (await supabase()).schema("deg360").rpc("log_access_denied", { p_resource: entry.resource, p_detail: detail }),
-    );
-  };
+  return async (entry: AccessDeniedEntry) => writeAccessDenied(await supabase(), entry);
 }
 
 export function logTo(label: string) {

@@ -9,7 +9,7 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { requirePermission } from "@/lib/auth/guard";
+import { checkPermission } from "@/lib/auth/guard";
 
 import { createLazyClient, DatabaseError } from "./supabase-deps";
 
@@ -35,8 +35,10 @@ export async function getStartPeriodInfo(
 
   const supabase = createLazyClient();
   try {
-    const auth = await requirePermission("periods", "update", { supabase: await supabase() });
-    if (!auth.ok) return { ok: true, data: { canStart: false, source: null, activeAssignmentCount: null } };
+    // Only decides whether the button is shown, so a "no" is not logged as a denial.
+    // startPeriodAction checks (and logs) on its own.
+    const canStart = await checkPermission("periods", "update", { supabase: await supabase() });
+    if (!canStart) return { ok: true, data: { canStart: false, source: null, activeAssignmentCount: null } };
 
     // Only a draft period can be started (AC1); no need to count otherwise.
     if (status !== "draft") return { ok: true, data: { canStart: true, source: null, activeAssignmentCount: null } };

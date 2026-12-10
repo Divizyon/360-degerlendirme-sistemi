@@ -31,14 +31,13 @@ function makeDeps(
     insertReminderNotification: vi.fn(async () => undefined),
     markAssignmentsReminded: vi.fn(async () => undefined),
     now: () => new Date("2026-12-07T12:00:00.000Z"),
-    logAccessDenied: vi.fn(async () => undefined),
     logError: vi.fn(),
     ...overrides,
   };
 }
 
 describe("sendManualReminder (US 3.4.5 T3.4.5-1)", () => {
-  it("rejects unauthorized users before touching the database and logs the denial", async () => {
+  it("rejects unauthorized users before touching the database", async () => {
     const deps = makeDeps({
       authorize: vi.fn(async () => ({
         ok: false as const,
@@ -53,67 +52,24 @@ describe("sendManualReminder (US 3.4.5 T3.4.5-1)", () => {
 
     expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
     expect(deps.getPeriod).not.toHaveBeenCalled();
-    expect(deps.logAccessDenied).toHaveBeenCalledExactlyOnceWith({
-      resource: "send_reminder",
-      reason: "forbidden",
-      periodId: PERIOD_ID,
-    });
   });
 
-  it("logs no_role denials (with null periodId on invalid input), skips signed-out, and preserves denial on log failure", async () => {
-    const noRoleLog = vi.fn(async () => undefined);
-    const noRoleResult = await sendManualReminder(
-      { periodId: "not-a-uuid", userId: USER_ID },
-      makeDeps({
-        authorize: vi.fn(async () => ({
-          ok: false as const,
-          message: AUTH_MESSAGES.noRole,
-        })),
-        logAccessDenied: noRoleLog,
-      }),
-    );
-    expect(noRoleResult).toEqual({ ok: false, message: AUTH_MESSAGES.noRole });
-    expect(noRoleLog).toHaveBeenCalledExactlyOnceWith({
-      resource: "send_reminder",
-      reason: "no_role",
-      periodId: null,
-    });
+  // US 3.2.3 AC3: lib/auth logs the denial once under "send_reminder"; the
+  // rule only hands over the raw period id (tested in guard.test.ts).
+  it("gives authorize the raw period id, even an invalid one", async () => {
+    const denied = { ok: false as const, message: AUTH_MESSAGES.noRole };
 
-    const signedOutLog = vi.fn(async () => undefined);
-    const signedOutResult = await sendManualReminder(
-      { periodId: PERIOD_ID, userId: USER_ID },
-      makeDeps({
-        authorize: vi.fn(async () => ({
-          ok: false as const,
-          message: AUTH_MESSAGES.notSignedIn,
-        })),
-        logAccessDenied: signedOutLog,
-      }),
-    );
-    expect(signedOutResult).toEqual({
-      ok: false,
-      message: AUTH_MESSAGES.notSignedIn,
-    });
-    expect(signedOutLog).not.toHaveBeenCalled();
+    const valid = makeDeps({ authorize: vi.fn(async () => denied) });
+    await sendManualReminder({ periodId: PERIOD_ID, userId: USER_ID }, valid);
+    expect(valid.authorize).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
 
-    const auditError = new Error("audit log down");
-    const logError = vi.fn();
-    const failedAuditResult = await sendManualReminder(
-      { periodId: PERIOD_ID, userId: USER_ID },
-      makeDeps({
-        authorize: vi.fn(async () => ({
-          ok: false as const,
-          message: AUTH_MESSAGES.forbidden,
-        })),
-        logAccessDenied: vi.fn(async () => Promise.reject(auditError)),
-        logError,
-      }),
-    );
-    expect(failedAuditResult).toEqual({
-      ok: false,
-      message: AUTH_MESSAGES.forbidden,
-    });
-    expect(logError).toHaveBeenCalledWith(auditError);
+    const invalid = makeDeps({ authorize: vi.fn(async () => denied) });
+    expect(await sendManualReminder({ periodId: "not-a-uuid", userId: USER_ID }, invalid)).toEqual(denied);
+    expect(invalid.authorize).toHaveBeenCalledExactlyOnceWith("not-a-uuid");
+
+    const noInput = makeDeps({ authorize: vi.fn(async () => denied) });
+    await sendManualReminder(null, noInput);
+    expect(noInput.authorize).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
   it("rejects non-active periods (draft or closed)", async () => {

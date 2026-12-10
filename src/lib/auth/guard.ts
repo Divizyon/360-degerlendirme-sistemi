@@ -8,11 +8,14 @@
 //
 // Expected denials (no session, wrong role) are returned. Unexpected
 // failures (auth service or database unreachable) are thrown, as ADR-0013 says.
+// Every denial except "signed out" is logged here once (access-denied.ts);
+// to only decide what to show, use checkPermission, which does not log.
 import "server-only";
 
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 
+import { type AccessDeniedReason, periodIdForLog, recordAccessDenied, writeAccessDenied } from "./access-denied";
 import { readUserId } from "./claims";
 import { APP_ID, AUTH_MESSAGES, pickActiveRole, type Role, userRoleRowsSchema } from "./roles";
 
@@ -34,6 +37,18 @@ type Options = {
   supabase?: ServerClient;
   now?: Date;
 };
+
+/**
+ * How a denial is logged. By default the resource is the permission
+ * ("periods:update") or the roles ("role:program_ekibi"); pass a name to keep
+ * an older one (e.g. "approve_results"). periodId is logged only when it is a
+ * valid uuid, so a raw value from the browser can be passed as it is.
+ */
+export type AuditOptions = { resource?: string; periodId?: unknown };
+
+type GuardOptions = Options & { audit?: AuditOptions };
+
+type Action = "create" | "read" | "update" | "delete";
 
 /**
  * Reads the signed-in person and their role. Uses getClaims(), which
@@ -69,45 +84,113 @@ export async function getCurrentUser(
   return { status: "ok", user: { id, role: role.role } };
 }
 
-async function authenticate(options: Options): Promise<AuthResult> {
-  const supabase = options.supabase ?? (await createClient());
-  const current = await getCurrentUser(supabase, options.now);
+type Authenticated =
+  | { status: "denied"; message: string; reason: AccessDeniedReason | null }
+  | { status: "ok"; result: Extract<AuthResult, { ok: true }> };
 
-  if (current.status === "signed-out") return { ok: false, message: AUTH_MESSAGES.notSignedIn };
-  if (current.status === "no-role") return { ok: false, message: AUTH_MESSAGES.noRole };
-  return { ok: true, user: current.user, supabase };
+/** The reason comes from getCurrentUser, not from the message; signed-out has none (not logged). */
+async function authenticate(supabase: ServerClient, now?: Date): Promise<Authenticated> {
+  const current = await getCurrentUser(supabase, now);
+
+  if (current.status === "signed-out") {
+    return { status: "denied", message: AUTH_MESSAGES.notSignedIn, reason: null };
+  }
+  if (current.status === "no-role") {
+    return { status: "denied", message: AUTH_MESSAGES.noRole, reason: "no_role" };
+  }
+  return { status: "ok", result: { ok: true, user: current.user, supabase } };
 }
 
-/** Allows only the given roles. */
+async function hasPermission(supabase: ServerClient, resource: string, action: Action): Promise<boolean> {
+  const { data, error } = await supabase.schema("ortak").rpc("has_permission", {
+    p_app: APP_ID,
+    p_resource: resource,
+    p_action: action,
+  });
+  if (error) throw new Error(`Could not check permission: ${error.message}`);
+  return data === true;
+}
+
+/**
+ * Logs a denial and returns it unchanged. Awaited, so the row is written
+ * before the response; a failed write only goes to the server log.
+ */
+async function deny(
+  supabase: ServerClient,
+  reason: AccessDeniedReason,
+  defaultResource: string,
+  audit: AuditOptions | undefined,
+  message: string,
+): Promise<AuthResult> {
+  await recordAccessDenied(
+    {
+      logAccessDenied: (entry) => writeAccessDenied(supabase, entry),
+      logError: (error) => console.error("[access-denied]", error),
+    },
+    { resource: audit?.resource ?? defaultResource, reason, periodId: periodIdForLog(audit?.periodId) },
+  );
+  return { ok: false, message };
+}
+
+/**
+ * Allows only the given roles. A denial is logged once (signed-out is not);
+ * the default resource is "role:<roles>".
+ */
 export async function requireRole(
   allowed: readonly Role[],
-  options: Options = {},
+  options: GuardOptions = {},
 ): Promise<AuthResult> {
-  const auth = await authenticate(options);
-  if (!auth.ok) return auth;
-  if (!allowed.includes(auth.user.role)) return { ok: false, message: AUTH_MESSAGES.forbidden };
-  return auth;
+  const supabase = options.supabase ?? (await createClient());
+  const resource = `role:${allowed.join(",")}`;
+  const auth = await authenticate(supabase, options.now);
+  if (auth.status === "denied") {
+    if (auth.reason === null) return { ok: false, message: auth.message };
+    return deny(supabase, auth.reason, resource, options.audit, auth.message);
+  }
+  if (!allowed.includes(auth.result.user.role)) {
+    return deny(supabase, "forbidden", resource, options.audit, AUTH_MESSAGES.forbidden);
+  }
+  return auth.result;
 }
 
 /**
  * Allows people whose role has the permission in ortak.role_permissions,
  * e.g. ("period_questions", "create"). The database function
  * ortak.has_permission is the same one RLS uses, so both checks agree.
+ * A denial is logged once (signed-out is not); the default resource is
+ * "<resource>:<action>". To only decide whether to show something, use
+ * checkPermission, which does not log.
  */
 export async function requirePermission(
   resource: string,
-  action: "create" | "read" | "update" | "delete",
-  options: Options = {},
+  action: Action,
+  options: GuardOptions = {},
 ): Promise<AuthResult> {
-  const auth = await authenticate(options);
-  if (!auth.ok) return auth;
+  const supabase = options.supabase ?? (await createClient());
+  const logged = `${resource}:${action}`;
+  const auth = await authenticate(supabase, options.now);
+  if (auth.status === "denied") {
+    if (auth.reason === null) return { ok: false, message: auth.message };
+    return deny(supabase, auth.reason, logged, options.audit, auth.message);
+  }
+  if (!(await hasPermission(supabase, resource, action))) {
+    return deny(supabase, "forbidden", logged, options.audit, AUTH_MESSAGES.forbidden);
+  }
+  return auth.result;
+}
 
-  const { data, error } = await auth.supabase.schema("ortak").rpc("has_permission", {
-    p_app: APP_ID,
-    p_resource: resource,
-    p_action: action,
-  });
-  if (error) throw new Error(`Could not check permission: ${error.message}`);
-  if (data !== true) return { ok: false, message: AUTH_MESSAGES.forbidden };
-  return auth;
+/**
+ * Only answers "may this person do it?" to decide what to show (a button, a
+ * section). Not access control and not logged: a gate must use
+ * requirePermission. Signed out or without a role is false.
+ */
+export async function checkPermission(
+  resource: string,
+  action: Action,
+  options: Options = {},
+): Promise<boolean> {
+  const supabase = options.supabase ?? (await createClient());
+  const current = await getCurrentUser(supabase, options.now);
+  if (current.status !== "ok") return false;
+  return hasPermission(supabase, resource, action);
 }

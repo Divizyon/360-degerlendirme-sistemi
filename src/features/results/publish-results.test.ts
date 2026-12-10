@@ -18,7 +18,6 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
     listParticipantIds: vi.fn<Deps["listParticipantIds"]>(async () => ["p1", "p2", "p1"]),
     listNotifiedUserIds: vi.fn<Deps["listNotifiedUserIds"]>(async () => []),
     insertResultsPublishedNotifications: vi.fn<Deps["insertResultsPublishedNotifications"]>(async () => {}),
-    logAccessDenied: vi.fn<Deps["logAccessDenied"]>(async () => {}),
     logError: vi.fn<Deps["logError"]>(),
     ...overrides,
   };
@@ -164,41 +163,26 @@ describe("publishResults", () => {
   });
 });
 
-describe("publishResults access denial log (US 3.2.3 AC3)", () => {
-  it("logs a denied request with its reason and period, but not an authorized one", async () => {
-    const denied = fakeDeps({
+describe("publishResults access denial (US 3.2.3 AC3)", () => {
+  // The denial is logged once inside lib/auth (requirePermission with audit);
+  // the rule only hands over the raw period id. Logging is tested in guard.test.ts.
+  it("gives authorize the raw period id and stops at a denial", async () => {
+    const deps = fakeDeps({
       authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: false, message: AUTH_MESSAGES.forbidden })),
     });
-    await publishResults(PERIOD_ID, denied);
-    expect(denied.logAccessDenied).toHaveBeenCalledExactlyOnceWith({
-      resource: "publish_results",
-      reason: "forbidden",
-      periodId: PERIOD_ID,
-    });
 
-    const allowed = fakeDeps();
-    await publishResults(PERIOD_ID, allowed);
-    expect(allowed.logAccessDenied).not.toHaveBeenCalled();
+    expect(await publishResults(PERIOD_ID, deps)).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(deps.authorize).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+    expect(deps.publishPeriodResults).not.toHaveBeenCalled();
+    expect(deps.logError).not.toHaveBeenCalled();
   });
 
-  it("does not log a signed-out request (the log needs a signed-in user)", async () => {
-    const deps = fakeDeps({
-      authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: false, message: AUTH_MESSAGES.notSignedIn })),
-    });
-
-    expect(await publishResults(PERIOD_ID, deps)).toEqual({ ok: false, message: AUTH_MESSAGES.notSignedIn });
-    expect(deps.logAccessDenied).not.toHaveBeenCalled();
-  });
-
-  it("returns the same denial when writing the log fails, and logs the error", async () => {
-    const error = new Error("audit down");
+  it("passes even an invalid id as it is (lib/auth leaves it out of the log)", async () => {
     const deps = fakeDeps({
       authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: false, message: AUTH_MESSAGES.noRole })),
-      logAccessDenied: vi.fn<Deps["logAccessDenied"]>(async () => Promise.reject(error)),
     });
 
-    expect(await publishResults(PERIOD_ID, deps)).toEqual({ ok: false, message: AUTH_MESSAGES.noRole });
-    expect(deps.logAccessDenied).toHaveBeenCalledWith({ resource: "publish_results", reason: "no_role", periodId: PERIOD_ID });
-    expect(deps.logError).toHaveBeenCalledWith(error);
+    expect(await publishResults("../x", deps)).toEqual({ ok: false, message: AUTH_MESSAGES.noRole });
+    expect(deps.authorize).toHaveBeenCalledExactlyOnceWith("../x");
   });
 });
