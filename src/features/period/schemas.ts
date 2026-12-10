@@ -7,7 +7,8 @@ import { parseIstanbulDateTime } from "./date-time";
 
 // Period creation form (US 1.1.1 / US 1.1.5).
 // The same schema runs in the form and on the server (ADR-0007).
-// Both dates are chosen by the program team; no default end date is calculated.
+// In create mode, selecting a sprint pre-fills endsAt to sprint ends_on + 3 calendar days at 23:59 (Turkey time);
+// the program team can still adjust both dates manually.
 
 function requiredText(message: string) {
   return z.string({ error: message }).trim().min(1, { error: message });
