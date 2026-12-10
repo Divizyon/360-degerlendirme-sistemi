@@ -45,6 +45,7 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
       11: 3,
       20: 6,
     })),
+    countActiveAssignments: vi.fn<Deps["countActiveAssignments"]>(async () => 0),
     logError: vi.fn<Deps["logError"]>(),
     ...overrides,
   };
@@ -126,6 +127,7 @@ describe("loadPeriodForEdit", () => {
       data: {
         period: {
           id: PERIOD_ID,
+          activeAssignmentCount: 0,
           values: {
             source: "system",
             title: "",
@@ -172,6 +174,22 @@ describe("loadPeriodForEdit", () => {
         },
       },
     });
+  });
+
+  it("includes activeAssignmentCount so the edit form can warn before changing settings", async () => {
+    const deps = fakeDeps({
+      countActiveAssignments: vi.fn<Deps["countActiveAssignments"]>(async () => 12),
+    });
+
+    const result = await loadPeriodForEdit(PERIOD_ID, deps);
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        period: { activeAssignmentCount: 12 },
+      },
+    });
+    expect(deps.countActiveAssignments).toHaveBeenCalledWith(PERIOD_ID);
   });
 
   it("leaves sprint and team empty when the period has none", async () => {

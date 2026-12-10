@@ -43,6 +43,8 @@ export type SquadMemberRow = {
 export type GenerateAssignmentsData = {
   /** Number of newly inserted rows returned by `deg360.insert_assignments`. */
   created: number;
+  /** Non-blocking notice when an open relation had no eligible users (e.g. no active program team). */
+  warning?: string;
 };
 
 export interface GenerateAssignmentsDeps {
@@ -138,6 +140,10 @@ export async function generatePeriodAssignments(
       needsProgramTeam && deps.listProgramTeamUserIds
         ? await deps.listProgramTeamUserIds()
         : [];
+    const warning =
+      needsProgramTeam && programTeamIds.length === 0
+        ? ASSIGNMENT_MESSAGES.noProgramTeamUsers
+        : undefined;
 
     const generated = buildAssignments({
       periodId: period.id,
@@ -149,12 +155,15 @@ export async function generatePeriodAssignments(
 
     const rows = toInsertAssignmentRows(generated, period.teamId);
     if (rows.length === 0) {
-      return { ok: true, data: { created: 0 } };
+      return { ok: true, data: warning ? { created: 0, warning } : { created: 0 } };
     }
 
     // 6. Save via RPC (skips duplicates and returns the inserted row count).
     const created = await deps.insertAssignments(period.id, rows);
-    return { ok: true, data: { created } };
+    return {
+      ok: true,
+      data: warning ? { created, warning } : { created },
+    };
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: ASSIGNMENT_MESSAGES.generateFailed };

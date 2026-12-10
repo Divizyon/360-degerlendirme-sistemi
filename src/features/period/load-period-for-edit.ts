@@ -39,7 +39,7 @@ export type PeriodForEditRow = {
 };
 
 export type PeriodForEdit = {
-  period: { id: string; values: PeriodFormValues };
+  period: { id: string; values: PeriodFormValues; activeAssignmentCount: number };
   sprints: SelectOption[];
   teams: TeamSelectOption[];
 };
@@ -52,6 +52,8 @@ export interface LoadPeriodForEditDeps {
   listSprints(): Promise<SprintRow[]>;
   listTeams(): Promise<TeamRow[]>;
   listTeamMemberCounts?(): Promise<Readonly<Record<number, number>>>;
+  /** Counts non-removed (`removed_at IS NULL`) assignments of the draft period. */
+  countActiveAssignments?(periodId: string): Promise<number>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -78,16 +80,22 @@ export async function loadPeriodForEdit(
     if (row.source !== "system") return { ok: false, message: EDIT_MESSAGES.importPeriod };
 
     // 4. The same lists, in the same order, as the create form.
-    const [sprintRows, teamRows, memberCounts] = await Promise.all([
-      deps.listSprints(),
-      deps.listTeams(),
-      deps.listTeamMemberCounts ? deps.listTeamMemberCounts() : Promise.resolve(undefined),
-    ]);
+    const [sprintRows, teamRows, memberCounts, activeAssignmentCount] =
+      await Promise.all([
+        deps.listSprints(),
+        deps.listTeams(),
+        deps.listTeamMemberCounts
+          ? deps.listTeamMemberCounts()
+          : Promise.resolve(undefined),
+        deps.countActiveAssignments
+          ? deps.countActiveAssignments(row.id)
+          : Promise.resolve(0),
+      ]);
 
     return {
       ok: true,
       data: {
-        period: { id: row.id, values: toFormValues(row) },
+        period: { id: row.id, values: toFormValues(row), activeAssignmentCount },
         sprints: toSprintOptions(sprintRows),
         teams: toTeamOptions(teamRows, memberCounts),
       },

@@ -61,7 +61,7 @@ type PeriodFormProps = {
   sprints: SelectOption[];
   teams: TeamSelectOption[];
   /** Given: edit this draft period (US 1.1.3). Left out: create a new one. */
-  period?: { id: string; values: PeriodFormValues };
+  period?: { id: string; values: PeriodFormValues; activeAssignmentCount?: number };
 };
 
 const EMPTY_VALUES: PeriodFormValues = {
@@ -310,6 +310,15 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               ))}
             </select>
           </Field>
+          )}
+
+          {!isImport && isEdit && (period.activeAssignmentCount ?? 0) > 0 && (
+            <p
+              role="status"
+              className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-[var(--status-warning-fg)]"
+            >
+              {EDIT_MESSAGES.existingAssignmentsWarning}
+            </p>
           )}
 
           {!isImport && (

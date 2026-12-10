@@ -231,6 +231,51 @@ describe("generatePeriodAssignments", () => {
     expect(listProgramTeamUserIds).not.toHaveBeenCalled();
   });
 
+  it("returns ok with warning when program_team is open but no active program_ekibi users exist", async () => {
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({
+          assignmentRaterTypes: ["self", "program_team", "member_to_program_team"],
+        }),
+      ),
+      listSquadMembers: vi.fn(async () => createMembers(3)),
+      listProgramTeamUserIds: vi.fn(async () => []),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        created: 3,
+        warning: ASSIGNMENT_MESSAGES.noProgramTeamUsers,
+      },
+    });
+  });
+
+  it("returns created: 0 with warning when only program_team is open and no active program_ekibi users exist", async () => {
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({
+          assignmentRaterTypes: ["program_team", "member_to_program_team"],
+        }),
+      ),
+      listSquadMembers: vi.fn(async () => createMembers(3)),
+      listProgramTeamUserIds: vi.fn(async () => []),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        created: 0,
+        warning: ASSIGNMENT_MESSAGES.noProgramTeamUsers,
+      },
+    });
+    expect(deps.insertAssignments).not.toHaveBeenCalled();
+  });
+
   it("still produces self and teammate assignments when team has no mentor", async () => {
     let capturedRows: readonly InsertAssignmentRow[] = [];
     const deps = createDeps({

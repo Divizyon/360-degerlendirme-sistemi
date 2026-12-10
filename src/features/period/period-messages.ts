@@ -24,6 +24,8 @@ export const EDIT_MESSAGES = {
   unexpected: "Dönem güncellenemedi. Lütfen tekrar deneyin.",
   /** The edit page could not be loaded. */
   loadFailed: "Dönem yüklenemedi. Lütfen sayfayı yenileyin.",
+  existingAssignmentsWarning:
+    "Bu dönemde atamalar oluşturulmuş. Ayar değişikliği mevcut atamaları değiştirmez; kapattığınız ilişkilerin atamalarını Atamalar sayfasından kaldırın.",
 } as const;
 
 export const DELETE_MESSAGES = {
@@ -50,6 +52,8 @@ export const ASSIGNMENT_MESSAGES = {
   removeFailed: "Atama kaldırılamadı. Lütfen tekrar deneyin.",
   peerCountTooLow:
     "Bu dönemin akran sayısı 3'ten az. Atamaları oluşturmadan önce dönem ayarlarından akran sayısını güncelleyin.",
+  noProgramTeamUsers:
+    "Aktif program yürütücüsü bulunamadığı için program yürütücüsü atamaları oluşturulmadı.",
   generateFailed: "Atamalar oluşturulamadı. Lütfen tekrar deneyin.",
   loadFailed: "Atamalar yüklenemedi. Lütfen sayfayı yenileyin.",
 } as const;

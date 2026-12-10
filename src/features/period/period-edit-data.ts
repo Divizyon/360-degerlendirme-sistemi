@@ -62,6 +62,17 @@ function createSupabaseDeps(): LoadPeriodForEditDeps {
     listTeams: async () => queryTeams(await supabase()),
     listTeamMemberCounts: async () => queryActiveTeamMemberCounts(await supabase()),
 
+    async countActiveAssignments(periodId) {
+      const { count, error } = await (await supabase())
+        .schema("deg360")
+        .from("assignments")
+        .select("id", { count: "exact", head: true })
+        .eq("period_id", periodId)
+        .is("removed_at", null);
+      if (error) throw new DatabaseError(error);
+      return count ?? 0;
+    },
+
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
       console.error("[getPeriodForEdit]", error);
