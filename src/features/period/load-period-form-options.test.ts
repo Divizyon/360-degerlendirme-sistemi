@@ -30,6 +30,10 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
       { id: 12, name: "Ceviz" },
       { id: 10, name: "Defne" },
     ]),
+    listTeamMemberCounts: vi.fn<Deps["listTeamMemberCounts"]>(async () => ({
+      12: 2,
+      11: 5,
+    })),
     logError: vi.fn<Deps["logError"]>(),
     ...overrides,
   };
@@ -71,10 +75,10 @@ describe("loadPeriodFormOptions", () => {
         ],
         // Turkish alphabet: C < Ç < D.
         teams: [
-          { id: "12", name: "Ceviz" },
-          { id: "11", name: "Çınar" },
-          { id: "10", name: "Defne" },
-          { id: "20", name: "Zeta" },
+          { id: "12", name: "Ceviz", memberCount: 2 },
+          { id: "11", name: "Çınar", memberCount: 5 },
+          { id: "10", name: "Defne", memberCount: 0 },
+          { id: "20", name: "Zeta", memberCount: 0 },
         ],
       },
     });

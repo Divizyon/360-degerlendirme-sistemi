@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
+import { RATER_TYPES } from "@/lib/rater-types";
 
 import {
   loadPeriodForEdit,
@@ -8,6 +9,7 @@ import {
   type PeriodForEditRow,
 } from "./load-period-for-edit";
 import { EDIT_MESSAGES } from "./period-messages";
+import { PERIOD_RELATION_GROUPS } from "./schemas";
 
 const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
 
@@ -19,6 +21,8 @@ const draftRow: PeriodForEditRow = {
   startsAt: "2026-12-07T06:00:00+00:00",
   endsAt: "2026-12-10T20:59:00+00:00",
   status: "draft",
+  assignmentRaterTypes: [...RATER_TYPES],
+  peerCount: 4,
 };
 
 type Deps = Required<LoadPeriodForEditDeps>;
@@ -37,6 +41,11 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
       { id: 20, name: "Zeta" },
       { id: 11, name: "Çınar" },
     ]),
+    listTeamMemberCounts: vi.fn<Deps["listTeamMemberCounts"]>(async () => ({
+      11: 3,
+      20: 6,
+    })),
+    countActiveAssignments: vi.fn<Deps["countActiveAssignments"]>(async () => 0),
     logError: vi.fn<Deps["logError"]>(),
     ...overrides,
   };
@@ -118,11 +127,14 @@ describe("loadPeriodForEdit", () => {
       data: {
         period: {
           id: PERIOD_ID,
+          activeAssignmentCount: 0,
           values: {
             source: "system",
             title: "",
             sprintId: "3",
             teamId: "11",
+            relationGroups: [...PERIOD_RELATION_GROUPS],
+            peerCount: "4",
             startsAt: "2026-12-07T09:00",
             endsAt: "2026-12-10T23:59",
           },
@@ -132,12 +144,52 @@ describe("loadPeriodForEdit", () => {
           { id: "1", name: "Sprint 1" },
         ],
         teams: [
-          { id: "11", name: "Çınar" },
-          { id: "20", name: "Zeta" },
+          { id: "11", name: "Çınar", memberCount: 3 },
+          { id: "20", name: "Zeta", memberCount: 6 },
         ],
       },
     });
     expect(deps.getPeriod).toHaveBeenCalledWith(PERIOD_ID);
+  });
+
+  it("treats single-direction legacy DB rater types as open groups and loads peerCount", async () => {
+    const deps = fakeDeps({
+      getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({
+        ...draftRow,
+        assignmentRaterTypes: ["mentor", "member_to_program_team"],
+        peerCount: 5,
+      })),
+    });
+
+    const result = await loadPeriodForEdit(PERIOD_ID, deps);
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        period: {
+          values: {
+            relationGroups: ["mentor", "program_team"],
+            peerCount: "5",
+          },
+        },
+      },
+    });
+  });
+
+  it("includes activeAssignmentCount so the edit form can warn before changing settings", async () => {
+    const deps = fakeDeps({
+      countActiveAssignments: vi.fn<Deps["countActiveAssignments"]>(async () => 12),
+    });
+
+    const result = await loadPeriodForEdit(PERIOD_ID, deps);
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        period: { activeAssignmentCount: 12 },
+      },
+    });
+    expect(deps.countActiveAssignments).toHaveBeenCalledWith(PERIOD_ID);
   });
 
   it("leaves sprint and team empty when the period has none", async () => {

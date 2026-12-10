@@ -59,7 +59,11 @@ import {
   startPeriod,
   type StartPeriodDeps,
 } from "./start-period";
-import { createLazyClient, DatabaseError } from "./supabase-deps";
+import {
+  createLazyClient,
+  DatabaseError,
+  queryActiveProgramTeamUserIds,
+} from "./supabase-deps";
 
 export async function createPeriodAction(
   input: unknown,
@@ -130,7 +134,11 @@ export async function updatePeriodAction(
   input: unknown,
 ): Promise<UpdatePeriodResult> {
   const result = await updatePeriod(periodId, input, createUpdateDeps());
-  if (result.ok) revalidatePath(PERIOD_LIST_PATH);
+  if (result.ok) {
+    revalidatePath(PERIOD_LIST_PATH);
+    revalidatePath(`${PERIOD_LIST_PATH}/${result.data.id}/atamalar`);
+    revalidatePath(`${PERIOD_LIST_PATH}/${result.data.id}/duzenle`);
+  }
   return result;
 }
 
@@ -458,6 +466,9 @@ function createGenerateAssignmentsDeps(): GenerateAssignmentsDeps {
         leftOn: row.left_on,
       }));
     },
+
+    listProgramTeamUserIds: async () =>
+      queryActiveProgramTeamUserIds(await supabase()),
 
     async insertAssignments(periodId, rows) {
       const { data, error } = await (await supabase())

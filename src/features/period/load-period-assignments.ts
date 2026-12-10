@@ -13,8 +13,18 @@ import type { Database } from "@/types/database";
 
 import { calculateFormDurationMs } from "./form-duration";
 import type { PeriodAuthorization } from "./period-access";
-import { ASSIGNMENT_MESSAGES } from "./period-messages";
-import { periodIdSchema } from "./schemas";
+import { PERIOD_LIST_PATH } from "./period-list-filters";
+import {
+  ASSIGNMENT_MESSAGES,
+  formatSmallTeamPeerWarning,
+} from "./period-messages";
+import {
+  DEFAULT_PEER_COUNT,
+  needsSmallTeamPeerWarning,
+  periodIdSchema,
+  raterTypesToRelationGroups,
+  type PeriodRelationGroup,
+} from "./schemas";
 
 export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
 
@@ -28,6 +38,15 @@ export type PeriodAssignmentHeaderRow = {
   teamId: number | null;
   teamName: string | null;
   sprintName: string | null;
+  peerCount?: number;
+  assignmentRaterTypes?: readonly RaterType[];
+};
+
+export type PeriodAssignmentSettingsSummary = {
+  relationGroups: PeriodRelationGroup[];
+  peerCount: number;
+  isLocked: boolean;
+  editHref: string | null;
 };
 
 export type RawPeriodAssignmentRow = {
@@ -111,6 +130,10 @@ export type PeriodAssignmentsPageData = {
   people: PeriodPersonOption[];
   /** Active users holding the `program_ekibi` role (app `degerlendirme`) in `ortak.user_roles` (for program_team relations). */
   programTeamPeople: PeriodPersonOption[];
+  /** Period-level assignment settings summary for system periods; null for import periods. */
+  assignmentSettings: PeriodAssignmentSettingsSummary | null;
+  /** AC4 warning when the team has <= 3 active members and peer evaluation is open. */
+  smallTeamPeerWarning: string | null;
   selectedRelation: RaterType | null;
   totalCount: number;
   countsByRelation: Record<RaterType, number>;
@@ -129,6 +152,8 @@ export interface LoadPeriodAssignmentsDeps {
   listActiveUsers?(): Promise<readonly UserNameRow[]>;
   /** Lists active user ids holding the `program_ekibi` role in `ortak.user_roles`. */
   listProgramTeamUserIds?(): Promise<readonly string[]>;
+  /** Counts active `uye` members in `teamId` for the AC4 small-team warning. */
+  countTeamMembers?(teamId: number): Promise<number>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -192,18 +217,53 @@ export async function loadPeriodAssignments(
     const canAdd = displayStatus === "draft";
     const canRemove = displayStatus === "draft" || displayStatus === "active";
 
-    // 6. Resolve user names for shown rows and (in draft) active program users + program_team role holders.
+    // 6. Resolve user names for shown rows, draft picker lists, and team size for AC4 warning.
+    const isSystemPeriod = period.source === "system";
+    const relationGroups = isSystemPeriod
+      ? raterTypesToRelationGroups(period.assignmentRaterTypes ?? RATER_TYPES)
+      : [];
+    const peerEnabled = relationGroups.includes("peer");
+    const shouldCheckTeamSize =
+      isSystemPeriod &&
+      peerEnabled &&
+      period.teamId !== null &&
+      deps.countTeamMembers !== undefined;
+
     const userIds = collectUserIds(filteredAssignments);
-    const [users, activeUsers, programTeamUserIds] = await Promise.all([
-      userIds.length > 0 ? deps.listUsersByIds(userIds) : Promise.resolve([]),
-      canAdd && deps.listActiveUsers ? deps.listActiveUsers() : Promise.resolve([]),
-      canAdd && deps.listProgramTeamUserIds
-        ? deps.listProgramTeamUserIds()
-        : Promise.resolve([]),
-    ]);
+    const [users, activeUsers, programTeamUserIds, teamMemberCount] =
+      await Promise.all([
+        userIds.length > 0 ? deps.listUsersByIds(userIds) : Promise.resolve([]),
+        canAdd && deps.listActiveUsers
+          ? deps.listActiveUsers()
+          : Promise.resolve([]),
+        canAdd && deps.listProgramTeamUserIds
+          ? deps.listProgramTeamUserIds()
+          : Promise.resolve([]),
+        shouldCheckTeamSize && period.teamId !== null && deps.countTeamMembers
+          ? deps.countTeamMembers(period.teamId)
+          : Promise.resolve<number | null>(null),
+      ]);
     const userNameById = new Map<string, string>(
       users.map((user) => [user.id, formatUserName(user)]),
     );
+
+    const assignmentSettings: PeriodAssignmentSettingsSummary | null =
+      isSystemPeriod
+        ? {
+            relationGroups,
+            peerCount: period.peerCount ?? DEFAULT_PEER_COUNT,
+            isLocked: !canAdd,
+            editHref: canAdd
+              ? `${PERIOD_LIST_PATH}/${period.id}/duzenle`
+              : null,
+          }
+        : null;
+
+    const smallTeamPeerWarning =
+      teamMemberCount !== null &&
+      needsSmallTeamPeerWarning(teamMemberCount, peerEnabled)
+        ? formatSmallTeamPeerWarning(teamMemberCount)
+        : null;
 
     const people: PeriodPersonOption[] = activeUsers
       .map((user) => ({ id: user.id, name: formatUserName(user) }))
@@ -248,6 +308,8 @@ export async function loadPeriodAssignments(
         canRemove,
         people,
         programTeamPeople,
+        assignmentSettings,
+        smallTeamPeerWarning,
         selectedRelation,
         totalCount: activeAssignments.length,
         countsByRelation,

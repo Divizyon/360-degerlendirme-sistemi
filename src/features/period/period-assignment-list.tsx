@@ -31,6 +31,7 @@ import type {
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { RemoveAssignmentButton } from "./remove-assignment-button";
 import { ReopenAssignmentButton } from "./reopen-assignment-button";
+import { PERIOD_RELATION_GROUP_LABELS } from "./schemas";
 
 type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -51,6 +52,8 @@ export function PeriodAssignmentList({
   canRemove,
   people,
   programTeamPeople,
+  assignmentSettings,
+  smallTeamPeerWarning,
   selectedRelation,
   totalCount,
   countsByRelation,
@@ -92,6 +95,50 @@ export function PeriodAssignmentList({
 
         {canGenerate && <GenerateAssignmentsButton periodId={period.id} />}
       </div>
+
+      {assignmentSettings && (
+        <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <p className="text-foreground">
+              <span className="font-medium">Açık ilişkiler:</span>{" "}
+              {assignmentSettings.relationGroups.length > 0
+                ? assignmentSettings.relationGroups
+                    .map((group) => PERIOD_RELATION_GROUP_LABELS[group])
+                    .join(", ")
+                : "Seçili ilişki yok"}
+              {assignmentSettings.relationGroups.includes("peer") && (
+                <>
+                  {" · "}
+                  <span className="font-medium">Akran sayısı:</span>{" "}
+                  <span className="tabular-nums">{assignmentSettings.peerCount}</span>
+                </>
+              )}
+            </p>
+            {assignmentSettings.isLocked && (
+              <p className="text-xs text-muted-foreground">
+                Dönem açıldığı için atama ayarları kilitlidir.
+              </p>
+            )}
+          </div>
+          {assignmentSettings.editHref && (
+            <Link
+              href={assignmentSettings.editHref}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Ayarları düzenle
+            </Link>
+          )}
+        </div>
+      )}
+
+      {smallTeamPeerWarning && (
+        <p
+          role="status"
+          className="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-[var(--status-warning-fg)]"
+        >
+          {smallTeamPeerWarning}
+        </p>
+      )}
 
       {canAdd && (
         <AddAssignmentForm

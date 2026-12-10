@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { createPeriodFormSchema, periodIdSchema } from "./schemas";
+import {
+  createPeriodFormSchema,
+  DEFAULT_PEER_COUNT,
+  needsSmallTeamPeerWarning,
+  PERIOD_RELATION_GROUPS,
+  periodIdSchema,
+  raterTypesToRelationGroups,
+  relationGroupsToRaterTypes,
+} from "./schemas";
 
 // Fixed "now": 5 December 2026, 12:00 Turkey time.
 const NOW = new Date("2026-12-05T09:00:00Z");
@@ -62,8 +70,54 @@ describe("createPeriodFormSchema", () => {
     expect(result.success).toBe(true);
     if (result.success) {
       // Left out source and title mean a system period.
-      expect(result.data).toEqual({ ...validInput, source: "system", title: "" });
+      expect(result.data).toEqual({
+        ...validInput,
+        source: "system",
+        title: "",
+        relationGroups: [...PERIOD_RELATION_GROUPS],
+        peerCount: String(DEFAULT_PEER_COUNT),
+      });
     }
+  });
+
+  it("requires at least one relation group for system periods", () => {
+    const errors = fieldErrors({ ...validInput, relationGroups: [] });
+    expect(errors.relationGroups).toEqual(["En az bir değerlendirme ilişkisi seçin."]);
+  });
+
+  it.each([
+    ["", "Akran sayısı zorunludur."],
+    ["2", "Akran sayısı en az 3 olmalıdır."],
+    ["0", "Akran sayısı en az 3 olmalıdır."],
+    ["21", "Akran sayısı en fazla 20 olabilir."],
+    ["3.5", "Akran sayısı tam sayı olmalıdır."],
+    ["abc", "Akran sayısı tam sayı olmalıdır."],
+  ])("validates peerCount %j when peer relation is selected", (peerCount, message) => {
+    const errors = fieldErrors({ ...validInput, peerCount });
+    expect(errors.peerCount).toEqual([message]);
+  });
+
+  it("skips peerCount validation when peer relation is unselected", () => {
+    const result = schema.safeParse({
+      ...validInput,
+      relationGroups: ["self"],
+      peerCount: "1",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("skips relationGroups and peerCount validation for peer_import periods", () => {
+    const result = schema.safeParse({
+      source: "peer_import",
+      title: "2025 Güz akran değerlendirmesi",
+      sprintId: "",
+      teamId: "",
+      relationGroups: [],
+      peerCount: "1",
+      startsAt: "2026-12-07T09:00",
+      endsAt: "2026-12-10T23:59",
+    });
+    expect(result.success).toBe(true);
   });
 
   it("fails with Turkish messages when all fields are empty", () => {
@@ -202,4 +256,32 @@ describe("periodIdSchema", () => {
       expect(periodIdSchema.safeParse(value).success).toBe(false);
     },
   );
+});
+
+describe("relationGroups mapping & small team warning", () => {
+  it("expands 4 form groups to the 6 database rater types in canonical order", () => {
+    expect(relationGroupsToRaterTypes(["program_team", "self", "mentor", "peer"])).toEqual([
+      "self",
+      "teammate",
+      "mentor",
+      "member_to_mentor",
+      "program_team",
+      "member_to_program_team",
+    ]);
+  });
+
+  it("treats partial single-direction DB rater types as open in the form", () => {
+    expect(raterTypesToRelationGroups(["mentor", "member_to_program_team"])).toEqual([
+      "mentor",
+      "program_team",
+    ]);
+  });
+
+  it("flags small teams (<= 3) only when peer relation is enabled", () => {
+    expect(needsSmallTeamPeerWarning(3, true)).toBe(true);
+    expect(needsSmallTeamPeerWarning(0, true)).toBe(true);
+    expect(needsSmallTeamPeerWarning(4, true)).toBe(false);
+    expect(needsSmallTeamPeerWarning(2, false)).toBe(false);
+    expect(needsSmallTeamPeerWarning(null, true)).toBe(false);
+  });
 });
