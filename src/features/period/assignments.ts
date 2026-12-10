@@ -11,8 +11,6 @@ import {
 
 // Relation between evaluator and evaluatee. Single source of truth for the
 // whole period feature; add new relations here.
-// buildAssignments only produces the first four; directorate relations
-// (US 1.3.3) are added by hand.
 export const ASSIGNMENT_RELATIONS = [
   "self",
   "peer",
@@ -43,29 +41,33 @@ export type BuildAssignmentsInput = {
   periodId: string;
   members: readonly AssignmentMember[];
   teamMentors: TeamMentors;
+  programTeamIds?: readonly string[];
   settings?: AssignmentSettingsInput;
 };
 
 /**
- * Builds the default evaluation assignments for a period (DEG-1.12).
+ * Builds the default evaluation assignments for a period (US 1.3.1).
  * Pure function: no database access. Throws a ZodError if settings are invalid
  * and an Error if a member id appears more than once.
  *
  * - self: every member evaluates themself.
  * - peer: in a team of 5 or fewer, everyone evaluates everyone else, whatever
- *   peerCount is (DEG-1.12 AC3). In a larger team, members are sorted by id and
+ *   peerCount is (AC3). In a larger team, members are sorted by id and
  *   member i evaluates the next peerCount members (wrapping around), so everyone
  *   gives and receives peerCount. If peerCount >= team size - 1, everyone
  *   evaluates everyone else.
  * - mentor_to_member / member_to_mentor: based on the team's mentor; skipped if
  *   the team has no mentor.
+ * - directorate_to_member / member_to_directorate: every active program team
+ *   user with every team member (bidirectional, AC2).
  * - Closed relations produce nothing. The same (evaluator, evaluatee, relation)
- *   is never produced twice. Nobody evaluates themself as a peer.
+ *   is never produced twice. Nobody evaluates themself except in self relation.
  */
 export function buildAssignments({
   periodId,
   members,
   teamMentors,
+  programTeamIds = [],
   settings,
 }: BuildAssignmentsInput): Assignment[] {
   const config = assignmentSettingsSchema.parse(settings ?? {});
@@ -86,6 +88,7 @@ export function buildAssignments({
   };
 
   const teams = groupMemberIdsByTeam(members);
+  const uniqueProgramTeamIds = [...new Set(programTeamIds)].sort(compareIds);
 
   for (const [teamId, memberIds] of teams) {
     if (config.self) {
@@ -106,6 +109,19 @@ export function buildAssignments({
       for (const id of memberIds) {
         if (config.mentorToMember) add(mentorId, id, "mentor_to_member");
         if (config.memberToMentor) add(id, mentorId, "member_to_mentor");
+      }
+    }
+
+    if (config.directorateToMember || config.memberToDirectorate) {
+      for (const programTeamId of uniqueProgramTeamIds) {
+        for (const memberId of memberIds) {
+          if (config.directorateToMember) {
+            add(programTeamId, memberId, "directorate_to_member");
+          }
+          if (config.memberToDirectorate) {
+            add(memberId, programTeamId, "member_to_directorate");
+          }
+        }
       }
     }
   }
@@ -184,9 +200,6 @@ export type InsertAssignmentRow = {
 /**
  * Converts `deg360.periods.assignment_rater_types` and `periods.peer_count`
  * into the validated settings used by `buildAssignments`.
- *
- * Directorate / program team directions (`program_team`, `member_to_program_team`)
- * are intentionally skipped here — they are added manually in US 1.3.3.
  */
 export function assignmentSettingsFromPeriod(
   assignmentRaterTypes: readonly RaterType[],
@@ -198,36 +211,24 @@ export function assignmentSettingsFromPeriod(
     peer: open.has("teammate"),
     mentorToMember: open.has("mentor"),
     memberToMentor: open.has("member_to_mentor"),
+    directorateToMember: open.has("program_team"),
+    memberToDirectorate: open.has("member_to_program_team"),
     peerCount,
   });
 }
 
 /**
  * Maps generated assignments into `deg360.insert_assignments` RPC payload rows.
- * Skips directorate directions (manual-only in US 1.3.3).
  */
 export function toInsertAssignmentRows(
   assignments: readonly Assignment[],
   teamId: number,
 ): InsertAssignmentRow[] {
-  const rows: InsertAssignmentRow[] = [];
-
-  for (const assignment of assignments) {
-    if (
-      assignment.relation === "directorate_to_member" ||
-      assignment.relation === "member_to_directorate"
-    ) {
-      continue;
-    }
-
-    rows.push({
-      rater_id: assignment.evaluatorId,
-      ratee_id: assignment.evaluateeId,
-      rater_type: ASSIGNMENT_RELATION_TO_RATER_TYPE[assignment.relation],
-      rater_team_id: teamId,
-      ratee_team_id: teamId,
-    });
-  }
-
-  return rows;
+  return assignments.map((assignment) => ({
+    rater_id: assignment.evaluatorId,
+    ratee_id: assignment.evaluateeId,
+    rater_type: ASSIGNMENT_RELATION_TO_RATER_TYPE[assignment.relation],
+    rater_team_id: teamId,
+    ratee_team_id: teamId,
+  }));
 }

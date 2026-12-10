@@ -75,6 +75,13 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "assignments_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
         ]
       }
       audit_log: {
@@ -123,6 +130,13 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "audit_log_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
         ]
       }
       auto_draft_runs: {
@@ -155,6 +169,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "auto_draft_runs_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
           },
         ]
       }
@@ -280,6 +301,13 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "imports_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
         ]
       }
       notifications: {
@@ -318,6 +346,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
           },
         ]
       }
@@ -384,6 +419,13 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "participant_results_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
         ]
       }
       participant_technical_areas: {
@@ -416,6 +458,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_technical_areas_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
           },
         ]
       }
@@ -461,11 +510,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "participant_type_scores_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
+          {
             foreignKeyName: "participant_type_scores_source_period_id_fkey"
             columns: ["source_period_id"]
             isOneToOne: false
             referencedRelation: "periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_type_scores_source_period_id_fkey"
+            columns: ["source_period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
           },
         ]
       }
@@ -539,6 +602,13 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "period_questions_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
         ]
       }
       period_results: {
@@ -575,6 +645,13 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "period_results_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
         ]
       }
       period_type_weights: {
@@ -610,6 +687,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "period_type_weights_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
           },
         ]
       }
@@ -868,6 +952,40 @@ export type Database = {
           },
         ]
       }
+      result_computations: {
+        Row: {
+          period_id: string
+          started_at: string
+          started_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          period_id: string
+          started_at?: string
+          started_by?: string | null
+        }
+        Update: {
+          period_id?: string
+          started_at?: string
+          started_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "result_computations_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "result_computations_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
+        ]
+      }
       score_levels: {
         Row: {
           id: string
@@ -898,6 +1016,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "score_levels_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
           },
         ]
       }
@@ -951,10 +1076,38 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "team_results_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
         ]
       }
     }
     Views: {
+      pizle_360_donem_v1: {
+        Row: {
+          period_id: string | null
+          period_source: Database["deg360"]["Enums"]["period_source"] | null
+          published_at: string | null
+          result_status: Database["deg360"]["Enums"]["result_status"] | null
+          scored_count: number | null
+          source_updated_at: string | null
+          sprint_average_score: number | null
+          sprint_ends_on: string | null
+          sprint_id: number | null
+          sprint_starts_on: string | null
+          sprint_total_score: number | null
+          team_id: number | null
+          team_key: string | null
+          team_name: string | null
+          unscored_count: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       pizle_360_iliski_v1: {
         Row: {
           completed_at: string | null
@@ -974,6 +1127,13 @@ export type Database = {
             referencedRelation: "periods"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "assignments_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
         ]
       }
       pizle_360_seviye_v1: {
@@ -990,6 +1150,46 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "score_levels_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
+        ]
+      }
+      pizle_360_tur_v1: {
+        Row: {
+          competency_id: string | null
+          participant_id: string | null
+          period_id: string | null
+          rater_type: Database["deg360"]["Enums"]["rater_type"] | null
+          score: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "participant_results_competency_id_fkey"
+            columns: ["competency_id"]
+            isOneToOne: false
+            referencedRelation: "competencies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_results_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_results_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
           },
         ]
       }
@@ -1008,14 +1208,18 @@ export type Database = {
           mentor_score: number | null
           overall_score: number | null
           participant_id: string | null
+          period_ends_at: string | null
           period_id: string | null
           period_source: Database["deg360"]["Enums"]["period_source"] | null
           period_title: string | null
           program_team_score: number | null
+          published_at: string | null
           result_status: Database["deg360"]["Enums"]["result_status"] | null
           self_score: number | null
           source_updated_at: string | null
+          sprint_ends_on: string | null
           sprint_id: number | null
+          sprint_starts_on: string | null
           team_id: number | null
           team_key: string | null
           team_name: string | null
@@ -1028,9 +1232,15 @@ export type Database = {
       }
     }
     Functions: {
+      auto_close_periods: { Args: { p_now?: string }; Returns: number }
       auto_draft_period_dates: {
         Args: { p_sprint_ends_on: string }
         Returns: Record<string, unknown>
+      }
+      close_period: { Args: { p_period_id: string }; Returns: undefined }
+      close_period_now: {
+        Args: { p_now?: string; p_period_id: string }
+        Returns: boolean
       }
       correct_imported_response: {
         Args: {
@@ -1042,6 +1252,10 @@ export type Database = {
         Returns: undefined
       }
       create_auto_draft_periods: { Args: { p_today?: string }; Returns: number }
+      finish_result_computation: {
+        Args: { p_period_id: string }
+        Returns: undefined
+      }
       get_imported_responses: {
         Args: { p_import_id: string }
         Returns: {
@@ -1062,6 +1276,14 @@ export type Database = {
           row_number: number
           score: number
           text_answer: string
+        }[]
+      }
+      get_my_baseline_scores: {
+        Args: { p_period_id?: string }
+        Returns: {
+          period_id: string
+          score: number
+          source_period_id: string
         }[]
       }
       get_my_comments: {
@@ -1158,6 +1380,11 @@ export type Database = {
       reopen_assignment: {
         Args: { p_assignment_id: string; p_reason: string }
         Returns: undefined
+      }
+      send_auto_reminders: { Args: { p_now?: string }; Returns: number }
+      start_result_computation: {
+        Args: { p_period_id: string; p_stale_after?: string }
+        Returns: boolean
       }
       submit_assignment: {
         Args: { p_assignment_id: string }
