@@ -47,12 +47,27 @@ export interface ComputeResultsDeps extends AccessDeniedDeps, ResultSourceDeps {
   canWriteResults(): Promise<boolean>;
   /** Dönem satırı (status, result_status); yoksa ya da okunamıyorsa null. */
   getPeriod(periodId: string): Promise<unknown>;
+  /** Sonuç hesaplama kilidini alır (deg360.start_result_computation). */
+  startComputation(periodId: string): Promise<boolean>;
+  /** Sonuç hesaplama kilidini bırakır (deg360.finish_result_computation). */
+  finishComputation(periodId: string): Promise<void>;
+  /** Üç sonuç tablosundan birinde satır var mı (onlyIfNotComputed için). */
+  hasComputedResults?(periodId: string): Promise<boolean>;
   /** Dönemin eski sonuçlarını silip yenilerini yazar. */
   replaceResults(periodId: string, rows: ComputedRows): Promise<void>;
   logError?(error: unknown): void;
 }
 
-export type ComputeSummary = { participantCount: number; scoredCount: number };
+export type ComputeSummary = {
+  participantCount: number;
+  scoredCount: number;
+  skipped?: boolean;
+};
+
+export type ComputeResultsOptions = {
+  /** Yalnız sonuç henüz hesaplanmamışsa hesaplar (ilk açılış otomatik hesabı). */
+  onlyIfNotComputed?: boolean;
+};
 
 const periodIdSchema = z.guid();
 
@@ -98,6 +113,7 @@ const participantRowsSchema = z.array(z.object({ ratee_id: z.string() }));
 export async function computeResults(
   periodId: unknown,
   deps: ComputeResultsDeps,
+  options?: ComputeResultsOptions,
 ): Promise<ActionResult<ComputeSummary>> {
   try {
     // 1. Oturum ve yetki, girdiden ve veritabanından önce.
@@ -118,24 +134,47 @@ export async function computeResults(
     if (period.status !== "closed") return { ok: false, message: RESULT_MESSAGES.periodNotClosed };
     if (period.result_status !== "pending") return { ok: false, message: RESULT_MESSAGES.resultsLocked };
 
-    // 3. Hesaplama (saf fonksiyon).
-    const results = await buildResultsFromSources(id.data, deps);
-    if (results === null) return { ok: false, message: RESULT_MESSAGES.noTypeWeights };
+    // 3. Otomatik hesapta sonuç zaten varsa kilide gerek kalmadan çık.
+    if (options?.onlyIfNotComputed && deps.hasComputedResults && (await deps.hasComputedResults(id.data))) {
+      return { ok: true, data: { participantCount: 0, scoredCount: 0, skipped: true } };
+    }
 
-    // 4. Kaydetme.
-    await deps.replaceResults(id.data, {
-      participantResults: results.participantResults,
-      typeScores: results.typeScores,
-      periodResult: results.periodResult,
-    });
+    // 4. Tek kazananlı kilit (US 1.4.4 AC3); alınamazsa başka oturum hesaplıyordur.
+    if (!(await deps.startComputation(id.data))) {
+      return { ok: false, message: RESULT_MESSAGES.computeInProgress };
+    }
 
-    return {
-      ok: true,
-      data: {
-        participantCount: results.overall.length,
-        scoredCount: results.overall.filter((o) => o.overall.status === "scored").length,
-      },
-    };
+    try {
+      // Kilit beklerken başka oturum tamamladıysa yeniden hesaplama.
+      if (options?.onlyIfNotComputed && deps.hasComputedResults && (await deps.hasComputedResults(id.data))) {
+        return { ok: true, data: { participantCount: 0, scoredCount: 0, skipped: true } };
+      }
+
+      // 5. Hesaplama (saf fonksiyon).
+      const results = await buildResultsFromSources(id.data, deps);
+      if (results === null) return { ok: false, message: RESULT_MESSAGES.noTypeWeights };
+
+      // 6. Kaydetme.
+      await deps.replaceResults(id.data, {
+        participantResults: results.participantResults,
+        typeScores: results.typeScores,
+        periodResult: results.periodResult,
+      });
+
+      return {
+        ok: true,
+        data: {
+          participantCount: results.overall.length,
+          scoredCount: results.overall.filter((o) => o.overall.status === "scored").length,
+        },
+      };
+    } finally {
+      try {
+        await deps.finishComputation(id.data);
+      } catch (finishError) {
+        deps.logError?.(finishError);
+      }
+    }
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: RESULT_MESSAGES.computeFailed };
