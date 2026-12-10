@@ -14,7 +14,13 @@ import {
 } from "./assignments";
 import type { PeriodAuthorization } from "./period-access";
 import { ASSIGNMENT_MESSAGES } from "./period-messages";
-import { periodAssignmentConfigSchema, periodIdSchema } from "./schemas";
+import {
+  DEFAULT_PEER_COUNT,
+  MAX_PEER_COUNT,
+  MIN_PEER_COUNT,
+  periodAssignmentConfigSchema,
+  periodIdSchema,
+} from "./schemas";
 
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
 
@@ -45,6 +51,8 @@ export interface GenerateAssignmentsDeps {
   getPeriod(periodId: string): Promise<PeriodForAssignmentGeneration | null>;
   /** Active members (`left_on IS NULL`) of `teamId` from `ortak.squad_members`. */
   listSquadMembers(teamId: number): Promise<readonly SquadMemberRow[]>;
+  /** Active user ids holding the `program_ekibi` role (`app_id = 'degerlendirme'`). */
+  listProgramTeamUserIds?(): Promise<readonly string[]>;
   /** Calls `deg360.insert_assignments(p_period_id, p_rows)` and returns inserted row count. */
   insertAssignments(
     periodId: string,
@@ -84,6 +92,11 @@ export async function generatePeriodAssignments(
       return { ok: false, message: ASSIGNMENT_MESSAGES.missingTeam };
     }
 
+    const peerOpen = period.assignmentRaterTypes.includes("teammate");
+    if (peerOpen && period.peerCount < MIN_PEER_COUNT) {
+      return { ok: false, message: ASSIGNMENT_MESSAGES.peerCountTooLow };
+    }
+
     // 4. Read active squad members and mentor for period.team_id.
     const squadMembers = await deps.listSquadMembers(period.teamId);
     const activeMembers = squadMembers.filter((row) => row.leftOn === null);
@@ -105,19 +118,32 @@ export async function generatePeriodAssignments(
     const teamMentors = mentorIds.length > 0 ? { [teamKey]: mentorIds[0] } : {};
 
     // 5. Build assignments from period config (assignment_rater_types + peer_count).
+    const effectivePeerCount = peerOpen
+      ? period.peerCount
+      : period.peerCount >= MIN_PEER_COUNT && period.peerCount <= MAX_PEER_COUNT
+        ? period.peerCount
+        : DEFAULT_PEER_COUNT;
     const config = periodAssignmentConfigSchema.parse({
       assignmentRaterTypes: period.assignmentRaterTypes,
-      peerCount: period.peerCount,
+      peerCount: effectivePeerCount,
     });
     const settings = assignmentSettingsFromPeriod(
       config.assignmentRaterTypes,
       config.peerCount,
     );
 
+    const needsProgramTeam =
+      settings.directorateToMember || settings.memberToDirectorate;
+    const programTeamIds =
+      needsProgramTeam && deps.listProgramTeamUserIds
+        ? await deps.listProgramTeamUserIds()
+        : [];
+
     const generated = buildAssignments({
       periodId: period.id,
       members,
       teamMentors,
+      programTeamIds,
       settings,
     });
 

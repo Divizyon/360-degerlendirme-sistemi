@@ -3,6 +3,7 @@
 // (see period-edit-data.ts), so the rules can be unit tested with fakes.
 
 import type { ActionResult } from "@/lib/action-result";
+import type { RaterType } from "@/lib/rater-types";
 
 import { toIstanbulDateTimeLocal } from "./date-time";
 import {
@@ -11,11 +12,16 @@ import {
   type SelectOption,
   type SprintRow,
   type TeamRow,
+  type TeamSelectOption,
 } from "./load-period-form-options";
 import type { PeriodAuthorization } from "./period-access";
 import { EDIT_MESSAGES } from "./period-messages";
 import { EDITABLE_DB_STATUS } from "./period-status";
-import { periodIdSchema, type PeriodFormValues } from "./schemas";
+import {
+  periodIdSchema,
+  raterTypesToRelationGroups,
+  type PeriodFormValues,
+} from "./schemas";
 
 /** The columns of `deg360.periods` the edit page needs. */
 export type PeriodForEditRow = {
@@ -28,12 +34,14 @@ export type PeriodForEditRow = {
   startsAt: string;
   endsAt: string;
   status: string;
+  assignmentRaterTypes: readonly RaterType[];
+  peerCount: number;
 };
 
 export type PeriodForEdit = {
   period: { id: string; values: PeriodFormValues };
   sprints: SelectOption[];
-  teams: SelectOption[];
+  teams: TeamSelectOption[];
 };
 
 export interface LoadPeriodForEditDeps {
@@ -43,6 +51,7 @@ export interface LoadPeriodForEditDeps {
   getPeriod(periodId: string): Promise<PeriodForEditRow | null>;
   listSprints(): Promise<SprintRow[]>;
   listTeams(): Promise<TeamRow[]>;
+  listTeamMemberCounts?(): Promise<Readonly<Record<number, number>>>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -69,9 +78,10 @@ export async function loadPeriodForEdit(
     if (row.source !== "system") return { ok: false, message: EDIT_MESSAGES.importPeriod };
 
     // 4. The same lists, in the same order, as the create form.
-    const [sprintRows, teamRows] = await Promise.all([
+    const [sprintRows, teamRows, memberCounts] = await Promise.all([
       deps.listSprints(),
       deps.listTeams(),
+      deps.listTeamMemberCounts ? deps.listTeamMemberCounts() : Promise.resolve(undefined),
     ]);
 
     return {
@@ -79,7 +89,7 @@ export async function loadPeriodForEdit(
       data: {
         period: { id: row.id, values: toFormValues(row) },
         sprints: toSprintOptions(sprintRows),
-        teams: toTeamOptions(teamRows),
+        teams: toTeamOptions(teamRows, memberCounts),
       },
     };
   } catch (error) {
@@ -96,6 +106,8 @@ function toFormValues(row: PeriodForEditRow): PeriodFormValues {
     title: "",
     sprintId: row.sprintId === null ? "" : String(row.sprintId),
     teamId: row.teamId === null ? "" : String(row.teamId),
+    relationGroups: raterTypesToRelationGroups(row.assignmentRaterTypes),
+    peerCount: String(row.peerCount),
     startsAt: toIstanbulDateTimeLocal(new Date(row.startsAt)),
     endsAt: toIstanbulDateTimeLocal(new Date(row.endsAt)),
   };
