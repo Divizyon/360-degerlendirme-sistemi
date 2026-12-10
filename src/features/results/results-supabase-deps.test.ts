@@ -30,6 +30,7 @@ vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 import {
   approveResultsAction,
+  autoComputeResultsAction,
   computeResultsAction,
   publishResultsAction,
   sendReminderAction,
@@ -661,9 +662,10 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
     consoleError.mockRestore();
   });
 
-  it("computeResultsAction queries assignments with removed_at IS NULL for listParticipantIds", async () => {
+  it("computeResultsAction queries assignments with removed_at IS NULL and uses start/finish computation lock RPCs", async () => {
     resetRpc();
     const assignmentFilters: [string, string, unknown][] = [];
+    const deg360Rpcs: [string, unknown][] = [];
     let assignmentSelect: string | null = null;
 
     const fakeSupabase = {
@@ -677,7 +679,12 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
           };
         }
         return {
-          rpc: async () => ({ data: [], error: null }),
+          rpc: async (fn: string, args: unknown) => {
+            deg360Rpcs.push([fn, args]);
+            if (fn === "start_result_computation") return { data: true, error: null };
+            if (fn === "finish_result_computation") return { data: null, error: null };
+            return { data: [], error: null };
+          },
           from: (table: string) => {
             if (table === "periods") {
               return {
@@ -757,6 +764,57 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
       ["is", "removed_at", null],
       ["in", "rater_type", ["self", "teammate", "mentor", "program_team"]],
     ]);
+    expect(deg360Rpcs).toEqual([
+      ["start_result_computation", { p_period_id: PERIOD_ID }],
+      ["get_period_scores", { p_period_id: PERIOD_ID }],
+      ["finish_result_computation", { p_period_id: PERIOD_ID }],
+    ]);
+  });
+
+  it("autoComputeResultsAction returns computeInProgress when start_result_computation returns false", async () => {
+    const fakeSupabase = {
+      auth: {
+        getClaims: async () => ({ data: { claims: { sub: USER_ID } }, error: null }),
+      },
+      schema: (name: string) => {
+        if (name === "ortak") {
+          return { rpc: async () => ({ data: true, error: null }) };
+        }
+        return {
+          rpc: async (fn: string) => {
+            if (fn === "start_result_computation") return { data: false, error: null };
+            return { data: null, error: null };
+          },
+          from: (table: string) => {
+            if (table === "periods") {
+              return {
+                select: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: { status: "closed", result_status: "pending" },
+                      error: null,
+                    }),
+                  }),
+                }),
+              };
+            }
+            return {
+              select: () => ({
+                eq: () => ({
+                  limit: async () => ({ data: [], error: null }),
+                }),
+              }),
+            };
+          },
+        };
+      },
+    } as unknown as ServerClient;
+
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+
+    const result = await autoComputeResultsAction(PERIOD_ID);
+    expect(result).toEqual({ ok: false, message: RESULT_MESSAGES.computeInProgress });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
   it("recalculateResultsDeps().listParticipantIds queries assignments with removed_at IS NULL", async () => {

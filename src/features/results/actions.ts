@@ -29,6 +29,13 @@ export async function computeResultsAction(periodId: string): Promise<ActionResu
   return result;
 }
 
+// İlk açılışta (kapalı + pending + sonuçsuz) otomatik hesaplama (US 1.4.4 AC3).
+export async function autoComputeResultsAction(periodId: string): Promise<ActionResult<ComputeSummary>> {
+  const result = await computeResults(periodId, computeResultsDeps(), { onlyIfNotComputed: true });
+  if (result.ok) revalidatePath(`/donemler/${periodId}/sonuclar`);
+  return result;
+}
+
 export async function sendReminderAction(
   periodId: unknown,
   userId: unknown,
@@ -184,6 +191,29 @@ function publishResultsDeps(): PublishResultsDeps {
   };
 }
 
+type Deg360Client = ReturnType<Awaited<ReturnType<ReturnType<typeof lazyClient>>>["schema"]>;
+
+// load-results.ts'deki computedAt ile aynı ölçüt: üç sonuç tablosundan birinde satır olması.
+async function hasPeriodResults(db: Deg360Client, periodId: string): Promise<boolean> {
+  for (const table of ["period_results", "participant_type_scores", "participant_results"] as const) {
+    const rows = check(await db.from(table).select("period_id").eq("period_id", periodId).limit(1));
+    if (rows && rows.length > 0) return true;
+  }
+  return false;
+}
+
+// database.ts yeniden uretilince kaldirilacak (US 1.4.4 AC3 kilit RPC'leri).
+type ComputationLockRpc = {
+  rpc(
+    fn: "start_result_computation",
+    args: { p_period_id: string },
+  ): Promise<{ data: boolean | null; error: { message: string; code?: string } | null }>;
+  rpc(
+    fn: "finish_result_computation",
+    args: { p_period_id: string },
+  ): Promise<{ data: null; error: { message: string; code?: string } | null }>;
+};
+
 function approveResultsDeps(): ApproveResultsDeps {
   const supabase = lazyClient();
 
@@ -199,13 +229,7 @@ function approveResultsDeps(): ApproveResultsDeps {
     },
 
     async hasComputedResults(periodId) {
-      // load-results.ts'deki computedAt ile aynı ölçüt: üç sonuç tablosundan birinde satır olması.
-      const db = (await supabase()).schema("deg360");
-      for (const table of ["period_results", "participant_type_scores", "participant_results"] as const) {
-        const rows = check(await db.from(table).select("period_id").eq("period_id", periodId).limit(1));
-        if (rows && rows.length > 0) return true;
-      }
-      return false;
+      return hasPeriodResults((await supabase()).schema("deg360"), periodId);
     },
 
     async approvePeriodResults(periodId, userId) {
@@ -239,6 +263,20 @@ function computeResultsDeps(): ComputeResultsDeps {
       return check(
         await (await deg360()).from("periods").select("status, result_status").eq("id", periodId).maybeSingle(),
       );
+    },
+
+    async startComputation(periodId) {
+      const db = (await deg360()) as unknown as ComputationLockRpc;
+      return Boolean(check(await db.rpc("start_result_computation", { p_period_id: periodId })));
+    },
+
+    async finishComputation(periodId) {
+      const db = (await deg360()) as unknown as ComputationLockRpc;
+      check(await db.rpc("finish_result_computation", { p_period_id: periodId }));
+    },
+
+    async hasComputedResults(periodId) {
+      return hasPeriodResults(await deg360(), periodId);
     },
 
     async listScores(periodId) {

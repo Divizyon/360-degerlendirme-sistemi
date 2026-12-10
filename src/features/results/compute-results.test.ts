@@ -27,6 +27,9 @@ function makeDeps(overrides: Partial<ComputeResultsDeps> = {}) {
     ]),
     listTypeWeights: vi.fn(async (): Promise<unknown> => [{ evaluation_type: "teammate", weight: "100" }]),
     listParticipantIds: vi.fn(async (): Promise<unknown> => [{ ratee_id: "p1" }, { ratee_id: "p2" }]),
+    startComputation: vi.fn(async () => true),
+    finishComputation: vi.fn(async () => {}),
+    hasComputedResults: vi.fn(async () => false),
     replaceResults: vi.fn(async () => {}),
     logAccessDenied: vi.fn(async () => {}),
     logError: vi.fn(),
@@ -104,6 +107,44 @@ describe("computeResults", () => {
 
     expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.computeFailed });
     expect(deps.logError).toHaveBeenCalledWith(error);
+    expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+  });
+
+  it("does not write when the computation lock is already held", async () => {
+    const deps = makeDeps({ startComputation: vi.fn(async () => false) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({
+      ok: false,
+      message: RESULT_MESSAGES.computeInProgress,
+    });
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+    expect(deps.finishComputation).not.toHaveBeenCalled();
+  });
+
+  it("releases the lock even when type weights are missing", async () => {
+    const deps = makeDeps({ listTypeWeights: vi.fn(async () => []) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.noTypeWeights });
+    expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+  });
+
+  it("skips locking and computing when onlyIfNotComputed is true and results already exist", async () => {
+    const deps = makeDeps({ hasComputedResults: vi.fn(async () => true) });
+
+    expect(await computeResults(PERIOD_ID, deps, { onlyIfNotComputed: true })).toEqual({
+      ok: true,
+      data: { participantCount: 0, scoredCount: 0, skipped: true },
+    });
+    expect(deps.startComputation).not.toHaveBeenCalled();
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+    expect(deps.finishComputation).not.toHaveBeenCalled();
+  });
+
+  it("never reaches the computation lock when the user has no permission", async () => {
+    const deps = makeDeps({ canWriteResults: vi.fn(async () => false) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
+    expect(deps.startComputation).not.toHaveBeenCalled();
   });
 });
 

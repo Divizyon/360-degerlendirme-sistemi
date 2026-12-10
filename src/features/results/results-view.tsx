@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import { ApproveResultsButton } from "./approve-results-button";
+import { AutoComputeResults } from "./auto-compute-results";
 import { formatScore, RELATIONS } from "./calculate-results";
 import { ComputeResultsButton } from "./compute-results-button";
 import { PublishResultsButton } from "./publish-results-button";
@@ -47,6 +48,7 @@ export function ResultsView({ data }: { data: ResultsPageData }) {
         {data.publishedAt && (
           <p className="text-sm text-[var(--status-success-fg)]">✓ Yayımlandı — {formatDate(data.publishedAt)}</p>
         )}
+        {data.autoCompute && <AutoComputeResults periodId={data.period.id} initialState={data.autoCompute} />}
         {(data.canCompute || data.canApprove) && (
           <div className="flex flex-wrap items-start gap-3">
             {data.canCompute && <ComputeResultsButton periodId={data.period.id} hasResults={hasResults} />}
