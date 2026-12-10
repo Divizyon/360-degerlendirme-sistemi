@@ -7,6 +7,7 @@ import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
 import { requirePermission } from "@/lib/auth/guard";
+import { isRaterType } from "@/lib/rater-types";
 
 import {
   loadPeriodForEdit,
@@ -15,7 +16,11 @@ import {
   type PeriodForEditRow,
 } from "./load-period-for-edit";
 import { toPeriodAuthorization } from "./period-access";
-import { querySprints, queryTeams } from "./period-form-options";
+import {
+  queryActiveTeamMemberCounts,
+  querySprints,
+  queryTeams,
+} from "./period-form-options";
 import { createLazyClient, DatabaseError } from "./supabase-deps";
 
 export async function getPeriodForEdit(
@@ -44,7 +49,9 @@ function createSupabaseDeps(): LoadPeriodForEditDeps {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("id, source, sprint_id, team_id, starts_at, ends_at, status")
+        .select(
+          "id, source, sprint_id, team_id, starts_at, ends_at, status, assignment_rater_types, peer_count",
+        )
         .eq("id", periodId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
@@ -53,6 +60,18 @@ function createSupabaseDeps(): LoadPeriodForEditDeps {
 
     listSprints: async () => querySprints(await supabase()),
     listTeams: async () => queryTeams(await supabase()),
+    listTeamMemberCounts: async () => queryActiveTeamMemberCounts(await supabase()),
+
+    async countActiveAssignments(periodId) {
+      const { count, error } = await (await supabase())
+        .schema("deg360")
+        .from("assignments")
+        .select("id", { count: "exact", head: true })
+        .eq("period_id", periodId)
+        .is("removed_at", null);
+      if (error) throw new DatabaseError(error);
+      return count ?? 0;
+    },
 
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
@@ -77,6 +96,8 @@ function readPeriodForEditRow(row: unknown): PeriodForEditRow {
   const endsAt = value("ends_at");
   const status = value("status");
   const source = value("source");
+  const assignmentRaterTypes = value("assignment_rater_types");
+  const peerCount = value("peer_count");
 
   if (
     typeof id === "string" &&
@@ -85,9 +106,25 @@ function readPeriodForEditRow(row: unknown): PeriodForEditRow {
     typeof startsAt === "string" &&
     typeof endsAt === "string" &&
     typeof status === "string" &&
-    typeof source === "string"
+    typeof source === "string" &&
+    Array.isArray(assignmentRaterTypes) &&
+    assignmentRaterTypes.every(
+      (item) => typeof item === "string" && isRaterType(item),
+    ) &&
+    typeof peerCount === "number" &&
+    Number.isSafeInteger(peerCount)
   ) {
-    return { id, source, sprintId, teamId, startsAt, endsAt, status };
+    return {
+      id,
+      source,
+      sprintId,
+      teamId,
+      startsAt,
+      endsAt,
+      status,
+      assignmentRaterTypes,
+      peerCount,
+    };
   }
   throw new Error("Unexpected period row shape");
 }

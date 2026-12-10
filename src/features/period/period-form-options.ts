@@ -59,6 +59,7 @@ function createSupabaseDeps(): LoadPeriodFormOptionsDeps {
 
     listSprints: async () => querySprints(await supabase()),
     listTeams: async () => queryTeams(await supabase()),
+    listTeamMemberCounts: async () => queryActiveTeamMemberCounts(await supabase()),
 
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
@@ -91,6 +92,25 @@ export async function queryTeams(
     .order("name");
   if (error) throw new DatabaseError(error);
   return readRows(data, readTeamRow);
+}
+
+/** Active `uye` member counts per squad from `ortak.squad_members`. */
+export async function queryActiveTeamMemberCounts(
+  supabase: SupabaseServerClient,
+): Promise<Readonly<Record<number, number>>> {
+  const { data, error } = await supabase
+    .schema("ortak")
+    .from("squad_members")
+    .select("squad_id")
+    .eq("member_role", "uye")
+    .is("left_on", null);
+  if (error) throw new DatabaseError(error);
+
+  const counts: Record<number, number> = {};
+  for (const row of data ?? []) {
+    counts[row.squad_id] = (counts[row.squad_id] ?? 0) + 1;
+  }
+  return counts;
 }
 
 // Database types are not generated yet (src/types/database.ts), so each row's

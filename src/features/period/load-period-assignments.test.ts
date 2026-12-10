@@ -404,5 +404,79 @@ describe("loadPeriodAssignments", () => {
     if (!activeResult.ok) return;
     expect(activeResult.data.canAdd).toBe(false);
     expect(activeResult.data.canRemove).toBe(true);
+    expect(activeResult.data.assignmentSettings).toMatchObject({
+      isLocked: true,
+      editHref: null,
+    });
+  });
+
+  it("loads assignmentSettings summary for system periods and null for import periods", async () => {
+    const systemDeps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriodHeader({
+          peerCount: 5,
+          assignmentRaterTypes: ["self", "mentor", "program_team"],
+        }),
+      ),
+    });
+
+    const systemResult = await loadPeriodAssignments(PERIOD_ID, undefined, systemDeps);
+    expect(systemResult.ok).toBe(true);
+    if (systemResult.ok) {
+      expect(systemResult.data.assignmentSettings).toEqual({
+        relationGroups: ["self", "mentor", "program_team"],
+        peerCount: 5,
+        isLocked: false,
+        editHref: `/donemler/${PERIOD_ID}/duzenle`,
+      });
+    }
+
+    const importDeps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriodHeader({ source: "peer_import", teamId: null }),
+      ),
+    });
+    const importResult = await loadPeriodAssignments(PERIOD_ID, undefined, importDeps);
+    expect(importResult.ok).toBe(true);
+    if (importResult.ok) {
+      expect(importResult.data.assignmentSettings).toBeNull();
+      expect(importResult.data.smallTeamPeerWarning).toBeNull();
+    }
+  });
+
+  it("shows smallTeamPeerWarning only when peer is open and active team size <= 3", async () => {
+    const smallDeps = createDeps({
+      countTeamMembers: vi.fn(async () => 3),
+    });
+    const smallResult = await loadPeriodAssignments(PERIOD_ID, undefined, smallDeps);
+    expect(smallResult.ok).toBe(true);
+    if (smallResult.ok) {
+      expect(smallResult.data.smallTeamPeerWarning).toBe(
+        "Bu ekipte 3 aktif üye var; 3 akran şartı sağlanamaz.",
+      );
+    }
+
+    const largeDeps = createDeps({
+      countTeamMembers: vi.fn(async () => 4),
+    });
+    const largeResult = await loadPeriodAssignments(PERIOD_ID, undefined, largeDeps);
+    expect(largeResult.ok).toBe(true);
+    if (largeResult.ok) {
+      expect(largeResult.data.smallTeamPeerWarning).toBeNull();
+    }
+
+    const noPeerCount = vi.fn(async () => 2);
+    const noPeerDeps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriodHeader({ assignmentRaterTypes: ["self"] }),
+      ),
+      countTeamMembers: noPeerCount,
+    });
+    const noPeerResult = await loadPeriodAssignments(PERIOD_ID, undefined, noPeerDeps);
+    expect(noPeerResult.ok).toBe(true);
+    if (noPeerResult.ok) {
+      expect(noPeerResult.data.smallTeamPeerWarning).toBeNull();
+    }
+    expect(noPeerCount).not.toHaveBeenCalled();
   });
 });
