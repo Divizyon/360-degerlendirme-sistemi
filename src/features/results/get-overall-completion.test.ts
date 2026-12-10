@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CurrentUser, ServerClient } from "@/lib/auth/guard";
+import type { AuthResult, ServerClient } from "@/lib/auth/guard";
+import type { Role } from "@/lib/auth/roles";
 
 const mocks = vi.hoisted(() => ({
-  getCurrentUser: vi.fn<() => Promise<CurrentUser>>(),
+  requireRole: vi.fn<
+    (
+      allowed: readonly Role[],
+      options?: { supabase?: ServerClient; audit?: { resource?: string; periodId?: unknown } },
+    ) => Promise<AuthResult>
+  >(),
   createClient: vi.fn<() => Promise<ServerClient>>(),
   connection: vi.fn<() => Promise<void>>(),
 }));
@@ -15,7 +21,7 @@ vi.mock("next/server", () => ({
 }));
 
 vi.mock("@/lib/auth/guard", () => ({
-  getCurrentUser: mocks.getCurrentUser,
+  requireRole: mocks.requireRole,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -46,9 +52,10 @@ describe("getOverallCompletion", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.connection.mockResolvedValue(undefined);
-    mocks.getCurrentUser.mockResolvedValue({
-      status: "ok",
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
       user: { id: "team-1", role: "program_ekibi" },
+      supabase: {} as ServerClient,
     });
   });
 
@@ -231,31 +238,16 @@ describe("getOverallCompletion access denial log (US 3.2.3 AC3)", () => {
     mocks.connection.mockResolvedValue(undefined);
   });
 
-  it("calls deg360.log_access_denied for a participant and reads no data", async () => {
-    const { client, schemas, rpc, from } = fakeRpcClient();
+  it("gates with requireRole('program_ekibi') using audit resource completion_page and reads no data on denial", async () => {
+    const { client, from } = fakeRpcClient();
     mocks.createClient.mockResolvedValue(client);
-    mocks.getCurrentUser.mockResolvedValue({ status: "ok", user: { id: "u1", role: "katilimci" } });
+    mocks.requireRole.mockResolvedValue({ ok: false, message: "Bu işlem için yetkiniz yok." });
 
     expect(await getOverallCompletion(PERIOD_ID)).toEqual({ ok: false, message: "Bu işlem için yetkiniz yok." });
-    expect(schemas).toEqual(["deg360"]);
-    expect(rpc).toHaveBeenCalledExactlyOnceWith("log_access_denied", {
-      p_resource: "completion_page",
-      p_detail: { reason: "forbidden", period_id: PERIOD_ID },
+    expect(mocks.requireRole).toHaveBeenCalledExactlyOnceWith(["program_ekibi"], {
+      supabase: client,
+      audit: { resource: "completion_page", periodId: PERIOD_ID },
     });
     expect(from).not.toHaveBeenCalled();
-  });
-
-  it("keeps the denial when the log write fails", async () => {
-    const { client, rpc } = fakeRpcClient({ message: "audit down" });
-    mocks.createClient.mockResolvedValue(client);
-    mocks.getCurrentUser.mockResolvedValue({ status: "no-role", id: "u1" });
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const result = await getOverallCompletion();
-
-    expect(result.ok).toBe(false);
-    expect(rpc).toHaveBeenCalledWith("log_access_denied", { p_resource: "completion_page", p_detail: { reason: "no_role" } });
-    expect(consoleError).toHaveBeenCalledWith("[getOverallCompletion]", expect.any(Error));
-    consoleError.mockRestore();
   });
 });

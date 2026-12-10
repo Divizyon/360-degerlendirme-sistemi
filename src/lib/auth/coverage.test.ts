@@ -23,9 +23,7 @@ const KNOWN_OWN_PERMISSION_CHECK = [
 ];
 
 /** Files that read the role with getCurrentUser and compare it themselves. */
-const KNOWN_OWN_ROLE_CHECK = [
-  "features/results/get-overall-completion.ts",
-];
+const KNOWN_OWN_ROLE_CHECK: string[] = [];
 
 const OWN_PERMISSION_CHECK = /\.rpc\(\s*"has_permission"/;
 const SERVER_ACTION = /["']use server["']/;
