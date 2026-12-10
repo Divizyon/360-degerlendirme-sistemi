@@ -25,6 +25,7 @@ import type {
 import { RELATION_LABELS } from "./load-results";
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
+import { SELF_GAP_LABELS } from "./self-gap";
 
 function formatUpdatedAt(value: string): string {
   return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(
@@ -103,7 +104,17 @@ export function MyPeriodResultsView({
               <TableBody>
                 {data.competencies.map((competency) => (
                   <TableRow key={competency.id} className="h-auto align-top">
-                    <TableCell className="font-medium">{competency.name}</TableCell>
+                    <TableCell className="font-medium">
+                      {/* US 3.1.3 AC4: yalnızca etiket; fark, sıralama ya da seviye gösterilmez. */}
+                      <div className="flex flex-col items-start gap-1">
+                        <span>{competency.name}</span>
+                        {competency.selfGapLabel && (
+                          <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
+                            {SELF_GAP_LABELS[competency.selfGapLabel]}
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
                     {competency.relations.map((cell) => (
                       <TableCell key={cell.relation}>
                         <MyRelationScoreCell cell={cell} />

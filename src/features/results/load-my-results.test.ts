@@ -653,6 +653,63 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
   });
 });
 
+describe("loadMyPeriodResults self evaluation gap label (US 3.1.3, T3.1.3-1)", () => {
+  const WEIGHTS = [
+    { evaluation_type: "teammate", weight: 60 },
+    { evaluation_type: "mentor", weight: 40 },
+  ];
+
+  function row(raterType: string, avgScore: number | null, raterCount: number, hidden = false) {
+    return {
+      participant_id: USER_ID,
+      competency_id: "c1",
+      rater_type: raterType,
+      rater_id: null,
+      avg_score: avgScore,
+      rater_count: raterCount,
+      hidden_by_threshold: hidden,
+    };
+  }
+
+  async function labelFor(rows: unknown[], weights: unknown[] = WEIGHTS) {
+    const result = await loadMyPeriodResults(
+      PERIOD_ID,
+      makeDetailDeps({
+        listMyParticipantResults: vi.fn(async () => rows),
+        listMyComments: vi.fn(async () => []),
+        listTypeWeights: vi.fn(async () => weights),
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+    return result.data.competencies[0].selfGapLabel;
+  }
+
+  it("shows the label when at least 3 peers rated (AC2, AC4)", async () => {
+    // öz 5 · akran 3,5 (%60) · mentor 3,5 (%40) → fark +1,5
+    expect(await labelFor([row("self", 5, 1), row("teammate", 3.5, 3), row("mentor", 3.5, 1)])).toBe("blindSpot");
+    expect(await labelFor([row("self", 2, 1), row("teammate", 3.5, 4), row("mentor", 3.5, 1)])).toBe(
+      "hiddenStrength",
+    );
+  });
+
+  it("hides the label when the peer score is below the 3-rater threshold, without a mentor-only fallback (AC3)", async () => {
+    // get_my_results gizli akran puanını boş döndürür; mentorla tek başına "Kör nokta" çıkardı.
+    expect(await labelFor([row("self", 5, 1), row("teammate", null, 2, true), row("mentor", 3, 1)])).toBeNull();
+  });
+
+  it("hides the label when no peer rated at all (AC3, PO 10 Aralık)", async () => {
+    expect(await labelFor([row("self", 5, 1), row("mentor", 3, 1)])).toBeNull();
+  });
+
+  it("shows no label when the gap is below 1,0", async () => {
+    expect(await labelFor([row("self", 4, 1), row("teammate", 3.5, 3), row("mentor", 3.5, 1)])).toBeNull();
+  });
+
+  it("shows no label when the participant cannot read the type weights", async () => {
+    expect(await labelFor([row("self", 5, 1), row("teammate", 3, 3), row("mentor", 3, 1)], [])).toBeNull();
+  });
+});
+
 describe("loadMyResultPeriods (US 3.2.2)", () => {
   it("lists only the signed-in user's published periods sorted newest first with fallback sprint/team title", async () => {
     const deps = makeListDeps();

@@ -9,6 +9,7 @@ import { ApproveResultsButton } from "./approve-results-button";
 import { formatScore, RELATIONS } from "./calculate-results";
 import { ComputeResultsButton } from "./compute-results-button";
 import { PublishResultsButton } from "./publish-results-button";
+import { formatSelfGap, type SelfGap, SELF_GAP_LABELS } from "./self-gap";
 import { UnpublishResultsButton } from "./unpublish-results-button";
 import {
   EVALUATION_TYPE_LABELS,
@@ -175,6 +176,7 @@ function ParticipantSection({ participant }: { participant: ParticipantView }) {
                 {RELATIONS.map((relation) => (
                   <TableHead key={relation}>{RELATION_LABELS[relation]} (1–5)</TableHead>
                 ))}
+                <TableHead>Öz farkı</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -186,6 +188,9 @@ function ParticipantSection({ participant }: { participant: ParticipantView }) {
                       <RelationScore cell={cell} />
                     </TableCell>
                   ))}
+                  <TableCell>
+                    <SelfGapCell selfGap={competency.selfGap} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -238,6 +243,23 @@ function TypeScores({ typeScores }: { typeScores: TypeScoreView[] }) {
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+/**
+ * US 3.1.3: öz puan ile akran ve mentorun ağırlıklı ortalaması arasındaki fark ve etiket.
+ * Program ekibi farkı akran sayısından bağımsız görür (AC3).
+ */
+function SelfGapCell({ selfGap }: { selfGap: SelfGap | null }) {
+  if (selfGap === null) return <span className="text-sm text-[var(--text-secondary)]">—</span>;
+
+  return (
+    <div className="flex flex-col items-start gap-1 py-2">
+      <span className="font-semibold tabular-nums">{formatSelfGap(selfGap.gap)}</span>
+      {selfGap.label && (
+        <Badge variant={selfGap.label === "blindSpot" ? "warning" : "info"}>{SELF_GAP_LABELS[selfGap.label]}</Badge>
+      )}
+    </div>
   );
 }
 
