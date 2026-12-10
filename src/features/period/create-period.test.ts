@@ -7,6 +7,7 @@ import {
   MESSAGES,
   type CreatePeriodDeps,
 } from "./create-period";
+import { RATER_TYPES } from "@/lib/rater-types";
 
 // Fixed "now": 5 December 2026, 12:00 Turkey time.
 const NOW = new Date("2026-12-05T09:00:00Z");
@@ -197,8 +198,64 @@ describe("createPeriod", () => {
       title: null,
       starts_at: "2026-12-07T06:00:00.000Z",
       ends_at: "2026-12-10T20:59:00.000Z",
+      assignment_rater_types: [...RATER_TYPES],
+      peer_count: 4,
       created_by: authorizedUserId,
     });
+  });
+
+  it("maps chosen relation groups and peerCount for system periods", async () => {
+    const deps = fakeDeps();
+
+    const result = await createPeriod(
+      {
+        ...validInput,
+        relationGroups: ["self", "mentor", "program_team"],
+        peerCount: "5",
+      },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: true, data: { id: "new-period-id" } });
+    expect(deps.insertPeriod.mock.calls[0][0]).toMatchObject({
+      assignment_rater_types: [
+        "self",
+        "mentor",
+        "member_to_mentor",
+        "program_team",
+        "member_to_program_team",
+      ],
+      peer_count: 5,
+    });
+  });
+
+  it("rejects system period when no relation group is selected or peerCount < 3", async () => {
+    const deps = fakeDeps();
+
+    const emptyRelations = await createPeriod(
+      { ...validInput, relationGroups: [] },
+      deps,
+    );
+    expect(emptyRelations).toEqual({
+      ok: false,
+      message: MESSAGES.invalidForm,
+      fieldErrors: {
+        relationGroups: ["En az bir değerlendirme ilişkisi seçin."],
+      },
+    });
+
+    const lowPeerCount = await createPeriod(
+      { ...validInput, relationGroups: ["peer"], peerCount: "2" },
+      deps,
+    );
+    expect(lowPeerCount).toEqual({
+      ok: false,
+      message: MESSAGES.invalidForm,
+      fieldErrors: {
+        peerCount: ["Akran sayısı en az 3 olmalıdır."],
+      },
+    });
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
   });
 
   it("saves trimmed sprint and team ids as numbers", async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import {
   buildAssignments,
+  toInsertAssignmentRows,
   type Assignment,
   type AssignmentMember,
   type AssignmentRelation,
@@ -47,7 +48,7 @@ describe("buildAssignments", () => {
       );
     });
 
-    it("never produces directorate relations (added by hand in US 1.3.3)", () => {
+    it("produces no directorate relations when programTeamIds is omitted or empty", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: [...team("a", 5), ...team("b", 9)],
@@ -63,16 +64,64 @@ describe("buildAssignments", () => {
       ).toEqual([]);
     });
 
+    it("produces bidirectional directorate relations for every programTeamId x member", () => {
+      const members = team("a", 3);
+      const result = buildAssignments({
+        periodId: PERIOD_ID,
+        members,
+        teamMentors: { a: "mentor-a" },
+        programTeamIds: ["pt-02", "pt-01", "pt-02"],
+      });
+
+      expect(pairs(byRelation(result, "directorate_to_member"))).toEqual([
+        "pt-01>a-01",
+        "pt-01>a-02",
+        "pt-01>a-03",
+        "pt-02>a-01",
+        "pt-02>a-02",
+        "pt-02>a-03",
+      ]);
+      expect(pairs(byRelation(result, "member_to_directorate"))).toEqual([
+        "a-01>pt-01",
+        "a-01>pt-02",
+        "a-02>pt-01",
+        "a-02>pt-02",
+        "a-03>pt-01",
+        "a-03>pt-02",
+      ]);
+    });
+
+    it("skips self-assignment when a program team user id is also in members", () => {
+      const members = team("a", 3);
+      const result = buildAssignments({
+        periodId: PERIOD_ID,
+        members,
+        teamMentors: {},
+        programTeamIds: ["a-01"],
+      });
+
+      const dir = result.filter(
+        (a) =>
+          a.relation === "directorate_to_member" ||
+          a.relation === "member_to_directorate",
+      );
+      expect(dir.some((a) => a.evaluatorId === a.evaluateeId)).toBe(false);
+      expect(dir).toHaveLength(4);
+    });
+
     it.each([
       ["self", { self: false }],
       ["peer", { peer: false }],
       ["mentor_to_member", { mentorToMember: false }],
       ["member_to_mentor", { memberToMentor: false }],
+      ["directorate_to_member", { directorateToMember: false }],
+      ["member_to_directorate", { memberToDirectorate: false }],
     ] as const)("produces no %s task when that relation is closed", (relation, settings) => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: team("a", 6),
         teamMentors: { a: "mentor-a" },
+        programTeamIds: ["pt-01"],
         settings,
       });
 
@@ -86,11 +135,14 @@ describe("buildAssignments", () => {
         periodId: PERIOD_ID,
         members: team("a", 6),
         teamMentors: { a: "mentor-a" },
+        programTeamIds: ["pt-01"],
         settings: {
           self: false,
           peer: false,
           mentorToMember: false,
           memberToMentor: false,
+          directorateToMember: false,
+          memberToDirectorate: false,
         },
       });
 
@@ -227,22 +279,22 @@ describe("buildAssignments", () => {
   });
 
   describe("AC4: peer count can be changed per period", () => {
-    it("peerCount 2 in a 9-person team: everyone gives 2 and receives 2", () => {
+    it("peerCount 3 in a 9-person team: everyone gives 3 and receives 3", () => {
       const members = team("a", 9);
       const peers = byRelation(
         buildAssignments({
           periodId: PERIOD_ID,
           members,
           teamMentors: {},
-          settings: { peerCount: 2 },
+          settings: { peerCount: 3 },
         }),
         "peer",
       );
 
-      expect(peers).toHaveLength(9 * 2);
+      expect(peers).toHaveLength(9 * 3);
       for (const { id } of members) {
-        expect(countBy(peers, "evaluatorId").get(id)).toBe(2);
-        expect(countBy(peers, "evaluateeId").get(id)).toBe(2);
+        expect(countBy(peers, "evaluatorId").get(id)).toBe(3);
+        expect(countBy(peers, "evaluateeId").get(id)).toBe(3);
       }
     });
 
@@ -260,14 +312,14 @@ describe("buildAssignments", () => {
       expect(peers).toHaveLength(9 * 8);
     });
 
-    it("peerCount 2 in a 5-person team: everyone still evaluates everyone else", () => {
+    it("peerCount 3 in a 5-person team: everyone still evaluates everyone else", () => {
       const members = team("a", 5);
       const peers = byRelation(
         buildAssignments({
           periodId: PERIOD_ID,
           members,
           teamMentors: {},
-          settings: { peerCount: 2 },
+          settings: { peerCount: 3 },
         }),
         "peer",
       );
@@ -279,13 +331,13 @@ describe("buildAssignments", () => {
       }
     });
 
-    it("peerCount 1 in a 3-person team: everyone still evaluates everyone else", () => {
+    it("peerCount 3 in a 3-person team: everyone still evaluates everyone else", () => {
       const peers = byRelation(
         buildAssignments({
           periodId: PERIOD_ID,
           members: team("a", 3),
           teamMentors: {},
-          settings: { peerCount: 1 },
+          settings: { peerCount: 3 },
         }),
         "peer",
       );
@@ -334,9 +386,11 @@ describe("buildAssignments", () => {
     });
 
     it.each([
-      [0, "Akran sayısı en az 1 olmalıdır."],
-      [-2, "Akran sayısı en az 1 olmalıdır."],
-      [2.5, "Akran sayısı tam sayı olmalıdır."],
+      [0, "Akran sayısı en az 3 olmalıdır."],
+      [2, "Akran sayısı en az 3 olmalıdır."],
+      [-2, "Akran sayısı en az 3 olmalıdır."],
+      [21, "Akran sayısı en fazla 20 olabilir."],
+      [3.5, "Akran sayısı tam sayı olmalıdır."],
     ])("rejects peerCount %s with a Turkish message", (peerCount, message) => {
       const parsed = assignmentSettingsSchema.safeParse({ peerCount });
       expect(parsed.success).toBe(false);
@@ -482,6 +536,29 @@ describe("buildAssignments", () => {
       };
 
       expect(buildAssignments(input)).toEqual(buildAssignments(input));
+    });
+
+    it("toInsertAssignmentRows maps all 6 relations including program team directions", () => {
+      const generated = buildAssignments({
+        periodId: PERIOD_ID,
+        members: team("a", 2),
+        teamMentors: { a: "mentor-a" },
+        programTeamIds: ["pt-01"],
+      });
+
+      const rows = toInsertAssignmentRows(generated, 42);
+      const types = new Set(rows.map((r) => r.rater_type));
+      expect(types).toEqual(
+        new Set([
+          "self",
+          "teammate",
+          "mentor",
+          "member_to_mentor",
+          "program_team",
+          "member_to_program_team",
+        ]),
+      );
+      expect(rows.every((r) => r.rater_team_id === 42 && r.ratee_team_id === 42)).toBe(true);
     });
   });
 });

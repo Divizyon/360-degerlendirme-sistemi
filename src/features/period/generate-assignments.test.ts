@@ -46,6 +46,7 @@ function createDeps(
     authorize: vi.fn(async () => ({ ok: true as const, userId: "admin-1" })),
     getPeriod: vi.fn(async () => createPeriod()),
     listSquadMembers: vi.fn(async () => createMembers(3, "mentor-01")),
+    listProgramTeamUserIds: vi.fn(async () => []),
     insertAssignments: vi.fn(async (_periodId, rows) => rows.length),
     logError: vi.fn(),
     ...overrides,
@@ -177,7 +178,7 @@ describe("generatePeriodAssignments", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it("skips program_team and member_to_program_team directions in assignment_rater_types", async () => {
+  it("generates program_team and member_to_program_team assignments when open in assignment_rater_types", async () => {
     let capturedRows: readonly InsertAssignmentRow[] = [];
     const deps = createDeps({
       getPeriod: vi.fn(async () =>
@@ -190,6 +191,7 @@ describe("generatePeriodAssignments", () => {
         }),
       ),
       listSquadMembers: vi.fn(async () => createMembers(3, "mentor-01")),
+      listProgramTeamUserIds: vi.fn(async () => ["pt-01", "pt-02"]),
       insertAssignments: vi.fn(async (_periodId, rows) => {
         capturedRows = rows;
         return rows.length;
@@ -198,8 +200,80 @@ describe("generatePeriodAssignments", () => {
 
     const result = await generatePeriodAssignments(PERIOD_ID, deps);
 
+    // 3 self + (2 * 3) program_team + (3 * 2) member_to_program_team = 15
+    expect(result).toEqual({ ok: true, data: { created: 15 } });
+    expect(
+      capturedRows.filter((row) => row.rater_type === "program_team"),
+    ).toHaveLength(6);
+    expect(
+      capturedRows.filter((row) => row.rater_type === "member_to_program_team"),
+    ).toHaveLength(6);
+    expect(
+      capturedRows.filter((row) => row.rater_type === "self"),
+    ).toHaveLength(3);
+  });
+
+  it("does not query program team users when both program_team directions are closed", async () => {
+    const listProgramTeamUserIds = vi.fn(async () => ["pt-01"]);
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({
+          assignmentRaterTypes: ["self"],
+        }),
+      ),
+      listSquadMembers: vi.fn(async () => createMembers(3)),
+      listProgramTeamUserIds,
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
     expect(result).toEqual({ ok: true, data: { created: 3 } });
-    expect(capturedRows.every((row) => row.rater_type === "self")).toBe(true);
+    expect(listProgramTeamUserIds).not.toHaveBeenCalled();
+  });
+
+  it("returns ok with warning when program_team is open but no active program_ekibi users exist", async () => {
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({
+          assignmentRaterTypes: ["self", "program_team", "member_to_program_team"],
+        }),
+      ),
+      listSquadMembers: vi.fn(async () => createMembers(3)),
+      listProgramTeamUserIds: vi.fn(async () => []),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        created: 3,
+        warning: ASSIGNMENT_MESSAGES.noProgramTeamUsers,
+      },
+    });
+  });
+
+  it("returns created: 0 with warning when only program_team is open and no active program_ekibi users exist", async () => {
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({
+          assignmentRaterTypes: ["program_team", "member_to_program_team"],
+        }),
+      ),
+      listSquadMembers: vi.fn(async () => createMembers(3)),
+      listProgramTeamUserIds: vi.fn(async () => []),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        created: 0,
+        warning: ASSIGNMENT_MESSAGES.noProgramTeamUsers,
+      },
+    });
+    expect(deps.insertAssignments).not.toHaveBeenCalled();
   });
 
   it("still produces self and teammate assignments when team has no mentor", async () => {
@@ -229,7 +303,7 @@ describe("generatePeriodAssignments", () => {
     const deps = createDeps({
       getPeriod: vi.fn(async () =>
         createPeriod({
-          peerCount: 2,
+          peerCount: 3,
           assignmentRaterTypes: ["teammate"],
         }),
       ),
@@ -242,10 +316,53 @@ describe("generatePeriodAssignments", () => {
 
     const result = await generatePeriodAssignments(PERIOD_ID, deps);
 
-    expect(result).toEqual({ ok: true, data: { created: 12 } });
+    expect(result).toEqual({ ok: true, data: { created: 18 } });
     expect(capturedRows.every((row) => row.rater_type === "teammate")).toBe(
       true,
     );
+  });
+
+  it("returns an explicit Turkish message when peer is open and legacy peer_count < 3", async () => {
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({
+          peerCount: 2,
+          assignmentRaterTypes: ["self", "teammate"],
+        }),
+      ),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      message: ASSIGNMENT_MESSAGES.peerCountTooLow,
+    });
+    expect(deps.listSquadMembers).not.toHaveBeenCalled();
+    expect(deps.insertAssignments).not.toHaveBeenCalled();
+    expect(deps.logError).not.toHaveBeenCalled();
+  });
+
+  it("ignores legacy peer_count < 3 when peer relation is closed", async () => {
+    let capturedRows: readonly InsertAssignmentRow[] = [];
+    const deps = createDeps({
+      getPeriod: vi.fn(async () =>
+        createPeriod({
+          peerCount: 1,
+          assignmentRaterTypes: ["self"],
+        }),
+      ),
+      listSquadMembers: vi.fn(async () => createMembers(3)),
+      insertAssignments: vi.fn(async (_periodId, rows) => {
+        capturedRows = rows;
+        return rows.length;
+      }),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    expect(result).toEqual({ ok: true, data: { created: 3 } });
+    expect(capturedRows.every((row) => row.rater_type === "self")).toBe(true);
   });
 
   it("returns the inserted count from RPC when duplicates are skipped", async () => {

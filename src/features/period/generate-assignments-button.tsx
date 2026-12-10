@@ -32,13 +32,14 @@ export function GenerateAssignmentsButton({
         return;
       }
 
-      const { created } = result.data;
+      const { created, warning } = result.data;
+      const baseMessage =
+        created > 0
+          ? `${created} yeni atama oluşturuldu.`
+          : "Yeni atama oluşturulmadı; mevcut atamalar güncel.";
       setFeedback({
         kind: "success",
-        message:
-          created > 0
-            ? `${created} yeni atama oluşturuldu.`
-            : "Yeni atama oluşturulmadı; mevcut atamalar güncel.",
+        message: warning ? `${baseMessage} ${warning}` : baseMessage,
       });
       router.refresh();
     });
