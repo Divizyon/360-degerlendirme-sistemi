@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
-import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
+import type { Role } from "@/lib/auth/roles";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { calculateCompetencyResults } from "./calculate-results";
@@ -113,11 +113,7 @@ export type BaselineComparisonData = {
 };
 
 export interface LoadBaselineComparisonDeps {
-  getCurrentUser: () => Promise<
-    | { status: "signed-out" }
-    | { status: "no-role"; id: string }
-    | { status: "ok"; user: { id: string; role: Role } }
-  >;
+  authorize: () => Promise<{ ok: true; userId: string; role: Role } | { ok: false; message: string }>;
   listParticipants: () => Promise<readonly ParticipantOption[]>;
   getParticipant: (userId: string) => Promise<ParticipantOption | null>;
   listPeriods: () => Promise<readonly BaselineComparisonPeriodRow[]>;
@@ -421,18 +417,11 @@ export async function loadBaselineComparison(
   deps: LoadBaselineComparisonDeps,
 ): Promise<ActionResult<BaselineComparisonData>> {
   try {
-    const current = await deps.getCurrentUser();
-    if (current.status === "signed-out") {
-      return { ok: false, message: AUTH_MESSAGES.notSignedIn };
+    const auth = await deps.authorize();
+    if (!auth.ok) {
+      return { ok: false, message: auth.message };
     }
-    if (current.status === "no-role") {
-      return { ok: false, message: AUTH_MESSAGES.noRole };
-    }
-
-    const viewerRole = current.user.role;
-    if (viewerRole !== "program_ekibi") {
-      return { ok: false, message: AUTH_MESSAGES.forbidden };
-    }
+    const viewerRole = auth.role;
 
     let requestedParticipantId: string | null = null;
     if (request.participantId) {
@@ -456,7 +445,7 @@ export async function loadBaselineComparison(
 
     let resolvedParticipant: ParticipantOption;
     if (targetParticipantId === null) {
-      resolvedParticipant = { id: current.user.id, name: "Katılımcı" };
+      resolvedParticipant = { id: auth.userId, name: "Katılımcı" };
     } else {
       const matched = sortedParticipants.find((p) => p.id === targetParticipantId);
       resolvedParticipant =

@@ -5,7 +5,7 @@
 **Kaynak:** 360° Tech Stack ve Mimari → CI/CD Pipeline, Deploy, Ortamlar
 
 ## Durum
-Kabul edildi (geri alma yöntemi önerildi, onay bekliyor)
+Kabul edildi
 
 ## Bağlam
 Kodu yapay zekâ ürettiği için hataların insan yerine araçla yakalanması gerekiyor. Sunucu yönetecek kimse yok. Demo ortamı her zaman güncel olmalı.
@@ -23,6 +23,16 @@ Her PR'da GitHub Actions şu sırayla çalışır: `npm ci` → lint → typeche
 
 ## Güncelleme (2026-12-08)
 Vercel takımı Hobby planında; dört proje günde toplam 100 deploy hakkını paylaşıyor. Her dalın her push'u deploy aldığı için kota doluyordu ("Deployment rate limited"). Bu yüzden `vercel.json` ile deploy yalnızca `dev` ve `main`'e açıldı. PR önizlemesi gerekirse etiketle tetiklenen ayrı bir akış eklenecek (örnek: Marketplace #70).
+
+## Güncelleme (2026-12-10): geri alma yöntemi
+Demoda hatalı bir yayın olursa iki adım birlikte yapılır:
+
+1. **Hızlı geri alma:** Program ekibi Vercel'de **Instant Rollback** ile demoyu bir önceki yayına döndürür. Tech Lead ve DevOps viewer olduğu için bu adımı program ekibi yapar.
+2. **Kalıcı geri alma:** Hatalı commit `dev`'de `git revert` ile geri alınır, PR açılır, sonra `dev` → `main` release PR'ı birleşir.
+
+Yalnızca 1. adım yetmez: hatalı kod dalda kalır ve bir sonraki release'te demoya geri gelir. Yalnızca 2. adım yavaştır: CI ve release bitene kadar demo bozuk kalır. Hata küçükse ve demo o sırada gösterilmiyorsa Tech Lead 1. adımı atlayıp doğrudan düzeltmeyi release etmeye karar verebilir.
+
+Kod geri alınınca veritabanı geri alınmaz. Bu yüzden veritabanı değişiklikleri bir önceki sürümün koduyla da çalışacak şekilde yapılır; veritabanında geri alma gerekirse `divizyon-veri`'de yeni bir migration yazılır. Adımlar: [`docs/devops.md`](../devops.md) → Geri alma. Yöntem Günlük projesiyle aynıdır.
 
 ## Sahibi
 DevOps (Taha Mehmet Barut)

@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
 
 import { saveScoring } from "./save-scoring";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
@@ -31,7 +32,15 @@ export async function saveScoringAction(
 
   const result = await saveScoring(periodId, questionId, input, {
     getUserId: session.getUserId,
-    canEditScoring: () => session.canEditScoring(),
+    async canEditScoring() {
+      const client = await supabase();
+      for (const resource of ["period_questions", "question_options"] as const) {
+        if (!(await requirePermission(resource, "update", { supabase: client })).ok) {
+          return false;
+        }
+      }
+      return true;
+    },
 
     async getQuestion(id) {
       const row = check(

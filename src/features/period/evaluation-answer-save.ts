@@ -14,7 +14,6 @@ import { buildAnswerSchema } from "./evaluation-answer-schemas";
 import {
   findRaterAssignment,
   loadRaterQuestions,
-  readSignedInUser,
   type EvaluationReadDeps,
 } from "./evaluation-form-data";
 import type { FormAnswer } from "./evaluation-form-types";
@@ -81,7 +80,7 @@ export function toSubmitResponseRpcArgs(args: SubmitResponseArgs): SubmitRespons
 
 export type SaveEvaluationAnswerDeps = Pick<
   EvaluationReadDeps,
-  "getCurrentUser" | "fetchAssignment" | "fetchPeriod" | "fetchQuestions" | "fetchOptions"
+  "authorize" | "fetchAssignment" | "fetchPeriod" | "fetchQuestions" | "fetchOptions"
 > & {
   /** deg360.submit_response: saves the answer (adds duration_ms to the stored one). */
   submitResponse: (args: SubmitResponseArgs) => Promise<void>;
@@ -107,7 +106,7 @@ export async function saveEvaluationAnswer(
   // Set once the rater and assignment are known; used to explain a failed save.
   let target: { assignmentId: string; userId: string } | null = null;
   try {
-    const signedIn = readSignedInUser(await deps.getCurrentUser());
+    const signedIn = await deps.authorize();
     if (!signedIn.ok) return signedIn;
 
     const parsed = inputSchema.safeParse(input);

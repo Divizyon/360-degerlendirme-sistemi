@@ -5,6 +5,7 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
 
 import { loadQuestions, type QuestionPageData } from "./load-questions";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
@@ -21,7 +22,8 @@ export async function getQuestionPageData(
 
   return loadQuestions(periodId, {
     getUserId: session.getUserId,
-    canReadQuestions: () => session.hasPermission("period_questions", "read"),
+    canReadQuestions: async () =>
+      (await requirePermission("period_questions", "read", { supabase: await supabase() })).ok,
 
     async getPeriod(id) {
       return check(

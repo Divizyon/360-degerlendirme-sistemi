@@ -38,6 +38,7 @@ const context: PeerImportContext = {
   items,
   questions,
   assignments: [],
+  importedAnonymousKeys: new Set(),
 };
 
 const PATH = "peer_import/00000000-0000-4000-8000-000000000001.csv";
@@ -68,7 +69,8 @@ function deps(overrides: Partial<PeerSaveDeps> = {}): PeerSaveDeps {
       const check = await checkImportFile({ name: "akran.csv", bytes: new TextEncoder().encode(lines.join("\r\n")) }, spec);
       if (!check.ok) return { ok: false, reason: "invalid", issues: check.issues };
       const extra: ImportIssue[] = (await options.classify?.(check.valid, check.table)) ?? [];
-      const left = new Set(extra.map((issue) => issue.rowNumber));
+      // Ortak akış gibi: "info" satırı dışarıda bırakmaz.
+      const left = new Set(extra.filter((issue) => issue.severity !== "info").map((issue) => issue.rowNumber));
       return {
         ok: true,
         importId: "import-1",
@@ -87,7 +89,7 @@ function deps(overrides: Partial<PeerSaveDeps> = {}): PeerSaveDeps {
 describe("toPeerResponseRows", () => {
   it("writes every question of each row to that row's assignment and import row", () => {
     const rows = toPeerResponseRows(
-      [savedRow(2, { rateeId: "p-ayse", raterId: null, scores: { [Q1]: 4 }, choices: {}, texts: { [Q2]: "Not" } })],
+      [savedRow(2, { rateeId: "p-ayse", raterId: null, submittedAt: null, scores: { [Q1]: 4 }, choices: {}, texts: { [Q2]: "Not" } })],
       items,
       questions,
       new Map([[2, "a-2"]]),

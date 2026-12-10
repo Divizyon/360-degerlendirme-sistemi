@@ -104,7 +104,7 @@ export type CurrentUserResult =
 
 /** Reads shared by loading, saving and sending. */
 export type EvaluationReadDeps = {
-  getCurrentUser: () => Promise<CurrentUserResult>;
+  authorize: () => Promise<{ ok: true; userId: string } | { ok: false; message: string }>;
   fetchAssignment: (assignmentId: string) => Promise<FormAssignmentRow | null>;
   fetchPeriod: (periodId: string) => Promise<FormPeriodRow | null>;
   fetchQuestions: (periodId: string) => Promise<FormQuestionRow[]>;
@@ -315,7 +315,7 @@ export async function loadEvaluationForm(
   now: Date = new Date(),
 ): Promise<EvaluationFormResult> {
   try {
-    const signedIn = readSignedInUser(await deps.getCurrentUser());
+    const signedIn = await deps.authorize();
     if (!signedIn.ok) return signedIn;
 
     const found = await findRaterAssignment(assignmentId, signedIn.userId, deps);

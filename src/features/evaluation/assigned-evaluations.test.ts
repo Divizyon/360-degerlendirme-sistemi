@@ -218,7 +218,7 @@ describe("loadAssignedEvaluations", () => {
     const fetchAssignmentsForRater = vi.fn();
 
     const result = await loadAssignedEvaluations({
-      getCurrentUser: async () => ({ status: "signed-out" }),
+      authorize: async () => ({ ok: false, message: AUTH_MESSAGES.notSignedIn }),
       fetchAssignmentsForRater,
     });
 
@@ -230,7 +230,7 @@ describe("loadAssignedEvaluations", () => {
     const fetchAssignmentsForRater = vi.fn();
 
     const result = await loadAssignedEvaluations({
-      getCurrentUser: async () => ({ status: "no-role", id: "user-1" }),
+      authorize: async () => ({ ok: false, message: AUTH_MESSAGES.noRole }),
       fetchAssignmentsForRater,
     });
 
@@ -245,10 +245,7 @@ describe("loadAssignedEvaluations", () => {
     ]);
 
     const result = await loadAssignedEvaluations({
-      getCurrentUser: async () => ({
-        status: "ok",
-        user: { id: "user-1", role: "katilimci" },
-      }),
+      authorize: async () => ({ ok: true, userId: "user-1" }),
       fetchAssignmentsForRater,
     });
 
@@ -265,10 +262,7 @@ describe("loadAssignedEvaluations", () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const result = await loadAssignedEvaluations({
-      getCurrentUser: async () => ({
-        status: "ok",
-        user: { id: "user-1", role: "katilimci" },
-      }),
+      authorize: async () => ({ ok: true, userId: "user-1" }),
       fetchAssignmentsForRater: async () => {
         throw new Error("DB down");
       },
