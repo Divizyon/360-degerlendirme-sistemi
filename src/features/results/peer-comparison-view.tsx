@@ -305,6 +305,7 @@ function PeerDeltaCell({ row }: { row: PeerComparisonRow }) {
 
 function RowNotes({ row }: { row: PeerComparisonRow }) {
   const badges: string[] = [];
+  if (row.belowThreshold) badges.push("Eşik altı");
   if (row.raterCountDiffers) badges.push("Değerlendirici sayısı farklı");
   if (row.questionSetDiffers) badges.push("Soru seti farklı");
   if (badges.length === 0) return <span className="text-muted-foreground">—</span>;

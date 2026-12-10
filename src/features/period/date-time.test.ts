@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addIstanbulBusinessDays,
+  defaultPeriodEndsAt,
   formatIstanbulDateTime,
   nextIstanbulMinuteLocal,
   parseIstanbulDateTime,
@@ -143,4 +144,36 @@ describe("nextIstanbulMinuteLocal", () => {
     const withSeconds = new Date("2026-12-11T11:00:45.000Z"); // 14:00:45 Istanbul
     expect(nextIstanbulMinuteLocal(withSeconds)).toBe("2026-12-11T14:01");
   });
+});
+
+describe("defaultPeriodEndsAt", () => {
+  it("adds 3 calendar days on weekdays and sets 23:59", () => {
+    expect(defaultPeriodEndsAt("2026-12-07")).toBe("2026-12-10T23:59");
+  });
+
+  it("does not skip weekends (Saturday -> Tuesday, Friday -> Monday)", () => {
+    expect(defaultPeriodEndsAt("2026-12-05")).toBe("2026-12-08T23:59");
+    expect(defaultPeriodEndsAt("2026-12-11")).toBe("2026-12-14T23:59");
+  });
+
+  it("handles month transition (30 Nov -> 3 Dec)", () => {
+    expect(defaultPeriodEndsAt("2026-11-30")).toBe("2026-12-03T23:59");
+  });
+
+  it("handles year transition (30 Dec 2026 -> 2 Jan 2027)", () => {
+    expect(defaultPeriodEndsAt("2026-12-30")).toBe("2027-01-02T23:59");
+  });
+
+  it("handles leap year and non-leap year February transitions", () => {
+    expect(defaultPeriodEndsAt("2028-02-28")).toBe("2028-03-02T23:59");
+    expect(defaultPeriodEndsAt("2028-02-29")).toBe("2028-03-03T23:59");
+    expect(defaultPeriodEndsAt("2027-02-28")).toBe("2027-03-03T23:59");
+  });
+
+  it.each([null, undefined, "", "2026-02-30", "2027-02-29", "not-a-date"])(
+    "returns null for missing or invalid date (%s)",
+    (value) => {
+      expect(defaultPeriodEndsAt(value)).toBeNull();
+    },
+  );
 });

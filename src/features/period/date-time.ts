@@ -8,6 +8,8 @@ const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_TIME_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const DEFAULT_END_CALENDAR_DAYS = 3;
 
 /** Turns a Date into the "YYYY-MM-DDTHH:mm" form of the same moment in Turkey time. */
 export function toIstanbulDateTimeLocal(date: Date): string {
@@ -79,4 +81,36 @@ export function addIstanbulBusinessDays(date: Date, businessDays: number): Date 
 export function nextIstanbulMinuteLocal(date: Date): string {
   const nextMinuteMs = Math.floor(date.getTime() / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
   return toIstanbulDateTimeLocal(new Date(nextMinuteMs));
+}
+
+/**
+ * Default end date-time (`"YYYY-MM-DDTHH:mm"`, Europe/Istanbul) for a manual
+ * period tied to a sprint: `sprintEndsOn` + 3 calendar days at 23:59
+ * (US 1.1.1 / US 1.1.5 AC2). Weekends and public holidays are not skipped.
+ * Returns null when `sprintEndsOn` is empty or not a valid calendar date.
+ */
+export function defaultPeriodEndsAt(
+  sprintEndsOn: string | null | undefined,
+): string | null {
+  if (!sprintEndsOn || !DATE_ONLY.test(sprintEndsOn)) return null;
+
+  const [yearText, monthText, dayText] = sprintEndsOn.split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  date.setUTCDate(date.getUTCDate() + DEFAULT_END_CALENDAR_DAYS);
+  const yyyy = String(date.getUTCFullYear()).padStart(4, "0");
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}T23:59`;
 }
