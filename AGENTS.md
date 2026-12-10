@@ -168,6 +168,8 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Aktarım (CSV/Excel) | `import` |
 | Başlangıç envanteri | `baselineInventory` |
 | Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; değerler ve etiketler `src/lib/rater-types.ts`) |
+| Öz değerlendirme farkı (öz puan − akran ve mentorun ağırlıklı ortalaması) | `selfGap` |
+| Kör nokta / Gizli güç (öz farkı etiketleri) | `blindSpot` / `hiddenStrength` |
 | Ekip | `team` |
 | Sprint | `sprint` |
 

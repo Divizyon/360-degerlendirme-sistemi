@@ -17,6 +17,7 @@ import {
   stripAnonymousRaterId,
 } from "./rater-identity";
 import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
+import { participantSelfGapLabel, type SelfGapLabel } from "./self-gap";
 
 export type MyResultsAuthorization =
   | { ok: true; userId: string }
@@ -56,6 +57,12 @@ export type MyCompetencyResultView = {
   name: string;
   relations: MyRelationCell[];
   comments: MyCommentGroup[];
+  /**
+   * "Kör nokta" / "Gizli güç" etiketi (US 3.1.3 AC4); yalnızca etiket, fark değeri gösterilmez.
+   * Akranı 3 kişiden az değerlendirdiyse ya da hesaplanamıyorsa null (AC3). İsteğe bağlı: bu tipi
+   * kuran başka kodlar (ör. grafik verisi testleri) alanı vermeyebilir.
+   */
+  selfGapLabel?: SelfGapLabel | null;
 };
 
 export type MyPeriodResultView = {
@@ -95,6 +102,11 @@ export interface LoadMyPeriodResultsDeps {
   listCompetencies(ids: string[]): Promise<unknown>;
   /** Looks up `id, name, surname` from `ortak.users` (called only for `mentor` and `program_team`). */
   listUsers(ids: string[]): Promise<unknown>;
+  /**
+   * `deg360.period_type_weights` rows (`evaluation_type, weight`) for the self-gap label (US 3.1.3 AC1).
+   * Empty when the participant cannot read them; then no label is shown. Optional for older fakes.
+   */
+  listTypeWeights?(periodId: string): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
@@ -210,6 +222,10 @@ const commentRowsSchema = z.array(
     // generated Supabase types declare `rater_id: string`.
     rater_id: z.string().nullish(),
   }),
+);
+
+const typeWeightRowsSchema = z.array(
+  z.object({ evaluation_type: z.string(), weight: z.coerce.number() }),
 );
 
 const competencyRowsSchema = z.array(
@@ -343,13 +359,17 @@ export async function loadMyPeriodResults(
     const sprintIds = period.sprint_id != null ? [period.sprint_id] : [];
     const teamIds = period.team_id != null ? [period.team_id] : [];
 
-    const [rawResultRows, rawCommentRows, rawSprints, rawTeams] =
+    const [rawResultRows, rawCommentRows, rawSprints, rawTeams, rawTypeWeights] =
       await Promise.all([
         deps.listMyParticipantResults(period.id, auth.userId),
         deps.listMyComments(period.id),
         sprintIds.length > 0 ? deps.listSprints(sprintIds) : [],
         teamIds.length > 0 ? deps.listTeams(teamIds) : [],
+        deps.listTypeWeights ? deps.listTypeWeights(period.id) : [],
       ]);
+    const typeWeights = typeWeightRowsSchema
+      .parse(rawTypeWeights ?? [])
+      .map((w) => ({ typeId: w.evaluation_type, weight: w.weight }));
 
     // Defense in depth: strictly keep only the signed-in participant's rows and the 4 participant relations.
     // `member_to_*` evaluations are excluded from both scores and comments so neither appears inconsistently.
@@ -539,11 +559,26 @@ export async function loadMyPeriodResults(
               (a.raterName ?? "").localeCompare(b.raterName ?? "", "tr"),
           );
 
+        const cellOf = (relation: Relation) => relations.find((r) => r.relation === relation)!;
+        const scoredOf = (relation: Relation) => {
+          const cell = cellOf(relation);
+          return cell.status === "scored" ? cell.score : null;
+        };
+
         return {
           id: competencyId,
           name: competencyNames.get(competencyId) ?? "Adı bilinmeyen yetkinlik",
           relations,
           comments,
+          // US 3.1.3 AC3: akran 3 kişiden azsa etiket yok; mentorla ayrıca hesaplanmaz.
+          selfGapLabel: participantSelfGapLabel({
+            selfScore: scoredOf("self"),
+            peerScore: scoredOf("teammate"),
+            mentorScore: scoredOf("mentor"),
+            typeWeights,
+            peerRaterCount: peerCell.raterCount ?? 0,
+            peerHidden: peerCell.status === "insufficient_responses",
+          }),
         };
       })
       .toSorted((a, b) => a.name.localeCompare(b.name, "tr"));

@@ -11,6 +11,7 @@ import type { OverallScoreResult } from "./calculate-overall-score";
 import { RELATIONS, type Relation } from "./calculate-results";
 import { RESULT_MESSAGES } from "./messages";
 import { isIdentifiedRaterType, stripAnonymousRaterId } from "./rater-identity";
+import { calculateSelfGap, type SelfGap } from "./self-gap";
 
 export const RELATION_LABELS: Record<Relation, string> = {
   self: "Öz",
@@ -46,6 +47,8 @@ export type CompetencyView = {
   name: string;
   relations: RelationCell[];
   comments: CommentView[];
+  /** Öz değerlendirme farkı ve etiketi (US 3.1.3); akran sayısından bağımsız. Hesaplanamıyorsa null. */
+  selfGap: SelfGap | null;
 };
 
 /** Bir değerlendirme türünün puanı ve genel puandaki yeri (US 3.1.1, T3.1.1-1). */
@@ -345,11 +348,20 @@ export async function loadResults(
                 (a.raterName ?? "").localeCompare(b.raterName ?? "", "tr"),
             );
 
+            const relationScore = (relation: Relation) => relations.find((r) => r.relation === relation)?.score ?? null;
+
             return {
               id: competencyId,
               name: competencyNames.get(competencyId) ?? "Adı bilinmeyen yetkinlik",
               relations,
               comments: competencyComments,
+              // US 3.1.3 AC3: program ekibi farkı akran sayısından bağımsız görür.
+              selfGap: calculateSelfGap({
+                selfScore: relationScore("self"),
+                peerScore: relationScore("teammate"),
+                mentorScore: relationScore("mentor"),
+                typeWeights,
+              }),
             };
           })
           .toSorted((a, b) => a.name.localeCompare(b.name, "tr"));

@@ -257,6 +257,10 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
                   }),
                 };
               }
+              if (table === "period_type_weights") {
+                // US 3.1.3: RLS katılımcıya izin vermezse satır gelmez.
+                return { eq: async () => ({ data: [], error: null }) };
+              }
               throw new Error(`Unexpected table: ${table}`);
               },
             };
@@ -282,6 +286,7 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
     );
     expect(rpcCalls).toHaveLength(2);
     expect(selectedColumns.get("ortak.users")).toBe("id, name, surname");
+    expect(selectedColumns.get("deg360.period_type_weights")).toBe("evaluation_type, weight");
     expect(fromCalls).not.toContain("deg360.participant_results");
     expect(fromCalls).not.toContain("deg360.score_levels");
   });

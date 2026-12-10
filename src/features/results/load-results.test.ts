@@ -229,6 +229,40 @@ describe("loadResults", () => {
     });
   });
 
+  describe("self evaluation gap (US 3.1.3, T3.1.3-1)", () => {
+    it("compares self with the weighted peer and mentor scores (AC1, AC2)", async () => {
+      // öz 5 · akran 4 (%60) · mentor 4 (%40) → karşılaştırma 4, fark +1,0 → Kör nokta
+      const data = await load();
+      const ayse = data.participants.find((p) => p.id === "p1")!;
+
+      expect(ayse.competencies[0].selfGap).toEqual({ gap: 1, comparisonScore: 4, label: "blindSpot" });
+    });
+
+    it("shows the gap to the program team even with fewer than 3 peers (AC3)", async () => {
+      const data = await load({
+        listParticipantResults: vi.fn(async (): Promise<unknown> => [
+          result({ rater_type: "self", avg_score: 2, rater_count: 1 }),
+          result({ rater_type: "teammate", avg_score: 4, rater_count: 1 }),
+          result({ rater_type: "mentor", avg_score: 3, rater_count: 1 }),
+        ]),
+      });
+      const ayse = data.participants.find((p) => p.id === "p1")!;
+
+      // (4 × 60 + 3 × 40) / 100 = 3,6 → fark −1,6 → Gizli güç
+      expect(ayse.competencies[0].selfGap?.gap).toBe(-1.6);
+      expect(ayse.competencies[0].selfGap?.label).toBe("hiddenStrength");
+    });
+
+    it("has no gap without a self score", async () => {
+      const data = await load({
+        listParticipantResults: vi.fn(async (): Promise<unknown> => [result({})]),
+      });
+      const ayse = data.participants.find((p) => p.id === "p1")!;
+
+      expect(ayse.competencies[0].selfGap).toBeNull();
+    });
+  });
+
   it("shows the saved sprint total, average and counts (AC8)", async () => {
     const data = await load();
 

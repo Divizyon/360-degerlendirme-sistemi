@@ -147,6 +147,17 @@ function createPeriodDetailDeps(): LoadMyPeriodResultsDeps {
       );
     },
 
+    async listTypeWeights(id) {
+      // US 3.1.3: RLS yalnızca period_type_weights okuma izni olana satır döndürür. İzin yoksa
+      // liste boş gelir ve katılımcıya öz farkı etiketi gösterilmez (veri sızmaz).
+      return check(
+        await (await deg360())
+          .from("period_type_weights")
+          .select("evaluation_type, weight")
+          .eq("period_id", id),
+      );
+    },
+
     logError: logTo("getMyPeriodResultsData"),
   };
 }
