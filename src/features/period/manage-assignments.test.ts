@@ -168,6 +168,35 @@ describe("addManualAssignment (US 1.3.3)", () => {
     expect(deps.insertManualAssignment).not.toHaveBeenCalled();
   });
 
+  it("AC5: allows re-adding same (rater, ratee, raterType) in draft when previous row is soft-removed", async () => {
+    const deps = makeAddDeps({
+      listActiveAssignments: vi.fn(async () => [
+        {
+          raterId: USER_A,
+          rateeId: USER_B,
+          raterType: "mentor" as const,
+          removedAt: "2026-12-07T09:00:00.000Z",
+        },
+      ]),
+    });
+
+    const result = await addManualAssignment(
+      PERIOD_ID,
+      { raterId: USER_A, rateeId: USER_B, raterType: "mentor" },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: true, data: { created: 1 } });
+    expect(deps.insertManualAssignment).toHaveBeenCalledWith(PERIOD_ID, {
+      rater_id: USER_A,
+      ratee_id: USER_B,
+      rater_type: "mentor",
+      rater_team_id: 12,
+      ratee_team_id: 12,
+      is_manual: true,
+    });
+  });
+
   it("AC3: returns duplicate error if RPC skips race duplicate (created === 0)", async () => {
     const deps = makeAddDeps({
       insertManualAssignment: vi.fn(async () => 0),

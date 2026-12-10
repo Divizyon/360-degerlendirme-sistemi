@@ -36,6 +36,7 @@ import {
   unpublishResultsAction,
 } from "./actions";
 import { RESULT_MESSAGES } from "./messages";
+import { recalculateResultsDeps } from "./recalculate-results-deps";
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
@@ -658,6 +659,152 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
     expect(rpc.calls).toHaveLength(1);
     expect(consoleError).toHaveBeenCalledWith("[computeResultsAction]", expect.any(Error));
     consoleError.mockRestore();
+  });
+
+  it("computeResultsAction queries assignments with removed_at IS NULL for listParticipantIds", async () => {
+    resetRpc();
+    const assignmentFilters: [string, string, unknown][] = [];
+    let assignmentSelect: string | null = null;
+
+    const fakeSupabase = {
+      auth: {
+        getClaims: async () => ({ data: { claims: { sub: USER_ID } }, error: null }),
+      },
+      schema: (name: string) => {
+        if (name === "ortak") {
+          return {
+            rpc: async () => ({ data: true, error: null }),
+          };
+        }
+        return {
+          rpc: async () => ({ data: [], error: null }),
+          from: (table: string) => {
+            if (table === "periods") {
+              return {
+                select: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: { status: "closed", result_status: "pending" },
+                      error: null,
+                    }),
+                  }),
+                }),
+              };
+            }
+            if (table === "assignments") {
+              return {
+                select: (cols: string) => {
+                  assignmentSelect = cols;
+                  const chain = {
+                    eq: (col: string, val: unknown) => {
+                      assignmentFilters.push(["eq", col, val]);
+                      return chain;
+                    },
+                    is: (col: string, val: unknown) => {
+                      assignmentFilters.push(["is", col, val]);
+                      return chain;
+                    },
+                    in: async (col: string, val: unknown) => {
+                      assignmentFilters.push(["in", col, val]);
+                      return { data: [], error: null };
+                    },
+                  };
+                  return chain;
+                },
+              };
+            }
+            if (table === "period_type_weights") {
+              return {
+                select: () => ({
+                  eq: async () => ({
+                    data: [{ evaluation_type: "teammate", weight: 100 }],
+                    error: null,
+                  }),
+                }),
+              };
+            }
+            if (table === "participant_results" || table === "participant_type_scores") {
+              return {
+                delete: () => ({
+                  eq: async () => ({ data: null, error: null }),
+                }),
+                insert: async () => ({ data: null, error: null }),
+              };
+            }
+            if (table === "period_results") {
+              return {
+                upsert: async () => ({ data: null, error: null }),
+              };
+            }
+            return {
+              select: () => ({
+                eq: async () => ({ data: [], error: null }),
+              }),
+            };
+          },
+        };
+      },
+    } as unknown as ServerClient;
+
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+
+    const result = await computeResultsAction(PERIOD_ID);
+
+    expect(result).toEqual({ ok: true, data: { participantCount: 0, scoredCount: 0 } });
+    expect(assignmentSelect).toBe("ratee_id");
+    expect(assignmentFilters).toEqual([
+      ["eq", "period_id", PERIOD_ID],
+      ["is", "removed_at", null],
+      ["in", "rater_type", ["self", "teammate", "mentor", "program_team"]],
+    ]);
+  });
+
+  it("recalculateResultsDeps().listParticipantIds queries assignments with removed_at IS NULL", async () => {
+    const assignmentFilters: [string, string, unknown][] = [];
+    let assignmentSelect: string | null = null;
+
+    const fakeSupabase = {
+      schema: (name: string) => {
+        expect(name).toBe("deg360");
+        return {
+          from: (table: string) => {
+            expect(table).toBe("assignments");
+            return {
+              select: (cols: string) => {
+                assignmentSelect = cols;
+                const chain = {
+                  eq: (col: string, val: unknown) => {
+                    assignmentFilters.push(["eq", col, val]);
+                    return chain;
+                  },
+                  is: (col: string, val: unknown) => {
+                    assignmentFilters.push(["is", col, val]);
+                    return chain;
+                  },
+                  in: async (col: string, val: unknown) => {
+                    assignmentFilters.push(["in", col, val]);
+                    return { data: [{ ratee_id: "p1" }], error: null };
+                  },
+                };
+                return chain;
+              },
+            };
+          },
+        };
+      },
+    } as unknown as ServerClient;
+
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+
+    const rows = await recalculateResultsDeps().listParticipantIds(PERIOD_ID);
+
+    expect(rows).toEqual([{ ratee_id: "p1" }]);
+    expect(assignmentSelect).toBe("ratee_id");
+    expect(assignmentFilters).toEqual([
+      ["eq", "period_id", PERIOD_ID],
+      ["is", "removed_at", null],
+      ["in", "rater_type", ["self", "teammate", "mentor", "program_team"]],
+    ]);
   });
 });
 
