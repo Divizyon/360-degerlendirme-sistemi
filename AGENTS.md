@@ -104,7 +104,10 @@ docs/
   - Listeye ekleme yalnızca Tech Lead onayıyla olur. Ekleyen PR'da şunu yazar: hangi iş, neden normal client yetmiyor, hangi tabloya dokunuyor.
   - **Admin client kullanılan işler:**
     - _Henüz yok._
-- Program İzleme bizim tablolarımızı değil, yalnızca `pizle_*_v1` görünümlerini okur. Görünümler kuruldu (`divizyon-veri` PR #51); alanları sözleşmedir. `_v1` değiştirilmez, değişiklik yalnızca yeni bir `_v2` ile yapılır. Bu görünümleri bu repoda oluşturma ya da değiştirme; bu konuda bir iş gelirse dur ve sor.
+- Program İzleme bizim tablolarımızı değil, yalnızca `pizle_360_*` görünümlerini okur (`pizle_360_v1`, `_iliski_v1`, `_seviye_v1`, `_tur_v1`, `_donem_v1`). Alanları sözleşmedir: `divizyon-veri` → `docs/izleme/pizle_360_v1-sozlesme.md`.
+  - **Sürüm kuralı:** `_v1`'in kolonları silinmez, adı ve tipi değişmez. **Sona kolon eklemek kırıcı değildir**, `_v1`'e eklenir. Kırıcı değişiklik yalnızca yeni bir `_v2` ile yapılır.
+  - Görünümler bu repoda oluşturulmaz ya da değiştirilmez; değişiklik `divizyon-veri`'de PR ile yapılır. Program İzleme'nin açtığı görünüm PR'larını 360 review eder (Rev. 17).
+  - Görünümün doğru veri vermesi için 360 uygulamasının yazması gereken tablolar varsa (ör. `participant_results`, `period_results`) o iş bu repoda yapılır. Sözleşmede olmayan bir alan ya da kural gerekirse dur ve Tech Lead'e sor.
 - **İlişki adları veritabanındaki gibi kullanılır.** Kod `rater_type` değerlerini aynen kullanır (`self`, `teammate`, `mentor`, `member_to_mentor`, `program_team`, `member_to_program_team`; bkz. `src/lib/rater-types.ts`). "Program yürütücüsü" = `program_team`; direktörlük rolü değildir.
 - **Genel puan türleri (`evaluation_type`) ile ilişkiler (`rater_type`) farklı şeylerdir.** Altı puan türü: `self`, `teammate`, `mentor`, `baseline_inventory`, `end_inventory`, `technical`.
 - **Görev (`assignments`) durumları:** `pending` Atandı · `draft` Taslak · `completed` Gönderildi · `not_completed` Tamamlanmadı. Görev tablosuna doğrudan yazılmaz; katılımcı formu şu fonksiyonlarla çalışır: `open_assignment`, `submit_response`, `submit_assignment`, `get_my_responses`, `get_my_comments`. Atama kaydı `insert_assignments` ile yapılır. Kaldırılan atama (`removed_at` dolu) puana, yoruma ve tamamlanma oranına girmez.
