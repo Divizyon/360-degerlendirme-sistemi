@@ -233,10 +233,7 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     overrides: Partial<LoadCompetencyTrendDeps> = {},
   ): LoadCompetencyTrendDeps {
     return {
-      getCurrentUser: vi.fn(async () => ({
-        status: "ok" as const,
-        user: { id: USER_1, role: "program_ekibi" as const },
-      })),
+      authorize: vi.fn(async () => ({ ok: true as const })),
       listParticipants: vi.fn(async () => [{ id: USER_2, name: "Ada Yılmaz" }]),
       getParticipant: vi.fn(async (id) => ({ id, name: "Ada Yılmaz" })),
       listPeriods: vi.fn(async () => PERIODS),
@@ -310,21 +307,16 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     }
   });
 
-  it("denies non-program-team roles (katilimci and mentor)", async () => {
-    for (const role of ["katilimci", "mentor"] as const satisfies readonly Role[]) {
-      const deps = makeDeps({
-        getCurrentUser: vi.fn(async () => ({
-          status: "ok" as const,
-          user: { id: USER_1, role },
-        })),
-      });
-      const result = await loadCompetencyTrend({}, deps);
+  it("denies unauthorized users before reading data", async () => {
+    const deps = makeDeps({
+      authorize: vi.fn(async () => ({ ok: false as const, message: AUTH_MESSAGES.forbidden })),
+    });
+    const result = await loadCompetencyTrend({}, deps);
 
-      expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-      expect(deps.listPeriods).not.toHaveBeenCalled();
-      expect(deps.listParticipantResults).not.toHaveBeenCalled();
-      expect(deps.listPeriodScores).not.toHaveBeenCalled();
-    }
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(deps.listPeriods).not.toHaveBeenCalled();
+    expect(deps.listParticipantResults).not.toHaveBeenCalled();
+    expect(deps.listPeriodScores).not.toHaveBeenCalled();
   });
 
   it("reads draft baseline_inventory and peer_import via get_period_scores, skips draft system periods, and marks <3 peer raters by rater_key as below_threshold", async () => {

@@ -24,10 +24,7 @@ const KNOWN_OWN_PERMISSION_CHECK = [
 
 /** Files that read the role with getCurrentUser and compare it themselves. */
 const KNOWN_OWN_ROLE_CHECK = [
-  "features/results/baseline-comparison-data.ts",
-  "features/results/competency-trend-data.ts",
   "features/results/get-overall-completion.ts",
-  "features/results/peer-comparison-data.ts",
 ];
 
 const OWN_PERMISSION_CHECK = /\.rpc\(\s*"has_permission"/;
