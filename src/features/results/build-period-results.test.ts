@@ -35,12 +35,13 @@ const fullRows = [
   row({ rater_type: "self", rater_key: "s", score: 5 }),
   row({ rater_type: "teammate", rater_key: "t1", score: 4 }),
   row({ rater_type: "teammate", rater_key: "t2", score: 2 }),
+  row({ rater_type: "teammate", rater_key: "t3", score: 3 }),
   row({ rater_type: "mentor", rater_key: "m1", rater_id: "m1", score: 4 }),
 ];
 
 describe("buildPeriodResults", () => {
   it("writes type scores and the weighted overall score (T3.1.2-3)", () => {
-    // öz 5 · akran (4 + 2) / 2 = 3 · mentor 4 → 5×0,2 + 3×0,5 + 4×0,3 = 3,7
+    // öz 5 · akran (4 + 2 + 3) / 3 = 3 · mentor 4 → 5×0,2 + 3×0,5 + 4×0,3 = 3,7
     const { typeScores, overall } = buildPeriodResults(input({ scoreRows: fullRows }));
 
     expect(typeScores.map((t) => [t.evaluation_type, t.score])).toEqual([
@@ -49,7 +50,9 @@ describe("buildPeriodResults", () => {
       ["mentor", 4],
       [null, expect.closeTo(3.7, 10)],
     ]);
-    expect(overall).toEqual([{ participantId: "p1", overall: { status: "scored", score: expect.closeTo(3.7, 10) } }]);
+    expect(overall).toEqual([
+      { participantId: "p1", overall: { status: "scored", score: expect.closeTo(3.7, 10) }, completedPeerCount: 3 },
+    ]);
   });
 
   it("uses question weights in the type score", () => {
@@ -99,6 +102,23 @@ describe("buildPeriodResults", () => {
       ["p2", "missingData"],
     ]);
     expect(participantResults.some((r) => r.participant_id === "p2")).toBe(false);
+  });
+
+  it("keeps the overall score of a participant with fewer than 3 peers but leaves it out of the sprint total (AC8)", () => {
+    const twoPeers = fullRows.filter((r) => r.rater_key !== "t3");
+    const { typeScores, overall, periodResult } = buildPeriodResults(
+      input({
+        participantIds: ["p1", "p2"],
+        scoreRows: [...fullRows, ...twoPeers.map((r) => ({ ...r, participant_id: "p2" }))],
+      }),
+    );
+
+    // p2'nin genel puanı hesaplanır ve saklanır: öz 5 · akran 3 · mentor 4 → 3,7
+    expect(typeScores.find((t) => t.participant_id === "p2" && t.evaluation_type === null)?.score).toBeCloseTo(3.7, 10);
+    expect(overall.find((o) => o.participantId === "p2")?.completedPeerCount).toBe(2);
+    // Sprint toplamına yalnızca p1 girer; p2 girmeyenlere sayılır.
+    expect(periodResult).toMatchObject({ scored_count: 1, unscored_count: 1 });
+    expect(periodResult.total_score).toBeCloseTo(3.7, 10);
   });
 
   it("does not give program_team a type of its own in the overall score", () => {
