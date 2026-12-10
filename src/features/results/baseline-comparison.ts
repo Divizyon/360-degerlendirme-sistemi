@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import type { Role } from "@/lib/auth/roles";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { calculateCompetencyResults } from "./calculate-results";
@@ -112,7 +113,7 @@ export type BaselineComparisonData = {
 };
 
 export interface LoadBaselineComparisonDeps {
-  authorize: () => Promise<{ ok: true } | { ok: false; message: string }>;
+  authorize: () => Promise<{ ok: true; role: Role } | { ok: false; message: string }>;
   listParticipants: () => Promise<readonly ParticipantOption[]>;
   getParticipant: (userId: string) => Promise<ParticipantOption | null>;
   listPeriods: () => Promise<readonly BaselineComparisonPeriodRow[]>;
@@ -420,6 +421,7 @@ export async function loadBaselineComparison(
     if (!auth.ok) {
       return { ok: false, message: auth.message };
     }
+    const viewerRole = auth.role;
 
     let requestedParticipantId: string | null = null;
     if (request.participantId) {

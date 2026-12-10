@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
+import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 import type {
   BaselineComparisonPeriodRow,
@@ -233,7 +233,7 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     overrides: Partial<LoadCompetencyTrendDeps> = {},
   ): LoadCompetencyTrendDeps {
     return {
-      authorize: vi.fn(async () => ({ ok: true as const })),
+      authorize: vi.fn(async () => ({ ok: true as const, role: "program_ekibi" as const })),
       listParticipants: vi.fn(async () => [{ id: USER_2, name: "Ada Yılmaz" }]),
       getParticipant: vi.fn(async (id) => ({ id, name: "Ada Yılmaz" })),
       listPeriods: vi.fn(async () => PERIODS),

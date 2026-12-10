@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import type { Role } from "@/lib/auth/roles";
 
 import {
   computeResultsFromPeriodScores,
@@ -110,7 +111,7 @@ export type PeerComparisonData = {
 };
 
 export interface LoadPeerComparisonDeps {
-  authorize: () => Promise<{ ok: true } | { ok: false; message: string }>;
+  authorize: () => Promise<{ ok: true; role: Role } | { ok: false; message: string }>;
   listParticipants: () => Promise<readonly ParticipantOption[]>;
   getParticipant: (userId: string) => Promise<ParticipantOption | null>;
   listPeriods: () => Promise<readonly PeerComparisonPeriodRow[]>;
@@ -394,6 +395,7 @@ export async function loadPeerComparison(
     if (!auth.ok) {
       return { ok: false, message: auth.message };
     }
+    const viewerRole = auth.role;
 
     let requestedParticipantId: string | null = null;
     if (request.participantId) {

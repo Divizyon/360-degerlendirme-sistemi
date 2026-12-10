@@ -36,7 +36,7 @@ export async function getCompetencyTrendData(request: {
   return loadCompetencyTrend(request, {
     async authorize() {
       const auth = await requireRole(["program_ekibi"], { supabase: await getSupabase() });
-      return auth.ok ? { ok: true } : { ok: false, message: auth.message };
+      return auth.ok ? { ok: true, role: auth.user.role } : { ok: false, message: auth.message };
     },
 
     async listParticipants(): Promise<ParticipantOption[]> {
