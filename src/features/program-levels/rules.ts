@@ -13,10 +13,10 @@ export const PERIOD_SOURCE_LABELS: Record<DbPeriodSource, string> = {
 };
 
 /**
- * Açık karar (PO teyidi bekleniyor): şimdilik DB'deki (deg360.program_levels) izinle
- * uyumlu olarak yalnız Direktörlük girer. Karar değişirse yalnız bu sabit güncellenir.
+ * PO kararı (Büşra, 11 Aralık; DB izni divizyon-veri #207): program düzeyi seviyeyi
+ * Direktörlük ve Program Ekibi girebilir.
  */
-export const PROGRAM_LEVEL_EDITOR_ROLES = ["direktor"] as const satisfies readonly Role[];
+export const PROGRAM_LEVEL_EDITOR_ROLES = ["direktor", "program_ekibi"] as const satisfies readonly Role[];
 
 export const PROGRAM_LEVEL_MESSAGES = {
   periodInvalid: "Geçersiz dönem kimliği.",

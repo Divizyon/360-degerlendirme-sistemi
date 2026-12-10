@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthResult, ServerClient } from "@/lib/auth/guard";
-import { AUTH_MESSAGES } from "@/lib/auth/roles";
+import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn<
@@ -163,4 +163,52 @@ describe("program-levels Server Actions Supabase/auth wiring", () => {
     expect(ops).toHaveLength(1);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
+
+  it.each(["direktor", "program_ekibi"] as const satisfies readonly Role[])(
+    "allows %s role in saveProgramLevelAction and deleteProgramLevelAction",
+    async (role) => {
+      const { client, ops } = fakeClient();
+      mocks.createClient.mockResolvedValue(client);
+      mocks.requireRole.mockImplementation(async (allowed, options) =>
+        allowed.includes(role)
+          ? { ok: true, user: { id: USER_ID, role }, supabase: options?.supabase ?? client }
+          : { ok: false, message: AUTH_MESSAGES.forbidden },
+      );
+
+      const saveResult = await saveProgramLevelAction({ periodId: PERIOD_ID, levelId: LEVEL_ID });
+      expect(saveResult).toEqual({ ok: true, data: { periodId: PERIOD_ID, levelId: LEVEL_ID } });
+
+      const deleteResult = await deleteProgramLevelAction({ periodId: PERIOD_ID });
+      expect(deleteResult).toEqual({ ok: true, data: { periodId: PERIOD_ID } });
+
+      expect(ops).toHaveLength(2);
+      expect(mocks.revalidatePath).toHaveBeenCalledTimes(2);
+      expect(mocks.revalidatePath).toHaveBeenCalledWith("/program-seviyesi");
+    },
+  );
+
+  it.each(["katilimci", "mentor"] as const satisfies readonly Role[])(
+    "rejects %s role in saveProgramLevelAction and deleteProgramLevelAction without touching DB",
+    async (role) => {
+      const { client, ops } = fakeClient();
+      mocks.createClient.mockResolvedValue(client);
+      mocks.requireRole.mockImplementation(async (allowed, options) =>
+        allowed.includes(role)
+          ? { ok: true, user: { id: USER_ID, role }, supabase: options?.supabase ?? client }
+          : { ok: false, message: AUTH_MESSAGES.forbidden },
+      );
+
+      expect(await saveProgramLevelAction({ periodId: PERIOD_ID, levelId: LEVEL_ID })).toEqual({
+        ok: false,
+        message: AUTH_MESSAGES.forbidden,
+      });
+      expect(await deleteProgramLevelAction({ periodId: PERIOD_ID })).toEqual({
+        ok: false,
+        message: AUTH_MESSAGES.forbidden,
+      });
+
+      expect(ops).toEqual([]);
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    },
+  );
 });
