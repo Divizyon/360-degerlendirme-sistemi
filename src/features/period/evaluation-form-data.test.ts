@@ -130,10 +130,7 @@ const options: FormOptionRow[] = [
 
 function makeDeps(overrides: Partial<LoadEvaluationFormDeps> = {}): LoadEvaluationFormDeps {
   return {
-    getCurrentUser: async () => ({
-      status: "ok",
-      user: { id: userId, role: "katilimci" },
-    }),
+    authorize: async () => ({ ok: true, userId }),
     fetchAssignment: async () => assignment,
     fetchPeriod: async () => period,
     fetchRateeName: async () => "Ayşe Yılmaz",
@@ -353,7 +350,7 @@ describe("loadEvaluationForm", () => {
     const fetchAssignment = vi.fn(async () => assignment);
     const result = await loadEvaluationForm(
       assignmentId,
-      makeDeps({ getCurrentUser: async () => ({ status: "signed-out" }), fetchAssignment }),
+      makeDeps({ authorize: async () => ({ ok: false, message: AUTH_MESSAGES.notSignedIn }), fetchAssignment }),
       now,
     );
 
@@ -365,7 +362,7 @@ describe("loadEvaluationForm", () => {
     const fetchAssignment = vi.fn(async () => assignment);
     const result = await loadEvaluationForm(
       assignmentId,
-      makeDeps({ getCurrentUser: async () => ({ status: "no-role", id: userId }), fetchAssignment }),
+      makeDeps({ authorize: async () => ({ ok: false, message: AUTH_MESSAGES.noRole }), fetchAssignment }),
       now,
     );
 

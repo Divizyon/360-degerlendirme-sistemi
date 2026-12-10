@@ -24,7 +24,6 @@ const KNOWN_OWN_PERMISSION_CHECK = [
 
 /** Files that read the role with getCurrentUser and compare it themselves. */
 const KNOWN_OWN_ROLE_CHECK = [
-  "features/period/get-evaluation-form.ts",
   "features/results/baseline-comparison-data.ts",
   "features/results/competency-trend-data.ts",
   "features/results/get-overall-completion.ts",

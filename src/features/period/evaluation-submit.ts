@@ -14,7 +14,6 @@ import {
   buildInitialAnswers,
   findRaterAssignment,
   loadRaterQuestions,
-  readSignedInUser,
   type EvaluationReadDeps,
 } from "./evaluation-form-data";
 import {
@@ -42,7 +41,7 @@ export async function submitEvaluation(
   // Set once the rater and assignment are known; used to explain a failed send.
   let target: { assignmentId: string; userId: string } | null = null;
   try {
-    const signedIn = readSignedInUser(await deps.getCurrentUser());
+    const signedIn = await deps.authorize();
     if (!signedIn.ok) return signedIn;
 
     const parsed = inputSchema.safeParse(input);
