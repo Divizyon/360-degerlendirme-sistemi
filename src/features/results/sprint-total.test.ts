@@ -6,11 +6,19 @@ import { calculateSprintTotal } from "./sprint-total";
 const scored = (participantId: string, score: number) => ({
   participantId,
   overall: { status: "scored" as const, score },
+  completedPeerCount: 3,
+});
+
+const fewPeers = (participantId: string, score: number, completedPeerCount: number) => ({
+  participantId,
+  overall: { status: "scored" as const, score },
+  completedPeerCount,
 });
 
 const missing = (participantId: string) => ({
   participantId,
   overall: { status: "missingData" as const, missingTypeIds: ["teammate"] },
+  completedPeerCount: 0,
 });
 
 describe("calculateSprintTotal", () => {
@@ -20,6 +28,7 @@ describe("calculateSprintTotal", () => {
       average: 3.25,
       scoredCount: 3,
       missingParticipantIds: [],
+      belowPeerThresholdParticipantIds: [],
     });
   });
 
@@ -44,6 +53,7 @@ describe("calculateSprintTotal", () => {
       average: 3.5,
       scoredCount: 2,
       missingParticipantIds: ["p2"],
+      belowPeerThresholdParticipantIds: [],
     });
   });
 
@@ -53,6 +63,7 @@ describe("calculateSprintTotal", () => {
       average: null,
       scoredCount: 0,
       missingParticipantIds: ["p1", "p2"],
+      belowPeerThresholdParticipantIds: [],
     });
   });
 
@@ -62,10 +73,30 @@ describe("calculateSprintTotal", () => {
       average: null,
       scoredCount: 0,
       missingParticipantIds: [],
+      belowPeerThresholdParticipantIds: [],
     });
   });
 
   it("rejects the same participant twice instead of counting them double", () => {
     expect(() => calculateSprintTotal([scored("p1", 4), scored("p1", 4)])).toThrow(RangeError);
+  });
+
+  it("leaves out participants with fewer than 3 completed peers but keeps them listed (AC8)", () => {
+    // (4 + 3) / 2 = 3,5; p2'nin genel puanı var ama yalnızca 2 akran tamamladı
+    expect(calculateSprintTotal([scored("p1", 4), fewPeers("p2", 5, 2), scored("p3", 3), fewPeers("p4", 1, 0)])).toEqual({
+      total: 7,
+      average: 3.5,
+      scoredCount: 2,
+      missingParticipantIds: [],
+      belowPeerThresholdParticipantIds: ["p2", "p4"],
+    });
+  });
+
+  it("returns no total when every scored participant has fewer than 3 completed peers", () => {
+    expect(calculateSprintTotal([fewPeers("p1", 4, 2), missing("p2")])).toMatchObject({
+      total: null,
+      average: null,
+      scoredCount: 0,
+    });
   });
 });
