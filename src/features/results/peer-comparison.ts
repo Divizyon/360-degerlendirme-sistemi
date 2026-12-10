@@ -91,6 +91,8 @@ export type PeerComparisonRow = {
     | "hidden"
     | "below_threshold"
     | null;
+  /** AC4: true for program_ekibi when either period is below the anonymity threshold (< 3 raters). */
+  belowThreshold: boolean;
   /** AC3: true when rater counts differ between the two periods (only revealed if viewer can see counts). */
   raterCountDiffers: boolean;
   /** AC3: true when the teammate question set differs between the two periods. */
@@ -262,8 +264,8 @@ export function buildPeerComparison(input: {
           ? secondPeriod.scaleKey
           : DEFAULT_SCALE_KEY;
 
-    // AC4: if either period is below the anonymity threshold (< 3 raters), do not compute
-    // a delta or "İlerleme" even when program_ekibi views the individual scores.
+    // AC4 + AGENTS.md §6: threshold restricts what participants see; program_ekibi
+    // sees below-threshold scores and their delta alongside the below-threshold note.
     const calc = hidden
       ? ({
           comparable: false,
@@ -271,7 +273,7 @@ export function buildPeerComparison(input: {
           isProgress: false,
           reason: "hidden",
         } as const)
-      : belowThreshold
+      : belowThreshold && !revealHidden
         ? ({
             comparable: false,
             delta: null,
@@ -329,6 +331,7 @@ export function buildPeerComparison(input: {
       delta: calc.delta,
       isProgress: calc.isProgress,
       incomparableReason: calc.comparable ? null : calc.reason,
+      belowThreshold: !hidden && belowThreshold,
       raterCountDiffers,
       questionSetDiffers,
     });
