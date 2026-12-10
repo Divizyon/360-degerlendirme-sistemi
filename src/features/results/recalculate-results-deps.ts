@@ -44,7 +44,10 @@ export function recalculateResultsDeps(): RecalculateResultsDeps {
 
     async listScoreLevels(periodId) {
       return check(
-        await (await deg360()).from("score_levels").select("id, label, min_score, max_score").eq("period_id", periodId),
+        await (await deg360())
+          .from("score_levels")
+          .select("id, label, min_score, max_score, rater_type")
+          .eq("period_id", periodId),
       );
     },
 

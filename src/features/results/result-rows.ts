@@ -4,7 +4,7 @@
 import type { Database } from "@/types/database";
 
 import type { CompetencyResult, Relation } from "./calculate-results";
-import { findScoreLevelId, type ScoreLevel } from "./score-levels";
+import { findScoreLevelIdForRelation, type ScoreLevel } from "./score-levels";
 
 export type ParticipantResultInsert = Database["deg360"]["Tables"]["participant_results"]["Insert"];
 
@@ -59,7 +59,7 @@ export function toParticipantResultRows(
         avgScore !== null &&
         ANONYMOUS_RELATIONS.has(result.relation) &&
         result.formCount < MIN_ANONYMOUS_RATER_COUNT,
-      level_id: findScoreLevelId(avgScore, options.levels),
+      level_id: findScoreLevelIdForRelation(avgScore, options.levels, result.relation),
     };
   });
 }

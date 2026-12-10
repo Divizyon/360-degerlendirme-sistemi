@@ -5,8 +5,8 @@ import { toParticipantResultRows } from "./result-rows";
 import type { ScoreLevel } from "./score-levels";
 
 const levels: ScoreLevel[] = [
-  { id: "mid", label: "Beklenen", minScore: 3, maxScore: 3.99 },
-  { id: "high", label: "Güçlü", minScore: 4, maxScore: 5 },
+  { id: "mid", label: "Beklenen", minScore: 3, maxScore: 3.99, raterType: null },
+  { id: "high", label: "Güçlü", minScore: 4, maxScore: 5, raterType: null },
 ];
 
 const options = { periodId: "per1", levels };
@@ -103,5 +103,30 @@ describe("toParticipantResultRows", () => {
     );
 
     expect(row).toMatchObject({ rater_type: "mentor", rater_id: "m1", rater_count: 1, hidden_by_threshold: false });
+  });
+
+  it("picks type-specific levels per relation and falls back to general when a type has none", () => {
+    const typedLevels: ScoreLevel[] = [
+      { id: "gen-mid", label: "Genel Orta", minScore: 3, maxScore: 3.99, raterType: null },
+      { id: "self-high", label: "Öz Yüksek", minScore: 3.5, maxScore: 5, raterType: "self" },
+      { id: "peer-low", label: "Akran Düşük", minScore: 1, maxScore: 3.75, raterType: "teammate" },
+    ];
+
+    const rows = toParticipantResultRows(
+      [
+        result({ relation: "self", score: 3.6, formCount: 1 }),
+        result({ relation: "teammate", score: 3.6, formCount: 3 }),
+        result({ relation: "mentor", score: 3.6, formCount: 1 }),
+        result({ relation: "program_team", score: 3.6, formCount: 1 }),
+      ],
+      { periodId: "per1", levels: typedLevels },
+    );
+
+    expect(rows.map((r) => [r.rater_type, r.level_id])).toEqual([
+      ["self", "self-high"],
+      ["teammate", "peer-low"],
+      ["mentor", "gen-mid"],
+      ["program_team", "gen-mid"],
+    ]);
   });
 });

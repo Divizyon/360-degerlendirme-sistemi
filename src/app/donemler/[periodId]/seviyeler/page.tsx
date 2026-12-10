@@ -1,0 +1,60 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { saveLevelSettingsAction } from "@/features/score-levels/level-settings-actions";
+import { getLevelSettingsPageData } from "@/features/score-levels/level-settings-data";
+import { LevelSettingsForm } from "@/features/score-levels/level-settings-form";
+
+export const metadata: Metadata = {
+  title: "Puan seviyeleri",
+};
+
+export default function PeriodScoreLevelsPage({ params }: { params: Promise<{ periodId: string }> }) {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      {/* Params, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
+      <Suspense
+        fallback={
+          <p role="status" className="text-sm text-muted-foreground">
+            Yükleniyor…
+          </p>
+        }
+      >
+        <PeriodScoreLevelsContent params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function PeriodScoreLevelsContent({ params }: { params: Promise<{ periodId: string }> }) {
+  const { periodId } = await params;
+  const result = await getLevelSettingsPageData(periodId);
+
+  if (!result.ok) {
+    return (
+      <Card>
+        <CardContent>
+          <p role="alert" className="text-sm text-destructive">
+            {result.message}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const { period, levels, editable, lockedReason } = result.data;
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold">{period.title ?? "Değerlendirme dönemi"} · Seviyeler</h1>
+      <LevelSettingsForm
+        periodId={period.id}
+        initialLevels={levels}
+        editable={editable}
+        lockedReason={lockedReason}
+        onSave={saveLevelSettingsAction.bind(null, period.id)}
+      />
+    </>
+  );
+}
