@@ -6,7 +6,8 @@ import "server-only";
 
 import { connection } from "next/server";
 
-import { getCurrentUser } from "@/lib/auth/guard";
+import { requireRole } from "@/lib/auth/guard";
+import { ROLES } from "@/lib/auth/roles";
 
 import {
   loadEvaluationForm,
@@ -30,8 +31,10 @@ export function createEvaluationReadDeps(
   supabase: () => Promise<SupabaseServerClient>,
 ): EvaluationReadDeps {
   return {
-    async getCurrentUser() {
-      return getCurrentUser(await supabase());
+    async authorize() {
+      const auth = await requireRole(ROLES, { supabase: await supabase() });
+      if (!auth.ok) return { ok: false, message: auth.message };
+      return { ok: true, userId: auth.user.id };
     },
 
     async fetchAssignment(id): Promise<FormAssignmentRow | null> {

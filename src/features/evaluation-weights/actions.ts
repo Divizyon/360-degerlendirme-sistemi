@@ -6,6 +6,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
 
 import { saveWeights } from "./save-weights";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
@@ -17,7 +18,15 @@ export async function saveWeightsAction(periodId: string, input: unknown): Promi
 
   const result = await saveWeights(periodId, input, {
     getUserId: session.getUserId,
-    canEditWeights: () => session.canEditWeights(),
+    async canEditWeights() {
+      const client = await supabase();
+      for (const action of ["create", "update", "delete"] as const) {
+        if (!(await requirePermission("period_type_weights", action, { supabase: client })).ok) {
+          return false;
+        }
+      }
+      return true;
+    },
 
     async getPeriodStatus(id) {
       const row = check(await (await deg360()).from("periods").select("status").eq("id", id).maybeSingle());

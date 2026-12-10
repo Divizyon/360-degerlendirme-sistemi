@@ -5,7 +5,7 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { getCurrentUser } from "@/lib/auth/guard";
+import { requireRole } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
 import type { CompetencyOption, ParticipantOption } from "./baseline-comparison";
@@ -34,8 +34,11 @@ export async function getPeerComparisonData(request: {
   const getSupabase = () => (clientPromise ??= createClient());
 
   return loadPeerComparison(request, {
-    async getCurrentUser() {
-      return getCurrentUser(await getSupabase());
+    async authorize() {
+      const auth = await requireRole(["program_ekibi"], { supabase: await getSupabase() });
+      return auth.ok
+        ? { ok: true, userId: auth.user.id, role: auth.user.role }
+        : { ok: false, message: auth.message };
     },
 
     async listParticipants(): Promise<ParticipantOption[]> {

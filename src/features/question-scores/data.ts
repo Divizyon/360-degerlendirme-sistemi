@@ -4,6 +4,7 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { checkPermission, requirePermission } from "@/lib/auth/guard";
 
 import { loadScoring, type ScoringPageData } from "./load-scoring";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
@@ -18,8 +19,16 @@ export async function getScoringPageData(periodId: string): Promise<ActionResult
 
   return loadScoring(periodId, {
     getUserId: session.getUserId,
-    canReadQuestions: () => session.hasPermission("period_questions", "read"),
-    canEditScoring: () => session.canEditScoring(),
+    canReadQuestions: async () =>
+      (await requirePermission("period_questions", "read", { supabase: await supabase() })).ok,
+    canEditScoring: async () => {
+      const client = await supabase();
+      const results = await Promise.all([
+        checkPermission("period_questions", "update", { supabase: client }),
+        checkPermission("question_options", "update", { supabase: client }),
+      ]);
+      return results.every(Boolean);
+    },
 
     async getPeriod(id) {
       return check(await (await deg360()).from("periods").select("id, title, status").eq("id", id).maybeSingle());

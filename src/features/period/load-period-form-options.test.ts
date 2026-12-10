@@ -19,10 +19,10 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
       userId: "sample-user",
     })),
     listSprints: vi.fn<Deps["listSprints"]>(async () => [
-      { id: 1, name: "Sprint 1", startsOn: "2026-10-05" },
-      { id: 3, name: "Sprint 3", startsOn: "2026-11-30" },
-      { id: 9, name: "Sprint taslak", startsOn: null },
-      { id: 2, name: "Sprint 2", startsOn: "2026-11-02" },
+      { id: 1, name: "Sprint 1", startsOn: "2026-10-05", endsOn: "2026-10-18" },
+      { id: 3, name: "Sprint 3", startsOn: "2026-11-30", endsOn: "2026-12-13" },
+      { id: 9, name: "Sprint taslak", startsOn: null, endsOn: null },
+      { id: 2, name: "Sprint 2", startsOn: "2026-11-02", endsOn: "2026-11-15" },
     ]),
     listTeams: vi.fn<Deps["listTeams"]>(async () => [
       { id: 20, name: "Zeta" },
@@ -30,6 +30,10 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
       { id: 12, name: "Ceviz" },
       { id: 10, name: "Defne" },
     ]),
+    listTeamMemberCounts: vi.fn<Deps["listTeamMemberCounts"]>(async () => ({
+      12: 2,
+      11: 5,
+    })),
     logError: vi.fn<Deps["logError"]>(),
     ...overrides,
   };
@@ -62,19 +66,19 @@ describe("loadPeriodFormOptions", () => {
     expect(result).toEqual({
       ok: true,
       data: {
-        // Newest start date first, no start date last.
+        // Newest start date first, no start date last, carrying endsOn for default end date.
         sprints: [
-          { id: "3", name: "Sprint 3" },
-          { id: "2", name: "Sprint 2" },
-          { id: "1", name: "Sprint 1" },
-          { id: "9", name: "Sprint taslak" },
+          { id: "3", name: "Sprint 3", endsOn: "2026-12-13" },
+          { id: "2", name: "Sprint 2", endsOn: "2026-11-15" },
+          { id: "1", name: "Sprint 1", endsOn: "2026-10-18" },
+          { id: "9", name: "Sprint taslak", endsOn: null },
         ],
         // Turkish alphabet: C < Ç < D.
         teams: [
-          { id: "12", name: "Ceviz" },
-          { id: "11", name: "Çınar" },
-          { id: "10", name: "Defne" },
-          { id: "20", name: "Zeta" },
+          { id: "12", name: "Ceviz", memberCount: 2 },
+          { id: "11", name: "Çınar", memberCount: 5 },
+          { id: "10", name: "Defne", memberCount: 0 },
+          { id: "20", name: "Zeta", memberCount: 0 },
         ],
       },
     });

@@ -1,24 +1,17 @@
 // Wiring tests for evaluation form Server Actions on removed assignments (AC5).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ServerClient } from "@/lib/auth/guard";
+import type { AuthResult, ServerClient } from "@/lib/auth/guard";
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn<() => Promise<ServerClient>>(),
-  getCurrentUser: vi.fn<
-    () => Promise<
-      | { status: "signed-out" }
-      | { status: "no-role"; id: string }
-      | { status: "ok"; user: { id: string; role: "katilimci" } }
-    >
-  >(),
+  requireRole: vi.fn<() => Promise<AuthResult>>(),
   revalidatePath: vi.fn<(path: string) => void>(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("@/lib/auth/guard", () => ({
-  getCurrentUser: mocks.getCurrentUser,
-  requireRole: vi.fn(),
+  requireRole: mocks.requireRole,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
@@ -85,16 +78,17 @@ function fakeRemovedAssignmentClient() {
 describe("evaluation-actions removed assignment wiring (AC5)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getCurrentUser.mockResolvedValue({
-      status: "ok",
-      user: { id: USER_ID, role: "katilimci" },
-    });
   });
 
   it("saveEvaluationAnswerAction rejects a removed assignment before calling submit_response RPC", async () => {
     const { client, rpc, assignmentSelects, assignmentEqs, tables } =
       fakeRemovedAssignmentClient();
     mocks.createClient.mockResolvedValue(client);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "katilimci" },
+      supabase: client,
+    });
 
     const result = await saveEvaluationAnswerAction({
       assignmentId: ASSIGNMENT_ID,
@@ -119,6 +113,11 @@ describe("evaluation-actions removed assignment wiring (AC5)", () => {
     const { client, rpc, assignmentSelects, assignmentEqs, tables } =
       fakeRemovedAssignmentClient();
     mocks.createClient.mockResolvedValue(client);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "katilimci" },
+      supabase: client,
+    });
 
     const result = await submitEvaluationAction({ assignmentId: ASSIGNMENT_ID });
 

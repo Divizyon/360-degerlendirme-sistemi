@@ -8,9 +8,6 @@ import { DatabaseError } from "./messages";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
-export type Resource = "period_questions" | "question_options";
-export type Action = "create" | "read" | "update" | "delete";
-
 /**
  * The client is created on first use, so a failure while creating it is caught
  * by the rule functions and shown as their generic message.
@@ -27,14 +24,6 @@ export function sessionDeps(supabase: () => Promise<SupabaseServerClient>) {
       // A missing or invalid token means "not signed in".
       if (error || !data) return null;
       return data.claims.sub || null;
-    },
-
-    async hasPermission(resource: Resource, action: Action) {
-      const { data, error } = await (await supabase())
-        .schema("ortak")
-        .rpc("has_permission", { p_app: "degerlendirme", p_resource: resource, p_action: action });
-      if (error) throw new DatabaseError(error);
-      return data === true;
     },
   };
 }

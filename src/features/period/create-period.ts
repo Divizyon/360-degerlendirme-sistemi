@@ -6,11 +6,18 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import type { RaterType } from "@/lib/rater-types";
 
 import { parseIstanbulDateTime } from "./date-time";
 import type { PeriodAuthorization } from "./period-access";
 import { MESSAGES } from "./period-messages";
-import { createPeriodFormSchema, isPositiveIntegerText, type PeriodFormSource } from "./schemas";
+import {
+  createPeriodFormSchema,
+  isPositiveIntegerText,
+  relationGroupsToRaterTypes,
+  resolvePeerCountForSave,
+  type PeriodFormSource,
+} from "./schemas";
 
 export { MESSAGES };
 
@@ -28,6 +35,8 @@ export type NewPeriodRow = {
   title: string | null;
   starts_at: string;
   ends_at: string;
+  assignment_rater_types?: RaterType[];
+  peer_count?: number;
   created_by: string;
 };
 
@@ -104,6 +113,8 @@ export async function createPeriod(
       title: null,
       starts_at: toIsoString(startsAt),
       ends_at: toIsoString(endsAt),
+      assignment_rater_types: relationGroupsToRaterTypes(parsed.data.relationGroups),
+      peer_count: resolvePeerCountForSave(parsed.data.relationGroups, parsed.data.peerCount),
       created_by: auth.userId,
     };
 

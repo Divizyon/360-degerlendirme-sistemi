@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
-import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
+import type { Role } from "@/lib/auth/roles";
 
 import {
   computeResultsFromPeriodScores,
@@ -91,6 +91,8 @@ export type PeerComparisonRow = {
     | "hidden"
     | "below_threshold"
     | null;
+  /** AC4: true for program_ekibi when either period is below the anonymity threshold (< 3 raters). */
+  belowThreshold: boolean;
   /** AC3: true when rater counts differ between the two periods (only revealed if viewer can see counts). */
   raterCountDiffers: boolean;
   /** AC3: true when the teammate question set differs between the two periods. */
@@ -111,11 +113,7 @@ export type PeerComparisonData = {
 };
 
 export interface LoadPeerComparisonDeps {
-  getCurrentUser: () => Promise<
-    | { status: "signed-out" }
-    | { status: "no-role"; id: string }
-    | { status: "ok"; user: { id: string; role: Role } }
-  >;
+  authorize: () => Promise<{ ok: true; userId: string; role: Role } | { ok: false; message: string }>;
   listParticipants: () => Promise<readonly ParticipantOption[]>;
   getParticipant: (userId: string) => Promise<ParticipantOption | null>;
   listPeriods: () => Promise<readonly PeerComparisonPeriodRow[]>;
@@ -262,8 +260,8 @@ export function buildPeerComparison(input: {
           ? secondPeriod.scaleKey
           : DEFAULT_SCALE_KEY;
 
-    // AC4: if either period is below the anonymity threshold (< 3 raters), do not compute
-    // a delta or "İlerleme" even when program_ekibi views the individual scores.
+    // AC4 + AGENTS.md §6: threshold restricts what participants see; program_ekibi
+    // sees below-threshold scores and their delta alongside the below-threshold note.
     const calc = hidden
       ? ({
           comparable: false,
@@ -271,7 +269,7 @@ export function buildPeerComparison(input: {
           isProgress: false,
           reason: "hidden",
         } as const)
-      : belowThreshold
+      : belowThreshold && !revealHidden
         ? ({
             comparable: false,
             delta: null,
@@ -329,6 +327,7 @@ export function buildPeerComparison(input: {
       delta: calc.delta,
       isProgress: calc.isProgress,
       incomparableReason: calc.comparable ? null : calc.reason,
+      belowThreshold: !hidden && belowThreshold,
       raterCountDiffers,
       questionSetDiffers,
     });
@@ -395,18 +394,11 @@ export async function loadPeerComparison(
   deps: LoadPeerComparisonDeps,
 ): Promise<ActionResult<PeerComparisonData>> {
   try {
-    const current = await deps.getCurrentUser();
-    if (current.status === "signed-out") {
-      return { ok: false, message: AUTH_MESSAGES.notSignedIn };
+    const auth = await deps.authorize();
+    if (!auth.ok) {
+      return { ok: false, message: auth.message };
     }
-    if (current.status === "no-role") {
-      return { ok: false, message: AUTH_MESSAGES.noRole };
-    }
-
-    const viewerRole = current.user.role;
-    if (viewerRole !== "program_ekibi") {
-      return { ok: false, message: AUTH_MESSAGES.forbidden };
-    }
+    const viewerRole = auth.role;
 
     let requestedParticipantId: string | null = null;
     if (request.participantId) {
@@ -430,7 +422,7 @@ export async function loadPeerComparison(
 
     let resolvedParticipant: ParticipantOption;
     if (targetParticipantId === null) {
-      resolvedParticipant = { id: current.user.id, name: "Katılımcı" };
+      resolvedParticipant = { id: auth.userId, name: "Katılımcı" };
     } else {
       const matched = sortedParticipants.find((p) => p.id === targetParticipantId);
       resolvedParticipant =

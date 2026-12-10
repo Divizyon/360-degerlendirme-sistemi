@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 import { recalculateResults } from "@/features/results/recalculate-results";
 import { recalculateResultsDeps } from "@/features/results/recalculate-results-deps";
 import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
 import type { Database } from "@/types/database";
 
 import { correctImportedResponse, type CorrectionOutcome } from "./correct-response";
@@ -49,7 +50,7 @@ export async function correctImportedResponseAction(
 
   const result = await correctImportedResponse(input, {
     getUserId: session.getUserId,
-    canCorrect: () => session.hasImportsPermission("update"),
+    canCorrect: async () => (await requirePermission("imports", "update", { supabase: await supabase() })).ok,
 
     async correct(correction) {
       // Üretilen tipler boş değer kabul etmiyor; fonksiyon p_option_id ve p_text için null alır.
@@ -78,7 +79,7 @@ export async function retryResultsUpdateAction(importId: string, input: unknown)
 
   return retryResultsUpdate(input, {
     getUserId: session.getUserId,
-    canCorrect: () => session.hasImportsPermission("update"),
+    canCorrect: async () => (await requirePermission("imports", "update", { supabase: await supabase() })).ok,
     ...updateResultsDeps(importId, supabase),
     logError: logTo("retryResultsUpdateAction"),
   });

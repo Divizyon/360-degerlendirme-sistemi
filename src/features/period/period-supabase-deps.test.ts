@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthResult, ServerClient } from "@/lib/auth/guard";
-import { AUTH_MESSAGES } from "@/lib/auth/roles";
+import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 
 const mocks = vi.hoisted(() => ({
   requirePermission: vi.fn<
     (
       resource: string,
       action: "create" | "read" | "update" | "delete",
+      options?: { supabase?: ServerClient },
+    ) => Promise<AuthResult>
+  >(),
+  requireRole: vi.fn<
+    (
+      allowedRoles: readonly Role[],
       options?: { supabase?: ServerClient },
     ) => Promise<AuthResult>
   >(),
@@ -25,6 +31,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth/guard", () => ({
   requirePermission: mocks.requirePermission,
+  requireRole: mocks.requireRole,
   checkPermission: mocks.checkPermission,
 }));
 
@@ -44,9 +51,11 @@ import {
   createPeriodAction,
   deletePeriodAction,
   extendPeriodAction,
+  generatePeriodAssignmentsAction,
   startPeriodAction,
   updatePeriodAction,
 } from "./actions";
+import { RATER_TYPES } from "@/lib/rater-types";
 import { EXTEND_PERIOD_MESSAGES } from "./extend-period";
 import { getPeriodForEdit } from "./period-edit-data";
 import { getPeriodFormOptions } from "./period-form-options";
@@ -293,6 +302,8 @@ describe("period Supabase/auth wiring", () => {
         title: null,
         starts_at: "2099-12-07T06:00:00.000Z",
         ends_at: "2099-12-10T20:59:00.000Z",
+        assignment_rater_types: [...RATER_TYPES],
+        peer_count: 4,
         created_by: USER_ID,
       },
     ]);
@@ -372,6 +383,8 @@ describe("period Supabase/auth wiring", () => {
         team_id: 34,
         starts_at: "2099-12-07T06:00:00.000Z",
         ends_at: "2099-12-10T20:59:00.000Z",
+        assignment_rater_types: [...RATER_TYPES],
+        peer_count: 4,
       },
     ]);
     expect(updateEq).toEqual([
@@ -379,6 +392,8 @@ describe("period Supabase/auth wiring", () => {
       ["status", "draft"],
     ]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/atamalar`);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/duzenle`);
   });
 
   it("deletePeriodAction filters delete by eq(id) and eq(status, 'draft')", async () => {
@@ -432,6 +447,9 @@ describe("period Supabase/auth wiring", () => {
       from: () => ({
         select: () => ({
           order: async () => ({ data: [], error: null }),
+          eq: () => ({
+            is: async () => ({ data: [], error: null }),
+          }),
         }),
       }),
     }));
@@ -450,7 +468,172 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "create", {
       supabase: fakeSupabase,
     });
-    expect(schema).toHaveBeenCalledTimes(2);
+    expect(schema).toHaveBeenCalledTimes(3);
+  });
+
+  it("generatePeriodAssignmentsAction excludes expired/inactive program_ekibi users and calls insert_assignments", async () => {
+    const rpcCalls: { fn: string; args: unknown }[] = [];
+    const schema = vi.fn((schemaName: string) => ({
+      from: (table: string) => {
+        if (schemaName === "deg360" && table === "periods") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: PERIOD_ID,
+                    source: "system",
+                    status: "draft",
+                    team_id: 34,
+                    peer_count: 4,
+                    assignment_rater_types: ["self", "program_team", "member_to_program_team"],
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (schemaName === "ortak" && table === "squad_members") {
+          return {
+            select: () => ({
+              eq: () => ({
+                is: async () => ({
+                  data: [{ user_id: "member-1", member_role: "uye", left_on: null }],
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (schemaName === "ortak" && table === "user_roles") {
+          return {
+            select: async () => ({
+              data: [
+                {
+                  user_id: "pt-active",
+                  expires_at: null,
+                  roles: { key: "program_ekibi", app_id: "degerlendirme" },
+                },
+                {
+                  user_id: "pt-expired",
+                  expires_at: "2026-12-01T00:00:00.000Z",
+                  roles: { key: "program_ekibi", app_id: "degerlendirme" },
+                },
+                {
+                  user_id: "pt-inactive",
+                  expires_at: null,
+                  roles: { key: "program_ekibi", app_id: "degerlendirme" },
+                },
+              ],
+              error: null,
+            }),
+          };
+        }
+        if (schemaName === "ortak" && table === "users") {
+          return {
+            select: () => ({
+              in: () => ({
+                eq: async () => ({
+                  data: [{ id: "pt-active" }],
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected query: ${schemaName}.${table}`);
+      },
+      rpc: async (fn: string, args: unknown) => {
+        rpcCalls.push({ fn, args });
+        const rows = (args as { p_rows: unknown[] }).p_rows;
+        return { data: rows.length, error: null };
+      },
+    }));
+
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "program_ekibi" },
+      supabase: fakeSupabase,
+    });
+
+    const result = await generatePeriodAssignmentsAction(PERIOD_ID);
+
+    expect(result).toEqual({ ok: true, data: { created: 3 } });
+    expect(rpcCalls).toHaveLength(1);
+    expect(rpcCalls[0]?.fn).toBe("insert_assignments");
+    const rows = (rpcCalls[0]?.args as { p_rows: { rater_id: string; ratee_id: string; rater_type: string }[] }).p_rows;
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ rater_id: "member-1", ratee_id: "member-1", rater_type: "self" }),
+        expect.objectContaining({ rater_id: "pt-active", ratee_id: "member-1", rater_type: "program_team" }),
+        expect.objectContaining({ rater_id: "member-1", ratee_id: "pt-active", rater_type: "member_to_program_team" }),
+      ]),
+    );
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/atamalar`);
+  });
+
+  it("getPeriodFormOptions selects starts_on and ends_on for sprints and maps endsOn", async () => {
+    const sprintSelects: string[] = [];
+    const schema = vi.fn(() => ({
+      from: (table: string) => ({
+        select: (cols: string) => {
+          if (table === "sprints") sprintSelects.push(cols);
+          if (table === "squad_members") {
+            return {
+              eq: () => ({
+                is: async () => ({ data: [{ squad_id: 10 }], error: null }),
+              }),
+            };
+          }
+          return {
+            order: async () => ({
+              data:
+                table === "sprints"
+                  ? [
+                      {
+                        id: 1,
+                        name: "Sprint 1",
+                        starts_on: "2026-12-01",
+                        ends_on: "2026-12-14",
+                      },
+                      {
+                        id: 2,
+                        name: "Sprint taslak",
+                        starts_on: null,
+                        ends_on: null,
+                      },
+                    ]
+                  : [{ id: 10, name: "Ekip A" }],
+              error: null,
+            }),
+          };
+        },
+      }),
+    }));
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requirePermission.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "program_ekibi" },
+      supabase: fakeSupabase,
+    });
+
+    const result = await getPeriodFormOptions();
+
+    expect(sprintSelects).toEqual(["id, name, starts_on, ends_on"]);
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        sprints: [
+          { id: "1", name: "Sprint 1", endsOn: "2026-12-14" },
+          { id: "2", name: "Sprint taslak", endsOn: null },
+        ],
+        teams: [{ id: "10", name: "Ekip A", memberCount: 1 }],
+      },
+    });
   });
 
   it("startPeriodAction checks periods:update with the server client and queries nothing when denied", async () => {

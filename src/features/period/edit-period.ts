@@ -5,6 +5,8 @@
 
 import { z } from "zod";
 
+import type { RaterType } from "@/lib/rater-types";
+
 import {
   type CreatePeriodResult,
   isUniqueViolation,
@@ -13,7 +15,12 @@ import {
 } from "./create-period";
 import type { PeriodAuthorization } from "./period-access";
 import { EDIT_MESSAGES, MESSAGES } from "./period-messages";
-import { createPeriodFormSchema, periodIdSchema } from "./schemas";
+import {
+  createPeriodFormSchema,
+  periodIdSchema,
+  relationGroupsToRaterTypes,
+  resolvePeerCountForSave,
+} from "./schemas";
 
 /** The columns an edit may change. `created_by` and `status` stay as they are. */
 export type PeriodChanges = {
@@ -21,6 +28,8 @@ export type PeriodChanges = {
   team_id: number;
   starts_at: string;
   ends_at: string;
+  assignment_rater_types: RaterType[];
+  peer_count: number;
 };
 
 export interface UpdatePeriodDeps {
@@ -89,6 +98,8 @@ export async function updatePeriod(
       team_id: teamId,
       starts_at: toIsoString(parsed.data.startsAt),
       ends_at: toIsoString(parsed.data.endsAt),
+      assignment_rater_types: relationGroupsToRaterTypes(parsed.data.relationGroups),
+      peer_count: resolvePeerCountForSave(parsed.data.relationGroups, parsed.data.peerCount),
     };
 
     try {

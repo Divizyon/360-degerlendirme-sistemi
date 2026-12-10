@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
 
 import { addQuestion, type AddQuestionDeps } from "./add-question";
 import { editQuestion, type EditQuestionDeps } from "./edit-question";
@@ -71,7 +72,8 @@ function addQuestionDeps(): AddQuestionDeps {
 
   return {
     getUserId: session.getUserId,
-    canAddQuestion: () => session.hasPermission("period_questions", "create"),
+    canAddQuestion: async () =>
+      (await requirePermission("period_questions", "create", { supabase: await supabase() })).ok,
 
     async getPeriod(periodId) {
       const row = check(
@@ -129,7 +131,8 @@ function updateOptionsDeps(): UpdateOptionsDeps {
 
   return {
     getUserId: session.getUserId,
-    canEditOptions: () => session.hasPermission("question_options", "update"),
+    canEditOptions: async () =>
+      (await requirePermission("question_options", "update", { supabase: await supabase() })).ok,
 
     getQuestion: (questionId) => getQuestionState(deg360, questionId),
 
@@ -161,7 +164,8 @@ function editQuestionDeps(): EditQuestionDeps {
 
   return {
     getUserId: session.getUserId,
-    canEditQuestion: () => session.hasPermission("period_questions", "update"),
+    canEditQuestion: async () =>
+      (await requirePermission("period_questions", "update", { supabase: await supabase() })).ok,
     getQuestion: (periodId, questionId) => getQuestionState(deg360, questionId, periodId),
 
     async isActiveCompetency(competencyId) {
@@ -214,7 +218,8 @@ function removeQuestionDeps(): RemoveQuestionDeps {
 
   return {
     getUserId: session.getUserId,
-    canRemoveQuestion: () => session.hasPermission("period_questions", "delete"),
+    canRemoveQuestion: async () =>
+      (await requirePermission("period_questions", "delete", { supabase: await supabase() })).ok,
 
     async getQuestion(periodId, questionId) {
       const state = await getQuestionState(deg360, questionId, periodId);

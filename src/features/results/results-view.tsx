@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import { ApproveResultsButton } from "./approve-results-button";
+import { AutoComputeResults } from "./auto-compute-results";
 import { formatScore, RELATIONS } from "./calculate-results";
 import { ComputeResultsButton } from "./compute-results-button";
 import { PublishResultsButton } from "./publish-results-button";
@@ -48,9 +49,19 @@ export function ResultsView({ data }: { data: ResultsPageData }) {
         {data.publishedAt && (
           <p className="text-sm text-[var(--status-success-fg)]">✓ Yayımlandı — {formatDate(data.publishedAt)}</p>
         )}
-        {(data.canCompute || data.canApprove) && (
+        {data.autoCompute && (
+          <AutoComputeResults
+            periodId={data.period.id}
+            initialState={data.autoCompute}
+            canCompute={data.canCompute}
+            hasResults={hasResults}
+          />
+        )}
+        {((data.canCompute && data.autoCompute === null) || data.canApprove) && (
           <div className="flex flex-wrap items-start gap-3">
-            {data.canCompute && <ComputeResultsButton periodId={data.period.id} hasResults={hasResults} />}
+            {data.canCompute && data.autoCompute === null && (
+              <ComputeResultsButton periodId={data.period.id} hasResults={hasResults} />
+            )}
             {/* Hesaplanmamış sonuç onaylanmaz: buton sonuç varken görünür. */}
             {data.canApprove && hasResults && <ApproveResultsButton periodId={data.period.id} />}
           </div>
@@ -126,7 +137,8 @@ function SprintSummary({ data }: { data: ResultsPageData }) {
         )}
         {sprint && (
           <p className="text-sm">
-            Genel puanı hesaplanan: {sprint.scoredCount} katılımcı · Hesaplanamayan: {sprint.unscoredCount} katılımcı
+            Sprint toplamına giren: {sprint.scoredCount} katılımcı · Girmeyen: {sprint.unscoredCount} katılımcı
+            (genel puanı hesaplanamayan ya da 3&apos;ten az akranın değerlendirdiği)
           </p>
         )}
         {typeWeights.length > 0 && (

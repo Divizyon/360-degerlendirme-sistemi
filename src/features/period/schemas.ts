@@ -1,13 +1,14 @@
 import { z } from "zod";
 
-import { RATER_TYPES } from "@/lib/rater-types";
+import { RATER_TYPES, type RaterType } from "@/lib/rater-types";
 import type { Database } from "@/types/database";
 
 import { parseIstanbulDateTime } from "./date-time";
 
 // Period creation form (US 1.1.1 / US 1.1.5).
 // The same schema runs in the form and on the server (ADR-0007).
-// Both dates are chosen by the program team; no default end date is calculated.
+// In create mode, selecting a sprint pre-fills endsAt to sprint ends_on + 3 calendar days at 23:59 (Turkey time);
+// the program team can still adjust both dates manually.
 
 function requiredText(message: string) {
   return z.string({ error: message }).trim().min(1, { error: message });
@@ -79,6 +80,98 @@ function checkField(ctx: z.RefinementCtx, schema: z.ZodType, value: unknown, pat
   }
 }
 
+export const PERIOD_RELATION_GROUPS = [
+  "self",
+  "peer",
+  "mentor",
+  "program_team",
+] as const;
+
+export type PeriodRelationGroup = (typeof PERIOD_RELATION_GROUPS)[number];
+
+export const PERIOD_RELATION_GROUP_LABELS: Record<PeriodRelationGroup, string> = {
+  self: "Öz",
+  peer: "Akran",
+  mentor: "Mentor ↔ Üye",
+  program_team: "Program yürütücüsü ↔ Üye",
+};
+
+export const PERIOD_RELATION_GROUP_TO_RATER_TYPES: Record<
+  PeriodRelationGroup,
+  readonly RaterType[]
+> = {
+  self: ["self"],
+  peer: ["teammate"],
+  mentor: ["mentor", "member_to_mentor"],
+  program_team: ["program_team", "member_to_program_team"],
+};
+
+export const MIN_PEER_COUNT = 3;
+export const MAX_PEER_COUNT = 20;
+// Default number of peers each member evaluates in a large team (DEG-1.12 AC3, AC4).
+export const DEFAULT_PEER_COUNT = 4;
+export const SMALL_TEAM_PEER_WARNING_MAX_SIZE = 3;
+
+export function relationGroupsToRaterTypes(
+  groups: readonly PeriodRelationGroup[],
+): RaterType[] {
+  const expanded = new Set<RaterType>();
+  for (const group of groups) {
+    for (const raterType of PERIOD_RELATION_GROUP_TO_RATER_TYPES[group]) {
+      expanded.add(raterType);
+    }
+  }
+  return RATER_TYPES.filter((raterType) => expanded.has(raterType));
+}
+
+export function raterTypesToRelationGroups(
+  raterTypes: readonly RaterType[],
+): PeriodRelationGroup[] {
+  const present = new Set<RaterType>(raterTypes);
+  return PERIOD_RELATION_GROUPS.filter((group) =>
+    PERIOD_RELATION_GROUP_TO_RATER_TYPES[group].some((raterType) =>
+      present.has(raterType),
+    ),
+  );
+}
+
+export function parsePeerCountText(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^-?\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+export function resolvePeerCountForSave(
+  relationGroups: readonly PeriodRelationGroup[],
+  peerCountText: string,
+): number {
+  const parsed = parsePeerCountText(peerCountText);
+  if (
+    parsed !== null &&
+    parsed >= MIN_PEER_COUNT &&
+    parsed <= MAX_PEER_COUNT
+  ) {
+    return parsed;
+  }
+  if (relationGroups.includes("peer")) {
+    throw new Error(`Invalid peerCount after validation: ${peerCountText}`);
+  }
+  return DEFAULT_PEER_COUNT;
+}
+
+export function needsSmallTeamPeerWarning(
+  activeMemberCount: number | null | undefined,
+  peerEnabled: boolean,
+): boolean {
+  return (
+    peerEnabled &&
+    activeMemberCount !== null &&
+    activeMemberCount !== undefined &&
+    activeMemberCount <= SMALL_TEAM_PEER_WARNING_MAX_SIZE
+  );
+}
+
 /** `now` is injectable so tests do not depend on the current date. */
 export function createPeriodFormSchema(now: () => Date = () => new Date()) {
   return z
@@ -89,6 +182,14 @@ export function createPeriodFormSchema(now: () => Date = () => new Date()) {
       sprintId: z.string().trim().default(""),
       teamId: z.string().trim().default(""),
       title: z.string().trim().default(""),
+      relationGroups: z
+        .array(
+          z.enum(PERIOD_RELATION_GROUPS, {
+            error: "Geçersiz değerlendirme ilişkisi.",
+          }),
+        )
+        .default([...PERIOD_RELATION_GROUPS]),
+      peerCount: z.string().trim().default(String(DEFAULT_PEER_COUNT)),
       startsAt: dateFields.shape.startsAt,
       endsAt: dateFields.shape.endsAt,
     })
@@ -96,6 +197,41 @@ export function createPeriodFormSchema(now: () => Date = () => new Date()) {
       if (values.source === "system") {
         checkField(ctx, sprintIdField, values.sprintId, "sprintId");
         checkField(ctx, teamIdField, values.teamId, "teamId");
+        if (values.relationGroups.length === 0) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["relationGroups"],
+            message: "En az bir değerlendirme ilişkisi seçin.",
+          });
+        }
+        if (values.relationGroups.includes("peer")) {
+          const parsedPeerCount = parsePeerCountText(values.peerCount);
+          if (values.peerCount === "") {
+            ctx.addIssue({
+              code: "custom",
+              path: ["peerCount"],
+              message: "Akran sayısı zorunludur.",
+            });
+          } else if (parsedPeerCount === null) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["peerCount"],
+              message: "Akran sayısı tam sayı olmalıdır.",
+            });
+          } else if (parsedPeerCount < MIN_PEER_COUNT) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["peerCount"],
+              message: `Akran sayısı en az ${MIN_PEER_COUNT} olmalıdır.`,
+            });
+          } else if (parsedPeerCount > MAX_PEER_COUNT) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["peerCount"],
+              message: `Akran sayısı en fazla ${MAX_PEER_COUNT} olabilir.`,
+            });
+          }
+        }
       } else {
         checkField(ctx, titleField, values.title, "title");
       }
@@ -141,11 +277,8 @@ export type PeriodFormValues = z.output<typeof periodFormSchema>;
 /** A period id (`deg360.periods.id` is a uuid). It comes from the address bar or the browser. */
 export const periodIdSchema = z.uuid();
 
-// Default number of peers each member evaluates in a large team (DEG-1.12 AC3, AC4).
-export const DEFAULT_PEER_COUNT = 4;
-
 // Which relations are open in a period, and how many peers each member evaluates.
-// Every relation is open by default (DEG-1.12 AC1). User-facing messages are Turkish (ADR-0007).
+// Every relation is open by default (US 1.3.1 AC1). User-facing messages are Turkish (ADR-0007).
 export const assignmentSettingsSchema = z.object({
   self: z.boolean({ error: "Öz değerlendirme ayarı geçersiz." }).default(true),
   peer: z.boolean({ error: "Akran değerlendirmesi ayarı geçersiz." }).default(true),
@@ -155,10 +288,17 @@ export const assignmentSettingsSchema = z.object({
   memberToMentor: z
     .boolean({ error: "Üye → mentor ayarı geçersiz." })
     .default(true),
+  directorateToMember: z
+    .boolean({ error: "Program yürütücüsü → üye ayarı geçersiz." })
+    .default(true),
+  memberToDirectorate: z
+    .boolean({ error: "Üye → program yürütücüsü ayarı geçersiz." })
+    .default(true),
   peerCount: z
     .number({ error: "Akran sayısı bir sayı olmalıdır." })
     .int({ error: "Akran sayısı tam sayı olmalıdır." })
-    .min(1, { error: "Akran sayısı en az 1 olmalıdır." })
+    .min(MIN_PEER_COUNT, { error: `Akran sayısı en az ${MIN_PEER_COUNT} olmalıdır.` })
+    .max(MAX_PEER_COUNT, { error: `Akran sayısı en fazla ${MAX_PEER_COUNT} olabilir.` })
     .default(DEFAULT_PEER_COUNT),
 });
 
@@ -171,7 +311,7 @@ export type AssignmentSettings = z.output<typeof assignmentSettingsSchema>;
 export const periodAssignmentConfigSchema = z.object({
   assignmentRaterTypes: z
     .array(z.enum(RATER_TYPES, { error: "Geçersiz değerlendirme ilişkisi." }))
-    .default(["self", "teammate", "mentor", "member_to_mentor"]),
+    .default([...RATER_TYPES]),
   peerCount: assignmentSettingsSchema.shape.peerCount,
 });
 

@@ -2,7 +2,6 @@
 // No direct database/Next.js imports so all rules and edge cases can be unit-tested.
 
 import type { ActionResult } from "@/lib/action-result";
-import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 import type { Database } from "@/types/database";
 
 export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
@@ -61,10 +60,9 @@ export type AssignedEvaluationsSummary = {
 };
 
 export type LoadAssignedEvaluationsDeps = {
-  getCurrentUser: () => Promise<
-    | { status: "signed-out" }
-    | { status: "no-role"; id: string }
-    | { status: "ok"; user: { id: string; role: Role } }
+  authorize: () => Promise<
+    | { ok: true; userId: string }
+    | { ok: false; message: string }
   >;
   fetchAssignmentsForRater: (userId: string) => Promise<RawAssignmentRow[]>;
 };
@@ -150,18 +148,15 @@ export async function loadAssignedEvaluations(
   deps: LoadAssignedEvaluationsDeps,
 ): Promise<ActionResult<AssignedEvaluationsSummary>> {
   try {
-    const current = await deps.getCurrentUser();
-    if (current.status === "signed-out") {
-      return { ok: false, message: AUTH_MESSAGES.notSignedIn };
-    }
-    if (current.status === "no-role") {
-      return { ok: false, message: AUTH_MESSAGES.noRole };
+    const auth = await deps.authorize();
+    if (!auth.ok) {
+      return { ok: false, message: auth.message };
     }
 
-    const rows = await deps.fetchAssignmentsForRater(current.user.id);
+    const rows = await deps.fetchAssignmentsForRater(auth.userId);
     return {
       ok: true,
-      data: buildAssignedEvaluations(rows, current.user.id),
+      data: buildAssignedEvaluations(rows, auth.userId),
     };
   } catch (error) {
     console.error("Failed to load assigned evaluations", error);

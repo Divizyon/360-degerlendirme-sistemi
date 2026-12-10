@@ -4,7 +4,8 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { getCurrentUser } from "@/lib/auth/guard";
+import { requireRole } from "@/lib/auth/guard";
+import { ROLES } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -43,9 +44,10 @@ export async function getAssignedEvaluations(): Promise<
   const getSupabase = () => (clientPromise ??= createClient());
 
   return loadAssignedEvaluations({
-    async getCurrentUser() {
-      const supabase = await getSupabase();
-      return getCurrentUser(supabase);
+    async authorize() {
+      const auth = await requireRole(ROLES, { supabase: await getSupabase() });
+      if (!auth.ok) return { ok: false, message: auth.message };
+      return { ok: true, userId: auth.user.id };
     },
 
     async fetchAssignmentsForRater(userId: string): Promise<RawAssignmentRow[]> {

@@ -463,6 +463,55 @@ describe("loadResults", () => {
     expect(await loadResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.loadFailed });
     expect(deps.logError).toHaveBeenCalledWith(error);
   });
+
+  it("marks autoCompute as 'needed' only for closed pending periods with no computed results and write permission", async () => {
+    const needed = await load({
+      listParticipantResults: vi.fn(async () => []),
+      listTypeScores: vi.fn(async () => []),
+      getPeriodResult: vi.fn(async () => null),
+    });
+    expect(needed.autoCompute).toBe("needed");
+
+    const alreadyComputed = await load();
+    expect(alreadyComputed.autoCompute).toBeNull();
+
+    const readOnly = await load({
+      canWriteResults: vi.fn(async () => false),
+      listParticipantResults: vi.fn(async () => []),
+      listTypeScores: vi.fn(async () => []),
+      getPeriodResult: vi.fn(async () => null),
+    });
+    expect(readOnly.autoCompute).toBeNull();
+
+    const activePeriod = await load({
+      getPeriod: vi.fn(async () => ({ id: PERIOD_ID, title: "Sprint 3", status: "active", result_status: "pending" })),
+      listParticipantResults: vi.fn(async () => []),
+      listTypeScores: vi.fn(async () => []),
+      getPeriodResult: vi.fn(async () => null),
+    });
+    expect(activePeriod.autoCompute).toBeNull();
+
+    const approvedPeriod = await load({
+      getPeriod: vi.fn(async () => ({ id: PERIOD_ID, title: "Sprint 3", status: "closed", result_status: "approved" })),
+      listParticipantResults: vi.fn(async () => []),
+      listTypeScores: vi.fn(async () => []),
+      getPeriodResult: vi.fn(async () => null),
+    });
+    expect(approvedPeriod.autoCompute).toBeNull();
+
+    const zeroParticipantComputed = await load({
+      listParticipantResults: vi.fn(async () => []),
+      listTypeScores: vi.fn(async () => []),
+      getPeriodResult: vi.fn(async () => ({
+        total_score: null,
+        average_score: null,
+        scored_count: 0,
+        unscored_count: 0,
+        computed_at: AT,
+      })),
+    });
+    expect(zeroParticipantComputed.autoCompute).toBeNull();
+  });
 });
 
 describe("loadResults access denial log (US 3.2.3 AC2, AC3)", () => {

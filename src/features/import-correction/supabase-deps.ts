@@ -29,14 +29,6 @@ export function sessionDeps(supabase: () => Promise<SupabaseServerClient>) {
       if (error || !data) return null;
       return data.claims.sub || null;
     },
-
-    async hasImportsPermission(action: "read" | "update") {
-      const { data, error } = await (await supabase())
-        .schema("ortak")
-        .rpc("has_permission", { p_app: "degerlendirme", p_resource: "imports", p_action: action });
-      if (error) throw new DatabaseError(error);
-      return data === true;
-    },
   };
 }
 

@@ -17,12 +17,27 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { createPeriodAction, updatePeriodAction } from "./actions";
+import { defaultPeriodEndsAt } from "./date-time";
 import { selectClassName } from "./form-styles";
-import type { SelectOption } from "./load-period-form-options";
+import type {
+  SelectOption,
+  SprintOption,
+  TeamSelectOption,
+} from "./load-period-form-options";
 import { PERIOD_LIST_PATH, periodListHref } from "./period-list-filters";
-import { EDIT_MESSAGES, MESSAGES } from "./period-messages";
 import {
+  EDIT_MESSAGES,
+  formatSmallTeamPeerWarning,
+  MESSAGES,
+} from "./period-messages";
+import {
+  DEFAULT_PEER_COUNT,
+  MAX_PEER_COUNT,
+  MIN_PEER_COUNT,
+  needsSmallTeamPeerWarning,
   PERIOD_FORM_SOURCES,
+  PERIOD_RELATION_GROUP_LABELS,
+  PERIOD_RELATION_GROUPS,
   PERIOD_SOURCE_LABELS,
   PERIOD_TITLE_MAX_LENGTH,
   periodFormSchema,
@@ -35,6 +50,8 @@ const PERIOD_FORM_FIELDS: readonly (keyof PeriodFormValues)[] = [
   "title",
   "sprintId",
   "teamId",
+  "relationGroups",
+  "peerCount",
   "startsAt",
   "endsAt",
 ];
@@ -45,11 +62,13 @@ type FormFeedback =
   | { type: "success"; message: string; links: readonly FeedbackLink[] }
   | { type: "error"; message: string; links?: readonly FeedbackLink[] };
 
+type PeriodFormSprintOption = SelectOption & Partial<Pick<SprintOption, "endsOn">>;
+
 type PeriodFormProps = {
-  sprints: SelectOption[];
-  teams: SelectOption[];
+  sprints: PeriodFormSprintOption[];
+  teams: TeamSelectOption[];
   /** Given: edit this draft period (US 1.1.3). Left out: create a new one. */
-  period?: { id: string; values: PeriodFormValues };
+  period?: { id: string; values: PeriodFormValues; activeAssignmentCount?: number };
 };
 
 const EMPTY_VALUES: PeriodFormValues = {
@@ -57,6 +76,8 @@ const EMPTY_VALUES: PeriodFormValues = {
   title: "",
   sprintId: "",
   teamId: "",
+  relationGroups: [...PERIOD_RELATION_GROUPS],
+  peerCount: String(DEFAULT_PEER_COUNT),
   startsAt: "",
   endsAt: "",
 };
@@ -64,12 +85,14 @@ const EMPTY_VALUES: PeriodFormValues = {
 export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
   const isEdit = period !== undefined;
   const [feedback, setFeedback] = useState<FormFeedback | null>(null);
+  const [endsAtManuallyEdited, setEndsAtManuallyEdited] = useState(false);
   const {
     control,
     register,
     handleSubmit,
     reset,
     setError,
+    setValue,
     trigger,
     formState: { errors, isValid, isSubmitting, touchedFields },
   } = useForm<PeriodFormInput, unknown, PeriodFormValues>({
@@ -80,6 +103,18 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
   });
   // US 2.2.1: an import period has a title instead of sprint and team.
   const isImport = useWatch({ control, name: "source" }) === "peer_import";
+  const selectedTeamId = useWatch({ control, name: "teamId" });
+  const watchedRelationGroups = useWatch({ control, name: "relationGroups" });
+  const selectedRelationGroups = Array.isArray(watchedRelationGroups)
+    ? watchedRelationGroups
+    : [];
+  const peerSelected = selectedRelationGroups.includes("peer");
+  const selectedTeam = teams.find((team) => team.id === selectedTeamId);
+  const showSmallTeamWarning =
+    !isImport &&
+    needsSmallTeamPeerWarning(selectedTeam?.memberCount, peerSelected);
+  const relationGroupsError =
+    errors.relationGroups?.message ?? errors.relationGroups?.root?.message;
 
   // Edit mode: check the loaded values once, so a draft whose end date has
   // passed or whose sprint/team is empty shows why it cannot be saved yet,
@@ -112,6 +147,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
       }
 
       if (result.ok) {
+        setEndsAtManuallyEdited(false);
         reset();
         setFeedback({
           type: "success",
@@ -194,8 +230,8 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
         </CardTitle>
         <CardDescription>
           {isEdit
-            ? "Taslak dönemin sprint, ekip ve tarih aralığını değiştirebilirsiniz."
-            : "Dönem kaynağını, sprint ve ekibi (ya da aktarım döneminin adını) ve tarih aralığını seçin. Dönem Taslak olarak oluşur."}
+            ? "Taslak dönemin sprint, ekip, atama ayarları ve tarih aralığını değiştirebilirsiniz."
+            : "Dönem kaynağını, sprint ve ekibi (ya da aktarım döneminin adını), atama ayarlarını ve tarih aralığını seçin. Dönem Taslak olarak oluşur."}
         </CardDescription>
       </CardHeader>
       <form
@@ -254,7 +290,17 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               aria-required="true"
               aria-invalid={errors.sprintId ? true : undefined}
               aria-describedby={errors.sprintId ? "sprintId-error" : undefined}
-              {...register("sprintId")}
+              {...register("sprintId", {
+                onChange: (event) => {
+                  if (isEdit || endsAtManuallyEdited) return;
+                  const sprintId = event.target.value;
+                  const selected = sprints.find((s) => s.id === sprintId);
+                  const nextEndsAt = defaultPeriodEndsAt(selected?.endsOn) ?? "";
+                  setValue("endsAt", nextEndsAt, {
+                    shouldValidate: nextEndsAt !== "" || Boolean(touchedFields.endsAt),
+                  });
+                },
+              })}
             >
               <option value="">Sprint seçin</option>
               {sprints.map((sprint) => (
@@ -286,6 +332,84 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
           </Field>
           )}
 
+          {!isImport && isEdit && (period.activeAssignmentCount ?? 0) > 0 && (
+            <p
+              role="status"
+              className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-[var(--status-warning-fg)]"
+            >
+              {EDIT_MESSAGES.existingAssignmentsWarning}
+            </p>
+          )}
+
+          {!isImport && (
+            <fieldset
+              className="flex flex-col gap-1.5"
+              aria-describedby={
+                relationGroupsError ? "relationGroups-error" : undefined
+              }
+            >
+              <legend className="mb-1 text-sm font-medium">
+                Değerlendirme ilişkileri
+              </legend>
+              <div className="flex flex-col gap-2">
+                {PERIOD_RELATION_GROUPS.map((group) => (
+                  <label
+                    key={group}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      value={group}
+                      {...register("relationGroups", {
+                        onChange: () => {
+                          void trigger(["relationGroups", "peerCount"]);
+                        },
+                      })}
+                    />
+                    {PERIOD_RELATION_GROUP_LABELS[group]}
+                  </label>
+                ))}
+              </div>
+              {relationGroupsError && (
+                <p id="relationGroups-error" className="text-sm text-destructive">
+                  {relationGroupsError}
+                </p>
+              )}
+            </fieldset>
+          )}
+
+          {!isImport && (
+            <Field id="peerCount" label="Akran sayısı" error={errors.peerCount}>
+              <Input
+                id="peerCount"
+                type="number"
+                min={MIN_PEER_COUNT}
+                max={MAX_PEER_COUNT}
+                step={1}
+                disabled={!peerSelected}
+                aria-invalid={errors.peerCount ? true : undefined}
+                aria-describedby={
+                  errors.peerCount ? "peerCount-error" : "peerCount-hint"
+                }
+                {...register("peerCount")}
+              />
+              {!errors.peerCount && (
+                <p id="peerCount-hint" className="text-xs text-muted-foreground">
+                  5 veya daha az kişilik ekipte herkes herkesi değerlendirir; daha büyük ekipte en az 3 akran.
+                </p>
+              )}
+            </Field>
+          )}
+
+          {showSmallTeamWarning && selectedTeam?.memberCount !== undefined && (
+            <p
+              role="status"
+              className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-[var(--status-warning-fg)]"
+            >
+              {formatSmallTeamPeerWarning(selectedTeam.memberCount)}
+            </p>
+          )}
+
           <Field
             id="startsAt"
             label="Başlangıç (Türkiye saati)"
@@ -315,7 +439,11 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               aria-required="true"
               aria-invalid={errors.endsAt ? true : undefined}
               aria-describedby={errors.endsAt ? "endsAt-error" : undefined}
-              {...register("endsAt")}
+              {...register("endsAt", {
+                onChange: () => {
+                  setEndsAtManuallyEdited(true);
+                },
+              })}
             />
           </Field>
         </CardContent>

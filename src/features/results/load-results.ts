@@ -71,6 +71,8 @@ export type ParticipantView = {
   competencies: CompetencyView[];
 };
 
+export type AutoComputeState = "needed" | "running" | null;
+
 export type ResultsPageData = {
   period: { id: string; title: string | null };
   /** "Sonuçları onayla" butonu: periods.update izni var, dönem kapalı, sonuç onay bekliyor (US 3.1.5 AC1). */
@@ -85,6 +87,8 @@ export type ResultsPageData = {
   publishedAt: string | null;
   /** Hesaplama butonu: yetki var, dönem kapalı, sonuç onaylanmamış. */
   canCompute: boolean;
+  /** İlk açılışta otomatik hesaplama durumu (US 1.4.4 AC3). */
+  autoCompute: AutoComputeState;
   /** Dönem kapanmadıysa ya da sonuç onaylandıysa butonun yerine yazılan açıklama. */
   computeBlockedReason: string | null;
   computedAt: string | null;
@@ -387,11 +391,23 @@ export async function loadResults(
           ? RESULT_MESSAGES.resultsLocked
           : null;
 
+    const computedAt = latest([
+      ...results.map((r) => r.computed_at),
+      ...typeScores.map((t) => t.computed_at),
+      ...(periodResult ? [periodResult.computed_at] : []),
+    ]);
+
+    const autoCompute: AutoComputeState =
+      canWrite && period.status === "closed" && period.result_status === "pending" && computedAt === null
+        ? "needed"
+        : null;
+
     return {
       ok: true,
       data: {
         period: { id: period.id, title: period.title },
         canCompute: canWrite && computeBlockedReason === null,
+        autoCompute,
         canApprove: canApprove && period.status === "closed" && period.result_status === "pending",
         canPublish: canApprove && period.status === "closed" && period.result_status === "approved",
         canUnpublish: canApprove && period.status === "closed" && period.result_status === "published",
@@ -404,11 +420,7 @@ export async function loadResults(
               }
             : null,
         computeBlockedReason: canWrite ? computeBlockedReason : null,
-        computedAt: latest([
-          ...results.map((r) => r.computed_at),
-          ...typeScores.map((t) => t.computed_at),
-          ...(periodResult ? [periodResult.computed_at] : []),
-        ]),
+        computedAt,
         resultsUpdatedAt: period.results_updated_at ?? null,
         typeWeights,
         participants,

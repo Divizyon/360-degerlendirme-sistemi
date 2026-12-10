@@ -73,7 +73,7 @@ const savedChoice: FormResponseRow = {
 
 function makeDeps(overrides: Partial<SubmitEvaluationDeps> = {}): SubmitEvaluationDeps {
   return {
-    getCurrentUser: async () => ({ status: "ok", user: { id: userId, role: "katilimci" } }),
+    authorize: async () => ({ ok: true, userId }),
     fetchAssignment: async () => assignment,
     fetchPeriod: async () => period,
     fetchQuestions: async () => [choiceQuestion, textQuestion],
@@ -91,7 +91,7 @@ describe("submitEvaluation", () => {
     const fetchAssignment = vi.fn(async () => assignment);
     const result = await submitEvaluation(
       { assignmentId },
-      makeDeps({ getCurrentUser: async () => ({ status: "signed-out" }), fetchAssignment }),
+      makeDeps({ authorize: async () => ({ ok: false, message: AUTH_MESSAGES.notSignedIn }), fetchAssignment }),
     );
 
     expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.notSignedIn });
@@ -102,7 +102,7 @@ describe("submitEvaluation", () => {
     const fetchAssignment = vi.fn(async () => assignment);
     const result = await submitEvaluation(
       { assignmentId },
-      makeDeps({ getCurrentUser: async () => ({ status: "no-role", id: userId }), fetchAssignment }),
+      makeDeps({ authorize: async () => ({ ok: false, message: AUTH_MESSAGES.noRole }), fetchAssignment }),
     );
 
     expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.noRole });

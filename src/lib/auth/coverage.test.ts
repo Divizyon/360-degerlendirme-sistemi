@@ -18,24 +18,12 @@ const SRC = fileURLToPath(new URL("../..", import.meta.url));
 
 /** Files that call ortak.has_permission themselves and deny on false. */
 const KNOWN_OWN_PERMISSION_CHECK = [
-  "features/evaluation-weights/supabase-deps.ts",
-  "features/import-correction/supabase-deps.ts",
-  "features/period-question/supabase-deps.ts",
-  "features/question-import/data.ts",
-  "features/question-scores/supabase-deps.ts",
+  // IS 1 sonrasi (360-sonuc-kilidi ile cakisiyor)
   "features/results/supabase-deps.ts",
 ];
 
 /** Files that read the role with getCurrentUser and compare it themselves. */
-const KNOWN_OWN_ROLE_CHECK = [
-  "features/evaluation/get-assigned-evaluations.ts",
-  "features/evaluation/get-my-notifications.ts",
-  "features/period/get-evaluation-form.ts",
-  "features/results/baseline-comparison-data.ts",
-  "features/results/competency-trend-data.ts",
-  "features/results/get-overall-completion.ts",
-  "features/results/peer-comparison-data.ts",
-];
+const KNOWN_OWN_ROLE_CHECK: string[] = [];
 
 const OWN_PERMISSION_CHECK = /\.rpc\(\s*"has_permission"/;
 const SERVER_ACTION = /["']use server["']/;

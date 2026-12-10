@@ -2,8 +2,6 @@
 // rate (US 3.4.1, AC1–AC3). No Supabase/Next.js imports for direct unit testing.
 
 import type { ActionResult } from "@/lib/action-result";
-import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "@/lib/auth/access-denied";
-import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 import type { Database } from "@/types/database";
 
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
@@ -94,11 +92,7 @@ export const UNASSIGNED_TEAM_NAME = "Ekipsiz";
 export const UNKNOWN_PARTICIPANT_NAME = "Bilinmeyen katılımcı";
 
 export type LoadOverallCompletionDeps = {
-  getCurrentUser: () => Promise<
-    | { status: "signed-out" }
-    | { status: "no-role"; id: string }
-    | { status: "ok"; user: { id: string; role: Role } }
-  >;
+  authorize: () => Promise<{ ok: true } | { ok: false; message: string }>;
   fetchPeriods: () => Promise<RawPeriodRow[]>;
   /** Legacy counts-only hook (kept optional for tests that only exercise US 3.4.1). */
   fetchAssignmentCounts?: (periodId: string) => Promise<AssignmentCounts>;
@@ -106,7 +100,7 @@ export type LoadOverallCompletionDeps = {
   fetchPeriodCompletionSnapshot?: (
     periodId: string,
   ) => Promise<PeriodCompletionSnapshot>;
-} & AccessDeniedDeps;
+};
 
 /**
  * Computes assigned, completed, remaining counts and percentage (AC1, AC2, AC4).
@@ -377,26 +371,9 @@ export async function loadOverallCompletion(
   deps: LoadOverallCompletionDeps,
 ): Promise<ActionResult<OverallCompletionData>> {
   try {
-    const current = await deps.getCurrentUser();
-    if (current.status === "signed-out") {
-      return { ok: false, message: AUTH_MESSAGES.notSignedIn };
-    }
-    // Program ekibi ekranı: reddedilen erişim kayda geçer (US 3.2.3 AC2, AC3); kayıt hatası reddi değiştirmez.
-    if (current.status === "no-role") {
-      await recordAccessDenied(deps, {
-        resource: "completion_page",
-        reason: "no_role",
-        periodId: periodIdForLog(requestedPeriodId),
-      });
-      return { ok: false, message: AUTH_MESSAGES.noRole };
-    }
-    if (current.user.role !== "program_ekibi") {
-      await recordAccessDenied(deps, {
-        resource: "completion_page",
-        reason: "forbidden",
-        periodId: periodIdForLog(requestedPeriodId),
-      });
-      return { ok: false, message: AUTH_MESSAGES.forbidden };
+    const auth = await deps.authorize();
+    if (!auth.ok) {
+      return { ok: false, message: auth.message };
     }
 
     const rawPeriods = await deps.fetchPeriods();

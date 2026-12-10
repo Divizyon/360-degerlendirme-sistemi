@@ -2,7 +2,6 @@
 // notifications (US 3.4.5 AC1).
 
 import type { ActionResult } from "@/lib/action-result";
-import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
 
 export type RawReminderNotificationRow = {
   id: string;
@@ -24,10 +23,9 @@ export type ReminderNotificationItem = {
 };
 
 export type LoadMyReminderNotificationsDeps = {
-  getCurrentUser: () => Promise<
-    | { status: "signed-out" }
-    | { status: "no-role"; id: string }
-    | { status: "ok"; user: { id: string; role: Role } }
+  authorize: () => Promise<
+    | { ok: true; userId: string }
+    | { ok: false; message: string }
   >;
   fetchNotifications: (userId: string) => Promise<readonly RawReminderNotificationRow[]>;
 };
@@ -64,15 +62,12 @@ export async function loadMyReminderNotifications(
   deps: LoadMyReminderNotificationsDeps,
 ): Promise<ActionResult<ReminderNotificationItem[]>> {
   try {
-    const current = await deps.getCurrentUser();
-    if (current.status === "signed-out") {
-      return { ok: false, message: AUTH_MESSAGES.notSignedIn };
-    }
-    if (current.status === "no-role") {
-      return { ok: false, message: AUTH_MESSAGES.noRole };
+    const auth = await deps.authorize();
+    if (!auth.ok) {
+      return { ok: false, message: auth.message };
     }
 
-    const rows = await deps.fetchNotifications(current.user.id);
+    const rows = await deps.fetchNotifications(auth.userId);
     return { ok: true, data: buildReminderNotifications(rows) };
   } catch (error) {
     console.error("Failed to load reminder notifications", error);
