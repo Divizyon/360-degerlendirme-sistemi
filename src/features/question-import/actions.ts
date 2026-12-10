@@ -138,7 +138,8 @@ export async function saveQuestionImportAction(input: unknown): Promise<ActionRe
       return { ok: true, userId: auth.user.id };
     },
     isDraftPeriod: (periodId) => queries.isDraftPeriod(db(), periodId),
-    canWriteBank: () => queries.canWriteBank(db()),
+    canWriteBank: async () =>
+      (await requirePermission("question_bank", "create", { supabase: db() })).ok,
     downloadFile: (path) => queries.downloadImportFile(db(), path),
     listCompetencies: () => queries.listActiveCompetencies(db()),
     listPeriodQuestions: (periodId) => queries.listPeriodQuestionRefs(db(), periodId),

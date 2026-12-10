@@ -100,16 +100,6 @@ function throwIfError(result: { error: { message: string; code?: string } | null
   if (result.error) throw new DatabaseError(result.error);
 }
 
-export async function canWriteBank(supabase: ServerClient): Promise<boolean> {
-  const { data, error } = await supabase.schema("ortak").rpc("has_permission", {
-    p_app: "degerlendirme",
-    p_resource: "question_bank",
-    p_action: "create",
-  });
-  if (error) throw new DatabaseError(error);
-  return data === true;
-}
-
 /** The uploaded file, or null when it is not there (or the user may not read it). */
 export async function downloadImportFile(
   supabase: ServerClient,
