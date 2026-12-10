@@ -65,7 +65,6 @@ export async function applyLevelSettingsDiff(
           label: row.label,
           min_score: row.minScore,
           max_score: row.maxScore,
-          rater_type: row.raterType,
         })
         .eq("id", row.id)
         .eq("period_id", periodId),

@@ -117,7 +117,7 @@ describe("saveLevelSettingsAction Supabase/auth wiring", () => {
     mocks.createClient.mockResolvedValue(client);
     mocks.requireRole.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
 
-    const result = await saveLevelSettingsAction(PERIOD_ID, { levels: [] });
+    const result = await saveLevelSettingsAction(PERIOD_ID, { loadedIds: [], levels: [] });
 
     expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
     expect(mocks.requireRole).toHaveBeenCalledWith(["program_ekibi"], {
@@ -138,6 +138,7 @@ describe("saveLevelSettingsAction Supabase/auth wiring", () => {
     });
 
     const result = await saveLevelSettingsAction(PERIOD_ID, {
+      loadedIds: [L1, L2],
       levels: [
         { id: L1, raterType: null, label: "Gelişmeli", minScore: "1", maxScore: "2,5" },
         { raterType: "self", label: "Öz Yüksek", minScore: "4", maxScore: "5" },
@@ -149,7 +150,7 @@ describe("saveLevelSettingsAction Supabase/auth wiring", () => {
       {
         table: "score_levels",
         op: "update",
-        payload: { label: "Gelişmeli", min_score: 1, max_score: 2.5, rater_type: null },
+        payload: { label: "Gelişmeli", min_score: 1, max_score: 2.5 },
       },
       {
         table: "score_levels",

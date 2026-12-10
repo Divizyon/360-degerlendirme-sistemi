@@ -8,6 +8,7 @@ import { saveLevelSettings, type SaveLevelSettingsDeps } from "./level-settings-
 const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
 const L1 = "00000000-0000-4000-8000-000000000201";
 const L2 = "00000000-0000-4000-8000-000000000202";
+const L3 = "00000000-0000-4000-8000-000000000203";
 
 function makeDeps(overrides: Partial<SaveLevelSettingsDeps> = {}): SaveLevelSettingsDeps {
   return {
@@ -30,7 +31,7 @@ describe("saveLevelSettings", () => {
       authorize: vi.fn(async () => ({ ok: false as const, message: AUTH_MESSAGES.forbidden })),
     });
 
-    expect(await saveLevelSettings(PERIOD_ID, { levels: [] }, deps)).toEqual({
+    expect(await saveLevelSettings(PERIOD_ID, { loadedIds: [], levels: [] }, deps)).toEqual({
       ok: false,
       message: AUTH_MESSAGES.forbidden,
     });
@@ -43,6 +44,7 @@ describe("saveLevelSettings", () => {
     const result = await saveLevelSettings(
       PERIOD_ID,
       {
+        loadedIds: [],
         levels: [
           { raterType: "self", label: "Gelişmeli", minScore: 1, maxScore: 3 },
           { raterType: "self", label: "Orta", minScore: 2.5, maxScore: 4 },
@@ -67,12 +69,57 @@ describe("saveLevelSettings", () => {
     const result = await saveLevelSettings(
       PERIOD_ID,
       {
+        loadedIds: [L1, L2],
         levels: [{ id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 }],
       },
       deps,
     );
 
     expect(result).toEqual({ ok: false, message: LEVEL_SETTINGS_LOCKED_MESSAGE });
+    expect(deps.applyDiff).not.toHaveBeenCalled();
+  });
+
+  it("rejects with staleList and writes nothing when another session added a row after page load", async () => {
+    const deps = makeDeps({
+      listScoreLevels: vi.fn(async (): Promise<unknown> => [
+        { id: L1, label: "Gelişmeli", min_score: 1, max_score: 2.99, rater_type: null },
+        { id: L2, label: "Güçlü", min_score: 3, max_score: 5, rater_type: null },
+        { id: L3, label: "Diğer Oturum", min_score: 1, max_score: 5, rater_type: "mentor" },
+      ]),
+    });
+
+    const result = await saveLevelSettings(
+      PERIOD_ID,
+      {
+        loadedIds: [L1, L2],
+        levels: [
+          { id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 },
+          { id: L2, raterType: null, label: "Güçlü", minScore: 3, maxScore: 5 },
+        ],
+      },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: false, message: LEVEL_SETTINGS_MESSAGES.staleList });
+    expect(deps.applyDiff).not.toHaveBeenCalled();
+  });
+
+  it("rejects with staleList and writes nothing when raterType of an existing row is changed", async () => {
+    const deps = makeDeps();
+
+    const result = await saveLevelSettings(
+      PERIOD_ID,
+      {
+        loadedIds: [L1, L2],
+        levels: [
+          { id: L1, raterType: "self", label: "Gelişmeli", minScore: 1, maxScore: 2.99 },
+          { id: L2, raterType: null, label: "Güçlü", minScore: 3, maxScore: 5 },
+        ],
+      },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: false, message: LEVEL_SETTINGS_MESSAGES.staleList });
     expect(deps.applyDiff).not.toHaveBeenCalled();
   });
 
@@ -99,6 +146,7 @@ describe("saveLevelSettings", () => {
     const result = await saveLevelSettings(
       PERIOD_ID,
       {
+        loadedIds: [L1, L2],
         levels: [
           { id: L1, raterType: null, label: "Gelişmeli", minScore: "1", maxScore: "2,49" },
           { raterType: "teammate", label: "Akran Yüksek", minScore: "4", maxScore: "5" },
@@ -124,6 +172,37 @@ describe("saveLevelSettings", () => {
     });
   });
 
+  it("allows normal deletion when row was in loadedIds and removed by the user", async () => {
+    const applyDiff = vi.fn<SaveLevelSettingsDeps["applyDiff"]>(async () => {});
+    const listScoreLevels = vi
+      .fn<SaveLevelSettingsDeps["listScoreLevels"]>()
+      .mockResolvedValueOnce([
+        { id: L1, label: "Gelişmeli", min_score: 1, max_score: 2.99, rater_type: null },
+        { id: L2, label: "Güçlü", min_score: 3, max_score: 5, rater_type: null },
+      ])
+      .mockResolvedValueOnce([
+        { id: L1, label: "Gelişmeli", min_score: 1, max_score: 2.99, rater_type: null },
+      ]);
+
+    const deps = makeDeps({ listScoreLevels, applyDiff });
+
+    const result = await saveLevelSettings(
+      PERIOD_ID,
+      {
+        loadedIds: [L1, L2],
+        levels: [{ id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 }],
+      },
+      deps,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(applyDiff).toHaveBeenCalledExactlyOnceWith(PERIOD_ID, {
+      toUpdate: [],
+      toInsert: [],
+      toDeleteIds: [L2],
+    });
+  });
+
   it("does not flag needsRecompute when period is closed+pending without results or when draft/active", async () => {
     const closedNoResults = makeDeps({
       getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending" })),
@@ -132,6 +211,7 @@ describe("saveLevelSettings", () => {
     const res1 = await saveLevelSettings(
       PERIOD_ID,
       {
+        loadedIds: [L1, L2],
         levels: [
           { id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 },
           { id: L2, raterType: null, label: "Güçlü", minScore: 3, maxScore: 5 },
@@ -146,7 +226,10 @@ describe("saveLevelSettings", () => {
     });
     const res2 = await saveLevelSettings(
       PERIOD_ID,
-      { levels: [{ id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 }] },
+      {
+        loadedIds: [L1, L2],
+        levels: [{ id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 }],
+      },
       activePeriod,
     );
     expect(res2.ok && res2.data.needsRecompute).toBe(false);
@@ -161,7 +244,10 @@ describe("saveLevelSettings", () => {
 
     const result = await saveLevelSettings(
       PERIOD_ID,
-      { levels: [{ id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 }] },
+      {
+        loadedIds: [L1, L2],
+        levels: [{ id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 }],
+      },
       deps,
     );
     expect(result).toEqual({ ok: false, message: LEVEL_SETTINGS_MESSAGES.saveFailed });

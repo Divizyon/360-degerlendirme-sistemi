@@ -93,14 +93,16 @@ export function formatLevelScoreInput(value: number): string {
   return String(value).replace(".", ",");
 }
 
-const scoreFieldSchema = z.unknown().transform((value, ctx) => {
-  const parsed = parseLevelScore(value);
-  if (!parsed.ok) {
-    ctx.addIssue({ code: "custom", message: parsed.message });
-    return z.NEVER;
-  }
-  return parsed.value;
-});
+const scoreFieldSchema = z
+  .union([z.string(), z.number()], { error: LEVEL_SETTINGS_MESSAGES.scoreInvalid })
+  .transform((value, ctx) => {
+    const parsed = parseLevelScore(value);
+    if (!parsed.ok) {
+      ctx.addIssue({ code: "custom", message: parsed.message });
+      return z.NEVER;
+    }
+    return parsed.value;
+  });
 
 const optionalGuidSchema = z
   .union([z.string(), z.null(), z.undefined()])
@@ -146,6 +148,7 @@ export const levelSettingsRowSchema = z
 
 export const levelSettingsSchema = z
   .object({
+    loadedIds: z.array(z.guid({ error: LEVEL_SETTINGS_MESSAGES.invalidId })),
     levels: z.array(levelSettingsRowSchema),
   })
   .superRefine((data, ctx) => {

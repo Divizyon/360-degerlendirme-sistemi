@@ -67,7 +67,7 @@ export async function saveLevelSettings(
 
     // 4. Kimlik bazlı fark: mevcut satırları güncelle, yenileri ekle, yalnız kaldırılanları sil.
     const existing = mapStoredScoreLevels(await deps.listScoreLevels(id.data));
-    const diff = computeLevelSettingsDiff(existing, parsed.data.levels);
+    const diff = computeLevelSettingsDiff(existing, parsed.data.levels, parsed.data.loadedIds);
     if (!diff.ok) return diff;
 
     await deps.applyDiff(id.data, diff.diff);

@@ -47,15 +47,22 @@ export type DiffResult = { ok: true; diff: LevelSettingsDiff } | { ok: false; me
 /**
  * Mevcut satırları silip yeniden eklemek yerine (participant_results.level_id ON DELETE SET NULL
  * olduğundan sonuçlardaki seviyeler boşalmasın) kimlik bazlı fark çıkarır:
- * - Mevcut ve değişmiş satırlar `id` ile güncellenir,
- * - Yeni satırlar eklenir,
- * - Yalnızca kullanıcının kaldırdığı satırlar silinir.
+ * - Veritabanında olup `loadedIds` içinde olmayan (başka oturumda eklenmiş) satır varsa reddeder.
+ * - Mevcut satırın `raterType` alanı değiştirilmişse güncelleme yapmaz, reddeder.
+ * - Değişen mevcut satırlar `id` ile güncellenir, yeni satırlar eklenir.
+ * - Yalnızca `loadedIds` içinde olup gönderilen listede olmayan satırlar silinir.
  */
 export function computeLevelSettingsDiff(
   existing: readonly ExistingScoreLevel[],
   submitted: readonly LevelSettingsRow[],
+  loadedIds: readonly string[],
 ): DiffResult {
   const existingById = new Map(existing.map((row) => [row.id, row]));
+  const loadedSet = new Set(loadedIds);
+  if (existing.some((row) => !loadedSet.has(row.id))) {
+    return { ok: false, message: LEVEL_SETTINGS_MESSAGES.staleList };
+  }
+
   const seenIds = new Set<string>();
   const toUpdate: ExistingScoreLevel[] = [];
   const toInsert: NewScoreLevel[] = [];
@@ -63,13 +70,15 @@ export function computeLevelSettingsDiff(
   for (const row of submitted) {
     if (row.id !== undefined) {
       const current = existingById.get(row.id);
-      if (!current || seenIds.has(row.id)) {
+      if (!current || !loadedSet.has(row.id) || seenIds.has(row.id)) {
+        return { ok: false, message: LEVEL_SETTINGS_MESSAGES.staleList };
+      }
+      if (current.raterType !== row.raterType) {
         return { ok: false, message: LEVEL_SETTINGS_MESSAGES.staleList };
       }
       seenIds.add(row.id);
 
       const changed =
-        current.raterType !== row.raterType ||
         current.label !== row.label ||
         current.minScore !== row.minScore ||
         current.maxScore !== row.maxScore;
@@ -94,6 +103,8 @@ export function computeLevelSettingsDiff(
     });
   }
 
-  const toDeleteIds = existing.filter((row) => !seenIds.has(row.id)).map((row) => row.id);
+  const toDeleteIds = existing
+    .filter((row) => loadedSet.has(row.id) && !seenIds.has(row.id))
+    .map((row) => row.id);
   return { ok: true, diff: { toUpdate, toInsert, toDeleteIds } };
 }

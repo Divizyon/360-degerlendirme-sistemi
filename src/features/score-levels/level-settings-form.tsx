@@ -1,12 +1,13 @@
 "use client";
 
 // Program ekibi dönem için genel ve tür bazlı (öz, akran, mentor) puan seviyelerini
-// tanımlar (US 5.2.2, CU-z8r3feb5yk). Doğrulama ortak Zod şemasıyla yapılır; kayıt
-// Server Action'a gider ve orada oturum, rol, şema ve kilit kuralı tekrar denetlenir.
+// tanımlar (US 5.2.2, CU-z8r3feb5yk). React Hook Form 7 + ortak Zod şeması kullanılır
+// (ADR-0007); kayıt Server Action'a gider ve orada oturum, rol, şema ve kilit kuralı tekrar denetlenir.
+import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
-import { SCORE_MAX, SCORE_MIN } from "@/features/question-scores/schemas";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SCORE_MAX, SCORE_MIN } from "@/features/question-scores/schemas";
 import type { ActionResult } from "@/lib/action-result";
 
 import { type ExistingScoreLevel, LEVEL_SETTINGS_MESSAGES } from "./level-settings-rules";
@@ -28,27 +30,15 @@ import {
   formatLevelScoreInput,
   LEVEL_SECTIONS,
   type LevelRaterType,
+  type LevelSettingsData,
   type LevelSettingsInput,
   levelSettingsSchema,
   parseLevelScore,
 } from "./level-settings-schemas";
 
-type DraftRow = {
-  clientKey: string;
-  id?: string;
-  raterType: LevelRaterType;
-  label: string;
-  minScore: string;
-  maxScore: string;
-};
-
-type RowFieldErrors = {
-  label?: string;
-  minScore?: string;
-  maxScore?: string;
-};
-
 type Feedback = { type: "success" | "error"; message: string };
+
+type PendingDelete = { index: number; label: string };
 
 type LevelSettingsFormProps = {
   periodId: string;
@@ -58,37 +48,41 @@ type LevelSettingsFormProps = {
   onSave: (input: LevelSettingsInput) => Promise<ActionResult<SaveLevelSettingsResult>>;
 };
 
-function toDraftRows(levels: readonly ExistingScoreLevel[]): DraftRow[] {
-  return levels.map((row) => ({
-    clientKey: row.id,
-    id: row.id,
-    raterType: row.raterType,
-    label: row.label,
-    minScore: formatLevelScoreInput(row.minScore),
-    maxScore: formatLevelScoreInput(row.maxScore),
-  }));
+function toFormValues(levels: readonly ExistingScoreLevel[]): LevelSettingsInput {
+  return {
+    loadedIds: levels.map((row) => row.id),
+    levels: levels.map((row) => ({
+      id: row.id,
+      raterType: row.raterType,
+      label: row.label,
+      minScore: formatLevelScoreInput(row.minScore),
+      maxScore: formatLevelScoreInput(row.maxScore),
+    })),
+  };
 }
 
 /** Bölüm içindeki satırların alt sınıra göre sıra numarasını (1 = en düşük) hesaplar. */
-function computeSectionRanks(rows: readonly DraftRow[]): Map<string, number> {
-  const ranked = rows
-    .map((row) => {
-      const min = parseLevelScore(row.minScore);
-      const max = parseLevelScore(row.maxScore);
+function computeSectionRanks(
+  items: readonly { index: number; label: string; minScore: string | number; maxScore: string | number }[],
+): Map<number, number> {
+  const ranked = items
+    .map((item) => {
+      const min = parseLevelScore(item.minScore);
+      const max = parseLevelScore(item.maxScore);
       return min.ok
         ? {
-            clientKey: row.clientKey,
+            index: item.index,
             min: min.value,
             max: max.ok ? max.value : min.value,
-            label: row.label.trim(),
+            label: item.label.trim(),
           }
         : null;
     })
     .filter((item): item is NonNullable<typeof item> => item !== null)
     .toSorted((a, b) => a.min - b.min || a.max - b.max || a.label.localeCompare(b.label, "tr"));
 
-  const ranks = new Map<string, number>();
-  ranked.forEach((item, index) => ranks.set(item.clientKey, index + 1));
+  const ranks = new Map<number, number>();
+  ranked.forEach((item, order) => ranks.set(item.index, order + 1));
   return ranks;
 }
 
@@ -99,125 +93,106 @@ export function LevelSettingsForm({
   lockedReason,
   onSave,
 }: LevelSettingsFormProps) {
-  const [rows, setRows] = useState<DraftRow[]>(() => toDraftRows(initialLevels));
-  const [rowErrors, setRowErrors] = useState<Record<string, RowFieldErrors>>({});
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [needsRecompute, setNeedsRecompute] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<DraftRow | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+
+  const {
+    control,
+    getValues,
+    register,
+    handleSubmit,
+    reset,
+    trigger,
+    formState: { errors, isSubmitting, isSubmitted },
+  } = useForm<LevelSettingsInput, unknown, LevelSettingsData>({
+    resolver: zodResolver(levelSettingsSchema),
+    mode: "onTouched",
+    defaultValues: toFormValues(initialLevels),
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "levels",
+    keyName: "fieldKey",
+  });
+
+  const watchedLevels = useWatch({ control, name: "levels" });
 
   const sectionRanks = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<number, number>();
+    const currentRows = watchedLevels ?? [];
     for (const section of LEVEL_SECTIONS) {
-      const sectionRows = rows.filter((row) => row.raterType === section.raterType);
-      for (const [key, rank] of computeSectionRanks(sectionRows)) {
-        map.set(key, rank);
+      const sectionItems = currentRows
+        .map((row, index) => ({
+          index,
+          raterType: row?.raterType ?? null,
+          label: row?.label ?? "",
+          minScore: row?.minScore ?? "",
+          maxScore: row?.maxScore ?? "",
+        }))
+        .filter((item) => item.raterType === section.raterType);
+      for (const [index, rank] of computeSectionRanks(sectionItems)) {
+        map.set(index, rank);
       }
     }
     return map;
-  }, [rows]);
+  }, [watchedLevels]);
 
-  function addRow(raterType: LevelRaterType) {
+  const recheckIfSubmitted = () => {
+    setFeedback((current) => (current?.type === "success" ? null : current));
+    if (isSubmitted) void trigger("levels");
+  };
+
+  function handleAddRow(raterType: LevelRaterType) {
     setFeedback(null);
-    setRows((current) => [
-      ...current,
+    append(
       {
-        clientKey: crypto.randomUUID(),
         raterType,
         label: "",
         minScore: "",
         maxScore: "",
       },
-    ]);
-  }
-
-  function updateRow(clientKey: string, field: "label" | "minScore" | "maxScore", value: string) {
-    setRows((current) =>
-      current.map((row) => (row.clientKey === clientKey ? { ...row, [field]: value } : row)),
+      { shouldFocus: true },
     );
-    setRowErrors((current) => {
-      const existing = current[clientKey];
-      if (!existing?.[field]) return current;
-      const next = { ...existing, [field]: undefined };
-      return { ...current, [clientKey]: next };
-    });
   }
 
-  function confirmDelete() {
+  function handleConfirmDelete() {
     if (!pendingDelete) return;
-    const keyToDelete = pendingDelete.clientKey;
-    setRows((current) => current.filter((row) => row.clientKey !== keyToDelete));
-    setRowErrors((current) => {
-      if (!(keyToDelete in current)) return current;
-      const next = { ...current };
-      delete next[keyToDelete];
-      return next;
-    });
+    remove(pendingDelete.index);
     setPendingDelete(null);
     setFeedback(null);
+    if (isSubmitted) void trigger("levels");
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editable || isSaving) return;
-
+  async function onSubmit() {
+    if (!editable) return;
     setFeedback(null);
     setNeedsRecompute(false);
 
-    const payload: LevelSettingsInput = {
-      levels: rows.map((row) => ({
-        ...(row.id ? { id: row.id } : {}),
-        raterType: row.raterType,
-        label: row.label,
-        minScore: row.minScore,
-        maxScore: row.maxScore,
-      })),
-    };
-
-    const parsed = levelSettingsSchema.safeParse(payload);
-    if (!parsed.success) {
-      const nextErrors: Record<string, RowFieldErrors> = {};
-      for (const issue of parsed.error.issues) {
-        if (issue.path[0] === "levels" && typeof issue.path[1] === "number") {
-          const targetRow = rows[issue.path[1]];
-          const field = issue.path[2];
-          if (targetRow && (field === "label" || field === "minScore" || field === "maxScore")) {
-            nextErrors[targetRow.clientKey] = {
-              ...nextErrors[targetRow.clientKey],
-              [field]: nextErrors[targetRow.clientKey]?.[field] ?? issue.message,
-            };
-          }
-        }
-      }
-      setRowErrors(nextErrors);
-      setFeedback({
-        type: "error",
-        message: parsed.error.issues[0]?.message ?? LEVEL_SETTINGS_MESSAGES.invalidForm,
-      });
-      return;
-    }
-
-    setRowErrors({});
-    setIsSaving(true);
     try {
-      const result = await onSave(payload);
+      // Sunucu aynı Zod şemasıyla (levelSettingsSchema) ham form girdisini yeniden doğrular.
+      const result = await onSave(getValues());
       if (!result.ok) {
         setFeedback({ type: "error", message: result.message });
         return;
       }
 
-      setRows(toDraftRows(result.data.levels));
+      reset(toFormValues(result.data.levels));
       setNeedsRecompute(result.data.needsRecompute);
       setFeedback({ type: "success", message: "Seviyeler kaydedildi." });
     } catch {
       setFeedback({ type: "error", message: LEVEL_SETTINGS_MESSAGES.saveFailed });
-    } finally {
-      setIsSaving(false);
     }
   }
 
+  function onInvalid() {
+    setNeedsRecompute(false);
+    setFeedback({ type: "error", message: LEVEL_SETTINGS_MESSAGES.invalidForm });
+  }
+
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
+    <form noValidate onSubmit={handleSubmit(onSubmit, onInvalid)} className="flex flex-col gap-6">
       <p className="text-sm text-[var(--text-secondary)]">
         Puan aralıkları {SCORE_MIN}–{SCORE_MAX} ölçeğinde tanımlanır ve sınırlar dahildir. Her bölümde sıra, en düşük
         puana göre otomatik belirlenir. Tür için özel seviye tanımlanmazsa Genel liste kullanılır.
@@ -230,7 +205,9 @@ export function LevelSettingsForm({
       )}
 
       {LEVEL_SECTIONS.map((section) => {
-        const sectionRows = rows.filter((row) => row.raterType === section.raterType);
+        const sectionFields = fields
+          .map((field, index) => ({ field, index }))
+          .filter(({ field }) => field.raterType === section.raterType);
 
         return (
           <Card key={section.key}>
@@ -244,7 +221,7 @@ export function LevelSettingsForm({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => addRow(section.raterType)}
+                  onClick={() => handleAddRow(section.raterType)}
                 >
                   Seviye ekle
                 </Button>
@@ -252,28 +229,29 @@ export function LevelSettingsForm({
             </CardHeader>
 
             <CardContent className="flex flex-col gap-3">
-              {sectionRows.length === 0 ? (
+              {sectionFields.length === 0 ? (
                 <p className="text-sm text-[var(--text-secondary)]">
                   {section.raterType === null
                     ? "Henüz genel seviye tanımlanmamış."
                     : "Özel seviye tanımlanmamış; sonuçlarda Genel liste kullanılır."}
                 </p>
               ) : (
-                sectionRows.map((row, index) => {
-                  const errors = rowErrors[row.clientKey] ?? {};
-                  const rank = sectionRanks.get(row.clientKey);
-                  const labelId = `${row.clientKey}-label`;
-                  const minId = `${row.clientKey}-min`;
-                  const maxId = `${row.clientKey}-max`;
+                sectionFields.map(({ field, index }, sectionIndex) => {
+                  const rowError = errors.levels?.[index];
+                  const rank = sectionRanks.get(index);
+                  const labelId = `${field.fieldKey}-label`;
+                  const minId = `${field.fieldKey}-min`;
+                  const maxId = `${field.fieldKey}-max`;
+                  const currentLabel = watchedLevels?.[index]?.label ?? field.label;
 
                   return (
                     <div
-                      key={row.clientKey}
+                      key={field.fieldKey}
                       className="flex flex-col gap-2 border-b border-border pb-3 last:border-b-0 last:pb-0"
                     >
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[auto_1fr_7rem_7rem_auto] sm:items-end">
                         <div className="flex items-center sm:pb-2">
-                          <Badge variant="neutral">{rank ? `Sıra ${rank}` : `#${index + 1}`}</Badge>
+                          <Badge variant="neutral">{rank ? `Sıra ${rank}` : `#${sectionIndex + 1}`}</Badge>
                         </div>
 
                         <div className="flex flex-col gap-1">
@@ -282,12 +260,11 @@ export function LevelSettingsForm({
                           </label>
                           <Input
                             id={labelId}
-                            value={row.label}
                             disabled={!editable}
                             placeholder="Örn. Güçlü"
-                            aria-invalid={errors.label ? true : undefined}
-                            aria-describedby={errors.label ? `${labelId}-error` : undefined}
-                            onChange={(e) => updateRow(row.clientKey, "label", e.target.value)}
+                            aria-invalid={rowError?.label ? true : undefined}
+                            aria-describedby={rowError?.label ? `${labelId}-error` : undefined}
+                            {...register(`levels.${index}.label`, { onChange: recheckIfSubmitted })}
                           />
                         </div>
 
@@ -298,14 +275,13 @@ export function LevelSettingsForm({
                           <Input
                             id={minId}
                             inputMode="decimal"
-                            value={row.minScore}
                             disabled={!editable}
                             placeholder={`${SCORE_MIN}`}
                             className="text-right tabular-nums"
                             aria-label={`${section.title} seviyesi en düşük puan`}
-                            aria-invalid={errors.minScore ? true : undefined}
-                            aria-describedby={errors.minScore ? `${minId}-error` : undefined}
-                            onChange={(e) => updateRow(row.clientKey, "minScore", e.target.value)}
+                            aria-invalid={rowError?.minScore ? true : undefined}
+                            aria-describedby={rowError?.minScore ? `${minId}-error` : undefined}
+                            {...register(`levels.${index}.minScore`, { onChange: recheckIfSubmitted })}
                           />
                         </div>
 
@@ -316,14 +292,13 @@ export function LevelSettingsForm({
                           <Input
                             id={maxId}
                             inputMode="decimal"
-                            value={row.maxScore}
                             disabled={!editable}
                             placeholder={`${SCORE_MAX}`}
                             className="text-right tabular-nums"
                             aria-label={`${section.title} seviyesi en yüksek puan`}
-                            aria-invalid={errors.maxScore ? true : undefined}
-                            aria-describedby={errors.maxScore ? `${maxId}-error` : undefined}
-                            onChange={(e) => updateRow(row.clientKey, "maxScore", e.target.value)}
+                            aria-invalid={rowError?.maxScore ? true : undefined}
+                            aria-describedby={rowError?.maxScore ? `${maxId}-error` : undefined}
+                            {...register(`levels.${index}.maxScore`, { onChange: recheckIfSubmitted })}
                           />
                         </div>
 
@@ -332,17 +307,28 @@ export function LevelSettingsForm({
                             type="button"
                             variant="destructive"
                             size="sm"
-                            aria-label={`${row.label.trim() || `${section.title} ${index + 1}. seviye`} sil`}
-                            onClick={() => setPendingDelete(row)}
+                            aria-label={`${currentLabel.trim() || `${section.title} ${sectionIndex + 1}. seviye`} sil`}
+                            onClick={() =>
+                              setPendingDelete({
+                                index,
+                                label: currentLabel.trim(),
+                              })
+                            }
                           >
                             Sil
                           </Button>
                         )}
                       </div>
 
-                      {errors.label && <FieldError id={`${labelId}-error`}>{errors.label}</FieldError>}
-                      {errors.minScore && <FieldError id={`${minId}-error`}>{errors.minScore}</FieldError>}
-                      {errors.maxScore && <FieldError id={`${maxId}-error`}>{errors.maxScore}</FieldError>}
+                      {rowError?.label?.message && (
+                        <FieldError id={`${labelId}-error`}>{rowError.label.message}</FieldError>
+                      )}
+                      {rowError?.minScore?.message && (
+                        <FieldError id={`${minId}-error`}>{rowError.minScore.message}</FieldError>
+                      )}
+                      {rowError?.maxScore?.message && (
+                        <FieldError id={`${maxId}-error`}>{rowError.maxScore.message}</FieldError>
+                      )}
                     </div>
                   );
                 })
@@ -354,8 +340,8 @@ export function LevelSettingsForm({
 
       {editable && (
         <div className="flex flex-col items-start gap-3">
-          <Button type="submit" disabled={isSaving}>
-            {isSaving ? "Kaydediliyor…" : "Kaydet"}
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Kaydediliyor…" : "Kaydet"}
           </Button>
 
           {feedback && (
@@ -394,8 +380,8 @@ export function LevelSettingsForm({
           <DialogHeader className="pr-0">
             <DialogTitle>Seviyeyi sil</DialogTitle>
             <DialogDescription>
-              {pendingDelete?.label.trim()
-                ? `"${pendingDelete.label.trim()}" seviyesi listeden kaldırılacak.`
+              {pendingDelete?.label
+                ? `"${pendingDelete.label}" seviyesi listeden kaldırılacak.`
                 : "Seçili seviye satırı listeden kaldırılacak."}{" "}
               Kaydettiğinizde bu seviyeye bağlı hesaplanmış sonuçların seviye alanı yeniden hesaplanana kadar boş kalır.
             </DialogDescription>
@@ -404,7 +390,7 @@ export function LevelSettingsForm({
             <Button type="button" variant="ghost" onClick={() => setPendingDelete(null)}>
               Vazgeç
             </Button>
-            <Button type="button" variant="destructive" onClick={confirmDelete}>
+            <Button type="button" variant="destructive" onClick={handleConfirmDelete}>
               Seviyeyi sil
             </Button>
           </DialogFooter>
