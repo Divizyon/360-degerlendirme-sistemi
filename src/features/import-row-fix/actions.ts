@@ -6,6 +6,7 @@ import "server-only";
 
 import { revalidatePath } from "next/cache";
 
+import { RESULT_MESSAGES } from "@/features/results/messages";
 import { recalculateResults } from "@/features/results/recalculate-results";
 import { recalculateResultsDeps } from "@/features/results/recalculate-results-deps";
 import type { ActionResult } from "@/lib/action-result";
@@ -67,7 +68,8 @@ export async function fixImportRowAction(importId: string, input: unknown): Prom
         { periodId: importRecord.periodId, participantIds },
         recalculateResultsDeps(),
       );
-      if (!recalculated.ok) {
+      // Dönem kapanmadıysa sonuç hiç hesaplanmamıştır; güncellenecek bir şey yok, uyarı gösterilmez.
+      if (!recalculated.ok && recalculated.message !== RESULT_MESSAGES.periodNotClosed) {
         console.error("[fixImportRowAction] results", recalculated.message);
         resultsWarning = RESULTS_WARNING;
       }
