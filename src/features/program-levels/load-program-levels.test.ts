@@ -12,6 +12,7 @@ function makeDeps(overrides: Partial<LoadProgramLevelsDeps> = {}): LoadProgramLe
       {
         id: "per-old-b",
         title: "Sprint 1 – Squad B",
+        source: "baseline_inventory",
         sprint_id: 1,
         team_id: 20,
         status: "closed",
@@ -21,6 +22,7 @@ function makeDeps(overrides: Partial<LoadProgramLevelsDeps> = {}): LoadProgramLe
       {
         id: "per-new-b",
         title: "Sprint 2 – Squad B",
+        source: "peer_import",
         sprint_id: 2,
         team_id: 20,
         status: "closed",
@@ -30,6 +32,7 @@ function makeDeps(overrides: Partial<LoadProgramLevelsDeps> = {}): LoadProgramLe
       {
         id: "per-new-a",
         title: "Sprint 2 – Squad A",
+        source: "system",
         sprint_id: 2,
         team_id: 10,
         status: "active",
@@ -82,6 +85,8 @@ describe("loadProgramLevels", () => {
 
     const [newestAlpha, newestBeta, oldestBeta] = result.data.periods;
     expect(newestAlpha).toMatchObject({
+      periodTitle: "Sprint 2 – Squad A",
+      periodSource: "system",
       sprintName: "Sprint 2",
       teamName: "Squad Alpha",
       locked: false,
@@ -92,6 +97,8 @@ describe("loadProgramLevels", () => {
       ],
     });
     expect(newestBeta).toMatchObject({
+      periodTitle: "Sprint 2 – Squad B",
+      periodSource: "peer_import",
       sprintName: "Sprint 2",
       teamName: "Squad Beta",
       locked: false,
@@ -99,6 +106,8 @@ describe("loadProgramLevels", () => {
       selectedLevelId: null,
     });
     expect(oldestBeta).toMatchObject({
+      periodTitle: "Sprint 1 – Squad B",
+      periodSource: "baseline_inventory",
       sprintName: "Sprint 1",
       teamName: "Squad Beta",
       locked: true,

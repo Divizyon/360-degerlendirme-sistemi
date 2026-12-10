@@ -24,8 +24,11 @@ const USER_ID = "00000000-0000-4000-8000-000000000001";
 const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
 const LEVEL_ID = "00000000-0000-4000-8000-000000000201";
 
-function fakeClient(dbError: { code?: string; message: string } | null = null) {
-  const ops: { table: string; op: string; payload?: unknown; options?: unknown; filter?: [string, unknown] }[] = [];
+function fakeClient(
+  dbError: { code?: string; message: string } | null = null,
+  deletedRows: { id: string }[] = [{ id: "pl-1" }],
+) {
+  const ops: { table: string; op: string; payload?: unknown; options?: unknown; filter?: [string, unknown]; select?: string }[] = [];
 
   const client = {
     schema: () => ({
@@ -35,10 +38,12 @@ function fakeClient(dbError: { code?: string; message: string } | null = null) {
           return { data: null, error: dbError };
         },
         delete: () => ({
-          eq: async (col: string, val: unknown) => {
-            ops.push({ table, op: "delete", filter: [col, val] });
-            return { data: null, error: dbError };
-          },
+          eq: (col: string, val: unknown) => ({
+            select: async (columns: string) => {
+              ops.push({ table, op: "delete", filter: [col, val], select: columns });
+              return { data: dbError ? null : deletedRows, error: dbError };
+            },
+          }),
         }),
       }),
     }),
@@ -134,8 +139,28 @@ describe("program-levels Server Actions Supabase/auth wiring", () => {
         table: "program_levels",
         op: "delete",
         filter: ["period_id", PERIOD_ID],
+        select: "id",
       },
     ]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/program-seviyesi");
+  });
+
+  it("returns deleteNotFoundOrForbidden and does not revalidate when delete affects 0 rows", async () => {
+    const { client, ops } = fakeClient(null, []);
+    mocks.createClient.mockResolvedValue(client);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "direktor" },
+      supabase: client,
+    });
+
+    const result = await deleteProgramLevelAction({ periodId: PERIOD_ID });
+
+    expect(result).toEqual({
+      ok: false,
+      message: PROGRAM_LEVEL_MESSAGES.deleteNotFoundOrForbidden,
+    });
+    expect(ops).toHaveLength(1);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });

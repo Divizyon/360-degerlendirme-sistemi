@@ -15,6 +15,7 @@ import { type DbResultStatus, getPeriodStatusMeta } from "@/lib/status-labels";
 
 import type { ProgramLevelsPageData } from "./load-program-levels";
 import { ProgramLevelRowForm } from "./program-level-row-form";
+import { PERIOD_SOURCE_LABELS } from "./rules";
 
 const RESULT_STATUS_LABELS: Record<DbResultStatus, string> = {
   pending: "Onay bekliyor",
@@ -45,6 +46,7 @@ export function ProgramLevelsView({ data, onSave, onDelete }: ProgramLevelsViewP
         <TableRow>
           <TableHead scope="col">Sprint</TableHead>
           <TableHead scope="col">Ekip</TableHead>
+          <TableHead scope="col">Dönem</TableHead>
           <TableHead scope="col">Dönem durumu</TableHead>
           <TableHead scope="col">Sonuç durumu</TableHead>
           <TableHead scope="col">Program seviyesi</TableHead>
@@ -57,6 +59,14 @@ export function ProgramLevelsView({ data, onSave, onDelete }: ProgramLevelsViewP
             <TableRow key={row.periodId} className="align-top">
               <TableCell className="font-medium">{row.sprintName}</TableCell>
               <TableCell>{row.teamName}</TableCell>
+              <TableCell>
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-medium">{row.periodTitle ?? "—"}</span>
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    {PERIOD_SOURCE_LABELS[row.periodSource]}
+                  </span>
+                </div>
+              </TableCell>
               <TableCell>
                 <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
               </TableCell>

@@ -25,7 +25,7 @@ function makeSaveDeps(overrides: Partial<SaveProgramLevelDeps> = {}): SaveProgra
 function makeDeleteDeps(overrides: Partial<DeleteProgramLevelDeps> = {}): DeleteProgramLevelDeps {
   return {
     authorize: vi.fn(async () => ({ ok: true as const })),
-    deleteProgramLevel: vi.fn(async () => {}),
+    deleteProgramLevel: vi.fn(async () => true),
     logError: vi.fn(),
     ...overrides,
   };
@@ -112,6 +112,17 @@ describe("deleteProgramLevel", () => {
       message: PROGRAM_LEVEL_MESSAGES.periodInvalid,
     });
     expect(invalid.deleteProgramLevel).not.toHaveBeenCalled();
+  });
+
+  it("returns deleteNotFoundOrForbidden when no row is deleted", async () => {
+    const empty = makeDeleteDeps({
+      deleteProgramLevel: vi.fn(async () => false),
+    });
+
+    expect(await deleteProgramLevel({ periodId: PERIOD_ID }, empty)).toEqual({
+      ok: false,
+      message: PROGRAM_LEVEL_MESSAGES.deleteNotFoundOrForbidden,
+    });
   });
 
   it("deletes program level and maps 55000 / 42501 errors", async () => {

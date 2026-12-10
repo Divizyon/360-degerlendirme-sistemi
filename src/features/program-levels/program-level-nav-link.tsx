@@ -12,7 +12,8 @@ export async function ProgramLevelNavLink() {
   let allowed = false;
   try {
     allowed = await checkPermission("program_levels", "read");
-  } catch {
+  } catch (error) {
+    console.error("[ProgramLevelNavLink]", error);
     return null;
   }
 

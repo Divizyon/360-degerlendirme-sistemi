@@ -10,7 +10,7 @@ import {
   type PeriodDisplayStatus,
 } from "@/lib/status-labels";
 
-import { isProgramLevelLocked, PROGRAM_LEVEL_MESSAGES } from "./rules";
+import { type DbPeriodSource, isProgramLevelLocked, PROGRAM_LEVEL_MESSAGES } from "./rules";
 
 export type AuthorizeProgramLevelResult = { ok: true } | { ok: false; message: string };
 
@@ -23,6 +23,7 @@ export type ProgramLevelOption = {
 export type ProgramLevelPeriodRow = {
   periodId: string;
   periodTitle: string | null;
+  periodSource: DbPeriodSource;
   sprintName: string;
   teamName: string;
   periodStatus: DbPeriodStatus;
@@ -54,6 +55,7 @@ const periodRowsSchema = z.array(
   z.object({
     id: z.string(),
     title: z.string().nullable(),
+    source: z.enum(["system", "baseline_inventory", "peer_import", "end_inventory"]),
     sprint_id: z.number().nullable(),
     team_id: z.number().nullable(),
     status: z.enum(["draft", "active", "closed"]),
@@ -149,6 +151,7 @@ export async function loadProgramLevels(
         row: {
           periodId: period.id,
           periodTitle: period.title,
+          periodSource: period.source,
           sprintName: sprint?.name ?? MISSING_NAME,
           teamName,
           periodStatus: period.status,

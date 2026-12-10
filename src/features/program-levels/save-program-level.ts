@@ -14,7 +14,7 @@ export interface SaveProgramLevelDeps {
 
 export interface DeleteProgramLevelDeps {
   authorize(periodId?: unknown): Promise<AuthorizeProgramLevelResult>;
-  deleteProgramLevel(periodId: string): Promise<void>;
+  deleteProgramLevel(periodId: string): Promise<boolean>;
   logError?(error: unknown): void;
 }
 
@@ -67,7 +67,10 @@ export async function deleteProgramLevel(
       };
     }
 
-    await deps.deleteProgramLevel(parsed.data.periodId);
+    const deleted = await deps.deleteProgramLevel(parsed.data.periodId);
+    if (!deleted) {
+      return { ok: false, message: PROGRAM_LEVEL_MESSAGES.deleteNotFoundOrForbidden };
+    }
     return { ok: true, data: parsed.data };
   } catch (error) {
     if (!isKnownProgramLevelDbError(error)) {

@@ -54,13 +54,15 @@ export async function deleteProgramLevelAction(
       }),
 
     async deleteProgramLevel(periodId) {
-      check(
+      const deleted = check(
         await (await supabase())
           .schema("deg360")
           .from("program_levels")
           .delete()
-          .eq("period_id", periodId),
+          .eq("period_id", periodId)
+          .select("id"),
       );
+      return (deleted?.length ?? 0) > 0;
     },
 
     logError: logTo("deleteProgramLevelAction"),

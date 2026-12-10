@@ -27,7 +27,7 @@ export async function getProgramLevelsPageData(): Promise<ActionResult<ProgramLe
         await (await supabase())
           .schema("deg360")
           .from("periods")
-          .select("id, title, sprint_id, team_id, status, result_status, starts_at"),
+          .select("id, title, source, sprint_id, team_id, status, result_status, starts_at"),
       );
     },
 
