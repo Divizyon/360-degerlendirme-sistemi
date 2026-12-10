@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
+import { RATER_TYPES } from "@/lib/rater-types";
 
 import { updatePeriod, type UpdatePeriodDeps } from "./edit-period";
 import { EDIT_MESSAGES, MESSAGES } from "./period-messages";
@@ -162,8 +163,34 @@ describe("updatePeriod", () => {
         team_id: 34,
         starts_at: "2026-12-07T06:00:00.000Z",
         ends_at: "2026-12-10T20:59:00.000Z",
+        assignment_rater_types: [...RATER_TYPES],
+        peer_count: 4,
       },
     ]);
+  });
+
+  it("expands partial relation selection and custom peerCount on draft update", async () => {
+    const deps = fakeDeps();
+
+    const result = await updatePeriod(
+      PERIOD_ID,
+      {
+        ...validInput,
+        relationGroups: ["peer", "program_team"],
+        peerCount: "6",
+      },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: true, data: { id: PERIOD_ID } });
+    expect(deps.updateDraftPeriod.mock.calls[0]?.[1]).toMatchObject({
+      assignment_rater_types: [
+        "teammate",
+        "program_team",
+        "member_to_program_team",
+      ],
+      peer_count: 6,
+    });
   });
 
   it("answers 'not found or no longer a draft' when no draft row was updated", async () => {

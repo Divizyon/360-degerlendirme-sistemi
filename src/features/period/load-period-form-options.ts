@@ -11,9 +11,13 @@ export type SelectOption = {
   name: string;
 };
 
+export type TeamSelectOption = SelectOption & {
+  memberCount?: number;
+};
+
 export type PeriodFormOptions = {
   sprints: SelectOption[];
-  teams: SelectOption[];
+  teams: TeamSelectOption[];
 };
 
 /** A row of `ortak.sprints`. `startsOn` is a date as "YYYY-MM-DD", or null. */
@@ -31,6 +35,8 @@ export interface LoadPeriodFormOptionsDeps {
   authorize(): Promise<PeriodAuthorization>;
   listSprints(): Promise<SprintRow[]>;
   listTeams(): Promise<TeamRow[]>;
+  /** Active `uye` member counts per squad id for the AC4 small-team warning. */
+  listTeamMemberCounts?(): Promise<Readonly<Record<number, number>>>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -46,14 +52,18 @@ export async function loadPeriodFormOptions(
     // 2. Read both lists. The order is set here, not left to the database:
     // newest sprint first, teams alphabetically by Turkish rules.
     // (see toSprintOptions / toTeamOptions)
-    const [sprintRows, teamRows] = await Promise.all([
+    const [sprintRows, teamRows, memberCounts] = await Promise.all([
       deps.listSprints(),
       deps.listTeams(),
+      deps.listTeamMemberCounts ? deps.listTeamMemberCounts() : Promise.resolve(undefined),
     ]);
 
     return {
       ok: true,
-      data: { sprints: toSprintOptions(sprintRows), teams: toTeamOptions(teamRows) },
+      data: {
+        sprints: toSprintOptions(sprintRows),
+        teams: toTeamOptions(teamRows, memberCounts),
+      },
     };
   } catch (error) {
     // 3. Anything unexpected: log the details, show a generic message.
@@ -68,8 +78,15 @@ export function toSprintOptions(rows: SprintRow[]): SelectOption[] {
 }
 
 /** Team options, alphabetical by Turkish rules. Also used by the period list filters. */
-export function toTeamOptions(rows: TeamRow[]): SelectOption[] {
-  return [...rows].sort(byName).map(toOption);
+export function toTeamOptions(
+  rows: TeamRow[],
+  memberCounts?: Readonly<Record<number, number>>,
+): TeamSelectOption[] {
+  return [...rows].sort(byName).map((row) =>
+    memberCounts === undefined
+      ? toOption(row)
+      : { ...toOption(row), memberCount: memberCounts[row.id] ?? 0 },
+  );
 }
 
 // <select> values are text; the schema turns them back into numbers on save.

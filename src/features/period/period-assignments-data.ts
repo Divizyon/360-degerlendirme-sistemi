@@ -7,7 +7,6 @@ import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
 import { requireRole } from "@/lib/auth/guard";
-import { rowHoldsRole } from "@/lib/auth/roles";
 
 import {
   loadPeriodAssignments,
@@ -16,7 +15,11 @@ import {
   toRawPeriodAssignmentRow,
 } from "./load-period-assignments";
 import { toPeriodAuthorization } from "./period-access";
-import { createLazyClient, DatabaseError } from "./supabase-deps";
+import {
+  createLazyClient,
+  DatabaseError,
+  queryActiveProgramTeamUserIds,
+} from "./supabase-deps";
 
 export async function getPeriodAssignmentsData(
   periodId: string,
@@ -42,7 +45,9 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
       const { data, error } = await client
         .schema("deg360")
         .from("periods")
-        .select("id, source, title, status, result_status, team_id, sprint_id")
+        .select(
+          "id, source, title, status, result_status, team_id, sprint_id, peer_count, assignment_rater_types",
+        )
         .eq("id", periodId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
@@ -62,6 +67,8 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
         teamId: data.team_id,
         teamName,
         sprintName,
+        peerCount: data.peer_count,
+        assignmentRaterTypes: data.assignment_rater_types,
       };
     },
 
@@ -110,22 +117,19 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
       }));
     },
 
-    async listProgramTeamUserIds() {
-      const { data, error } = await (await supabase())
-        .schema("ortak")
-        .from("user_roles")
-        .select("user_id, expires_at, roles(key, app_id)");
-      if (error) throw new DatabaseError(error);
+    listProgramTeamUserIds: async () =>
+      queryActiveProgramTeamUserIds(await supabase()),
 
-      const now = new Date();
-      const ids: string[] = [];
-      for (const row of data) {
-        const role = Array.isArray(row.roles) ? (row.roles[0] ?? null) : row.roles;
-        if (rowHoldsRole({ expires_at: row.expires_at, roles: role }, "program_ekibi", now)) {
-          ids.push(row.user_id);
-        }
-      }
-      return ids;
+    async countTeamMembers(teamId) {
+      const { count, error } = await (await supabase())
+        .schema("ortak")
+        .from("squad_members")
+        .select("user_id", { count: "exact", head: true })
+        .eq("squad_id", teamId)
+        .eq("member_role", "uye")
+        .is("left_on", null);
+      if (error) throw new DatabaseError(error);
+      return count ?? 0;
     },
 
     logError(error) {
