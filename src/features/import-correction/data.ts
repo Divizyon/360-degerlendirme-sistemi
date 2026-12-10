@@ -4,6 +4,7 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { checkPermission, requirePermission } from "@/lib/auth/guard";
 
 import { type ImportCorrectionData, loadImportCorrection } from "./load-correction";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
@@ -18,8 +19,8 @@ export async function getImportCorrectionData(importId: string): Promise<ActionR
 
   return loadImportCorrection(importId, {
     getUserId: session.getUserId,
-    canReadImports: () => session.hasImportsPermission("read"),
-    canCorrect: () => session.hasImportsPermission("update"),
+    canReadImports: async () => (await requirePermission("imports", "read", { supabase: await supabase() })).ok,
+    canCorrect: async () => checkPermission("imports", "update", { supabase: await supabase() }),
 
     async getImport(id) {
       return check(

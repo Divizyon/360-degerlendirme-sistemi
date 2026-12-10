@@ -5,7 +5,7 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { getCurrentUser } from "@/lib/auth/guard";
+import { requireRole } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -17,7 +17,6 @@ import {
   type PeriodCompletionSnapshot,
   type RawPeriodRow,
 } from "./completion";
-import { logAccessDeniedWith, logTo } from "./supabase-deps";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -31,13 +30,12 @@ export async function getOverallCompletion(
   const getSupabase = () => (clientPromise ??= createClient());
 
   return loadOverallCompletion(requestedPeriodId, {
-    // US 3.2.3 AC3: reddedilen erişim deg360.log_access_denied ile kayda geçer.
-    logAccessDenied: logAccessDeniedWith(getSupabase),
-    logError: logTo("getOverallCompletion"),
-
-    async getCurrentUser() {
-      const supabase = await getSupabase();
-      return getCurrentUser(supabase);
+    async authorize() {
+      const auth = await requireRole(["program_ekibi"], {
+        supabase: await getSupabase(),
+        audit: { resource: "completion_page", periodId: requestedPeriodId },
+      });
+      return auth.ok ? { ok: true } : { ok: false, message: auth.message };
     },
 
     async fetchPeriods(): Promise<RawPeriodRow[]> {

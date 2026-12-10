@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 
 import { check, lazyClient, logTo, sessionDeps } from "@/features/period-question/supabase-deps";
 import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
 
 import { saveOrder, type SaveOrderDeps } from "./save-order";
 
@@ -27,7 +28,8 @@ function saveOrderDeps(): SaveOrderDeps {
 
   return {
     getUserId: session.getUserId,
-    canEditQuestions: () => session.hasPermission("period_questions", "update"),
+    canEditQuestions: async () =>
+      (await requirePermission("period_questions", "update", { supabase: await supabase() })).ok,
 
     async getPeriodOrder(periodId) {
       const period = check(

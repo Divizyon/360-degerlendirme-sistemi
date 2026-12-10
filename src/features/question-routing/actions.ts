@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 
 import { check, lazyClient, logTo, sessionDeps } from "@/features/period-question/supabase-deps";
 import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
 
 import { ROUTING_QUESTION_COLUMNS, toRoutingQuestions } from "./routing-rows";
 import { saveRoute, type SaveRouteDeps } from "./save-route";
@@ -33,7 +34,8 @@ function saveRouteDeps(): SaveRouteDeps {
     getUserId: session.getUserId,
     // A rule is a column of question_options, so it needs the same permission
     // as editing options (US 1.2.1 AC4).
-    canEditRoutes: () => session.hasPermission("question_options", "update"),
+    canEditRoutes: async () =>
+      (await requirePermission("question_options", "update", { supabase: await supabase() })).ok,
 
     async getPeriodRouting(periodId) {
       const period = check(

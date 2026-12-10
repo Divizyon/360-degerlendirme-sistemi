@@ -292,10 +292,7 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
     overrides: Partial<LoadPeerComparisonDeps> = {},
   ): LoadPeerComparisonDeps {
     return {
-      getCurrentUser: vi.fn(async () => ({
-        status: "ok" as const,
-        user: { id: USER_1, role: "program_ekibi" as const },
-      })),
+      authorize: vi.fn(async () => ({ ok: true as const, userId: USER_1, role: "program_ekibi" as const })),
       listParticipants: vi.fn(async () => [
         { id: USER_1, name: "Ada Yılmaz" },
         { id: USER_2, name: "Zeynep Ak" },
@@ -321,25 +318,19 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
     };
   }
 
-  it.each(["katilimci", "mentor"] as const)(
-    "blocks %s from accessing program_ekibi peer comparison before querying data",
-    async (role) => {
-      const deps = makeDeps({
-        getCurrentUser: vi.fn(async () => ({
-          status: "ok" as const,
-          user: { id: USER_1, role },
-        })),
-      });
+  it("blocks unauthorized users from accessing peer comparison before querying data", async () => {
+    const deps = makeDeps({
+      authorize: vi.fn(async () => ({ ok: false as const, message: AUTH_MESSAGES.forbidden })),
+    });
 
-      const result = await loadPeerComparison({ participantId: USER_2 }, deps);
+    const result = await loadPeerComparison({ participantId: USER_2 }, deps);
 
-      expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-      expect(deps.listParticipants).not.toHaveBeenCalled();
-      expect(deps.listPeriods).not.toHaveBeenCalled();
-      expect(deps.listPeriodScores).not.toHaveBeenCalled();
-      expect(deps.listPeerResults).not.toHaveBeenCalled();
-    },
-  );
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(deps.listParticipants).not.toHaveBeenCalled();
+    expect(deps.listPeriods).not.toHaveBeenCalled();
+    expect(deps.listPeriodScores).not.toHaveBeenCalled();
+    expect(deps.listPeerResults).not.toHaveBeenCalled();
+  });
 
   it("includes draft peer_import via get_period_scores, excludes draft system periods, and counts raters by rater_key", async () => {
     const draftSystemPeriod: PeerComparisonPeriodRow = {

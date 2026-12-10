@@ -6,9 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
-export type Resource = "period_questions" | "question_options";
-export type Action = "create" | "read" | "update" | "delete";
-
 class DatabaseError extends Error {
   readonly code?: string;
 
@@ -31,23 +28,6 @@ export function sessionDeps(supabase: () => Promise<SupabaseServerClient>) {
       const { data, error } = await (await supabase()).auth.getClaims();
       if (error || !data) return null;
       return data.claims.sub || null;
-    },
-
-    async hasPermission(resource: Resource, action: Action) {
-      const { data, error } = await (await supabase())
-        .schema("ortak")
-        .rpc("has_permission", { p_app: "degerlendirme", p_resource: resource, p_action: action });
-      if (error) throw new DatabaseError(error);
-      return data === true;
-    },
-
-    /** Saving writes period_questions.weight and question_options.score. */
-    async canEditScoring() {
-      const results = await Promise.all([
-        this.hasPermission("period_questions", "update"),
-        this.hasPermission("question_options", "update"),
-      ]);
-      return results.every(Boolean);
     },
   };
 }

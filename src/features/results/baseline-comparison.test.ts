@@ -411,10 +411,7 @@ describe("loadBaselineComparison authorization & data sources", () => {
     overrides: Partial<LoadBaselineComparisonDeps> = {},
   ): LoadBaselineComparisonDeps {
     return {
-      getCurrentUser: vi.fn(async () => ({
-        status: "ok" as const,
-        user: { id: USER_1, role: "program_ekibi" as const },
-      })),
+      authorize: vi.fn(async () => ({ ok: true as const, userId: USER_1, role: "program_ekibi" as const })),
       listParticipants: vi.fn(async () => [
         { id: USER_1, name: "Ada Yılmaz" },
         { id: USER_2, name: "Deniz Kaya" },
@@ -433,25 +430,19 @@ describe("loadBaselineComparison authorization & data sources", () => {
     };
   }
 
-  it.each(["katilimci", "mentor"] as const)(
-    "blocks %s from accessing program_ekibi comparison before reading data",
-    async (role) => {
-      const deps = makeDeps({
-        getCurrentUser: vi.fn(async () => ({
-          status: "ok" as const,
-          user: { id: USER_1, role },
-        })),
-      });
+  it("blocks unauthorized users from accessing comparison before reading data", async () => {
+    const deps = makeDeps({
+      authorize: vi.fn(async () => ({ ok: false as const, message: AUTH_MESSAGES.forbidden })),
+    });
 
-      const result = await loadBaselineComparison({}, deps);
+    const result = await loadBaselineComparison({}, deps);
 
-      expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-      expect(deps.listParticipants).not.toHaveBeenCalled();
-      expect(deps.listPeriods).not.toHaveBeenCalled();
-      expect(deps.listPeriodScores).not.toHaveBeenCalled();
-      expect(deps.listParticipantResults).not.toHaveBeenCalled();
-    },
-  );
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(deps.listParticipants).not.toHaveBeenCalled();
+    expect(deps.listPeriods).not.toHaveBeenCalled();
+    expect(deps.listPeriodScores).not.toHaveBeenCalled();
+    expect(deps.listParticipantResults).not.toHaveBeenCalled();
+  });
 
   it("reads draft baseline_inventory via get_period_scores, system via participant_results, and filters draft system periods", async () => {
     const draftSystemPeriod: BaselineComparisonPeriodRow = {
