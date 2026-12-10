@@ -453,6 +453,60 @@ describe("period Supabase/auth wiring", () => {
     expect(schema).toHaveBeenCalledTimes(2);
   });
 
+  it("getPeriodFormOptions selects starts_on and ends_on for sprints and maps endsOn", async () => {
+    const sprintSelects: string[] = [];
+    const schema = vi.fn(() => ({
+      from: (table: string) => ({
+        select: (cols: string) => {
+          if (table === "sprints") sprintSelects.push(cols);
+          return {
+            order: async () => ({
+              data:
+                table === "sprints"
+                  ? [
+                      {
+                        id: 1,
+                        name: "Sprint 1",
+                        starts_on: "2026-12-01",
+                        ends_on: "2026-12-14",
+                      },
+                      {
+                        id: 2,
+                        name: "Sprint taslak",
+                        starts_on: null,
+                        ends_on: null,
+                      },
+                    ]
+                  : [{ id: 10, name: "Ekip A" }],
+              error: null,
+            }),
+          };
+        },
+      }),
+    }));
+    const fakeSupabase = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requirePermission.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "program_ekibi" },
+      supabase: fakeSupabase,
+    });
+
+    const result = await getPeriodFormOptions();
+
+    expect(sprintSelects).toEqual(["id, name, starts_on, ends_on"]);
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        sprints: [
+          { id: "1", name: "Sprint 1", endsOn: "2026-12-14" },
+          { id: "2", name: "Sprint taslak", endsOn: null },
+        ],
+        teams: [{ id: "10", name: "Ekip A" }],
+      },
+    });
+  });
+
   it("startPeriodAction checks periods:update with the server client and queries nothing when denied", async () => {
     const schema = vi.fn();
     const fakeSupabase = { schema } as unknown as ServerClient;

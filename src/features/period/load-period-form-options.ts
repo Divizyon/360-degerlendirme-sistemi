@@ -11,13 +11,22 @@ export type SelectOption = {
   name: string;
 };
 
+export type SprintOption = SelectOption & {
+  endsOn: string | null;
+};
+
 export type PeriodFormOptions = {
-  sprints: SelectOption[];
+  sprints: SprintOption[];
   teams: SelectOption[];
 };
 
-/** A row of `ortak.sprints`. `startsOn` is a date as "YYYY-MM-DD", or null. */
-export type SprintRow = { id: number; name: string; startsOn: string | null };
+/** A row of `ortak.sprints`. `startsOn` and `endsOn` are dates as "YYYY-MM-DD", or null. */
+export type SprintRow = {
+  id: number;
+  name: string;
+  startsOn: string | null;
+  endsOn?: string | null;
+};
 
 /** A row of `ortak.squads`. */
 export type TeamRow = { id: number; name: string };
@@ -53,7 +62,7 @@ export async function loadPeriodFormOptions(
 
     return {
       ok: true,
-      data: { sprints: toSprintOptions(sprintRows), teams: toTeamOptions(teamRows) },
+      data: { sprints: toSprintFormOptions(sprintRows), teams: toTeamOptions(teamRows) },
     };
   } catch (error) {
     // 3. Anything unexpected: log the details, show a generic message.
@@ -65,6 +74,14 @@ export async function loadPeriodFormOptions(
 /** Sprint options, newest start date first. Also used by the period list filters. */
 export function toSprintOptions(rows: SprintRow[]): SelectOption[] {
   return [...rows].sort(byStartsOnNewestFirst).map(toOption);
+}
+
+/** Sprint options for the creation form, carrying `endsOn` for default end date calculation. */
+export function toSprintFormOptions(rows: SprintRow[]): SprintOption[] {
+  return [...rows].sort(byStartsOnNewestFirst).map((row) => ({
+    ...toOption(row),
+    endsOn: row.endsOn ?? null,
+  }));
 }
 
 /** Team options, alphabetical by Turkish rules. Also used by the period list filters. */

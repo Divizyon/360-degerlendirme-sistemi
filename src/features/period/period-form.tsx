@@ -17,8 +17,9 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { createPeriodAction, updatePeriodAction } from "./actions";
+import { defaultPeriodEndsAt } from "./date-time";
 import { selectClassName } from "./form-styles";
-import type { SelectOption } from "./load-period-form-options";
+import type { SelectOption, SprintOption } from "./load-period-form-options";
 import { PERIOD_LIST_PATH, periodListHref } from "./period-list-filters";
 import { EDIT_MESSAGES, MESSAGES } from "./period-messages";
 import {
@@ -45,8 +46,10 @@ type FormFeedback =
   | { type: "success"; message: string; links: readonly FeedbackLink[] }
   | { type: "error"; message: string; links?: readonly FeedbackLink[] };
 
+type PeriodFormSprintOption = SelectOption & Partial<Pick<SprintOption, "endsOn">>;
+
 type PeriodFormProps = {
-  sprints: SelectOption[];
+  sprints: PeriodFormSprintOption[];
   teams: SelectOption[];
   /** Given: edit this draft period (US 1.1.3). Left out: create a new one. */
   period?: { id: string; values: PeriodFormValues };
@@ -64,12 +67,14 @@ const EMPTY_VALUES: PeriodFormValues = {
 export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
   const isEdit = period !== undefined;
   const [feedback, setFeedback] = useState<FormFeedback | null>(null);
+  const [endsAtManuallyEdited, setEndsAtManuallyEdited] = useState(false);
   const {
     control,
     register,
     handleSubmit,
     reset,
     setError,
+    setValue,
     trigger,
     formState: { errors, isValid, isSubmitting, touchedFields },
   } = useForm<PeriodFormInput, unknown, PeriodFormValues>({
@@ -112,6 +117,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
       }
 
       if (result.ok) {
+        setEndsAtManuallyEdited(false);
         reset();
         setFeedback({
           type: "success",
@@ -254,7 +260,17 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               aria-required="true"
               aria-invalid={errors.sprintId ? true : undefined}
               aria-describedby={errors.sprintId ? "sprintId-error" : undefined}
-              {...register("sprintId")}
+              {...register("sprintId", {
+                onChange: (event) => {
+                  if (isEdit || endsAtManuallyEdited) return;
+                  const sprintId = event.target.value;
+                  const selected = sprints.find((s) => s.id === sprintId);
+                  const nextEndsAt = defaultPeriodEndsAt(selected?.endsOn) ?? "";
+                  setValue("endsAt", nextEndsAt, {
+                    shouldValidate: nextEndsAt !== "" || Boolean(touchedFields.endsAt),
+                  });
+                },
+              })}
             >
               <option value="">Sprint seçin</option>
               {sprints.map((sprint) => (
@@ -315,7 +331,11 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               aria-required="true"
               aria-invalid={errors.endsAt ? true : undefined}
               aria-describedby={errors.endsAt ? "endsAt-error" : undefined}
-              {...register("endsAt")}
+              {...register("endsAt", {
+                onChange: () => {
+                  setEndsAtManuallyEdited(true);
+                },
+              })}
             />
           </Field>
         </CardContent>

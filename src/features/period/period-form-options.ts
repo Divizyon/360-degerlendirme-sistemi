@@ -74,7 +74,7 @@ export async function querySprints(
   const { data, error } = await supabase
     .schema("ortak")
     .from("sprints")
-    .select("id, name, starts_on")
+    .select("id, name, starts_on, ends_on")
     .order("starts_on", { ascending: false });
   if (error) throw new DatabaseError(error);
   return readRows(data, readSprintRow);
@@ -129,5 +129,12 @@ function readSprintRow(row: unknown): SprintRow {
   if (startsOn !== null && typeof startsOn !== "string") {
     throw new Error("Unexpected row shape: starts_on must be a date or null");
   }
-  return { id, name, startsOn };
+  const endsOn =
+    typeof row === "object" && row !== null && "ends_on" in row
+      ? row.ends_on
+      : undefined;
+  if (endsOn !== undefined && endsOn !== null && typeof endsOn !== "string") {
+    throw new Error("Unexpected row shape: ends_on must be a date or null");
+  }
+  return { id, name, startsOn, endsOn: endsOn ?? null };
 }
