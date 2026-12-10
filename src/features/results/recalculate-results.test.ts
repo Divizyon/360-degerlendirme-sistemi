@@ -11,10 +11,11 @@ const NOW = new Date("2026-12-08T17:00:00Z");
 
 /** p1'in akran puanı düzeltilmiş (2 → 4); p2'ye dokunulmadı. */
 function scoreRows() {
-  return [
-    { participant_id: P1, rater_type: "teammate", rater_key: "k1", competency_id: "c1", period_question_id: "q1", score: "4" },
-    { participant_id: P2, rater_type: "teammate", rater_key: "k2", competency_id: "c1", period_question_id: "q1", score: "3" },
-  ];
+  // Her katılımcıya 3 akran: sprint toplamına girmek için gerekli (AC8).
+  return ["a", "b", "c"].flatMap((k) => [
+    { participant_id: P1, rater_type: "teammate", rater_key: `k1${k}`, competency_id: "c1", period_question_id: "q1", score: "4" },
+    { participant_id: P2, rater_type: "teammate", rater_key: `k2${k}`, competency_id: "c1", period_question_id: "q1", score: "3" },
+  ]);
 }
 
 function makeDeps(overrides: Partial<RecalculateResultsDeps> = {}) {

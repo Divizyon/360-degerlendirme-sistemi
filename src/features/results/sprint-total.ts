@@ -4,12 +4,17 @@
 // Sprint toplamı, sprintteki katılımcıların bireysel genel puanlarının toplamıdır (PO kararı).
 // Genel puanı oluşmayan katılımcı toplama ve ortalamaya girmez, sıfır da sayılmaz;
 // ayrıca listelenir (PO kararı, 6 Aralık 2026). Gösterim T3.1.2-2'nin işidir.
+// 3'ten az akranın değerlendirmeyi tamamladığı katılımcı da toplama ve ortalamaya girmez;
+// genel puanı yine hesaplanır ve saklanır (AC8, PO 10 Aralık 2026).
 
 import type { OverallScoreResult } from "./calculate-overall-score";
+import { MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
 
 export type ParticipantOverallScore = {
   participantId: string;
   overall: OverallScoreResult;
+  /** Katılımcıyı değerlendirmeyi tamamlayan akran (teammate) sayısı. */
+  completedPeerCount: number;
 };
 
 export type SprintTotal = {
@@ -21,15 +26,18 @@ export type SprintTotal = {
   scoredCount: number;
   /** Genel puanı oluşmayan (eksik veri) katılımcılar. */
   missingParticipantIds: string[];
+  /** Genel puanı olan ama 3'ten az akranın tamamladığı, toplama girmeyen katılımcılar. */
+  belowPeerThresholdParticipantIds: string[];
 };
 
 export function calculateSprintTotal(scores: readonly ParticipantOverallScore[]): SprintTotal {
   const seen = new Set<string>();
   const missingParticipantIds: string[] = [];
+  const belowPeerThresholdParticipantIds: string[] = [];
   let total = 0;
   let scoredCount = 0;
 
-  for (const { participantId, overall } of scores) {
+  for (const { participantId, overall, completedPeerCount } of scores) {
     if (seen.has(participantId)) {
       throw new RangeError(`Aynı katılımcı birden fazla kez verildi: ${participantId}.`);
     }
@@ -37,6 +45,10 @@ export function calculateSprintTotal(scores: readonly ParticipantOverallScore[])
 
     if (overall.status === "missingData") {
       missingParticipantIds.push(participantId);
+      continue;
+    }
+    if (completedPeerCount < MIN_ANONYMOUS_RATER_COUNT) {
+      belowPeerThresholdParticipantIds.push(participantId);
       continue;
     }
     total += overall.score;
@@ -48,5 +60,6 @@ export function calculateSprintTotal(scores: readonly ParticipantOverallScore[])
     average: scoredCount === 0 ? null : total / scoredCount,
     scoredCount,
     missingParticipantIds,
+    belowPeerThresholdParticipantIds,
   };
 }
