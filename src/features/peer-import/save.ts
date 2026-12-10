@@ -126,8 +126,8 @@ export async function savePeerUpload(formData: FormData, deps: PeerSaveDeps): Pr
       periodId,
       fileName,
       async classify(valid) {
-        const { errors, warnings } = peerRowIssues(valid, context, mode);
-        return [...errors, ...warnings];
+        const { errors, warnings, notes } = peerRowIssues(valid, context, mode);
+        return [...errors, ...warnings, ...notes];
       },
     });
     if (!saved.ok) {

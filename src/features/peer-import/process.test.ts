@@ -3,7 +3,17 @@ import { describe, expect, it } from "vitest";
 import type { InventoryItem } from "@/features/baseline-inventory-import/schemas";
 import { checkImportFile } from "@/lib/import/check-file";
 
-import { PERIOD_NOT_DRAFT, type PeerImportContext, peerSpec, periodBlockMessage, planPeerImport, RESULTS_PUBLISHED } from "./process";
+import {
+  ANONYMOUS_ALREADY_IMPORTED,
+  ANONYMOUS_NOT_CHECKED,
+  importedAnonymousKeys,
+  PERIOD_NOT_DRAFT,
+  type PeerImportContext,
+  peerSpec,
+  periodBlockMessage,
+  planPeerImport,
+  RESULTS_PUBLISHED,
+} from "./process";
 import { ambiguousQuestions, SELF_RATING_MESSAGE } from "./schemas";
 
 // Örnek veri; gerçek kişi değildir. Sorular test döneminin sorularını temsil eder.
@@ -33,6 +43,7 @@ const context: PeerImportContext = {
     [Q3]: { periodQuestionId: "q3", optionIdByScore: {}, optionIdByLabel: {} },
   },
   assignments: [{ id: "a-done", rater_id: "p-zeynep", ratee_id: "p-ayse", status: "completed" }],
+  importedAnonymousKeys: new Set(),
 };
 
 const header = `Zaman damgası;Değerlendirilen (e-posta);Değerlendiren (e-posta);${Q1};${Q2};${Q3}`;
@@ -126,10 +137,84 @@ describe("planPeerImport", () => {
   });
 });
 
+describe("anonymous rows imported again (B-14)", () => {
+  // İlk aktarımda kaydedilen anonim satır, import_rows.raw'daki gibi.
+  const firstImport = [
+    {
+      "Zaman damgası": "12.12.2026 14:20",
+      "Değerlendirilen (e-posta)": "Ayse@Example.com",
+      "Değerlendiren (e-posta)": "",
+      [Q1]: "3",
+      [Q2]: "4",
+      [Q3]: "İyi iş çıkardı.",
+    },
+    // Kimlikli satır anahtara girmez; görevden tanınır.
+    {
+      "Zaman damgası": "12.12.2026 14:05",
+      "Değerlendirilen (e-posta)": "ayse@example.com",
+      "Değerlendiren (e-posta)": "mehmet@example.com",
+      [Q1]: "4",
+      [Q2]: "4",
+      [Q3]: "",
+    },
+  ];
+  const imported = { ...context, importedAnonymousKeys: importedAnonymousKeys(firstImport, context) };
+
+  it("keeps only anonymous rows that have a timestamp", () => {
+    expect(imported.importedAnonymousKeys.size).toBe(1);
+  });
+
+  it("skips an anonymous row already imported and adds the new one (Forms export again)", async () => {
+    const result = await plan(
+      [
+        header,
+        " 12.12.2026 14:20 ;ayse@example.com;;3;4;İyi iş çıkardı.",
+        "13.12.2026 09:00;ayse@example.com;;2;3;",
+      ],
+      "update",
+      imported,
+    );
+
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.rows.map((row) => [row.rowNumber, row.action])).toEqual([[3, "create"]]);
+    expect(result.warnings.map((issue) => [issue.rowNumber, issue.message])).toEqual([[2, ANONYMOUS_ALREADY_IMPORTED]]);
+    expect(result.summary).toMatchObject({ created: 1, anonymous: 1, skipped: 1 });
+  });
+
+  it("treats a different answer or ratee as a new evaluation", async () => {
+    const result = await plan(
+      [header, "12.12.2026 14:20;ayse@example.com;;3;3;İyi iş çıkardı.", "12.12.2026 14:20;zeynep@example.com;;3;4;İyi iş çıkardı."],
+      "skip",
+      imported,
+    );
+
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.rows.map((row) => row.rowNumber)).toEqual([2, 3]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("skips the same anonymous row twice in one file", async () => {
+    const line = "13.12.2026 09:00;ayse@example.com;;2;3;";
+    const result = await plan([header, line, line]);
+
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.rows.map((row) => row.rowNumber)).toEqual([2]);
+    expect(result.warnings.map((issue) => issue.rowNumber)).toEqual([3]);
+  });
+
+  it("adds an anonymous row without a timestamp and notes that it could not be checked", async () => {
+    const result = await plan([`Değerlendirilen (e-posta);${Q1};${Q2};${Q3}`, "ayse@example.com;3;4;İyi iş çıkardı."], "skip", imported);
+
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.rows.map((row) => row.action)).toEqual(["create"]);
+    expect(result.notes.map((issue) => issue.message)).toContain(ANONYMOUS_NOT_CHECKED);
+  });
+});
+
 describe("periodBlockMessage", () => {
   const row = (raterId: string | null) => ({
     rowNumber: 2,
-    data: { rateeId: "p-ayse", raterId, scores: {}, choices: {}, texts: {} },
+    data: { rateeId: "p-ayse", raterId, submittedAt: null, scores: {}, choices: {}, texts: {} },
   });
 
   it("blocks a period whose results are published", () => {
