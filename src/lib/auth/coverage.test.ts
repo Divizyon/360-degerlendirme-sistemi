@@ -18,7 +18,7 @@ const SRC = fileURLToPath(new URL("../..", import.meta.url));
 
 /** Files that call ortak.has_permission themselves and deny on false. */
 const KNOWN_OWN_PERMISSION_CHECK = [
-  "features/question-scores/supabase-deps.ts",
+  // IS 1 sonrasi (360-sonuc-kilidi ile cakisiyor)
   "features/results/supabase-deps.ts",
 ];
 
