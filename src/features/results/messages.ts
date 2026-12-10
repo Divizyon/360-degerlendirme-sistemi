@@ -11,6 +11,8 @@ export const RESULT_MESSAGES = {
     "Dönemin değerlendirme türü ağırlıkları tanımlanmamış. Genel puan için önce ağırlıkları girin.",
   computeFailed: "Sonuçlar hesaplanamadı. Lütfen tekrar deneyin.",
   computeInProgress: "Sonuçlar başka bir oturumda hesaplanıyor.",
+  computeStillInProgress:
+    "Hesaplama beklenenden uzun sürüyor veya başka bir oturumda takılı kalmış olabilir. Biraz sonra Yenile düğmesiyle tekrar kontrol edin.",
   autoComputing: "Sonuçlar hesaplanıyor…",
   loadFailed: "Sonuçlar yüklenemedi. Lütfen sayfayı yenileyin.",
   unexpected: "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.",

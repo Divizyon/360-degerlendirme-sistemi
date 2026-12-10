@@ -464,6 +464,19 @@ describe("loadResults", () => {
       getPeriodResult: vi.fn(async () => null),
     });
     expect(approvedPeriod.autoCompute).toBeNull();
+
+    const zeroParticipantComputed = await load({
+      listParticipantResults: vi.fn(async () => []),
+      listTypeScores: vi.fn(async () => []),
+      getPeriodResult: vi.fn(async () => ({
+        total_score: null,
+        average_score: null,
+        scored_count: 0,
+        unscored_count: 0,
+        computed_at: AT,
+      })),
+    });
+    expect(zeroParticipantComputed.autoCompute).toBeNull();
   });
 });
 

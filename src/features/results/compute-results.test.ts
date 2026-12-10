@@ -146,6 +146,42 @@ describe("computeResults", () => {
     expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
     expect(deps.startComputation).not.toHaveBeenCalled();
   });
+
+  it("keeps the computed result and logs when finishComputation fails", async () => {
+    const finishError = new Error("unlock failed");
+    const deps = makeDeps({ finishComputation: vi.fn(async () => Promise.reject(finishError)) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({
+      ok: true,
+      data: { participantCount: 2, scoredCount: 1 },
+    });
+    expect(deps.logError).toHaveBeenCalledWith(finishError);
+  });
+
+  it("skips writing and releases the lock if another session finished just before startComputation", async () => {
+    const hasComputedResults = vi
+      .fn<NonNullable<ComputeResultsDeps["hasComputedResults"]>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const deps = makeDeps({ hasComputedResults });
+
+    expect(await computeResults(PERIOD_ID, deps, { onlyIfNotComputed: true })).toEqual({
+      ok: true,
+      data: { participantCount: 0, scoredCount: 0, skipped: true },
+    });
+    expect(deps.startComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+    expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+  });
+
+  it("releases the lock when reading scores fails", async () => {
+    const readError = new Error("rpc failed");
+    const deps = makeDeps({ listScores: vi.fn(async () => Promise.reject(readError)) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.computeFailed });
+    expect(deps.logError).toHaveBeenCalledWith(readError);
+    expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+  });
 });
 
 describe("computeResults access denial log (US 3.2.3 AC3)", () => {
