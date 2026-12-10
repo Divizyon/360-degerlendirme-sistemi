@@ -202,18 +202,6 @@ async function hasPeriodResults(db: Deg360Client, periodId: string): Promise<boo
   return false;
 }
 
-// database.ts yeniden uretilince kaldirilacak (US 1.4.4 AC3 kilit RPC'leri).
-type ComputationLockRpc = {
-  rpc(
-    fn: "start_result_computation",
-    args: { p_period_id: string },
-  ): Promise<{ data: boolean | null; error: { message: string; code?: string } | null }>;
-  rpc(
-    fn: "finish_result_computation",
-    args: { p_period_id: string },
-  ): Promise<{ data: null; error: { message: string; code?: string } | null }>;
-};
-
 function approveResultsDeps(): ApproveResultsDeps {
   const supabase = lazyClient();
 
@@ -266,13 +254,11 @@ function computeResultsDeps(): ComputeResultsDeps {
     },
 
     async startComputation(periodId) {
-      const db = (await deg360()) as unknown as ComputationLockRpc;
-      return Boolean(check(await db.rpc("start_result_computation", { p_period_id: periodId })));
+      return Boolean(check(await (await deg360()).rpc("start_result_computation", { p_period_id: periodId })));
     },
 
     async finishComputation(periodId) {
-      const db = (await deg360()) as unknown as ComputationLockRpc;
-      check(await db.rpc("finish_result_computation", { p_period_id: periodId }));
+      check(await (await deg360()).rpc("finish_result_computation", { p_period_id: periodId }));
     },
 
     async hasComputedResults(periodId) {
