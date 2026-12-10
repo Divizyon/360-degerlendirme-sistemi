@@ -44,7 +44,6 @@ function makeDeps(
       },
     ],
     fetchAssignmentCounts: async () => ({ assigned: 8, completed: 3 }),
-    logAccessDenied: async () => {},
     ...overrides,
   };
 }

@@ -111,7 +111,7 @@ export type PeerComparisonData = {
 };
 
 export interface LoadPeerComparisonDeps {
-  authorize: () => Promise<{ ok: true; role: Role } | { ok: false; message: string }>;
+  authorize: () => Promise<{ ok: true; userId: string; role: Role } | { ok: false; message: string }>;
   listParticipants: () => Promise<readonly ParticipantOption[]>;
   getParticipant: (userId: string) => Promise<ParticipantOption | null>;
   listPeriods: () => Promise<readonly PeerComparisonPeriodRow[]>;
@@ -419,7 +419,7 @@ export async function loadPeerComparison(
 
     let resolvedParticipant: ParticipantOption;
     if (targetParticipantId === null) {
-      resolvedParticipant = { id: current.user.id, name: "Katılımcı" };
+      resolvedParticipant = { id: auth.userId, name: "Katılımcı" };
     } else {
       const matched = sortedParticipants.find((p) => p.id === targetParticipantId);
       resolvedParticipant =

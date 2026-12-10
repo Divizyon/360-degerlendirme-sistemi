@@ -411,7 +411,7 @@ describe("loadBaselineComparison authorization & data sources", () => {
     overrides: Partial<LoadBaselineComparisonDeps> = {},
   ): LoadBaselineComparisonDeps {
     return {
-      authorize: vi.fn(async () => ({ ok: true as const, role: "program_ekibi" as const })),
+      authorize: vi.fn(async () => ({ ok: true as const, userId: USER_1, role: "program_ekibi" as const })),
       listParticipants: vi.fn(async () => [
         { id: USER_1, name: "Ada Yılmaz" },
         { id: USER_2, name: "Deniz Kaya" },

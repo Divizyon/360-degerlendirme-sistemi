@@ -192,7 +192,7 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
     overrides: Partial<LoadPeerComparisonDeps> = {},
   ): LoadPeerComparisonDeps {
     return {
-      authorize: vi.fn(async () => ({ ok: true as const, role: "program_ekibi" as const })),
+      authorize: vi.fn(async () => ({ ok: true as const, userId: USER_1, role: "program_ekibi" as const })),
       listParticipants: vi.fn(async () => [
         { id: USER_1, name: "Ada Yılmaz" },
         { id: USER_2, name: "Zeynep Ak" },
