@@ -6,8 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
-export type Action = "create" | "read" | "update" | "delete";
-
 class DatabaseError extends Error {
   readonly code?: string;
 
@@ -30,22 +28,6 @@ export function sessionDeps(supabase: () => Promise<SupabaseServerClient>) {
       const { data, error } = await (await supabase()).auth.getClaims();
       if (error || !data) return null;
       return data.claims.sub || null;
-    },
-
-    async hasPermission(action: Action) {
-      const { data, error } = await (await supabase())
-        .schema("ortak")
-        .rpc("has_permission", { p_app: "degerlendirme", p_resource: "period_type_weights", p_action: action });
-      if (error) throw new DatabaseError(error);
-      return data === true;
-    },
-
-    /** Kaydetme ekler, günceller ve siler: üç izin birden gerekir. */
-    async canEditWeights() {
-      const results = await Promise.all(
-        (["create", "update", "delete"] as const).map((action) => this.hasPermission(action)),
-      );
-      return results.every(Boolean);
     },
   };
 }
