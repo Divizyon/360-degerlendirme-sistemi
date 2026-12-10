@@ -4,13 +4,16 @@ import "server-only";
 
 import { toInventoryItems, toQuestionRefs } from "@/features/baseline-inventory-import/context";
 import { loadParticipants } from "@/features/baseline-inventory-import/load-context";
+import { z } from "zod";
+
 import type { ServerClient } from "@/lib/auth/guard";
 
 import type { PeerAssignment } from "./assignments";
-import type { PeerImportContext } from "./process";
+import { importedAnonymousKeys, type PeerImportContext } from "./process";
 import { questionCode } from "./schemas";
 
 const PEER_SOURCE = "peer_import";
+const rawCellsSchema = z.record(z.string(), z.coerce.string());
 
 function fail(what: string, message: string): never {
   throw new Error(`Could not read ${what}: ${message}`);
@@ -72,6 +75,24 @@ export async function loadPeerAssignments(supabase: ServerClient, periodId: stri
   return data;
 }
 
+/**
+ * Bu döneme başarıyla aktarılmış (imports.status = done) akran dosyalarının, cevabı
+ * yazılmış satırları (valid ya da düzeltilip yazılmış resolved). Ham hücreler döner;
+ * anahtar process.ts'de bugünkü kurallarla çıkarılır. import_rows okuma izni RLS'dedir.
+ */
+async function loadImportedRows(supabase: ServerClient, periodId: string): Promise<Record<string, string>[]> {
+  const { data, error } = await supabase
+    .schema("deg360")
+    .from("import_rows")
+    .select("raw, imports!inner(kind, period_id, status)")
+    .eq("imports.kind", PEER_SOURCE)
+    .eq("imports.period_id", periodId)
+    .eq("imports.status", "done")
+    .in("status", ["valid", "resolved"]);
+  if (error) fail("imported peer rows", error.message);
+  return data.map((row) => rawCellsSchema.parse(row.raw));
+}
+
 /** Seçilen dönem akran aktarımı dönemi değilse null. */
 export async function loadPeerContext(supabase: ServerClient, periodId: string): Promise<PeerImportContext | null> {
   const period = await supabase
@@ -84,11 +105,13 @@ export async function loadPeerContext(supabase: ServerClient, periodId: string):
   if (period.error) fail("peer import period", period.error.message);
   if (period.data === null) return null;
 
-  const [questions, participants, assignments] = await Promise.all([
+  const [questions, participants, assignments, importedRows] = await Promise.all([
     loadPeriodQuestions(supabase, periodId),
     loadParticipants(supabase),
     loadPeerAssignments(supabase, periodId),
+    loadImportedRows(supabase, periodId),
   ]);
+  const items = toInventoryItems(questions, questionCode);
   return {
     period: {
       id: period.data.id,
@@ -96,8 +119,9 @@ export async function loadPeerContext(supabase: ServerClient, periodId: string):
       resultsPublished: period.data.result_status === "published",
     },
     participants,
-    items: toInventoryItems(questions, questionCode),
+    items,
     questions: toQuestionRefs(questions, questionCode),
     assignments,
+    importedAnonymousKeys: importedAnonymousKeys(importedRows, { participants, items }),
   };
 }

@@ -4,7 +4,8 @@
 // her satır bir değerlendirme, yani bir kişinin bir ekip arkadaşını değerlendirmesi.
 // - "Değerlendirilen (e-posta)": zorunlu; katılımcıyla e-postadan eşleşir.
 // - "Değerlendiren (e-posta)": isteğe bağlı; boşsa cevap anonim kaydedilir (AC3).
-// - "Zaman damgası": isteğe bağlı; yalnızca import_rows.raw'da saklanır.
+// - "Zaman damgası": isteğe bağlı; import_rows.raw'da saklanır. Anonim satırın
+//   daha önce aktarılıp aktarılmadığını anlamak için de kullanılır (process.ts).
 // - Her soru bir sütun; başlık, sorunun dönemdeki metnidir.
 // Dosya hangi döneme aitse yükleme ekranında seçilir; dosyada yazmaz.
 //
@@ -81,6 +82,8 @@ export type PeerRow = ItemAnswers & {
   rateeId: string;
   /** Boş = anonim; kimlik uydurulmaz (AC3). */
   raterId: string | null;
+  /** Dosyadaki "Zaman damgası", olduğu gibi (baştaki/sondaki boşluk olmadan); boşsa null. */
+  submittedAt: string | null;
 };
 
 export const SELF_RATING_MESSAGE =
@@ -108,6 +111,7 @@ export function createPeerRowSchema(
       (parsed): PeerRow => ({
         rateeId: parsed[RATEE_COLUMN.key] as string,
         raterId: (parsed[RATER_COLUMN.key] as string | undefined) ?? null,
+        submittedAt: (parsed[TIMESTAMP_COLUMN.key] as string | undefined)?.trim() || null,
         ...pickAnswers(parsed, items),
       }),
     );
