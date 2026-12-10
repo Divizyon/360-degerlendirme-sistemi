@@ -10,17 +10,18 @@ function makeDeps(overrides: Partial<ComputeResultsDeps> = {}) {
     getUserId: vi.fn(async () => "user-1"),
     canWriteResults: vi.fn(async () => true),
     getPeriod: vi.fn(async (): Promise<unknown> => ({ status: "closed", result_status: "pending" })),
-    listScores: vi.fn(async (): Promise<unknown> => [
-      {
+    // 3 akran: sprint toplamına girmek için en az 3 akran tamamlamalı (AC8).
+    listScores: vi.fn(async (): Promise<unknown> =>
+      ["k1", "k2", "k3"].map((rater_key) => ({
         participant_id: "p1",
         rater_type: "teammate",
-        rater_key: "k1",
+        rater_key,
         competency_id: "c1",
         period_question_id: "q1",
         score: "4",
         ratee_team_id: 7,
-      },
-    ]),
+      })),
+    ),
     listQuestionWeights: vi.fn(async (): Promise<unknown> => [{ id: "q1", weight: "2" }]),
     listScoreLevels: vi.fn(async (): Promise<unknown> => [
       { id: "lv", label: "Güçlü", min_score: "4", max_score: "5" },

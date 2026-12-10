@@ -136,7 +136,8 @@ function SprintSummary({ data }: { data: ResultsPageData }) {
         )}
         {sprint && (
           <p className="text-sm">
-            Genel puanı hesaplanan: {sprint.scoredCount} katılımcı · Hesaplanamayan: {sprint.unscoredCount} katılımcı
+            Sprint toplamına giren: {sprint.scoredCount} katılımcı · Girmeyen: {sprint.unscoredCount} katılımcı
+            (genel puanı hesaplanamayan ya da 3&apos;ten az akranın değerlendirdiği)
           </p>
         )}
         {typeWeights.length > 0 && (
