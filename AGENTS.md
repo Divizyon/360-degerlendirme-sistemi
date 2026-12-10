@@ -89,11 +89,12 @@ docs/
 - **Dosya aktarımı tek akışla yapılır.** Dosya önce Storage'daki özel bucket'a yüklenir, sonra sunucuda okunur. Okuma, satır doğrulama ve hata listesi `src/lib/import/` içindeki ortak koddan gelir; epic içinde yeniden yazılmaz. Her yükleme `deg360.imports`'a, satır sorunları `import_rows`'a yazılır (ADR-0012).
 - **Doğrulama Zod ile.** Aynı şema hem formda hem sunucuda kullanılır. Hata mesajları şemanın içinde, Türkçe yazılır.
 - **Sonuç hesaplama saf fonksiyon** olarak yazılır (veritabanına bağlanmaz) ve testi zorunludur.
-- Arayüz için önce shadcn/ui bileşeni ara, yoksa yaz. Font ve renkleri kendin seçme; karar bekliyor.
+- Arayüz için önce shadcn/ui bileşeni ara, yoksa yaz. Arayüz yazmadan önce `docs/design/design-rules.md` okunur. Renk ve boşluk yalnızca `globals.css` token'larıyla verilir, ham hex yazılmaz.
 
 ## 6. Veritabanı kuralları
 
 - 360 yalnızca kendi şemasına (`deg360`) yazar. Ortak veri (kişi, ekip, mentor, sprint) `ortak` şemasından **okunur** (ör. `ortak.users`); ayrı katılımcı listesi tutulmaz.
+- Supabase dört squad'ın ortak veritabanıdır. `ortak` şemasına dokunan her değişiklik Tech Lead kararıyla yapılır.
 - **Bu repoda migration yazılmaz.** Tablo değişikliği `divizyon-veri` reposunda ayrı PR ile yapılır. Veritabanına dokunan iş = iki PR (önce `divizyon-veri`, sonra bu repo).
 - `divizyon-veri`'de bir tablo değişikliği birleşince `src/types/database.ts` Supabase CLI ile yeniden üretilir. Elle düzeltilmez.
 - Ham yanıt tablosu RLS ile kapalıdır; sonuçlar yalnızca toplu okunur.
@@ -111,7 +112,9 @@ docs/
 - **Anonimlik (PO kararı, 6 Aralık):** en az 3 farklı değerlendirici şartı yalnızca akranda (`teammate`) aranır. Azsa sonuç satırı `hidden_by_threshold = true` yazılır; değeri sonuç hesaplaması yazar (`src/features/results/result-rows.ts`), veritabanında bunu dolduran bir şey yoktur. Öz değerlendirme ile mentorun ve program yürütücüsünün katılımcıya yaptığı değerlendirme anonim değildir; birden fazla mentor ayrı, adıyla gösterilir (`participant_results.rater_id`). Üye → mentor ve üye → program ekibi anonimdir ama 3 kişi şartı aranmaz. Eşik yalnızca katılımcının göreceğini sınırlar; yetkili program ekibi sonuçları ve değerlendirici kimliklerini görebilir.
 - **Reddedilen erişim** `deg360.audit_log`'a `log_access_denied` ile yazılır; tablo yalnızca eklemeye açıktır.
 - **Aktarım dosyaları** Storage'daki `deg360-imports` bucket'ına `<kind>/<import_id>.<uzantı>` yoluyla yüklenir. Aynı dosya (`file_hash`) aynı döneme ikinci kez aktarılamaz. Bitiş envanteri başlangıç envanteriyle aynı yoldan gelir.
-- Veritabanı kararlarının tamamı: https://claude.ai/artifact/Y7g2diAetMD7sSZjV71W7C. Orada olmayan bir veritabanı sorusunu Tech Lead'e sor.
+- **`score_levels.rater_type`:** Boş ise genel aralık listesi, dolu ise ilgili role özel aralık listesidir; rolün kendi satırı varsa seviye hesabı onlardan yapılır.
+- **`program_levels`:** Yalnızca direktör tarafından rolsüz (genel) listeden belirlenir; dönem yayımlanınca kilitlenir.
+- Veritabanı kararlarının tamamı: https://claude.ai/artifact/6JWiMUAK4TABYzWGgJ6QRa. Orada olmayan bir veritabanı sorusunu Tech Lead'e sor.
 
 ## 7. Git ve PR akışı
 
@@ -177,7 +180,7 @@ Yeni bir kavram eklediğinde bu tabloya da ekle.
 
 ## 10. Karar bekleyenler — bunlar için kendin seçim yapma
 
-Klasör yapısı ve veri erişim düzeni · font ve renkler · formatlayıcı.
+Klasör yapısı ve veri erişim düzeni · formatlayıcı. Tasarımdaki açık notlar için bkz. [`docs/design/design-rules.md`](docs/design/design-rules.md) §10.
 
 Uçtan uca test aracı karara bağlandı: Playwright ([ADR-0010](docs/adr/0010-test-vitest.md)). Testler `tests/e2e/` klasöründe, `*.e2e.ts` adıyla yazılır; kurallar `tests/e2e/README.md` içinde.
 
