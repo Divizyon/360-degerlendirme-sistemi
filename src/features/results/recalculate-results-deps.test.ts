@@ -13,20 +13,24 @@ const UPDATED_AT = "2026-12-08T17:00:00.000Z";
 
 type Call = { table: string; op: string; payload?: unknown; filters: [string, string, unknown][] };
 
-function fakeClient(error: { message: string } | null = null) {
+/** `stored`: select'in döndürdüğü eski satırlar (computed_at'i korumak için okunur, US 5.1.3 AC3). */
+function fakeClient(error: { message: string } | null = null, stored: Record<string, unknown[]> = {}) {
   const calls: Call[] = [];
   const from = (table: string) => {
     const start = (op: string, payload?: unknown) => {
       const call: Call = { table, op, payload, filters: [] };
       calls.push(call);
+      const data = op === "select" ? (stored[table] ?? []) : null;
       const chain = {
         eq: (col: string, val: unknown) => (call.filters.push(["eq", col, val]), chain),
         in: (col: string, val: unknown) => (call.filters.push(["in", col, val]), chain),
-        then: (resolve: (value: { data: null; error: typeof error }) => unknown) => resolve({ data: null, error }),
+        then: (resolve: (value: { data: unknown; error: typeof error }) => unknown) =>
+          resolve({ data: error ? null : data, error }),
       };
       return chain;
     };
     return {
+      select: () => start("select"),
       delete: () => start("delete"),
       insert: (payload: unknown) => start("insert", payload),
       upsert: (payload: unknown) => start("upsert", payload),
@@ -52,6 +56,9 @@ describe("recalculateResultsDeps().replaceParticipantResults", () => {
     await recalculateResultsDeps().replaceParticipantResults(PERIOD_ID, [P1], rows, UPDATED_AT);
 
     expect(fake.calls.map((c) => `${c.op} ${c.table}`)).toEqual([
+      "select participant_results",
+      "select participant_type_scores",
+      "select period_results",
       "delete participant_results",
       "delete participant_type_scores",
       "insert participant_results",
@@ -59,16 +66,16 @@ describe("recalculateResultsDeps().replaceParticipantResults", () => {
       "upsert period_results",
       "update periods",
     ]);
-    for (const call of fake.calls.slice(0, 2)) {
+    for (const call of [...fake.calls.slice(0, 2), ...fake.calls.slice(3, 5)]) {
       expect(call.filters).toEqual([
         ["eq", "period_id", PERIOD_ID],
         ["in", "participant_id", [P1]],
       ]);
     }
-    expect(fake.calls[2].payload).toEqual([{ ...rows.participantResults[0], computed_at: UPDATED_AT }]);
-    expect(fake.calls[3].payload).toEqual([{ ...rows.typeScores[0], computed_at: UPDATED_AT }]);
-    expect(fake.calls[4].payload).toEqual({ ...rows.periodResult, computed_at: UPDATED_AT });
-    expect(fake.calls[5]).toEqual({
+    expect(fake.calls[5].payload).toEqual([{ ...rows.participantResults[0], computed_at: UPDATED_AT }]);
+    expect(fake.calls[6].payload).toEqual([{ ...rows.typeScores[0], computed_at: UPDATED_AT }]);
+    expect(fake.calls[7].payload).toEqual({ ...rows.periodResult, computed_at: UPDATED_AT });
+    expect(fake.calls[8]).toEqual({
       table: "periods",
       op: "update",
       payload: { results_updated_at: UPDATED_AT },
@@ -97,6 +104,24 @@ describe("recalculateResultsDeps().replaceParticipantResults", () => {
     await expect(
       recalculateResultsDeps().replaceParticipantResults(PERIOD_ID, [P1], rows, UPDATED_AT),
     ).rejects.toThrow("denied");
-    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls.some((c) => c.op !== "select")).toBe(false);
+  });
+
+  it("keeps the old computed_at of unchanged rows and the period row (US 5.1.3 AC3)", async () => {
+    const OLD = "2026-12-01T09:00:00+00:00";
+    const fake = fakeClient(null, {
+      participant_results: [{ ...rows.participantResults[0], id: "r1", computed_at: OLD }],
+      participant_type_scores: [{ ...rows.typeScores[0], score: 3, id: "t1", computed_at: OLD }],
+      period_results: [{ ...rows.periodResult, computed_at: OLD }],
+    });
+    mocks.createClient.mockResolvedValue(fake.client);
+
+    await recalculateResultsDeps().replaceParticipantResults(PERIOD_ID, [P1], rows, UPDATED_AT);
+
+    const payload = (op: string, table: string) => fake.calls.find((c) => c.op === op && c.table === table)?.payload;
+    expect(payload("insert", "participant_results")).toEqual([{ ...rows.participantResults[0], computed_at: OLD }]);
+    expect(payload("insert", "participant_type_scores")).toEqual([{ ...rows.typeScores[0], computed_at: UPDATED_AT }]);
+    expect(payload("upsert", "period_results")).toEqual({ ...rows.periodResult, computed_at: OLD });
+    expect(payload("update", "periods")).toEqual({ results_updated_at: UPDATED_AT });
   });
 });
