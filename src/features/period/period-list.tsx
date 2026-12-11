@@ -262,6 +262,13 @@ function PeriodActions({
         Ağırlıklar
       </Link>
       <Link
+        href={`${PERIOD_LIST_PATH}/${period.id}/seviyeler`}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+        aria-label={`${names.genitive} seviyeleri`}
+      >
+        Seviyeler
+      </Link>
+      <Link
         href={`${PERIOD_LIST_PATH}/${period.id}/atamalar`}
         className={buttonVariants({ variant: "outline", size: "sm" })}
         aria-label={`${names.genitive} atamaları`}

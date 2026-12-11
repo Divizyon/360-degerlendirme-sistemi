@@ -101,7 +101,13 @@ const scoreRowsSchema = z.array(
 const questionWeightRowsSchema = z.array(z.object({ id: z.string(), weight: z.coerce.number() }));
 
 const levelRowsSchema = z.array(
-  z.object({ id: z.string(), label: z.string(), min_score: z.coerce.number(), max_score: z.coerce.number() }),
+  z.object({
+    id: z.string(),
+    label: z.string(),
+    min_score: z.coerce.number(),
+    max_score: z.coerce.number(),
+    rater_type: raterTypeSchema.nullish().transform((value) => value ?? null),
+  }),
 );
 
 const typeWeightRowsSchema = z.array(
@@ -206,7 +212,7 @@ export async function buildResultsFromSources(periodId: string, deps: ResultSour
     questionWeights: new Map(questionWeightRowsSchema.parse(questionRows).map((q) => [q.id, q.weight])),
     levels: levelRowsSchema
       .parse(levelRows)
-      .map((l) => ({ id: l.id, label: l.label, minScore: l.min_score, maxScore: l.max_score })),
+      .map((l) => ({ id: l.id, label: l.label, minScore: l.min_score, maxScore: l.max_score, raterType: l.rater_type })),
     typeWeights,
   });
 }

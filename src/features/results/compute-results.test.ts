@@ -63,6 +63,25 @@ describe("computeResults", () => {
     });
   });
 
+  it("maps type-specific score_levels by rater_type when computing results", async () => {
+    const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+    const deps = makeDeps({
+      replaceResults,
+      listScoreLevels: vi.fn(async (): Promise<unknown> => [
+        { id: "gen-mid", label: "Genel Orta", min_score: "3", max_score: "4.5", rater_type: null },
+        { id: "peer-top", label: "Akran Zirve", min_score: "3.8", max_score: "5", rater_type: "teammate" },
+      ]),
+    });
+
+    const result = await computeResults(PERIOD_ID, deps);
+
+    expect(result.ok).toBe(true);
+    const [, rows] = replaceResults.mock.calls[0];
+    expect(rows.participantResults).toContainEqual(
+      expect.objectContaining({ participant_id: "p1", rater_type: "teammate", level_id: "peer-top" }),
+    );
+  });
+
   it("checks the session and permission before anything else", async () => {
     const signedOut = makeDeps({ getUserId: vi.fn(async () => null) });
     expect(await computeResults(PERIOD_ID, signedOut)).toEqual({ ok: false, message: RESULT_MESSAGES.notSignedIn });
