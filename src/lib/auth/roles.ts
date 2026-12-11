@@ -19,6 +19,8 @@ export const AUTH_MESSAGES = {
   notSignedIn: "Oturum açmanız gerekiyor.",
   noRole: "Hesabınıza bu uygulama için rol atanmamış. Program ekibiyle görüşün.",
   forbidden: "Bu işlem için yetkiniz yok.",
+  invalidCredentials: "E-posta veya şifre hatalı. Bilgilerinizi kontrol edip tekrar deneyin.",
+  signInFailed: "Giriş yapılamadı. Lütfen tekrar deneyin.",
 } as const;
 
 /** A row of ortak.user_roles with its role, as the role query returns it. */
