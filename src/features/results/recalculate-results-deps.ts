@@ -6,6 +6,7 @@
 //   await recalculateResults({ periodId, participantIds: [rateeId] }, recalculateResultsDeps());
 import "server-only";
 
+import { keepComputedAt } from "./keep-computed-at";
 import type { RecalculateResultsDeps } from "./recalculate-results";
 import { check, lazyClient, logAccessDeniedWith, logTo, sessionDeps } from "./supabase-deps";
 
@@ -75,16 +76,26 @@ export function recalculateResultsDeps(): RecalculateResultsDeps {
       // Yazma yarıda kalırsa düzeltme yeniden kaydedilince ya da bu fonksiyon tekrar çağrılınca düzelir.
       const db = await deg360();
       const ids = [...participantIds];
+      // US 5.1.3 AC3: içeriği değişmeyen satır eski computed_at'ini korur (keep-computed-at.ts).
+      const [oldResults, oldTypeScores, oldPeriodResult] = await Promise.all([
+        db.from("participant_results").select("*").eq("period_id", periodId).in("participant_id", ids),
+        db.from("participant_type_scores").select("*").eq("period_id", periodId).in("participant_id", ids),
+        db.from("period_results").select("*").eq("period_id", periodId),
+      ]);
+      const participantResults = keepComputedAt(rows.participantResults, check(oldResults), updatedAt);
+      const typeScores = keepComputedAt(rows.typeScores, check(oldTypeScores), updatedAt);
+      const [periodResult] = keepComputedAt([rows.periodResult], check(oldPeriodResult), updatedAt);
+
       check(await db.from("participant_results").delete().eq("period_id", periodId).in("participant_id", ids));
       check(await db.from("participant_type_scores").delete().eq("period_id", periodId).in("participant_id", ids));
-      if (rows.participantResults.length > 0) {
-        check(await db.from("participant_results").insert(rows.participantResults.map((r) => ({ ...r, computed_at: updatedAt }))));
+      if (participantResults.length > 0) {
+        check(await db.from("participant_results").insert(participantResults));
       }
-      if (rows.typeScores.length > 0) {
-        check(await db.from("participant_type_scores").insert(rows.typeScores.map((r) => ({ ...r, computed_at: updatedAt }))));
+      if (typeScores.length > 0) {
+        check(await db.from("participant_type_scores").insert(typeScores));
       }
-      // Sprint toplamı herkesin puanına bağlıdır: dönem satırı güncellenir.
-      check(await db.from("period_results").upsert({ ...rows.periodResult, computed_at: updatedAt }, { onConflict: "period_id" }));
+      // Sprint toplamı herkesin puanına bağlıdır: dönem satırı değiştiyse güncellenir.
+      check(await db.from("period_results").upsert(periodResult, { onConflict: "period_id" }));
       // AC4: ekranlarda gösterilen son güncellenme zamanı.
       check(await db.from("periods").update({ results_updated_at: updatedAt }).eq("id", periodId));
     },

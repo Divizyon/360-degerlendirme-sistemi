@@ -95,7 +95,7 @@ Yetki testleri bu tabloya göre yapılır. Değerler user story'lerden alınmı�
 |---|---|
 | `Sonraki` öncelikli story'ler (DEG-3.13 gelişim grafiği) | Bu iterasyonun kapsamında değil. |
 | Mentor ve Direktörlük görünümleri, süreç (sprint) değerlendirmesi | Kapsam dışına alındı (Sonraki). |
-| Program İzleme'ye giden veri (`pizle_*_v1` görünümleri) | Görünümlerin alanları henüz belirlenmedi (Tech Lead'ler, 2 Aralık). |
+| Program İzleme'ye giden veri (`pizle_360_*` görünümleri) | Görünümler `divizyon-veri`'de ve orada SQL testleriyle denetleniyor. Alanlar sözleşmede (`docs/izleme/pizle_360_v1-sozlesme.md`). 360 yalnızca görünümlerin okuduğu tablolara doğru veriyi yazdığını kendi testleriyle kontrol eder. |
 | Ortak giriş ve `users` şeması | Ortak katman ekibinin sorumluluğunda. 360 yalnızca kendi ekranlarında girişin çalıştığını kontrol eder. |
 | Otomatik uçtan uca testler ve CI'da E2E | Ekranlar bu iterasyonda sürekli değişecek. Önce elle test edilir, araç bölüm 4'teki plana göre eklenir. |
 | Chrome dışındaki tarayıcılar ve mobil görünüm | Prototip aşamasında öncelik temel akışın çalışması. |

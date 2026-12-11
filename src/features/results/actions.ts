@@ -13,6 +13,7 @@ import { requirePermission, requireRole } from "@/lib/auth/guard";
 
 import { approveResults, type ApproveResultsDeps } from "./approve-results";
 import { type ComputeResultsDeps, computeResults, type ComputeSummary } from "./compute-results";
+import { keepComputedAt } from "./keep-computed-at";
 import { RESULT_MESSAGES } from "./messages";
 import { publishResults, type PublishResultsDeps, type PublishSummary } from "./publish-results";
 import {
@@ -303,21 +304,28 @@ function computeResultsDeps(): ComputeResultsDeps {
     async replaceResults(periodId, rows) {
       // supabase-js tek işlem (transaction) açamaz: önce eskiler silinir, sonra yeniler yazılır.
       // Yazma yarıda kalırsa ekran eksik sonuç gösterir; buton tekrar çalıştırılınca düzelir.
+      // US 5.1.3 AC3: içeriği değişmeyen satır eski computed_at'ini korur (keep-computed-at.ts).
       const db = await deg360();
+      const now = new Date().toISOString();
+      const [oldResults, oldTypeScores, oldPeriodResult] = await Promise.all([
+        db.from("participant_results").select("*").eq("period_id", periodId),
+        db.from("participant_type_scores").select("*").eq("period_id", periodId),
+        db.from("period_results").select("*").eq("period_id", periodId),
+      ]);
+      const participantResults = keepComputedAt(rows.participantResults, check(oldResults), now);
+      const typeScores = keepComputedAt(rows.typeScores, check(oldTypeScores), now);
+      const [periodResult] = keepComputedAt([rows.periodResult], check(oldPeriodResult), now);
+
       check(await db.from("participant_results").delete().eq("period_id", periodId));
       check(await db.from("participant_type_scores").delete().eq("period_id", periodId));
-      if (rows.participantResults.length > 0) {
-        check(await db.from("participant_results").insert(rows.participantResults));
+      if (participantResults.length > 0) {
+        check(await db.from("participant_results").insert(participantResults));
       }
-      if (rows.typeScores.length > 0) {
-        check(await db.from("participant_type_scores").insert(rows.typeScores));
+      if (typeScores.length > 0) {
+        check(await db.from("participant_type_scores").insert(typeScores));
       }
       // Dönem başına tek satır: yeniden hesaplamada güncellenir.
-      check(
-        await db
-          .from("period_results")
-          .upsert({ ...rows.periodResult, computed_at: new Date().toISOString() }, { onConflict: "period_id" }),
-      );
+      check(await db.from("period_results").upsert(periodResult, { onConflict: "period_id" }));
     },
 
     logAccessDenied: logAccessDeniedWith(supabase),

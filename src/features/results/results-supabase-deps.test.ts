@@ -732,6 +732,10 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
             }
             if (table === "participant_results" || table === "participant_type_scores") {
               return {
+                // Eski satırlar computed_at'i korumak için önce okunur (US 5.1.3 AC3).
+                select: () => ({
+                  eq: async () => ({ data: [], error: null }),
+                }),
                 delete: () => ({
                   eq: async () => ({ data: null, error: null }),
                 }),
@@ -740,6 +744,9 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
             }
             if (table === "period_results") {
               return {
+                select: () => ({
+                  eq: async () => ({ data: [], error: null }),
+                }),
                 upsert: async () => ({ data: null, error: null }),
               };
             }

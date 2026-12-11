@@ -89,11 +89,12 @@ docs/
 - **Dosya aktarımı tek akışla yapılır.** Dosya önce Storage'daki özel bucket'a yüklenir, sonra sunucuda okunur. Okuma, satır doğrulama ve hata listesi `src/lib/import/` içindeki ortak koddan gelir; epic içinde yeniden yazılmaz. Her yükleme `deg360.imports`'a, satır sorunları `import_rows`'a yazılır (ADR-0012).
 - **Doğrulama Zod ile.** Aynı şema hem formda hem sunucuda kullanılır. Hata mesajları şemanın içinde, Türkçe yazılır.
 - **Sonuç hesaplama saf fonksiyon** olarak yazılır (veritabanına bağlanmaz) ve testi zorunludur.
-- Arayüz için önce shadcn/ui bileşeni ara, yoksa yaz. Font ve renkleri kendin seçme; karar bekliyor.
+- Arayüz için önce shadcn/ui bileşeni ara, yoksa yaz. Arayüz yazmadan önce `docs/design/design-rules.md` okunur. Renk ve boşluk yalnızca `globals.css` token'larıyla verilir, ham hex yazılmaz.
 
 ## 6. Veritabanı kuralları
 
 - 360 yalnızca kendi şemasına (`deg360`) yazar. Ortak veri (kişi, ekip, mentor, sprint) `ortak` şemasından **okunur** (ör. `ortak.users`); ayrı katılımcı listesi tutulmaz.
+- Supabase dört squad'ın ortak veritabanıdır. `ortak` şemasına dokunan her değişiklik Tech Lead kararıyla yapılır.
 - **Bu repoda migration yazılmaz.** Tablo değişikliği `divizyon-veri` reposunda ayrı PR ile yapılır. Veritabanına dokunan iş = iki PR (önce `divizyon-veri`, sonra bu repo).
 - `divizyon-veri`'de bir tablo değişikliği birleşince `src/types/database.ts` Supabase CLI ile yeniden üretilir. Elle düzeltilmez.
 - Ham yanıt tablosu RLS ile kapalıdır; sonuçlar yalnızca toplu okunur.
@@ -104,14 +105,19 @@ docs/
   - Listeye ekleme yalnızca Tech Lead onayıyla olur. Ekleyen PR'da şunu yazar: hangi iş, neden normal client yetmiyor, hangi tabloya dokunuyor.
   - **Admin client kullanılan işler:**
     - _Henüz yok._
-- Program İzleme bizim tablolarımızı değil, yalnızca `pizle_*_v1` görünümlerini okur. Görünümler kuruldu (`divizyon-veri` PR #51); alanları sözleşmedir. `_v1` değiştirilmez, değişiklik yalnızca yeni bir `_v2` ile yapılır. Bu görünümleri bu repoda oluşturma ya da değiştirme; bu konuda bir iş gelirse dur ve sor.
+- Program İzleme bizim tablolarımızı değil, yalnızca `pizle_360_*` görünümlerini okur (`pizle_360_v1`, `_iliski_v1`, `_seviye_v1`, `_tur_v1`, `_donem_v1`). Alanları sözleşmedir: `divizyon-veri` → `docs/izleme/pizle_360_v1-sozlesme.md`.
+  - **Sürüm kuralı:** `_v1`'in kolonları silinmez, adı ve tipi değişmez. **Sona kolon eklemek kırıcı değildir**, `_v1`'e eklenir. Kırıcı değişiklik yalnızca yeni bir `_v2` ile yapılır.
+  - Görünümler bu repoda oluşturulmaz ya da değiştirilmez; değişiklik `divizyon-veri`'de PR ile yapılır. Program İzleme'nin açtığı görünüm PR'larını 360 review eder (Rev. 17).
+  - Görünümün doğru veri vermesi için 360 uygulamasının yazması gereken tablolar varsa (ör. `participant_results`, `period_results`) o iş bu repoda yapılır. Sözleşmede olmayan bir alan ya da kural gerekirse dur ve Tech Lead'e sor.
 - **İlişki adları veritabanındaki gibi kullanılır.** Kod `rater_type` değerlerini aynen kullanır (`self`, `teammate`, `mentor`, `member_to_mentor`, `program_team`, `member_to_program_team`; bkz. `src/lib/rater-types.ts`). "Program yürütücüsü" = `program_team`; direktörlük rolü değildir.
 - **Genel puan türleri (`evaluation_type`) ile ilişkiler (`rater_type`) farklı şeylerdir.** Altı puan türü: `self`, `teammate`, `mentor`, `baseline_inventory`, `end_inventory`, `technical`.
 - **Görev (`assignments`) durumları:** `pending` Atandı · `draft` Taslak · `completed` Gönderildi · `not_completed` Tamamlanmadı. Görev tablosuna doğrudan yazılmaz; katılımcı formu şu fonksiyonlarla çalışır: `open_assignment`, `submit_response`, `submit_assignment`, `get_my_responses`, `get_my_comments`. Atama kaydı `insert_assignments` ile yapılır. Kaldırılan atama (`removed_at` dolu) puana, yoruma ve tamamlanma oranına girmez.
 - **Anonimlik (PO kararı, 6 Aralık):** en az 3 farklı değerlendirici şartı yalnızca akranda (`teammate`) aranır. Azsa sonuç satırı `hidden_by_threshold = true` yazılır; değeri sonuç hesaplaması yazar (`src/features/results/result-rows.ts`), veritabanında bunu dolduran bir şey yoktur. Öz değerlendirme ile mentorun ve program yürütücüsünün katılımcıya yaptığı değerlendirme anonim değildir; birden fazla mentor ayrı, adıyla gösterilir (`participant_results.rater_id`). Üye → mentor ve üye → program ekibi anonimdir ama 3 kişi şartı aranmaz. Eşik yalnızca katılımcının göreceğini sınırlar; yetkili program ekibi sonuçları ve değerlendirici kimliklerini görebilir.
 - **Reddedilen erişim** `deg360.audit_log`'a `log_access_denied` ile yazılır; tablo yalnızca eklemeye açıktır.
 - **Aktarım dosyaları** Storage'daki `deg360-imports` bucket'ına `<kind>/<import_id>.<uzantı>` yoluyla yüklenir. Aynı dosya (`file_hash`) aynı döneme ikinci kez aktarılamaz. Bitiş envanteri başlangıç envanteriyle aynı yoldan gelir.
-- Veritabanı kararlarının tamamı: https://claude.ai/artifact/Y7g2diAetMD7sSZjV71W7C. Orada olmayan bir veritabanı sorusunu Tech Lead'e sor.
+- **`score_levels.rater_type`:** Boş ise genel aralık listesi, dolu ise ilgili role özel aralık listesidir; rolün kendi satırı varsa seviye hesabı onlardan yapılır.
+- **`program_levels`:** Dönem başına bir seviye; direktör ve program ekibi okur ve yazar, dönemin rolsüz (genel) listesinden seçilir. Dönemin sonuçları yayımlanınca (`result_status = published`) kilitlenir.
+- Veritabanı kararlarının tamamı: https://claude.ai/artifact/6JWiMUAK4TABYzWGgJ6QRa. Orada olmayan bir veritabanı sorusunu Tech Lead'e sor.
 
 ## 7. Git ve PR akışı
 
@@ -172,12 +178,14 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Kör nokta / Gizli güç (öz farkı etiketleri) | `blindSpot` / `hiddenStrength` |
 | Ekip | `team` |
 | Sprint | `sprint` |
+| Seviye (puan aralığı) | `scoreLevel` (veritabanında `score_levels`; tür listesi `rater_type`, genel liste `rater_type` boş) |
+| Program düzeyi seviye | `programLevel` (veritabanında `program_levels`) |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
 
 ## 10. Karar bekleyenler — bunlar için kendin seçim yapma
 
-Klasör yapısı ve veri erişim düzeni · font ve renkler · formatlayıcı.
+Klasör yapısı ve veri erişim düzeni · formatlayıcı. Tasarımdaki açık notlar için bkz. [`docs/design/design-rules.md`](docs/design/design-rules.md) §10.
 
 Uçtan uca test aracı karara bağlandı: Playwright ([ADR-0010](docs/adr/0010-test-vitest.md)). Testler `tests/e2e/` klasöründe, `*.e2e.ts` adıyla yazılır; kurallar `tests/e2e/README.md` içinde.
 
