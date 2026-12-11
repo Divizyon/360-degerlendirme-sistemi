@@ -7,6 +7,9 @@ import type { MyPeriodResultView, MyResultPeriodListItem } from "./load-my-resul
 const mocks = vi.hoisted(() => ({
   getMyResultPeriodsData: vi.fn<() => Promise<ActionResult<MyResultPeriodListItem[]>>>(),
   getMyPeriodResultsData: vi.fn<(periodId: string) => Promise<ActionResult<MyPeriodResultView>>>(),
+  rpc: vi.fn(),
+  from: vi.fn(),
+  logError: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -16,7 +19,27 @@ vi.mock("./my-results-data", () => ({
   getMyPeriodResultsData: mocks.getMyPeriodResultsData,
 }));
 
+// Supabase is faked: rpc() serves get_my_baseline_competency_scores, from() the
+// competency names. check() passes the data through like the real helper.
+vi.mock("./supabase-deps", () => ({
+  lazyClient: () => async () => ({
+    schema: () => ({ rpc: mocks.rpc, from: mocks.from }),
+  }),
+  check: ({ data, error }: { data: unknown; error: unknown }) => {
+    if (error) throw new Error("database error");
+    return data;
+  },
+  logTo: () => mocks.logError,
+}));
+
+import { BASELINE_INVENTORY_TITLE } from "./my-baseline-inventory";
 import { getMyProgressData } from "./my-progress-data";
+
+const BASELINE_ID = "00000000-0000-4000-8000-0000000000aa";
+
+function competencyQuery(rows: { id: string; name: string }[]) {
+  return { select: () => ({ in: async () => ({ data: rows, error: null }) }) };
+}
 
 const PERIODS: MyResultPeriodListItem[] = [
   { id: "00000000-0000-4000-8000-000000000006", title: "Dönem 6" },
@@ -39,6 +62,8 @@ describe("getMyProgressData", () => {
       ok: true,
       data: periodView(periodId),
     }));
+    // No inventory scores unless a test says otherwise.
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
   });
 
   afterEach(() => {
@@ -87,5 +112,61 @@ describe("getMyProgressData", () => {
     // The page data layer has no all-participant score RPC; it delegates to the
     // signed-in user's published-period loaders rather than get_period_scores.
     expect(result.data.progress).toBeDefined();
+  });
+
+  describe("Başlangıç Envanteri (AC1)", () => {
+    beforeEach(() => {
+      mocks.rpc.mockResolvedValue({
+        data: [
+          { period_id: BASELINE_ID, competency_id: "c1", avg_score: 2.5 },
+          { period_id: BASELINE_ID, competency_id: "c2", avg_score: null },
+        ],
+        error: null,
+      });
+      mocks.from.mockReturnValue(competencyQuery([{ id: "c1", name: "İletişim" }]));
+    });
+
+    it("lists the inventory once, as the oldest choice", async () => {
+      mocks.getMyResultPeriodsData.mockResolvedValue({
+        ok: true,
+        data: [...PERIODS, { id: BASELINE_ID, title: "Envanter dönemi" }],
+      });
+      const result = await getMyProgressData([], "self");
+
+      if (!result.ok) throw new Error(result.message);
+      expect(mocks.rpc).toHaveBeenCalledWith("get_my_baseline_competency_scores");
+      expect(result.data.periods.filter(({ id }) => id === BASELINE_ID)).toEqual([
+        { id: BASELINE_ID, title: BASELINE_INVENTORY_TITLE },
+      ]);
+      expect(result.data.periods.at(-1)?.id).toBe(BASELINE_ID);
+    });
+
+    it("compares the inventory with a period without loading it as a result period", async () => {
+      const result = await getMyProgressData([PERIODS[0]!.id, BASELINE_ID], "teammate");
+
+      if (!result.ok) throw new Error(result.message);
+      expect(result.data.selectedIds).toEqual([BASELINE_ID, PERIODS[0]!.id]);
+      expect(result.data.progress?.periods[0]).toEqual({ id: BASELINE_ID, title: BASELINE_INVENTORY_TITLE });
+      expect(result.data.progress?.rows.map((row) => row.competencyName)).toEqual(["İletişim"]);
+      expect(mocks.getMyPeriodResultsData.mock.calls.map(([id]) => id)).toEqual([PERIODS[0]!.id]);
+    });
+
+    it("still shows the result periods when the inventory cannot be read", async () => {
+      mocks.rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+      const result = await getMyProgressData([], "self");
+
+      if (!result.ok) throw new Error(result.message);
+      expect(result.data.periods).toEqual(PERIODS);
+      expect(mocks.logError).toHaveBeenCalledOnce();
+    });
+
+    it("fails the page when the inventory competency names cannot be read", async () => {
+      mocks.from.mockReturnValue({
+        select: () => ({ in: async () => ({ data: null, error: { message: "boom" } }) }),
+      });
+      const result = await getMyProgressData([PERIODS[0]!.id, BASELINE_ID], "self");
+
+      expect(result.ok).toBe(false);
+    });
   });
 });
