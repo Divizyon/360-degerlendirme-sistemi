@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { RATER_TYPES } from "@/lib/rater-types";
+
 import { findScoreLevelId, findScoreLevelIdForRelation, type ScoreLevel } from "./score-levels";
 
 const levels: ScoreLevel[] = [
@@ -74,7 +76,7 @@ describe("findScoreLevelIdForRelation", () => {
   // Eski davranış: seviye, dönemin bütün (genel) listesinden findScoreLevelId ile seçiliyordu.
   it("regression: with only a general list, results match pre-US 5.2.2 behavior for every relation", () => {
     const scores = [null, 1, 2.5, 2.99, 2.995, 3, 3.5, 3.99, 4, 4.5, 5, 0.5, 5.5];
-    const relations = ["self", "teammate", "mentor", "program_team", "member_to_mentor", null] as const;
+    const relations = [...RATER_TYPES, null] as const;
 
     for (const raterType of relations) {
       for (const score of scores) {
