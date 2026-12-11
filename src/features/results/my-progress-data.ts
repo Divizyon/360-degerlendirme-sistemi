@@ -8,13 +8,21 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import { RELATIONS, type Relation } from "./calculate-results";
-import type { MyResultPeriodListItem } from "./load-my-results";
+import { RESULT_MESSAGES } from "./messages";
+import type { MyPeriodResultView, MyResultPeriodListItem } from "./load-my-results";
+import {
+  type BaselineCompetencyScore,
+  buildBaselineInventoryView,
+  pickBaselinePeriodId,
+  withBaselineOption,
+} from "./my-baseline-inventory";
 import {
   buildMyCompetencyProgress,
   MAX_PROGRESS_PERIODS,
   type MyCompetencyProgress,
 } from "./my-competency-progress";
 import { getMyPeriodResultsData, getMyResultPeriodsData } from "./my-results-data";
+import { check, lazyClient, logTo } from "./supabase-deps";
 
 export type MyProgressPageData = {
   /** Periods that can be chosen, newest first. */
@@ -35,15 +43,73 @@ export const DEFAULT_PROGRESS_RELATION: Relation = "self";
 const periodIdSchema = z.guid();
 const relationSchema = z.enum(RELATIONS);
 
+const baselineRowsSchema = z.array(
+  z.object({
+    period_id: z.string(),
+    competency_id: z.string(),
+    avg_score: z.coerce.number().nullable(),
+  }),
+);
+const periodDatesSchema = z.array(z.object({ id: z.string(), ends_at: z.string() }));
+const competencyNamesSchema = z.array(z.object({ id: z.string(), name: z.string() }));
+
+type Baseline = { periodId: string; rows: BaselineCompetencyScore[] } | null;
+
 /**
- * The periods the participant can choose from.
- * TODO(US-3.3.5): Başlangıç Envanteri. get_my_results has no baseline inventory
- * scores; the Tech Lead will add a participant function in divizyon-veri
- * (Slack, 9 Dec). Once it is merged, regenerate database.ts with the Supabase CLI
- * and add the baseline point here (not get_period_scores: it returns everyone's).
+ * The participant's own Başlangıç Envanteri scores (AC1), from
+ * deg360.get_my_baseline_competency_scores (only auth.uid()'s rows of a published
+ * inventory period). Called only after the period list has checked the role.
+ * Null when there are none; a read error is logged and treated as none, so the
+ * page still works with the result periods.
  */
-function loadProgressPeriodOptions(): Promise<ActionResult<MyResultPeriodListItem[]>> {
-  return getMyResultPeriodsData();
+async function loadMyBaseline(): Promise<Baseline> {
+  const supabase = lazyClient();
+  try {
+    const deg360 = (await supabase()).schema("deg360");
+    const rows = baselineRowsSchema
+      .parse(check(await deg360.rpc("get_my_baseline_competency_scores")) ?? [])
+      .map((row) => ({ periodId: row.period_id, competencyId: row.competency_id, score: row.avg_score }));
+    const ids = [...new Set(rows.map((row) => row.periodId))];
+    if (ids.length === 0) return null;
+    const dates =
+      ids.length > 1
+        ? periodDatesSchema
+            .parse(check(await deg360.from("periods").select("id, ends_at").in("id", ids)) ?? [])
+            .map((period) => ({ id: period.id, endsAt: period.ends_at }))
+        : [];
+    const periodId = pickBaselinePeriodId(rows, dates);
+    return periodId === null ? null : { periodId, rows };
+  } catch (error) {
+    logTo("loadMyBaseline")(error);
+    return null;
+  }
+}
+
+async function loadBaselineView(baseline: NonNullable<Baseline>, relation: Relation) {
+  const supabase = lazyClient();
+  const ids = [...new Set(baseline.rows.map((row) => row.competencyId))];
+  const names = competencyNamesSchema.parse(
+    check(await (await supabase()).schema("deg360").from("competencies").select("id, name").in("id", ids)) ?? [],
+  );
+  return buildBaselineInventoryView(
+    baseline.periodId,
+    baseline.rows,
+    new Map(names.map((competency) => [competency.id, competency.name])),
+    relation,
+  );
+}
+
+/** The periods the participant can choose from, with the Başlangıç Envanteri as the oldest. */
+async function loadProgressPeriodOptions(): Promise<
+  ActionResult<{ periods: MyResultPeriodListItem[]; baseline: Baseline }>
+> {
+  const result = await getMyResultPeriodsData();
+  if (!result.ok) return result;
+  const baseline = await loadMyBaseline();
+  return {
+    ok: true,
+    data: { periods: withBaselineOption(result.data, baseline?.periodId ?? null), baseline },
+  };
 }
 
 /** Reads the chosen periods and relation from the query, for the signed-in participant only. */
@@ -53,7 +119,7 @@ export async function getMyProgressData(
 ): Promise<ActionResult<MyProgressPageData>> {
   const periodsResult = await loadProgressPeriodOptions();
   if (!periodsResult.ok) return periodsResult;
-  const periods = periodsResult.data;
+  const { periods, baseline } = periodsResult.data;
 
   const parsedRelation = relationSchema.safeParse(relation);
   const empty: MyProgressPageData = {
@@ -85,7 +151,19 @@ export async function getMyProgressData(
   }
   if (selectedIds.length < 2) return { ok: true, data: selected };
 
-  const results = await Promise.all(selectedIds.map((id) => getMyPeriodResultsData(id)));
+  const results = await Promise.all(
+    selectedIds.map(async (id): Promise<ActionResult<MyPeriodResultView>> => {
+      if (baseline && id === baseline.periodId) {
+        try {
+          return { ok: true, data: await loadBaselineView(baseline, selected.relation) };
+        } catch (error) {
+          logTo("loadBaselineView")(error);
+          return { ok: false, message: RESULT_MESSAGES.loadFailed };
+        }
+      }
+      return getMyPeriodResultsData(id);
+    }),
+  );
   const views = [];
   for (const result of results) {
     if (!result.ok) return result;
