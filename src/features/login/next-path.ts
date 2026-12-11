@@ -29,6 +29,11 @@ export function sanitizeNextPath(
     if (parsed.origin !== "http://localhost") {
       return DEFAULT_NEXT_PATH;
     }
+    // Dot segments can normalize to a protocol-relative path
+    // ("/..//evil.com" → "//evil.com"), so check the result again.
+    if (parsed.pathname.startsWith("//")) {
+      return DEFAULT_NEXT_PATH;
+    }
     if (parsed.pathname === LOGIN_PATH || parsed.pathname.startsWith(`${LOGIN_PATH}/`)) {
       return DEFAULT_NEXT_PATH;
     }

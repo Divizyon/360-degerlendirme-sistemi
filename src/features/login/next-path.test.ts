@@ -28,6 +28,13 @@ describe("sanitizeNextPath", () => {
     expect(sanitizeNextPath("donemler")).toBe("/");
   });
 
+  it("rejects dot segments that normalize to a protocol-relative URL", () => {
+    expect(sanitizeNextPath("/..//evil.com")).toBe("/");
+    expect(sanitizeNextPath("/.//evil.com")).toBe("/");
+    expect(sanitizeNextPath("/a/..//evil.com")).toBe("/");
+    expect(sanitizeNextPath("/a/../donemler")).toBe("/donemler");
+  });
+
   it("rejects backslashes and control characters", () => {
     expect(sanitizeNextPath("/\\evil.com")).toBe("/");
     expect(sanitizeNextPath("/donemler\r\nSet-Cookie: a=b")).toBe("/");
