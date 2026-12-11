@@ -113,7 +113,7 @@ docs/
 - **Reddedilen erişim** `deg360.audit_log`'a `log_access_denied` ile yazılır; tablo yalnızca eklemeye açıktır.
 - **Aktarım dosyaları** Storage'daki `deg360-imports` bucket'ına `<kind>/<import_id>.<uzantı>` yoluyla yüklenir. Aynı dosya (`file_hash`) aynı döneme ikinci kez aktarılamaz. Bitiş envanteri başlangıç envanteriyle aynı yoldan gelir.
 - **`score_levels.rater_type`:** Boş ise genel aralık listesi, dolu ise ilgili role özel aralık listesidir; rolün kendi satırı varsa seviye hesabı onlardan yapılır.
-- **`program_levels`:** Dönem başına bir seviye; yalnız direktör okur ve yazar, dönemin rolsüz (genel) listesinden seçilir. Dönemin sonuçları yayımlanınca (`result_status = published`) kilitlenir.
+- **`program_levels`:** Dönem başına bir seviye; direktör ve program ekibi okur ve yazar, dönemin rolsüz (genel) listesinden seçilir. Dönemin sonuçları yayımlanınca (`result_status = published`) kilitlenir.
 - Veritabanı kararlarının tamamı: https://claude.ai/artifact/6JWiMUAK4TABYzWGgJ6QRa. Orada olmayan bir veritabanı sorusunu Tech Lead'e sor.
 
 ## 7. Git ve PR akışı
