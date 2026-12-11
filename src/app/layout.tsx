@@ -3,7 +3,7 @@ import { Inter, Manrope } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
+import { TopNav } from "@/features/login/top-nav";
 import "./globals.css";
 
 const inter = Inter({
@@ -33,12 +33,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <header className="border-b border-border bg-[var(--bg-surface)]">
-          <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-6 px-4">
-            <Link href="/" className="font-heading font-semibold text-foreground">
+          <div className="mx-auto flex min-h-14 w-full max-w-5xl items-center justify-between gap-6 px-4 py-2">
+            <Link href="/" className="shrink-0 font-heading font-semibold text-foreground">
               360° Değerlendirme
             </Link>
             <Suspense fallback={null}>
-              <ProgramLevelNavLink />
+              <TopNav />
             </Suspense>
           </div>
         </header>
