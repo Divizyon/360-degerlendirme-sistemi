@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/guard";
 import { AUTH_MESSAGES, ROLES, type Role } from "@/lib/auth/roles";
 
 /**
- * Verifies right after browser signInWithPassword that the authenticated user
+ * Verifies right after the browser email-code sign-in (verifyOtp) that the authenticated user
  * holds exactly one active role in the 360 app (`degerlendirme`).
  * Users from other squads (no role) or with multiple roles are denied entry
  * and the denial is recorded via requireRole.

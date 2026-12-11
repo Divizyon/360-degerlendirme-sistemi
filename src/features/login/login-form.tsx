@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 
@@ -19,7 +19,21 @@ import { AUTH_MESSAGES } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/browser";
 
 import { verifySignedInRoleAction } from "./actions";
-import { loginFormSchema, type LoginFormValues } from "./schemas";
+import {
+  OTP_MESSAGES,
+  sendCodeErrorMessage,
+  verifyCodeErrorMessage,
+} from "./otp-errors";
+import {
+  codeStepSchema,
+  emailStepSchema,
+  OTP_LENGTH,
+  type CodeStepValues,
+  type EmailStepValues,
+} from "./schemas";
+
+/** Supabase lets one email request a new code once a minute by default. */
+const RESEND_COOLDOWN_SECONDS = 60;
 
 type LoginFormProps = {
   nextPath: string;
@@ -27,37 +41,170 @@ type LoginFormProps = {
 };
 
 export function LoginForm({ nextPath, initialError }: LoginFormProps) {
-  const router = useRouter();
   const [formError, setFormError] = useState<string | null>(
     initialError ?? null,
   );
+  const [email, setEmail] = useState<string | null>(null);
+
+  return (
+    <Card className="w-full max-w-md">
+      <CardHeader>
+        <h1 className="font-heading text-2xl leading-[1.2] font-semibold text-foreground">
+          Giriş yap
+        </h1>
+        <CardDescription>
+          {email
+            ? `${email} adresine gönderilen ${OTP_LENGTH} haneli kodu girin.`
+            : "360° Değerlendirme'ye e-posta adresinize gelecek kodla giriş yapın."}
+        </CardDescription>
+      </CardHeader>
+      {email ? (
+        <CodeStep
+          email={email}
+          nextPath={nextPath}
+          formError={formError}
+          setFormError={setFormError}
+          onChangeEmail={() => {
+            setFormError(null);
+            setEmail(null);
+          }}
+        />
+      ) : (
+        <EmailStep
+          formError={formError}
+          setFormError={setFormError}
+          onCodeSent={setEmail}
+        />
+      )}
+    </Card>
+  );
+}
+
+type StepProps = {
+  formError: string | null;
+  setFormError: (message: string | null) => void;
+};
+
+async function requestCode(email: string): Promise<string | null> {
+  try {
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      // 360 never creates accounts; people come from the shared user list.
+      options: { shouldCreateUser: false },
+    });
+    return error ? sendCodeErrorMessage(error) : null;
+  } catch {
+    return OTP_MESSAGES.sendFailed;
+  }
+}
+
+function EmailStep({
+  formError,
+  setFormError,
+  onCodeSent,
+}: StepProps & { onCodeSent: (email: string) => void }) {
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginFormValues>({
-    resolver: zodResolver(loginFormSchema),
-    defaultValues: { email: "", password: "" },
+  } = useForm<EmailStepValues>({
+    resolver: zodResolver(emailStepSchema),
+    defaultValues: { email: "" },
   });
 
-  async function onSubmit(values: LoginFormValues) {
+  async function onSubmit(values: EmailStepValues) {
     setFormError(null);
+    const message = await requestCode(values.email);
+    if (message) {
+      setFormError(message);
+      return;
+    }
+    onCodeSent(values.email);
+  }
+
+  return (
+    <form noValidate onSubmit={handleSubmit(onSubmit)}>
+      <CardContent className="flex flex-col gap-5">
+        <FormAlert message={formError} />
+
+        <Field>
+          <FieldLabel htmlFor="login-email">E-posta</FieldLabel>
+          <Input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            placeholder="ad.soyad@divizyon.org"
+            disabled={isSubmitting}
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? "login-email-error" : undefined}
+            {...register("email")}
+          />
+          <FieldError id="login-email-error">
+            {errors.email?.message}
+          </FieldError>
+        </Field>
+
+        <div className="flex justify-end pt-1">
+          <Button
+            type="submit"
+            className="w-full sm:w-auto"
+            loading={isSubmitting}
+            loadingText="Kod gönderiliyor…"
+          >
+            Kod gönder
+          </Button>
+        </div>
+      </CardContent>
+    </form>
+  );
+}
+
+function CodeStep({
+  email,
+  nextPath,
+  formError,
+  setFormError,
+  onChangeEmail,
+}: StepProps & {
+  email: string;
+  nextPath: string;
+  onChangeEmail: () => void;
+}) {
+  const router = useRouter();
+  const [notice, setNotice] = useState<string | null>(OTP_MESSAGES.codeSent);
+  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  const [isResending, setIsResending] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<CodeStepValues>({
+    resolver: zodResolver(codeStepSchema),
+    defaultValues: { code: "" },
+  });
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  async function onSubmit(values: CodeStepValues) {
+    setFormError(null);
+    setNotice(null);
 
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({
-        email: values.email,
-        password: values.password,
+      const { error } = await supabase.auth.verifyOtp({
+        email,
+        token: values.code,
+        type: "email",
       });
 
       if (error) {
-        const isInvalidCredentials =
-          error.code === "invalid_credentials" || error.status === 400;
-        setFormError(
-          isInvalidCredentials
-            ? AUTH_MESSAGES.invalidCredentials
-            : AUTH_MESSAGES.signInFailed,
-        );
+        setFormError(verifyCodeErrorMessage(error));
         return;
       }
 
@@ -75,78 +222,104 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
     }
   }
 
+  async function onResend() {
+    setFormError(null);
+    setNotice(null);
+    setIsResending(true);
+    const message = await requestCode(email);
+    setIsResending(false);
+    if (message) {
+      setFormError(message);
+      return;
+    }
+    reset({ code: "" });
+    setNotice(OTP_MESSAGES.codeSent);
+    setCooldown(RESEND_COOLDOWN_SECONDS);
+  }
+
+  const busy = isSubmitting || isResending;
+
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader>
-        <h1 className="font-heading text-2xl leading-[1.2] font-semibold text-foreground">
-          Giriş yap
-        </h1>
-        <CardDescription>
-          360° Değerlendirme hesabınıza e-posta ve şifrenizle giriş yapın.
-        </CardDescription>
-      </CardHeader>
-      <form noValidate onSubmit={handleSubmit(onSubmit)}>
-        <CardContent className="flex flex-col gap-5">
-          {formError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-[var(--radius-field)] border border-[var(--status-error-fg)]/30 bg-[color-mix(in_srgb,var(--status-error-fg),var(--bg-page)_92%)] px-3.5 py-3 text-sm font-medium text-[var(--status-error-fg)]"
-            >
-              <AlertCircle
-                className="mt-0.5 size-4 shrink-0"
-                aria-hidden="true"
-              />
-              <span>{formError}</span>
-            </div>
-          )}
-
-          <Field>
-            <FieldLabel htmlFor="login-email">E-posta</FieldLabel>
-            <Input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              placeholder="ad.soyad@divizyon.org"
-              disabled={isSubmitting}
-              aria-invalid={errors.email ? true : undefined}
-              aria-describedby={errors.email ? "login-email-error" : undefined}
-              {...register("email")}
+    <form noValidate onSubmit={handleSubmit(onSubmit)}>
+      <CardContent className="flex flex-col gap-5">
+        <FormAlert message={formError} />
+        {notice && !formError && (
+          <div
+            role="status"
+            className="flex items-start gap-2 text-sm font-medium text-[var(--status-success-fg)]"
+          >
+            <CheckCircle2
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
             />
-            <FieldError id="login-email-error">
-              {errors.email?.message}
-            </FieldError>
-          </Field>
+            <span>{notice}</span>
+          </div>
+        )}
 
-          <Field>
-            <FieldLabel htmlFor="login-password">Şifre</FieldLabel>
-            <Input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              disabled={isSubmitting}
-              aria-invalid={errors.password ? true : undefined}
-              aria-describedby={
-                errors.password ? "login-password-error" : undefined
-              }
-              {...register("password")}
-            />
-            <FieldError id="login-password-error">
-              {errors.password?.message}
-            </FieldError>
-          </Field>
+        <Field>
+          <FieldLabel htmlFor="login-code">Doğrulama kodu</FieldLabel>
+          <Input
+            id="login-code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={OTP_LENGTH}
+            placeholder={"0".repeat(OTP_LENGTH)}
+            disabled={busy}
+            aria-invalid={errors.code ? true : undefined}
+            aria-describedby={errors.code ? "login-code-error" : undefined}
+            {...register("code")}
+          />
+          <FieldError id="login-code-error">{errors.code?.message}</FieldError>
+        </Field>
 
-          <div className="flex justify-end pt-1">
+        <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
             <Button
-              type="submit"
-              className="w-full sm:w-auto"
-              loading={isSubmitting}
-              loadingText="Giriş yapılıyor…"
+              type="button"
+              variant="link"
+              className="h-auto px-0"
+              disabled={busy || cooldown > 0}
+              onClick={onResend}
             >
-              Giriş yap
+              {cooldown > 0
+                ? `Kodu tekrar gönder (${cooldown} sn)`
+                : "Kodu tekrar gönder"}
+            </Button>
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto px-0"
+              disabled={busy}
+              onClick={onChangeEmail}
+            >
+              E-postayı değiştir
             </Button>
           </div>
-        </CardContent>
-      </form>
-    </Card>
+          <Button
+            type="submit"
+            className="w-full sm:w-auto"
+            loading={isSubmitting}
+            loadingText="Giriş yapılıyor…"
+            disabled={isResending}
+          >
+            Giriş yap
+          </Button>
+        </div>
+      </CardContent>
+    </form>
+  );
+}
+
+function FormAlert({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-[var(--radius-field)] border border-[var(--status-error-fg)]/30 bg-[color-mix(in_srgb,var(--status-error-fg),var(--bg-page)_92%)] px-3.5 py-3 text-sm font-medium text-[var(--status-error-fg)]"
+    >
+      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>{message}</span>
+    </div>
   );
 }
