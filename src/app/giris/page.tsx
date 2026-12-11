@@ -6,9 +6,8 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoginForm } from "@/features/login/login-form";
 import { sanitizeNextPath } from "@/features/login/next-path";
-import { getCurrentUser } from "@/lib/auth/guard";
-import { AUTH_MESSAGES } from "@/lib/auth/roles";
-import { createClient } from "@/lib/supabase/server";
+import { requireRole } from "@/lib/auth/guard";
+import { AUTH_MESSAGES, ROLES } from "@/lib/auth/roles";
 
 export const metadata: Metadata = {
   title: "Giriş yap",
@@ -49,11 +48,10 @@ async function LoginContent({ searchParams }: LoginPageProps) {
   let shouldRedirect = false;
 
   try {
-    const supabase = await createClient();
-    const current = await getCurrentUser(supabase);
-    if (current.status === "ok") {
+    const auth = await requireRole(ROLES, { audit: { resource: "login" } });
+    if (auth.ok) {
       shouldRedirect = true;
-    } else if (current.status === "no-role") {
+    } else if (auth.message === AUTH_MESSAGES.noRole) {
       initialError = AUTH_MESSAGES.noRole;
     }
   } catch (error) {

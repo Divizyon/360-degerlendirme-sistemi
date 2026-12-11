@@ -1,41 +1,42 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  getCurrentUser: vi.fn(),
-}));
-
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: mocks.createClient,
+  requireRole: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/guard", () => ({
-  getCurrentUser: mocks.getCurrentUser,
+  requireRole: mocks.requireRole,
 }));
 
-import { AUTH_MESSAGES } from "@/lib/auth/roles";
+import { AUTH_MESSAGES, ROLES } from "@/lib/auth/roles";
 
 import { verifySignedInRoleAction } from "./actions";
 
 describe("verifySignedInRoleAction", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.createClient.mockResolvedValue({ fake: true });
   });
 
   it("returns ok with role when user has a single active 360 role", async () => {
-    mocks.getCurrentUser.mockResolvedValue({
-      status: "ok",
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
       user: { id: "u-1", role: "katilimci" },
+      supabase: {},
     });
 
     const result = await verifySignedInRoleAction();
 
+    expect(mocks.requireRole).toHaveBeenCalledWith(ROLES, {
+      audit: { resource: "login" },
+    });
     expect(result).toEqual({ ok: true, data: { role: "katilimci" } });
   });
 
   it("returns AUTH_MESSAGES.noRole when user has no role or multiple roles", async () => {
-    mocks.getCurrentUser.mockResolvedValue({ status: "no-role", id: "u-2" });
+    mocks.requireRole.mockResolvedValue({
+      ok: false,
+      message: AUTH_MESSAGES.noRole,
+    });
 
     const result = await verifySignedInRoleAction();
 
@@ -43,7 +44,10 @@ describe("verifySignedInRoleAction", () => {
   });
 
   it("returns AUTH_MESSAGES.notSignedIn when session is missing", async () => {
-    mocks.getCurrentUser.mockResolvedValue({ status: "signed-out" });
+    mocks.requireRole.mockResolvedValue({
+      ok: false,
+      message: AUTH_MESSAGES.notSignedIn,
+    });
 
     const result = await verifySignedInRoleAction();
 
@@ -52,7 +56,7 @@ describe("verifySignedInRoleAction", () => {
 
   it("returns AUTH_MESSAGES.signInFailed when role lookup throws", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.getCurrentUser.mockRejectedValue(new Error("DB unavailable"));
+    mocks.requireRole.mockRejectedValue(new Error("DB unavailable"));
 
     const result = await verifySignedInRoleAction();
 

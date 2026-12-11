@@ -2,8 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
-import { getCurrentUser } from "@/lib/auth/guard";
-import { createClient } from "@/lib/supabase/server";
+import { requireRole } from "@/lib/auth/guard";
+import { AUTH_MESSAGES, ROLES } from "@/lib/auth/roles";
 
 import { getNavItemsForRole } from "./nav-items";
 import { SignOutButton } from "./sign-out-button";
@@ -12,28 +12,26 @@ export async function TopNav() {
   // Per-request session read: stop build prerender here under cacheComponents.
   await connection();
 
-  let current;
+  let auth;
   try {
-    const supabase = await createClient();
-    current = await getCurrentUser(supabase);
+    auth = await requireRole(ROLES, { audit: { resource: "top_nav" } });
   } catch (error) {
     console.error("[TopNav]", error);
     return null;
   }
 
-  if (current.status === "signed-out") {
+  if (!auth.ok) {
+    if (auth.message === AUTH_MESSAGES.noRole) {
+      return (
+        <div className="flex items-center gap-4">
+          <SignOutButton />
+        </div>
+      );
+    }
     return null;
   }
 
-  if (current.status === "no-role") {
-    return (
-      <div className="flex items-center gap-4">
-        <SignOutButton />
-      </div>
-    );
-  }
-
-  const items = getNavItemsForRole(current.user.role);
+  const items = getNavItemsForRole(auth.user.role);
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-4">
