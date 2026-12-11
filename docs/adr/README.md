@@ -22,7 +22,7 @@ Eski ADR silinmez. Yeni bir ADR yazılır ve eskisinin durumu "Yerini aldı: ADR
 | [0006](0006-arayuz-tailwind-shadcn.md) | Arayüz: Tailwind CSS v4 ve shadcn/ui | Kabul edildi (font ve renkler karar bekliyor) |
 | [0007](0007-form-ve-dogrulama-zod.md) | Form ve doğrulama: Zod 4 ve React Hook Form 7 | Kabul edildi |
 | [0008](0008-branch-ve-merge-kurallari.md) | dev dalı akışı, korumalı main ve dev, squash ve merge commit | Kabul edildi (PR reviewer'ları karar bekliyor) |
-| [0009](0009-ci-cd-github-actions-vercel.md) | CI: GitHub Actions, dağıtım: Vercel | Kabul edildi (geri alma yöntemi önerildi, onay bekliyor) |
+| [0009](0009-ci-cd-github-actions-vercel.md) | CI: GitHub Actions, dağıtım: Vercel | Kabul edildi (demo adresi karar bekliyor) |
 | [0010](0010-test-vitest.md) | Birim testler için Vitest | Kabul edildi. Uçtan uca: Playwright |
 | [0011](0011-kod-ici-adlandirma-ingilizce.md) | Kod içi adlandırma İngilizce | Kabul edildi |
 | [0012](0012-dosya-aktarimi-csv-excel.md) | CSV ve Excel aktarımı Storage üzerinden | Kabul edildi |
@@ -31,12 +31,13 @@ Eski ADR silinmez. Yeni bir ADR yazılır ve eskisinin durumu "Yerini aldı: ADR
 ## Karar bekleyenler
 Bu konular karar verildikçe yeni ADR olarak eklenecek:
 - `ortak` şemasının alanları (ortak katman ekibi)
-- `pizle_*_v1` görünümlerinin alanları (Tech Lead'ler)
 - Font ve renkler (Tech Lead'ler)
-- Uçtan uca test aracı (Tech Lead + QA)
 - Formatlayıcı (Tech Lead)
 - PR reviewer'ları (Tech Lead)
-- Geri alma (rollback) yöntemi ve demo adresi (DevOps)
+- Demo adresi (DevOps + program ekibi)
+
+Karar verilen ama ADR'si bu klasörde olmayanlar:
+- `pizle_360_*` görünümlerinin alanları ve sürüm kuralı: `divizyon-veri` → `docs/izleme/pizle_360_v1-sozlesme.md` (Rev. 17, 10 Aralık). Özeti AGENTS.md 6. bölümde.
 
 ## Kaynaklar
 - 360° Tech Stack ve Mimari dokümanı
