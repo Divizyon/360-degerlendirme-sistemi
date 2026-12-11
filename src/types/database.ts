@@ -783,6 +783,56 @@ export type Database = {
         }
         Relationships: []
       }
+      program_levels: {
+        Row: {
+          entered_at: string
+          entered_by: string | null
+          id: string
+          level_id: string
+          period_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          entered_at?: string
+          entered_by?: string | null
+          id?: string
+          level_id: string
+          period_id: string
+          updated_at?: string
+        }
+        Update: {
+          entered_at?: string
+          entered_by?: string | null
+          id?: string
+          level_id?: string
+          period_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "program_levels_level_id_fkey"
+            columns: ["level_id"]
+            isOneToOne: false
+            referencedRelation: "score_levels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "program_levels_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "program_levels_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
+        ]
+      }
       question_bank: {
         Row: {
           archived_at: string | null
@@ -993,6 +1043,7 @@ export type Database = {
           max_score: number
           min_score: number
           period_id: string
+          rater_type: Database["deg360"]["Enums"]["rater_type"] | null
         }
         ComputedFields: never
         Insert: {
@@ -1001,6 +1052,7 @@ export type Database = {
           max_score: number
           min_score: number
           period_id: string
+          rater_type?: Database["deg360"]["Enums"]["rater_type"] | null
         }
         Update: {
           id?: string
@@ -1008,6 +1060,7 @@ export type Database = {
           max_score?: number
           min_score?: number
           period_id?: string
+          rater_type?: Database["deg360"]["Enums"]["rater_type"] | null
         }
         Relationships: [
           {
@@ -1110,6 +1163,8 @@ export type Database = {
       }
       pizle_360_iliski_v1: {
         Row: {
+          average_score: number | null
+          competency_scores: Json | null
           completed_at: string | null
           period_id: string | null
           period_source: Database["deg360"]["Enums"]["period_source"] | null
@@ -1136,11 +1191,126 @@ export type Database = {
           },
         ]
       }
+      pizle_360_metin_v1: {
+        Row: {
+          competency_id: string | null
+          peer_hidden: boolean | null
+          period_id: string | null
+          period_question_id: string | null
+          period_source: Database["deg360"]["Enums"]["period_source"] | null
+          question_body: string | null
+          ratee_id: string | null
+          rater_id: string | null
+          rater_type: Database["deg360"]["Enums"]["rater_type"] | null
+          source_updated_at: string | null
+          text_answer: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "assignments_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignments_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
+          {
+            foreignKeyName: "period_questions_competency_id_fkey"
+            columns: ["competency_id"]
+            isOneToOne: false
+            referencedRelation: "competencies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "responses_period_question_id_fkey"
+            columns: ["period_question_id"]
+            isOneToOne: false
+            referencedRelation: "period_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pizle_360_oz_farki_v1: {
+        Row: {
+          comparison_score: number | null
+          competency_id: string | null
+          mentor_score: number | null
+          participant_id: string | null
+          peer_hidden: boolean | null
+          peer_rater_count: number | null
+          peer_score: number | null
+          period_id: string | null
+          period_source: Database["deg360"]["Enums"]["period_source"] | null
+          self_gap: number | null
+          self_gap_label: string | null
+          self_score: number | null
+          source_updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "participant_results_competency_id_fkey"
+            columns: ["competency_id"]
+            isOneToOne: false
+            referencedRelation: "competencies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_results_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_results_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
+        ]
+      }
+      pizle_360_program_seviye_v1: {
+        Row: {
+          entered_at: string | null
+          entered_by: string | null
+          level_label: string | null
+          level_rank: number | null
+          period_id: string | null
+          source_updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "program_levels_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "program_levels_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
+        ]
+      }
       pizle_360_seviye_v1: {
         Row: {
           level_label: string | null
           level_rank: number | null
           period_id: string | null
+          rater_type: Database["deg360"]["Enums"]["rater_type"] | null
         }
         ComputedFields: never
         Relationships: [
@@ -1163,6 +1333,8 @@ export type Database = {
       pizle_360_tur_v1: {
         Row: {
           competency_id: string | null
+          level_label: string | null
+          level_rank: number | null
           participant_id: string | null
           period_id: string | null
           rater_type: Database["deg360"]["Enums"]["rater_type"] | null
@@ -1195,7 +1367,10 @@ export type Database = {
       }
       pizle_360_v1: {
         Row: {
+          baseline_gap: number | null
           baseline_inventory_score: number | null
+          baseline_source_period_id: string | null
+          competency_definition_key: string | null
           competency_id: string | null
           competency_name: string | null
           competency_score: number | null
@@ -1214,12 +1389,14 @@ export type Database = {
           period_title: string | null
           program_team_score: number | null
           published_at: string | null
+          rater_role: string | null
           result_status: Database["deg360"]["Enums"]["result_status"] | null
           self_score: number | null
           source_updated_at: string | null
           sprint_ends_on: string | null
           sprint_id: number | null
           sprint_starts_on: string | null
+          team_competency_score: number | null
           team_id: number | null
           team_key: string | null
           team_name: string | null
@@ -1788,6 +1965,7 @@ export type Database = {
           email: string
           id: string
           is_active: boolean
+          is_active_changed_at: string | null
           name: string
           surname: string
           updated_at: string
@@ -1799,6 +1977,7 @@ export type Database = {
           email: string
           id: string
           is_active?: boolean
+          is_active_changed_at?: string | null
           name: string
           surname: string
           updated_at?: string
@@ -1809,6 +1988,7 @@ export type Database = {
           email?: string
           id?: string
           is_active?: boolean
+          is_active_changed_at?: string | null
           name?: string
           surname?: string
           updated_at?: string
@@ -1825,6 +2005,13 @@ export type Database = {
         Returns: boolean
       }
       is_mentor_of: { Args: { p_user: string }; Returns: boolean }
+      set_user_active: {
+        Args: { p_active: boolean; p_user_id: string }
+        Returns: {
+          is_active: boolean
+          is_active_changed_at: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
