@@ -40,12 +40,12 @@ describe("emailStepSchema", () => {
 });
 
 describe("codeStepSchema", () => {
-  it("accepts a 6-digit code and drops spaces from a pasted code", () => {
-    const result = codeStepSchema.safeParse({ code: " 012 345 " });
+  it("accepts an 8-digit code and drops spaces from a pasted code", () => {
+    const result = codeStepSchema.safeParse({ code: " 0123 4567 " });
 
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data).toEqual({ code: "012345" });
+      expect(result.data).toEqual({ code: "01234567" });
     }
   });
 
@@ -58,13 +58,13 @@ describe("codeStepSchema", () => {
     }
   });
 
-  it.each(["12345", "1234567", "12a456", "12-456"])("rejects %s", (code) => {
+  it.each(["123456", "1234567", "123456789", "1234a678", "1234-678"])("rejects %s", (code) => {
     const result = codeStepSchema.safeParse({ code });
 
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "Kod 6 haneli bir sayı olmalı. E-postanızdaki kodu girin.",
+        "Kod 8 haneli bir sayı olmalı. E-postanızdaki kodu girin.",
       );
     }
   });

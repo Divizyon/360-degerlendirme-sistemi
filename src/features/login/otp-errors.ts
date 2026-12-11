@@ -7,10 +7,11 @@ export const OTP_MESSAGES = {
     "Yeni kod için kısa bir süre beklemek gerekiyor. Bir dakika sonra tekrar deneyin.",
   sendFailed: "Kod gönderilemedi. Lütfen biraz sonra tekrar deneyin.",
   invalidOrExpired:
-    "Kod hatalı ya da süresi dolmuş. Kodu kontrol edin veya yeni kod isteyin.",
+    "Kod hatalı ya da süresi dolmuş (kod 1 saat geçerlidir). Kodu kontrol edin veya yeni kod isteyin.",
   verifyRateLimited:
     "Deneme sınırına ulaşıldı. Birkaç dakika sonra tekrar deneyin.",
-  codeSent: "Kod e-posta adresinize gönderildi.",
+  // Validity mirrors the shared Supabase "Email OTP Expiration" (3600 s).
+  codeSent: "Kod e-posta adresinize gönderildi, 1 saat geçerlidir.",
 } as const;
 
 type AuthErrorLike = { code?: string | null; status?: number | null } | null;
