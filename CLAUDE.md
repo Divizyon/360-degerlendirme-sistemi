@@ -9,3 +9,4 @@ Proje kuralları yukarıdaki `AGENTS.md` dosyasındadır. Burada yalnızca Claud
 - Büyük işi küçük adımlara böl. Her adımdan sonra `npm run lint && npm run typecheck && npm test` çalıştır, sonucu söyle.
 - Birden çok dosyayı değiştirdiysen bitirirken değişen dosyaların listesini ve her birinde ne yaptığını yaz. Bu, PR'daki "AI notu" bölümüne girer.
 - Silme, migration/SQL ve yeni paket kurma komutlarından önce dur ve onay iste.
+- Arayüz yazmadan önce `docs/design/design-rules.md` dosyasını oku.

@@ -5,6 +5,8 @@
 import "server-only";
 
 import type { ServerClient } from "@/lib/auth/guard";
+import { withTeams } from "@/lib/import/participant-teams";
+import { loadParticipantTeams } from "@/lib/import/participant-teams-supabase";
 
 import { loadSelfAssignments } from "./load-context";
 import {
@@ -27,9 +29,11 @@ export async function ensureInventoryAssignments(
 
   if (missing.length > 0) {
     if (period.status !== "draft") throw new InventorySaveError(NOT_DRAFT);
+    // US 5.2.1: görev, katılımcının dönem açılışındaki ekibiyle açılır.
+    const teamOf = await loadParticipantTeams(supabase, period.id, missing.map((row) => row.ratee_id));
     const { error } = await supabase
       .schema("deg360")
-      .rpc("insert_assignments", { p_period_id: period.id, p_rows: missing });
+      .rpc("insert_assignments", { p_period_id: period.id, p_rows: withTeams(missing, teamOf) });
     if (error) throw new Error(`Could not create inventory assignments: ${error.message}`);
     assignments = await loadSelfAssignments(supabase, period.id);
   }
