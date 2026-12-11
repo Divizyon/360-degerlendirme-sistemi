@@ -1,0 +1,131 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { AUTH_MESSAGES } from "@/lib/auth/roles";
+
+import { loadProgramLevels, type LoadProgramLevelsDeps } from "./load-program-levels";
+import { PROGRAM_LEVEL_MESSAGES } from "./rules";
+
+function makeDeps(overrides: Partial<LoadProgramLevelsDeps> = {}): LoadProgramLevelsDeps {
+  return {
+    authorize: vi.fn(async () => ({ ok: true as const })),
+    listPeriods: vi.fn(async (): Promise<unknown> => [
+      {
+        id: "per-old-b",
+        title: "Sprint 1 – Squad B",
+        source: "baseline_inventory",
+        sprint_id: 1,
+        team_id: 20,
+        status: "closed",
+        result_status: "published",
+        starts_at: "2026-11-01T00:00:00Z",
+      },
+      {
+        id: "per-new-b",
+        title: "Sprint 2 – Squad B",
+        source: "peer_import",
+        sprint_id: 2,
+        team_id: 20,
+        status: "closed",
+        result_status: "approved",
+        starts_at: "2026-11-15T00:00:00Z",
+      },
+      {
+        id: "per-new-a",
+        title: "Sprint 2 – Squad A",
+        source: "system",
+        sprint_id: 2,
+        team_id: 10,
+        status: "active",
+        result_status: "pending",
+        starts_at: "2026-11-15T00:00:00Z",
+      },
+    ]),
+    listGeneralScoreLevels: vi.fn(async (): Promise<unknown> => [
+      { id: "lvl-2", period_id: "per-new-a", label: "Güçlü", min_score: 4, max_score: 5, rater_type: null },
+      { id: "lvl-1", period_id: "per-new-a", label: "Gelişmeli", min_score: 1, max_score: 2.99, rater_type: null },
+      { id: "lvl-self", period_id: "per-new-a", label: "Öz Özel", min_score: 1, max_score: 5, rater_type: "self" },
+      { id: "lvl-old", period_id: "per-old-b", label: "Yeterli", min_score: 3, max_score: 5, rater_type: null },
+    ]),
+    listProgramLevels: vi.fn(async (): Promise<unknown> => [
+      { period_id: "per-old-b", level_id: "lvl-old" },
+    ]),
+    listSprints: vi.fn(async (): Promise<unknown> => [
+      { id: 1, name: "Sprint 1", starts_on: "2026-11-02" },
+      { id: 2, name: "Sprint 2", starts_on: "2026-11-16" },
+    ]),
+    listTeams: vi.fn(async (): Promise<unknown> => [
+      { id: 10, name: "Squad Alpha" },
+      { id: 20, name: "Squad Beta" },
+    ]),
+    logError: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe("loadProgramLevels", () => {
+  it("checks authorization before reading the database", async () => {
+    const deps = makeDeps({
+      authorize: vi.fn(async () => ({ ok: false as const, message: AUTH_MESSAGES.forbidden })),
+    });
+
+    expect(await loadProgramLevels(deps)).toEqual({
+      ok: false,
+      message: AUTH_MESSAGES.forbidden,
+    });
+    expect(deps.listPeriods).not.toHaveBeenCalled();
+  });
+
+  it("sorts by sprint newest->oldest then team name, orders general levels by min_score, and excludes typed levels", async () => {
+    const result = await loadProgramLevels(makeDeps());
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data.periods.map((p) => p.periodId)).toEqual(["per-new-a", "per-new-b", "per-old-b"]);
+
+    const [newestAlpha, newestBeta, oldestBeta] = result.data.periods;
+    expect(newestAlpha).toMatchObject({
+      periodTitle: "Sprint 2 – Squad A",
+      periodSource: "system",
+      sprintName: "Sprint 2",
+      teamName: "Squad Alpha",
+      locked: false,
+      selectedLevelId: null,
+      levels: [
+        { id: "lvl-1", label: "Gelişmeli", rank: 1 },
+        { id: "lvl-2", label: "Güçlü", rank: 2 },
+      ],
+    });
+    expect(newestBeta).toMatchObject({
+      periodTitle: "Sprint 2 – Squad B",
+      periodSource: "peer_import",
+      sprintName: "Sprint 2",
+      teamName: "Squad Beta",
+      locked: false,
+      levels: [],
+      selectedLevelId: null,
+    });
+    expect(oldestBeta).toMatchObject({
+      periodTitle: "Sprint 1 – Squad B",
+      periodSource: "baseline_inventory",
+      sprintName: "Sprint 1",
+      teamName: "Squad Beta",
+      locked: true,
+      selectedLevelId: "lvl-old",
+      selectedLevelLabel: "Yeterli",
+    });
+  });
+
+  it("logs unexpected errors and returns loadFailed", async () => {
+    const error = new Error("read failed");
+    const deps = makeDeps({
+      listPeriods: vi.fn(async () => Promise.reject(error)),
+    });
+
+    expect(await loadProgramLevels(deps)).toEqual({
+      ok: false,
+      message: PROGRAM_LEVEL_MESSAGES.loadFailed,
+    });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+  });
+});

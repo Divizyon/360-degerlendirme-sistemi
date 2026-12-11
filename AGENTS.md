@@ -178,6 +178,8 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Kör nokta / Gizli güç (öz farkı etiketleri) | `blindSpot` / `hiddenStrength` |
 | Ekip | `team` |
 | Sprint | `sprint` |
+| Seviye (puan aralığı) | `scoreLevel` (veritabanında `score_levels`; tür listesi `rater_type`, genel liste `rater_type` boş) |
+| Program düzeyi seviye | `programLevel` (veritabanında `program_levels`) |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
 
