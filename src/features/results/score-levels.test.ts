@@ -69,4 +69,21 @@ describe("findScoreLevelIdForRelation", () => {
     expect(findScoreLevelIdForRelation(null, mixedLevels, "self")).toBeNull();
     expect(findScoreLevelIdForRelation(null, mixedLevels, "teammate")).toBeNull();
   });
+
+  // Tech Lead (#117 incelemesi): tür listesi olmayan dönemde sonuç US 5.2.2 öncesiyle aynı kalmalı.
+  // Eski davranış: seviye, dönemin bütün (genel) listesinden findScoreLevelId ile seçiliyordu.
+  it("regression: with only a general list, results match pre-US 5.2.2 behavior for every relation", () => {
+    const scores = [null, 1, 2.5, 2.99, 2.995, 3, 3.5, 3.99, 4, 4.5, 5, 0.5, 5.5];
+    const relations = ["self", "teammate", "mentor", "program_team", "member_to_mentor", null] as const;
+
+    for (const raterType of relations) {
+      for (const score of scores) {
+        expect(findScoreLevelIdForRelation(score, levels, raterType)).toBe(findScoreLevelId(score, levels));
+      }
+    }
+
+    expect(findScoreLevelIdForRelation(3.5, levels, "self")).toBe("mid");
+    expect(findScoreLevelIdForRelation(4, levels, "teammate")).toBe("high");
+    expect(findScoreLevelIdForRelation(2.99, levels, "mentor")).toBe("low");
+  });
 });
