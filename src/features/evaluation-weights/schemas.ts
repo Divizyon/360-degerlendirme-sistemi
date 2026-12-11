@@ -34,9 +34,9 @@ export const EVALUATION_TYPE_LABELS: Record<EvaluationType, string> = {
 /**
  * Henüz puanı sisteme girilemeyen türler. Ağırlık verilirse genel puan hesabı eksik tür yüzünden
  * hiçbir katılımcı için genel puan üretmez (calculate-overall-score). Teknik değerlendirmenin
- * kaynağı ve bitiş envanterinin yükleme ekranı PO kararını bekliyor; karar gelince tür buradan çıkarılır.
+ * kaynağı PO kararını bekliyor; karar gelince tür buradan çıkarılır.
  */
-export const UNAVAILABLE_EVALUATION_TYPES: readonly EvaluationType[] = ["end_inventory", "technical"];
+export const UNAVAILABLE_EVALUATION_TYPES: readonly EvaluationType[] = ["technical"];
 
 export function isEvaluationTypeAvailable(type: EvaluationType): boolean {
   return !UNAVAILABLE_EVALUATION_TYPES.includes(type);
