@@ -103,6 +103,25 @@ describe("buildTeamScores", () => {
     });
   });
 
+  it("akran eşiği altındaki katılımcının yalnız akran puanı düşer; öz ve mentor puanları sayılır", () => {
+    // Bilinçli yorum (PR'da belirtilir): genel puanda bu katılımcı sprint ortalamasına girmez
+    // (period_results), yetkinlik tablosunda ise geçerli olan öz ve mentor puanları kullanılır.
+    const result = buildTeamScores({
+      teams,
+      periodAverages: [],
+      participantResults: [
+        row({ participantId: "u1", relation: "teammate", score: 2, raterCount: 2, hiddenByThreshold: true }),
+        row({ participantId: "u1", relation: "self", score: 5 }),
+        row({ participantId: "u1", relation: "mentor", score: 4 }),
+      ],
+      competencies: [{ id: "c1", name: "İletişim" }],
+    });
+
+    expect(relationScore(result, "p1", "c1", "teammate")?.score).toBeNull();
+    expect(relationScore(result, "p1", "c1", "self")?.score).toBe(5);
+    expect(relationScore(result, "p1", "c1", "mentor")?.score).toBe(4);
+  });
+
   it("hiç geçerli sonucu olmayan yetkinlik ekipte görünür ama puanı null olur (AC5)", () => {
     const result = buildTeamScores({
       teams,

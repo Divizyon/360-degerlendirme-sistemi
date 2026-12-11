@@ -42,11 +42,16 @@ export interface LoadTeamResultsDeps {
 const periodRowsSchema = z.array(
   z.object({
     id: z.string(),
+    title: z.string().nullable(),
+    source: z.string(),
     sprint_id: z.number().nullable(),
     team_id: z.number().nullable(),
     result_status: z.string(),
   }),
 );
+
+/** Envanter dönemleri sprint değerlendirmesi değildir; ekip sonuçlarına girmez. */
+const NON_SPRINT_SOURCES: ReadonlySet<string> = new Set(["baseline_inventory", "end_inventory"]);
 
 const sprintRowsSchema = z.array(
   z.object({ id: z.number(), name: z.string(), starts_on: z.string().nullable().optional() }),
@@ -88,10 +93,10 @@ export async function loadTeamResults(
     const auth = await deps.authorize();
     if (!auth.ok) return auth;
 
-    // Sorgu da süzüyor; yine de yalnızca yayımlanmış, sprinti ve ekibi olan dönemler alınır (AC1).
+    // Sorgu da süzüyor; yine de yalnızca yayımlanmış, sprinti ve ekibi olan sprint dönemleri alınır (AC1).
     const periods = periodRowsSchema
       .parse(await deps.listPublishedPeriods())
-      .filter((p) => p.result_status === "published")
+      .filter((p) => p.result_status === "published" && !NON_SPRINT_SOURCES.has(p.source))
       .flatMap((p) => (p.sprint_id !== null && p.team_id !== null ? [{ ...p, sprintId: p.sprint_id, teamId: p.team_id }] : []));
 
     if (periods.length === 0) {
@@ -128,11 +133,17 @@ export async function loadTeamResults(
     const competencies =
       competencyIds.length === 0 ? [] : competencyRowsSchema.parse(await deps.listCompetencies(competencyIds));
 
+    // "Tek açık dönem" kuralı kapanmış dönemleri kapsamaz: aynı ekip bir sprintte iki kez yayımlanmış
+    // olabilir. O zaman kartlar dönem adıyla ayrılır.
+    const periodCountByTeam = new Map<number, number>();
+    for (const p of selectedPeriods) periodCountByTeam.set(p.teamId, (periodCountByTeam.get(p.teamId) ?? 0) + 1);
+
     const teams = buildTeamScores({
       teams: selectedPeriods.map((p) => ({
         periodId: p.id,
         teamId: p.teamId,
         teamName: teamNameById.get(p.teamId) ?? `Ekip ${p.teamId}`,
+        periodLabel: (periodCountByTeam.get(p.teamId) ?? 0) > 1 ? (p.title ?? `Dönem ${p.id.slice(0, 8)}`) : null,
       })),
       periodAverages: periodResults.map((r) => ({ periodId: r.period_id, averageScore: r.average_score })),
       participantResults: participantResults.map((r) => ({

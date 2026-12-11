@@ -8,6 +8,7 @@ import { check, lazyClient, logTo } from "@/features/results/supabase-deps";
 import type { ActionResult } from "@/lib/action-result";
 import { requirePermission } from "@/lib/auth/guard";
 
+import { fetchAllPages } from "./fetch-all-pages";
 import { loadTeamResults, type TeamResultsPageData } from "./load-team-results";
 
 export async function getTeamResultsPageData(sprintId: number | null): Promise<ActionResult<TeamResultsPageData>> {
@@ -29,13 +30,20 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
     },
 
     async listPublishedPeriods() {
-      return check(
-        await (await deg360())
-          .from("periods")
-          .select("id, sprint_id, team_id, result_status")
-          .eq("result_status", "published")
-          .not("sprint_id", "is", null)
-          .not("team_id", "is", null),
+      // Dönem sayısı zamanla 1000'i geçebilir; sayfa sayfa okunur (fetch-all-pages.ts).
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("periods")
+            .select("id, title, source, sprint_id, team_id, result_status")
+            .eq("result_status", "published")
+            .not("source", "in", "(baseline_inventory,end_inventory)")
+            .not("sprint_id", "is", null)
+            .not("team_id", "is", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
       );
     },
 
@@ -55,15 +63,22 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
 
     async listParticipantResults(periodIds) {
       // Yalnızca birleşik yetkinlik sonuçları: değerlendirici bazındaki satırlar ekip puanına girmez.
-      return check(
-        await (await deg360())
-          .from("participant_results")
-          .select(
-            "period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold",
-          )
-          .in("period_id", periodIds)
-          .is("rater_id", null)
-          .not("competency_id", "is", null),
+      // Bir sprintin bütün ekipleri 1000 satırı kolayca geçer; kesilen satır ortalamayı bozacağı için
+      // sayfa sayfa okunur (fetch-all-pages.ts).
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("participant_results")
+            .select(
+              "id, period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold",
+            )
+            .in("period_id", periodIds)
+            .is("rater_id", null)
+            .not("competency_id", "is", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
       );
     },
 

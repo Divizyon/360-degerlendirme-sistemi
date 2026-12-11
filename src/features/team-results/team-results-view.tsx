@@ -1,8 +1,9 @@
 // Program ekibinin ekip sonuçları ekranı (US 6.3.1, T6.3.1-01). Server Component: sprint, düz bir GET
 // formundaki çiplerle seçilir (?sprint=<id>); tarayıcıda hesaplama ve JavaScript gerekmez.
 // Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore, RELATIONS } from "@/features/results/calculate-results";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
@@ -22,13 +23,13 @@ function ScoreText({ score }: { score: number | null }) {
 }
 
 function TeamCard({ team }: { team: TeamScore }) {
-  const headingId = `team-${team.periodId}`;
   return (
-    <Card aria-labelledby={headingId}>
+    <Card>
       <CardHeader>
         <CardTitle>
-          <h3 id={headingId}>{team.teamName}</h3>
+          <h3>{team.teamName}</h3>
         </CardTitle>
+        {team.periodLabel && <CardDescription>{team.periodLabel}</CardDescription>}
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">
@@ -83,14 +84,9 @@ function TeamCard({ team }: { team: TeamScore }) {
 
 export function TeamResultsView({ data }: { data: TeamResultsPageData }) {
   if (data.selectedSprint === null) {
+    // Boş durum: kesikli kenar, başlık ve tek cümle açıklama (design-rules §5).
     return (
-      <Card>
-        <CardContent>
-          <p role="status" className="text-sm text-[var(--text-secondary)]">
-            {TEAM_RESULTS_MESSAGES.noPublished}
-          </p>
-        </CardContent>
-      </Card>
+      <EmptyState role="status" title="Gösterilecek ekip sonucu yok" description={TEAM_RESULTS_MESSAGES.noPublished} />
     );
   }
 

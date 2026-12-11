@@ -6,11 +6,11 @@ function makeDeps(overrides: Partial<LoadTeamResultsDeps> = {}): LoadTeamResults
   return {
     authorize: vi.fn(async () => ({ ok: true as const })),
     listPublishedPeriods: vi.fn(async (): Promise<unknown> => [
-      { id: "p-old-a", sprint_id: 1, team_id: 10, result_status: "published" },
-      { id: "p-new-a", sprint_id: 2, team_id: 10, result_status: "published" },
-      { id: "p-new-b", sprint_id: 2, team_id: 20, result_status: "published" },
-      { id: "p-approved", sprint_id: 3, team_id: 10, result_status: "approved" },
-      { id: "p-import", sprint_id: null, team_id: null, result_status: "published" },
+      { id: "p-old-a", title: null, source: "system", sprint_id: 1, team_id: 10, result_status: "published" },
+      { id: "p-new-a", title: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+      { id: "p-new-b", title: null, source: "system", sprint_id: 2, team_id: 20, result_status: "published" },
+      { id: "p-approved", title: null, source: "system", sprint_id: 3, team_id: 10, result_status: "approved" },
+      { id: "p-import", title: null, source: "system", sprint_id: null, team_id: null, result_status: "published" },
     ]),
     listSprints: vi.fn(async (): Promise<unknown> => [
       { id: 1, name: "Sprint 1", starts_on: "2026-11-02" },
@@ -105,6 +105,37 @@ describe("loadTeamResults", () => {
     if (!result.ok) throw new Error(result.message);
     expect(result.data.selectedSprint).toEqual({ id: 1, name: "Sprint 1" });
     expect(deps.listParticipantResults).toHaveBeenCalledWith(["p-old-a"]);
+  });
+
+  it("envanter dönemlerini sprinti ve ekibi olsa da ekip sonuçlarına almaz", async () => {
+    const deps = makeDeps({
+      listPublishedPeriods: vi.fn(async (): Promise<unknown> => [
+        { id: "p-sys", title: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+        { id: "p-inv", title: null, source: "baseline_inventory", sprint_id: 2, team_id: 20, result_status: "published" },
+        { id: "p-end", title: null, source: "end_inventory", sprint_id: 2, team_id: 20, result_status: "published" },
+      ]),
+    });
+
+    const result = await loadTeamResults(null, deps);
+
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.teams.map((t) => t.periodId)).toEqual(["p-sys"]);
+  });
+
+  it("aynı ekip sprintte iki kez yayımlandıysa kartları dönem adıyla ayırır", async () => {
+    const deps = makeDeps({
+      listPublishedPeriods: vi.fn(async (): Promise<unknown> => [
+        { id: "p-a1", title: "Alfa – ilk", source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+        { id: "p-a2", title: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+        { id: "p-b", title: "Beta", source: "system", sprint_id: 2, team_id: 20, result_status: "published" },
+      ]),
+    });
+
+    const result = await loadTeamResults(null, deps);
+
+    if (!result.ok) throw new Error(result.message);
+    const labels = Object.fromEntries(result.data.teams.map((t) => [t.periodId, t.periodLabel]));
+    expect(labels).toEqual({ "p-a1": "Alfa – ilk", "p-a2": "Dönem p-a2", "p-b": null });
   });
 
   it("yayımlanmış sonucu olmayan sprint seçilirse en yeni sprinte döner", async () => {

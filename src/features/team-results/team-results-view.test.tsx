@@ -15,6 +15,7 @@ const data: TeamResultsPageData = {
       periodId: "p1",
       teamId: 10,
       teamName: "Squad Alfa",
+      periodLabel: null,
       overall: 3.84,
       competencies: [
         {
@@ -29,7 +30,7 @@ const data: TeamResultsPageData = {
         },
       ],
     },
-    { periodId: "p2", teamId: 20, teamName: "Squad Beta", overall: null, competencies: [] },
+    { periodId: "p2", teamId: 20, teamName: "Squad Beta", periodLabel: null, overall: null, competencies: [] },
   ],
 };
 
@@ -64,6 +65,20 @@ describe("TeamResultsView", () => {
     );
 
     expect(html).toContain(TEAM_RESULTS_MESSAGES.noPublished);
+    expect(html).toContain('data-slot="empty-state"');
     expect(html).not.toContain("<form");
+  });
+
+  it("aynı ekibin iki dönemi varsa kartta dönem adını gösterir", () => {
+    const html = renderToStaticMarkup(
+      <TeamResultsView
+        data={{
+          ...data,
+          teams: [{ periodId: "p9", teamId: 10, teamName: "Squad Alfa", periodLabel: "Alfa – ilk", overall: null, competencies: [] }],
+        }}
+      />,
+    );
+
+    expect(html).toContain("Alfa – ilk");
   });
 });
