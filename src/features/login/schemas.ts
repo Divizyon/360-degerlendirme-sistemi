@@ -13,7 +13,8 @@ export const emailStepSchema = z.object({
 export const codeStepSchema = z.object({
   code: z
     .string({ error: "Kod zorunludur." })
-    .trim()
+    // Codes pasted from email often carry spaces ("123 456").
+    .overwrite((value) => value.replace(/\s/g, ""))
     .min(1, { error: "Kod zorunludur.", abort: true })
     .regex(new RegExp(`^\\d{${OTP_LENGTH}}$`), {
       error: `Kod ${OTP_LENGTH} haneli bir sayı olmalı. E-postanızdaki kodu girin.`,

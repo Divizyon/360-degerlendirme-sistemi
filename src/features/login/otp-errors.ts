@@ -3,12 +3,13 @@ import { AUTH_MESSAGES } from "@/lib/auth/roles";
 export const OTP_MESSAGES = {
   noAccount:
     "Bu e-postayla kayıtlı hesap yok. E-posta adresinizi kontrol edin.",
-  sendRateLimited: "Çok sık kod istendi. Bir dakika bekleyip yeni kod isteyin.",
+  sendRateLimited:
+    "Yeni kod için kısa bir süre beklemek gerekiyor. Bir dakika sonra tekrar deneyin.",
   sendFailed: "Kod gönderilemedi. Lütfen biraz sonra tekrar deneyin.",
   invalidOrExpired:
     "Kod hatalı ya da süresi dolmuş. Kodu kontrol edin veya yeni kod isteyin.",
   verifyRateLimited:
-    "Çok fazla deneme yapıldı. Birkaç dakika bekleyip tekrar deneyin.",
+    "Deneme sınırına ulaşıldı. Birkaç dakika sonra tekrar deneyin.",
   codeSent: "Kod e-posta adresinize gönderildi.",
 } as const;
 

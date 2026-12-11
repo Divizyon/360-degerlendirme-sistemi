@@ -68,6 +68,10 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
             setFormError(null);
             setEmail(null);
           }}
+          onRoleDenied={(message) => {
+            setEmail(null);
+            setFormError(message);
+          }}
         />
       ) : (
         <EmailStep
@@ -166,10 +170,12 @@ function CodeStep({
   formError,
   setFormError,
   onChangeEmail,
+  onRoleDenied,
 }: StepProps & {
   email: string;
   nextPath: string;
   onChangeEmail: () => void;
+  onRoleDenied: (message: string) => void;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<string | null>(OTP_MESSAGES.codeSent);
@@ -179,6 +185,7 @@ function CodeStep({
     register,
     handleSubmit,
     reset,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<CodeStepValues>({
     resolver: zodResolver(codeStepSchema),
@@ -205,13 +212,15 @@ function CodeStep({
 
       if (error) {
         setFormError(verifyCodeErrorMessage(error));
+        setFocus("code", { shouldSelect: true });
         return;
       }
 
       const roleCheck = await verifySignedInRoleAction();
       if (!roleCheck.ok) {
         await supabase.auth.signOut();
-        setFormError(roleCheck.message);
+        // The account itself is the problem, so go back to the email step.
+        onRoleDenied(roleCheck.message);
         return;
       }
 
@@ -219,6 +228,7 @@ function CodeStep({
       router.refresh();
     } catch {
       setFormError(AUTH_MESSAGES.signInFailed);
+      setFocus("code");
     }
   }
 
@@ -230,6 +240,7 @@ function CodeStep({
     setIsResending(false);
     if (message) {
       setFormError(message);
+      setFocus("code");
       return;
     }
     reset({ code: "" });
@@ -263,7 +274,6 @@ function CodeStep({
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={OTP_LENGTH}
             placeholder={"0".repeat(OTP_LENGTH)}
             disabled={busy}
             aria-invalid={errors.code ? true : undefined}
