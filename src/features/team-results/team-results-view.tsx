@@ -1,12 +1,11 @@
-// Program ekibinin ekip sonuçları ekranı (US 6.3.1, T6.3.1-01). Server Component: sprint düz bir GET
-// formuyla seçilir (?sprint=<id>); tarayıcıda hesaplama yapılmaz.
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldLabel } from "@/components/ui/field";
+// Program ekibinin ekip sonuçları ekranı (US 6.3.1, T6.3.1-01). Server Component: sprint, düz bir GET
+// formundaki çiplerle seçilir (?sprint=<id>); tarayıcıda hesaplama ve JavaScript gerekmez.
+// Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { selectClassName } from "@/features/question-bank/select-class";
 import { formatScore, RELATIONS } from "@/features/results/calculate-results";
-import { RELATION_LABELS } from "@/features/results/load-results";
+import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { TEAM_RESULTS_MESSAGES, type TeamResultsPageData } from "./load-team-results";
 import type { TeamScore } from "./team-scores";
@@ -14,10 +13,11 @@ import type { TeamScore } from "./team-scores";
 export const SPRINT_PARAM = "sprint";
 
 const NOT_CALCULATED = "Hesaplanamadı";
+const SCALE = "(1–5)";
 
 function ScoreText({ score }: { score: number | null }) {
   // AC5: hesaplanamayan puanda sıfır değil "Hesaplanamadı" yazar.
-  if (score === null) return <span className="text-muted-foreground">{NOT_CALCULATED}</span>;
+  if (score === null) return <span className="text-[var(--text-secondary)]">{NOT_CALCULATED}</span>;
   return <span className="tabular-nums">{formatScore(score)}</span>;
 }
 
@@ -26,41 +26,55 @@ function TeamCard({ team }: { team: TeamScore }) {
   return (
     <Card aria-labelledby={headingId}>
       <CardHeader>
-        <CardTitle id={headingId}>{team.teamName}</CardTitle>
-        <CardDescription>
-          Genel puan: <ScoreText score={team.overall} />
-        </CardDescription>
+        <CardTitle>
+          <h3 id={headingId}>{team.teamName}</h3>
+        </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-[var(--text-secondary)]">Genel puan {SCALE}</p>
+          {team.overall === null ? (
+            <p>
+              <ScoreText score={null} />
+            </p>
+          ) : (
+            // Büyük sayı (KPI): Manrope 600, ≈38px.
+            <p className="font-heading text-[2.4em] leading-none font-semibold tabular-nums">
+              {formatScore(team.overall)}
+            </p>
+          )}
+        </div>
+
         {team.competencies.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Bu ekip için yetkinlik sonucu yok.</p>
+          <p className="text-sm text-[var(--text-secondary)]">Bu ekip için yetkinlik sonucu yok.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Yetkinlik</TableHead>
-                  {RELATIONS.map((relation) => (
-                    <TableHead key={relation} className="text-right">
-                      {RELATION_LABELS[relation]}
-                    </TableHead>
+          // Mobilde tablo yatay kaydırılır (Table kendi kapsayıcısında), ilk sütun sabit kalır.
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="sticky left-0 bg-[var(--bg-muted)]">Yetkinlik</TableHead>
+                {RELATIONS.map((relation) => (
+                  <TableHead key={relation} numeric>
+                    {RATER_TYPE_LABELS[relation]} {SCALE}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {team.competencies.map((competency) => (
+                <TableRow key={competency.competencyId}>
+                  <TableCell className="sticky left-0 bg-[var(--bg-surface)] font-semibold">
+                    {competency.name}
+                  </TableCell>
+                  {competency.relations.map((cell) => (
+                    <TableCell key={cell.relation} numeric>
+                      <ScoreText score={cell.score} />
+                    </TableCell>
                   ))}
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {team.competencies.map((competency) => (
-                  <TableRow key={competency.competencyId}>
-                    <TableCell className="font-medium">{competency.name}</TableCell>
-                    {competency.relations.map((cell) => (
-                      <TableCell key={cell.relation} className="text-right">
-                        <ScoreText score={cell.score} />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+              ))}
+            </TableBody>
+          </Table>
         )}
       </CardContent>
     </Card>
@@ -72,7 +86,7 @@ export function TeamResultsView({ data }: { data: TeamResultsPageData }) {
     return (
       <Card>
         <CardContent>
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-sm text-[var(--text-secondary)]">
             {TEAM_RESULTS_MESSAGES.noPublished}
           </p>
         </CardContent>
@@ -80,39 +94,29 @@ export function TeamResultsView({ data }: { data: TeamResultsPageData }) {
     );
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Değerlendirme dönemi</CardTitle>
-          <CardDescription>
-            Listede sonucu yayımlanmış ekip dönemi olan sprintler var. Puanlar yalnızca geçerli puanı olan
-            katılımcılardan hesaplanır; eksik ya da eşik nedeniyle gizlenen puanlar sıfır sayılmaz.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form method="get" className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <Field className="sm:flex-1">
-              <FieldLabel htmlFor="team-results-sprint">Sprint</FieldLabel>
-              <select
-                id="team-results-sprint"
-                name={SPRINT_PARAM}
-                defaultValue={String(data.selectedSprint.id)}
-                className={selectClassName}
-              >
-                {data.sprints.map((sprint) => (
-                  <option key={sprint.id} value={sprint.id}>
-                    {sprint.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Button type="submit">Sonuçları göster</Button>
-          </form>
-        </CardContent>
-      </Card>
+  const selectedId = data.selectedSprint.id;
 
-      <section className="flex flex-col gap-4" aria-label={`${data.selectedSprint.name} ekip sonuçları`}>
+  return (
+    <div className="flex flex-col gap-5">
+      <section className="flex flex-col gap-3" aria-labelledby="team-results-sprint">
+        <h2 id="team-results-sprint" className="text-sm font-semibold">
+          Değerlendirme dönemi
+        </h2>
+        {/* Her çip formu kendi sprintiyle gönderir; seçili olan aria-pressed ile duyurulur. */}
+        <form method="get" className="flex flex-wrap gap-2">
+          {data.sprints.map((sprint) => (
+            <Chip key={sprint.id} type="submit" name={SPRINT_PARAM} value={sprint.id} selected={sprint.id === selectedId}>
+              {sprint.name}
+            </Chip>
+          ))}
+        </form>
+        <p className="max-w-[65ch] text-sm text-[var(--text-secondary)]">
+          Sonucu yayımlanmış ekipler gösterilir. Puanlar yalnızca geçerli puanı olan katılımcılardan hesaplanır;
+          eksik ya da eşik nedeniyle gizlenen puanlar sıfır sayılmaz.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-5" aria-label={`${data.selectedSprint.name} ekip sonuçları`}>
         {data.teams.map((team) => (
           <TeamCard key={team.periodId} team={team} />
         ))}

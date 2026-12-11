@@ -41,10 +41,12 @@ describe("TeamResultsView", () => {
     expect(html).toContain("3,8");
     expect(html).toContain("İletişim");
     expect(html).toContain("4,3");
-    expect(html).toContain("Akran");
-    expect(html).toContain('name="sprint"');
-    expect(html).toContain('<option value="2" selected="">Sprint 2</option>');
-    expect(html).toContain('<option value="1">Sprint 1</option>');
+    expect(html).toContain("Akran (1–5)");
+    expect(html).toContain("Mentor → Üye (1–5)");
+    expect(html).toContain("Genel puan (1–5)");
+    // Sprint seçimi çiplerle: her çip formu kendi sprintiyle gönderir, seçili olan aria-pressed taşır.
+    expect(html).toMatch(/<button type="submit"[^>]*aria-pressed="true"[^>]*value="2" name="sprint">Sprint 2<\/button>/);
+    expect(html).toMatch(/<button type="submit"[^>]*aria-pressed="false"[^>]*value="1" name="sprint">Sprint 1<\/button>/);
   });
 
   it("hesaplanamayan puanda sıfır yerine \"Hesaplanamadı\" yazar (AC5)", () => {
