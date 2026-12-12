@@ -18,6 +18,8 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 3. `dev`'de biriken işler test ortamında denenir.
 4. Hazır olunca dev → main **release PR**'ı açılır ve **merge commit** ile birleşir. `main` demoya çıkar.
 
+Release PR'ı [yayın şablonuyla](../.github/PULL_REQUEST_TEMPLATE/yayin.md) açılır: [bu bağlantı](https://github.com/Divizyon/360-degerlendirme-sistemi/compare/main...dev?template=yayin.md) şablonu kendiliğinden getirir (adresin sonundaki `?template=yayin.md`). Şablon, yayına giren PR'ları ve demoya çıkmadan önceki kontrolleri ister; en önemlisi, gereken migration'ların `demo` veritabanına uygulanmış olmasıdır.
+
 dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de yeni bir commit'e çevirir; iki dalın geçmişi ayrışır ve sonraki release PR'larında çakışma çıkar.
 
 **Bir user story = bir dal = bir PR.** Story'nin altındaki task'ların hepsi aynı dalda yapılır ve her task ayrı bir commit olur. Squash merge'de bu commit'ler `dev`'de tek commit'e dönüşür.
