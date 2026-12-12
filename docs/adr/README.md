@@ -19,7 +19,7 @@ Eski ADR silinmez. Yeni bir ADR yazılır ve eskisinin durumu "Yerini aldı: ADR
 | [0003](0003-supabase-veritabani-giris-dosya.md) | Veritabanı, giriş ve dosya için ortak Supabase | Kabul edildi |
 | [0004](0004-repo-yapisi-ve-migrationlar.md) | Ayrı ürün reposu, migration'lar divizyon-veri'de | Kabul edildi |
 | [0005](0005-yetkilendirme-rbac-rls.md) | Yetkilendirme: sunucuda RBAC, veritabanında RLS | Kabul edildi |
-| [0006](0006-arayuz-tailwind-shadcn.md) | Arayüz: Tailwind CSS v4 ve shadcn/ui | Kabul edildi (font ve renkler karar bekliyor) |
+| [0006](0006-arayuz-tailwind-shadcn.md) | Arayüz: Tailwind CSS v4 ve shadcn/ui | Kabul edildi |
 | [0007](0007-form-ve-dogrulama-zod.md) | Form ve doğrulama: Zod 4 ve React Hook Form 7 | Kabul edildi |
 | [0008](0008-branch-ve-merge-kurallari.md) | dev dalı akışı, korumalı main ve dev, squash ve merge commit | Kabul edildi (PR reviewer'ları karar bekliyor) |
 | [0009](0009-ci-cd-github-actions-vercel.md) | CI: GitHub Actions, dağıtım: Vercel | Kabul edildi (demo adresi karar bekliyor) |
@@ -31,7 +31,6 @@ Eski ADR silinmez. Yeni bir ADR yazılır ve eskisinin durumu "Yerini aldı: ADR
 ## Karar bekleyenler
 Bu konular karar verildikçe yeni ADR olarak eklenecek:
 - `ortak` şemasının alanları (ortak katman ekibi)
-- Font ve renkler (Tech Lead'ler)
 - Formatlayıcı (Tech Lead)
 - PR reviewer'ları (Tech Lead)
 - Demo adresi (DevOps + program ekibi)
