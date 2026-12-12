@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, type FieldErrors } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/action-result";
@@ -14,9 +14,10 @@ import {
   type Autosaver,
   type AutosaveStatus,
 } from "./evaluation-autosave";
-import { MAX_SAVE_DURATION_MS } from "./evaluation-answer-save";
-import { buildAnswersSchema } from "./evaluation-answer-schemas";
+import { EVALUATION_ACTION_MESSAGES, MAX_SAVE_DURATION_MS } from "./evaluation-answer-save";
+import { buildAnswersSchema, missingQuestionsMessage } from "./evaluation-answer-schemas";
 import type { EvaluationQuestion, FormAnswer, FormAnswers } from "./evaluation-form-types";
+import { missingQuestionIds } from "./evaluation-missing-questions";
 import { isPeriodClosedFailure, PERIOD_CLOSED_MESSAGE } from "./evaluation-period-closed";
 import { QuestionField } from "./evaluation-question-field";
 import { EvaluationSubmitDialog } from "./evaluation-submit-dialog";
@@ -45,6 +46,39 @@ type EvaluationFormProps = {
   readOnly?: boolean;
 };
 
+/** Id of the box around one question; the target when moving to a missing question. */
+function questionBlockId(questionId: string): string {
+  return `question-block-${questionId}`;
+}
+
+/**
+ * The element to focus for a question: its first control (scale button, radio
+ * or text area), so a screen reader reads the question and its error. Falls
+ * back to the box around the question.
+ */
+function questionFocusTarget(questionId: string): HTMLElement | null {
+  const block = document.getElementById(questionBlockId(questionId));
+  if (!block) return null;
+  const control = block.querySelector<HTMLElement>(
+    'button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea, [tabindex="0"]',
+  );
+  return control ?? block;
+}
+
+/** Scrolls the question into view; no animation if the user asked for less motion. */
+function scrollToQuestion(questionId: string) {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document
+    .getElementById(questionBlockId(questionId))
+    ?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+}
+
+/** Scrolls to the question and focuses it (US 4.5.2 AC2). */
+function moveToQuestion(questionId: string) {
+  scrollToQuestion(questionId);
+  questionFocusTarget(questionId)?.focus({ preventScroll: true });
+}
+
 /** Shows the questions in `position` order and validates them with Zod. */
 export function EvaluationForm({
   questions,
@@ -63,7 +97,7 @@ export function EvaluationForm({
     control,
     handleSubmit,
     setError,
-    formState: { isSubmitting },
+    formState: { isSubmitting, errors },
   } = useForm<FormAnswers>({
     resolver: zodResolver(schema),
     defaultValues: initialAnswers ?? {},
@@ -136,6 +170,10 @@ export function EvaluationForm({
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // After the server refuses the send for missing answers, the dialog gives
+  // focus to this question when it closes instead of the send button.
+  const focusAfterDialogRef = useRef<string | null>(null);
+
   function openConfirmDialog(answers: FormAnswers) {
     if (readOnly) return;
     setSubmitError(null);
@@ -143,10 +181,17 @@ export function EvaluationForm({
     setConfirmOpen(true);
   }
 
+  /** The browser check found errors: go to the first missing question (AC2). */
+  function showFirstMissing(formErrors: FieldErrors<FormAnswers>) {
+    const [firstId] = missingQuestionIds(sortedQuestions, (id) => formErrors[id]?.message);
+    if (firstId) moveToQuestion(firstId);
+  }
+
   async function confirmSubmit() {
     if (readOnly || !pendingAnswers || isConfirmSubmitting) return;
     setIsConfirmSubmitting(true);
     setSubmitError(null);
+    focusAfterDialogRef.current = null;
     // Sending the form ends the time of the active question (AC2); flush then
     // sends the time gathered with the waiting answers.
     timerRef.current?.pause();
@@ -178,6 +223,11 @@ export function EvaluationForm({
               setError(questionId, { message });
             }
           }
+          const fieldErrors = result.fieldErrors;
+          const [firstId] = missingQuestionIds(sortedQuestions, (id) => fieldErrors[id]?.[0]);
+          // The dialog is closing: it focuses this question (finalFocus below).
+          focusAfterDialogRef.current = firstId ?? null;
+          if (firstId) scrollToQuestion(firstId);
         }
         return;
       }
@@ -199,7 +249,20 @@ export function EvaluationForm({
   const submitting = isSubmitting || isConfirmSubmitting;
   // Answers can no longer be changed: read-only from the start, or the period ended while open.
   const locked = readOnly || periodClosed;
-  const errorMessage = periodClosed ? PERIOD_CLOSED_MESSAGE : submitError;
+  // Missing required questions right now: counted again on every change, so
+  // the number drops as they are answered and the message goes at zero (AC2, AC3).
+  const missingCount = locked
+    ? 0
+    : missingQuestionIds(sortedQuestions, (id) => errors[id]?.message).length;
+  // The server's general "answer all required questions" message is replaced
+  // by the count, and is not left behind once everything is answered.
+  const errorMessage = periodClosed
+    ? PERIOD_CLOSED_MESSAGE
+    : missingCount > 0
+      ? missingQuestionsMessage(missingCount)
+      : submitError === EVALUATION_ACTION_MESSAGES.missingRequired
+        ? null
+        : submitError;
 
   return (
     <form
@@ -209,7 +272,7 @@ export function EvaluationForm({
           event.preventDefault();
           return;
         }
-        void handleSubmit(openConfirmDialog)(event);
+        void handleSubmit(openConfirmDialog, showFirstMissing)(event);
       }}
       className="flex flex-col gap-6"
     >
@@ -222,8 +285,12 @@ export function EvaluationForm({
       {sortedQuestions.map((question, index) => (
         // Focus or click anywhere in the question makes it the active one
         // for the timer (AC1). Capture, so QuestionField needs no change.
+        // id and tabIndex: the target when moving to a missing question (US 4.5.2 AC2).
         <div
           key={question.id}
+          id={questionBlockId(question.id)}
+          tabIndex={-1}
+          className="scroll-mt-6 outline-none"
           onFocusCapture={() => timerRef.current?.activate(question.id)}
           onPointerDownCapture={() => timerRef.current?.activate(question.id)}
         >
@@ -284,6 +351,11 @@ export function EvaluationForm({
             onOpenChange={setConfirmOpen}
             onConfirm={() => void confirmSubmit()}
             isSubmitting={submitting}
+            finalFocus={() => {
+              const questionId = focusAfterDialogRef.current;
+              focusAfterDialogRef.current = null;
+              return questionId ? questionFocusTarget(questionId) : null;
+            }}
           />
         </>
       )}
