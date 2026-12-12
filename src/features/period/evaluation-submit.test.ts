@@ -61,8 +61,8 @@ const scaleQuestion: FormQuestionRow = {
   rater_types: ["teammate"],
 };
 const options: FormOptionRow[] = [
-  { id: optionId, period_question_id: choiceId, label: "Evet", position: 1, score: 5 },
-  { id: scaleOptionId, period_question_id: scaleId, label: "4", position: 1, score: 4 },
+  { id: optionId, period_question_id: choiceId, label: "Evet", position: 1, score: 5, next_question_id: null, ends_form: false },
+  { id: scaleOptionId, period_question_id: scaleId, label: "4", position: 1, score: 4, next_question_id: null, ends_form: false },
 ];
 const savedChoice: FormResponseRow = {
   period_question_id: choiceId,
@@ -79,6 +79,7 @@ function makeDeps(overrides: Partial<SubmitEvaluationDeps> = {}): SubmitEvaluati
     fetchQuestions: async () => [choiceQuestion, textQuestion],
     fetchOptions: async () => options,
     fetchResponses: async () => [savedChoice],
+    submitResponse: async () => {},
     submitAssignment: async () => {},
     now: () => now,
     logError: () => {},
@@ -344,5 +345,117 @@ describe("submitEvaluation when the period ends (US 1.4.4 AC1)", () => {
     );
 
     expect(result).toEqual({ ok: false, message: EVALUATION_ACTION_MESSAGES.submitFailed });
+  });
+});
+
+describe("submitEvaluation with answer-based routing (US 4.3.1)", () => {
+  // Choice question → scale → text. "Evet" keeps the default order.
+  const routeOptionId = "00000000-0000-4000-8000-000000000105";
+  const routedQuestions: FormQuestionRow[] = [
+    choiceQuestion,
+    scaleQuestion, // position 3
+    { ...textQuestion, position: 4 },
+  ];
+  // "Hayır" routes past the scale question to the text question.
+  const routedOptions: FormOptionRow[] = [
+    ...options,
+    {
+      id: routeOptionId,
+      period_question_id: choiceId,
+      label: "Hayır",
+      position: 2,
+      score: 1,
+      next_question_id: textId,
+      ends_form: false,
+    },
+  ];
+  const savedRoute: FormResponseRow = { ...savedChoice, option_id: routeOptionId };
+  const savedScale: FormResponseRow = {
+    period_question_id: scaleId,
+    option_id: scaleOptionId,
+    text_answer: null,
+    cannot_evaluate: false,
+  };
+
+  it("does not require a question the routing skips (AC3)", async () => {
+    const submitAssignment = vi.fn(async () => {});
+    const result = await submitEvaluation(
+      { assignmentId },
+      makeDeps({
+        fetchQuestions: async () => routedQuestions,
+        fetchOptions: async () => routedOptions,
+        fetchResponses: async () => [savedRoute],
+        submitAssignment,
+      }),
+    );
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(submitAssignment).toHaveBeenCalledWith(assignmentId);
+  });
+
+  it("still requires the question when the answer does not skip it", async () => {
+    const result = await submitEvaluation(
+      { assignmentId },
+      makeDeps({
+        fetchQuestions: async () => routedQuestions,
+        fetchOptions: async () => routedOptions,
+        fetchResponses: async () => [savedChoice],
+      }),
+    );
+
+    expect(result).toMatchObject({ ok: false, message: EVALUATION_ACTION_MESSAGES.missingRequired });
+    expect(result.ok === false && result.fieldErrors).toHaveProperty(scaleId);
+  });
+
+  it("clears the saved answer of a skipped question before sending (AC4)", async () => {
+    const calls: string[] = [];
+    const submitResponse = vi.fn(async () => {
+      calls.push("clear");
+    });
+    const submitAssignment = vi.fn(async () => {
+      calls.push("submit");
+    });
+    const result = await submitEvaluation(
+      { assignmentId },
+      makeDeps({
+        fetchQuestions: async () => routedQuestions,
+        fetchOptions: async () => routedOptions,
+        // The scale was answered first, then the routing answer changed to "Hayır".
+        fetchResponses: async () => [savedRoute, savedScale],
+        submitResponse,
+        submitAssignment,
+      }),
+    );
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(submitResponse).toHaveBeenCalledTimes(1);
+    expect(submitResponse).toHaveBeenCalledWith({
+      assignmentId,
+      questionId: scaleId,
+      optionId: null,
+      text: null,
+      cannotEvaluate: false,
+      durationMs: 0,
+    });
+    expect(calls).toEqual(["clear", "submit"]);
+  });
+
+  it("does not send the form when clearing a skipped answer fails", async () => {
+    const submitAssignment = vi.fn(async () => {});
+    const result = await submitEvaluation(
+      { assignmentId },
+      makeDeps({
+        fetchQuestions: async () => routedQuestions,
+        fetchOptions: async () => routedOptions,
+        fetchResponses: async () => [savedRoute, savedScale],
+        submitResponse: async () => {
+          throw new Error("db down");
+        },
+        submitAssignment,
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, message: EVALUATION_ACTION_MESSAGES.submitFailed });
+    expect(submitAssignment).not.toHaveBeenCalled();
   });
 });
