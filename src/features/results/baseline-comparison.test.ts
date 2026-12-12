@@ -632,4 +632,53 @@ describe("loadBaselineComparison authorization & data sources", () => {
     expect(deps.listPeriodScores).toHaveBeenCalledWith(BASELINE_PERIOD_ID);
     expect(deps.listPeriodScores).toHaveBeenCalledWith(PEER_IMPORT_PERIOD_ID);
   });
+
+  it("ignores combined competency rows (raterType: null) so they do not mix into self track", () => {
+    const { selfRows, otherRows } = buildBaselineComparison({
+      baselinePeriod: BASELINE_PERIOD,
+      currentPeriod: CURRENT_PERIOD,
+      competencies: [{ id: "c-1", name: "İletişim" }],
+      viewerRole: "program_ekibi",
+      results: [
+        {
+          periodId: BASELINE_PERIOD_ID,
+          participantId: USER_1,
+          competencyId: "c-1",
+          raterType: "self",
+          raterId: null,
+          avgScore: 3.0,
+          raterCount: 1,
+          hiddenByThreshold: false,
+          computedAt: "2026-09-06T09:00:00.000Z",
+        },
+        {
+          periodId: CURRENT_PERIOD_ID,
+          participantId: USER_1,
+          competencyId: "c-1",
+          raterType: "self",
+          raterId: null,
+          avgScore: 4.0,
+          raterCount: 1,
+          hiddenByThreshold: false,
+          computedAt: "2026-12-06T09:00:00.000Z",
+        },
+        {
+          periodId: CURRENT_PERIOD_ID,
+          participantId: USER_1,
+          competencyId: "c-1",
+          raterType: null,
+          raterId: null,
+          avgScore: 2.0,
+          raterCount: 5,
+          hiddenByThreshold: false,
+          computedAt: "2026-12-06T09:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(selfRows).toHaveLength(1);
+    expect(selfRows[0].current?.score).toBe(4.0);
+    expect(selfRows[0].delta).toBe(1.0);
+    expect(otherRows).toHaveLength(0);
+  });
 });

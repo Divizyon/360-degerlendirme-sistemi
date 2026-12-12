@@ -1,0 +1,92 @@
+// Ekip sonuçları ekranının verisini Supabase'den okur (US 6.3.1, T6.3.1-01). İnce tutulur: kurallar
+// load-team-results.ts'de. Normal sunucu client'ı (kullanıcının oturumu) kullanılır; RLS geçerlidir.
+import "server-only";
+
+import { connection } from "next/server";
+
+import { check, lazyClient, logTo } from "@/features/results/supabase-deps";
+import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
+
+import { fetchAllPages } from "./fetch-all-pages";
+import { loadTeamResults, type TeamResultsPageData } from "./load-team-results";
+
+export async function getTeamResultsPageData(sprintId: number | null): Promise<ActionResult<TeamResultsPageData>> {
+  // Kişiye özel veri: gerçek bir istek beklenir.
+  await connection();
+
+  const supabase = lazyClient();
+  const deg360 = async () => (await supabase()).schema("deg360");
+  const ortak = async () => (await supabase()).schema("ortak");
+
+  return loadTeamResults(sprintId, {
+    async authorize() {
+      // Program ekibi sonuç okuma izni; ret audit_log'a yazılır.
+      const auth = await requirePermission("participant_results", "read", {
+        supabase: await supabase(),
+        audit: { resource: "team_results_page" },
+      });
+      return auth.ok ? { ok: true } : auth;
+    },
+
+    async listPublishedPeriods() {
+      // Dönem sayısı zamanla 1000'i geçebilir; sayfa sayfa okunur (fetch-all-pages.ts).
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("periods")
+            .select("id, title, source, sprint_id, team_id, result_status")
+            .eq("result_status", "published")
+            .not("source", "in", "(baseline_inventory,end_inventory)")
+            .not("sprint_id", "is", null)
+            .not("team_id", "is", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
+    async listSprints(ids) {
+      return check(await (await ortak()).from("sprints").select("id, name, starts_on").in("id", ids));
+    },
+
+    async listTeams(ids) {
+      return check(await (await ortak()).from("squads").select("id, name").in("id", ids));
+    },
+
+    async listPeriodResults(periodIds) {
+      return check(
+        await (await deg360()).from("period_results").select("period_id, average_score").in("period_id", periodIds),
+      );
+    },
+
+    async listParticipantResults(periodIds) {
+      // Yalnızca birleşik yetkinlik sonuçları: değerlendirici bazındaki satırlar ekip puanına girmez.
+      // Bir sprintin bütün ekipleri 1000 satırı kolayca geçer; kesilen satır ortalamayı bozacağı için
+      // sayfa sayfa okunur (fetch-all-pages.ts).
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("participant_results")
+            .select(
+              "id, period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold",
+            )
+            .in("period_id", periodIds)
+            .not("rater_type", "is", null)
+            .is("rater_id", null)
+            .not("competency_id", "is", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
+    async listCompetencies(ids) {
+      return check(await (await deg360()).from("competencies").select("id, name").in("id", ids));
+    },
+
+    logError: logTo("getTeamResultsPageData"),
+  });
+}

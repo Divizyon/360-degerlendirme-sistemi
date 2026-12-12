@@ -480,4 +480,41 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
       });
     }
   });
+
+  it("ignores combined competency rows (raterType: null) so they do not mix into self series", () => {
+    const points = buildCompetencyTrend({
+      periods: [PERIODS[0]],
+      competencyId: "c-1",
+      viewerRole: "program_ekibi",
+      results: [
+        {
+          periodId: P_LAST,
+          participantId: USER_1,
+          competencyId: "c-1",
+          raterType: "self",
+          raterId: null,
+          avgScore: 4.5,
+          raterCount: 1,
+          hiddenByThreshold: false,
+          computedAt: "2026-12-06T09:00:00.000Z",
+        },
+        {
+          periodId: P_LAST,
+          participantId: USER_1,
+          competencyId: "c-1",
+          raterType: null,
+          raterId: null,
+          avgScore: 2.5,
+          raterCount: 5,
+          hiddenByThreshold: false,
+          computedAt: "2026-12-06T09:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(points).toHaveLength(1);
+    expect(points[0].self.score).toBe(4.5);
+    expect(points[0].peer.score).toBeNull();
+    expect(points[0].lead.score).toBeNull();
+  });
 });
