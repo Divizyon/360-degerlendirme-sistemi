@@ -6,7 +6,9 @@
 **Kaynak:** 360° Tech Stack ve Mimari → Sistem Mimarisi, Repo Mimarisi, API, Veritabanı · ADR-0002, ADR-0004, ADR-0005, ADR-0007, ADR-0010, ADR-0011
 
 ## Durum
-Önerildi
+Kabul edildi (2026-12-12)
+
+Güncelleme: 2026-12-12. Öneriler kodun bugünkü hâliyle karşılaştırıldı ve kabul edilen karar ona göre yazıldı ("Kabul edilen karar" bölümü). Aşağıdaki seçenek değerlendirmeleri ilk önerinin kaydıdır; "Öneri" başlıklarındaki ayrıntılar ile kabul edilen karar ayrışırsa kabul edilen karar geçerlidir.
 
 ## Bağlam
 Kodu yapay zekâ araçları üretiyor. Araçların her seferinde aynı düzende kod üretmesi için üç sorunun cevabı sabit ve yazılı olmalı:
@@ -196,7 +198,32 @@ Beklenen durumlar (doğrulama hatası, yetki yok, "bu dönem zaten açık") `ok:
 
 ---
 
-## Önerilen karar (özet)
+## Kabul edilen karar (2026-12-12)
+
+Üç soruda da A seçeneği kabul edildi. Kodun bugünkü düzenine göre şu ayrıntılarla:
+
+**Klasör (Soru 1)**
+- Klasörler epic'e göre değil, **işe göre** açılır: `src/features/<iş>/` (ör. `peer-import`, `score-levels`, `results`). Bir user story ya da birbirine çok bağlı birkaç story bir klasördür.
+- Rotalar `app/` altında düz ve Türkçedir (`/giris`, `/donemler`, `/aktarim/akran`). `(auth)` / `(app)` rota grupları kullanılmaz.
+- Bir klasörde: yazma için `actions.ts` (`"use server"`), Zod şemaları için `schemas.ts`, okuma için `data.ts` ya da `load-*.ts` (`import "server-only"` ile başlar), Supabase'e bağlanan kod saf iş kuralından ayrı tutulur (ör. `supabase-deps.ts`, `*-supabase.ts`). Bileşenler klasörün içinde durur, ayrı `components/` alt klasörü zorunlu değildir. `queries.ts` adı kullanılmaz.
+- **İçe aktarma:** bir feature, başka bir feature'ın yalnızca `schemas.ts` dosyasını, tiplerini ve saf (veritabanına bağlanmayan) fonksiyonlarını içe aktarabilir. Başka bir feature'ın `actions.ts` dosyası ve veri okuma/yazma dosyaları içe aktarılmaz. İkiden fazla feature'ın kullandığı kod `lib/`'e taşınır.
+- `lib/`, `features/`'ı içe aktarmaz. `components/ui/` yalnızca kendi içini içe aktarır.
+
+**Veri erişimi (Soru 2)**
+- Okuma Server Component'te, feature'ın veri dosyasındaki adlandırılmış fonksiyonla; yazma `actions.ts` içindeki Server Action'la. Ayrı API yazılmaz.
+- Her Server Action: oturum ve rol kontrolü (`lib/auth`, `getClaims()`) → Zod doğrulaması → server client ile yazma → etkilenen sayfayı yenileme (`revalidatePath`) → `ActionResult`.
+- Browser client yalnızca iki iş için kullanılır: giriş/çıkış ekranı ve Storage'a imzalı URL ile dosya yükleme (ADR-0012; URL'yi sunucu üretir, dosyayı sunucu okur).
+- Oturum yoksa yönlendirmeyi `proxy.ts` yapar (Next.js 16'da layout her istekte çalışmadığı için kapı olamaz). Sayfa ve Server Action'lar oturum ve rolü ayrıca kendileri kontrol eder.
+- Admin client yalnızca `AGENTS.md`'de listelenen sistem işlerinde kullanılır; şu an yok.
+
+**Hata ve yükleme (Soru 3)**
+- Beklenen hata `ActionResult` (`ok: false`, Türkçe mesaj, isteğe bağlı `fieldErrors`) ile döner, beklenmeyen hata fırlatılır. Kullanıcıya teknik ayrıntı gösterilmez, sunucu loguna yazılır.
+- Alan hatası alanın altında, işlem sonucu formun ya da sayfanın içinde mesajla gösterilir. Bildirim (toast) kütüphanesi zorunlu değildir.
+- Yükleme durumu: istek anında veri okuyan bölüm `<Suspense>` içindedir (`cacheComponents` gereği) ve yerine "Yükleniyor…" gösterilir. `loading.tsx` ve iskelet (Skeleton) zorunlu değildir.
+- Bulunamayan kayıt `notFound()` ile `app/not-found.tsx`'e gider. Boş durum hata gibi gösterilmez (`EmptyState`).
+- Rota düzeyinde `error.tsx` henüz yok; eklenmesi ayrı bir iş olarak açık (aşağıda).
+
+## Önerilen karar (özet, 2026-11-29)
 - **Klasör:** Modüle göre, `src/features/<epic>/`. Epic'ler birbirini içe aktarmaz, ortak kod `lib/`'de. Epic 3 (Sonuçlar)'ün aktif dönemi bilmesi gerekecek, bu tür ortak okuma fonksiyonları (ör. `getActivePeriod`) `lib/`'e konur.
 - **Veri:** Okuma Server Component + `queries.ts`, yazma Server Action + `actions.ts`. Her action: yetki → Zod → yaz → revalidate → `ActionResult`. Tarayıcıdan veri sorgusu yok.
 - **Hata:** Beklenen hata `ActionResult` ile döner (alan altı + bildirim), beklenmeyen hata `error.tsx`'e düşer. Teknik ayrıntı kullanıcıya gösterilmez.
@@ -205,13 +232,13 @@ Beklenen durumlar (doğrulama hatası, yetki yok, "bu dönem zaten açık") `ok:
 Kabul edilirse bu kurallar `AGENTS.md`'ye taşınır ve Repo Mimarisi sayfasındaki "Klasör yapısı · Önerildi" kararı "Kabul" olur.
 
 ## Tech Lead kararı
-_Tech Lead tarafından doldurulacak._
+Tech Lead (Ahmet Özçelik), 2026-12-12:
 
-- [ ] Soru 1 — Klasör yapısı: ……
-- [ ] Soru 2 — Veri erişimi: ……
-- [ ] Soru 3 — Hata ve yükleme durumları: ……
+- [x] Soru 1 — Klasör yapısı: A, işe göre feature klasörleri. Feature'lar arası içe aktarma yalnızca şema, tip ve saf fonksiyon için serbest.
+- [x] Soru 2 — Veri erişimi: A. Browser client'a Storage imzalı URL yüklemesi eklendi; oturum yönlendirmesi `proxy.ts`'te.
+- [x] Soru 3 — Hata ve yükleme durumları: A. `loading.tsx`, Skeleton ve Sonner yerine sayfa içi `<Suspense>` ve mesaj.
 
-Not / değişiklik: ……
+Not / değişiklik: Ayrıntılar "Kabul edilen karar" bölümünde. Kod ile karar arasında kalan farklar "Açık kalanlar"da.
 
 ## Sonuçlar
 - **Neyi kolaylaştırıyor:** Her epic tek klasörde, her yazma işlemi aynı kalıpta. Yapay zekâ araçları tutarlı kod üretir, PR incelemesi kolaylaşır. Hassas veri tarayıcıya gitmez. Kullanıcı her durumda (yükleniyor, boş, hata, başarılı) ne olduğunu görür.
@@ -220,6 +247,9 @@ Not / değişiklik: ……
 ## Açık kalanlar
 - ~~Bir kişinin birden fazla rolü olursa (hem katılımcı hem mentor) `lib/auth` kontrolü nasıl çalışır?~~ **Kapandı (Tech Lead):** Bir kişi hem katılımcı hem mentor olamaz, her kişinin tek rolü olur. `lib/auth` kontrolü tek role göre yazılır. (ADR-0005'e işlendi)
 - ~~Kalıcı hata takibi aracı (ör. Sentry) gerekli mi, yoksa Vercel logları S4 için yeterli mi?~~ **Kapandı (Tech Lead):** Kalıcı hata takibi için Vercel logları yeterli. Sentry şimdilik kullanılmaz.
+- Rota düzeyinde `error.tsx` yok; beklenmeyen hata Next.js'in varsayılan hata ekranına düşüyor. Ayrı kod işi.
+- `lib/supabase/proxy.ts`, `features/login/next-path.ts`'i içe aktarıyor (`lib` → `features`). `next-path.ts` `lib/auth`'a taşınmalı. Ayrı kod işi.
+- Feature'lar arası içe aktarmaların bu kurala uyup uymadığı (yalnız şema, tip, saf fonksiyon) tek tek kontrol edilmedi; yeni kodda kural uygulanır, eski içe aktarmalar dokunulan yerde düzeltilir.
 
 ## Sahibi
 Tech Lead (Ahmet Özçelik)
