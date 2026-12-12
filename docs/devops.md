@@ -94,6 +94,7 @@ Node sürümü `.nvmrc` dosyasından alınır. Aynı komutları lokalde çalış
 ### Kim onaylar, kim birleştirir
 
 - PR'ı **Tech Lead (Ahmet Özçelik)** ya da onun atadığı reviewer onaylar.
+- İnceleyici elle seçilmez: [`.github/CODEOWNERS`](../.github/CODEOWNERS) her PR'a Tech Lead'i otomatik ekler. `.github/` ya da bu doküman değişirse altyapıyı kuran kişi de eklenir.
 - Birleştirmeyi **Tech Lead** yapar. Tech Lead yoksa **DevOps** yapar.
 
 ## 3. Ortamlar
