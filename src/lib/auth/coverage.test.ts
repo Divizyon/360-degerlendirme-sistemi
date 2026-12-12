@@ -17,23 +17,14 @@ import { describe, expect, it } from "vitest";
 const SRC = fileURLToPath(new URL("../..", import.meta.url));
 
 /** Files that call ortak.has_permission themselves and deny on false. */
-const KNOWN_OWN_PERMISSION_CHECK = [
-  // IS 1 sonrasi (360-sonuc-kilidi ile cakisiyor)
-  "features/results/supabase-deps.ts",
-];
+const KNOWN_OWN_PERMISSION_CHECK: string[] = [];
 
 /** Files that read the role with getCurrentUser and compare it themselves. */
-const KNOWN_OWN_ROLE_CHECK: string[] = [
-  // Show-only: pick the menu and the login screen's message from the role.
-  // checkPermission gives no role; requireRole would log every page view of a
-  // person without a role. The logged check runs in verifySignedInRoleAction.
-  "app/giris/page.tsx",
-  "features/login/top-nav.tsx",
-];
+const KNOWN_OWN_ROLE_CHECK: string[] = [];
 
 const OWN_PERMISSION_CHECK = /\.rpc\(\s*"has_permission"/;
 const SERVER_ACTION = /["']use server["']/;
-const UNLOGGED_CHECK = /\bcheckPermission\b/;
+const UNLOGGED_CHECK = /\b(?:checkPermission|getCurrentRole)\b/;
 const OWN_ROLE_CHECK = /import\s*\{[^}]*\bgetCurrentUser\b[^}]*\}\s*from\s*"@\/lib\/auth\/guard"/;
 
 function sourceFiles(dir: string): string[] {
@@ -68,10 +59,10 @@ describe("access checks outside lib/auth", () => {
     expect(matching(OWN_ROLE_CHECK)).toEqual([...KNOWN_OWN_ROLE_CHECK].sort());
   });
 
-  it("no Server Action file uses checkPermission", () => {
+  it("no Server Action file uses checkPermission or getCurrentRole", () => {
     expect(
       matching(SERVER_ACTION, UNLOGGED_CHECK),
-      "checkPermission only decides what to show: it neither logs the denial nor returns a message. " +
+      "checkPermission and getCurrentRole only decide what to show: they neither log the denial nor return a message. " +
         "A Server Action must gate with requirePermission/requireRole, which log the denial once.",
     ).toEqual([]);
   });

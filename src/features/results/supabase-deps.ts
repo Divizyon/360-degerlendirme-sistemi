@@ -2,15 +2,11 @@
 // kullanılır; RLS geçerlidir (ADR-0005).
 import "server-only";
 
-import { type AccessDeniedEntry, writeAccessDenied } from "@/lib/auth/access-denied";
 import { createClient } from "@/lib/supabase/server";
 
 import { DatabaseError } from "./messages";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
-
-export type Resource = "participant_results" | "participant_type_scores" | "periods";
-export type Action = "create" | "read" | "update" | "delete";
 
 /** Client ilk kullanımda kurulur; kurulurken çıkan hata kural fonksiyonunda yakalanır. */
 export function lazyClient() {
@@ -26,14 +22,6 @@ export function sessionDeps(supabase: () => Promise<SupabaseServerClient>) {
       if (error || !data) return null;
       return data.claims.sub || null;
     },
-
-    async hasPermission(resource: Resource, action: Action) {
-      const { data, error } = await (await supabase())
-        .schema("ortak")
-        .rpc("has_permission", { p_app: "degerlendirme", p_resource: resource, p_action: action });
-      if (error) throw new DatabaseError(error);
-      return data === true;
-    },
   };
 }
 
@@ -41,15 +29,6 @@ export function sessionDeps(supabase: () => Promise<SupabaseServerClient>) {
 export function check<T>({ data, error }: { data: T; error: { message: string; code?: string } | null }): T {
   if (error) throw new DatabaseError(error);
   return data;
-}
-
-/**
- * Reddedilen erişimi deg360.log_access_denied ile audit_log'a yazar (US 3.2.3 AC3). Yalnızca lib/auth'tan
- * geçmeyen yetki kapıları (load-results, compute-results, recalculate-results, completion) kullanır;
- * requirePermission/requireRole reddi kendisi kaydeder.
- */
-export function logAccessDeniedWith(supabase: () => Promise<SupabaseServerClient>) {
-  return async (entry: AccessDeniedEntry) => writeAccessDenied(await supabase(), entry);
 }
 
 export function logTo(label: string) {
