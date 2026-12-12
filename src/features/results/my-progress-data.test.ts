@@ -41,6 +41,15 @@ function competencyQuery(rows: { id: string; name: string }[]) {
   return { select: () => ({ in: async () => ({ data: rows, error: null }) }) };
 }
 
+function periodEndQuery(rows: { id: string; ends_at: string }[] | null) {
+  return {
+    select: () => ({
+      in: async () => (rows ? { data: rows, error: null } : { data: null, error: { message: "boom" } }),
+    }),
+  };
+}
+
+
 const PERIODS: MyResultPeriodListItem[] = [
   { id: "00000000-0000-4000-8000-000000000006", title: "Dönem 6" },
   { id: "00000000-0000-4000-8000-000000000005", title: "Dönem 5" },
@@ -49,6 +58,11 @@ const PERIODS: MyResultPeriodListItem[] = [
   { id: "00000000-0000-4000-8000-000000000002", title: "Dönem 2" },
   { id: "00000000-0000-4000-8000-000000000001", title: "Dönem 1" },
 ];
+
+const PERIOD_ENDS = PERIODS.map(({ id }, index) => ({
+  id,
+  ends_at: `2026-0${PERIODS.length - index}-15T20:59:00Z`,
+}));
 
 function periodView(id: string): MyPeriodResultView {
   return { period: { id, title: id }, competencies: [] };
@@ -64,6 +78,10 @@ describe("getMyProgressData", () => {
     }));
     // No inventory scores unless a test says otherwise.
     mocks.rpc.mockResolvedValue({ data: [], error: null });
+    // Period end dates follow the list order (Dönem 6 newest) unless a test says otherwise.
+    mocks.from.mockImplementation((table: string) =>
+      table === "periods" ? periodEndQuery(PERIOD_ENDS) : competencyQuery([]),
+    );
   });
 
   afterEach(() => {
@@ -123,7 +141,9 @@ describe("getMyProgressData", () => {
         ],
         error: null,
       });
-      mocks.from.mockReturnValue(competencyQuery([{ id: "c1", name: "İletişim" }]));
+      mocks.from.mockImplementation((table: string) =>
+        table === "periods" ? periodEndQuery(PERIOD_ENDS) : competencyQuery([{ id: "c1", name: "İletişim" }]),
+      );
     });
 
     it("lists the inventory once, as the oldest choice", async () => {
@@ -161,12 +181,40 @@ describe("getMyProgressData", () => {
     });
 
     it("fails the page when the inventory competency names cannot be read", async () => {
-      mocks.from.mockReturnValue({
-        select: () => ({ in: async () => ({ data: null, error: { message: "boom" } }) }),
-      });
+      mocks.from.mockImplementation((table: string) =>
+        table === "periods"
+          ? periodEndQuery(PERIOD_ENDS)
+          : { select: () => ({ in: async () => ({ data: null, error: { message: "boom" } }) }) },
+      );
       const result = await getMyProgressData([PERIODS[0]!.id, BASELINE_ID], "self");
 
       expect(result.ok).toBe(false);
+    });
+  });
+
+  describe("period order (B-20)", () => {
+    it("orders the chosen periods by period end, not by publication", async () => {
+      // Dönem 3 was re-published after a correction, so the shared list puts it first.
+      mocks.getMyResultPeriodsData.mockResolvedValue({
+        ok: true,
+        data: [PERIODS[3]!, ...PERIODS.filter((_, index) => index !== 3)],
+      });
+      const result = await getMyProgressData([PERIODS[3]!.id, PERIODS[1]!.id, PERIODS[5]!.id], "self");
+
+      if (!result.ok) throw new Error(result.message);
+      expect(result.data.periods.map(({ id }) => id)).toEqual(PERIODS.map(({ id }) => id));
+      expect(result.data.selectedIds).toEqual([PERIODS[5]!.id, PERIODS[3]!.id, PERIODS[1]!.id]);
+      expect(result.data.progress?.periods.map(({ id }) => id)).toEqual(result.data.selectedIds);
+    });
+
+    it("fails the page when the period end dates cannot be read", async () => {
+      mocks.from.mockImplementation((table: string) =>
+        table === "periods" ? periodEndQuery(null) : competencyQuery([]),
+      );
+      const result = await getMyProgressData([PERIODS[0]!.id, PERIODS[1]!.id], "self");
+
+      expect(result.ok).toBe(false);
+      expect(mocks.getMyPeriodResultsData).not.toHaveBeenCalled();
     });
   });
 });
