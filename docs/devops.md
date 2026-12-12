@@ -89,6 +89,11 @@ Aynı kontroller PR `dev`'e ya da `main`'e birleştikten sonra birleşik kodda b
 
 Node sürümü `.nvmrc` dosyasından alınır. Aynı komutları lokalde çalıştırırsan CI'ın sonucunu önceden görürsün.
 
+**Güvenlik kontrolleri:** `ci`'dan ayrı iki kontrol daha çalışır. Şimdilik ruleset'te zorunlu değildir; kırmızıysa birleştirmeden önce bakılır.
+
+- `codeql`: [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml). Koddaki güvenlik açıklarını arar; bulguyu PR'daki ilgili satıra not olarak düşer. Bulgular Security → Code scanning sekmesinde de listelenir. Her pazartesi eski kodu da yeniden tarar.
+- `bagimlilik-incelemesi`: [`.github/workflows/bagimlilik-incelemesi.yml`](../.github/workflows/bagimlilik-incelemesi.yml). PR, bilinen yüksek ya da kritik açığı olan bir paket sürümü ekliyorsa kırmızı yanar. Paketi açığı kapatılmış sürümle değiştir; yoksa Tech Lead'e sor.
+
 **İnsan (reviewer):**
 
 - Değişiklik user story'nin ve altındaki her task'ın "bitti sayılır" şartını karşılıyor mu?

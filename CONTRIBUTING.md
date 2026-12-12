@@ -37,6 +37,8 @@ Bir user story = bir dal = bir PR. Veritabanına dokunan iş iki PR'dır: önce 
 |---|---|---|
 | `ci` | `npm ci` → lint → typecheck → build → gizli anahtar taraması → test | PR'daki kırmızı kontrolün **Details** bağlantısından logu aç, ilk hatayı bul. Aynı komutu lokalde çalıştır (ör. `npm run typecheck`), düzelt, **aynı dala** push et. Yeni PR açma. |
 | `adlandirma` | Dal adı ve PR başlığı | Başlık yanlışsa PR başlığını düzenle, kontrol kendiliğinden yeniden çalışır. Dal adı yanlışsa doğru adla yeni dal aç, push et, eski PR'ı kapatıp yenisini aç. |
+| `codeql` | Koddaki güvenlik açıkları | Bulgu PR'da ilgili satıra not olarak düşer. Notu oku, açığı kapat; yanlış alarm olduğunu düşünüyorsan Tech Lead'e sor. |
+| `bagimlilik-incelemesi` | Eklenen paket sürümünde bilinen yüksek/kritik açık | Paketi açığı kapatılmış sürümle değiştir; yoksa Tech Lead'e sor. |
 | `sira` | `main`'e yalnızca `dev`'den PR | PR'ı `dev`'e aç. |
 | `review` | Yapay zekâ incelemesi, yorum bırakır | Zorunlu değildir, PR'ı engellemez. Yorumları oku, haklıysa düzelt. |
 
