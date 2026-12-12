@@ -21,18 +21,18 @@ import {
   type SendManualReminderDeps,
   type SendReminderResult,
 } from "./reminders";
-import { check, lazyClient, logAccessDeniedWith, logTo, sessionDeps } from "./supabase-deps";
+import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 import { unpublishResults, type UnpublishResultsDeps } from "./unpublish-results";
 
 export async function computeResultsAction(periodId: string): Promise<ActionResult<ComputeSummary>> {
-  const result = await computeResults(periodId, computeResultsDeps());
+  const result = await computeResults(periodId, computeResultsDeps(periodId));
   if (result.ok) revalidatePath(`/donemler/${periodId}/sonuclar`);
   return result;
 }
 
 // İlk açılışta (kapalı + pending + sonuçsuz) otomatik hesaplama (US 1.4.4 AC3).
 export async function autoComputeResultsAction(periodId: string): Promise<ActionResult<ComputeSummary>> {
-  const result = await computeResults(periodId, computeResultsDeps(), { onlyIfNotComputed: true });
+  const result = await computeResults(periodId, computeResultsDeps(periodId), { onlyIfNotComputed: true });
   if (result.ok) revalidatePath(`/donemler/${periodId}/sonuclar`);
   return result;
 }
@@ -239,14 +239,20 @@ function approveResultsDeps(): ApproveResultsDeps {
     logError: logTo("approveResultsAction"),
   };
 }
-function computeResultsDeps(): ComputeResultsDeps {
+function computeResultsDeps(periodId: unknown): ComputeResultsDeps {
   const supabase = lazyClient();
   const session = sessionDeps(supabase);
   const deg360 = async () => (await supabase()).schema("deg360");
 
   return {
     getUserId: session.getUserId,
-    canWriteResults: () => session.hasPermission("participant_results", "create"),
+    canWriteResults: async () =>
+      (
+        await requirePermission("participant_results", "create", {
+          supabase: await supabase(),
+          audit: { resource: "compute_results", periodId },
+        })
+      ).ok,
 
     async getPeriod(periodId) {
       return check(
@@ -328,7 +334,6 @@ function computeResultsDeps(): ComputeResultsDeps {
       check(await db.from("period_results").upsert(periodResult, { onConflict: "period_id" }));
     },
 
-    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("computeResultsAction"),
   };
 }

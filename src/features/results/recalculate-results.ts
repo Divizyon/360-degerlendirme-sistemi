@@ -15,16 +15,15 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
-import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "@/lib/auth/access-denied";
 
 import type { PeriodResults } from "./build-period-results";
 import { buildResultsFromSources, type ComputedRows, type ResultSourceDeps } from "./compute-results";
 import { RESULT_MESSAGES } from "./messages";
 
-export interface RecalculateResultsDeps extends AccessDeniedDeps, ResultSourceDeps {
+export interface RecalculateResultsDeps extends ResultSourceDeps {
   getUserId(): Promise<string | null>;
   /** ortak.has_permission('degerlendirme', 'participant_results', 'create'). */
-  canWriteResults(): Promise<boolean>;
+  canWriteResults(periodId?: unknown): Promise<boolean>;
   /** Dönem satırı (status, result_status); yoksa ya da okunamıyorsa null. */
   getPeriod(periodId: string): Promise<unknown>;
   /** Dönemin sonuçları daha önce hesaplandı mı (sonuç tablolarından birinde satır var mı). */
@@ -79,9 +78,8 @@ export async function recalculateResults(
   try {
     // 1. Oturum ve yetki, girdiden ve veritabanından önce.
     if (!(await deps.getUserId())) return { ok: false, message: RESULT_MESSAGES.notSignedIn };
-    if (!(await deps.canWriteResults())) {
-      const periodId = typeof input === "object" && input !== null ? (input as { periodId?: unknown }).periodId : undefined;
-      await recordAccessDenied(deps, { resource: "recalculate_results", reason: "forbidden", periodId: periodIdForLog(periodId) });
+    const rawPeriodId = typeof input === "object" && input !== null ? (input as { periodId?: unknown }).periodId : undefined;
+    if (!(await deps.canWriteResults(rawPeriodId))) {
       return { ok: false, message: RESULT_MESSAGES.forbidden };
     }
 
