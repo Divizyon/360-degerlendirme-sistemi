@@ -1455,6 +1455,14 @@ export type Database = {
           text_answer: string
         }[]
       }
+      get_my_baseline_competency_scores: {
+        Args: { p_period_id?: string }
+        Returns: {
+          avg_score: number
+          competency_id: string
+          period_id: string
+        }[]
+      }
       get_my_baseline_scores: {
         Args: { p_period_id?: string }
         Returns: {

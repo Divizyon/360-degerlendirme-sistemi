@@ -99,6 +99,7 @@ export async function getCompetencyTrendData(request: {
         )
         .eq("participant_id", participantId)
         .in("period_id", [...periodIds])
+        .not("rater_type", "is", null)
         .is("rater_id", null);
       if (error) {
         throw new Error(`Could not read participant results: ${error.message}`);

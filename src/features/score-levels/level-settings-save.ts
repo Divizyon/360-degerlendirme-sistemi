@@ -9,8 +9,10 @@ import {
   checkLevelSettingsEditable,
   computeLevelSettingsDiff,
   type ExistingScoreLevel,
+  isKnownLevelSettingsDbError,
   LEVEL_SETTINGS_MESSAGES,
   type LevelSettingsDiff,
+  mapLevelSettingsDbError,
 } from "./level-settings-rules";
 import { levelSettingsSchema } from "./level-settings-schemas";
 
@@ -85,7 +87,9 @@ export async function saveLevelSettings(
       },
     };
   } catch (error) {
-    deps.logError?.(error);
-    return { ok: false, message: LEVEL_SETTINGS_MESSAGES.saveFailed };
+    if (!isKnownLevelSettingsDbError(error)) {
+      deps.logError?.(error);
+    }
+    return { ok: false, message: mapLevelSettingsDbError(error, LEVEL_SETTINGS_MESSAGES.saveFailed) };
   }
 }

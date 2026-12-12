@@ -3,7 +3,8 @@
 //
 // Çıktı iki tabloya gider:
 // - deg360.participant_results: yetkinlik × ilişki puanı (mentor ve program yürütücüsünde
-//   ayrıca her değerlendiriciye bir satır).
+//   ayrıca her değerlendiriciye bir satır) ve her yetkinliğe bir birleşik satır (rater_type ve
+//   rater_id boş): öz/akran/mentor puanlarının genel puandaki tür ağırlıklarıyla ortalaması.
 // - deg360.participant_type_scores: değerlendirme türü puanları ve ağırlıklı genel puan
 //   (evaluation_type boş). Genel puanı oluşmayan katılımcıya genel puan satırı yazılmaz.
 // - deg360.period_results: sprint toplamı, ortalaması ve puanı hesaplanan/hesaplanamayan
@@ -19,9 +20,15 @@ import {
   type QuestionScores,
   type TypeWeight,
 } from "./calculate-overall-score";
-import { type AnswerInput, calculateCompetencyResults } from "./calculate-results";
+import { type AnswerInput, calculateCompetencyResults, type CompetencyResult } from "./calculate-results";
 import { type PeriodScoreRow, type QuestionWeights, toAnswerInputs } from "./period-scores";
-import { type ParticipantResultInsert, toParticipantResultRows } from "./result-rows";
+import {
+  isBelowAnonymityThreshold,
+  type ParticipantResultInsert,
+  type ResultRowOptions,
+  toCombinedResultRow,
+  toParticipantResultRows,
+} from "./result-rows";
 import type { ScoreLevel } from "./score-levels";
 import { calculateSprintTotal } from "./sprint-total";
 
@@ -73,13 +80,57 @@ function typeScore(answers: readonly AnswerInput[], type: EvaluationType): numbe
   return calculateTypeScore([...questions.values()]);
 }
 
+/**
+ * Her katılımcı × yetkinlik için birleşik satır (Tech Lead, 12 Aralık 2026). Yetkinliğin tek puanı,
+ * öz/akran/mentor ilişki sonuçlarının (değerlendirici bazında değil, ilişkinin birleşik sonucu)
+ * genel puandaki tür ağırlıklarıyla ortalamasıdır; eşit ortalama değildir. Genel puanla aynı
+ * kural: ağırlığı olan bir türün puanı yoksa puan oluşmaz (yeniden ağırlıklandırma yok).
+ * Ara adımda yuvarlama yapılmaz: yuvarlanmamış ilişki puanları kullanılır.
+ */
+function combinedResultRows(
+  results: readonly CompetencyResult[],
+  typeWeights: readonly TypeWeight[],
+  options: ResultRowOptions,
+): ParticipantResultInsert[] {
+  const groups = new Map<string, CompetencyResult[]>();
+  for (const result of results) {
+    if (result.raterId !== undefined) continue;
+    const key = `${result.participantId}\u0000${result.competencyId}`;
+    const group = groups.get(key) ?? [];
+    group.push(result);
+    groups.set(key, group);
+  }
+
+  const weights = typeWeights.map((w) => ({ typeId: w.typeId, weight: w.weight }));
+  const weightedTypes = new Set(weights.map((w) => w.typeId));
+  return [...groups.values()].map((group) => {
+    const sources = group.filter((r) => (ANSWER_EVALUATION_TYPES as readonly string[]).includes(r.relation));
+    const scores = Object.fromEntries(sources.map((r) => [r.relation, r.score]));
+    const combined = calculateOverallScore(scores, weights);
+    return toCombinedResultRow(
+      {
+        participantId: group[0].participantId,
+        competencyId: group[0].competencyId,
+        score: combined.status === "scored" ? combined.score : null,
+        formCount: sources
+          .filter((r) => weightedTypes.has(r.relation))
+          .reduce((sum, r) => sum + r.formCount, 0),
+        peerHidden: group.some((r) => r.relation === "teammate" && isBelowAnonymityThreshold(r)),
+      },
+      options,
+    );
+  });
+}
+
 export function buildPeriodResults(input: PeriodResultsInput): PeriodResults {
   const answers = toAnswerInputs(input.scoreRows, input.questionWeights);
+  const competencyResults = calculateCompetencyResults(answers);
+  const rowOptions: ResultRowOptions = { periodId: input.periodId, levels: input.levels };
 
-  const participantResults = toParticipantResultRows(calculateCompetencyResults(answers), {
-    periodId: input.periodId,
-    levels: input.levels,
-  });
+  const participantResults = [
+    ...toParticipantResultRows(competencyResults, rowOptions),
+    ...combinedResultRows(competencyResults, input.typeWeights, rowOptions),
+  ];
 
   const participantIds = [...new Set([...input.participantIds, ...answers.map((a) => a.participantId)])];
   const typeScores: ParticipantTypeScoreInsert[] = [];

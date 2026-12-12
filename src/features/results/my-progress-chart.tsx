@@ -1,0 +1,178 @@
+"use client";
+
+// US 3.3.5 (AC2) – one relation's competency scores of the chosen periods in
+// one chart, one look per period. The same numbers are in the table under it,
+// so the chart is one image for screen readers (role="img"). Design rules
+// section 7: horizontal bars, legend on top, value next to every bar, 0–5 axis,
+// no tooltip (a hidden score must not appear anywhere).
+// Renk kararı bekliyor: design rules section 7 fixes self/peer/lead colours to
+// relations, so periods use one token (--chart-single) and are told apart by
+// fill opacity, with a same-colour edge; periods 4 and 5 also get a dashed edge.
+
+import { Bar, BarChart, CartesianGrid, Rectangle, XAxis, YAxis } from "recharts";
+import type { BarShapeProps } from "recharts";
+
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+
+import { formatScore } from "./calculate-results";
+import type { MyRelationStatus } from "./load-my-results";
+
+export type ProgressChartRow = {
+  name: string;
+  /** One per period, in legend order. */
+  cells: { status: MyRelationStatus; score: number | null }[];
+};
+
+const BAR_SIZE = 12;
+const BAR_RADIUS: [number, number, number, number] = [0, 4, 4, 0];
+const BAR_GAP = 3;
+const GROUP_GAP = 14;
+const CHART_EXTRA_HEIGHT = 80;
+const SCORE_TICKS = [0, 1, 2, 3, 4, 5];
+const PERIOD_COLOR = "var(--chart-single)";
+/** Fill opacity per period, oldest first. */
+const PERIOD_FILL_OPACITY = [1, 0.75, 0.55, 0.4, 0.25] as const;
+/** From this period on, the edge is dashed. */
+const DASHED_FROM = 3;
+
+const keyOf = (index: number) => `p${index}`;
+
+function periodStyle(index: number) {
+  return {
+    fill: PERIOD_COLOR,
+    fillOpacity: PERIOD_FILL_OPACITY[index] ?? PERIOD_FILL_OPACITY.at(-1),
+    stroke: PERIOD_COLOR,
+    strokeWidth: 1.5,
+    strokeDasharray: index >= DASHED_FROM ? "3 2" : undefined,
+  };
+}
+
+/** Legend mark: the same fill and edge as the period's bars. */
+function PeriodLegendIcon({ index }: { index: number }) {
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden="true" className="size-3 shrink-0">
+      <rect x="0.75" y="0.75" width="10.5" height="10.5" rx="2" {...periodStyle(index)} />
+    </svg>
+  );
+}
+
+export function MyProgressChart({
+  periodTitles,
+  rows,
+}: {
+  periodTitles: readonly string[];
+  rows: readonly ProgressChartRow[];
+}) {
+  const config: ChartConfig = Object.fromEntries(
+    periodTitles.map((title, index) => [
+      keyOf(index),
+      { label: title, color: PERIOD_COLOR, icon: () => <PeriodLegendIcon index={index} /> },
+    ]),
+  );
+
+  const data = rows.map((row) => ({
+    name: row.name,
+    row,
+    ...Object.fromEntries(
+      row.cells.map((cell, index) => [
+        keyOf(index),
+        // A hidden cell gets a zero-length bar, only so the note has a place.
+        cell.status === "insufficient_responses" ? 0 : cell.score,
+      ]),
+    ),
+  }));
+
+  const groupHeight =
+    periodTitles.length * BAR_SIZE + (periodTitles.length - 1) * BAR_GAP + GROUP_GAP;
+
+  return (
+    <ChartContainer
+      config={config}
+      role="img"
+      aria-label="Dönemlere göre yetkinlik puanları grafiği; ayrıntılar aşağıdaki tabloda"
+      className="aspect-auto w-full"
+      style={{ height: rows.length * groupHeight + CHART_EXTRA_HEIGHT }}
+    >
+      <BarChart
+        data={data}
+        layout="vertical"
+        barGap={BAR_GAP}
+        barCategoryGap={GROUP_GAP}
+        margin={{ top: 0, right: 48, bottom: 0, left: 0 }}
+        accessibilityLayer={false}
+      >
+        <CartesianGrid horizontal={false} />
+        <XAxis type="number" domain={[0, 5]} ticks={SCORE_TICKS} allowDataOverflow={false} />
+        <YAxis type="category" dataKey="name" width={160} tickLine={false} axisLine={false} />
+        <ChartLegend
+          verticalAlign="top"
+          // Period order (oldest first); recharts sorts by name by default.
+          itemSorter={(item) => Number(String(item.dataKey).slice(1))}
+          content={<ChartLegendContent verticalAlign="top" />}
+        />
+        {periodTitles.map((_, index) => (
+          <Bar
+            key={keyOf(index)}
+            dataKey={keyOf(index)}
+            name={keyOf(index)}
+            fill={PERIOD_COLOR}
+            barSize={BAR_SIZE}
+            isAnimationActive={false}
+            shape={(props: BarShapeProps) => <PeriodBar {...props} periodIndex={index} />}
+          />
+        ))}
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+/** One bar with its value next to it, or the "Yeterli yanıt yok" note. */
+function PeriodBar({ periodIndex, ...props }: BarShapeProps & { periodIndex: number }) {
+  const row = (props.payload as { row?: ProgressChartRow } | undefined)?.row;
+  const cell = row?.cells[periodIndex];
+  if (!cell) return null;
+
+  const x = Number(props.x ?? 0);
+  const y = Number(props.y ?? 0);
+  const width = Number(props.width ?? 0);
+  const height = Number(props.height ?? 0);
+  const textY = y + height / 2;
+
+  if (cell.status === "insufficient_responses") {
+    return (
+      <text x={x + 4} y={textY} dominantBaseline="central" fontSize={12} fill="var(--text-secondary)">
+        {SYSTEM_MESSAGES.insufficientResponses}
+      </text>
+    );
+  }
+  if (cell.score === null) return null;
+
+  return (
+    <g>
+      <Rectangle
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        radius={BAR_RADIUS}
+        {...periodStyle(periodIndex)}
+      />
+      <text
+        x={x + width + 6}
+        y={textY}
+        dominantBaseline="central"
+        fontSize={12}
+        fill="var(--text-primary)"
+        className="tabular-nums"
+      >
+        {formatScore(cell.score)}
+      </text>
+    </g>
+  );
+}
