@@ -8,6 +8,10 @@ Bu sayfa bir işi baştan sona nasıl yapacağını kısaca anlatır. Kuralları
 - [`docs/test.md`](docs/test.md): neyin, nasıl test edileceği
 - [`SECURITY.md`](SECURITY.md): güvenlik açığı ya da sızan anahtar
 
+## Editör
+
+Dosyalar LF satır sonu, 2 boşluk girinti ve UTF-8 ile kaydedilir ([`.editorconfig`](.editorconfig)). VS Code'da önerilen **EditorConfig** eklentisini kur; Cursor ve WebStorm ayarı kendiliğinden okur.
+
 ## Adım adım
 
 ```bash
