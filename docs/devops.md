@@ -157,7 +157,7 @@ Hata küçükse ve demo o sırada gösterilmiyorsa Tech Lead 1. adımı atlayıp
 - Yerelde kullanılan değerler `.env.local` dosyasına yazılır. Bu dosya `.gitignore`'dadır ve **asla commit'lenmez**.
 - Tarayıcıya gidebilecek değerler (`NEXT_PUBLIC_` ile başlayanlar) gizli sayılmaz. Gizli bir değer bu önekle adlandırılmaz.
 - Gizli bir değer yapay zekâ aracına verilmez ve PR açıklamasına ya da ClickUp'a yazılmaz.
-- Bir secret yanlışlıkla commit'lenirse silmek yetmez, çünkü değer Git geçmişinde kalır. DevOps'a hemen haber verilir ve anahtar yenilenir.
+- Bir secret yanlışlıkla commit'lenirse silmek yetmez, çünkü değer Git geçmişinde kalır. Tech Lead'e hemen haber verilir ve anahtar yenilenir. Adım adım ne yapılacağı: [`SECURITY.md`](../SECURITY.md).
 
 ## 5. Mobil dağıtım
 
