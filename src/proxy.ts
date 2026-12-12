@@ -1,4 +1,5 @@
-// Next.js 16 proxy (formerly middleware.ts): refreshes the Supabase session.
+// Next.js 16 proxy (formerly middleware.ts): refreshes the Supabase session
+// and redirects signed-out visitors to /giris.
 import type { NextRequest } from "next/server";
 
 import { updateSession } from "@/lib/supabase/proxy";

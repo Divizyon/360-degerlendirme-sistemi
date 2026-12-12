@@ -23,7 +23,13 @@ const KNOWN_OWN_PERMISSION_CHECK = [
 ];
 
 /** Files that read the role with getCurrentUser and compare it themselves. */
-const KNOWN_OWN_ROLE_CHECK: string[] = [];
+const KNOWN_OWN_ROLE_CHECK: string[] = [
+  // Show-only: pick the menu and the login screen's message from the role.
+  // checkPermission gives no role; requireRole would log every page view of a
+  // person without a role. The logged check runs in verifySignedInRoleAction.
+  "app/giris/page.tsx",
+  "features/login/top-nav.tsx",
+];
 
 const OWN_PERMISSION_CHECK = /\.rpc\(\s*"has_permission"/;
 const SERVER_ACTION = /["']use server["']/;
