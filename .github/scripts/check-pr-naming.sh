@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # PR'ın dal adını ve başlığını docs/devops.md kurallarına göre denetler.
 # Girdi ortam değişkenlerinden okunur (PR'ı açan kişinin yazdığı değerlerdir,
-# komuta gömülmez): BRANCH = dal adı, TITLE = PR başlığı, AUTHOR = PR'ı açan hesap.
+# komuta gömülmez): BRANCH = dal adı, TITLE = PR başlığı, AUTHOR = PR'ı açan hesap,
+# COMMITS_FILE = PR'daki commit'lerin listesi (isteğe bağlı; her satır
+# "<kısa sha><TAB><gövdede CU- var mı: 1/0><TAB><ilk satır>", birleştirme commit'leri hariç).
 # Kurala uymazsa hataları yazar ve 1 ile çıkar.
 
 set -u
@@ -9,6 +11,7 @@ set -u
 branch="${BRANCH:-}"
 title="${TITLE:-}"
 author="${AUTHOR:-}"
+commits_file="${COMMITS_FILE:-}"
 errors=()
 
 # 0) Dependabot PR'ları (.github/dependabot.yml) kendi dal adı ve başlığıyla
@@ -64,6 +67,18 @@ if [[ "$branch" =~ $story_re ]]; then
   fi
 fi
 
+# 4) Her commit'in mesajında ClickUp task kimliği (CU-<kimlik>) geçmeli;
+# ClickUp commit'i bu kimlikle task'a bağlar. Birleştirme commit'leri
+# (git pull origin dev) listeye hiç girmez.
+if [[ -n "$commits_file" && -f "$commits_file" ]]; then
+  while IFS=$'\t' read -r sha has_cu subject; do
+    [[ -z "$sha" ]] && continue
+    if [[ "$has_cu" != "1" ]]; then
+      errors+=("Commit $sha mesajında ClickUp task kimliği yok: \"$subject\". Gövdeye task'ın kimliğini yaz (ör. CU-z8r3fe9hyq): git commit --amend ya da git rebase -i ile düzelt, sonra git push --force-with-lease.")
+    fi
+  done < "$commits_file"
+fi
+
 if (( ${#errors[@]} > 0 )); then
   for e in "${errors[@]}"; do
     echo "::error::$e"
@@ -72,4 +87,4 @@ if (( ${#errors[@]} > 0 )); then
   exit 1
 fi
 
-echo "Dal adı ve PR başlığı kurala uygun."
+echo "Dal adı, PR başlığı ve commit mesajları kurala uygun."
