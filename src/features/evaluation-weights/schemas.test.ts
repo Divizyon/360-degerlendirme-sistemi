@@ -57,26 +57,15 @@ describe("evaluationWeightsSchema", () => {
     expect(evaluationWeightsSchema.parse(input)).toEqual(input);
   });
 
-  it("marks only technical as not available yet", () => {
-    expect(EVALUATION_TYPES.filter((type) => !isEvaluationTypeAvailable(type))).toEqual(["technical"]);
+  it("marks only technical and end inventory as not available yet", () => {
+    expect(EVALUATION_TYPES.filter((type) => !isEvaluationTypeAvailable(type))).toEqual(["end_inventory", "technical"]);
   });
 
-  it("accepts end_inventory as an available evaluation type", () => {
-    expect(isEvaluationTypeAvailable("end_inventory")).toBe(true);
-    const input = {
-      weights: [
-        { evaluationType: "self", weight: 70 },
-        { evaluationType: "end_inventory", weight: 30 },
-      ],
-    };
-    expect(evaluationWeightsSchema.parse(input)).toEqual(input);
-  });
-
-  it("rejects technical: its score cannot be entered yet", () => {
+  it.each(["technical", "end_inventory"])("rejects %s: its score cannot be entered yet", (evaluationType) => {
     const result = evaluationWeightsSchema.safeParse({
       weights: [
         { evaluationType: "self", weight: 85 },
-        { evaluationType: "technical", weight: 15 },
+        { evaluationType, weight: 15 },
       ],
     });
     expect(result.success).toBe(false);
