@@ -43,6 +43,7 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 - ClickUp, dalı ve commit'i içindeki `CU-<kimlik>` ile task'a bağlar. Story dalında bu bağlantı commit'lerle kurulur: her task commit'inin gövdesine o task'ın kimliği yazılır (bkz. [Commit mesajı](#6-commit-mesajı)).
 - Kısa ad İngilizce, küçük harf ve tire ile yazılır ([ADR-0011](adr/0011-kod-ici-adlandirma-ingilizce.md)).
 - Dal `dev`'den açılır, PR birleşince silinir.
+- Birleşmeden kapatılan PR'ın dalı, PR 7 günden uzun süre kapalı kalınca her pazartesi otomatik silinir ([`.github/workflows/dal-temizligi.yml`](../.github/workflows/dal-temizligi.yml)). Dalı korumak için PR'a `dali-koru` etiketi eklenir. Silinen dal, kapalı PR sayfasındaki **Restore branch** ile geri gelir. Hiç PR açılmamış dallara dokunulmaz.
 
 ### Dallar nasıl korunuyor
 
