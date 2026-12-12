@@ -9,6 +9,7 @@ import type { ServerClient } from "@/lib/auth/guard";
 
 import { toInventoryItems, toParticipants, toQuestionRefs } from "./context";
 import type { InventorySaveContext } from "./save";
+import type { InventoryKind } from "./schemas";
 
 const PARTICIPANT_ROLE = "katilimci";
 
@@ -30,10 +31,11 @@ function fail(what: string, message: string): never {
 
 export async function loadInventoryContext(
   supabase: ServerClient,
+  kind: InventoryKind = "baseline_inventory",
   now: Date = new Date(),
 ): Promise<InventorySaveContext> {
   const [period, participants] = await Promise.all([
-    loadInventoryPeriod(supabase),
+    loadInventoryPeriod(supabase, kind),
     loadParticipants(supabase, now),
   ]);
   const assignments = period.periodId === null ? [] : await loadSelfAssignments(supabase, period.periodId);
@@ -64,21 +66,24 @@ export async function loadSelfAssignments(supabase: ServerClient, periodId: stri
   return data;
 }
 
-export async function loadInventoryItems(supabase: ServerClient) {
-  return (await loadInventoryPeriod(supabase)).items;
+export async function loadInventoryItems(
+  supabase: ServerClient,
+  kind: InventoryKind = "baseline_inventory",
+) {
+  return (await loadInventoryPeriod(supabase, kind)).items;
 }
 
-/** En son başlangıç envanteri dönemi ve maddeleri (varsayım, karar bekliyor). */
-async function loadInventoryPeriod(supabase: ServerClient) {
+/** Verilen envanter türünün (başlangıç/bitiş) en son dönemi ve maddeleri. */
+async function loadInventoryPeriod(supabase: ServerClient, kind: InventoryKind) {
   const period = await supabase
     .schema("deg360")
     .from("periods")
     .select("id, status, result_status")
-    .eq("source", "baseline_inventory")
+    .eq("source", kind)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (period.error) fail("baseline inventory period", period.error.message);
+  if (period.error) fail(`${kind} period`, period.error.message);
   if (period.data === null) {
     return { periodId: null, periodStatus: null, resultsPublished: false, items: [], questions: {} };
   }
@@ -88,7 +93,7 @@ async function loadInventoryPeriod(supabase: ServerClient) {
     .from("period_questions")
     .select("id, position, competency_id, question_type, question_options!question_options_period_question_id_fkey(id, label, score, position)")
     .eq("period_id", period.data.id);
-  if (questions.error) fail("baseline inventory items", questions.error.message);
+  if (questions.error) fail(`${kind} items`, questions.error.message);
   return {
     periodId: period.data.id,
     periodStatus: period.data.status,

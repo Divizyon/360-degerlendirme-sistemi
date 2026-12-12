@@ -179,6 +179,34 @@ describe("previewInventoryUpload", () => {
     expect(result).toMatchObject({ status: "error", message: expect.stringContaining("beklenmeyen") });
     expect(logError).toHaveBeenCalledOnce();
   });
+
+  it("previews an end inventory file using the same flow and shows kind-specific missing-items message", async () => {
+    const endPath = "end_inventory/00000000-0000-4000-8000-000000000002.csv";
+    const endContext = { ...context, periodId: "period-end" };
+    const previewFile = vi.fn(fakePreview(["E-posta;M1", "ayse@example.com;5"]));
+
+    const ok = await previewInventoryUpload(
+      form(endPath),
+      deps([], { loadContext: async () => endContext, previewFile }),
+      "end_inventory",
+    );
+    expect(previewFile).toHaveBeenCalledWith(endPath, expect.anything(), "period-end");
+    expect(ok).toMatchObject({
+      status: "done",
+      summary: { totalRows: 1, created: 1, updated: 0, skipped: 0, failed: 0 },
+      duplicateMessage: null,
+    });
+
+    const missing = await previewInventoryUpload(
+      form(endPath),
+      deps([], { loadContext: async () => ({ ...endContext, items: [] }) }),
+      "end_inventory",
+    );
+    expect(missing).toMatchObject({
+      status: "error",
+      message: expect.stringContaining("Bitiş envanteri maddeleri bulunamadı"),
+    });
+  });
 });
 
 describe("prepareInventoryUpload", () => {
@@ -208,6 +236,19 @@ describe("prepareInventoryUpload", () => {
 
     expect(prepare).toHaveBeenCalledWith({ kind: "baseline_inventory", fileName: "envanter.csv", sizeBytes: 10 });
     expect(result).toEqual({ ok: true, path: PATH, token: "token" });
+  });
+
+  it("asks for an upload path as an end inventory import when kind is end_inventory", async () => {
+    const endPath = "end_inventory/00000000-0000-4000-8000-000000000002.csv";
+    const prepare = vi.fn(async () => ({ ok: true as const, path: endPath, token: "end-token" }));
+    const result = await prepareInventoryUpload(
+      { fileName: "bitis.csv", sizeBytes: 10 },
+      prepareDeps({ prepare }),
+      "end_inventory",
+    );
+
+    expect(prepare).toHaveBeenCalledWith({ kind: "end_inventory", fileName: "bitis.csv", sizeBytes: 10 });
+    expect(result).toEqual({ ok: true, path: endPath, token: "end-token" });
   });
 
   it("returns the first field error as the message", async () => {

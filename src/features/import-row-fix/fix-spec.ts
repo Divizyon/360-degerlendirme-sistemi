@@ -20,7 +20,7 @@ import {
   ensureInventoryAssignments,
   importInventoryResponses,
 } from "@/features/baseline-inventory-import/save-supabase";
-import { EMAIL_COLUMN, type InventoryRow } from "@/features/baseline-inventory-import/schemas";
+import { EMAIL_COLUMN, type InventoryKind, type InventoryRow } from "@/features/baseline-inventory-import/schemas";
 import { loadPeerContext } from "@/features/peer-import/load-context";
 import { peerRowIssues, peerSpec, periodBlockMessage as peerBlockMessage } from "@/features/peer-import/process";
 import { PeerSaveError, toPeerResponseRows } from "@/features/peer-import/save";
@@ -34,7 +34,7 @@ import type { ParticipantRef } from "@/lib/import/rules";
 import type { FixFormSpec } from "./form-columns";
 
 /** Satırı düzeltilebilen aktarım türleri. */
-export const FIXABLE_IMPORT_KINDS = ["peer_import", "baseline_inventory"] as const;
+export const FIXABLE_IMPORT_KINDS = ["peer_import", "baseline_inventory", "end_inventory"] as const;
 export type FixableImportKind = (typeof FIXABLE_IMPORT_KINDS)[number];
 
 export function isFixableImportKind(kind: string): kind is FixableImportKind {
@@ -100,15 +100,19 @@ async function peerFixSpec(supabase: ServerClient, periodId: string): Promise<Fi
   };
 }
 
-async function inventoryFixSpec(supabase: ServerClient, periodId: string): Promise<FixSpec | null> {
-  const context = await loadInventoryContext(supabase);
+async function inventoryFixSpec(
+  supabase: ServerClient,
+  kind: InventoryKind,
+  periodId: string,
+): Promise<FixSpec | null> {
+  const context = await loadInventoryContext(supabase, kind);
   // Envanter tek dönemlidir; aktarım başka bir döneme aitse kuralları uymaz.
   if (context.periodId !== periodId) return null;
   const spec = inventorySpec(context);
   const touched: string[] = [];
 
   const options: FixRowOptions<string, InventoryRow> = {
-    kind: "baseline_inventory",
+    kind,
     columns: spec.columns,
     schema: spec.schema,
     async classify(valid) {
@@ -148,5 +152,5 @@ export function loadFixSpec(
 ): Promise<FixSpec | null> {
   return importRecord.kind === "peer_import"
     ? peerFixSpec(supabase, importRecord.periodId)
-    : inventoryFixSpec(supabase, importRecord.periodId);
+    : inventoryFixSpec(supabase, importRecord.kind, importRecord.periodId);
 }

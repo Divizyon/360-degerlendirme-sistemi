@@ -13,14 +13,12 @@ import { type ImportIssueListData, toIssueListData } from "@/lib/import/issue-vi
 import type { ImportUploadInput } from "@/lib/import/schemas";
 
 import { type InventoryImportContext, inventorySpec, periodBlockMessage, planInventoryImport } from "./process";
-import { type InventoryRow, inventoryPreviewSchema } from "./schemas";
+import { INVENTORY_CONFIG, type InventoryKind, type InventoryRow, inventoryPreviewSchema } from "./schemas";
 import type { InventoryImportSummary } from "./summary";
 
 type AuthorizeResult = { ok: true } | { ok: false; message: string };
 
 const GENERIC_ERROR = "Dosya işlenirken beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.";
-const NO_ITEMS =
-  "Başlangıç envanteri maddeleri bulunamadı. Önce envanter dönemi ve maddeleri tanımlanmalı.";
 
 // ---------------------------------------------------------------------------
 // 1. Yükleme yolu
@@ -42,6 +40,7 @@ export type PrepareDeps = {
 export async function prepareInventoryUpload(
   input: { fileName: unknown; sizeBytes: unknown },
   deps: PrepareDeps,
+  kind: InventoryKind = "baseline_inventory",
 ): Promise<UploadTarget> {
   const auth = await deps.authorize();
   if (!auth.ok) return auth;
@@ -49,7 +48,7 @@ export async function prepareInventoryUpload(
   try {
     // Ad ve boyut ortak şemada (importUploadSchema) doğrulanır.
     const result = await deps.prepare({
-      kind: "baseline_inventory",
+      kind,
       fileName: input.fileName as string,
       sizeBytes: input.sizeBytes as number,
     });
@@ -103,6 +102,7 @@ function fail(message: string): InventoryPreviewState {
 export async function previewInventoryUpload(
   formData: FormData,
   deps: PreviewDeps,
+  kind: InventoryKind = "baseline_inventory",
 ): Promise<InventoryPreviewState> {
   // 1. Yetki: Server Action dışarıdan da çağrılabilir.
   const auth = await deps.authorize();
@@ -117,7 +117,7 @@ export async function previewInventoryUpload(
 
   try {
     const context = await deps.loadContext();
-    if (context.items.length === 0) return fail(NO_ITEMS);
+    if (context.items.length === 0) return fail(INVENTORY_CONFIG[kind].noItemsMessage);
 
     const { path, mode } = parsed.data;
     const { check, alreadyImported } = await deps.previewFile(path, inventorySpec(context), context.periodId);

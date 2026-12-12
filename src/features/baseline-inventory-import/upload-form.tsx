@@ -24,13 +24,35 @@ import { createClient } from "@/lib/supabase/browser";
 
 import {
   prepareBaselineInventoryUploadAction,
+  prepareEndInventoryUploadAction,
   previewBaselineInventoryAction,
+  previewEndInventoryAction,
   saveBaselineInventoryAction,
+  saveEndInventoryAction,
 } from "./actions";
-import type { InventoryPreviewState } from "./preview";
+import type { InventoryPreviewState, UploadTarget } from "./preview";
 import type { InventorySaveState } from "./save";
+import { INVENTORY_CONFIG, type InventoryKind } from "./schemas";
 
-const TEMPLATE_URL = "/aktarim/baslangic-envanteri/sablon";
+const ACTIONS_BY_KIND: Record<
+  InventoryKind,
+  {
+    prepare: (input: { fileName: unknown; sizeBytes: unknown }) => Promise<UploadTarget>;
+    preview: (previous: InventoryPreviewState, formData: FormData) => Promise<InventoryPreviewState>;
+    save: (previous: InventorySaveState, formData: FormData) => Promise<InventorySaveState>;
+  }
+> = {
+  baseline_inventory: {
+    prepare: prepareBaselineInventoryUploadAction,
+    preview: previewBaselineInventoryAction,
+    save: saveBaselineInventoryAction,
+  },
+  end_inventory: {
+    prepare: prepareEndInventoryUploadAction,
+    preview: previewEndInventoryAction,
+    save: saveEndInventoryAction,
+  },
+};
 
 const UPLOAD_ERROR = "Dosya yüklenemedi. Lütfen tekrar deneyin.";
 const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
@@ -39,8 +61,11 @@ const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
  * Dosyayı sunucunun verdiği yola yükler ve önizleme için yolu döndürür.
  * Tarayıcı istemcisi burada yalnızca imzalı yükleme yapar; veri okumaz.
  */
-async function uploadFile(file: File): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
-  const target = await prepareBaselineInventoryUploadAction({ fileName: file.name, sizeBytes: file.size });
+async function uploadFile(
+  file: File,
+  prepareAction: (input: { fileName: unknown; sizeBytes: unknown }) => Promise<UploadTarget>,
+): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
+  const target = await prepareAction({ fileName: file.name, sizeBytes: file.size });
   if (!target.ok) return target;
 
   const { error } = await createClient()
@@ -56,12 +81,14 @@ const initialSaveState: InventorySaveState = { status: "idle" };
 /** Önizlenen yükleme: kaydetme aynı dosyayı ve aynı seçimi kullanır. */
 type PreviewedUpload = { path: string; fileName: string; mode: string };
 
-export function BaselineInventoryUploadForm() {
-  const [state, formAction, pending] = useActionState(previewBaselineInventoryAction, initialState);
+export function InventoryUploadForm({ kind = "baseline_inventory" }: { kind?: InventoryKind }) {
+  const actions = ACTIONS_BY_KIND[kind];
+  const config = INVENTORY_CONFIG[kind];
+  const [state, formAction, pending] = useActionState(actions.preview, initialState);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [previewed, setPreviewed] = useState<PreviewedUpload | null>(null);
-  const [saveState, saveAction, saving] = useActionState(saveBaselineInventoryAction, initialSaveState);
+  const [saveState, saveAction, saving] = useActionState(actions.save, initialSaveState);
   /** Kayıt sonucu yalnızca kaydedilen dosya hâlâ ekrandaysa gösterilir. */
   const [savedPath, setSavedPath] = useState<string | null>(null);
   const busy = uploading || pending || saving;
@@ -87,7 +114,7 @@ export function BaselineInventoryUploadForm() {
   return (
     <Card className="w-full max-w-2xl">
       <CardHeader>
-        <CardTitle>Başlangıç envanteri aktarımı</CardTitle>
+        <CardTitle>{config.title}</CardTitle>
         <CardDescription>
           Tek katılımcının ya da birden çok katılımcının cevaplarını CSV veya XLSX dosyasıyla yükleyin.
           Satırlar katılımcıyla e-posta adresinden eşleşir.
@@ -106,7 +133,7 @@ export function BaselineInventoryUploadForm() {
           }
           // Sunucudaki şemanın aynısı (ad, uzantı, boyut); sunucu yine ayrıca denetler.
           const checked = importUploadSchema.safeParse({
-            kind: "baseline_inventory",
+            kind,
             fileName: file.name,
             sizeBytes: file.size,
           });
@@ -118,7 +145,7 @@ export function BaselineInventoryUploadForm() {
           setUploadError(null);
           setUploading(true);
           try {
-            const upload = await uploadFile(file);
+            const upload = await uploadFile(file, actions.prepare);
             if (!upload.ok) {
               setUploadError(upload.message);
               return;
@@ -137,7 +164,7 @@ export function BaselineInventoryUploadForm() {
         }}
       >
         <CardContent className="flex flex-col gap-4">
-          <a href={TEMPLATE_URL} className={buttonVariants({ variant: "outline", className: "self-start" })}>
+          <a href={config.templateUrl} className={buttonVariants({ variant: "outline", className: "self-start" })}>
             Şablonu indir
           </a>
 
@@ -183,6 +210,10 @@ export function BaselineInventoryUploadForm() {
       </form>
     </Card>
   );
+}
+
+export function BaselineInventoryUploadForm() {
+  return <InventoryUploadForm kind="baseline_inventory" />;
 }
 
 const ISSUES_FILE_NAME = "envanter-sorunlari.csv";
