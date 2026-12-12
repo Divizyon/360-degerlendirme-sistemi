@@ -4,6 +4,7 @@ import { connection } from "next/server";
 
 import { requireRole } from "@/lib/auth/guard";
 import { loadInventoryItems } from "@/features/baseline-inventory-import/load-context";
+import { INVENTORY_CONFIG } from "@/features/baseline-inventory-import/schemas";
 import {
   BASELINE_INVENTORY_TEMPLATE_FILE_NAME,
   buildInventoryTemplateCsv,
@@ -18,7 +19,7 @@ export async function GET() {
   try {
     const items = await loadInventoryItems(auth.supabase);
     if (items.length === 0) {
-      return new Response("Başlangıç envanteri maddeleri henüz tanımlanmadı.", { status: 404 });
+      return new Response(INVENTORY_CONFIG.baseline_inventory.noTemplateItemsMessage, { status: 404 });
     }
 
     return new Response(buildInventoryTemplateCsv(items), {
