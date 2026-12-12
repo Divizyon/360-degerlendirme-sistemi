@@ -1,0 +1,32 @@
+# dev'e açılan PR'ın dal adını ve başlığını denetler (docs/devops.md → Dal adı, Commit mesajı).
+# Job adı "adlandirma", dev ruleset'inde zorunlu kontrol olarak bu adla seçilir;
+# değiştirirsen ruleset'i de güncelle.
+name: adlandirma
+
+on:
+  pull_request:
+    branches: [dev]
+    # "edited": başlık düzeltilince kontrol yeniden çalışsın.
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  adlandirma:
+    name: adlandirma
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Dal adı ve PR başlığı
+        # Dal adı ve başlık PR'ı açan kişinin yazdığı değerlerdir; shell'e
+        # doğrudan gömülmez, env üzerinden okunur.
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: bash .github/scripts/check-pr-naming.sh
