@@ -44,6 +44,7 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 - Kısa ad İngilizce, küçük harf ve tire ile yazılır ([ADR-0011](adr/0011-kod-ici-adlandirma-ingilizce.md)).
 - Dal `dev`'den açılır, PR birleşince silinir.
 - Birleşmeden kapatılan PR'ın dalı, PR 7 günden uzun süre kapalı kalınca her pazartesi otomatik silinir ([`.github/workflows/dal-temizligi.yml`](../.github/workflows/dal-temizligi.yml)). Dalı korumak için PR'a `dali-koru` etiketi eklenir. Silinen dal, kapalı PR sayfasındaki **Restore branch** ile geri gelir. Hiç PR açılmamış dallara dokunulmaz.
+- Dal adının öneki GitHub'da `dal-adi` ruleset'iyle denetlenir: yalnızca `feature/`, `fix/` ya da `chore/` + `US-…` ya da `CU-…` ile başlayan adlarla (ve `dev`, `main`, `dependabot/`) dal açılabilir. Başka adla açılan dalın push'u `GH013 … creations being restricted` hatasıyla reddedilir; doğru adla yeni dal aç. Ruleset kısa adın biçimine bakmaz, onu PR açılınca `adlandirma` kontrolü denetler. Kimse muaf değildir; Tech Lead'in küçük düzeltmeleri de bakım task'ıyla açılır (`fix/CU-z8r3febjb0-…`).
 
 ### Dallar nasıl korunuyor
 
