@@ -9,6 +9,7 @@ import { formatScore, RELATIONS } from "@/features/results/calculate-results";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { TEAM_RESULTS_MESSAGES, type TeamResultsPageData } from "./load-team-results";
+import type { ProgramOverview } from "./program-overview";
 import type { TeamScore } from "./team-scores";
 
 export const SPRINT_PARAM = "sprint";
@@ -82,6 +83,60 @@ function TeamCard({ team }: { team: TeamScore }) {
   );
 }
 
+function ProgramOverviewCard({ overview }: { overview: ProgramOverview }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h3>Program Geneli</h3>
+        </CardTitle>
+        <CardDescription>
+          {/* Sayıya göre ek değiştiği için ("3'ünün", "5'inin") ekli kalıp yerine "N ekibin" yazılır. */}
+          {overview.teamCount} ekipten {overview.publishedTeamCount} ekibin sonuçları yayımlandı. Ortalama, yayımlanmış
+          ekiplerdeki geçerli katılımcı puanlarından hesaplanır.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-[var(--text-secondary)]">Genel puan {SCALE}</p>
+          {overview.overall.average === null ? (
+            <p>
+              <ScoreText score={null} />
+            </p>
+          ) : (
+            <p className="font-heading text-[2.4em] leading-none font-semibold tabular-nums">
+              {formatScore(overview.overall.average)}
+            </p>
+          )}
+        </div>
+
+        {overview.competencies.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">Bu dönem için program geneli yetkinlik sonucu yok.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="sticky left-0 bg-[var(--bg-muted)]">Yetkinlik</TableHead>
+                <TableHead numeric>Program ortalaması {SCALE}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {overview.competencies.map((competency) => (
+                <TableRow key={competency.competencyId}>
+                  <TableCell className="sticky left-0 bg-[var(--bg-surface)] font-semibold">{competency.name}</TableCell>
+                  <TableCell numeric>
+                    <ScoreText score={competency.average} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function TeamResultsView({ data }: { data: TeamResultsPageData }) {
   if (data.selectedSprint === null) {
     // Boş durum: kesikli kenar, başlık ve tek cümle açıklama (design-rules §5).
@@ -111,6 +166,8 @@ export function TeamResultsView({ data }: { data: TeamResultsPageData }) {
           eksik ya da eşik nedeniyle gizlenen puanlar sıfır sayılmaz.
         </p>
       </section>
+
+      {data.programOverview && <ProgramOverviewCard overview={data.programOverview} />}
 
       <section className="flex flex-col gap-5" aria-label={`${data.selectedSprint.name} ekip sonuçları`}>
         {data.teams.map((team) => (
