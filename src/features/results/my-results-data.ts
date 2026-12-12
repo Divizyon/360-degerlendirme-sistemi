@@ -148,14 +148,10 @@ function createPeriodDetailDeps(): LoadMyPeriodResultsDeps {
     },
 
     async listTypeWeights(id) {
-      // US 3.1.3: RLS yalnızca period_type_weights okuma izni olana satır döndürür. İzin yoksa
-      // liste boş gelir ve katılımcıya öz farkı etiketi gösterilmez (veri sızmaz).
-      return check(
-        await (await deg360())
-          .from("period_type_weights")
-          .select("evaluation_type, weight")
-          .eq("period_id", id),
-      );
+      // US 3.1.3 (B-19): katılımcı period_type_weights'i RLS yüzünden okuyamaz. Bu RPC yalnız öz farkı
+      // etiketinin gerektirdiği akran ve mentor ağırlıklarını, yalnız yayımlanmış dönemde ve çağıranın
+      // o dönemde sonucu varsa döndürür (divizyon-veri #187).
+      return check(await (await deg360()).rpc("get_my_self_gap_weights", { p_period_id: id }));
     },
 
     logError: logTo("getMyPeriodResultsData"),
