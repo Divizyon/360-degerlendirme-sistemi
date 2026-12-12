@@ -1,5 +1,5 @@
 # Her PR'da ve dev/main'e birleştirmeden sonra çalışan kontrol hattı (ADR-0009).
-# Sıra: npm ci → lint → typecheck → build → test.
+# Sıra: npm ci → lint → typecheck → build → gizli anahtar taraması → test.
 # dev'e push: tek tek yeşil olan PR'lar birleşince bozulduysa hemen görülür.
 # Job adı "ci", ruleset'te zorunlu kontrol olarak bu adla seçilir; değiştirirsen ruleset'i de güncelle.
 name: ci
@@ -44,6 +44,11 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Tarayıcıya giden pakette Supabase gizli anahtarı ya da onu okuyan kod
+      # varsa kırmızı yanar (.github/scripts/check-client-secrets.mjs).
+      - name: Tarayıcı paketinde gizli anahtar yok
+        run: node .github/scripts/check-client-secrets.mjs
 
       - name: Test
         run: npm test

@@ -80,7 +80,8 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 2. `npm run lint`: ESLint
 3. `npm run typecheck`: TypeScript tip kontrolü
 4. `npm run build`: üretim derlemesi
-5. `npm test`: Vitest testleri
+5. Gizli anahtar taraması: tarayıcıya giden pakette (`.next/static`) Supabase gizli anahtarı ya da onu okuyan kod varsa kırmızı yanar ([`.github/scripts/check-client-secrets.mjs`](../.github/scripts/check-client-secrets.mjs)). Lokalde: `npm run build && node .github/scripts/check-client-secrets.mjs`
+6. `npm test`: Vitest testleri
 
 Aynı kontroller PR `dev`'e ya da `main`'e birleştikten sonra birleşik kodda bir kez daha çalışır. Tek başına yeşil olan iki PR birlikte bir şeyi bozduysa bu çalışma kırmızı yanar (Actions sekmesi, `dev` dalı). Bu durumda Tech Lead'e haber verilir ve düzeltme PR'ı açılır.
 
