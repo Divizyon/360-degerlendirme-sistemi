@@ -32,6 +32,15 @@ const data: TeamResultsPageData = {
     },
     { periodId: "p2", teamId: 20, teamName: "Squad Beta", periodLabel: null, overall: null, competencies: [] },
   ],
+  programOverview: {
+    teamCount: 5,
+    publishedTeamCount: 3,
+    overall: { average: 3.456, count: 12 },
+    competencies: [
+      { competencyId: "c1", name: "İletişim", average: 3.9, count: 12 },
+      { competencyId: "c2", name: "Ekip çalışması", average: null, count: 0 },
+    ],
+  },
 };
 
 describe("TeamResultsView", () => {
@@ -53,15 +62,15 @@ describe("TeamResultsView", () => {
   it("hesaplanamayan puanda sıfır yerine \"Hesaplanamadı\" yazar (AC5)", () => {
     const html = renderToStaticMarkup(<TeamResultsView data={data} />);
 
-    // Alfa'da iki boş ilişki + Beta'nın genel puanı.
-    expect(html.match(/Hesaplanamadı/g)).toHaveLength(3);
+    // Alfa'da iki boş ilişki + Beta'nın genel puanı + Program Geneli'nde boş yetkinlik.
+    expect(html.match(/Hesaplanamadı/g)).toHaveLength(4);
     expect(html).not.toMatch(/>0,0</);
     expect(html).toContain("Bu ekip için yetkinlik sonucu yok.");
   });
 
   it("yayımlanmış sonuç yoksa bilgi mesajı gösterir", () => {
     const html = renderToStaticMarkup(
-      <TeamResultsView data={{ sprints: [], selectedSprint: null, teams: [] }} />,
+      <TeamResultsView data={{ sprints: [], selectedSprint: null, teams: [], programOverview: null }} />,
     );
 
     expect(html).toContain(TEAM_RESULTS_MESSAGES.noPublished);
@@ -80,5 +89,16 @@ describe("TeamResultsView", () => {
     );
 
     expect(html).toContain("Alfa – ilk");
+  });
+
+  it("shows the Program Geneli section above the team list with coverage (T6.3.1-02)", () => {
+    const html = renderToStaticMarkup(<TeamResultsView data={data} />);
+
+    expect(html).toContain("Program Geneli");
+    expect(html).toContain("5 ekipten 3 ekibin sonuçları yayımlandı");
+    expect(html).toContain("3,5");
+    expect(html).toContain("3,9");
+    expect(html).toContain("Hesaplanamadı");
+    expect(html.indexOf("Program Geneli")).toBeLessThan(html.indexOf("Squad Alfa"));
   });
 });

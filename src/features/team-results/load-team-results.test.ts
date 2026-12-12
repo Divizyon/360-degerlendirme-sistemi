@@ -37,6 +37,38 @@ function makeDeps(overrides: Partial<LoadTeamResultsDeps> = {}): LoadTeamResults
       },
     ]),
     listCompetencies: vi.fn(async (): Promise<unknown> => [{ id: "c1", name: "İletişim" }]),
+    listSprintPeriods: vi.fn(async (): Promise<unknown> => [
+      { id: "p-new-a", source: "system", team_id: 10, result_status: "published", published_at: "2026-11-28T10:00:00Z" },
+      { id: "p-new-b", source: "system", team_id: 20, result_status: "published", published_at: "2026-11-28T10:00:00Z" },
+      { id: "p-new-c", source: "system", team_id: 30, result_status: "pending", published_at: null },
+      { id: "p-inv", source: "baseline_inventory", team_id: 40, result_status: "published", published_at: null },
+    ]),
+    listPeriodTotals: vi.fn(async (): Promise<unknown> => [
+      { period_id: "p-new-a", total_score: "4.00", scored_count: 1 },
+      { period_id: "p-new-b", total_score: "2.00", scored_count: 1 },
+    ]),
+    listProgramParticipantResults: vi.fn(async (): Promise<unknown> => [
+      {
+        period_id: "p-new-a",
+        participant_id: "u1",
+        competency_id: "c1",
+        rater_type: null,
+        rater_id: null,
+        avg_score: "3.50",
+        rater_count: 5,
+        hidden_by_threshold: false,
+      },
+      {
+        period_id: "p-new-b",
+        participant_id: "u2",
+        competency_id: "c1",
+        rater_type: null,
+        rater_id: null,
+        avg_score: "4.50",
+        rater_count: 5,
+        hidden_by_threshold: true,
+      },
+    ]),
     logError: vi.fn(),
     ...overrides,
   };
@@ -152,12 +184,15 @@ describe("loadTeamResults", () => {
 
     const result = await loadTeamResults(null, deps);
 
-    expect(result).toEqual({ ok: true, data: { sprints: [], selectedSprint: null, teams: [] } });
+    expect(result).toEqual({ ok: true, data: { sprints: [], selectedSprint: null, teams: [], programOverview: null } });
     expect(deps.listSprints).not.toHaveBeenCalled();
   });
 
   it("yetkinlik yoksa yetkinlik adlarını sorgulamaz", async () => {
-    const deps = makeDeps({ listParticipantResults: vi.fn(async (): Promise<unknown> => []) });
+    const deps = makeDeps({
+      listParticipantResults: vi.fn(async (): Promise<unknown> => []),
+      listProgramParticipantResults: vi.fn(async (): Promise<unknown> => []),
+    });
 
     const result = await loadTeamResults(null, deps);
 
@@ -173,5 +208,41 @@ describe("loadTeamResults", () => {
 
     expect(result).toEqual({ ok: false, message: TEAM_RESULTS_MESSAGES.loadFailed });
     expect(deps.logError).toHaveBeenCalledWith(error);
+  });
+
+  it("adds the Program Geneli section for the selected sprint (T6.3.1-02)", async () => {
+    const deps = makeDeps();
+
+    const result = await loadTeamResults(2, deps);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(deps.listSprintPeriods).toHaveBeenCalledWith(2);
+    // Envanter dönemi sayılmaz; yayımlanmamış ekip sayıya girer ama okunmaz.
+    expect(deps.listPeriodTotals).toHaveBeenCalledWith(["p-new-a", "p-new-b"]);
+    expect(result.data.programOverview).toEqual({
+      teamCount: 3,
+      publishedTeamCount: 2,
+      overall: { average: 3, count: 2 },
+      competencies: [{ competencyId: "c1", name: "İletişim", average: 3.5, count: 1 }],
+    });
+  });
+
+  it("does not read scores when the sprint has no published team period", async () => {
+    const deps = makeDeps({
+      listSprintPeriods: vi.fn(async (): Promise<unknown> => [
+        { id: "p-new-c", source: "system", team_id: 30, result_status: "approved", published_at: null },
+      ]),
+    });
+
+    const result = await loadTeamResults(2, deps);
+
+    expect(deps.listPeriodTotals).not.toHaveBeenCalled();
+    expect(result.ok && result.data.programOverview).toEqual({
+      teamCount: 1,
+      publishedTeamCount: 0,
+      overall: { average: null, count: 0 },
+      competencies: [],
+    });
   });
 });
