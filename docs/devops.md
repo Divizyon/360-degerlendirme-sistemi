@@ -53,11 +53,12 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 | Son push'u yapan kendi PR'ını onaylayamaz | ✓ | — |
 | Yeni commit gelirse önceki onay düşer | ✓ | ✓ |
 | Tüm yorum başlıkları çözülmüş olmalı | ✓ | ✓ |
-| Zorunlu kontroller | `ci` | `ci` ve `sira` |
+| Zorunlu kontroller | `ci` ve `adlandirma` | `ci` ve `sira` |
 | Dal, hedef dalın son hâliyle güncel olmalı | ✓ | — |
 
 - `sira`: [`.github/workflows/sira.yml`](../.github/workflows/sira.yml). `main`'e bu reponun `dev` dalı dışından açılan PR'ı kırmızı yakar. Örnek: `feature/US-x.y.z` → `main` PR'ı birleşemez, önce `dev`'e açılmalıdır.
-- Ruleset'lerde `ci` ve `sira` bu adlarla zorunlu kontrol olarak seçilidir. Workflow'daki job adı değişirse ruleset de güncellenir.
+- `adlandirma`: [`.github/workflows/adlandirma.yml`](../.github/workflows/adlandirma.yml). `dev`'e açılan PR'ın dal adını ([Dal adı](#dal-adı)) ve başlığını ([Commit mesajı](#6-commit-mesajı)) denetler. Story dalında başlıkta story numarası (`US 1.2.6`) geçmelidir. Başlık düzeltilince kontrol kendiliğinden yeniden çalışır; dal adı yanlışsa doğru adla yeni dal açılıp PR yeniden açılır. Kontrol kodu: [`.github/scripts/check-pr-naming.sh`](../.github/scripts/check-pr-naming.sh).
+- Ruleset'lerde `ci`, `sira` ve `adlandirma` bu adlarla zorunlu kontrol olarak seçilidir. Workflow'daki job adı değişirse ruleset de güncellenir.
 
 ## 2. Pull request
 
