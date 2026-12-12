@@ -20,7 +20,9 @@ import type { InventoryQuestionRef } from "./context";
 import { type InventoryImportContext, inventoryRowIssues, inventorySpec, periodBlockMessage, RESULTS_PUBLISHED } from "./process";
 import {
   CANNOT_EVALUATE_CHOICE,
+  INVENTORY_CONFIG,
   type InventoryItem,
+  type InventoryKind,
   type InventoryRow,
   inventorySaveSchema,
   isChoiceItem,
@@ -176,14 +178,16 @@ export type SaveDeps = {
 
 const GENERIC_ERROR = "Kayıt sırasında beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.";
 const WRITE_ERROR = "Cevaplar kaydedilemedi; hiçbir cevap yazılmadı. Lütfen tekrar deneyin.";
-const NO_ITEMS =
-  "Başlangıç envanteri maddeleri bulunamadı. Önce envanter dönemi ve maddeleri tanımlanmalı.";
 
 function fail(message: string, issues: ImportIssue[] | null = null): InventorySaveState {
   return { status: "error", message, issueList: issues === null ? null : toIssueListData(issues) };
 }
 
-export async function saveInventoryUpload(formData: FormData, deps: SaveDeps): Promise<InventorySaveState> {
+export async function saveInventoryUpload(
+  formData: FormData,
+  deps: SaveDeps,
+  kind: InventoryKind = "baseline_inventory",
+): Promise<InventorySaveState> {
   // 1. Yetki: Server Action dışarıdan da çağrılabilir.
   const auth = await deps.authorize();
   if (!auth.ok) return fail(auth.message);
@@ -201,7 +205,7 @@ export async function saveInventoryUpload(formData: FormData, deps: SaveDeps): P
   try {
     const context = await deps.loadContext();
     const periodId = context.periodId;
-    if (periodId === null || context.items.length === 0) return fail(NO_ITEMS);
+    if (periodId === null || context.items.length === 0) return fail(INVENTORY_CONFIG[kind].noItemsMessage);
     if (context.resultsPublished) return fail(RESULTS_PUBLISHED);
 
     // 3. imports + import_rows. Tekrar eden / kayıtlı katılımcılar ve yazılamayacak

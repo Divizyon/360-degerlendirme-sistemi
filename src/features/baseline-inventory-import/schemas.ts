@@ -12,6 +12,35 @@ import type { ImportColumns } from "@/lib/import/validate-rows";
 
 export type { ParticipantRef };
 
+/** Envanter aktarım türleri: başlangıç ve bitiş envanteri aynı akışla aktarılır. */
+export const INVENTORY_KINDS = ["baseline_inventory", "end_inventory"] as const;
+export type InventoryKind = (typeof INVENTORY_KINDS)[number];
+
+export type InventoryKindConfig = {
+  title: string;
+  templateUrl: string;
+  templateFileName: string;
+  noItemsMessage: string;
+  noTemplateItemsMessage: string;
+};
+
+export const INVENTORY_CONFIG: Record<InventoryKind, InventoryKindConfig> = {
+  baseline_inventory: {
+    title: "Başlangıç envanteri aktarımı",
+    templateUrl: "/aktarim/baslangic-envanteri/sablon",
+    templateFileName: "baslangic-envanteri-sablonu.csv",
+    noItemsMessage: "Başlangıç envanteri maddeleri bulunamadı. Önce envanter dönemi ve maddeleri tanımlanmalı.",
+    noTemplateItemsMessage: "Başlangıç envanteri maddeleri henüz tanımlanmadı.",
+  },
+  end_inventory: {
+    title: "Bitiş envanteri aktarımı",
+    templateUrl: "/aktarim/bitis-envanteri/sablon",
+    templateFileName: "bitis-envanteri-sablonu.csv",
+    noItemsMessage: "Bitiş envanteri maddeleri bulunamadı. Önce envanter dönemi ve maddeleri tanımlanmalı.",
+    noTemplateItemsMessage: "Bitiş envanteri maddeleri henüz tanımlanmadı.",
+  },
+};
+
 /** Onaylı madde listesindeki bir madde. */
 export type InventoryItem = {
   /** Şablondaki sütun başlığı, ör. "M1". */

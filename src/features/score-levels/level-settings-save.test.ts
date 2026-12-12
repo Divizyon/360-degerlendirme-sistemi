@@ -253,4 +253,45 @@ describe("saveLevelSettings", () => {
     expect(result).toEqual({ ok: false, message: LEVEL_SETTINGS_MESSAGES.saveFailed });
     expect(deps.logError).toHaveBeenCalledWith(error);
   });
+
+  it("returns levelUsedByProgram when deleting a level chosen as program level (23503)", async () => {
+    const error = Object.assign(new Error("violates foreign key constraint"), { code: "23503" });
+    const deps = makeDeps({
+      applyDiff: vi.fn(async () => Promise.reject(error)),
+    });
+
+    const result = await saveLevelSettings(
+      PERIOD_ID,
+      {
+        loadedIds: [L1, L2],
+        levels: [{ id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 }],
+      },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: false, message: LEVEL_SETTINGS_MESSAGES.levelUsedByProgram });
+    expect(LEVEL_SETTINGS_MESSAGES.levelUsedByProgram).toBe(
+      "Bu seviye program seviyesi olarak seçilmiş. Önce Program seviyesi sayfasından değiştirin.",
+    );
+    expect(deps.logError).not.toHaveBeenCalled();
+  });
+
+  it("keeps the generic saveFailed message for other database error codes", async () => {
+    const error = Object.assign(new Error("permission denied"), { code: "42501" });
+    const deps = makeDeps({
+      applyDiff: vi.fn(async () => Promise.reject(error)),
+    });
+
+    const result = await saveLevelSettings(
+      PERIOD_ID,
+      {
+        loadedIds: [L1, L2],
+        levels: [{ id: L1, raterType: null, label: "Gelişmeli", minScore: 1, maxScore: 2.99 }],
+      },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: false, message: LEVEL_SETTINGS_MESSAGES.saveFailed });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+  });
 });

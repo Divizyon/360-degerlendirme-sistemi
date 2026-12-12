@@ -33,6 +33,17 @@ function toStoredScore(score: number): number {
   return Math.round((score + Number.EPSILON) * 100) / 100;
 }
 
+/** Sonuç anonimlik eşiğinin altında mı (yalnızca akranda, puanı varsa). */
+export function isBelowAnonymityThreshold(
+  result: Pick<CompetencyResult, "relation" | "score" | "formCount">,
+): boolean {
+  return (
+    result.score !== null &&
+    ANONYMOUS_RELATIONS.has(result.relation) &&
+    result.formCount < MIN_ANONYMOUS_RATER_COUNT
+  );
+}
+
 /**
  * Her yetkinlik × ilişki sonucu için bir satır; mentor ve program yürütücüsünde ayrıca
  * her değerlendiriciye bir satır (rater_id dolu). Eşik yalnızca akranda uygulandığı için
@@ -55,11 +66,44 @@ export function toParticipantResultRows(
       rater_id: result.raterId ?? null,
       avg_score: avgScore,
       rater_count: result.formCount,
-      hidden_by_threshold:
-        avgScore !== null &&
-        ANONYMOUS_RELATIONS.has(result.relation) &&
-        result.formCount < MIN_ANONYMOUS_RATER_COUNT,
+      hidden_by_threshold: isBelowAnonymityThreshold(result),
       level_id: findScoreLevelIdForRelation(avgScore, options.levels, result.relation),
     };
   });
+}
+
+export type CombinedResultInput = {
+  participantId: string;
+  competencyId: string;
+  /** Tür ağırlıklı yetkinlik puanı, yuvarlanmamış; eksik tür varsa null. */
+  score: number | null;
+  /** Puana katkı veren gönderilmiş form sayısı (birleşik ilişki satırlarının toplamı). */
+  formCount: number;
+  /** Yetkinliğin akran sonucu eşik altında. */
+  peerHidden: boolean;
+};
+
+/**
+ * Yetkinliğin birleşik satırı (Tech Lead, 12 Aralık 2026): rater_type ve rater_id boş.
+ * Program İzleme (pizle_360_v1.competency_score) ve program geneli bu satırı okur.
+ * - avg_score: kaydedilirken iki ondalığa yuvarlanır; puan yoksa boş ve rater_count 0.
+ * - hidden_by_threshold: akran sonucu eşik altındaysa birleşik satır da gizli sayılır.
+ * - level_id: genel seviye listesinden (rater_type boş score_levels).
+ */
+export function toCombinedResultRow(
+  input: CombinedResultInput,
+  options: ResultRowOptions,
+): ParticipantResultInsert {
+  const avgScore = input.score === null ? null : toStoredScore(input.score);
+  return {
+    period_id: options.periodId,
+    participant_id: input.participantId,
+    competency_id: input.competencyId,
+    rater_type: null,
+    rater_id: null,
+    avg_score: avgScore,
+    rater_count: avgScore === null ? 0 : input.formCount,
+    hidden_by_threshold: input.peerHidden,
+    level_id: findScoreLevelIdForRelation(avgScore, options.levels, null),
+  };
 }

@@ -180,6 +180,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Sprint | `sprint` |
 | Seviye (puan aralığı) | `scoreLevel` (veritabanında `score_levels`; tür listesi `rater_type`, genel liste `rater_type` boş) |
 | Program düzeyi seviye | `programLevel` (veritabanında `program_levels`) |
+| Program geneli puanlar (yayımlanmış ekiplerin katılımcı ortalaması) | `programScores` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.
 
