@@ -28,4 +28,5 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref }}
           TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: bash .github/scripts/check-pr-naming.sh

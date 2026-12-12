@@ -1,14 +1,26 @@
 #!/usr/bin/env bash
 # PR'ın dal adını ve başlığını docs/devops.md kurallarına göre denetler.
 # Girdi ortam değişkenlerinden okunur (PR'ı açan kişinin yazdığı değerlerdir,
-# komuta gömülmez): BRANCH = dal adı, TITLE = PR başlığı.
+# komuta gömülmez): BRANCH = dal adı, TITLE = PR başlığı, AUTHOR = PR'ı açan hesap.
 # Kurala uymazsa hataları yazar ve 1 ile çıkar.
 
 set -u
 
 branch="${BRANCH:-}"
 title="${TITLE:-}"
+author="${AUTHOR:-}"
 errors=()
+
+# 0) Dependabot PR'ları (.github/dependabot.yml) kendi dal adı ve başlığıyla
+# gelir; denetlenmez. dependabot/ dalını başka biri açamaz.
+if [[ "$branch" == dependabot/* ]]; then
+  if [[ "$author" == "dependabot[bot]" ]]; then
+    echo "Dependabot PR'ı, adlandırma denetimi atlandı."
+    exit 0
+  fi
+  echo "::error::dependabot/ dalları yalnızca Dependabot tarafından açılabilir (açan: $author)."
+  exit 1
+fi
 
 # 1) Dal adı: <tür>/US-<story>-<kisa-ad> ya da <tür>/CU-<task>-<kisa-ad>
 branch_re='^(feature|fix|chore)/(US-[0-9]+(\.[0-9]+)+|CU-[a-z0-9]+)-[a-z0-9]+(-[a-z0-9]+)*$'
