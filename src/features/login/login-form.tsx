@@ -68,7 +68,7 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
             setFormError(null);
             setEmail(null);
           }}
-          onRoleDenied={(message) => {
+          onSessionEnded={(message) => {
             setEmail(null);
             setFormError(message);
           }}
@@ -170,12 +170,13 @@ function CodeStep({
   formError,
   setFormError,
   onChangeEmail,
-  onRoleDenied,
+  onSessionEnded,
 }: StepProps & {
   email: string;
   nextPath: string;
   onChangeEmail: () => void;
-  onRoleDenied: (message: string) => void;
+  /** The session was closed after the code; back to the email step. */
+  onSessionEnded: (message: string) => void;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<string | null>(OTP_MESSAGES.codeSent);
@@ -202,8 +203,9 @@ function CodeStep({
     setFormError(null);
     setNotice(null);
 
+    const supabase = createClient();
+
     try {
-      const supabase = createClient();
       const { error } = await supabase.auth.verifyOtp({
         email,
         token: values.code,
@@ -215,21 +217,30 @@ function CodeStep({
         setFocus("code", { shouldSelect: true });
         return;
       }
-
-      const roleCheck = await verifySignedInRoleAction();
-      if (!roleCheck.ok) {
-        await supabase.auth.signOut();
-        // The account itself is the problem, so go back to the email step.
-        onRoleDenied(roleCheck.message);
-        return;
-      }
-
-      router.replace(nextPath);
-      router.refresh();
     } catch {
       setFormError(AUTH_MESSAGES.signInFailed);
       setFocus("code");
+      return;
     }
+
+    // The code is used up and a session exists now. Any failure from here on
+    // must end that session and go back to the email step; otherwise the
+    // person is half signed in and a retry only says "code expired".
+    let message: string;
+    try {
+      const roleCheck = await verifySignedInRoleAction();
+      if (roleCheck.ok) {
+        router.replace(nextPath);
+        router.refresh();
+        return;
+      }
+      message = roleCheck.message;
+    } catch {
+      message = AUTH_MESSAGES.signInFailed;
+    }
+
+    await signOutQuietly(supabase);
+    onSessionEnded(message);
   }
 
   async function onResend() {
@@ -275,7 +286,9 @@ function CodeStep({
             inputMode="numeric"
             autoComplete="one-time-code"
             placeholder={"0".repeat(OTP_LENGTH)}
-            disabled={busy}
+            // readOnly, not disabled: a disabled field cannot take focus,
+            // and focus goes back here after a wrong code.
+            readOnly={busy}
             aria-invalid={errors.code ? true : undefined}
             aria-describedby={errors.code ? "login-code-error" : undefined}
             {...register("code")}
@@ -319,6 +332,16 @@ function CodeStep({
       </CardContent>
     </form>
   );
+}
+
+/** signOut failing must not stop the person from seeing the message. */
+async function signOutQuietly(supabase: ReturnType<typeof createClient>) {
+  try {
+    const { error } = await supabase.auth.signOut();
+    if (error) console.error("[login] signOut failed", error);
+  } catch (error) {
+    console.error("[login] signOut failed", error);
+  }
 }
 
 function FormAlert({ message }: { message: string | null }) {

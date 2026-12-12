@@ -1,3 +1,8 @@
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+} from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -92,5 +97,80 @@ describe("updateSession", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("lets the request through when getClaims fails temporarily", async () => {
+    mocks.getClaims.mockResolvedValue({
+      data: null,
+      error: new AuthRetryableFetchError("fetch failed", 0),
+    });
+
+    const request = new NextRequest("http://localhost:3000/donemler");
+    const response = await updateSession(request);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("lets the request through when Supabase answers 5xx", async () => {
+    mocks.getClaims.mockResolvedValue({
+      data: null,
+      error: new AuthApiError("upstream", 503, undefined),
+    });
+
+    const request = new NextRequest("http://localhost:3000/donemler");
+    const response = await updateSession(request);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("still redirects when the session is missing", async () => {
+    mocks.getClaims.mockResolvedValue({
+      data: null,
+      error: new AuthSessionMissingError(),
+    });
+
+    const request = new NextRequest("http://localhost:3000/donemler");
+    const response = await updateSession(request);
+
+    expect(response.status).toBe(307);
+  });
+
+  it("does not redirect a signed-out Server Action POST", async () => {
+    mocks.getClaims.mockResolvedValue({ data: null, error: null });
+
+    const request = new NextRequest("http://localhost:3000/donemler", {
+      method: "POST",
+      headers: { "next-action": "abc123" },
+    });
+    const response = await updateSession(request);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("redirects a signed-out GET even with a next-action header", async () => {
+    mocks.getClaims.mockResolvedValue({ data: null, error: null });
+
+    const request = new NextRequest("http://localhost:3000/donemler", {
+      headers: { "next-action": "abc123" },
+    });
+    const response = await updateSession(request);
+
+    expect(response.status).toBe(307);
+  });
+
+  it("drops the internal _rsc parameter from next", async () => {
+    mocks.getClaims.mockResolvedValue({ data: null, error: null });
+
+    const request = new NextRequest(
+      "http://localhost:3000/donemler?durum=acik&_rsc=1a2b3",
+    );
+    const response = await updateSession(request);
+
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/giris?next=%2Fdonemler%3Fdurum%3Dacik",
+    );
   });
 });

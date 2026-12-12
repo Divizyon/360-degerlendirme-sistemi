@@ -5,10 +5,28 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { sanitizeNextPath } from "@/features/login/next-path";
+import { readUserId } from "@/lib/auth/claims";
 
 import { getSupabaseEnv } from "./env";
 
 const LOGIN_PATH = "/giris";
+
+/**
+ * A Server Action is a POST carrying the next-action header. Redirecting it
+ * to /giris gives the form an unreadable 307 and loses what was typed; let it
+ * through so its own requireRole answers "Oturum açmanız gerekiyor.".
+ */
+function isServerActionRequest(request: NextRequest): boolean {
+  return request.method !== "GET" && request.headers.has("next-action");
+}
+
+/** The requested path for ?next=, without Next.js' internal _rsc cache key. */
+function requestedPathFor(request: NextRequest): string {
+  const params = new URLSearchParams(request.nextUrl.search);
+  params.delete("_rsc");
+  const search = params.toString();
+  return `${request.nextUrl.pathname}${search ? `?${search}` : ""}`;
+}
 
 export async function updateSession(request: NextRequest) {
   const { url, publishableKey } = getSupabaseEnv();
@@ -40,21 +58,26 @@ export async function updateSession(request: NextRequest) {
 
   // Do not add code between createServerClient and getClaims().
   // getClaims() verifies the JWT and refreshes the session if needed.
-  const { data, error } = await supabase.auth.getClaims();
+  const claims = await supabase.auth.getClaims();
 
-  const sub =
-    !error && typeof data?.claims.sub === "string"
-      ? data.claims.sub.trim()
-      : "";
-  const isSignedIn = sub.length > 0;
+  let isSignedIn: boolean;
+  try {
+    isSignedIn = readUserId(claims) !== null;
+  } catch (error) {
+    // Temporary auth failure (network, Supabase 5xx): do not treat a signed-in
+    // person as signed out. Let the request through; pages and actions still
+    // check the session and role themselves.
+    console.error("[proxy] getClaims failed", error);
+    return response;
+  }
+
   const isLoginRoute =
     request.nextUrl.pathname === LOGIN_PATH ||
     request.nextUrl.pathname.startsWith(`${LOGIN_PATH}/`);
 
-  if (!isSignedIn && !isLoginRoute) {
+  if (!isSignedIn && !isLoginRoute && !isServerActionRequest(request)) {
     const loginUrl = request.nextUrl.clone();
-    const requestedPath = `${request.nextUrl.pathname}${request.nextUrl.search}`;
-    const safeNext = sanitizeNextPath(requestedPath);
+    const safeNext = sanitizeNextPath(requestedPathFor(request));
 
     loginUrl.pathname = LOGIN_PATH;
     loginUrl.search = "";
