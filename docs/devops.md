@@ -79,6 +79,8 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 4. `npm run build`: üretim derlemesi
 5. `npm test`: Vitest testleri
 
+Aynı kontroller PR `dev`'e ya da `main`'e birleştikten sonra birleşik kodda bir kez daha çalışır. Tek başına yeşil olan iki PR birlikte bir şeyi bozduysa bu çalışma kırmızı yanar (Actions sekmesi, `dev` dalı). Bu durumda Tech Lead'e haber verilir ve düzeltme PR'ı açılır.
+
 Node sürümü `.nvmrc` dosyasından alınır. Aynı komutları lokalde çalıştırırsan CI'ın sonucunu önceden görürsün.
 
 **İnsan (reviewer):**

@@ -1,19 +1,22 @@
-# Her PR'da çalışan kontrol hattı (ADR-0009).
+# Her PR'da ve dev/main'e birleştirmeden sonra çalışan kontrol hattı (ADR-0009).
 # Sıra: npm ci → lint → typecheck → build → test.
+# dev'e push: tek tek yeşil olan PR'lar birleşince bozulduysa hemen görülür.
 # Job adı "ci", ruleset'te zorunlu kontrol olarak bu adla seçilir; değiştirirsen ruleset'i de güncelle.
 name: ci
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [dev, main]
 
 permissions:
   contents: read
 
+# PR'a yeni push gelince eski çalışma iptal edilir. dev/main'deki çalışmalar
+# iptal edilmez: her birleştirme ayrı test edilir.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
