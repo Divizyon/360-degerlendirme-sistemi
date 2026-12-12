@@ -3,7 +3,7 @@
 // (xlsx, exceljs) yasak (Tech Lead kararı).
 import Papa from "papaparse";
 
-import { EMAIL_COLUMN, type InventoryItem, isChoiceItem } from "./schemas";
+import { EMAIL_COLUMN, INVENTORY_CONFIG, type InventoryItem, type InventoryKind, isChoiceItem } from "./schemas";
 
 /** Örnek satırdaki cevap: ölçekte 4, seçenekli maddede ilk seçenek, açık uçluda boş. */
 function exampleAnswer(item: InventoryItem): string {
@@ -12,7 +12,12 @@ function exampleAnswer(item: InventoryItem): string {
   return "";
 }
 
-export const BASELINE_INVENTORY_TEMPLATE_FILE_NAME = "baslangic-envanteri-sablonu.csv";
+export const BASELINE_INVENTORY_TEMPLATE_FILE_NAME = INVENTORY_CONFIG.baseline_inventory.templateFileName;
+export const END_INVENTORY_TEMPLATE_FILE_NAME = INVENTORY_CONFIG.end_inventory.templateFileName;
+
+export function inventoryTemplateFileName(kind: InventoryKind): string {
+  return INVENTORY_CONFIG[kind].templateFileName;
+}
 
 /** Başlık satırı ve bir örnek satır. Örnek e-posta gerçek bir kişiye ait değildir. */
 export function buildInventoryTemplateCsv(items: InventoryItem[]): string {

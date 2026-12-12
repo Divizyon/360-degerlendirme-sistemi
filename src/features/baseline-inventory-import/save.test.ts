@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { checkImportFile } from "@/lib/import/check-file";
-import type { SavedRow } from "@/lib/import/import-flow";
+import { DUPLICATE_IMPORT_MESSAGE } from "@/lib/import/duplicate";
+import {
+  type ImportStore,
+  type NewImport,
+  prepareImportUploadWith,
+  type SavedRow,
+  saveImportWith,
+} from "@/lib/import/import-flow";
 import type { ImportIssue } from "@/lib/import/types";
 
 import type { InventoryItem, InventoryRow } from "./schemas";
@@ -320,5 +327,86 @@ describe("saveInventoryUpload", () => {
       }),
     );
     expect(result).toMatchObject({ status: "error", message: "Envanter dönemi taslak durumda değil." });
+  });
+
+  it("saves an end inventory upload with end_inventory path, source and duplicate protection", async () => {
+    const endContext: InventorySaveContext = { ...context, periodId: "period-end" };
+    const csvBytes = new TextEncoder().encode([header, "ayse@example.com;5;Bitiş notu"].join("\r\n"));
+    const insertedImports: NewImport[] = [];
+    const seenKeys = new Set<string>();
+    const ids = [
+      "00000000-0000-4000-8000-000000000010",
+      "00000000-0000-4000-8000-000000000011",
+      "00000000-0000-4000-8000-000000000012",
+    ];
+    let idIndex = 0;
+
+    const store: ImportStore = {
+      createUploadToken: async () => "signed-token",
+      download: async () => csvBytes,
+      hasImported: async (kind, periodId, hash) => seenKeys.has(`${kind}:${periodId}:${hash}`),
+      insertImport: async (row) => {
+        insertedImports.push(row);
+        seenKeys.add(`${row.kind}:${row.period_id}:${row.file_hash}`);
+        return null;
+      },
+      insertImportRows: async (rows) => rows.map((row) => ({ id: `ir-${row.row_number}`, row_number: row.row_number })),
+      setImportStatus: async () => {},
+      newId: () => ids[idIndex++] ?? "00000000-0000-4000-8000-000000000099",
+    };
+
+    const upload = await prepareImportUploadWith(store, {
+      kind: "end_inventory",
+      fileName: "bitis-envanteri.csv",
+      sizeBytes: csvBytes.byteLength,
+    });
+    expect(upload).toEqual({
+      ok: true,
+      path: "end_inventory/00000000-0000-4000-8000-000000000010.csv",
+      token: "signed-token",
+    });
+    if (!upload.ok) return;
+
+    const endForm = new FormData();
+    endForm.set("path", upload.path);
+    endForm.set("fileName", "bitis-envanteri.csv");
+    endForm.set("mode", "skip");
+
+    const ensureAssignments = vi.fn(deps([]).ensureAssignments);
+    const finish = vi.fn(async () => {});
+    const endDeps = deps([], {
+      loadContext: async () => endContext,
+      saveFile: (path, spec, options) => saveImportWith(store, path, spec, { ...options, kind: "end_inventory" }),
+      ensureAssignments,
+      finish,
+    });
+
+    const first = await saveInventoryUpload(endForm, endDeps, "end_inventory");
+    expect(first).toMatchObject({ status: "saved", savedRows: 1, responses: { inserted: 2 } });
+    expect(insertedImports).toHaveLength(1);
+    expect(insertedImports[0]).toMatchObject({
+      kind: "end_inventory",
+      source: "end_inventory",
+      period_id: "period-end",
+      storage_path: upload.path,
+    });
+    expect(ensureAssignments).toHaveBeenCalledWith("period-end", ["p-ayse"]);
+    expect(finish).toHaveBeenCalledWith(insertedImports[0].id, "done");
+
+    // Aynı dosya aynı döneme ikinci kez aktarılamaz.
+    const second = await saveInventoryUpload(endForm, endDeps, "end_inventory");
+    expect(second).toMatchObject({ status: "error", message: DUPLICATE_IMPORT_MESSAGE });
+  });
+
+  it("shows an end-inventory specific error when end inventory period or items are missing", async () => {
+    const result = await saveInventoryUpload(
+      form(),
+      deps([], { loadContext: async () => ({ ...context, periodId: null, items: [] }) }),
+      "end_inventory",
+    );
+    expect(result).toMatchObject({
+      status: "error",
+      message: expect.stringContaining("Bitiş envanteri maddeleri bulunamadı"),
+    });
   });
 });
