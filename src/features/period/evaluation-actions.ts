@@ -90,6 +90,13 @@ function createSubmitDeps(): SubmitEvaluationDeps {
   return {
     ...createEvaluationReadDeps(supabase),
 
+    async submitResponse(args) {
+      const { error } = await (await supabase())
+        .schema("deg360")
+        .rpc("submit_response", toSubmitResponseRpcArgs(args));
+      if (error) throw new DatabaseError(error);
+    },
+
     async submitAssignment(assignmentId) {
       const { error } = await (await supabase())
         .schema("deg360")

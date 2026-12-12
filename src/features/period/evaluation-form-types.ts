@@ -14,8 +14,13 @@ type QuestionOptionRow = Database["deg360"]["Tables"]["question_options"]["Row"]
 /**
  * An option row of a question: the choices of a multiple choice or true/false
  * question, or the 1–5 rows of a scale question (`score` is the point).
+ * `next_question_id` and `ends_form` are the option's routing rule (US 1.2.2):
+ * which question comes after this answer, or that the form ends here.
  */
-export type EvaluationOption = Pick<QuestionOptionRow, "id" | "label" | "position" | "score">;
+export type EvaluationOption = Pick<
+  QuestionOptionRow,
+  "id" | "label" | "position" | "score" | "next_question_id" | "ends_form"
+>;
 
 /** A question as the form needs it. */
 export type EvaluationQuestion = Pick<

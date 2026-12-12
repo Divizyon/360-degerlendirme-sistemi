@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch, type Resolver } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/action-result";
@@ -16,6 +16,7 @@ import {
 } from "./evaluation-autosave";
 import { MAX_SAVE_DURATION_MS } from "./evaluation-answer-save";
 import { buildAnswersSchema } from "./evaluation-answer-schemas";
+import { evaluationFormPath, shownAnswers } from "./evaluation-form-path";
 import type { EvaluationQuestion, FormAnswer, FormAnswers } from "./evaluation-form-types";
 import { isPeriodClosedFailure, PERIOD_CLOSED_MESSAGE } from "./evaluation-period-closed";
 import { QuestionField } from "./evaluation-question-field";
@@ -45,7 +46,12 @@ type EvaluationFormProps = {
   readOnly?: boolean;
 };
 
-/** Shows the questions in `position` order and validates them with Zod. */
+/**
+ * Shows the questions in `position` order and validates them with Zod.
+ * Answer-based routing (US 1.2.2) decides which questions are shown: a skipped
+ * question is hidden, not required and not sent. Its answer stays in the form,
+ * so changing the routing answer back brings it back (US 4.3.1).
+ */
 export function EvaluationForm({
   questions,
   initialAnswers,
@@ -57,7 +63,14 @@ export function EvaluationForm({
     () => [...questions].sort((a, b) => a.position - b.position),
     [questions],
   );
-  const schema = useMemo(() => buildAnswersSchema(sortedQuestions), [sortedQuestions]);
+  // Only the questions shown for the current answers are validated (AC3).
+  const resolver = useCallback<Resolver<FormAnswers>>(
+    (values, context, options) => {
+      const { shown } = evaluationFormPath(sortedQuestions, values);
+      return zodResolver(buildAnswersSchema(shown))(shownAnswers(sortedQuestions, values), context, options);
+    },
+    [sortedQuestions],
+  );
 
   const {
     control,
@@ -65,9 +78,16 @@ export function EvaluationForm({
     setError,
     formState: { isSubmitting },
   } = useForm<FormAnswers>({
-    resolver: zodResolver(schema),
+    resolver,
     defaultValues: initialAnswers ?? {},
   });
+
+  // The path is worked out again on every answer change (AC4).
+  const answers = useWatch({ control });
+  const shownQuestions = useMemo(
+    () => evaluationFormPath(sortedQuestions, answers as FormAnswers).shown,
+    [sortedQuestions, answers],
+  );
 
   // Keep the latest callback without re-creating the autosaver.
   const onAutosaveRef = useRef(onAutosave);
@@ -139,7 +159,8 @@ export function EvaluationForm({
   function openConfirmDialog(answers: FormAnswers) {
     if (readOnly) return;
     setSubmitError(null);
-    setPendingAnswers(answers);
+    // Answers of skipped questions are not sent (AC4).
+    setPendingAnswers(shownAnswers(sortedQuestions, answers));
     setConfirmOpen(true);
   }
 
@@ -219,7 +240,7 @@ export function EvaluationForm({
         </p>
       )}
 
-      {sortedQuestions.map((question, index) => (
+      {shownQuestions.map((question, index) => (
         // Focus or click anywhere in the question makes it the active one
         // for the timer (AC1). Capture, so QuestionField needs no change.
         <div

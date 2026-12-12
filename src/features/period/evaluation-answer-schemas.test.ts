@@ -24,8 +24,8 @@ const multipleChoiceQuestion: EvaluationQuestion = {
   question_type: "multiple_choice",
   body: "Görevlerini zamanında tamamlar.",
   options: [
-    { id: "opt-1", label: "Her zaman", position: 1, score: 5 },
-    { id: "opt-2", label: "Bazen", position: 2, score: 3 },
+    { id: "opt-1", label: "Her zaman", position: 1, score: 5, next_question_id: null, ends_form: false },
+    { id: "opt-2", label: "Bazen", position: 2, score: 3, next_question_id: null, ends_form: false },
   ],
 };
 
@@ -35,8 +35,8 @@ const trueFalseQuestion: EvaluationQuestion = {
   question_type: "true_false",
   body: "Toplantılara hazırlıklı katılır.",
   options: [
-    { id: "opt-true", label: "Doğru", position: 1, score: 5 },
-    { id: "opt-false", label: "Yanlış", position: 2, score: 1 },
+    { id: "opt-true", label: "Doğru", position: 1, score: 5, next_question_id: null, ends_form: false },
+    { id: "opt-false", label: "Yanlış", position: 2, score: 1, next_question_id: null, ends_form: false },
   ],
 };
 
