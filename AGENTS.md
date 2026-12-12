@@ -130,7 +130,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 
 - Dalını **`dev`'den** aç, PR'ını **`dev`'e** aç. `main`'e PR açma; `main`'e yalnızca `dev`'den release PR'ı gider (`sira` kontrolü bunu denetler).
 - **Bir user story = bir dal = bir PR.** Story'nin altındaki task'ların hepsi aynı dalda yapılır; her task ayrı commit olur. Squash merge ile `dev`'de tek commit'e dönüşür.
-- Dal adı: `<tür>/US-<story-numarası>-<kisa-ad>` → `feature/`, `fix/`, `chore/`. Örn. `feature/US-1.2.6-bulk-question-import`. Story'ye bağlı olmayan işte (kurulum, doküman) ClickUp task kimliği kullanılır: `chore/CU-<task-kimliği>-<kisa-ad>`. Kısa ad İngilizce, küçük harf, tireli.
+- Dal adı: `<tür>/US-<story-numarası>-<kisa-ad>` → `feature/`, `fix/`, `chore/`. Örn. `feature/US-1.2.6-bulk-question-import`. Story'ye bağlı olmayan işte (kurulum, doküman) ClickUp task kimliği kullanılır: `chore/CU-<task-kimliği>-<kisa-ad>`. Task'a da bağlı olmayan küçük düzeltmeler kalıcı bakım task'ına bağlanır: `fix/CU-z8r3febjb0-<kisa-ad>`. Kısa ad İngilizce, küçük harf, tireli.
 - PR başlığında story numarası geçer: `feat: US 1.2.6 toplu soru yükleme`.
 - Her task commit'inin gövdesine o task'ın ClickUp kimliği yazılır (`CU-z8r3fe9hyq`); ClickUp commit'i bu kimlikle task'a bağlar.
 - PR açıklamasının "Task" bölümüne user story'nin numarası ve adı, altındaki task'ların linkleri yazılır.

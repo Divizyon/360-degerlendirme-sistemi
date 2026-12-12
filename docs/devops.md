@@ -37,6 +37,7 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 
 - Story numarası, user story'nin backlog'daki numarasıdır (`US 1.2.6` → `US-1.2.6`). User story'lerin ClickUp'ta ayrı kartı olmadığı için dal adında story'nin numarası kullanılır.
 - Bir user story'ye bağlı olmayan işte (kurulum, ayar, doküman) task kimliği kullanılır. Kimlik, task'ın ClickUp linkinin sonundaki koddur (`app.clickup.com/t/z8r3fe7zk4` → `CU-z8r3fe7zk4`).
+- Ne story'ye ne de bir task'a bağlı küçük düzeltmeler (inceleme sırasında fark edilen hata, eksik tamamlama) kalıcı **Repo bakımı ve küçük düzeltmeler** task'ına bağlanır: `CU-z8r3febjb0`. Örnek: `fix/CU-z8r3febjb0-login-typo`. Bu task kapanmaz; yeni özellik ya da story kapsamındaki iş buraya bağlanmaz.
 - ClickUp, dalı ve commit'i içindeki `CU-<kimlik>` ile task'a bağlar. Story dalında bu bağlantı commit'lerle kurulur: her task commit'inin gövdesine o task'ın kimliği yazılır (bkz. [Commit mesajı](#6-commit-mesajı)).
 - Kısa ad İngilizce, küçük harf ve tire ile yazılır ([ADR-0011](adr/0011-kod-ici-adlandirma-ingilizce.md)).
 - Dal `dev`'den açılır, PR birleşince silinir.
