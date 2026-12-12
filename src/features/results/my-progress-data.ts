@@ -13,6 +13,7 @@ import type { MyPeriodResultView, MyResultPeriodListItem } from "./load-my-resul
 import {
   type BaselineCompetencyScore,
   buildBaselineInventoryView,
+  orderByPeriodEnd,
   pickBaselinePeriodId,
   withBaselineOption,
 } from "./my-baseline-inventory";
@@ -99,16 +100,42 @@ async function loadBaselineView(baseline: NonNullable<Baseline>, relation: Relat
   );
 }
 
-/** The periods the participant can choose from, with the Başlangıç Envanteri as the oldest. */
+/**
+ * When each listed period ended. The shared list is ordered by publication
+ * (US 3.2.2), but progress needs the date order of the periods themselves (B-20).
+ */
+async function loadPeriodEndDates(ids: string[]) {
+  if (ids.length === 0) return [];
+  const supabase = lazyClient();
+  return periodDatesSchema
+    .parse(
+      check(await (await supabase()).schema("deg360").from("periods").select("id, ends_at").in("id", ids)) ??
+        [],
+    )
+    .map((period) => ({ id: period.id, endsAt: period.ends_at }));
+}
+
+/**
+ * The periods the participant can choose from: newest first by period end, with
+ * the Başlangıç Envanteri as the oldest.
+ */
 async function loadProgressPeriodOptions(): Promise<
   ActionResult<{ periods: MyResultPeriodListItem[]; baseline: Baseline }>
 > {
   const result = await getMyResultPeriodsData();
   if (!result.ok) return result;
+  let ordered: MyResultPeriodListItem[];
+  try {
+    ordered = orderByPeriodEnd(result.data, await loadPeriodEndDates(result.data.map(({ id }) => id)));
+  } catch (error) {
+    // Without the end dates "newest − oldest" could use the wrong periods.
+    logTo("loadPeriodEndDates")(error);
+    return { ok: false, message: RESULT_MESSAGES.loadFailed };
+  }
   const baseline = await loadMyBaseline();
   return {
     ok: true,
-    data: { periods: withBaselineOption(result.data, baseline?.periodId ?? null), baseline },
+    data: { periods: withBaselineOption(ordered, baseline?.periodId ?? null), baseline },
   };
 }
 
@@ -132,7 +159,7 @@ export async function getMyProgressData(
   };
   if (periods.length < 2) return { ok: true, data: { ...empty, notEnoughPeriods: true } };
 
-  // The list is newest first; its position gives the date order. Unknown,
+  // The list is newest first by period end; its position gives the date order. Unknown,
   // broken or repeated ids are dropped (AC5: only the user's own periods).
   const position = new Map(periods.map((period, index) => [period.id, index]));
   const raw = Array.isArray(periodIds) ? periodIds : periodIds === undefined ? [] : [periodIds];
