@@ -183,4 +183,24 @@ describe("buildTeamScores", () => {
 
     expect(result[0]?.competencies.map((c) => c.name)).toEqual(["Adı bilinmeyen yetkinlik", "Cesaret", "Çözüm"]);
   });
+
+  it("ignores combined competency rows (relation: null) in both averages and competency list", () => {
+    const result = buildTeamScores({
+      teams: [teams[0]],
+      periodAverages: [],
+      participantResults: [
+        row({ competencyId: "c1", relation: "self", score: 4 }),
+        row({ competencyId: "c1", relation: null, score: 2 }),
+        row({ competencyId: "c-combined-only", relation: null, score: 3.5 }),
+      ],
+      competencies: [
+        { id: "c1", name: "İletişim" },
+        { id: "c-combined-only", name: "Sadece Birleşik" },
+      ],
+    });
+
+    expect(result[0]?.competencies.map((c) => c.competencyId)).toEqual(["c1"]);
+    const selfCell = result[0]?.competencies[0]?.relations.find((r) => r.relation === "self");
+    expect(selfCell).toEqual({ relation: "self", score: 4, participantCount: 1 });
+  });
 });

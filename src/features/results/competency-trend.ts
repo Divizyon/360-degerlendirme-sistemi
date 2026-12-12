@@ -115,7 +115,7 @@ function readSeriesBucket(input: {
   const aggregate = input.rows.filter((row) => row.raterId === null);
   const matching = aggregate.filter((row) => {
     if (input.series === "self") {
-      return row.raterType === "self" || row.raterType === null;
+      return row.raterType === "self";
     }
     if (input.series === "peer") {
       return row.raterType === "teammate";
@@ -433,6 +433,7 @@ export async function loadCompetencyTrend(
     const competencyIds = [
       ...new Set(
         results
+          .filter((row) => row.raterType !== null)
           .map((row) => row.competencyId)
           .filter((id): id is string => id !== null),
       ),

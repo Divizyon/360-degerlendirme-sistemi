@@ -225,7 +225,7 @@ function buildTrackPoint(input: {
   const aggregateRows = input.rows.filter((row) => row.raterId === null);
   const matching = aggregateRows.filter((row) => {
     if (input.track === "self") {
-      return row.raterType === "self" || row.raterType === null;
+      return row.raterType === "self";
     }
     return row.raterType !== null && OTHER_SOURCE_RATER_TYPES.has(row.raterType);
   });
@@ -331,7 +331,7 @@ export function buildBaselineComparison(input: {
 
   const competencyIds = new Set<string>();
   for (const row of results) {
-    if (row.competencyId) competencyIds.add(row.competencyId);
+    if (row.competencyId && row.raterType !== null) competencyIds.add(row.competencyId);
   }
 
   const sortedCompetencyIds = [...competencyIds].sort((a, b) =>

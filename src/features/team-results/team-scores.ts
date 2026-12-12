@@ -104,7 +104,7 @@ export function buildTeamScores(input: {
   // Bir yetkinliğin satırı bütün ilişkilerde gizli olsa da ekipte görünsün: listeyi bütün satırlardan kur.
   const competencyIdsByPeriod = new Map<string, Set<string>>();
   for (const row of input.participantResults) {
-    if (row.competencyId === null) continue;
+    if (row.competencyId === null || !isRelation(row.relation)) continue;
     const set = competencyIdsByPeriod.get(row.periodId) ?? new Set<string>();
     set.add(row.competencyId);
     competencyIdsByPeriod.set(row.periodId, set);

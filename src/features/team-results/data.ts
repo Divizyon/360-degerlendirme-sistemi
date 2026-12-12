@@ -74,6 +74,7 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
               "id, period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold",
             )
             .in("period_id", periodIds)
+            .not("rater_type", "is", null)
             .is("rater_id", null)
             .not("competency_id", "is", null)
             .order("id")
