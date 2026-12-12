@@ -34,6 +34,14 @@ export function MyResultsListView({
             Dönemleri karşılaştır
           </Link>
         )}
+        {periods.length >= 2 && (
+          <Link
+            href="/sonuclarim/gelisim"
+            className="w-fit text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
+          >
+            Yetkinlik gelişimim
+          </Link>
+        )}
       </div>
 
       {periods.length === 0 ? (
