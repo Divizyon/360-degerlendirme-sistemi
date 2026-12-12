@@ -14,8 +14,30 @@ export const LEVEL_SETTINGS_MESSAGES = {
   staleList: "Seviye listesi başka bir oturumda değişmiş. Sayfayı yenileyip tekrar deneyin.",
   loadFailed: "Seviyeler yüklenemedi. Lütfen sayfayı yenileyin.",
   saveFailed: "Seviyeler kaydedilemedi. Lütfen tekrar deneyin.",
+  levelUsedByProgram:
+    "Bu seviye program seviyesi olarak seçilmiş. Önce Program seviyesi sayfasından değiştirin.",
   recomputeHint: "Değişikliğin sonuçlara yansıması için Sonuçlar sayfasından 'Sonuçları yeniden hesapla'yı çalıştırın.",
 } as const;
+
+function dbErrorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
+  const { code } = error as { code?: unknown };
+  return typeof code === "string" ? code : undefined;
+}
+
+/**
+ * 23503: silinmek istenen seviye deg360.program_levels.level_id tarafından kullanılıyor
+ * (foreign key, on delete restrict).
+ */
+export function isKnownLevelSettingsDbError(error: unknown): boolean {
+  return dbErrorCode(error) === "23503";
+}
+
+/** Bilinen veritabanı hata kodlarını kullanıcıya gösterilen Türkçe mesaja çevirir. */
+export function mapLevelSettingsDbError(error: unknown, fallback: string): string {
+  if (dbErrorCode(error) === "23503") return LEVEL_SETTINGS_MESSAGES.levelUsedByProgram;
+  return fallback;
+}
 
 /**
  * Seviye listesi yalnızca sonuçlar onaylanana kadar (result_status === "pending") düzenlenebilir.
