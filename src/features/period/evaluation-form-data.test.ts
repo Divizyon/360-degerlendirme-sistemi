@@ -118,6 +118,8 @@ const options: FormOptionRow[] = [
     label: "Bazen",
     position: 2,
     score: 3,
+    next_question_id: null,
+    ends_form: false,
   },
   {
     id: "opt-early",
@@ -125,6 +127,8 @@ const options: FormOptionRow[] = [
     label: "Her zaman",
     position: 1,
     score: 5,
+    next_question_id: null,
+    ends_form: false,
   },
 ];
 
@@ -244,7 +248,7 @@ describe("buildInitialAnswers", () => {
       body: "Seçim",
       position: 1,
       question_type: "multiple_choice",
-      options: [{ id: "opt-1", label: "Evet", position: 1, score: 5 }],
+      options: [{ id: "opt-1", label: "Evet", position: 1, score: 5, next_question_id: null, ends_form: false }],
     },
     {
       id: "q-text",
@@ -259,11 +263,11 @@ describe("buildInitialAnswers", () => {
       position: 3,
       question_type: "scale",
       options: [
-        { id: "scale-4", label: "4", position: 4, score: 4 },
-        { id: "scale-null", label: "Bilinmiyor", position: 5, score: null },
-        { id: "scale-zero", label: "0", position: 6, score: 0 },
-        { id: "scale-high", label: "6", position: 7, score: 6 },
-        { id: "scale-fractional", label: "2.5", position: 8, score: 2.5 },
+        { id: "scale-4", label: "4", position: 4, score: 4, next_question_id: null, ends_form: false },
+        { id: "scale-null", label: "Bilinmiyor", position: 5, score: null, next_question_id: null, ends_form: false },
+        { id: "scale-zero", label: "0", position: 6, score: 0, next_question_id: null, ends_form: false },
+        { id: "scale-high", label: "6", position: 7, score: 6, next_question_id: null, ends_form: false },
+        { id: "scale-fractional", label: "2.5", position: 8, score: 2.5, next_question_id: null, ends_form: false },
       ],
     },
     {
@@ -271,7 +275,7 @@ describe("buildInitialAnswers", () => {
       body: "Doğru mu?",
       position: 4,
       question_type: "true_false",
-      options: [{ id: "tf-yes", label: "Evet", position: 1, score: 5 }],
+      options: [{ id: "tf-yes", label: "Evet", position: 1, score: 5, next_question_id: null, ends_form: false }],
     },
   ];
 
