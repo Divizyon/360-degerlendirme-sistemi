@@ -1171,6 +1171,7 @@ export type Database = {
           ratee_id: string | null
           rater_id: string | null
           rater_type: Database["deg360"]["Enums"]["rater_type"] | null
+          result_status: Database["deg360"]["Enums"]["result_status"] | null
           source_updated_at: string | null
         }
         ComputedFields: never
@@ -1339,6 +1340,7 @@ export type Database = {
           period_id: string | null
           rater_type: Database["deg360"]["Enums"]["rater_type"] | null
           score: number | null
+          source_updated_at: string | null
         }
         ComputedFields: never
         Relationships: [
@@ -1520,6 +1522,13 @@ export type Database = {
           evaluation_type: Database["deg360"]["Enums"]["evaluation_type"]
           hidden: boolean
           score: number
+        }[]
+      }
+      get_my_self_gap_weights: {
+        Args: { p_period_id: string }
+        Returns: {
+          evaluation_type: Database["deg360"]["Enums"]["evaluation_type"]
+          weight: number
         }[]
       }
       get_period_comments: {

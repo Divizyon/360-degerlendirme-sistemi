@@ -251,7 +251,7 @@ Kullanım: dönem seçici, filtre, tür seçici. Çipler seçim yapar (tıklanı
 | Yazı | Inter 600, 12px, durum rengi (`-fg` token) |
 | İçerik | Nokta (8px, kare değil yuvarlak) + metin, her zaman metin içerir |
 
-Rozet renkleri durum tokenlarıdır: başarılı, uyarı, hata, bilgi, nötr (`--text-secondary`). Rozet tıklanmaz. Soluk zemin üstünde yazı kontrastı 4,5:1'in altına düşmemeli, nötr rozette `--text-primary` kullan.
+Rozet renkleri durum tokenlarıdır: başarılı, uyarı, hata, bilgi, nötr (zemin `--bg-muted`, yazı `--text-primary`). "Kapandı" durumu için soluk gri tonu kullanılır (zemin: `--text-secondary`'nin sayfa rengiyle %12 karışımı, yazı `--text-secondary`, kontrast ~4,7:1). Rozet tıklanmaz. Soluk zemin üstünde yazı kontrastı 4,5:1'in altına düşmemeli.
 
 ### Form alanı · dolgulu
 
@@ -334,7 +334,8 @@ Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak ha
 |---|---|---|
 | Taslak | nötr | Taslak |
 | Açık | başarılı | Açık |
-| Kapandı | nötr | Kapandı |
+| Kapandı | soluk gri (`--text-secondary`) | Kapandı |
+| Onaylandı | uyarı | Onaylandı |
 | Yayımlandı | bilgi | Yayımlandı |
 
 ### Görev durumları (değerlendirici)
