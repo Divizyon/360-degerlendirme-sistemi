@@ -75,7 +75,8 @@ Yetki testleri bu tabloya göre yapılır. Değerler user story'lerden alınmı�
 | Aktarım (envanter, Google Forms) | ✅ | ❌ | ❌ | ❌ | DEG-2.1 – 2.9 |
 | Sonuçları onaylama ve yayımlama | ✅ | ❌ | ❌ | ❌ | DEG-3.4, 3.5 |
 | Kendi yayımlanmış sonucunu görme | — | ✅ | — | — | DEG-3.8, 3.9 |
-| Başka bir katılımcının sonucunu görme | ✅ | ❌ | Kapsam dışı | ❌ | DEG-3.8 |
+| Başka bir katılımcının sonucunu görme | ✅ | ❌ | ❌ | ❌ | DEG-3.8 |
+| Sorumlu olduğu ekibin toplu sonuçlarını görme | ✅ | ❌ | ✅ | ❌ | US 6.1.1, US 6.3.1 |
 | Tamamlama takibi ve hatırlatma | ✅ | ❌ | ❌ | ❌ | DEG-3.14 – 3.18 |
 | Form doldurma süresini görme | ✅ | ❌ | ❌ | ❌ | DEG-3.19 |
 
@@ -94,7 +95,7 @@ Yetki testleri bu tabloya göre yapılır. Değerler user story'lerden alınmı�
 | Test edilmeyen | Neden |
 |---|---|
 | `Sonraki` öncelikli story'ler (DEG-3.13 gelişim grafiği) | Bu iterasyonun kapsamında değil. |
-| Mentor ve Direktörlük görünümleri, süreç (sprint) değerlendirmesi | Kapsam dışına alındı (Sonraki). |
+| Direktörlük görünümleri ve süreç (sprint) değerlendirmesi | Kapsam dışına alındı (Sonraki). Mentor ekip sonuçları görünümü (`/ekip-sonuclarim`, US 6.1.1) eklendi. |
 | Program İzleme'ye giden veri (`pizle_360_*` görünümleri) | Görünümler `divizyon-veri`'de ve orada SQL testleriyle denetleniyor. Alanlar sözleşmede (`docs/izleme/pizle_360_v1-sozlesme.md`). 360 yalnızca görünümlerin okuduğu tablolara doğru veriyi yazdığını kendi testleriyle kontrol eder. |
 | Ortak giriş ve `users` şeması | Ortak katman ekibinin sorumluluğunda. 360 yalnızca kendi ekranlarında girişin çalıştığını kontrol eder. |
 | Otomatik uçtan uca testler ve CI'da E2E | Ekranlar bu iterasyonda sürekli değişecek. Önce elle test edilir, araç bölüm 4'teki plana göre eklenir. |
