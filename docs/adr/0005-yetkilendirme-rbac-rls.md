@@ -15,6 +15,8 @@ Rol bazlı erişim (RBAC) kullanılır. Roller: katılımcı, mentor, program ek
 
 **Güncelleme (12 Aralık 2026, US 6.3.1):** Program ve ekip ortalaması kişi sonuçlarından hesaplandığı için Direktörlüğe `deg360.participant_results`, `deg360.period_results` ve `deg360.participant_type_scores` tablolarında yalnızca okuma izni verildi (divizyon-veri #223, migration `20261212170000`; PO Büşra 11 Aralık, Tech Lead Ahmet 12 Aralık). Yazma izni yoktur. Veritabanında bu okuma kişi satırlarını kapsar; "Direktörlük yalnızca toplu sonucu görür" kuralını uygulama katmanı sağlar: Direktörlüğün eriştiği ekranlar (ör. `/sonuclar/ekipler`) yalnızca ortalama gösterir, kişi ve değerlendirici bazında puan göstermez. Direktörlüğe kişi bazında sonuç gösteren yeni bir ekran bu ADR'nin güncellenmesini gerektirir.
 
+**Güncelleme (13 Aralık 2026, US 6.3.1):** Program Geneli ortalamasında (genel puan ve her yetkinlik ayrı ayrı) ortalamaya giren katılımcı sayısı 3'ten azsa ortalama gösterilmez; ekranda "En az 3 katılımcının sonucu gerekir" yazar. Böylece program ortalaması tek kişinin puanını açık etmez (Tech Lead Ahmet, 13 Aralık; PO Büşra'nın teyidi bekleniyor). Eşik `MIN_PROGRAM_PARTICIPANT_COUNT` sabitindedir.
+
 ## Değerlendirilen seçenekler ve neden seçilmedikleri
 - **Yalnızca arayüzde gizlemek (butonu saklamak):** Yetki sayılmaz. Server Action dışarıdan çağrılabilir.
 - **Yalnızca sunucu kontrolü:** Bir kontrol unutulursa veri açığa çıkar. RLS ikinci güvenlik katmanı.

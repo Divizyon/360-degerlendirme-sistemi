@@ -242,8 +242,45 @@ describe("loadTeamResults", () => {
     expect(deps.logError).toHaveBeenCalledWith(error);
   });
 
-  it("adds the Program Geneli section for the selected sprint (T6.3.1-02)", async () => {
+  it("hides program averages built from fewer than 3 participants (Tech Lead, 13 Aralık)", async () => {
     const deps = makeDeps();
+
+    const result = await loadTeamResults(2, deps);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // Örnekte 2 kişi (genel puan) ve 1 kişi (İletişim) var: ikisi de gizlenir.
+    expect(result.data.programOverview).toEqual({
+      teamCount: 3,
+      publishedTeamCount: 2,
+      overall: { average: null, count: 2, hiddenByMinimum: true },
+      competencies: [{ competencyId: "c1", name: "İletişim", average: null, count: 1, hiddenByMinimum: true }],
+    });
+  });
+
+  it("adds the Program Geneli section for the selected sprint (T6.3.1-02)", async () => {
+    const row = (periodId: string, participantId: string, score: string) => ({
+      period_id: periodId,
+      participant_id: participantId,
+      competency_id: "c1",
+      rater_type: null,
+      rater_id: null,
+      avg_score: score,
+      rater_count: 5,
+      hidden_by_threshold: false,
+    });
+    const deps = makeDeps({
+      // 3 geçerli katılımcı: genel puan (8 + 4) / 3 = 4, İletişim (3,5 + 4 + 4,5) / 3 = 4.
+      listPeriodTotals: vi.fn(async (): Promise<unknown> => [
+        { period_id: "p-new-a", total_score: "8.00", scored_count: 2 },
+        { period_id: "p-new-b", total_score: "4.00", scored_count: 1 },
+      ]),
+      listProgramParticipantResults: vi.fn(async (): Promise<unknown> => [
+        row("p-new-a", "u1", "3.50"),
+        row("p-new-a", "u3", "4.00"),
+        row("p-new-b", "u2", "4.50"),
+      ]),
+    });
 
     const result = await loadTeamResults(2, deps);
 
@@ -255,8 +292,8 @@ describe("loadTeamResults", () => {
     expect(result.data.programOverview).toEqual({
       teamCount: 3,
       publishedTeamCount: 2,
-      overall: { average: 3, count: 2 },
-      competencies: [{ competencyId: "c1", name: "İletişim", average: 3.5, count: 1 }],
+      overall: { average: 4, count: 3, hiddenByMinimum: false },
+      competencies: [{ competencyId: "c1", name: "İletişim", average: 4, count: 3, hiddenByMinimum: false }],
     });
   });
 
@@ -273,7 +310,7 @@ describe("loadTeamResults", () => {
     expect(result.ok && result.data.programOverview).toEqual({
       teamCount: 1,
       publishedTeamCount: 0,
-      overall: { average: null, count: 0 },
+      overall: { average: null, count: 0, hiddenByMinimum: false },
       competencies: [],
     });
   });

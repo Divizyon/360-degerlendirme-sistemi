@@ -11,6 +11,9 @@
 //   Böylece her geçerli katılımcı eşit ağırlıkla bir kez girer ve 3'ten az akran kuralı sprint-total.ts'ten gelir.
 // - Yetkinlik puanı: katılımcının tür ağırlıklı birleşik satırı (participant_results, rater_type ve
 //   rater_id boş). Puanı yoksa ya da akran eşiği nedeniyle gizliyse geçersizdir.
+// - Anonimlik (Tech Lead Ahmet, 13 Aralık): ortalamaya giren katılımcı sayısı MIN_PROGRAM_PARTICIPANT_COUNT'tan
+//   azsa o ortalama gösterilmez (genel puan ve her yetkinlik ayrı ayrı); aksi halde ortalama tek kişinin puanını
+//   açık eder. PO Büşra'nın teyidi bekleniyor.
 // - Aynı kişi bir sprintte iki ekip döneminde yer alırsa her dönemde ayrı sayılır (ekip kartı ve
 //   period_results da böyle sayar).
 import { calculateProgramScores, type ProgramScores } from "@/features/results/program-scores";
@@ -40,13 +43,27 @@ export type ProgramOverviewInput = {
   competencies: readonly { id: string; name: string }[];
 };
 
+/** Ortalamaya en az bu kadar katılımcı girmeden program düzeyinde ortalama gösterilmez. */
+export const MIN_PROGRAM_PARTICIPANT_COUNT = 3;
+
+export type ProgramAverageView = ProgramScores["overall"] & {
+  /** Katılımcı sayısı en az sayının altında olduğu için gizlendi (sayı 0 ise gizlenecek bir şey yoktur). */
+  hiddenByMinimum: boolean;
+};
+
 export type ProgramOverview = {
   teamCount: number;
   publishedTeamCount: number;
-  overall: ProgramScores["overall"];
+  overall: ProgramAverageView;
   /** Yetkinlik ortalamaları, yetkinlik adına göre sıralı. */
-  competencies: ({ competencyId: string; name: string } & ProgramScores["overall"])[];
+  competencies: ({ competencyId: string; name: string } & ProgramAverageView)[];
 };
+
+/** Katılımcı sayısı en az sayının altındaysa ortalamayı gizler; sayı 0 ise zaten ortalama yoktur. */
+function applyMinimum(value: ProgramScores["overall"], minCount: number): ProgramAverageView {
+  const hiddenByMinimum = value.count > 0 && value.count < minCount;
+  return { average: hiddenByMinimum ? null : value.average, count: value.count, hiddenByMinimum };
+}
 
 /** Her ekibin hesaba giren dönemi: yayımlanmışlar arasından en son yayımlanan. */
 export function pickCountedPeriods(periods: readonly ProgramOverviewPeriod[]): Map<number, string> {
@@ -65,7 +82,15 @@ export function pickCountedPeriods(periods: readonly ProgramOverviewPeriod[]): M
   return new Map([...latest].map(([teamId, period]) => [teamId, period.periodId]));
 }
 
-export function buildProgramOverview(input: ProgramOverviewInput): ProgramOverview {
+export type ProgramOverviewOptions = {
+  /** En az katılımcı sayısı; yalnız testler değiştirir, uygulama varsayılanı kullanır. */
+  minParticipantCount?: number;
+};
+
+export function buildProgramOverview(
+  input: ProgramOverviewInput,
+  { minParticipantCount = MIN_PROGRAM_PARTICIPANT_COUNT }: ProgramOverviewOptions = {},
+): ProgramOverview {
   const countedPeriodByTeam = pickCountedPeriods(input.periods);
   const countedPeriods = new Set(countedPeriodByTeam.values());
   const teamIds = new Set(input.periods.map((p) => p.teamId));
@@ -122,9 +147,13 @@ export function buildProgramOverview(input: ProgramOverviewInput): ProgramOvervi
   return {
     teamCount: scores.teamCount,
     publishedTeamCount: scores.publishedTeamCount,
-    overall: { average: count === 0 ? null : total / count, count },
+    overall: applyMinimum({ average: count === 0 ? null : total / count, count }, minParticipantCount),
     competencies: scores.competencies
-      .map((c) => ({ ...c, name: nameById.get(c.competencyId) ?? "Adı bulunamayan yetkinlik" }))
+      .map((c) => ({
+        competencyId: c.competencyId,
+        name: nameById.get(c.competencyId) ?? "Adı bulunamayan yetkinlik",
+        ...applyMinimum(c, minParticipantCount),
+      }))
       .toSorted((a, b) => a.name.localeCompare(b.name, "tr")),
   };
 }

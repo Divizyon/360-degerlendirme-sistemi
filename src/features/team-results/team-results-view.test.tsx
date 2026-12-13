@@ -34,10 +34,10 @@ const data: TeamResultsPageData = {
   programOverview: {
     teamCount: 5,
     publishedTeamCount: 3,
-    overall: { average: 3.456, count: 12 },
+    overall: { average: 3.456, count: 12, hiddenByMinimum: false },
     competencies: [
-      { competencyId: "c1", name: "İletişim", average: 3.9, count: 12 },
-      { competencyId: "c2", name: "Ekip çalışması", average: null, count: 0 },
+      { competencyId: "c1", name: "İletişim", average: 3.9, count: 12, hiddenByMinimum: false },
+      { competencyId: "c2", name: "Ekip çalışması", average: null, count: 0, hiddenByMinimum: false },
     ],
   },
 };
@@ -86,5 +86,32 @@ describe("TeamResultsView", () => {
     expect(html).toContain("3,9");
     expect(html).toContain("Hesaplanamadı");
     expect(html.indexOf("Program Geneli")).toBeLessThan(html.indexOf("Squad Alfa"));
+  });
+
+  it("explains that an average hidden by the minimum participant rule needs at least 3 participants", () => {
+    const html = renderToStaticMarkup(
+      <TeamResultsView
+        data={{
+          ...data,
+          programOverview: {
+            teamCount: 5,
+            publishedTeamCount: 1,
+            overall: { average: null, count: 2, hiddenByMinimum: true },
+            competencies: [
+              { competencyId: "c1", name: "İletişim", average: null, count: 2, hiddenByMinimum: true },
+              { competencyId: "c2", name: "Ekip çalışması", average: 4.2, count: 5, hiddenByMinimum: false },
+            ],
+          },
+        }}
+      />,
+    );
+
+    const programSection = html.slice(html.indexOf("Program Geneli"), html.indexOf("Squad Alfa"));
+    // Genel puan ve İletişim satırı gizli; Ekip çalışması görünür.
+    expect(programSection.match(/En az 3 katılımcının sonucu gerekir/g)).toHaveLength(2);
+    expect(programSection).toContain("4,2");
+    expect(programSection).not.toContain("Hesaplanamadı");
+    // Gizli ortalamanın değeri sayfaya hiç yazılmaz.
+    expect(programSection).not.toMatch(/>2,0</);
   });
 });

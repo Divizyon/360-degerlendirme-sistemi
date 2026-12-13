@@ -9,7 +9,7 @@ import { formatScore, RELATIONS } from "@/features/results/calculate-results";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { TEAM_RESULTS_MESSAGES, type TeamResultsPageData } from "./load-team-results";
-import type { ProgramOverview } from "./program-overview";
+import { MIN_PROGRAM_PARTICIPANT_COUNT, type ProgramAverageView, type ProgramOverview } from "./program-overview";
 import type { TeamScore } from "./team-scores";
 
 export const SPRINT_PARAM = "sprint";
@@ -82,6 +82,18 @@ function TeamCard({ team }: { team: TeamScore }) {
   );
 }
 
+/** Program düzeyi ortalama: gizliyse nedenini, hesaplanamıyorsa "Hesaplanamadı"yı yazar. */
+function ProgramAverageText({ value }: { value: ProgramAverageView }) {
+  if (value.hiddenByMinimum) {
+    return (
+      <span className="text-sm text-[var(--text-secondary)]">
+        En az {MIN_PROGRAM_PARTICIPANT_COUNT} katılımcının sonucu gerekir
+      </span>
+    );
+  }
+  return <ScoreText score={value.average} />;
+}
+
 function ProgramOverviewCard({ overview }: { overview: ProgramOverview }) {
   return (
     <Card>
@@ -100,7 +112,7 @@ function ProgramOverviewCard({ overview }: { overview: ProgramOverview }) {
           <p className="text-sm text-[var(--text-secondary)]">Genel puan {SCALE}</p>
           {overview.overall.average === null ? (
             <p>
-              <ScoreText score={null} />
+              <ProgramAverageText value={overview.overall} />
             </p>
           ) : (
             <p className="font-heading text-[2.4em] leading-none font-semibold tabular-nums">
@@ -124,7 +136,7 @@ function ProgramOverviewCard({ overview }: { overview: ProgramOverview }) {
                 <TableRow key={competency.competencyId}>
                   <TableCell className="sticky left-0 bg-[var(--bg-surface)] font-semibold">{competency.name}</TableCell>
                   <TableCell numeric>
-                    <ScoreText score={competency.average} />
+                    <ProgramAverageText value={competency} />
                   </TableCell>
                 </TableRow>
               ))}
