@@ -8,7 +8,6 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
-import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "@/lib/auth/access-denied";
 
 import {
   buildPeriodResults,
@@ -41,7 +40,7 @@ export interface ResultSourceDeps {
   listParticipantIds(periodId: string): Promise<unknown>;
 }
 
-export interface ComputeResultsDeps extends AccessDeniedDeps, ResultSourceDeps {
+export interface ComputeResultsDeps extends ResultSourceDeps {
   getUserId(): Promise<string | null>;
   /** ortak.has_permission('degerlendirme', 'participant_results', 'create'). */
   canWriteResults(): Promise<boolean>;
@@ -125,8 +124,6 @@ export async function computeResults(
     // 1. Oturum ve yetki, girdiden ve veritabanından önce.
     if (!(await deps.getUserId())) return { ok: false, message: RESULT_MESSAGES.notSignedIn };
     if (!(await deps.canWriteResults())) {
-      // Reddedilen istek kayda geçer (US 3.2.3 AC3); kayıt hatası reddi değiştirmez.
-      await recordAccessDenied(deps, { resource: "compute_results", reason: "forbidden", periodId: periodIdForLog(periodId) });
       return { ok: false, message: RESULT_MESSAGES.forbidden };
     }
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   BASELINE_INVENTORY_TITLE,
   buildBaselineInventoryView,
+  orderByPeriodEnd,
   pickBaselinePeriodId,
   withBaselineOption,
 } from "./my-baseline-inventory";
@@ -34,6 +35,34 @@ describe("pickBaselinePeriodId", () => {
       { id: "inv2", endsAt: "2026-10-01T00:00:00Z" },
     ];
     expect(pickBaselinePeriodId(several, dates)).toBe("inv2");
+  });
+});
+
+describe("orderByPeriodEnd (B-20)", () => {
+  it("orders by period end, not by publication", () => {
+    // QA: listed in publication order; ends 08.12, 14.12 and 23.12.
+    const listed = [
+      { id: "seed3", title: "Seed Sprint 3" },
+      { id: "qa", title: "QA Akran Aktarımı" },
+      { id: "seed2", title: "Seed Sprint 2" },
+    ];
+    const dates = [
+      { id: "qa", endsAt: "2026-12-08T20:59:00Z" },
+      { id: "seed3", endsAt: "2026-12-14T20:59:00Z" },
+      { id: "seed2", endsAt: "2026-12-23T20:59:00Z" },
+    ];
+    expect(orderByPeriodEnd(listed, dates).map(({ id }) => id)).toEqual(["seed2", "seed3", "qa"]);
+  });
+
+  it("puts a period without a known end last", () => {
+    const listed = [
+      { id: "x", title: "X" },
+      { id: "p1", title: "P1" },
+    ];
+    expect(orderByPeriodEnd(listed, [{ id: "p1", endsAt: "2026-01-01T00:00:00Z" }]).map(({ id }) => id)).toEqual([
+      "p1",
+      "x",
+    ]);
   });
 });
 

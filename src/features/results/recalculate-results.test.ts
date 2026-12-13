@@ -31,7 +31,6 @@ function makeDeps(overrides: Partial<RecalculateResultsDeps> = {}) {
     listParticipantIds: vi.fn(async (): Promise<unknown> => [{ ratee_id: P1 }, { ratee_id: P2 }]),
     replaceParticipantResults: vi.fn<RecalculateResultsDeps["replaceParticipantResults"]>(async () => {}),
     now: () => NOW,
-    logAccessDenied: vi.fn(async () => {}),
     logError: vi.fn(),
     ...overrides,
   } satisfies RecalculateResultsDeps;
@@ -126,7 +125,7 @@ describe("recalculateResults", () => {
     expect(deps.replaceParticipantResults).not.toHaveBeenCalled();
   });
 
-  it("checks the session and permission before anything else and logs the denial", async () => {
+  it("checks the session and permission before anything else", async () => {
     const signedOut = makeDeps({ getUserId: vi.fn(async () => null) });
     expect(await recalculateResults({ periodId: PERIOD_ID, participantIds: [P1] }, signedOut)).toEqual({
       ok: false,
@@ -140,11 +139,7 @@ describe("recalculateResults", () => {
       message: RESULT_MESSAGES.forbidden,
     });
     expect(noPermission.getPeriod).not.toHaveBeenCalled();
-    expect(noPermission.logAccessDenied).toHaveBeenCalledWith({
-      resource: "recalculate_results",
-      reason: "forbidden",
-      periodId: PERIOD_ID,
-    });
+    expect(noPermission.canWriteResults).toHaveBeenCalledWith(PERIOD_ID);
   });
 
   it("rejects a bad period id and a missing participant list", async () => {
