@@ -23,6 +23,7 @@ describe("getNavItemsForRole", () => {
     expect(getNavItemsForRole("mentor").map((item) => item.href)).toEqual([
       "/degerlendirmelerim",
       "/sonuclarim",
+      "/ekip-sonuclarim",
     ]);
   });
 

@@ -18,6 +18,7 @@ const NAV_ITEMS_BY_ROLE: Record<Role, readonly NavItem[]> = {
   mentor: [
     { href: "/degerlendirmelerim", label: "Değerlendirmelerim" },
     { href: "/sonuclarim", label: "Sonuçlarım" },
+    { href: "/ekip-sonuclarim", label: "Ekip sonuçları" },
   ],
   katilimci: [
     { href: "/degerlendirmelerim", label: "Değerlendirmelerim" },
