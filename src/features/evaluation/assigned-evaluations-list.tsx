@@ -9,6 +9,7 @@ import {
   type AssignedEvaluationsSummary,
   type EvaluationTaskStatus,
 } from "./assigned-evaluations";
+import { RemainingTimeText, ServerClockProvider } from "./remaining-time-display";
 
 const STATUS_STYLES: Record<
   EvaluationTaskStatus,
@@ -34,8 +35,11 @@ const STATUS_STYLES: Record<
 
 export function AssignedEvaluationsList({
   summary,
+  serverNow,
 }: {
   summary: AssignedEvaluationsSummary;
+  /** Server time when the page was made (ISO); remaining time is measured from it (US 4.1.2 AC2). */
+  serverNow: string;
 }) {
   return (
     <section className="w-full space-y-6" aria-labelledby="assigned-evaluations-heading">
@@ -68,11 +72,16 @@ export function AssignedEvaluationsList({
           </CardContent>
         </Card>
       ) : (
-        <ul className="space-y-3">
-          {summary.items.map((item) => (
-            <AssignedEvaluationRow key={item.id} item={item} />
-          ))}
-        </ul>
+        <ServerClockProvider
+          serverNow={serverNow}
+          deadlines={summary.items.map((item) => item.periodEndsAt)}
+        >
+          <ul className="space-y-3">
+            {summary.items.map((item) => (
+              <AssignedEvaluationRow key={item.id} item={item} />
+            ))}
+          </ul>
+        </ServerClockProvider>
       )}
     </section>
   );
@@ -105,13 +114,14 @@ function AssignedEvaluationRow({ item }: { item: AssignedEvaluationItem }) {
               </span>
             </div>
           </CardHeader>
-          <CardContent className="pt-0">
-            <p className="text-sm text-muted-foreground">
+          <CardContent className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-0 text-sm">
+            <p className="text-muted-foreground">
               Bitiş:{" "}
               <time dateTime={item.periodEndsAt} className="font-medium text-foreground">
                 {formatEvaluationDeadline(item.periodEndsAt)}
               </time>
             </p>
+            <RemainingTimeText endsAt={item.periodEndsAt} periodStatus={item.periodStatus} />
           </CardContent>
         </Card>
       </Link>
