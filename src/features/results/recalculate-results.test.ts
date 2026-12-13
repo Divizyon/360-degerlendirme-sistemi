@@ -206,4 +206,62 @@ describe("pickParticipantRows", () => {
     expect(rows.typeScores.every((r) => r.participant_id === P2)).toBe(true);
     expect(rows.periodResult).toBe(results.periodResult);
   });
+
+  describe("team results", () => {
+    const P3 = "5eed3000-0000-4000-8000-000000000003";
+    const threeParticipants = () =>
+      [[P1, "4"], [P2, "3"], [P3, "5"]].flatMap(([participant_id, score]) =>
+        ["a", "b", "c"].map((k) => ({
+          participant_id,
+          rater_type: "teammate",
+          rater_key: `${participant_id}${k}`,
+          competency_id: "c1",
+          period_question_id: "q1",
+          score,
+        })),
+      );
+
+    it("averages over every participant of the period, not only the corrected ones", async () => {
+      const deps = makeDeps({
+        listScores: vi.fn(async (): Promise<unknown> => threeParticipants()),
+        listParticipantIds: vi.fn(async (): Promise<unknown> => [{ ratee_id: P1 }, { ratee_id: P2 }, { ratee_id: P3 }]),
+        getPeriod: vi.fn(async (): Promise<unknown> => ({ status: "closed", result_status: "approved", team_id: 7 })),
+      });
+
+      await recalculateResults({ periodId: PERIOD_ID, participantIds: [P1] }, deps);
+
+      const rows = vi.mocked(deps.replaceParticipantResults).mock.calls[0][2];
+      // Yalnızca P1 satırları yazılır ama ekip ortalaması (4 + 3 + 5) / 3 = 4, rater_count 3.
+      expect(rows.participantResults.every((r) => r.participant_id === P1)).toBe(true);
+      expect(rows.teamResults).toEqual([
+        { period_id: PERIOD_ID, team_id: 7, competency_id: "c1", avg_score: 4, rater_count: 3, self_avg: null, others_avg: null },
+      ]);
+    });
+
+    it("pickParticipantRows keeps team rows unfiltered and empty without a team", () => {
+      const results = buildPeriodResults({
+        periodId: PERIOD_ID,
+        participantIds: [P1, P2, P3],
+        scoreRows: threeParticipants() as never,
+        questionWeights: new Map([["q1", 1]]),
+        levels: [],
+        typeWeights: [{ typeId: "teammate", weight: 100 }],
+      });
+
+      expect(pickParticipantRows(results, [P1], 7).teamResults).toHaveLength(1);
+      expect(pickParticipantRows(results, [P1], null).teamResults).toEqual([]);
+      expect(pickParticipantRows(results, [P1]).teamResults).toEqual([]);
+    });
+
+    it("writes no team row when the period has no team", async () => {
+      const deps = makeDeps({
+        listScores: vi.fn(async (): Promise<unknown> => threeParticipants()),
+        getPeriod: vi.fn(async (): Promise<unknown> => ({ status: "closed", result_status: "approved", team_id: null })),
+      });
+
+      await recalculateResults({ periodId: PERIOD_ID, participantIds: [P1] }, deps);
+
+      expect(vi.mocked(deps.replaceParticipantResults).mock.calls[0][2].teamResults).toEqual([]);
+    });
+  });
 });
