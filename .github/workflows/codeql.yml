@@ -28,7 +28,7 @@ jobs:
       contents: read
       security-events: write # bulguları Code scanning'e yazmak için
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # JavaScript/TypeScript derleme gerektirmez (build-mode: none).
       - uses: github/codeql-action/init@v4

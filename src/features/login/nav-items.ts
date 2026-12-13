@@ -13,8 +13,10 @@ const NAV_ITEMS_BY_ROLE: Record<Role, readonly NavItem[]> = {
     { href: "/karsilastirma/gelisim", label: "Karşılaştırma" },
     { href: "/aktarim/akran", label: "Aktarım" },
     { href: "/sonuclar/baslangic-envanteri", label: "Envanter sonuçları" },
+    { href: "/sonuclar/ekipler", label: "Ekip sonuçları" },
   ],
-  direktor: [],
+  // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
+  direktor: [{ href: "/sonuclar/ekipler", label: "Ekip sonuçları" }],
   mentor: [
     { href: "/degerlendirmelerim", label: "Değerlendirmelerim" },
     { href: "/sonuclarim", label: "Sonuçlarım" },
