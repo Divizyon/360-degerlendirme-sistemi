@@ -1,0 +1,51 @@
+// In-app reminder notifications shown on the participant's evaluations page (US 3.4.5 AC1).
+
+import { Bell } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+import { formatEvaluationDeadline } from "./assigned-evaluations";
+import type { ReminderNotificationItem } from "./reminder-notifications";
+
+export function ReminderNotificationsBanner({
+  notifications,
+}: {
+  notifications: readonly ReminderNotificationItem[];
+}) {
+  if (notifications.length === 0) return null;
+
+  return (
+    <Card aria-labelledby="reminder-notifications-heading">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+        <div className="flex items-center gap-2">
+          <Bell className="size-4 text-[var(--status-warning-fg)]" aria-hidden="true" />
+          <CardTitle id="reminder-notifications-heading" className="text-base">
+            Hatırlatma bildirimleri
+          </CardTitle>
+        </div>
+        <Badge variant="warning">{notifications.length}</Badge>
+      </CardHeader>
+      <CardContent>
+        <ul className="space-y-2">
+          {notifications.map((item) => (
+            <li
+              key={item.id}
+              className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-default)] pb-2 last:border-b-0 last:pb-0"
+            >
+              <span className="text-sm text-[var(--text-primary)]">
+                {item.message}
+              </span>
+              <time
+                dateTime={item.createdAt}
+                className="text-xs tabular-nums text-[var(--text-secondary)]"
+              >
+                {formatEvaluationDeadline(item.createdAt)}
+              </time>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}

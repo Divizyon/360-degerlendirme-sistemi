@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { getQuestionBank } from "@/features/question-bank/data";
+import { QuestionBankList } from "@/features/question-bank/question-bank-list";
+import { parseBankFilter } from "@/features/question-bank/schemas";
+import { getCurrentRole } from "@/lib/auth/guard";
+
+export const metadata: Metadata = {
+  title: "Soru havuzu",
+};
+
+export default function QuestionBankPage({ searchParams }: PageProps<"/soru-havuzu">) {
+  return (
+    // URL parameters, the session and the database are read per request, so
+    // with cacheComponents they stream in behind a Suspense boundary.
+    <Suspense
+      fallback={
+        <MessageCard>
+          <p role="status" className="text-sm text-muted-foreground">
+            Yükleniyor…
+          </p>
+        </MessageCard>
+      }
+    >
+      <QuestionBankContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function QuestionBankContent({
+  searchParams,
+}: {
+  searchParams: PageProps<"/soru-havuzu">["searchParams"];
+}) {
+  const [result, current] = await Promise.all([
+    getQuestionBank(parseBankFilter(await searchParams)),
+    // Only decides whether to show the import link; /sorular/yukle checks access itself.
+    getCurrentRole(),
+  ]);
+
+  if (!result.ok) {
+    return (
+      <MessageCard>
+        <p role="alert" className="text-sm text-destructive">
+          {result.message}
+        </p>
+      </MessageCard>
+    );
+  }
+
+  return (
+    <QuestionBankList
+      page={result.data}
+      canImport={current.status === "ok" && current.role === "program_ekibi"}
+    />
+  );
+}
+
+function MessageCard({ children }: { children: React.ReactNode }) {
+  return (
+    <Card className="w-full">
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}

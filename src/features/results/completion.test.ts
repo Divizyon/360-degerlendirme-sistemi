@@ -1,0 +1,492 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { AUTH_MESSAGES } from "@/lib/auth/roles";
+
+import {
+  buildIncompleteParticipantsByTeam,
+  calculateCompletionFromAssignments,
+  calculateCompletionRate,
+  calculateTeamCompletionRates,
+  isBelowFullCompletion,
+  loadOverallCompletion,
+  resolveSelectedPeriod,
+  selectVisiblePeriods,
+  sortTeamCompletionRates,
+  type CompletionAssignmentRow,
+  type LoadOverallCompletionDeps,
+  type RawPeriodRow,
+  type TeamCompletionSummary,
+} from "./completion";
+
+function makeDeps(
+  overrides: Partial<LoadOverallCompletionDeps> = {},
+): LoadOverallCompletionDeps {
+  return {
+    authorize: async () => ({ ok: true }),
+    fetchPeriods: async () => [
+      {
+        id: "p-active",
+        title: "Sprint 14",
+        status: "active",
+        startsAt: "2026-12-01T09:00:00.000Z",
+      },
+      {
+        id: "p-closed",
+        title: "Sprint 13",
+        status: "closed",
+        startsAt: "2026-11-15T09:00:00.000Z",
+      },
+      {
+        id: "p-draft",
+        title: "Sprint 15 Taslak",
+        status: "draft",
+        startsAt: "2026-12-15T09:00:00.000Z",
+      },
+    ],
+    fetchAssignmentCounts: async () => ({ assigned: 8, completed: 3 }),
+    ...overrides,
+  };
+}
+
+describe("calculateCompletionRate", () => {
+  it("returns percent: null and zero counts when assigned is 0 (AC1, AC4)", () => {
+    expect(calculateCompletionRate(0, 0)).toEqual({
+      assigned: 0,
+      completed: 0,
+      remaining: 0,
+      percent: null,
+    });
+  });
+
+  it("calculates 50% and remaining count when half are completed (AC1, AC2)", () => {
+    expect(calculateCompletionRate(4, 8)).toEqual({
+      assigned: 8,
+      completed: 4,
+      remaining: 4,
+      percent: 50,
+    });
+  });
+
+  it("calculates 100% and 0 remaining when all are completed", () => {
+    expect(calculateCompletionRate(6, 6)).toEqual({
+      assigned: 6,
+      completed: 6,
+      remaining: 0,
+      percent: 100,
+    });
+  });
+
+  it("rounds percentage to nearest integer and computes remaining accurately", () => {
+    expect(calculateCompletionRate(1, 3)).toEqual({
+      assigned: 3,
+      completed: 1,
+      remaining: 2,
+      percent: 33,
+    });
+    expect(calculateCompletionRate(2, 3)).toEqual({
+      assigned: 3,
+      completed: 2,
+      remaining: 1,
+      percent: 67,
+    });
+    expect(calculateCompletionRate(3, 8)).toEqual({
+      assigned: 8,
+      completed: 3,
+      remaining: 5,
+      percent: 38,
+    });
+  });
+});
+
+describe("calculateCompletionFromAssignments & calculateTeamCompletionRates", () => {
+  it("computes overall and team-level completion rates while excluding removed rows", () => {
+    const rows: CompletionAssignmentRow[] = [
+      { raterId: "u1", raterTeamId: 2, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 2, status: "pending", removedAt: null },
+      { raterId: "u3", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u4", raterTeamId: 1, status: "completed", removedAt: null },
+      {
+        raterId: "u5",
+        raterTeamId: 2,
+        status: "pending",
+        removedAt: "2026-12-06T10:00:00.000Z",
+      },
+    ];
+
+    expect(calculateCompletionFromAssignments(rows)).toEqual({
+      assigned: 4,
+      completed: 3,
+      remaining: 1,
+      percent: 75,
+    });
+
+    const teams = calculateTeamCompletionRates(
+      rows,
+      new Map([
+        [1, "Alfa"],
+        [2, "Beta"],
+      ]),
+    );
+
+    expect(teams).toEqual([
+      {
+        teamId: 1,
+        teamName: "Alfa",
+        completion: { assigned: 2, completed: 2, remaining: 0, percent: 100 },
+      },
+      {
+        teamId: 2,
+        teamName: "Beta",
+        completion: { assigned: 2, completed: 1, remaining: 1, percent: 50 },
+      },
+    ]);
+  });
+
+  it("US 3.4.2 AC2 & AC3: includes teams without assignments as percent: null and flags < 100%", () => {
+    const rows: CompletionAssignmentRow[] = [
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 2, status: "pending", removedAt: null },
+    ];
+
+    const teams = calculateTeamCompletionRates(
+      rows,
+      new Map([
+        [1, "Alfa"],
+        [2, "Beta"],
+        [3, "Gama"],
+      ]),
+    );
+
+    expect(teams).toEqual([
+      {
+        teamId: 1,
+        teamName: "Alfa",
+        completion: { assigned: 1, completed: 1, remaining: 0, percent: 100 },
+      },
+      {
+        teamId: 2,
+        teamName: "Beta",
+        completion: { assigned: 1, completed: 0, remaining: 1, percent: 0 },
+      },
+      {
+        teamId: 3,
+        teamName: "Gama",
+        completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+      },
+    ]);
+
+    expect(isBelowFullCompletion(teams[0].completion)).toBe(false);
+    expect(isBelowFullCompletion(teams[1].completion)).toBe(true);
+    expect(isBelowFullCompletion(teams[2].completion)).toBe(false);
+  });
+});
+
+describe("sortTeamCompletionRates (US 3.4.3)", () => {
+  const sample: TeamCompletionSummary[] = [
+    {
+      teamId: 1,
+      teamName: "Çınar",
+      completion: { assigned: 4, completed: 2, remaining: 2, percent: 50 },
+    },
+    {
+      teamId: 2,
+      teamName: "Zeytin",
+      completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+    },
+    {
+      teamId: 3,
+      teamName: "Bursa",
+      completion: { assigned: 2, completed: 1, remaining: 1, percent: 50 },
+    },
+    {
+      teamId: 4,
+      teamName: "Alfa",
+      completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
+    },
+    {
+      teamId: 5,
+      teamName: "Delta",
+      completion: { assigned: 4, completed: 4, remaining: 0, percent: 100 },
+    },
+    {
+      teamId: 6,
+      teamName: "Gama",
+      completion: { assigned: 4, completed: 1, remaining: 3, percent: 25 },
+    },
+  ];
+
+  it("AC1–AC3: sorts ascending by percent, ties alphabetically (tr), and keeps 'Atama yok' last", () => {
+    const asc = sortTeamCompletionRates(sample, "asc");
+    expect(asc.map((t) => t.teamName)).toEqual([
+      "Gama",
+      "Bursa",
+      "Çınar",
+      "Delta",
+      "Alfa",
+      "Zeytin",
+    ]);
+  });
+
+  it("AC1–AC3: sorts descending by percent, ties alphabetically (tr), and keeps 'Atama yok' last", () => {
+    const desc = sortTeamCompletionRates(sample, "desc");
+    expect(desc.map((t) => t.teamName)).toEqual([
+      "Delta",
+      "Bursa",
+      "Çınar",
+      "Gama",
+      "Alfa",
+      "Zeytin",
+    ]);
+  });
+});
+
+describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
+  it("groups incomplete participants by team with submitted/total counts and excludes completed & removed", () => {
+    const rows: CompletionAssignmentRow[] = [
+      // Team 1 (Alfa): u1 completed all (2/2 -> excluded), u2 incomplete (1/2 -> included)
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "draft", removedAt: null },
+      // Team 2 (Beta): u3 completed all (1/1 -> team omitted)
+      { raterId: "u3", raterTeamId: 2, status: "completed", removedAt: null },
+      // Soft-removed pending task for u3 must not put u3 back in the list
+      {
+        raterId: "u3",
+        raterTeamId: 2,
+        status: "pending",
+        removedAt: "2026-12-07T08:00:00.000Z",
+      },
+    ];
+
+    const groups = buildIncompleteParticipantsByTeam(
+      rows,
+      new Map([
+        [1, "Alfa"],
+        [2, "Beta"],
+      ]),
+      new Map([
+        ["u1", "Ada Yılmaz"],
+        ["u2", "Deniz Kaya"],
+        ["u3", "Mert Demir"],
+      ]),
+    );
+
+    expect(groups).toEqual([
+      {
+        teamId: 1,
+        teamName: "Alfa",
+        completion: { assigned: 4, completed: 3, remaining: 1, percent: 75 },
+        participants: [
+          {
+            userId: "u2",
+            userName: "Deniz Kaya",
+            completed: 1,
+            total: 2,
+            lastRemindedAt: null,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("AC3: removes participant and updates team & period rates once all tasks are submitted", () => {
+    const updatedRows: CompletionAssignmentRow[] = [
+      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "completed", removedAt: null },
+    ];
+
+    expect(calculateCompletionFromAssignments(updatedRows)).toEqual({
+      assigned: 2,
+      completed: 2,
+      remaining: 0,
+      percent: 100,
+    });
+    expect(
+      buildIncompleteParticipantsByTeam(
+        updatedRows,
+        new Map([[1, "Alfa"]]),
+        new Map([
+          ["u1", "Ada Yılmaz"],
+          ["u2", "Deniz Kaya"],
+        ]),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("selectVisiblePeriods", () => {
+  it("excludes draft periods and orders active first, then newest startsAt (AC1)", () => {
+    const rows: RawPeriodRow[] = [
+      {
+        id: "closed-old",
+        title: "Sprint 11",
+        status: "closed",
+        startsAt: "2026-10-01T09:00:00.000Z",
+      },
+      {
+        id: "draft-1",
+        title: "Taslak",
+        status: "draft",
+        startsAt: "2026-12-20T09:00:00.000Z",
+      },
+      {
+        id: "closed-new",
+        title: "Sprint 12",
+        status: "closed",
+        startsAt: "2026-11-01T09:00:00.000Z",
+      },
+      {
+        id: "active-1",
+        title: "Sprint 13",
+        status: "active",
+        startsAt: "2026-11-15T09:00:00.000Z",
+      },
+    ];
+
+    const visible = selectVisiblePeriods(rows);
+
+    expect(visible.map((p) => p.id)).toEqual([
+      "active-1",
+      "closed-new",
+      "closed-old",
+    ]);
+  });
+});
+
+describe("resolveSelectedPeriod", () => {
+  const periods = selectVisiblePeriods([
+    {
+      id: "p-1",
+      title: "Sprint 14",
+      status: "active",
+      startsAt: "2026-12-01T09:00:00.000Z",
+    },
+    {
+      id: "p-2",
+      title: "Sprint 13",
+      status: "closed",
+      startsAt: "2026-11-01T09:00:00.000Z",
+    },
+  ]);
+
+  it("picks the requested period when it exists", () => {
+    expect(resolveSelectedPeriod(periods, "p-2")?.id).toBe("p-2");
+  });
+
+  it("falls back to the first visible period when requested id is missing or unknown", () => {
+    expect(resolveSelectedPeriod(periods, undefined)?.id).toBe("p-1");
+    expect(resolveSelectedPeriod(periods, "non-existent")?.id).toBe("p-1");
+  });
+
+  it("returns null when there are no visible periods", () => {
+    expect(resolveSelectedPeriod([], "p-1")).toBeNull();
+  });
+});
+
+describe("loadOverallCompletion", () => {
+  it("rejects unauthorized users before reading periods", async () => {
+    const fetchPeriods = vi.fn();
+
+    const denied = await loadOverallCompletion(
+      undefined,
+      makeDeps({
+        authorize: async () => ({ ok: false, message: AUTH_MESSAGES.forbidden }),
+        fetchPeriods,
+      }),
+    );
+    expect(denied).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(fetchPeriods).not.toHaveBeenCalled();
+  });
+
+  it("loads visible periods and computes completion rate for the selected period", async () => {
+    const fetchAssignmentCounts = vi.fn(async () => ({
+      assigned: 8,
+      completed: 3,
+    }));
+
+    const result = await loadOverallCompletion(
+      "p-closed",
+      makeDeps({ fetchAssignmentCounts }),
+    );
+
+    expect(fetchAssignmentCounts).toHaveBeenCalledWith("p-closed");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.periods.map((p) => p.id)).toEqual(["p-active", "p-closed"]);
+      expect(result.data.selectedPeriod?.id).toBe("p-closed");
+      expect(result.data.completion).toEqual({
+        assigned: 8,
+        completed: 3,
+        remaining: 5,
+        percent: 38,
+      });
+    }
+  });
+
+  it("returns percent: null when the selected period has no assignments (AC4)", async () => {
+    const result = await loadOverallCompletion(
+      "p-active",
+      makeDeps({ fetchAssignmentCounts: async () => ({ assigned: 0, completed: 0 }) }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.completion).toEqual({
+        assigned: 0,
+        completed: 0,
+        remaining: 0,
+        percent: null,
+      });
+    }
+  });
+
+  it("returns empty data when no active or closed periods exist", async () => {
+    const fetchAssignmentCounts = vi.fn();
+    const result = await loadOverallCompletion(
+      undefined,
+      makeDeps({
+        fetchPeriods: async () => [
+          {
+            id: "p-draft",
+            title: "Taslak",
+            status: "draft",
+            startsAt: "2026-12-20T09:00:00.000Z",
+          },
+        ],
+        fetchAssignmentCounts,
+      }),
+    );
+
+    expect(fetchAssignmentCounts).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        periods: [],
+        selectedPeriod: null,
+        completion: null,
+        teamCompletions: [],
+        incompleteByTeam: [],
+      },
+    });
+  });
+
+  it("returns a Turkish error message when an unexpected error occurs", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await loadOverallCompletion(
+      undefined,
+      makeDeps({
+        fetchPeriods: async () => {
+          throw new Error("DB unreachable");
+        },
+      }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      message: "Tamamlama oranı yüklenemedi. Lütfen tekrar deneyin.",
+    });
+    consoleSpy.mockRestore();
+  });
+});

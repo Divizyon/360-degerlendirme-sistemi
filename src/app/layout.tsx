@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Manrope } from "next/font/google";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { TopNav } from "@/features/login/top-nav";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "600"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const manrope = Manrope({
+  variable: "--font-manrope",
+  subsets: ["latin", "latin-ext"],
+  weight: ["600"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -21,9 +29,23 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="tr"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${manrope.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <header className="border-b border-border bg-[var(--bg-surface)]">
+          <div className="mx-auto flex min-h-14 w-full max-w-5xl items-center justify-between gap-6 px-4 py-2">
+            <Link href="/" className="shrink-0 font-heading font-semibold text-foreground">
+              360° Değerlendirme
+            </Link>
+            <Suspense fallback={null}>
+              <TopNav />
+            </Suspense>
+          </div>
+        </header>
+        <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8">
+          {children}
+        </div>
+      </body>
     </html>
   );
 }

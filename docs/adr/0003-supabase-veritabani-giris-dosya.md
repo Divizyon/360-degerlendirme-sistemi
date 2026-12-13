@@ -11,7 +11,7 @@ Kabul edildi
 Dört ürün (Günlük, 360, Marketplace, Program İzleme) aynı katılımcı, ekip, mentor ve sprint verisini kullanıyor. Ortak kararlara göre ayrı katılımcı listesi tutulmayacak ve üç ürün tek girişle çalışacak.
 
 ## Karar
-Dört ürün tek bir Supabase'i (PostgreSQL) paylaşır, `dev` ve `demo` olmak üzere iki ortamı vardır. Her squad kendi şemasına yazar; 360'ın şeması `deg360`, ortak veri `users` şemasındadır. Giriş için Supabase Auth, dosyalar için Supabase Storage (özel bucket, imzalı URL) kullanılır. Bağlantı `supabase-js` + `@supabase/ssr` ile yapılır, ORM kullanılmaz. Tipler Supabase CLI ile üretilir, elle yazılmaz.
+Dört ürün tek bir Supabase'i (PostgreSQL) paylaşır, `dev` ve `demo` olmak üzere iki ortamı vardır. Her squad kendi şemasına yazar; 360'ın şeması `deg360`, ortak veri `ortak` şemasındadır (ör. kişiler `ortak.users` tablosunda). Giriş için Supabase Auth, dosyalar için Supabase Storage (özel bucket, imzalı URL) kullanılır. Bağlantı `supabase-js` + `@supabase/ssr` ile yapılır, ORM kullanılmaz. Tipler Supabase CLI ile üretilir, elle yazılmaz.
 
 ## Değerlendirilen seçenekler ve neden seçilmedikleri
 - **Her ürüne ayrı veritabanı:** Ortak veri kopyalanırdı. "Ayrı katılımcı listesi tutmayın" kuralına ters.

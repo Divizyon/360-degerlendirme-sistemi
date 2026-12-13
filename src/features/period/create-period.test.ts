@@ -1,0 +1,343 @@
+import { describe, expect, it, vi, type Mock } from "vitest";
+
+import { AUTH_MESSAGES } from "@/lib/auth/roles";
+
+import {
+  createPeriod,
+  MESSAGES,
+  type CreatePeriodDeps,
+} from "./create-period";
+import { RATER_TYPES } from "@/lib/rater-types";
+
+// Fixed "now": 5 December 2026, 12:00 Turkey time.
+const NOW = new Date("2026-12-05T09:00:00Z");
+const USER_ID = "00000000-0000-4000-8000-000000000001";
+
+const validInput = {
+  sprintId: "12",
+  teamId: "34",
+  startsAt: "2026-12-07T09:00",
+  endsAt: "2026-12-10T23:59",
+};
+
+function uniqueViolation() {
+  return Object.assign(new Error("duplicate key value"), { code: "23505" });
+}
+
+type Deps = Required<CreatePeriodDeps>;
+type FakeDeps = {
+  authorize: Mock<Deps["authorize"]>;
+  findOpenPeriod: Mock<Deps["findOpenPeriod"]>;
+  insertPeriod: Mock<Deps["insertPeriod"]>;
+  now: Deps["now"];
+  logError: Mock<Deps["logError"]>;
+};
+
+/** Fake deps for a signed-in user with permission and no open period. */
+function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
+  return {
+    authorize: vi.fn<Deps["authorize"]>(async () => ({
+      ok: true,
+      userId: USER_ID,
+    })),
+    findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => null),
+    insertPeriod: vi.fn<Deps["insertPeriod"]>(async () => ({
+      id: "new-period-id",
+    })),
+    now: () => NOW,
+    logError: vi.fn<Deps["logError"]>(),
+    ...overrides,
+  };
+}
+
+describe("createPeriod", () => {
+  it.each([
+    AUTH_MESSAGES.notSignedIn,
+    AUTH_MESSAGES.noRole,
+    AUTH_MESSAGES.forbidden,
+  ])(
+    "returns the authorization denial message as-is (%s) and touches no period data",
+    async (message) => {
+      const deps = fakeDeps({
+        authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: false, message })),
+      });
+
+      const result = await createPeriod(validInput, deps);
+
+      expect(result).toEqual({ ok: false, message });
+      expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+      expect(deps.insertPeriod).not.toHaveBeenCalled();
+      expect(deps.logError).not.toHaveBeenCalled();
+    },
+  );
+
+  it("checks authorization before validating the input", async () => {
+    const deps = fakeDeps({
+      authorize: vi.fn<Deps["authorize"]>(async () => ({
+        ok: false,
+        message: AUTH_MESSAGES.forbidden,
+      })),
+    });
+
+    const result = await createPeriod({}, deps);
+
+    expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for an invalid form", async () => {
+    const deps = fakeDeps();
+
+    const result = await createPeriod(
+      { ...validInput, sprintId: "", endsAt: "2026-12-06T09:00" },
+      deps,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      message: MESSAGES.invalidForm,
+      fieldErrors: {
+        sprintId: ["Sprint seçimi zorunludur."],
+        endsAt: ["Bitiş, başlangıçtan sonra olmalıdır."],
+      },
+    });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
+  });
+
+  it("rejects sprint and team ids that are not positive whole numbers", async () => {
+    const deps = fakeDeps();
+
+    const result = await createPeriod(
+      { ...validInput, sprintId: "sample-sprint-1", teamId: "0" },
+      deps,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      message: MESSAGES.invalidForm,
+      fieldErrors: {
+        sprintId: ["Geçerli bir sprint seçin."],
+        teamId: ["Geçerli bir ekip seçin."],
+      },
+    });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
+  });
+
+  it("uses the injected now for the past end date rule", async () => {
+    const deps = fakeDeps();
+
+    const result = await createPeriod(
+      { ...validInput, startsAt: "2026-12-01T09:00", endsAt: "2026-12-05T11:59" },
+      deps,
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      fieldErrors: { endsAt: ["Bitiş tarihi geçmişte olamaz."] },
+    });
+  });
+
+  it("rejects when the sprint and team already have a draft or active period", async () => {
+    const deps = fakeDeps({
+      findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => ({ id: "existing-period-id" })),
+    });
+
+    const result = await createPeriod(validInput, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      message: MESSAGES.conflict,
+      existingPeriodId: "existing-period-id",
+    });
+    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34);
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
+  });
+
+  it("saves an import period without sprint, team or the one-open-period check (US 2.2.1)", async () => {
+    const deps = fakeDeps();
+
+    const result = await createPeriod(
+      { ...validInput, source: "peer_import", title: " 2025 Güz akran ", sprintId: "", teamId: "" },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: true, data: { id: "new-period-id" } });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.insertPeriod.mock.calls[0][0]).toStrictEqual({
+      source: "peer_import",
+      sprint_id: null,
+      team_id: null,
+      title: "2025 Güz akran",
+      starts_at: "2026-12-07T06:00:00.000Z",
+      ends_at: "2026-12-10T20:59:00.000Z",
+      created_by: USER_ID,
+    });
+  });
+
+  it("saves the period with userId from authorize and returns its id", async () => {
+    const authorizedUserId = "00000000-0000-4000-8000-000000000099";
+    const deps = fakeDeps({
+      authorize: vi.fn<Deps["authorize"]>(async () => ({
+        ok: true,
+        userId: authorizedUserId,
+      })),
+    });
+
+    const result = await createPeriod(validInput, deps);
+
+    expect(result).toEqual({ ok: true, data: { id: "new-period-id" } });
+    expect(deps.insertPeriod).toHaveBeenCalledTimes(1);
+    // Turkey time (UTC+3) is stored as UTC; ids are numbers; no status.
+    expect(deps.insertPeriod.mock.calls[0][0]).toStrictEqual({
+      source: "system",
+      sprint_id: 12,
+      team_id: 34,
+      title: null,
+      starts_at: "2026-12-07T06:00:00.000Z",
+      ends_at: "2026-12-10T20:59:00.000Z",
+      assignment_rater_types: [...RATER_TYPES],
+      peer_count: 4,
+      created_by: authorizedUserId,
+    });
+  });
+
+  it("maps chosen relation groups and peerCount for system periods", async () => {
+    const deps = fakeDeps();
+
+    const result = await createPeriod(
+      {
+        ...validInput,
+        relationGroups: ["self", "mentor", "program_team"],
+        peerCount: "5",
+      },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: true, data: { id: "new-period-id" } });
+    expect(deps.insertPeriod.mock.calls[0][0]).toMatchObject({
+      assignment_rater_types: [
+        "self",
+        "mentor",
+        "member_to_mentor",
+        "program_team",
+        "member_to_program_team",
+      ],
+      peer_count: 5,
+    });
+  });
+
+  it("rejects system period when no relation group is selected or peerCount < 3", async () => {
+    const deps = fakeDeps();
+
+    const emptyRelations = await createPeriod(
+      { ...validInput, relationGroups: [] },
+      deps,
+    );
+    expect(emptyRelations).toEqual({
+      ok: false,
+      message: MESSAGES.invalidForm,
+      fieldErrors: {
+        relationGroups: ["En az bir değerlendirme ilişkisi seçin."],
+      },
+    });
+
+    const lowPeerCount = await createPeriod(
+      { ...validInput, relationGroups: ["peer"], peerCount: "2" },
+      deps,
+    );
+    expect(lowPeerCount).toEqual({
+      ok: false,
+      message: MESSAGES.invalidForm,
+      fieldErrors: {
+        peerCount: ["Akran sayısı en az 3 olmalıdır."],
+      },
+    });
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
+  });
+
+  it("saves trimmed sprint and team ids as numbers", async () => {
+    const deps = fakeDeps();
+
+    await createPeriod({ ...validInput, sprintId: "  12 ", teamId: " 34" }, deps);
+
+    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34);
+    expect(deps.insertPeriod.mock.calls[0][0]).toMatchObject({ sprint_id: 12, team_id: 34 });
+  });
+
+  it("returns the conflict message when a parallel insert wins (23505)", async () => {
+    const findOpenPeriod = vi
+      .fn<Deps["findOpenPeriod"]>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "parallel-period-id" });
+    const deps = fakeDeps({
+      findOpenPeriod,
+      insertPeriod: vi.fn<Deps["insertPeriod"]>(async () => {
+        throw uniqueViolation();
+      }),
+    });
+
+    const result = await createPeriod(validInput, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      message: MESSAGES.conflict,
+      existingPeriodId: "parallel-period-id",
+    });
+    expect(findOpenPeriod).toHaveBeenCalledTimes(2);
+    expect(findOpenPeriod).toHaveBeenNthCalledWith(2, 12, 34);
+    expect(deps.logError).not.toHaveBeenCalled();
+  });
+
+  it("still returns the conflict message if the id cannot be looked up after 23505", async () => {
+    const findOpenPeriod = vi
+      .fn<Deps["findOpenPeriod"]>()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error("connection lost"));
+    const deps = fakeDeps({
+      findOpenPeriod,
+      insertPeriod: vi.fn<Deps["insertPeriod"]>(async () => {
+        throw uniqueViolation();
+      }),
+    });
+
+    const result = await createPeriod(validInput, deps);
+
+    expect(result).toEqual({ ok: false, message: MESSAGES.conflict });
+  });
+
+  it("hides unexpected insert errors behind a generic message and logs them", async () => {
+    const error = Object.assign(new Error("relation does not exist"), {
+      code: "42P01",
+    });
+    const deps = fakeDeps({
+      insertPeriod: vi.fn<Deps["insertPeriod"]>(async () => {
+        throw error;
+      }),
+    });
+
+    const result = await createPeriod(validInput, deps);
+
+    expect(result).toEqual({ ok: false, message: MESSAGES.unexpected });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+  });
+
+  it("hides unexpected errors thrown by authorize behind a generic message and logs them", async () => {
+    const error = new Error("auth down");
+    const deps = fakeDeps({
+      authorize: vi.fn<Deps["authorize"]>(async () => {
+        throw error;
+      }),
+    });
+
+    expect(await createPeriod(validInput, deps)).toEqual({
+      ok: false,
+      message: MESSAGES.unexpected,
+    });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
+  });
+});

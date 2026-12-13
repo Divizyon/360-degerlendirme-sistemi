@@ -1,0 +1,50 @@
+# dev'e açılan PR'ın dal adını, başlığını ve commit mesajlarındaki ClickUp
+# kimliğini denetler (docs/devops.md → Dal adı, Commit mesajı).
+# Job adı "adlandirma", dev ruleset'inde zorunlu kontrol olarak bu adla seçilir;
+# değiştirirsen ruleset'i de güncelle.
+name: adlandirma
+
+on:
+  pull_request:
+    branches: [dev]
+    # "edited": başlık düzeltilince kontrol yeniden çalışsın.
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read # PR'daki commit listesini okumak için
+
+jobs:
+  adlandirma:
+    name: adlandirma
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      # Birleştirme commit'leri (iki ebeveynli) atlanır. Commit mesajı
+      # dosyaya yazılır, shell'e gömülmez.
+      - name: PR'daki commit'ler
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$REPO/pulls/$PR/commits" --paginate --jq '.[]
+            | select((.parents | length) == 1)
+            | [.sha[0:7],
+               (if (.commit.message | test("CU-[a-z0-9]+")) then "1" else "0" end),
+               (.commit.message | split("\n")[0])]
+            | @tsv' > "$RUNNER_TEMP/commits.tsv"
+
+      - name: Dal adı, PR başlığı ve commit mesajları
+        # Dal adı ve başlık PR'ı açan kişinin yazdığı değerlerdir; shell'e
+        # doğrudan gömülmez, env üzerinden okunur.
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          COMMITS_FILE: ${{ runner.temp }}/commits.tsv
+        run: bash .github/scripts/check-pr-naming.sh

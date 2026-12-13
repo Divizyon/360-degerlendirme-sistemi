@@ -1,0 +1,158 @@
+"use client";
+
+// "Havuzdan soru ekle" on the period questions page (US 1.2.4 AC3, T1.2.4-02).
+// Lists bank questions that are not archived; the selected ones are copied to
+// the draft period. The Server Action refreshes the page, so added questions
+// show up in the period list and are marked "Eklendi" here.
+import { useState, useTransition } from "react";
+import Link from "next/link";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
+
+import { addBankQuestionsToPeriodAction } from "./actions";
+import type { BankPicker } from "./add-to-period";
+import { QUESTION_BANK_PATH } from "./schemas";
+import { selectClassName } from "./select-class";
+
+type Feedback = { type: "added"; count: number } | { type: "error"; message: string };
+
+export function BankQuestionPicker({ periodId, picker }: { periodId: string; picker: BankPicker }) {
+  const [competencyId, setCompetencyId] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const visible = picker.questions.filter(
+    (question) => competencyId === "" || question.competencyId === competencyId,
+  );
+
+  function toggle(id: string, checked: boolean) {
+    setFeedback(null);
+    setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)));
+  }
+
+  function add() {
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const result = await addBankQuestionsToPeriodAction({ periodId, bankQuestionIds: selected });
+        if (result.ok) {
+          setSelected([]);
+          setFeedback({ type: "added", count: result.data.addedCount });
+        } else {
+          setFeedback({ type: "error", message: result.message });
+        }
+      } catch {
+        setFeedback({ type: "error", message: "Sorular döneme eklenemedi. Lütfen tekrar deneyin." });
+      }
+    });
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Havuzdan soru ekle</CardTitle>
+        <CardDescription>
+          Seçilen sorular döneme kopya olarak eklenir. Dönemde yapılan değişiklik havuzdaki soruyu
+          değiştirmez. Arşivlenen sorular burada görünmez.
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="flex flex-col gap-4">
+        {picker.questions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Havuzda eklenebilecek soru yok.{" "}
+            <Link href={QUESTION_BANK_PATH} className="underline">
+              Soru havuzuna git
+            </Link>
+          </p>
+        ) : (
+          <>
+            {picker.competencies.length > 1 && (
+              <Field className="sm:w-64">
+                <FieldLabel htmlFor="picker-competency">Yetkinlik</FieldLabel>
+                <select
+                  id="picker-competency"
+                  value={competencyId}
+                  onChange={(event) => setCompetencyId(event.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="">Tümü</option>
+                  {picker.competencies.map((competency) => (
+                    <option key={competency.id} value={competency.id}>
+                      {competency.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+
+            <fieldset className="flex flex-col gap-2">
+              <legend className="sr-only">Eklenecek sorular</legend>
+              {visible.map((question) => {
+                const disabled = question.isAdded || question.hasInactiveCompetency;
+                const id = `bank-question-${question.id}`;
+                return (
+                  <div
+                    key={question.id}
+                    className="flex items-start gap-3 rounded-md border border-[var(--border-card)] p-3"
+                  >
+                    <input
+                      id={id}
+                      type="checkbox"
+                      className="mt-1 size-4 accent-[var(--accent-default)]"
+                      disabled={disabled || isPending}
+                      checked={selected.includes(question.id)}
+                      onChange={(event) => toggle(question.id, event.target.checked)}
+                    />
+                    <label htmlFor={id} className="flex flex-1 flex-col gap-1 text-sm">
+                      <span className="text-base">{question.body}</span>
+                      <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                        <Badge>{question.questionTypeLabel}</Badge>
+                        <span>{question.competencyName}</span>
+                        <span>· {question.relationLabels.join(", ")}</span>
+                      </span>
+                      {question.isAdded && <span className="text-muted-foreground">Eklendi</span>}
+                      {!question.isAdded && question.hasInactiveCompetency && (
+                        <span className="text-muted-foreground">
+                          Yetkinliği kullanılmıyor; önce havuzda değiştirin.
+                        </span>
+                      )}
+                    </label>
+                  </div>
+                );
+              })}
+            </fieldset>
+          </>
+        )}
+      </CardContent>
+
+      {picker.questions.length > 0 && (
+        <CardFooter className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          {feedback?.type === "added" && (
+            <p role="status" className="text-sm text-muted-foreground sm:mr-auto">
+              {feedback.count} soru döneme eklendi.
+            </p>
+          )}
+          {feedback?.type === "error" && (
+            <p role="alert" className="text-sm text-destructive sm:mr-auto">
+              {feedback.message}
+            </p>
+          )}
+          <Button
+            type="button"
+            disabled={selected.length === 0}
+            loading={isPending}
+            loadingText="Ekleniyor…"
+            onClick={add}
+          >
+            Seçilenleri döneme ekle{selected.length > 0 ? ` (${selected.length})` : ""}
+          </Button>
+        </CardFooter>
+      )}
+    </Card>
+  );
+}

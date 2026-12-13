@@ -1,0 +1,207 @@
+// Server Component for "/sonuclarim/gelisim" (US 3.3.5). Pure presentation:
+// the scores and masking are done on the server (my-competency-progress.ts,
+// load-my-results.ts). The selection form is a plain GET form, so it works
+// without JavaScript.
+import Link from "next/link";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+import { formatScore, RELATIONS } from "./calculate-results";
+import { RELATION_LABELS } from "./load-results";
+import { MAX_PROGRESS_PERIODS, type MyCompetencyProgress } from "./my-competency-progress";
+import { DifferenceCell, selectClassName } from "./my-comparison-view";
+import { MyProgressChart } from "./my-progress-chart";
+import type { MyProgressPageData } from "./my-progress-data";
+
+export const PROGRESS_PATH = "/sonuclarim/gelisim";
+export const PROGRESS_PERIOD_PARAM = "donem";
+export const PROGRESS_RELATION_PARAM = "iliski";
+
+export const PROGRESS_MESSAGES = {
+  notEnoughPeriods: "Gelişimi görmek için en az iki yayımlanmış dönem gerekir.",
+  selectTwo: "Karşılaştırma için en az iki dönem seçin.",
+  tooMany: `En fazla ${MAX_PROGRESS_PERIODS} dönem seçebilirsiniz.`,
+  progress: "İlerleme",
+} as const;
+
+export function MyProgressView({ data }: { data: MyProgressPageData }) {
+  return (
+    <section className="flex w-full flex-col gap-6" aria-labelledby="progress-heading">
+      <div className="flex flex-col gap-3">
+        <div>
+          <Link
+            href="/sonuclarim"
+            className="inline-flex items-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            ← Sonuçlarıma dön
+          </Link>
+        </div>
+        <h1 id="progress-heading" className="text-2xl font-semibold">
+          Yetkinlik gelişimim
+        </h1>
+      </div>
+
+      {data.notEnoughPeriods ? (
+        <EmptyState
+          title={PROGRESS_MESSAGES.notEnoughPeriods}
+          description="İkinci dönemin sonuçları yayımlandığında gelişiminizi burada görebilirsiniz."
+        />
+      ) : (
+        <>
+          <SelectionForm data={data} />
+          {data.tooManySelected ? (
+            <p role="status" className="text-sm text-[var(--text-secondary)]">
+              {PROGRESS_MESSAGES.tooMany}
+            </p>
+          ) : data.progress ? (
+            <ProgressResult progress={data.progress} />
+          ) : (
+            <p role="status" className="text-sm text-[var(--text-secondary)]">
+              {PROGRESS_MESSAGES.selectTwo}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function SelectionForm({ data }: { data: MyProgressPageData }) {
+  const selected = new Set(data.selectedIds);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Dönem ve ilişki seçin</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {/* key: a new selection from the server resets the uncontrolled fields. */}
+        <form
+          key={`${data.selectedIds.join(",")}-${data.relation}`}
+          method="get"
+          action={PROGRESS_PATH}
+          className="flex flex-col gap-4"
+        >
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 text-sm font-semibold">
+              Dönemler (en fazla {MAX_PROGRESS_PERIODS})
+            </legend>
+            {data.periods.map((period) => (
+              <label
+                key={period.id}
+                className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  name={PROGRESS_PERIOD_PARAM}
+                  value={period.id}
+                  defaultChecked={selected.has(period.id)}
+                  className="size-4 accent-[var(--accent-default)]"
+                />
+                {period.title}
+              </label>
+            ))}
+          </fieldset>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Field className="sm:max-w-xs sm:flex-1">
+              <FieldLabel htmlFor="progress-relation">İlişki</FieldLabel>
+              <select
+                id="progress-relation"
+                name={PROGRESS_RELATION_PARAM}
+                defaultValue={data.relation}
+                className={selectClassName}
+              >
+                {RELATIONS.map((relation) => (
+                  <option key={relation} value={relation}>
+                    {RELATION_LABELS[relation]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Button type="submit">Göster</Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ProgressResult({ progress }: { progress: MyCompetencyProgress }) {
+  if (progress.rows.length === 0) {
+    return (
+      <EmptyState
+        title="Gösterilecek sonuç bulunamadı"
+        description="Seçilen dönemlerde yetkinlik puanı yok."
+      />
+    );
+  }
+
+  const titles = progress.periods.map((period) => period.title);
+  const relationLabel = RELATION_LABELS[progress.relation];
+
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="progress-result-heading">
+      <h2 id="progress-result-heading" className="text-lg font-semibold">
+        {relationLabel}: {titles.join(" → ")}
+      </h2>
+      <MyProgressChart
+        periodTitles={titles}
+        rows={progress.rows.map((row) => ({
+          name: row.competencyName,
+          cells: row.cells.map(({ status, score }) => ({ status, score })),
+        }))}
+      />
+      <p className="text-sm text-[var(--text-secondary)]">
+        Fark = en yeni dönem − en eski dönem. Artış + ve yukarı okla, azalış − ve aşağı okla
+        gösterilir. 0,5 ve üzeri artış &quot;{PROGRESS_MESSAGES.progress}&quot; olarak işaretlenir.
+      </p>
+      <Table>
+        <TableCaption className="sr-only">
+          {relationLabel} yetkinlik puanları: {titles.join(", ")}
+        </TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Yetkinlik</TableHead>
+            {progress.periods.map((period) => (
+              <TableHead key={period.id} scope="col">
+                {period.title} (1–5)
+              </TableHead>
+            ))}
+            <TableHead scope="col">Fark</TableHead>
+            <TableHead scope="col">{PROGRESS_MESSAGES.progress}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {progress.rows.map((row) => (
+            <TableRow key={row.competencyId}>
+              <TableHead scope="row">{row.competencyName}</TableHead>
+              {row.cells.map((cell) => (
+                <TableCell key={cell.periodId} className="tabular-nums">
+                  {cell.score === null ? "—" : formatScore(cell.score)}
+                </TableCell>
+              ))}
+              <TableCell>
+                <DifferenceCell cell={row} />
+              </TableCell>
+              <TableCell>
+                {row.progress ? <Badge variant="success">{PROGRESS_MESSAGES.progress}</Badge> : "—"}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </section>
+  );
+}

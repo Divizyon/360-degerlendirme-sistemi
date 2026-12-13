@@ -1,0 +1,261 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { computeResults, type ComputeResultsDeps } from "./compute-results";
+import { RESULT_MESSAGES } from "./messages";
+
+const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
+
+function makeDeps(overrides: Partial<ComputeResultsDeps> = {}) {
+  return {
+    getUserId: vi.fn(async () => "user-1"),
+    canWriteResults: vi.fn(async () => true),
+    getPeriod: vi.fn(async (): Promise<unknown> => ({ status: "closed", result_status: "pending" })),
+    // 3 akran: sprint toplamına girmek için en az 3 akran tamamlamalı (AC8).
+    listScores: vi.fn(async (): Promise<unknown> =>
+      ["k1", "k2", "k3"].map((rater_key) => ({
+        participant_id: "p1",
+        rater_type: "teammate",
+        rater_key,
+        competency_id: "c1",
+        period_question_id: "q1",
+        score: "4",
+        ratee_team_id: 7,
+      })),
+    ),
+    listQuestionWeights: vi.fn(async (): Promise<unknown> => [{ id: "q1", weight: "2" }]),
+    listScoreLevels: vi.fn(async (): Promise<unknown> => [
+      { id: "lv", label: "Güçlü", min_score: "4", max_score: "5" },
+    ]),
+    listTypeWeights: vi.fn(async (): Promise<unknown> => [{ evaluation_type: "teammate", weight: "100" }]),
+    listParticipantIds: vi.fn(async (): Promise<unknown> => [{ ratee_id: "p1" }, { ratee_id: "p2" }]),
+    startComputation: vi.fn(async () => true),
+    finishComputation: vi.fn(async () => {}),
+    hasComputedResults: vi.fn(async () => false),
+    replaceResults: vi.fn(async () => {}),
+    logError: vi.fn(),
+    ...overrides,
+  } satisfies ComputeResultsDeps;
+}
+
+describe("computeResults", () => {
+  it("computes and saves the period's results", async () => {
+    const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+
+    const result = await computeResults(PERIOD_ID, makeDeps({ replaceResults }));
+
+    expect(result).toEqual({ ok: true, data: { participantCount: 2, scoredCount: 1 } });
+    const [periodId, rows] = replaceResults.mock.calls[0];
+    expect(periodId).toBe(PERIOD_ID);
+    expect(rows.participantResults).toContainEqual(
+      expect.objectContaining({ participant_id: "p1", rater_type: "teammate", avg_score: 4, level_id: "lv" }),
+    );
+    expect(rows.typeScores).toEqual([
+      expect.objectContaining({ participant_id: "p1", evaluation_type: "teammate", score: 4 }),
+      expect.objectContaining({ participant_id: "p1", evaluation_type: null, score: 4 }),
+    ]);
+    expect(rows.periodResult).toEqual({
+      period_id: PERIOD_ID,
+      total_score: 4,
+      average_score: 4,
+      scored_count: 1,
+      unscored_count: 1,
+    });
+  });
+
+  it("maps type-specific score_levels by rater_type when computing results", async () => {
+    const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+    const deps = makeDeps({
+      replaceResults,
+      listScoreLevels: vi.fn(async (): Promise<unknown> => [
+        { id: "gen-mid", label: "Genel Orta", min_score: "3", max_score: "4.5", rater_type: null },
+        { id: "peer-top", label: "Akran Zirve", min_score: "3.8", max_score: "5", rater_type: "teammate" },
+      ]),
+    });
+
+    const result = await computeResults(PERIOD_ID, deps);
+
+    expect(result.ok).toBe(true);
+    const [, rows] = replaceResults.mock.calls[0];
+    expect(rows.participantResults).toContainEqual(
+      expect.objectContaining({ participant_id: "p1", rater_type: "teammate", level_id: "peer-top" }),
+    );
+  });
+
+  it("checks the session and permission before anything else", async () => {
+    const signedOut = makeDeps({ getUserId: vi.fn(async () => null) });
+    expect(await computeResults(PERIOD_ID, signedOut)).toEqual({ ok: false, message: RESULT_MESSAGES.notSignedIn });
+    expect(signedOut.getPeriod).not.toHaveBeenCalled();
+
+    const noPermission = makeDeps({ canWriteResults: vi.fn(async () => false) });
+    expect(await computeResults(PERIOD_ID, noPermission)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
+    expect(noPermission.getPeriod).not.toHaveBeenCalled();
+  });
+
+  it("rejects an id that is not a uuid and a period that does not exist", async () => {
+    expect(await computeResults("x", makeDeps())).toEqual({ ok: false, message: RESULT_MESSAGES.periodNotFound });
+    expect(await computeResults(PERIOD_ID, makeDeps({ getPeriod: vi.fn(async () => null) }))).toEqual({
+      ok: false,
+      message: RESULT_MESSAGES.periodNotFound,
+    });
+  });
+
+  it.each(["draft", "active"])("does not compute while the period is %s", async (status) => {
+    const deps = makeDeps({ getPeriod: vi.fn(async () => ({ status, result_status: "pending" })) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.periodNotClosed });
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+  });
+
+  it.each(["approved", "published"])("does not recompute %s results", async (resultStatus) => {
+    const deps = makeDeps({ getPeriod: vi.fn(async () => ({ status: "closed", result_status: resultStatus })) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.resultsLocked });
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+  });
+
+  it("asks for type weights when the period has none", async () => {
+    const deps = makeDeps({ listTypeWeights: vi.fn(async () => []) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.noTypeWeights });
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+  });
+
+  it("logs a database failure and shows a plain message", async () => {
+    const error = new Error("insert failed");
+    const deps = makeDeps({ replaceResults: vi.fn(async () => Promise.reject(error)) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.computeFailed });
+    expect(deps.logError).toHaveBeenCalledWith(error);
+    expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+  });
+
+  it("does not write when the computation lock is already held", async () => {
+    const deps = makeDeps({ startComputation: vi.fn(async () => false) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({
+      ok: false,
+      message: RESULT_MESSAGES.computeInProgress,
+    });
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+    expect(deps.finishComputation).not.toHaveBeenCalled();
+  });
+
+  it("releases the lock even when type weights are missing", async () => {
+    const deps = makeDeps({ listTypeWeights: vi.fn(async () => []) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.noTypeWeights });
+    expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+  });
+
+  it("skips locking and computing when onlyIfNotComputed is true and results already exist", async () => {
+    const deps = makeDeps({ hasComputedResults: vi.fn(async () => true) });
+
+    expect(await computeResults(PERIOD_ID, deps, { onlyIfNotComputed: true })).toEqual({
+      ok: true,
+      data: { participantCount: 0, scoredCount: 0, skipped: true },
+    });
+    expect(deps.startComputation).not.toHaveBeenCalled();
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+    expect(deps.finishComputation).not.toHaveBeenCalled();
+  });
+
+  it("never reaches the computation lock when the user has no permission", async () => {
+    const deps = makeDeps({ canWriteResults: vi.fn(async () => false) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
+    expect(deps.startComputation).not.toHaveBeenCalled();
+  });
+
+  it("keeps the computed result and logs when finishComputation fails", async () => {
+    const finishError = new Error("unlock failed");
+    const deps = makeDeps({ finishComputation: vi.fn(async () => Promise.reject(finishError)) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({
+      ok: true,
+      data: { participantCount: 2, scoredCount: 1 },
+    });
+    expect(deps.logError).toHaveBeenCalledWith(finishError);
+  });
+
+  it("skips writing and releases the lock if another session finished just before startComputation", async () => {
+    const hasComputedResults = vi
+      .fn<NonNullable<ComputeResultsDeps["hasComputedResults"]>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const deps = makeDeps({ hasComputedResults });
+
+    expect(await computeResults(PERIOD_ID, deps, { onlyIfNotComputed: true })).toEqual({
+      ok: true,
+      data: { participantCount: 0, scoredCount: 0, skipped: true },
+    });
+    expect(deps.startComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+    expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+  });
+
+  it("releases the lock when reading scores fails", async () => {
+    const readError = new Error("rpc failed");
+    const deps = makeDeps({ listScores: vi.fn(async () => Promise.reject(readError)) });
+
+    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.computeFailed });
+    expect(deps.logError).toHaveBeenCalledWith(readError);
+    expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+  });
+
+  describe("team results", () => {
+    /** Üç katılımcı, her birine 3 akran: ortalama (4 + 3 + 5) / 3 = 4. */
+    const threeParticipants = vi.fn(async (): Promise<unknown> =>
+      [["p1", "4"], ["p2", "3"], ["p3", "5"]].flatMap(([participant_id, score]) =>
+        ["k1", "k2", "k3"].map((rater_key) => ({
+          participant_id,
+          rater_type: "teammate",
+          rater_key: `${participant_id}${rater_key}`,
+          competency_id: "c1",
+          period_question_id: "q1",
+          score,
+        })),
+      ),
+    );
+
+    it("passes the period's team average to the writer", async () => {
+      const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+      const deps = makeDeps({
+        replaceResults,
+        listScores: threeParticipants,
+        getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: 7 })),
+      });
+
+      await computeResults(PERIOD_ID, deps);
+
+      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([
+        { period_id: PERIOD_ID, team_id: 7, competency_id: "c1", avg_score: 4, rater_count: 3, self_avg: null, others_avg: null },
+      ]);
+    });
+
+    it("still calls the writer with no team rows when the period has no team (old rows are cleared)", async () => {
+      const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+      const deps = makeDeps({
+        replaceResults,
+        listScores: threeParticipants,
+        getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: null })),
+      });
+
+      await computeResults(PERIOD_ID, deps);
+
+      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([]);
+    });
+
+    it("writes no team row below three participants", async () => {
+      const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+      const deps = makeDeps({
+        replaceResults,
+        // Varsayılan fixture: yalnızca p1'in puanı var.
+        getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: 7 })),
+      });
+
+      await computeResults(PERIOD_ID, deps);
+
+      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([]);
+    });
+  });
+});

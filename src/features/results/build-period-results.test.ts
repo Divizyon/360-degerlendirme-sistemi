@@ -1,0 +1,280 @@
+import { describe, expect, it } from "vitest";
+
+import { buildPeriodResults, type PeriodResultsInput } from "./build-period-results";
+import type { PeriodScoreRow } from "./period-scores";
+
+function row(overrides: Partial<PeriodScoreRow>): PeriodScoreRow {
+  return {
+    participant_id: "p1",
+    rater_type: "teammate",
+    rater_key: "k1",
+    competency_id: "c1",
+    period_question_id: "q1",
+    score: 4,
+    ...overrides,
+  };
+}
+
+function input(overrides: Partial<PeriodResultsInput> = {}): PeriodResultsInput {
+  return {
+    periodId: "per1",
+    participantIds: ["p1"],
+    scoreRows: [],
+    questionWeights: new Map(),
+    levels: [],
+    typeWeights: [
+      { typeId: "self", weight: 20 },
+      { typeId: "teammate", weight: 50 },
+      { typeId: "mentor", weight: 30 },
+    ],
+    ...overrides,
+  };
+}
+
+const fullRows = [
+  row({ rater_type: "self", rater_key: "s", score: 5 }),
+  row({ rater_type: "teammate", rater_key: "t1", score: 4 }),
+  row({ rater_type: "teammate", rater_key: "t2", score: 2 }),
+  row({ rater_type: "teammate", rater_key: "t3", score: 3 }),
+  row({ rater_type: "mentor", rater_key: "m1", rater_id: "m1", score: 4 }),
+];
+
+describe("buildPeriodResults", () => {
+  it("writes type scores and the weighted overall score (T3.1.2-3)", () => {
+    // öz 5 · akran (4 + 2 + 3) / 3 = 3 · mentor 4 → 5×0,2 + 3×0,5 + 4×0,3 = 3,7
+    const { typeScores, overall } = buildPeriodResults(input({ scoreRows: fullRows }));
+
+    expect(typeScores.map((t) => [t.evaluation_type, t.score])).toEqual([
+      ["self", 5],
+      ["teammate", 3],
+      ["mentor", 4],
+      [null, expect.closeTo(3.7, 10)],
+    ]);
+    expect(overall).toEqual([
+      { participantId: "p1", overall: { status: "scored", score: expect.closeTo(3.7, 10) }, completedPeerCount: 3 },
+    ]);
+  });
+
+  it("uses question weights in the type score", () => {
+    // akran: q1 4 (ağırlık 3), q2 2 (ağırlık 1) → (12 + 2) / 4 = 3,5
+    const { typeScores } = buildPeriodResults(
+      input({
+        scoreRows: [
+          row({ period_question_id: "q1", score: 4 }),
+          row({ period_question_id: "q2", score: 2 }),
+        ],
+        questionWeights: new Map([
+          ["q1", 3],
+          ["q2", 1],
+        ]),
+      }),
+    );
+
+    expect(typeScores.find((t) => t.evaluation_type === "teammate")?.score).toBe(3.5);
+  });
+
+  it("writes no overall row when a weighted type has no score, and lists what is missing", () => {
+    const { typeScores, overall, periodResult } = buildPeriodResults(
+      input({ scoreRows: [row({ rater_type: "teammate", score: 4 })] }),
+    );
+
+    expect(typeScores.some((t) => t.evaluation_type === null)).toBe(false);
+    expect(overall[0].overall).toEqual({ status: "missingData", missingTypeIds: ["self", "mentor"] });
+    // No valid overall score: total and average stay empty, never zero (AC8).
+    expect(periodResult).toMatchObject({ total_score: null, average_score: null, scored_count: 0, unscored_count: 1 });
+  });
+
+  it("counts a participant without any answer as missing, not as zero", () => {
+    const { participantResults, overall, periodResult } = buildPeriodResults(
+      input({ participantIds: ["p1", "p2"], scoreRows: fullRows }),
+    );
+    // AC8: the sprint total is over scored participants; the missing one is counted apart.
+    expect(periodResult).toEqual({
+      period_id: expect.any(String),
+      total_score: expect.closeTo(3.7, 10),
+      average_score: expect.closeTo(3.7, 10),
+      scored_count: 1,
+      unscored_count: 1,
+    });
+
+    expect(overall.map((o) => [o.participantId, o.overall.status])).toEqual([
+      ["p1", "scored"],
+      ["p2", "missingData"],
+    ]);
+    expect(participantResults.some((r) => r.participant_id === "p2")).toBe(false);
+  });
+
+  it("keeps the overall score of a participant with fewer than 3 peers but leaves it out of the sprint total (AC8)", () => {
+    const twoPeers = fullRows.filter((r) => r.rater_key !== "t3");
+    const { typeScores, overall, periodResult } = buildPeriodResults(
+      input({
+        participantIds: ["p1", "p2"],
+        scoreRows: [...fullRows, ...twoPeers.map((r) => ({ ...r, participant_id: "p2" }))],
+      }),
+    );
+
+    // p2'nin genel puanı hesaplanır ve saklanır: öz 5 · akran 3 · mentor 4 → 3,7
+    expect(typeScores.find((t) => t.participant_id === "p2" && t.evaluation_type === null)?.score).toBeCloseTo(3.7, 10);
+    expect(overall.find((o) => o.participantId === "p2")?.completedPeerCount).toBe(2);
+    // Sprint toplamına yalnızca p1 girer; p2 girmeyenlere sayılır.
+    expect(periodResult).toMatchObject({ scored_count: 1, unscored_count: 1 });
+    expect(periodResult.total_score).toBeCloseTo(3.7, 10);
+  });
+
+  it("does not give program_team a type of its own in the overall score", () => {
+    const { typeScores } = buildPeriodResults(
+      input({ scoreRows: [...fullRows, row({ rater_type: "program_team", rater_key: "x", rater_id: "x", score: 1 })] }),
+    );
+
+    expect(typeScores.map((t) => t.evaluation_type)).not.toContain("program_team");
+    expect(typeScores.find((t) => t.evaluation_type === null)?.score).toBeCloseTo(3.7, 10);
+  });
+
+  it("writes competency rows with a separate row per mentor", () => {
+    const { participantResults } = buildPeriodResults(
+      input({
+        scoreRows: [
+          row({ rater_type: "mentor", rater_key: "m1", rater_id: "m1", score: 5 }),
+          row({ rater_type: "mentor", rater_key: "m2", rater_id: "m2", score: 3 }),
+        ],
+      }),
+    );
+    const mentor = participantResults.filter((r) => r.rater_type === "mentor");
+
+    expect(mentor.map((r) => [r.rater_id, r.avg_score])).toEqual([
+      [null, 4],
+      ["m1", 5],
+      ["m2", 3],
+    ]);
+  });
+
+  it("writes a type-weighted combined competency row (not an equal average)", () => {
+    // öz 4 (ağırlık 50) · akran 3 (ağırlık 30) · mentor 5 (ağırlık 20)
+    // ağırlıklı: 4×0,5 + 3×0,3 + 5×0,2 = 3,9 (eşit ortalama 4,0 olurdu)
+    const { participantResults } = buildPeriodResults(
+      input({
+        typeWeights: [
+          { typeId: "self", weight: 50 },
+          { typeId: "teammate", weight: 30 },
+          { typeId: "mentor", weight: 20 },
+        ],
+        scoreRows: [
+          row({ rater_type: "self", rater_key: "s", score: 4 }),
+          row({ rater_type: "teammate", rater_key: "t1", score: 3 }),
+          row({ rater_type: "teammate", rater_key: "t2", score: 3 }),
+          row({ rater_type: "teammate", rater_key: "t3", score: 3 }),
+          row({ rater_type: "mentor", rater_key: "m1", rater_id: "m1", score: 5 }),
+        ],
+      }),
+    );
+
+    const combined = participantResults.filter((r) => r.rater_type === null);
+    expect(combined).toEqual([
+      {
+        period_id: "per1",
+        participant_id: "p1",
+        competency_id: "c1",
+        rater_type: null,
+        rater_id: null,
+        avg_score: 3.9,
+        rater_count: 5,
+        hidden_by_threshold: false,
+        level_id: null,
+      },
+    ]);
+  });
+
+  it("writes a combined competency row with null avg_score and null level_id when a weighted type is missing", () => {
+    const { participantResults } = buildPeriodResults(
+      input({
+        levels: [{ id: "lvl-general", label: "Güçlü", minScore: 1, maxScore: 5, raterType: null }],
+        scoreRows: [
+          row({ rater_type: "self", rater_key: "s", score: 4 }),
+          row({ rater_type: "teammate", rater_key: "t1", score: 4 }),
+          row({ rater_type: "teammate", rater_key: "t2", score: 4 }),
+          row({ rater_type: "teammate", rater_key: "t3", score: 4 }),
+        ],
+      }),
+    );
+
+    const combined = participantResults.find((r) => r.rater_type === null);
+    expect(combined).toMatchObject({
+      rater_type: null,
+      rater_id: null,
+      avg_score: null,
+      rater_count: 0,
+      hidden_by_threshold: false,
+      level_id: null,
+    });
+  });
+
+  it("marks the combined competency row hidden_by_threshold when teammate is below threshold", () => {
+    const twoPeers = fullRows.filter((r) => r.rater_key !== "t3");
+    const { participantResults } = buildPeriodResults(input({ scoreRows: twoPeers }));
+
+    const combined = participantResults.find((r) => r.rater_type === null);
+    expect(combined).toMatchObject({
+      rater_type: null,
+      rater_id: null,
+      avg_score: 3.7,
+      hidden_by_threshold: true,
+    });
+  });
+
+  it("picks combined competency level_id from general levels only and handles 33.3/33.3/33.4 boundary drift", () => {
+    // 3×(33,3/100) + 3×(33,3/100) + 3×(33,4/100) = 2,9999999999999996 → kaydedilen 3,00 → üst seviye (3–5)
+    const { participantResults } = buildPeriodResults(
+      input({
+        typeWeights: [
+          { typeId: "self", weight: 33.3 },
+          { typeId: "teammate", weight: 33.3 },
+          { typeId: "mentor", weight: 33.4 },
+        ],
+        levels: [
+          { id: "lvl-low", label: "Gelişmeli", minScore: 1, maxScore: 2.99, raterType: null },
+          { id: "lvl-high", label: "Güçlü", minScore: 3, maxScore: 5, raterType: null },
+          { id: "lvl-self-only", label: "Öz Özel", minScore: 1, maxScore: 5, raterType: "self" },
+        ],
+        scoreRows: [
+          row({ rater_type: "self", rater_key: "s", score: 3 }),
+          row({ rater_type: "teammate", rater_key: "t1", score: 3 }),
+          row({ rater_type: "teammate", rater_key: "t2", score: 3 }),
+          row({ rater_type: "teammate", rater_key: "t3", score: 3 }),
+          row({ rater_type: "mentor", rater_key: "m1", rater_id: "m1", score: 3 }),
+        ],
+      }),
+    );
+
+    const combined = participantResults.find((r) => r.rater_type === null);
+    expect(combined).toMatchObject({
+      avg_score: 3,
+      level_id: "lvl-high",
+    });
+  });
+
+  it("does not round intermediate relation scores before computing the combined competency score", () => {
+    // akran ve mentor: üç sorunun puanları 1, 2, 2 → (1+2+2)/3 = 5/3 (1,6666...; yuvarlansa 1,67)
+    // 5/3 × 0,5 + 5/3 × 0,3 + 3 × 0,2 = 1,9333... → 1,93 (ara yuvarlama olsaydı 1,67×0,8 + 0,6 = 1,936 → 1,94)
+    const { participantResults } = buildPeriodResults(
+      input({
+        typeWeights: [
+          { typeId: "teammate", weight: 50 },
+          { typeId: "mentor", weight: 30 },
+          { typeId: "self", weight: 20 },
+        ],
+        scoreRows: [
+          row({ rater_type: "self", rater_key: "s", period_question_id: "q1", score: 3 }),
+          row({ rater_type: "teammate", rater_key: "t1", period_question_id: "q1", score: 1 }),
+          row({ rater_type: "teammate", rater_key: "t2", period_question_id: "q1", score: 2 }),
+          row({ rater_type: "teammate", rater_key: "t3", period_question_id: "q1", score: 2 }),
+          row({ rater_type: "mentor", rater_key: "m1", rater_id: "m1", period_question_id: "q1", score: 1 }),
+          row({ rater_type: "mentor", rater_key: "m1", rater_id: "m1", period_question_id: "q2", score: 2 }),
+          row({ rater_type: "mentor", rater_key: "m1", rater_id: "m1", period_question_id: "q3", score: 2 }),
+        ],
+      }),
+    );
+
+    const combined = participantResults.find((r) => r.rater_type === null);
+    expect(combined?.avg_score).toBe(1.93);
+  });
+});

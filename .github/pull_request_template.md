@@ -1,14 +1,17 @@
 <!--
-PR başlığı: <tür>: <kısa açıklama>   ör. feat: dönem açma formu
-Bir PR = bir ClickUp task'ı.
+PR başlığı: <tür>: US <numara> <kısa açıklama>   ör. feat: US 1.2.6 toplu soru yükleme
+Story'ye bağlı olmayan işte: <tür>: <kısa açıklama>   ör. docs: devops dokümanı
+Bir PR = bir user story. Story'nin altındaki bütün task'lar bu PR'dadır.
 -->
 
 ## Ne değişti
 <!-- 1–3 cümle. Neyi, neden değiştirdin? -->
 
 ## Task
-<!-- ClickUp bağlantısı (CU-xxxx). Veritabanına dokunuyorsa divizyon-veri migration PR'ının bağlantısı da. -->
-- ClickUp:
+<!-- User story'nin numarası ve adı, altındaki task'ların ClickUp bağlantıları. Story'ye bağlı olmayan işte (kurulum, doküman) yalnızca task bağlantısı. Veritabanına dokunuyorsa divizyon-veri migration PR'ının bağlantısı da. -->
+- User story: <!-- ör. US 1.2.6 – Değerlendirme sorularını dosyadan toplu yükleme -->
+- Task'lar:
+  - [ ] 
 - Migration PR'ı (varsa):
 
 ## Nasıl test ettim
