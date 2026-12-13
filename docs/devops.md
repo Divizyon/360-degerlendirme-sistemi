@@ -18,6 +18,8 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 3. `dev`'de biriken işler test ortamında denenir.
 4. Hazır olunca dev → main **release PR**'ı açılır ve **merge commit** ile birleşir. `main` demoya çıkar.
 
+Release PR'ı [yayın şablonuyla](../.github/PULL_REQUEST_TEMPLATE/yayin.md) açılır: [bu bağlantı](https://github.com/Divizyon/360-degerlendirme-sistemi/compare/main...dev?template=yayin.md) şablonu kendiliğinden getirir (adresin sonundaki `?template=yayin.md`). Şablon, yayına giren PR'ları ve demoya çıkmadan önceki kontrolleri ister; en önemlisi, gereken migration'ların ortak Supabase'e uygulanmış olmasıdır.
+
 dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de yeni bir commit'e çevirir; iki dalın geçmişi ayrışır ve sonraki release PR'larında çakışma çıkar.
 
 **Bir user story = bir dal = bir PR.** Story'nin altındaki task'ların hepsi aynı dalda yapılır ve her task ayrı bir commit olur. Squash merge'de bu commit'ler `dev`'de tek commit'e dönüşür.
@@ -37,9 +39,12 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 
 - Story numarası, user story'nin backlog'daki numarasıdır (`US 1.2.6` → `US-1.2.6`). User story'lerin ClickUp'ta ayrı kartı olmadığı için dal adında story'nin numarası kullanılır.
 - Bir user story'ye bağlı olmayan işte (kurulum, ayar, doküman) task kimliği kullanılır. Kimlik, task'ın ClickUp linkinin sonundaki koddur (`app.clickup.com/t/z8r3fe7zk4` → `CU-z8r3fe7zk4`).
+- Ne story'ye ne de bir task'a bağlı küçük düzeltmeler (inceleme sırasında fark edilen hata, eksik tamamlama) kalıcı **Repo bakımı ve küçük düzeltmeler** task'ına bağlanır: `CU-z8r3febjb0`. Örnek: `fix/CU-z8r3febjb0-login-typo`. Bu task kapanmaz; yeni özellik ya da story kapsamındaki iş buraya bağlanmaz.
 - ClickUp, dalı ve commit'i içindeki `CU-<kimlik>` ile task'a bağlar. Story dalında bu bağlantı commit'lerle kurulur: her task commit'inin gövdesine o task'ın kimliği yazılır (bkz. [Commit mesajı](#6-commit-mesajı)).
 - Kısa ad İngilizce, küçük harf ve tire ile yazılır ([ADR-0011](adr/0011-kod-ici-adlandirma-ingilizce.md)).
 - Dal `dev`'den açılır, PR birleşince silinir.
+- Birleşmeden kapatılan PR'ın dalı, PR 7 günden uzun süre kapalı kalınca her pazartesi otomatik silinir ([`.github/workflows/dal-temizligi.yml`](../.github/workflows/dal-temizligi.yml)). Dalı korumak için PR'a `dali-koru` etiketi eklenir. Silinen dal, kapalı PR sayfasındaki **Restore branch** ile geri gelir. Hiç PR açılmamış dallara dokunulmaz.
+- Dal adının öneki GitHub'da `dal-adi` ruleset'iyle denetlenir: yalnızca `feature/`, `fix/` ya da `chore/` + `US-…` ya da `CU-…` ile başlayan adlarla (ve `dev`, `main`, `dependabot/`) dal açılabilir. Başka adla açılan dalın push'u `GH013 … creations being restricted` hatasıyla reddedilir; doğru adla yeni dal aç. Ruleset kısa adın biçimine bakmaz, onu PR açılınca `adlandirma` kontrolü denetler. Kimse muaf değildir; Tech Lead'in küçük düzeltmeleri de bakım task'ıyla açılır (`fix/CU-z8r3febjb0-…`).
 
 ### Dallar nasıl korunuyor
 
@@ -53,11 +58,12 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 | Son push'u yapan kendi PR'ını onaylayamaz | ✓ | — |
 | Yeni commit gelirse önceki onay düşer | ✓ | ✓ |
 | Tüm yorum başlıkları çözülmüş olmalı | ✓ | ✓ |
-| Zorunlu kontroller | `ci` | `ci` ve `sira` |
+| Zorunlu kontroller | `ci` ve `adlandirma` | `ci` ve `sira` |
 | Dal, hedef dalın son hâliyle güncel olmalı | ✓ | — |
 
 - `sira`: [`.github/workflows/sira.yml`](../.github/workflows/sira.yml). `main`'e bu reponun `dev` dalı dışından açılan PR'ı kırmızı yakar. Örnek: `feature/US-x.y.z` → `main` PR'ı birleşemez, önce `dev`'e açılmalıdır.
-- Ruleset'lerde `ci` ve `sira` bu adlarla zorunlu kontrol olarak seçilidir. Workflow'daki job adı değişirse ruleset de güncellenir.
+- `adlandirma`: [`.github/workflows/adlandirma.yml`](../.github/workflows/adlandirma.yml). `dev`'e açılan PR'ın dal adını ([Dal adı](#dal-adı)) ve başlığını ([Commit mesajı](#6-commit-mesajı)) denetler. Story dalında başlıkta story numarası (`US 1.2.6`) geçmelidir. PR'daki her commit'in mesajında ClickUp task kimliği (`CU-…`) geçmelidir; birleştirme commit'leri (`git pull origin dev`) denetlenmez. Kimliği eksik commit `git commit --amend` (son commit) ya da `git rebase -i` ile düzeltilip `git push --force-with-lease` ile gönderilir. Başlık düzeltilince kontrol kendiliğinden yeniden çalışır; dal adı yanlışsa doğru adla yeni dal açılıp PR yeniden açılır. Dependabot'un açtığı `dependabot/` dalları denetlenmez. Kontrol kodu: [`.github/scripts/check-pr-naming.sh`](../.github/scripts/check-pr-naming.sh).
+- Ruleset'lerde `ci`, `sira` ve `adlandirma` bu adlarla zorunlu kontrol olarak seçilidir. Workflow'daki job adı değişirse ruleset de güncellenir.
 
 ## 2. Pull request
 
@@ -77,9 +83,17 @@ dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de ye
 2. `npm run lint`: ESLint
 3. `npm run typecheck`: TypeScript tip kontrolü
 4. `npm run build`: üretim derlemesi
-5. `npm test`: Vitest testleri
+5. Gizli anahtar taraması: tarayıcıya giden pakette (`.next/static`) Supabase gizli anahtarı ya da onu okuyan kod varsa kırmızı yanar ([`.github/scripts/check-client-secrets.mjs`](../.github/scripts/check-client-secrets.mjs)). Lokalde: `npm run build && node .github/scripts/check-client-secrets.mjs`
+6. `npm test`: Vitest testleri
+
+Aynı kontroller PR `dev`'e ya da `main`'e birleştikten sonra birleşik kodda bir kez daha çalışır. Tek başına yeşil olan iki PR birlikte bir şeyi bozduysa bu çalışma kırmızı yanar (Actions sekmesi, `dev` dalı). Bu durumda Tech Lead'e haber verilir ve düzeltme PR'ı açılır.
 
 Node sürümü `.nvmrc` dosyasından alınır. Aynı komutları lokalde çalıştırırsan CI'ın sonucunu önceden görürsün.
+
+**Güvenlik kontrolleri:** `ci`'dan ayrı iki kontrol daha çalışır. Şimdilik ruleset'te zorunlu değildir; kırmızıysa birleştirmeden önce bakılır.
+
+- `codeql`: [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml). Koddaki güvenlik açıklarını arar; bulguyu PR'daki ilgili satıra not olarak düşer. Bulgular Security → Code scanning sekmesinde de listelenir. Her pazartesi eski kodu da yeniden tarar.
+- `bagimlilik-incelemesi`: [`.github/workflows/bagimlilik-incelemesi.yml`](../.github/workflows/bagimlilik-incelemesi.yml). PR, bilinen yüksek ya da kritik açığı olan bir paket sürümü ekliyorsa kırmızı yanar. Paketi açığı kapatılmış sürümle değiştir; yoksa Tech Lead'e sor.
 
 **İnsan (reviewer):**
 
@@ -92,6 +106,7 @@ Node sürümü `.nvmrc` dosyasından alınır. Aynı komutları lokalde çalış
 ### Kim onaylar, kim birleştirir
 
 - PR'ı **Tech Lead (Ahmet Özçelik)** ya da onun atadığı reviewer onaylar.
+- İnceleyici elle seçilmez: [`.github/CODEOWNERS`](../.github/CODEOWNERS) her PR'a Tech Lead'i otomatik ekler. `.github/` ya da bu doküman değişirse altyapıyı kuran kişi de eklenir.
 - Birleştirmeyi **Tech Lead** yapar. Tech Lead yoksa **DevOps** yapar.
 
 ## 3. Ortamlar
@@ -100,10 +115,11 @@ Node sürümü `.nvmrc` dosyasından alınır. Aynı komutları lokalde çalış
 |---|---|---|---|
 | Yerel | Geliştiricinin bilgisayarı (`npm run dev`) | Supabase `dev` | Geliştirici çalıştırınca |
 | Test | Vercel, `dev` dalı | Supabase `dev` | `dev`'e her birleştirmede, otomatik (PR'lar ayrı önizleme açmaz, bkz. [ADR-0009](adr/0009-ci-cd-github-actions-vercel.md)) |
-| Demo | Vercel, production | Supabase `demo` | `main`'e her birleştirmede, otomatik |
+| Demo | Vercel, production | Ortak Supabase (`deg360` şeması) | `main`'e her birleştirmede, otomatik |
 
+- **Test ve demo aynı veritabanını kullanır.** İkisi aynı veriyi görür; demoda yapılan değişiklik test ortamına da yansır.
 - `dev` veritabanı dört ürün arasında ortaktır. Yerelde ve önizlemede **yalnızca test hesaplarıyla** denenir, gerçek kişi verisi girilmez.
-- Demo adresi henüz kesinleşmedi. Karar verilince buraya yazılacak.
+- Demo adresi: https://360degerlendirme.divizyon.dev
 - Vercel takımını program ekibi yönetir. Tech Lead ve DevOps Vercel'de viewer'dır.
 
 ### Geri alma: demoda hatalı yayın
@@ -150,7 +166,7 @@ Hata küçükse ve demo o sırada gösterilmiyorsa Tech Lead 1. adımı atlayıp
 - Yerelde kullanılan değerler `.env.local` dosyasına yazılır. Bu dosya `.gitignore`'dadır ve **asla commit'lenmez**.
 - Tarayıcıya gidebilecek değerler (`NEXT_PUBLIC_` ile başlayanlar) gizli sayılmaz. Gizli bir değer bu önekle adlandırılmaz.
 - Gizli bir değer yapay zekâ aracına verilmez ve PR açıklamasına ya da ClickUp'a yazılmaz.
-- Bir secret yanlışlıkla commit'lenirse silmek yetmez, çünkü değer Git geçmişinde kalır. DevOps'a hemen haber verilir ve anahtar yenilenir.
+- Bir secret yanlışlıkla commit'lenirse silmek yetmez, çünkü değer Git geçmişinde kalır. Tech Lead'e hemen haber verilir ve anahtar yenilenir. Adım adım ne yapılacağı: [`SECURITY.md`](../SECURITY.md).
 
 ## 5. Mobil dağıtım
 

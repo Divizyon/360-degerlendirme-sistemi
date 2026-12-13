@@ -74,7 +74,7 @@ export function createEvaluationReadDeps(
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("question_options")
-        .select("id, period_question_id, label, position, score")
+        .select("id, period_question_id, label, position, score, next_question_id, ends_form")
         .in("period_question_id", questionIds)
         .order("position", { ascending: true });
       if (error) throw new DatabaseError(error);
