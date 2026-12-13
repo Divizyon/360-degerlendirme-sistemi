@@ -22,10 +22,27 @@ describe("PERIOD_STATUS_META", () => {
     expect(PERIOD_STATUS_META).toEqual({
       draft: { label: "Taslak", variant: "neutral" },
       active: { label: "Açık", variant: "success" },
-      closed: { label: "Kapandı", variant: "neutral" },
+      closed: {
+        label: "Kapandı",
+        variant: "neutral",
+        className:
+          "bg-[color-mix(in_srgb,var(--text-secondary)_12%,var(--bg-page))] text-[var(--text-secondary)]",
+      },
       approved: { label: "Onaylandı", variant: "warning" },
       published: { label: "Yayımlandı", variant: "info" },
     });
+  });
+
+  it("gives closed a distinct tone from draft while keeping other statuses unchanged", () => {
+    const draft = getPeriodStatusMeta("draft");
+    const closed = getPeriodStatusMeta("closed");
+
+    expect(closed.className).toBeDefined();
+    expect(draft.className).toBeUndefined();
+    expect(closed.className).not.toBe(draft.className);
+    expect(getPeriodStatusMeta("active").className).toBeUndefined();
+    expect(getPeriodStatusMeta("approved").className).toBeUndefined();
+    expect(getPeriodStatusMeta("published").className).toBeUndefined();
   });
 
   it("returns matching metadata via getPeriodStatusMeta", () => {

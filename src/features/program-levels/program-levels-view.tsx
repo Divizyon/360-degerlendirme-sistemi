@@ -68,7 +68,9 @@ export function ProgramLevelsView({ data, onSave, onDelete }: ProgramLevelsViewP
                 </div>
               </TableCell>
               <TableCell>
-                <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                <Badge variant={statusMeta.variant} className={statusMeta.className}>
+                  {statusMeta.label}
+                </Badge>
               </TableCell>
               <TableCell className="text-sm text-[var(--text-secondary)]">
                 {RESULT_STATUS_LABELS[row.resultStatus]}

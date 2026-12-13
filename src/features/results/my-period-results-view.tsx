@@ -57,7 +57,9 @@ export function MyPeriodResultsView({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold">{data.period.title} · Sonuçlarım</h1>
-          <Badge variant={publishedBadge.variant}>{publishedBadge.label}</Badge>
+          <Badge variant={publishedBadge.variant} className={publishedBadge.className}>
+            {publishedBadge.label}
+          </Badge>
         </div>
 
         {/* US 3.1.4 AC4: yayımlanmış sonuç düzeltme sonrası değiştiyse güncellenme tarihi. */}
