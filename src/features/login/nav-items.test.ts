@@ -12,6 +12,7 @@ describe("getNavItemsForRole", () => {
       "/karsilastirma/gelisim",
       "/aktarim/akran",
       "/sonuclar/baslangic-envanteri",
+      "/geri-bildirimlerim",
     ]);
   });
 
@@ -23,6 +24,7 @@ describe("getNavItemsForRole", () => {
     expect(getNavItemsForRole("mentor").map((item) => item.href)).toEqual([
       "/degerlendirmelerim",
       "/sonuclarim",
+      "/geri-bildirimlerim",
     ]);
   });
 

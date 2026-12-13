@@ -1,0 +1,93 @@
+// Kendi geri bildirimlerim ekranının verisini Supabase'den okur (US 6.2.1).
+// Yalnızca oturumdaki kullanıcının kendi geri bildirim RPC'leri çağrılır; ham yanıt
+// tabloları veya get_period_comments okunmaz.
+import "server-only";
+
+import { connection } from "next/server";
+
+import type { ActionResult } from "@/lib/action-result";
+import { periodIdForLog, recordAccessDenied, writeAccessDenied } from "@/lib/auth/access-denied";
+import { requireRole, type ServerClient } from "@/lib/auth/guard";
+import { createClient } from "@/lib/supabase/server";
+
+import { loadMyFeedback, type MyFeedbackPageData } from "./load-my-feedback";
+import { callMyFeedbackRpc, MyFeedbackDatabaseError } from "./rpc";
+
+function check<T>({ data, error }: { data: T; error: { message: string; code?: string } | null }): T {
+  if (error) throw new MyFeedbackDatabaseError(error);
+  return data;
+}
+
+export async function getMyFeedbackPageData(periodParam: string | null): Promise<ActionResult<MyFeedbackPageData>> {
+  // Kişiye özel veri: gerçek bir istek beklenir (cacheComponents).
+  await connection();
+
+  let clientPromise: Promise<ServerClient> | undefined;
+  const supabase = () => (clientPromise ??= createClient());
+  const logError = (error: unknown) => console.error("[getMyFeedbackPageData]", error);
+
+  return loadMyFeedback(periodParam, {
+    async authorize() {
+      const auth = await requireRole(["mentor", "program_ekibi"], {
+        supabase: await supabase(),
+        audit: { resource: "my_feedback_page", periodId: periodParam },
+      });
+      return auth.ok ? { ok: true } : auth;
+    },
+
+    async recordScopeDenied(periodId) {
+      const client = await supabase();
+      await recordAccessDenied(
+        {
+          logAccessDenied: (entry) => writeAccessDenied(client, entry),
+          logError,
+        },
+        {
+          resource: "my_feedback_page",
+          reason: "forbidden",
+          periodId: periodIdForLog(periodId),
+        },
+      );
+    },
+
+    async listFeedbackPeriods() {
+      return callMyFeedbackRpc(await supabase(), "get_my_feedback_periods");
+    },
+
+    async listPeriodMeta(periodIds) {
+      return check(
+        await (await supabase())
+          .schema("deg360")
+          .from("periods")
+          .select("id, sprint_id, team_id, published_at")
+          .in("id", periodIds),
+      );
+    },
+
+    async listSprints(ids) {
+      return check(await (await supabase()).schema("ortak").from("sprints").select("id, name, starts_on").in("id", ids));
+    },
+
+    async listTeams(ids) {
+      return check(await (await supabase()).schema("ortak").from("squads").select("id, name").in("id", ids));
+    },
+
+    async getFeedbackSummary(periodId) {
+      return callMyFeedbackRpc(await supabase(), "get_my_feedback_summary", { p_period_id: periodId });
+    },
+
+    async getFeedbackScores(periodId) {
+      return callMyFeedbackRpc(await supabase(), "get_my_feedback_scores", { p_period_id: periodId });
+    },
+
+    async getFeedbackComments(periodId) {
+      return callMyFeedbackRpc(await supabase(), "get_my_feedback_comments", { p_period_id: periodId });
+    },
+
+    async listCompetencies(ids) {
+      return check(await (await supabase()).schema("deg360").from("competencies").select("id, name").in("id", ids));
+    },
+
+    logError,
+  });
+}

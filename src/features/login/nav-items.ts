@@ -13,11 +13,13 @@ const NAV_ITEMS_BY_ROLE: Record<Role, readonly NavItem[]> = {
     { href: "/karsilastirma/gelisim", label: "Karşılaştırma" },
     { href: "/aktarim/akran", label: "Aktarım" },
     { href: "/sonuclar/baslangic-envanteri", label: "Envanter sonuçları" },
+    { href: "/geri-bildirimlerim", label: "Geri Bildirimlerim" },
   ],
   direktor: [],
   mentor: [
     { href: "/degerlendirmelerim", label: "Değerlendirmelerim" },
     { href: "/sonuclarim", label: "Sonuçlarım" },
+    { href: "/geri-bildirimlerim", label: "Geri Bildirimlerim" },
   ],
   katilimci: [
     { href: "/degerlendirmelerim", label: "Değerlendirmelerim" },
