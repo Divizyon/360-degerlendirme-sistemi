@@ -61,7 +61,9 @@ export function MyResultsListView({
                   <CardHeader>
                     <CardTitle>{period.title}</CardTitle>
                     <CardAction>
-                      <Badge variant={publishedBadge.variant}>{publishedBadge.label}</Badge>
+                      <Badge variant={publishedBadge.variant} className={publishedBadge.className}>
+                        {publishedBadge.label}
+                      </Badge>
                     </CardAction>
                   </CardHeader>
                   <CardContent>
