@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         env:
           # Zamanlanmış çalışmada input yoktur: gerçekten siler.
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.kuru }}
