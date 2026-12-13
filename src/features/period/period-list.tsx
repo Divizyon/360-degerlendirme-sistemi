@@ -360,6 +360,10 @@ function periodNames(period: PeriodListItem): {
 
 /** Shared label and colour, or a neutral "Bilinmiyor" for bad data. */
 function PeriodStatusBadge({ status }: { status: PeriodListStatus }) {
-  const { label, variant } = getPeriodListStatusMeta(status);
-  return <Badge variant={variant}>{label}</Badge>;
+  const { label, variant, className } = getPeriodListStatusMeta(status);
+  return (
+    <Badge variant={variant} className={className}>
+      {label}
+    </Badge>
+  );
 }

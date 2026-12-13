@@ -5,7 +5,14 @@ import {
 } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { checkPermission, getCurrentUser, requirePermission, requireRole, type ServerClient } from "./guard";
+import {
+  checkPermission,
+  getCurrentRole,
+  getCurrentUser,
+  requirePermission,
+  requireRole,
+  type ServerClient,
+} from "./guard";
 
 const USER_ID = "11111111-1111-1111-1111-111111111111";
 
@@ -301,5 +308,28 @@ describe("checkPermission", () => {
   it("throws when the permission cannot be checked", async () => {
     const { supabase } = fakeClient({ roles: [role("mentor")], permissionError: "timeout" });
     await expect(checkPermission("periods", "update", { supabase })).rejects.toThrow("Could not check permission");
+  });
+});
+
+describe("getCurrentRole", () => {
+  it("returns the active role without logging", async () => {
+    const { supabase, calls } = fakeClient({ roles: [role("mentor")] });
+    expect(await getCurrentRole({ supabase })).toEqual({ status: "ok", role: "mentor" });
+    expect(calls.logged).toEqual([]);
+  });
+
+  it("returns signed-out or no-role without logging", async () => {
+    const signedOut = fakeClient({ userId: null });
+    expect(await getCurrentRole({ supabase: signedOut.supabase })).toEqual({ status: "signed-out" });
+    expect(signedOut.calls.logged).toEqual([]);
+
+    const noRole = fakeClient({ roles: [] });
+    expect(await getCurrentRole({ supabase: noRole.supabase })).toEqual({ status: "no-role" });
+    expect(noRole.calls.logged).toEqual([]);
+  });
+
+  it("throws when roles cannot be read", async () => {
+    const { supabase } = fakeClient({ rolesError: "timeout" });
+    await expect(getCurrentRole({ supabase })).rejects.toThrow("Could not read user roles");
   });
 });
