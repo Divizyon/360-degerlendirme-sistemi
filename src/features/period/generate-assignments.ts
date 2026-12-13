@@ -117,7 +117,8 @@ export async function generatePeriodAssignments(
       .map((row) => row.userId)
       .sort(compareIds);
 
-    const teamMentors = mentorIds.length > 0 ? { [teamKey]: mentorIds[0] } : {};
+    // US 6.2.1: every active mentor of the team, not only the first one.
+    const teamMentors = mentorIds.length > 0 ? { [teamKey]: mentorIds } : {};
 
     // 5. Build assignments from period config (assignment_rater_types + peer_count).
     const effectivePeerCount = peerOpen

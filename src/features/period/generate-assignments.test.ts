@@ -276,6 +276,37 @@ describe("generatePeriodAssignments", () => {
     expect(deps.insertAssignments).not.toHaveBeenCalled();
   });
 
+
+  it("assigns every active mentor of the team (US 6.2.1)", async () => {
+    let capturedRows: readonly InsertAssignmentRow[] = [];
+    const deps = createDeps({
+      listSquadMembers: vi.fn(async () => [
+        ...createMembers(3, "mentor-02"),
+        { userId: "mentor-01", memberRole: "mentor", leftOn: null },
+        { userId: "mentor-left", memberRole: "mentor", leftOn: "2026-11-01" },
+      ]),
+      insertAssignments: vi.fn(async (_periodId, rows) => {
+        capturedRows = rows;
+        return rows.length;
+      }),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    // 3 self + 6 teammate + 2×3 mentor + 2×3 member_to_mentor = 21; the mentor who left gets nothing.
+    expect(result).toEqual({ ok: true, data: { created: 21 } });
+    const mentorRows = capturedRows.filter((row) => row.rater_type === "mentor");
+    const toMentorRows = capturedRows.filter((row) => row.rater_type === "member_to_mentor");
+    expect(mentorRows).toHaveLength(6);
+    expect(toMentorRows).toHaveLength(6);
+    expect(new Set(mentorRows.map((row) => row.rater_id))).toEqual(new Set(["mentor-01", "mentor-02"]));
+    expect(new Set(toMentorRows.map((row) => row.ratee_id))).toEqual(new Set(["mentor-01", "mentor-02"]));
+    expect(capturedRows.some((row) => row.rater_id === "mentor-left" || row.ratee_id === "mentor-left")).toBe(false);
+    expect(capturedRows.every((row) => row.rater_team_id === 42 && row.ratee_team_id === 42)).toBe(true);
+
+    const keys = capturedRows.map((row) => `${row.rater_id}|${row.ratee_id}|${row.rater_type}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
   it("still produces self and teammate assignments when team has no mentor", async () => {
     let capturedRows: readonly InsertAssignmentRow[] = [];
     const deps = createDeps({
