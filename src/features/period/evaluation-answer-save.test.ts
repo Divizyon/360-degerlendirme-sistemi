@@ -82,13 +82,13 @@ const questions: FormQuestionRow[] = [
 ];
 
 const options: FormOptionRow[] = [
-  { id: optionId, period_question_id: choiceId, label: "Evet", position: 1, score: 5 },
-  { id: otherOptionId, period_question_id: choiceId, label: "Bazen", position: 2, score: 3 },
-  { id: scaleOption3Id, period_question_id: scaleId, label: "3", position: 1, score: 3 },
-  { id: scaleOption1Id, period_question_id: scaleId, label: "1", position: 2, score: 1 },
-  { id: scaleOption5Id, period_question_id: scaleId, label: "5", position: 3, score: 5 },
-  { id: scaleOption2Id, period_question_id: scaleId, label: "2", position: 4, score: 2 },
-  { id: scaleOptionId, period_question_id: scaleId, label: "4", position: 5, score: 4 },
+  { id: optionId, period_question_id: choiceId, label: "Evet", position: 1, score: 5, next_question_id: null, ends_form: false },
+  { id: otherOptionId, period_question_id: choiceId, label: "Bazen", position: 2, score: 3, next_question_id: null, ends_form: false },
+  { id: scaleOption3Id, period_question_id: scaleId, label: "3", position: 1, score: 3, next_question_id: null, ends_form: false },
+  { id: scaleOption1Id, period_question_id: scaleId, label: "1", position: 2, score: 1, next_question_id: null, ends_form: false },
+  { id: scaleOption5Id, period_question_id: scaleId, label: "5", position: 3, score: 5, next_question_id: null, ends_form: false },
+  { id: scaleOption2Id, period_question_id: scaleId, label: "2", position: 4, score: 2, next_question_id: null, ends_form: false },
+  { id: scaleOptionId, period_question_id: scaleId, label: "4", position: 5, score: 4, next_question_id: null, ends_form: false },
 ];
 
 function makeDeps(overrides: Partial<SaveEvaluationAnswerDeps> = {}): SaveEvaluationAnswerDeps {
@@ -403,7 +403,7 @@ describe("saveEvaluationAnswer", () => {
       makeDeps({
         fetchOptions: async () => [
           ...options,
-          { id: duplicateScaleOptionId, period_question_id: scaleId, label: "Four", position: 2, score: 4 },
+          { id: duplicateScaleOptionId, period_question_id: scaleId, label: "Four", position: 2, score: 4, next_question_id: null, ends_form: false },
         ],
         submitResponse,
         logError,

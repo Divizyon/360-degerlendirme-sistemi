@@ -1,0 +1,10 @@
+# Kod sahipleri: açılan her PR'da buradaki kişiler otomatik inceleyici atanır.
+# Kişilerin repoda en az yazma (write) yetkisi olmalı, yoksa kural çalışmaz.
+# Sonra gelen eşleşen satır öncekini ezer; özel kurallar en altta durur.
+
+# Her PR'da Tech Lead otomatik inceleyici olarak eklenir.
+* @ahmettozcelikk001
+
+# CI, PR kuralları, Dependabot ve DevOps dokümanı: Tech Lead ve altyapıyı kuran kişi.
+/.github/ @ahmettozcelikk001 @tahaha
+/docs/devops.md @ahmettozcelikk001 @tahaha

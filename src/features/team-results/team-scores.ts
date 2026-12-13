@@ -13,8 +13,6 @@ export type TeamPeriod = {
   periodId: string;
   teamId: number;
   teamName: string;
-  /** Aynı ekip sprintte birden çok kez görünüyorsa kartları ayırmak için dönem adı; yoksa null. */
-  periodLabel?: string | null;
 };
 
 export type PeriodAverage = {
@@ -54,7 +52,6 @@ export type TeamScore = {
   periodId: string;
   teamId: number;
   teamName: string;
-  periodLabel: string | null;
   /** Ekip genel puanı; hesaplanamadıysa null (AC5). */
   overall: number | null;
   competencies: TeamCompetencyScore[];
@@ -128,7 +125,6 @@ export function buildTeamScores(input: {
         periodId: team.periodId,
         teamId: team.teamId,
         teamName: team.teamName,
-        periodLabel: team.periodLabel ?? null,
         overall: averageByPeriod.get(team.periodId) ?? null,
         competencies,
       };

@@ -1,0 +1,122 @@
+# Dal temizliği: birleştirilmeden kapatılan PR'ların dallarını haftada bir siler.
+#
+# Repodaki "birleşince dalı sil" ayarı yalnızca birleşen PR'larda çalışır;
+# birleşmeden kapatılan PR'ın dalı kalır. Bu iş, PR'ı 7 günden uzun süredir
+# birleşmeden kapalı olan dalları siler (docs/devops.md → Dallar).
+#
+# Silinmeyenler:
+#   - dev ve main
+#   - `dali-koru` etiketli PR'ların dalları
+#   - fork'tan gelen PR'lar (dal bu repoda değil)
+#   - aynı dalda açık bir PR varsa
+#   - PR kapandıktan sonra dala yeni commit atılmışsa
+#   - hiç PR açılmamış dallar (bu işin kapsamında değil)
+#
+# Silinen dal, kapalı PR'ın sayfasındaki "Restore branch" düğmesiyle bütün
+# commit'leriyle geri getirilir. Elle çalıştırırken "kuru" seçiliyse hiçbir
+# şey silinmez, yalnızca silinecekler listelenir.
+name: dal-temizligi
+
+on:
+  schedule:
+    # Pazartesi 05:17 UTC (08:17 Türkiye).
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      kuru:
+        description: "Kuru çalıştırma: hiçbir şey silme, yalnızca listele"
+        type: boolean
+        default: true
+
+# Dal silmek için yazma yetkisi gerekir; yalnızca bu işe verilir.
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: dal-temizligi
+  cancel-in-progress: false
+
+jobs:
+  temizle:
+    name: Kapalı PR dallarını temizle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/github-script@v8
+        env:
+          # Zamanlanmış çalışmada input yoktur: gerçekten siler.
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.kuru }}
+        with:
+          script: |
+            const DAYS = 7;
+            const PROTECTED = new Set(["dev", "main"]);
+            const KEEP_LABEL = "dali-koru";
+            const dryRun = process.env.DRY_RUN === "true";
+            const repo = context.repo;
+            const fullName = `${repo.owner}/${repo.repo}`;
+            const cutoff = Date.now() - DAYS * 24 * 60 * 60 * 1000;
+
+            const prs = await github.paginate(github.rest.pulls.list, {
+              ...repo,
+              state: "all",
+              per_page: 100,
+            });
+            const openBranches = new Set(
+              prs
+                .filter((p) => p.state === "open" && p.head.repo?.full_name === fullName)
+                .map((p) => p.head.ref),
+            );
+
+            // A branch can have several closed PRs; the latest one decides.
+            const candidates = new Map();
+            for (const p of prs) {
+              const branch = p.head.ref;
+              if (p.state !== "closed" || p.merged_at) continue;
+              if (p.head.repo?.full_name !== fullName) continue;
+              if (new Date(p.closed_at).getTime() > cutoff) continue;
+              if (PROTECTED.has(branch)) continue;
+              if (p.labels.some((l) => l.name === KEEP_LABEL)) continue;
+              if (openBranches.has(branch)) continue;
+              const previous = candidates.get(branch);
+              if (!previous || new Date(p.closed_at) > new Date(previous.closed_at)) {
+                candidates.set(branch, p);
+              }
+            }
+
+            const rows = [];
+            for (const [branch, p] of candidates) {
+              let ref;
+              try {
+                ({ data: ref } = await github.rest.git.getRef({ ...repo, ref: `heads/${branch}` }));
+              } catch (error) {
+                if (error.status === 404) continue; // already deleted
+                throw error;
+              }
+              if (ref.object.sha !== p.head.sha) {
+                core.info(`Atlandı: ${branch} (PR #${p.number} kapandıktan sonra yeni commit var)`);
+                continue;
+              }
+              if (!dryRun) {
+                await github.rest.git.deleteRef({ ...repo, ref: `heads/${branch}` });
+              }
+              rows.push([branch, `#${p.number}`, p.closed_at.slice(0, 10)]);
+              core.info(`${dryRun ? "Silinecek" : "Silindi"}: ${branch} (PR #${p.number})`);
+            }
+
+            await core.summary
+              .addHeading(dryRun ? "Dal temizliği (kuru çalıştırma)" : "Dal temizliği")
+              .addRaw(
+                rows.length === 0
+                  ? "Silinecek dal yok."
+                  : `${rows.length} dal ${dryRun ? "silinecek" : "silindi"}. Geri getirmek için PR sayfasındaki "Restore branch".`,
+              )
+              .addTable([
+                [
+                  { data: "Dal", header: true },
+                  { data: "PR", header: true },
+                  { data: "Kapanış", header: true },
+                ],
+                ...rows,
+              ])
+              .write();
