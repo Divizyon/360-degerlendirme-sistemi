@@ -32,6 +32,11 @@ export type CurrentUser =
   | { status: "no-role"; id: string }
   | { status: "ok"; user: AuthUser };
 
+export type RoleCheckResult =
+  | { status: "signed-out" }
+  | { status: "no-role" }
+  | { status: "ok"; role: Role };
+
 type Options = {
   /** For tests; by default a server client for this request is created. */
   supabase?: ServerClient;
@@ -193,4 +198,16 @@ export async function checkPermission(
   const current = await getCurrentUser(supabase, options.now);
   if (current.status !== "ok") return false;
   return hasPermission(supabase, resource, action);
+}
+
+/**
+ * Only reads the person's active role to decide what to show (a menu, a
+ * login message). Not access control and not logged: a gate must use
+ * requireRole.
+ */
+export async function getCurrentRole(options: Options = {}): Promise<RoleCheckResult> {
+  const supabase = options.supabase ?? (await createClient());
+  const current = await getCurrentUser(supabase, options.now);
+  if (current.status === "ok") return { status: "ok", role: current.user.role };
+  return { status: current.status };
 }

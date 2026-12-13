@@ -58,14 +58,6 @@ async function recordRpc(fn: string, args: unknown) {
   return { data: null, error: rpc.error };
 }
 
-/** Reddin beklenen kaydı: deg360.log_access_denied(p_resource, p_detail). */
-function deniedLog(resource: string, reason: "forbidden" | "no_role", periodId: string | null = PERIOD_ID) {
-  return [
-    "log_access_denied",
-    { p_resource: resource, p_detail: periodId ? { reason, period_id: periodId } : { reason } },
-  ];
-}
-
 /**
  * Sahte client: sonuç tablolarındaki okumaları ve update çağrısını kaydeder.
  * `computed`: satırı olan sonuç tabloları (yoksa sonuç hesaplanmamış sayılır).
@@ -616,50 +608,47 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
     vi.clearAllMocks();
   });
 
-  it("checks participant_results:create, reads nothing and logs the denial", async () => {
+  it("checks participant_results:create via requirePermission, reads nothing and leaves logging to lib/auth", async () => {
     const { client, calls } = fakeComputeClient({ permitted: false });
     mocks.createClient.mockResolvedValue(client);
+    mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
 
     expect(await computeResultsAction(PERIOD_ID)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
-    expect(calls.permissions).toEqual([
-      ["has_permission", { p_app: "degerlendirme", p_resource: "participant_results", p_action: "create" }],
-    ]);
+    expect(mocks.requirePermission).toHaveBeenCalledWith("participant_results", "create", {
+      supabase: client,
+      audit: { resource: "compute_results", periodId: PERIOD_ID },
+    });
     expect(calls.tables).toEqual([]);
-    expect(rpc.calls).toEqual([deniedLog("compute_results", "forbidden")]);
+    expect(rpc.calls).toEqual([]);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("logs a denied request with an invalid id without the id", async () => {
+  it("passes invalid id to requirePermission and writes no log row itself", async () => {
     const { client } = fakeComputeClient({ permitted: false });
     mocks.createClient.mockResolvedValue(client);
+    mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
 
     expect(await computeResultsAction("../baska-donem")).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
-    expect(rpc.calls).toEqual([deniedLog("compute_results", "forbidden", null)]);
+    expect(mocks.requirePermission).toHaveBeenCalledWith("participant_results", "create", {
+      supabase: client,
+      audit: { resource: "compute_results", periodId: "../baska-donem" },
+    });
+    expect(rpc.calls).toEqual([]);
   });
 
-  it("does not log a signed-out request or an allowed request", async () => {
+  it("does not call requirePermission when signed out, and proceeds when allowed", async () => {
     const signedOut = fakeComputeClient({ signedIn: false, permitted: false });
     mocks.createClient.mockResolvedValue(signedOut.client);
     expect(await computeResultsAction(PERIOD_ID)).toEqual({ ok: false, message: RESULT_MESSAGES.notSignedIn });
+    expect(mocks.requirePermission).not.toHaveBeenCalled();
     expect(rpc.calls).toEqual([]);
 
     const allowed = fakeComputeClient({ permitted: true });
     mocks.createClient.mockResolvedValue(allowed.client);
+    allow(allowed.client);
     expect(await computeResultsAction(PERIOD_ID)).toEqual({ ok: false, message: RESULT_MESSAGES.periodNotFound });
     expect(allowed.calls.tables).toEqual(["periods"]);
     expect(rpc.calls).toEqual([]);
-  });
-
-  it("keeps the denial when writing the log fails, and logs the error to the server", async () => {
-    const { client } = fakeComputeClient({ permitted: false });
-    mocks.createClient.mockResolvedValue(client);
-    rpc.error = { message: "audit down" };
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    expect(await computeResultsAction(PERIOD_ID)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
-    expect(rpc.calls).toHaveLength(1);
-    expect(consoleError).toHaveBeenCalledWith("[computeResultsAction]", expect.any(Error));
-    consoleError.mockRestore();
   });
 
   it("computeResultsAction queries assignments with removed_at IS NULL and uses start/finish computation lock RPCs", async () => {
@@ -761,6 +750,7 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
     } as unknown as ServerClient;
 
     mocks.createClient.mockResolvedValue(fakeSupabase);
+    allow(fakeSupabase);
 
     const result = await computeResultsAction(PERIOD_ID);
 
@@ -818,6 +808,7 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
     } as unknown as ServerClient;
 
     mocks.createClient.mockResolvedValue(fakeSupabase);
+    allow(fakeSupabase);
 
     const result = await autoComputeResultsAction(PERIOD_ID);
     expect(result).toEqual({ ok: false, message: RESULT_MESSAGES.computeInProgress });
@@ -870,6 +861,21 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
       ["is", "removed_at", null],
       ["in", "rater_type", ["self", "teammate", "mentor", "program_team"]],
     ]);
+  });
+
+  it("recalculateResultsDeps().canWriteResults delegates to requirePermission with audit options", async () => {
+    const { client } = fakeComputeClient({ permitted: false });
+    mocks.createClient.mockResolvedValue(client);
+    mocks.requirePermission.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
+
+    expect(await recalculateResultsDeps().canWriteResults(PERIOD_ID)).toBe(false);
+    expect(mocks.requirePermission).toHaveBeenCalledWith("participant_results", "create", {
+      supabase: client,
+      audit: { resource: "recalculate_results", periodId: PERIOD_ID },
+    });
+
+    allow(client);
+    expect(await recalculateResultsDeps().canWriteResults(PERIOD_ID)).toBe(true);
   });
 });
 

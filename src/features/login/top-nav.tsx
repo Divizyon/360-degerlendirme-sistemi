@@ -2,8 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
-import { getCurrentUser } from "@/lib/auth/guard";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentRole } from "@/lib/auth/guard";
 
 import { getNavItemsForRole } from "./nav-items";
 import { SignOutButton } from "./sign-out-button";
@@ -12,11 +11,11 @@ export async function TopNav() {
   // Per-request session read: stop build prerender here under cacheComponents.
   await connection();
 
-  // Only decides what to show, so it uses getCurrentUser, which does not
+  // Only decides what to show, so it uses getCurrentRole, which does not
   // write to audit_log. Pages and actions do the logged role check.
   let current;
   try {
-    current = await getCurrentUser(await createClient());
+    current = await getCurrentRole();
   } catch (error) {
     console.error("[TopNav]", error);
     return null;
@@ -33,7 +32,7 @@ export async function TopNav() {
     return null;
   }
 
-  const items = getNavItemsForRole(current.user.role);
+  const items = getNavItemsForRole(current.role);
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-4">

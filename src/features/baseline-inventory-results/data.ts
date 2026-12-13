@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { requirePermission } from "@/lib/auth/guard";
 import { RATER_TYPES } from "@/lib/rater-types";
 import { check, lazyClient, logTo, sessionDeps } from "@/features/results/supabase-deps";
 
@@ -31,7 +32,8 @@ export async function getInventoryResultsPage(
 
   return loadInventoryResults(participantId, {
     getUserId: session.getUserId,
-    canReadResults: () => session.hasPermission("participant_results", "read"),
+    canReadResults: async () =>
+      (await requirePermission("participant_results", "read", { supabase: await supabase() })).ok,
 
     // Same rule as the import (US 2.1.1): the latest period with this source.
     async getInventoryPeriod() {

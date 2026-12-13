@@ -4,9 +4,10 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { checkPermission, requirePermission } from "@/lib/auth/guard";
 
 import { loadResults, type ResultsPageData } from "./load-results";
-import { check, lazyClient, logAccessDeniedWith, logTo, sessionDeps } from "./supabase-deps";
+import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 
 export async function getResultsPageData(periodId: string): Promise<ActionResult<ResultsPageData>> {
   // Kişiye özel veri: gerçek bir istek beklenir (bkz. period-form-options.ts).
@@ -18,9 +19,15 @@ export async function getResultsPageData(periodId: string): Promise<ActionResult
 
   return loadResults(periodId, {
     getUserId: session.getUserId,
-    canReadResults: () => session.hasPermission("participant_results", "read"),
-    canWriteResults: () => session.hasPermission("participant_results", "create"),
-    canApproveResults: () => session.hasPermission("periods", "update"),
+    canReadResults: async () =>
+      (
+        await requirePermission("participant_results", "read", {
+          supabase: await supabase(),
+          audit: { resource: "results_page", periodId },
+        })
+      ).ok,
+    canWriteResults: async () => checkPermission("participant_results", "create", { supabase: await supabase() }),
+    canApproveResults: async () => checkPermission("periods", "update", { supabase: await supabase() }),
 
     async getPeriod(id) {
       return check(
@@ -89,7 +96,6 @@ export async function getResultsPageData(periodId: string): Promise<ActionResult
       return check(await (await supabase()).schema("ortak").from("users").select("id, name, surname").in("id", ids));
     },
 
-    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("getResultsPageData"),
   });
 }
