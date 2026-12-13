@@ -11,6 +11,7 @@ import { requirePermission } from "@/lib/auth/guard";
 import { keepComputedAt } from "./keep-computed-at";
 import type { RecalculateResultsDeps } from "./recalculate-results";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
+import { replaceTeamResults } from "./write-team-results";
 
 export function recalculateResultsDeps(): RecalculateResultsDeps {
   const supabase = lazyClient();
@@ -29,7 +30,10 @@ export function recalculateResultsDeps(): RecalculateResultsDeps {
 
     async getPeriod(periodId) {
       return check(
-        await (await deg360()).from("periods").select("status, result_status").eq("id", periodId).maybeSingle(),
+        await (await deg360()).from("periods")
+          .select("status, result_status, team_id")
+          .eq("id", periodId)
+          .maybeSingle(),
       );
     },
 
@@ -104,6 +108,9 @@ export function recalculateResultsDeps(): RecalculateResultsDeps {
       }
       // Sprint toplamı herkesin puanına bağlıdır: dönem satırı değiştiyse güncellenir.
       check(await db.from("period_results").upsert(periodResult, { onConflict: "period_id" }));
+      // Ekip ortalaması dönemin bütün katılımcılarından hesaplanmıştır: katılımcıyla sınırlanmadan,
+      // dönemin bütün ekip satırları yeniden yazılır.
+      await replaceTeamResults(db, periodId, rows.teamResults, updatedAt);
       // AC4: ekranlarda gösterilen son güncellenme zamanı.
       check(await db.from("periods").update({ results_updated_at: updatedAt }).eq("id", periodId));
     },

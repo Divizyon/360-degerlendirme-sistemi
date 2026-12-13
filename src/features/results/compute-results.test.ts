@@ -201,4 +201,61 @@ describe("computeResults", () => {
     expect(deps.logError).toHaveBeenCalledWith(readError);
     expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
   });
+
+  describe("team results", () => {
+    /** Üç katılımcı, her birine 3 akran: ortalama (4 + 3 + 5) / 3 = 4. */
+    const threeParticipants = vi.fn(async (): Promise<unknown> =>
+      [["p1", "4"], ["p2", "3"], ["p3", "5"]].flatMap(([participant_id, score]) =>
+        ["k1", "k2", "k3"].map((rater_key) => ({
+          participant_id,
+          rater_type: "teammate",
+          rater_key: `${participant_id}${rater_key}`,
+          competency_id: "c1",
+          period_question_id: "q1",
+          score,
+        })),
+      ),
+    );
+
+    it("passes the period's team average to the writer", async () => {
+      const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+      const deps = makeDeps({
+        replaceResults,
+        listScores: threeParticipants,
+        getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: 7 })),
+      });
+
+      await computeResults(PERIOD_ID, deps);
+
+      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([
+        { period_id: PERIOD_ID, team_id: 7, competency_id: "c1", avg_score: 4, rater_count: 3, self_avg: null, others_avg: null },
+      ]);
+    });
+
+    it("still calls the writer with no team rows when the period has no team (old rows are cleared)", async () => {
+      const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+      const deps = makeDeps({
+        replaceResults,
+        listScores: threeParticipants,
+        getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: null })),
+      });
+
+      await computeResults(PERIOD_ID, deps);
+
+      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([]);
+    });
+
+    it("writes no team row below three participants", async () => {
+      const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+      const deps = makeDeps({
+        replaceResults,
+        // Varsayılan fixture: yalnızca p1'in puanı var.
+        getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: 7 })),
+      });
+
+      await computeResults(PERIOD_ID, deps);
+
+      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([]);
+    });
+  });
 });
