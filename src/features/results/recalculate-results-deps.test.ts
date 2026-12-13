@@ -44,6 +44,9 @@ const rows = {
   participantResults: [{ period_id: PERIOD_ID, participant_id: P1, rater_count: 3, avg_score: 4 }],
   typeScores: [{ period_id: PERIOD_ID, participant_id: P1, evaluation_type: null, score: 4 }],
   periodResult: { period_id: PERIOD_ID, total_score: 4, average_score: 4, scored_count: 1, unscored_count: 0 },
+  teamResults: [
+    { period_id: PERIOD_ID, team_id: 7, competency_id: "c1", avg_score: 4, rater_count: 3, self_avg: null, others_avg: null },
+  ],
 };
 
 describe("recalculateResultsDeps().replaceParticipantResults", () => {
@@ -64,6 +67,9 @@ describe("recalculateResultsDeps().replaceParticipantResults", () => {
       "insert participant_results",
       "insert participant_type_scores",
       "upsert period_results",
+      "select team_results",
+      "delete team_results",
+      "insert team_results",
       "update periods",
     ]);
     for (const call of [...fake.calls.slice(0, 2), ...fake.calls.slice(3, 5)]) {
@@ -75,7 +81,11 @@ describe("recalculateResultsDeps().replaceParticipantResults", () => {
     expect(fake.calls[5].payload).toEqual([{ ...rows.participantResults[0], computed_at: UPDATED_AT }]);
     expect(fake.calls[6].payload).toEqual([{ ...rows.typeScores[0], computed_at: UPDATED_AT }]);
     expect(fake.calls[7].payload).toEqual({ ...rows.periodResult, computed_at: UPDATED_AT });
-    expect(fake.calls[8]).toEqual({
+    // Ekip satırları katılımcıyla sınırlanmaz: dönemin tamamı silinip yeniden yazılır.
+    expect(fake.calls[8]).toMatchObject({ table: "team_results", op: "select", filters: [["eq", "period_id", PERIOD_ID]] });
+    expect(fake.calls[9]).toMatchObject({ table: "team_results", op: "delete", filters: [["eq", "period_id", PERIOD_ID]] });
+    expect(fake.calls[10].payload).toEqual([{ ...rows.teamResults[0], computed_at: UPDATED_AT }]);
+    expect(fake.calls[11]).toEqual({
       table: "periods",
       op: "update",
       payload: { results_updated_at: UPDATED_AT },
@@ -90,7 +100,7 @@ describe("recalculateResultsDeps().replaceParticipantResults", () => {
     await recalculateResultsDeps().replaceParticipantResults(
       PERIOD_ID,
       [P1],
-      { ...rows, participantResults: [], typeScores: [] },
+      { ...rows, participantResults: [], typeScores: [], teamResults: [] },
       UPDATED_AT,
     );
 
@@ -123,5 +133,14 @@ describe("recalculateResultsDeps().replaceParticipantResults", () => {
     expect(payload("insert", "participant_type_scores")).toEqual([{ ...rows.typeScores[0], computed_at: UPDATED_AT }]);
     expect(payload("upsert", "period_results")).toEqual({ ...rows.periodResult, computed_at: OLD });
     expect(payload("update", "periods")).toEqual({ results_updated_at: UPDATED_AT });
+  });
+
+  it("deletes stale team rows even when no team row qualifies any more", async () => {
+    const fake = fakeClient(null, { team_results: [{ ...rows.teamResults[0], id: "x", computed_at: "2026-12-01T09:00:00+00:00" }] });
+    mocks.createClient.mockResolvedValue(fake.client);
+
+    await recalculateResultsDeps().replaceParticipantResults(PERIOD_ID, [P1], { ...rows, teamResults: [] }, UPDATED_AT);
+
+    expect(fake.calls.filter((c) => c.table === "team_results").map((c) => c.op)).toEqual(["select", "delete"]);
   });
 });

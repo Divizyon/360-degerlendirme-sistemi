@@ -29,7 +29,7 @@ export type ResultRowOptions = {
 };
 
 /** participant_results.avg_score numeric(5,2): iki ondalığa yuvarlanır. */
-function toStoredScore(score: number): number {
+export function toStoredScore(score: number): number {
   return Math.round((score + Number.EPSILON) * 100) / 100;
 }
 
