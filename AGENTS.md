@@ -31,11 +31,11 @@ Kişisel ve hassas veri işlenir. Anonim ilişkilerde (akran, üye → mentor, �
 | Arayüz | Tailwind CSS v4 + shadcn/ui (Base UI, lucide-react). Yalnızca açık tema | 0006 |
 | Grafik | shadcn Chart (Recharts v3), tamamlama oranı için Progress | 0006 |
 | Form ve doğrulama | React Hook Form 7 + Zod 4 | 0007 |
-| Test | Vitest | 0010 |
+| Test | Vitest (birim), Playwright (uçtan uca) | 0010 |
 | CI / dağıtım | GitHub Actions + Vercel | 0009 |
 | Dosya aktarımı | CSV: `papaparse`, Excel: `read-excel-file`. Önce Storage, sonra sunucu | 0012 |
 
-Tablodakilerin hepsi kurulu; yalnızca grafik (shadcn Chart, Recharts) henüz eklenmedi, ihtiyaç olunca `npx shadcn add chart` ile eklenir. Dosya okuma kütüphaneleri (`papaparse`, `read-excel-file`) kuruludur. Yeni paket eklemek için 8. bölümdeki kurala uy.
+Tablodakilerin hepsi kurulu. Grafik bileşeni `src/components/ui/chart.tsx`'tedir. Yeni paket eklemek için 8. bölümdeki kurala uy.
 
 ## 3. Komutlar
 
@@ -48,34 +48,61 @@ npm run lint         # ESLint
 npm run typecheck    # next typegen && tsc --noEmit
 npm run build        # üretim derlemesi
 npm test             # Vitest, bir kez çalışır
+npm run test:e2e     # Playwright uçtan uca testler (kurulum: tests/e2e/README.md)
+npm run db:types     # src/types/database.ts dosyasını Supabase CLI ile yeniden üretir
 ```
 
 PR açmadan önce CI'daki sırayı lokalde çalıştır: `npm run lint && npm run typecheck && npm run build && npm test`. Biri kırmızıysa iş bitmemiştir.
 
 ## 4. Klasör yapısı
 
-Klasör yapısı ADR-0013'te önerildi, henüz kabul edilmedi. Kabul edilene kadar şimdilik:
+Klasör yapısı, veri erişimi, hata ve yükleme durumları ADR-0013'te kabul edildi (12 Aralık). Ayrıntı ve gerekçe ADR'nin "Kabul edilen karar" bölümündedir.
 
 ```
 src/
-  app/              # sayfalar ve layout'lar (App Router)
+  app/              # sayfalar ve layout'lar (App Router); rotalar düz ve Türkçe (/donemler, /aktarim/akran)
   components/ui/    # shadcn/ui bileşenleri (npx shadcn add ile eklenir)
-  features/<ad>/    # bir işe ait bileşen, Zod şeması (schemas.ts) ve testleri
-  lib/              # paylaşılan yardımcı fonksiyonlar
+  features/<iş>/    # bir işin bileşenleri, şeması, veri okuma/yazma kodu ve testleri
+  lib/              # ikiden fazla feature'ın kullandığı ortak kod
+  lib/auth/         # oturum ve rol kontrolü (getClaims, guard)
+  lib/import/       # dosya aktarımının ortak kodu (ADR-0012)
   lib/supabase/     # Supabase bağlantısı: server.ts (sunucu), browser.ts (tarayıcı), proxy.ts (oturum yenileme)
+  types/database.ts # Supabase CLI ile üretilir (npm run db:types), elle düzenlenmez
   proxy.ts          # her istekten önce çalışır, oturumu yeniler
+tests/e2e/          # Playwright testleri (*.e2e.ts), kurallar README.md'de
 docs/
   adr/              # mimari karar kayıtları
+  design/           # arayüz kuralları (design-rules.md)
   devops.md         # dal, PR, ortam, commit kuralları
   test.md           # test planı ve QA akışı
 ```
 
-Örnek: `src/features/example-form/` (bileşen + `schemas.ts` + `schemas.test.ts`). Yeni bir iş bu düzeni izler.
+**Feature klasörü.** Klasörler epic'e göre değil, işe göre açılır (ör. `peer-import`, `score-levels`, `results`). Bir user story ya da birbirine çok bağlı birkaç story bir klasördür. İçinde:
+
+- `actions.ts`: yazma, Server Action'lar (`"use server"`).
+- `schemas.ts`: Zod şemaları.
+- `data.ts` ya da `load-*.ts`: okuma; `import "server-only"` ile başlar. `queries.ts` adı kullanılmaz.
+- Supabase'e bağlanan kod saf iş kuralından ayrı dosyada durur (`supabase-deps.ts`, `*-supabase.ts`).
+- Bileşenler klasörün içinde durur; `components/` alt klasörü zorunlu değildir.
+
+**İçe aktarma kuralları.**
 
 - Import'larda `@/` kısayolunu kullan (`@/lib/utils`).
+- Bir feature, başka bir feature'ın yalnızca `schemas.ts` dosyasını, tiplerini ve saf (veritabanına bağlanmayan) fonksiyonlarını içe aktarabilir. Başka feature'ın `actions.ts` ve veri okuma/yazma dosyaları içe aktarılmaz.
+- `lib/`, `features/`'tan bir şey içe aktarmaz. `components/ui/` yalnızca kendi içinden içe aktarır.
+
+**Veri erişimi, hata ve yükleme.**
+
+- Okuma Server Component'te, feature'ın veri dosyasındaki adlandırılmış fonksiyonla yapılır; yazma `actions.ts` içindeki Server Action'la. Ayrı API yazılmaz.
+- Her Server Action şu sırayı izler: oturum ve rol kontrolü (`lib/auth`) → Zod doğrulaması → server client ile yazma → `revalidatePath` → `ActionResult` (`src/lib/action-result.ts`).
+- Browser client yalnızca giriş/çıkış ekranında ve Storage'a imzalı URL ile dosya yüklemede kullanılır.
+- Beklenen hata `ActionResult` (`ok: false`, Türkçe mesaj, isteğe bağlı `fieldErrors`) ile döner; beklenmeyen hata fırlatılır. Kullanıcıya teknik ayrıntı gösterilmez.
+- Bulunamayan kayıt `notFound()` ile gösterilir. Boş durum hata gibi değil, `EmptyState` ile gösterilir.
+
+**Diğer.**
+
 - Test dosyası, test ettiği dosyanın yanında durur: `schemas.ts` → `schemas.test.ts`. Neyin test edileceği `docs/test.md`'dedir.
 - Yeni üst düzey klasör açma. Gerekiyorsa PR'da sor.
-- `src/types/database.ts` Supabase CLI ile üretilir, elle düzenlenmez.
 
 ## 5. Kod kuralları
 
@@ -164,7 +191,6 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Mentor | `mentor` |
 | Program ekibi (kabul kriterlerinde “program yürütücüsü”) | `programTeam` (veritabanında `program_team`) |
 | Yetkinlik | `competency` |
-| İlişki (öz, akran, mentor, program yürütücüsü) | `relation`; değerleri veritabanıyla aynı: `self`, `teammate`, `mentor`, `program_team` (Tech Lead, 6 Aralık) |
 | Atama | `assignment` |
 | Dönem durumu | `periodStatus` |
 | Değerlendirme türü (akran, mentor, envanter…) | `evaluationType` (kimliği `typeId`); değerleri `deg360.evaluation_type` ile aynı |
@@ -173,7 +199,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Sprint toplam puanı | `sprintTotal` |
 | Aktarım (CSV/Excel) | `import` |
 | Başlangıç envanteri | `baselineInventory` |
-| Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; değerler ve etiketler `src/lib/rater-types.ts`) |
+| Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; altı değer ve etiketleri `src/lib/rater-types.ts`). Kodda alan adı olarak `relation` da geçer; değerleri aynıdır |
 | Öz değerlendirme farkı (öz puan − akran ve mentorun ağırlıklı ortalaması) | `selfGap` |
 | Kör nokta / Gizli güç (öz farkı etiketleri) | `blindSpot` / `hiddenStrength` |
 | Ekip | `team` |
@@ -186,7 +212,7 @@ Yeni bir kavram eklediğinde bu tabloya da ekle.
 
 ## 10. Karar bekleyenler — bunlar için kendin seçim yapma
 
-Klasör yapısı ve veri erişim düzeni · formatlayıcı. Tasarımdaki açık notlar için bkz. [`docs/design/design-rules.md`](docs/design/design-rules.md) §10.
+Formatlayıcı. Tasarımdaki açık notlar için bkz. [`docs/design/design-rules.md`](docs/design/design-rules.md) §10.
 
 Uçtan uca test aracı karara bağlandı: Playwright ([ADR-0010](docs/adr/0010-test-vitest.md)). Testler `tests/e2e/` klasöründe, `*.e2e.ts` adıyla yazılır; kurallar `tests/e2e/README.md` içinde.
 
