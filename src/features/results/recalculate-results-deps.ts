@@ -6,9 +6,11 @@
 //   await recalculateResults({ periodId, participantIds: [rateeId] }, recalculateResultsDeps());
 import "server-only";
 
+import { requirePermission } from "@/lib/auth/guard";
+
 import { keepComputedAt } from "./keep-computed-at";
 import type { RecalculateResultsDeps } from "./recalculate-results";
-import { check, lazyClient, logAccessDeniedWith, logTo, sessionDeps } from "./supabase-deps";
+import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 
 export function recalculateResultsDeps(): RecalculateResultsDeps {
   const supabase = lazyClient();
@@ -17,7 +19,13 @@ export function recalculateResultsDeps(): RecalculateResultsDeps {
 
   return {
     getUserId: session.getUserId,
-    canWriteResults: () => session.hasPermission("participant_results", "create"),
+    canWriteResults: async (periodId) =>
+      (
+        await requirePermission("participant_results", "create", {
+          supabase: await supabase(),
+          audit: { resource: "recalculate_results", periodId },
+        })
+      ).ok,
 
     async getPeriod(periodId) {
       return check(
@@ -101,7 +109,6 @@ export function recalculateResultsDeps(): RecalculateResultsDeps {
     },
 
     now: () => new Date(),
-    logAccessDenied: logAccessDeniedWith(supabase),
     logError: logTo("recalculateResults"),
   };
 }

@@ -33,6 +33,26 @@ export function pickBaselinePeriodId(
 }
 
 /**
+ * Result periods newest first by when the period ended (B-20), not by when its
+ * results were published: a period re-published after a correction stays where
+ * it was. A period without a known end goes last; ties keep a stable id order.
+ */
+export function orderByPeriodEnd(
+  periods: readonly MyResultPeriodListItem[],
+  periodDates: readonly BaselinePeriodDate[],
+): MyResultPeriodListItem[] {
+  const endsAt = new Map(periodDates.map((period) => [period.id, period.endsAt]));
+  return periods.toSorted((a, b) => {
+    const aEnd = endsAt.get(a.id);
+    const bEnd = endsAt.get(b.id);
+    if (aEnd === undefined || bEnd === undefined) {
+      return (aEnd === undefined ? 1 : 0) - (bEnd === undefined ? 1 : 0) || a.id.localeCompare(b.id);
+    }
+    return new Date(bEnd).getTime() - new Date(aEnd).getTime() || a.id.localeCompare(b.id);
+  });
+}
+
+/**
  * Adds the inventory as the oldest choice (the list is newest first) and drops
  * its own entry from the result periods, so it is not listed twice.
  */

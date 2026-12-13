@@ -2,7 +2,8 @@
 // Yalnızca kurallar; Supabase bağlantısı data.ts'dedir.
 //
 // Değerlendirme dönemi sprinttir: bir sprintte her ekibin ayrı bir 360 dönemi vardır. Ekranda sprint
-// seçilir, o sprintin sonucu yayımlanmış ekip dönemleri gösterilir (AC1, AC2).
+// seçilir, o sprintin sonucu yayımlanmış ekip dönemleri gösterilir (AC1, AC2). Bir ekibin aynı sprintte
+// birden çok yayımlanmış dönemi varsa yalnızca en son yayımlanan gösterilir (Tech Lead, 13 Aralık).
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -51,16 +52,39 @@ export interface LoadTeamResultsDeps {
 const periodRowsSchema = z.array(
   z.object({
     id: z.string(),
-    title: z.string().nullable(),
     source: z.string(),
     sprint_id: z.number().nullable(),
     team_id: z.number().nullable(),
     result_status: z.string(),
+    published_at: z.string().nullable(),
   }),
 );
 
 /** Envanter dönemleri sprint değerlendirmesi değildir; ekip sonuçlarına girmez. */
 const NON_SPRINT_SOURCES: ReadonlySet<string> = new Set(["baseline_inventory", "end_inventory"]);
+
+type SprintTeamPeriod = { id: string; sprintId: number; teamId: number; published_at: string | null };
+
+/**
+ * Her sprint-ekip ikilisinden en son yayımlanan dönemi bırakır. Sıra published_at'e göredir;
+ * published_at boşsa en eski sayılır, eşitlikte kimliği büyük olan seçilir (sonuç her seferinde aynı olsun).
+ */
+export function keepLatestPeriodPerTeam<T extends SprintTeamPeriod>(periods: readonly T[]): T[] {
+  const latest = new Map<string, T>();
+  for (const period of periods) {
+    const key = `${period.sprintId}:${period.teamId}`;
+    const current = latest.get(key);
+    if (!current || isNewer(period, current)) latest.set(key, period);
+  }
+  return periods.filter((p) => latest.get(`${p.sprintId}:${p.teamId}`) === p);
+}
+
+function isNewer(a: SprintTeamPeriod, b: SprintTeamPeriod): boolean {
+  const aTime = a.published_at === null ? Number.NEGATIVE_INFINITY : Date.parse(a.published_at);
+  const bTime = b.published_at === null ? Number.NEGATIVE_INFINITY : Date.parse(b.published_at);
+  if (aTime !== bTime) return aTime > bTime;
+  return a.id > b.id;
+}
 
 const sprintRowsSchema = z.array(
   z.object({ id: z.number(), name: z.string(), starts_on: z.string().nullable().optional() }),
@@ -117,10 +141,12 @@ export async function loadTeamResults(
     if (!auth.ok) return auth;
 
     // Sorgu da süzüyor; yine de yalnızca yayımlanmış, sprinti ve ekibi olan sprint dönemleri alınır (AC1).
-    const periods = periodRowsSchema
-      .parse(await deps.listPublishedPeriods())
-      .filter((p) => p.result_status === "published" && !NON_SPRINT_SOURCES.has(p.source))
-      .flatMap((p) => (p.sprint_id !== null && p.team_id !== null ? [{ ...p, sprintId: p.sprint_id, teamId: p.team_id }] : []));
+    const periods = keepLatestPeriodPerTeam(
+      periodRowsSchema
+        .parse(await deps.listPublishedPeriods())
+        .filter((p) => p.result_status === "published" && !NON_SPRINT_SOURCES.has(p.source))
+        .flatMap((p) => (p.sprint_id !== null && p.team_id !== null ? [{ ...p, sprintId: p.sprint_id, teamId: p.team_id }] : [])),
+    );
 
     if (periods.length === 0) {
       return { ok: true, data: { sprints: [], selectedSprint: null, teams: [], programOverview: null } };
@@ -156,17 +182,11 @@ export async function loadTeamResults(
     const competencies =
       competencyIds.length === 0 ? [] : competencyRowsSchema.parse(await deps.listCompetencies(competencyIds));
 
-    // "Tek açık dönem" kuralı kapanmış dönemleri kapsamaz: aynı ekip bir sprintte iki kez yayımlanmış
-    // olabilir. O zaman kartlar dönem adıyla ayrılır.
-    const periodCountByTeam = new Map<number, number>();
-    for (const p of selectedPeriods) periodCountByTeam.set(p.teamId, (periodCountByTeam.get(p.teamId) ?? 0) + 1);
-
     const teams = buildTeamScores({
       teams: selectedPeriods.map((p) => ({
         periodId: p.id,
         teamId: p.teamId,
         teamName: teamNameById.get(p.teamId) ?? `Ekip ${p.teamId}`,
-        periodLabel: (periodCountByTeam.get(p.teamId) ?? 0) > 1 ? (p.title ?? `Dönem ${p.id.slice(0, 8)}`) : null,
       })),
       periodAverages: periodResults.map((r) => ({ periodId: r.period_id, averageScore: r.average_score })),
       participantResults: participantResults.map((r) => ({

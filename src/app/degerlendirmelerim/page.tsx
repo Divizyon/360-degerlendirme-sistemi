@@ -36,6 +36,10 @@ async function AssignedEvaluationsContent() {
     getMyReminderNotifications(),
   ]);
 
+  // Read after the data: getAssignedEvaluations awaited connection(), so this is request time.
+  // The list measures remaining time from this server clock, not the device's (US 4.1.2 AC2).
+  const serverNow = new Date().toISOString();
+
   if (!result.ok) {
     return (
       <MessageCard>
@@ -51,7 +55,7 @@ async function AssignedEvaluationsContent() {
       {notificationsResult.ok && (
         <ReminderNotificationsBanner notifications={notificationsResult.data} />
       )}
-      <AssignedEvaluationsList summary={result.data} />
+      <AssignedEvaluationsList summary={result.data} serverNow={serverNow} />
     </div>
   );
 }

@@ -30,7 +30,6 @@ function TeamCard({ team }: { team: TeamScore }) {
         <CardTitle>
           <h3>{team.teamName}</h3>
         </CardTitle>
-        {team.periodLabel && <CardDescription>{team.periodLabel}</CardDescription>}
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">
