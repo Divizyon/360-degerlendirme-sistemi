@@ -6,9 +6,8 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoginForm } from "@/features/login/login-form";
 import { sanitizeNextPath } from "@/features/login/next-path";
-import { getCurrentUser } from "@/lib/auth/guard";
+import { getCurrentRole } from "@/lib/auth/guard";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
-import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Giriş yap",
@@ -48,10 +47,10 @@ async function LoginContent({ searchParams }: LoginPageProps) {
   let initialError: string | undefined;
   let shouldRedirect = false;
 
-  // Only decides what to show; getCurrentUser does not write to audit_log.
+  // Only decides what to show; getCurrentRole does not write to audit_log.
   // The logged check runs once, in verifySignedInRoleAction after sign-in.
   try {
-    const current = await getCurrentUser(await createClient());
+    const current = await getCurrentRole();
     if (current.status === "ok") {
       shouldRedirect = true;
     } else if (current.status === "no-role") {

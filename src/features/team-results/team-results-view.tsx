@@ -1,7 +1,7 @@
 // Program ekibinin ekip sonuçları ekranı (US 6.3.1, T6.3.1-01). Server Component: sprint, düz bir GET
 // formundaki çiplerle seçilir (?sprint=<id>); tarayıcıda hesaplama ve JavaScript gerekmez.
 // Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -29,7 +29,6 @@ function TeamCard({ team }: { team: TeamScore }) {
         <CardTitle>
           <h3>{team.teamName}</h3>
         </CardTitle>
-        {team.periodLabel && <CardDescription>{team.periodLabel}</CardDescription>}
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">

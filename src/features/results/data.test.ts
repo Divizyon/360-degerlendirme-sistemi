@@ -25,10 +25,12 @@ const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
 function fakeClient({
   signedIn = true,
   permitted,
+  periodRow = null,
   rpcError = null,
 }: {
   signedIn?: boolean;
-  permitted: boolean;
+  permitted: boolean | ((resource: string, action: string) => boolean);
+  periodRow?: Record<string, unknown> | null;
   rpcError?: { message: string } | null;
 }) {
   const calls = {
@@ -44,18 +46,28 @@ function fakeClient({
     schema: (name: string) => {
       if (name === "ortak") {
         return {
-          rpc: async (fn: string, args: unknown) => {
+          rpc: async (fn: string, args: { p_resource: string; p_action: string }) => {
             calls.permissions.push([fn, args]);
-            return { data: permitted, error: null };
+            const ok = typeof permitted === "function" ? permitted(args.p_resource, args.p_action) : permitted;
+            return { data: ok, error: null };
           },
           from: (table: string) => {
-            throw new Error(`Unexpected ortak table: ${table}`);
+            if (table !== "user_roles") throw new Error(`Unexpected ortak table: ${table}`);
+            return {
+              select: () => ({
+                eq: async () => ({
+                  data: [{ expires_at: null, roles: { key: "program_ekibi", app_id: "degerlendirme" } }],
+                  error: null,
+                }),
+              }),
+            };
           },
         };
       }
       return {
         rpc: async (fn: string, args: unknown) => {
           calls.deg360Rpc.push([fn, args]);
+          if (fn === "get_period_comments") return { data: [], error: null };
           return { data: null, error: rpcError };
         },
         from: (table: string) => {
@@ -63,7 +75,11 @@ function fakeClient({
           const chain = {
             select: () => chain,
             eq: () => chain,
-            maybeSingle: async () => ({ data: null, error: null }),
+            is: () => chain,
+            in: () => chain,
+            maybeSingle: async () => ({ data: table === "periods" ? periodRow : null, error: null }),
+            then: (resolve: (value: { data: unknown; error: null }) => unknown) =>
+              resolve({ data: [], error: null }),
           };
           return chain;
         },
@@ -128,7 +144,31 @@ describe("getResultsPageData access denial log (US 3.2.3 AC2, AC3)", () => {
 
     expect(await getResultsPageData(PERIOD_ID)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
     expect(calls.deg360Rpc).toHaveLength(1);
-    expect(consoleError).toHaveBeenCalledWith("[getResultsPageData]", expect.any(Error));
+    expect(consoleError).toHaveBeenCalledWith("[access-denied]", expect.any(Error));
     consoleError.mockRestore();
+  });
+
+  it("checks write and approve visibility with checkPermission without logging denials", async () => {
+    const { client, calls } = fakeClient({
+      permitted: (resource, action) => resource === "participant_results" && action === "read",
+      periodRow: {
+        id: PERIOD_ID,
+        title: "Sprint 1",
+        status: "closed",
+        result_status: "pending",
+        approved_by: null,
+        approved_at: null,
+        published_at: null,
+        results_updated_at: null,
+      },
+    });
+    mocks.createClient.mockResolvedValue(client);
+
+    const result = await getResultsPageData(PERIOD_ID);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("unexpected");
+    expect(result.data.canCompute).toBe(false);
+    expect(result.data.canApprove).toBe(false);
+    expect(calls.deg360Rpc).toEqual([["get_period_comments", { p_period_id: PERIOD_ID }]]);
   });
 });
