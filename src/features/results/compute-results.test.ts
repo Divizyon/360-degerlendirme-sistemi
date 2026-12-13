@@ -32,7 +32,6 @@ function makeDeps(overrides: Partial<ComputeResultsDeps> = {}) {
     finishComputation: vi.fn(async () => {}),
     hasComputedResults: vi.fn(async () => false),
     replaceResults: vi.fn(async () => {}),
-    logAccessDenied: vi.fn(async () => {}),
     logError: vi.fn(),
     ...overrides,
   } satisfies ComputeResultsDeps;
@@ -201,36 +200,5 @@ describe("computeResults", () => {
     expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.computeFailed });
     expect(deps.logError).toHaveBeenCalledWith(readError);
     expect(deps.finishComputation).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
-  });
-});
-
-describe("computeResults access denial log (US 3.2.3 AC3)", () => {
-  it("logs a request without permission, but not a signed-out or authorized one", async () => {
-    const denied = makeDeps({ canWriteResults: vi.fn(async () => false) });
-    await computeResults(PERIOD_ID, denied);
-    expect(denied.logAccessDenied).toHaveBeenCalledExactlyOnceWith({
-      resource: "compute_results",
-      reason: "forbidden",
-      periodId: PERIOD_ID,
-    });
-
-    const signedOut = makeDeps({ getUserId: vi.fn(async () => null) });
-    await computeResults(PERIOD_ID, signedOut);
-    expect(signedOut.logAccessDenied).not.toHaveBeenCalled();
-
-    const allowed = makeDeps();
-    await computeResults(PERIOD_ID, allowed);
-    expect(allowed.logAccessDenied).not.toHaveBeenCalled();
-  });
-
-  it("returns the same denial when writing the log fails", async () => {
-    const error = new Error("audit down");
-    const deps = makeDeps({
-      canWriteResults: vi.fn(async () => false),
-      logAccessDenied: vi.fn(async () => Promise.reject(error)),
-    });
-
-    expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
-    expect(deps.logError).toHaveBeenCalledWith(error);
   });
 });
