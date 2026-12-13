@@ -3,12 +3,15 @@
 // Supabase comes in through `deps`; the real deps are built in
 // evaluation-actions.ts. Required questions are checked here on the server,
 // against the answers already saved, not against what the browser says.
+// Answer-based routing (US 4.3.1): only the questions on the rater's path are
+// required, and saved answers of skipped questions are cleared before sending,
+// so they never reach the results.
 
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 
-import { EVALUATION_ACTION_MESSAGES } from "./evaluation-answer-save";
+import { EVALUATION_ACTION_MESSAGES, type SubmitResponseArgs } from "./evaluation-answer-save";
 import { buildAnswersSchema } from "./evaluation-answer-schemas";
 import {
   buildInitialAnswers,
@@ -16,6 +19,7 @@ import {
   loadRaterQuestions,
   type EvaluationReadDeps,
 } from "./evaluation-form-data";
+import { evaluationFormPath } from "./evaluation-form-path";
 import {
   failedBecausePeriodClosed,
   isPeriodClosedReason,
@@ -25,6 +29,11 @@ import {
 export type SubmitEvaluationInput = { assignmentId: string };
 
 export type SubmitEvaluationDeps = EvaluationReadDeps & {
+  /**
+   * deg360.submit_response, used here only to clear the saved answer of a
+   * question the routing skips (option, text and "Değerlendiremiyorum" empty).
+   */
+  submitResponse: (args: SubmitResponseArgs) => Promise<void>;
   /** deg360.submit_assignment: marks the assignment as sent. */
   submitAssignment: (assignmentId: string) => Promise<void>;
   now: () => Date;
@@ -66,8 +75,10 @@ export async function submitEvaluation(
       deps.fetchResponses(assignmentId),
     ]);
     const savedAnswers = buildInitialAnswers(questions, responses);
+    const { shown, skippedIds } = evaluationFormPath(questions, savedAnswers);
 
-    const checked = buildAnswersSchema(questions).safeParse(savedAnswers);
+    // Skipped questions are not required (AC3).
+    const checked = buildAnswersSchema(shown).safeParse(savedAnswers);
     if (!checked.success) {
       const fieldErrors: Record<string, string[]> = {};
       for (const issue of checked.error.issues) {
@@ -76,6 +87,24 @@ export async function submitEvaluation(
         (fieldErrors[questionId] ??= []).push(issue.message);
       }
       return { ok: false, message: EVALUATION_ACTION_MESSAGES.missingRequired, fieldErrors };
+    }
+
+    // Answers to questions the path now skips are not sent (AC4).
+    const toClear = new Set(
+      responses
+        .filter((response) => skippedIds.has(response.period_question_id))
+        .filter((response) => response.option_id !== null || response.text_answer !== null || response.cannot_evaluate)
+        .map((response) => response.period_question_id),
+    );
+    for (const questionId of toClear) {
+      await deps.submitResponse({
+        assignmentId,
+        questionId,
+        optionId: null,
+        text: null,
+        cannotEvaluate: false,
+        durationMs: 0,
+      });
     }
 
     await deps.submitAssignment(assignmentId);

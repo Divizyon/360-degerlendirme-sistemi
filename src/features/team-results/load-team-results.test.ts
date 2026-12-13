@@ -1,16 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { loadTeamResults, type LoadTeamResultsDeps, parseSprintParam, TEAM_RESULTS_MESSAGES } from "./load-team-results";
+import {
+  keepLatestPeriodPerTeam,
+  loadTeamResults,
+  type LoadTeamResultsDeps,
+  parseSprintParam,
+  TEAM_RESULTS_MESSAGES,
+} from "./load-team-results";
 
 function makeDeps(overrides: Partial<LoadTeamResultsDeps> = {}): LoadTeamResultsDeps {
   return {
     authorize: vi.fn(async () => ({ ok: true as const })),
     listPublishedPeriods: vi.fn(async (): Promise<unknown> => [
-      { id: "p-old-a", title: null, source: "system", sprint_id: 1, team_id: 10, result_status: "published" },
-      { id: "p-new-a", title: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
-      { id: "p-new-b", title: null, source: "system", sprint_id: 2, team_id: 20, result_status: "published" },
-      { id: "p-approved", title: null, source: "system", sprint_id: 3, team_id: 10, result_status: "approved" },
-      { id: "p-import", title: null, source: "system", sprint_id: null, team_id: null, result_status: "published" },
+      { id: "p-old-a", published_at: null, source: "system", sprint_id: 1, team_id: 10, result_status: "published" },
+      { id: "p-new-a", published_at: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+      { id: "p-new-b", published_at: null, source: "system", sprint_id: 2, team_id: 20, result_status: "published" },
+      { id: "p-approved", published_at: null, source: "system", sprint_id: 3, team_id: 10, result_status: "approved" },
+      { id: "p-import", published_at: null, source: "system", sprint_id: null, team_id: null, result_status: "published" },
     ]),
     listSprints: vi.fn(async (): Promise<unknown> => [
       { id: 1, name: "Sprint 1", starts_on: "2026-11-02" },
@@ -51,6 +57,31 @@ describe("parseSprintParam", () => {
     expect(parseSprintParam("abc")).toBeNull();
     expect(parseSprintParam(["1", "2"])).toBeNull();
     expect(parseSprintParam(undefined)).toBeNull();
+  });
+});
+
+describe("keepLatestPeriodPerTeam", () => {
+  const period = (id: string, sprintId: number, teamId: number, publishedAt: string | null) => ({
+    id,
+    sprintId,
+    teamId,
+    published_at: publishedAt,
+  });
+
+  it("her sprint-ekip ikilisinden published_at'i en yeni olanı bırakır, sırayı korur", () => {
+    const result = keepLatestPeriodPerTeam([
+      period("a-new", 1, 10, "2026-12-10T09:00:00Z"),
+      period("b", 1, 20, "2026-12-01T09:00:00Z"),
+      period("a-old", 1, 10, "2026-12-01T09:00:00Z"),
+      period("a-other-sprint", 2, 10, "2026-11-01T09:00:00Z"),
+    ]);
+
+    expect(result.map((p) => p.id)).toEqual(["a-new", "b", "a-other-sprint"]);
+  });
+
+  it("published_at boşsa en eski sayar, eşitlikte kimliği büyük olanı seçer", () => {
+    expect(keepLatestPeriodPerTeam([period("x", 1, 10, null), period("y", 1, 10, "2026-12-01T09:00:00Z")]).map((p) => p.id)).toEqual(["y"]);
+    expect(keepLatestPeriodPerTeam([period("b", 1, 10, null), period("a", 1, 10, null)]).map((p) => p.id)).toEqual(["b"]);
   });
 });
 
@@ -110,9 +141,9 @@ describe("loadTeamResults", () => {
   it("envanter dönemlerini sprinti ve ekibi olsa da ekip sonuçlarına almaz", async () => {
     const deps = makeDeps({
       listPublishedPeriods: vi.fn(async (): Promise<unknown> => [
-        { id: "p-sys", title: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
-        { id: "p-inv", title: null, source: "baseline_inventory", sprint_id: 2, team_id: 20, result_status: "published" },
-        { id: "p-end", title: null, source: "end_inventory", sprint_id: 2, team_id: 20, result_status: "published" },
+        { id: "p-sys", published_at: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+        { id: "p-inv", published_at: null, source: "baseline_inventory", sprint_id: 2, team_id: 20, result_status: "published" },
+        { id: "p-end", published_at: null, source: "end_inventory", sprint_id: 2, team_id: 20, result_status: "published" },
       ]),
     });
 
@@ -122,20 +153,21 @@ describe("loadTeamResults", () => {
     expect(result.data.teams.map((t) => t.periodId)).toEqual(["p-sys"]);
   });
 
-  it("aynı ekip sprintte iki kez yayımlandıysa kartları dönem adıyla ayırır", async () => {
+  it("aynı ekip sprintte iki kez yayımlandıysa yalnızca en son yayımlananı gösterir", async () => {
     const deps = makeDeps({
       listPublishedPeriods: vi.fn(async (): Promise<unknown> => [
-        { id: "p-a1", title: "Alfa – ilk", source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
-        { id: "p-a2", title: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
-        { id: "p-b", title: "Beta", source: "system", sprint_id: 2, team_id: 20, result_status: "published" },
+        { id: "p-a2", published_at: "2026-12-10T09:00:00Z", source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+        { id: "p-a1", published_at: "2026-12-01T09:00:00Z", source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+        { id: "p-b", published_at: "2026-12-02T09:00:00Z", source: "system", sprint_id: 2, team_id: 20, result_status: "published" },
       ]),
     });
 
     const result = await loadTeamResults(null, deps);
 
     if (!result.ok) throw new Error(result.message);
-    const labels = Object.fromEntries(result.data.teams.map((t) => [t.periodId, t.periodLabel]));
-    expect(labels).toEqual({ "p-a1": "Alfa – ilk", "p-a2": "Dönem p-a2", "p-b": null });
+    expect(result.data.teams.map((t) => t.periodId)).toEqual(["p-a2", "p-b"]);
+    expect(deps.listPeriodResults).toHaveBeenCalledWith(["p-a2", "p-b"]);
+    expect(deps.listParticipantResults).toHaveBeenCalledWith(["p-a2", "p-b"]);
   });
 
   it("yayımlanmış sonucu olmayan sprint seçilirse en yeni sprinte döner", async () => {
