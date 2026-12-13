@@ -1,0 +1,109 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import {
+  MENTOR_TEAM_RESULTS_MESSAGES,
+  type MentorTeamResultsPageData,
+} from "./load-mentor-team-results";
+import { MentorTeamResultsView } from "./mentor-team-results-view";
+
+const fullData: MentorTeamResultsPageData = {
+  periods: [
+    { id: "p2", label: "Sprint 2 · Squad Alfa" },
+    { id: "p1", label: "Sprint 1 · Squad Alfa" },
+  ],
+  selectedPeriod: { id: "p2", label: "Sprint 2 · Squad Alfa" },
+  view: {
+    overall: { score: 4.15, participantCount: 5 },
+    byType: {
+      self: { score: 4.3, participantCount: 5 },
+      teammate: { score: 3.9, participantCount: 4 },
+      mentor: { score: 4.2, participantCount: 5 },
+    },
+    competencies: [
+      {
+        id: "c1",
+        name: "Geri bildirim",
+        score: { score: 4.4, participantCount: 5 },
+        self: { score: 4.5, participantCount: 5 },
+        teammate: { score: 4.1, participantCount: 4 },
+        mentor: { score: 4.6, participantCount: 5 },
+      },
+      {
+        id: "c2",
+        name: "İletişim",
+        score: { score: null, participantCount: 0 },
+        self: { score: 3.8, participantCount: 5 },
+        teammate: { score: null, participantCount: 0 },
+        mentor: { score: 4.0, participantCount: 5 },
+      },
+    ],
+  },
+};
+
+describe("MentorTeamResultsView", () => {
+  it("dönem çiplerini, genel puanı, Öz/Akran/Mentor kartlarını, yetkinlik tablosunu ve akran notunu gösterir", () => {
+    const html = renderToStaticMarkup(<MentorTeamResultsView data={fullData} />);
+
+    expect(html).toContain("Sprint 2 · Squad Alfa");
+    expect(html).toContain("Genel puan (1–5)");
+    expect(html).toContain("4,2");
+    expect(html).toContain("Öz (1–5)");
+    expect(html).toContain("4,3");
+    expect(html).toContain("Akran (1–5)");
+    expect(html).toContain("3,9");
+    expect(html).toContain("Mentor (1–5)");
+    expect(html).toContain("Geri bildirim");
+    expect(html).toContain("4,4");
+    expect(html).toContain("İletişim");
+    expect(html).toContain("—");
+    expect(html).not.toMatch(/>0,0</);
+    expect(html).toContain(MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote);
+
+    expect(html).toMatch(
+      /<button type="submit"[^>]*aria-pressed="true"[^>]*value="p2" name="donem">Sprint 2 · Squad Alfa<\/button>/,
+    );
+    expect(html).toMatch(
+      /<button type="submit"[^>]*aria-pressed="false"[^>]*value="p1" name="donem">Sprint 1 · Squad Alfa<\/button>/,
+    );
+  });
+
+  it("hiç yayımlanmış dönem yoksa boş durum gösterir", () => {
+    const html = renderToStaticMarkup(
+      <MentorTeamResultsView
+        data={{
+          periods: [],
+          selectedPeriod: null,
+          view: null,
+        }}
+      />,
+    );
+
+    expect(html).toContain("Gösterilecek ekip sonucu yok");
+    expect(html).toContain(MENTOR_TEAM_RESULTS_MESSAGES.noPublishedPeriods);
+  });
+
+  it("puanı hesaplanamayan genel/tür kartlarında sıfır yerine — gösterir", () => {
+    const html = renderToStaticMarkup(
+      <MentorTeamResultsView
+        data={{
+          periods: [{ id: "p2", label: "Sprint 2 · Squad Alfa" }],
+          selectedPeriod: { id: "p2", label: "Sprint 2 · Squad Alfa" },
+          view: {
+            overall: { score: null, participantCount: 0 },
+            byType: {
+              self: { score: null, participantCount: 0 },
+              teammate: { score: null, participantCount: 0 },
+              mentor: { score: null, participantCount: 0 },
+            },
+            competencies: [],
+          },
+        }}
+      />,
+    );
+
+    expect(html.match(/—/g)).toHaveLength(4);
+    expect(html).not.toMatch(/>0,0</);
+    expect(html).toContain("Bu dönem için yetkinlik sonucu yok.");
+  });
+});
