@@ -12,6 +12,7 @@ describe("getNavItemsForRole", () => {
       "/karsilastirma/gelisim",
       "/aktarim/akran",
       "/sonuclar/baslangic-envanteri",
+      "/sonuclar/ekipler",
       "/geri-bildirimlerim",
     ]);
   });
@@ -24,11 +25,12 @@ describe("getNavItemsForRole", () => {
     expect(getNavItemsForRole("mentor").map((item) => item.href)).toEqual([
       "/degerlendirmelerim",
       "/sonuclarim",
+      "/ekip-sonuclarim",
       "/geri-bildirimlerim",
     ]);
   });
 
-  it("returns an empty static list for direktor (ProgramLevelNavLink provides its link)", () => {
-    expect(getNavItemsForRole("direktor")).toEqual([]);
+  it("gives direktor only the aggregate team results link (Program seviyesi comes from ProgramLevelNavLink)", () => {
+    expect(getNavItemsForRole("direktor")).toEqual([{ href: "/sonuclar/ekipler", label: "Ekip sonuçları" }]);
   });
 });

@@ -87,6 +87,52 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
       return check(await (await deg360()).from("competencies").select("id, name").in("id", ids));
     },
 
+    async listSprintPeriods(sprintId) {
+      // Program Geneli: "5 ekipten 3'ü" için yayımlanmamış dönemler de sayılır.
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("periods")
+            .select("id, source, team_id, result_status, published_at")
+            .eq("sprint_id", sprintId)
+            .not("team_id", "is", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
+    async listPeriodTotals(periodIds) {
+      // Ekip kartıyla aynı kaynak: geçerli katılımcı genel puanlarının toplamı ve sayısı.
+      return check(
+        await (await deg360())
+          .from("period_results")
+          .select("period_id, total_score, scored_count")
+          .in("period_id", periodIds),
+      );
+    },
+
+    async listProgramParticipantResults(periodIds) {
+      // Birleşik yetkinlik satırı: tür ağırlıklı katılımcı yetkinlik puanı (build-period-results.ts).
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("participant_results")
+            .select(
+              "id, period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold",
+            )
+            .in("period_id", periodIds)
+            .is("rater_type", null)
+            .is("rater_id", null)
+            .not("competency_id", "is", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
     logError: logTo("getTeamResultsPageData"),
   });
 }

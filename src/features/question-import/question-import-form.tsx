@@ -467,7 +467,7 @@ function DoneStep({ file, summary, onRestart }: DoneStepProps) {
       </CardContent>
       <CardFooter className="flex flex-wrap gap-3">
         {file.periodId !== "" && (
-          <Link href={`/donemler/${file.periodId}/sorular`} className={buttonVariants()}>
+          <Link href={`/donemler/${encodeURIComponent(file.periodId)}/sorular`} className={buttonVariants()}>
             Dönemin sorularına git
           </Link>
         )}

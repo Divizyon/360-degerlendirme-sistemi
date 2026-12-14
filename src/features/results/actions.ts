@@ -23,6 +23,7 @@ import {
 } from "./reminders";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 import { unpublishResults, type UnpublishResultsDeps } from "./unpublish-results";
+import { replaceTeamResults } from "./write-team-results";
 
 export async function computeResultsAction(periodId: string): Promise<ActionResult<ComputeSummary>> {
   const result = await computeResults(periodId, computeResultsDeps(periodId));
@@ -256,7 +257,11 @@ function computeResultsDeps(periodId: unknown): ComputeResultsDeps {
 
     async getPeriod(periodId) {
       return check(
-        await (await deg360()).from("periods").select("status, result_status").eq("id", periodId).maybeSingle(),
+        await (await deg360())
+          .from("periods")
+          .select("status, result_status, team_id")
+          .eq("id", periodId)
+          .maybeSingle(),
       );
     },
 
@@ -332,6 +337,8 @@ function computeResultsDeps(periodId: unknown): ComputeResultsDeps {
       }
       // Dönem başına tek satır: yeniden hesaplamada güncellenir.
       check(await db.from("period_results").upsert(periodResult, { onConflict: "period_id" }));
+      // Ekip ortalaması: dönemin bütün satırları yeniden yazılır (write-team-results.ts).
+      await replaceTeamResults(db, periodId, rows.teamResults, now);
     },
 
     logError: logTo("computeResultsAction"),

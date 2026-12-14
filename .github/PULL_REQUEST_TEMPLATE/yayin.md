@@ -14,12 +14,12 @@ gh pr list --base dev --state merged --search "merged:>YYYY-AA-GG" --limit 200
 
 ## Kontroller
 - [ ] `dev`'deki son `ci` çalışması yeşil (Actions → ci → `dev` dalı)
-- [ ] Bu yayındaki PR'ların ihtiyaç duyduğu bütün migration'lar Supabase `demo` veritabanına uygulandı (bağlantılar aşağıda)
+- [ ] Bu yayındaki PR'ların ihtiyaç duyduğu migration'lar ortak Supabase'e uygulandı (bağlantılar aşağıda)
 - [ ] Test ortamında (`dev`) yayına giren ekranlar test hesabıyla elle denendi
 - [ ] Yeni ortam değişkeni yok / varsa Vercel'de Production ortamına girildi
 
 ## Migration'lar
-<!-- Bu yayın için demo veritabanına uygulanan divizyon-veri PR'larının bağlantıları. Yoksa "Yok" yaz. -->
+<!-- Bu yayın için ortak Supabase'e uygulanan divizyon-veri PR'larının bağlantıları. Yoksa "Yok" yaz. -->
 
 ## Geri alma notu
 <!-- Demoda sorun çıkarsa: docs/devops.md → Geri alma. Bu yayına özel bir durum varsa (ör. geri alınamayan migration) buraya yaz. Yoksa "Yok" yaz. -->

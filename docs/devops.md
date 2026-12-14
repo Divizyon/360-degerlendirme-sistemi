@@ -18,7 +18,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 3. `dev`'de biriken işler test ortamında denenir.
 4. Hazır olunca dev → main **release PR**'ı açılır ve **merge commit** ile birleşir. `main` demoya çıkar.
 
-Release PR'ı [yayın şablonuyla](../.github/PULL_REQUEST_TEMPLATE/yayin.md) açılır: [bu bağlantı](https://github.com/Divizyon/360-degerlendirme-sistemi/compare/main...dev?template=yayin.md) şablonu kendiliğinden getirir (adresin sonundaki `?template=yayin.md`). Şablon, yayına giren PR'ları ve demoya çıkmadan önceki kontrolleri ister; en önemlisi, gereken migration'ların `demo` veritabanına uygulanmış olmasıdır.
+Release PR'ı [yayın şablonuyla](../.github/PULL_REQUEST_TEMPLATE/yayin.md) açılır: [bu bağlantı](https://github.com/Divizyon/360-degerlendirme-sistemi/compare/main...dev?template=yayin.md) şablonu kendiliğinden getirir (adresin sonundaki `?template=yayin.md`). Şablon, yayına giren PR'ları ve demoya çıkmadan önceki kontrolleri ister; en önemlisi, gereken migration'ların ortak Supabase'e uygulanmış olmasıdır.
 
 dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de yeni bir commit'e çevirir; iki dalın geçmişi ayrışır ve sonraki release PR'larında çakışma çıkar.
 
@@ -115,10 +115,11 @@ Node sürümü `.nvmrc` dosyasından alınır. Aynı komutları lokalde çalış
 |---|---|---|---|
 | Yerel | Geliştiricinin bilgisayarı (`npm run dev`) | Supabase `dev` | Geliştirici çalıştırınca |
 | Test | Vercel, `dev` dalı | Supabase `dev` | `dev`'e her birleştirmede, otomatik (PR'lar ayrı önizleme açmaz, bkz. [ADR-0009](adr/0009-ci-cd-github-actions-vercel.md)) |
-| Demo | Vercel, production | Supabase `demo` | `main`'e her birleştirmede, otomatik |
+| Demo | Vercel, production | Ortak Supabase (`deg360` şeması) | `main`'e her birleştirmede, otomatik |
 
+- **Test ve demo aynı veritabanını kullanır.** İkisi aynı veriyi görür; demoda yapılan değişiklik test ortamına da yansır.
 - `dev` veritabanı dört ürün arasında ortaktır. Yerelde ve önizlemede **yalnızca test hesaplarıyla** denenir, gerçek kişi verisi girilmez.
-- Demo adresi henüz kesinleşmedi. Karar verilince buraya yazılacak.
+- Demo adresi: https://360degerlendirme.divizyon.dev
 - Vercel takımını program ekibi yönetir. Tech Lead ve DevOps Vercel'de viewer'dır.
 
 ### Geri alma: demoda hatalı yayın
