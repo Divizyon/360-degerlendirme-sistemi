@@ -61,8 +61,8 @@ describe("TeamResultsView", () => {
   it("hesaplanamayan puanda sıfır yerine \"Hesaplanamadı\" yazar (AC5)", () => {
     const html = renderToStaticMarkup(<TeamResultsView data={data} />);
 
-    // Alfa'da iki boş ilişki + Beta'nın genel puanı + Program Geneli'nde boş yetkinlik.
-    expect(html.match(/Hesaplanamadı/g)).toHaveLength(4);
+    // Alfa'da iki boş ilişki + Beta'nın genel puanı (Program Geneli "—" yazar).
+    expect(html.match(/Hesaplanamadı/g)).toHaveLength(3);
     expect(html).not.toMatch(/>0,0</);
     expect(html).toContain("Bu ekip için yetkinlik sonucu yok.");
   });
@@ -84,7 +84,9 @@ describe("TeamResultsView", () => {
     expect(html).toContain("5 ekipten 3 ekibin sonuçları yayımlandı");
     expect(html).toContain("3,5");
     expect(html).toContain("3,9");
-    expect(html).toContain("Hesaplanamadı");
+    // Program Geneli'nde boş yetkinlik "—" yazar, "Hesaplanamadı" yazmaz.
+    expect(html.slice(html.indexOf("Program Geneli"), html.indexOf("Squad Alfa"))).toContain("—");
+    expect(html.slice(html.indexOf("Program Geneli"), html.indexOf("Squad Alfa"))).not.toContain("Hesaplanamadı");
     expect(html.indexOf("Program Geneli")).toBeLessThan(html.indexOf("Squad Alfa"));
   });
 });

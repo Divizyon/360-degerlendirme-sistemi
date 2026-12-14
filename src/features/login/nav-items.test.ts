@@ -13,6 +13,7 @@ describe("getNavItemsForRole", () => {
       "/aktarim/akran",
       "/sonuclar/baslangic-envanteri",
       "/sonuclar/ekipler",
+      "/geri-bildirimlerim",
     ]);
   });
 
@@ -25,6 +26,7 @@ describe("getNavItemsForRole", () => {
       "/degerlendirmelerim",
       "/sonuclarim",
       "/ekip-sonuclarim",
+      "/geri-bildirimlerim",
     ]);
   });
 

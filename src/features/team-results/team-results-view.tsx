@@ -23,6 +23,12 @@ function ScoreText({ score }: { score: number | null }) {
   return <span className="tabular-nums">{formatScore(score)}</span>;
 }
 
+// Program Geneli'nde geçerli sonuç yoksa "—" yazar (PO kararı, 13 Aralık); ekip kartları "Hesaplanamadı" der.
+function ProgramScoreText({ score }: { score: number | null }) {
+  if (score === null) return <span className="text-[var(--text-secondary)]">—</span>;
+  return <span className="tabular-nums">{formatScore(score)}</span>;
+}
+
 function TeamCard({ team }: { team: TeamScore }) {
   return (
     <Card>
@@ -100,7 +106,7 @@ function ProgramOverviewCard({ overview }: { overview: ProgramOverview }) {
           <p className="text-sm text-[var(--text-secondary)]">Genel puan {SCALE}</p>
           {overview.overall.average === null ? (
             <p>
-              <ScoreText score={null} />
+              <ProgramScoreText score={null} />
             </p>
           ) : (
             <p className="font-heading text-[2.4em] leading-none font-semibold tabular-nums">
@@ -124,7 +130,7 @@ function ProgramOverviewCard({ overview }: { overview: ProgramOverview }) {
                 <TableRow key={competency.competencyId}>
                   <TableCell className="sticky left-0 bg-[var(--bg-surface)] font-semibold">{competency.name}</TableCell>
                   <TableCell numeric>
-                    <ScoreText score={competency.average} />
+                    <ProgramScoreText score={competency.average} />
                   </TableCell>
                 </TableRow>
               ))}
