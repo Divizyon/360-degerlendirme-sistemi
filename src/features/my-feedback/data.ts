@@ -6,8 +6,8 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { periodIdForLog, recordAccessDenied, writeAccessDenied } from "@/lib/auth/access-denied";
 import { requireRole, type ServerClient } from "@/lib/auth/guard";
+import { recordScopeDenied } from "@/lib/scope-denied";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadMyFeedback, type MyFeedbackPageData } from "./load-my-feedback";
@@ -36,18 +36,7 @@ export async function getMyFeedbackPageData(periodParam: string | null): Promise
     },
 
     async recordScopeDenied(periodId) {
-      const client = await supabase();
-      await recordAccessDenied(
-        {
-          logAccessDenied: (entry) => writeAccessDenied(client, entry),
-          logError,
-        },
-        {
-          resource: "my_feedback_page",
-          reason: "forbidden",
-          periodId: periodIdForLog(periodId),
-        },
-      );
+      await recordScopeDenied(await supabase(), "my_feedback_page", periodId, logError);
     },
 
     async listFeedbackPeriods() {

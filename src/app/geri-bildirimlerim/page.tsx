@@ -7,13 +7,13 @@ import { parsePeriodParam } from "@/features/my-feedback/load-my-feedback";
 import { MyFeedbackView, PERIOD_PARAM } from "@/features/my-feedback/my-feedback-view";
 
 export const metadata: Metadata = {
-  title: "Geri Bildirimlerim",
+  title: "Geri bildirimlerim",
 };
 
 export default function MyFeedbackPage({ searchParams }: PageProps<"/geri-bildirimlerim">) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <h1 className="text-xl font-semibold">Geri Bildirimlerim</h1>
+      <h1 className="text-xl font-semibold">Geri bildirimlerim</h1>
       {/* URL, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={
