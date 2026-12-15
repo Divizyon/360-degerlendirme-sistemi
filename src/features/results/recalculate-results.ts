@@ -17,6 +17,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import type { PeriodResults } from "./build-period-results";
+import { buildTeamResults } from "./build-team-results";
 import { buildResultsFromSources, type ComputedRows, type ResultSourceDeps } from "./compute-results";
 import { RESULT_MESSAGES } from "./messages";
 
@@ -24,7 +25,7 @@ export interface RecalculateResultsDeps extends ResultSourceDeps {
   getUserId(): Promise<string | null>;
   /** ortak.has_permission('degerlendirme', 'participant_results', 'create'). */
   canWriteResults(periodId?: unknown): Promise<boolean>;
-  /** Dönem satırı (status, result_status); yoksa ya da okunamıyorsa null. */
+  /** Dönem satırı (status, result_status, team_id); yoksa ya da okunamıyorsa null. */
   getPeriod(periodId: string): Promise<unknown>;
   /** Dönemin sonuçları daha önce hesaplandı mı (sonuç tablolarından birinde satır var mı). */
   hasComputedResults(periodId: string): Promise<boolean>;
@@ -56,18 +57,25 @@ const inputSchema = z.object({
 const periodSchema = z.object({
   status: z.enum(["draft", "active", "closed"]),
   result_status: z.enum(["pending", "approved", "published"]),
+  team_id: z.number().nullish(),
 });
 
 /**
  * Hesaplanmış dönem sonuçlarından yalnızca verilen katılımcılara ait satırları alır.
- * Dönem özeti (sprint toplamı, ortalama) bütün katılımcılardan hesaplandığı için olduğu gibi kalır.
+ * Dönem özeti (sprint toplamı, ortalama) ve ekip ortalaması bütün katılımcılardan hesaplandığı için
+ * süzülmez: ekip satırları dönemin tüm katılımcılarının sonuçlarından üretilir.
  */
-export function pickParticipantRows(results: PeriodResults, participantIds: readonly string[]): ComputedRows {
+export function pickParticipantRows(
+  results: PeriodResults,
+  participantIds: readonly string[],
+  teamId: number | null | undefined = null,
+): ComputedRows {
   const ids = new Set(participantIds);
   return {
     participantResults: results.participantResults.filter((row) => ids.has(row.participant_id)),
     typeScores: results.typeScores.filter((row) => ids.has(row.participant_id)),
     periodResult: results.periodResult,
+    teamResults: buildTeamResults(results.participantResults, results.periodResult.period_id, teamId),
   };
 }
 
@@ -108,7 +116,7 @@ export async function recalculateResults(
 
     // 5. Yalnızca düzeltilen katılımcılar yazılır (AC3).
     const updatedAt = deps.now().toISOString();
-    await deps.replaceParticipantResults(periodId, participantIds, pickParticipantRows(results, participantIds), updatedAt);
+    await deps.replaceParticipantResults(periodId, participantIds, pickParticipantRows(results, participantIds, period.team_id), updatedAt);
 
     return { ok: true, data: { recalculated: true, participantCount: participantIds.length, updatedAt } };
   } catch (error) {

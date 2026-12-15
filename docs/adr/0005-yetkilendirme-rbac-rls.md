@@ -8,10 +8,12 @@
 Kabul edildi
 
 ## Bağlam
-Kişiye ait veri yalnızca o kişiye, mentoruna ve program ekibine gösterilmeli. Direktörlük yalnızca toplu sonucu görmeli. Kimin kime hangi puanı verdiği anlaşılmamalı (F3.2).
+Kişiye ait veri yalnızca o kişiye, mentoruna ve program ekibine gösterilmeli. Direktörlük ekranda yalnızca toplu sonucu (program ve ekip ortalaması) görmeli. Kimin kime hangi puanı verdiği anlaşılmamalı (F3.2).
 
 ## Karar
 Rol bazlı erişim (RBAC) kullanılır. Roller: katılımcı, mentor, program ekibi, Direktörlük, ziyaretçi. Her kişinin tek rolü vardır; bir kişi hem katılımcı hem mentor olamaz. Kontrol iki katmandır: (1) Her Server Action ilk adımda oturum ve rol kontrolü yapar, (2) Supabase RLS aynı kuralı veritabanında tekrar uygular. Bazı kurallar role ek olarak kişiye veya ekibe bakar. Ham yanıt tablosu RLS ile kapalıdır, sonuçlar yalnızca toplu okunur. Yetki kontrolünde `getClaims()` kullanılır, `getSession()` kullanılmaz.
+
+**Güncelleme (12 Aralık 2026, US 6.3.1):** Program ve ekip ortalaması kişi sonuçlarından hesaplandığı için Direktörlüğe `deg360.participant_results`, `deg360.period_results` ve `deg360.participant_type_scores` tablolarında yalnızca okuma izni verildi (divizyon-veri #223, migration `20261212170000`; PO Büşra 11 Aralık, Tech Lead Ahmet 12 Aralık). Yazma izni yoktur. Veritabanında bu okuma kişi satırlarını kapsar; "Direktörlük yalnızca toplu sonucu görür" kuralını uygulama katmanı sağlar: Direktörlüğün eriştiği ekranlar (ör. `/sonuclar/ekipler`) yalnızca ortalama gösterir, kişi ve değerlendirici bazında puan göstermez. Direktörlüğe kişi bazında sonuç gösteren yeni bir ekran bu ADR'nin güncellenmesini gerektirir.
 
 ## Değerlendirilen seçenekler ve neden seçilmedikleri
 - **Yalnızca arayüzde gizlemek (butonu saklamak):** Yetki sayılmaz. Server Action dışarıdan çağrılabilir.

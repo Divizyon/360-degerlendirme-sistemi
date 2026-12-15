@@ -1,0 +1,21 @@
+# Bağımlılık incelemesi: PR yeni bir paket ekliyor ya da sürümünü
+# değiştiriyorsa, bilinen yüksek ya da kritik güvenlik açığı olan sürümde
+# kırmızı yanar. Var olan paketlerin açıklarını Dependabot ayrıca bildirir.
+name: bagimlilik-incelemesi
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  bagimlilik-incelemesi:
+    name: bagimlilik-incelemesi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high

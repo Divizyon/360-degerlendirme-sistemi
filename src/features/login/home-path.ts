@@ -1,0 +1,25 @@
+import type { Role } from "@/lib/auth/roles";
+
+const LOGIN_PATH = "/giris";
+
+// Each target is a page in that role's own menu (nav-items.ts).
+const HOME_PATH_BY_ROLE: Record<Role, string> = {
+  program_ekibi: "/donemler",
+  direktor: "/sonuclar/ekipler",
+  mentor: "/degerlendirmelerim",
+  katilimci: "/degerlendirmelerim",
+};
+
+export type HomeRoleState =
+  | { status: "signed-out" }
+  | { status: "no-role" }
+  | { status: "ok"; role: Role };
+
+/**
+ * Where "/" sends a person. Signed-out and no-role both go to the login
+ * page, which already shows the no-role message.
+ */
+export function getHomePath(state: HomeRoleState): string {
+  if (state.status === "ok") return HOME_PATH_BY_ROLE[state.role];
+  return LOGIN_PATH;
+}
