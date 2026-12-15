@@ -7,6 +7,7 @@ import {
   TEXT_MAX_LENGTH,
   TEXT_MAX_MESSAGE,
 } from "./evaluation-answer-schemas";
+import { evaluationFormPath, shownAnswers } from "./evaluation-form-path";
 import type { EvaluationQuestion, FormAnswers } from "./evaluation-form-types";
 import { missingQuestionIds } from "./evaluation-missing-questions";
 
@@ -80,6 +81,57 @@ describe("missingQuestionIds", () => {
 
   it("returns nothing when there is no error", () => {
     expect(missingQuestionIds(questions, () => undefined)).toEqual([]);
+  });
+});
+
+// US 4.3.1 routing: "Evet" on r-1 jumps to r-3, so the required r-2 is skipped.
+// Only multiple choice questions can route (US 1.2.2).
+const routedQuestions: EvaluationQuestion[] = [
+  {
+    id: "r-1",
+    position: 1,
+    question_type: "multiple_choice",
+    body: "Soru 1",
+    options: [
+      { id: "opt-yes", label: "Evet", position: 1, score: 5, next_question_id: "r-3", ends_form: false },
+      { id: "opt-no", label: "Hayır", position: 2, score: 1, next_question_id: null, ends_form: false },
+    ],
+  },
+  { id: "r-2", position: 2, question_type: "scale", body: "Soru 2", options: [] },
+  { id: "r-3", position: 3, question_type: "scale", body: "Soru 3", options: [] },
+];
+
+/** Missing questions the way the form counts them: shown questions only. */
+function missingInForm(answers: FormAnswers): string[] {
+  const { shown } = evaluationFormPath(routedQuestions, answers);
+  const result = buildAnswersSchema(shown).safeParse(shownAnswers(routedQuestions, answers));
+  const messages: Record<string, string> = {};
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      messages[String(issue.path[0] ?? "")] ??= issue.message;
+    }
+  }
+  return missingQuestionIds(shown, (id) => messages[id]);
+}
+
+describe("missingQuestionIds with answer-based routing", () => {
+  it("does not count a skipped required question as missing", () => {
+    const ids = missingInForm({ "r-1": { kind: "option", optionId: "opt-yes" } });
+    expect(ids).toEqual(["r-3"]);
+    expect(ids).not.toContain("r-2");
+  });
+
+  it("finds nothing missing when every shown question is answered, even if a skipped one is empty", () => {
+    const ids = missingInForm({
+      "r-1": { kind: "option", optionId: "opt-yes" },
+      "r-3": { kind: "score", value: 4 },
+    });
+    expect(ids).toEqual([]);
+  });
+
+  it("counts the same question again once the routing answer shows it", () => {
+    const ids = missingInForm({ "r-1": { kind: "option", optionId: "opt-no" } });
+    expect(ids).toEqual(["r-2", "r-3"]);
   });
 });
 
