@@ -57,7 +57,8 @@ export type CompetencyTrendPeriodPoint = {
   scaleKey: string | null;
   self: TrendSeriesPoint;
   peer: TrendSeriesPoint;
-  lead: TrendSeriesPoint;
+  mentor: TrendSeriesPoint;
+  programTeam: TrendSeriesPoint;
 };
 
 export type CompetencyTrendData = {
@@ -90,11 +91,6 @@ export interface LoadCompetencyTrendDeps {
 
 const uuidSchema = z.uuid();
 
-const LEAD_RATER_TYPES: ReadonlySet<DbRaterType> = new Set([
-  "mentor",
-  "program_team",
-]);
-
 function periodDateIso(period: BaselineComparisonPeriodRow): string {
   return period.publishedAt ?? period.endsAt ?? period.startsAt;
 }
@@ -109,19 +105,12 @@ type RawSeriesBucket = {
 function readSeriesBucket(input: {
   rows: readonly BaselineComparisonResultRow[];
   period: BaselineComparisonPeriodRow;
-  series: "self" | "peer" | "lead";
+  raterType: DbRaterType;
   viewerRole: Role;
 }): RawSeriesBucket {
-  const aggregate = input.rows.filter((row) => row.raterId === null);
-  const matching = aggregate.filter((row) => {
-    if (input.series === "self") {
-      return row.raterType === "self";
-    }
-    if (input.series === "peer") {
-      return row.raterType === "teammate";
-    }
-    return row.raterType !== null && LEAD_RATER_TYPES.has(row.raterType);
-  });
+  const matching = input.rows.filter(
+    (row) => row.raterId === null && row.raterType === input.raterType,
+  );
 
   if (matching.length === 0) {
     return { score: null, scaleKey: null, hidden: false, belowThreshold: false };
@@ -291,19 +280,25 @@ export function buildCompetencyTrend(input: {
     const selfBucket = readSeriesBucket({
       rows: periodRows,
       period,
-      series: "self",
+      raterType: "self",
       viewerRole: input.viewerRole,
     });
     const peerBucket = readSeriesBucket({
       rows: periodRows,
       period,
-      series: "peer",
+      raterType: "teammate",
       viewerRole: input.viewerRole,
     });
-    const leadBucket = readSeriesBucket({
+    const mentorBucket = readSeriesBucket({
       rows: periodRows,
       period,
-      series: "lead",
+      raterType: "mentor",
+      viewerRole: input.viewerRole,
+    });
+    const programTeamBucket = readSeriesBucket({
+      rows: periodRows,
+      period,
+      raterType: "program_team",
       viewerRole: input.viewerRole,
     });
 
@@ -326,9 +321,14 @@ export function buildCompetencyTrend(input: {
         previous: prevPoint?.peer ?? null,
         referenceScaleKey,
       }),
-      lead: resolveSeriesPoint({
-        current: leadBucket,
-        previous: prevPoint?.lead ?? null,
+      mentor: resolveSeriesPoint({
+        current: mentorBucket,
+        previous: prevPoint?.mentor ?? null,
+        referenceScaleKey,
+      }),
+      programTeam: resolveSeriesPoint({
+        current: programTeamBucket,
+        previous: prevPoint?.programTeam ?? null,
         referenceScaleKey,
       }),
     });
