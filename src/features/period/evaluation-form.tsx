@@ -21,6 +21,7 @@ import type { EvaluationQuestion, FormAnswer, FormAnswers } from "./evaluation-f
 import { missingQuestionIds } from "./evaluation-missing-questions";
 import { isPeriodClosedFailure, PERIOD_CLOSED_MESSAGE } from "./evaluation-period-closed";
 import { QuestionField } from "./evaluation-question-field";
+import type { SubmitEvaluationOutcome } from "./next-evaluation";
 import { EvaluationSubmitDialog } from "./evaluation-submit-dialog";
 import { EvaluationSubmitted } from "./evaluation-submitted";
 import { createQuestionTimer, type QuestionTimer } from "./question-timer";
@@ -42,7 +43,13 @@ type EvaluationFormProps = {
    */
   onAutosave: SaveAnswerWithDuration;
   /** Called with valid answers when the form is sent. */
-  onSubmit: (answers: FormAnswers) => Promise<ActionResult | void> | ActionResult | void;
+  onSubmit: (
+    answers: FormAnswers,
+  ) =>
+    | Promise<ActionResult<SubmitEvaluationOutcome> | ActionResult | void>
+    | ActionResult<SubmitEvaluationOutcome>
+    | ActionResult
+    | void;
   /** When true, fields cannot be edited and submit/autosave are disabled. */
   readOnly?: boolean;
 };
@@ -188,6 +195,8 @@ export function EvaluationForm({
   const [pendingAnswers, setPendingAnswers] = useState<FormAnswers | null>(null);
   const [isConfirmSubmitting, setIsConfirmSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // Next waiting evaluation returned by the send; null goes back to the task list.
+  const [nextAssignmentId, setNextAssignmentId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   // After the server refuses the send for missing answers, the dialog gives
@@ -253,6 +262,7 @@ export function EvaluationForm({
         return;
       }
       setConfirmOpen(false);
+      setNextAssignmentId(result && result.data ? result.data.nextAssignmentId : null);
       setSubmitted(true);
     } catch {
       resumeTimerAfterFailedSubmit();
@@ -264,7 +274,7 @@ export function EvaluationForm({
   }
 
   if (submitted) {
-    return <EvaluationSubmitted />;
+    return <EvaluationSubmitted nextAssignmentId={nextAssignmentId} />;
   }
 
   const submitting = isSubmitting || isConfirmSubmitting;
