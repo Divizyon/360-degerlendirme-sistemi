@@ -59,6 +59,8 @@ export async function correctImportedResponseAction(
         p_option_id: correction.optionId,
         p_text: correction.text,
         p_reason: correction.reason,
+        // Tek seçimli soruda gönderilmez; fonksiyon orada birden çok seçeneği reddeder.
+        ...(correction.optionIds === undefined ? {} : { p_option_ids: correction.optionIds }),
       } as unknown as CorrectRpcArgs;
       const { error } = await (await supabase()).schema("deg360").rpc("correct_imported_response", args);
       return error ? { code: error.code, message: error.message } : null;

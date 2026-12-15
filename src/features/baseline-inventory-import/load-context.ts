@@ -26,6 +26,20 @@ const participantRowsSchema = z.array(
   }),
 );
 
+const questionRowsSchema = z.array(
+  z.object({
+    id: z.string(),
+    body: z.string(),
+    position: z.number(),
+    competency_id: z.string().nullable(),
+    question_type: z.string(),
+    allow_multiple: z.boolean(),
+    question_options: z.array(
+      z.object({ id: z.string(), label: z.string(), score: z.number().nullable(), position: z.number() }),
+    ),
+  }),
+);
+
 function fail(what: string, message: string): never {
   throw new Error(`Could not read ${what}: ${message}`);
 }
@@ -113,11 +127,11 @@ async function loadPeriodQuestions(supabase: ServerClient, kind: InventoryKind, 
   const { data, error } = await supabase
     .schema("deg360")
     .from("period_questions")
-    .select("id, position, competency_id, question_type, question_options!question_options_period_question_id_fkey(id, label, score, position), periods!inner(source)")
+    .select("id, body, position, competency_id, question_type, allow_multiple, question_options!question_options_period_question_id_fkey(id, label, score, position), periods!inner(source)")
     .eq("period_id", periodId)
     .eq("periods.source", kind);
   if (error) fail(`${kind} items`, error.message);
-  return data;
+  return questionRowsSchema.parse(data);
 }
 
 /**

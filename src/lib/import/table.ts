@@ -14,9 +14,12 @@ export function cellToString(cell: RawCell): string {
   return String(cell).trim();
 }
 
-/** Header labels are compared without case and surrounding spaces. */
+/**
+ * Header labels are compared without case and surrounding spaces. Line breaks and
+ * repeated spaces count as one space: question texts are used as headers.
+ */
 export function normalizeHeader(label: string): string {
-  return label.trim().toLocaleLowerCase("tr-TR");
+  return label.trim().replace(/\s+/g, " ").toLocaleLowerCase("tr-TR");
 }
 
 export function gridToTable(

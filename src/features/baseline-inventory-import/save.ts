@@ -21,6 +21,7 @@ import { type InventoryImportContext, inventoryRowIssues, inventorySpec, periodB
 import {
   CANNOT_EVALUATE_CHOICE,
   INVENTORY_CONFIG,
+  inventoryHeaderProblem,
   type InventoryItem,
   type InventoryKind,
   type InventoryRow,
@@ -48,6 +49,8 @@ export type ImportResponseRow = {
   assignment_id: string;
   period_question_id: string;
   option_id: string | null;
+  /** Yalnızca çok seçimli soruda (option_id yerine); boş dizi cevap yok demektir. */
+  option_ids?: string[];
   text_answer: string | null;
   import_row_id: string;
 };
@@ -81,7 +84,7 @@ export function buildInventoryAssignments(
  * Kaydedilen satırları import_responses satırlarına çevirir. Her cevap dosyadaki
  * satırına (import_row_id) bağlanır. Ölçek maddesi puanın seçeneğiyle, seçenekli madde
  * (çoktan seçmeli, doğru/yanlış) seçeneğin adıyla bulunan seçenekle yazılır; puan
- * seçenekten gelir. Açık uçlu madde metin olarak yazılır.
+ * seçenekten gelir. Çok seçimli madde seçenek dizisiyle (option_ids) yazılır, puanlanmaz. Açık uçlu madde metin olarak yazılır.
  *
  * Her madde için satır yazılır. "Değerlendiremiyorum" ve boş hücre seçeneksiz ve
  * metinsiz (puansız) yazılır: "güncelle" seçiliyken eski puan böylece silinir ve
@@ -116,10 +119,10 @@ export function toImportResponseRows(
 }
 
 export function answer(
-  data: Pick<InventoryRow, "scores" | "choices" | "texts">,
+  data: Pick<InventoryRow, "scores" | "choices" | "selections" | "texts">,
   item: InventoryItem,
   question: InventoryQuestionRef,
-): Pick<ImportResponseRow, "option_id" | "text_answer"> {
+): Pick<ImportResponseRow, "option_id" | "option_ids" | "text_answer"> {
   const empty = { option_id: null, text_answer: null };
 
   if (item.scored) {
@@ -130,12 +133,20 @@ export function answer(
     return { option_id: optionId, text_answer: null };
   }
 
+  const optionIdOf = (label: string): string => {
+    const optionId = question.optionIdByLabel[label];
+    if (optionId === undefined) throw new Error(`No option "${label}" in item ${item.code}.`);
+    return optionId;
+  };
+
+  if (isChoiceItem(item) && item.multiple) {
+    return { ...empty, option_ids: (data.selections?.[item.code] ?? []).map(optionIdOf) };
+  }
+
   if (isChoiceItem(item)) {
     const label = data.choices[item.code];
     if (label === undefined || label === CANNOT_EVALUATE_CHOICE) return empty;
-    const optionId = question.optionIdByLabel[label];
-    if (optionId === undefined) throw new Error(`No option "${label}" in item ${item.code}.`);
-    return { option_id: optionId, text_answer: null };
+    return { option_id: optionIdOf(label), text_answer: null };
   }
 
   const text = data.texts[item.code]?.trim();
@@ -208,6 +219,8 @@ export async function saveInventoryUpload(
     const context = await deps.loadContext(periodId);
     if (context === null) return fail(PERIOD_NOT_FOUND);
     if (context.items.length === 0) return fail(INVENTORY_CONFIG[kind].noItemsMessage);
+    const headerProblem = inventoryHeaderProblem(context.items);
+    if (headerProblem !== null) return fail(headerProblem);
     if (context.resultsPublished) return fail(RESULTS_PUBLISHED);
 
     // 3. imports + import_rows. Tekrar eden / kayıtlı katılımcılar ve yazılamayacak

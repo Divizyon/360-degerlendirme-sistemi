@@ -7,7 +7,7 @@ import { connection, type NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth/guard";
 
 import { loadInventoryItems } from "./load-context";
-import { INVENTORY_CONFIG, type InventoryKind, inventoryPeriodIdSchema } from "./schemas";
+import { INVENTORY_CONFIG, inventoryHeaderProblem, type InventoryKind, inventoryPeriodIdSchema } from "./schemas";
 import { buildInventoryTemplateCsv, inventoryTemplateFileName } from "./template";
 
 export async function inventoryTemplateResponse(request: NextRequest, kind: InventoryKind): Promise<Response> {
@@ -22,6 +22,8 @@ export async function inventoryTemplateResponse(request: NextRequest, kind: Inve
   try {
     const items = await loadInventoryItems(auth.supabase, kind, periodId.data);
     if (items.length === 0) return new Response(INVENTORY_CONFIG[kind].noTemplateItemsMessage, { status: 404 });
+    const headerProblem = inventoryHeaderProblem(items);
+    if (headerProblem !== null) return new Response(headerProblem, { status: 409 });
 
     return new Response(buildInventoryTemplateCsv(items), {
       headers: {

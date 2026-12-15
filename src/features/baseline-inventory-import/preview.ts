@@ -15,6 +15,7 @@ import type { ImportUploadInput } from "@/lib/import/schemas";
 import { type InventoryImportContext, inventorySpec, periodBlockMessage, planInventoryImport } from "./process";
 import {
   INVENTORY_CONFIG,
+  inventoryHeaderProblem,
   type InventoryKind,
   type InventoryRow,
   inventoryPreviewSchema,
@@ -128,6 +129,8 @@ export async function previewInventoryUpload(
     const context = await deps.loadContext(periodId);
     if (context === null) return fail(PERIOD_NOT_FOUND);
     if (context.items.length === 0) return fail(INVENTORY_CONFIG[kind].noItemsMessage);
+    const headerProblem = inventoryHeaderProblem(context.items);
+    if (headerProblem !== null) return fail(headerProblem);
 
     const { check, alreadyImported } = await deps.previewFile(path, inventorySpec(context), periodId);
     const preview = planInventoryImport(check, context, mode);

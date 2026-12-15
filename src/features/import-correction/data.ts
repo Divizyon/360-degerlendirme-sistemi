@@ -52,6 +52,17 @@ export async function getImportCorrectionData(importId: string): Promise<ActionR
       return rows ?? [];
     },
 
+    async listMultipleChoiceIds(questionIds) {
+      const rows = check(
+        await (await deg360())
+          .from("period_questions")
+          .select("id")
+          .eq("allow_multiple", true)
+          .in("id", questionIds),
+      );
+      return (rows ?? []).map((row) => row.id);
+    },
+
     logError: logTo("getImportCorrectionData"),
   });
 }
