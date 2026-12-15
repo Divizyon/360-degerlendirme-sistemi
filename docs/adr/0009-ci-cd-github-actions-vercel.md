@@ -34,5 +34,8 @@ Yalnızca 1. adım yetmez: hatalı kod dalda kalır ve bir sonraki release'te de
 
 Kod geri alınınca veritabanı geri alınmaz. Bu yüzden veritabanı değişiklikleri bir önceki sürümün koduyla da çalışacak şekilde yapılır; veritabanında geri alma gerekirse `divizyon-veri`'de yeni bir migration yazılır. Adımlar: [`docs/devops.md`](../devops.md) → Geri alma. Yöntem Günlük projesiyle aynıdır.
 
+## Güncelleme (2026-12-13): demo veritabanı
+Karar bölümündeki "Demo `demo` veritabanına bağlanır" cümlesi geçerli değil. Ayrı bir demo veritabanı yok: dört projenin ortak kullandığı tek bir Supabase var, 360'ın tabloları orada `deg360` şemasında. Test ve demo aynı veritabanını kullanır; demoda yapılan değişiklik test ortamına da yansır. Ortamlar: [`docs/devops.md`](../devops.md) → Ortamlar.
+
 ## Sahibi
 DevOps (Taha Mehmet Barut)

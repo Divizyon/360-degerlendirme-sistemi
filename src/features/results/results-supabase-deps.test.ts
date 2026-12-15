@@ -656,6 +656,7 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
     const assignmentFilters: [string, string, unknown][] = [];
     const deg360Rpcs: [string, unknown][] = [];
     let assignmentSelect: string | null = null;
+    const teamResultOps: string[] = [];
 
     const fakeSupabase = {
       auth: {
@@ -680,7 +681,7 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
                 select: () => ({
                   eq: () => ({
                     maybeSingle: async () => ({
-                      data: { status: "closed", result_status: "pending" },
+                      data: { status: "closed", result_status: "pending", team_id: 7 },
                       error: null,
                     }),
                   }),
@@ -731,6 +732,18 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
                 insert: async () => ({ data: null, error: null }),
               };
             }
+            if (table === "team_results") {
+              // Ekip ortalaması da yazılır: eski satırlar okunur, dönem için silinir (write-team-results.ts).
+              return {
+                select: () => ({
+                  eq: async () => (teamResultOps.push("select"), { data: [], error: null }),
+                }),
+                delete: () => ({
+                  eq: async () => (teamResultOps.push("delete"), { data: null, error: null }),
+                }),
+                insert: async () => (teamResultOps.push("insert"), { data: null, error: null }),
+              };
+            }
             if (table === "period_results") {
               return {
                 select: () => ({
@@ -755,6 +768,7 @@ describe("computeResultsAction Supabase/auth wiring (US 3.2.3 AC3)", () => {
     const result = await computeResultsAction(PERIOD_ID);
 
     expect(result).toEqual({ ok: true, data: { participantCount: 0, scoredCount: 0 } });
+    expect(teamResultOps).toEqual(["select", "delete"]);
     expect(assignmentSelect).toBe("ratee_id");
     expect(assignmentFilters).toEqual([
       ["eq", "period_id", PERIOD_ID],

@@ -33,21 +33,34 @@ import {
 } from "./schemas";
 import { selectClassName } from "./select-class";
 
-export function QuestionBankList({ page }: { page: QuestionBankPage }) {
+export function QuestionBankList({
+  page,
+  canImport = false,
+}: {
+  page: QuestionBankPage;
+  canImport?: boolean;
+}) {
   const { filter, competencies, questions } = page;
   const isFiltered = hasFilter(filter);
   const isArchiveView = filter.status === "archived";
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold text-[var(--text-primary)]">
-          Soru havuzu
-        </h1>
-        <p className="text-base text-[var(--text-secondary)]">
-          Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek
-          geçmiş dönemleri değiştirmez.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-heading text-2xl font-semibold text-[var(--text-primary)]">
+            Soru havuzu
+          </h1>
+          <p className="text-base text-[var(--text-secondary)]">
+            Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek
+            geçmiş dönemleri değiştirmez.
+          </p>
+        </div>
+        {canImport && (
+          <Link href="/sorular/yukle" className={buttonVariants({ variant: "outline" })}>
+            Toplu soru yükle
+          </Link>
+        )}
       </div>
 
       {/* Active / archived view. The other filters are kept when switching. */}

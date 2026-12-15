@@ -6,6 +6,7 @@ import {
   type Assignment,
   type AssignmentMember,
   type AssignmentRelation,
+  type TeamMentors,
 } from "./assignments";
 import { assignmentSettingsSchema } from "./schemas";
 
@@ -39,7 +40,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: team("a", 3),
-        teamMentors: { a: "mentor-a" },
+        teamMentors: { a: ["mentor-a"] },
       });
 
       const relations = new Set(result.map((a) => a.relation));
@@ -52,7 +53,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: [...team("a", 5), ...team("b", 9)],
-        teamMentors: { a: "mentor-a", b: "mentor-b" },
+        teamMentors: { a: ["mentor-a"], b: ["mentor-b"] },
       });
 
       expect(
@@ -69,7 +70,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members,
-        teamMentors: { a: "mentor-a" },
+        teamMentors: { a: ["mentor-a"] },
         programTeamIds: ["pt-02", "pt-01", "pt-02"],
       });
 
@@ -120,7 +121,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: team("a", 6),
-        teamMentors: { a: "mentor-a" },
+        teamMentors: { a: ["mentor-a"] },
         programTeamIds: ["pt-01"],
         settings,
       });
@@ -134,7 +135,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: team("a", 6),
-        teamMentors: { a: "mentor-a" },
+        teamMentors: { a: ["mentor-a"] },
         programTeamIds: ["pt-01"],
         settings: {
           self: false,
@@ -417,7 +418,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members,
-        teamMentors: { a: "mentor-a" },
+        teamMentors: { a: ["mentor-a"] },
       });
 
       const mentorToMember = byRelation(result, "mentor_to_member");
@@ -434,7 +435,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: [...team("a", 2), ...team("b", 2)],
-        teamMentors: { a: "mentor-a", b: "mentor-b" },
+        teamMentors: { a: ["mentor-a"], b: ["mentor-b"] },
       });
 
       expect(pairs(byRelation(result, "mentor_to_member"))).toEqual([
@@ -449,7 +450,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: [...team("a", 3), ...team("b", 3)],
-        teamMentors: { a: "mentor-a", b: undefined },
+        teamMentors: { a: ["mentor-a"], b: [] },
       });
 
       const mentorTasks = result.filter(
@@ -482,7 +483,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: team("a", 9),
-        teamMentors: { a: "mentor-a" },
+        teamMentors: { a: ["mentor-a"] },
       });
 
       for (const a of result) {
@@ -497,7 +498,7 @@ describe("buildAssignments", () => {
       const result = buildAssignments({
         periodId: PERIOD_ID,
         members: [...team("a", 2), ...team("b", 5), ...team("c", 9), ...team("d", 12)],
-        teamMentors: { a: "mentor-a", b: "mentor-b", c: "mentor-c", d: "mentor-d" },
+        teamMentors: { a: ["mentor-a"], b: ["mentor-b"], c: ["mentor-c"], d: ["mentor-d"] },
       });
 
       const keys = result.map((a) => `${a.evaluatorId}|${a.evaluateeId}|${a.relation}`);
@@ -510,7 +511,7 @@ describe("buildAssignments", () => {
         buildAssignments({
           periodId: PERIOD_ID,
           members: [...members, members[3]],
-          teamMentors: { a: "mentor-a" },
+          teamMentors: { a: ["mentor-a"] },
         }),
       ).toThrow("Üye listesinde aynı kişi birden fazla kez geçiyor (id: a-04)");
     });
@@ -532,7 +533,7 @@ describe("buildAssignments", () => {
       const input = {
         periodId: PERIOD_ID,
         members: [...team("a", 9), ...team("b", 4)],
-        teamMentors: { a: "mentor-a" },
+        teamMentors: { a: ["mentor-a"] },
       };
 
       expect(buildAssignments(input)).toEqual(buildAssignments(input));
@@ -542,7 +543,7 @@ describe("buildAssignments", () => {
       const generated = buildAssignments({
         periodId: PERIOD_ID,
         members: team("a", 2),
-        teamMentors: { a: "mentor-a" },
+        teamMentors: { a: ["mentor-a"] },
         programTeamIds: ["pt-01"],
       });
 
@@ -560,5 +561,65 @@ describe("buildAssignments", () => {
       );
       expect(rows.every((r) => r.rater_team_id === 42 && r.ratee_team_id === 42)).toBe(true);
     });
+  });
+});
+
+describe("buildAssignments with several mentors (US 6.2.1)", () => {
+  const mentorTasks = (list: Assignment[]) =>
+    list.filter((a) => a.relation === "mentor_to_member" || a.relation === "member_to_mentor");
+
+  it("2 mentors × 6 members: every mentor gets both directions with every member", () => {
+    const result = buildAssignments({
+      periodId: PERIOD_ID,
+      members: team("a", 6),
+      teamMentors: { a: ["mentor-2", "mentor-1"] },
+    });
+
+    expect(byRelation(result, "mentor_to_member")).toHaveLength(12);
+    expect(byRelation(result, "member_to_mentor")).toHaveLength(12);
+    for (const mentorId of ["mentor-1", "mentor-2"]) {
+      expect(result.filter((a) => a.relation === "mentor_to_member" && a.evaluatorId === mentorId)).toHaveLength(6);
+      expect(result.filter((a) => a.relation === "member_to_mentor" && a.evaluateeId === mentorId)).toHaveLength(6);
+    }
+    // Mentors in id order: mentor-1's tasks come first.
+    expect(mentorTasks(result)[0]).toMatchObject({ evaluatorId: "mentor-1", relation: "mentor_to_member" });
+    expect(mentorTasks(result).at(-1)).toMatchObject({ evaluateeId: "mentor-2", relation: "member_to_mentor" });
+
+    const keys = result.map((a) => `${a.evaluatorId}|${a.evaluateeId}|${a.relation}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("a mentor listed twice produces no duplicate", () => {
+    const result = buildAssignments({
+      periodId: PERIOD_ID,
+      members: team("a", 3),
+      teamMentors: { a: ["mentor-1", "mentor-1"] },
+    });
+
+    expect(mentorTasks(result)).toHaveLength(3 * 2);
+  });
+
+  it("a team with no mentor (missing or empty list) gets no mentor tasks", () => {
+    const cases: TeamMentors[] = [{}, { a: [] }];
+    for (const teamMentors of cases) {
+      const result = buildAssignments({ periodId: PERIOD_ID, members: team("a", 4), teamMentors });
+      expect(mentorTasks(result)).toEqual([]);
+      expect(byRelation(result, "self")).toHaveLength(4);
+    }
+  });
+
+  it("one mentor: the same assignments, in the same order, as before", () => {
+    const result = buildAssignments({
+      periodId: PERIOD_ID,
+      members: team("a", 2),
+      teamMentors: { a: ["mentor-a"] },
+    });
+
+    expect(mentorTasks(result).map((a) => [a.evaluatorId, a.evaluateeId, a.relation])).toEqual([
+      ["mentor-a", "a-01", "mentor_to_member"],
+      ["a-01", "mentor-a", "member_to_mentor"],
+      ["mentor-a", "a-02", "mentor_to_member"],
+      ["a-02", "mentor-a", "member_to_mentor"],
+    ]);
   });
 });
