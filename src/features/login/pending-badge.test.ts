@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   computePendingEvaluationCount,
+  createPendingEvaluationCountPromise,
   resolvePendingEvaluationCount,
 } from "./pending-badge";
 
@@ -68,6 +69,51 @@ describe("resolvePendingEvaluationCount", () => {
     const loader = vi.fn().mockRejectedValue(new Error("DB error"));
 
     await expect(resolvePendingEvaluationCount("katilimci", loader)).resolves.toBe(0);
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+
+    consoleErrorSpy.mockRestore();
+  });
+});
+
+describe("createPendingEvaluationCountPromise", () => {
+  it("returns null without calling the loader for roles without a pending badge", () => {
+    const loader = vi.fn().mockResolvedValue({
+      ok: true,
+      data: { totalCount: 3, completedCount: 1 },
+    });
+
+    expect(createPendingEvaluationCountPromise("program_ekibi", loader)).toBeNull();
+    expect(createPendingEvaluationCountPromise("direktor", loader)).toBeNull();
+    expect(loader).not.toHaveBeenCalled();
+  });
+
+  it("returns a promise resolving to totalCount minus completedCount for participant and mentor", async () => {
+    const loader = vi.fn().mockResolvedValue({
+      ok: true,
+      data: { totalCount: 7, completedCount: 3 },
+    });
+
+    const participantPromise = createPendingEvaluationCountPromise("katilimci", loader);
+    const mentorPromise = createPendingEvaluationCountPromise("mentor", loader);
+
+    expect(participantPromise).toBeInstanceOf(Promise);
+    expect(mentorPromise).toBeInstanceOf(Promise);
+    await expect(participantPromise).resolves.toBe(4);
+    await expect(mentorPromise).resolves.toBe(4);
+  });
+
+  it("resolves to 0 instead of rejecting when the loader fails or throws", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const failedPromise = createPendingEvaluationCountPromise("katilimci", () =>
+      Promise.resolve({ ok: false, message: "Hata" }),
+    );
+    const rejectedPromise = createPendingEvaluationCountPromise("mentor", () =>
+      Promise.reject(new Error("Network down")),
+    );
+
+    await expect(failedPromise).resolves.toBe(0);
+    await expect(rejectedPromise).resolves.toBe(0);
     expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
 
     consoleErrorSpy.mockRestore();

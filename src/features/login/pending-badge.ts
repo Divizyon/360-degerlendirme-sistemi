@@ -38,3 +38,15 @@ export async function resolvePendingEvaluationCount(
     return 0;
   }
 }
+
+/**
+ * Starts loading the pending evaluation count without awaiting it so the layout
+ * shell can stream immediately. Returns `null` for roles without a pending badge.
+ */
+export function createPendingEvaluationCountPromise(
+  role: Role,
+  loadAssigned: () => Promise<ActionResult<AssignedEvaluationsCounts>>,
+): Promise<number> | null {
+  if (!roleHasPendingBadge(role)) return null;
+  return resolvePendingEvaluationCount(role, loadAssigned);
+}

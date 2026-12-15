@@ -50,7 +50,7 @@ function DialogPopup({
           className={cn(
             "relative w-full border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] outline-none",
             placement === "bottom"
-              ? "max-w-none rounded-t-[var(--radius-card)] rounded-b-none border-x-0 border-b-0 pb-6"
+              ? "max-w-none rounded-t-[var(--radius-card)] rounded-b-none border-x-0 border-b-0 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
               : "max-w-md rounded-[var(--radius-card)]",
             className,
           )}

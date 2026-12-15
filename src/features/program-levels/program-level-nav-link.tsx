@@ -10,7 +10,7 @@ type ProgramLevelNavLinkProps = {
 };
 
 export async function ProgramLevelNavLink({
-  label = "Program geneli seviyeler",
+  label = "Program düzeyi seviye",
 }: ProgramLevelNavLinkProps = {}) {
   // İstek başına oturum kontrolü için build prerender'ını burada durdur.
   await connection();

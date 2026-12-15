@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -26,17 +25,16 @@ import {
   getMobilePageTitle,
   getNavGroupsForRole,
   getNavItemsForRole,
-  type NavItem,
 } from "./nav-items";
+import { PendingCountBadge } from "./pending-badge-view";
 import { SignOutButton } from "./sign-out-button";
 
 type AppNavProps = {
   role: Role;
-  pendingEvaluationCount: number;
-  children: React.ReactNode;
+  pendingEvaluationCountPromise: Promise<number> | null;
 };
 
-export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) {
+export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -50,12 +48,12 @@ export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) 
   const hasMobileBottomNav = mobileNav.tabs.length > 0;
   const isMoreActive = mobileNav.moreItems.some((item) => item.href === activeHref);
 
-  function getBadgeCount(item: NavItem): number {
-    return item.showPendingBadge && pendingEvaluationCount > 0 ? pendingEvaluationCount : 0;
-  }
-
   return (
-    <div className="flex min-h-screen flex-1 flex-col">
+    <div
+      data-app-nav="sidebar"
+      data-mobile-bottom-nav={hasMobileBottomNav ? "true" : "false"}
+      className="contents"
+    >
       {/* Desktop sidebar (>=1024px) */}
       <aside
         aria-label="Yan menü"
@@ -82,7 +80,9 @@ export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) 
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeHref === item.href;
-                  const badgeCount = getBadgeCount(item);
+                  const showBadge = Boolean(
+                    item.showPendingBadge && pendingEvaluationCountPromise,
+                  );
 
                   return (
                     <Link
@@ -98,10 +98,11 @@ export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) 
                     >
                       <Icon className="size-4 shrink-0" aria-hidden="true" />
                       <span className="flex-1 truncate">{item.label}</span>
-                      {badgeCount > 0 ? (
-                        <span className="rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-xs leading-none font-semibold text-[var(--text-primary)] tabular-nums">
-                          {badgeCount}
-                        </span>
+                      {showBadge && pendingEvaluationCountPromise ? (
+                        <PendingCountBadge
+                          countPromise={pendingEvaluationCountPromise}
+                          variant="sidebar"
+                        />
                       ) : null}
                     </Link>
                   );
@@ -147,9 +148,9 @@ export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) 
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeHref === item.href;
-                  const badgeCount = getBadgeCount(item);
-                  const tooltipText =
-                    badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label;
+                  const showBadge = Boolean(
+                    item.showPendingBadge && pendingEvaluationCountPromise,
+                  );
 
                   return (
                     <Tooltip.Root key={item.href}>
@@ -157,7 +158,7 @@ export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) 
                         render={
                           <Link
                             href={item.href}
-                            aria-label={tooltipText}
+                            aria-label={item.label}
                             aria-current={isActive ? "page" : undefined}
                             className={cn(
                               "relative inline-flex size-11 items-center justify-center rounded-[var(--radius-button)] border-l-[3px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
@@ -167,13 +168,11 @@ export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) 
                             )}
                           >
                             <Icon className="size-5 shrink-0" aria-hidden="true" />
-                            {badgeCount > 0 ? (
-                              <span
-                                aria-hidden="true"
-                                className="absolute top-1 right-1 rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-1 py-0.5 text-[10px] leading-none font-semibold text-[var(--text-primary)] tabular-nums"
-                              >
-                                {badgeCount}
-                              </span>
+                            {showBadge && pendingEvaluationCountPromise ? (
+                              <PendingCountBadge
+                                countPromise={pendingEvaluationCountPromise}
+                                variant="rail"
+                              />
                             ) : null}
                           </Link>
                         }
@@ -181,7 +180,13 @@ export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) 
                       <Tooltip.Portal>
                         <Tooltip.Positioner side="right" sideOffset={8} className="z-50">
                           <Tooltip.Popup className="rounded-[var(--radius-button)] border border-[var(--sidebar-foreground)]/15 bg-[var(--bg-inverse)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-on-inverse)]">
-                            {tooltipText}
+                            {item.label}
+                            {showBadge && pendingEvaluationCountPromise ? (
+                              <PendingCountBadge
+                                countPromise={pendingEvaluationCountPromise}
+                                variant="tooltip-suffix"
+                              />
+                            ) : null}
                           </Tooltip.Popup>
                         </Tooltip.Positioner>
                       </Tooltip.Portal>
@@ -247,29 +252,19 @@ export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) 
         </Popover.Root>
       </header>
 
-      {/* Main content */}
-      <div className="flex flex-1 flex-col sm:pl-[72px] lg:pl-[236px]">
-        <div
-          className={cn(
-            "flex w-full max-w-[1200px] flex-1 flex-col px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8",
-            hasMobileBottomNav && "pb-20 sm:pb-6 lg:pb-8",
-          )}
-        >
-          {children}
-        </div>
-      </div>
-
       {/* Mobile bottom tab bar (<640px) */}
       {hasMobileBottomNav ? (
         <nav
           aria-label="Alt menü"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-default)] bg-[var(--bg-surface)] sm:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-default)] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] sm:hidden"
         >
           <div className="flex items-stretch">
             {mobileNav.tabs.map((item) => {
               const Icon = item.icon;
               const isActive = activeHref === item.href;
-              const badgeCount = getBadgeCount(item);
+              const showBadge = Boolean(
+                item.showPendingBadge && pendingEvaluationCountPromise,
+              );
 
               return (
                 <Link
@@ -285,10 +280,11 @@ export function AppNav({ role, pendingEvaluationCount, children }: AppNavProps) 
                 >
                   <span className="relative inline-flex items-center justify-center">
                     <Icon className="size-5" aria-hidden="true" />
-                    {badgeCount > 0 ? (
-                      <span className="absolute -top-1.5 -right-3 rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-1 py-0.5 text-[10px] leading-none font-semibold text-[var(--text-primary)] tabular-nums">
-                        {badgeCount}
-                      </span>
+                    {showBadge && pendingEvaluationCountPromise ? (
+                      <PendingCountBadge
+                        countPromise={pendingEvaluationCountPromise}
+                        variant="mobile"
+                      />
                     ) : null}
                   </span>
                   <span className="max-w-full truncate leading-tight">{item.label}</span>
