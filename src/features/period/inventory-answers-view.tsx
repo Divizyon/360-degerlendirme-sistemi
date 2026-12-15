@@ -57,7 +57,7 @@ export function InventoryAnswersView({
           )}
         </div>
         {importHref && (
-          <Link href={importHref} className={buttonVariants({ variant: "outline" })}>
+          <Link href={importHref} className={buttonVariants()}>
             {missingIsFinal ? "Cevapları güncelle" : "Cevap aktar"}
           </Link>
         )}

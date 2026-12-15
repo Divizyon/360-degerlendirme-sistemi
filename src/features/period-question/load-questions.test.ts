@@ -35,7 +35,7 @@ function makeDeps(overrides: Partial<LoadQuestionsDeps> = {}) {
   return {
     getUserId: vi.fn(async () => "user-1"),
     canReadQuestions: vi.fn(async () => true),
-    getPeriod: vi.fn(async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "draft" })),
+    getPeriod: vi.fn(async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "draft", source: "system" })),
     listCompetencies: vi.fn(async (): Promise<unknown> => [
       { id: "c2", name: "Takım çalışması" },
       { id: "c1", name: "İletişim" },
@@ -56,6 +56,16 @@ describe("loadQuestions (AC6)", () => {
 
     expect(result.data).toMatchObject({ canEdit: false, fromInventorySet: true });
     expect(result.data.questions[0]).toMatchObject({ competencyId: null, competencyName: "—" });
+  });
+
+  it("marks an inventory period, whose questions are defined for the iteration", async () => {
+    const isInventory = async (source: string) => {
+      const getPeriod = async () => ({ id: PERIOD_ID, title: null, status: "draft", source });
+      const result = await loadQuestions(PERIOD_ID, makeDeps({ getPeriod: vi.fn(getPeriod) }));
+      return result.ok && result.data.isInventory;
+    };
+    expect(await isInventory("end_inventory")).toBe(true);
+    expect(await isInventory("system")).toBe(false);
   });
 
   it("lists questions in order with type, competency and relations", async () => {

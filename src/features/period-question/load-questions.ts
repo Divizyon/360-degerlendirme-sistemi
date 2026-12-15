@@ -47,6 +47,11 @@ export type QuestionPageData = {
   canEdit: boolean;
   /** The questions come from the iteration's inventory set; the database keeps them read-only here. */
   fromInventorySet: boolean;
+  /**
+   * A baseline or end inventory period (CU-z8r3fece71): its questions are defined once for the
+   * iteration, so none are added here. Questions added by hand earlier can still be removed.
+   */
+  isInventory: boolean;
   competencies: SelectOption[];
   questions: QuestionView[];
 };
@@ -69,6 +74,7 @@ const periodRowSchema = z.object({
   id: z.string(),
   title: z.string().nullable(),
   status: z.enum(["draft", "active", "closed"]),
+  source: z.string(),
 });
 
 const competencyRowsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
@@ -111,7 +117,7 @@ export async function loadQuestions(
 
     const periodRow = await deps.getPeriod(id.data);
     if (periodRow === null) return { ok: false, message: MESSAGES.periodNotFound };
-    const period = periodRowSchema.parse(periodRow);
+    const { source, ...period } = periodRowSchema.parse(periodRow);
 
     const [competencyRows, questionRows] = await Promise.all([
       deps.listCompetencies(),
@@ -151,6 +157,7 @@ export async function loadQuestions(
         period,
         canEdit: period.status === "draft" && !fromInventorySet,
         fromInventorySet,
+        isInventory: source === "baseline_inventory" || source === "end_inventory",
         competencies: competencyRowsSchema
           .parse(competencyRows)
           .toSorted((a, b) => a.name.localeCompare(b.name, "tr")),
