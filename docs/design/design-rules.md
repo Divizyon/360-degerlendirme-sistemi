@@ -12,13 +12,13 @@ PO kararları (14 Aralık) ve Tech Lead kararları (15 Aralık) işlendi.
 - **§4 Köşe:** Yuvarlak istisnalarına rozet noktası ve radyo düğmesi eklendi.
 - **§4 Yerleşim:** Koyu yan menü ve mobil alt menü onaylandı ("[öneri]" kaldırıldı). Menü rollere ve var olan sayfalara göre yeniden yazıldı; "Bugün" ve "Gösterge paneli" çıkarıldı.
 - **§4 Logo:** Logonun SVG sürümü kullanılır.
-- **§5 Buton:** İkincil buton hover'ı düzeltildi ("%10 açılır"). Kaydetme kuralı (tek birincil buton / kart başına buton) ve dokunma hedefi kuralı eklendi.
+- **§5 Buton:** İkincil buton hover'ı ("%10 açılır") ve basılı durumu ("%16 açılır") kodla uyumlu hale getirildi. Kaydetme kuralı (tek birincil buton / kart başına buton) ve dokunma hedefi kuralı eklendi.
 - **§5 Form alanı:** `--input` token'ının yalnızca radyo ve onay kutusu kenarı için olduğu yazıldı.
 - **§5 Radyo düğmesi ve onay kutusu:** Yeni bölüm.
 - **§6 Görev durumları:** Teknik değer sütunu eklendi, arayüz adları PO kararına göre yazıldı.
 - **§7 Grafik:** Mentor rengi (`--chart-mentor`) eklendi. Puan ekseni "0–5" olarak düzeltildi. "Yeterli yanıt yok" kuralı yalnızca akrana uygulanır.
 - **§9 Token'lar:** `--chart-mentor` ve başlık ölçüleri eklendi. shadcn eşlemesinde `--card: var(--bg-surface)` yapıldı.
-- **§10 Açık notlar:** Çözülen maddeler işaretlendi, yeni maddeler eklendi.
+- **§10 Açık notlar:** Çözülen maddeler işaretlendi, yeni maddeler eklendi (#13–18).
 
 | | |
 |---|---|
@@ -245,7 +245,7 @@ Küçük boy (`sm`, 36px) sadece tablo satırı ve kart içi eylemde kullanılı
 |---|---|
 | Hover | Birincil: zemin %8 koyulaşır. İkincil (koyu zemin): zemin %10 açılır. Diğerleri: zemin %6 koyulaşır |
 | Odak (klavye) | 2px `--accent-default` halka + 2px boşluk (`outline-offset: 2px`). Turuncu halka açık zeminde 1,7:1 verdiği için halkanın dışına 1px `--text-primary` çizgi eklenir |
-| Basılı | Zemin %12 koyulaşır |
+| Basılı | İkincil (koyu zemin): zemin %16 açılır. Diğerleri: zemin %12 koyulaşır |
 | Devre dışı | Yazı ve zemin %45 saydamlık, imleç `not-allowed`, `aria-disabled="true"` |
 | Yükleniyor | Yazı yerine "Gönderiliyor…", buton genişliği sabit kalır, tekrar tıklanamaz |
 
@@ -254,7 +254,7 @@ Küçük boy (`sm`, 36px) sadece tablo satırı ve kart içi eylemde kullanılı
 - Kartları birbirinden bağımsız kaydedilen listelerde (ör. veri aktarımı) her kartta bir birincil buton olabilir. Birlikte doğrulanması gereken alanlar (ör. puanlama ağırlıkları) tek birincil butonla kaydedilir: puanlama ekranında sayfanın altında tek "Tümünü kaydet" butonu olur (PO kararı, 14 Aralık).
 - Buton yazısı eylemi söyler: "Gönder", "Değerlendirmeyi tamamla". "Tamam", "Evet" tek başına kullanılmaz.
 - Butonlar sağa hizalanır (diyalog, form altı). Mobilde tam genişlik, birincil üstte.
-- **Dokunma hedefi:** Küçük buton (`sm`, 36px) ve çip (34px) görünür yüksekliğini korur, tıklanabilir alan en az 44px olur (`min-h-11`).
+- **Dokunma hedefi:** Küçük buton (`sm`, 36px) ve çip (34px) görünür yüksekliğini korur, tıklanabilir alan en az 44px olur. `min-h-11` butonun ya da çipin kendisine verilmez (görünür boy da 44px olur); alan görünmez bir `::after` katmanıyla büyütülür: `relative after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2`. Aynı yöntem `src/components/ui/radio-group.tsx`'te kullanılır.
 
 ### Çip · köşeli
 
@@ -313,7 +313,7 @@ Form alanı (input, textarea, select) `border-input` kullanmaz; ortak `Input` bi
 | Özellik | Değer |
 |---|---|
 | Görünür boyut | 20 × 20px |
-| Tıklanabilir alan | Etiketle birlikte en az 44px yükseklik (`min-h-11`); etiketin tamamı tıklanır |
+| Tıklanabilir alan | Etiketle birlikte en az 44px yükseklik; etiketin tamamı tıklanır. Etiketli satıra (`label`) `min-h-11` verilir, kutunun kendisi 20px kalır |
 | Biçim | Radyo daire (4. bölümdeki istisna), onay kutusu 4px köşeli |
 | Kenar | 2px `--border-strong` (`--input`), kontrast 3,3:1 |
 | Seçilmemiş zemin | `--bg-page` |
@@ -426,7 +426,7 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
 | `self` (Öz) | Hayır | "Bu öz değerlendirmedir, anonim değildir. Puanların sonuçlarında öz değerlendirme olarak görünür." |
 | `teammate` (Akran) | Evet, en az 3 kişi şartı var | "Yanıtların akranına anonim gösterilir. Akran sonuçları, en az 3 kişi değerlendirdiğinde görünür. Yetkili program ekibi kimliğini görebilir." |
 | `mentor` (Mentor → Üye) | Hayır | "Bu değerlendirme anonim değildir. Katılımcı puanlarını ve yorumlarını adınla görür." |
-| `program_team` (Program yürütücüsü → Üye) | Hayır | "Bu değerlendirme anonim değildir. Katılımcı sonuçlarında bu değerlendirmeyi görür." |
+| `program_team` (Program yürütücüsü → Üye) | Hayır | "Bu değerlendirme anonim değildir. Katılımcı puanlarını ve yorumlarını adınla görür." |
 | `member_to_mentor` (Üye → Mentor) | Evet, 3 kişi şartı yok | "Yanıtların mentoruna anonim gösterilir. Sonuçlar dönem yayımlanınca görünür. Yetkili program ekibi kimliğini görebilir." |
 | `member_to_program_team` (Üye → Program yürütücüsü) | Evet, 3 kişi şartı yok | "Yanıtların program ekibine anonim gösterilir. Sonuçlar dönem yayımlanınca görünür. Yetkili program ekibi kimliğini görebilir." |
 
@@ -465,7 +465,7 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
 
 - Metin kontrastı en az 4,5:1, metin dışı öğeler en az 3:1 (2. bölümdeki tablo).
 - Tüm etkileşimli öğeler klavyeyle ulaşılır, odak halkası her zaman görünür.
-- Dokunma hedefi en az 44×44px. Görünür boyu daha küçük öğelerde (küçük buton, çip, radyo, onay kutusu) tıklanabilir alan büyütülür (`min-h-11`).
+- Dokunma hedefi en az 44×44px. Görünür boyu daha küçük öğelerde tıklanabilir alan büyütülür, görünür boy değişmez: küçük buton ve çipte görünmez `::after` katmanıyla (5. bölüm, Buton kuralları), radyo ve onay kutusunda etiketli satıra `min-h-11` vererek.
 - Sayfa başına tek `h1`, başlık sırası atlanmaz.
 - Form alanları `label` ile bağlıdır, hata mesajı `aria-describedby` ile alana bağlanır.
 - Durum değişiklikleri (gönderildi, kaydedildi) `role="status"` ile ekran okuyucuya duyurulur, hatalar `role="alert"`.
@@ -579,4 +579,5 @@ Fontlar: Manrope (600) ve Inter (400, 600) `next/font` ile yüklenir, `font-disp
 | 14 | Kaydetme düğmesi | Çözüldü (14 Aralık, PO): puanlama ekranında tek "Tümünü kaydet", veri aktarımında kart başına "Kaydet" | 5. bölüm, Buton kuralları |
 | 15 | Mentor grafik rengi | Çözüldü (14 Aralık PO: mentor ve yürütücü farklı renk, mentor mavi; 15 Aralık Tech Lead: `--chart-mentor: var(--status-info-fg)`, yeni hex yok) | 7. bölüm |
 | 16 | Radyo düğmesi biçimi | Çözüldü (15 Aralık, Tech Lead): radyo yuvarlak (istisna), onay kutusu 4px köşeli | 4. ve 5. bölüm |
-| 17 | Program yürütücüsünün adı katılımcıya gösteriliyor mu | Açık. AGENTS.md mentorun adıyla gösterildiğini söylüyor, program yürütücüsü için ad konusunda bir şey söylemiyor | Karar gelene kadar `program_team` anonimlik metninde ad geçmez (6. bölüm) |
+| 17 | Program yürütücüsünün adı katılımcıya gösteriliyor mu | Çözüldü (15 Aralık, Tech Lead): evet, kod adı gösteriyor (`src/features/results/rater-identity.ts`); form metni "adınla görür" der | 6. bölüm, Anonimlik metni |
+| 18 | Anonim ilişkilerde kimliği kim görebilir | Açık. Anonim metinlerde "Yanıtların … anonim gösterilir" ile "Yetkili program ekibi kimliğini görebilir" yan yana çelişkili okunuyor; en belirgin örnek `member_to_program_team`. AGENTS.md §1 (kimlik hiçbir ekranda anlaşılmaz) ile §6 (yetkili program ekibi kimliği görebilir) de çelişiyor | Tech Lead kararı: kimliği tam olarak kim görebilir. Karar gelene kadar 6. bölümdeki metinler değişmez |
