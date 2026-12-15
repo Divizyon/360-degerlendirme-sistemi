@@ -16,6 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { deletePeriodAction } from "./actions";
 import { DELETE_MESSAGES } from "./period-messages";
@@ -80,9 +81,9 @@ export function DeletePeriodButton({
           </DialogDescription>
         </DialogHeader>
         {error && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
+          <StatusMessage variant="error" className="mt-3">
             {error}
-          </p>
+          </StatusMessage>
         )}
         {/* Primary action on the right (on top on mobile). */}
         <DialogFooter>

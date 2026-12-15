@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import { IMPORT_BUCKET, importUploadSchema } from "@/lib/import/schemas";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -188,9 +189,9 @@ export function InventoryUploadForm({ kind = "baseline_inventory" }: { kind?: In
           </fieldset>
 
           {uploadError !== null && (
-            <p role="alert" className="text-sm text-destructive">
+            <StatusMessage variant="error">
               {uploadError}
-            </p>
+            </StatusMessage>
           )}
           {/* Yeni yükleme başarısız olursa önceki dosyanın önizlemesi gösterilmez. */}
           {previewed !== null && !pending && <PreviewResult state={state} />}
@@ -224,9 +225,9 @@ function PreviewResult({ state }: { state: InventoryPreviewState }) {
   if (state.status === "error") {
     return (
       <div className="flex flex-col gap-3">
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {state.message}
-        </p>
+        </StatusMessage>
         {state.issueList !== null && <ImportIssueList data={state.issueList} fileName={ISSUES_FILE_NAME} />}
       </div>
     );
@@ -236,9 +237,9 @@ function PreviewResult({ state }: { state: InventoryPreviewState }) {
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
       {state.duplicateMessage !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {state.duplicateMessage}
-        </p>
+        </StatusMessage>
       )}
       <p className="text-sm text-muted-foreground">
         Önizleme: dosya kontrol edildi, henüz hiçbir kayıt yazılmadı.
@@ -271,9 +272,9 @@ function SaveResult({ state }: { state: InventorySaveState }) {
   if (state.status === "error") {
     return (
       <div className="flex flex-col gap-3">
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {state.message}
-        </p>
+        </StatusMessage>
         {state.issueList !== null && <ImportIssueList data={state.issueList} fileName={ISSUES_FILE_NAME} />}
       </div>
     );

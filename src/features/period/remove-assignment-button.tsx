@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { removeAssignmentAction } from "./actions";
 import { ASSIGNMENT_MESSAGES } from "./period-messages";
@@ -78,9 +79,9 @@ export function RemoveAssignmentButton({
           </DialogDescription>
         </DialogHeader>
         {error && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
+          <StatusMessage variant="error" className="mt-3">
             {error}
-          </p>
+          </StatusMessage>
         )}
         <DialogFooter>
           <Button

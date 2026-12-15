@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { addBankQuestionsToPeriodAction } from "./actions";
 import type { BankPicker } from "./add-to-period";
@@ -133,14 +134,14 @@ export function BankQuestionPicker({ periodId, picker }: { periodId: string; pic
       {picker.questions.length > 0 && (
         <CardFooter className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           {feedback?.type === "added" && (
-            <p role="status" className="text-sm text-muted-foreground sm:mr-auto">
+            <StatusMessage variant="success" className="sm:mr-auto">
               {feedback.count} soru döneme eklendi.
-            </p>
+            </StatusMessage>
           )}
           {feedback?.type === "error" && (
-            <p role="alert" className="text-sm text-destructive sm:mr-auto">
+            <StatusMessage variant="error" className="sm:mr-auto">
               {feedback.message}
-            </p>
+            </StatusMessage>
           )}
           <Button
             type="button"

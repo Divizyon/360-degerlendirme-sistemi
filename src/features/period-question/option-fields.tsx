@@ -5,6 +5,7 @@ import type { UseFormRegisterReturn } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { CANNOT_EVALUATE_LABEL } from "./schemas";
 
@@ -66,9 +67,9 @@ export function OptionFields({
               </Button>
             </div>
             {error && (
-              <p id={`${id}-error`} className="text-sm text-destructive">
+              <StatusMessage variant="error" id={`${id}-error`}>
                 {error}
-              </p>
+              </StatusMessage>
             )}
           </div>
         );
@@ -87,9 +88,9 @@ export function OptionFields({
       </div>
 
       {listError && (
-        <p id={listErrorId} className="text-sm text-destructive">
+        <StatusMessage variant="error" id={listErrorId}>
           {listError}
-        </p>
+        </StatusMessage>
       )}
     </fieldset>
   );

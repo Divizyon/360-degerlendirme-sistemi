@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { PeriodForm } from "@/features/period/period-form";
 import { getPeriodForEdit } from "@/features/period/period-edit-data";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
@@ -38,9 +39,9 @@ async function EditPeriodContent({ params }: { params: Promise<{ periodId: strin
   if (!result.ok) {
     return (
       <MessageCard>
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {result.message}
-        </p>
+        </StatusMessage>
         <BackToListLink />
       </MessageCard>
     );

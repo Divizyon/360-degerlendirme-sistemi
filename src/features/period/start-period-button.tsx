@@ -18,6 +18,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { startPeriodAction } from "./actions";
 import type { StartBlocker } from "./start-period";
@@ -96,14 +97,14 @@ export function StartPeriodButton({ periodId, isDraft, blockers }: StartPeriodBu
             <Button type="button" disabled aria-describedby={blockersId}>
               Dönemi başlat
             </Button>
-            <div id={blockersId} className="text-sm text-[var(--status-error-fg)]">
+            <StatusMessage as="div" variant="error" id={blockersId}>
               <p>{START_BUTTON_MESSAGES.blocked}</p>
               <ul className="list-disc pl-5">
                 {blockers.map((blocker) => (
                   <li key={blocker.kind}>{blocker.message}</li>
                 ))}
               </ul>
-            </div>
+            </StatusMessage>
           </>
         ) : (
           // Confirmation dialog: clicking outside does not close it, only Vazgeç or Esc (Design Rules, section 5).
@@ -116,9 +117,9 @@ export function StartPeriodButton({ periodId, isDraft, blockers }: StartPeriodBu
                 <DialogDescription>{START_BUTTON_MESSAGES.confirm}</DialogDescription>
               </DialogHeader>
               {error && (
-                <p role="alert" className="mt-3 text-sm text-[var(--status-error-fg)]">
-                  ✕ {error}
-                </p>
+                <StatusMessage variant="error" className="mt-3">
+                  {error}
+                </StatusMessage>
               )}
               {/* Primary action on the right (on top on mobile). */}
               <DialogFooter>
@@ -134,17 +135,11 @@ export function StartPeriodButton({ periodId, isDraft, blockers }: StartPeriodBu
           </Dialog>
         ))}
       {outcome && (
-        <p
-          role="status"
-          className={
-            outcome.kind === "warning"
-              ? "text-sm text-[var(--status-warning-fg)]"
-              : "text-sm text-[var(--status-success-fg)]"
-          }
+        <StatusMessage
+          variant={outcome.kind === "warning" ? "warning" : "success"}
         >
-          {outcome.kind === "warning" ? "! " : "✓ "}
           {outcome.text}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

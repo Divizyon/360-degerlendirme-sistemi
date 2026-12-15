@@ -3,6 +3,7 @@
 // when the peer score is hidden (it could be worked out from the overall).
 // No level label (Tech Lead, 2026-12-08).
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { formatScore } from "./calculate-results";
 import { MY_PERIOD_SCORE_MESSAGES, type MyOverallScore as MyOverallScoreValue } from "./my-period-scores";
@@ -22,9 +23,9 @@ export function MyOverallScore({ overall, errorMessage }: MyOverallScoreProps) {
         </CardHeader>
         <CardContent>
           {errorMessage !== undefined ? (
-            <p role="alert" className="text-sm text-destructive">
+            <StatusMessage variant="error">
               {errorMessage}
-            </p>
+            </StatusMessage>
           ) : overall.status === "scored" ? (
             <p className="text-3xl font-semibold tabular-nums">
               {formatScore(overall.score)}

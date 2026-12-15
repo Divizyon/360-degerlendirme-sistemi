@@ -1,6 +1,7 @@
 // US 3.3.1 AC1 – question (criterion) detail of each competency. A native
 // <details>/<summary> opens it: works with keyboard and screen readers and
 // needs no JavaScript. A hidden score shows "Yeterli yanıt yok", never a number.
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -36,9 +37,9 @@ export function MyQuestionDetails({ details, competencies, errorMessage }: MyQue
         Ölçüt detayı
       </h2>
       {errorMessage !== undefined ? (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {errorMessage}
-        </p>
+        </StatusMessage>
       ) : details.length === 0 ? (
         <p className="text-sm text-[var(--text-secondary)]">{SYSTEM_MESSAGES.noEvaluation}</p>
       ) : (

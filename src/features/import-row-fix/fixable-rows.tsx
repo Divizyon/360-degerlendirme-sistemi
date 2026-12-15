@@ -6,6 +6,7 @@
 import { useState } from "react";
 
 import { type FixColumn, ImportFixRowForm } from "@/components/import-fix-row-form";
+import { StatusMessage } from "@/components/ui/status-message";
 import type { FixableRow, FixRowInput } from "@/lib/import/fix-row";
 
 import type { FixRowActionResult } from "./actions";
@@ -36,9 +37,9 @@ export function FixableRows({ rows, onFix }: FixableRowsProps) {
         </p>
       </div>
       {warning && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {warning}
-        </p>
+        </StatusMessage>
       )}
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Düzeltilecek satır yok.</p>

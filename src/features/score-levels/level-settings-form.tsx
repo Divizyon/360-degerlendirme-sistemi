@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import { SCORE_MAX, SCORE_MIN } from "@/features/question-scores/schemas";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -199,9 +200,9 @@ export function LevelSettingsForm({
       </p>
 
       {!editable && lockedReason && (
-        <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
+        <StatusMessage variant="warning" className="font-medium">
           {lockedReason}
-        </p>
+        </StatusMessage>
       )}
 
       {LEVEL_SECTIONS.map((section) => {
@@ -358,12 +359,12 @@ export function LevelSettingsForm({
           )}
 
           {needsRecompute && (
-            <p role="status" className="text-sm text-[var(--status-info-fg)]">
+            <StatusMessage variant="info">
               {LEVEL_SETTINGS_MESSAGES.recomputeHint}{" "}
               <Link href={`/donemler/${periodId}/sonuclar`} className="font-medium underline">
                 Sonuçlar sayfasına git
               </Link>
-            </p>
+            </StatusMessage>
           )}
         </div>
       )}

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { BankQuestionForm } from "@/features/question-bank/bank-question-form";
 import { getBankQuestionForEdit } from "@/features/question-bank/data";
 import { QUESTION_BANK_PATH } from "@/features/question-bank/schemas";
@@ -45,9 +46,9 @@ async function EditBankQuestionContent({
   if (!result.ok) {
     return (
       <MessageCard>
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {result.message}
-        </p>
+        </StatusMessage>
         <Link href={QUESTION_BANK_PATH} className={buttonVariants({ variant: "link" })}>
           Soru havuzuna dön
         </Link>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getResultsPageData } from "@/features/results/data";
 import { ResultsView } from "@/features/results/results-view";
 
@@ -34,9 +35,9 @@ async function PeriodResultsContent({ params }: { params: Promise<{ periodId: st
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

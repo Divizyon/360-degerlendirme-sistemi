@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { BaselineInventoryUploadForm } from "@/features/baseline-inventory-import/upload-form";
 import { requireRole } from "@/lib/auth/guard";
 
@@ -36,9 +37,9 @@ async function BaselineInventoryImportContent() {
   if (!auth.ok) {
     return (
       <MessageCard>
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {auth.message}
-        </p>
+        </StatusMessage>
       </MessageCard>
     );
   }

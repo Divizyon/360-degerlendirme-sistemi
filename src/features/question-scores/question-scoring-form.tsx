@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -306,9 +307,9 @@ export function QuestionScoringForm({
                 })}
                 <FieldError>{optionErrors?.message ?? optionErrors?.root?.message}</FieldError>
                 {missingCount > 0 && (
-                  <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
+                  <StatusMessage variant="warning" className="font-medium">
                     {missingCount} seçeneğin puanı eksik. Dönem bu puanlar tamamlanmadan başlatılamaz.
-                  </p>
+                  </StatusMessage>
                 )}
               </div>
             )}
@@ -332,9 +333,9 @@ export function QuestionScoringForm({
                   )}
                 </Button>
                 {isDirty && !isSubmitting && !stale && (
-                  <span className="text-sm font-medium text-[var(--status-warning-fg)]">
+                  <StatusMessage variant="warning" as="span" className="font-medium">
                     Kaydedilmemiş değişiklikler var.
-                  </span>
+                  </StatusMessage>
                 )}
               </div>
             ) : (

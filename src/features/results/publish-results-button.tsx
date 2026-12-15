@@ -16,6 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { publishResultsAction } from "./actions";
 import { RESULT_MESSAGES } from "./messages";
@@ -75,9 +76,9 @@ export function PublishResultsButton({ periodId, canPublish }: { periodId: strin
               </DialogDescription>
             </DialogHeader>
             {error && (
-              <p role="alert" className="mt-3 text-sm text-[var(--status-error-fg)]">
-                ✕ {error}
-              </p>
+              <StatusMessage variant="error" className="mt-3">
+                {error}
+              </StatusMessage>
             )}
             {/* Birincil eylem sağda (mobilde üstte). */}
             <DialogFooter>
@@ -93,17 +94,11 @@ export function PublishResultsButton({ periodId, canPublish }: { periodId: strin
         </Dialog>
       )}
       {outcome && !canPublish && (
-        <p
-          role="status"
-          className={
-            outcome.kind === "warning"
-              ? "text-sm text-[var(--status-warning-fg)]"
-              : "text-sm text-[var(--status-success-fg)]"
-          }
+        <StatusMessage
+          variant={outcome.kind === "warning" ? "warning" : "success"}
         >
-          {outcome.kind === "warning" ? "! " : "✓ "}
           {outcome.text}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

@@ -18,6 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Textarea } from "@/components/ui/textarea";
 import { countCharacters } from "@/lib/answer-rules";
 
@@ -132,16 +133,16 @@ export function ReopenAssignmentButton({ assignmentId, raterName }: ReopenAssign
               {length}/{REOPEN_REASON_MAX_LENGTH}
             </p>
             {reasonError && (
-              <p id={reasonErrorId} className="text-sm font-medium text-[var(--status-error-fg)]">
+              <StatusMessage variant="error" className="font-medium" id={reasonErrorId}>
                 {reasonError}
-              </p>
+              </StatusMessage>
             )}
           </div>
 
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <StatusMessage variant="error">
               {error}
-            </p>
+            </StatusMessage>
           )}
 
           {/* Primary action on the right (on top on mobile). */}

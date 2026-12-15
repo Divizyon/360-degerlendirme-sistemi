@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { MyPeriodResultsView } from "@/features/results/my-period-results-view";
 import { MyOverallScore } from "@/features/results/my-overall-score";
 import { getMyPeriodScoresData } from "@/features/results/my-period-scores-data";
@@ -50,9 +51,9 @@ async function MyPeriodResultsContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getOverallCompletion } from "@/features/results/get-overall-completion";
 import { OverallCompletionView } from "@/features/results/overall-completion-view";
 
@@ -43,9 +44,9 @@ async function ProgressContent({ searchParams }: ProgressPageProps) {
   if (!result.ok) {
     return (
       <MessageCard>
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {result.message}
-        </p>
+        </StatusMessage>
       </MessageCard>
     );
   }

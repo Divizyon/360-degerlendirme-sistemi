@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getInventoryResultsPage } from "@/features/baseline-inventory-results/data";
 import { InventoryResultsView } from "@/features/baseline-inventory-results/inventory-results-view";
 import { parseParticipantParam } from "@/features/baseline-inventory-results/params";
@@ -42,9 +43,9 @@ async function ResultsContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

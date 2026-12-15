@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { saveQuestionToBankAction } from "./actions";
 import { bankQuestionEditPath } from "./schemas";
@@ -46,17 +47,17 @@ export function SaveToBankButton({ periodQuestionId }: { periodQuestionId: strin
         </Button>
       )}
       {feedback?.type === "saved" && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <StatusMessage variant="success">
           Soru havuza kaydedildi.{" "}
           <Link href={bankQuestionEditPath(feedback.bankQuestionId)} className="underline">
             Havuzda görüntüle
           </Link>
-        </p>
+        </StatusMessage>
       )}
       {feedback?.type === "error" && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {feedback.message}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getPeerComparisonData } from "@/features/results/peer-comparison-data";
 import { PeerComparisonView } from "@/features/results/peer-comparison-view";
 
@@ -63,9 +64,9 @@ async function PeerComparisonContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

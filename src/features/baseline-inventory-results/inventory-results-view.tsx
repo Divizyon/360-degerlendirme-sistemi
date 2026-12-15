@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import { selectClassName } from "@/features/question-bank/select-class";
 
 import type { CompetencyResultView, InventoryResultsPage } from "./inventory-results";
@@ -69,9 +70,9 @@ export function InventoryResultsView({ page }: { page: InventoryResultsPage }) {
             <CardTitle>{selected.name}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p role="status" className="text-sm text-muted-foreground">
+            <StatusMessage variant="info">
               {selected.reason}
-            </p>
+            </StatusMessage>
           </CardContent>
         </Card>
       )}

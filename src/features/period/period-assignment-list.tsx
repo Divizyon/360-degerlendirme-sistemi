@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -132,12 +133,9 @@ export function PeriodAssignmentList({
       )}
 
       {smallTeamPeerWarning && (
-        <p
-          role="status"
-          className="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-[var(--status-warning-fg)]"
-        >
+        <StatusMessage variant="warning" appearance="box">
           {smallTeamPeerWarning}
-        </p>
+        </StatusMessage>
       )}
 
       {canAdd && (

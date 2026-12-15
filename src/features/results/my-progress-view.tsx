@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -63,15 +64,15 @@ export function MyProgressView({ data }: { data: MyProgressPageData }) {
         <>
           <SelectionForm data={data} />
           {data.tooManySelected ? (
-            <p role="status" className="text-sm text-[var(--text-secondary)]">
+            <StatusMessage variant="info">
               {PROGRESS_MESSAGES.tooMany}
-            </p>
+            </StatusMessage>
           ) : data.progress ? (
             <ProgressResult progress={data.progress} />
           ) : (
-            <p role="status" className="text-sm text-[var(--text-secondary)]">
+            <StatusMessage variant="info">
               {PROGRESS_MESSAGES.selectTwo}
-            </p>
+            </StatusMessage>
           )}
         </>
       )}
