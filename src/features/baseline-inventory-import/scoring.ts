@@ -5,7 +5,7 @@
 // puanı, o yetkinliğe ait puanlı maddelerdeki geçerli cevapların ortalamasıdır.
 // Ölçek maddesinde puan dosyadaki sayı, seçenekli maddede seçeneğin puanıdır.
 // "Değerlendiremiyorum", puansız seçenek ve açık uçlu maddeler hesaplamaya girmez,
-// sıfır sayılmaz.
+// sıfır sayılmaz. Yetkinliği olmayan madde (envanter seti) yetkinlik puanı üretmez.
 import { type InventoryItem, type InventoryRow, isChoiceItem } from "./schemas";
 
 export type CompetencyScore = {
@@ -33,6 +33,7 @@ export function scoreInventory(row: InventoryRow, items: InventoryItem[]): Compe
   const totals = new Map<string, { sum: number; count: number }>();
 
   for (const item of items) {
+    if (item.competencyId === null) continue;
     const value = answerScore(row, item);
     if (value === null) continue;
 

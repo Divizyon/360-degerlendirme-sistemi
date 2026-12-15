@@ -48,8 +48,8 @@ export const INVENTORY_CONFIG: Record<InventoryKind, InventoryKindConfig> = {
 export type InventoryItem = {
   /** Şablondaki sütun başlığı, ör. "M1". */
   code: string;
-  /** Maddenin bağlı olduğu yetkinlik (deg360.competencies.id). */
-  competencyId: string;
+  /** Maddenin bağlı olduğu yetkinlik (deg360.competencies.id); envanter setinden gelen soruda null. */
+  competencyId: string | null;
   /** true: 1–5 ölçek sorusu; puan dosyadaki sayıdır. */
   scored: boolean;
   /**

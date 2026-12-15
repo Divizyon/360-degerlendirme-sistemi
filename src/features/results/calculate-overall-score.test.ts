@@ -54,6 +54,12 @@ describe("calculateTypeScore", () => {
     expect(score).toBeCloseTo(11 / 3, 12);
   });
 
+  it("accepts decimal scores only for inventory questions", () => {
+    expect(() => calculateTypeScore([{ questionId: "q1", scores: [4, 2.33] }])).toThrow(RangeError);
+    expect(calculateTypeScore([{ questionId: "q1", scores: [4, 2.5], decimalScore: true }])).toBe(3.25);
+    expect(() => calculateTypeScore([{ questionId: "q1", scores: [5.5], decimalScore: true }])).toThrow(RangeError);
+  });
+
   it.each([0, 6, 2.5, Number.NaN])("rejects score %s", (value) => {
     expect(() => calculateTypeScore([{ questionId: "q1", scores: [value] }])).toThrow(RangeError);
   });

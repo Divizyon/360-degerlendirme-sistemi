@@ -59,7 +59,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
     );
   }
 
-  const { period, canEdit, competencies, questions } = result.data;
+  const { period, canEdit, fromInventorySet, competencies, questions } = result.data;
 
   return (
     <>
@@ -75,7 +75,9 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
         )
       ) : (
         <p className="text-sm text-muted-foreground">
-          Dönem taslak olmadığı için soru eklenemez, düzenlenemez ve kaldırılamaz.
+          {fromInventorySet
+            ? "Bu dönemin soruları iterasyonun envanter soru setinden gelir; buradan değiştirilemez."
+            : "Dönem taslak olmadığı için soru eklenemez, düzenlenemez ve kaldırılamaz."}
         </p>
       )}
 

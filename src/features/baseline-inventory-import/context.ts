@@ -21,7 +21,8 @@ export type InventoryQuestionRow = {
   position: number;
   /** Akran aktarımında sütun başlığı soru metnidir (codeOf ile). */
   body?: string;
-  competency_id: string;
+  /** Envanter setinden gelen soruda boş. */
+  competency_id: string | null;
   question_type: string;
   question_options: Omit<InventoryOptionRow, "id">[];
 };

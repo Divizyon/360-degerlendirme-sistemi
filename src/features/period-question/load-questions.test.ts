@@ -47,6 +47,17 @@ function makeDeps(overrides: Partial<LoadQuestionsDeps> = {}) {
 }
 
 describe("loadQuestions (AC6)", () => {
+  it("shows inventory set questions (no competency) read-only, also in a draft period", async () => {
+    const listQuestions = vi.fn(async (): Promise<unknown> => [
+      { ...questionRows[0], competency_id: null, competencies: null },
+    ]);
+    const result = await loadQuestions(PERIOD_ID, makeDeps({ listQuestions }));
+    if (!result.ok) throw new Error(result.message);
+
+    expect(result.data).toMatchObject({ canEdit: false, fromInventorySet: true });
+    expect(result.data.questions[0]).toMatchObject({ competencyId: null, competencyName: "—" });
+  });
+
   it("lists questions in order with type, competency and relations", async () => {
     const result = await loadQuestions(PERIOD_ID, makeDeps());
     if (!result.ok) throw new Error(result.message);
