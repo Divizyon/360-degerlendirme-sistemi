@@ -32,8 +32,10 @@ const questions = {
   M2: { periodQuestionId: "q2", optionIdByScore: {}, optionIdByLabel: {} },
 };
 
+const PERIOD_ID = "00000000-0000-4000-8000-0000000000a1";
+
 const context: InventorySaveContext = {
-  periodId: "period-baseline",
+  periodId: PERIOD_ID,
   periodStatus: "draft",
   participants: [
     { id: "p-ayse", email: "ayse@example.com" },
@@ -152,6 +154,7 @@ function deps(lines: string[], overrides: Partial<SaveDeps> = {}): SaveDeps {
 
 function form(mode = "skip") {
   const data = new FormData();
+  data.set("periodId", PERIOD_ID);
   data.set("path", PATH);
   data.set("fileName", "envanter.csv");
   data.set("mode", mode);
@@ -182,7 +185,7 @@ describe("saveInventoryUpload", () => {
       deps([header, "ayse@example.com;4;Not", "mehmet@example.com;5;"], { importResponses, finish, ensureAssignments }),
     );
 
-    expect(ensureAssignments).toHaveBeenCalledWith("period-baseline", ["p-ayse", "p-mehmet"]);
+    expect(ensureAssignments).toHaveBeenCalledWith(PERIOD_ID, ["p-ayse", "p-mehmet"]);
     expect(importResponses).toHaveBeenCalledWith(expect.any(Array), false);
     // İki katılımcı × iki madde; Mehmet'in boş metni de (puansız) yazılır.
     expect(importResponses.mock.calls[0][0]).toHaveLength(4);
@@ -213,7 +216,7 @@ describe("saveInventoryUpload", () => {
       }),
     );
 
-    expect(ensureAssignments).toHaveBeenCalledWith("period-baseline", ["p-ayse"]);
+    expect(ensureAssignments).toHaveBeenCalledWith(PERIOD_ID, ["p-ayse"]);
     expect(result).toMatchObject({ status: "saved", savedRows: 1 });
     if (result.status !== "saved") return;
     expect(result.issueList.rows.filter((row) => row.severity === "warning").map((row) => row.rowNumber)).toEqual([3, 4]);
@@ -271,7 +274,7 @@ describe("saveInventoryUpload", () => {
       deps([header, "ayse@example.com;9;", "ayse@example.com;4;", "mehmet@example.com;2;"], { ensureAssignments }),
     );
 
-    expect(ensureAssignments).toHaveBeenCalledWith("period-baseline", ["p-mehmet"]);
+    expect(ensureAssignments).toHaveBeenCalledWith(PERIOD_ID, ["p-mehmet"]);
     if (result.status !== "saved") throw new Error(result.status);
     expect(result.issueList.rows.filter((row) => row.severity === "warning").map((row) => row.rowNumber)).toEqual([3]);
   });
@@ -330,7 +333,7 @@ describe("saveInventoryUpload", () => {
   });
 
   it("saves an end inventory upload with end_inventory path, source and duplicate protection", async () => {
-    const endContext: InventorySaveContext = { ...context, periodId: "period-end" };
+    const endContext: InventorySaveContext = { ...context, periodId: PERIOD_ID };
     const csvBytes = new TextEncoder().encode([header, "ayse@example.com;5;Bitiş notu"].join("\r\n"));
     const insertedImports: NewImport[] = [];
     const seenKeys = new Set<string>();
@@ -368,6 +371,7 @@ describe("saveInventoryUpload", () => {
     if (!upload.ok) return;
 
     const endForm = new FormData();
+    endForm.set("periodId", PERIOD_ID);
     endForm.set("path", upload.path);
     endForm.set("fileName", "bitis-envanteri.csv");
     endForm.set("mode", "skip");
@@ -387,10 +391,10 @@ describe("saveInventoryUpload", () => {
     expect(insertedImports[0]).toMatchObject({
       kind: "end_inventory",
       source: "end_inventory",
-      period_id: "period-end",
+      period_id: PERIOD_ID,
       storage_path: upload.path,
     });
-    expect(ensureAssignments).toHaveBeenCalledWith("period-end", ["p-ayse"]);
+    expect(ensureAssignments).toHaveBeenCalledWith(PERIOD_ID, ["p-ayse"]);
     expect(finish).toHaveBeenCalledWith(insertedImports[0].id, "done");
 
     // Aynı dosya aynı döneme ikinci kez aktarılamaz.
@@ -398,10 +402,28 @@ describe("saveInventoryUpload", () => {
     expect(second).toMatchObject({ status: "error", message: DUPLICATE_IMPORT_MESSAGE });
   });
 
-  it("shows an end-inventory specific error when end inventory period or items are missing", async () => {
+  it("writes nothing without a period or with a period of another kind", async () => {
+    const saveFile = vi.fn(fakeSaveFile([]));
+    const noPeriod = form();
+    noPeriod.delete("periodId");
+    expect(await saveInventoryUpload(noPeriod, deps([], { saveFile }))).toMatchObject({
+      status: "error",
+      message: "Dosyanın ait olduğu dönemi seçin.",
+    });
+
+    const loadContext = vi.fn(async () => null);
+    expect(await saveInventoryUpload(form(), deps([], { loadContext, saveFile }))).toMatchObject({
+      status: "error",
+      message: expect.stringContaining("dönemi bulunamadı"),
+    });
+    expect(loadContext).toHaveBeenCalledWith(PERIOD_ID);
+    expect(saveFile).not.toHaveBeenCalled();
+  });
+
+  it("shows an end-inventory specific error when end inventory items are missing", async () => {
     const result = await saveInventoryUpload(
       form(),
-      deps([], { loadContext: async () => ({ ...context, periodId: null, items: [] }) }),
+      deps([], { loadContext: async () => ({ ...context, items: [] }) }),
       "end_inventory",
     );
     expect(result).toMatchObject({

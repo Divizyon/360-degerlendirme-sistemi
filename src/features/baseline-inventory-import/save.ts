@@ -26,10 +26,10 @@ import {
   type InventoryRow,
   inventorySaveSchema,
   isChoiceItem,
+  PERIOD_NOT_FOUND,
 } from "./schemas";
 
 export type InventorySaveContext = InventoryImportContext & {
-  periodId: string | null;
   periodStatus: string | null;
   resultsPublished: boolean;
   questions: Record<string, InventoryQuestionRef>;
@@ -162,7 +162,8 @@ export type InventorySaveState =
 export type SaveDeps = {
   /** Oturum ve izinler: imports:create, assignments:create, responses:create (import_responses). */
   authorize: () => Promise<{ ok: true } | { ok: false; message: string }>;
-  loadContext: () => Promise<InventorySaveContext>;
+  /** Dönem yoksa ya da bu envanter türünün dönemi değilse null. */
+  loadContext: (periodId: string) => Promise<InventorySaveContext | null>;
   /** Ortak akışın saveImport adımı. */
   saveFile: (
     path: string,
@@ -194,18 +195,19 @@ export async function saveInventoryUpload(
 
   // 2. Form.
   const parsed = inventorySaveSchema.safeParse({
+    periodId: formData.get("periodId"),
     path: formData.get("path"),
     fileName: formData.get("fileName"),
     mode: formData.get("mode"),
   });
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? GENERIC_ERROR);
-  const { path, fileName, mode } = parsed.data;
+  const { periodId, path, fileName, mode } = parsed.data;
 
   let importId: string | null = null;
   try {
-    const context = await deps.loadContext();
-    const periodId = context.periodId;
-    if (periodId === null || context.items.length === 0) return fail(INVENTORY_CONFIG[kind].noItemsMessage);
+    const context = await deps.loadContext(periodId);
+    if (context === null) return fail(PERIOD_NOT_FOUND);
+    if (context.items.length === 0) return fail(INVENTORY_CONFIG[kind].noItemsMessage);
     if (context.resultsPublished) return fail(RESULTS_PUBLISHED);
 
     // 3. imports + import_rows. Tekrar eden / kayıtlı katılımcılar ve yazılamayacak

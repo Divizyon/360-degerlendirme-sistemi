@@ -13,7 +13,13 @@ import { type ImportIssueListData, toIssueListData } from "@/lib/import/issue-vi
 import type { ImportUploadInput } from "@/lib/import/schemas";
 
 import { type InventoryImportContext, inventorySpec, periodBlockMessage, planInventoryImport } from "./process";
-import { INVENTORY_CONFIG, type InventoryKind, type InventoryRow, inventoryPreviewSchema } from "./schemas";
+import {
+  INVENTORY_CONFIG,
+  type InventoryKind,
+  type InventoryRow,
+  inventoryPreviewSchema,
+  PERIOD_NOT_FOUND,
+} from "./schemas";
 import type { InventoryImportSummary } from "./summary";
 
 type AuthorizeResult = { ok: true } | { ok: false; message: string };
@@ -85,12 +91,13 @@ export type InventoryPreviewState =
 export type PreviewDeps = {
   /** Oturum ve imports:read izni. */
   authorize: () => Promise<AuthorizeResult>;
-  loadContext: () => Promise<InventoryImportContext>;
+  /** Dönem yoksa ya da bu envanter türünün dönemi değilse null. */
+  loadContext: (periodId: string) => Promise<InventoryImportContext | null>;
   /** Ortak akışın previewImport adımı: Storage'daki dosyayı okur, hiçbir şey yazmaz. */
   previewFile: (
     path: string,
     spec: ImportSpec<string, InventoryRow>,
-    periodId: string | null,
+    periodId: string,
   ) => Promise<PreviewImportResult<InventoryRow>>;
   logError: (error: unknown) => void;
 };
@@ -110,17 +117,19 @@ export async function previewInventoryUpload(
 
   // 2. Form.
   const parsed = inventoryPreviewSchema.safeParse({
+    periodId: formData.get("periodId"),
     path: formData.get("path"),
     mode: formData.get("mode"),
   });
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? GENERIC_ERROR);
 
   try {
-    const context = await deps.loadContext();
+    const { periodId, path, mode } = parsed.data;
+    const context = await deps.loadContext(periodId);
+    if (context === null) return fail(PERIOD_NOT_FOUND);
     if (context.items.length === 0) return fail(INVENTORY_CONFIG[kind].noItemsMessage);
 
-    const { path, mode } = parsed.data;
-    const { check, alreadyImported } = await deps.previewFile(path, inventorySpec(context), context.periodId);
+    const { check, alreadyImported } = await deps.previewFile(path, inventorySpec(context), periodId);
     const preview = planInventoryImport(check, context, mode);
 
     if (!preview.ok) {

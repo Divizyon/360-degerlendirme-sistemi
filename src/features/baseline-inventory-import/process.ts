@@ -27,8 +27,8 @@ import { type CompetencyScore, scoreInventory } from "./scoring";
 import { type InventoryImportSummary, summarizeInventoryImport } from "./summary";
 
 export type InventoryImportContext = {
-  /** Envanter dönemi (periods.source = 'baseline_inventory'); imports.period_id. */
-  periodId: string | null;
+  /** Seçilen envanter dönemi; imports.period_id. */
+  periodId: string;
   /** Programdaki katılımcılar (users şemasından okunur). */
   participants: ParticipantRef[];
   /** Onaylı madde–yetkinlik listesi. */

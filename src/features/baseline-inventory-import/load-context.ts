@@ -8,6 +8,7 @@ import { APP_ID } from "@/lib/auth/roles";
 import type { ServerClient } from "@/lib/auth/guard";
 
 import { toInventoryItems, toParticipants, toQuestionRefs } from "./context";
+import { type InventoryPeriodOption, toInventoryPeriodOptions } from "./inventory-periods";
 import type { InventorySaveContext } from "./save";
 import type { InventoryKind } from "./schemas";
 
@@ -29,23 +30,60 @@ function fail(what: string, message: string): never {
   throw new Error(`Could not read ${what}: ${message}`);
 }
 
+/** Bu türün envanter dönemleri, en yenisi önce; adında sprint ve squad da yazar. */
+export async function loadInventoryPeriods(
+  supabase: ServerClient,
+  kind: InventoryKind,
+): Promise<InventoryPeriodOption[]> {
+  const ortak = supabase.schema("ortak");
+  const [periods, sprints, teams] = await Promise.all([
+    supabase
+      .schema("deg360")
+      .from("periods")
+      .select("id, title, sprint_id, team_id, starts_at, ends_at, status, result_status")
+      .eq("source", kind)
+      .order("starts_at", { ascending: false }),
+    ortak.from("sprints").select("id, name"),
+    ortak.from("squads").select("id, name"),
+  ]);
+  if (periods.error) fail(`${kind} periods`, periods.error.message);
+  if (sprints.error) fail("sprints", sprints.error.message);
+  if (teams.error) fail("squads", teams.error.message);
+  return toInventoryPeriodOptions(periods.data, sprints.data, teams.data);
+}
+
+/** Seçilen dönem yoksa ya da bu envanter türünün dönemi değilse null. */
 export async function loadInventoryContext(
   supabase: ServerClient,
-  kind: InventoryKind = "baseline_inventory",
+  kind: InventoryKind,
+  periodId: string,
   now: Date = new Date(),
-): Promise<InventorySaveContext> {
-  const [period, participants] = await Promise.all([
-    loadInventoryPeriod(supabase, kind),
+): Promise<InventorySaveContext | null> {
+  const period = await supabase
+    .schema("deg360")
+    .from("periods")
+    .select("id, status, result_status")
+    .eq("id", periodId)
+    .eq("source", kind)
+    .maybeSingle();
+  if (period.error) fail(`${kind} period`, period.error.message);
+  if (period.data === null) return null;
+
+  const [questions, participants, assignments] = await Promise.all([
+    loadPeriodQuestions(supabase, kind, periodId),
     loadParticipants(supabase, now),
+    loadSelfAssignments(supabase, periodId),
   ]);
-  const assignments = period.periodId === null ? [] : await loadSelfAssignments(supabase, period.periodId);
-  const existingParticipantIds = assignments
-    .filter((assignment) => assignment.status === "completed")
-    .map((assignment) => assignment.ratee_id);
   return {
-    ...period,
+    periodId: period.data.id,
+    periodStatus: period.data.status,
+    resultsPublished: period.data.result_status === "published",
+    items: toInventoryItems(questions),
+    questions: toQuestionRefs(questions),
     participants,
-    existingParticipantIds,
+    existingParticipantIds: assignments
+      .filter((assignment) => assignment.status === "completed")
+      .map((assignment) => assignment.ratee_id),
     assignedParticipantIds: assignments.map((assignment) => assignment.ratee_id),
   };
 }
@@ -66,41 +104,20 @@ export async function loadSelfAssignments(supabase: ServerClient, periodId: stri
   return data;
 }
 
-export async function loadInventoryItems(
-  supabase: ServerClient,
-  kind: InventoryKind = "baseline_inventory",
-) {
-  return (await loadInventoryPeriod(supabase, kind)).items;
+/** Dönemin maddeleri, şablon için. Dönem bu envanter türünün değilse boş döner. */
+export async function loadInventoryItems(supabase: ServerClient, kind: InventoryKind, periodId: string) {
+  return toInventoryItems(await loadPeriodQuestions(supabase, kind, periodId));
 }
 
-/** Verilen envanter türünün (başlangıç/bitiş) en son dönemi ve maddeleri. */
-async function loadInventoryPeriod(supabase: ServerClient, kind: InventoryKind) {
-  const period = await supabase
-    .schema("deg360")
-    .from("periods")
-    .select("id, status, result_status")
-    .eq("source", kind)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (period.error) fail(`${kind} period`, period.error.message);
-  if (period.data === null) {
-    return { periodId: null, periodStatus: null, resultsPublished: false, items: [], questions: {} };
-  }
-
-  const questions = await supabase
+async function loadPeriodQuestions(supabase: ServerClient, kind: InventoryKind, periodId: string) {
+  const { data, error } = await supabase
     .schema("deg360")
     .from("period_questions")
-    .select("id, position, competency_id, question_type, question_options!question_options_period_question_id_fkey(id, label, score, position)")
-    .eq("period_id", period.data.id);
-  if (questions.error) fail(`${kind} items`, questions.error.message);
-  return {
-    periodId: period.data.id,
-    periodStatus: period.data.status,
-    resultsPublished: period.data.result_status === "published",
-    items: toInventoryItems(questions.data),
-    questions: toQuestionRefs(questions.data),
-  };
+    .select("id, position, competency_id, question_type, question_options!question_options_period_question_id_fkey(id, label, score, position), periods!inner(source)")
+    .eq("period_id", periodId)
+    .eq("periods.source", kind);
+  if (error) fail(`${kind} items`, error.message);
+  return data;
 }
 
 /**

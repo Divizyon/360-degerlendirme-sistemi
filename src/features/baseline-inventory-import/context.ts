@@ -6,7 +6,7 @@
 // Kararları'na göre:
 // - Katılımcı: ortak.user_roles'ta rolü "katilimci" olan, süresi dolmamış,
 //   ortak.users'ta aktif kişi.
-// - Madde listesi: kaynağı "baseline_inventory" olan en son dönemin soruları.
+// - Madde listesi: aktarım ekranında seçilen envanter döneminin soruları.
 //   Madde kodu "M" + sıra. Ölçek soruları 1–5 puanla, çoktan seçmeli ve
 //   doğru/yanlış sorular seçeneğin adıyla cevaplanır (puan seçenekten gelir);
 //   açık uçlu sorular metindir.

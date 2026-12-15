@@ -12,7 +12,6 @@ function exampleAnswer(item: InventoryItem): string {
   return "";
 }
 
-export const BASELINE_INVENTORY_TEMPLATE_FILE_NAME = INVENTORY_CONFIG.baseline_inventory.templateFileName;
 export const END_INVENTORY_TEMPLATE_FILE_NAME = INVENTORY_CONFIG.end_inventory.templateFileName;
 
 export function inventoryTemplateFileName(kind: InventoryKind): string {

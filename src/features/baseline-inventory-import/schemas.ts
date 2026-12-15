@@ -20,6 +20,7 @@ export type InventoryKindConfig = {
   title: string;
   templateUrl: string;
   templateFileName: string;
+  noPeriodsMessage: string;
   noItemsMessage: string;
   noTemplateItemsMessage: string;
 };
@@ -29,14 +30,16 @@ export const INVENTORY_CONFIG: Record<InventoryKind, InventoryKindConfig> = {
     title: "Başlangıç envanteri aktarımı",
     templateUrl: "/aktarim/baslangic-envanteri/sablon",
     templateFileName: "baslangic-envanteri-sablonu.csv",
-    noItemsMessage: "Başlangıç envanteri maddeleri bulunamadı. Önce envanter dönemi ve maddeleri tanımlanmalı.",
+    noPeriodsMessage: "Başlangıç envanteri dönemi yok. Önce dönem oluşturulmalı ve sorular eklenmeli.",
+    noItemsMessage: "Başlangıç envanteri maddeleri bulunamadı. Önce seçilen döneme sorular eklenmeli.",
     noTemplateItemsMessage: "Başlangıç envanteri maddeleri henüz tanımlanmadı.",
   },
   end_inventory: {
     title: "Bitiş envanteri aktarımı",
     templateUrl: "/aktarim/bitis-envanteri/sablon",
     templateFileName: "bitis-envanteri-sablonu.csv",
-    noItemsMessage: "Bitiş envanteri maddeleri bulunamadı. Önce envanter dönemi ve maddeleri tanımlanmalı.",
+    noPeriodsMessage: "Bitiş envanteri dönemi yok. Önce dönem oluşturulmalı ve sorular eklenmeli.",
+    noItemsMessage: "Bitiş envanteri maddeleri bulunamadı. Önce seçilen döneme sorular eklenmeli.",
     noTemplateItemsMessage: "Bitiş envanteri maddeleri henüz tanımlanmadı.",
   },
 };
@@ -178,6 +181,10 @@ export const duplicateModeSchema = z.enum(["update", "skip"], {
 export type DuplicateMode = z.infer<typeof duplicateModeSchema>;
 
 const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
+export const NO_PERIOD = "Dosyanın ait olduğu dönemi seçin.";
+export const PERIOD_NOT_FOUND = "Seçilen envanter dönemi bulunamadı. Sayfayı yenileyip dönemi yeniden seçin.";
+
+export const inventoryPeriodIdSchema = z.guid({ error: NO_PERIOD });
 
 /**
  * Önizleme isteği: dosya önce tarayıcıdan Storage'a yüklenir (ADR-0012), Server
@@ -185,11 +192,12 @@ const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
  * akış (parseImportPath) ayrıca denetler.
  */
 export const inventoryPreviewSchema = z.object({
+  periodId: inventoryPeriodIdSchema,
   path: z.string({ error: NO_FILE }).trim().min(1, { error: NO_FILE }),
   mode: duplicateModeSchema,
 });
 
-/** Kaydetme isteği: önizlenen dosyanın yolu, özgün adı (imports.file_name) ve seçim. */
+/** Kaydetme isteği: önizlenen dönem, dosyanın yolu, özgün adı (imports.file_name) ve seçim. */
 export const inventorySaveSchema = inventoryPreviewSchema.extend({
   fileName: z.string({ error: NO_FILE }).trim().min(1, { error: NO_FILE }).max(255, { error: "Dosya adı çok uzun." }),
 });
