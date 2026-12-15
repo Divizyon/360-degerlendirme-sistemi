@@ -206,7 +206,8 @@ function ComparisonTable({ comparison }: { comparison: MyPeriodComparison }) {
                     {row.competencyName}
                   </TableHead>
                 ) : null}
-                <TableCell>{RELATION_LABELS[cell.relation]}</TableCell>
+                {/* Under the rowSpan cell this is the row's first cell but not the first column. */}
+                <TableCell className="max-sm:first:static">{RELATION_LABELS[cell.relation]}</TableCell>
                 <TableCell>{formatOptionalScore(cell.first)}</TableCell>
                 <TableCell>{formatOptionalScore(cell.second)}</TableCell>
                 <TableCell>
