@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
 import { getTeamResultsPageData } from "@/features/team-results/data";
 import { parseSprintParam } from "@/features/team-results/load-team-results";
 import { SPRINT_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
@@ -13,7 +14,12 @@ export const metadata: Metadata = {
 export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/ekipler">) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <h1 className="text-xl font-semibold">Ekip sonuçları</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">Ekip sonuçları</h1>
+        <Suspense fallback={null}>
+          <ProgramLevelNavLink />
+        </Suspense>
+      </div>
       {/* URL, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={

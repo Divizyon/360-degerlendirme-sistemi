@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="font-heading text-2xl font-semibold text-[var(--text-primary)]">
         Sayfa bulunamadı
       </h1>
@@ -28,6 +28,6 @@ export default function NotFound() {
           </Link>
         }
       />
-    </main>
+    </div>
   );
 }

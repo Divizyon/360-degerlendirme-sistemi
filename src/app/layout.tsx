@@ -3,6 +3,7 @@ import { Inter, Manrope } from "next/font/google";
 import { Suspense } from "react";
 
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
+import { AppShellFallback } from "@/features/login/app-shell-fallback";
 import { AppShell } from "@/features/login/top-nav";
 import "./globals.css";
 
@@ -39,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           İçeriğe atla
         </a>
         <div className="group/shell flex min-h-screen flex-1 flex-col">
-          <Suspense fallback={null}>
+          <Suspense fallback={<AppShellFallback />}>
             <AppShell loadAssignedEvaluations={getAssignedEvaluations} />
           </Suspense>
           <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[236px]">

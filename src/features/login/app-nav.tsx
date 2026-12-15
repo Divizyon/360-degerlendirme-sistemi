@@ -158,7 +158,6 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
                         render={
                           <Link
                             href={item.href}
-                            aria-label={item.label}
                             aria-current={isActive ? "page" : undefined}
                             className={cn(
                               "relative inline-flex size-11 items-center justify-center rounded-[var(--radius-button)] border-l-[3px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
@@ -167,6 +166,7 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
                                 : "border-l-transparent text-[var(--sidebar-foreground)]/70 hover:bg-[var(--sidebar-foreground)]/10 hover:text-[var(--sidebar-foreground)]",
                             )}
                           >
+                            <span className="sr-only">{item.label}</span>
                             <Icon className="size-5 shrink-0" aria-hidden="true" />
                             {showBadge && pendingEvaluationCountPromise ? (
                               <PendingCountBadge

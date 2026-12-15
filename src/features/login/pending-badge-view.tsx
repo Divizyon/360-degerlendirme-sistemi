@@ -19,12 +19,15 @@ function PendingCountBadgeInner({ countPromise, variant }: PendingCountBadgeProp
 
   if (variant === "rail") {
     return (
-      <span
-        aria-hidden="true"
-        className="absolute top-1 right-1 rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-1 py-0.5 text-[10px] leading-none font-semibold text-[var(--text-primary)] tabular-nums"
-      >
-        {count}
-      </span>
+      <>
+        <span
+          aria-hidden="true"
+          className="absolute top-1 right-1 rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-1 py-0.5 text-[10px] leading-none font-semibold text-[var(--text-primary)] tabular-nums"
+        >
+          {count}
+        </span>
+        <span className="sr-only"> ({count} bekleyen)</span>
+      </>
     );
   }
 
