@@ -14,6 +14,12 @@ import {
 } from "./evaluation-form-types";
 
 export const REQUIRED_MESSAGE = "Bu soruyu yanıtlamalısın.";
+
+/** Shown above the send button while required questions are unanswered (US 4.5.2 AC2). */
+export function missingQuestionsMessage(count: number): string {
+  const target = count === 1 ? "İşaretli soruyu" : "İşaretli soruları";
+  return `${count} zorunlu soru yanıtlanmadı. ${target} yanıtla ya da “Değerlendiremiyorum” seç.`;
+}
 export const SCALE_MESSAGE = `${SCALE_MIN} ile ${SCALE_MAX} arasında bir tam sayı puan seç.`;
 export const OPTION_MESSAGE = "Bu sorudaki seçeneklerden birini seç.";
 export const TEXT_MAX_LENGTH = OPEN_ENDED_MAX_LENGTH;
