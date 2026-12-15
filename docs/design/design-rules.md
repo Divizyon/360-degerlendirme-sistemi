@@ -1,6 +1,24 @@
-# 360° Değerlendirme — Design Rules (v3)
+# 360° Değerlendirme — Design Rules (v4)
 
-PO özetindeki seçimlerle (Tema kararı, Divizyon renkleri, köşeli bileşenler). Bu dosya `design-rules-v2.md`'nin yerine geçer.
+PO özetindeki seçimlerle (Tema kararı, Divizyon renkleri, köşeli bileşenler). Bu dosya v3'ün yerine geçer.
+
+### v3 → v4 değişiklikleri
+
+PO kararları (14 Aralık) ve Tech Lead kararları (15 Aralık) işlendi.
+
+- **§1, §6 Anonimlik:** "En az 3 değerlendirici" şartı yalnızca akrana uygulanır (AGENTS.md §6). Formdaki anonimlik metni ilişki türüne göre yeniden yazıldı.
+- **§3, §9 Başlık ölçüleri:** h1, h2, h3 ve büyük sayı için token eklendi (`--font-size-h1` …).
+- **§4 Boşluk:** `--p` ve `--g` adları kaldırıldı, yerine Tailwind sınıfları (`p-5`, `gap-5`) yazıldı.
+- **§4 Köşe:** Yuvarlak istisnalarına rozet noktası ve radyo düğmesi eklendi.
+- **§4 Yerleşim:** Koyu yan menü ve mobil alt menü onaylandı ("[öneri]" kaldırıldı). Menü rollere ve var olan sayfalara göre yeniden yazıldı; "Bugün" ve "Gösterge paneli" çıkarıldı.
+- **§4 Logo:** Logonun SVG sürümü kullanılır.
+- **§5 Buton:** İkincil buton hover'ı düzeltildi ("%10 açılır"). Kaydetme kuralı (tek birincil buton / kart başına buton) ve dokunma hedefi kuralı eklendi.
+- **§5 Form alanı:** `--input` token'ının yalnızca radyo ve onay kutusu kenarı için olduğu yazıldı.
+- **§5 Radyo düğmesi ve onay kutusu:** Yeni bölüm.
+- **§6 Görev durumları:** Teknik değer sütunu eklendi, arayüz adları PO kararına göre yazıldı.
+- **§7 Grafik:** Mentor rengi (`--chart-mentor`) eklendi. Puan ekseni "0–5" olarak düzeltildi. "Yeterli yanıt yok" kuralı yalnızca akrana uygulanır.
+- **§9 Token'lar:** `--chart-mentor` ve başlık ölçüleri eklendi. shadcn eşlemesinde `--card: var(--bg-surface)` yapıldı.
+- **§10 Açık notlar:** Çözülen maddeler işaretlendi, yeni maddeler eklendi.
 
 | | |
 |---|---|
@@ -9,10 +27,10 @@ PO özetindeki seçimlerle (Tema kararı, Divizyon renkleri, köşeli bileşenle
 | Bileşen kalıbı | buton **dolu** · orta boy · çip **köşeli** · rozet **köşeli** · alan **dolgulu** · tablo **satır çizgili** (bileşen stili: özel ayar) |
 | Köşeler | kart 4px · alan 4px · buton 4px (köşeli) |
 | Yoğunluk | normal (boşluk 20px, buton yüksekliği 46px) |
-| Grafik renkleri | Temadan: öz #83653a · ekip #212121 · yürütücü #888f9c |
+| Grafik renkleri | Temadan: öz #83653a · ekip #212121 · mentor #175cd3 · yürütücü #888f9c |
 | Kaynak | Tema stüdyosu → Kod sekmesi ve PO özeti (CSS bloğu 9. bölümde). Canlı önizleme: https://claude.ai/artifact/BfBbgaXZFxSWPfhC54eHsZ |
 
-> Bu dosyadaki değerler stüdyoda seçilenlerdir. Stüdyo çıktısında olmayan yerler (hover, odak, devre dışı, kart stili, menü) **[öneri]** diye işaretlendi. PO onayı gerekir, 10. bölümde toplandı.
+> Bu dosyadaki değerler stüdyoda seçilenlerdir. Stüdyo çıktısında olmayan ve henüz onaylanmamış yerler **[öneri]** diye işaretlendi. PO onayı gerekir, 10. bölümde toplandı.
 
 ---
 
@@ -22,7 +40,7 @@ PO özetindeki seçimlerle (Tema kararı, Divizyon renkleri, köşeli bileşenle
 2. **Turuncu üstüne siyah yazı.** Turuncu zeminde beyaz yazı kullanılmaz (kontrast 1,9:1). Her zaman `--text-on-accent` (#111111).
 3. **Turuncu yazı olarak kullanılmaz.** Turuncu (#fab758) açık zeminde okunmaz (1,7:1). Turuncu tonunda yazı gerekirse `--accent-text` (#83653a) kullan.
 4. **Renk tek başına anlam taşımaz.** Durum, başarı, hata gibi bilgiler her zaman metin ya da ikonla da verilir.
-5. **Anonimlik kuralı görünür olmalı.** Kaynağı gizlenen geri bildirimde kimliğin saklandığı ekranda söylenir (7. bölümdeki grafik kuralları ve 6. bölümdeki mesajlar).
+5. **Anonimlik kuralı görünür olmalı.** Değerlendirme formunda, o ilişkinin anonim olup olmadığı ve sonucun ne zaman görüneceği yazılır (metinler 6. bölümde). Akran sonucu en az 3 değerlendirici yoksa gösterilmez (7. bölüm). Öz değerlendirme, mentor ve program yürütücüsü değerlendirmesi anonim değildir (AGENTS.md §6).
 6. **Önce token, sonra renk kodu.** Koda hex yazma, aşağıdaki CSS değişkenlerini kullan.
 
 ---
@@ -63,7 +81,7 @@ PO özetindeki seçimlerle (Tema kararı, Divizyon renkleri, köşeli bileşenle
 |---|---|---|
 | `--border-default` | #efe0c7 | Ayırıcı çizgiler, tablo satırları |
 | `--border-card` | #d6c6a8 | Kart kenarı |
-| `--border-strong` | #888f9c | Boş durum kenarı, hata dışındaki bilgi taşıyan kenarlar |
+| `--border-strong` | #888f9c | Boş durum kenarı, radyo ve onay kutusu kenarı, hata dışındaki bilgi taşıyan kenarlar |
 
 ### Durum
 
@@ -72,7 +90,7 @@ PO özetindeki seçimlerle (Tema kararı, Divizyon renkleri, köşeli bileşenle
 | `--status-success-fg` | #15803d | Başarılı, tamamlandı |
 | `--status-warning-fg` | #b54708 | Uyarı, bekliyor, süre dolmak üzere |
 | `--status-error-fg` | #b42318 | Hata, geciken, zorunlu alan |
-| `--status-info-fg` | #175cd3 | Bilgi |
+| `--status-info-fg` | #175cd3 | Bilgi. Grafikte mentor rengi de budur (7. bölüm) |
 
 Durum zeminleri (rozet dolgusu, mesaj kutusu) ilgili rengin sayfa rengiyle karışımından türetilir, ayrı hex kodu yoktur. Yazı rengi her zaman yukarıdaki `-fg` tokenıdır.
 
@@ -101,6 +119,7 @@ Metin için en az **4,5:1**, kenar ve ikon gibi metin dışı öğeler için en 
 | Güçlü kenar / kart (`--bg-surface`) | 3,2:1 | Geçti (metin dışı) |
 | Durum rengi / sayfa | 5,0 – 6,6:1 | Geçti |
 | Durum rengi / kart (`--bg-surface`) | 4,9 – 6,5:1 | Geçti (tüm durum renkleri ≥ 4,5:1) |
+| Mentor grafik rengi (#175cd3) / sayfa · kart | 6,0:1 · 5,9:1 | Geçti |
 | Turuncu / sayfa | 1,7:1 | Yazı için kullanılmaz |
 | Varsayılan çizgi / sayfa | 1,3:1 | Sadece süs, bilgi taşımaz |
 
@@ -122,18 +141,18 @@ Metin için en az **4,5:1**, kenar ve ikon gibi metin dışı öğeler için en 
 | Sayılar | `font-variant-numeric: tabular-nums` (puan, yüzde, tarih, tablo) |
 | Yedek | `system-ui, sans-serif` |
 
-Ölçek (taban 16px, stüdyo önizlemesindeki oranlar):
+Ölçek (taban 16px, stüdyo önizlemesindeki oranlar). Başlık ve büyük sayı ölçüleri 9. bölümde token olarak tanımlıdır; koda boyut yazma, token'ı kullan.
 
-| Rol | Boyut | Ağırlık | Satır yüksekliği | Font |
-|---|---|---|---|---|
-| Sayfa başlığı (h1) | 2,2em ≈ 35px | 600 | 1,1 | Manrope |
-| Büyük sayı (puan, KPI) | 2,4em ≈ 38px | 600 | 1 | Manrope |
-| Bölüm başlığı (h2) | 1,6em ≈ 26px | 600 | 1,2 | Manrope |
-| Kart başlığı (h3) | 1,15em ≈ 18px | 600 | 1,3 | Manrope |
-| Gövde | 1em = 16px | 400 | 1,5 | Inter |
-| Yardımcı metin | 0,875em = 14px | 400 | 1,45 | Inter |
-| Etiket, rozet, çip | 0,75 – 0,8em ≈ 12–13px | 600 | 1,3 | Inter |
-| Üst başlık etiketi (overline) | 0,75em ≈ 12px, büyük harf, `letter-spacing: .02em` | 600 | 1,3 | Inter, renk `--accent-text` |
+| Rol | Boyut | Token | Ağırlık | Satır yüksekliği | Font |
+|---|---|---|---|---|---|
+| Sayfa başlığı (h1) | 2,2rem ≈ 35px | `--font-size-h1` | 600 | 1,1 | Manrope |
+| Büyük sayı (puan, KPI) | 2,4rem ≈ 38px | `--font-size-display` | 600 | 1 | Manrope |
+| Bölüm başlığı (h2) | 1,6rem ≈ 26px | `--font-size-h2` | 600 | 1,2 | Manrope |
+| Kart başlığı (h3) | 1,15rem ≈ 18px | `--font-size-h3` | 600 | 1,3 | Manrope |
+| Gövde | 1rem = 16px | `--font-size-base` | 400 | 1,5 | Inter |
+| Yardımcı metin | 0,875rem = 14px | — | 400 | 1,45 | Inter |
+| Etiket, rozet, çip | 0,75 – 0,8rem ≈ 12–13px | — | 600 | 1,3 | Inter |
+| Üst başlık etiketi (overline) | 0,75rem ≈ 12px, büyük harf, `letter-spacing: .02em` | — | 600 | 1,3 | Inter, renk `--accent-text` |
 
 **Kurallar**
 - Gövde metni 16px'in altına inmez. 12–14px sadece yardımcı metin, etiket ve rozet içindir.
@@ -149,14 +168,14 @@ Metin için en az **4,5:1**, kenar ve ikon gibi metin dışı öğeler için en 
 
 | Değer | Kullanım |
 |---|---|
-| 20px (`--p`) | Kart iç boşluğu |
-| 20px (`--g`) | Bloklar arası boşluk, grid aralığı |
+| 20px (`p-5`) | Kart iç boşluğu |
+| 20px (`gap-5`) | Bloklar arası boşluk, grid aralığı |
 | 8 / 12px | Buton grupları, çip grupları, ikon-yazı arası |
 | 32 / 36px | Sayfa içi dış boşluk (masaüstü) |
 | 16px | Sayfa içi dış boşluk (mobil) |
 | 46px | Buton ve alan yüksekliği (`--button-height`) |
 
-Yoğunluk ayarı (sıkı / ferah) kullanılmaz, tüm ekranlar normal yoğunluktadır.
+Boşluk için ayrı CSS değişkeni yoktur; Tailwind'in boşluk sınıfları (`p-5`, `gap-5`, `gap-2`, `gap-3`) kullanılır. Yoğunluk ayarı (sıkı / ferah) kullanılmaz, tüm ekranlar normal yoğunluktadır.
 
 ### Köşe
 
@@ -165,20 +184,29 @@ Yoğunluk ayarı (sıkı / ferah) kullanılmaz, tüm ekranlar normal yoğunlukta
 | Kart, büyük panel | 4px (`--radius-card`) |
 | Form alanı | 4px (`--radius-field`) |
 | Buton | 4px (`--radius-button`) |
-| Çip, rozet | 4px (köşeli) |
+| Çip, rozet, onay kutusu | 4px (köşeli) |
 | Küçük öğeler (ilerleme çubuğu ucu, grafik sütunu, menü rozeti) | 4px |
-| Tek istisna: avatar | daire |
+| İstisnalar: avatar, rozet noktası, radyo düğmesi | daire |
 
-Bu temada hap/yuvarlak biçim yoktur. Her yuvarlak köşe 4px'tir, yeni bileşen eklerken de aynı kalır.
+Bu temada hap/yuvarlak biçim yoktur; yukarıdaki üç istisna dışında her yuvarlak köşe 4px'tir, yeni bileşen eklerken de aynı kalır. Radyo düğmesinin yuvarlak olması "tek seçim" anlamını taşır, onay kutusundan (kare, "çoklu seçim") ayırt edilmesini sağlar.
 
 ### Yerleşim
 
 - **Masaüstü:** solda sabit yan menü (236px), sağda içerik. İçerik en fazla 1200px genişlikte, ortalanmaz, sola yaslı.
-- **Mobil:** yan menü yerine üstte logo ve sayfa adı, altta sabit 4 sekmeli alt menü: Bugün · Değerlendir · Sonuçlar · Panel. Dokunma hedefi en az 44px.
-- **Yan menü rengi [öneri]:** koyu (`--bg-inverse`). Seçili öğenin solunda 3px turuncu çizgi. Menü yazısı `--text-on-inverse`, ikincil yazı %70 beyaz.
-- **Menü grupları:** KATILIMCI (Bugün, Değerlendirmelerim, Form, Gönderildi, Sonuçlarım) ve PROGRAM EKİBİ (Gösterge paneli, Dönemler, Soru havuzu, Atamalar, Veri aktarımı).
-- **Menü rozeti:** bekleyen sayısı için (örn. Bugün 3). Zemin `--bg-muted`, yazı `--text-primary`.
-- **Logo:** Divizyon logosu, açık zeminde koyu yazılı, koyu zeminde beyaz yazılı sürüm. Logonun çevresinde logo yüksekliği kadar boşluk bırakılır. Ürün adı ("360° Değerlendirme") logonun altında 12px, `--text-secondary` ya da koyu zeminde %70 beyaz.
+- **Mobil:** yan menü yerine üstte logo ve sayfa adı, altta sabit alt menü (rol başına en fazla 5 sekme, aşağıdaki tablo). Dokunma hedefi en az 44px.
+- **Yan menü rengi:** koyu (`--bg-inverse`), PO onaylı (14 Aralık). Seçili öğenin solunda 3px turuncu çizgi. Menü yazısı `--text-on-inverse`, ikincil yazı %70 beyaz.
+- **Menü içeriği:** Menüde yalnızca var olan sayfalar yer alır ve her rol kendi menüsünü görür (kaynak: `src/features/login/nav-items.ts`). Menü yalnızca gezinmeyi düzenler; yetki kontrolü sayfada ve Server Action'da yapılır.
+
+| Rol | Yan menü (grup başlığı: öğeler) | Mobil alt menü |
+|---|---|---|
+| Katılımcı | Grup başlığı yok: Değerlendirmelerim, Sonuçlarım | Değerlendirmelerim · Sonuçlarım |
+| Mentor | DEĞERLENDİRME: Değerlendirmelerim · SONUÇLAR: Sonuçlarım, Ekip sonuçları, Geri bildirimlerim | Değerlendirmelerim · Sonuçlarım · Ekip sonuçları · Geri bildirimlerim |
+| Program ekibi | DÖNEM: Dönemler, Soru havuzu, Aktarım · İZLEME: İlerleme · SONUÇLAR: Ekip sonuçları, Envanter sonuçları, Karşılaştırma · BENİM: Geri bildirimlerim | Dönemler · İlerleme · Ekip sonuçları · Aktarım · Diğer |
+| Direktör | Grup başlığı yok: Ekip sonuçları | Alt menü yok; üst çubukta logo ve sayfa adı |
+
+- **"Diğer" sekmesi:** Yeni bir sayfa değildir. Alt menüye sığmayan öğeleri (Soru havuzu, Envanter sonuçları, Karşılaştırma, Geri bildirimlerim) aşağıdan açılan bir panelde listeler.
+- **Menü rozeti:** Bekleyen değerlendirme sayısını gösterir, "Değerlendirmelerim" öğesinde durur (örn. Değerlendirmelerim 3). Zemin `--bg-muted`, yazı `--text-primary`.
+- **Logo:** Divizyon logosunun SVG sürümü kullanılır; açık zeminde koyu yazılı, koyu zeminde beyaz yazılı sürüm. Logonun çevresinde logo yüksekliği kadar boşluk bırakılır. Ürün adı ("360° Değerlendirme") logonun altında 12px, `--text-secondary` ya da koyu zeminde %70 beyaz.
 
 ### Duyarlı kırılımlar
 
@@ -215,7 +243,7 @@ Küçük boy (`sm`, 36px) sadece tablo satırı ve kart içi eylemde kullanılı
 
 | Durum | Görünüm |
 |---|---|
-| Hover | Birincil: zemin %8 koyulaşır. Diğerleri: zemin %6 koyulaşır |
+| Hover | Birincil: zemin %8 koyulaşır. İkincil (koyu zemin): zemin %10 açılır. Diğerleri: zemin %6 koyulaşır |
 | Odak (klavye) | 2px `--accent-default` halka + 2px boşluk (`outline-offset: 2px`). Turuncu halka açık zeminde 1,7:1 verdiği için halkanın dışına 1px `--text-primary` çizgi eklenir |
 | Basılı | Zemin %12 koyulaşır |
 | Devre dışı | Yazı ve zemin %45 saydamlık, imleç `not-allowed`, `aria-disabled="true"` |
@@ -223,14 +251,16 @@ Küçük boy (`sm`, 36px) sadece tablo satırı ve kart içi eylemde kullanılı
 
 **Kurallar**
 - Bir bölümde en fazla **bir** birincil buton olur.
+- Kartları birbirinden bağımsız kaydedilen listelerde (ör. veri aktarımı) her kartta bir birincil buton olabilir. Birlikte doğrulanması gereken alanlar (ör. puanlama ağırlıkları) tek birincil butonla kaydedilir: puanlama ekranında sayfanın altında tek "Tümünü kaydet" butonu olur (PO kararı, 14 Aralık).
 - Buton yazısı eylemi söyler: "Gönder", "Değerlendirmeyi tamamla". "Tamam", "Evet" tek başına kullanılmaz.
 - Butonlar sağa hizalanır (diyalog, form altı). Mobilde tam genişlik, birincil üstte.
+- **Dokunma hedefi:** Küçük buton (`sm`, 36px) ve çip (34px) görünür yüksekliğini korur, tıklanabilir alan en az 44px olur (`min-h-11`).
 
 ### Çip · köşeli
 
 | Özellik | Değer |
 |---|---|
-| Yükseklik | 34px |
+| Yükseklik | 34px (tıklanabilir alan en az 44px, Buton → Dokunma hedefi) |
 | Köşe | 4px |
 | Zemin | `--bg-muted` (seçili değil) |
 | Kenar | yok |
@@ -249,7 +279,7 @@ Kullanım: dönem seçici, filtre, tür seçici. Çipler seçim yapar (tıklanı
 | Zemin | Durum renginin sayfa rengiyle karışımı (soluk dolgu). Nötr rozet: `--bg-muted` |
 | Kenar | yok |
 | Yazı | Inter 600, 12px, durum rengi (`-fg` token) |
-| İçerik | Nokta (8px, kare değil yuvarlak) + metin, her zaman metin içerir |
+| İçerik | Nokta (8px, kare değil yuvarlak; 4. bölümdeki istisna) + metin, her zaman metin içerir |
 
 Rozet renkleri durum tokenlarıdır: başarılı, uyarı, hata, bilgi, nötr (zemin `--bg-muted`, yazı `--text-primary`). "Kapandı" durumu için soluk gri tonu kullanılır (zemin: `--text-secondary`'nin sayfa rengiyle %12 karışımı, yazı `--text-secondary`, kontrast ~4,7:1). Rozet tıklanmaz. Soluk zemin üstünde yazı kontrastı 4,5:1'in altına düşmemeli.
 
@@ -275,6 +305,28 @@ Rozet renkleri durum tokenlarıdır: başarılı, uyarı, hata, bilgi, nötr (ze
 | Salt okunur | Zemin `--bg-muted`, kenar yok |
 
 Sayfa (`--bg-page`) beyaz, kart (`--bg-surface`) beyazımsı olduğu için `--bg-card` zeminli form alanı her ikisinin üstünde de net ayrışır.
+
+Form alanı (input, textarea, select) `border-input` kullanmaz; ortak `Input` bileşenindeki gibi kenarsızdır. shadcn'in `--input` token'ı (`var(--border-strong)`) yalnızca radyo düğmesi ve onay kutusu kenarı içindir.
+
+### Radyo düğmesi ve onay kutusu
+
+| Özellik | Değer |
+|---|---|
+| Görünür boyut | 20 × 20px |
+| Tıklanabilir alan | Etiketle birlikte en az 44px yükseklik (`min-h-11`); etiketin tamamı tıklanır |
+| Biçim | Radyo daire (4. bölümdeki istisna), onay kutusu 4px köşeli |
+| Kenar | 2px `--border-strong` (`--input`), kontrast 3,3:1 |
+| Seçilmemiş zemin | `--bg-page` |
+| Seçili | Zemin `--bg-inverse`, işaret (nokta ya da ✓) `--text-on-inverse` |
+| Odak (klavye) | Butondaki halkayla aynı |
+| Hata | Kenar `--status-error-fg` + grubun altında hata metni (ikonlu) |
+| Devre dışı | %45 saydamlık, imleç `not-allowed` |
+| Etiket | Kutunun sağında, Inter 400, 16px, `--text-primary`, aralık 8px |
+
+**Kurallar**
+- Seçili durum turuncu olmaz: turuncu beyaz üstünde 1,7:1 verir, metin dışı öğe için gereken 3:1'i sağlamaz. Seçili renk puan ölçeği ve çipteki seçili durumla aynıdır (`--bg-inverse`).
+- Radyo tek seçim, onay kutusu çoklu seçim içindir. İki seçenekli açık/kapalı ayarlarda da onay kutusu kullanılır.
+- Birden çok radyo ya da ilişkili onay kutuları `fieldset` + `legend` içinde durur; radyo grubu ok tuşlarıyla gezilir.
 
 ### Puan ölçeği (1–5 seçici)
 
@@ -340,12 +392,16 @@ Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak ha
 
 ### Görev durumları (değerlendirici)
 
-| Durum | Rozet rengi | Metin |
+Arayüzdeki adlar PO kararıdır (14 Aralık). Teknik değerler (`deg360.assignments.status`) değişmez; eşleme AGENTS.md §6'dadır.
+
+| Teknik değer | Rozet rengi | Arayüzde görünen ad |
 |---|---|---|
-| Başlanmadı | nötr | Bekliyor |
-| Devam ediyor | uyarı | Devam ediyor (3/8 soru) |
-| Tamamlandı | başarılı | Tamamlandı |
-| Süresi geçti | hata | Süresi geçti |
+| `pending` | nötr | Bekliyor |
+| `draft` | uyarı | Devam ediyor (3/8 soru) |
+| `completed` | başarılı | Tamamlandı |
+| `not_completed` | hata | Süresi geçti |
+
+`not_completed` dönem kapanınca yazılır; "Süresi geçti" bu yüzden dönem kapandıktan sonra görünür. "Devam ediyor" rozetinde yanıtlanan ve toplam soru sayısı parantez içinde yazılır.
 
 ### Sistem mesajları
 
@@ -360,7 +416,19 @@ Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak ha
 - Hata mesajı ne olduğunu ve ne yapılacağını söyler: "Puan seçilmedi. 1–5 arasında bir puan seç."
 - Mesajlar suçlayıcı olmaz ("Hatalı giriş yaptın" yerine "Bu alanı kontrol et").
 - Gönderim sonrası "Gönderildi" ekranı: başarı mesajı + sıradaki değerlendirmeye git butonu.
-- Anonimlik: Geri bildirim ekranında "Yanıtların kimliğin gizlenerek paylaşılır, en az 3 değerlendirici olmadan sonuç gösterilmez" bilgisi görünür kalır.
+
+### Anonimlik metni (değerlendirme formu)
+
+Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağıdaki metin bilgi mesajı olarak görünür ve form boyunca görünür kalır. Kural AGENTS.md §6 Anonimlik'tir; çelişkide AGENTS.md esastır.
+
+| İlişki (`rater_type`) | Anonim mi | Metin |
+|---|---|---|
+| `self` (Öz) | Hayır | "Bu öz değerlendirmedir, anonim değildir. Puanların sonuçlarında öz değerlendirme olarak görünür." |
+| `teammate` (Akran) | Evet, en az 3 kişi şartı var | "Yanıtların akranına anonim gösterilir. Akran sonuçları, en az 3 kişi değerlendirdiğinde görünür. Yetkili program ekibi kimliğini görebilir." |
+| `mentor` (Mentor → Üye) | Hayır | "Bu değerlendirme anonim değildir. Katılımcı puanlarını ve yorumlarını adınla görür." |
+| `program_team` (Program yürütücüsü → Üye) | Hayır | "Bu değerlendirme anonim değildir. Katılımcı sonuçlarında bu değerlendirmeyi görür." |
+| `member_to_mentor` (Üye → Mentor) | Evet, 3 kişi şartı yok | "Yanıtların mentoruna anonim gösterilir. Sonuçlar dönem yayımlanınca görünür. Yetkili program ekibi kimliğini görebilir." |
+| `member_to_program_team` (Üye → Program yürütücüsü) | Evet, 3 kişi şartı yok | "Yanıtların program ekibine anonim gösterilir. Sonuçlar dönem yayımlanınca görünür. Yetkili program ekibi kimliğini görebilir." |
 
 ---
 
@@ -372,16 +440,18 @@ Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak ha
 |---|---|---|
 | Öz değerlendirme | `--chart-self` | #83653a |
 | Ekip arkadaşları | `--chart-peer` | #212121 |
+| Mentor | `--chart-mentor` | #175cd3 (`var(--status-info-fg)`) |
 | Program yürütücüleri | `--chart-lead` | #888f9c (kenar + saydam dolgu) |
 | Tek seri | `--chart-single` | #212121 |
 
 - Renkler türe göre **sabittir**, bir ekranda öz değerlendirme kahve, ekip siyah ise her ekranda öyledir.
+- **Mentor rengi:** Mentor ve program yürütücüsü farklı renkte gösterilir, mentor tüm grafiklerde mavidir (PO kararı, 14 Aralık). Yeni hex eklenmedi; tasarımdaki mevcut mavi `--status-info-fg` (#175cd3) kullanıldı (Tech Lead kararı, 15 Aralık). Kontrast sayfa üstünde 6,0:1, kart üstünde 5,9:1. Bu renk bilgi mesajlarıyla aynıdır; grafikte legend ve sayısal değer, mesajda ⓘ ikonu ve metin ayrımı sağlar. Mentor rengini değiştirmek gerekirse yalnızca `--chart-mentor` değiştirilir, `--status-info-fg` değişmez.
 - Yürütücü sütunu çizgili kenar gösterir ki gri ile siyah yan yana ayırt edilsin (renk tek ayrım değil).
 - Her grafikte legend (renk açıklaması) görünür, grafiğin üstünde yer alır.
 - Her sütunun yanında sayısal değer yazılır, renk kontrastı yetmediği için değer okunur kalmalı.
 - Sütun yüksekliği 12px, uç 4px, sütunlar arası 3px, grup arası 14px.
-- Puan eksenleri 1–5 aralığında, 0'dan başlar. Eksen kırpılmaz.
-- Yetersiz veri (en az 3 değerlendirici yok): grafik yerine kesikli kenarlı "Yeterli yanıt yok" kartı.
+- Puan eksenleri 0–5 aralığındadır. Eksen kırpılmaz.
+- Yetersiz veri (akranda en az 3 değerlendirici yok, `hidden_by_threshold = true`): akran sütunu yerine kesikli kenarlı "Yeterli yanıt yok" kartı. Bu şart yalnızca akrana uygulanır; öz, mentor ve program yürütücüsü sonuçları tek değerlendiriciyle de gösterilir.
 
 ### Tablo
 
@@ -395,7 +465,7 @@ Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak ha
 
 - Metin kontrastı en az 4,5:1, metin dışı öğeler en az 3:1 (2. bölümdeki tablo).
 - Tüm etkileşimli öğeler klavyeyle ulaşılır, odak halkası her zaman görünür.
-- Dokunma hedefi en az 44×44px.
+- Dokunma hedefi en az 44×44px. Görünür boyu daha küçük öğelerde (küçük buton, çip, radyo, onay kutusu) tıklanabilir alan büyütülür (`min-h-11`).
 - Sayfa başına tek `h1`, başlık sırası atlanmaz.
 - Form alanları `label` ile bağlıdır, hata mesajı `aria-describedby` ile alana bağlanır.
 - Durum değişiklikleri (gönderildi, kaydedildi) `role="status"` ile ekran okuyucuya duyurulur, hatalar `role="alert"`.
@@ -433,6 +503,7 @@ Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak ha
   --status-info-fg: #175cd3;
   --chart-self: #83653a;
   --chart-peer: #212121;
+  --chart-mentor: var(--status-info-fg);
   --chart-lead: #888f9c;
   --chart-single: #212121;
   --radius-card: 4px;
@@ -443,6 +514,10 @@ Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak ha
   --font-heading-weight: 600;
   --font-heading-tracking: 0em;
   --font-size-base: 16px;
+  --font-size-h1: 2.2rem;
+  --font-size-h2: 1.6rem;
+  --font-size-h3: 1.15rem;
+  --font-size-display: 2.4rem; /* büyük sayı: puan, KPI */
   --button-height: 46px;
   --button-weight: 600;
 }
@@ -456,7 +531,7 @@ shadcn token'ları yukarıdaki değişkenlere bağlanır. Renk kodunu iki yerde 
 :root {
   --background: var(--bg-page);
   --foreground: var(--text-primary);
-  --card: var(--bg-card);
+  --card: var(--bg-surface);
   --card-foreground: var(--text-primary);
   --popover: var(--bg-surface);
   --popover-foreground: var(--text-primary);
@@ -470,7 +545,7 @@ shadcn token'ları yukarıdaki değişkenlere bağlanır. Renk kodunu iki yerde 
   --accent-foreground: var(--accent-text);
   --destructive: var(--status-error-fg);
   --border: var(--border-default);
-  --input: var(--border-strong);
+  --input: var(--border-strong); /* yalnızca radyo ve onay kutusu kenarı; form alanı kenarsız */
   --ring: var(--accent-default);
   --radius: var(--radius-button);
   --sidebar: var(--bg-inverse);
@@ -491,12 +566,17 @@ Fontlar: Manrope (600) ve Inter (400, 600) `next/font` ile yüklenir, `font-disp
 | 1 | İkincil metin soluk dolgu üstünde 4,4:1 | WCAG AA'nın biraz altında | Soluk dolgu üstünde ikincil metin yerine birincil metin kullan (kural olarak yazıldı) |
 | 2 | Başarı yeşili (`#15803d`) kart üstünde | Çözüldü (4,9:1, WCAG AA geçti) | Kart zemini `--bg-surface` olunca kontrast `4,9:1`'e çıktı; ek koyulaştırma gerekmiyor |
 | 3 | Kart stili | PO krem zemini beğenmedi | Beyazımsı (#fffdf9) zemin + 1px #d6c6a8 kenar, 4px köşe |
-| 4 | Yan menü rengi | Çıktıda yok | Koyu menü önerildi (sayfa beyaz olduğu için menü ve sayfa ayrışır) |
+| 4 | Yan menü rengi | Çözüldü (14 Aralık, PO: koyu yan menü ve mobil alt menü onaylandı; menü rollere ve var olan sayfalara göre düzenlenir) | 4. bölüm, Yerleşim |
 | 5 | Hover, odak, basılı, devre dışı durumları | Çıktıda yok | 5. bölümdeki değerler öneridir |
 | 6 | Koyu tema | Seçilen temada yok | v1'de sadece açık tema, koyu tema ayrı iş |
 | 7 | Sayfa zemini artık #ffffff | v2'de krem (#fef8ee) idi | Sıcak his azaldı. Kartlar beyazımsı (`--bg-surface`), form alanları ve soluk yüzeyler krem (`--bg-card` / `--bg-muted`) kalarak dengeler, onay gerekir |
 | 8 | Çip (seçili değil) zemini | Çıktıda yok, `--bg-muted` önerildi | PO onayı |
 | 9 | Marka rengi birliği | Marketplace altın (#D4AF37), site #FAB758, Figma v2 #FF6B00 | Divizyon genelinde tek turuncu için Ahmet / Sueda ile netleşmeli |
-| 10 | Logo | Çözünürlüğü düşük kesit kullanıldı | Ekipten SVG ya da büyük PNG alınmalı |
+| 10 | Logo | Karar verildi (14 Aralık, PO): Divizyon logosu SVG olarak Yusuf'tan alınacak. Dosya gelene kadar açık | SVG gelince açık ve koyu zemin sürümleri eklenir |
 | 11 | Yazı tipi | Diğer takımın demosu sitenin Plus Jakarta Sans kullandığını söylüyor (doğrulanmadı), bu tema Manrope + Inter | Sitedeki font ile uyum istenirse PO'ya sorulmalı |
 | 12 | Onaylandı rozet rengi | Çıktıda yok, `warning` önerildi | PO onayı |
+| 13 | Görev durum adları | Çözüldü (14 Aralık, PO): Bekliyor · Devam ediyor (3/8 soru) · Tamamlandı · Süresi geçti; teknik değerler değişmez | 6. bölüm |
+| 14 | Kaydetme düğmesi | Çözüldü (14 Aralık, PO): puanlama ekranında tek "Tümünü kaydet", veri aktarımında kart başına "Kaydet" | 5. bölüm, Buton kuralları |
+| 15 | Mentor grafik rengi | Çözüldü (14 Aralık PO: mentor ve yürütücü farklı renk, mentor mavi; 15 Aralık Tech Lead: `--chart-mentor: var(--status-info-fg)`, yeni hex yok) | 7. bölüm |
+| 16 | Radyo düğmesi biçimi | Çözüldü (15 Aralık, Tech Lead): radyo yuvarlak (istisna), onay kutusu 4px köşeli | 4. ve 5. bölüm |
+| 17 | Program yürütücüsünün adı katılımcıya gösteriliyor mu | Açık. AGENTS.md mentorun adıyla gösterildiğini söylüyor, program yürütücüsü için ad konusunda bir şey söylemiyor | Karar gelene kadar `program_team` anonimlik metninde ad geçmez (6. bölüm) |
