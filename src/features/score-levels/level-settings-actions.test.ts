@@ -18,13 +18,14 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 import { saveLevelSettingsAction } from "./level-settings-actions";
+import { LEVEL_SETTINGS_MESSAGES } from "./level-settings-rules";
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
 const L1 = "00000000-0000-4000-8000-000000000201";
 const L2 = "00000000-0000-4000-8000-000000000202";
 
-function fakeClient() {
+function fakeClient(options: { rpcError?: { message: string; code?: string } } = {}) {
   const rpcCalls: { fn: string; args: unknown }[] = [];
   let levelListCall = 0;
 
@@ -32,7 +33,7 @@ function fakeClient() {
     schema: () => ({
       rpc: async (fn: string, args: unknown) => {
         rpcCalls.push({ fn, args });
-        return { data: null, error: null };
+        return { data: null, error: options.rpcError ?? null };
       },
       from: (table: string) => {
         if (table === "periods") {
@@ -161,5 +162,49 @@ describe("saveLevelSettingsAction Supabase/auth wiring", () => {
     expect(result.ok).toBe(true);
     expect(rpcCalls).toEqual([]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/seviyeler`);
+  });
+
+  it("returns staleList and does not revalidate when RPC fails with 40001", async () => {
+    const { client, rpcCalls } = fakeClient({ rpcError: { message: "x", code: "40001" } });
+    mocks.createClient.mockResolvedValue(client);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "program_ekibi" },
+      supabase: client,
+    });
+
+    const result = await saveLevelSettingsAction(PERIOD_ID, {
+      loadedIds: [L1, L2],
+      levels: [
+        { id: L1, raterType: null, label: "Gelişmeli", minScore: "1", maxScore: "2,5" },
+        { raterType: "self", label: "Öz Yüksek", minScore: "4", maxScore: "5" },
+      ],
+    });
+
+    expect(result).toEqual({ ok: false, message: LEVEL_SETTINGS_MESSAGES.staleList });
+    expect(rpcCalls).toHaveLength(1);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("returns levelUsedByProgram and does not revalidate when RPC fails with 23503", async () => {
+    const { client, rpcCalls } = fakeClient({ rpcError: { message: "x", code: "23503" } });
+    mocks.createClient.mockResolvedValue(client);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "program_ekibi" },
+      supabase: client,
+    });
+
+    const result = await saveLevelSettingsAction(PERIOD_ID, {
+      loadedIds: [L1, L2],
+      levels: [
+        { id: L1, raterType: null, label: "Gelişmeli", minScore: "1", maxScore: "2,5" },
+        { raterType: "self", label: "Öz Yüksek", minScore: "4", maxScore: "5" },
+      ],
+    });
+
+    expect(result).toEqual({ ok: false, message: LEVEL_SETTINGS_MESSAGES.levelUsedByProgram });
+    expect(rpcCalls).toHaveLength(1);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });
