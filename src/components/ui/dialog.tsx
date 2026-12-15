@@ -30,18 +30,28 @@ function DialogPopup({
   className,
   children,
   showCloseButton = true,
+  placement = "center",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Popup> & {
   showCloseButton?: boolean;
+  placement?: "center" | "bottom";
 }) {
   return (
     <DialogPortal>
       <DialogBackdrop />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div
+        className={cn(
+          "fixed inset-0 z-50 flex justify-center",
+          placement === "bottom" ? "items-end p-0" : "items-center p-4",
+        )}
+      >
         <DialogPrimitive.Popup
           data-slot="dialog-popup"
           className={cn(
-            "relative w-full max-w-md rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] outline-none",
+            "relative w-full border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] outline-none",
+            placement === "bottom"
+              ? "max-w-none rounded-t-[var(--radius-card)] rounded-b-none border-x-0 border-b-0 pb-6"
+              : "max-w-md rounded-[var(--radius-card)]",
             className,
           )}
           {...props}

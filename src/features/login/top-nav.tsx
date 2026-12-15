@@ -1,13 +1,24 @@
+import type * as React from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 
-import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
+import type { ActionResult } from "@/lib/action-result";
 import { getCurrentRole } from "@/lib/auth/guard";
 
-import { getNavItemsForRole } from "./nav-items";
+import { AppLogo } from "./app-logo";
+import { AppNav } from "./app-nav";
+import {
+  resolvePendingEvaluationCount,
+  type AssignedEvaluationsCounts,
+} from "./pending-badge";
 import { SignOutButton } from "./sign-out-button";
 
-export async function TopNav() {
+type AppShellProps = {
+  children: React.ReactNode;
+  loadAssignedEvaluations: () => Promise<ActionResult<AssignedEvaluationsCounts>>;
+};
+
+export async function AppShell({ children, loadAssignedEvaluations }: AppShellProps) {
   // Per-request session read: stop build prerender here under cacheComponents.
   await connection();
 
@@ -17,38 +28,53 @@ export async function TopNav() {
   try {
     current = await getCurrentRole();
   } catch (error) {
-    console.error("[TopNav]", error);
-    return null;
+    console.error("[AppShell]", error);
+    current = { status: "signed-out" as const };
+  }
+
+  if (current.status === "ok") {
+    const pendingEvaluationCount = await resolvePendingEvaluationCount(
+      current.role,
+      loadAssignedEvaluations,
+    );
+
+    return (
+      <AppNav role={current.role} pendingEvaluationCount={pendingEvaluationCount}>
+        {children}
+      </AppNav>
+    );
   }
 
   if (current.status === "no-role") {
     return (
-      <div className="flex items-center gap-4">
-        <SignOutButton />
+      <div className="flex min-h-screen flex-1 flex-col">
+        <header className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+          <div className="flex min-h-14 w-full max-w-[1200px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+            <Link href="/giris" className="shrink-0">
+              <AppLogo variant="light" />
+            </Link>
+            <SignOutButton />
+          </div>
+        </header>
+        <div className="flex w-full max-w-[1200px] flex-1 flex-col px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+          {children}
+        </div>
       </div>
     );
   }
-  if (current.status !== "ok") {
-    return null;
-  }
-
-  const items = getNavItemsForRole(current.role);
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-4">
-      <nav aria-label="Ana menü" className="flex flex-wrap items-center gap-4">
-        {items.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-foreground"
-          >
-            {item.label}
+    <div className="flex min-h-screen flex-1 flex-col">
+      <header className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+        <div className="flex min-h-14 w-full max-w-[1200px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+          <Link href="/giris" className="shrink-0">
+            <AppLogo variant="light" />
           </Link>
-        ))}
-        <ProgramLevelNavLink />
-      </nav>
-      <SignOutButton />
+        </div>
+      </header>
+      <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+        {children}
+      </div>
     </div>
   );
 }
