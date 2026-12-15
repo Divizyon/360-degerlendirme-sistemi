@@ -2,6 +2,7 @@
 // the scores and masking are done on the server (my-competency-progress.ts,
 // load-my-results.ts). The selection form is a plain GET form, so it works
 // without JavaScript.
+import { TrendingUp } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +57,7 @@ export function MyProgressView({ data }: { data: MyProgressPageData }) {
 
       {data.notEnoughPeriods ? (
         <EmptyState
+          icon={<TrendingUp />}
           title={PROGRESS_MESSAGES.notEnoughPeriods}
           description="İkinci dönemin sonuçları yayımlandığında gelişiminizi burada görebilirsiniz."
         />
@@ -142,6 +144,7 @@ function ProgressResult({ progress }: { progress: MyCompetencyProgress }) {
   if (progress.rows.length === 0) {
     return (
       <EmptyState
+        icon={<TrendingUp />}
         title="Gösterilecek sonuç bulunamadı"
         description="Seçilen dönemlerde yetkinlik puanı yok."
       />

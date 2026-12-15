@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChartLine, Minus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
@@ -163,6 +163,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
 
       {!selectedCompetency || points.length === 0 ? (
         <EmptyState
+          icon={<ChartLine />}
           title="Gelişim verisi bulunamadı"
           description="Seçilen katılımcı için görüntülenecek yetkinlik sonucu bulunmuyor."
         />

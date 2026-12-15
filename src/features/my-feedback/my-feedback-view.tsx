@@ -1,6 +1,7 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirim ekranı (US 6.2.1).
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
 // Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
+import { MessageSquare } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,6 +24,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
   if (data.selectedPeriod === null) {
     return (
       <EmptyState
+        icon={<MessageSquare />}
         role="status"
         title={MY_FEEDBACK_MESSAGES.noFeedback}
         description={MY_FEEDBACK_MESSAGES.anonymityNote}
@@ -56,6 +58,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
 
       {!data.hasFeedback ? (
         <EmptyState
+          icon={<MessageSquare />}
           role="status"
           title={MY_FEEDBACK_MESSAGES.noFeedback}
           description="Bu dönem için gönderilmiş bir geri bildirim bulunmuyor."

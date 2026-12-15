@@ -1,6 +1,7 @@
 // Mentorun ekip sonuçları ekranı (US 6.1.1).
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
 // Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
+import { Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -30,6 +31,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
   if (data.selectedPeriod === null || data.view === null) {
     return (
       <EmptyState
+        icon={<Users />}
         role="status"
         title="Gösterilecek ekip sonucu yok"
         description={MENTOR_TEAM_RESULTS_MESSAGES.noPublishedPeriods}

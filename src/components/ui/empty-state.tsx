@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "cn";
 
 type EmptyStateProps = React.ComponentProps<"div"> & {
-  icon?: React.ReactNode;
+  icon: React.ReactNode;
   title: string;
   description: string;
   action?: React.ReactNode;
@@ -25,14 +25,12 @@ function EmptyState({
       )}
       {...props}
     >
-      {icon ? (
-        <div
-          className="flex size-10 items-center justify-center text-[var(--text-secondary)]"
-          aria-hidden="true"
-        >
-          {icon}
-        </div>
-      ) : null}
+      <div
+        className="flex size-10 items-center justify-center text-[var(--text-secondary)]"
+        aria-hidden="true"
+      >
+        {icon}
+      </div>
       <h3 className="font-heading text-lg leading-[1.3] font-semibold text-[var(--text-primary)]">
         {title}
       </h3>

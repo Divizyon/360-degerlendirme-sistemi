@@ -2,6 +2,7 @@
 // Server Component: relation filter uses plain links so it works without JS
 // and stays bookmarkable. Only the generate button is a Client Component.
 
+import { ClipboardList } from "lucide-react";
 import Link from "next/link";
 
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -157,6 +158,7 @@ export function PeriodAssignmentList({
 
       {totalCount === 0 ? (
         <EmptyState
+          icon={<ClipboardList />}
           title={SYSTEM_MESSAGES.noAssignments}
           description={
             canGenerate
@@ -166,6 +168,7 @@ export function PeriodAssignmentList({
         />
       ) : assignments.length === 0 ? (
         <EmptyState
+          icon={<ClipboardList />}
           title={SYSTEM_MESSAGES.noAssignments}
           description="Seçilen ilişki için atama bulunamadı."
           action={

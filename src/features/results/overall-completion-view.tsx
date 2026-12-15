@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -307,6 +308,7 @@ function IncompleteParticipantsSection({
 
       {groups.length === 0 ? (
         <EmptyState
+          icon={<CircleCheck />}
           title="Tüm değerlendirmeler tamamlandı"
           description="Bu dönemde gönderilmemiş değerlendirme görevi kalan katılımcı bulunmuyor."
         />

@@ -1,6 +1,7 @@
 // Server Component for a participant's published period results ("/sonuclarim/[periodId]", US 3.2.2).
 // Pure presentation: all threshold masking, identity stripping, and comment shuffling happen on the server
 // inside load-my-results.ts and rater-identity.ts.
+import { SearchX } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -83,6 +84,7 @@ export function MyPeriodResultsView({
 
       {data.competencies.length === 0 ? (
         <EmptyState
+          icon={<SearchX />}
           title="Sonuç bulunamadı"
           description={SYSTEM_MESSAGES.noEvaluation}
         />
