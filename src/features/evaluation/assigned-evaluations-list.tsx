@@ -35,9 +35,12 @@ const STATUS_STYLES: Record<
 
 export function AssignedEvaluationsList({
   summary,
+  banner,
   serverNow,
 }: {
   summary: AssignedEvaluationsSummary;
+  /** Shown under the page title, so the h1 stays the first heading. */
+  banner?: React.ReactNode;
   /** Server time when the page was made (ISO); remaining time is measured from it (US 4.1.2 AC2). */
   serverNow: string;
 }) {
@@ -45,7 +48,7 @@ export function AssignedEvaluationsList({
     <section className="w-full space-y-6" aria-labelledby="assigned-evaluations-heading">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 id="assigned-evaluations-heading" className="text-2xl font-semibold">
+          <h1 id="assigned-evaluations-heading">
             Değerlendirme Görevlerim
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -62,6 +65,8 @@ export function AssignedEvaluationsList({
           <span className="text-muted-foreground">tamamlandı</span>
         </div>
       </div>
+
+      {banner}
 
       {summary.items.length === 0 ? (
         <Card>
@@ -101,7 +106,7 @@ function AssignedEvaluationRow({ item }: { item: AssignedEvaluationItem }) {
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
-                <CardTitle className="text-base">{item.rateeName}</CardTitle>
+                <CardTitle as="h2">{item.rateeName}</CardTitle>
                 <p className="text-sm text-muted-foreground">
                   {item.relationLabel} · {item.periodTitle}
                 </p>

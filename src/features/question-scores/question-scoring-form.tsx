@@ -209,7 +209,7 @@ export function QuestionScoringForm({
   return (
     <Card size="sm" className="w-full">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle as="h2">{title}</CardTitle>
         <CardDescription>
           &quot;{CANNOT_EVALUATE_LABEL}&quot; yanıtı puanlanmaz ve hesaplamaya girmez.
         </CardDescription>

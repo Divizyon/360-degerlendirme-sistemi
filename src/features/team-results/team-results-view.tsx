@@ -33,9 +33,7 @@ function TeamCard({ team }: { team: TeamScore }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          <h3>{team.teamName}</h3>
-        </CardTitle>
+        <CardTitle>{team.teamName}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">
@@ -92,9 +90,7 @@ function ProgramOverviewCard({ overview }: { overview: ProgramOverview }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          <h3>Program Geneli</h3>
-        </CardTitle>
+        <CardTitle>Program Geneli</CardTitle>
         <CardDescription>
           {/* Sayıya göre ek değiştiği için ("3'ünün", "5'inin") ekli kalıp yerine "N ekibin" yazılır. */}
           {overview.teamCount} ekipten {overview.publishedTeamCount} ekibin sonuçları yayımlandı. Ortalama, yayımlanmış
@@ -155,7 +151,7 @@ export function TeamResultsView({ data }: { data: TeamResultsPageData }) {
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-3" aria-labelledby="team-results-sprint">
-        <h2 id="team-results-sprint" className="text-sm font-semibold">
+        <h2 id="team-results-sprint" className="text-h3">
           Değerlendirme dönemi
         </h2>
         {/* Her çip formu kendi sprintiyle gönderir; seçili olan aria-pressed ile duyurulur. */}

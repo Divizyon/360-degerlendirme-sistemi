@@ -59,7 +59,7 @@ export function CorrectionList({
       {groups.map((group) => (
         <Card key={group.key}>
           <CardHeader>
-            <CardTitle>
+            <CardTitle as="h2">
               Satır {group.rowNumber} · {group.rateeName}
             </CardTitle>
             <CardDescription>

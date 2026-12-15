@@ -20,7 +20,7 @@ export function ReminderNotificationsBanner({
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2">
           <Bell className="size-4 text-[var(--status-warning-fg)]" aria-hidden="true" />
-          <CardTitle id="reminder-notifications-heading" className="text-base">
+          <CardTitle as="h2" id="reminder-notifications-heading">
             Hatırlatma bildirimleri
           </CardTitle>
         </div>

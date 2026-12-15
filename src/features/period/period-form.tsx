@@ -225,9 +225,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>
-          <h1>{isEdit ? "Dönemi düzenle" : "Yeni değerlendirme dönemi"}</h1>
-        </CardTitle>
+        <CardTitle as="h1">{isEdit ? "Dönemi düzenle" : "Yeni değerlendirme dönemi"}</CardTitle>
         <CardDescription>
           {isEdit
             ? "Taslak dönemin sprint, ekip, atama ayarları ve tarih aralığını değiştirebilirsiniz."

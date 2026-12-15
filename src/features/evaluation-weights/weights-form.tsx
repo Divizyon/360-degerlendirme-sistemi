@@ -78,7 +78,7 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
   return (
     <Card className="w-full max-w-lg">
       <CardHeader>
-        <CardTitle>Genel puan ağırlıkları</CardTitle>
+        <CardTitle as="h2">Genel puan ağırlıkları</CardTitle>
         <CardDescription>
           Genel puana girecek değerlendirme türlerini seçin ve her birinin yüzdesini yazın. Toplam %100 olmalıdır.
         </CardDescription>

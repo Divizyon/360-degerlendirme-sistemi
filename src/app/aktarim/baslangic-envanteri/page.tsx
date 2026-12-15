@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function BaselineInventoryImportPage() {
   return (
-    <div className="flex justify-center">
+    <div>
       {/* Oturum istek anında okunur; cacheComponents açıkken Suspense içinde olmalı. */}
       <Suspense
         fallback={
