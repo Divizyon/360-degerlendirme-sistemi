@@ -362,7 +362,6 @@ export function EvaluationForm({
               type="submit"
               disabled={submitting || periodClosed}
               aria-disabled={submitting || periodClosed || undefined}
-              className="h-11 rounded-sm px-5 font-semibold"
             >
               {submitting ? "Gönderiliyor…" : "Gönder"}
             </Button>
