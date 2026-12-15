@@ -1,5 +1,7 @@
 // Puan seviyelerinin kilit ve değişiklik (diff) kuralları (US 5.2.2, CU-z8r3feb5yk).
 // Saf fonksiyonlar: veritabanına bağlanmaz.
+import type { Database } from "@/types/database";
+
 import type { LevelRaterType, LevelSettingsRow } from "./level-settings-schemas";
 
 export type LevelRuleResult = { ok: true } | { ok: false; message: string };
@@ -26,17 +28,29 @@ function dbErrorCode(error: unknown): string | undefined {
 }
 
 /**
- * 23503: silinmek istenen seviye deg360.program_levels.level_id tarafından kullanılıyor
- * (foreign key, on delete restrict).
+ * deg360.save_score_levels RPC'sinin fırlattığı bilinen veritabanı hata kodları:
+ * - P0002: dönem bulunamadı
+ * - 55000: dönem kilitli (result_status pending değil)
+ * - 40001: silinen ya da güncellenen satır sayısı tutmadı (liste başka oturumda değişmiş)
+ * - 23503: silinen seviye deg360.program_levels.level_id tarafından kullanılıyor (foreign key, on delete restrict)
  */
+const KNOWN_LEVEL_SETTINGS_DB_ERRORS = new Map<string, string>([
+  ["23503", LEVEL_SETTINGS_MESSAGES.levelUsedByProgram],
+  ["40001", LEVEL_SETTINGS_MESSAGES.staleList],
+  ["55000", LEVEL_SETTINGS_LOCKED_MESSAGE],
+  ["P0002", LEVEL_SETTINGS_MESSAGES.periodNotFound],
+]);
+
 export function isKnownLevelSettingsDbError(error: unknown): boolean {
-  return dbErrorCode(error) === "23503";
+  const code = dbErrorCode(error);
+  return code !== undefined && KNOWN_LEVEL_SETTINGS_DB_ERRORS.has(code);
 }
 
 /** Bilinen veritabanı hata kodlarını kullanıcıya gösterilen Türkçe mesaja çevirir. */
 export function mapLevelSettingsDbError(error: unknown, fallback: string): string {
-  if (dbErrorCode(error) === "23503") return LEVEL_SETTINGS_MESSAGES.levelUsedByProgram;
-  return fallback;
+  const code = dbErrorCode(error);
+  if (code === undefined) return fallback;
+  return KNOWN_LEVEL_SETTINGS_DB_ERRORS.get(code) ?? fallback;
 }
 
 /**
@@ -129,4 +143,29 @@ export function computeLevelSettingsDiff(
     .filter((row) => loadedSet.has(row.id) && !seenIds.has(row.id))
     .map((row) => row.id);
   return { ok: true, diff: { toUpdate, toInsert, toDeleteIds } };
+}
+
+export type SaveScoreLevelsRpcArgs = Database["deg360"]["Functions"]["save_score_levels"]["Args"];
+
+/** Fark nesnesini deg360.save_score_levels RPC'sinin beklediği snake_case argümanlara çevirir. */
+export function buildSaveScoreLevelsArgs(
+  periodId: string,
+  diff: LevelSettingsDiff,
+): SaveScoreLevelsRpcArgs {
+  return {
+    p_period_id: periodId,
+    p_to_delete: [...diff.toDeleteIds],
+    p_to_update: diff.toUpdate.map((row) => ({
+      id: row.id,
+      label: row.label,
+      min_score: row.minScore,
+      max_score: row.maxScore,
+    })),
+    p_to_insert: diff.toInsert.map((row) => ({
+      label: row.label,
+      min_score: row.minScore,
+      max_score: row.maxScore,
+      rater_type: row.raterType,
+    })),
+  };
 }
