@@ -49,4 +49,11 @@ describe("initialPeriodId", () => {
     expect(initialPeriodId([one, { id: "period-2", label: "B" }])).toBe("");
     expect(initialPeriodId([])).toBe("");
   });
+
+  it("preselects the period of the address only when it is in the list", () => {
+    const periods = [{ id: "period-1", label: "A" }, { id: "period-2", label: "B" }];
+    expect(initialPeriodId(periods, "period-2")).toBe("period-2");
+    expect(initialPeriodId(periods, "period-3")).toBe("");
+    expect(initialPeriodId(periods, ["period-2"])).toBe("");
+  });
 });

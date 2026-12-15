@@ -32,7 +32,7 @@ import {
   saveBaselineInventoryAction,
   saveEndInventoryAction,
 } from "./actions";
-import { initialPeriodId, type InventoryPeriodOption } from "./inventory-periods";
+import { type InventoryPeriodOption } from "./inventory-periods";
 import type { InventoryPreviewState, UploadTarget } from "./preview";
 import type { InventorySaveState } from "./save";
 import { INVENTORY_CONFIG, type InventoryKind, NO_PERIOD } from "./schemas";
@@ -88,11 +88,20 @@ const selectClassName =
 /** Önizlenen yükleme: kaydetme aynı dönemi, dosyayı ve seçimi kullanır. */
 type PreviewedUpload = { periodId: string; path: string; fileName: string; mode: string };
 
-export function InventoryUploadForm({ kind, periods }: { kind: InventoryKind; periods: InventoryPeriodOption[] }) {
+export function InventoryUploadForm({
+  kind,
+  periods,
+  selectedPeriodId,
+}: {
+  kind: InventoryKind;
+  periods: InventoryPeriodOption[];
+  /** Açılışta seçili gelecek dönem; boşsa kullanıcı seçer. */
+  selectedPeriodId: string;
+}) {
   const actions = ACTIONS_BY_KIND[kind];
   const config = INVENTORY_CONFIG[kind];
   const [state, formAction, pending] = useActionState(actions.preview, initialState);
-  const [periodId, setPeriodId] = useState(() => initialPeriodId(periods));
+  const [periodId, setPeriodId] = useState(selectedPeriodId);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [previewed, setPreviewed] = useState<PreviewedUpload | null>(null);

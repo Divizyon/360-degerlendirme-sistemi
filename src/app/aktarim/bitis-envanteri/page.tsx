@@ -7,6 +7,6 @@ export const metadata: Metadata = {
   title: INVENTORY_CONFIG.end_inventory.title,
 };
 
-export default function EndInventoryImportPage() {
-  return <InventoryImportPage kind="end_inventory" />;
+export default function EndInventoryImportPage({ searchParams }: PageProps<"/aktarim/bitis-envanteri">) {
+  return <InventoryImportPage kind="end_inventory" searchParams={searchParams} />;
 }

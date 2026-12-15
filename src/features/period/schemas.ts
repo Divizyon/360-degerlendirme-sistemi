@@ -46,15 +46,30 @@ const dateFields = z.object({
  * Where a period's answers come from (US 2.2.1). "system": evaluations filled in the app,
  * tied to a sprint and a team. "peer_import": past peer evaluations imported from a file;
  * no sprint or team, and its assignments are opened by the import, not by the app.
+ * "baseline_inventory" / "end_inventory" (CU-z8r3fece71): answers are imported too, but the
+ * period belongs to a sprint and a team; its questions come from the iteration's question set.
  * Values are the same as deg360.period_source.
  */
-export const PERIOD_FORM_SOURCES = ["system", "peer_import"] as const satisfies readonly Database["deg360"]["Enums"]["period_source"][];
+export const PERIOD_FORM_SOURCES = [
+  "system",
+  "baseline_inventory",
+  "end_inventory",
+  "peer_import",
+] as const satisfies readonly Database["deg360"]["Enums"]["period_source"][];
 export type PeriodFormSource = (typeof PERIOD_FORM_SOURCES)[number];
 
 export const PERIOD_SOURCE_LABELS: Record<PeriodFormSource, string> = {
   system: "Sistem dönemi",
+  baseline_inventory: "Başlangıç envanteri",
+  end_inventory: "Bitiş envanteri",
   peer_import: "Geçmiş akran aktarımı",
 };
+
+export type InventorySource = Extract<PeriodFormSource, "baseline_inventory" | "end_inventory">;
+
+export function isInventorySource(source: string): source is InventorySource {
+  return source === "baseline_inventory" || source === "end_inventory";
+}
 
 export const PERIOD_TITLE_MAX_LENGTH = 120;
 
@@ -178,7 +193,7 @@ export function createPeriodFormSchema(now: () => Date = () => new Date()) {
     .object({
       // Left out (older callers, edit form): a system period.
       source: z.enum(PERIOD_FORM_SOURCES, { error: "Dönem kaynağını seçin." }).default("system"),
-      // A system period needs sprint and team; an import period needs a title instead.
+      // System and inventory periods need sprint and team; a peer import period needs a title instead.
       sprintId: z.string().trim().default(""),
       teamId: z.string().trim().default(""),
       title: z.string().trim().default(""),
@@ -194,9 +209,14 @@ export function createPeriodFormSchema(now: () => Date = () => new Date()) {
       endsAt: dateFields.shape.endsAt,
     })
     .superRefine((values, ctx) => {
+      if (values.source === "peer_import") {
+        checkField(ctx, titleField, values.title, "title");
+        return;
+      }
+      checkField(ctx, sprintIdField, values.sprintId, "sprintId");
+      checkField(ctx, teamIdField, values.teamId, "teamId");
+      // An inventory's answers come from a file: no relations or peers to choose.
       if (values.source === "system") {
-        checkField(ctx, sprintIdField, values.sprintId, "sprintId");
-        checkField(ctx, teamIdField, values.teamId, "teamId");
         if (values.relationGroups.length === 0) {
           ctx.addIssue({
             code: "custom",
@@ -232,8 +252,6 @@ export function createPeriodFormSchema(now: () => Date = () => new Date()) {
             });
           }
         }
-      } else {
-        checkField(ctx, titleField, values.title, "title");
       }
     }, {
       // Check these even when a date is still empty, so every field shows its error.

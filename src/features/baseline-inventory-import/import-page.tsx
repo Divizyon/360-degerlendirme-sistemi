@@ -6,13 +6,20 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/guard";
 
+import { initialPeriodId } from "./inventory-periods";
 import { loadInventoryPeriods } from "./load-context";
 import { INVENTORY_CONFIG, type InventoryKind } from "./schemas";
 import { InventoryUploadForm } from "./upload-form";
 
 const LOAD_ERROR = "Dönemler yüklenemedi. Lütfen sayfayı yenileyin.";
 
-export function InventoryImportPage({ kind }: { kind: InventoryKind }) {
+type InventoryImportPageProps = {
+  kind: InventoryKind;
+  /** `donem`: dönem ekranından gelindiğinde seçili gelecek dönem. */
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export function InventoryImportPage({ kind, searchParams }: InventoryImportPageProps) {
   return (
     <div className="flex justify-center">
       {/* Oturum istek anında okunur; cacheComponents açıkken Suspense içinde olmalı. */}
@@ -25,13 +32,13 @@ export function InventoryImportPage({ kind }: { kind: InventoryKind }) {
           </MessageCard>
         }
       >
-        <InventoryImportContent kind={kind} />
+        <InventoryImportContent kind={kind} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function InventoryImportContent({ kind }: { kind: InventoryKind }) {
+async function InventoryImportContent({ kind, searchParams }: InventoryImportPageProps) {
   await connection();
   // Ekranı gizlemek yetki değildir; Server Action da ayrıca kontrol eder.
   const auth = await requireRole(["program_ekibi"]);
@@ -51,7 +58,10 @@ async function InventoryImportContent({ kind }: { kind: InventoryKind }) {
       </MessageCard>
     );
   }
-  return <InventoryUploadForm kind={kind} periods={periods} />;
+  const { donem } = await searchParams;
+  return (
+    <InventoryUploadForm kind={kind} periods={periods} selectedPeriodId={initialPeriodId(periods, donem)} />
+  );
 }
 
 function ErrorCard({ message }: { message: string }) {

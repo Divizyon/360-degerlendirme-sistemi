@@ -7,6 +7,6 @@ export const metadata: Metadata = {
   title: INVENTORY_CONFIG.baseline_inventory.title,
 };
 
-export default function BaselineInventoryImportPage() {
-  return <InventoryImportPage kind="baseline_inventory" />;
+export default function BaselineInventoryImportPage({ searchParams }: PageProps<"/aktarim/baslangic-envanteri">) {
+  return <InventoryImportPage kind="baseline_inventory" searchParams={searchParams} />;
 }

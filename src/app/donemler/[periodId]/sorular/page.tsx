@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getFrameworkPicker } from "@/features/competency-framework/data";
 import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
 import { findStartBlockers } from "@/features/period/start-period";
+import { isInventorySource } from "@/features/period/schemas";
 import { StartPeriodButton } from "@/features/period/start-period-button";
 import { getStartPeriodInfo } from "@/features/period/start-period-data";
 import { getQuestionPageData } from "@/features/period-question/data";
@@ -178,7 +179,14 @@ async function StartPeriodSection({
         activeAssignmentCount: result.data.activeAssignmentCount ?? 0,
       })
     : [];
-  return <StartPeriodButton periodId={periodId} isDraft={isDraft} blockers={blockers} />;
+  return (
+    <StartPeriodButton
+      periodId={periodId}
+      isDraft={isDraft}
+      isInventory={isInventorySource(result.data.source ?? "")}
+      blockers={blockers}
+    />
+  );
 }
 
 async function BankPickerSection({ periodId }: { periodId: string }) {

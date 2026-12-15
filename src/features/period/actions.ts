@@ -11,6 +11,7 @@ import { computeResultsAction } from "@/features/results/actions";
 import type { ActionResult } from "@/lib/action-result";
 import { requirePermission, requireRole } from "@/lib/auth/guard";
 import { RATER_TYPES } from "@/lib/rater-types";
+import type { DbPeriodStatus } from "@/lib/status-labels";
 import type { Json } from "@/types/database";
 
 import {
@@ -54,6 +55,7 @@ import { toPeriodAuthorization } from "./period-access";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { CLOSE_MESSAGES } from "./period-messages";
 import { EDITABLE_DB_STATUS } from "./period-status";
+import { isInventorySource, type PeriodFormSource } from "./schemas";
 import {
   START_PERIOD_MESSAGES,
   startPeriod,
@@ -78,6 +80,14 @@ export async function createPeriodAction(
   return result;
 }
 
+/**
+ * Statuses that block a new period of the same sprint, team and source. A closed
+ * inventory blocks too (CU-z8r3fece71 AC5). Same rules as the unique indexes.
+ */
+function blockingStatuses(source: PeriodFormSource): DbPeriodStatus[] {
+  return isInventorySource(source) ? ["draft", "active", "closed"] : ["draft", "active"];
+}
+
 function createSupabaseDeps(): CreatePeriodDeps {
   const supabase = createLazyClient();
 
@@ -90,14 +100,15 @@ function createSupabaseDeps(): CreatePeriodDeps {
       );
     },
 
-    async findOpenPeriod(sprintId, teamId) {
+    async findOpenPeriod(sprintId, teamId, source) {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
         .select("id")
         .eq("sprint_id", sprintId)
         .eq("team_id", teamId)
-        .in("status", ["draft", "active"])
+        .eq("source", source)
+        .in("status", blockingStatuses(source))
         .limit(1)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
@@ -232,14 +243,15 @@ function createUpdateDeps(): UpdatePeriodDeps {
       );
     },
 
-    async findOpenPeriod(sprintId, teamId, excludePeriodId) {
+    async findOpenPeriod(sprintId, teamId, source, excludePeriodId) {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
         .select("id")
         .eq("sprint_id", sprintId)
         .eq("team_id", teamId)
-        .in("status", ["draft", "active"])
+        .eq("source", source)
+        .in("status", blockingStatuses(source))
         .neq("id", excludePeriodId)
         .limit(1)
         .maybeSingle();
@@ -247,7 +259,7 @@ function createUpdateDeps(): UpdatePeriodDeps {
       return data === null ? null : { id: readId(data) };
     },
 
-    async updateDraftPeriod(periodId, changes) {
+    async updateDraftPeriod(periodId, source, changes) {
       // One query: the row changes only if it is still a draft. No row back
       // means it does not exist, RLS hides it, or it is no longer a draft.
       const { data, error } = await (await supabase())
@@ -255,6 +267,7 @@ function createUpdateDeps(): UpdatePeriodDeps {
         .from("periods")
         .update(changes)
         .eq("id", periodId)
+        .eq("source", source)
         .eq("status", EDITABLE_DB_STATUS)
         .select("id")
         .maybeSingle();
@@ -781,7 +794,7 @@ function createCloseDeps(): ClosePeriodDeps {
       );
     },
 
-    async closeActivePeriod(periodId) {
+    async closeOpenPeriod(periodId) {
       // One query: when the period is not active (any more) no row changes
       // and null comes back (AC3). Submitting is refused by the database
       // functions once the status is not active.
@@ -790,7 +803,7 @@ function createCloseDeps(): ClosePeriodDeps {
         .from("periods")
         .update({ status: "closed", closed_at: new Date().toISOString() })
         .eq("id", periodId)
-        .eq("status", "active")
+        .or("status.eq.active,and(status.eq.draft,source.neq.system)")
         .select("id")
         .maybeSingle();
       if (error) throw new DatabaseError(error);
@@ -881,15 +894,15 @@ function createCloseSummaryDeps(): CloseSummaryDeps {
       );
     },
 
-    async getPeriodStatus(periodId) {
+    async getPeriod(periodId) {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("status")
+        .select("status, source")
         .eq("id", periodId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
-      return data?.status ?? null;
+      return data;
     },
 
     async listOpenAssignmentRaterTypes(periodId) {

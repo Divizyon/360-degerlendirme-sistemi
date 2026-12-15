@@ -48,7 +48,12 @@ export function toInventoryPeriodOptions(
   });
 }
 
-/** Tek dönem varsa o seçili gelir; birden çoksa kullanıcı seçer, yanlış döneme aktarılmasın. */
-export function initialPeriodId(periods: readonly InventoryPeriodOption[]): string {
+/**
+ * Adresteki dönem (dönem ekranından gelindiyse) ya da tek dönem varsa o seçili gelir;
+ * birden çoksa kullanıcı seçer, yanlış döneme aktarılmasın.
+ */
+export function initialPeriodId(periods: readonly InventoryPeriodOption[], requestedId?: unknown): string {
+  const requested = periods.find((period) => period.id === requestedId);
+  if (requested) return requested.id;
   return periods.length === 1 ? periods[0].id : "";
 }

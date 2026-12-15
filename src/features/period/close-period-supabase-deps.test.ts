@@ -54,7 +54,7 @@ function fakeClient(responses: Record<string, Response>) {
       const query: Query = { schema: schemaName, table, op: "", calls: [] };
       queries.push(query);
       const builder: Record<string, unknown> = {};
-      for (const method of ["select", "update", "insert", "eq", "in", "is"]) {
+      for (const method of ["select", "update", "insert", "eq", "in", "is", "or"]) {
         builder[method] = (...args: unknown[]) => {
           if (!query.op && ["select", "update", "insert"].includes(method)) query.op = method;
           query.calls.push([method, ...args]);
@@ -92,7 +92,7 @@ describe("closePeriodAction Supabase/auth wiring", () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("closes only an active period, marks unsubmitted tasks, notifies the program team, computes results and refreshes the list", async () => {
+  it("closes only an active (or draft import) period, marks unsubmitted tasks, notifies the program team, computes results and refreshes the list", async () => {
     const { client, queries } = fakeClient({
       "periods.update": { data: { id: PERIOD_ID }, error: null },
       "assignments.update": { data: [{ id: "a1" }, { id: "a2" }], error: null },
@@ -139,7 +139,7 @@ describe("closePeriodAction Supabase/auth wiring", () => {
     expect(close.calls).toEqual([
       ["update", { status: "closed", closed_at: expect.any(String) }],
       ["eq", "id", PERIOD_ID],
-      ["eq", "status", "active"],
+      ["or", "status.eq.active,and(status.eq.draft,source.neq.system)"],
       ["select", "id"],
       ["maybeSingle"],
     ]);
@@ -226,7 +226,7 @@ describe("getCloseSummaryAction Supabase/auth wiring", () => {
 
   it("reads the period status, then the unsubmitted tasks of the period", async () => {
     const { client, queries } = fakeClient({
-      "periods.select": { data: { status: "active" }, error: null },
+      "periods.select": { data: { status: "active", source: "system" }, error: null },
       "assignments.select": {
         data: [{ rater_type: "teammate" }, { rater_type: "self" }, { rater_type: "teammate" }],
         error: null,
@@ -247,7 +247,7 @@ describe("getCloseSummaryAction Supabase/auth wiring", () => {
     });
     expect(mocks.requirePermission).toHaveBeenCalledWith("periods", "update", { supabase: client });
     expect(queries[0].calls).toEqual([
-      ["select", "status"],
+      ["select", "status, source"],
       ["eq", "id", PERIOD_ID],
       ["maybeSingle"],
     ]);
