@@ -7,8 +7,9 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
+        // 8% instead of 12%: keeps the text at 4.5:1 or more (design-rules §5, §8).
         success:
-          "bg-[color-mix(in_srgb,var(--status-success-fg)_12%,var(--bg-page))] text-[var(--status-success-fg)]",
+          "bg-[color-mix(in_srgb,var(--status-success-fg)_8%,var(--bg-page))] text-[var(--status-success-fg)]",
         warning:
           "bg-[color-mix(in_srgb,var(--status-warning-fg)_12%,var(--bg-page))] text-[var(--status-warning-fg)]",
         error:
