@@ -515,6 +515,42 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     expect(points).toHaveLength(1);
     expect(points[0].self.score).toBe(4.5);
     expect(points[0].peer.score).toBeNull();
-    expect(points[0].lead.score).toBeNull();
+    expect(points[0].mentor.score).toBeNull();
+    expect(points[0].programTeam.score).toBeNull();
+  });
+
+  it("keeps mentor and program team as separate series, each with its own delta", () => {
+    const row = (
+      periodId: string,
+      raterType: "mentor" | "program_team",
+      avgScore: number,
+      raterId: string | null = null,
+    ): BaselineComparisonResultRow => ({
+      periodId,
+      participantId: USER_1,
+      competencyId: "c-1",
+      raterType,
+      raterId,
+      avgScore,
+      raterCount: 1,
+      hiddenByThreshold: false,
+      computedAt: "2026-12-06T09:00:00.000Z",
+    });
+    const points = buildCompetencyTrend({
+      periods: PERIODS,
+      competencyId: "c-1",
+      viewerRole: "program_ekibi",
+      results: [
+        row(P_MID, "mentor", 3),
+        row(P_LAST, "mentor", 4),
+        // A row of one mentor is not added to the mentor series.
+        row(P_LAST, "mentor", 1, USER_2),
+        row(P_LAST, "program_team", 2),
+      ],
+    });
+
+    expect(points[2].mentor).toMatchObject({ score: 4, status: "comparable", deltaFromPrevious: 1 });
+    expect(points[2].programTeam).toMatchObject({ score: 2, status: "comparable", deltaFromPrevious: null });
+    expect(points[1].programTeam.status).toBe("missing");
   });
 });
