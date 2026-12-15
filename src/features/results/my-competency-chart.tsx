@@ -35,9 +35,7 @@ const SCORE_TICKS = [0, 1, 2, 3, 4, 5];
 const chartConfig = {
   self: { label: RELATION_LABELS.self, color: "var(--chart-self)" },
   teammate: { label: RELATION_LABELS.teammate, color: "var(--chart-peer)" },
-  // TODO(US-3.3.1): mentor grafik rengi tasarım kuralında tanımlı değil. Until it
-  // is, mentor uses --chart-lead filled; program team uses it as an outline.
-  mentor: { label: RELATION_LABELS.mentor, color: "var(--chart-lead)" },
+  mentor: { label: RELATION_LABELS.mentor, color: "var(--chart-mentor)" },
   program_team: {
     label: RELATION_LABELS.program_team,
     color: "var(--chart-lead)",
@@ -47,7 +45,7 @@ const chartConfig = {
 
 /**
  * Legend mark for the program team: the same dashed outline and see-through
- * fill as its bars, so it is not the same grey square as mentor.
+ * fill as its bars, so it is told apart without colour (section 7).
  */
 function ProgramTeamLegendIcon() {
   return (
