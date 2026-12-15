@@ -14,6 +14,7 @@ describe("getNavItemsForRole", () => {
       "/sonuclar/baslangic-envanteri",
       "/sonuclar/ekipler",
       "/geri-bildirimlerim",
+      "/akran-inceleme-yetkisi",
     ]);
   });
 
