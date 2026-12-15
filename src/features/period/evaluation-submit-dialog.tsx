@@ -16,6 +16,11 @@ type EvaluationSubmitDialogProps = {
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
   isSubmitting?: boolean;
+  /**
+   * Where focus goes when the dialog closes. Returns the first missing
+   * question after a refused send (US 4.5.2 AC2); otherwise the send button.
+   */
+  finalFocus?: () => HTMLElement | null;
 };
 
 /** Confirmation dialog shown before final evaluation submission. */
@@ -24,6 +29,7 @@ export function EvaluationSubmitDialog({
   onOpenChange,
   onConfirm,
   isSubmitting = false,
+  finalFocus,
 }: EvaluationSubmitDialogProps) {
   return (
     <AlertDialog
@@ -32,7 +38,8 @@ export function EvaluationSubmitDialog({
         if (!isSubmitting) onOpenChange(nextOpen);
       }}
     >
-      <AlertDialogContent>
+      {/* null: no special target, so the dialog returns focus as usual (true). */}
+      <AlertDialogContent finalFocus={finalFocus ? () => finalFocus() ?? true : undefined}>
         <AlertDialogHeader>
           <AlertDialogTitle>Formu göndermek istiyor musun?</AlertDialogTitle>
           <AlertDialogDescription>
