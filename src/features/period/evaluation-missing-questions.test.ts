@@ -19,8 +19,8 @@ const questions: EvaluationQuestion[] = [
     question_type: "true_false",
     body: "Soru 3",
     options: [
-      { id: "opt-true", label: "Doğru", position: 1, score: 5 },
-      { id: "opt-false", label: "Yanlış", position: 2, score: 1 },
+      { id: "opt-true", label: "Doğru", position: 1, score: 5, next_question_id: null, ends_form: false },
+      { id: "opt-false", label: "Yanlış", position: 2, score: 1, next_question_id: null, ends_form: false },
     ],
   },
   { id: "q-4", position: 4, question_type: "scale", body: "Soru 4", options: [] },

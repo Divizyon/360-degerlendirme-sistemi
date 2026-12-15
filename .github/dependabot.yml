@@ -1,0 +1,41 @@
+# Dependabot: paket ve GitHub Actions sürümlerini haftalık kontrol eder,
+# yeni sürüm varsa dev'e PR açar. PR'lar normal PR gibi CI'dan geçer ve
+# Tech Lead tarafından birleştirilir (docs/devops.md).
+# Güvenlik açığı PR'ları bu dosyadan bağımsızdır; repo ayarlarından açıktır.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Istanbul
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+    # Küçük güncellemeler (minor, patch) tek PR'da toplanır.
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    # eslint-config-next 16.4.x, ESLint 10 ve TypeScript 7'yi desteklemiyor
+    # (peer uyarısı ve lint hatası verir). Destek gelince bu kural kaldırılır.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Istanbul
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: ci
+    groups:
+      actions-all:
+        patterns: ["*"]

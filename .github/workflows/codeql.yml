@@ -1,0 +1,41 @@
+# CodeQL: koddaki güvenlik açıklarını (yetki eksiği, enjeksiyon, güvensiz
+# yönlendirme vb.) arar. Bulgular PR'a not olarak düşer ve Security →
+# Code scanning sekmesinde listelenir. Haftalık çalışma, kod değişmese de
+# CodeQL'in yeni kurallarıyla eski kodu yeniden tarar.
+name: codeql
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  schedule:
+    - cron: "0 5 * * 1" # pazartesi 08:00 (İstanbul)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  codeql:
+    name: codeql
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # bulguları Code scanning'e yazmak için
+    steps:
+      - uses: actions/checkout@v7
+
+      # JavaScript/TypeScript derleme gerektirmez (build-mode: none).
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript

@@ -8,8 +8,8 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
-import { type AccessDeniedDeps, periodIdForLog, recordAccessDenied } from "@/lib/auth/access-denied";
 
+import { buildTeamResults, type TeamResultInsert } from "./build-team-results";
 import {
   buildPeriodResults,
   type ParticipantTypeScoreInsert,
@@ -25,6 +25,8 @@ export type ComputedRows = {
   typeScores: ParticipantTypeScoreInsert[];
   /** Sprint toplamı, ortalaması ve katılımcı sayıları (deg360.period_results, AC8). */
   periodResult: PeriodResultInsert;
+  /** Dönem × ekip × yetkinlik ortalaması (deg360.team_results); dönemin ekibi yoksa boş. */
+  teamResults: TeamResultInsert[];
 };
 
 /** Hesaplamanın okuduğu kaynaklar; düzeltme sonrası yeniden hesaplama da (T3.1.4-1) aynılarını okur. */
@@ -41,11 +43,11 @@ export interface ResultSourceDeps {
   listParticipantIds(periodId: string): Promise<unknown>;
 }
 
-export interface ComputeResultsDeps extends AccessDeniedDeps, ResultSourceDeps {
+export interface ComputeResultsDeps extends ResultSourceDeps {
   getUserId(): Promise<string | null>;
   /** ortak.has_permission('degerlendirme', 'participant_results', 'create'). */
   canWriteResults(): Promise<boolean>;
-  /** Dönem satırı (status, result_status); yoksa ya da okunamıyorsa null. */
+  /** Dönem satırı (status, result_status, team_id); yoksa ya da okunamıyorsa null. */
   getPeriod(periodId: string): Promise<unknown>;
   /** Sonuç hesaplama kilidini alır (deg360.start_result_computation). */
   startComputation(periodId: string): Promise<boolean>;
@@ -74,6 +76,7 @@ const periodIdSchema = z.guid();
 const periodSchema = z.object({
   status: z.enum(["draft", "active", "closed"]),
   result_status: z.enum(["pending", "approved", "published"]),
+  team_id: z.number().nullish(),
 });
 
 const raterTypeSchema = z.enum([
@@ -125,8 +128,6 @@ export async function computeResults(
     // 1. Oturum ve yetki, girdiden ve veritabanından önce.
     if (!(await deps.getUserId())) return { ok: false, message: RESULT_MESSAGES.notSignedIn };
     if (!(await deps.canWriteResults())) {
-      // Reddedilen istek kayda geçer (US 3.2.3 AC3); kayıt hatası reddi değiştirmez.
-      await recordAccessDenied(deps, { resource: "compute_results", reason: "forbidden", periodId: periodIdForLog(periodId) });
       return { ok: false, message: RESULT_MESSAGES.forbidden };
     }
 
@@ -165,6 +166,7 @@ export async function computeResults(
         participantResults: results.participantResults,
         typeScores: results.typeScores,
         periodResult: results.periodResult,
+        teamResults: buildTeamResults(results.participantResults, id.data, period.team_id),
       });
 
       return {

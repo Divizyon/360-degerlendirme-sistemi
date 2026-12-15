@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle } from "lucide-react";
-import { Controller, useForm, type FieldErrors } from "react-hook-form";
+import { Controller, useForm, useWatch, type FieldErrors, type Resolver } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/action-result";
@@ -16,6 +16,7 @@ import {
 } from "./evaluation-autosave";
 import { EVALUATION_ACTION_MESSAGES, MAX_SAVE_DURATION_MS } from "./evaluation-answer-save";
 import { buildAnswersSchema, missingQuestionsMessage } from "./evaluation-answer-schemas";
+import { evaluationFormPath, shownAnswers } from "./evaluation-form-path";
 import type { EvaluationQuestion, FormAnswer, FormAnswers } from "./evaluation-form-types";
 import { missingQuestionIds } from "./evaluation-missing-questions";
 import { isPeriodClosedFailure, PERIOD_CLOSED_MESSAGE } from "./evaluation-period-closed";
@@ -79,7 +80,12 @@ function moveToQuestion(questionId: string) {
   questionFocusTarget(questionId)?.focus({ preventScroll: true });
 }
 
-/** Shows the questions in `position` order and validates them with Zod. */
+/**
+ * Shows the questions in `position` order and validates them with Zod.
+ * Answer-based routing (US 1.2.2) decides which questions are shown: a skipped
+ * question is hidden, not required and not sent. Its answer stays in the form,
+ * so changing the routing answer back brings it back (US 4.3.1).
+ */
 export function EvaluationForm({
   questions,
   initialAnswers,
@@ -91,7 +97,14 @@ export function EvaluationForm({
     () => [...questions].sort((a, b) => a.position - b.position),
     [questions],
   );
-  const schema = useMemo(() => buildAnswersSchema(sortedQuestions), [sortedQuestions]);
+  // Only the questions shown for the current answers are validated (AC3).
+  const resolver = useCallback<Resolver<FormAnswers>>(
+    (values, context, options) => {
+      const { shown } = evaluationFormPath(sortedQuestions, values);
+      return zodResolver(buildAnswersSchema(shown))(shownAnswers(sortedQuestions, values), context, options);
+    },
+    [sortedQuestions],
+  );
 
   const {
     control,
@@ -99,9 +112,16 @@ export function EvaluationForm({
     setError,
     formState: { isSubmitting, errors },
   } = useForm<FormAnswers>({
-    resolver: zodResolver(schema),
+    resolver,
     defaultValues: initialAnswers ?? {},
   });
+
+  // The path is worked out again on every answer change (AC4).
+  const answers = useWatch({ control });
+  const shownQuestions = useMemo(
+    () => evaluationFormPath(sortedQuestions, answers as FormAnswers).shown,
+    [sortedQuestions, answers],
+  );
 
   // Keep the latest callback without re-creating the autosaver.
   const onAutosaveRef = useRef(onAutosave);
@@ -177,13 +197,14 @@ export function EvaluationForm({
   function openConfirmDialog(answers: FormAnswers) {
     if (readOnly) return;
     setSubmitError(null);
-    setPendingAnswers(answers);
+    // Answers of skipped questions are not sent (AC4).
+    setPendingAnswers(shownAnswers(sortedQuestions, answers));
     setConfirmOpen(true);
   }
 
   /** The browser check found errors: go to the first missing question (AC2). */
   function showFirstMissing(formErrors: FieldErrors<FormAnswers>) {
-    const [firstId] = missingQuestionIds(sortedQuestions, (id) => formErrors[id]?.message);
+    const [firstId] = missingQuestionIds(shownQuestions, (id) => formErrors[id]?.message);
     if (firstId) moveToQuestion(firstId);
   }
 
@@ -224,7 +245,7 @@ export function EvaluationForm({
             }
           }
           const fieldErrors = result.fieldErrors;
-          const [firstId] = missingQuestionIds(sortedQuestions, (id) => fieldErrors[id]?.[0]);
+          const [firstId] = missingQuestionIds(shownQuestions, (id) => fieldErrors[id]?.[0]);
           // The dialog is closing: it focuses this question (finalFocus below).
           focusAfterDialogRef.current = firstId ?? null;
           if (firstId) scrollToQuestion(firstId);
@@ -253,7 +274,7 @@ export function EvaluationForm({
   // the number drops as they are answered and the message goes at zero (AC2, AC3).
   const missingCount = locked
     ? 0
-    : missingQuestionIds(sortedQuestions, (id) => errors[id]?.message).length;
+    : missingQuestionIds(shownQuestions, (id) => errors[id]?.message).length;
   // The server's general "answer all required questions" message is replaced
   // by the count, and is not left behind once everything is answered.
   const errorMessage = periodClosed
@@ -282,7 +303,7 @@ export function EvaluationForm({
         </p>
       )}
 
-      {sortedQuestions.map((question, index) => (
+      {shownQuestions.map((question, index) => (
         // Focus or click anywhere in the question makes it the active one
         // for the timer (AC1). Capture, so QuestionField needs no change.
         // id and tabIndex: the target when moving to a missing question (US 4.5.2 AC2).

@@ -69,7 +69,7 @@ export type FormQuestionRow = Pick<
 >;
 export type FormOptionRow = Pick<
   Tables["question_options"]["Row"],
-  "id" | "period_question_id" | "label" | "position" | "score"
+  "id" | "period_question_id" | "label" | "position" | "score" | "next_question_id" | "ends_form"
 >;
 /** A row of deg360.get_my_responses (the rater's own saved answers). */
 export type FormResponseRow = {
@@ -226,7 +226,14 @@ export function buildQuestions(
       question_type: question.question_type,
       options: (optionsByQuestion.get(question.id) ?? [])
         .sort((a, b) => a.position - b.position)
-        .map(({ id, label, position, score }) => ({ id, label, position, score })),
+        .map(({ id, label, position, score, next_question_id, ends_form }) => ({
+          id,
+          label,
+          position,
+          score,
+          next_question_id,
+          ends_form,
+        })),
     }));
 }
 
