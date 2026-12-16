@@ -89,14 +89,23 @@ function fakeClient(row: { id: string } | null, computed: string[] = ["period_re
       from: (table: string) => {
         calls.tables.push(table);
         return {
-          select: () => ({
-            eq: (col: string, val: unknown) => ({
-              limit: async () => {
-                calls.resultReads.push({ table, eq: [col, val] });
-                return { data: computed.includes(table) ? [{ period_id: val }] : [], error: null };
+          select: () => {
+            const filters: [string, unknown][] = [];
+            const read = async () => {
+              calls.resultReads.push({ table, eq: filters[0] });
+              return { data: computed.includes(table) ? [{ period_id: PERIOD_ID }] : [], error: null };
+            };
+            const chain = {
+              eq: (col: string, val: unknown) => {
+                filters.push([col, val]);
+                return chain;
               },
-            }),
-          }),
+              not: () => chain,
+              is: read,
+              limit: read,
+            };
+            return chain;
+          },
           update: (changes: Record<string, unknown>) => {
             calls.payloads.push(changes);
             return updateChain;
@@ -209,6 +218,31 @@ describe("approveResultsAction Supabase/auth wiring", () => {
     expect(calls.tables).not.toContain("periods");
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/sonuclar`);
   });
+
+  // CU-z8r3fecdtp: such a period has no computed rows; its completed answers are the result.
+  it("approves an inventory whose questions come from the set when it has answers", async () => {
+    const { client, calls } = fakeClient({ id: PERIOD_ID }, ["period_questions", "assignments"]);
+    mocks.createClient.mockResolvedValue(client);
+    allow(client);
+
+    expect(await approveResultsAction(PERIOD_ID)).toEqual({ ok: true, data: { id: PERIOD_ID } });
+    expect(calls.payloads).toHaveLength(1);
+  });
+
+  it.each([["period_questions"], ["assignments"]])(
+    "refuses when only %s has rows: set questions and answers are both needed",
+    async (table) => {
+      const { client, calls } = fakeClient({ id: PERIOD_ID }, [table]);
+      mocks.createClient.mockResolvedValue(client);
+      allow(client);
+
+      expect(await approveResultsAction(PERIOD_ID)).toEqual({
+        ok: false,
+        message: RESULT_MESSAGES.resultsNotComputed,
+      });
+      expect(calls.payloads).toEqual([]);
+    },
+  );
 
   it("refreshes the stale page when no row matched (not closed or already approved)", async () => {
     const { client } = fakeClient(null);

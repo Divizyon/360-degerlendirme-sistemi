@@ -3,6 +3,8 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { getResultsPageData } from "@/features/results/data";
+import { getInventoryResultsPageData } from "@/features/results/inventory-results-data";
+import { InventoryResultsView } from "@/features/results/inventory-results-view";
 import { ResultsView } from "@/features/results/results-view";
 
 export const metadata: Metadata = {
@@ -28,7 +30,10 @@ export default function PeriodResultsPage({ params }: { params: Promise<{ period
 
 async function PeriodResultsContent({ params }: { params: Promise<{ periodId: string }> }) {
   const { periodId } = await params;
-  const result = await getResultsPageData(periodId);
+  // Soruları setten gelen envanter dönemi ayrı gösterilir (CU-z8r3fecdtp); diğer dönemlerde data null döner.
+  const inventory = await getInventoryResultsPageData(periodId);
+  if (inventory.ok && inventory.data) return <InventoryResultsView data={inventory.data} />;
+  const result = inventory.ok ? await getResultsPageData(periodId) : inventory;
 
   if (!result.ok) {
     return (
