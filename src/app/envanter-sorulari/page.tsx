@@ -1,3 +1,4 @@
+import { CalendarX } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -60,6 +61,7 @@ async function InventoryQuestionsContent({
   if (selectedId === null) {
     return (
       <EmptyState
+        icon={<CalendarX />}
         title="İterasyon yok"
         description="Envanter soruları iterasyona bağlıdır. Önce iterasyon tanımlanmalı."
       />
