@@ -27,8 +27,9 @@ export type AssignmentMember = {
   teamId: string;
 };
 
-// teamId → mentor id. A team without a mentor is missing or undefined.
-export type TeamMentors = Readonly<Record<string, string | undefined>>;
+// teamId → ids of the team's mentors (US 6.2.1: a team can have more than one).
+// A team without a mentor is missing or has an empty list.
+export type TeamMentors = Readonly<Record<string, readonly string[]>>;
 
 export type Assignment = {
   periodId: string;
@@ -56,8 +57,8 @@ export type BuildAssignmentsInput = {
  *   member i evaluates the next peerCount members (wrapping around), so everyone
  *   gives and receives peerCount. If peerCount >= team size - 1, everyone
  *   evaluates everyone else.
- * - mentor_to_member / member_to_mentor: based on the team's mentor; skipped if
- *   the team has no mentor.
+ * - mentor_to_member / member_to_mentor: for every mentor of the team (in id
+ *   order), with every team member; skipped if the team has no mentor (US 6.2.1).
  * - directorate_to_member / member_to_directorate: every active program team
  *   user with every team member (bidirectional, AC2).
  * - Closed relations produce nothing. The same (evaluator, evaluatee, relation)
@@ -104,8 +105,9 @@ export function buildAssignments({
       }
     }
 
-    const mentorId = teamMentors[teamId];
-    if (mentorId) {
+    // Same order as before for one mentor; `seen` drops a mentor listed twice.
+    const mentorIds = [...new Set(teamMentors[teamId] ?? [])].filter(Boolean).sort(compareIds);
+    for (const mentorId of mentorIds) {
       for (const id of memberIds) {
         if (config.mentorToMember) add(mentorId, id, "mentor_to_member");
         if (config.memberToMentor) add(id, mentorId, "member_to_mentor");

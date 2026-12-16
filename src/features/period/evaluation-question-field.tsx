@@ -113,7 +113,7 @@ export function QuestionField({
               textLength > TEXT_MAX_LENGTH
                 ? "font-semibold text-destructive"
                 : isNearLimit
-                  ? "font-semibold text-amber-700"
+                  ? "font-semibold text-[var(--status-warning-fg)]"
                   : "text-muted-foreground",
             )}
           >

@@ -18,6 +18,7 @@
 //   (divizyon-veri PR #167).
 import type { ActionResult } from "@/lib/action-result";
 import { RATER_TYPES, type RaterType } from "@/lib/rater-types";
+import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
 
 import type { PeriodAuthorization } from "./period-access";
 import { CLOSE_MESSAGES } from "./period-messages";
@@ -67,6 +68,15 @@ export function pickProgramTeamRecipients(rows: readonly ProgramTeamRoleRow[], n
   return [...recipients];
 }
 
+/**
+ * A period that can be closed: an open one, or a draft import period. Import
+ * periods (source <> 'system') are filled while they are drafts, so they are
+ * closed from there too (CU-z8r3fece71 AC2; the database has the same rule).
+ */
+export function isClosablePeriod(period: { status: string; source: string }): boolean {
+  return period.status === "active" || (period.status === "draft" && period.source !== "system");
+}
+
 export interface ClosePeriodDeps {
   /** Session and `periods.update` permission (lib/auth requirePermission). */
   authorize(): Promise<PeriodAuthorization>;
@@ -75,7 +85,7 @@ export interface ClosePeriodDeps {
    * active, in one query. Returns null when no row changed: the period does
    * not exist, is not visible, or is not active (any more).
    */
-  closeActivePeriod(periodId: string): Promise<{ id: string } | null>;
+  closeOpenPeriod(periodId: string): Promise<{ id: string } | null>;
   /**
    * Sets status = 'not_completed' on the period's unsubmitted tasks
    * (status pending or draft, removed_at null). Returns how many changed.
@@ -109,7 +119,7 @@ export async function closePeriod(
     if (!id.success) return { ok: false, message: CLOSE_MESSAGES.periodNotFound };
 
     // 3. Close, only while the period is active (AC3).
-    closed = await deps.closeActivePeriod(id.data);
+    closed = await deps.closeOpenPeriod(id.data);
     if (!closed) return { ok: false, message: CLOSE_MESSAGES.notActive };
   } catch (error) {
     deps.logError?.(error);
@@ -173,7 +183,7 @@ export function closeOutcome(data: ClosePeriodData): CloseOutcome {
   }
   const marked =
     data.notCompletedCount !== null && data.notCompletedCount > 0
-      ? ` ${data.notCompletedCount} görev “Tamamlanmadı” olarak işaretlendi.`
+      ? ` ${data.notCompletedCount} görev “${ASSIGNMENT_STATUS_META.not_completed.label}” olarak işaretlendi.`
       : "";
   return { kind: "success", text: `Dönem kapatıldı.${marked} Sonuçlar hesaplandı.`, steps: [] };
 }
@@ -192,7 +202,7 @@ export interface CloseSummaryDeps {
   /** Session and `periods.update` permission (lib/auth requirePermission). */
   authorize(): Promise<PeriodAuthorization>;
   /** The period's status, or null when it does not exist or is not visible. */
-  getPeriodStatus(periodId: string): Promise<string | null>;
+  getPeriod(periodId: string): Promise<{ status: string; source: string } | null>;
   /** rater_type of each unsubmitted task (status pending or draft, removed_at null). */
   listOpenAssignmentRaterTypes(periodId: string): Promise<string[]>;
   logError?(error: unknown): void;
@@ -222,9 +232,9 @@ export async function getOpenAssignmentSummary(
     const id = periodIdSchema.safeParse(periodId);
     if (!id.success) return { ok: false, message: CLOSE_MESSAGES.periodNotFound };
 
-    const status = await deps.getPeriodStatus(id.data);
-    if (status === null) return { ok: false, message: CLOSE_MESSAGES.periodNotFound };
-    if (status !== "active") return { ok: false, message: CLOSE_MESSAGES.notActive };
+    const period = await deps.getPeriod(id.data);
+    if (period === null) return { ok: false, message: CLOSE_MESSAGES.periodNotFound };
+    if (!isClosablePeriod(period)) return { ok: false, message: CLOSE_MESSAGES.notActive };
 
     return { ok: true, data: summarizeOpenAssignments(await deps.listOpenAssignmentRaterTypes(id.data)) };
   } catch (error) {

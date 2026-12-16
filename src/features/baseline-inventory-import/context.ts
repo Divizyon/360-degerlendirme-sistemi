@@ -6,10 +6,12 @@
 // Kararları'na göre:
 // - Katılımcı: ortak.user_roles'ta rolü "katilimci" olan, süresi dolmamış,
 //   ortak.users'ta aktif kişi.
-// - Madde listesi: kaynağı "baseline_inventory" olan en son dönemin soruları.
-//   Madde kodu "M" + sıra. Ölçek soruları 1–5 puanla, çoktan seçmeli ve
-//   doğru/yanlış sorular seçeneğin adıyla cevaplanır (puan seçenekten gelir);
-//   açık uçlu sorular metindir.
+// - Madde listesi: aktarım ekranında seçilen envanter döneminin soruları.
+//   Sütun adı envanter setinden gelen soruda sorunun metni (Google Forms başlığı
+//   gibi), elle eklenmiş yetkinlikli soruda "M" + sıradır. Ölçek soruları 1–5 puanla,
+//   çoktan seçmeli ve doğru/yanlış sorular seçeneğin adıyla cevaplanır (puan
+//   seçenekten gelir); çok seçimli soruda birden çok ad virgülle yazılır; açık uçlu
+//   sorular metindir.
 // - Mevcut kayıtlar: envanter döneminde katılımcının kendisine açılmış (self),
 //   tamamlanmış ve kaldırılmamış görevi olanlar (cevaplar import_responses ile
 //   bu göreve yazılır).
@@ -19,10 +21,13 @@ export type InventoryOptionRow = { id: string; label: string; score: number | nu
 
 export type InventoryQuestionRow = {
   position: number;
-  /** Akran aktarımında sütun başlığı soru metnidir (codeOf ile). */
+  /** Akran aktarımında ve envanter setinde sütun başlığı soru metnidir. */
   body?: string;
-  competency_id: string;
+  /** Envanter setinden gelen soruda boş. */
+  competency_id: string | null;
   question_type: string;
+  /** Çok seçimli soru; yalnızca envanter setinde olabilir. */
+  allow_multiple?: boolean;
   question_options: Omit<InventoryOptionRow, "id">[];
 };
 
@@ -53,12 +58,14 @@ export function itemCode(position: number): string {
   return `M${position}`;
 }
 
-/** Sorunun dosyadaki sütun adı; envanterde "M" + sıra. */
-export type QuestionCode = (question: Pick<InventoryQuestionRow, "position" | "body">) => string;
+/** Sorunun dosyadaki sütun adı. */
+export type QuestionCode = (question: Pick<InventoryQuestionRow, "position" | "body" | "competency_id">) => string;
 
-const byPosition: QuestionCode = (question) => itemCode(question.position);
+/** Yetkinliği boş soru envanter setinden gelir (veritabanı kuralı): başlığı metnidir. Diğerlerinde "M" + sıra. */
+export const inventoryQuestionCode: QuestionCode = (question) =>
+  question.competency_id === null ? (question.body ?? "").trim() : itemCode(question.position);
 
-export function toInventoryItems(questions: InventoryQuestionRow[], codeOf: QuestionCode = byPosition): InventoryItem[] {
+export function toInventoryItems(questions: InventoryQuestionRow[], codeOf: QuestionCode = inventoryQuestionCode): InventoryItem[] {
   return [...questions]
     .sort((a, b) => a.position - b.position)
     .map((question) => {
@@ -71,6 +78,11 @@ export function toInventoryItems(questions: InventoryQuestionRow[], codeOf: Ques
         item.choices = [...question.question_options]
           .sort((a, b) => a.position - b.position)
           .map(({ label, score }) => ({ label, score }));
+        if (question.allow_multiple === true) item.multiple = true;
+        // Puanlanmayan set sorusu boş bırakılabilir (Büşra, 8 Aralık: isteğe bağlı destek sorusu).
+        if (question.competency_id === null && item.choices.every((option) => option.score === null)) {
+          item.optional = true;
+        }
       }
       return item;
     });
@@ -87,10 +99,10 @@ export function toParticipants(rows: ParticipantRoleRow[], now: Date): Participa
   return [...byId.values()];
 }
 
-/** Madde kodu → soru kimliği ve seçenekleri. */
+/** Sütun adı → soru kimliği ve seçenekleri. */
 export function toQuestionRefs(
   questions: InventoryQuestionWithOptionsRow[],
-  codeOf: QuestionCode = byPosition,
+  codeOf: QuestionCode = inventoryQuestionCode,
 ): Record<string, InventoryQuestionRef> {
   const refs: Record<string, InventoryQuestionRef> = {};
   for (const question of questions) {

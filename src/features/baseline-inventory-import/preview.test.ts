@@ -11,12 +11,13 @@ import {
 
 // Örnek veri; gerçek kişi değildir.
 const context = {
-  periodId: "period-baseline",
+  periodId: "00000000-0000-4000-8000-0000000000a1",
   participants: [{ id: "p-ayse", email: "ayse@example.com" }],
   items: [{ code: "M1", competencyId: "c-a", scored: true }],
   existingParticipantIds: [],
 };
 
+const PERIOD_ID = "00000000-0000-4000-8000-0000000000a1";
 const PATH = "baseline_inventory/00000000-0000-4000-8000-000000000001.csv";
 
 /** Storage yerine: yoldaki dosyayı ortak kontrolden geçirir (previewImport gibi). */
@@ -37,8 +38,9 @@ function deps(lines: string[], overrides: Partial<PreviewDeps> = {}): PreviewDep
   };
 }
 
-function form(path: string | null = PATH, mode: string | null = "skip") {
+function form(path: string | null = PATH, mode: string | null = "skip", periodId: string | null = PERIOD_ID) {
   const data = new FormData();
+  if (periodId !== null) data.set("periodId", periodId);
   if (path !== null) data.set("path", path);
   if (mode !== null) data.set("mode", mode);
   return data;
@@ -67,11 +69,28 @@ describe("previewInventoryUpload", () => {
     });
   });
 
+  it("asks for a period and loads the lists of the chosen one", async () => {
+    const loadContext = vi.fn(async () => context);
+    const missing = await previewInventoryUpload(form(PATH, "skip", null), deps([], { loadContext }));
+    expect(missing).toMatchObject({ status: "error", message: "Dosyanın ait olduğu dönemi seçin." });
+    expect(loadContext).not.toHaveBeenCalled();
+
+    await previewInventoryUpload(form(), deps(["E-posta;M1", "ayse@example.com;4"], { loadContext }));
+    expect(loadContext).toHaveBeenCalledWith(PERIOD_ID);
+  });
+
+  it("does not read the file when the period is not found for this inventory kind", async () => {
+    const previewFile = vi.fn(fakePreview([]));
+    const result = await previewInventoryUpload(form(), deps([], { loadContext: async () => null, previewFile }));
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("dönemi bulunamadı") });
+    expect(previewFile).not.toHaveBeenCalled();
+  });
+
   it("reads the uploaded file for the inventory period", async () => {
     const previewFile = vi.fn(fakePreview(["E-posta;M1", "ayse@example.com;4"]));
     await previewInventoryUpload(form(), deps([], { previewFile }));
 
-    expect(previewFile).toHaveBeenCalledWith(PATH, expect.anything(), "period-baseline");
+    expect(previewFile).toHaveBeenCalledWith(PATH, expect.anything(), PERIOD_ID);
   });
 
   it("returns counts and the issue list", async () => {
@@ -182,7 +201,7 @@ describe("previewInventoryUpload", () => {
 
   it("previews an end inventory file using the same flow and shows kind-specific missing-items message", async () => {
     const endPath = "end_inventory/00000000-0000-4000-8000-000000000002.csv";
-    const endContext = { ...context, periodId: "period-end" };
+    const endContext = { ...context, periodId: PERIOD_ID };
     const previewFile = vi.fn(fakePreview(["E-posta;M1", "ayse@example.com;5"]));
 
     const ok = await previewInventoryUpload(
@@ -190,7 +209,7 @@ describe("previewInventoryUpload", () => {
       deps([], { loadContext: async () => endContext, previewFile }),
       "end_inventory",
     );
-    expect(previewFile).toHaveBeenCalledWith(endPath, expect.anything(), "period-end");
+    expect(previewFile).toHaveBeenCalledWith(endPath, expect.anything(), PERIOD_ID);
     expect(ok).toMatchObject({
       status: "done",
       summary: { totalRows: 1, created: 1, updated: 0, skipped: 0, failed: 0 },

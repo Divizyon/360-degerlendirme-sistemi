@@ -24,7 +24,7 @@ function failed(what: string, error: { message: string }): Error {
 }
 
 const competencyRowsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
-const questionRowsSchema = z.array(z.object({ body: z.string(), competency_id: z.string() }));
+const questionRowsSchema = z.array(z.object({ body: z.string(), competency_id: z.string().nullable() }));
 
 /** Questions are added only to periods that have not started yet. */
 export async function listDraftPeriods(supabase: ServerClient): Promise<PeriodOption[]> {
@@ -80,7 +80,10 @@ export async function listExistingQuestions(
   if (result.error) throw failed("questions", result.error);
   return questionRowsSchema
     .parse(result.data)
-    .map((question) => ({ body: question.body, competencyId: question.competency_id }));
+    // Inventory set questions have no competency; an imported question always has one, so they never match.
+    .flatMap((question) =>
+      question.competency_id === null ? [] : [{ body: question.body, competencyId: question.competency_id }],
+    );
 }
 
 // ---- Saving (US 1.2.6 AC4). Used by saveQuestionImportAction. ----

@@ -105,9 +105,8 @@ async function inventoryFixSpec(
   kind: InventoryKind,
   periodId: string,
 ): Promise<FixSpec | null> {
-  const context = await loadInventoryContext(supabase, kind);
-  // Envanter tek dönemlidir; aktarım başka bir döneme aitse kuralları uymaz.
-  if (context.periodId !== periodId) return null;
+  const context = await loadInventoryContext(supabase, kind, periodId);
+  if (context === null) return null;
   const spec = inventorySpec(context);
   const touched: string[] = [];
 

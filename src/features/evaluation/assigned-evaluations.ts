@@ -2,6 +2,11 @@
 // No direct database/Next.js imports so all rules and edge cases can be unit-tested.
 
 import type { ActionResult } from "@/lib/action-result";
+import {
+  ASSIGNMENT_STATUS_META,
+  assignmentStatusLabel,
+  type AssignmentProgress,
+} from "@/lib/status-labels";
 import type { Database } from "@/types/database";
 
 export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
@@ -10,11 +15,12 @@ export type DbRaterType = Database["deg360"]["Enums"]["rater_type"];
 
 export type EvaluationTaskStatus = "assigned" | "draft" | "submitted" | "not_completed";
 
+/** Names come from the shared task status labels (lib/status-labels). */
 export const EVALUATION_TASK_STATUS_LABELS: Record<EvaluationTaskStatus, string> = {
-  assigned: "Atandı",
-  draft: "Taslak",
-  submitted: "Gönderildi",
-  not_completed: "Tamamlanmadı",
+  assigned: ASSIGNMENT_STATUS_META.pending.label,
+  draft: ASSIGNMENT_STATUS_META.draft.label,
+  submitted: ASSIGNMENT_STATUS_META.completed.label,
+  not_completed: ASSIGNMENT_STATUS_META.not_completed.label,
 };
 
 export const RATER_TYPE_LABELS: Record<DbRaterType, string> = {
@@ -38,6 +44,8 @@ export type RawAssignmentRow = {
   periodTitle: string | null;
   periodStatus: DbPeriodStatus;
   periodEndsAt: string;
+  /** Answered / total questions of a task in progress, if known. */
+  progress?: AssignmentProgress | null;
 };
 
 export type AssignedEvaluationItem = {
@@ -118,7 +126,7 @@ export function buildAssignedEvaluations(
       periodStatus: row.periodStatus,
       periodEndsAt: row.periodEndsAt,
       status,
-      statusLabel: EVALUATION_TASK_STATUS_LABELS[status],
+      statusLabel: assignmentStatusLabel(row.status, row.progress),
     });
   }
 

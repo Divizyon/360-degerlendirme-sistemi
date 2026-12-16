@@ -3,9 +3,13 @@
 // server-side creation rules into the browser bundle. Session and permission
 // messages come from `AUTH_MESSAGES` (`@/lib/auth/roles`).
 
+import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
+
 export const MESSAGES = {
   invalidForm: "Formdaki hataları düzeltin.",
   conflict: "Bu sprint ve ekip için zaten taslak veya açık bir dönem var.",
+  /** One inventory of each kind per sprint and team, even when it is closed (CU-z8r3fece71 AC5). */
+  inventoryConflict: "Bu sprint ve ekip için aynı türde bir envanter dönemi zaten var.",
   unexpected: "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
 } as const;
 
@@ -16,8 +20,11 @@ export const MESSAGES = {
 export const EDIT_MESSAGES = {
   notFound: "Dönem bulunamadı.",
   notEditable: "Yalnızca taslak dönemler düzenlenebilir.",
-  /** Import periods (US 2.2.1) have no sprint or team; this form edits system periods only. */
+  /** Peer import periods (US 2.2.1) have no sprint or team; this form edits the other sources. */
   importPeriod: "Aktarım dönemleri bu ekrandan düzenlenemez.",
+  /** The database refuses a new iteration once the inventory has answers. */
+  inventoryHasAnswers:
+    "Bu envanter dönemine cevap aktarılmış; sprinti başka bir iterasyonun sprintiyle değiştirilemez.",
   /** Saving changed no row: missing or no longer a draft (one query cannot tell which). */
   notFoundOrNotDraft: "Dönem bulunamadı ya da artık taslak değil.",
   updated: "Dönem güncellendi.",
@@ -71,11 +78,16 @@ export const CLOSE_MESSAGES = {
   periodNotFound: "Dönem bulunamadı.",
   /** The close changed no row: missing, or not active any more (one query cannot tell which). */
   notActive: "Yalnızca açık dönem kapatılabilir. Dönem artık açık değil ya da bulunamadı.",
+  confirm:
+    `Dönem kapanınca yeni gönderim ve değişiklik kabul edilmez. Gönderilmemiş görevler “${ASSIGNMENT_STATUS_META.not_completed.label}” olur ve hesaba girmez; ardından sonuçlar hesaplanır.`,
+  /** Import periods are filled while they are drafts and closed from there (CU-z8r3fece71 AC2). */
+  confirmImport:
+    "Dönem kapanınca yeni katılımcıların cevapları aktarılamaz ve dönem yeniden açılamaz; ardından sonuçlar hesaplanır. Önce aktarılmayan cevap kalmadığını kontrol edin.",
   unexpected: "Dönem kapatılamadı. Lütfen tekrar deneyin.",
   summaryFailed: "Tamamlanmamış görevler okunamadı. Lütfen tekrar deneyin.",
   /** Shown when a later step failed; the period stays closed (the close is not undone). */
   stepsLeft: "Dönem kapatıldı ancak şu adımlar tamamlanamadı:",
-  markNotCompletedStep: "Gönderilmemiş görevler “Tamamlanmadı” olarak işaretlenemedi.",
+  markNotCompletedStep: `Gönderilmemiş görevler “${ASSIGNMENT_STATUS_META.not_completed.label}” olarak işaretlenemedi.`,
   notifyStep: "Program ekibine kapanış bildirimi gönderilemedi.",
   computeResultsStep: "Sonuçlar hesaplanamadı.",
   computeRetryHint: "Sonuç ekranındaki “Sonuçları hesapla” ile yeniden deneyebilirsiniz.",

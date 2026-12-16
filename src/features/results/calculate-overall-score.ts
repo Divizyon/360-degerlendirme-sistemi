@@ -14,6 +14,8 @@ export type QuestionScores = {
   scores: number[];
   /** Soru ağırlığı, çarpan olarak: 2, ağırlığı 1 olan sorunun iki katı sayılır. Girilmezse 1. */
   weight?: number;
+  /** Envanter sorusu: puan ondalıklı olabilir. */
+  decimalScore?: boolean;
 };
 
 /** Bir değerlendirme türünün genel puana katkısı, yüzde olarak. */
@@ -48,13 +50,13 @@ export function calculateTypeScore(questions: QuestionScores[]): number | null {
   let weightedSum = 0;
   let totalWeight = 0;
 
-  for (const { questionId, scores, weight = DEFAULT_QUESTION_WEIGHT } of questions) {
+  for (const { questionId, scores, weight = DEFAULT_QUESTION_WEIGHT, decimalScore } of questions) {
     if (seen.has(questionId)) {
       throw new RangeError(`Aynı soru birden fazla kez verildi: ${questionId}.`);
     }
     seen.add(questionId);
     assertPositiveWeight(weight, questionId);
-    scores.forEach(assertValidScore);
+    scores.forEach((score) => assertValidScore(score, decimalScore));
 
     if (scores.length === 0) continue;
     weightedSum += average(scores) * weight;

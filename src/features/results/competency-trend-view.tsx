@@ -53,11 +53,17 @@ const TREND_CHART_CONFIG = {
     label: "Ekip arkadaşları (akran)",
     color: "var(--chart-peer)",
   },
-  lead: {
-    label: "Mentor / Program yürütücüsü",
+  mentor: {
+    label: "Mentor",
+    color: "var(--chart-mentor)",
+  },
+  programTeam: {
+    label: "Program yürütücüsü",
     color: "var(--chart-lead)",
   },
 } satisfies ChartConfig;
+
+const SERIES_ORDER = Object.keys(TREND_CHART_CONFIG);
 
 export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
   const router = useRouter();
@@ -87,7 +93,8 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
     shortLabel: point.periodTitle,
     self: point.self.score,
     peer: point.peer.score,
-    lead: point.lead.score,
+    mentor: point.mentor.score,
+    programTeam: point.programTeam.score,
   }));
 
   return (
@@ -195,6 +202,8 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                   {/* Design Rules Section 7: legend visible at the top of the chart. */}
                   <ChartLegend
                     verticalAlign="top"
+                    // Same order as the table; recharts sorts by name by default.
+                    itemSorter={(item) => SERIES_ORDER.indexOf(String(item.dataKey))}
                     content={<ChartLegendContent />}
                   />
                   <ChartTooltip content={<ChartTooltipContent />} />
@@ -217,8 +226,16 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                   />
                   <Line
                     type="monotone"
-                    dataKey="lead"
-                    stroke="var(--color-lead)"
+                    dataKey="mentor"
+                    stroke="var(--color-mentor)"
+                    strokeWidth={2}
+                    dot={{ r: 4 }}
+                    connectNulls={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="programTeam"
+                    stroke="var(--color-programTeam)"
                     strokeWidth={2}
                     strokeDasharray="5 4"
                     dot={{ r: 4 }}
@@ -252,7 +269,10 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                       Akran (1–5)
                     </TableHead>
                     <TableHead scope="col" numeric>
-                      Mentor / Yürütücü (1–5)
+                      Mentor (1–5)
+                    </TableHead>
+                    <TableHead scope="col" numeric>
+                      Program yürütücüsü (1–5)
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -272,7 +292,10 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                         <TrendSeriesCell point={point.peer} />
                       </TableCell>
                       <TableCell numeric>
-                        <TrendSeriesCell point={point.lead} />
+                        <TrendSeriesCell point={point.mentor} />
+                      </TableCell>
+                      <TableCell numeric>
+                        <TrendSeriesCell point={point.programTeam} />
                       </TableCell>
                     </TableRow>
                   ))}

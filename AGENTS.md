@@ -138,8 +138,8 @@ docs/
   - Görünümün doğru veri vermesi için 360 uygulamasının yazması gereken tablolar varsa (ör. `participant_results`, `period_results`) o iş bu repoda yapılır. Sözleşmede olmayan bir alan ya da kural gerekirse dur ve Tech Lead'e sor.
 - **İlişki adları veritabanındaki gibi kullanılır.** Kod `rater_type` değerlerini aynen kullanır (`self`, `teammate`, `mentor`, `member_to_mentor`, `program_team`, `member_to_program_team`; bkz. `src/lib/rater-types.ts`). "Program yürütücüsü" = `program_team`; direktörlük rolü değildir.
 - **Genel puan türleri (`evaluation_type`) ile ilişkiler (`rater_type`) farklı şeylerdir.** Altı puan türü: `self`, `teammate`, `mentor`, `baseline_inventory`, `end_inventory`, `technical`.
-- **Görev (`assignments`) durumları:** `pending` Atandı · `draft` Taslak · `completed` Gönderildi · `not_completed` Tamamlanmadı. Görev tablosuna doğrudan yazılmaz; katılımcı formu şu fonksiyonlarla çalışır: `open_assignment`, `submit_response`, `submit_assignment`, `get_my_responses`, `get_my_comments`. Atama kaydı `insert_assignments` ile yapılır. Kaldırılan atama (`removed_at` dolu) puana, yoruma ve tamamlanma oranına girmez.
-- **Anonimlik (PO kararı, 6 Aralık):** en az 3 farklı değerlendirici şartı yalnızca akranda (`teammate`) aranır. Azsa sonuç satırı `hidden_by_threshold = true` yazılır; değeri sonuç hesaplaması yazar (`src/features/results/result-rows.ts`), veritabanında bunu dolduran bir şey yoktur. Öz değerlendirme ile mentorun ve program yürütücüsünün katılımcıya yaptığı değerlendirme anonim değildir; birden fazla mentor ayrı, adıyla gösterilir (`participant_results.rater_id`). Üye → mentor ve üye → program ekibi anonimdir ama 3 kişi şartı aranmaz. Eşik yalnızca katılımcının göreceğini sınırlar; yetkili program ekibi sonuçları ve değerlendirici kimliklerini görebilir.
+- **Görev (`assignments`) durumları** (veritabanı değeri · arayüzde görünen ad, PO kararı 14 Aralık): `pending` Bekliyor · `draft` Devam ediyor (3/8 soru) · `completed` Tamamlandı · `not_completed` Süresi geçti. Teknik değerler değişmez, yalnızca arayüzdeki ad budur; rozet renkleri `docs/design/design-rules.md` §6'dadır. `not_completed` dönem kapanınca yazılır. Görev tablosuna doğrudan yazılmaz; katılımcı formu şu fonksiyonlarla çalışır: `open_assignment`, `submit_response`, `submit_assignment`, `get_my_responses`, `get_my_comments`. Atama kaydı `insert_assignments` ile yapılır. Kaldırılan atama (`removed_at` dolu) puana, yoruma ve tamamlanma oranına girmez.
+- **Anonimlik (PO kararı, 6 Aralık):** en az 3 farklı değerlendirici şartı yalnızca akranda (`teammate`) aranır. Azsa sonuç satırı `hidden_by_threshold = true` yazılır; değeri sonuç hesaplaması yazar (`src/features/results/result-rows.ts`), veritabanında bunu dolduran bir şey yoktur. Öz değerlendirme ile mentorun ve program yürütücüsünün katılımcıya yaptığı değerlendirme anonim değildir; birden fazla mentor ayrı, adıyla gösterilir (`participant_results.rater_id`). Üye → mentor ve üye → program ekibi anonimdir ama 3 kişi şartı aranmaz; sonuçlar dönem yayımlanınca görünür. Eşik yalnızca katılımcının göreceğini sınırlar; yetkili program ekibi sonuçları ve değerlendirici kimliklerini görebilir.
 - **Reddedilen erişim** `deg360.audit_log`'a `log_access_denied` ile yazılır; tablo yalnızca eklemeye açıktır.
 - **Aktarım dosyaları** Storage'daki `deg360-imports` bucket'ına `<kind>/<import_id>.<uzantı>` yoluyla yüklenir. Aynı dosya (`file_hash`) aynı döneme ikinci kez aktarılamaz. Bitiş envanteri başlangıç envanteriyle aynı yoldan gelir.
 - **`score_levels.rater_type`:** Boş ise genel aralık listesi, dolu ise ilgili role özel aralık listesidir; rolün kendi satırı varsa seviye hesabı onlardan yapılır.
@@ -200,6 +200,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Sprint toplam puanı | `sprintTotal` |
 | Aktarım (CSV/Excel) | `import` |
 | Başlangıç envanteri | `baselineInventory` |
+| Envanter soru seti (iterasyon başına bir kez tanımlanır) | `questionSet` (veritabanında `inventory_question_sets`) |
 | Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; altı değer ve etiketleri `src/lib/rater-types.ts`). Kodda alan adı olarak `relation` da geçer; değerleri aynıdır |
 | Öz değerlendirme farkı (öz puan − akran ve mentorun ağırlıklı ortalaması) | `selfGap` |
 | Kör nokta / Gizli güç (öz farkı etiketleri) | `blindSpot` / `hiddenStrength` |
@@ -218,3 +219,11 @@ Formatlayıcı. Tasarımdaki açık notlar için bkz. [`docs/design/design-rules
 Uçtan uca test aracı karara bağlandı: Playwright ([ADR-0010](docs/adr/0010-test-vitest.md)). Testler `tests/e2e/` klasöründe, `*.e2e.ts` adıyla yazılır; kurallar `tests/e2e/README.md` içinde.
 
 Bu konulardan birine dokunan bir iş gelirse PR'da "karar bekliyor" diye not düş ve Tech Lead'e sor.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

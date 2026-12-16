@@ -3,7 +3,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 
-import type { LevelSettingsDiff } from "./level-settings-rules";
+import { buildSaveScoreLevelsArgs, type LevelSettingsDiff } from "./level-settings-rules";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -55,43 +55,8 @@ export async function applyLevelSettingsDiff(
   periodId: string,
   diff: LevelSettingsDiff,
 ): Promise<void> {
-  const db = client.schema("deg360");
-
-  for (const row of diff.toUpdate) {
-    check(
-      await db
-        .from("score_levels")
-        .update({
-          label: row.label,
-          min_score: row.minScore,
-          max_score: row.maxScore,
-        })
-        .eq("id", row.id)
-        .eq("period_id", periodId),
-    );
+  if (diff.toDeleteIds.length === 0 && diff.toUpdate.length === 0 && diff.toInsert.length === 0) {
+    return;
   }
-
-  if (diff.toInsert.length > 0) {
-    check(
-      await db.from("score_levels").insert(
-        diff.toInsert.map((row) => ({
-          period_id: periodId,
-          label: row.label,
-          min_score: row.minScore,
-          max_score: row.maxScore,
-          rater_type: row.raterType,
-        })),
-      ),
-    );
-  }
-
-  if (diff.toDeleteIds.length > 0) {
-    check(
-      await db
-        .from("score_levels")
-        .delete()
-        .eq("period_id", periodId)
-        .in("id", diff.toDeleteIds),
-    );
-  }
+  check(await client.schema("deg360").rpc("save_score_levels", buildSaveScoreLevelsArgs(periodId, diff)));
 }

@@ -276,6 +276,37 @@ describe("generatePeriodAssignments", () => {
     expect(deps.insertAssignments).not.toHaveBeenCalled();
   });
 
+
+  it("assigns every active mentor of the team (US 6.2.1)", async () => {
+    let capturedRows: readonly InsertAssignmentRow[] = [];
+    const deps = createDeps({
+      listSquadMembers: vi.fn(async () => [
+        ...createMembers(3, "mentor-02"),
+        { userId: "mentor-01", memberRole: "mentor", leftOn: null },
+        { userId: "mentor-left", memberRole: "mentor", leftOn: "2026-11-01" },
+      ]),
+      insertAssignments: vi.fn(async (_periodId, rows) => {
+        capturedRows = rows;
+        return rows.length;
+      }),
+    });
+
+    const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+    // 3 self + 6 teammate + 2×3 mentor + 2×3 member_to_mentor = 21; the mentor who left gets nothing.
+    expect(result).toEqual({ ok: true, data: { created: 21 } });
+    const mentorRows = capturedRows.filter((row) => row.rater_type === "mentor");
+    const toMentorRows = capturedRows.filter((row) => row.rater_type === "member_to_mentor");
+    expect(mentorRows).toHaveLength(6);
+    expect(toMentorRows).toHaveLength(6);
+    expect(new Set(mentorRows.map((row) => row.rater_id))).toEqual(new Set(["mentor-01", "mentor-02"]));
+    expect(new Set(toMentorRows.map((row) => row.ratee_id))).toEqual(new Set(["mentor-01", "mentor-02"]));
+    expect(capturedRows.some((row) => row.rater_id === "mentor-left" || row.ratee_id === "mentor-left")).toBe(false);
+    expect(capturedRows.every((row) => row.rater_team_id === 42 && row.ratee_team_id === 42)).toBe(true);
+
+    const keys = capturedRows.map((row) => `${row.rater_id}|${row.ratee_id}|${row.rater_type}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
   it("still produces self and teammate assignments when team has no mentor", async () => {
     let capturedRows: readonly InsertAssignmentRow[] = [];
     const deps = createDeps({
@@ -373,6 +404,100 @@ describe("generatePeriodAssignments", () => {
     const result = await generatePeriodAssignments(PERIOD_ID, deps);
 
     expect(result).toEqual({ ok: true, data: { created: 0 } });
+  });
+
+  describe("re-creating removed assignments (draft period)", () => {
+    // Fake of deg360.insert_assignments: the unique index only counts active rows
+    // (`removed_at is null`), so a removed row does not block a new insert.
+    function createFakeAssignmentTable() {
+      const active = new Set<string>();
+      const key = (row: InsertAssignmentRow) =>
+        `${row.rater_id}|${row.ratee_id}|${row.rater_type}`;
+      const insertAssignments = vi.fn(
+        async (_periodId: string, rows: readonly InsertAssignmentRow[]) => {
+          let inserted = 0;
+          for (const row of rows) {
+            if (active.has(key(row))) continue;
+            active.add(key(row));
+            inserted++;
+          }
+          return inserted;
+        },
+      );
+      return { active, key, insertAssignments };
+    }
+
+    it("re-creates only the removed assignments and keeps the rest", async () => {
+      // 7 members: peer pairs come from the id-sorted ring, not all-to-all.
+      const table = createFakeAssignmentTable();
+      const deps = createDeps({
+        listSquadMembers: vi.fn(async () => createMembers(7, "mentor-01")),
+        insertAssignments: table.insertAssignments,
+      });
+
+      const first = await generatePeriodAssignments(PERIOD_ID, deps);
+      expect(first.ok).toBe(true);
+      const firstRows = table.insertAssignments.mock.calls[0][1];
+      const total = firstRows.length;
+      expect(first).toEqual({ ok: true, data: { created: total } });
+
+      // Program team removes one peer and one mentor assignment.
+      const removedPeer = firstRows.find((row) => row.rater_type === "teammate")!;
+      const removedMentor = firstRows.find((row) => row.rater_type === "mentor")!;
+      table.active.delete(table.key(removedPeer));
+      table.active.delete(table.key(removedMentor));
+
+      const second = await generatePeriodAssignments(PERIOD_ID, deps);
+
+      expect(second).toEqual({ ok: true, data: { created: 2 } });
+      // Same input gives the same rows (deterministic peer choice), so nothing new appears.
+      const secondRows = table.insertAssignments.mock.calls[1][1];
+      expect(secondRows).toEqual(firstRows);
+      expect(table.active.size).toBe(total);
+      expect(table.active.has(table.key(removedPeer))).toBe(true);
+      expect(table.active.has(table.key(removedMentor))).toBe(true);
+    });
+
+    it("re-created assignments follow the current team, not the old one", async () => {
+      const table = createFakeAssignmentTable();
+      let squad = createMembers(3, "mentor-01");
+      const deps = createDeps({
+        listSquadMembers: vi.fn(async () => squad),
+        insertAssignments: table.insertAssignments,
+      });
+
+      await generatePeriodAssignments(PERIOD_ID, deps);
+      const firstRows = table.insertAssignments.mock.calls[0][1];
+
+      // member-03's self assignment is removed, then member-03 leaves the team.
+      const removedSelf = firstRows.find(
+        (row) => row.rater_type === "self" && row.rater_id === "member-03",
+      )!;
+      table.active.delete(table.key(removedSelf));
+      squad = squad.map((row) =>
+        row.userId === "member-03" ? { ...row, leftOn: "2026-12-14" } : row,
+      );
+
+      const second = await generatePeriodAssignments(PERIOD_ID, deps);
+
+      expect(second).toEqual({ ok: true, data: { created: 0 } });
+      const secondRows = table.insertAssignments.mock.calls[1][1];
+      expect(
+        secondRows.some((row) => row.rater_id === "member-03" || row.ratee_id === "member-03"),
+      ).toBe(false);
+      expect(table.active.has(table.key(removedSelf))).toBe(false);
+    });
+
+    it("does not re-create anything once the period is no longer draft", async () => {
+      const deps = createDeps({
+        getPeriod: vi.fn(async () => createPeriod({ status: "active" })),
+      });
+
+      const result = await generatePeriodAssignments(PERIOD_ID, deps);
+
+      expect(result).toEqual({ ok: false, message: ASSIGNMENT_MESSAGES.onlyDraftAllowed });
+      expect(deps.insertAssignments).not.toHaveBeenCalled();
+    });
   });
 
   it("returns created: 0 without calling RPC when no relations are open", async () => {

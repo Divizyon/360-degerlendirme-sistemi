@@ -16,6 +16,7 @@ import {
   type DbRaterType,
   type RawAssignmentRow,
 } from "./assigned-evaluations";
+import { withDraftProgress } from "./load-draft-progress";
 
 type PeriodRow = {
   id: string;
@@ -76,6 +77,8 @@ export async function getAssignedEvaluations(): Promise<
           .from("periods")
           .select("id, title, status, ends_at")
           .in("id", periodIds)
+          // Imported periods (inventory, past peer answers) have no form to fill.
+          .eq("source", "system")
           .neq("status", "draft"),
         supabase
           .schema("ortak")
@@ -122,7 +125,7 @@ export async function getAssignedEvaluations(): Promise<
         });
       }
 
-      return rows;
+      return withDraftProgress(supabase, rows);
     },
   });
 }
