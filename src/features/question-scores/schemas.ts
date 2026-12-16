@@ -216,3 +216,12 @@ export const questionScoringSchema = z
 
 export type QuestionScoringFormInput = z.input<typeof questionScoringSchema>;
 export type QuestionScoringInput = z.output<typeof questionScoringSchema>;
+
+/** The scoring of a period's questions, saved together (CU-z8r3fecdux). */
+export const periodScoringSchema = z.object({
+  questions: z
+    .array(z.intersection(z.object({ questionId: z.guid() }), questionScoringSchema))
+    .min(1),
+});
+
+export type PeriodScoringInput = z.output<typeof periodScoringSchema>;

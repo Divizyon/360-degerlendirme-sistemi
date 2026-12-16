@@ -67,19 +67,12 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
       {questions.length === 0 ? (
         <p className="text-sm text-muted-foreground">Bu dönemde puanlanacak soru yok.</p>
       ) : (
-        questions.map((question) => (
-          <QuestionScoringForm
-            key={question.id}
-            questionId={question.id}
-            questionType={question.questionType}
-            title={`${question.position}. ${question.body}`}
-            weight={question.weight}
-            options={question.options}
-            editable={editable}
-            // The bound action checks session, permission and the draft rule again.
-            onSave={saveScoringAction.bind(null, period.id, question.id)}
-          />
-        ))
+        <QuestionScoringForm
+          questions={questions}
+          editable={editable}
+          // The bound action checks session, permission and the draft rule again.
+          onSave={saveScoringAction.bind(null, period.id)}
+        />
       )}
 
       {/* AC3: open ended answers are not scored. */}
