@@ -781,7 +781,7 @@ export async function getCloseSummaryAction(
   return getOpenAssignmentSummary(periodId, createCloseSummaryDeps());
 }
 
-/** Unsubmitted task statuses: Atandı and Taslak (AGENTS.md, Görev durumları). */
+/** Unsubmitted task statuses: Bekliyor and Devam ediyor (AGENTS.md, Görev durumları). */
 const UNSUBMITTED_ASSIGNMENT_STATUSES = ["pending", "draft"] as const;
 
 function createCloseDeps(): ClosePeriodDeps {

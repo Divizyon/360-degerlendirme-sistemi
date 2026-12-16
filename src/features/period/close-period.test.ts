@@ -327,7 +327,7 @@ describe("closeOutcome", () => {
   it("reports success with the number of tasks marked not completed (AC5)", () => {
     expect(closeOutcome({ id: PERIOD_ID, notCompletedCount: 4, notifiedCount: 1, problems: [] })).toEqual({
       kind: "success",
-      text: "Dönem kapatıldı. 4 görev “Tamamlanmadı” olarak işaretlendi. Sonuçlar hesaplandı.",
+      text: "Dönem kapatıldı. 4 görev “Süresi geçti” olarak işaretlendi. Sonuçlar hesaplandı.",
       steps: [],
     });
     expect(closeOutcome({ id: PERIOD_ID, notCompletedCount: 0, notifiedCount: 1, problems: [] }).text).toBe(

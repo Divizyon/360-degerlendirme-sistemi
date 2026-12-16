@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ASSIGNMENT_STATUS_META,
+  assignmentStatusLabel,
   derivePeriodDisplayStatus,
   getPeriodStatusMeta,
   isPeriodDisplayStatus,
@@ -89,5 +91,35 @@ describe("SYSTEM_MESSAGES", () => {
     expect(SYSTEM_MESSAGES.resultsVisibleWhenPublished).toBe(
       "Sonuçlar dönem yayımlanınca görünür.",
     );
+  });
+});
+
+describe("ASSIGNMENT_STATUS_META (Tasarım Uyum 10)", () => {
+  it("keeps the DB values and shows the PO's names and badge colors (AC1, AC2)", () => {
+    expect(ASSIGNMENT_STATUS_META).toEqual({
+      pending: { label: "Bekliyor", variant: "neutral" },
+      draft: { label: "Devam ediyor", variant: "warning" },
+      completed: { label: "Tamamlandı", variant: "success" },
+      not_completed: { label: "Süresi geçti", variant: "error" },
+    });
+  });
+});
+
+describe("assignmentStatusLabel", () => {
+  it("adds answered/total questions to a task in progress (AC3)", () => {
+    expect(assignmentStatusLabel("draft", { answered: 3, total: 8 })).toBe("Devam ediyor (3/8 soru)");
+  });
+
+  it("shows the name alone when progress is unknown or the task is not in progress", () => {
+    expect(assignmentStatusLabel("draft")).toBe("Devam ediyor");
+    expect(assignmentStatusLabel("draft", { answered: 0, total: 0 })).toBe("Devam ediyor");
+    expect(assignmentStatusLabel("pending", { answered: 0, total: 8 })).toBe("Bekliyor");
+    expect(assignmentStatusLabel("completed", { answered: 8, total: 8 })).toBe("Tamamlandı");
+    expect(assignmentStatusLabel("not_completed")).toBe("Süresi geçti");
+  });
+
+  it("keeps the answered count between 0 and the total", () => {
+    expect(assignmentStatusLabel("draft", { answered: 9, total: 8 })).toBe("Devam ediyor (8/8 soru)");
+    expect(assignmentStatusLabel("draft", { answered: -1, total: 8 })).toBe("Devam ediyor (0/8 soru)");
   });
 });

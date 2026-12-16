@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -17,14 +17,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
-import { getPeriodStatusMeta } from "@/lib/status-labels";
+import { ASSIGNMENT_STATUS_META, getPeriodStatusMeta } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import { AddAssignmentForm } from "./add-assignment-form";
 import { formatFormDuration } from "./form-duration";
 import { GenerateAssignmentsButton } from "./generate-assignments-button";
 import type {
-  DbAssignmentStatus,
   PeriodAssignmentItem,
   PeriodAssignmentsPageData,
 } from "./load-period-assignments";
@@ -32,18 +31,6 @@ import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { RemoveAssignmentButton } from "./remove-assignment-button";
 import { ReopenAssignmentButton } from "./reopen-assignment-button";
 import { PERIOD_RELATION_GROUP_LABELS } from "./schemas";
-
-type BadgeVariant = NonNullable<BadgeProps["variant"]>;
-
-const ASSIGNMENT_STATUS_META: Record<
-  DbAssignmentStatus,
-  { label: string; variant: BadgeVariant }
-> = {
-  pending: { label: "Atandı", variant: "neutral" },
-  draft: { label: "Taslak", variant: "warning" },
-  completed: { label: "Gönderildi", variant: "success" },
-  not_completed: { label: "Tamamlanmadı", variant: "error" },
-};
 
 export function PeriodAssignmentList({
   period,
