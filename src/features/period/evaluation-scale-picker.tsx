@@ -102,7 +102,7 @@ export function EvaluationScalePicker({
       aria-readonly={readOnly || undefined}
       onKeyDown={handleKeyDown}
       onBlur={handleGroupBlur}
-      className="grid grid-cols-2 gap-2.5 sm:grid-cols-5"
+      className="grid grid-cols-5 gap-2.5"
     >
       {SCALE_OPTIONS.map((option, index) => {
         const selected = value === option.score;
@@ -122,21 +122,23 @@ export function EvaluationScalePicker({
               if (!readOnly) onChange(option.score);
             }}
             className={cn(
-              "flex min-h-[72px] sm:min-h-24 flex-col items-center justify-center gap-1.5 rounded-sm border px-2 py-3 text-center transition-colors outline-none select-none",
+              "flex min-h-[72px] min-w-0 sm:min-h-24 flex-col items-center justify-center gap-1.5 rounded-sm border px-1 py-3 text-center transition-colors outline-none select-none sm:px-2",
               "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
               readOnly && selected && "cursor-default border-transparent bg-secondary/80 text-secondary-foreground",
               readOnly && !selected && "cursor-default border-transparent bg-muted text-muted-foreground",
               !readOnly && selected && "cursor-pointer border-secondary bg-secondary text-secondary-foreground",
               !readOnly &&
                 !selected &&
-                "cursor-pointer border-border bg-muted/60 text-foreground hover:bg-muted",
+                "cursor-pointer border-transparent bg-[var(--bg-card)] text-foreground hover:bg-muted",
               ariaInvalid && !selected && !readOnly && "border-destructive",
             )}
           >
             <span className="text-[1.6em] leading-none font-semibold tabular-nums">
               {option.score}
             </span>
-            <span className="text-[0.75em] leading-tight font-medium">{option.label}</span>
+            <span className="text-[0.75em] leading-tight font-medium hyphens-auto [overflow-wrap:anywhere]">
+              {option.label}
+            </span>
           </button>
         );
       })}
