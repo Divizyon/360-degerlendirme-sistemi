@@ -22,6 +22,12 @@ import {
 } from "./evaluation-answer-save";
 import { submitEvaluation, type SubmitEvaluationDeps } from "./evaluation-submit";
 import { createEvaluationReadDeps } from "./get-evaluation-form";
+import {
+  findNextEvaluation,
+  type FindNextEvaluationDeps,
+  type NextEvaluationCandidate,
+  type SubmitEvaluationOutcome,
+} from "./next-evaluation";
 import { toPeriodAuthorization } from "./period-access";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { reopenAssignment, type ReopenAssignmentDeps } from "./reopen-assignment";
@@ -36,13 +42,14 @@ export async function saveEvaluationAnswerAction(
 
 export async function submitEvaluationAction(input: {
   assignmentId: string;
-}): Promise<ActionResult> {
+}): Promise<ActionResult<SubmitEvaluationOutcome>> {
   const result = await submitEvaluation(input, createSubmitDeps());
-  if (result.ok) {
-    revalidatePath("/degerlendirmelerim");
-    revalidatePath(`/degerlendirmeler/${input.assignmentId}`);
-  }
-  return result;
+  if (!result.ok) return result;
+  revalidatePath("/degerlendirmelerim");
+  revalidatePath(`/degerlendirmeler/${input.assignmentId}`);
+  // "Gönderildi" screen: the button opens the next waiting evaluation (design-rules v4 §6).
+  const nextAssignmentId = await findNextEvaluation(input.assignmentId, createNextDeps());
+  return { ok: true, data: { nextAssignmentId } };
 }
 
 /**
@@ -109,6 +116,61 @@ function createSubmitDeps(): SubmitEvaluationDeps {
     logError(error) {
       // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
       console.error("[submitEvaluationAction]", error);
+    },
+  };
+}
+
+function createNextDeps(): FindNextEvaluationDeps {
+  const supabase = createLazyClient();
+  const readDeps = createEvaluationReadDeps(supabase);
+
+  return {
+    async currentUserId() {
+      const signedIn = await readDeps.authorize();
+      return signedIn.ok ? signedIn.userId : null;
+    },
+
+    async fetchCandidates(userId): Promise<NextEvaluationCandidate[]> {
+      const client = await supabase();
+      const { data: assignments, error } = await client
+        .schema("deg360")
+        .from("assignments")
+        .select("id, status, removed_at, period_id")
+        .eq("rater_id", userId)
+        .is("removed_at", null)
+        .in("status", ["pending", "draft"]);
+      if (error) throw new DatabaseError(error);
+      if (!assignments || assignments.length === 0) return [];
+
+      const periodIds = [...new Set(assignments.map((row) => row.period_id))];
+      const { data: periods, error: periodsError } = await client
+        .schema("deg360")
+        .from("periods")
+        .select("id, status, ends_at")
+        .in("id", periodIds);
+      if (periodsError) throw new DatabaseError(periodsError);
+
+      const periodById = new Map((periods ?? []).map((period) => [period.id, period]));
+      return assignments.flatMap((row) => {
+        const period = periodById.get(row.period_id);
+        if (!period) return [];
+        return [
+          {
+            id: row.id,
+            status: row.status,
+            removedAt: row.removed_at,
+            periodStatus: period.status,
+            periodEndsAt: period.ends_at,
+          },
+        ];
+      });
+    },
+
+    now: () => new Date(),
+
+    logError(error) {
+      // Server log only (Vercel logs, ADR-0013). Never sent to the browser.
+      console.error("[submitEvaluationAction:next]", error);
     },
   };
 }
