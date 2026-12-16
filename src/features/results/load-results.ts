@@ -68,6 +68,8 @@ export type ParticipantView = {
   /** Cevaplardan hesaplanan türler ve ağırlığı tanımlı türler; ağırlığı olmayan tür de gösterilir (AC6). */
   typeScores: TypeScoreView[];
   competencies: CompetencyView[];
+  /** Yetkinliği olmayan envanter sorularının açık uçlu cevapları. */
+  inventoryTexts: string[];
 };
 
 export type AutoComputeState = "needed" | "running" | null;
@@ -187,7 +189,7 @@ const participantRowsSchema = z.array(z.object({ ratee_id: z.string() }));
 const commentRowsSchema = z.array(
   z.object({
     participant_id: z.string(),
-    competency_id: z.string(),
+    competency_id: z.string().nullable(),
     rater_type: z.string(),
     texts: z.array(z.string()),
     rater_id: z.string().nullish(),
@@ -251,7 +253,7 @@ export async function loadResults(
     const competencyIds = [
       ...new Set([
         ...results.flatMap((r) => (r.competency_id ? [r.competency_id] : [])),
-        ...comments.map((c) => c.competency_id),
+        ...comments.flatMap((c) => (c.competency_id ? [c.competency_id] : [])),
       ]),
     ];
     const userIds = [
@@ -377,6 +379,9 @@ export async function loadResults(
             };
           }),
           competencies,
+          inventoryTexts: comments
+            .filter((c) => c.participant_id === participantId && c.competency_id === null && c.rater_type === "self")
+            .flatMap((c) => c.texts),
         };
       })
       .toSorted((a, b) => a.name.localeCompare(b.name, "tr"));

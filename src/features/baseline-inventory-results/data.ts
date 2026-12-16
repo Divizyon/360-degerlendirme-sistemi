@@ -80,7 +80,9 @@ export async function getInventoryResultsPage(
       const rows = check(
         await (await deg360())
           .from("period_questions")
-          .select("id, body, position, competency_id, question_type, weight")
+          .select(
+            "id, body, position, competency_id, section, question_type, weight, question_options!question_options_period_question_id_fkey(score)",
+          )
           .eq("period_id", periodId),
       );
       return z.array(questionSchema).parse(rows);
@@ -122,9 +124,11 @@ const questionSchema = z.object({
   id: z.string(),
   body: z.string(),
   position: z.number(),
-  competency_id: z.string(),
+  competency_id: z.string().nullable(),
+  section: z.string().nullable(),
   question_type: z.string(),
   weight: z.coerce.number(),
+  question_options: z.array(z.object({ score: z.coerce.number().nullable() })),
 });
 
 const competencySchema = z.object({
@@ -137,7 +141,7 @@ const scoreSchema = z.object({
   participant_id: z.string(),
   rater_type: z.enum(RATER_TYPES),
   rater_key: z.string(),
-  competency_id: z.string(),
+  competency_id: z.string().nullable(),
   period_question_id: z.string(),
   score: z.coerce.number(),
   rater_id: z.string().nullable().optional(),
@@ -145,7 +149,7 @@ const scoreSchema = z.object({
 
 const commentSchema = z.object({
   participant_id: z.string(),
-  competency_id: z.string(),
+  competency_id: z.string().nullable(),
   rater_type: z.string(),
   texts: z.array(z.string()),
 });

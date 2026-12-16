@@ -17,10 +17,12 @@ import {
 import { getPeriodStatusMeta, PERIOD_DISPLAY_STATUSES } from "@/lib/status-labels";
 
 import { formatIstanbulDateTime } from "./date-time";
+import { isClosablePeriod } from "./close-period";
 import { ClosePeriodButton } from "./close-period-button";
 import { DeletePeriodButton } from "./delete-period-button";
 import { ExtendPeriodButton } from "./extend-period-button";
 import { selectClassName } from "./form-styles";
+import { inventoryAnswersHref } from "./inventory-answers";
 import type { SelectOption } from "./load-period-form-options";
 import {
   MISSING_NAME,
@@ -37,6 +39,7 @@ import {
   isEditablePeriodStatus,
   type PeriodListStatus,
 } from "./period-status";
+import { isInventorySource, PERIOD_SOURCE_LABELS } from "./schemas";
 
 type PeriodListProps = PeriodListData;
 
@@ -189,6 +192,7 @@ function PeriodTable({
         <TableRow>
           <TableHead scope="col">Sprint</TableHead>
           <TableHead scope="col">Ekip</TableHead>
+          <TableHead scope="col">Tür</TableHead>
           <TableHead scope="col">Başlangıç (Türkiye saati)</TableHead>
           <TableHead scope="col">Bitiş (Türkiye saati)</TableHead>
           <TableHead scope="col">Durum</TableHead>
@@ -200,6 +204,7 @@ function PeriodTable({
           <TableRow key={period.id}>
             <TableCell>{period.sprintName}</TableCell>
             <TableCell>{period.teamName}</TableCell>
+            <TableCell>{PERIOD_SOURCE_LABELS[period.source]}</TableCell>
             <TableCell>{formatIstanbulDateTime(period.startsAt)}</TableCell>
             <TableCell>{formatIstanbulDateTime(period.endsAt)}</TableCell>
             <TableCell>
@@ -268,13 +273,24 @@ function PeriodActions({
       >
         Seviyeler
       </Link>
-      <Link
-        href={`${PERIOD_LIST_PATH}/${period.id}/atamalar`}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-        aria-label={`${names.genitive} atamaları`}
-      >
-        Atamalar
-      </Link>
+      {isInventorySource(period.source) ? (
+        // The import opens an inventory's assignments: who has answers matters, not who rates whom.
+        <Link
+          href={inventoryAnswersHref(period.id)}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          aria-label={`${names.genitive} cevapları`}
+        >
+          Cevaplar
+        </Link>
+      ) : (
+        <Link
+          href={`${PERIOD_LIST_PATH}/${period.id}/atamalar`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          aria-label={`${names.genitive} atamaları`}
+        >
+          Atamalar
+        </Link>
+      )}
       {RESULT_STATUSES.has(period.status) && (
         // US 3.1.2: sonuçlar dönem kapandıktan sonra hesaplanır ve görülür.
         <Link
@@ -296,13 +312,15 @@ function PeriodActions({
       )}
       {isEditablePeriodStatus(period.status) && (
         <>
-          <Link
-            href={`${PERIOD_LIST_PATH}/${period.id}/duzenle`}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-            aria-label={`${names.accusative} düzenle`}
-          >
-            Düzenle
-          </Link>
+          {period.source !== "peer_import" && (
+            <Link
+              href={`${PERIOD_LIST_PATH}/${period.id}/duzenle`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+              aria-label={`${names.accusative} düzenle`}
+            >
+              Düzenle
+            </Link>
+          )}
           <DeletePeriodButton
             periodId={period.id}
             periodName={names.nominative}
@@ -316,7 +334,8 @@ function PeriodActions({
         <ClosePeriodButton
           periodId={period.id}
           periodNameAccusative={names.accusative}
-          isActive={period.status === "active"}
+          isClosable={isClosablePeriod(period)}
+          isImport={period.source !== "system"}
         />
       )}
     </div>
@@ -339,7 +358,11 @@ function periodNames(period: PeriodListItem): {
   );
 
   if (known.length === 2) {
-    const base = known.join(" – ");
+    // A sprint and team can have a system period and both inventories.
+    const kind = isInventorySource(period.source)
+      ? ` ${PERIOD_SOURCE_LABELS[period.source].toLocaleLowerCase("tr")}`
+      : "";
+    const base = known.join(" – ") + kind;
     return {
       nominative: `${base} dönemi`,
       accusative: `${base} dönemini`,

@@ -49,6 +49,13 @@ describe("correctionSchema", () => {
   it("refuses ids that are not uuids", () => {
     expect(firstMessage({ responseId: "x" })).toBe(CORRECTION_MESSAGES.invalidResponse);
     expect(firstMessage({ optionId: "x" })).toBe(CORRECTION_MESSAGES.invalidOption);
+    expect(firstMessage({ optionIds: ["x"] })).toBe(CORRECTION_MESSAGES.invalidOption);
+  });
+
+  it("keeps several options only when they are sent", () => {
+    expect(parse({ optionIds: [OPTION_ID] }).data?.optionIds).toEqual([OPTION_ID]);
+    expect(parse({ optionIds: [] }).data?.optionIds).toEqual([]);
+    expect(parse({}).data).not.toHaveProperty("optionIds");
   });
 
   it("has no field for the participant or the rater (AC7)", () => {

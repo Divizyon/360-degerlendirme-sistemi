@@ -20,6 +20,14 @@ describe("scoreInventory", () => {
     ]);
   });
 
+  it("skips items without a competency (inventory set)", () => {
+    const row = { participantId: "p", scores: { M1: 3, M9: 5 }, choices: {}, texts: {} };
+
+    expect(scoreInventory(row, [...items, { code: "M9", competencyId: null, scored: true }])).toEqual([
+      { competencyId: "c-a", score: 3, answerCount: 1 },
+    ]);
+  });
+
   it("does not count 'cannot evaluate' as zero", () => {
     const scores = scoreInventory(
       { participantId: "p", scores: { M1: 4, M2: "cannotEvaluate", M3: "cannotEvaluate" }, choices: {}, texts: {} },

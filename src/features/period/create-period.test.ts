@@ -152,7 +152,7 @@ describe("createPeriod", () => {
       message: MESSAGES.conflict,
       existingPeriodId: "existing-period-id",
     });
-    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34);
+    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, "system");
     expect(deps.insertPeriod).not.toHaveBeenCalled();
   });
 
@@ -175,6 +175,48 @@ describe("createPeriod", () => {
       ends_at: "2026-12-10T20:59:00.000Z",
       created_by: USER_ID,
     });
+  });
+
+  it.each(["baseline_inventory", "end_inventory"] as const)(
+    "saves an inventory period with self assignments only (%s)",
+    async (source) => {
+      const deps = fakeDeps();
+
+      const result = await createPeriod({ ...validInput, source, relationGroups: [], peerCount: "" }, deps);
+
+      expect(result).toEqual({ ok: true, data: { id: "new-period-id" } });
+      expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, source);
+      expect(deps.insertPeriod.mock.calls[0][0]).toStrictEqual({
+        source,
+        sprint_id: 12,
+        team_id: 34,
+        title: null,
+        starts_at: "2026-12-07T06:00:00.000Z",
+        ends_at: "2026-12-10T20:59:00.000Z",
+        assignment_rater_types: ["self"],
+        created_by: USER_ID,
+      });
+    },
+  );
+
+  it("rejects a second inventory of the same kind, found first or stopped by the index (AC5)", async () => {
+    const expected = { ok: false, message: MESSAGES.inventoryConflict, existingPeriodId: "other" };
+    const input = { ...validInput, source: "end_inventory" };
+
+    const found = fakeDeps({ findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => ({ id: "other" })) });
+    expect(await createPeriod(input, found)).toEqual(expected);
+    expect(found.insertPeriod).not.toHaveBeenCalled();
+
+    const raced = fakeDeps({
+      findOpenPeriod: vi
+        .fn<Deps["findOpenPeriod"]>()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: "other" }),
+      insertPeriod: vi.fn<Deps["insertPeriod"]>(async () => {
+        throw uniqueViolation();
+      }),
+    });
+    expect(await createPeriod(input, raced)).toEqual(expected);
   });
 
   it("saves the period with userId from authorize and returns its id", async () => {
@@ -263,7 +305,7 @@ describe("createPeriod", () => {
 
     await createPeriod({ ...validInput, sprintId: "  12 ", teamId: " 34" }, deps);
 
-    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34);
+    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, "system");
     expect(deps.insertPeriod.mock.calls[0][0]).toMatchObject({ sprint_id: 12, team_id: 34 });
   });
 
@@ -287,7 +329,7 @@ describe("createPeriod", () => {
       existingPeriodId: "parallel-period-id",
     });
     expect(findOpenPeriod).toHaveBeenCalledTimes(2);
-    expect(findOpenPeriod).toHaveBeenNthCalledWith(2, 12, 34);
+    expect(findOpenPeriod).toHaveBeenNthCalledWith(2, 12, 34, "system");
     expect(deps.logError).not.toHaveBeenCalled();
   });
 

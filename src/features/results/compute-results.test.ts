@@ -62,6 +62,34 @@ describe("computeResults", () => {
     });
   });
 
+  it("counts inventory answers without a competency in the type score, without a competency row", async () => {
+    const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+    const answer = (question: string, score: string) => ({
+      participant_id: "p1",
+      rater_type: "self",
+      rater_key: "k1",
+      competency_id: null,
+      period_question_id: question,
+      score,
+    });
+    const deps = makeDeps({
+      replaceResults,
+      // Eşit aralıklı seçenek puanı tam sayı olmayabilir.
+      listScores: vi.fn(async (): Promise<unknown> => [answer("q1", "2.33"), answer("q2", "3.67")]),
+      listQuestionWeights: vi.fn(async (): Promise<unknown> => []),
+      listTypeWeights: vi.fn(async (): Promise<unknown> => [{ evaluation_type: "self", weight: 100 }]),
+    });
+
+    expect(await computeResults(PERIOD_ID, deps)).toMatchObject({ ok: true });
+    const [, rows] = replaceResults.mock.calls[0];
+    expect(rows.participantResults).toEqual([]);
+    expect(rows.teamResults).toEqual([]);
+    expect(rows.typeScores).toEqual([
+      expect.objectContaining({ evaluation_type: "self", score: expect.closeTo(3) }),
+      expect.objectContaining({ evaluation_type: null, score: expect.closeTo(3) }),
+    ]);
+  });
+
   it("maps type-specific score_levels by rater_type when computing results", async () => {
     const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
     const deps = makeDeps({

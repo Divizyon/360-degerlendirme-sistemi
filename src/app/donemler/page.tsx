@@ -20,9 +20,14 @@ export default function PeriodsPage({ searchParams }: PageProps<"/donemler">) {
       <div className="flex items-center justify-between gap-4">
         <h1>Değerlendirme dönemleri</h1>
         {/* A link styled as a button: navigation keeps link semantics. */}
-        <Link href="/donemler/yeni" className={buttonVariants()}>
-          Yeni dönem
-        </Link>
+        <div className="flex flex-wrap justify-end gap-3">
+          <Link href="/envanter-sorulari" className={buttonVariants({ variant: "ghost" })}>
+            Envanter soruları
+          </Link>
+          <Link href="/donemler/yeni" className={buttonVariants()}>
+            Yeni dönem
+          </Link>
+        </div>
       </div>
 
       {/* Filters and data are read per request (address bar, session,

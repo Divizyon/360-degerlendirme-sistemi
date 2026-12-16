@@ -14,6 +14,7 @@
 import { z } from "zod";
 
 import {
+  ambiguousHeaders,
   duplicateModeSchema,
   type InventoryItem,
   type ItemAnswers,
@@ -22,11 +23,11 @@ import {
   pickAnswers,
 } from "@/features/baseline-inventory-import/schemas";
 import { type ParticipantRef, participantEmail } from "@/lib/import/rules";
-import { normalizeHeader } from "@/lib/import/table";
 import type { ImportLimits } from "@/lib/import/types";
 import type { ImportColumns } from "@/lib/import/validate-rows";
 
 export type { ParticipantRef };
+export { ambiguousHeadersMessage as ambiguousQuestionsMessage } from "@/features/baseline-inventory-import/schemas";
 export { duplicateModeSchema, type DuplicateMode } from "@/features/baseline-inventory-import/schemas";
 
 export const PEER_IMPORT_LIMITS: ImportLimits = {
@@ -45,24 +46,9 @@ export function questionCode(question: { body?: string }): string {
   return (question.body ?? "").trim();
 }
 
-/**
- * Sütun başlıkları birbirinden ayrılmalı. Dönemde aynı metne sahip iki soru (ya da
- * sabit sütunlardan biriyle aynı metin) varsa dosyadaki sütunun hangi soruya ait
- * olduğu bilinemez; aktarım başlamadan durdurulur. Büyük/küçük harf fark etmez.
- */
+/** Sütunu ayırt edilemeyen sorular (kural envanter aktarımıyla ortak: ambiguousHeaders). */
 export function ambiguousQuestions(items: readonly InventoryItem[]): string[] {
-  const seen = new Set(FIXED_HEADERS.map(normalizeHeader));
-  const ambiguous: string[] = [];
-  for (const item of items) {
-    const header = normalizeHeader(item.code);
-    if (header === "" || seen.has(header)) ambiguous.push(item.code);
-    seen.add(header);
-  }
-  return ambiguous;
-}
-
-export function ambiguousQuestionsMessage(names: readonly string[]): string {
-  return `Dönemde aynı metne sahip sorular var; dosyadaki sütunlar eşleştirilemez: ${names.join(", ")}. Soru metinleri birbirinden farklı olmalı.`;
+  return ambiguousHeaders(items, FIXED_HEADERS);
 }
 
 export function buildPeerColumns(items: readonly InventoryItem[]): ImportColumns<string> {

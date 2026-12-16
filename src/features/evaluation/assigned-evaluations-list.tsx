@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { CheckCircle2, Clock, FileEdit, XCircle } from "lucide-react";
 
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import {
@@ -11,26 +11,15 @@ import {
 } from "./assigned-evaluations";
 import { RemainingTimeText, ServerClockProvider } from "./remaining-time-display";
 
-const STATUS_STYLES: Record<
+/** Badge colors for task statuses (design-rules §6). */
+const STATUS_BADGE_VARIANTS: Record<
   EvaluationTaskStatus,
-  { className: string; icon: typeof Clock }
+  NonNullable<BadgeProps["variant"]>
 > = {
-  assigned: {
-    className: "border-border bg-muted text-foreground",
-    icon: Clock,
-  },
-  draft: {
-    className: "border-amber-300 bg-amber-50 text-amber-900",
-    icon: FileEdit,
-  },
-  submitted: {
-    className: "border-emerald-300 bg-emerald-50 text-emerald-900",
-    icon: CheckCircle2,
-  },
-  not_completed: {
-    className: "border-red-300 bg-red-50 text-red-900",
-    icon: XCircle,
-  },
+  assigned: "neutral",
+  draft: "warning",
+  submitted: "success",
+  not_completed: "error",
 };
 
 export function AssignedEvaluationsList({
@@ -93,9 +82,6 @@ export function AssignedEvaluationsList({
 }
 
 function AssignedEvaluationRow({ item }: { item: AssignedEvaluationItem }) {
-  const statusConfig = STATUS_STYLES[item.status];
-  const StatusIcon = statusConfig.icon;
-
   return (
     <li>
       <Link
@@ -111,12 +97,7 @@ function AssignedEvaluationRow({ item }: { item: AssignedEvaluationItem }) {
                   {item.relationLabel} · {item.periodTitle}
                 </p>
               </div>
-              <span
-                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium ${statusConfig.className}`}
-              >
-                <StatusIcon className="size-3.5" aria-hidden="true" />
-                {item.statusLabel}
-              </span>
+              <Badge variant={STATUS_BADGE_VARIANTS[item.status]}>{item.statusLabel}</Badge>
             </div>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-0 text-sm">

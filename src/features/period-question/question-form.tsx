@@ -63,9 +63,7 @@ function toFormValues(question: QuestionView, competencies: SelectOption[]): Que
     // true_false is not offered in the form, so the type must be picked again.
     questionType: (offered ? question.questionType : "") as QuestionFormInput["questionType"],
     // A competency no longer in use is not in the list; it must be picked again.
-    competencyId: competencies.some((item) => item.id === question.competencyId)
-      ? question.competencyId
-      : "",
+    competencyId: competencies.find((item) => item.id === question.competencyId)?.id ?? "",
     relations: question.relations,
     options:
       question.questionType === "multiple_choice"

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { getFrameworkPicker } from "@/features/competency-framework/data";
 import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
 import { findStartBlockers } from "@/features/period/start-period";
+import { isInventorySource } from "@/features/period/schemas";
 import { StartPeriodButton } from "@/features/period/start-period-button";
 import { getStartPeriodInfo } from "@/features/period/start-period-data";
 import { getQuestionPageData } from "@/features/period-question/data";
@@ -59,13 +61,26 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
     );
   }
 
-  const { period, canEdit, competencies, questions } = result.data;
+  const { period, canEdit, isInventory, competencies, questions } = result.data;
+  // Inventory questions are defined once for the iteration (CU-z8r3fece71 AC7).
+  const canAdd = canEdit && !isInventory;
 
   return (
     <>
       <h1>{period.title ?? "Değerlendirme dönemi"} · Sorular</h1>
 
-      {canEdit ? (
+      {isInventory && (
+        <p className="text-sm text-muted-foreground">
+          {canEdit && questions.length > 0
+            ? "Bu dönemde elle eklenmiş sorular var. Envanter soruları iterasyon için tanımlanır; önce buradaki soruları kaldırın."
+            : "Bu dönemin soruları iterasyonun envanter sorularından gelir; buradan değiştirilemez."}{" "}
+          <Link href="/envanter-sorulari" className="font-medium underline">
+            Envanter sorularına git
+          </Link>
+        </p>
+      )}
+
+      {isInventory ? null : canAdd ? (
         competencies.length > 0 ? (
           <QuestionForm periodId={period.id} competencies={competencies} />
         ) : (
@@ -80,7 +95,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
       )}
 
       {/* US 1.2.5: copy competency framework criteria into a draft period. */}
-      {canEdit && (
+      {canAdd && (
         <Suspense
           fallback={
             <p role="status" className="text-sm text-muted-foreground">
@@ -93,7 +108,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
       )}
 
       {/* US 1.2.4 AC3: copy bank questions into a draft period. */}
-      {canEdit && (
+      {canAdd && (
         <Suspense
           fallback={
             <p role="status" className="text-sm text-muted-foreground">
@@ -176,7 +191,14 @@ async function StartPeriodSection({
         activeAssignmentCount: result.data.activeAssignmentCount ?? 0,
       })
     : [];
-  return <StartPeriodButton periodId={periodId} isDraft={isDraft} blockers={blockers} />;
+  return (
+    <StartPeriodButton
+      periodId={periodId}
+      isDraft={isDraft}
+      isInventory={isInventorySource(result.data.source ?? "")}
+      blockers={blockers}
+    />
+  );
 }
 
 async function BankPickerSection({ periodId }: { periodId: string }) {

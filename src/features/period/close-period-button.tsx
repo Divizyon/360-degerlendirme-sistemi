@@ -31,11 +31,18 @@ type ClosePeriodButtonProps = {
   periodId: string;
   /** Accusative name for the accessible label, e.g. "Sprint 3 – Ekip A dönemini". */
   periodNameAccusative: string;
-  /** Only an active period can be closed; otherwise the button is not shown. */
-  isActive: boolean;
+  /** See isClosablePeriod; otherwise the button is not shown. */
+  isClosable: boolean;
+  /** Import periods have no tasks to send; the dialog warns about missing answers instead. */
+  isImport: boolean;
 };
 
-export function ClosePeriodButton({ periodId, periodNameAccusative, isActive }: ClosePeriodButtonProps) {
+export function ClosePeriodButton({
+  periodId,
+  periodNameAccusative,
+  isClosable,
+  isImport,
+}: ClosePeriodButtonProps) {
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState<OpenAssignmentSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,11 +94,11 @@ export function ClosePeriodButton({ periodId, periodNameAccusative, isActive }: 
     });
   }
 
-  if (!isActive && !outcome) return null;
+  if (!isClosable && !outcome) return null;
 
   return (
     <div className="flex flex-col items-start gap-2">
-      {isActive && (
+      {isClosable && (
         // Confirmation dialog: clicking outside does not close it, only Vazgeç or Esc (Design Rules, section 5).
         <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
           <DialogTrigger
@@ -105,11 +112,10 @@ export function ClosePeriodButton({ periodId, periodNameAccusative, isActive }: 
             <DialogHeader className="pr-0">
               <DialogTitle>Dönemi kapat</DialogTitle>
               <DialogDescription>
-                Dönem kapanınca yeni gönderim ve değişiklik kabul edilmez. Gönderilmemiş görevler
-                “Tamamlanmadı” olur ve hesaba girmez; ardından sonuçlar hesaplanır.
+                {isImport ? CLOSE_MESSAGES.confirmImport : CLOSE_MESSAGES.confirm}
               </DialogDescription>
             </DialogHeader>
-            <OpenAssignments summary={summary} loading={isLoadingSummary} />
+            {!isImport && <OpenAssignments summary={summary} loading={isLoadingSummary} />}
             {error && (
               <p role="alert" className="mt-3 text-sm text-[var(--status-error-fg)]">
                 ✕ {error}

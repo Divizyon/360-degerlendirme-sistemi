@@ -13,6 +13,7 @@ import {
 import type { ActionResult } from "@/lib/action-result";
 
 import type { PeriodAuthorization } from "./period-access";
+import { isInventorySource } from "./schemas";
 
 export type StartBlockerKind = StartProblemKind | "no_assignments" | "not_draft" | "import_period";
 
@@ -24,9 +25,12 @@ export type StartBlocker = {
 export const START_PERIOD_MESSAGES = {
   notFound: "Dönem bulunamadı.",
   notDraft: "Yalnızca taslak durumundaki dönemler başlatılabilir.",
-  /** US 2.2.1: an import period's answers come from a file; it is never started. */
+  /** US 2.2.1: a peer import period's answers come from a file; it is never started. */
   importPeriod: "Aktarım dönemleri başlatılmaz; cevapları dosyadan aktarılır.",
   noAssignments: "Dönemde hiç atama yok. Atama yapmadan dönem başlatılamaz.",
+  /** Assignments of an inventory are opened by the import, and only while it is a draft. */
+  noInventoryAnswers:
+    "Dönemde aktarılmış cevap yok. Dönem başlayınca yeni katılımcı aktarılamaz; önce cevapları aktarın.",
   changedConcurrently:
     "Dönem başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.",
   triggerBlocked:
@@ -48,14 +52,20 @@ export function findStartBlockers(input: {
   questions: readonly ReadinessQuestion[];
   activeAssignmentCount: number;
 }): StartBlocker[] {
-  if (input.source !== undefined && input.source !== "system") {
+  const isInventory = input.source !== undefined && isInventorySource(input.source);
+  if (input.source !== undefined && input.source !== "system" && !isInventory) {
     return [{ kind: "import_period", message: START_PERIOD_MESSAGES.importPeriod }];
   }
   if (input.status !== "draft") {
     return [{ kind: "not_draft", message: START_PERIOD_MESSAGES.notDraft }];
   }
 
-  const blockers: StartBlocker[] = findStartProblems(input.questions).map(
+  // Nobody fills an inventory in the app, so only missing questions matter there:
+  // options without a score are allowed in its question set.
+  const problems = findStartProblems(input.questions).filter(
+    (problem) => !isInventory || problem.kind === "no_questions",
+  );
+  const blockers: StartBlocker[] = problems.map(
     (problem) => ({
       kind: problem.kind,
       message: problem.message,
@@ -65,7 +75,9 @@ export function findStartBlockers(input: {
   if (input.activeAssignmentCount <= 0) {
     blockers.push({
       kind: "no_assignments",
-      message: START_PERIOD_MESSAGES.noAssignments,
+      message: isInventory
+        ? START_PERIOD_MESSAGES.noInventoryAnswers
+        : START_PERIOD_MESSAGES.noAssignments,
     });
   }
 
@@ -107,6 +119,7 @@ export async function startPeriod(
   deps: StartPeriodDeps,
 ): Promise<ActionResult<{ notified: number; notifyFailed: boolean }>> {
   let activated: { id: string } | null;
+  let isInventory = false;
 
   try {
     // 1. Session and permission check first (ADR-0005).
@@ -120,7 +133,10 @@ export async function startPeriod(
     // 3. Period must exist and still be a draft (AC1).
     const period = await deps.getPeriod(id.data);
     if (!period) return { ok: false, message: START_PERIOD_MESSAGES.notFound };
-    if (period.source !== "system") return { ok: false, message: START_PERIOD_MESSAGES.importPeriod };
+    isInventory = isInventorySource(period.source);
+    if (period.source !== "system" && !isInventory) {
+      return { ok: false, message: START_PERIOD_MESSAGES.importPeriod };
+    }
 
     if (period.status !== "draft") {
       const [blocker] = findStartBlockers({
@@ -138,6 +154,7 @@ export async function startPeriod(
     ]);
 
     const blockers = findStartBlockers({
+      source: period.source,
       status: period.status,
       questions,
       activeAssignmentCount,
@@ -166,6 +183,9 @@ export async function startPeriod(
     deps.logError?.(error);
     return { ok: false, message: START_PERIOD_MESSAGES.unexpected };
   }
+
+  // Inventory answers come from a file: there is no form to call people to.
+  if (isInventory) return { ok: true, data: { notified: 0, notifyFailed: false } };
 
   // 6. Notify distinct raters of non-removed assignments (AC4).
   // The period is already active; a notification failure does not roll back the start.
