@@ -60,11 +60,7 @@ export function findStartBlockers(input: {
     return [{ kind: "not_draft", message: START_PERIOD_MESSAGES.notDraft }];
   }
 
-  // Nobody fills an inventory in the app, so only missing questions matter there:
-  // options without a score are allowed in its question set.
-  const problems = findStartProblems(input.questions).filter(
-    (problem) => !isInventory || problem.kind === "no_questions",
-  );
+  const problems = findStartProblems(input.questions, { isInventory });
   const blockers: StartBlocker[] = problems.map(
     (problem) => ({
       kind: problem.kind,

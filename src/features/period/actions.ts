@@ -804,7 +804,7 @@ function createCloseDeps(): ClosePeriodDeps {
         .update({ status: "closed", closed_at: new Date().toISOString() })
         .eq("id", periodId)
         .or("status.eq.active,and(status.eq.draft,source.neq.system)")
-        .select("id")
+        .select("id, source")
         .maybeSingle();
       if (error) throw new DatabaseError(error);
       return data;
