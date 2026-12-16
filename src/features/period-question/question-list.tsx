@@ -117,8 +117,9 @@ export function QuestionList({ periodId, questions, competencies, canEdit }: Que
                   </p>
                 )}
 
-                {/* US 1.2.4 AC1: any period's question can be saved to the bank. */}
-                <SaveToBankButton periodQuestionId={question.id} />
+                {/* US 1.2.4 AC1: any period's question can be saved to the bank.
+                    The bank needs a competency; inventory set questions have none. */}
+                {question.competencyId !== null && <SaveToBankButton periodQuestionId={question.id} />}
               </CardContent>
             </Card>
           );

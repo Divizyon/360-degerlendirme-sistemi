@@ -29,10 +29,13 @@ export type AnswerInput = {
   formId: string; // cevabın geldiği form; kişiyi değil formu gösterir
   formStatus: FormStatus;
   relation: Relation;
-  competencyId: string;
+  /** Envanter sorusunda null: cevap tür puanına girer, yetkinlik sonucu üretmez. */
+  competencyId: string | null;
   questionId: string;
   answer: Answer;
   comment?: string;
+  /** Envanter sorusu: seçenek puanı ondalıklı olabilir. */
+  decimalScore?: boolean;
   /** Soru (ölçüt) ağırlığı, çarpan olarak; deg360.period_questions.weight. Girilmezse 1. */
   questionWeight?: number;
   /**
@@ -75,10 +78,15 @@ function average(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-export function assertValidScore(value: number): void {
-  if (!Number.isInteger(value) || value < MIN_SCORE || value > MAX_SCORE) {
+/**
+ * Puan 1–5 arası tam sayıdır. `allowDecimal` yalnız envanter sorularında: seçenek puanları eşit
+ * aralıklıdır (PO kararı; ör. 4 seçenekte 1 / 2,33 / 3,67 / 5).
+ */
+export function assertValidScore(value: number, allowDecimal = false): void {
+  const valid = allowDecimal ? Number.isFinite(value) : Number.isInteger(value);
+  if (!valid || value < MIN_SCORE || value > MAX_SCORE) {
     throw new RangeError(
-      `Geçersiz puan: ${value}. Puan ${MIN_SCORE} ile ${MAX_SCORE} arasında tam sayı olmalıdır.`
+      `Geçersiz puan: ${value}. Puan ${MIN_SCORE} ile ${MAX_SCORE} arasında${allowDecimal ? "" : " tam sayı"} olmalıdır.`
     );
   }
 }
@@ -139,6 +147,8 @@ function questionWeightOf(a: AnswerInput): number {
  * Önce her sorunun (ölçütün) ortalaması, sonra bu ortalamaların soru ağırlıklı
  * ortalaması alınır (PO kararı, 6 Aralık 2026). Yetkinliklere ayrıca ağırlık verilmez.
  * Yalnızca gönderilmiş formlar ve puanlı cevaplar hesaba girer.
+ * Yetkinliği olmayan cevap (envanter sorusu) atlanır: participant_results'ta yetkinliği boş satır
+ * genel sonuç demektir, onunla karışmamalıdır.
  * Genel dönem puanı burada değil, calculateOverallScore'da hesaplanır.
  */
 export function calculateCompetencyResults(
@@ -147,7 +157,7 @@ export function calculateCompetencyResults(
   const submitted = answers.filter((a) => a.formStatus === "submitted");
 
   for (const a of submitted) {
-    if (a.answer.kind === "score") assertValidScore(a.answer.value);
+    if (a.answer.kind === "score") assertValidScore(a.answer.value, a.decimalScore);
   }
 
   const results: CompetencyResult[] = [];
@@ -158,6 +168,7 @@ export function calculateCompetencyResults(
       answers
         .filter((a) => a.participantId === participantId)
         .map((a) => a.competencyId)
+        .filter((id): id is string => id !== null)
     );
 
     for (const competencyId of competencyIds) {
@@ -210,7 +221,7 @@ export function groupComments(answers: AnswerInput[]): CommentGroup[] {
       .map((t) => t?.trim())
       .filter((t): t is string => Boolean(t));
 
-    if (texts.length === 0) continue;
+    if (texts.length === 0 || a.competencyId === null) continue;
 
     const raterId = identifiedRaterId(a);
     const key = [a.participantId, a.competencyId, a.relation, raterId ?? ""].join("\u0000");

@@ -100,6 +100,19 @@ describe("loadResults", () => {
     ]);
   });
 
+  it("lists open inventory answers without a competency apart from the competencies", async () => {
+    const data = await load({
+      listComments: vi.fn(async (): Promise<unknown> => [
+        { participant_id: "p1", competency_id: null, rater_type: "self", texts: ["Pratik yapmak"], rater_id: null },
+      ]),
+    });
+    const ayse = data.participants.find((p) => p.id === "p1")!;
+
+    expect(ayse.inventoryTexts).toEqual(["Pratik yapmak"]);
+    expect(ayse.competencies.map((c) => c.id)).toEqual(["c1"]);
+    expect(data.participants.find((p) => p.id === "p2")?.inventoryTexts).toEqual([]);
+  });
+
   it("groups comments by competency and relation, mentors with their names (AC6)", async () => {
     const data = await load();
     const ayse = data.participants.find((p) => p.id === "p1")!;

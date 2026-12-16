@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { gridToTable } from "./table";
+import { gridToTable, normalizeHeader } from "./table";
 
 const limits = { maxRows: 3 };
+
+describe("normalizeHeader", () => {
+  it("ignores case, line breaks and repeated spaces", () => {
+    expect(normalizeHeader("  İletişim\n  becerin nasıl? ")).toBe("iletişim becerin nasıl?");
+  });
+});
 
 describe("gridToTable", () => {
   it("uses Excel row numbers and skips empty rows", () => {

@@ -4,6 +4,8 @@
 
 import type { ActionResult } from "@/lib/action-result";
 
+import type { PeriodFormSource } from "./schemas";
+
 import {
   toSprintOptions,
   toTeamOptions,
@@ -25,6 +27,7 @@ export type PeriodRow = {
   startsAt: string;
   endsAt: string;
   originalEndsAt: string;
+  source: PeriodFormSource;
   status: string;
   resultStatus: string;
 };
@@ -37,6 +40,8 @@ export type PeriodListItem = {
   startsAt: string;
   endsAt: string;
   originalEndsAt: string;
+  /** Where the answers come from; decides which actions the row offers. */
+  source: PeriodFormSource;
   /** "unknown" for database values that are not a valid combination (logged). */
   status: PeriodListStatus;
 };
@@ -109,6 +114,7 @@ export async function loadPeriodList(
         startsAt: row.startsAt,
         endsAt: row.endsAt,
         originalEndsAt: row.originalEndsAt,
+        source: row.source,
         status: listStatusOf(row, deps),
       }));
 

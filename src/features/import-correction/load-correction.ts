@@ -50,6 +50,8 @@ const importedResponseSchema = z.object({
   score: z.number().nullable(),
   text_answer: z.string().nullable(),
   last_corrected_at: z.string().nullable(),
+  /** Çok seçimli soruda seçilenler; diğerlerinde boş. */
+  option_ids: z.array(z.string()).nullish(),
 });
 export type ImportedResponseRow = z.infer<typeof importedResponseSchema>;
 
@@ -59,9 +61,11 @@ export type CorrectableAnswer = {
   responseId: string;
   questionBody: string;
   questionPosition: number;
-  /** Açık uçlu soruda metin, diğerlerinde seçenek düzeltilir. */
-  kind: "text" | "option";
+  /** Açık uçlu soruda metin, çok seçimlide seçenekler, diğerlerinde tek seçenek düzeltilir. */
+  kind: "text" | "option" | "options";
   optionId: string | null;
+  /** Çok seçimli soruda seçili seçenekler; diğerlerinde boş. */
+  optionIds: string[];
   /** Ekranda gösterilecek değer: seçenek etiketi (puanıyla) ya da metin. Boşsa null. */
   displayValue: string | null;
   text: string | null;
@@ -101,6 +105,8 @@ export interface LoadCorrectionDeps {
   getPeriod(periodId: string): Promise<PeriodRecord | null>;
   listResponses(importId: string): Promise<unknown[]>;
   listOptions(questionIds: string[]): Promise<OptionRecord[]>;
+  /** Verilen sorulardan çok seçimli olanların kimlikleri. */
+  listMultipleChoiceIds(questionIds: string[]): Promise<string[]>;
   logError?(error: unknown): void;
 }
 
@@ -115,7 +121,12 @@ function optionText(option: OptionRecord): string {
 }
 
 /** Saf fonksiyon: cevapları satır ve kişiye göre gruplar, her cevaba seçeneklerini ekler. */
-export function buildGroups(rows: ImportedResponseRow[], options: OptionRecord[]): CorrectionGroup[] {
+export function buildGroups(
+  rows: ImportedResponseRow[],
+  options: OptionRecord[],
+  multipleChoiceIds: readonly string[] = [],
+): CorrectionGroup[] {
+  const multiple = new Set(multipleChoiceIds);
   const optionsByQuestion = new Map<string, OptionRecord[]>();
   for (const option of [...options].sort((a, b) => a.position - b.position)) {
     const list = optionsByQuestion.get(option.period_question_id) ?? [];
@@ -143,15 +154,18 @@ export function buildGroups(rows: ImportedResponseRow[], options: OptionRecord[]
     }
 
     const questionOptions = optionsByQuestion.get(row.period_question_id) ?? [];
-    const kind = row.question_type === "open_ended" ? "text" : "option";
-    const selected = questionOptions.find((option) => option.id === row.option_id);
+    const kind =
+      row.question_type === "open_ended" ? "text" : multiple.has(row.period_question_id) ? "options" : "option";
+    const selectedIds = new Set(kind === "options" ? row.option_ids : [row.option_id]);
+    const selected = questionOptions.filter((option) => selectedIds.has(option.id));
     group.answers.push({
       responseId: row.response_id,
       questionBody: row.question_body,
       questionPosition: row.question_position,
       kind,
       optionId: row.option_id,
-      displayValue: kind === "text" ? row.text_answer : selected ? optionText(selected) : null,
+      optionIds: kind === "options" ? selected.map((option) => option.id) : [],
+      displayValue: kind === "text" ? row.text_answer : selected.map(optionText).join(", ") || null,
       text: row.text_answer,
       options: questionOptions.map((option) => ({ id: option.id, label: optionText(option) })),
       lastCorrectedAt: row.last_corrected_at,
@@ -184,7 +198,10 @@ export async function loadImportCorrection(
     ]);
     const rows = z.array(importedResponseSchema).parse(rawRows);
     const questionIds = [...new Set(rows.map((row) => row.period_question_id))];
-    const options = questionIds.length === 0 ? [] : await deps.listOptions(questionIds);
+    const [options, multipleChoiceIds] =
+      questionIds.length === 0
+        ? [[], []]
+        : await Promise.all([deps.listOptions(questionIds), deps.listMultipleChoiceIds(questionIds)]);
 
     const published = period?.result_status === "published";
     return {
@@ -197,7 +214,7 @@ export async function loadImportCorrection(
         periodTitle: period?.title ?? null,
         editable: canCorrect && !published,
         lockedMessage: published ? LOAD_MESSAGES.published : null,
-        groups: buildGroups(rows, options),
+        groups: buildGroups(rows, options, multipleChoiceIds),
       },
     };
   } catch (error) {

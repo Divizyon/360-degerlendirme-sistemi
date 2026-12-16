@@ -27,7 +27,7 @@ export async function getQuestionPageData(
 
     async getPeriod(id) {
       return check(
-        await (await deg360()).from("periods").select("id, title, status").eq("id", id).maybeSingle(),
+        await (await deg360()).from("periods").select("id, title, status, source").eq("id", id).maybeSingle(),
       );
     },
 

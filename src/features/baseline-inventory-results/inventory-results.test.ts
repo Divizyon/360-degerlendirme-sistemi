@@ -6,6 +6,7 @@ import {
   INVENTORY_RESULT_MESSAGES,
   SOURCE_LABEL,
   buildCompetencyGroups,
+  buildSectionGroups,
   loadInventoryResults,
   type CompetencyRow,
   type InventoryQuestionRow,
@@ -194,5 +195,55 @@ describe("buildCompetencyGroups", () => {
     const allAnswers = empty.flatMap((group) => group.competencies.flatMap((competency) => competency.answers));
     expect(allAnswers.every((answer) => answer.answer === null && answer.reason !== null)).toBe(true);
     expect(empty.flatMap((group) => group.competencies).every((competency) => competency.score === null)).toBe(true);
+  });
+});
+
+describe("buildSectionGroups (iteration inventory set)", () => {
+  const setQuestion = (id: string, position: number, section: string, extra: Partial<InventoryQuestionRow> = {}) => ({
+    id,
+    body: `Soru ${position}`,
+    position,
+    competency_id: null,
+    section,
+    question_type: "multiple_choice",
+    weight: 1,
+    question_options: [{ score: 1 }, { score: 5 }],
+    ...extra,
+  });
+  const setQuestions: InventoryQuestionRow[] = [
+    setQuestion("s3", 3, "Tercihler", { question_options: [{ score: null }, { score: null }] }),
+    setQuestion("s1", 1, "Beceriler"),
+    setQuestion("s2", 2, "Beceriler"),
+    setQuestion("s4", 4, "Beklentiler", { question_type: "open_ended", question_options: [] }),
+  ];
+  const setScore = (participant: string, question: string, value: number): PeriodScoreRow => ({
+    ...score(participant, question, "", value),
+    competency_id: null,
+  });
+
+  it("groups by section in form order and averages the scored questions equally", () => {
+    const [group] = buildSectionGroups(
+      ADA,
+      setQuestions,
+      [setScore(ADA, "s1", 2.33), setScore(ADA, "s2", 5), setScore(CAN, "s1", 1)],
+      [
+        { participant_id: ADA, competency_id: null, rater_type: "self", texts: [" Pratik yapmak "] },
+        { participant_id: CAN, competency_id: null, rater_type: "self", texts: ["Başka kişi"] },
+      ],
+    );
+
+    expect(group.competencies.map((c) => [c.name, c.score, c.reason])).toEqual([
+      ["Beceriler", "3,7", null],
+      ["Tercihler", null, INVENTORY_RESULT_MESSAGES.noScoredSection],
+      ["Beklentiler", null, INVENTORY_RESULT_MESSAGES.noScoredSection],
+      ["Yazılı cevaplar", null, null],
+    ]);
+    expect(group.competencies[0].answers[0].answer).toBe("2,33");
+    expect(group.competencies[1].answers[0].reason).toBe(INVENTORY_RESULT_MESSAGES.notScoredQuestion);
+    expect(group.competencies[3].texts).toEqual(["Pratik yapmak"]);
+  });
+
+  it("is empty for periods whose questions have competencies", () => {
+    expect(buildSectionGroups(ADA, questions, scores, comments)).toEqual([]);
   });
 });

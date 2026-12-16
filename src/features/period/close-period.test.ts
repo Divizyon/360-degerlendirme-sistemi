@@ -8,6 +8,7 @@ import {
   type ClosePeriodDeps,
   type CloseSummaryDeps,
   getOpenAssignmentSummary,
+  isClosablePeriod,
   pickProgramTeamRecipients,
   type ProgramTeamRoleRow,
   summarizeOpenAssignments,
@@ -29,7 +30,7 @@ type FakeDeps = { [K in keyof Deps]: Mock<Deps[K]> };
 function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
   return {
     authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: true, userId: "user-1" })),
-    closeActivePeriod: vi.fn<Deps["closeActivePeriod"]>(async (periodId) => ({ id: periodId })),
+    closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async (periodId) => ({ id: periodId })),
     markUnsubmittedNotCompleted: vi.fn<Deps["markUnsubmittedNotCompleted"]>(async () => 3),
     listProgramTeamRoleRows: vi.fn<Deps["listProgramTeamRoleRows"]>(async () => [programTeamRow("pt-1")]),
     listPeriodClosedNotifiedUserIds: vi.fn<Deps["listPeriodClosedNotifiedUserIds"]>(async () => []),
@@ -45,7 +46,7 @@ describe("closePeriod", () => {
   it("closes, marks unsubmitted tasks, notifies the program team and computes results, in that order (AC3–AC5)", async () => {
     const order: string[] = [];
     const deps = fakeDeps({
-      closeActivePeriod: vi.fn<Deps["closeActivePeriod"]>(async (id) => (order.push("close"), { id })),
+      closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async (id) => (order.push("close"), { id })),
       markUnsubmittedNotCompleted: vi.fn<Deps["markUnsubmittedNotCompleted"]>(async () => (order.push("mark"), 3)),
       insertPeriodClosedNotifications: vi.fn<Deps["insertPeriodClosedNotifications"]>(async () => {
         order.push("notify");
@@ -59,7 +60,7 @@ describe("closePeriod", () => {
     });
     expect(order).toEqual(["close", "mark", "notify", "compute"]);
     expect(deps.insertPeriodClosedNotifications).toHaveBeenCalledWith(PERIOD_ID, ["pt-1"]);
-    expect(deps.closeActivePeriod).toHaveBeenCalledWith(PERIOD_ID);
+    expect(deps.closeOpenPeriod).toHaveBeenCalledWith(PERIOD_ID);
     expect(deps.markUnsubmittedNotCompleted).toHaveBeenCalledWith(PERIOD_ID);
     expect(deps.computeResults).toHaveBeenCalledWith(PERIOD_ID);
     expect(deps.logError).not.toHaveBeenCalled();
@@ -71,7 +72,7 @@ describe("closePeriod", () => {
       const deps = fakeDeps({ authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: false, message })) });
 
       expect(await closePeriod(PERIOD_ID, deps)).toEqual({ ok: false, message });
-      expect(deps.closeActivePeriod).not.toHaveBeenCalled();
+      expect(deps.closeOpenPeriod).not.toHaveBeenCalled();
       expect(deps.markUnsubmittedNotCompleted).not.toHaveBeenCalled();
       expect(deps.computeResults).not.toHaveBeenCalled();
     },
@@ -91,12 +92,12 @@ describe("closePeriod", () => {
       const deps = fakeDeps();
 
       expect(await closePeriod(periodId, deps)).toEqual({ ok: false, message: CLOSE_MESSAGES.periodNotFound });
-      expect(deps.closeActivePeriod).not.toHaveBeenCalled();
+      expect(deps.closeOpenPeriod).not.toHaveBeenCalled();
     },
   );
 
   it("refuses when no row changed (not active, already closed by someone else) and runs no later step", async () => {
-    const deps = fakeDeps({ closeActivePeriod: vi.fn<Deps["closeActivePeriod"]>(async () => null) });
+    const deps = fakeDeps({ closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async () => null) });
 
     expect(await closePeriod(PERIOD_ID, deps)).toEqual({ ok: false, message: CLOSE_MESSAGES.notActive });
     expect(deps.markUnsubmittedNotCompleted).not.toHaveBeenCalled();
@@ -106,13 +107,13 @@ describe("closePeriod", () => {
   it("lets only one of two simultaneous closes run the later steps", async () => {
     // The database lets one conditional update change the row; the other sees no row.
     let open = true;
-    const closeActivePeriod = vi.fn<Deps["closeActivePeriod"]>(async (id) => {
+    const closeOpenPeriod = vi.fn<Deps["closeOpenPeriod"]>(async (id) => {
       if (!open) return null;
       open = false;
       return { id };
     });
-    const first = fakeDeps({ closeActivePeriod });
-    const second = fakeDeps({ closeActivePeriod });
+    const first = fakeDeps({ closeOpenPeriod });
+    const second = fakeDeps({ closeOpenPeriod });
 
     const results = await Promise.all([closePeriod(PERIOD_ID, first), closePeriod(PERIOD_ID, second)]);
 
@@ -124,7 +125,7 @@ describe("closePeriod", () => {
     expect(first.computeResults.mock.calls.length + second.computeResults.mock.calls.length).toBe(1);
   });
 
-  it.each(["authorize", "closeActivePeriod"] as const)(
+  it.each(["authorize", "closeOpenPeriod"] as const)(
     "logs an unexpected error at %s and shows a plain message",
     async (failing) => {
       const error = new Error("db down");
@@ -226,13 +227,27 @@ describe("summarizeOpenAssignments", () => {
   });
 });
 
+describe("isClosablePeriod", () => {
+  it.each([
+    ["system", "draft", false],
+    ["system", "active", true],
+    ["system", "closed", false],
+    ["baseline_inventory", "draft", true],
+    ["end_inventory", "active", true],
+    ["end_inventory", "closed", false],
+    ["peer_import", "draft", true],
+  ])("%s period in %s: %s", (source, status, expected) => {
+    expect(isClosablePeriod({ source, status })).toBe(expected);
+  });
+});
+
 type SummaryDeps = Required<CloseSummaryDeps>;
 type FakeSummaryDeps = { [K in keyof SummaryDeps]: Mock<SummaryDeps[K]> };
 
 function fakeSummaryDeps(overrides: Partial<FakeSummaryDeps> = {}): FakeSummaryDeps {
   return {
     authorize: vi.fn<SummaryDeps["authorize"]>(async () => ({ ok: true, userId: "user-1" })),
-    getPeriodStatus: vi.fn<SummaryDeps["getPeriodStatus"]>(async () => "active"),
+    getPeriod: vi.fn<SummaryDeps["getPeriod"]>(async () => ({ status: "active", source: "system" })),
     listOpenAssignmentRaterTypes: vi.fn<SummaryDeps["listOpenAssignmentRaterTypes"]>(async () => ["self", "mentor"]),
     logError: vi.fn<SummaryDeps["logError"]>(),
     ...overrides,
@@ -262,7 +277,7 @@ describe("getOpenAssignmentSummary", () => {
     });
 
     expect(await getOpenAssignmentSummary(PERIOD_ID, deps)).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-    expect(deps.getPeriodStatus).not.toHaveBeenCalled();
+    expect(deps.getPeriod).not.toHaveBeenCalled();
   });
 
   it("answers 'not found' for a bad id or a missing period", async () => {
@@ -270,7 +285,7 @@ describe("getOpenAssignmentSummary", () => {
       ok: false,
       message: CLOSE_MESSAGES.periodNotFound,
     });
-    const missing = fakeSummaryDeps({ getPeriodStatus: vi.fn<SummaryDeps["getPeriodStatus"]>(async () => null) });
+    const missing = fakeSummaryDeps({ getPeriod: vi.fn<SummaryDeps["getPeriod"]>(async () => null) });
     expect(await getOpenAssignmentSummary(PERIOD_ID, missing)).toEqual({
       ok: false,
       message: CLOSE_MESSAGES.periodNotFound,
@@ -278,10 +293,18 @@ describe("getOpenAssignmentSummary", () => {
   });
 
   it.each(["draft", "closed"])("refuses a %s period without counting", async (status) => {
-    const deps = fakeSummaryDeps({ getPeriodStatus: vi.fn<SummaryDeps["getPeriodStatus"]>(async () => status) });
+    const deps = fakeSummaryDeps({ getPeriod: vi.fn<SummaryDeps["getPeriod"]>(async () => ({ status, source: "system" })) });
 
     expect(await getOpenAssignmentSummary(PERIOD_ID, deps)).toEqual({ ok: false, message: CLOSE_MESSAGES.notActive });
     expect(deps.listOpenAssignmentRaterTypes).not.toHaveBeenCalled();
+  });
+
+  it("counts a draft import period: it is closed from draft (CU-z8r3fece71 AC2)", async () => {
+    const deps = fakeSummaryDeps({
+      getPeriod: vi.fn<SummaryDeps["getPeriod"]>(async () => ({ status: "draft", source: "end_inventory" })),
+    });
+
+    expect((await getOpenAssignmentSummary(PERIOD_ID, deps)).ok).toBe(true);
   });
 
   it("logs a database error and shows a plain message", async () => {
@@ -381,7 +404,7 @@ describe("closePeriod program team notification (AC5)", () => {
   );
 
   it("does not notify when the close was refused", async () => {
-    const deps = fakeDeps({ closeActivePeriod: vi.fn<Deps["closeActivePeriod"]>(async () => null) });
+    const deps = fakeDeps({ closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async () => null) });
 
     await closePeriod(PERIOD_ID, deps);
 

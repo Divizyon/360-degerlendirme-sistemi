@@ -130,7 +130,7 @@ describe("updatePeriod", () => {
 
     await updatePeriod(PERIOD_ID, validInput, deps);
 
-    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, PERIOD_ID);
+    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, "system", PERIOD_ID);
   });
 
   it("rejects when another period of the sprint and team is draft or active", async () => {
@@ -158,6 +158,7 @@ describe("updatePeriod", () => {
     // Turkey time (UTC+3) is stored as UTC; ids are numbers; no status or created_by.
     expect(deps.updateDraftPeriod.mock.calls[0]).toStrictEqual([
       PERIOD_ID,
+      "system",
       {
         sprint_id: 12,
         team_id: 34,
@@ -183,7 +184,7 @@ describe("updatePeriod", () => {
     );
 
     expect(result).toEqual({ ok: true, data: { id: PERIOD_ID } });
-    expect(deps.updateDraftPeriod.mock.calls[0]?.[1]).toMatchObject({
+    expect(deps.updateDraftPeriod.mock.calls[0]?.[2]).toMatchObject({
       assignment_rater_types: [
         "teammate",
         "program_team",
@@ -226,8 +227,43 @@ describe("updatePeriod", () => {
       message: MESSAGES.conflict,
       existingPeriodId: OTHER_PERIOD_ID,
     });
-    expect(findOpenPeriod).toHaveBeenNthCalledWith(2, 12, 34, PERIOD_ID);
+    expect(findOpenPeriod).toHaveBeenNthCalledWith(2, 12, 34, "system", PERIOD_ID);
     expect(deps.logError).not.toHaveBeenCalled();
+  });
+
+  describe("inventory period (CU-z8r3fece71)", () => {
+    const inventoryInput = { ...validInput, source: "end_inventory", relationGroups: [], peerCount: "" };
+
+    it("updates only a period of that source and leaves the peer count alone", async () => {
+      const deps = fakeDeps();
+
+      expect(await updatePeriod(PERIOD_ID, inventoryInput, deps)).toEqual({ ok: true, data: { id: PERIOD_ID } });
+      expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, "end_inventory", PERIOD_ID);
+      expect(deps.updateDraftPeriod.mock.calls[0]).toStrictEqual([
+        PERIOD_ID,
+        "end_inventory",
+        {
+          sprint_id: 12,
+          team_id: 34,
+          starts_at: "2026-12-07T06:00:00.000Z",
+          ends_at: "2026-12-10T20:59:00.000Z",
+          assignment_rater_types: ["self"],
+        },
+      ]);
+    });
+
+    it("explains the database rule when an inventory with answers gets another iteration", async () => {
+      const deps = fakeDeps({
+        updateDraftPeriod: vi.fn<Deps["updateDraftPeriod"]>(async () => {
+          throw Object.assign(new Error("rule"), { code: "P0001" });
+        }),
+      });
+
+      expect(await updatePeriod(PERIOD_ID, inventoryInput, deps)).toEqual({
+        ok: false,
+        message: EDIT_MESSAGES.inventoryHasAnswers,
+      });
+    });
   });
 
   it("still returns the conflict message if the id cannot be looked up after 23505", async () => {

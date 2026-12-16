@@ -301,7 +301,7 @@ function RelationScore({ cell }: { cell: RelationCell }) {
 /** AC6: açık uçlu cevaplar ve yorumlar yetkinlik ve ilişkiye göre gruplu. */
 function Comments({ participant }: { participant: ParticipantView }) {
   const withComments = participant.competencies.filter((c) => c.comments.length > 0);
-  if (withComments.length === 0) return null;
+  if (withComments.length === 0 && participant.inventoryTexts.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -324,6 +324,16 @@ function Comments({ participant }: { participant: ParticipantView }) {
           ))}
         </div>
       ))}
+      {participant.inventoryTexts.length > 0 && (
+        <div className="flex flex-col gap-2 text-sm">
+          <h4 className="font-semibold">Envanter soruları</h4>
+          <ul className="list-disc pl-5">
+            {participant.inventoryTexts.map((text, index) => (
+              <li key={index}>{text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

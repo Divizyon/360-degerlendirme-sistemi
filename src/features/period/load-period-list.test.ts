@@ -29,6 +29,7 @@ function periodRow(overrides: Partial<PeriodRow> = {}): PeriodRow {
     startsAt: "2026-12-07T06:00:00+00:00",
     endsAt: "2026-12-10T20:59:00+00:00",
     originalEndsAt: "2026-12-10T20:59:00+00:00",
+    source: "system",
     status: "draft",
     resultStatus: "pending",
     ...overrides,
@@ -243,6 +244,7 @@ describe("loadPeriodList", () => {
         startsAt: "2026-12-07T06:00:00+00:00",
         endsAt: "2026-12-10T20:59:00+00:00",
         originalEndsAt: "2026-12-10T20:59:00+00:00",
+        source: "system",
         status: "active",
       },
       {
@@ -252,6 +254,7 @@ describe("loadPeriodList", () => {
         startsAt: "2026-11-02T06:00:00+00:00",
         endsAt: "2026-12-10T20:59:00+00:00",
         originalEndsAt: "2026-12-10T20:59:00+00:00",
+        source: "system",
         status: "closed",
       },
       {
@@ -261,6 +264,7 @@ describe("loadPeriodList", () => {
         startsAt: "2026-10-05T06:00:00+00:00",
         endsAt: "2026-12-10T20:59:00+00:00",
         originalEndsAt: "2026-12-10T20:59:00+00:00",
+        source: "system",
         status: "published",
       },
       {
@@ -270,6 +274,7 @@ describe("loadPeriodList", () => {
         startsAt: "2025-06-01T06:00:00+00:00",
         endsAt: "2026-12-10T20:59:00+00:00",
         originalEndsAt: "2026-12-10T20:59:00+00:00",
+        source: "system",
         status: "approved",
       },
     ]);

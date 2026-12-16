@@ -293,6 +293,7 @@ describe("period Supabase/auth wiring", () => {
     expect(openPeriodEq).toEqual([
       ["sprint_id", 12],
       ["team_id", 34],
+      ["source", "system"],
     ]);
     expect(insertedRows).toStrictEqual([
       {
@@ -375,6 +376,7 @@ describe("period Supabase/auth wiring", () => {
     expect(openPeriodEq).toEqual([
       ["sprint_id", 12],
       ["team_id", 34],
+      ["source", "system"],
     ]);
     expect(openPeriodNeq).toEqual([["id", PERIOD_ID]]);
     expect(updatePayloads).toStrictEqual([
@@ -389,6 +391,7 @@ describe("period Supabase/auth wiring", () => {
     ]);
     expect(updateEq).toEqual([
       ["id", PERIOD_ID],
+      ["source", "system"],
       ["status", "draft"],
     ]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");

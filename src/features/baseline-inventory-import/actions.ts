@@ -69,8 +69,8 @@ async function runPreviewInventory(
         supabase = auth.supabase;
         return { ok: true };
       },
-      loadContext() {
-        return loadInventoryContext(client(), kind);
+      loadContext(periodId) {
+        return loadInventoryContext(client(), kind, periodId);
       },
       previewFile(path, spec, periodId) {
         return previewImport(client(), path, spec, { kind, periodId });
@@ -90,7 +90,7 @@ async function runSaveInventory(
   logTag: string,
 ): Promise<InventorySaveState> {
   let supabase: ServerClient | undefined;
-  let context: InventorySaveContext | undefined;
+  let context: InventorySaveContext | null = null;
   const client = () => {
     if (supabase === undefined) throw new Error("authorize must run first");
     return supabase;
@@ -110,8 +110,8 @@ async function runSaveInventory(
         supabase = auth.supabase;
         return { ok: true };
       },
-      async loadContext() {
-        context = await loadInventoryContext(client(), kind);
+      async loadContext(periodId) {
+        context = await loadInventoryContext(client(), kind, periodId);
         return context;
       },
       saveFile(path, spec, options) {

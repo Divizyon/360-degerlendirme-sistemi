@@ -13,10 +13,12 @@ import type { PeriodAuthorization } from "./period-access";
 import { MESSAGES } from "./period-messages";
 import {
   createPeriodFormSchema,
+  isInventorySource,
   isPositiveIntegerText,
   relationGroupsToRaterTypes,
   resolvePeerCountForSave,
   type PeriodFormSource,
+  type PeriodFormValues,
 } from "./schemas";
 
 export { MESSAGES };
@@ -26,7 +28,7 @@ export const UNIQUE_VIOLATION = "23505";
 
 /**
  * The row sent to `deg360.periods`. `status` is left out: the database sets it to 'draft'.
- * A system period has a sprint and a team; an import period (US 2.2.1) has a title instead.
+ * System and inventory periods have a sprint and a team; a peer import period (US 2.2.1) has a title instead.
  */
 export type NewPeriodRow = {
   source: PeriodFormSource;
@@ -43,8 +45,15 @@ export type NewPeriodRow = {
 export interface CreatePeriodDeps {
   /** Checks session, active role, and `periods:create` permission (`lib/auth`). */
   authorize(): Promise<PeriodAuthorization>;
-  /** A draft or active period of the same sprint and team, if there is one. */
-  findOpenPeriod(sprintId: number, teamId: number): Promise<{ id: string } | null>;
+  /**
+   * The period of the same sprint, team and source that blocks a new one, if any:
+   * a draft or active one, and for an inventory also a closed one (AC5).
+   */
+  findOpenPeriod(
+    sprintId: number,
+    teamId: number,
+    source: PeriodFormSource,
+  ): Promise<{ id: string } | null>;
   /** Saves the row. Must throw an error carrying `code` (e.g. "23505") on failure. */
   insertPeriod(row: NewPeriodRow): Promise<{ id: string }>;
   now(): Date;
@@ -80,13 +89,13 @@ export async function createPeriod(
       };
     }
 
-    const { startsAt, endsAt } = parsed.data;
+    const { source, startsAt, endsAt } = parsed.data;
 
-    // An import period (US 2.2.1) has no sprint or team, so the one-open-period rule
+    // A peer import period (US 2.2.1) has no sprint or team, so the one-open-period rule
     // does not apply. The app never opens its assignments: the import does.
-    if (parsed.data.source !== "system") {
+    if (source === "peer_import") {
       const { id } = await deps.insertPeriod({
-        source: parsed.data.source,
+        source,
         sprint_id: null,
         team_id: null,
         title: parsed.data.title,
@@ -101,20 +110,19 @@ export async function createPeriod(
     const sprintId = toId(parsed.data.sprintId);
     const teamId = toId(parsed.data.teamId);
 
-    // 3. Only one draft or active period per sprint and team.
-    const openPeriod = await deps.findOpenPeriod(sprintId, teamId);
-    if (openPeriod) return conflict(openPeriod.id);
+    // 3. Only one draft or active period per sprint, team and source (inventory: only one at all).
+    const openPeriod = await deps.findOpenPeriod(sprintId, teamId, source);
+    if (openPeriod) return periodConflict(source, openPeriod.id);
 
     // 4. Save. Form values are Turkey time; the database gets UTC ISO text.
     const row: NewPeriodRow = {
-      source: "system",
+      source,
       sprint_id: sprintId,
       team_id: teamId,
       title: null,
       starts_at: toIsoString(startsAt),
       ends_at: toIsoString(endsAt),
-      assignment_rater_types: relationGroupsToRaterTypes(parsed.data.relationGroups),
-      peer_count: resolvePeerCountForSave(parsed.data.relationGroups, parsed.data.peerCount),
+      ...assignmentColumns(parsed.data),
       created_by: auth.userId,
     };
 
@@ -124,10 +132,9 @@ export async function createPeriod(
       return { ok: true, data: { id } };
     } catch (error) {
       // 6. Someone else opened a period for the same sprint and team between
-      // step 3 and the insert; the unique index
-      // `periods_one_open_per_sprint_team` stopped it.
+      // step 3 and the insert; a unique index of the database stopped it.
       if (!isUniqueViolation(error)) throw error;
-      return conflict(await findOpenPeriodId(sprintId, teamId, deps));
+      return periodConflict(source, await findOpenPeriodId(sprintId, teamId, source, deps));
     }
   } catch (error) {
     // 7. Anything unexpected: log the details, show a generic message.
@@ -136,20 +143,34 @@ export async function createPeriod(
   }
 }
 
-function conflict(existingPeriodId: string | undefined): CreatePeriodResult {
-  return existingPeriodId
-    ? { ok: false, message: MESSAGES.conflict, existingPeriodId }
-    : { ok: false, message: MESSAGES.conflict };
+/** Assignment settings of the row. An inventory has self assignments only, opened by the import. */
+export function assignmentColumns(
+  values: Pick<PeriodFormValues, "source" | "relationGroups" | "peerCount">,
+): { assignment_rater_types: RaterType[]; peer_count?: number } {
+  if (isInventorySource(values.source)) return { assignment_rater_types: ["self"] };
+  return {
+    assignment_rater_types: relationGroupsToRaterTypes(values.relationGroups),
+    peer_count: resolvePeerCountForSave(values.relationGroups, values.peerCount),
+  };
+}
+
+export function periodConflict(
+  source: PeriodFormSource,
+  existingPeriodId: string | undefined,
+): { ok: false; message: string; existingPeriodId?: string } {
+  const message = isInventorySource(source) ? MESSAGES.inventoryConflict : MESSAGES.conflict;
+  return existingPeriodId ? { ok: false, message, existingPeriodId } : { ok: false, message };
 }
 
 /** After a race the conflicting period's id is looked up again; it is a bonus, not required. */
 async function findOpenPeriodId(
   sprintId: number,
   teamId: number,
+  source: PeriodFormSource,
   deps: CreatePeriodDeps,
 ): Promise<string | undefined> {
   try {
-    return (await deps.findOpenPeriod(sprintId, teamId))?.id;
+    return (await deps.findOpenPeriod(sprintId, teamId, source))?.id;
   } catch (error) {
     deps.logError?.(error);
     return undefined;

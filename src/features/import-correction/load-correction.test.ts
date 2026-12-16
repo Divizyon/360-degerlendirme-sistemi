@@ -81,6 +81,19 @@ describe("buildGroups", () => {
     const [group] = buildGroups([response({ option_id: null, score: null })], OPTIONS);
     expect(group?.answers[0]?.displayValue).toBeNull();
   });
+
+  it("lists every chosen option of a question with several choices, answered or not", () => {
+    const row = response({ question_type: "multiple_choice", option_id: null, score: null, option_ids: ["o3", "o1"] });
+    const [answered] = buildGroups([row], OPTIONS, ["q1"]);
+    expect(answered?.answers[0]).toMatchObject({
+      kind: "options",
+      optionIds: ["o1", "o3"],
+      displayValue: "Çok iyi (4), Fikrim yok",
+    });
+
+    const [empty] = buildGroups([{ ...row, option_ids: null }], OPTIONS, ["q1"]);
+    expect(empty?.answers[0]).toMatchObject({ kind: "options", optionIds: [], displayValue: null });
+  });
 });
 
 function makeDeps(overrides: Partial<LoadCorrectionDeps> = {}) {
@@ -98,6 +111,7 @@ function makeDeps(overrides: Partial<LoadCorrectionDeps> = {}) {
     getPeriod: vi.fn<LoadCorrectionDeps["getPeriod"]>(async () => ({ title: "Başlangıç 2026", result_status: "pending" })),
     listResponses: vi.fn(async (): Promise<unknown[]> => [response()]),
     listOptions: vi.fn(async () => OPTIONS),
+    listMultipleChoiceIds: vi.fn(async (): Promise<string[]> => []),
     logError: vi.fn(),
     ...overrides,
   };

@@ -237,6 +237,23 @@ function makeListDeps(
 }
 
 describe("loadMyPeriodResults (US 3.2.2)", () => {
+  it("skips comments without a competency (inventory set questions)", async () => {
+    const listCompetencies = vi.fn(async (): Promise<unknown> => []);
+    const res = await loadMyPeriodResults(
+      PERIOD_ID,
+      makeDetailDeps({
+        listMyParticipantResults: vi.fn(async () => []),
+        listMyComments: vi.fn(async () => [
+          { competency_id: null, rater_type: "self", texts: ["Pratik yapmak"], rater_id: null },
+        ]),
+        listCompetencies,
+      }),
+    );
+
+    expect(res).toMatchObject({ ok: true, data: { competencies: [] } });
+    expect(listCompetencies).not.toHaveBeenCalled();
+  });
+
   it("shows peer score as a single stored average per competency when >= 3 raters exist (AC1, AC3, AC4)", async () => {
     const deps = makeDetailDeps({
       listMyParticipantResults: vi.fn(async () => [

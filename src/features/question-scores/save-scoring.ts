@@ -1,4 +1,4 @@
-// Saving the scoring criteria of one question (US 1.2.3, T1.2.3-01).
+// Saving the scoring criteria of a period's questions together (US 1.2.3, T1.2.3-01; CU-z8r3fecdux).
 // Business rules only: everything Supabase needs comes in through `deps`.
 // The real `deps` are in actions.ts.
 import { z } from "zod";
@@ -6,50 +6,58 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import { checkScoringEditable } from "./rules";
-import { type QuestionType, questionScoringSchema } from "./schemas";
+import { periodScoringSchema, type PeriodScoringInput, type QuestionType } from "./schemas";
 
 export const SCORING_MESSAGES = {
   notSignedIn: "Bu işlem için giriş yapmalısınız.",
   forbidden: "Bu işlem için yetkiniz yok.",
-  questionNotFound: "Soru bulunamadı.",
+  questionNotFound: "Soru bulunamadı. Sayfayı yenileyip tekrar deneyin.",
   periodNotFound: "Dönem bulunamadı.",
-  invalidForm: "Formdaki hataları düzeltin.",
+  invalidForm: "Hatalı sorular var; hiçbir soru kaydedilmedi. İşaretli soruları düzeltin.",
   notScored: "Açık uçlu sorular puanlanmaz.",
   typeChanged: "Sorunun türü değişmiş. Sayfayı yenileyip tekrar deneyin.",
   optionsStale: "Seçenekler değişmiş. Sayfayı yenileyip tekrar deneyin.",
+  stale: "Bazı sorular siz sayfayı açtıktan sonra değişti; hiçbir soru kaydedilmedi.",
   saveFailed: "Puanlama kaydedilemedi. Lütfen tekrar deneyin.",
   loadFailed: "Puanlama yüklenemedi. Lütfen sayfayı yenileyin.",
 } as const;
 
-export type ScoringQuestionState = {
-  periodId: string;
-  questionType: QuestionType;
-  /** deg360.periods.status of the question's period. */
+/** The scored state of a period as it is saved now. */
+export type SavedScoring = {
+  /** deg360.periods.status */
   periodStatus: string;
-  /** Ids of the options saved now (question_options). */
-  optionIds: string[];
+  questions: {
+    id: string;
+    questionType: QuestionType;
+    weight: number;
+    options: { id: string; score: number | null }[];
+  }[];
 };
 
 export type OptionScoreRow = { id: string; score: number | null };
+export type WeightRow = { id: string; weight: number };
 
 export interface SaveScoringDeps {
   getUserId(): Promise<string | null>;
   /** Update permission on both period_questions (weight) and question_options (score). */
   canEditScoring(): Promise<boolean>;
-  /** Null when the question does not exist or the user cannot read it. */
-  getQuestion(questionId: string): Promise<ScoringQuestionState | null>;
-  /** Writes question_options.score of these options of the question; nothing else. */
-  saveOptionScores(questionId: string, rows: OptionScoreRow[]): Promise<void>;
-  /** Writes period_questions.weight; nothing else. */
-  saveWeight(questionId: string, weight: number): Promise<void>;
+  /** Null when the period does not exist or the user cannot read it. */
+  getScoring(periodId: string): Promise<SavedScoring | null>;
+  /** Writes question_options.score of these options; nothing else. */
+  saveOptionScores(rows: OptionScoreRow[]): Promise<void>;
+  /** Writes period_questions.weight of these questions; nothing else. */
+  saveWeights(rows: WeightRow[]): Promise<void>;
   logError?(error: unknown): void;
 }
 
 const idSchema = z.guid();
 
+/**
+ * Checks every question first and writes only when all of them are valid. A problem
+ * of one question comes back in `fieldErrors` under the question's id.
+ */
 export async function saveScoring(
   periodId: unknown,
-  questionId: unknown,
   input: unknown,
   deps: SaveScoringDeps,
 ): Promise<ActionResult> {
@@ -60,56 +68,88 @@ export async function saveScoring(
 
     const period = idSchema.safeParse(periodId);
     if (!period.success) return { ok: false, message: SCORING_MESSAGES.periodNotFound };
-    const question = idSchema.safeParse(questionId);
-    if (!question.success) return { ok: false, message: SCORING_MESSAGES.questionNotFound };
 
     // 2. The same schema as the form (ADR-0007): scores 1–5 or empty, weight > 0.
-    const parsed = questionScoringSchema.safeParse(input);
+    const parsed = periodScoringSchema.safeParse(input);
     if (!parsed.success) {
       return {
         ok: false,
         message: SCORING_MESSAGES.invalidForm,
-        fieldErrors: z.flattenError(parsed.error).fieldErrors,
+        fieldErrors: errorsByQuestion(input, parsed.error),
       };
     }
-    const scoring = parsed.data;
-    // AC3: nothing to save for an open ended question.
-    if (scoring.weight === null) return { ok: false, message: SCORING_MESSAGES.notScored };
 
-    // 3. The question as it is saved now.
-    const saved = await deps.getQuestion(question.data);
-    if (!saved || saved.periodId !== period.data) {
-      return { ok: false, message: SCORING_MESSAGES.questionNotFound };
-    }
-    if (saved.questionType !== scoring.questionType) {
-      return { ok: false, message: SCORING_MESSAGES.typeChanged };
-    }
-
-    // 4. Only in a draft period (AC5, AC6).
+    // 3. The questions as they are saved now; only in a draft period (AC5, AC6).
+    const saved = await deps.getScoring(period.data);
+    if (!saved) return { ok: false, message: SCORING_MESSAGES.periodNotFound };
     const editable = checkScoringEditable(saved.periodStatus);
     if (!editable.ok) return { ok: false, message: editable.message };
 
-    // 5. Multiple choice: the form must score exactly the options saved now. An
-    // option added or removed since the page loaded means the form is stale.
-    if (scoring.questionType === "multiple_choice") {
-      const sent = scoring.optionScores.map((option) => option.optionId);
-      const current = new Set(saved.optionIds);
-      if (sent.length !== current.size || sent.some((optionId) => !current.has(optionId))) {
-        return { ok: false, message: SCORING_MESSAGES.optionsStale };
+    // 4. Every question is compared before anything is written.
+    const savedById = new Map(saved.questions.map((question) => [question.id, question]));
+    const problems: Record<string, string[]> = {};
+    const scoreRows: OptionScoreRow[] = [];
+    const weightRows: WeightRow[] = [];
+    for (const question of parsed.data.questions) {
+      const current = savedById.get(question.questionId);
+      const problem = findProblem(question, current);
+      if (problem !== null || current === undefined || question.weight === null) {
+        problems[question.questionId] = [problem ?? SCORING_MESSAGES.questionNotFound];
+        continue;
       }
-      await deps.saveOptionScores(
-        question.data,
-        scoring.optionScores.map((option) => ({ id: option.optionId, score: option.score })),
-      );
+      // Only what changed is written. Scale scores are always 1–5 (set when the question
+      // is added), so a scale question only saves its weight.
+      const scores = new Map(current.options.map((option) => [option.id, option.score]));
+      for (const { optionId, score } of question.optionScores) {
+        if (scores.get(optionId) !== score) scoreRows.push({ id: optionId, score });
+      }
+      if (question.weight !== current.weight) {
+        weightRows.push({ id: question.questionId, weight: question.weight });
+      }
     }
-    // Scale scores are always 1–5 (set when the question is added), so a scale
-    // question only saves its weight. Level descriptions (AC1) have no column
-    // yet and are not saved.
+    if (Object.keys(problems).length > 0) {
+      return { ok: false, message: SCORING_MESSAGES.stale, fieldErrors: problems };
+    }
 
-    await deps.saveWeight(question.data, scoring.weight);
+    // 5. A failure in between leaves valid values; saving again writes the rest.
+    if (scoreRows.length > 0) await deps.saveOptionScores(scoreRows);
+    if (weightRows.length > 0) await deps.saveWeights(weightRows);
     return { ok: true, data: undefined };
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: SCORING_MESSAGES.saveFailed };
   }
+}
+
+/** Why the form's question cannot be saved over the saved one; null when it can. */
+function findProblem(
+  question: PeriodScoringInput["questions"][number],
+  current: SavedScoring["questions"][number] | undefined,
+): string | null {
+  // AC3: nothing to save for an open ended question.
+  if (question.weight === null) return SCORING_MESSAGES.notScored;
+  if (current === undefined) return SCORING_MESSAGES.questionNotFound;
+  if (current.questionType !== question.questionType) return SCORING_MESSAGES.typeChanged;
+  if (question.questionType !== "multiple_choice") return null;
+
+  // The form must score exactly the options saved now. An option added or
+  // removed since the page loaded means the form is out of date.
+  const currentIds = new Set(current.options.map((option) => option.id));
+  const sent = question.optionScores;
+  const same = sent.length === currentIds.size && sent.every((option) => currentIds.has(option.optionId));
+  return same ? null : SCORING_MESSAGES.optionsStale;
+}
+
+const questionIdsSchema = z.object({ questions: z.array(z.object({ questionId: z.string() })) });
+
+function errorsByQuestion(input: unknown, error: z.ZodError): Record<string, string[]> {
+  const ids = questionIdsSchema.safeParse(input);
+  const errors: Record<string, string[]> = {};
+  if (!ids.success) return errors;
+  for (const issue of error.issues) {
+    const index = issue.path[1];
+    const id = typeof index === "number" ? ids.data.questions[index]?.questionId : undefined;
+    if (id !== undefined) (errors[id] ??= []).push(issue.message);
+  }
+  return errors;
 }

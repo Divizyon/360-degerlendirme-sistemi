@@ -93,7 +93,8 @@ const scoreRowsSchema = z.array(
     participant_id: z.string(),
     rater_type: raterTypeSchema,
     rater_key: z.string(),
-    competency_id: z.string(),
+    // Envanter setinden gelen soruda boş.
+    competency_id: z.string().nullable(),
     period_question_id: z.string(),
     score: z.coerce.number(),
     // Yalnız mentor ve program_team'de dolu; akranda boş gelir (tip "string" dese de).
