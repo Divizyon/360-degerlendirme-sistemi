@@ -20,7 +20,7 @@ import {
   EVALUATION_TYPE_LABELS,
   type EvaluationWeightsInput,
   isEvaluationTypeAvailable,
-  UNAVAILABLE_TYPE_HINT,
+  unavailableTypeHint,
 } from "./schemas";
 
 type WeightsFormProps = {
@@ -126,7 +126,7 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
                   </div>
                   {!available && (
                     <p id={hintId} className="pl-7 text-xs text-[var(--text-secondary)]">
-                      {UNAVAILABLE_TYPE_HINT}
+                      {unavailableTypeHint(row.evaluationType)}
                     </p>
                   )}
                   {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
