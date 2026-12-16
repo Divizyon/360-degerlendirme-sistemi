@@ -1,5 +1,3 @@
-// TODO(T14): geçici PNG, Divizyon logosunun SVG sürümü gelince değiştirilecek
-
 import Image from "next/image";
 
 type AppLogoProps = {
@@ -9,14 +7,14 @@ type AppLogoProps = {
 
 const LOGO_ASSETS = {
   light: {
-    src: "/brand/divizyon-logo-dark.png",
-    width: 213,
-    height: 52,
+    src: "/brand/divizyon-logo-dark.svg",
+    width: 1000,
+    height: 249,
   },
   dark: {
-    src: "/brand/divizyon-logo-light.png",
-    width: 210,
-    height: 52,
+    src: "/brand/divizyon-logo-light.svg",
+    width: 1000,
+    height: 249,
   },
 } as const;
 
@@ -45,6 +43,7 @@ export function AppLogo({ variant, compact = false }: AppLogoProps) {
         alt="Divizyon"
         width={logo.width}
         height={logo.height}
+        unoptimized
         loading="eager"
         className="h-7 w-auto object-contain"
       />
