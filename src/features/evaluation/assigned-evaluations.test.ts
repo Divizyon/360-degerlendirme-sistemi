@@ -121,27 +121,42 @@ describe("buildAssignedEvaluations", () => {
       rateeName: "Yusuf Taşçı",
       relationLabel: "Öz değerlendirme",
       status: "assigned",
-      statusLabel: "Atandı",
+      statusLabel: "Bekliyor",
       periodEndsAt: "2026-12-20T15:00:00.000Z",
     });
     expect(byId["t-draft"]).toMatchObject({
       rateeName: "Deniz Kaya",
       relationLabel: "Mentor",
       status: "draft",
-      statusLabel: "Taslak",
+      statusLabel: "Devam ediyor",
     });
     expect(byId["t-submitted"]).toMatchObject({
       rateeName: "Efe Çamlıtepe",
       relationLabel: "Program ekibi",
       status: "submitted",
-      statusLabel: "Gönderildi",
+      statusLabel: "Tamamlandı",
     });
     expect(byId["t-not-completed"]).toMatchObject({
       rateeName: "Kerem Arslan",
       relationLabel: "Akran değerlendirmesi",
       status: "not_completed",
-      statusLabel: "Tamamlanmadı",
+      statusLabel: "Süresi geçti",
     });
+  });
+
+  it("shows answered/total questions on a task in progress (Tasarım Uyum 10 AC3)", () => {
+    const rows = [
+      makeRow({ id: "t-draft", status: "draft", progress: { answered: 3, total: 8 } }),
+      makeRow({ id: "t-draft-unknown", status: "draft" }),
+      makeRow({ id: "t-assigned", status: "pending", progress: { answered: 0, total: 8 } }),
+    ];
+
+    const byId = Object.fromEntries(
+      buildAssignedEvaluations(rows, "user-1").items.map((item) => [item.id, item]),
+    );
+    expect(byId["t-draft"].statusLabel).toBe("Devam ediyor (3/8 soru)");
+    expect(byId["t-draft-unknown"].statusLabel).toBe("Devam ediyor");
+    expect(byId["t-assigned"].statusLabel).toBe("Bekliyor");
   });
 
   it("computes completed and total counts accurately (AC4)", () => {

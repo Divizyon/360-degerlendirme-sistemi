@@ -6,6 +6,7 @@ import type { Database } from "@/types/database";
 
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
 export type DbResultStatus = Database["deg360"]["Enums"]["result_status"];
+export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
 
 export const PERIOD_DISPLAY_STATUSES = [
   "draft",
@@ -64,4 +65,34 @@ export function getPeriodStatusMeta(status: PeriodDisplayStatus): StatusBadgeMet
 
 export function isPeriodDisplayStatus(value: string): value is PeriodDisplayStatus {
   return (PERIOD_DISPLAY_STATUSES as readonly string[]).includes(value);
+}
+
+/**
+ * Evaluation task (assignment) status labels and Badge variants.
+ * PO decision (14 Dec): only the names shown in the UI change; the technical
+ * values of `deg360.assignments.status` stay the same (design-rules.md Section 6,
+ * AGENTS.md Section 6). Every screen takes the names from here.
+ */
+export const ASSIGNMENT_STATUS_META: Record<DbAssignmentStatus, StatusBadgeMeta> = {
+  pending: { label: "Bekliyor", variant: "neutral" },
+  draft: { label: "Devam ediyor", variant: "warning" },
+  completed: { label: "Tamamlandı", variant: "success" },
+  not_completed: { label: "Süresi geçti", variant: "error" },
+};
+
+/** Answered and total question counts of a task, for "Devam ediyor (3/8 soru)". */
+export type AssignmentProgress = { answered: number; total: number };
+
+/**
+ * The task status name shown in the UI. A task in progress also shows how many
+ * questions are answered, when that is known: "Devam ediyor (3/8 soru)".
+ */
+export function assignmentStatusLabel(
+  status: DbAssignmentStatus,
+  progress?: AssignmentProgress | null,
+): string {
+  const label = ASSIGNMENT_STATUS_META[status].label;
+  if (status !== "draft" || !progress || progress.total <= 0) return label;
+  const answered = Math.min(Math.max(progress.answered, 0), progress.total);
+  return `${label} (${answered}/${progress.total} soru)`;
 }

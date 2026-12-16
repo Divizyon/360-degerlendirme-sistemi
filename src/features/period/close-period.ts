@@ -18,6 +18,7 @@
 //   (divizyon-veri PR #167).
 import type { ActionResult } from "@/lib/action-result";
 import { RATER_TYPES, type RaterType } from "@/lib/rater-types";
+import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
 
 import type { PeriodAuthorization } from "./period-access";
 import { CLOSE_MESSAGES } from "./period-messages";
@@ -182,7 +183,7 @@ export function closeOutcome(data: ClosePeriodData): CloseOutcome {
   }
   const marked =
     data.notCompletedCount !== null && data.notCompletedCount > 0
-      ? ` ${data.notCompletedCount} görev “Tamamlanmadı” olarak işaretlendi.`
+      ? ` ${data.notCompletedCount} görev “${ASSIGNMENT_STATUS_META.not_completed.label}” olarak işaretlendi.`
       : "";
   return { kind: "success", text: `Dönem kapatıldı.${marked} Sonuçlar hesaplandı.`, steps: [] };
 }
