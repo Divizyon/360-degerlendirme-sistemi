@@ -20,6 +20,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { createPeriodAction, updatePeriodAction } from "./actions";
 import { defaultPeriodEndsAt } from "./date-time";
 import { selectClassName } from "./form-styles";
+import { inventoryImportHref } from "./inventory-answers";
 import type {
   SelectOption,
   SprintOption,
@@ -33,6 +34,7 @@ import {
 } from "./period-messages";
 import {
   DEFAULT_PEER_COUNT,
+  isInventorySource,
   MAX_PEER_COUNT,
   MIN_PEER_COUNT,
   needsSmallTeamPeerWarning,
@@ -43,6 +45,7 @@ import {
   PERIOD_TITLE_MAX_LENGTH,
   periodFormSchema,
   type PeriodFormInput,
+  type PeriodFormSource,
   type PeriodFormValues,
 } from "./schemas";
 
@@ -70,6 +73,17 @@ type PeriodFormProps = {
   teams: TeamSelectOption[];
   /** Given: edit this draft period (US 1.1.3). Left out: create a new one. */
   period?: { id: string; values: PeriodFormValues; activeAssignmentCount?: number };
+};
+
+const INVENTORY_HINT =
+  "Ekibin envanter cevaplarının aktarılacağı dönem. Sorular iterasyonun envanter sorularından gelir; her sprint ve ekip için bir kez açılır.";
+
+const SOURCE_HINTS: Record<PeriodFormSource, string> = {
+  system: "Sprint ve ekip için uygulamada doldurulacak değerlendirme dönemi.",
+  baseline_inventory: INVENTORY_HINT,
+  end_inventory: INVENTORY_HINT,
+  peer_import:
+    "Geçmiş akran değerlendirmesi dosyasının aktarılacağı dönem. Değerlendirme görevleri aktarımla açılır.",
 };
 
 const EMPTY_VALUES: PeriodFormValues = {
@@ -102,8 +116,11 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
     mode: "onTouched",
     defaultValues: period?.values ?? EMPTY_VALUES,
   });
-  // US 2.2.1: an import period has a title instead of sprint and team.
-  const isImport = useWatch({ control, name: "source" }) === "peer_import";
+  const source = useWatch({ control, name: "source" }) ?? "system";
+  // US 2.2.1: a peer import period has a title instead of sprint and team.
+  const isPeerImport = source === "peer_import";
+  // Relations and peers are chosen only when the app opens the assignments.
+  const isSystem = source === "system";
   const selectedTeamId = useWatch({ control, name: "teamId" });
   const watchedRelationGroups = useWatch({ control, name: "relationGroups" });
   const selectedRelationGroups = Array.isArray(watchedRelationGroups)
@@ -112,7 +129,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
   const peerSelected = selectedRelationGroups.includes("peer");
   const selectedTeam = teams.find((team) => team.id === selectedTeamId);
   const showSmallTeamWarning =
-    !isImport &&
+    isSystem &&
     needsSmallTeamPeerWarning(selectedTeam?.memberCount, peerSelected);
   const relationGroupsError =
     errors.relationGroups?.message ?? errors.relationGroups?.root?.message;
@@ -155,11 +172,17 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
           message: "Dönem taslak olarak oluşturuldu.",
           // Next step after creating a period: adding its questions (US 1.2.1),
           // followed by viewing the period list (US 1.1.2).
+          // An inventory's questions come from the iteration; its answers are imported.
           links: [
-            {
-              href: `/donemler/${result.data.id}/sorular`,
-              label: "Soruları ekle",
-            },
+            isInventorySource(values.source)
+              ? {
+                  href: inventoryImportHref(values.source, result.data.id),
+                  label: "Cevapları aktar",
+                }
+              : {
+                  href: `/donemler/${result.data.id}/sorular`,
+                  label: "Soruları ekle",
+                },
             { href: PERIOD_LIST_PATH, label: "Dönemleri gör" },
           ],
         });
@@ -189,7 +212,9 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
       // There is no period detail page yet, so a conflict links to the list
       // filtered by the chosen sprint and team (US 1.1.1 AC4, US 1.1.5 AC4).
       const isConflict =
-        "existingPeriodId" in result || result.message === MESSAGES.conflict;
+        "existingPeriodId" in result ||
+        result.message === MESSAGES.conflict ||
+        result.message === MESSAGES.inventoryConflict;
       // Editing a period that was deleted or opened meanwhile: the form can
       // no longer be saved, so offer the way back to the list.
       const isGone =
@@ -231,7 +256,9 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
         </CardTitle>
         <CardDescription>
           {isEdit
-            ? "Taslak dönemin sprint, ekip, atama ayarları ve tarih aralığını değiştirebilirsiniz."
+            ? isSystem
+              ? "Taslak dönemin sprint, ekip, atama ayarları ve tarih aralığını değiştirebilirsiniz."
+              : `${PERIOD_SOURCE_LABELS[source]} döneminin sprint, ekip ve tarih aralığını değiştirebilirsiniz.`
             : "Dönem kaynağını, sprint ve ekibi (ya da aktarım döneminin adını), atama ayarlarını ve tarih aralığını seçin. Dönem Taslak olarak oluşur."}
         </CardDescription>
       </CardHeader>
@@ -240,7 +267,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
         onSubmit={handleSubmit(onSubmit, () => setFeedback(null))}
       >
         <CardContent className="flex flex-col gap-4">
-          {/* The source is chosen only when creating; the edit form keeps system periods. */}
+          {/* The source is chosen only when creating; it does not change afterwards. */}
           {!isEdit && (
             <Field id="source" label="Dönem kaynağı" error={errors.source}>
               <select
@@ -262,15 +289,13 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               </select>
               {!errors.source && (
                 <p id="source-hint" className="text-sm text-muted-foreground">
-                  {isImport
-                    ? "Geçmiş akran değerlendirmesi dosyasının aktarılacağı dönem. Değerlendirme görevleri aktarımla açılır."
-                    : "Sprint ve ekip için uygulamada doldurulacak değerlendirme dönemi."}
+                  {SOURCE_HINTS[source]}
                 </p>
               )}
             </Field>
           )}
 
-          {isImport && (
+          {isPeerImport && (
             <Field id="title" label="Dönem adı" error={errors.title}>
               <Input
                 id="title"
@@ -283,7 +308,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
             </Field>
           )}
 
-          {!isImport && (
+          {!isPeerImport && (
           <Field id="sprintId" label="Sprint" error={errors.sprintId}>
             <select
               id="sprintId"
@@ -313,7 +338,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
           </Field>
           )}
 
-          {!isImport && (
+          {!isPeerImport && (
           <Field id="teamId" label="Ekip" error={errors.teamId}>
             <select
               id="teamId"
@@ -333,13 +358,13 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
           </Field>
           )}
 
-          {!isImport && isEdit && (period.activeAssignmentCount ?? 0) > 0 && (
+          {isSystem && isEdit && (period.activeAssignmentCount ?? 0) > 0 && (
             <StatusMessage variant="warning" appearance="box">
               {EDIT_MESSAGES.existingAssignmentsWarning}
             </StatusMessage>
           )}
 
-          {!isImport && (
+          {isSystem && (
             <fieldset
               className="flex flex-col gap-1.5"
               aria-describedby={
@@ -376,7 +401,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
             </fieldset>
           )}
 
-          {!isImport && (
+          {isSystem && (
             <Field id="peerCount" label="Akran sayısı" error={errors.peerCount}>
               <Input
                 id="peerCount"

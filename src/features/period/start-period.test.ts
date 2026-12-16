@@ -220,6 +220,45 @@ describe("startPeriod", () => {
     ).toEqual([{ kind: "import_period", message: START_PERIOD_MESSAGES.importPeriod }]);
   });
 
+  describe("inventory period (CU-z8r3fece71)", () => {
+    const unscored: ReadinessQuestion[] = [
+      {
+        id: "q1",
+        position: 1,
+        questionType: "multiple_choice",
+        relations: ["self"],
+        options: [{ id: "o1", nextQuestionId: null, endsForm: false, score: null }],
+      },
+    ];
+    const base = { source: "baseline_inventory", status: "draft", questions: unscored, activeAssignmentCount: 2 } as const;
+
+    it("accepts options without a score", () => {
+      expect(findStartBlockers(base)).toEqual([]);
+      expect(findStartBlockers({ ...base, source: "system" })).not.toEqual([]);
+    });
+
+    it("needs questions and imported answers", () => {
+      expect(findStartBlockers({ ...base, questions: [], activeAssignmentCount: 0 })).toEqual([
+        expect.objectContaining({ kind: "no_questions" }),
+        { kind: "no_assignments", message: START_PERIOD_MESSAGES.noInventoryAnswers },
+      ]);
+    });
+
+    it("starts without notifying anyone: there is no form to fill", async () => {
+      const deps = fakeDeps({
+        getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({
+          id: PERIOD_ID,
+          source: "baseline_inventory",
+          status: "draft",
+        })),
+      });
+
+      expect(await startPeriod(PERIOD_ID, deps)).toEqual({ ok: true, data: { notified: 0, notifyFailed: false } });
+      expect(deps.activateDraftPeriod).toHaveBeenCalledWith(PERIOD_ID);
+      expect(deps.insertPeriodStartedNotifications).not.toHaveBeenCalled();
+    });
+  });
+
   it("returns notFound when the period does not exist", async () => {
     const deps = fakeDeps({
       getPeriod: vi.fn<Deps["getPeriod"]>(async () => null),

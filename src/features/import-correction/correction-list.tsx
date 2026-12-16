@@ -188,6 +188,7 @@ function CorrectionForm({
   const router = useRouter();
   const formId = useId();
   const [optionId, setOptionId] = useState(answer.optionId ?? "");
+  const [optionIds, setOptionIds] = useState(answer.optionIds);
   const [text, setText] = useState(answer.text ?? "");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -199,6 +200,7 @@ function CorrectionForm({
       responseId: answer.responseId,
       // Açık uçlu soruda seçenek, diğerlerinde metin değişmez (yalnız cevap değeri, AC7).
       optionId: answer.kind === "option" ? optionId || null : answer.optionId,
+      ...(answer.kind === "options" ? { optionIds } : {}),
       text: answer.kind === "text" ? text : answer.text,
       reason,
     };
@@ -223,7 +225,30 @@ function CorrectionForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3 rounded-lg border p-3">
-      {answer.kind === "option" ? (
+      {answer.kind === "options" && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">Yeni cevap (birden çok seçilebilir)</legend>
+          {answer.options.map((option) => (
+            <div key={option.id} className="flex items-center gap-2">
+              <input
+                id={`${formId}-option-${option.id}`}
+                type="checkbox"
+                className="size-5 shrink-0 accent-[var(--bg-inverse)]"
+                checked={optionIds.includes(option.id)}
+                onChange={(event) =>
+                  setOptionIds((current) =>
+                    event.target.checked ? [...current, option.id] : current.filter((id) => id !== option.id),
+                  )
+                }
+              />
+              <label htmlFor={`${formId}-option-${option.id}`} className="flex min-h-11 flex-1 items-center">
+                {option.label}
+              </label>
+            </div>
+          ))}
+        </fieldset>
+      )}
+      {answer.kind === "option" && (
         <Field>
           <FieldLabel htmlFor={`${formId}-option`}>Yeni cevap</FieldLabel>
           <select
@@ -240,7 +265,8 @@ function CorrectionForm({
             ))}
           </select>
         </Field>
-      ) : (
+      )}
+      {answer.kind === "text" && (
         <Field>
           <FieldLabel htmlFor={`${formId}-text`}>Yeni cevap</FieldLabel>
           <Textarea

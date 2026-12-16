@@ -18,15 +18,17 @@ import type { PeriodAuthorization } from "./period-access";
 import { EDIT_MESSAGES } from "./period-messages";
 import { EDITABLE_DB_STATUS } from "./period-status";
 import {
+  isInventorySource,
   periodIdSchema,
   raterTypesToRelationGroups,
+  type PeriodFormSource,
   type PeriodFormValues,
 } from "./schemas";
 
 /** The columns of `deg360.periods` the edit page needs. */
 export type PeriodForEditRow = {
   id: string;
-  /** deg360.period_source; only "system" periods are edited here (US 2.2.1). */
+  /** deg360.period_source; "peer_import" periods are not edited here (US 2.2.1). */
   source: string;
   /** Null for periods imported from older records. */
   sprintId: number | null;
@@ -77,7 +79,10 @@ export async function loadPeriodForEdit(
     if (row.status !== EDITABLE_DB_STATUS) {
       return { ok: false, message: EDIT_MESSAGES.notEditable };
     }
-    if (row.source !== "system") return { ok: false, message: EDIT_MESSAGES.importPeriod };
+    const { source } = row;
+    if (source !== "system" && !isInventorySource(source)) {
+      return { ok: false, message: EDIT_MESSAGES.importPeriod };
+    }
 
     // 4. The same lists, in the same order, as the create form.
     const [sprintRows, teamRows, memberCounts, activeAssignmentCount] =
@@ -95,7 +100,7 @@ export async function loadPeriodForEdit(
     return {
       ok: true,
       data: {
-        period: { id: row.id, values: toFormValues(row), activeAssignmentCount },
+        period: { id: row.id, values: toFormValues(row, source), activeAssignmentCount },
         sprints: toSprintOptions(sprintRows),
         teams: toTeamOptions(teamRows, memberCounts),
       },
@@ -108,9 +113,9 @@ export async function loadPeriodForEdit(
 }
 
 /** Form values are text: ids as <select> values, dates as Turkey time. */
-function toFormValues(row: PeriodForEditRow): PeriodFormValues {
+function toFormValues(row: PeriodForEditRow, source: PeriodFormSource): PeriodFormValues {
   return {
-    source: "system",
+    source,
     title: "",
     sprintId: row.sprintId === null ? "" : String(row.sprintId),
     teamId: row.teamId === null ? "" : String(row.teamId),

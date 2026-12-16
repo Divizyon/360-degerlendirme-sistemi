@@ -10,6 +10,7 @@ import {
   formatEvaluationDeadline,
   RATER_TYPE_LABELS,
 } from "@/features/evaluation/assigned-evaluations";
+import { anonymityNotice } from "@/features/period/anonymity-notice";
 import type { EvaluationFormResult } from "@/features/period/evaluation-form-data";
 import { getEvaluationForm } from "@/features/period/get-evaluation-form";
 
@@ -94,6 +95,11 @@ async function EvaluationFormContent({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
+        {/* Anonymity notice per relation: always shown, stays for the whole form (design-rules v4 §1.5, §6). */}
+        <StatusMessage variant="info" className="font-medium">
+          {anonymityNotice(view.raterType)}
+        </StatusMessage>
+
         {view.readOnly && readOnlyMessage && (
           <StatusMessage variant="info" appearance="box">
             {readOnlyMessage}

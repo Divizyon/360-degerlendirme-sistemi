@@ -117,6 +117,20 @@ describe("loadPeriodForEdit", () => {
     expect(await loadPeriodForEdit(PERIOD_ID, deps)).toEqual({ ok: false, message: EDIT_MESSAGES.importPeriod });
   });
 
+  it("opens a draft inventory period with its own source (CU-z8r3fece71)", async () => {
+    const deps = fakeDeps({
+      getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({ ...draftRow, source: "end_inventory" })),
+    });
+
+    const result = await loadPeriodForEdit(PERIOD_ID, deps);
+
+    expect(result.ok && result.data.period.values).toMatchObject({
+      source: "end_inventory",
+      sprintId: "3",
+      teamId: "11",
+    });
+  });
+
   it("returns form values in Turkey time and the sorted lists", async () => {
     const deps = fakeDeps();
 

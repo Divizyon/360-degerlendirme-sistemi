@@ -28,7 +28,7 @@ const periodScoreRowSchema = z.object({
   participant_id: z.string(),
   rater_type: z.enum(RATER_TYPES),
   rater_key: z.string(),
-  competency_id: z.string(),
+  competency_id: z.string().nullable(),
   period_question_id: z.string(),
   score: z.coerce.number(),
   rater_id: z.string().nullable().optional(),

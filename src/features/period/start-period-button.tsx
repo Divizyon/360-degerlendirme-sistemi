@@ -25,6 +25,8 @@ import type { StartBlocker } from "./start-period";
 
 export const START_BUTTON_MESSAGES = {
   confirm: "Dönem başlatılınca sorular değiştirilemez ve görevi olanlara bildirim gider.",
+  confirmInventory:
+    "Dönem başlatılınca yeni katılımcıların cevapları aktarılamaz ve iterasyonun envanter soruları değiştirilemez. Aktarılmış cevaplar düzeltilebilir.",
   blocked: "Dönem başlatılamaz:",
   unexpected: "Dönem başlatılamadı. Lütfen tekrar deneyin.",
   notifyFailed: "Dönem başlatıldı ancak bildirimler gönderilemedi.",
@@ -43,11 +45,18 @@ type StartPeriodButtonProps = {
   periodId: string;
   /** Only a draft period can be started (AC1); otherwise the button is not shown. */
   isDraft: boolean;
+  /** An inventory's answers are imported: the confirmation says what starting blocks. */
+  isInventory?: boolean;
   /** Why the period cannot start (AC2); empty when it can. */
   blockers: readonly Pick<StartBlocker, "kind" | "message">[];
 };
 
-export function StartPeriodButton({ periodId, isDraft, blockers }: StartPeriodButtonProps) {
+export function StartPeriodButton({
+  periodId,
+  isDraft,
+  isInventory = false,
+  blockers,
+}: StartPeriodButtonProps) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -114,7 +123,9 @@ export function StartPeriodButton({ periodId, isDraft, blockers }: StartPeriodBu
             <DialogPopup role="alertdialog" showCloseButton={false}>
               <DialogHeader className="pr-0">
                 <DialogTitle>Dönemi başlat</DialogTitle>
-                <DialogDescription>{START_BUTTON_MESSAGES.confirm}</DialogDescription>
+                <DialogDescription>
+                  {isInventory ? START_BUTTON_MESSAGES.confirmInventory : START_BUTTON_MESSAGES.confirm}
+                </DialogDescription>
               </DialogHeader>
               {error && (
                 <StatusMessage variant="error" className="mt-3">

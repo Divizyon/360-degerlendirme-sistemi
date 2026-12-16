@@ -5,14 +5,19 @@ import Papa from "papaparse";
 
 import { EMAIL_COLUMN, INVENTORY_CONFIG, type InventoryItem, type InventoryKind, isChoiceItem } from "./schemas";
 
-/** Örnek satırdaki cevap: ölçekte 4, seçenekli maddede ilk seçenek, açık uçluda boş. */
+/** Örnek satırdaki cevap: ölçekte 4, seçenekli maddede ilk seçenek (çok seçimlide ilk ikisi), açık uçluda boş. */
 function exampleAnswer(item: InventoryItem): string {
   if (item.scored) return "4";
+  if (isChoiceItem(item) && item.multiple) {
+    return item.choices
+      .slice(0, 2)
+      .map((option) => option.label)
+      .join(", ");
+  }
   if (isChoiceItem(item)) return item.choices[0]?.label ?? "";
   return "";
 }
 
-export const BASELINE_INVENTORY_TEMPLATE_FILE_NAME = INVENTORY_CONFIG.baseline_inventory.templateFileName;
 export const END_INVENTORY_TEMPLATE_FILE_NAME = INVENTORY_CONFIG.end_inventory.templateFileName;
 
 export function inventoryTemplateFileName(kind: InventoryKind): string {

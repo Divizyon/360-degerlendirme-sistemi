@@ -27,7 +27,8 @@ export type PeriodScoreRow = {
   participant_id: string;
   rater_type: RaterType;
   rater_key: string;
-  competency_id: string;
+  /** Envanter setinden gelen soruda boş (yetkinlik yerine bölümü var). */
+  competency_id: string | null;
   period_question_id: string;
   score: number;
   /** Yalnız mentor ve program_team'de dolu; akranda boş. */
@@ -61,6 +62,7 @@ export function toAnswerInputs(
       competencyId: row.competency_id,
       questionId: row.period_question_id,
       answer: { kind: "score", value: Number(row.score) },
+      ...(row.competency_id === null && { decimalScore: true }),
       ...(row.rater_id && { raterId: row.rater_id }),
       ...(questionWeights?.has(row.period_question_id) && {
         questionWeight: Number(questionWeights.get(row.period_question_id)),
