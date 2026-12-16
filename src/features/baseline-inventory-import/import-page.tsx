@@ -1,0 +1,83 @@
+// Başlangıç ve bitiş envanteri aktarım sayfalarının ortak içeriği (Server Component):
+// rolü denetler, o türün dönemlerini okur ve yükleme formunu gösterir.
+import { connection } from "next/server";
+import { Suspense } from "react";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { requireRole } from "@/lib/auth/guard";
+
+import { initialPeriodId } from "./inventory-periods";
+import { loadInventoryPeriods } from "./load-context";
+import { INVENTORY_CONFIG, type InventoryKind } from "./schemas";
+import { InventoryUploadForm } from "./upload-form";
+
+const LOAD_ERROR = "Dönemler yüklenemedi. Lütfen sayfayı yenileyin.";
+
+type InventoryImportPageProps = {
+  kind: InventoryKind;
+  /** `donem`: dönem ekranından gelindiğinde seçili gelecek dönem. */
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export function InventoryImportPage({ kind, searchParams }: InventoryImportPageProps) {
+  return (
+    <div className="flex justify-center">
+      {/* Oturum istek anında okunur; cacheComponents açıkken Suspense içinde olmalı. */}
+      <Suspense
+        fallback={
+          <MessageCard>
+            <p role="status" className="text-sm text-muted-foreground">
+              Yükleniyor…
+            </p>
+          </MessageCard>
+        }
+      >
+        <InventoryImportContent kind={kind} searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function InventoryImportContent({ kind, searchParams }: InventoryImportPageProps) {
+  await connection();
+  // Ekranı gizlemek yetki değildir; Server Action da ayrıca kontrol eder.
+  const auth = await requireRole(["program_ekibi"]);
+  if (!auth.ok) return <ErrorCard message={auth.message} />;
+
+  let periods;
+  try {
+    periods = await loadInventoryPeriods(auth.supabase, kind);
+  } catch (error) {
+    console.error("[InventoryImportPage]", error);
+    return <ErrorCard message={LOAD_ERROR} />;
+  }
+  if (periods.length === 0) {
+    return (
+      <MessageCard>
+        <p className="text-sm text-muted-foreground">{INVENTORY_CONFIG[kind].noPeriodsMessage}</p>
+      </MessageCard>
+    );
+  }
+  const { donem } = await searchParams;
+  return (
+    <InventoryUploadForm kind={kind} periods={periods} selectedPeriodId={initialPeriodId(periods, donem)} />
+  );
+}
+
+function ErrorCard({ message }: { message: string }) {
+  return (
+    <MessageCard>
+      <p role="alert" className="text-sm text-destructive">
+        {message}
+      </p>
+    </MessageCard>
+  );
+}
+
+function MessageCard({ children }: { children: React.ReactNode }) {
+  return (
+    <Card className="w-full max-w-2xl">
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}

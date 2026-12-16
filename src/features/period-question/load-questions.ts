@@ -15,8 +15,11 @@ export type QuestionView = {
   position: number;
   body: string;
   questionType: QuestionType | "true_false";
-  /** Pre-fills the edit form (US 1.2.7). */
-  competencyId: string;
+  /**
+   * Pre-fills the edit form (US 1.2.7). Null for a copy of the iteration's inventory set:
+   * the database refuses to change it, so the page shows no edit or remove action.
+   */
+  competencyId: string | null;
   competencyName: string;
   relations: Relation[];
   /**
@@ -40,8 +43,15 @@ export type PeriodView = {
 
 export type QuestionPageData = {
   period: PeriodView;
-  /** True only for a draft period (questions can be added, edited and removed). */
+  /** True only for a draft period without inventory set questions (questions can be added, edited and removed). */
   canEdit: boolean;
+  /** The questions come from the iteration's inventory set; the database keeps them read-only here. */
+  fromInventorySet: boolean;
+  /**
+   * A baseline or end inventory period (CU-z8r3fece71): its questions are defined once for the
+   * iteration, so none are added here. Questions added by hand earlier can still be removed.
+   */
+  isInventory: boolean;
   competencies: SelectOption[];
   questions: QuestionView[];
 };
@@ -64,6 +74,7 @@ const periodRowSchema = z.object({
   id: z.string(),
   title: z.string().nullable(),
   status: z.enum(["draft", "active", "closed"]),
+  source: z.string(),
 });
 
 const competencyRowsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
@@ -74,7 +85,7 @@ const questionRowsSchema = z.array(
     position: z.number(),
     body: z.string(),
     question_type: z.enum(["scale", "multiple_choice", "open_ended", "true_false"]),
-    competency_id: z.string(),
+    competency_id: z.string().nullable(),
     // Values added to the enum later are skipped rather than breaking the page.
     rater_types: z.array(z.string()),
     competencies: z.object({ name: z.string() }).nullable(),
@@ -106,7 +117,7 @@ export async function loadQuestions(
 
     const periodRow = await deps.getPeriod(id.data);
     if (periodRow === null) return { ok: false, message: MESSAGES.periodNotFound };
-    const period = periodRowSchema.parse(periodRow);
+    const { source, ...period } = periodRowSchema.parse(periodRow);
 
     const [competencyRows, questionRows] = await Promise.all([
       deps.listCompetencies(),
@@ -138,11 +149,15 @@ export async function loadQuestions(
         }),
       );
 
+    const fromInventorySet = questions.some((question) => question.competencyId === null);
+
     return {
       ok: true,
       data: {
         period,
-        canEdit: period.status === "draft",
+        canEdit: period.status === "draft" && !fromInventorySet,
+        fromInventorySet,
+        isInventory: source === "baseline_inventory" || source === "end_inventory",
         competencies: competencyRowsSchema
           .parse(competencyRows)
           .toSorted((a, b) => a.name.localeCompare(b.name, "tr")),

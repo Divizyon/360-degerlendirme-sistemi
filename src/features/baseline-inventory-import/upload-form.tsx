@@ -1,6 +1,7 @@
 "use client";
 
-// T2.1.1-2: başlangıç envanteri yükleme ekranı. Dosya önce Storage'daki özel
+// T2.1.1-2: envanter yükleme ekranı. Önce dönem seçilir (her sprint ve squad'ın
+// kendi envanter dönemi vardır); şablon o dönemin sorularıyla indirilir. Dosya önce Storage'daki özel
 // bucket'a yüklenir (ADR-0012): sunucu yolu ve tek kullanımlık anahtarı verir,
 // tarayıcı yalnızca o yola yükler. Sonra önizleme Server Action'ı o dosyayı okur;
 // ekran sonuç sayılarını ve sorunları gösterir.
@@ -18,6 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { IMPORT_BUCKET, importUploadSchema } from "@/lib/import/schemas";
 import { createClient } from "@/lib/supabase/browser";
@@ -30,9 +32,10 @@ import {
   saveBaselineInventoryAction,
   saveEndInventoryAction,
 } from "./actions";
+import { type InventoryPeriodOption } from "./inventory-periods";
 import type { InventoryPreviewState, UploadTarget } from "./preview";
 import type { InventorySaveState } from "./save";
-import { INVENTORY_CONFIG, type InventoryKind } from "./schemas";
+import { INVENTORY_CONFIG, type InventoryKind, NO_PERIOD } from "./schemas";
 
 const ACTIONS_BY_KIND: Record<
   InventoryKind,
@@ -78,13 +81,27 @@ async function uploadFile(
 const initialState: InventoryPreviewState = { status: "idle" };
 const initialSaveState: InventorySaveState = { status: "idle" };
 
-/** Önizlenen yükleme: kaydetme aynı dosyayı ve aynı seçimi kullanır. */
-type PreviewedUpload = { path: string; fileName: string; mode: string };
+/** Design-rules §5 form alanı: ortak Input gibi dolgulu ve kenarsız. */
+const selectClassName =
+  "h-[var(--button-height)] w-full min-w-0 rounded-[var(--radius-field)] border-0 bg-[var(--bg-card)] px-3.5 py-2 text-base text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)] disabled:cursor-not-allowed disabled:opacity-45";
 
-export function InventoryUploadForm({ kind = "baseline_inventory" }: { kind?: InventoryKind }) {
+/** Önizlenen yükleme: kaydetme aynı dönemi, dosyayı ve seçimi kullanır. */
+type PreviewedUpload = { periodId: string; path: string; fileName: string; mode: string };
+
+export function InventoryUploadForm({
+  kind,
+  periods,
+  selectedPeriodId,
+}: {
+  kind: InventoryKind;
+  periods: InventoryPeriodOption[];
+  /** Açılışta seçili gelecek dönem; boşsa kullanıcı seçer. */
+  selectedPeriodId: string;
+}) {
   const actions = ACTIONS_BY_KIND[kind];
   const config = INVENTORY_CONFIG[kind];
   const [state, formAction, pending] = useActionState(actions.preview, initialState);
+  const [periodId, setPeriodId] = useState(selectedPeriodId);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [previewed, setPreviewed] = useState<PreviewedUpload | null>(null);
@@ -95,6 +112,7 @@ export function InventoryUploadForm({ kind = "baseline_inventory" }: { kind?: In
 
   const canSave =
     previewed !== null &&
+    previewed.periodId === periodId &&
     state.status === "done" &&
     state.duplicateMessage === null &&
     state.summary.created + state.summary.updated > 0 &&
@@ -104,6 +122,7 @@ export function InventoryUploadForm({ kind = "baseline_inventory" }: { kind?: In
   function save() {
     if (previewed === null) return;
     const request = new FormData();
+    request.set("periodId", previewed.periodId);
     request.set("path", previewed.path);
     request.set("fileName", previewed.fileName);
     request.set("mode", previewed.mode);
@@ -127,6 +146,10 @@ export function InventoryUploadForm({ kind = "baseline_inventory" }: { kind?: In
           const form = new FormData(event.currentTarget);
           const file = form.get("file");
           setPreviewed(null);
+          if (periodId === "") {
+            setUploadError(NO_PERIOD);
+            return;
+          }
           if (!(file instanceof File)) {
             setUploadError(NO_FILE);
             return;
@@ -152,9 +175,10 @@ export function InventoryUploadForm({ kind = "baseline_inventory" }: { kind?: In
             }
             const mode = String(form.get("mode") ?? "");
             const request = new FormData();
+            request.set("periodId", periodId);
             request.set("path", upload.path);
             request.set("mode", mode);
-            setPreviewed({ path: upload.path, fileName: file.name, mode });
+            setPreviewed({ periodId, path: upload.path, fileName: file.name, mode });
             startTransition(() => formAction(request));
           } catch {
             setUploadError(UPLOAD_ERROR);
@@ -164,9 +188,41 @@ export function InventoryUploadForm({ kind = "baseline_inventory" }: { kind?: In
         }}
       >
         <CardContent className="flex flex-col gap-4">
-          <a href={config.templateUrl} className={buttonVariants({ variant: "outline", className: "self-start" })}>
-            Şablonu indir
-          </a>
+          <Field>
+            <FieldLabel htmlFor="inventory-period">Dönem</FieldLabel>
+            <select
+              id="inventory-period"
+              value={periodId}
+              onChange={(event) => {
+                setPeriodId(event.target.value);
+                setPreviewed(null);
+                setUploadError(null);
+              }}
+              className={selectClassName}
+              disabled={busy}
+              required
+            >
+              <option value="">Dönem seçin</option>
+              {periods.map((period) => (
+                <option key={period.id} value={period.id}>
+                  {period.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          {periodId === "" ? (
+            <Button type="button" variant="outline" className="self-start" disabled>
+              Seçilen dönemin şablonunu indir
+            </Button>
+          ) : (
+            <a
+              href={`${config.templateUrl}?periodId=${encodeURIComponent(periodId)}`}
+              className={buttonVariants({ variant: "outline", className: "self-start" })}
+            >
+              Seçilen dönemin şablonunu indir
+            </a>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="inventory-file" className="text-sm font-medium">
@@ -210,10 +266,6 @@ export function InventoryUploadForm({ kind = "baseline_inventory" }: { kind?: In
       </form>
     </Card>
   );
-}
-
-export function BaselineInventoryUploadForm() {
-  return <InventoryUploadForm kind="baseline_inventory" />;
 }
 
 const ISSUES_FILE_NAME = "envanter-sorunlari.csv";

@@ -215,7 +215,7 @@ const resultRowsSchema = z.array(
 
 const commentRowsSchema = z.array(
   z.object({
-    competency_id: z.string(),
+    competency_id: z.string().nullable(),
     rater_type: raterTypeSchema,
     texts: z.array(z.string()),
     // `get_my_comments` returns null for anonymous types and `self`, even though
@@ -384,7 +384,9 @@ export async function loadMyPeriodResults(
 
     const ownComments = commentRowsSchema
       .parse(rawCommentRows)
-      .filter((row) => isParticipantRelation(row.rater_type));
+      .filter((row) => isParticipantRelation(row.rater_type))
+      // Inventory questions have no competency: the participant's own answers, not shown per competency.
+      .flatMap((row) => (row.competency_id === null ? [] : [{ ...row, competency_id: row.competency_id }]));
 
     const sprintNames = new Map(
       namedIdRowsSchema.parse(rawSprints).map((s) => [s.id, s.name]),

@@ -32,6 +32,8 @@ export const INVENTORY_RESULT_MESSAGES = {
   noScoredAnswer: "Bu yetkinlikte puanlanabilen cevap yok.",
   unscoredAnswer: "Puanlanamadı: cevap boş ya da “Değerlendiremiyorum”.",
   noTextAnswer: "Cevap yok.",
+  noScoredSection: "Bu bölümde puanlanabilen cevap yok.",
+  notScoredQuestion: "Bu soru puanlanmaz.",
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -51,16 +53,19 @@ export type InventoryQuestionRow = {
   id: string;
   body: string;
   position: number;
-  competency_id: string;
+  /** Null for a question of the iteration's inventory set: then `section` is filled. */
+  competency_id: string | null;
+  section?: string | null;
   question_type: string;
   weight: number;
+  question_options?: { score: number | null }[];
 };
 
 export type CompetencyRow = { id: string; name: string; type: CompetencyType };
 
 export type PeriodCommentRow = {
   participant_id: string;
-  competency_id: string;
+  competency_id: string | null;
   rater_type: string;
   texts: string[];
 };
@@ -208,7 +213,10 @@ export async function loadInventoryResults(
           name: participant.name,
           sourceLabel: SOURCE_LABEL,
           dateLabel: assignment.completed_at ? formatIstanbulDateTime(assignment.completed_at) : null,
-          groups: buildCompetencyGroups(participant.id, questions, competencies, scores, comments),
+          groups: [
+            ...buildCompetencyGroups(participant.id, questions, competencies, scores, comments),
+            ...buildSectionGroups(participant.id, questions, scores, comments),
+          ],
         },
       },
     };
@@ -238,7 +246,7 @@ export function buildCompetencyGroups(
   const scoreByCompetency = new Map(results.map((result) => [result.competencyId, result]));
   const scoreByQuestion = new Map(ownScores.map((row) => [row.period_question_id, Number(row.score)]));
 
-  const textsByCompetency = new Map<string, string[]>();
+  const textsByCompetency = new Map<string | null, string[]>();
   for (const row of comments) {
     if (row.participant_id !== participantId || row.rater_type !== "self") continue;
     const texts = row.texts.map((text) => text.trim()).filter((text) => text !== "");
@@ -271,6 +279,65 @@ export function buildCompetencyGroups(
   })).filter((group) => group.competencies.length > 0);
 }
 
+/**
+ * Questions of the iteration's inventory set have a section instead of a
+ * competency. Section score: the same rule as a competency (weighted question
+ * averages; the copies all weigh 1, so every question counts equally).
+ * get_period_comments does not say which section an open answer belongs to, so
+ * the open answers are listed once, in their own card.
+ */
+export function buildSectionGroups(
+  participantId: string,
+  questions: readonly InventoryQuestionRow[],
+  scores: readonly PeriodScoreRow[],
+  comments: readonly PeriodCommentRow[],
+): CompetencyGroupView[] {
+  const sectionQuestions = questions
+    .filter((question) => question.competency_id === null)
+    .toSorted((a, b) => a.position - b.position);
+  if (sectionQuestions.length === 0) return [];
+
+  const sectionOf = (question: InventoryQuestionRow) => question.section?.trim() || "Diğer";
+  const sectionByQuestion = new Map(sectionQuestions.map((question) => [question.id, sectionOf(question)]));
+  const ownScores = scores.filter(
+    (row) =>
+      row.participant_id === participantId && row.rater_type === "self" && sectionByQuestion.has(row.period_question_id),
+  );
+  const weights: QuestionWeights = new Map(sectionQuestions.map((question) => [question.id, question.weight]));
+  const scoreBySection = new Map(
+    calculateCompetencyResults(
+      // The section takes the place of the competency.
+      toAnswerInputs(ownScores, weights).map((answer) => ({
+        ...answer,
+        competencyId: sectionByQuestion.get(answer.questionId) ?? null,
+      })),
+    )
+      .filter((result) => result.relation === "self")
+      .map((result) => [result.competencyId, result.score]),
+  );
+  const scoreByQuestion = new Map(ownScores.map((row) => [row.period_question_id, Number(row.score)]));
+  const texts = comments
+    .filter((row) => row.participant_id === participantId && row.rater_type === "self" && row.competency_id === null)
+    .flatMap((row) => row.texts.map((text) => text.trim()).filter((text) => text !== ""));
+
+  // Sections in form order (first question of each section).
+  const cards = [...Map.groupBy(sectionQuestions, sectionOf)].map(([section, rows]): CompetencyResultView => {
+    const scored = scoreBySection.get(section) ?? null;
+    return {
+      id: `section:${section}`,
+      name: section,
+      score: scored === null ? null : formatScore(scored),
+      reason: scored === null ? INVENTORY_RESULT_MESSAGES.noScoredSection : null,
+      answers: rows.map((question) => toAnswerView(question, scoreByQuestion.get(question.id), texts.length > 0)),
+      texts: [],
+    };
+  });
+  if (texts.length > 0) {
+    cards.push({ id: "section-texts", name: "Yazılı cevaplar", score: null, reason: null, answers: [], texts });
+  }
+  return [{ label: "Envanter bölümleri", competencies: cards }];
+}
+
 /** Item codes follow the import template (US 2.1.1): "M" + position. */
 export function itemCode(position: number): string {
   return `M${position}`;
@@ -278,12 +345,16 @@ export function itemCode(position: number): string {
 
 function toAnswerView(question: InventoryQuestionRow, score: number | undefined, hasTexts: boolean): AnswerView {
   const base = { code: itemCode(question.position), body: question.body };
-  if (score !== undefined) return { ...base, answer: String(score), reason: null };
+  if (score !== undefined) return { ...base, answer: String(score).replace(".", ","), reason: null };
 
   // Open answers are listed under the competency: get_period_comments does not
   // say which question they belong to.
   if (question.question_type === "open_ended") {
     return { ...base, answer: null, reason: hasTexts ? null : INVENTORY_RESULT_MESSAGES.noTextAnswer };
+  }
+  const options = question.question_options ?? [];
+  if (options.length > 0 && options.every((option) => option.score === null)) {
+    return { ...base, answer: null, reason: INVENTORY_RESULT_MESSAGES.notScoredQuestion };
   }
   return { ...base, answer: null, reason: INVENTORY_RESULT_MESSAGES.unscoredAnswer };
 }

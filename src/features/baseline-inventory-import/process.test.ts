@@ -34,7 +34,7 @@ describe("processBaselineInventoryFile", () => {
         "ayse@example.com;1;1;1;",
         "zeynep@example.com;5;Değerlendiremiyorum;2;",
       ]),
-      { periodId: null, participants, items, existingParticipantIds: ["p-zeynep"] },
+      { periodId: "period-1", participants, items, existingParticipantIds: ["p-zeynep"] },
       "update",
     );
 
@@ -61,7 +61,7 @@ describe("processBaselineInventoryFile", () => {
   it("keeps the raw cells and scores each competency", async () => {
     const result = await processBaselineInventoryFile(
       csvFile([header, "ayse@example.com;4;5;3;Açık cevap"]),
-      { periodId: null, participants, items, existingParticipantIds: [] },
+      { periodId: "period-1", participants, items, existingParticipantIds: [] },
       "skip",
     );
 
@@ -78,7 +78,7 @@ describe("processBaselineInventoryFile", () => {
   it("rejects the whole file when a template column is missing", async () => {
     const result = await processBaselineInventoryFile(
       csvFile(["E-posta;M1;M2;M4", "ayse@example.com;4;5;"]),
-      { periodId: null, participants, items, existingParticipantIds: [] },
+      { periodId: "period-1", participants, items, existingParticipantIds: [] },
       "skip",
     );
 
@@ -101,7 +101,7 @@ describe("processBaselineInventoryFile with question options", () => {
   it("fails a row whose score is not an option or whose text is too long", async () => {
     const result = await processBaselineInventoryFile(
       csvFile([header, "ayse@example.com;5;5;5;", `mehmet@example.com;1;1;1;${"a".repeat(601)}`]),
-      { periodId: null, participants, items, existingParticipantIds: [], questions },
+      { periodId: "period-1", participants, items, existingParticipantIds: [], questions },
       "skip",
     );
 
@@ -122,7 +122,7 @@ describe("processBaselineInventoryFile with multiple choice items", () => {
   it("accepts an option name in any case and scores it from the option", async () => {
     const result = await processBaselineInventoryFile(
       csvFile(["E-posta;M1", "ayse@example.com;evet", "mehmet@example.com;Belki"]),
-      { periodId: null, participants, items: choiceItems, existingParticipantIds: [] },
+      { periodId: "period-1", participants, items: choiceItems, existingParticipantIds: [] },
       "skip",
     );
 
@@ -142,7 +142,7 @@ describe("processBaselineInventoryFile with an invalid first row", () => {
   it("skips a later row of the same participant with a warning", async () => {
     const result = await processBaselineInventoryFile(
       csvFile([header, "ayse@example.com;9;4;4;", "AYSE@example.com;4;4;4;", "mehmet@example.com;4;4;4;"]),
-      { periodId: null, participants, items, existingParticipantIds: [] },
+      { periodId: "period-1", participants, items, existingParticipantIds: [] },
       "skip",
     );
 

@@ -61,7 +61,18 @@ describe("createPeriodFormSchema", () => {
     });
 
     it("rejects an unknown source", () => {
-      expect(fieldErrors({ ...importInput, source: "baseline_inventory" })).toHaveProperty("source");
+      expect(fieldErrors({ ...importInput, source: "technical" })).toHaveProperty("source");
+    });
+  });
+
+  describe("inventory period (CU-z8r3fece71)", () => {
+    it.each(["baseline_inventory", "end_inventory"])("needs sprint and team, not relations: %s", (source) => {
+      const input = { ...validInput, source, relationGroups: [], peerCount: "" };
+      expect(schema.safeParse(input).success).toBe(true);
+      expect(fieldErrors({ ...input, sprintId: "", teamId: "" })).toEqual({
+        sprintId: ["Sprint seçimi zorunludur."],
+        teamId: ["Ekip seçimi zorunludur."],
+      });
     });
   });
 

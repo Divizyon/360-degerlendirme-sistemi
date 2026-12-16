@@ -73,6 +73,7 @@ function typeScore(answers: readonly AnswerInput[], type: EvaluationType): numbe
       questionId: a.questionId,
       scores: [],
       weight: a.questionWeight,
+      decimalScore: a.decimalScore,
     };
     question.scores.push(a.answer.value);
     questions.set(a.questionId, question);

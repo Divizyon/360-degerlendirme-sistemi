@@ -31,6 +31,8 @@ const optionalText = z
 export const correctionSchema = z.object({
   responseId: z.guid({ error: CORRECTION_MESSAGES.invalidResponse }),
   optionId: z.guid({ error: CORRECTION_MESSAGES.invalidOption }).nullable(),
+  /** Yalnızca çok seçimli soruda gelir (optionId yerine); boş dizi cevap yok demektir. */
+  optionIds: z.array(z.guid({ error: CORRECTION_MESSAGES.invalidOption })).max(100, { error: CORRECTION_MESSAGES.invalidOption }).optional(),
   text: optionalText,
   reason: z
     .string({ error: CORRECTION_MESSAGES.reasonRequired })

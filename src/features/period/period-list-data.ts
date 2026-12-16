@@ -4,6 +4,7 @@
 import "server-only";
 
 import { connection } from "next/server";
+import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { checkPermission, requirePermission } from "@/lib/auth/guard";
@@ -23,6 +24,7 @@ import {
 } from "./period-form-options";
 import type { PeriodListFilters } from "./period-list-filters";
 import { periodStatusFilter } from "./period-status";
+import { PERIOD_FORM_SOURCES } from "./schemas";
 
 // Session and permission checks run through `lib/auth` (`requirePermission`).
 // `DatabaseError` wraps Supabase query errors so their `code` is preserved.
@@ -78,7 +80,7 @@ function createSupabaseDeps(): LoadPeriodListDeps {
         .schema("deg360")
         .from("periods")
         .select(
-          "id, sprint_id, team_id, title, starts_at, ends_at, original_ends_at, status, result_status",
+          "id, sprint_id, team_id, title, starts_at, ends_at, original_ends_at, source, status, result_status",
         );
 
       if (filters.sprintId !== undefined) {
@@ -115,6 +117,8 @@ function createSupabaseDeps(): LoadPeriodListDeps {
 
 // Database types are not generated yet (src/types/database.ts), so the row's
 // shape is checked here. A wrong shape throws and ends as the generic message.
+const periodSourceSchema = z.enum(PERIOD_FORM_SOURCES);
+
 function readPeriodRow(row: unknown): PeriodRow {
   if (typeof row !== "object" || row === null) {
     throw new Error("Unexpected period row: not an object");
@@ -129,6 +133,7 @@ function readPeriodRow(row: unknown): PeriodRow {
   const startsAt = value("starts_at");
   const endsAt = value("ends_at");
   const originalEndsAt = value("original_ends_at");
+  const source = periodSourceSchema.safeParse(value("source"));
   const status = value("status");
   const resultStatus = value("result_status");
 
@@ -140,6 +145,7 @@ function readPeriodRow(row: unknown): PeriodRow {
     typeof startsAt === "string" &&
     typeof endsAt === "string" &&
     typeof originalEndsAt === "string" &&
+    source.success &&
     typeof status === "string" &&
     typeof resultStatus === "string"
   ) {
@@ -151,6 +157,7 @@ function readPeriodRow(row: unknown): PeriodRow {
       startsAt,
       endsAt,
       originalEndsAt,
+      source: source.data,
       status,
       resultStatus,
     };
