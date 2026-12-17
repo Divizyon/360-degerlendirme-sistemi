@@ -72,7 +72,7 @@ describe("reminder notifications (US 3.4.5 AC1)", () => {
         "Sprint 14 dönemi için 4 tamamlanmamış değerlendirme göreviniz bulunuyor.",
       deadlineText: null,
       actionLabel: "Değerlendirmelerime git",
-      href: "/degerlendirmelerim",
+      href: "/degerlendirmelerim#gorevler",
     });
   });
 
@@ -251,7 +251,7 @@ describe("period start notifications (US 8.1.1 AC2)", () => {
           "4 değerlendirme seni bekliyor: kendin, ekip arkadaşların ve mentorun.",
         deadlineText: "Son gün: 23 Aralık, 18:00",
         actionLabel: "Değerlendirmelere başla",
-        href: "/degerlendirmelerim",
+        href: "/degerlendirmelerim#gorevler",
         createdAt: "2026-12-17T10:00:00.000Z",
         isRead: false,
       },

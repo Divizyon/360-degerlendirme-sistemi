@@ -8,6 +8,7 @@ import { visibleAssignmentStatus } from "@/lib/status-labels";
 export type NotificationKind = "reminder" | "period_started";
 
 export const EVALUATIONS_PATH = "/degerlendirmelerim";
+export const EVALUATIONS_LIST_PATH = `${EVALUATIONS_PATH}#gorevler`;
 
 export const NOTIFICATION_RATER_TYPE_PHRASES: Record<RaterType, string> = {
   self: "kendin",
@@ -203,7 +204,7 @@ export function buildReminderNotifications(
         message: formatReminderNotificationMessage(periodTitle, remainingCount),
         deadlineText: null,
         actionLabel: "Değerlendirmelerime git",
-        href: EVALUATIONS_PATH,
+        href: EVALUATIONS_LIST_PATH,
         createdAt: row.createdAt,
         isRead,
       });
@@ -238,7 +239,7 @@ export function buildReminderNotifications(
       message: formatted.message,
       deadlineText: formatted.deadlineText,
       actionLabel: formatted.actionLabel,
-      href: EVALUATIONS_PATH,
+      href: EVALUATIONS_LIST_PATH,
       createdAt: row.createdAt,
       isRead,
     });
