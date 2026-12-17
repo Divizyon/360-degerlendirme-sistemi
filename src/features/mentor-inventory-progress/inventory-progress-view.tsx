@@ -2,19 +2,27 @@
 // Server Component: iterasyon, görünüm ve bölüm seçimi bağlantı ve GET formuyla yapılır.
 // Tasarım: ekran taslağı (US 9.2.2 tuvali, PO onayı 17 Aralık) ve docs/design/design-rules.md.
 import Link from "next/link";
-import { ArrowRight, ClipboardList } from "lucide-react";
+import { ArrowRight, ClipboardList, TrendingDown, TrendingUp } from "lucide-react";
+import type { ReactNode } from "react";
 
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
+import { cn } from "@/lib/utils";
 
-import type { MemberProgress, TeamProgress } from "./inventory-progress";
+import {
+  compareSection,
+  type MemberProgress,
+  type RankedMember,
+  type TeamProgress,
+} from "./inventory-progress";
 import { INVENTORY_PROGRESS_MESSAGES, type GroupOption, type InventoryProgressPageData } from "./load-inventory-progress";
-import { GROUP_PARAM, memberDetailHref } from "./paths";
-import { ScorePairChart } from "./progress-charts";
+import { GROUP_PARAM, memberDetailHref, teamProgressHref } from "./paths";
+import { GapChart, ScorePairChart } from "./progress-charts";
 import { EMPTY_CELL, GapValue, MemberAvatar, SummaryCard } from "./progress-parts";
 
 export const SCORE_NOTE =
@@ -31,6 +39,7 @@ type View = "members" | "sections";
 export function InventoryProgressView({
   data,
   view,
+  sectionParam,
 }: {
   data: InventoryProgressPageData;
   view: View;
@@ -57,7 +66,12 @@ export function InventoryProgressView({
       {data.groups.length > 1 ? <GroupPicker groups={data.groups} selected={selected} view={view} /> : null}
       <StatusMessage variant="info">{SCORE_NOTE}</StatusMessage>
       <TeamSummary progress={progress} />
-      <MemberCards progress={progress} groupKey={selected.key} />
+      <ViewTabs groupKey={selected.key} view={view} />
+      {view === "members" ? (
+        <MemberCards progress={progress} groupKey={selected.key} />
+      ) : (
+        <SectionComparisonPanel progress={progress} groupKey={selected.key} sectionParam={sectionParam} />
+      )}
     </div>
   );
 }
@@ -110,6 +124,27 @@ function TeamSummary({ progress }: { progress: TeamProgress }) {
         }
       />
     </div>
+  );
+}
+
+function ViewTabs({ groupKey, view }: { groupKey: string; view: View }) {
+  const tabs = [
+    { id: "members" as const, label: "Üye bazında", href: teamProgressHref(groupKey) },
+    { id: "sections" as const, label: "Bölüm karşılaştırması", href: teamProgressHref(groupKey, { sectionView: true }) },
+  ];
+  return (
+    <nav aria-label="Görünüm" className="flex flex-wrap gap-2 border-b border-[var(--border-default)] pb-3">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.id}
+          href={tab.href}
+          aria-current={tab.id === view ? "page" : undefined}
+          className={buttonVariants({ variant: tab.id === view ? "secondary" : "ghost", size: "sm" })}
+        >
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -216,6 +251,189 @@ function MemberTable({ member }: { member: MemberProgress }) {
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+function SectionComparisonPanel({
+  progress,
+  groupKey,
+  sectionParam,
+}: {
+  progress: TeamProgress;
+  groupKey: string;
+  sectionParam: string | null;
+}) {
+  const sectionNames = progress.sections.map((section) => section.section);
+  const section =
+    sectionNames.find((name) => name === sectionParam) ?? progress.bestSections[0]?.section ?? sectionNames[0];
+  if (!section) return null;
+  const comparison = compareSection(progress, section);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="flex flex-col gap-3" aria-labelledby="inventory-progress-section">
+        <h2 id="inventory-progress-section" className="text-h3">
+          Bölüm
+        </h2>
+        <nav aria-label="Bölüm seçimi" className="flex flex-wrap gap-2">
+          {sectionNames.map((name) => (
+            <Link
+              key={name}
+              href={teamProgressHref(groupKey, { sectionView: true, section: name })}
+              aria-current={name === section ? "page" : undefined}
+              className={cn(
+                "inline-flex h-[34px] items-center rounded-[var(--radius-button)] px-3 text-sm font-semibold",
+                name === section
+                  ? "bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
+                  : "bg-[var(--bg-muted)] text-[var(--text-primary)] hover:bg-[color-mix(in_srgb,var(--bg-muted),black_6%)]",
+              )}
+            >
+              {name}
+            </Link>
+          ))}
+        </nav>
+      </section>
+
+      <div className="grid gap-5 md:grid-cols-2">
+        <HighlightCard
+          title="En çok gelişen"
+          icon={<TrendingUp className="size-5 text-[var(--status-success-fg)]" aria-hidden="true" />}
+          members={comparison.mostImproved}
+          emptyText="Bu bölümde gelişen üye yok."
+        />
+        <HighlightCard
+          title="En çok gerileyen"
+          icon={<TrendingDown className="size-5 text-[var(--status-error-fg)]" aria-hidden="true" />}
+          members={comparison.mostDeclined}
+          emptyText="Bu bölümde gerileyen üye yok."
+        />
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-wrap items-baseline justify-between gap-2">
+          <CardTitle as="h2">{section}: üyelerin farkı</CardTitle>
+          <p className="text-sm text-[var(--text-secondary)] tabular-nums">
+            {comparison.ranked.length} / {progress.members.length} üye karşılaştırıldı
+          </p>
+        </CardHeader>
+        <CardContent>
+          {comparison.ranked.length > 0 ? (
+            <GapChart
+              label={`${section} bölümünde üyelerin başlangıç ile bitiş arasındaki farkı, büyükten küçüğe; ayrıntılar tabloda`}
+              rows={comparison.ranked.map((member) => ({ name: member.name, gap: member.gap }))}
+            />
+          ) : (
+            <p className="text-sm text-[var(--text-secondary)]">Bu bölümde karşılaştırılabilen üye yok.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {comparison.excluded.length > 0 ? (
+        <section
+          aria-labelledby="inventory-progress-excluded"
+          className="flex flex-col gap-3 rounded-[var(--radius-card)] border-[1.5px] border-dashed border-[var(--border-strong)] p-5"
+        >
+          <h2 id="inventory-progress-excluded" className="text-h3">
+            Sıralamaya girmeyenler
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {comparison.excluded.map((member) => (
+              <li key={member.participantId} className="flex flex-wrap gap-x-2 text-sm">
+                <span className="font-semibold">{member.name}</span>
+                <span className="text-[var(--text-secondary)]">{member.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {comparison.ranked.length > 0 ? (
+        <section aria-labelledby="inventory-progress-table" className="flex flex-col gap-3">
+          <h2 id="inventory-progress-table" className="text-h3">
+            Tablo
+          </h2>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Üye</TableHead>
+                <TableHead scope="col" className="text-right">
+                  Başlangıç (1–5)
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  Bitiş (1–5)
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  Fark
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  Karşılaştırılan soru
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {comparison.ranked.map((member) => (
+                <TableRow key={member.participantId}>
+                  <TableHead scope="row" className="font-normal">
+                    <Link
+                      href={memberDetailHref(member.participantId, groupKey)}
+                      className="underline underline-offset-4"
+                    >
+                      {member.name}
+                    </Link>
+                  </TableHead>
+                  <TableCell className="text-right">
+                    <ScoreCell score={member.baseline} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <ScoreCell score={member.end} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <GapValue gap={member.gap} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{member.comparedQuestions}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function HighlightCard({
+  title,
+  icon,
+  members,
+  emptyText,
+}: {
+  title: string;
+  icon: ReactNode;
+  members: RankedMember[];
+  emptyText: string;
+}) {
+  return (
+    <Card className="gap-3 px-5">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]">
+        {icon}
+        {title}
+      </h2>
+      {members.length === 0 ? (
+        <p className="text-sm text-[var(--text-secondary)]">{emptyText}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {members.map((member) => (
+            <li key={member.participantId} className="flex flex-col gap-0.5">
+              <span className="font-heading text-h3 font-semibold">{member.name}</span>
+              <span className="inline-flex flex-wrap items-center gap-2 text-sm tabular-nums">
+                {formatScore(member.baseline)} → {formatScore(member.end)}
+                <GapValue gap={member.gap} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

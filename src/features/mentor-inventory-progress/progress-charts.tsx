@@ -6,11 +6,13 @@
 // 0–5 ekseni, ipucu (tooltip) yok.
 // Başlangıç/bitiş tek renkle (--chart-single) gösterilir; başlangıç saydam ve kenarlı,
 // bitiş dolu (Sonuçlarım > Gelişim grafiğindeki dönem ayrımıyla aynı yöntem).
-import { Bar, BarChart, CartesianGrid, Rectangle, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Rectangle, ReferenceLine, XAxis, YAxis } from "recharts";
 import type { BarShapeProps } from "recharts";
 
 import { ChartContainer, ChartLegend, ChartLegendContent, type ChartConfig } from "@/components/ui/chart";
 import { formatScore } from "@/features/results/calculate-results";
+
+import { formatGap, gapDirection } from "./inventory-progress";
 
 const BAR_SIZE = 12;
 const BAR_GAP = 3;
@@ -129,3 +131,96 @@ function PairBar({ kind, ...props }: BarShapeProps & { kind: PairKey }) {
   );
 }
 
+const GAP_CONFIG: ChartConfig = { gap: { label: "Fark (bitiş − başlangıç)", color: COLOR } };
+
+export type GapChartRow = { name: string; gap: number };
+
+/** Fark ekseninin yarı genişliği: ±2, aşan fark varsa ±4. */
+export function gapAxisLimit(rows: readonly GapChartRow[]): number {
+  return rows.some((row) => Math.abs(row.gap) > 2) ? 4 : 2;
+}
+
+/** Üyelerin bir bölümdeki farkı; sıfır ortada, artış sağa, düşüş sola. */
+export function GapChart({ rows, label }: { rows: readonly GapChartRow[]; label: string }) {
+  const limit = gapAxisLimit(rows);
+  const ticks = limit === 2 ? [-2, -1, 0, 1, 2] : [-4, -2, 0, 2, 4];
+  const data = rows.map((row) => ({ name: row.name, gap: row.gap }));
+
+  return (
+    <ChartContainer
+      config={GAP_CONFIG}
+      role="img"
+      aria-label={label}
+      className="aspect-auto w-full"
+      style={{ height: rows.length * (BAR_SIZE + 2 * GROUP_GAP) + 48 }}
+    >
+      <BarChart
+        data={data}
+        layout="vertical"
+        barCategoryGap={GROUP_GAP}
+        margin={{ top: 8, right: 64, bottom: 0, left: 64 }}
+        accessibilityLayer={false}
+      >
+        <CartesianGrid horizontal={false} />
+        <XAxis
+          type="number"
+          domain={[-limit, limit]}
+          ticks={ticks}
+          tickFormatter={(value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : "0")}
+          allowDataOverflow={false}
+        />
+        <YAxis type="category" dataKey="name" width={150} tickLine={false} axisLine={false} />
+        <ReferenceLine x={0} stroke="var(--border-strong)" />
+        <Bar
+          dataKey="gap"
+          barSize={BAR_SIZE}
+          isAnimationActive={false}
+          shape={(props: BarShapeProps) => <GapBar {...props} />}
+        />
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+const DIRECTION_COLOR = {
+  up: "var(--status-success-fg)",
+  down: "var(--status-error-fg)",
+  same: "var(--text-secondary)",
+} as const;
+
+const DIRECTION_ARROW = { up: " ↑", down: " ↓", same: "" } as const;
+
+function GapBar(props: BarShapeProps) {
+  const gap = Number((props.payload as { gap?: number } | undefined)?.gap ?? 0);
+  const direction = gapDirection(gap);
+  // recharts gives a negative width for bars left of zero.
+  const rawX = Number(props.x ?? 0);
+  const rawWidth = Number(props.width ?? 0);
+  const x = rawWidth < 0 ? rawX + rawWidth : rawX;
+  const width = Math.abs(rawWidth);
+  const y = Number(props.y ?? 0);
+  const height = Number(props.height ?? 0);
+  const isNegative = gap < 0;
+  const radius: [number, number, number, number] = isNegative ? [4, 0, 0, 4] : [0, 4, 4, 0];
+
+  return (
+    <g>
+      {width > 0 && (
+        <Rectangle x={x} y={y} width={width} height={height} radius={radius} fill={DIRECTION_COLOR[direction]} />
+      )}
+      <text
+        x={isNegative ? x - 6 : x + width + 6}
+        y={y + height / 2}
+        dominantBaseline="central"
+        textAnchor={isNegative ? "end" : "start"}
+        fontSize={12}
+        fontWeight={600}
+        fill={DIRECTION_COLOR[direction]}
+        className="tabular-nums"
+      >
+        {formatGap(gap)}
+        {DIRECTION_ARROW[direction]}
+      </text>
+    </g>
+  );
+}

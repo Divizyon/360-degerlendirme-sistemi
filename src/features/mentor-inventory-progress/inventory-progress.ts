@@ -45,6 +45,39 @@ export type TeamProgress = {
   bestSections: SectionSummary[];
 };
 
+export type RankedMember = {
+  participantId: string;
+  name: string;
+  baseline: number;
+  end: number;
+  gap: number;
+  comparedQuestions: number;
+};
+
+export type ExcludedMember = {
+  participantId: string;
+  name: string;
+  reason: string;
+};
+
+export type SectionComparison = {
+  section: string;
+  /** Farkı büyükten küçüğe. */
+  ranked: RankedMember[];
+  /** En çok gelişen(ler): fark sıfırdan büyükse, eşitlerin hepsi. */
+  mostImproved: RankedMember[];
+  /** En çok gerileyen(ler): fark sıfırdan küçükse, eşitlerin hepsi. */
+  mostDeclined: RankedMember[];
+  /** Sıralamaya girmeyenler ve nedeni. */
+  excluded: ExcludedMember[];
+};
+
+export const EXCLUSION_REASONS: Record<Exclude<MemberStatus, "compared">, string> = {
+  no_end: "Bitiş envanteri sonucu yok",
+  no_baseline: "Başlangıç envanteri sonucu yok",
+  not_comparable: "Bu bölümde karşılaştırılabilir soru yok",
+};
+
 /** Ekranda bir ondalıkla gösterilen değer; eşitlik ve sıralama da bununla yapılır. */
 export function roundOne(value: number): number {
   return Math.round((value + Number.EPSILON) * 10) / 10;
@@ -172,6 +205,42 @@ export function buildTeamProgress(
     teamAverageGap: average(members.flatMap((m) => (m.averageGap === null ? [] : [m.averageGap]))),
     bestSections:
       bestGap === null ? [] : withGap.filter((section) => roundOne(section.averageGap ?? 0) === bestGap),
+  };
+}
+
+/** Bir bölümde üyeleri farka göre sıralar; karşılaştırılamayanları nedeniyle ayırır (AC3, AC4). */
+export function compareSection(progress: TeamProgress, section: string): SectionComparison {
+  const ranked: RankedMember[] = [];
+  const excluded: ExcludedMember[] = [];
+
+  for (const member of progress.members) {
+    const cell = member.sections.find((item) => item.section === section);
+    if (cell && cell.gap !== null && cell.baseline !== null && cell.end !== null) {
+      ranked.push({
+        participantId: member.participantId,
+        name: member.name,
+        baseline: cell.baseline,
+        end: cell.end,
+        gap: cell.gap,
+        comparedQuestions: cell.comparedQuestions,
+      });
+      continue;
+    }
+    const status = member.status === "compared" ? "not_comparable" : member.status;
+    excluded.push({ participantId: member.participantId, name: member.name, reason: EXCLUSION_REASONS[status] });
+  }
+
+  ranked.sort((a, b) => b.gap - a.gap || a.name.localeCompare(b.name, "tr"));
+
+  const top = ranked.length > 0 ? roundOne(ranked[0].gap) : null;
+  const bottom = ranked.length > 0 ? roundOne(ranked[ranked.length - 1].gap) : null;
+
+  return {
+    section,
+    ranked,
+    mostImproved: top !== null && top > 0 ? ranked.filter((m) => roundOne(m.gap) === top) : [],
+    mostDeclined: bottom !== null && bottom < 0 ? ranked.filter((m) => roundOne(m.gap) === bottom) : [],
+    excluded,
   };
 }
 

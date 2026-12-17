@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildAnswerChanges,
   buildTeamProgress,
+  compareSection,
   formatGap,
   gapDirection,
   initialsOf,
@@ -129,6 +130,52 @@ describe("buildTeamProgress", () => {
     const result = buildTeamProgress([row(C, "X", 1, 3, null)], NAMES);
     expect(result.bestSections).toEqual([]);
     expect(result.teamAverageGap).toBeNull();
+  });
+});
+
+describe("compareSection", () => {
+  it("ranks members by gap and leaves out the ones without a gap with a reason (AC4)", () => {
+    const progress = buildTeamProgress(
+      [
+        row(A, "İletişim", 1, 3, 4),
+        row(B, "İletişim", 1, 3.5, 3),
+        row(C, "İletişim", 1, 3, null),
+        row(D, "İletişim", 1, 3, 4, null),
+        row(D, "Teknik", 2, 3, 4),
+      ],
+      NAMES,
+    );
+    const result = compareSection(progress, "İletişim");
+    expect(result.ranked.map((m) => m.name)).toEqual(["Ayşe Kara", "Barış Ak"]);
+    expect(result.mostImproved.map((m) => m.name)).toEqual(["Ayşe Kara"]);
+    expect(result.mostDeclined.map((m) => m.name)).toEqual(["Barış Ak"]);
+    expect(result.excluded).toEqual([
+      { participantId: C, name: "Cem Su", reason: "Bitiş envanteri sonucu yok" },
+      { participantId: D, name: "Deniz Gök", reason: "Bu bölümde karşılaştırılabilir soru yok" },
+    ]);
+  });
+
+  it("lists every member when they tie on the shown value", () => {
+    const progress = buildTeamProgress(
+      [row(A, "X", 1, 3, 3.62, 0.62), row(B, "X", 1, 3, 3.58, 0.58), row(C, "X", 1, 3, 3.2, 0.2)],
+      NAMES,
+    );
+    const result = compareSection(progress, "X");
+    expect(result.mostImproved.map((m) => m.name)).toEqual(["Ayşe Kara", "Barış Ak"]);
+    expect(result.mostDeclined).toEqual([]);
+  });
+
+  it("names no one when no gap is above or below zero", () => {
+    const progress = buildTeamProgress([row(A, "X", 1, 3, 3, 0), row(B, "X", 1, 4, 4, 0)], NAMES);
+    const result = compareSection(progress, "X");
+    expect(result.mostImproved).toEqual([]);
+    expect(result.mostDeclined).toEqual([]);
+    expect(result.ranked).toHaveLength(2);
+  });
+
+  it("says why a member without a baseline is left out", () => {
+    const progress = buildTeamProgress([row(A, "X", 1, null, 4)], NAMES);
+    expect(compareSection(progress, "X").excluded[0].reason).toBe("Başlangıç envanteri sonucu yok");
   });
 });
 

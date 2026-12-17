@@ -61,8 +61,22 @@ describe("InventoryProgressView", () => {
     for (const name of ["Deniz Arslan", "Mert Doğan", "Ece Yıldız"]) expect(html).toContain(name);
     expect(html).toContain(`/envanter-gelisimi/${A}?grup=2-10`);
     expect(html).toContain("Bitiş envanteri sonucu yok");
+    expect(html).toContain('aria-current="page"');
   });
 
+  it("ranks the chosen section and lists who is left out and why (AC3, AC4)", () => {
+    const html = renderToStaticMarkup(
+      <InventoryProgressView data={pageData} view="sections" sectionParam="Problem çözme" />,
+    );
+    expect(html).toContain("Problem çözme: üyelerin farkı");
+    expect(html).toContain("2 / 3 üye karşılaştırıldı");
+    expect(html).toContain("En çok gelişen");
+    expect(html).toContain("+1,2");
+    expect(html).toContain("−0,4");
+    expect(html).toContain("Sıralamaya girmeyenler");
+    expect(html).toContain("Bitiş envanteri sonucu yok");
+    expect(html.indexOf("Deniz Arslan")).toBeLessThan(html.lastIndexOf("Mert Doğan"));
+  });
 });
 
 describe("MemberDetailView", () => {
