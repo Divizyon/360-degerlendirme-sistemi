@@ -29,7 +29,7 @@ import {
   type BankQuestionFormInput,
   type BankQuestionInput,
 } from "./schemas";
-import { selectClassName } from "./select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 const FORM_FIELDS = ["body", "competencyId", "questionType", "relations", "options"] as const;
 

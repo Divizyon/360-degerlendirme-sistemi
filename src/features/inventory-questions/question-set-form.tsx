@@ -24,7 +24,7 @@ import {
   questionSetSchema,
   type QuestionSetInput,
 } from "./schemas";
-import { selectClassName } from "./select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 const SECTION_LIST_ID = "inventory-sections";
 

@@ -16,7 +16,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { addBankQuestionsToPeriodAction } from "./actions";
 import type { BankPicker } from "./add-to-period";
 import { QUESTION_BANK_PATH } from "./schemas";
-import { selectClassName } from "./select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 type Feedback = { type: "added"; count: number } | { type: "error"; message: string };
 

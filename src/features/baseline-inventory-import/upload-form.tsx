@@ -22,6 +22,7 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
+import { selectClassName } from "@/features/period/form-styles";
 import { IMPORT_BUCKET, importUploadSchema } from "@/lib/import/schemas";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -81,10 +82,6 @@ async function uploadFile(
 
 const initialState: InventoryPreviewState = { status: "idle" };
 const initialSaveState: InventorySaveState = { status: "idle" };
-
-/** Design-rules §5 form alanı: ortak Input gibi dolgulu ve kenarsız. */
-const selectClassName =
-  "h-[var(--button-height)] w-full min-w-0 rounded-[var(--radius-field)] border-0 bg-[var(--bg-card)] px-3.5 py-2 text-base text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)] disabled:cursor-not-allowed disabled:opacity-45";
 
 /** Önizlenen yükleme: kaydetme aynı dönemi, dosyayı ve seçimi kullanır. */
 type PreviewedUpload = { periodId: string; path: string; fileName: string; mode: string };
