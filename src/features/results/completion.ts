@@ -363,6 +363,126 @@ function withCount(label: string, count: number): string {
   return count > 1 ? `${label} (${count})` : label;
 }
 
+/** Completion status filter for the participant list (US 8.2.2 AC3). */
+export type CompletionStatusFilter = "all" | "completed" | "not_completed";
+
+export const COMPLETION_STATUS_FILTER_LABELS: Record<CompletionStatusFilter, string> = {
+  all: "Tümü",
+  completed: "Tamamlayanlar",
+  not_completed: "Tamamlamayanlar",
+};
+
+/**
+ * Filters of the participant list (US 8.2.2 AC3). `teamKey` is `String(teamId)`,
+ * or `"none"` for people without a team; `null` means no filter.
+ */
+export type ParticipantCompletionFilters = {
+  teamKey: string | null;
+  personQuery: string;
+  raterType: RaterType | null;
+  status: CompletionStatusFilter;
+};
+
+export const EMPTY_PARTICIPANT_FILTERS: ParticipantCompletionFilters = {
+  teamKey: null,
+  personQuery: "",
+  raterType: null,
+  status: "all",
+};
+
+/** A listed person after filtering; the reminder still depends on all of their tasks. */
+export type FilteredParticipantItem = ParticipantCompletionItem & {
+  hasUnsubmittedOverall: boolean;
+};
+
+export type FilteredParticipantTeamGroup = Omit<ParticipantTeamGroup, "participants"> & {
+  participants: FilteredParticipantItem[];
+};
+
+/** Team filter value of a group: `String(teamId)`, or `"none"` for people without a team. */
+export function teamFilterKey(teamId: number | null): string {
+  return teamId === null ? "none" : String(teamId);
+}
+
+export function hasActiveParticipantFilters(filters: ParticipantCompletionFilters): boolean {
+  return (
+    filters.teamKey !== null ||
+    filters.personQuery.trim() !== "" ||
+    filters.raterType !== null ||
+    filters.status !== "all"
+  );
+}
+
+/**
+ * Applies the team, person, relation and completion status filters to the
+ * participant list (US 8.2.2 AC3). Filters combine with AND.
+ *
+ * - Person: case-insensitive Turkish match on any part of the name.
+ * - Relation: a person is kept only if they have tasks of that relation, and
+ *   their counts and lists then show that relation alone.
+ * - Status: "completed" keeps people with nothing left, "not_completed" people
+ *   with at least one unsubmitted task, both judged on the counts left after
+ *   the relation filter.
+ *
+ * A team's rate stays the whole team's rate; with a relation filter it is the
+ * team's rate for that relation. Teams with nobody left are dropped.
+ */
+export function filterParticipantCompletion(
+  groups: readonly ParticipantTeamGroup[],
+  filters: ParticipantCompletionFilters,
+): FilteredParticipantTeamGroup[] {
+  const query = filters.personQuery.trim().toLocaleLowerCase("tr");
+  const filtered: FilteredParticipantTeamGroup[] = [];
+
+  for (const group of groups) {
+    if (filters.teamKey !== null && teamFilterKey(group.teamId) !== filters.teamKey) continue;
+
+    const participants: FilteredParticipantItem[] = [];
+    for (const participant of group.participants) {
+      if (query && !participant.userName.toLocaleLowerCase("tr").includes(query)) continue;
+
+      let view: ParticipantCompletionItem = participant;
+      if (filters.raterType !== null) {
+        const match = participant.byRaterType.find((item) => item.raterType === filters.raterType);
+        if (!match) continue;
+        view = { ...participant, completed: match.completed, total: match.total, byRaterType: [match] };
+      }
+
+      const unsubmitted = hasUnsubmittedTasks(view);
+      if (filters.status === "completed" && unsubmitted) continue;
+      if (filters.status === "not_completed" && !unsubmitted) continue;
+
+      participants.push({ ...view, hasUnsubmittedOverall: hasUnsubmittedTasks(participant) });
+    }
+
+    if (participants.length === 0) continue;
+
+    const completion =
+      filters.raterType === null
+        ? group.completion
+        : teamCompletionForRaterType(group.participants, filters.raterType);
+
+    filtered.push({ ...group, completion, participants });
+  }
+
+  return filtered;
+}
+
+function teamCompletionForRaterType(
+  participants: readonly ParticipantCompletionItem[],
+  raterType: RaterType,
+): CompletionRate {
+  let completed = 0;
+  let total = 0;
+  for (const participant of participants) {
+    const match = participant.byRaterType.find((item) => item.raterType === raterType);
+    if (!match) continue;
+    completed += match.completed;
+    total += match.total;
+  }
+  return calculateCompletionRate(completed, total);
+}
+
 /** Excludes draft periods (AC1) and orders active periods first, then newest first. */
 export function selectVisiblePeriods(
   rows: readonly RawPeriodRow[],

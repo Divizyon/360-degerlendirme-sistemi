@@ -1,10 +1,11 @@
 "use client";
 
-import { Users } from "lucide-react";
+import { SearchX, Users } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -24,14 +26,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
+import { isRaterType, RATER_TYPE_LABELS, RATER_TYPES } from "@/lib/rater-types";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
 
 import {
-  hasUnsubmittedTasks,
+  COMPLETION_STATUS_FILTER_LABELS,
+  EMPTY_PARTICIPANT_FILTERS,
+  filterParticipantCompletion,
+  hasActiveParticipantFilters,
   isBelowFullCompletion,
   sortTeamCompletionRates,
   splitRaterTypeCompletion,
+  teamFilterKey,
+  type CompletionStatusFilter,
+  type ParticipantCompletionFilters,
   type ParticipantTeamGroup,
   type OverallCompletionData,
   type TeamCompletionSummary,
@@ -283,6 +292,8 @@ function TeamCompletionSection({
   );
 }
 
+const STATUS_FILTERS: readonly CompletionStatusFilter[] = ["all", "completed", "not_completed"];
+
 function ParticipantCompletionSection({
   periodId,
   canSendReminder,
@@ -292,6 +303,15 @@ function ParticipantCompletionSection({
   canSendReminder: boolean;
   groups: readonly ParticipantTeamGroup[];
 }) {
+  const [filters, setFilters] = useState<ParticipantCompletionFilters>(EMPTY_PARTICIPANT_FILTERS);
+  const filteredGroups = filterParticipantCompletion(groups, filters);
+  const shownCount = filteredGroups.reduce((sum, group) => sum + group.participants.length, 0);
+  const filtersActive = hasActiveParticipantFilters(filters);
+
+  function updateFilters(patch: Partial<ParticipantCompletionFilters>) {
+    setFilters((current) => ({ ...current, ...patch }));
+  }
+
   return (
     <section
       className="space-y-4"
@@ -310,85 +330,187 @@ function ParticipantCompletionSection({
       {groups.length === 0 ? (
         <EmptyState
           icon={<Users />}
+          titleAs="h3"
           title="Listelenecek katılımcı yok"
           description="Bu dönemde değerlendirme görevi atanmış katılımcı bulunmuyor."
         />
       ) : (
-        <div className="space-y-4">
-          {groups.map((group) => (
-            <Card key={group.teamId ?? "unassigned"}>
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                <CardTitle>{group.teamName}</CardTitle>
-                {group.completion.percent !== null && (
-                  <Badge variant="neutral">
-                    %{group.completion.percent} ({group.completion.completed}/
-                    {group.completion.assigned})
-                  </Badge>
-                )}
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableCaption className="sr-only">
-                    {group.teamName} katılımcılarının tür bazında tamamlanma durumu
-                  </TableCaption>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead scope="col">Katılımcı</TableHead>
-                      <TableHead scope="col">Tamamlanan</TableHead>
-                      <TableHead scope="col">Tamamlanmayan</TableHead>
-                      <TableHead scope="col" numeric>
-                        Gönderilen / Toplam
-                      </TableHead>
-                      <TableHead scope="col">Son hatırlatma</TableHead>
-                      {canSendReminder && (
-                        <TableHead scope="col" numeric>
-                          İşlem
-                        </TableHead>
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {group.participants.map((participant) => {
-                      const split = splitRaterTypeCompletion(participant.byRaterType);
-                      return (
-                        <TableRow key={participant.userId}>
-                          <TableCell className="font-medium">
-                            {participant.userName}
-                          </TableCell>
-                          <TableCell>
-                            <RaterTypeList items={split.completed} />
-                          </TableCell>
-                          <TableCell>
-                            <RaterTypeList items={split.notCompleted} />
-                          </TableCell>
-                          <TableCell numeric>
-                            {participant.completed}/{participant.total}
-                          </TableCell>
-                          <TableCell className="tabular-nums text-sm text-muted-foreground">
-                            {formatReminderDateTime(participant.lastRemindedAt)}
-                          </TableCell>
+        <>
+          <div
+            role="search"
+            aria-label="Katılımcı filtreleri"
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            <div className="space-y-1.5">
+              <label htmlFor="filter-team" className="block text-sm font-semibold">
+                Ekip
+              </label>
+              <select
+                id="filter-team"
+                value={filters.teamKey ?? ""}
+                onChange={(event) => updateFilters({ teamKey: event.target.value || null })}
+                className={selectClassName}
+              >
+                <option value="">Tüm ekipler</option>
+                {groups.map((group) => (
+                  <option key={teamFilterKey(group.teamId)} value={teamFilterKey(group.teamId)}>
+                    {group.teamName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="filter-person" className="block text-sm font-semibold">
+                Kişi
+              </label>
+              <Input
+                id="filter-person"
+                type="search"
+                placeholder="İsimle ara"
+                value={filters.personQuery}
+                onChange={(event) => updateFilters({ personQuery: event.target.value })}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="filter-rater-type" className="block text-sm font-semibold">
+                Değerlendirme türü
+              </label>
+              <select
+                id="filter-rater-type"
+                value={filters.raterType ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateFilters({ raterType: isRaterType(value) ? value : null });
+                }}
+                className={selectClassName}
+              >
+                <option value="">Tüm türler</option>
+                {RATER_TYPES.map((raterType) => (
+                  <option key={raterType} value={raterType}>
+                    {RATER_TYPE_LABELS[raterType]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <fieldset className="space-y-1.5 sm:col-span-2 lg:col-span-3">
+              <legend className="mb-1.5 text-sm font-semibold">Tamamlanma durumu</legend>
+              <div className="flex flex-wrap items-center gap-2">
+                {STATUS_FILTERS.map((status) => (
+                  <Chip
+                    key={status}
+                    selected={filters.status === status}
+                    onClick={() => updateFilters({ status })}
+                  >
+                    {COMPLETION_STATUS_FILTER_LABELS[status]}
+                  </Chip>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p role="status" className="text-sm text-muted-foreground tabular-nums">
+              {shownCount} katılımcı gösteriliyor
+            </p>
+            {filtersActive && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFilters(EMPTY_PARTICIPANT_FILTERS)}
+              >
+                Filtreleri temizle
+              </Button>
+            )}
+          </div>
+
+          {filteredGroups.length === 0 ? (
+            <EmptyState
+              icon={<SearchX />}
+              titleAs="h3"
+              title="Filtreye uyan katılımcı yok"
+              description="Filtreleri değiştirin ya da temizleyin."
+            />
+          ) : (
+            <div className="space-y-4">
+              {filteredGroups.map((group) => (
+                <Card key={teamFilterKey(group.teamId)}>
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+                    <CardTitle>{group.teamName}</CardTitle>
+                    {group.completion.percent !== null && (
+                      <Badge variant="neutral">
+                        %{group.completion.percent} ({group.completion.completed}/
+                        {group.completion.assigned})
+                      </Badge>
+                    )}
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableCaption className="sr-only">
+                        {group.teamName} katılımcılarının tür bazında tamamlanma durumu
+                      </TableCaption>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead scope="col">Katılımcı</TableHead>
+                          <TableHead scope="col">Tamamlanan</TableHead>
+                          <TableHead scope="col">Tamamlanmayan</TableHead>
+                          <TableHead scope="col" numeric>
+                            Gönderilen / Toplam
+                          </TableHead>
+                          <TableHead scope="col">Son hatırlatma</TableHead>
                           {canSendReminder && (
-                            <TableCell numeric>
-                              {hasUnsubmittedTasks(participant) ? (
-                                <SendReminderButton
-                                  periodId={periodId}
-                                  userId={participant.userId}
-                                  userName={participant.userName}
-                                />
-                              ) : (
-                                "—"
-                              )}
-                            </TableCell>
+                            <TableHead scope="col" numeric>
+                              İşlem
+                            </TableHead>
                           )}
                         </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                      </TableHeader>
+                      <TableBody>
+                        {group.participants.map((participant) => {
+                          const split = splitRaterTypeCompletion(participant.byRaterType);
+                          return (
+                            <TableRow key={participant.userId}>
+                              <TableCell className="font-medium">
+                                {participant.userName}
+                              </TableCell>
+                              <TableCell>
+                                <RaterTypeList items={split.completed} />
+                              </TableCell>
+                              <TableCell>
+                                <RaterTypeList items={split.notCompleted} />
+                              </TableCell>
+                              <TableCell numeric>
+                                {participant.completed}/{participant.total}
+                              </TableCell>
+                              <TableCell className="tabular-nums text-sm text-muted-foreground">
+                                {formatReminderDateTime(participant.lastRemindedAt)}
+                              </TableCell>
+                              {canSendReminder && (
+                                <TableCell numeric>
+                                  {participant.hasUnsubmittedOverall ? (
+                                    <SendReminderButton
+                                      periodId={periodId}
+                                      userId={participant.userId}
+                                      userName={participant.userName}
+                                    />
+                                  ) : (
+                                    "—"
+                                  )}
+                                </TableCell>
+                              )}
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </section>
   );

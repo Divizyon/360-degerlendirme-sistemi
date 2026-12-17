@@ -7,6 +7,9 @@ import {
   calculateCompletionFromAssignments,
   calculateCompletionRate,
   calculateTeamCompletionRates,
+  EMPTY_PARTICIPANT_FILTERS,
+  filterParticipantCompletion,
+  hasActiveParticipantFilters,
   hasUnsubmittedTasks,
   isBelowFullCompletion,
   loadOverallCompletion,
@@ -14,6 +17,7 @@ import {
   selectVisiblePeriods,
   sortTeamCompletionRates,
   splitRaterTypeCompletion,
+  teamFilterKey,
   type CompletionAssignmentRow,
   type LoadOverallCompletionDeps,
   type RawPeriodRow,
@@ -391,6 +395,126 @@ describe("splitRaterTypeCompletion (US 8.2.2 AC2)", () => {
 
   it("returns empty lists when there are no tasks", () => {
     expect(splitRaterTypeCompletion([])).toEqual({ completed: [], notCompleted: [] });
+  });
+});
+
+describe("filterParticipantCompletion (US 8.2.2 AC3)", () => {
+  const rows: CompletionAssignmentRow[] = [
+    // Alfa: Deniz has unsubmitted teammate tasks, Ada completed all
+    { raterId: "u1", raterTeamId: 1, status: "completed", raterType: "self" },
+    { raterId: "u1", raterTeamId: 1, status: "pending", raterType: "teammate" },
+    { raterId: "u1", raterTeamId: 1, status: "pending", raterType: "teammate" },
+    { raterId: "u2", raterTeamId: 1, status: "completed", raterType: "self" },
+    { raterId: "u2", raterTeamId: 1, status: "completed", raterType: "member_to_mentor" },
+    // Beta: İpek has an unsubmitted member → mentor task
+    { raterId: "u3", raterTeamId: 2, status: "completed", raterType: "self" },
+    { raterId: "u3", raterTeamId: 2, status: "draft", raterType: "member_to_mentor" },
+    // No team
+    { raterId: "u4", raterTeamId: null, status: "completed", raterType: "self" },
+  ];
+  const groups = buildParticipantCompletionByTeam(
+    rows,
+    new Map([
+      [1, "Alfa"],
+      [2, "Beta"],
+    ]),
+    new Map([
+      ["u1", "Deniz Kaya"],
+      ["u2", "Ada Yılmaz"],
+      ["u3", "İpek Demir"],
+      ["u4", "Can Öztürk"],
+    ]),
+  );
+  const names = (result: ReturnType<typeof filterParticipantCompletion>) =>
+    result.map((group) => [group.teamName, group.participants.map((p) => p.userName)]);
+
+  it("returns every team and person unchanged with no filter", () => {
+    const result = filterParticipantCompletion(groups, EMPTY_PARTICIPANT_FILTERS);
+    expect(names(result)).toEqual([
+      ["Alfa", ["Deniz Kaya", "Ada Yılmaz"]],
+      ["Beta", ["İpek Demir"]],
+      ["Ekipsiz", ["Can Öztürk"]],
+    ]);
+    expect(result[0].completion).toEqual(groups[0].completion);
+  });
+
+  it("filters by team, including people without a team", () => {
+    expect(
+      names(filterParticipantCompletion(groups, { ...EMPTY_PARTICIPANT_FILTERS, teamKey: "2" })),
+    ).toEqual([["Beta", ["İpek Demir"]]]);
+    expect(
+      names(
+        filterParticipantCompletion(groups, {
+          ...EMPTY_PARTICIPANT_FILTERS,
+          teamKey: teamFilterKey(null),
+        }),
+      ),
+    ).toEqual([["Ekipsiz", ["Can Öztürk"]]]);
+  });
+
+  it("filters by any part of the name, ignoring Turkish case", () => {
+    expect(
+      names(filterParticipantCompletion(groups, { ...EMPTY_PARTICIPANT_FILTERS, personQuery: " ipek " })),
+    ).toEqual([["Beta", ["İpek Demir"]]]);
+    expect(
+      names(filterParticipantCompletion(groups, { ...EMPTY_PARTICIPANT_FILTERS, personQuery: "YILMAZ" })),
+    ).toEqual([["Alfa", ["Ada Yılmaz"]]]);
+  });
+
+  it("filters by relation and shows that relation's counts and team rate alone", () => {
+    const result = filterParticipantCompletion(groups, {
+      ...EMPTY_PARTICIPANT_FILTERS,
+      raterType: "member_to_mentor",
+    });
+    expect(names(result)).toEqual([
+      ["Alfa", ["Ada Yılmaz"]],
+      ["Beta", ["İpek Demir"]],
+    ]);
+    expect(result[1].participants[0]).toMatchObject({
+      completed: 0,
+      total: 1,
+      byRaterType: [{ raterType: "member_to_mentor", completed: 0, total: 1 }],
+      hasUnsubmittedOverall: true,
+    });
+    expect(result[0].completion).toEqual({ assigned: 1, completed: 1, remaining: 0, percent: 100 });
+  });
+
+  it("filters by completion status", () => {
+    expect(
+      names(filterParticipantCompletion(groups, { ...EMPTY_PARTICIPANT_FILTERS, status: "completed" })),
+    ).toEqual([
+      ["Alfa", ["Ada Yılmaz"]],
+      ["Ekipsiz", ["Can Öztürk"]],
+    ]);
+    expect(
+      names(filterParticipantCompletion(groups, { ...EMPTY_PARTICIPANT_FILTERS, status: "not_completed" })),
+    ).toEqual([
+      ["Alfa", ["Deniz Kaya"]],
+      ["Beta", ["İpek Demir"]],
+    ]);
+  });
+
+  it("combines filters; status follows the relation filter while the reminder follows all tasks", () => {
+    const result = filterParticipantCompletion(groups, {
+      ...EMPTY_PARTICIPANT_FILTERS,
+      teamKey: "1",
+      raterType: "self",
+      status: "completed",
+    });
+    expect(names(result)).toEqual([["Alfa", ["Deniz Kaya", "Ada Yılmaz"]]]);
+    expect(result[0].participants.map((p) => p.hasUnsubmittedOverall)).toEqual([true, false]);
+  });
+
+  it("returns an empty list when nobody matches", () => {
+    expect(
+      filterParticipantCompletion(groups, { ...EMPTY_PARTICIPANT_FILTERS, personQuery: "zzz" }),
+    ).toEqual([]);
+  });
+
+  it("hasActiveParticipantFilters is false only for the empty filters", () => {
+    expect(hasActiveParticipantFilters(EMPTY_PARTICIPANT_FILTERS)).toBe(false);
+    expect(hasActiveParticipantFilters({ ...EMPTY_PARTICIPANT_FILTERS, personQuery: "  " })).toBe(false);
+    expect(hasActiveParticipantFilters({ ...EMPTY_PARTICIPANT_FILTERS, status: "completed" })).toBe(true);
   });
 });
 
