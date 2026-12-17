@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileSearch,
+  TrendingUp,
   MessageSquare,
   Upload,
   UserCheck,
@@ -59,6 +60,11 @@ const NAV_ITEMS = {
     href: "/ekip-sonuclarim",
     label: "Ekip sonuçları",
     icon: Users,
+  },
+  mentorInventoryProgress: {
+    href: "/envanter-gelisimi",
+    label: "Envanter gelişimi",
+    icon: TrendingUp,
   },
   myFeedbacks: {
     href: "/geri-bildirimlerim",
@@ -131,7 +137,12 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "results",
       label: "Sonuçlar",
-      items: [NAV_ITEMS.myResults, NAV_ITEMS.mentorTeamResults, NAV_ITEMS.myFeedbacks],
+      items: [
+        NAV_ITEMS.myResults,
+        NAV_ITEMS.mentorTeamResults,
+        NAV_ITEMS.mentorInventoryProgress,
+        NAV_ITEMS.myFeedbacks,
+      ],
     },
   ],
   program_ekibi: [
@@ -178,7 +189,7 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
       NAV_ITEMS.mentorTeamResults,
       NAV_ITEMS.myFeedbacks,
     ],
-    moreItems: [],
+    moreItems: [NAV_ITEMS.mentorInventoryProgress],
   },
   program_ekibi: {
     tabs: [NAV_ITEMS.periods, NAV_ITEMS.progress, NAV_ITEMS.teamResults, NAV_ITEMS.imports],
