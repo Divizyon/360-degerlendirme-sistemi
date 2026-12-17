@@ -32,19 +32,32 @@ import { getOverallCompletion } from "./get-overall-completion";
 
 type RecordedCall = [string, ...unknown[]];
 
+// Acts like PostgREST: `.range(from, to)` returns only that slice of the rows,
+// and a server cap (`maxRows`, Supabase's default 1000) cuts each answer.
 function createQueryStub(
   result: { data?: unknown; error: null },
   calls: RecordedCall[],
+  maxRows = 1000,
 ) {
   const builder: Record<string, unknown> = {};
+  let range: [number, number] | null = null;
   for (const method of ["select", "eq", "neq", "is", "in", "order"]) {
     builder[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);
       return builder;
     };
   }
-  builder.then = (onFulfilled: (value: typeof result) => unknown) =>
-    Promise.resolve(result).then(onFulfilled);
+  builder.range = (from: number, to: number) => {
+    calls.push(["range", from, to]);
+    range = [from, to];
+    return builder;
+  };
+  builder.then = (onFulfilled: (value: typeof result) => unknown) => {
+    const rows = Array.isArray(result.data) ? result.data : [];
+    const [from, to] = range ?? [0, rows.length - 1];
+    const page = rows.slice(from, Math.min(to + 1, from + maxRows));
+    return Promise.resolve({ ...result, data: page }).then(onFulfilled);
+  };
   return builder;
 }
 
@@ -229,6 +242,75 @@ describe("getOverallCompletion", () => {
     expect(assignmentQuery?.calls).toContainEqual([
       "select",
       "rater_id, rater_team_id, status, rater_type, removed_at, last_reminded_at",
+    ]);
+  });
+});
+
+describe("getOverallCompletion with more than 1000 rows", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.connection.mockResolvedValue(undefined);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: "team-1", role: "program_ekibi" },
+      supabase: {} as ServerClient,
+    });
+  });
+
+  it("reads every assignment page by page instead of stopping at Supabase's 1000-row cap", async () => {
+    const assignmentRows = Array.from({ length: 2500 }, (_, index) => ({
+      rater_id: `u-${index % 50}`,
+      rater_team_id: 1,
+      status: index < 2000 ? "completed" : "pending",
+      rater_type: "teammate",
+      removed_at: null,
+      last_reminded_at: null,
+    }));
+    const assignmentCalls: RecordedCall[] = [];
+
+    const fakeSupabase = {
+      schema: (schema: string) => ({
+        from: (table: string) => {
+          const calls: RecordedCall[] = [];
+          if (table === "periods") {
+            return createQueryStub(
+              {
+                data: [{ id: "p-1", title: "Sprint 14", status: "active", starts_at: "2026-12-01T09:00:00.000Z" }],
+                error: null,
+              },
+              calls,
+            );
+          }
+          if (table === "assignments") {
+            return createQueryStub({ data: assignmentRows, error: null }, assignmentCalls);
+          }
+          if (table === "notifications") return createQueryStub({ data: [], error: null }, calls);
+          if (table === "squads") return createQueryStub({ data: [{ id: 1, name: "Squad 02" }], error: null }, calls);
+          if (table === "users") return createQueryStub({ data: [], error: null }, calls);
+          throw new Error(`Unexpected query: ${schema}.${table}`);
+        },
+      }),
+    } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+
+    const result = await getOverallCompletion("p-1");
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.completion).toEqual({
+        assigned: 2500,
+        completed: 2000,
+        remaining: 500,
+        percent: 80,
+      });
+      expect(result.data.participantsByTeam[0].participants).toHaveLength(50);
+    }
+    expect(assignmentCalls).toContainEqual(["order", "id"]);
+    expect(assignmentCalls.filter((call) => call[0] === "range")).toEqual([
+      ["range", 0, 999],
+      ["range", 1000, 1999],
+      ["range", 2000, 2999],
+      ["range", 2500, 3499],
     ]);
   });
 });

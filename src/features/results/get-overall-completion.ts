@@ -5,6 +5,7 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { fetchAllPages } from "@/features/team-results/fetch-all-pages";
 import { requireRole } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
@@ -40,18 +41,24 @@ export async function getOverallCompletion(
 
     async fetchPeriods(): Promise<RawPeriodRow[]> {
       const supabase = await getSupabase();
-      const { data, error } = await supabase
-        .schema("deg360")
-        .from("periods")
-        .select("id, title, status, starts_at")
-        .neq("status", "draft")
-        .order("starts_at", { ascending: false });
+      // Supabase returns at most 1000 rows per request and cuts the rest
+      // silently, so every list that can grow is read page by page.
+      const data = await fetchAllPages(async (from, to) => {
+        const { data: page, error } = await supabase
+          .schema("deg360")
+          .from("periods")
+          .select("id, title, status, starts_at")
+          .neq("status", "draft")
+          .order("starts_at", { ascending: false })
+          .order("id")
+          .range(from, to);
+        if (error) {
+          throw new Error(`Could not read periods: ${error.message}`);
+        }
+        return page ?? [];
+      });
 
-      if (error) {
-        throw new Error(`Could not read periods: ${error.message}`);
-      }
-
-      return (data ?? []).map((row) => ({
+      return data.map((row) => ({
         id: row.id,
         title: row.title,
         status: row.status as DbPeriodStatus,
@@ -63,20 +70,22 @@ export async function getOverallCompletion(
       periodId: string,
     ): Promise<PeriodCompletionSnapshot> {
       const supabase = await getSupabase();
-      const { data: assignmentRows, error: assignmentsError } = await supabase
-        .schema("deg360")
-        .from("assignments")
-        .select("rater_id, rater_team_id, status, rater_type, removed_at, last_reminded_at")
-        .eq("period_id", periodId)
-        .is("removed_at", null);
+      const assignmentRows = await fetchAllPages(async (from, to) => {
+        const { data, error } = await supabase
+          .schema("deg360")
+          .from("assignments")
+          .select("rater_id, rater_team_id, status, rater_type, removed_at, last_reminded_at")
+          .eq("period_id", periodId)
+          .is("removed_at", null)
+          .order("id")
+          .range(from, to);
+        if (error) {
+          throw new Error(`Could not read period assignments: ${error.message}`);
+        }
+        return data ?? [];
+      });
 
-      if (assignmentsError) {
-        throw new Error(
-          `Could not read period assignments: ${assignmentsError.message}`,
-        );
-      }
-
-      const assignments: CompletionAssignmentRow[] = (assignmentRows ?? []).map(
+      const assignments: CompletionAssignmentRow[] = assignmentRows.map(
         (row) => ({
           raterId: row.rater_id,
           raterTeamId: row.rater_team_id,
@@ -97,7 +106,7 @@ export async function getOverallCompletion(
 
       // Fetch all squads so teams with zero assignments in this period still
       // appear with "Atama yok" (US 3.4.2 AC3).
-      const [squadsResult, usersResult, remindersResult] = await Promise.all([
+      const [squadsResult, usersResult, reminderRows] = await Promise.all([
         supabase.schema("ortak").from("squads").select("id, name"),
         userIds.length > 0
           ? supabase
@@ -109,12 +118,20 @@ export async function getOverallCompletion(
               data: [] as { id: string; name: string; surname: string }[],
               error: null,
             }),
-        supabase
-          .schema("deg360")
-          .from("notifications")
-          .select("user_id, created_at")
-          .eq("period_id", periodId)
-          .eq("kind", "reminder"),
+        fetchAllPages(async (from, to) => {
+          const { data, error } = await supabase
+            .schema("deg360")
+            .from("notifications")
+            .select("user_id, created_at")
+            .eq("period_id", periodId)
+            .eq("kind", "reminder")
+            .order("id")
+            .range(from, to);
+          if (error) {
+            throw new Error(`Could not read reminder notifications: ${error.message}`);
+          }
+          return data ?? [];
+        }),
       ]);
 
       if (squadsResult.error) {
@@ -122,11 +139,6 @@ export async function getOverallCompletion(
       }
       if (usersResult.error) {
         throw new Error(`Could not read users: ${usersResult.error.message}`);
-      }
-      if (remindersResult.error) {
-        throw new Error(
-          `Could not read reminder notifications: ${remindersResult.error.message}`,
-        );
       }
 
       const teamNamesById = new Map<number, string>();
@@ -140,7 +152,7 @@ export async function getOverallCompletion(
       }
 
       const lastRemindedByUserId = new Map<string, string>();
-      for (const notification of remindersResult.data ?? []) {
+      for (const notification of reminderRows) {
         const previous = lastRemindedByUserId.get(notification.user_id);
         if (
           !previous ||
