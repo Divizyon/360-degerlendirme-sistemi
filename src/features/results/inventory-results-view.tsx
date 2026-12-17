@@ -1,5 +1,7 @@
 // Envanter döneminin sonuç ekranı (CU-z8r3fecdtp): program ekibi onaydan önce bölüm puanlarını ve gelişim
 // farkını görür. Yalnızca gösterir; veri inventory-results.ts'den gelir.
+import { ClipboardList } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -46,6 +48,7 @@ export function InventoryResultsView({ data }: { data: InventoryResultsData }) {
 
       {data.participants.length === 0 ? (
         <EmptyState
+          icon={<ClipboardList />}
           title="Sonuç yok"
           description={data.isClosed ? RESULT_MESSAGES.noInventoryAnswers : RESULT_MESSAGES.inventoryNotClosed}
         />

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Minus, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, GitCompareArrows, Minus, TrendingUp } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -165,6 +165,7 @@ export function BaselineComparisonView({
 
       {selfRows.length === 0 && otherRows.length === 0 ? (
         <EmptyState
+          icon={<GitCompareArrows />}
           title="Karşılaştırılacak sonuç yok"
           description="Seçilen katılımcı için başlangıç veya güncel döneme ait yetkinlik sonucu bulunamadı."
         />

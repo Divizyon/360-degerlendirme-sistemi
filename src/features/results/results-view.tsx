@@ -1,4 +1,5 @@
 // Program ekibi sonuç ekranı (US 3.1.2, T3.1.2-2; düzeltme sonrası güncelleme US 3.1.4; onay US 3.1.5; yayın US 3.1.6; yayından kaldırma US 3.1.7). Yalnızca gösterir; veri load-results.ts'den gelir.
+import { ChartColumn } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -87,6 +88,7 @@ export function ResultsView({ data }: { data: ResultsPageData }) {
         </>
       ) : (
         <EmptyState
+          icon={<ChartColumn />}
           title="Sonuç yok"
           description="Dönem kapandıktan sonra program ekibi sonuçları hesapladığında burada görünür."
         />
