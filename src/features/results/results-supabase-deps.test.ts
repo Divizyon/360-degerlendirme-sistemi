@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthResult, ServerClient } from "@/lib/auth/guard";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
-
 import type { Role } from "@/lib/auth/roles";
+import { PARTICIPANT_RATER_TYPES } from "@/lib/rater-types";
 
 const mocks = vi.hoisted(() => ({
   requirePermission: vi.fn<
@@ -33,6 +33,7 @@ import {
   autoComputeResultsAction,
   computeResultsAction,
   publishResultsAction,
+  sendBulkRemindersAction,
   sendReminderAction,
   unpublishResultsAction,
 } from "./actions";
@@ -877,5 +878,203 @@ describe("sendReminderAction Supabase/auth wiring (US 3.4.5, US 3.2.3 AC3)", () 
     });
     expect(calls.tables).toEqual([]);
     expect(rpc.calls).toEqual([]);
+  });
+});
+
+describe("sendBulkRemindersAction Supabase/auth wiring (US 8.2.1 AC1)", () => {
+  const TARGET_ONE = "00000000-0000-4000-8000-000000000002";
+  const TARGET_TWO = "00000000-0000-4000-8000-000000000003";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("checks program_ekibi role and writes nothing when denied", async () => {
+    const { client, calls } = fakeClient(null);
+    mocks.createClient.mockResolvedValue(client);
+    mocks.requireRole.mockResolvedValue({ ok: false, message: AUTH_MESSAGES.forbidden });
+
+    expect(await sendBulkRemindersAction(PERIOD_ID)).toEqual({
+      ok: false,
+      message: AUTH_MESSAGES.forbidden,
+    });
+    expect(mocks.requireRole).toHaveBeenCalledWith(["program_ekibi"], {
+      supabase: client,
+      audit: { resource: "send_bulk_reminder", periodId: PERIOD_ID },
+    });
+    expect(calls.tables).toEqual([]);
+  });
+
+  it("inserts bulk reminder notifications in one query, updates assignments by participant filters, and revalidates paths", async () => {
+    const notificationInserts: unknown[] = [];
+    const assignmentSelectEq: [string, unknown][] = [];
+    const assignmentSelectIs: [string, unknown][] = [];
+    const notificationSelectEq: [string, unknown][] = [];
+    const notificationSelectGte: [string, unknown][] = [];
+    const assignmentUpdates: {
+      payload: unknown;
+      eq: [string, unknown][];
+      inFilters: [string, unknown[]][];
+      isFilters: [string, unknown][];
+    }[] = [];
+
+    const schema = vi.fn(() => ({
+      rpc: recordRpc,
+      from: (table: string) => {
+        if (table === "periods") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { id: PERIOD_ID, status: "active" },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "assignments") {
+          return {
+            select: () => {
+              const chain = {
+                eq: (col: string, val: unknown) => {
+                  assignmentSelectEq.push([col, val]);
+                  return chain;
+                },
+                is: (col: string, val: unknown) => {
+                  assignmentSelectIs.push([col, val]);
+                  return chain;
+                },
+                order: () => chain,
+                range: async (from: number, to: number) => ({
+                  data: [
+                    {
+                      id: "a-1",
+                      rater_id: TARGET_ONE,
+                      rater_type: "self",
+                      status: "pending",
+                      removed_at: null,
+                      last_reminded_at: null,
+                    },
+                    {
+                      id: "a-2",
+                      rater_id: TARGET_TWO,
+                      rater_type: "teammate",
+                      status: "draft",
+                      removed_at: null,
+                      last_reminded_at: null,
+                    },
+                    {
+                      id: "a-mentor",
+                      rater_id: TARGET_TWO,
+                      rater_type: "mentor",
+                      status: "pending",
+                      removed_at: null,
+                      last_reminded_at: null,
+                    },
+                  ].slice(from, to + 1),
+                  error: null,
+                }),
+              };
+              return chain;
+            },
+            update: (payload: unknown) => {
+              const eq: [string, unknown][] = [];
+              const inFilters: [string, unknown[]][] = [];
+              const isFilters: [string, unknown][] = [];
+              const chain = {
+                eq: (col: string, val: unknown) => {
+                  eq.push([col, val]);
+                  return chain;
+                },
+                in: (col: string, vals: unknown[]) => {
+                  inFilters.push([col, vals]);
+                  return chain;
+                },
+                is: async (col: string, val: unknown) => {
+                  isFilters.push([col, val]);
+                  assignmentUpdates.push({ payload, eq, inFilters, isFilters });
+                  return { error: null };
+                },
+              };
+              return chain;
+            },
+          };
+        }
+        if (table === "notifications") {
+          return {
+            select: () => {
+              const chain = {
+                eq: (col: string, val: unknown) => {
+                  notificationSelectEq.push([col, val]);
+                  return chain;
+                },
+                gte: (col: string, val: unknown) => {
+                  notificationSelectGte.push([col, val]);
+                  return chain;
+                },
+                order: () => chain,
+                range: async () => ({ data: [], error: null }),
+              };
+              return chain;
+            },
+            insert: async (rows: unknown) => {
+              notificationInserts.push(rows);
+              return { error: null };
+            },
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      },
+    }));
+
+    const client = { schema } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(client);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "program_ekibi" },
+      supabase: client,
+    });
+
+    const result = await sendBulkRemindersAction(PERIOD_ID);
+
+    expect(result).toEqual({ ok: true, data: { sent: 2, skipped: 0 } });
+    expect(assignmentSelectEq).toContainEqual(["period_id", PERIOD_ID]);
+    expect(assignmentSelectIs).toContainEqual(["removed_at", null]);
+    expect(notificationSelectEq).toEqual([
+      ["period_id", PERIOD_ID],
+      ["kind", "reminder"],
+    ]);
+    expect(notificationSelectGte).toEqual([
+      ["created_at", expect.stringMatching(/T21:00:00\.000Z$/)],
+    ]);
+    expect(notificationInserts).toHaveLength(1);
+    expect(notificationInserts[0]).toEqual([
+      {
+        user_id: TARGET_ONE,
+        period_id: PERIOD_ID,
+        kind: "reminder",
+        remaining_count: 1,
+      },
+      {
+        user_id: TARGET_TWO,
+        period_id: PERIOD_ID,
+        kind: "reminder",
+        remaining_count: 1,
+      },
+    ]);
+    expect(assignmentUpdates).toHaveLength(1);
+    expect(assignmentUpdates[0]).toEqual({
+      payload: { last_reminded_at: expect.any(String) },
+      eq: [["period_id", PERIOD_ID]],
+      inFilters: [
+        ["rater_id", [TARGET_ONE, TARGET_TWO]],
+        ["rater_type", [...PARTICIPANT_RATER_TYPES]],
+        ["status", ["pending", "draft"]],
+      ],
+      isFilters: [["removed_at", null]],
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/ilerleme");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/degerlendirmelerim");
   });
 });

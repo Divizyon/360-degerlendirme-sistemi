@@ -35,6 +35,7 @@ import {
   EMPTY_PARTICIPANT_FILTERS,
   filterParticipantCompletion,
   hasActiveParticipantFilters,
+  hasUnsubmittedParticipantTasks,
   isBelowFullCompletion,
   sortTeamCompletionRates,
   splitRaterTypeCompletion,
@@ -47,6 +48,7 @@ import {
   type TeamSortDirection,
 } from "./completion";
 import { formatReminderDateTime } from "./reminders";
+import { SendBulkReminderButton } from "./send-bulk-reminder-button";
 import { SendReminderButton } from "./send-reminder-button";
 
 export function OverallCompletionView({
@@ -307,6 +309,9 @@ function ParticipantCompletionSection({
   const filteredGroups = filterParticipantCompletion(groups, filters);
   const shownCount = filteredGroups.reduce((sum, group) => sum + group.participants.length, 0);
   const filtersActive = hasActiveParticipantFilters(filters);
+  const hasEligibleParticipant = groups.some((group) =>
+    group.participants.some(hasUnsubmittedParticipantTasks),
+  );
 
   function updateFilters(patch: Partial<ParticipantCompletionFilters>) {
     setFilters((current) => ({ ...current, ...patch }));
@@ -317,14 +322,19 @@ function ParticipantCompletionSection({
       className="space-y-4"
       aria-labelledby="participant-completion-heading"
     >
-      <div>
-        <h2 id="participant-completion-heading">
-          Katılımcı bazında tamamlanma
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Her kişinin tamamladığı ve tamamlamadığı değerlendirmeler, türleriyle birlikte ekip
-          bazında listelenir. Aynı türde birden fazla görev varsa sayısı parantez içinde yazılır.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 id="participant-completion-heading">
+            Katılımcı bazında tamamlanma
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Her kişinin tamamladığı ve tamamlamadığı değerlendirmeler, türleriyle birlikte ekip
+            bazında listelenir. Aynı türde birden fazla görev varsa sayısı parantez içinde yazılır.
+          </p>
+        </div>
+        {canSendReminder && hasEligibleParticipant && (
+          <SendBulkReminderButton periodId={periodId} />
+        )}
       </div>
 
       {groups.length === 0 ? (
@@ -489,7 +499,7 @@ function ParticipantCompletionSection({
                               </TableCell>
                               {canSendReminder && (
                                 <TableCell numeric>
-                                  {participant.hasUnsubmittedOverall ? (
+                                  {participant.hasPendingParticipantTasks ? (
                                     <SendReminderButton
                                       periodId={periodId}
                                       userId={participant.userId}

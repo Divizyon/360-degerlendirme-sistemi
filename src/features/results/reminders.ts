@@ -1,9 +1,10 @@
-// Manual evaluation reminder rules (US 3.4.5, T3.4.5-1).
+// Manual and bulk evaluation reminder rules (US 3.4.5, T3.4.5-1, US 8.2.1).
 // Pure business logic only: everything touching Supabase comes through `deps`.
 
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { isParticipantRaterType } from "@/lib/rater-types";
 import type { Database } from "@/types/database";
 
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
@@ -13,8 +14,8 @@ export const REMINDER_MESSAGES = {
   invalidInput: "Geçersiz dönem veya katılımcı bilgisi.",
   periodNotFound: "Dönem bulunamadı.",
   onlyActiveAllowed: "Hatırlatma yalnızca açık dönemlerde gönderilebilir.",
-  alreadyCompleted:
-    "Bu kişi tüm değerlendirmelerini tamamladığı için hatırlatma gönderilemez.",
+  noPendingParticipantTasks: "Bu kişinin bekleyen değerlendirmesi yok.",
+  noOneToRemind: "Hatırlatma gönderilecek bekleyen katılımcı yok.",
   sendFailed: "Hatırlatma gönderilemedi. Lütfen tekrar deneyin.",
   sent: "Hatırlatma gönderildi.",
 } as const;
@@ -24,12 +25,15 @@ export const sendReminderInputSchema = z.object({
   userId: z.uuid({ error: REMINDER_MESSAGES.invalidInput }),
 });
 
+const periodIdSchema = z.uuid({ error: REMINDER_MESSAGES.invalidInput });
+
 export type ReminderAuthorization =
   | { ok: true; userId: string }
   | { ok: false; message: string };
 
 export type ReminderAssignmentRow = {
   id: string;
+  raterType: string;
   status: DbAssignmentStatus;
   removedAt: string | null;
 };
@@ -63,6 +67,79 @@ export interface SendManualReminderDeps {
   logError?(error: unknown): void;
 }
 
+export type BulkReminderAssignmentRow = {
+  id: string;
+  raterId: string | null;
+  raterType: string;
+  status: DbAssignmentStatus;
+  removedAt: string | null;
+  lastRemindedAt: string | null;
+};
+
+export type BulkReminderNotificationRow = {
+  userId: string;
+  createdAt: string;
+};
+
+export type SendBulkRemindersResult = {
+  sent: number;
+  skipped: number;
+};
+
+export interface SendBulkRemindersDeps {
+  authorize(periodId: unknown): Promise<ReminderAuthorization>;
+  getPeriod(periodId: string): Promise<{ id: string; status: DbPeriodStatus } | null>;
+  listPeriodAssignments(periodId: string): Promise<readonly BulkReminderAssignmentRow[]>;
+  listPeriodReminderNotifications(
+    periodId: string,
+    sinceIso: string,
+  ): Promise<readonly BulkReminderNotificationRow[]>;
+  insertReminderNotifications(
+    rows: readonly { userId: string; periodId: string; remainingCount: number }[],
+  ): Promise<void>;
+  markParticipantTasksReminded(input: {
+    periodId: string;
+    raterIds: readonly string[];
+    remindedAtIso: string;
+  }): Promise<void>;
+  now(): Date;
+  logError?(error: unknown): void;
+}
+
+const ISTANBUL_UTC_OFFSET = "+03:00";
+
+const ISTANBUL_DATE_KEY_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Istanbul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function toIstanbulDateKey(value: Date | string): string | null {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return null;
+  return ISTANBUL_DATE_KEY_FORMATTER.format(date);
+}
+
+/** Start of the Europe/Istanbul calendar day for `value`, as a UTC ISO timestamp. */
+export function startOfIstanbulDayIso(value: Date): string {
+  const dateKey = toIstanbulDateKey(value);
+  if (!dateKey) return value.toISOString();
+  return new Date(`${dateKey}T00:00:00.000${ISTANBUL_UTC_OFFSET}`).toISOString();
+}
+
+function isPendingParticipantTask(row: {
+  raterType: string;
+  status: DbAssignmentStatus;
+  removedAt: string | null;
+}): boolean {
+  return (
+    row.removedAt === null &&
+    (row.status === "pending" || row.status === "draft") &&
+    isParticipantRaterType(row.raterType)
+  );
+}
+
 export async function sendManualReminder(
   input: unknown,
   deps: SendManualReminderDeps,
@@ -93,14 +170,14 @@ export async function sendManualReminder(
       return { ok: false, message: REMINDER_MESSAGES.onlyActiveAllowed };
     }
 
-    // 4. AC2: count remaining (unsubmitted, non-removed) assignments; block if 0.
+    // 4. US 8.2.1: count only pending/draft non-removed participant tasks.
     const assignments = await deps.listUserAssignments(periodId, userId);
     const incompleteIds = assignments
-      .filter((row) => row.removedAt === null && row.status !== "completed")
+      .filter(isPendingParticipantTask)
       .map((row) => row.id);
 
     if (incompleteIds.length === 0) {
-      return { ok: false, message: REMINDER_MESSAGES.alreadyCompleted };
+      return { ok: false, message: REMINDER_MESSAGES.noPendingParticipantTasks };
     }
 
     const sentAt = deps.now().toISOString();
@@ -121,6 +198,127 @@ export async function sendManualReminder(
     deps.logError?.(error);
     return { ok: false, message: REMINDER_MESSAGES.sendFailed };
   }
+}
+
+export async function sendBulkReminders(
+  periodId: unknown,
+  deps: SendBulkRemindersDeps,
+): Promise<ActionResult<SendBulkRemindersResult>> {
+  try {
+    // 1. Session and role check first (ADR-0005, ADR-0013).
+    const auth = await deps.authorize(periodId);
+    if (!auth.ok) return { ok: false, message: auth.message };
+
+    // 2. Validate periodId.
+    const parsed = periodIdSchema.safeParse(periodId);
+    if (!parsed.success) {
+      return { ok: false, message: REMINDER_MESSAGES.invalidInput };
+    }
+
+    // 3. Verify period exists and is active.
+    const period = await deps.getPeriod(parsed.data);
+    if (!period) {
+      return { ok: false, message: REMINDER_MESSAGES.periodNotFound };
+    }
+    if (period.status !== "active") {
+      return { ok: false, message: REMINDER_MESSAGES.onlyActiveAllowed };
+    }
+
+    // 4. Read period assignments and today's reminder notifications.
+    const now = deps.now();
+    const sinceIso = startOfIstanbulDayIso(now);
+    const [assignments, notifications] = await Promise.all([
+      deps.listPeriodAssignments(parsed.data),
+      deps.listPeriodReminderNotifications(parsed.data, sinceIso),
+    ]);
+
+    const todayKey = toIstanbulDateKey(now);
+    const remindedToday = new Set<string>();
+    const pendingCountByUser = new Map<string, number>();
+
+    for (const row of assignments) {
+      if (row.removedAt !== null || row.raterId === null) continue;
+
+      if (
+        row.lastRemindedAt &&
+        todayKey !== null &&
+        toIstanbulDateKey(row.lastRemindedAt) === todayKey
+      ) {
+        remindedToday.add(row.raterId);
+      }
+
+      if (isPendingParticipantTask(row)) {
+        pendingCountByUser.set(
+          row.raterId,
+          (pendingCountByUser.get(row.raterId) ?? 0) + 1,
+        );
+      }
+    }
+
+    for (const notification of notifications) {
+      if (todayKey !== null && toIstanbulDateKey(notification.createdAt) === todayKey) {
+        remindedToday.add(notification.userId);
+      }
+    }
+
+    if (pendingCountByUser.size === 0) {
+      return { ok: false, message: REMINDER_MESSAGES.noOneToRemind };
+    }
+
+    const toInsert: { userId: string; periodId: string; remainingCount: number }[] = [];
+    let skipped = 0;
+
+    const sortedEntries = [...pendingCountByUser.entries()].sort(([a], [b]) =>
+      a.localeCompare(b),
+    );
+    for (const [userId, remainingCount] of sortedEntries) {
+      if (remindedToday.has(userId)) {
+        skipped += 1;
+        continue;
+      }
+      toInsert.push({
+        userId,
+        periodId: parsed.data,
+        remainingCount,
+      });
+    }
+
+    if (toInsert.length > 0) {
+      await deps.insertReminderNotifications(toInsert);
+      // supabase-js cannot wrap insert + update in one transaction; notifications
+      // are already sent, so log a stamp failure without reporting send failure.
+      try {
+        await deps.markParticipantTasksReminded({
+          periodId: parsed.data,
+          raterIds: toInsert.map((row) => row.userId),
+          remindedAtIso: now.toISOString(),
+        });
+      } catch (error) {
+        deps.logError?.(error);
+      }
+    }
+
+    return { ok: true, data: { sent: toInsert.length, skipped } };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: REMINDER_MESSAGES.sendFailed };
+  }
+}
+
+export function formatBulkReminderResultMessage({
+  sent,
+  skipped,
+}: SendBulkRemindersResult): string {
+  if (sent > 0 && skipped > 0) {
+    return `${sent} kişiye hatırlatma gönderildi. ${skipped} kişi bugün zaten hatırlatılmıştı.`;
+  }
+  if (sent > 0) {
+    return `${sent} kişiye hatırlatma gönderildi.`;
+  }
+  if (skipped > 0) {
+    return `Hatırlatma gönderilmedi. ${skipped} kişi bugün zaten hatırlatılmıştı.`;
+  }
+  return REMINDER_MESSAGES.noOneToRemind;
 }
 
 const ISTANBUL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("tr-TR", {
