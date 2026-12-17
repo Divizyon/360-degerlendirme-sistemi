@@ -14,6 +14,7 @@ export interface ApproveResultsDeps {
   /**
    * Dönem için kaydedilmiş sonuç var mı (participant_results, participant_type_scores ya da
    * period_results satırı). Ölçüt load-results.ts'deki "hesaplandı" (computedAt) ile aynıdır.
+   * Soruları setten gelen envanter döneminde hesaplama yoktur; tamamlanmış cevap yeterlidir (CU-z8r3fecdtp).
    */
   hasComputedResults(periodId: string): Promise<boolean>;
   /**

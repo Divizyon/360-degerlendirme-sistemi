@@ -40,7 +40,7 @@ export function InventoryAnswersView({
             Dönemlere dön
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-semibold">{name} · Cevaplar</h1>
+            <h1>{name} · Cevaplar</h1>
             <Badge variant={statusMeta.variant} className={statusMeta.className}>
               {statusMeta.label}
             </Badge>

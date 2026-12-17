@@ -69,7 +69,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
     <section className="space-y-6" aria-labelledby="peer-comparison-heading">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 id="peer-comparison-heading" className="text-2xl font-semibold">
+          <h1 id="peer-comparison-heading">
             Akran Değerlendirmeleri Karşılaştırması
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -182,7 +182,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>
+            <CardTitle as="h2">
               {firstPeriod.title} → {secondPeriod.title}
             </CardTitle>
             <CardDescription>

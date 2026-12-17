@@ -58,7 +58,7 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
             ← Sonuçlarıma dön
           </Link>
         </div>
-        <h1 id="comparison-heading" className="text-2xl font-semibold">
+        <h1 id="comparison-heading">
           Dönemleri karşılaştır
         </h1>
       </div>
@@ -88,7 +88,7 @@ function PeriodSelectionForm({ data }: { data: MyComparisonPageData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Dönem seçin</CardTitle>
+        <CardTitle as="h2">Dönem seçin</CardTitle>
       </CardHeader>
       <CardContent>
         <form
@@ -168,7 +168,7 @@ function ComparisonTable({ comparison }: { comparison: MyPeriodComparison }) {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="comparison-table-heading">
-      <h2 id="comparison-table-heading" className="text-lg font-semibold">
+      <h2 id="comparison-table-heading">
         {comparison.first.title} → {comparison.second.title}
       </h2>
       <p className="text-sm text-[var(--text-secondary)]">

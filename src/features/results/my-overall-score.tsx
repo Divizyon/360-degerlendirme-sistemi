@@ -2,7 +2,7 @@
 // Never shows 0 for a score that could not be computed, and shows no score
 // when the peer score is hidden (it could be worked out from the overall).
 // No level label (Tech Lead, 2026-12-08).
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { formatScore } from "./calculate-results";
 import { MY_PERIOD_SCORE_MESSAGES, type MyOverallScore as MyOverallScoreValue } from "./my-period-scores";
@@ -16,9 +16,9 @@ export function MyOverallScore({ overall, errorMessage }: MyOverallScoreProps) {
     <section aria-labelledby="overall-score-heading">
       <Card>
         <CardHeader>
-          <h2 id="overall-score-heading" className="text-lg font-semibold">
+          <CardTitle as="h2" id="overall-score-heading">
             Genel dönem puanı
-          </h2>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {errorMessage !== undefined ? (
@@ -26,7 +26,7 @@ export function MyOverallScore({ overall, errorMessage }: MyOverallScoreProps) {
               {errorMessage}
             </p>
           ) : overall.status === "scored" ? (
-            <p className="text-3xl font-semibold tabular-nums">
+            <p className="font-heading text-display font-semibold tabular-nums">
               {formatScore(overall.score)}
               <span className="ml-1 text-base font-normal text-[var(--text-secondary)]">/ 5</span>
             </p>

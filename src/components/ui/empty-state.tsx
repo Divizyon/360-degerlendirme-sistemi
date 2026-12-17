@@ -6,6 +6,8 @@ type EmptyStateProps = React.ComponentProps<"div"> & {
   title: string;
   description: string;
   action?: React.ReactNode;
+  /** Heading level of the title; "h3" when it sits inside an h2 section. */
+  titleAs?: "h2" | "h3";
 };
 
 function EmptyState({
@@ -14,6 +16,7 @@ function EmptyState({
   title,
   description,
   action,
+  titleAs: Heading = "h2",
   ...props
 }: EmptyStateProps) {
   return (
@@ -31,9 +34,9 @@ function EmptyState({
       >
         {icon}
       </div>
-      <h3 className="font-heading text-lg leading-[1.3] font-semibold text-[var(--text-primary)]">
+      <Heading className="font-heading text-h3 font-semibold text-[var(--text-primary)]">
         {title}
-      </h3>
+      </Heading>
       <p className="max-w-[65ch] text-base text-[var(--text-secondary)]">
         {description}
       </p>

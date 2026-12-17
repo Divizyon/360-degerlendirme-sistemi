@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function EditPeriodPage({ params }: PageProps<"/donemler/[periodId]/duzenle">) {
   return (
-    <div className="flex justify-center">
+    <div>
       {/* The id (address bar) and the data (session + database) are read per
           request, so with cacheComponents they stream in behind Suspense. */}
       <Suspense
@@ -74,9 +74,7 @@ function MessageCard({ children }: { children: React.ReactNode }) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>
-          <h1>Dönemi düzenle</h1>
-        </CardTitle>
+        <CardTitle as="h1">Dönemi düzenle</CardTitle>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

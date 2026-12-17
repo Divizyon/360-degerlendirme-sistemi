@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 import { saveQuestionSetAction } from "./actions";
-import { QUESTION_SET_MESSAGES } from "./question-set";
+import { IterationPicker } from "./iteration-picker";
+import { type Iteration, QUESTION_SET_MESSAGES } from "./question-set";
 import {
   ANSWER_KIND_LABELS,
   ANSWER_KINDS,
@@ -31,11 +32,13 @@ type FormControl = Control<QuestionSetInput, unknown, QuestionPayload[]>;
 type Feedback = { type: "success" | "error"; message: string };
 
 type QuestionSetFormProps = {
-  iterationId: number;
+  iterations: Iteration[];
+  /** The questions are shown for and saved to this iteration. */
+  iteration: Iteration;
   questions: QuestionInput[];
 };
 
-export function QuestionSetForm({ iterationId, questions }: QuestionSetFormProps) {
+export function QuestionSetForm({ iterations, iteration, questions }: QuestionSetFormProps) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const {
     control,
@@ -62,7 +65,7 @@ export function QuestionSetForm({ iterationId, questions }: QuestionSetFormProps
     setFeedback(null);
     const values = getValues();
     try {
-      const result = await saveQuestionSetAction(iterationId, values);
+      const result = await saveQuestionSetAction(iteration.id, values);
       if (!result.ok) {
         setFeedback({ type: "error", message: result.message });
         return;
@@ -70,7 +73,7 @@ export function QuestionSetForm({ iterationId, questions }: QuestionSetFormProps
       reset(values);
       setFeedback({
         type: "success",
-        message: "Sorular kaydedildi. Bu iterasyonun taslak envanter dönemleri de güncellendi.",
+        message: `${iteration.name} için sorular kaydedildi. Bu iterasyonun taslak envanter dönemleri de güncellendi.`,
       });
     } catch {
       setFeedback({ type: "error", message: QUESTION_SET_MESSAGES.saveFailed });
@@ -85,6 +88,18 @@ export function QuestionSetForm({ iterationId, questions }: QuestionSetFormProps
         setFeedback({ type: "error", message: QUESTION_SET_MESSAGES.invalidForm }),
       )}
     >
+      <IterationPicker
+        iterations={iterations}
+        selectedId={iteration.id}
+        hasUnsavedChanges={isDirty}
+        disabled={isSubmitting}
+      />
+      <div className="flex flex-col gap-1">
+        <h2 className="text-lg font-semibold">{iteration.name} için envanter soruları</h2>
+        <p className="text-sm text-[var(--text-secondary)]">
+          İlk cevap aktarılınca ya da iterasyonun bir envanter dönemi başlayınca sorular kilitlenir.
+        </p>
+      </div>
       <SectionSuggestions control={control} />
 
       {/* Fields cannot change while the set is being saved: the saved values become the clean state. */}
@@ -172,9 +187,7 @@ function QuestionCard({ control, index, count, onMove, onDuplicate, onRemove }: 
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-        <CardTitle>
-          <h2>Soru {number}</h2>
-        </CardTitle>
+        <CardTitle as="h2">Soru {number}</CardTitle>
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"

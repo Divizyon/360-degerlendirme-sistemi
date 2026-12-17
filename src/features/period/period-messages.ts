@@ -3,6 +3,8 @@
 // server-side creation rules into the browser bundle. Session and permission
 // messages come from `AUTH_MESSAGES` (`@/lib/auth/roles`).
 
+import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
+
 export const MESSAGES = {
   invalidForm: "Formdaki hataları düzeltin.",
   conflict: "Bu sprint ve ekip için zaten taslak veya açık bir dönem var.",
@@ -77,15 +79,18 @@ export const CLOSE_MESSAGES = {
   /** The close changed no row: missing, or not active any more (one query cannot tell which). */
   notActive: "Yalnızca açık dönem kapatılabilir. Dönem artık açık değil ya da bulunamadı.",
   confirm:
-    "Dönem kapanınca yeni gönderim ve değişiklik kabul edilmez. Gönderilmemiş görevler “Tamamlanmadı” olur ve hesaba girmez; ardından sonuçlar hesaplanır.",
+    `Dönem kapanınca yeni gönderim ve değişiklik kabul edilmez. Gönderilmemiş görevler “${ASSIGNMENT_STATUS_META.not_completed.label}” olur ve hesaba girmez; ardından sonuçlar hesaplanır.`,
   /** Import periods are filled while they are drafts and closed from there (CU-z8r3fece71 AC2). */
   confirmImport:
     "Dönem kapanınca yeni katılımcıların cevapları aktarılamaz ve dönem yeniden açılamaz; ardından sonuçlar hesaplanır. Önce aktarılmayan cevap kalmadığını kontrol edin.",
+  /** An inventory's results are not computed on close: it has no type weights. */
+  confirmInventory:
+    "Dönem kapanınca yeni katılımcıların cevapları aktarılamaz ve dönem yeniden açılamaz. Önce aktarılmayan cevap kalmadığını kontrol edin.",
   unexpected: "Dönem kapatılamadı. Lütfen tekrar deneyin.",
   summaryFailed: "Tamamlanmamış görevler okunamadı. Lütfen tekrar deneyin.",
   /** Shown when a later step failed; the period stays closed (the close is not undone). */
   stepsLeft: "Dönem kapatıldı ancak şu adımlar tamamlanamadı:",
-  markNotCompletedStep: "Gönderilmemiş görevler “Tamamlanmadı” olarak işaretlenemedi.",
+  markNotCompletedStep: `Gönderilmemiş görevler “${ASSIGNMENT_STATUS_META.not_completed.label}” olarak işaretlenemedi.`,
   notifyStep: "Program ekibine kapanış bildirimi gönderilemedi.",
   computeResultsStep: "Sonuçlar hesaplanamadı.",
   computeRetryHint: "Sonuç ekranındaki “Sonuçları hesapla” ile yeniden deneyebilirsiniz.",

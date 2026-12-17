@@ -45,7 +45,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-3" aria-labelledby="mentor-team-results-period">
-        <h2 id="mentor-team-results-period" className="text-sm font-semibold">
+        <h2 id="mentor-team-results-period" className="text-h3">
           Değerlendirme dönemi
         </h2>
         <form method="get" className="flex flex-wrap gap-2">
@@ -68,9 +68,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
 
       <Card>
         <CardHeader>
-          <CardTitle>
-            <h3>{data.selectedPeriod.label}</h3>
-          </CardTitle>
+          <CardTitle>{data.selectedPeriod.label}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-1">
@@ -95,11 +93,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
           return (
             <Card key={type}>
               <CardHeader>
-                <CardTitle>
-                  <h3>
-                    {TYPE_LABELS[type]} {SCALE}
-                  </h3>
-                </CardTitle>
+                <CardTitle>{TYPE_LABELS[type]} {SCALE}</CardTitle>
               </CardHeader>
               <CardContent>
                 {cell.score === null ? (
@@ -117,9 +111,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
 
       <Card>
         <CardHeader>
-          <CardTitle>
-            <h3>Yetkinlik puanları</h3>
-          </CardTitle>
+          <CardTitle>Yetkinlik puanları</CardTitle>
         </CardHeader>
         <CardContent>
           {view.competencies.length === 0 ? (

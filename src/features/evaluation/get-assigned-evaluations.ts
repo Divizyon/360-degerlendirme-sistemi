@@ -16,6 +16,7 @@ import {
   type DbRaterType,
   type RawAssignmentRow,
 } from "./assigned-evaluations";
+import { withDraftProgress } from "./load-draft-progress";
 
 type PeriodRow = {
   id: string;
@@ -124,7 +125,7 @@ export async function getAssignedEvaluations(): Promise<
         });
       }
 
-      return rows;
+      return withDraftProgress(supabase, rows);
     },
   });
 }

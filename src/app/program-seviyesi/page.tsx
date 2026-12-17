@@ -14,7 +14,7 @@ export default function ProgramLevelsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Program düzeyi seviye</h1>
+        <h1>Program düzeyi seviye</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           Her dönem için program ekibinin tanımladığı genel seviye listesinden program düzeyi seviyeyi seçin.
         </p>

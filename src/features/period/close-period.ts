@@ -10,6 +10,8 @@
 // - A later step that fails does not undo the close (supabase-js cannot open a
 //   transaction, and undoing could fail half way too). The person is told which
 //   step is left and the error goes to the server log.
+// - An inventory has no type weights, so its results are not computed here
+//   (CU-z8r3fece71).
 // - The program team notification (AC5) uses the same recipients as the
 //   database rule (divizyon-veri close_period_now, create_auto_draft_periods):
 //   degerlendirme program_ekibi role, not expired, active user. People who
@@ -18,10 +20,11 @@
 //   (divizyon-veri PR #167).
 import type { ActionResult } from "@/lib/action-result";
 import { RATER_TYPES, type RaterType } from "@/lib/rater-types";
+import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
 
 import type { PeriodAuthorization } from "./period-access";
 import { CLOSE_MESSAGES } from "./period-messages";
-import { periodIdSchema } from "./schemas";
+import { isInventorySource, periodIdSchema } from "./schemas";
 
 /** A step after the close that did not finish, with what to tell the person. */
 export type CloseStepProblem = {
@@ -37,6 +40,8 @@ export type ClosePeriodData = {
   notifiedCount: number | null;
   /** Steps left after the close (empty when everything finished). */
   problems: CloseStepProblem[];
+  /** False for an inventory: it has no weighted results to compute. */
+  computesResults: boolean;
 };
 
 /** Result of the results computation (US 3.1.2), as computeResultsAction returns it. */
@@ -84,7 +89,7 @@ export interface ClosePeriodDeps {
    * active, in one query. Returns null when no row changed: the period does
    * not exist, is not visible, or is not active (any more).
    */
-  closeOpenPeriod(periodId: string): Promise<{ id: string } | null>;
+  closeOpenPeriod(periodId: string): Promise<{ id: string; source: string } | null>;
   /**
    * Sets status = 'not_completed' on the period's unsubmitted tasks
    * (status pending or draft, removed_at null). Returns how many changed.
@@ -107,7 +112,7 @@ export async function closePeriod(
   periodId: unknown,
   deps: ClosePeriodDeps,
 ): Promise<ActionResult<ClosePeriodData>> {
-  let closed: { id: string } | null;
+  let closed: { id: string; source: string } | null;
   try {
     // 1. Session and permission, before touching the database.
     const auth = await deps.authorize();
@@ -126,6 +131,7 @@ export async function closePeriod(
   }
 
   const problems: CloseStepProblem[] = [];
+  const computesResults = !isInventorySource(closed.source);
 
   // 4. Unsubmitted tasks become not_completed (AC4). The computation reads only
   //    completed tasks, so a failure here does not change the results.
@@ -155,8 +161,8 @@ export async function closePeriod(
 
   // 6. Results (AC5), with the same computation as the results page.
   try {
-    const computed = await deps.computeResults(closed.id);
-    if (!computed.ok) {
+    const computed = computesResults ? await deps.computeResults(closed.id) : null;
+    if (computed && !computed.ok) {
       problems.push({
         step: "compute_results",
         message: `${CLOSE_MESSAGES.computeResultsStep} ${computed.message} ${CLOSE_MESSAGES.computeRetryHint}`,
@@ -170,7 +176,7 @@ export async function closePeriod(
     });
   }
 
-  return { ok: true, data: { id: closed.id, notCompletedCount, notifiedCount, problems } };
+  return { ok: true, data: { id: closed.id, notCompletedCount, notifiedCount, problems, computesResults } };
 }
 
 /** What the person sees after a close (AC5): success, or the steps left. */
@@ -182,9 +188,10 @@ export function closeOutcome(data: ClosePeriodData): CloseOutcome {
   }
   const marked =
     data.notCompletedCount !== null && data.notCompletedCount > 0
-      ? ` ${data.notCompletedCount} görev “Tamamlanmadı” olarak işaretlendi.`
+      ? ` ${data.notCompletedCount} görev “${ASSIGNMENT_STATUS_META.not_completed.label}” olarak işaretlendi.`
       : "";
-  return { kind: "success", text: `Dönem kapatıldı.${marked} Sonuçlar hesaplandı.`, steps: [] };
+  const computed = data.computesResults ? " Sonuçlar hesaplandı." : "";
+  return { kind: "success", text: `Dönem kapatıldı.${marked}${computed}`, steps: [] };
 }
 
 // ---------------------------------------------------------------------------

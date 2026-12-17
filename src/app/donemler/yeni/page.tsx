@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function NewPeriodPage() {
   return (
-    <div className="flex justify-center">
+    <div>
       {/* The lists are read per request (session + database), so with
           cacheComponents they must stream in behind a Suspense boundary. */}
       <Suspense
@@ -61,9 +61,7 @@ function MessageCard({ children }: { children: React.ReactNode }) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>
-          <h1>Yeni değerlendirme dönemi</h1>
-        </CardTitle>
+        <CardTitle as="h1">Yeni değerlendirme dönemi</CardTitle>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

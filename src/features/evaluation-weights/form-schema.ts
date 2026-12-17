@@ -5,6 +5,7 @@ import {
   evaluationWeightsSchema,
   type EvaluationType,
   type EvaluationWeightsInput,
+  isInventoryType,
 } from "./schemas";
 
 // Form shape for the weights screen (US 1.2.3, T1.2.3-02): one row per
@@ -37,11 +38,14 @@ export function toWeightsInput(rows: readonly WeightFormRow[]): EvaluationWeight
   };
 }
 
-/** One row per type, filled from saved weights (types without a weight start unchecked). */
+/**
+ * One row per type, filled from saved weights (types without a weight start unchecked).
+ * Inventories are not offered; one with an old saved weight is listed so it can be removed.
+ */
 export function toFormValues(saved: EvaluationWeightsInput["weights"] = []): WeightFormValues {
   const byType = new Map(saved.map((item) => [item.evaluationType, item.weight]));
   return {
-    rows: EVALUATION_TYPES.map((evaluationType) => {
+    rows: EVALUATION_TYPES.filter((type) => !isInventoryType(type) || byType.has(type)).map((evaluationType) => {
       const weight = byType.get(evaluationType);
       return {
         evaluationType,

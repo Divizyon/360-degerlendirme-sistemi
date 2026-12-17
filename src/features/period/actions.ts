@@ -781,7 +781,7 @@ export async function getCloseSummaryAction(
   return getOpenAssignmentSummary(periodId, createCloseSummaryDeps());
 }
 
-/** Unsubmitted task statuses: Atandı and Taslak (AGENTS.md, Görev durumları). */
+/** Unsubmitted task statuses: Bekliyor and Devam ediyor (AGENTS.md, Görev durumları). */
 const UNSUBMITTED_ASSIGNMENT_STATUSES = ["pending", "draft"] as const;
 
 function createCloseDeps(): ClosePeriodDeps {
@@ -804,7 +804,7 @@ function createCloseDeps(): ClosePeriodDeps {
         .update({ status: "closed", closed_at: new Date().toISOString() })
         .eq("id", periodId)
         .or("status.eq.active,and(status.eq.draft,source.neq.system)")
-        .select("id")
+        .select("id, source")
         .maybeSingle();
       if (error) throw new DatabaseError(error);
       return data;

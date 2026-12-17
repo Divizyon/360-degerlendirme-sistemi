@@ -228,8 +228,9 @@ function PeriodTable({
 const RESULT_STATUSES: ReadonlySet<PeriodListItem["status"]> = new Set(["closed", "approved", "published"]);
 
 /**
- * Questions, scoring, weights and assignments links for every period (US 1.2.1,
- * US 1.2.3 and US 1.3.1 pages; non-draft periods open in read-only mode). Edit
+ * Questions and assignments links for every period, scoring, weights and levels
+ * for all but inventories (US 1.2.1, US 1.2.3 and US 1.3.1 pages; non-draft
+ * periods open in read-only mode). Edit
  * and delete for drafts only (US 1.1.3 AC4; the server checks too).
  */
 function PeriodActions({
@@ -252,27 +253,32 @@ function PeriodActions({
       >
         Sorular
       </Link>
-      <Link
-        href={`${PERIOD_LIST_PATH}/${period.id}/puanlama`}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-        aria-label={`${names.genitive} soru puanlaması`}
-      >
-        Puanlama
-      </Link>
-      <Link
-        href={`${PERIOD_LIST_PATH}/${period.id}/agirliklar`}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-        aria-label={`${names.genitive} puan ağırlıkları`}
-      >
-        Ağırlıklar
-      </Link>
-      <Link
-        href={`${PERIOD_LIST_PATH}/${period.id}/seviyeler`}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-        aria-label={`${names.genitive} seviyeleri`}
-      >
-        Seviyeler
-      </Link>
+      {/* An inventory takes its scores from the iteration's question set and has no weights or levels. */}
+      {!isInventorySource(period.source) && (
+        <>
+          <Link
+            href={`${PERIOD_LIST_PATH}/${period.id}/puanlama`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+            aria-label={`${names.genitive} soru puanlaması`}
+          >
+            Puanlama
+          </Link>
+          <Link
+            href={`${PERIOD_LIST_PATH}/${period.id}/agirliklar`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+            aria-label={`${names.genitive} puan ağırlıkları`}
+          >
+            Ağırlıklar
+          </Link>
+          <Link
+            href={`${PERIOD_LIST_PATH}/${period.id}/seviyeler`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+            aria-label={`${names.genitive} seviyeleri`}
+          >
+            Seviyeler
+          </Link>
+        </>
+      )}
       {isInventorySource(period.source) ? (
         // The import opens an inventory's assignments: who has answers matters, not who rates whom.
         <Link
@@ -335,7 +341,7 @@ function PeriodActions({
           periodId={period.id}
           periodNameAccusative={names.accusative}
           isClosable={isClosablePeriod(period)}
-          isImport={period.source !== "system"}
+          source={period.source}
         />
       )}
     </div>

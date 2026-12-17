@@ -5,6 +5,7 @@ import {
   EVALUATION_TYPE_LABELS,
   EVALUATION_TYPES,
   evaluationWeightsSchema,
+  INVENTORY_TYPE_MESSAGE,
   isEvaluationTypeAvailable,
   UNAVAILABLE_TYPE_MESSAGE,
 } from "./schemas";
@@ -13,7 +14,7 @@ const validInput = {
   weights: [
     { evaluationType: "teammate", weight: 50 },
     { evaluationType: "mentor", weight: 30 },
-    { evaluationType: "baseline_inventory", weight: 20 },
+    { evaluationType: "self", weight: 20 },
   ],
 };
 
@@ -57,11 +58,15 @@ describe("evaluationWeightsSchema", () => {
     expect(evaluationWeightsSchema.parse(input)).toEqual(input);
   });
 
-  it("marks only technical and end inventory as not available yet", () => {
-    expect(EVALUATION_TYPES.filter((type) => !isEvaluationTypeAvailable(type))).toEqual(["end_inventory", "technical"]);
+  it("allows a weight only for self, teammate and mentor", () => {
+    expect(EVALUATION_TYPES.filter(isEvaluationTypeAvailable)).toEqual(["self", "teammate", "mentor"]);
   });
 
-  it.each(["technical", "end_inventory"])("rejects %s: its score cannot be entered yet", (evaluationType) => {
+  it.each([
+    ["technical", UNAVAILABLE_TYPE_MESSAGE],
+    ["baseline_inventory", INVENTORY_TYPE_MESSAGE],
+    ["end_inventory", INVENTORY_TYPE_MESSAGE],
+  ])("rejects a weight for %s", (evaluationType, message) => {
     const result = evaluationWeightsSchema.safeParse({
       weights: [
         { evaluationType: "self", weight: 85 },
@@ -69,7 +74,7 @@ describe("evaluationWeightsSchema", () => {
       ],
     });
     expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.message)).toContain(UNAVAILABLE_TYPE_MESSAGE);
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([message]);
   });
 
   it("accepts decimal weights that add up to 100", () => {

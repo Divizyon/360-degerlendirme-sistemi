@@ -155,7 +155,7 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle>{isEdit ? "Soruyu düzenle" : "Soru ekle"}</CardTitle>
+        <CardTitle as={isEdit ? "h3" : "h2"}>{isEdit ? "Soruyu düzenle" : "Soru ekle"}</CardTitle>
         <CardDescription>
           {isEdit
             ? "Ekleme sırasındaki kurallar burada da geçerlidir."

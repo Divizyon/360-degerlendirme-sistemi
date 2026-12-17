@@ -72,10 +72,7 @@ export function BaselineComparisonView({
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1
-            id="baseline-comparison-heading"
-            className="text-2xl font-semibold"
-          >
+          <h1 id="baseline-comparison-heading">
             Başlangıç ve Güncel Sonuç Karşılaştırması
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -139,7 +136,7 @@ export function BaselineComparisonView({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Başlangıç kaynağı</CardTitle>
+            <CardTitle as="h2">Başlangıç kaynağı</CardTitle>
             <CardDescription>
               {baselinePeriod
                 ? `${baselinePeriod.title} · ${baselinePeriod.sourceLabel}`
@@ -153,7 +150,7 @@ export function BaselineComparisonView({
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Güncel kaynak</CardTitle>
+            <CardTitle as="h2">Güncel kaynak</CardTitle>
             <CardDescription>
               {selectedCurrentPeriod
                 ? `${selectedCurrentPeriod.title} · ${selectedCurrentPeriod.sourceLabel}`
@@ -202,7 +199,7 @@ function ComparisonTrackCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle as="h2">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>

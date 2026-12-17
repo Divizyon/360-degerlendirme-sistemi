@@ -21,7 +21,7 @@ type InventoryImportPageProps = {
 
 export function InventoryImportPage({ kind, searchParams }: InventoryImportPageProps) {
   return (
-    <div className="flex justify-center">
+    <div>
       {/* Oturum istek anında okunur; cacheComponents açıkken Suspense içinde olmalı. */}
       <Suspense
         fallback={

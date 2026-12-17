@@ -74,6 +74,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
         {data.members.length === 0 ? (
           <EmptyState
             icon={<Users />}
+            titleAs="h3"
             title="Program ekibi üyesi yok"
             description="Yetki verilebilecek program ekibi üyesi bulunamadı."
           />

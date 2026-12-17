@@ -22,6 +22,8 @@ export type QuestionView = {
   competencyId: string | null;
   competencyName: string;
   relations: Relation[];
+  /** More than one option can be chosen (inventory questions only). */
+  allowMultiple: boolean;
   /**
    * nextQuestionId and endsForm: the option's routing rule (US 1.2.2).
    * score: for the start check of the preview (US 1.2.8 AC4); null = no score.
@@ -52,6 +54,8 @@ export type QuestionPageData = {
    * iteration, so none are added here. Questions added by hand earlier can still be removed.
    */
   isInventory: boolean;
+  /** The period's iteration, to open its inventory questions; null when it has none. */
+  iterationId: number | null;
   competencies: SelectOption[];
   questions: QuestionView[];
 };
@@ -75,6 +79,7 @@ const periodRowSchema = z.object({
   title: z.string().nullable(),
   status: z.enum(["draft", "active", "closed"]),
   source: z.string(),
+  iteration_id: z.number().nullable(),
 });
 
 const competencyRowsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
@@ -86,6 +91,7 @@ const questionRowsSchema = z.array(
     body: z.string(),
     question_type: z.enum(["scale", "multiple_choice", "open_ended", "true_false"]),
     competency_id: z.string().nullable(),
+    allow_multiple: z.boolean(),
     // Values added to the enum later are skipped rather than breaking the page.
     rater_types: z.array(z.string()),
     competencies: z.object({ name: z.string() }).nullable(),
@@ -117,7 +123,7 @@ export async function loadQuestions(
 
     const periodRow = await deps.getPeriod(id.data);
     if (periodRow === null) return { ok: false, message: MESSAGES.periodNotFound };
-    const { source, ...period } = periodRowSchema.parse(periodRow);
+    const { source, iteration_id: iterationId, ...period } = periodRowSchema.parse(periodRow);
 
     const [competencyRows, questionRows] = await Promise.all([
       deps.listCompetencies(),
@@ -137,6 +143,7 @@ export async function loadQuestions(
           competencyName: row.competencies?.name ?? "—",
           // Shown in the fixed AC2 order, whatever order the database keeps.
           relations: RELATIONS.filter((relation) => row.rater_types.includes(relation)),
+          allowMultiple: row.allow_multiple,
           options: row.question_options
             .toSorted((a, b) => a.position - b.position)
             .map((option) => ({
@@ -158,6 +165,7 @@ export async function loadQuestions(
         canEdit: period.status === "draft" && !fromInventorySet,
         fromInventorySet,
         isInventory: source === "baseline_inventory" || source === "end_inventory",
+        iterationId,
         competencies: competencyRowsSchema
           .parse(competencyRows)
           .toSorted((a, b) => a.name.localeCompare(b.name, "tr")),

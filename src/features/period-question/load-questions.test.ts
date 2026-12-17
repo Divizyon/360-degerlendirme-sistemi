@@ -12,6 +12,7 @@ const questionRows = [
     body: "Seçenekli soru",
     question_type: "multiple_choice",
     competency_id: "c1",
+    allow_multiple: false,
     rater_types: ["member_to_program_team", "self"],
     competencies: { name: "İletişim" },
     question_options: [
@@ -25,6 +26,7 @@ const questionRows = [
     body: "Ölçek sorusu",
     question_type: "scale",
     competency_id: "c2",
+    allow_multiple: false,
     rater_types: ["teammate", "some_future_value"],
     competencies: { name: "Takım çalışması" },
     question_options: [],
@@ -35,7 +37,7 @@ function makeDeps(overrides: Partial<LoadQuestionsDeps> = {}) {
   return {
     getUserId: vi.fn(async () => "user-1"),
     canReadQuestions: vi.fn(async () => true),
-    getPeriod: vi.fn(async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "draft", source: "system" })),
+    getPeriod: vi.fn(async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "draft", source: "system", iteration_id: 7 })),
     listCompetencies: vi.fn(async (): Promise<unknown> => [
       { id: "c2", name: "Takım çalışması" },
       { id: "c1", name: "İletişim" },
@@ -54,13 +56,13 @@ describe("loadQuestions (AC6)", () => {
     const result = await loadQuestions(PERIOD_ID, makeDeps({ listQuestions }));
     if (!result.ok) throw new Error(result.message);
 
-    expect(result.data).toMatchObject({ canEdit: false, fromInventorySet: true });
+    expect(result.data).toMatchObject({ canEdit: false, fromInventorySet: true, iterationId: 7 });
     expect(result.data.questions[0]).toMatchObject({ competencyId: null, competencyName: "—" });
   });
 
   it("marks an inventory period, whose questions are defined for the iteration", async () => {
     const isInventory = async (source: string) => {
-      const getPeriod = async () => ({ id: PERIOD_ID, title: null, status: "draft", source });
+      const getPeriod = async () => ({ id: PERIOD_ID, title: null, status: "draft", source, iteration_id: 7 });
       const result = await loadQuestions(PERIOD_ID, makeDeps({ getPeriod: vi.fn(getPeriod) }));
       return result.ok && result.data.isInventory;
     };
@@ -83,6 +85,7 @@ describe("loadQuestions (AC6)", () => {
         competencyId: "c2",
         competencyName: "Takım çalışması",
         relations: ["teammate"],
+        allowMultiple: false,
         options: [],
       },
       {
@@ -93,6 +96,7 @@ describe("loadQuestions (AC6)", () => {
         competencyId: "c1",
         competencyName: "İletişim",
         relations: ["self", "member_to_program_team"],
+        allowMultiple: false,
         options: [
           { id: "o1", label: "Evet", nextQuestionId: "q3", endsForm: false, score: null },
           { id: "o2", label: "Hayır", nextQuestionId: null, endsForm: true, score: 1 },
