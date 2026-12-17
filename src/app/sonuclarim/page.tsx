@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getMyOverallScoresData } from "@/features/results/my-period-scores-data";
-import { getMyResultPeriodsData } from "@/features/results/my-results-data";
+import { getMyPeriodResultsData, getMyResultPeriodsData } from "@/features/results/my-results-data";
 import { MyResultsListView } from "@/features/results/my-results-list-view";
 import { getMyResultNotifications } from "@/features/results/result-notifications-data";
 
@@ -48,9 +48,11 @@ async function MyResultsContent() {
     );
   }
 
-  // Puan ya da bildirim okunamazsa dönem listesi yine gösterilir; hata sunucu günlüğüne yazılır.
-  const [notifications, ...overallResults] = await Promise.all([
+  const latestPeriod = result.data.at(0);
+  // Puan, yetkinlik ya da bildirim okunamazsa dönem listesi yine gösterilir; hata sunucu günlüğüne yazılır.
+  const [notifications, latestResults, ...overallResults] = await Promise.all([
     getMyResultNotifications(result.data),
+    latestPeriod ? getMyPeriodResultsData(latestPeriod.id) : null,
     ...result.data.map((period) => getMyOverallScoresData(period.id)),
   ]);
   const scores = new Map(
@@ -64,6 +66,7 @@ async function MyResultsContent() {
     <MyResultsListView
       periods={result.data}
       scores={scores}
+      latestResults={latestResults?.ok ? latestResults.data : null}
       notifications={notifications.ok ? notifications.data : []}
     />
   );

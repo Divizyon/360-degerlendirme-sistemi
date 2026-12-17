@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+
 import { MY_PERIOD_SCORE_MESSAGES, type MyOverallScore } from "./my-period-scores";
 import { MyResultsListView } from "./my-results-list-view";
 import { buildMyResultsSummary } from "./my-results-summary";
@@ -63,7 +65,7 @@ describe("MyResultsListView", () => {
     expect(html).toContain("17.12.2026 14:30");
     expect(html).toContain("Önceki bildirimler");
     expect(html).toContain("Sprint 1 değerlendirme sonuçlarınız yayımlandı.");
-    expect(html.match(/href="\/sonuclarim\/p1"/g)).toHaveLength(2);
+    expect(html.match(/href="\/sonuclarim\/p1"/g)).toHaveLength(2); // dönem satırı ve bildirim
     expect(html.match(/href="\/sonuclarim\/p2"/g)).toHaveLength(2);
   });
 
@@ -71,21 +73,76 @@ describe("MyResultsListView", () => {
     const html = render({ periods });
 
     expect(html).not.toContain("Önceki bildirimler");
-    expect(html).not.toContain("Detayları gör");
+    expect(html).not.toContain("Sonuçları gör");
   });
 
-  it("shows the summary and explains a hidden score instead of showing a number", () => {
+  it("shows the newest score and explains a hidden score instead of showing a number", () => {
     const html = render({ periods, scores: new Map([["p2", scored(4.3)], ["p1", hidden]]) });
 
-    expect(html).toContain("Puanı gösterilen 1 dönemin ortalaması");
+    expect(html).toContain("Sprint 2 puanınız");
     expect(html).toContain("4,3 / 5");
     expect(html).toContain(MY_PERIOD_SCORE_MESSAGES.overallHidden);
+    // Tek puanla gelişim çizgisi ve ortalama gösterilmez.
+    expect(html).not.toContain("Gelişim çizginiz");
+    expect(html).not.toContain("ortalaması");
+  });
+
+  it("draws the growth line from the second scored period on and breaks it at a hidden one", () => {
+    const three = [{ id: "p3", title: "Sprint 3" }, ...periods];
+    const all = render({ periods: three, scores: new Map([["p3", scored(4)], ["p2", scored(4.3)], ["p1", scored(3.9)]]) });
+    const gap = render({ periods: three, scores: new Map([["p3", scored(4)], ["p2", hidden], ["p1", scored(3.9)]]) });
+
+    expect(all).toContain("Gelişim çizginiz");
+    expect(all.match(/<line /g)).toHaveLength(2);
+    expect(gap).not.toContain("<line ");
+    expect(gap).toContain("Puan gösterilmiyor");
+  });
+
+  it("shows the newest period's competency scores and never a number for a hidden peer score", () => {
+    const html = render({
+      periods,
+      latestResults: {
+        period: { id: "p2", title: "Sprint 2" },
+        competencies: [
+          {
+            id: "c1",
+            name: "İletişim",
+            comments: [],
+            selfGapLabel: null,
+            relations: [
+              { relation: "self", status: "scored", score: 3.2, raterCount: 1, raters: [] },
+              { relation: "teammate", status: "insufficient_responses", score: 4.7, raterCount: null, raters: [] },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(html).toContain("İletişim");
+    expect(html).toContain("3,2");
+    expect(html).toContain(SYSTEM_MESSAGES.insufficientResponses);
+    expect(html).not.toContain("4,7");
+    expect(html).not.toContain("width:94%");
+    expect(html).not.toContain("Kör nokta");
+  });
+
+  it("shows the competency map from three competencies on", () => {
+    const competency = (id: string) => ({
+      id,
+      name: `Yetkinlik ${id}`,
+      comments: [],
+      relations: [{ relation: "self" as const, status: "scored" as const, score: 4, raterCount: 1, raters: [] }],
+    });
+    const view = (ids: string[]) => ({ period: { id: "p2", title: "Sprint 2" }, competencies: ids.map(competency) });
+
+    expect(render({ periods, latestResults: view(["1", "2", "3"]) })).toContain("Yetkinlik haritası");
+    expect(render({ periods, latestResults: view(["1", "2"]) })).not.toContain("Yetkinlik haritası");
   });
 
   it("still lists the periods when no score could be read", () => {
     const html = render({ periods });
 
-    expect(html).not.toContain("Ortalamanız");
+    expect(html).not.toContain("puanınız");
     expect(html).toContain("Sprint 1");
   });
 });

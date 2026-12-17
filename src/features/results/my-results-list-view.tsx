@@ -1,17 +1,16 @@
 // Server Component for the participant's published periods list ("/sonuclarim", US 3.2.2).
-import { CalendarDays, ChevronRight, Hourglass } from "lucide-react";
+import { ChevronRight, Hourglass } from "lucide-react";
 import Link from "next/link";
 
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatEvaluationDeadline } from "@/features/evaluation/assigned-evaluations";
-import { PERIOD_STATUS_META } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import { formatScore } from "./calculate-results";
-import type { MyResultPeriodListItem } from "./load-my-results";
+import type { MyPeriodResultView, MyResultPeriodListItem } from "./load-my-results";
 import { MY_PERIOD_SCORE_MESSAGES, type MyOverallScore } from "./my-period-scores";
+import { MyPerspectivesCard } from "./my-perspectives-card";
 import { buildMyResultsSummary } from "./my-results-summary";
 import { MyResultsSummaryCard } from "./my-results-summary-card";
 import type { ResultNotificationItem } from "./result-notifications";
@@ -22,21 +21,36 @@ type MyResultsListViewProps = {
   periods: readonly MyResultPeriodListItem[];
   /** Overall score by period id; a period whose score could not be read is missing. */
   scores?: ReadonlyMap<string, MyOverallScore>;
+  /** Competency results of the newest period; missing when they could not be read. */
+  latestResults?: MyPeriodResultView | null;
   /** Newest first. */
   notifications?: readonly ResultNotificationItem[];
 };
 
-export function MyResultsListView({ periods, scores = new Map(), notifications = [] }: MyResultsListViewProps) {
+export function MyResultsListView({
+  periods,
+  scores = new Map(),
+  latestResults = null,
+  notifications = [],
+}: MyResultsListViewProps) {
   const [latestNotification, ...olderNotifications] = notifications;
   const summary = buildMyResultsSummary(periods.map((period) => scores.get(period.id)));
+  const growthPoints = periods.toReversed().map((period) => {
+    const overall = scores.get(period.id);
+    return {
+      periodId: period.id,
+      title: period.title,
+      score: overall?.status === "scored" ? overall.score : null,
+    };
+  });
 
   return (
-    <section className="flex w-full flex-col gap-5" aria-labelledby="my-results-heading">
+    <section className="flex w-full flex-col gap-8" aria-labelledby="my-results-heading">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 id="my-results-heading">Sonuçlarım</h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            Yayımlanan değerlendirme dönemlerine ait sonuçlarınızı buradan görüntüleyebilirsiniz.
+            Yayımlanan dönemlerdeki puanlarınız ve dönemden döneme gelişiminiz.
           </p>
         </div>
         {/* US 3.3.4: comparing needs at least two published periods (AC4). */}
@@ -53,7 +67,8 @@ export function MyResultsListView({ periods, scores = new Map(), notifications =
       </div>
 
       {latestNotification && <LatestResultNotification notification={latestNotification} />}
-      {summary && <MyResultsSummaryCard summary={summary} periodCount={periods.length} />}
+      {summary && <MyResultsSummaryCard summary={summary} latestTitle={periods[0].title} points={growthPoints} />}
+      {latestResults && <MyPerspectivesCard data={latestResults} />}
 
       {periods.length === 0 ? (
         <EmptyState
@@ -62,82 +77,54 @@ export function MyResultsListView({ periods, scores = new Map(), notifications =
           description={SYSTEM_MESSAGES.resultsVisibleWhenPublished}
         />
       ) : (
-        <div className={olderNotifications.length > 0 ? "grid items-start gap-5 lg:grid-cols-[1.6fr_1fr]" : "grid"}>
-          <section aria-labelledby="my-periods-heading" className="flex flex-col gap-3">
-            <h2 id="my-periods-heading" className="text-h3">
+        <div className={`grid items-start gap-8 ${olderNotifications.length > 0 ? "lg:grid-cols-2" : ""}`}>
+          <section aria-labelledby="my-periods-heading" className="flex flex-col gap-2">
+            <h2 id="my-periods-heading" className="text-h2">
               Dönemlerim
             </h2>
-            <ul className="flex flex-col gap-3">
+            <ul className="divide-y divide-[var(--border-default)] border-y border-[var(--border-default)]">
               {periods.map((period) => (
                 <li key={period.id}>
-                  <PeriodCard period={period} overall={scores.get(period.id)} />
+                  <PeriodRow period={period} overall={scores.get(period.id)} />
                 </li>
               ))}
             </ul>
           </section>
-          {olderNotifications.length > 0 && (
-            // lg:mt-9: kartın üstü, "Dönemlerim" başlığının altındaki ilk dönem kartıyla hizalanır.
-            <div className="lg:mt-9">
-              <OlderResultNotifications notifications={olderNotifications} />
-            </div>
-          )}
+          {olderNotifications.length > 0 && <OlderResultNotifications notifications={olderNotifications} />}
         </div>
       )}
     </section>
   );
 }
 
-function PeriodCard({ period, overall }: { period: MyResultPeriodListItem; overall: MyOverallScore | undefined }) {
-  const publishedBadge = PERIOD_STATUS_META.published;
-
+function PeriodRow({ period, overall }: { period: MyResultPeriodListItem; overall: MyOverallScore | undefined }) {
   return (
     <Link
       href={`/sonuclarim/${period.id}`}
-      className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 transition-colors outline-none hover:bg-[var(--bg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+      className="flex min-h-16 items-center justify-between gap-4 px-2 py-3 outline-none hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
     >
-      <span className="flex items-center justify-between gap-4">
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="font-heading text-h3 font-semibold">{period.title}</span>
-          {period.publishedAt && (
-            <span className="flex items-center gap-2 text-sm">
-              <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
-              <time dateTime={period.publishedAt}>{formatEvaluationDeadline(period.publishedAt)}</time>
-            </span>
-          )}
-        </span>
-        <span className="flex shrink-0 items-center gap-4">
-          <Badge variant={publishedBadge.variant} className={publishedBadge.className}>
-            {publishedBadge.label}
-          </Badge>
-          <ChevronRight className="size-5" aria-hidden="true" />
-        </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="font-semibold">{period.title}</span>
+        {period.publishedAt && (
+          <time dateTime={period.publishedAt} className="text-sm text-[var(--text-secondary)] tabular-nums">
+            {formatEvaluationDeadline(period.publishedAt)}
+          </time>
+        )}
+        {/* Puan okunamadıysa açıklama da yazılmaz; satır yine sonuç sayfasına gider. */}
+        {overall && overall.status !== "scored" && (
+          <span className="text-sm">
+            {overall.status === "hidden"
+              ? MY_PERIOD_SCORE_MESSAGES.overallHidden
+              : MY_PERIOD_SCORE_MESSAGES.overallNotComputed}
+          </span>
+        )}
       </span>
-      <PeriodScore overall={overall} />
+      <span className="flex shrink-0 items-center gap-3">
+        {overall?.status === "scored" && (
+          <span className="font-semibold tabular-nums">{formatScore(overall.score)} / 5</span>
+        )}
+        <ChevronRight className="size-4" aria-hidden="true" />
+      </span>
     </Link>
-  );
-}
-
-function PeriodScore({ overall }: { overall: MyOverallScore | undefined }) {
-  // Puan okunamadıysa satır gösterilmez; kart yine sonuç sayfasına gider.
-  if (!overall) return null;
-  if (overall.status !== "scored") {
-    return (
-      <span className="text-sm">
-        {overall.status === "hidden"
-          ? MY_PERIOD_SCORE_MESSAGES.overallHidden
-          : MY_PERIOD_SCORE_MESSAGES.overallNotComputed}
-      </span>
-    );
-  }
-  return (
-    <span className="flex items-center gap-4">
-      <span aria-hidden="true" className="h-3 flex-1 overflow-hidden rounded-[var(--radius-card)] bg-[var(--bg-muted)]">
-        <span
-          className="block h-full rounded-[var(--radius-card)] bg-[var(--text-primary)]"
-          style={{ width: `${(overall.score / 5) * 100}%` }}
-        />
-      </span>
-      <span className="font-semibold tabular-nums">{formatScore(overall.score)} / 5</span>
-    </span>
   );
 }
