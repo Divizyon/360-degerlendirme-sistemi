@@ -20,6 +20,7 @@ import type { Role } from "@/lib/auth/roles";
 export type NavItem = {
   href: string;
   label: string;
+  mobileLabel?: string;
   icon: LucideIcon;
   matchPrefixes?: readonly string[];
   showPendingBadge?: boolean;
@@ -47,6 +48,7 @@ const NAV_ITEMS = {
   myEvaluations: {
     href: "/degerlendirmelerim",
     label: "Değerlendirmelerim",
+    mobileLabel: "Görevler",
     icon: ClipboardCheck,
     matchPrefixes: ["/degerlendirmelerim", "/degerlendirmeler"],
     showPendingBadge: true,
@@ -54,6 +56,7 @@ const NAV_ITEMS = {
   myResults: {
     href: "/sonuclarim",
     label: "Sonuçlarım",
+    mobileLabel: "Sonuçlar",
     icon: BarChart3,
   },
   mentorTeamResults: {
@@ -69,6 +72,7 @@ const NAV_ITEMS = {
   myFeedbacks: {
     href: "/geri-bildirimlerim",
     label: "Geri bildirimlerim",
+    mobileLabel: "Geri bildirim",
     icon: MessageSquare,
   },
   periods: {
