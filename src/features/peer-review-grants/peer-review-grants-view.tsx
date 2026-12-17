@@ -3,7 +3,7 @@
 // Akran inceleme yetkisi ekranı (US 6.3.2, T6.3.2-02, CU-z8r3feba6a).
 // Kendine yetki verme düğmesi gösterilmez (AC6, arayüz tarafı); sunucu ve veritabanı ayrıca reddeder.
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, Users, XCircle } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 
@@ -73,6 +73,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
         <h2 id="peer-review-members">Program ekibi</h2>
         {data.members.length === 0 ? (
           <EmptyState
+            icon={<Users />}
             titleAs="h3"
             title="Program ekibi üyesi yok"
             description="Yetki verilebilecek program ekibi üyesi bulunamadı."

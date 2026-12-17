@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  Minus,
-} from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, GitCompareArrows, Minus, UsersRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -174,11 +169,13 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
 
       {availablePeriods.length < 2 || !firstPeriod || !secondPeriod ? (
         <EmptyState
+          icon={<GitCompareArrows />}
           title="Karşılaştırma için en az iki dönem gerekli"
           description="Akran değerlendirmelerini karşılaştırmak için en az iki yayımlanmış veya aktarılmış dönem bulunmalıdır."
         />
       ) : rows.length === 0 ? (
         <EmptyState
+          icon={<UsersRound />}
           title="Akran sonucu bulunamadı"
           description="Seçilen dönemlerde bu katılımcıya ait akran yetkinlik sonucu yer almıyor."
         />

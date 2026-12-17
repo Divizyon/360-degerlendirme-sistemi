@@ -1,7 +1,7 @@
+import { CalendarX, ListChecksIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ListChecksIcon } from "lucide-react";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { getQuestionSetPageData } from "@/features/inventory-questions/data";
@@ -59,7 +59,7 @@ async function InventoryQuestionsContent({
   if (iterations.length === 0) {
     return (
       <EmptyState
-        icon={<ListChecksIcon />}
+        icon={<CalendarX />}
         title="İterasyon yok"
         description="Envanter soruları iterasyona bağlıdır. Önce iterasyon tanımlanmalı."
       />
