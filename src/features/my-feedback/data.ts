@@ -11,7 +11,17 @@ import { recordScopeDenied } from "@/lib/scope-denied";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadMyFeedback, type MyFeedbackPageData } from "./load-my-feedback";
-import { callMyFeedbackRpc, MyFeedbackDatabaseError } from "./rpc";
+
+/** Wraps Supabase errors so their `code` is preserved in the server log. */
+export class MyFeedbackDatabaseError extends Error {
+  readonly code?: string;
+
+  constructor(error: { message: string; code?: string }) {
+    super(error.message);
+    this.name = "MyFeedbackDatabaseError";
+    this.code = error.code;
+  }
+}
 
 function check<T>({ data, error }: { data: T; error: { message: string; code?: string } | null }): T {
   if (error) throw new MyFeedbackDatabaseError(error);
@@ -40,7 +50,7 @@ export async function getMyFeedbackPageData(periodParam: string | null): Promise
     },
 
     async listFeedbackPeriods() {
-      return callMyFeedbackRpc(await supabase(), "get_my_feedback_periods");
+      return check(await (await supabase()).schema("deg360").rpc("get_my_feedback_periods"));
     },
 
     async listPeriodMeta(periodIds) {
@@ -62,15 +72,15 @@ export async function getMyFeedbackPageData(periodParam: string | null): Promise
     },
 
     async getFeedbackSummary(periodId) {
-      return callMyFeedbackRpc(await supabase(), "get_my_feedback_summary", { p_period_id: periodId });
+      return check(await (await supabase()).schema("deg360").rpc("get_my_feedback_summary", { p_period_id: periodId }));
     },
 
     async getFeedbackScores(periodId) {
-      return callMyFeedbackRpc(await supabase(), "get_my_feedback_scores", { p_period_id: periodId });
+      return check(await (await supabase()).schema("deg360").rpc("get_my_feedback_scores", { p_period_id: periodId }));
     },
 
     async getFeedbackComments(periodId) {
-      return callMyFeedbackRpc(await supabase(), "get_my_feedback_comments", { p_period_id: periodId });
+      return check(await (await supabase()).schema("deg360").rpc("get_my_feedback_comments", { p_period_id: periodId }));
     },
 
     async listCompetencies(ids) {

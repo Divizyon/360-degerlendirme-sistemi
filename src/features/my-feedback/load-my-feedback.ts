@@ -1,5 +1,5 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirimleri yükler (US 6.2.1).
-// Yalnızca saf kurallar; Supabase bağlantısı data.ts ve rpc.ts'dedir.
+// Yalnızca saf kurallar; Supabase bağlantısı data.ts'dedir.
 import type { ActionResult } from "@/lib/action-result";
 
 import {
