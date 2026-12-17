@@ -198,6 +198,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Ağırlık | `weight` |
 | Genel puan | `overallScore` |
 | Sprint toplam puanı | `sprintTotal` |
+| Dönem kapsamı (dönemde değerlendirilen katılımcı listesi) | `periodScope` (veritabanında `period_participants`; çıkarma silmez, `removed_at` yazar) |
 | Aktarım (CSV/Excel) | `import` |
 | Başlangıç envanteri | `baselineInventory` |
 | Envanter soru seti (iterasyon başına bir kez tanımlanır) | `questionSet` (veritabanında `inventory_question_sets`) |

@@ -297,6 +297,16 @@ function PeriodActions({
           Atamalar
         </Link>
       )}
+      {period.source === "system" && (
+        // CU-z8r3federh: dönem kapsamı yalnızca ekibi olan sistem dönemlerinde vardır; sayfa izni ve dönem durumunu kendisi kontrol eder.
+        <Link
+          href={`${PERIOD_LIST_PATH}/${period.id}/kapsam`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          aria-label={`${names.genitive} kapsamı`}
+        >
+          Kapsam
+        </Link>
+      )}
       {RESULT_STATUSES.has(period.status) && (
         // US 3.1.2: sonuçlar dönem kapandıktan sonra hesaplanır ve görülür.
         <Link
