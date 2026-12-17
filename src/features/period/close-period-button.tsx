@@ -19,6 +19,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { StatusMessage } from "@/components/ui/status-message";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { closePeriodAction, getCloseSummaryAction } from "./actions";
@@ -123,9 +124,9 @@ export function ClosePeriodButton({
             </DialogHeader>
             {!isImport && <OpenAssignments summary={summary} loading={isLoadingSummary} />}
             {error && (
-              <p role="alert" className="mt-3 text-sm text-[var(--status-error-fg)]">
-                ✕ {error}
-              </p>
+              <StatusMessage variant="error" className="mt-3">
+                {error}
+              </StatusMessage>
             )}
             {/* Primary action on the right (on top on mobile). */}
             <DialogFooter>
@@ -148,16 +149,11 @@ export function ClosePeriodButton({
         </Dialog>
       )}
       {outcome && (
-        <div
-          role="status"
-          className={
-            outcome.kind === "warning"
-              ? "text-sm text-[var(--status-warning-fg)]"
-              : "text-sm text-[var(--status-success-fg)]"
-          }
+        <StatusMessage
+          as="div"
+          variant={outcome.kind === "warning" ? "warning" : "success"}
         >
           <p>
-            {outcome.kind === "warning" ? "! " : "✓ "}
             {outcome.text}
           </p>
           {outcome.steps.length > 0 && (
@@ -167,7 +163,7 @@ export function ClosePeriodButton({
               ))}
             </ul>
           )}
-        </div>
+        </StatusMessage>
       )}
     </div>
   );

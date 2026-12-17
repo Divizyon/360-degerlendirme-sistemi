@@ -2,13 +2,14 @@
 // the comparison and masking are done on the server (compare-my-periods.ts,
 // load-my-results.ts). The selection form is a plain GET form, so it works
 // without JavaScript.
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, GitCompareArrows } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -65,6 +66,7 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
 
       {data.notEnoughPeriods ? (
         <EmptyState
+          icon={<GitCompareArrows />}
           title={COMPARISON_MESSAGES.notEnoughPeriods}
           description="İkinci dönemin sonuçları yayımlandığında dönemlerinizi burada karşılaştırabilirsiniz."
         />
@@ -72,9 +74,9 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
         <>
           <PeriodSelectionForm data={data} />
           {data.samePeriodChosen && (
-            <p role="status" className="text-sm text-[var(--text-secondary)]">
+            <StatusMessage variant="info">
               {COMPARISON_MESSAGES.samePeriod}
-            </p>
+            </StatusMessage>
           )}
           {data.comparison && <ComparisonTable comparison={data.comparison} />}
         </>
@@ -158,6 +160,7 @@ function ComparisonTable({ comparison }: { comparison: MyPeriodComparison }) {
   if (comparison.rows.length === 0 && comparison.overall === null) {
     return (
       <EmptyState
+        icon={<GitCompareArrows />}
         title="Karşılaştırılacak sonuç bulunamadı"
         description="Seçilen dönemlerde yetkinlik puanı yok."
       />

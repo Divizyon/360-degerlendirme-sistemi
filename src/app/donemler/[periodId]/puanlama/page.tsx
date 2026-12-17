@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { saveScoringAction } from "@/features/question-scores/actions";
 import { getScoringPageData } from "@/features/question-scores/data";
 import { QuestionScoringForm } from "@/features/question-scores/question-scoring-form";
@@ -36,9 +37,9 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );
@@ -59,9 +60,9 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
 
       {/* AC2: saving with missing scores is allowed; starting the period is not. */}
       {missingQuestionIds.length > 0 && (
-        <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
+        <StatusMessage variant="warning" className="font-medium">
           {missingQuestionIds.length} sorunun puanı eksik. Dönem bu puanlar tamamlanmadan başlatılamaz.
-        </p>
+        </StatusMessage>
       )}
 
       {questions.length === 0 ? (

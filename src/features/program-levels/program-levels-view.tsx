@@ -1,4 +1,5 @@
 // Direktörlük program düzeyi seviye ekranı (US 5.1.1, CU-z8r3feb5ym).
+import { CalendarX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -33,6 +34,7 @@ export function ProgramLevelsView({ data, onSave, onDelete }: ProgramLevelsViewP
   if (data.periods.length === 0) {
     return (
       <EmptyState
+        icon={<CalendarX />}
         title="Dönem bulunamadı"
         description="Program düzeyi seviye girişi için henüz değerlendirme dönemi yok."
       />

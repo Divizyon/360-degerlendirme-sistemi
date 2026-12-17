@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getFrameworkPicker } from "@/features/competency-framework/data";
 import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
 import { QUESTION_SET_PATH, questionSetHref } from "@/features/inventory-questions/question-set";
@@ -54,9 +55,9 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );
@@ -178,9 +179,9 @@ async function StartPeriodSection({
   const result = await getStartPeriodInfo(periodId, status);
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
   // Only people with periods:update see the button.
@@ -209,9 +210,9 @@ async function BankPickerSection({ periodId }: { periodId: string }) {
   const result = await getBankPicker(periodId);
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
   return <BankQuestionPicker periodId={periodId} picker={result.data} />;
@@ -221,9 +222,9 @@ async function FrameworkPickerSection({ periodId }: { periodId: string }) {
   const result = await getFrameworkPicker(periodId);
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
   return <FrameworkPicker periodId={periodId} picker={result.data} />;

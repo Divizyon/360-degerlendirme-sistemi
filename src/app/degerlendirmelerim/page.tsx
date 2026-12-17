@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluations-list";
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { getMyReminderNotifications } from "@/features/evaluation/get-my-notifications";
@@ -43,9 +44,9 @@ async function AssignedEvaluationsContent() {
   if (!result.ok) {
     return (
       <MessageCard>
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {result.message}
-        </p>
+        </StatusMessage>
       </MessageCard>
     );
   }

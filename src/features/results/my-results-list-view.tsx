@@ -1,4 +1,5 @@
 // Server Component for the participant's published periods list ("/sonuclarim", US 3.2.2).
+import { Hourglass } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +47,7 @@ export function MyResultsListView({
 
       {periods.length === 0 ? (
         <EmptyState
+          icon={<Hourglass />}
           title="Henüz yayımlanmış sonucunuz yok"
           description={SYSTEM_MESSAGES.resultsVisibleWhenPublished}
         />

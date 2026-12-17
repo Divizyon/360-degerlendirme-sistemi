@@ -1,9 +1,10 @@
+import { CalendarX, ListChecksIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ListChecksIcon } from "lucide-react";
 
 import { EmptyState } from "@/components/ui/empty-state";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getQuestionSetPageData } from "@/features/inventory-questions/data";
 import { IterationPicker } from "@/features/inventory-questions/iteration-picker";
 import { QUESTION_SET_MESSAGES } from "@/features/inventory-questions/question-set";
@@ -49,9 +50,9 @@ async function InventoryQuestionsContent({
 
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-[var(--status-error-fg)]">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
 
@@ -59,7 +60,7 @@ async function InventoryQuestionsContent({
   if (iterations.length === 0) {
     return (
       <EmptyState
-        icon={<ListChecksIcon />}
+        icon={<CalendarX />}
         title="İterasyon yok"
         description="Envanter soruları iterasyona bağlıdır. Önce iterasyon tanımlanmalı."
       />
@@ -84,9 +85,9 @@ async function InventoryQuestionsContent({
       <>
         <IterationPicker iterations={iterations} selectedId={selected.id} />
         <h2 className="text-lg font-semibold">{selected.name} için envanter soruları</h2>
-        <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
+        <StatusMessage variant="warning" className="font-medium">
           {QUESTION_SET_MESSAGES.locked}
-        </p>
+        </StatusMessage>
         <QuestionSetView questions={questions} />
       </>
     );

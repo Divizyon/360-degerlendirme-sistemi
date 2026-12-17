@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { correctImportedResponseAction, retryResultsUpdateAction } from "@/features/import-correction/actions";
 import { CorrectionList } from "@/features/import-correction/correction-list";
 import { getImportCorrectionData } from "@/features/import-correction/data";
@@ -46,9 +47,9 @@ async function ImportDetailContent({ params }: { params: Promise<{ importId: str
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );
@@ -68,9 +69,9 @@ async function ImportDetailContent({ params }: { params: Promise<{ importId: str
       {data.lockedMessage && (
         <Card>
           <CardContent>
-            <p role="status" className="text-sm">
+            <StatusMessage variant="info">
               {data.lockedMessage}
-            </p>
+            </StatusMessage>
           </CardContent>
         </Card>
       )}

@@ -2,6 +2,7 @@
 // the scores and masking are done on the server (my-competency-progress.ts,
 // load-my-results.ts). The selection form is a plain GET form, so it works
 // without JavaScript.
+import { TrendingUp } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -56,6 +58,7 @@ export function MyProgressView({ data }: { data: MyProgressPageData }) {
 
       {data.notEnoughPeriods ? (
         <EmptyState
+          icon={<TrendingUp />}
           title={PROGRESS_MESSAGES.notEnoughPeriods}
           description="İkinci dönemin sonuçları yayımlandığında gelişiminizi burada görebilirsiniz."
         />
@@ -63,15 +66,15 @@ export function MyProgressView({ data }: { data: MyProgressPageData }) {
         <>
           <SelectionForm data={data} />
           {data.tooManySelected ? (
-            <p role="status" className="text-sm text-[var(--text-secondary)]">
+            <StatusMessage variant="info">
               {PROGRESS_MESSAGES.tooMany}
-            </p>
+            </StatusMessage>
           ) : data.progress ? (
             <ProgressResult progress={data.progress} />
           ) : (
-            <p role="status" className="text-sm text-[var(--text-secondary)]">
+            <StatusMessage variant="info">
               {PROGRESS_MESSAGES.selectTwo}
-            </p>
+            </StatusMessage>
           )}
         </>
       )}
@@ -142,6 +145,7 @@ function ProgressResult({ progress }: { progress: MyCompetencyProgress }) {
   if (progress.rows.length === 0) {
     return (
       <EmptyState
+        icon={<TrendingUp />}
         title="Gösterilecek sonuç bulunamadı"
         description="Seçilen dönemlerde yetkinlik puanı yok."
       />

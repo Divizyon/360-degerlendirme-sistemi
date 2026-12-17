@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { Inbox } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { CardTitle } from "./card";
@@ -22,7 +23,7 @@ describe("CardTitle", () => {
 
 describe("EmptyState", () => {
   it("başlığı varsayılan olarak h2, titleAs ile h3 üretir", () => {
-    expect(renderToStaticMarkup(<EmptyState title="Boş" description="Kayıt yok." />)).toContain("<h2 ");
-    expect(renderToStaticMarkup(<EmptyState titleAs="h3" title="Boş" description="Kayıt yok." />)).toContain("<h3 ");
+    expect(renderToStaticMarkup(<EmptyState icon={<Inbox />} title="Boş" description="Kayıt yok." />)).toContain("<h2 ");
+    expect(renderToStaticMarkup(<EmptyState icon={<Inbox />} titleAs="h3" title="Boş" description="Kayıt yok." />)).toContain("<h3 ");
   });
 });

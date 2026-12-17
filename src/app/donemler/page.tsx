@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 import { PeriodList } from "@/features/period/period-list";
 import { getPeriodList } from "@/features/period/period-list-data";
 import {
@@ -56,9 +57,9 @@ async function PeriodListSection({
 
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
 

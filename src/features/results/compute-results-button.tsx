@@ -5,6 +5,7 @@
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { computeResultsAction } from "./actions";
 import { RESULT_MESSAGES } from "./messages";
@@ -40,17 +41,9 @@ export function ComputeResultsButton({ periodId, hasResults }: { periodId: strin
         {isPending ? "Hesaplanıyor…" : hasResults ? "Sonuçları yeniden hesapla" : "Sonuçları hesapla"}
       </Button>
       {message && (
-        <p
-          role={message.kind}
-          className={
-            message.kind === "alert"
-              ? "text-sm text-[var(--status-error-fg)]"
-              : "text-sm text-[var(--status-success-fg)]"
-          }
-        >
-          {message.kind === "alert" ? "✕ " : "✓ "}
+        <StatusMessage variant={message.kind === "alert" ? "error" : "success"}>
           {message.text}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

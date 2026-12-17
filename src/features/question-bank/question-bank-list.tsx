@@ -1,6 +1,7 @@
 // The bank list with its filters (US 1.2.4 AC2) and the archive view (AC4). A Server Component: the
 // filter is a plain GET form, so it works without JavaScript and the URL can
 // be shared or bookmarked.
+import { Archive, CircleHelp, SearchX } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -162,6 +163,7 @@ export function QuestionBankList({
 
       {questions.length === 0 ? (
         <EmptyState
+          icon={isFiltered ? <SearchX /> : isArchiveView ? <Archive /> : <CircleHelp />}
           title={emptyTitle(isFiltered, isArchiveView)}
           description={
             isFiltered

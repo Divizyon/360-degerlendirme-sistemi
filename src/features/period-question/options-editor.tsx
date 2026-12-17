@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { updateOptionsAction } from "./actions";
 import { OptionFields } from "./option-fields";
@@ -105,9 +106,9 @@ export function OptionsEditor({ periodId, questionId, options }: OptionsEditorPr
         </Button>
       </div>
       {message && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {message}
-        </p>
+        </StatusMessage>
       )}
     </form>
   );

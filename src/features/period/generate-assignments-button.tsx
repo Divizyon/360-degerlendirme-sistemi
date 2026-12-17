@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { generatePeriodAssignmentsAction } from "./actions";
 
@@ -56,14 +57,14 @@ export function GenerateAssignmentsButton({
         Atamaları oluştur
       </Button>
       {feedback?.kind === "success" && (
-        <p role="status" className="text-sm text-[var(--status-success-fg)]">
+        <StatusMessage variant="success">
           {feedback.message}
-        </p>
+        </StatusMessage>
       )}
       {feedback?.kind === "error" && (
-        <p role="alert" className="text-sm text-[var(--status-error-fg)]">
+        <StatusMessage variant="error">
           {feedback.message}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

@@ -15,6 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { approveResultsAction } from "./actions";
 import { RESULT_MESSAGES } from "./messages";
@@ -65,9 +66,9 @@ export function ApproveResultsButton({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {error && (
-          <p role="alert" className="mt-3 text-sm text-[var(--status-error-fg)]">
-            ✕ {error}
-          </p>
+          <StatusMessage variant="error" className="mt-3">
+            {error}
+          </StatusMessage>
         )}
         {/* Birincil eylem sağda (mobilde üstte). */}
         <DialogFooter>
