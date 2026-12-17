@@ -1,23 +1,22 @@
-# Otomatik yayın PR'ı (docs/devops.md → Otomatik yayın PR'ı).
+# Yayın bildirimi (docs/devops.md → Yayın bildirimi).
 #
 # dev'e her birleştirmede çalışır. Son yayından bu yana THRESHOLD kadar PR
-# biriktiyse dev → main PR'ını açar ve otomatik birleştirmeyi (auto-merge) kurar.
-# PR, main ruleset'indeki onay ve zorunlu kontroller (ci, sira) tamamlanmadan
-# birleşmez; bu iş onay vermez.
+# biriktiyse ASSIGNEE'ye atanmış bir issue açar; issue'daki bağlantı dolu bir
+# dev → main PR sayfası getirir. Yayın main'e birleşince issue'yu kapatır.
 #
-# RELEASE_TOKEN gerekir: GitHub'ın kendi github.token'ı ile açılan PR'da ci ve
-# sira kendiliğinden başlamaz. Token yoksa iş uyarı yazıp durur.
+# PR'ı kendisi açmaz: organizasyon ayarı Actions'ın PR açmasına izin vermiyor.
 name: yayin-pr
 
 on:
   push:
-    branches: [dev]
-  workflow_dispatch: # sayı dolmadan yayın PR'ı açmak için
+    branches: [dev, main]
+  workflow_dispatch: # sayı dolmadan issue açmak için
 
 permissions:
   contents: read
+  issues: write
 
-# Art arda gelen birleştirmeler sırayla işlenir; aynı anda iki PR açılmaz.
+# Art arda gelen birleştirmeler sırayla işlenir; aynı anda iki issue açılmaz.
 concurrency:
   group: yayin-pr
   cancel-in-progress: false
@@ -25,17 +24,17 @@ concurrency:
 jobs:
   yayin-pr:
     name: yayin-pr
-    if: github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
       THRESHOLD: "5"
+      ASSIGNEE: tahaha
       FORCE: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: dev
           fetch-depth: 0 # dev ile main'in farkını görmek için
           persist-credentials: false
 
@@ -43,10 +42,5 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Yayın PR'ını aç ya da güncelle
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::RELEASE_TOKEN tanımlı değil, yayın PR'ı açılmadı."
-            exit 0
-          fi
-          node .github/scripts/release-pr.mjs
+      - name: Yayın issue'sunu aç, güncelle ya da kapat
+        run: node .github/scripts/release-pr.mjs

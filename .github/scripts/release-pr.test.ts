@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   decideAction,
-  findReleases,
+  findIssues,
   parsePullRequests,
-  renderBody,
-  replaceList,
+  readDevSha,
+  releaseUrl,
+  renderIssue,
+  renderPrBody,
 } from "./release-pr.mjs";
 
-const pull = (number: number, state: string, isCrossRepository = false) => ({
+const SHA = "a".repeat(40);
+const OLD_SHA = "b".repeat(40);
+const issue = (number: number, state: string, sha = SHA) => ({
   number,
   state,
-  isCrossRepository,
+  body: `metin\n<!-- yayin-dev:${sha} -->\n`,
 });
 
 describe("parsePullRequests", () => {
@@ -27,24 +31,18 @@ describe("parsePullRequests", () => {
   });
 });
 
-describe("findReleases", () => {
-  it("finds the open release", () => {
-    const { open, rejected } = findReleases([pull(9, "OPEN"), pull(8, "CLOSED")]);
-    expect(open?.number).toBe(9);
-    expect(rejected).toBeNull();
+describe("findIssues", () => {
+  it("finds the open issue", () => {
+    expect(findIssues([issue(9, "OPEN"), issue(8, "CLOSED")]).open?.number).toBe(9);
   });
 
-  it("treats the latest closed release as rejected", () => {
-    expect(findReleases([pull(9, "CLOSED"), pull(8, "MERGED")]).rejected?.number).toBe(9);
+  it("counts from the newest closed issue", () => {
+    expect(findIssues([issue(9, "CLOSED"), issue(8, "CLOSED", OLD_SHA)])).toEqual({ open: null, countFrom: SHA });
   });
 
-  it("forgets a rejected release after a later one is merged", () => {
-    expect(findReleases([pull(9, "MERGED"), pull(8, "CLOSED")]).rejected).toBeNull();
-  });
-
-  it("ignores pull requests from forks", () => {
-    const result = findReleases([pull(10, "OPEN", true), pull(9, "MERGED")]);
-    expect(result).toEqual({ open: null, rejected: null });
+  it("counts everything when there is no closed issue or no valid marker", () => {
+    expect(findIssues([])).toEqual({ open: null, countFrom: null });
+    expect(findIssues([{ number: 9, state: "CLOSED", body: "<!-- yayin-dev:--all -->" }]).countFrom).toBeNull();
   });
 });
 
@@ -56,12 +54,16 @@ describe("decideAction", () => {
     expect(decideAction({ ...base, pendingCount: 4, newCount: 4 })).toBe("wait");
   });
 
-  it("waits after a rejection until enough new PRs arrive", () => {
+  it("waits after the issue was closed by hand until enough new PRs arrive", () => {
     expect(decideAction({ ...base, pendingCount: 14, newCount: 1 })).toBe("wait");
   });
 
-  it("updates an open release instead of creating a second one", () => {
+  it("updates an open issue instead of creating a second one", () => {
     expect(decideAction({ ...base, hasOpen: true })).toBe("update");
+  });
+
+  it("closes the open issue once everything is released", () => {
+    expect(decideAction({ ...base, hasOpen: true, pendingCount: 0, newCount: 0 })).toBe("close");
   });
 
   it("creates below the threshold when forced, but never an empty release", () => {
@@ -70,19 +72,27 @@ describe("decideAction", () => {
   });
 });
 
-describe("replaceList", () => {
-  it("updates the list and keeps ticked boxes", () => {
-    const body = renderBody([{ number: 1, title: "fix: a" }]).replace("- [ ]", "- [x]");
-    const next = replaceList(body, [
-      { number: 2, title: "fix: b" },
-      { number: 1, title: "fix: a" },
-    ]);
-    expect(next).toContain("- #2 fix: b\n- #1 fix: a");
-    expect(next).toContain("giren 2 PR");
-    expect(next).toContain("- [x]");
+describe("renderIssue", () => {
+  const pullRequests = [{ number: 12, title: "fix: menü" }];
+
+  it("lists the PRs and stores the dev commit", () => {
+    const { title, body } = renderIssue("o/r", pullRequests, SHA);
+    expect(title).toBe("Yayın zamanı: 1 PR birikti");
+    expect(body).toContain("- #12 fix: menü");
+    expect(readDevSha(body)).toBe(SHA);
   });
 
-  it("leaves a hand-written description alone", () => {
-    expect(replaceList("elle yazıldı", [])).toBeNull();
+  it("links to a prefilled dev → main PR", () => {
+    const url = new URL(releaseUrl("o/r", pullRequests));
+    expect(url.pathname).toBe("/o/r/compare/main...dev");
+    expect(url.searchParams.get("title")).toBe("chore: dev → main demo yayını");
+    expect(url.searchParams.get("body")).toBe(renderPrBody(pullRequests));
+  });
+
+  it("keeps the link valid in Markdown and short enough for GitHub with 50 PRs", () => {
+    const many = Array.from({ length: 50 }, (_, index) => ({ number: 1000 + index, title: "x" }));
+    const url = releaseUrl("o/r", many);
+    expect(url).not.toMatch(/[()\s]/);
+    expect(url.length).toBeLessThan(8000);
   });
 });

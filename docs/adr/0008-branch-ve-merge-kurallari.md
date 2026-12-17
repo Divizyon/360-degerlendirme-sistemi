@@ -1,6 +1,6 @@
 # ADR-0008: dev dalı akışı, korumalı main ve dev, squash ve merge commit
 
-**Tarih:** 2026-11-26 · **Güncelleme:** 2026-12-05 (bir PR = bir task yerine bir PR = bir user story; dal adında ClickUp kimliği yerine story numarası) · 2026-12-17 (yayın PR'ı 5 PR'da bir otomatik açılır, Tech Lead onaylayınca birleşir)
+**Tarih:** 2026-11-26 · **Güncelleme:** 2026-12-05 (bir PR = bir task yerine bir PR = bir user story; dal adında ClickUp kimliği yerine story numarası) · 2026-12-18 (5 PR birikince yayın zamanını bildiren issue otomatik açılır)
 **Karar veren:** DevOps (Taha Mehmet Barut) + Tech Lead; GitHub Flow dört squad için ortak standarttı; 360 ekibi dev akışına geçti.
 **Kaynak:** 360° Tech Stack ve Mimari → Repo ve Branch Kuralları · [docs/devops.md](../devops.md) → Dallar
 
@@ -24,7 +24,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 - `dev`'de biriken işler test ortamında denenir. Hazır olunca `dev` → `main` **release PR**'ı açılır ve **merge commit** ile birleşir. Squash kullanılmaz, çünkü squash `dev` ile `main`'in geçmişini birbirinden koparır.
 - `main`'e yalnızca `dev`'den PR açılabilir. Bunu `sira` adlı CI kontrolü denetler.
 - `main` ve `dev` korumalıdır: doğrudan push, force push ve silme kapalıdır. Kırmızı CI'lı PR birleşmez.
-- PR'ı Tech Lead ya da atadığı reviewer onaylar. Birleştirmeyi Tech Lead yapar, Tech Lead yoksa DevOps yapar. Yayın PR'ı (`dev` → `main`) 5 PR birikince otomatik açılır ve Tech Lead onaylayınca auto-merge ile birleşir; onay şartı ve zorunlu kontroller aynen kalır.
+- PR'ı Tech Lead ya da atadığı reviewer onaylar. Birleştirmeyi Tech Lead yapar, Tech Lead yoksa DevOps yapar. `dev`'de 5 PR birikince yayın zamanını bildiren bir issue otomatik açılır; yayın PR'ını DevOps açar, onay ve birleştirme aynı kalır. PR'ın kendisi otomatik açılmaz, çünkü organizasyon ayarı GitHub Actions'ın PR açmasına izin vermiyor.
 - Commit mesajı standardı (İngilizce tür öneki, Türkçe açıklama) ve ruleset ayrıntıları [docs/devops.md](../devops.md) içinde tanımlıdır.
 
 ## Değerlendirilen seçenekler ve neden seçilmedikleri
