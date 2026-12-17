@@ -1,10 +1,11 @@
 // Tekil akran değerlendirme kayıtları ekranı (US 6.3.2, T6.3.2-01, CU-z8r3feba69).
 // Sunucu bileşeni: kayıtlar tarayıcıda hesaplanmaz, yalnızca gösterilir.
-import { Info, Users } from "lucide-react";
+import { Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { selectClassName } from "@/features/inventory-questions/select-class";
 
@@ -51,13 +52,10 @@ export function PeerReviewRecordsView({
         </Button>
       </form>
 
-      <p role="status" className="flex items-start gap-2 text-sm text-[var(--status-info-fg)]">
-        <Info className="mt-[0.2em] size-4 shrink-0" aria-hidden="true" />
-        <span>
-          Bu kayıtlar akran değerlendirmesinde kimin kimi değerlendirdiğini gösterir. Sonuçlar yayımlanmadan da ve
-          3&apos;ten az akran olsa da görünür; her görüntüleme kayda geçer. Katılımcılarla paylaşmayın.
-        </span>
-      </p>
+      <StatusMessage variant="info">
+        Bu kayıtlar akran değerlendirmesinde kimin kimi değerlendirdiğini gösterir. Sonuçlar yayımlanmadan da ve
+        3&apos;ten az akran olsa da görünür; her görüntüleme kayda geçer. Katılımcılarla paylaşmayın.
+      </StatusMessage>
 
       {ratees.length === 0 ? (
         <EmptyState

@@ -1,10 +1,11 @@
-import { CalendarX, CircleX } from "lucide-react";
+import { CalendarX } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getPeerReviewRecordsPageData } from "@/features/peer-review-records/data";
 import { PeerReviewRecordsView } from "@/features/peer-review-records/peer-review-records-view";
 import { PEER_REVIEW_RECORDS_MESSAGES } from "@/features/peer-review-records/rules";
@@ -48,10 +49,7 @@ async function PeerReviewRecordsContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="flex items-start gap-2 text-sm text-[var(--status-error-fg)]">
-            <CircleX className="mt-[0.2em] size-4 shrink-0" aria-hidden="true" />
-            <span>{result.message}</span>
-          </p>
+          <StatusMessage variant="error">{result.message}</StatusMessage>
         </CardContent>
       </Card>
     );

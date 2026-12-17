@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle } from "lucide-react";
+import { CircleCheck, CircleX } from "lucide-react";
 import { Controller, useForm, useWatch, type FieldErrors, type Resolver } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 import type { ActionResult } from "@/lib/action-result";
 
 import {
@@ -348,24 +349,28 @@ export function EvaluationForm({
       ))}
 
       {errorMessage && (
-        <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
-          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-          <span>{errorMessage}</span>
-        </p>
+        <StatusMessage variant="error">{errorMessage}</StatusMessage>
       )}
 
       {!readOnly && (
         <>
           <div className="flex flex-wrap items-center justify-end gap-3">
+            {/* Duyuru bölgesi sabit kalır ki durum değişince ekran okuyucu okusun (§8). */}
             <p
               role="status"
               aria-live="polite"
               className={
                 autosaveStatus === "error"
-                  ? "text-sm text-destructive"
-                  : "text-sm text-muted-foreground"
+                  ? "flex items-center gap-1.5 text-sm text-[var(--status-error-fg)]"
+                  : autosaveStatus === "saved"
+                    ? "flex items-center gap-1.5 text-sm text-[var(--status-success-fg)]"
+                    : "flex items-center gap-1.5 text-sm text-[var(--text-secondary)]"
               }
             >
+              {!periodClosed && autosaveStatus === "error" && <CircleX className="size-4 shrink-0" aria-hidden="true" />}
+              {!periodClosed && autosaveStatus === "saved" && (
+                <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
+              )}
               {periodClosed ? "" : AUTOSAVE_STATUS_LABELS[autosaveStatus]}
             </p>
             <Button

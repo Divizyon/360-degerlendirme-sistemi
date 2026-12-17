@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -91,20 +92,11 @@ export function QuestionImportForm({ periods, exampleCompetency }: QuestionImpor
 
 type Tone = "success" | "info" | "warning" | "error";
 
-const TONES: Record<Tone, { icon: string; className: string }> = {
-  success: { icon: "✓", className: "text-[var(--status-success-fg)]" },
-  info: { icon: "ⓘ", className: "text-[var(--status-info-fg)]" },
-  warning: { icon: "!", className: "text-[var(--status-warning-fg)]" },
-  error: { icon: "✕", className: "text-[var(--status-error-fg)]" },
-};
-
 function Message({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  const { icon, className } = TONES[tone];
   return (
-    <p role={tone === "error" ? "alert" : "status"} className={`flex gap-2 text-sm font-medium ${className}`}>
-      <span aria-hidden="true">{icon}</span>
-      <span>{children}</span>
-    </p>
+    <StatusMessage variant={tone} className="font-medium">
+      {children}
+    </StatusMessage>
   );
 }
 
