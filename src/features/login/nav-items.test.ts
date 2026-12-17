@@ -45,7 +45,7 @@ describe("getNavGroupsForRole", () => {
     expect(mentorGroups.map((group) => group.label)).toEqual(["Değerlendirme", "Sonuçlar"]);
     expect(mentorGroups.map((group) => group.items.map((item) => item.href))).toEqual([
       ["/degerlendirmelerim"],
-      ["/sonuclarim", "/ekip-sonuclarim", "/geri-bildirimlerim"],
+      ["/sonuclarim", "/ekip-sonuclarim", "/envanter-gelisimi", "/geri-bildirimlerim"],
     ]);
   });
 
