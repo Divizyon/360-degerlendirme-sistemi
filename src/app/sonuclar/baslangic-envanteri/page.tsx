@@ -15,8 +15,8 @@ export default function BaselineInventoryResultsPage({
   searchParams,
 }: PageProps<"/sonuclar/baslangic-envanteri">) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <h1 className="text-xl font-semibold">Başlangıç envanteri sonuçları</h1>
+    <div className="flex w-full max-w-3xl flex-col gap-6">
+      <h1>Başlangıç envanteri sonuçları</h1>
       {/* URL parameters, the session and the database are read per request, so
           with cacheComponents the content streams in behind Suspense. */}
       <Suspense

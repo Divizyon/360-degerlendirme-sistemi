@@ -134,7 +134,7 @@ export function InventoryUploadForm({
   return (
     <Card className="w-full max-w-2xl">
       <CardHeader>
-        <CardTitle>{config.title}</CardTitle>
+        <CardTitle as="h1">{config.title}</CardTitle>
         <CardDescription>
           Tek katılımcının ya da birden çok katılımcının cevaplarını CSV veya XLSX dosyasıyla yükleyin.
           Satırlar katılımcıyla e-posta adresinden eşleşir.

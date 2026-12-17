@@ -25,6 +25,7 @@ import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 import { closePeriodAction, getCloseSummaryAction } from "./actions";
 import { type CloseOutcome, closeOutcome, type OpenAssignmentSummary } from "./close-period";
 import { CLOSE_MESSAGES } from "./period-messages";
+import { isInventorySource } from "./schemas";
 
 type Outcome = CloseOutcome;
 
@@ -34,16 +35,17 @@ type ClosePeriodButtonProps = {
   periodNameAccusative: string;
   /** See isClosablePeriod; otherwise the button is not shown. */
   isClosable: boolean;
-  /** Import periods have no tasks to send; the dialog warns about missing answers instead. */
-  isImport: boolean;
+  /** deg360.period_source. Import periods have no tasks to send; the dialog warns about missing answers instead. */
+  source: string;
 };
 
 export function ClosePeriodButton({
   periodId,
   periodNameAccusative,
   isClosable,
-  isImport,
+  source,
 }: ClosePeriodButtonProps) {
+  const isImport = source !== "system";
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState<OpenAssignmentSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +115,11 @@ export function ClosePeriodButton({
             <DialogHeader className="pr-0">
               <DialogTitle>Dönemi kapat</DialogTitle>
               <DialogDescription>
-                {isImport ? CLOSE_MESSAGES.confirmImport : CLOSE_MESSAGES.confirm}
+                {isInventorySource(source)
+                  ? CLOSE_MESSAGES.confirmInventory
+                  : isImport
+                    ? CLOSE_MESSAGES.confirmImport
+                    : CLOSE_MESSAGES.confirm}
               </DialogDescription>
             </DialogHeader>
             {!isImport && <OpenAssignments summary={summary} loading={isLoadingSummary} />}

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function ExampleFormPage() {
   return (
-    <div className="flex justify-center">
+    <div>
       <ExampleForm />
     </div>
   );

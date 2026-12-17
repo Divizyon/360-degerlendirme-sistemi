@@ -28,7 +28,7 @@ export function FixableRows({ rows, onFix }: FixableRowsProps) {
   return (
     <section aria-labelledby="fixable-rows-title" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id="fixable-rows-title" className="text-lg font-semibold">
+        <h2 id="fixable-rows-title">
           Sorunlu satırlar
         </h2>
         <p className="text-sm text-muted-foreground">

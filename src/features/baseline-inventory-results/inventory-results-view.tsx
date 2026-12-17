@@ -28,7 +28,7 @@ export function InventoryResultsView({ page }: { page: InventoryResultsPage }) {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Katılımcı seçin</CardTitle>
+          <CardTitle as="h2">Katılımcı seçin</CardTitle>
           <CardDescription>
             Listede başlangıç envanteri aktarılmış katılımcılar var. Sonuçlar katılımcının kendi
             cevaplarından hesaplanır.
@@ -67,7 +67,7 @@ export function InventoryResultsView({ page }: { page: InventoryResultsPage }) {
       {selected?.status === "noResult" && (
         <Card>
           <CardHeader>
-            <CardTitle>{selected.name}</CardTitle>
+            <CardTitle as="h2">{selected.name}</CardTitle>
           </CardHeader>
           <CardContent>
             <StatusMessage variant="info">
@@ -80,7 +80,7 @@ export function InventoryResultsView({ page }: { page: InventoryResultsPage }) {
       {selected?.status === "ready" && (
         <section className="flex flex-col gap-4" aria-labelledby="inventory-participant-name">
           <div className="flex flex-col gap-1">
-            <h2 id="inventory-participant-name" className="text-lg font-medium">
+            <h2 id="inventory-participant-name">
               {selected.name}
             </h2>
             {/* AC3: source and date of the result. */}
@@ -95,7 +95,7 @@ export function InventoryResultsView({ page }: { page: InventoryResultsPage }) {
           ) : (
             selected.groups.map((group) => (
               <section key={group.label} className="flex flex-col gap-3">
-                <h3 className="font-medium">{group.label}</h3>
+                <h3>{group.label}</h3>
                 {group.competencies.map((competency) => (
                   <CompetencyCard key={competency.id} competency={competency} />
                 ))}
@@ -112,7 +112,7 @@ function CompetencyCard({ competency }: { competency: CompetencyResultView }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-baseline justify-between gap-2">
+        <CardTitle as="h4" className="flex flex-wrap items-baseline justify-between gap-2">
           <span>{competency.name}</span>
           {competency.score !== null ? (
             <span className="text-base font-semibold">{competency.score}</span>

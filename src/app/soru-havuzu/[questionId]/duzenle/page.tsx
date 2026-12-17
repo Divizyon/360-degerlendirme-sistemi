@@ -17,7 +17,7 @@ export default function EditBankQuestionPage({
   params,
 }: PageProps<"/soru-havuzu/[questionId]/duzenle">) {
   return (
-    <div className="flex justify-center">
+    <div>
       {/* The session and the database are read per request, so with
           cacheComponents they stream in behind a Suspense boundary. */}
       <Suspense

@@ -13,6 +13,7 @@ import { requirePermission, requireRole } from "@/lib/auth/guard";
 
 import { approveResults, type ApproveResultsDeps } from "./approve-results";
 import { type ComputeResultsDeps, computeResults, type ComputeSummary } from "./compute-results";
+import { hasInventoryAnswers } from "./inventory-results-supabase";
 import { keepComputedAt } from "./keep-computed-at";
 import { RESULT_MESSAGES } from "./messages";
 import { publishResults, type PublishResultsDeps, type PublishSummary } from "./publish-results";
@@ -219,7 +220,8 @@ function approveResultsDeps(): ApproveResultsDeps {
     },
 
     async hasComputedResults(periodId) {
-      return hasPeriodResults((await supabase()).schema("deg360"), periodId);
+      const client = await supabase();
+      return (await hasPeriodResults(client.schema("deg360"), periodId)) || hasInventoryAnswers(client, periodId);
     },
 
     async approvePeriodResults(periodId, userId) {

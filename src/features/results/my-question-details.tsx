@@ -33,7 +33,7 @@ const UNKNOWN_COMPETENCY = "Yetkinlik";
 export function MyQuestionDetails({ details, competencies, errorMessage }: MyQuestionDetailsProps) {
   return (
     <section aria-labelledby="question-details-heading" className="flex flex-col gap-3">
-      <h2 id="question-details-heading" className="text-lg font-semibold">
+      <h2 id="question-details-heading">
         Ölçüt detayı
       </h2>
       {errorMessage !== undefined ? (

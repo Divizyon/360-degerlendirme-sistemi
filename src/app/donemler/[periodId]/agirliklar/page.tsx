@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function PeriodWeightsPage({ params }: { params: Promise<{ periodId: string }> }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full max-w-2xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -49,7 +49,7 @@ async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: st
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{period.title ?? "Değerlendirme dönemi"} · Puan ağırlıkları</h1>
+      <h1>{period.title ?? "Değerlendirme dönemi"} · Puan ağırlıkları</h1>
       {/* The bound action still checks session, permission and the draft rule on the server. */}
       <WeightsForm saved={saved} editable={editable} onSave={saveWeightsAction.bind(null, period.id)} />
     </>

@@ -36,7 +36,7 @@ export function ExampleForm() {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>Örnek form</CardTitle>
+        <CardTitle as="h1">Örnek form</CardTitle>
         <CardDescription>
           Alanları boş ya da hatalı bırakıp göndererek doğrulamayı deneyin.
         </CardDescription>

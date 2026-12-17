@@ -32,12 +32,22 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * `as` sets the heading level so no level is skipped on the page: a card right
+ * under the page title is "h2", a card that holds the page title is "h1".
+ * Every level but h1 keeps the card title size (design-rules §3).
+ */
+function CardTitle({
+  className,
+  as: Heading = "h3",
+  ...props
+}: React.ComponentProps<"h3"> & { as?: "h1" | "h2" | "h3" | "h4" }) {
   return (
-    <div
+    <Heading
       data-slot="card-title"
       className={cn(
-        "font-heading text-lg leading-[1.3] font-semibold group-data-[size=sm]/card:text-base",
+        "font-heading font-semibold",
+        Heading === "h1" ? "text-h1" : "text-h3",
         className,
       )}
       {...props}

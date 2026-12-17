@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function PeriodScoringPage({ params }: { params: Promise<{ periodId: string }> }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full max-w-2xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -50,7 +50,7 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{period.title ?? "Değerlendirme dönemi"} · Soru puanlaması</h1>
+        <h1>{period.title ?? "Değerlendirme dönemi"} · Soru puanlaması</h1>
         {!editable && (
           <p className="text-sm text-muted-foreground">
             Dönem taslak olmadığı için puanlar ve soru ağırlıkları değiştirilemez.

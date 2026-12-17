@@ -80,9 +80,7 @@ export function AddAssignmentForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          <h2 className="text-lg font-semibold">İstisnai atama ekle</h2>
-        </CardTitle>
+        <CardTitle as="h2">İstisnai atama ekle</CardTitle>
       </CardHeader>
       <CardContent>
         {people.length === 0 ? (

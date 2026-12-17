@@ -201,6 +201,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Aktarım (CSV/Excel) | `import` |
 | Başlangıç envanteri | `baselineInventory` |
 | Envanter soru seti (iterasyon başına bir kez tanımlanır) | `questionSet` (veritabanında `inventory_question_sets`) |
+| Gelişim farkı (bitiş − başlangıç envanteri, form bölümü bazında) | `gap` (veritabanında `inventory_gap`) |
 | Değerlendirme ilişkisi (öz, akran, mentor → üye…) | `raterType` (veritabanında `rater_type`; altı değer ve etiketleri `src/lib/rater-types.ts`). Kodda alan adı olarak `relation` da geçer; değerleri aynıdır |
 | Öz değerlendirme farkı (öz puan − akran ve mentorun ağırlıklı ortalaması) | `selfGap` |
 | Kör nokta / Gizli güç (öz farkı etiketleri) | `blindSpot` / `hiddenStrength` |

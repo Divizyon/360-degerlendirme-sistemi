@@ -5,7 +5,6 @@ import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
 import { requireRole } from "@/lib/auth/guard";
-import { istanbulDate } from "@/lib/import/participant-teams";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadQuestionSet, type QuestionSetPageData } from "./question-set";
@@ -37,7 +36,6 @@ export async function getQuestionSetPageData(
     },
 
     getSet: async (iterationId) => readSet(await supabase(), iterationId),
-    today: () => istanbulDate(new Date()),
     // Server log only (ADR-0013). Never sent to the browser.
     logError: (error) => console.error("[getQuestionSetPageData]", error),
   });

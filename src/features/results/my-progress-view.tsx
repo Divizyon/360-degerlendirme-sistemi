@@ -50,7 +50,7 @@ export function MyProgressView({ data }: { data: MyProgressPageData }) {
             ← Sonuçlarıma dön
           </Link>
         </div>
-        <h1 id="progress-heading" className="text-2xl font-semibold">
+        <h1 id="progress-heading">
           Yetkinlik gelişimim
         </h1>
       </div>
@@ -85,7 +85,7 @@ function SelectionForm({ data }: { data: MyProgressPageData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Dönem ve ilişki seçin</CardTitle>
+        <CardTitle as="h2">Dönem ve ilişki seçin</CardTitle>
       </CardHeader>
       <CardContent>
         {/* key: a new selection from the server resets the uncontrolled fields. */}
@@ -154,7 +154,7 @@ function ProgressResult({ progress }: { progress: MyCompetencyProgress }) {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="progress-result-heading">
-      <h2 id="progress-result-heading" className="text-lg font-semibold">
+      <h2 id="progress-result-heading">
         {relationLabel}: {titles.join(" → ")}
       </h2>
       <MyProgressChart

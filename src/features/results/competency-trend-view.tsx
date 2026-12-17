@@ -104,7 +104,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 id="competency-trend-heading" className="text-2xl font-semibold">
+          <h1 id="competency-trend-heading">
             Dönemsel Yetkinlik Gelişimi
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -170,7 +170,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
         <>
           <Card>
             <CardHeader>
-              <CardTitle>{selectedCompetency.name}</CardTitle>
+              <CardTitle as="h2">{selectedCompetency.name}</CardTitle>
               <CardDescription>
                 Puan ekseni 0–5 aralığındadır. Eksik veya karşılaştırılamayan dönemlerde çizgi kesilir.
               </CardDescription>
@@ -248,7 +248,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>Dönem bazında puan ve değişimler</CardTitle>
+              <CardTitle as="h2">Dönem bazında puan ve değişimler</CardTitle>
               <CardDescription>
                 Tarih sırasıyla tüm dönemler, kaynaklar ve önceki döneme göre değişimler.
               </CardDescription>

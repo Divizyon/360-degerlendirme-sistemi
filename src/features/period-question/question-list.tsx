@@ -63,7 +63,7 @@ export function QuestionList({ periodId, questions, competencies, canEdit }: Que
           const details = (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">
+                <CardTitle>
                   {/* Shown as 1..n: removing a question leaves a gap in position. */}
                   {index + 1}. {question.body}
                 </CardTitle>

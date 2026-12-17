@@ -35,7 +35,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-3" aria-labelledby="my-feedback-period">
-        <h2 id="my-feedback-period" className="text-sm font-semibold">
+        <h2 id="my-feedback-period" className="text-h3">
           Değerlendirme dönemi
         </h2>
         <form method="get" className="flex flex-wrap gap-2">
@@ -64,9 +64,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
         <div className="flex flex-col gap-5">
           <Card>
             <CardHeader>
-              <CardTitle>
-                <h3>{data.selectedPeriod.label}</h3>
-              </CardTitle>
+              <CardTitle>{data.selectedPeriod.label}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="flex flex-col gap-1">
@@ -109,9 +107,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>
-                <h3>Açık uçlu geri bildirimler</h3>
-              </CardTitle>
+              <CardTitle>Açık uçlu geri bildirimler</CardTitle>
             </CardHeader>
             <CardContent>
               {data.comments.length === 0 ? (

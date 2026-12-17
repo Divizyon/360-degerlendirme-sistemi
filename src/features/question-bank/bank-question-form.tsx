@@ -91,7 +91,7 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
   return (
     <Card className="w-full max-w-2xl">
       <CardHeader>
-        <CardTitle>Soruyu düzenle</CardTitle>
+        <CardTitle as="h1">Soruyu düzenle</CardTitle>
       </CardHeader>
       <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <CardContent className="flex flex-col gap-5">

@@ -22,7 +22,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("tr-TR", {
 
 export default function ImportDetailPage({ params }: { params: Promise<{ importId: string }> }) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full max-w-3xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -59,7 +59,7 @@ async function ImportDetailContent({ params }: { params: Promise<{ importId: str
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">
+        <h1 className="break-words">
           {data.kindLabel} · {data.fileName}
         </h1>
         <p className="text-sm text-muted-foreground">

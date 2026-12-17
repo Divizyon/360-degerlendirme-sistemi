@@ -19,7 +19,7 @@ export default function PeriodsPage({ searchParams }: PageProps<"/donemler">) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">Değerlendirme dönemleri</h1>
+        <h1>Değerlendirme dönemleri</h1>
         {/* A link styled as a button: navigation keeps link semantics. */}
         <div className="flex flex-wrap justify-end gap-3">
           <Link href="/envanter-sorulari" className={buttonVariants({ variant: "ghost" })}>
