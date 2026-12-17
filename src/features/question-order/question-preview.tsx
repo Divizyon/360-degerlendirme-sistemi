@@ -82,6 +82,9 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
                 <p className="font-semibold">
                   {index + 1}. {view.body}
                 </p>
+                {view.allowMultiple && (
+                  <p className="text-muted-foreground">Birden çok seçenek işaretlenebilir.</p>
+                )}
                 {view.questionType === "open_ended" ? (
                   <p className="rounded border border-dashed px-2 py-3 text-muted-foreground">
                     Açık uçlu cevap · en fazla {OPEN_ENDED_MAX_LENGTH} karakter
@@ -95,7 +98,11 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
                       const target = option.nextQuestionId ? formNumber.get(option.nextQuestionId) : undefined;
                       return (
                         <li key={option.id} className="flex items-center gap-2">
-                          <span aria-hidden className="size-4 shrink-0 rounded-full border border-[var(--bg-inverse)]" />
+                          {/* Design rules §5: round for one choice, square for several. */}
+                          <span
+                            aria-hidden
+                            className={`size-4 shrink-0 border border-[var(--bg-inverse)] ${view.allowMultiple ? "rounded-[var(--radius-field)]" : "rounded-full"}`}
+                          />
                           {option.label}
                           {option.endsForm ? (
                             <span className="text-muted-foreground">→ Formu bitirir</span>

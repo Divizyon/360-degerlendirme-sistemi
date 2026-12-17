@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { getFrameworkPicker } from "@/features/competency-framework/data";
 import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
+import { QUESTION_SET_PATH, questionSetHref } from "@/features/inventory-questions/question-set";
 import { findStartBlockers } from "@/features/period/start-period";
 import { isInventorySource } from "@/features/period/schemas";
 import { StartPeriodButton } from "@/features/period/start-period-button";
@@ -61,7 +62,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
     );
   }
 
-  const { period, canEdit, isInventory, competencies, questions } = result.data;
+  const { period, canEdit, isInventory, iterationId, competencies, questions } = result.data;
   // Inventory questions are defined once for the iteration (CU-z8r3fece71 AC7).
   const canAdd = canEdit && !isInventory;
 
@@ -74,7 +75,10 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
           {canEdit && questions.length > 0
             ? "Bu dönemde elle eklenmiş sorular var. Envanter soruları iterasyon için tanımlanır; önce buradaki soruları kaldırın."
             : "Bu dönemin soruları iterasyonun envanter sorularından gelir; buradan değiştirilemez."}{" "}
-          <Link href="/envanter-sorulari" className="font-medium underline">
+          <Link
+            href={iterationId === null ? QUESTION_SET_PATH : questionSetHref(iterationId)}
+            className="font-medium underline"
+          >
             Envanter sorularına git
           </Link>
         </p>
@@ -145,7 +149,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
         <h2 className="text-lg font-medium">Form önizleme</h2>
         <QuestionPreview
           questions={questions}
-          problems={period.status === "draft" ? findStartProblems(questions) : []}
+          problems={period.status === "draft" ? findStartProblems(questions, { isInventory }) : []}
         />
         {/* US 1.4.1: start the period, under the preview that shows what the raters will see. */}
         <Suspense

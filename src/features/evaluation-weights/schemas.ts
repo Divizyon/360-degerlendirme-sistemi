@@ -32,20 +32,32 @@ export const EVALUATION_TYPE_LABELS: Record<EvaluationType, string> = {
 };
 
 /**
- * Henüz puanı sisteme girilemeyen türler. Ağırlık verilirse genel puan hesabı eksik tür yüzünden
- * hiçbir katılımcı için genel puan üretmez (calculate-overall-score). Teknik değerlendirmenin
- * kaynağı PO kararını bekliyor. Bitiş envanteri aktarılabiliyor ama puanını genel puana çeviren hesap
- * (buildPeriodResults) henüz yok; hesap gelince tür buradan çıkarılır.
+ * Envanterler genel puana girmez; gelişim farkı için ayrı izlenir (PO kararı, 15 Aralık 2026).
+ * Veritabanındaki türler durur: eski bir dönemde kayıtlı ağırlık okunabilmeli ve kaldırılabilmelidir.
  */
-export const UNAVAILABLE_EVALUATION_TYPES: readonly EvaluationType[] = ["end_inventory", "technical"];
+export function isInventoryType(type: EvaluationType): boolean {
+  return type === "baseline_inventory" || type === "end_inventory";
+}
 
+/**
+ * Ağırlık verilebilen tür mü? Verilemeyen türe ağırlık verilirse genel puan hesabı eksik tür yüzünden
+ * hiçbir katılımcı için genel puan üretmez (calculate-overall-score). Teknik değerlendirmenin
+ * kaynağı PO kararını bekliyor.
+ */
 export function isEvaluationTypeAvailable(type: EvaluationType): boolean {
-  return !UNAVAILABLE_EVALUATION_TYPES.includes(type);
+  return type !== "technical" && !isInventoryType(type);
 }
 
 export const UNAVAILABLE_TYPE_MESSAGE =
   "Bu türün puanı henüz sisteme girilemiyor; genel puana dahil edilemez. Seçimi kaldırın.";
-export const UNAVAILABLE_TYPE_HINT = "Henüz bu türün puanı sisteme girilemiyor.";
+export const INVENTORY_TYPE_MESSAGE = "Envanterler genel puana dahil edilmez. Seçimi kaldırın.";
+
+/** Ağırlık verilemeyen türün altında görünen açıklama. */
+export function unavailableTypeHint(type: EvaluationType): string {
+  return isInventoryType(type)
+    ? "Envanterler genel puana dahil edilmez."
+    : "Henüz bu türün puanı sisteme girilemiyor.";
+}
 
 const TOTAL_WEIGHT = 100;
 // Ondalıklı ağırlıklar (33,3 + 33,3 + 33,4) toplanırken oluşan küçük kayma için.
@@ -57,7 +69,8 @@ const requiredMessage = "En az bir değerlendirme türü seçin.";
 const typeWeightSchema = z.object({
   evaluationType: z
     .enum(EVALUATION_TYPES, { error: "Geçersiz değerlendirme türü." })
-    .refine(isEvaluationTypeAvailable, { error: UNAVAILABLE_TYPE_MESSAGE }),
+    .refine((type) => !isInventoryType(type), { error: INVENTORY_TYPE_MESSAGE })
+    .refine((type) => type !== "technical", { error: UNAVAILABLE_TYPE_MESSAGE }),
   weight: z
     .number({ error: weightMessage })
     .gt(0, { error: weightMessage })
