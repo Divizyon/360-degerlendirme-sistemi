@@ -94,7 +94,7 @@ describe("closePeriodAction Supabase/auth wiring", () => {
 
   it("closes only an active (or draft import) period, marks unsubmitted tasks, notifies the program team, computes results and refreshes the list", async () => {
     const { client, queries } = fakeClient({
-      "periods.update": { data: { id: PERIOD_ID }, error: null },
+      "periods.update": { data: { id: PERIOD_ID, source: "system" }, error: null },
       "assignments.update": { data: [{ id: "a1" }, { id: "a2" }], error: null },
       "user_roles.select": {
         data: [
@@ -113,7 +113,7 @@ describe("closePeriodAction Supabase/auth wiring", () => {
 
     expect(await closePeriodAction(PERIOD_ID)).toEqual({
       ok: true,
-      data: { id: PERIOD_ID, notCompletedCount: 2, notifiedCount: 1, problems: [] },
+      data: { id: PERIOD_ID, notCompletedCount: 2, notifiedCount: 1, problems: [], computesResults: true },
     });
 
     expect(queries.map((query) => `${query.schema}.${query.table}.${query.op}`)).toEqual([
@@ -140,7 +140,7 @@ describe("closePeriodAction Supabase/auth wiring", () => {
       ["update", { status: "closed", closed_at: expect.any(String) }],
       ["eq", "id", PERIOD_ID],
       ["or", "status.eq.active,and(status.eq.draft,source.neq.system)"],
-      ["select", "id"],
+      ["select", "id, source"],
       ["maybeSingle"],
     ]);
     const closedAt = (close.calls[0][1] as { closed_at: string }).closed_at;
@@ -169,7 +169,7 @@ describe("closePeriodAction Supabase/auth wiring", () => {
 
   it("keeps the close and reports the notification step when the notification insert fails", async () => {
     const { client } = fakeClient({
-      "periods.update": { data: { id: PERIOD_ID }, error: null },
+      "periods.update": { data: { id: PERIOD_ID, source: "system" }, error: null },
       "assignments.update": { data: [], error: null },
       "user_roles.select": {
         data: [{ user_id: PT_1, expires_at: null, roles: { app_id: "degerlendirme", key: "program_ekibi" }, users: { is_active: true } }],
@@ -189,6 +189,7 @@ describe("closePeriodAction Supabase/auth wiring", () => {
         notCompletedCount: 0,
         notifiedCount: null,
         problems: [{ step: "notify_program_team", message: CLOSE_MESSAGES.notifyStep }],
+        computesResults: true,
       },
     });
     expect(consoleError).toHaveBeenCalledWith("[closePeriodAction]", expect.any(Error));
@@ -198,7 +199,7 @@ describe("closePeriodAction Supabase/auth wiring", () => {
 
   it("keeps the close and reports the steps left when marking fails and the computation refuses", async () => {
     const { client } = fakeClient({
-      "periods.update": { data: { id: PERIOD_ID }, error: null },
+      "periods.update": { data: { id: PERIOD_ID, source: "system" }, error: null },
       "assignments.update": { data: null, error: { message: "permission denied" } },
     });
     mocks.createClient.mockResolvedValue(client);
