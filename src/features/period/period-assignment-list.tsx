@@ -252,7 +252,7 @@ function AssignmentsTable({
       </TableHeader>
       <TableBody>
         {assignments.map((assignment) => {
-          const statusMeta = ASSIGNMENT_STATUS_META[assignment.status];
+          const statusMeta = ASSIGNMENT_STATUS_META[assignment.displayStatus];
           const summary = `${assignment.raterName} → ${assignment.rateeName} (${RATER_TYPE_LABELS[assignment.raterType]})`;
           const showReopen = canReopen && assignment.status === "completed";
           return (

@@ -19,7 +19,7 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 
 import { type Iteration, questionSetHref } from "./question-set";
-import { selectClassName } from "./select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 type IterationPickerProps = {
   iterations: Iteration[];

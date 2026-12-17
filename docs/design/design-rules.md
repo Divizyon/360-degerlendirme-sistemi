@@ -401,7 +401,7 @@ Arayüzdeki adlar PO kararıdır (14 Aralık). Teknik değerler (`deg360.assignm
 | `completed` | başarılı | Tamamlandı |
 | `not_completed` | hata | Süresi geçti |
 
-`not_completed` dönem kapanınca yazılır; "Süresi geçti" bu yüzden dönem kapandıktan sonra görünür. "Devam ediyor" rozetinde yanıtlanan ve toplam soru sayısı parantez içinde yazılır.
+Görev durumu dönem durumundan bağımsız değerlendirilir (PO kararı, 17 Aralık): dönemin bitiş zamanı (`periods.ends_at`) geçmiş ve görev tamamlanmamışsa (`pending` ya da `draft`) dönem hâlâ açık olsa bile arayüzde "Süresi geçti" (hata rozeti) gösterilir. Veritabanındaki değer değişmez; `not_completed` yine dönem kapanınca yazılır. Taslak (başlamamış) dönemin görevleri bu kurala girmez. Kural tek yerdedir: `visibleAssignmentStatus` (`src/lib/status-labels.ts`); değerlendirme formu da aynı anda kilitlenir. "Devam ediyor" rozetinde yanıtlanan ve toplam soru sayısı parantez içinde yazılır.
 
 ### Sistem mesajları
 
@@ -575,7 +575,7 @@ Fontlar: Manrope (600) ve Inter (400, 600) `next/font` ile yüklenir, `font-disp
 | 10 | Logo | Karar verildi (14 Aralık, PO): Divizyon logosu SVG olarak Yusuf'tan alınacak. Dosya gelene kadar açık | SVG gelince açık ve koyu zemin sürümleri eklenir |
 | 11 | Yazı tipi | Diğer takımın demosu sitenin Plus Jakarta Sans kullandığını söylüyor (doğrulanmadı), bu tema Manrope + Inter | Sitedeki font ile uyum istenirse PO'ya sorulmalı |
 | 12 | Onaylandı rozet rengi | Çıktıda yok, `warning` önerildi | PO onayı |
-| 13 | Görev durum adları | Çözüldü (14 Aralık, PO): Bekliyor · Devam ediyor (3/8 soru) · Tamamlandı · Süresi geçti; teknik değerler değişmez | 6. bölüm |
+| 13 | Görev durum adları | Çözüldü (14 Aralık, PO): Bekliyor · Devam ediyor (3/8 soru) · Tamamlandı · Süresi geçti; teknik değerler değişmez. 17 Aralık, PO: son tarihi geçen tamamlanmamış görev dönem açıkken de "Süresi geçti" görünür | 6. bölüm |
 | 14 | Kaydetme düğmesi | Çözüldü (14 Aralık, PO): puanlama ekranında tek "Tümünü kaydet", veri aktarımında kart başına "Kaydet" | 5. bölüm, Buton kuralları |
 | 15 | Mentor grafik rengi | Çözüldü (14 Aralık PO: mentor ve yürütücü farklı renk, mentor mavi; 15 Aralık Tech Lead: `--chart-mentor: var(--status-info-fg)`, yeni hex yok) | 7. bölüm |
 | 16 | Radyo düğmesi biçimi | Çözüldü (15 Aralık, Tech Lead): radyo yuvarlak (istisna), onay kutusu 4px köşeli | 4. ve 5. bölüm |

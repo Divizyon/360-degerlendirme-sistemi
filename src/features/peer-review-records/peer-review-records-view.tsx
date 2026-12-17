@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { selectClassName } from "@/features/inventory-questions/select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 import type { EvaluationView, PeriodOption, RateeView } from "./load-peer-review-records";
 import { PEER_REVIEW_RECORDS_MESSAGES as M } from "./rules";

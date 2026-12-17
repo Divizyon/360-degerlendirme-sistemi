@@ -11,6 +11,7 @@ import { FieldError } from "@/components/ui/field";
 import { StatusMessage } from "@/components/ui/status-message";
 import { selectClassName } from "@/features/period/form-styles";
 import type { ActionResult } from "@/lib/action-result";
+import { cn } from "@/lib/utils";
 
 import type { ProgramLevelPeriodRow } from "./load-program-levels";
 import { PROGRAM_LEVEL_MESSAGES } from "./rules";
@@ -122,7 +123,7 @@ export function ProgramLevelRowForm({ row, onSave, onDelete }: ProgramLevelRowFo
           aria-label={`${row.sprintName} – ${row.teamName} program seviyesi`}
           aria-invalid={errors.levelId ? true : undefined}
           aria-describedby={errors.levelId ? `${selectId}-error` : undefined}
-          className={`${selectClassName} w-52`}
+          className={cn(selectClassName, "w-52")}
           {...register("levelId", {
             onChange: () => setFeedback((current) => (current?.type === "success" ? null : current)),
           })}

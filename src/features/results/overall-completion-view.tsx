@@ -23,7 +23,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { selectClassName } from "@/features/period/form-styles";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { cn } from "@/lib/utils";
 
 import {
   isBelowFullCompletion,
@@ -98,7 +100,7 @@ export function OverallCompletionView({
             id="period-select"
             value={selectedPeriod.id}
             onChange={handlePeriodChange}
-            className="h-9 min-w-56 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className={cn(selectClassName, "min-w-56")}
           >
             {periods.map((period) => (
               <option key={period.id} value={period.id}>

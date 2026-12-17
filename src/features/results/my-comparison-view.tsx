@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { selectClassName } from "@/features/period/form-styles";
 
 import { formatScore } from "./calculate-results";
 import {
@@ -37,15 +38,6 @@ export const COMPARISON_MESSAGES = {
   notEnoughPeriods: "Karşılaştırma için en az iki yayımlanmış dönem gerekir.",
   samePeriod: "Karşılaştırmak için iki farklı dönem seçin.",
 } as const;
-
-// Same look as <Input> (design rules section 5). Kept here instead of
-// importing another epic's select style (ADR-0013).
-export const selectClassName = [
-  "h-[var(--button-height)] w-full min-w-0 rounded-[var(--radius-field)] border-0 bg-[var(--bg-card)] px-3.5 py-2 text-base text-[var(--text-primary)] transition-colors outline-none",
-  "focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]",
-  "aria-invalid:ring-2 aria-invalid:ring-[var(--status-error-fg)]",
-  "disabled:cursor-not-allowed disabled:opacity-45",
-].join(" ");
 
 export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
   return (
