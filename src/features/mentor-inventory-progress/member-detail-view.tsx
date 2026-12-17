@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
+import { ScorePairChart } from "@/components/inventory-progress-charts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -15,7 +16,6 @@ import { SCORE_NOTE } from "./inventory-progress-view";
 import type { MemberDetailData } from "./load-inventory-progress";
 import { MemberSwitcher } from "./member-switcher";
 import { memberDetailHref, teamProgressHref } from "./paths";
-import { ScorePairChart } from "./progress-charts";
 import { EMPTY_CELL, GapValue, MemberAvatar, SummaryCard } from "./progress-parts";
 
 const STATUS_NOTES = {

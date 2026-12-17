@@ -1,6 +1,7 @@
 "use client";
 
-// US 9.2.2: envanter gelişimi grafikleri. Aynı sayılar her grafiğin altındaki
+// US 9.2.2: envanter gelişimi grafikleri.
+// US 9.2.1 ile ortak; katılımcı ve mentor ekranı kullanır. Aynı sayılar her grafiğin altındaki
 // tabloda da var, bu yüzden grafik ekran okuyucuya tek bir görsel olarak sunulur.
 // Tasarım kuralları §7: yatay sütun, legend üstte, her sütunun yanında değer,
 // 0–5 ekseni, ipucu (tooltip) yok.
@@ -12,7 +13,7 @@ import type { BarShapeProps } from "recharts";
 import { ChartContainer, ChartLegend, ChartLegendContent, type ChartConfig } from "@/components/ui/chart";
 import { formatScore } from "@/features/results/calculate-results";
 
-import { formatGap, gapDirection } from "./inventory-progress";
+import { formatGap, gapDirection } from "@/features/mentor-inventory-progress/inventory-progress";
 
 const BAR_SIZE = 12;
 const BAR_GAP = 3;
