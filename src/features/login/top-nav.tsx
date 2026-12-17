@@ -8,12 +8,12 @@ import { AppLogo } from "./app-logo";
 import { AppNav } from "./app-nav";
 import {
   createPendingEvaluationCountPromise,
-  type AssignedEvaluationsCounts,
+  type AssignedEvaluationsForBadge,
 } from "./pending-badge";
 import { SignOutButton } from "./sign-out-button";
 
 type AppShellProps = {
-  loadAssignedEvaluations: () => Promise<ActionResult<AssignedEvaluationsCounts>>;
+  loadAssignedEvaluations: () => Promise<ActionResult<AssignedEvaluationsForBadge>>;
 };
 
 export async function AppShell({ loadAssignedEvaluations }: AppShellProps) {

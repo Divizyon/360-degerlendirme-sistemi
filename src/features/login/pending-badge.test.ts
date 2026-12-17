@@ -1,34 +1,35 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { EvaluationTaskStatus } from "@/features/evaluation/assigned-evaluations";
+
 import {
   computePendingEvaluationCount,
   createPendingEvaluationCountPromise,
   resolvePendingEvaluationCount,
 } from "./pending-badge";
 
+/** Builds a loader result with one task per given status. */
+function loaded(...statuses: EvaluationTaskStatus[]) {
+  return { ok: true as const, data: { items: statuses.map((status) => ({ status })) } };
+}
+
 describe("computePendingEvaluationCount", () => {
-  it("returns totalCount minus completedCount when positive", () => {
+  it("counts assigned and draft tasks", () => {
     expect(
-      computePendingEvaluationCount({
-        ok: true,
-        data: { totalCount: 5, completedCount: 2 },
-      }),
+      computePendingEvaluationCount(loaded("assigned", "assigned", "draft", "submitted", "submitted")),
     ).toBe(3);
   });
 
-  it("returns 0 when all evaluations are completed or difference is negative", () => {
+  it("does not count not_completed (Süresi geçti) tasks", () => {
+    expect(computePendingEvaluationCount(loaded("not_completed", "not_completed"))).toBe(0);
     expect(
-      computePendingEvaluationCount({
-        ok: true,
-        data: { totalCount: 4, completedCount: 4 },
-      }),
-    ).toBe(0);
-    expect(
-      computePendingEvaluationCount({
-        ok: true,
-        data: { totalCount: 1, completedCount: 3 },
-      }),
-    ).toBe(0);
+      computePendingEvaluationCount(loaded("assigned", "not_completed", "not_completed", "submitted")),
+    ).toBe(1);
+  });
+
+  it("returns 0 when all evaluations are completed or there are none", () => {
+    expect(computePendingEvaluationCount(loaded("submitted", "submitted"))).toBe(0);
+    expect(computePendingEvaluationCount(loaded())).toBe(0);
   });
 
   it("returns 0 when the loader result is not ok", () => {
@@ -43,10 +44,9 @@ describe("computePendingEvaluationCount", () => {
 
 describe("resolvePendingEvaluationCount", () => {
   it("loads pending count for participant and mentor", async () => {
-    const loader = vi.fn().mockResolvedValue({
-      ok: true,
-      data: { totalCount: 6, completedCount: 4 },
-    });
+    const loader = vi
+      .fn()
+      .mockResolvedValue(loaded("assigned", "draft", "submitted", "submitted", "not_completed", "submitted"));
 
     await expect(resolvePendingEvaluationCount("katilimci", loader)).resolves.toBe(2);
     await expect(resolvePendingEvaluationCount("mentor", loader)).resolves.toBe(2);
@@ -54,10 +54,7 @@ describe("resolvePendingEvaluationCount", () => {
   });
 
   it("skips calling the loader for roles without a pending badge", async () => {
-    const loader = vi.fn().mockResolvedValue({
-      ok: true,
-      data: { totalCount: 3, completedCount: 0 },
-    });
+    const loader = vi.fn().mockResolvedValue(loaded("assigned", "assigned", "draft"));
 
     await expect(resolvePendingEvaluationCount("program_ekibi", loader)).resolves.toBe(0);
     await expect(resolvePendingEvaluationCount("direktor", loader)).resolves.toBe(0);
@@ -77,21 +74,17 @@ describe("resolvePendingEvaluationCount", () => {
 
 describe("createPendingEvaluationCountPromise", () => {
   it("returns null without calling the loader for roles without a pending badge", () => {
-    const loader = vi.fn().mockResolvedValue({
-      ok: true,
-      data: { totalCount: 3, completedCount: 1 },
-    });
+    const loader = vi.fn().mockResolvedValue(loaded("assigned", "assigned", "submitted"));
 
     expect(createPendingEvaluationCountPromise("program_ekibi", loader)).toBeNull();
     expect(createPendingEvaluationCountPromise("direktor", loader)).toBeNull();
     expect(loader).not.toHaveBeenCalled();
   });
 
-  it("returns a promise resolving to totalCount minus completedCount for participant and mentor", async () => {
-    const loader = vi.fn().mockResolvedValue({
-      ok: true,
-      data: { totalCount: 7, completedCount: 3 },
-    });
+  it("returns a promise resolving to the open task count for participant and mentor", async () => {
+    const loader = vi
+      .fn()
+      .mockResolvedValue(loaded("assigned", "assigned", "draft", "draft", "submitted", "not_completed", "not_completed"));
 
     const participantPromise = createPendingEvaluationCountPromise("katilimci", loader);
     const mentorPromise = createPendingEvaluationCountPromise("mentor", loader);
