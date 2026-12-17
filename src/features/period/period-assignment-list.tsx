@@ -63,7 +63,7 @@ export function PeriodAssignmentList({
             Dönemlere dön
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-semibold">{period.title} · Atamalar</h1>
+            <h1>{period.title} · Atamalar</h1>
             <Badge variant={periodStatusMeta.variant} className={periodStatusMeta.className}>
               {periodStatusMeta.label}
             </Badge>

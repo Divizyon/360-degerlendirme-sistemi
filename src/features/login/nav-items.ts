@@ -6,6 +6,7 @@ import {
   CalendarRange,
   ClipboardCheck,
   ClipboardList,
+  FileSearch,
   MessageSquare,
   Upload,
   UserCheck,
@@ -106,6 +107,11 @@ const NAV_ITEMS = {
     label: "Akran inceleme yetkisi",
     icon: UserCheck,
   },
+  peerReviewRecords: {
+    href: "/akran-degerlendirme-kayitlari",
+    label: "Akran değerlendirme kayıtları",
+    icon: FileSearch,
+  },
 } as const satisfies Record<string, NavItem>;
 
 const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
@@ -147,7 +153,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "mine",
       label: "Benim",
-      items: [NAV_ITEMS.myFeedbacks, NAV_ITEMS.peerReviewGrants],
+      items: [NAV_ITEMS.myFeedbacks, NAV_ITEMS.peerReviewGrants, NAV_ITEMS.peerReviewRecords],
     },
   ],
   // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
@@ -182,6 +188,7 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
       NAV_ITEMS.comparison,
       NAV_ITEMS.myFeedbacks,
       NAV_ITEMS.peerReviewGrants,
+      NAV_ITEMS.peerReviewRecords,
     ],
   },
   direktor: {

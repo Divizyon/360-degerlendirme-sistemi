@@ -206,9 +206,7 @@ function ChooseStep({ periods, exampleCompetency, onPreview }: ChooseStepProps) 
   return (
     <Card className="w-full max-w-xl">
       <CardHeader>
-        <CardTitle>
-          <h1>Toplu soru yükleme</h1>
-        </CardTitle>
+        <CardTitle as="h1">Toplu soru yükleme</CardTitle>
         <CardDescription>
           Soruları şablondaki sütunlarla bir CSV ya da Excel dosyasına yazın. Dosya kontrol edilir,
           eklenmeden önce önizlemesini görürsünüz.
@@ -334,9 +332,7 @@ function PreviewStep({ file, view, onRestart, onSaved }: PreviewStepProps) {
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle>
-          <h1>Önizleme</h1>
-        </CardTitle>
+        <CardTitle as="h1">Önizleme</CardTitle>
         <CardDescription>
           {file.fileName} · {file.periodLabel}
           {file.saveToBank ? " · soru havuzuna da kaydedilecek" : ""}
@@ -348,7 +344,7 @@ function PreviewStep({ file, view, onRestart, onSaved }: PreviewStepProps) {
           {summary.map(([label, value]) => (
             <div key={label} className="rounded-[var(--radius)] border border-[var(--border-card)] p-3">
               <dt className="text-sm text-[var(--text-secondary)]">{label}</dt>
-              <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+              <dd className="text-h3 font-semibold tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
@@ -368,14 +364,14 @@ function PreviewStep({ file, view, onRestart, onSaved }: PreviewStepProps) {
 
         {view.issues.totalCount > 0 && (
           <section className="flex flex-col gap-2">
-            <h2 className="font-semibold">Sorunlar</h2>
+            <h2>Sorunlar</h2>
             <ImportIssueList data={view.issues} fileName="soru-sorunlari.csv" />
           </section>
         )}
 
         {view.rows.length > 0 && (
           <section className="flex flex-col gap-2">
-            <h2 className="font-semibold">Eklenecek sorular</h2>
+            <h2>Eklenecek sorular</h2>
             {view.addCount > view.rows.length && (
               <p className="text-sm text-[var(--text-secondary)]">
                 {view.addCount} sorunun ilk {view.rows.length} tanesi gösteriliyor.
@@ -444,9 +440,7 @@ function DoneStep({ file, summary, onRestart }: DoneStepProps) {
   return (
     <Card className="w-full max-w-xl">
       <CardHeader>
-        <CardTitle>
-          <h1>Sorular eklendi</h1>
-        </CardTitle>
+        <CardTitle as="h1">Sorular eklendi</CardTitle>
         <CardDescription>
           {file.fileName} · {file.periodLabel}
         </CardDescription>

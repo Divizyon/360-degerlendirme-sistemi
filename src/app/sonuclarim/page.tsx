@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function MyResultsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="flex w-full max-w-4xl flex-col gap-6">
       {/* Per-request session and database queries stream inside Suspense under cacheComponents. */}
       <Suspense
         fallback={

@@ -19,7 +19,7 @@ export default function PeriodAssignmentsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full max-w-5xl flex-col gap-6">
       {/* Params, search params, session and database are read per request, so
           with cacheComponents the content streams in behind Suspense. */}
       <Suspense

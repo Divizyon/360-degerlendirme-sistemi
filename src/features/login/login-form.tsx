@@ -49,7 +49,7 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <h1 className="font-heading text-2xl leading-[1.2] font-semibold text-foreground">
+        <h1>
           Giriş yap
         </h1>
         <CardDescription>

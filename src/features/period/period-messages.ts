@@ -83,6 +83,9 @@ export const CLOSE_MESSAGES = {
   /** Import periods are filled while they are drafts and closed from there (CU-z8r3fece71 AC2). */
   confirmImport:
     "Dönem kapanınca yeni katılımcıların cevapları aktarılamaz ve dönem yeniden açılamaz; ardından sonuçlar hesaplanır. Önce aktarılmayan cevap kalmadığını kontrol edin.",
+  /** An inventory's results are not computed on close: it has no type weights. */
+  confirmInventory:
+    "Dönem kapanınca yeni katılımcıların cevapları aktarılamaz ve dönem yeniden açılamaz. Önce aktarılmayan cevap kalmadığını kontrol edin.",
   unexpected: "Dönem kapatılamadı. Lütfen tekrar deneyin.",
   summaryFailed: "Tamamlanmamış görevler okunamadı. Lütfen tekrar deneyin.",
   /** Shown when a later step failed; the period stays closed (the close is not undone). */

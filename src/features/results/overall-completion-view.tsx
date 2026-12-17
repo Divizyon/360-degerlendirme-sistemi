@@ -53,7 +53,7 @@ export function OverallCompletionView({
     return (
       <section className="space-y-6" aria-labelledby="overall-completion-heading">
         <div>
-          <h1 id="overall-completion-heading" className="text-2xl font-semibold">
+          <h1 id="overall-completion-heading">
             Değerlendirme İlerlemesi
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -81,7 +81,7 @@ export function OverallCompletionView({
     <section className="space-y-6" aria-labelledby="overall-completion-heading">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 id="overall-completion-heading" className="text-2xl font-semibold">
+          <h1 id="overall-completion-heading">
             Değerlendirme İlerlemesi
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -110,7 +110,7 @@ export function OverallCompletionView({
 
       <Card>
         <CardHeader>
-          <CardTitle>{selectedPeriod.title}</CardTitle>
+          <CardTitle as="h2">{selectedPeriod.title}</CardTitle>
           <CardDescription>
             Durum: {selectedPeriod.statusLabel}
           </CardDescription>
@@ -123,7 +123,7 @@ export function OverallCompletionView({
           ) : (
             <div className="space-y-3">
               <div className="flex items-baseline justify-between gap-4">
-                <p className="text-3xl font-semibold tabular-nums">
+                <p className="font-heading text-display font-semibold tabular-nums">
                   %{completion.percent}
                 </p>
                 <p className="text-sm text-muted-foreground tabular-nums">
@@ -149,19 +149,19 @@ export function OverallCompletionView({
           <dl className="grid grid-cols-3 gap-4 border-t pt-4">
             <div>
               <dt className="text-xs text-muted-foreground">Atanan</dt>
-              <dd className="text-xl font-semibold tabular-nums">
+              <dd className="text-h3 font-semibold tabular-nums">
                 {completion.assigned}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Tamamlanan</dt>
-              <dd className="text-xl font-semibold tabular-nums">
+              <dd className="text-h3 font-semibold tabular-nums">
                 {completion.completed}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Kalan</dt>
-              <dd className="text-xl font-semibold tabular-nums">
+              <dd className="text-h3 font-semibold tabular-nums">
                 {completion.remaining}
               </dd>
             </div>
@@ -201,7 +201,6 @@ function TeamCompletionSection({
         <div>
           <h2
             id="team-completion-heading"
-            className="text-lg font-semibold"
           >
             Ekip bazında tamamlama oranları
           </h2>
@@ -296,7 +295,6 @@ function IncompleteParticipantsSection({
       <div>
         <h2
           id="incomplete-participants-heading"
-          className="text-lg font-semibold"
         >
           Tamamlamayan katılımcılar
         </h2>
@@ -307,6 +305,7 @@ function IncompleteParticipantsSection({
 
       {groups.length === 0 ? (
         <EmptyState
+          titleAs="h3"
           title="Tüm değerlendirmeler tamamlandı"
           description="Bu dönemde gönderilmemiş değerlendirme görevi kalan katılımcı bulunmuyor."
         />

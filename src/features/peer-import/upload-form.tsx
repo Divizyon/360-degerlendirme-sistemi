@@ -88,7 +88,7 @@ export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] 
   return (
     <Card className="w-full max-w-2xl">
       <CardHeader>
-        <CardTitle>Akran değerlendirmesi aktarımı</CardTitle>
+        <CardTitle as="h1">Akran değerlendirmesi aktarımı</CardTitle>
         <CardDescription>
           Dışarıda (ör. Google Forms) toplanan akran değerlendirmelerini CSV veya XLSX dosyasıyla yükleyin. Her
           satır bir değerlendirmedir; kişiler e-posta adresinden eşleşir. Değerlendiren boşsa cevap anonim

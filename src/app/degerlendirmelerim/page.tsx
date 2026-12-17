@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function AssignedEvaluationsPage() {
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="w-full max-w-3xl">
       {/* Per-request data (session + database) streams inside Suspense under cacheComponents. */}
       <Suspense
         fallback={
@@ -51,12 +51,15 @@ async function AssignedEvaluationsContent() {
   }
 
   return (
-    <div className="space-y-6">
-      {notificationsResult.ok && (
-        <ReminderNotificationsBanner notifications={notificationsResult.data} />
-      )}
-      <AssignedEvaluationsList summary={result.data} serverNow={serverNow} />
-    </div>
+    <AssignedEvaluationsList
+      summary={result.data}
+      serverNow={serverNow}
+      banner={
+        notificationsResult.ok ? (
+          <ReminderNotificationsBanner notifications={notificationsResult.data} />
+        ) : null
+      }
+    />
   );
 }
 

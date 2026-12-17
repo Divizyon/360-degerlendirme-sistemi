@@ -46,6 +46,13 @@ describe("findStartProblems (AC4)", () => {
     ]);
   });
 
+  it("checks only for missing questions in an inventory, whose options may have no score", () => {
+    const questions = makeQuestions();
+    questions[0] = { ...questions[0], options: [{ id: "o1", nextQuestionId: null, endsForm: false, score: null }] };
+    expect(findStartProblems(questions, { isInventory: true })).toEqual([]);
+    expect(findStartProblems([], { isInventory: true }).map((problem) => problem.kind)).toEqual(["no_questions"]);
+  });
+
   it("blocks a type the form cannot show", () => {
     const questions = makeQuestions();
     questions[2] = { ...questions[2], questionType: "true_false" };

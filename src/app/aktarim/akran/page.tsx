@@ -17,7 +17,7 @@ const LOAD_ERROR = "Dönemler yüklenemedi. Lütfen sayfayı yenileyin.";
 
 export default function PeerImportPage() {
   return (
-    <div className="flex justify-center">
+    <div>
       {/* Oturum istek anında okunur; cacheComponents açıkken Suspense içinde olmalı. */}
       <Suspense
         fallback={

@@ -30,7 +30,7 @@ type FakeDeps = { [K in keyof Deps]: Mock<Deps[K]> };
 function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
   return {
     authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: true, userId: "user-1" })),
-    closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async (periodId) => ({ id: periodId })),
+    closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async (periodId) => ({ id: periodId, source: "system" })),
     markUnsubmittedNotCompleted: vi.fn<Deps["markUnsubmittedNotCompleted"]>(async () => 3),
     listProgramTeamRoleRows: vi.fn<Deps["listProgramTeamRoleRows"]>(async () => [programTeamRow("pt-1")]),
     listPeriodClosedNotifiedUserIds: vi.fn<Deps["listPeriodClosedNotifiedUserIds"]>(async () => []),
@@ -46,7 +46,7 @@ describe("closePeriod", () => {
   it("closes, marks unsubmitted tasks, notifies the program team and computes results, in that order (AC3–AC5)", async () => {
     const order: string[] = [];
     const deps = fakeDeps({
-      closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async (id) => (order.push("close"), { id })),
+      closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async (id) => (order.push("close"), { id, source: "system" })),
       markUnsubmittedNotCompleted: vi.fn<Deps["markUnsubmittedNotCompleted"]>(async () => (order.push("mark"), 3)),
       insertPeriodClosedNotifications: vi.fn<Deps["insertPeriodClosedNotifications"]>(async () => {
         order.push("notify");
@@ -56,7 +56,7 @@ describe("closePeriod", () => {
 
     expect(await closePeriod(PERIOD_ID, deps)).toEqual({
       ok: true,
-      data: { id: PERIOD_ID, notCompletedCount: 3, notifiedCount: 1, problems: [] },
+      data: { id: PERIOD_ID, notCompletedCount: 3, notifiedCount: 1, problems: [], computesResults: true },
     });
     expect(order).toEqual(["close", "mark", "notify", "compute"]);
     expect(deps.insertPeriodClosedNotifications).toHaveBeenCalledWith(PERIOD_ID, ["pt-1"]);
@@ -110,7 +110,7 @@ describe("closePeriod", () => {
     const closeOpenPeriod = vi.fn<Deps["closeOpenPeriod"]>(async (id) => {
       if (!open) return null;
       open = false;
-      return { id };
+      return { id, source: "system" };
     });
     const first = fakeDeps({ closeOpenPeriod });
     const second = fakeDeps({ closeOpenPeriod });
@@ -150,10 +150,36 @@ describe("closePeriod", () => {
         notCompletedCount: null,
         notifiedCount: 1,
         problems: [{ step: "mark_not_completed", message: CLOSE_MESSAGES.markNotCompletedStep }],
+        computesResults: true,
       },
     });
     expect(deps.logError).toHaveBeenCalledWith(error);
     // The computation reads only completed tasks, so it is still right to run it.
+    expect(deps.computeResults).toHaveBeenCalledWith(PERIOD_ID);
+  });
+
+  it.each(["baseline_inventory", "end_inventory"])(
+    "does not compute results for a %s period, which has no weights (CU-z8r3fece71)",
+    async (source) => {
+      const deps = fakeDeps({ closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async (id) => ({ id, source })) });
+
+      const result = await closePeriod(PERIOD_ID, deps);
+
+      if (!result.ok) throw new Error(result.message);
+      expect(deps.computeResults).not.toHaveBeenCalled();
+      expect(closeOutcome({ ...result.data, notCompletedCount: 0 })).toEqual({
+        kind: "success",
+        text: "Dönem kapatıldı.",
+        steps: [],
+      });
+    },
+  );
+
+  it("still computes results for a peer import period", async () => {
+    const deps = fakeDeps({
+      closeOpenPeriod: vi.fn<Deps["closeOpenPeriod"]>(async (id) => ({ id, source: "peer_import" })),
+    });
+    await closePeriod(PERIOD_ID, deps);
     expect(deps.computeResults).toHaveBeenCalledWith(PERIOD_ID);
   });
 
@@ -176,6 +202,7 @@ describe("closePeriod", () => {
             message: `${CLOSE_MESSAGES.computeResultsStep} Ağırlıklar tanımlanmamış. ${CLOSE_MESSAGES.computeRetryHint}`,
           },
         ],
+        computesResults: true,
       },
     });
     expect(deps.logError).not.toHaveBeenCalled();
@@ -325,12 +352,12 @@ describe("getOpenAssignmentSummary", () => {
 
 describe("closeOutcome", () => {
   it("reports success with the number of tasks marked not completed (AC5)", () => {
-    expect(closeOutcome({ id: PERIOD_ID, notCompletedCount: 4, notifiedCount: 1, problems: [] })).toEqual({
+    expect(closeOutcome({ id: PERIOD_ID, notCompletedCount: 4, notifiedCount: 1, problems: [], computesResults: true })).toEqual({
       kind: "success",
       text: "Dönem kapatıldı. 4 görev “Süresi geçti” olarak işaretlendi. Sonuçlar hesaplandı.",
       steps: [],
     });
-    expect(closeOutcome({ id: PERIOD_ID, notCompletedCount: 0, notifiedCount: 1, problems: [] }).text).toBe(
+    expect(closeOutcome({ id: PERIOD_ID, notCompletedCount: 0, notifiedCount: 1, problems: [], computesResults: true }).text).toBe(
       "Dönem kapatıldı. Sonuçlar hesaplandı.",
     );
   });
@@ -342,6 +369,7 @@ describe("closeOutcome", () => {
         notCompletedCount: null,
         notifiedCount: 1,
         problems: [{ step: "mark_not_completed", message: CLOSE_MESSAGES.markNotCompletedStep }],
+        computesResults: true,
       }),
     ).toEqual({ kind: "warning", text: CLOSE_MESSAGES.stepsLeft, steps: [CLOSE_MESSAGES.markNotCompletedStep] });
   });
@@ -353,7 +381,7 @@ describe("closePeriod program team notification (AC5)", () => {
 
     const result = await closePeriod(PERIOD_ID, deps);
 
-    expect(result).toMatchObject({ ok: true, data: { notifiedCount: 0, problems: [] } });
+    expect(result).toMatchObject({ ok: true, data: { notifiedCount: 0, problems: [], computesResults: true } });
     expect(deps.listPeriodClosedNotifiedUserIds).not.toHaveBeenCalled();
     expect(deps.insertPeriodClosedNotifications).not.toHaveBeenCalled();
   });
@@ -377,7 +405,7 @@ describe("closePeriod program team notification (AC5)", () => {
       listPeriodClosedNotifiedUserIds: vi.fn<Deps["listPeriodClosedNotifiedUserIds"]>(async () => ["pt-1"]),
     });
 
-    expect(await closePeriod(PERIOD_ID, deps)).toMatchObject({ ok: true, data: { notifiedCount: 0, problems: [] } });
+    expect(await closePeriod(PERIOD_ID, deps)).toMatchObject({ ok: true, data: { notifiedCount: 0, problems: [], computesResults: true } });
     expect(deps.insertPeriodClosedNotifications).not.toHaveBeenCalled();
   });
 
@@ -396,6 +424,7 @@ describe("closePeriod program team notification (AC5)", () => {
           notCompletedCount: 3,
           notifiedCount: null,
           problems: [{ step: "notify_program_team", message: CLOSE_MESSAGES.notifyStep }],
+          computesResults: true,
         },
       });
       expect(deps.logError).toHaveBeenCalledWith(error);

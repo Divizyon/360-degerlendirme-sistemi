@@ -213,7 +213,7 @@ export function LevelSettingsForm({
           <Card key={section.key}>
             <CardHeader className="flex flex-row items-start justify-between gap-4">
               <div className="flex flex-col gap-1">
-                <CardTitle>{section.title}</CardTitle>
+                <CardTitle as="h2">{section.title}</CardTitle>
                 <CardDescription>{section.description}</CardDescription>
               </div>
               {editable && (

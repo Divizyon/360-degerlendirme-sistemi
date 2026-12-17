@@ -13,9 +13,9 @@ export const metadata: Metadata = {
 
 export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/ekipler">) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Ekip sonuçları</h1>
+        <h1>Ekip sonuçları</h1>
         <Suspense fallback={null}>
           <ProgramLevelNavLink />
         </Suspense>
