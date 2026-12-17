@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getCompetencyTrendData } from "@/features/results/competency-trend-data";
 import { CompetencyTrendView } from "@/features/results/competency-trend-view";
 
@@ -20,7 +21,7 @@ export default function CompetencyTrendPage({
   searchParams,
 }: CompetencyTrendPageProps) {
   return (
-    <div className="mx-auto w-full max-w-4xl">
+    <div className="w-full max-w-4xl">
       <Suspense
         fallback={
           <Card>
@@ -58,9 +59,9 @@ async function CompetencyTrendContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

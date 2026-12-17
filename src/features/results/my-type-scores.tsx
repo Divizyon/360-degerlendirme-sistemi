@@ -1,6 +1,7 @@
 // US 3.3.2 – one score per evaluation type (self, peer, mentor, technical,
 // inventories). A hidden peer score shows no number; no level label.
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -24,15 +25,15 @@ export function MyTypeScores({ typeScores, errorMessage }: MyTypeScoresProps) {
     <section aria-labelledby="type-scores-heading">
       <Card>
         <CardHeader>
-          <h2 id="type-scores-heading" className="text-lg font-semibold">
+          <CardTitle as="h2" id="type-scores-heading">
             Değerlendirme türlerine göre puanlar
-          </h2>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {errorMessage !== undefined ? (
-            <p role="alert" className="text-sm text-destructive">
+            <StatusMessage variant="error">
               {errorMessage}
-            </p>
+            </StatusMessage>
           ) : typeScores.length === 0 ? (
             <p className="text-sm text-[var(--text-secondary)]">{SYSTEM_MESSAGES.noEvaluation}</p>
           ) : (

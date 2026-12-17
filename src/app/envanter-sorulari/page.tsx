@@ -1,15 +1,15 @@
+import { CalendarX, ListChecksIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getQuestionSetPageData } from "@/features/inventory-questions/data";
+import { IterationPicker } from "@/features/inventory-questions/iteration-picker";
 import { QUESTION_SET_MESSAGES } from "@/features/inventory-questions/question-set";
 import { QuestionSetForm } from "@/features/inventory-questions/question-set-form";
 import { QuestionSetView } from "@/features/inventory-questions/question-set-view";
-import { selectClassName } from "@/features/inventory-questions/select-class";
 
 export const metadata: Metadata = {
   title: "Envanter soruları",
@@ -17,12 +17,12 @@ export const metadata: Metadata = {
 
 export default function InventoryQuestionsPage({ searchParams }: PageProps<"/envanter-sorulari">) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Link href="/donemler" className="w-fit text-sm font-medium underline">
           Dönemlere dön
         </Link>
-        <h1 className="text-xl font-semibold">Envanter soruları</h1>
+        <h1>Envanter soruları</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           Sorular iterasyon için bir kez tanımlanır; başlangıç ve bitiş envanteri dönemleri aynı
           soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır.
@@ -50,62 +50,55 @@ async function InventoryQuestionsContent({
 
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-[var(--status-error-fg)]">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
 
-  const { iterations, selectedId, isLocked, questions } = result.data;
-  if (selectedId === null) {
+  const { iterations, selected, isLocked, questions } = result.data;
+  if (iterations.length === 0) {
     return (
       <EmptyState
+        icon={<CalendarX />}
         title="İterasyon yok"
         description="Envanter soruları iterasyona bağlıdır. Önce iterasyon tanımlanmalı."
       />
     );
   }
 
-  return (
-    <>
-      <form method="get" className="flex items-end gap-3">
-        <Field className="w-full max-w-xs">
-          <FieldLabel htmlFor="iterasyon">İterasyon</FieldLabel>
-          <select
-            // Follows the address when the page is opened with another iteration.
-            key={selectedId}
-            id="iterasyon"
-            name="iterasyon"
-            defaultValue={selectedId}
-            className={selectClassName}
-          >
-            {iterations.map((iteration) => (
-              <option key={iteration.id} value={iteration.id}>
-                {iteration.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Button type="submit" variant="ghost">
-          Göster
-        </Button>
-      </form>
+  if (selected === null) {
+    return (
+      <>
+        <IterationPicker iterations={iterations} selectedId={null} />
+        <EmptyState
+          icon={<ListChecksIcon />}
+          title="İterasyon seçilmedi"
+          description="Soruları görmek ya da tanımlamak için iterasyonu seçin."
+        />
+      </>
+    );
+  }
 
-      {isLocked ? (
-        <>
-          <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
-            {QUESTION_SET_MESSAGES.locked}
-          </p>
-          <QuestionSetView questions={questions} />
-        </>
-      ) : (
-        <>
-          <p className="text-sm text-[var(--text-secondary)]">
-            İlk cevap aktarılınca ya da iterasyonun bir envanter dönemi başlayınca sorular kilitlenir.
-          </p>
-          <QuestionSetForm key={selectedId} iterationId={selectedId} questions={questions} />
-        </>
-      )}
-    </>
+  if (isLocked) {
+    return (
+      <>
+        <IterationPicker iterations={iterations} selectedId={selected.id} />
+        <h2 className="text-lg font-semibold">{selected.name} için envanter soruları</h2>
+        <StatusMessage variant="warning" className="font-medium">
+          {QUESTION_SET_MESSAGES.locked}
+        </StatusMessage>
+        <QuestionSetView questions={questions} />
+      </>
+    );
+  }
+
+  return (
+    <QuestionSetForm
+      key={selected.id}
+      iterations={iterations}
+      iteration={selected}
+      questions={questions}
+    />
   );
 }

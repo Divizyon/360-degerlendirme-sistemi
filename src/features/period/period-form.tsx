@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { createPeriodAction, updatePeriodAction } from "./actions";
 import { defaultPeriodEndsAt } from "./date-time";
@@ -250,9 +251,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>
-          <h1>{isEdit ? "Dönemi düzenle" : "Yeni değerlendirme dönemi"}</h1>
-        </CardTitle>
+        <CardTitle as="h1">{isEdit ? "Dönemi düzenle" : "Yeni değerlendirme dönemi"}</CardTitle>
         <CardDescription>
           {isEdit
             ? isSystem
@@ -358,12 +357,9 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
           )}
 
           {isSystem && isEdit && (period.activeAssignmentCount ?? 0) > 0 && (
-            <p
-              role="status"
-              className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-[var(--status-warning-fg)]"
-            >
+            <StatusMessage variant="warning" appearance="box">
               {EDIT_MESSAGES.existingAssignmentsWarning}
-            </p>
+            </StatusMessage>
           )}
 
           {isSystem && (
@@ -396,9 +392,9 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
                 ))}
               </div>
               {relationGroupsError && (
-                <p id="relationGroups-error" className="text-sm text-destructive">
+                <StatusMessage variant="error" id="relationGroups-error">
                   {relationGroupsError}
-                </p>
+                </StatusMessage>
               )}
             </fieldset>
           )}
@@ -427,12 +423,9 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
           )}
 
           {showSmallTeamWarning && selectedTeam?.memberCount !== undefined && (
-            <p
-              role="status"
-              className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-[var(--status-warning-fg)]"
-            >
+            <StatusMessage variant="warning" appearance="box">
               {formatSmallTeamPeerWarning(selectedTeam.memberCount)}
-            </p>
+            </StatusMessage>
           )}
 
           <Field
@@ -484,16 +477,16 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
             {isEdit ? "Değişiklikleri kaydet" : "Oluştur"}
           </Button>
           {feedback?.type === "success" && (
-            <p role="status" className="text-sm text-muted-foreground">
+            <StatusMessage variant="success">
               {feedback.message}
               <FeedbackLinks links={feedback.links} />
-            </p>
+            </StatusMessage>
           )}
           {feedback?.type === "error" && (
-            <p role="alert" className="text-sm text-destructive">
+            <StatusMessage variant="error">
               {feedback.message}
               <FeedbackLinks links={feedback.links} />
-            </p>
+            </StatusMessage>
           )}
         </CardFooter>
       </form>
@@ -531,9 +524,9 @@ function Field({ id, label, error, children }: FieldProps) {
       </label>
       {children}
       {error && (
-        <p id={`${id}-error`} className="text-sm text-destructive">
+        <StatusMessage variant="error" id={`${id}-error`}>
           {error.message}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

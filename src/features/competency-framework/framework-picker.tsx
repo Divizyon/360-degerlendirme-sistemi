@@ -9,6 +9,7 @@ import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
 
 import type { FrameworkCriterion, FrameworkPicker as FrameworkPickerData } from "./framework";
@@ -45,7 +46,7 @@ export function FrameworkPicker({ periodId, picker }: { periodId: string; picker
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Yetkinlik çerçevesinden ekle</CardTitle>
+        <CardTitle as="h2">Yetkinlik çerçevesinden ekle</CardTitle>
         <CardDescription>
           Seçilen ölçütler türü ve puanlarıyla döneme kopya olarak eklenir. Dönem başladıktan sonra
           çerçevede yapılan değişiklik bu dönemi etkilemez. Davranış tanımları şimdilik yalnızca
@@ -80,14 +81,14 @@ export function FrameworkPicker({ periodId, picker }: { periodId: string; picker
       {picker.competencies.length > 0 && (
         <CardFooter className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           {feedback?.type === "added" && (
-            <p role="status" className="text-sm text-muted-foreground sm:mr-auto">
+            <StatusMessage variant="success" className="sm:mr-auto">
               {feedback.count} ölçüt döneme eklendi.
-            </p>
+            </StatusMessage>
           )}
           {feedback?.type === "error" && (
-            <p role="alert" className="text-sm text-destructive sm:mr-auto">
+            <StatusMessage variant="error" className="sm:mr-auto">
               {feedback.message}
-            </p>
+            </StatusMessage>
           )}
           <Button
             type="button"

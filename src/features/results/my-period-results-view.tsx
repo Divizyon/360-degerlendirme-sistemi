@@ -1,6 +1,7 @@
 // Server Component for a participant's published period results ("/sonuclarim/[periodId]", US 3.2.2).
 // Pure presentation: all threshold masking, identity stripping, and comment shuffling happen on the server
 // inside load-my-results.ts and rater-identity.ts.
+import { SearchX } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -56,7 +57,7 @@ export function MyPeriodResultsView({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold">{data.period.title} · Sonuçlarım</h1>
+          <h1>{data.period.title} · Sonuçlarım</h1>
           <Badge variant={publishedBadge.variant} className={publishedBadge.className}>
             {publishedBadge.label}
           </Badge>
@@ -83,13 +84,14 @@ export function MyPeriodResultsView({
 
       {data.competencies.length === 0 ? (
         <EmptyState
+          icon={<SearchX />}
           title="Sonuç bulunamadı"
           description={SYSTEM_MESSAGES.noEvaluation}
         />
       ) : (
         <>
           <section aria-labelledby="competency-scores-heading" className="flex flex-col gap-3">
-            <h2 id="competency-scores-heading" className="text-lg font-semibold">
+            <h2 id="competency-scores-heading">
               Yetkinlik puanları
             </h2>
             {/* US 3.3.1 AC1: the same scores as a chart, above the table. */}
@@ -185,12 +187,12 @@ function MyCommentsSection({
 
   return (
     <section aria-labelledby="my-comments-heading" className="flex flex-col gap-4">
-      <h2 id="my-comments-heading" className="text-lg font-semibold">
+      <h2 id="my-comments-heading">
         Açık uçlu cevaplar ve yorumlar
       </h2>
       {withComments.map((competency) => (
         <div key={competency.id} className="flex flex-col gap-2">
-          <h3 className="text-base font-semibold">{competency.name}</h3>
+          <h3>{competency.name}</h3>
           {competency.comments.map((group, groupIndex) => (
             <div
               key={`${group.relation}-${group.raterName ?? ""}-${groupIndex}`}

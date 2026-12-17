@@ -1,6 +1,7 @@
 // Program ekibinin ekip sonuçları ekranı (US 6.3.1, T6.3.1-01). Server Component: sprint, düz bir GET
 // formundaki çiplerle seçilir (?sprint=<id>); tarayıcıda hesaplama ve JavaScript gerekmez.
 // Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
+import { Users } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -33,9 +34,7 @@ function TeamCard({ team }: { team: TeamScore }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          <h3>{team.teamName}</h3>
-        </CardTitle>
+        <CardTitle>{team.teamName}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">
@@ -92,9 +91,7 @@ function ProgramOverviewCard({ overview }: { overview: ProgramOverview }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          <h3>Program Geneli</h3>
-        </CardTitle>
+        <CardTitle>Program Geneli</CardTitle>
         <CardDescription>
           {/* Sayıya göre ek değiştiği için ("3'ünün", "5'inin") ekli kalıp yerine "N ekibin" yazılır. */}
           {overview.teamCount} ekipten {overview.publishedTeamCount} ekibin sonuçları yayımlandı. Ortalama, yayımlanmış
@@ -146,7 +143,7 @@ export function TeamResultsView({ data }: { data: TeamResultsPageData }) {
   if (data.selectedSprint === null) {
     // Boş durum: kesikli kenar, başlık ve tek cümle açıklama (design-rules §5).
     return (
-      <EmptyState role="status" title="Gösterilecek ekip sonucu yok" description={TEAM_RESULTS_MESSAGES.noPublished} />
+      <EmptyState icon={<Users />} role="status" title="Gösterilecek ekip sonucu yok" description={TEAM_RESULTS_MESSAGES.noPublished} />
     );
   }
 
@@ -155,7 +152,7 @@ export function TeamResultsView({ data }: { data: TeamResultsPageData }) {
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-3" aria-labelledby="team-results-sprint">
-        <h2 id="team-results-sprint" className="text-sm font-semibold">
+        <h2 id="team-results-sprint" className="text-h3">
           Değerlendirme dönemi
         </h2>
         {/* Her çip formu kendi sprintiyle gönderir; seçili olan aria-pressed ile duyurulur. */}

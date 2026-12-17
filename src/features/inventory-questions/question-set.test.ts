@@ -34,7 +34,6 @@ function loadDeps(overrides: Partial<LoadQuestionSetDeps> = {}) {
     authorize: vi.fn<LoadQuestionSetDeps["authorize"]>(async () => ({ ok: true })),
     listIterations: vi.fn<LoadQuestionSetDeps["listIterations"]>(async () => iterations),
     getSet: vi.fn<LoadQuestionSetDeps["getSet"]>(async () => null),
-    today: () => "2026-12-16",
     logError: vi.fn<LoadQuestionSetDeps["logError"]>(),
     ...overrides,
   };
@@ -42,16 +41,25 @@ function loadDeps(overrides: Partial<LoadQuestionSetDeps> = {}) {
 
 describe("loadQuestionSet", () => {
   it.each([
-    ["the one of the address", "1", "2026-12-16", 1],
-    ["the running one", undefined, "2026-12-16", 2],
-    ["the running one for an unknown id", "99", "2026-12-16", 2],
-    ["the newest outside every iteration", undefined, "2028-01-01", 3],
-  ])("selects %s", async (_, requested, today, expected) => {
-    const deps = loadDeps({ today: () => today });
+    ["no iteration", undefined],
+    ["an unknown iteration", "99"],
+    ["something that is not an id", "x"],
+  ])("selects nothing when the address names %s (B-22)", async (_, requested) => {
+    const deps = loadDeps();
     const result = await loadQuestionSet(requested, deps);
 
-    expect(result).toMatchObject({ ok: true, data: { selectedId: expected, isLocked: false, questions: [] } });
-    expect(deps.getSet).toHaveBeenCalledWith(expected);
+    expect(result).toMatchObject({ ok: true, data: { selected: null, isLocked: false, questions: [] } });
+    if (result.ok) expect(result.data.iterations).toHaveLength(3);
+    expect(deps.getSet).not.toHaveBeenCalled();
+  });
+
+  it("selects the iteration of the address", async () => {
+    const deps = loadDeps();
+    expect(await loadQuestionSet("1", deps)).toMatchObject({
+      ok: true,
+      data: { selected: { id: 1, name: "İterasyon 1" }, isLocked: false, questions: [] },
+    });
+    expect(deps.getSet).toHaveBeenCalledWith(1);
   });
 
   it("returns the questions in order and whether the set is locked", async () => {
@@ -66,9 +74,29 @@ describe("loadQuestionSet", () => {
     expect(result.data.questions.map((question) => question.body)).toEqual(["Birinci", "İkinci"]);
   });
 
+  it("reads an option without a score key as an empty score (B-24)", async () => {
+    const question = {
+      ...setQuestion(1, "En çok hangi alanda gelişmek istersin?"),
+      question_type: "multiple_choice",
+      allow_multiple: true,
+      options: [{ label: "Frontend" }, { label: "Backend", score: null }],
+    };
+    const getSet = async () => ({ locked_at: null, inventory_set_questions: [question] });
+    const result = await loadQuestionSet("2", loadDeps({ getSet }));
+
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.questions[0]).toMatchObject({
+      kind: "multiple",
+      options: [
+        { label: "Frontend", score: "" },
+        { label: "Backend", score: "" },
+      ],
+    });
+  });
+
   it("selects nothing when there is no iteration", async () => {
     const deps = loadDeps({ listIterations: async () => [] });
-    expect(await loadQuestionSet(undefined, deps)).toMatchObject({ ok: true, data: { selectedId: null } });
+    expect(await loadQuestionSet("1", deps)).toMatchObject({ ok: true, data: { iterations: [], selected: null } });
     expect(deps.getSet).not.toHaveBeenCalled();
   });
 

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import type { ActionResult } from "@/lib/action-result";
 
 import { parsePercent, toFormValues, toWeightsInput, weightFormSchema, type WeightFormValues } from "./form-schema";
@@ -20,7 +21,7 @@ import {
   EVALUATION_TYPE_LABELS,
   type EvaluationWeightsInput,
   isEvaluationTypeAvailable,
-  UNAVAILABLE_TYPE_HINT,
+  unavailableTypeHint,
 } from "./schemas";
 
 type WeightsFormProps = {
@@ -78,7 +79,7 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
   return (
     <Card className="w-full max-w-lg">
       <CardHeader>
-        <CardTitle>Genel puan ağırlıkları</CardTitle>
+        <CardTitle as="h2">Genel puan ağırlıkları</CardTitle>
         <CardDescription>
           Genel puana girecek değerlendirme türlerini seçin ve her birinin yüzdesini yazın. Toplam %100 olmalıdır.
         </CardDescription>
@@ -126,7 +127,7 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
                   </div>
                   {!available && (
                     <p id={hintId} className="pl-7 text-xs text-[var(--text-secondary)]">
-                      {UNAVAILABLE_TYPE_HINT}
+                      {unavailableTypeHint(row.evaluationType)}
                     </p>
                   )}
                   {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
@@ -148,16 +149,9 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
               {isSubmitting ? "Kaydediliyor…" : "Kaydet"}
             </Button>
             {feedback && (
-              <p
-                role={feedback.type === "error" ? "alert" : "status"}
-                className={
-                  feedback.type === "error"
-                    ? "text-sm text-[var(--status-error-fg)]"
-                    : "text-sm text-[var(--text-secondary)]"
-                }
-              >
+              <StatusMessage variant={feedback.type === "error" ? "error" : "success"}>
                 {feedback.message}
-              </p>
+              </StatusMessage>
             )}
           </CardFooter>
         )}

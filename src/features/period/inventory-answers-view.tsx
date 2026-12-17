@@ -1,5 +1,6 @@
 // Imported answers of an inventory period (CU-z8r3fece71 AC4). Server Component.
 // Shows only whether a participant's answers are in, never the answers themselves.
+import { Users } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -39,7 +40,7 @@ export function InventoryAnswersView({
             Dönemlere dön
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-semibold">{name} · Cevaplar</h1>
+            <h1>{name} · Cevaplar</h1>
             <Badge variant={statusMeta.variant} className={statusMeta.className}>
               {statusMeta.label}
             </Badge>
@@ -65,6 +66,7 @@ export function InventoryAnswersView({
 
       {rows.length === 0 ? (
         <EmptyState
+          icon={<Users />}
           title="Gösterilecek katılımcı yok"
           description="Dönemin başlangıç gününde ekipte üye yok ve döneme cevap aktarılmadı."
         />

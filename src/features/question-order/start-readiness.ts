@@ -34,10 +34,18 @@ export const START_PROBLEM_MESSAGES: Record<StartProblemKind, string> = {
 
 const FORM_TYPES = new Set(["scale", "multiple_choice", "open_ended"]);
 
-export function findStartProblems(questions: readonly ReadinessQuestion[]): StartProblem[] {
+/**
+ * `isInventory`: nobody fills an inventory in the app, so only missing questions matter there;
+ * options without a score are allowed in its question set (CU-z8r3fece71).
+ */
+export function findStartProblems(
+  questions: readonly ReadinessQuestion[],
+  { isInventory = false }: { isInventory?: boolean } = {},
+): StartProblem[] {
   if (questions.length === 0) {
     return [{ kind: "no_questions", message: START_PROBLEM_MESSAGES.no_questions, questionIds: [] }];
   }
+  if (isInventory) return [];
 
   const ordered = questions.toSorted((a, b) => a.position - b.position);
   const problems: StartProblem[] = [];

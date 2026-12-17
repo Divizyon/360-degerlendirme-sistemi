@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import { SCORE_MAX, SCORE_MIN } from "@/features/question-scores/schemas";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -199,9 +200,9 @@ export function LevelSettingsForm({
       </p>
 
       {!editable && lockedReason && (
-        <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
+        <StatusMessage variant="warning" className="font-medium">
           {lockedReason}
-        </p>
+        </StatusMessage>
       )}
 
       {LEVEL_SECTIONS.map((section) => {
@@ -213,7 +214,7 @@ export function LevelSettingsForm({
           <Card key={section.key}>
             <CardHeader className="flex flex-row items-start justify-between gap-4">
               <div className="flex flex-col gap-1">
-                <CardTitle>{section.title}</CardTitle>
+                <CardTitle as="h2">{section.title}</CardTitle>
                 <CardDescription>{section.description}</CardDescription>
               </div>
               {editable && (
@@ -345,25 +346,18 @@ export function LevelSettingsForm({
           </Button>
 
           {feedback && (
-            <p
-              role={feedback.type === "error" ? "alert" : "status"}
-              className={
-                feedback.type === "error"
-                  ? "text-sm text-[var(--status-error-fg)]"
-                  : "text-sm text-[var(--status-success-fg)]"
-              }
-            >
+            <StatusMessage variant={feedback.type === "error" ? "error" : "success"}>
               {feedback.message}
-            </p>
+            </StatusMessage>
           )}
 
           {needsRecompute && (
-            <p role="status" className="text-sm text-[var(--status-info-fg)]">
+            <StatusMessage variant="info">
               {LEVEL_SETTINGS_MESSAGES.recomputeHint}{" "}
               <Link href={`/donemler/${periodId}/sonuclar`} className="font-medium underline">
                 Sonuçlar sayfasına git
               </Link>
-            </p>
+            </StatusMessage>
           )}
         </div>
       )}

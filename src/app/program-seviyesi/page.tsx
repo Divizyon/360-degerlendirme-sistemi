@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { deleteProgramLevelAction, saveProgramLevelAction } from "@/features/program-levels/actions";
 import { getProgramLevelsPageData } from "@/features/program-levels/data";
 import { ProgramLevelsView } from "@/features/program-levels/program-levels-view";
@@ -14,7 +15,7 @@ export default function ProgramLevelsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Program düzeyi seviye</h1>
+        <h1>Program düzeyi seviye</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           Her dönem için program ekibinin tanımladığı genel seviye listesinden program düzeyi seviyeyi seçin.
         </p>
@@ -41,9 +42,9 @@ async function ProgramLevelsContent() {
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

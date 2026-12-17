@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { grantPeerReviewAction, revokePeerReviewAction } from "@/features/peer-review-grants/actions";
 import { getPeerReviewGrantsPageData } from "@/features/peer-review-grants/data";
 import { PeerReviewGrantsView } from "@/features/peer-review-grants/peer-review-grants-view";
@@ -42,9 +43,9 @@ async function PeerReviewGrantsContent() {
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-[var(--status-error-fg)]">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

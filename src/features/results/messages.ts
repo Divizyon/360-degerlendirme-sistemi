@@ -20,6 +20,9 @@ export const RESULT_MESSAGES = {
   approveNotAllowed: "Yalnızca kapanmış ve henüz onaylanmamış dönemin sonuçları onaylanabilir.",
   // Onaydan sonra yeniden hesaplama kapalıdır; hesaplanmamış sonuç onaylanırsa geri dönülmez.
   resultsNotComputed: "Sonuçlar henüz hesaplanmadı; önce sonuçları hesaplayın.",
+  // Envanter dönemi (CU-z8r3fecdtp): hesaplama yok, sonuç cevaplardan gelir.
+  inventoryNotClosed: "Envanter sonuçları dönem kapandıktan sonra görünür.",
+  noInventoryAnswers: "Bu dönemde tamamlanmış cevap yok; cevabı olmayan dönem onaylanamaz.",
   // US 3.1.6 AC1: yalnızca onaylanmış dönem yayımlanır.
   publishNotAllowed: "Yalnızca onaylanmış dönemin sonuçları yayımlanabilir.",
   // Yayın geri alınmaz; bildirim hatası ayrı bir uyarıyla bildirilir.

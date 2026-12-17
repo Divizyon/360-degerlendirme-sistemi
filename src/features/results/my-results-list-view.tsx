@@ -1,4 +1,5 @@
 // Server Component for the participant's published periods list ("/sonuclarim", US 3.2.2).
+import { Hourglass } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +20,7 @@ export function MyResultsListView({
   return (
     <section className="flex w-full flex-col gap-6" aria-labelledby="my-results-heading">
       <div className="flex flex-col gap-1">
-        <h1 id="my-results-heading" className="text-2xl font-semibold">
+        <h1 id="my-results-heading">
           Sonuçlarım
         </h1>
         <p className="text-sm text-[var(--text-secondary)]">
@@ -46,6 +47,7 @@ export function MyResultsListView({
 
       {periods.length === 0 ? (
         <EmptyState
+          icon={<Hourglass />}
           title="Henüz yayımlanmış sonucunuz yok"
           description={SYSTEM_MESSAGES.resultsVisibleWhenPublished}
         />
@@ -59,7 +61,7 @@ export function MyResultsListView({
               >
                 <Card className="transition-colors hover:bg-[var(--bg-muted)]">
                   <CardHeader>
-                    <CardTitle>{period.title}</CardTitle>
+                    <CardTitle as="h2">{period.title}</CardTitle>
                     <CardAction>
                       <Badge variant={publishedBadge.variant} className={publishedBadge.className}>
                         {publishedBadge.label}

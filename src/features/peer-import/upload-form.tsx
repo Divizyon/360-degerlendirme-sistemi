@@ -10,6 +10,8 @@ import { ImportIssueList } from "@/components/import-issue-list";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
+import { selectClassName } from "@/features/period/form-styles";
 import type { ImportIssueListData } from "@/lib/import/issue-view";
 import { IMPORT_BUCKET, importUploadSchema } from "@/lib/import/schemas";
 import { createClient } from "@/lib/supabase/browser";
@@ -88,7 +90,7 @@ export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] 
   return (
     <Card className="w-full max-w-2xl">
       <CardHeader>
-        <CardTitle>Akran değerlendirmesi aktarımı</CardTitle>
+        <CardTitle as="h1">Akran değerlendirmesi aktarımı</CardTitle>
         <CardDescription>
           Dışarıda (ör. Google Forms) toplanan akran değerlendirmelerini CSV veya XLSX dosyasıyla yükleyin. Her
           satır bir değerlendirmedir; kişiler e-posta adresinden eşleşir. Değerlendiren boşsa cevap anonim
@@ -151,7 +153,7 @@ export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] 
                 setPeriodId(event.target.value);
                 setPreviewed(null);
               }}
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+              className={selectClassName}
               required
             >
               {periods.map((period) => (
@@ -189,9 +191,9 @@ export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] 
           </fieldset>
 
           {uploadError !== null && (
-            <p role="alert" className="text-sm text-destructive">
+            <StatusMessage variant="error">
               {uploadError}
-            </p>
+            </StatusMessage>
           )}
           {/* Yeni yükleme başarısız olursa önceki dosyanın önizlemesi gösterilmez. */}
           {previewed !== null && !pending && <PreviewResult state={state} />}
@@ -216,9 +218,9 @@ export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] 
 function ErrorResult({ message, issueList }: { message: string; issueList: ImportIssueListData | null }) {
   return (
     <div className="flex flex-col gap-3">
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {message}
-      </p>
+      </StatusMessage>
       {issueList !== null && <ImportIssueList data={issueList} fileName={ISSUES_FILE_NAME} />}
     </div>
   );
@@ -232,9 +234,9 @@ function PreviewResult({ state }: { state: PeerPreviewState }) {
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
       {state.duplicateMessage !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {state.duplicateMessage}
-        </p>
+        </StatusMessage>
       )}
       <p className="text-sm text-muted-foreground">Önizleme: dosya kontrol edildi, henüz hiçbir kayıt yazılmadı.</p>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">

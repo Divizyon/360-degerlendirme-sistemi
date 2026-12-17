@@ -5,6 +5,7 @@
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { setBankQuestionArchivedAction } from "./actions";
 
@@ -45,9 +46,9 @@ export function ArchiveButton({ questionId, questionBody, isArchived }: ArchiveB
         <span className="sr-only">: {questionBody}</span>
       </Button>
       {error && (
-        <span role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error" as="span">
           {error}
-        </span>
+        </StatusMessage>
       )}
     </span>
   );

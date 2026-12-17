@@ -1,40 +1,279 @@
+import {
+  Activity,
+  ArrowLeftRight,
+  BarChart3,
+  BookOpen,
+  CalendarRange,
+  ClipboardCheck,
+  ClipboardList,
+  FileSearch,
+  TrendingUp,
+  MessageSquare,
+  Upload,
+  UserCheck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
 import type { Role } from "@/lib/auth/roles";
 
 export type NavItem = {
   href: string;
   label: string;
+  icon: LucideIcon;
+  matchPrefixes?: readonly string[];
+  showPendingBadge?: boolean;
 };
 
-const NAV_ITEMS_BY_ROLE: Record<Role, readonly NavItem[]> = {
+export type NavGroup = {
+  id: string;
+  label: string | null;
+  items: readonly NavItem[];
+};
+
+export type MobileNavConfig = {
+  tabs: readonly NavItem[];
+  moreItems: readonly NavItem[];
+};
+
+export const ROLE_DISPLAY_LABELS: Record<Role, string> = {
+  katilimci: "Katılımcı",
+  mentor: "Mentor",
+  program_ekibi: "Program ekibi",
+  direktor: "Direktör",
+};
+
+const NAV_ITEMS = {
+  myEvaluations: {
+    href: "/degerlendirmelerim",
+    label: "Değerlendirmelerim",
+    icon: ClipboardCheck,
+    matchPrefixes: ["/degerlendirmelerim", "/degerlendirmeler"],
+    showPendingBadge: true,
+  },
+  myResults: {
+    href: "/sonuclarim",
+    label: "Sonuçlarım",
+    icon: BarChart3,
+  },
+  mentorTeamResults: {
+    href: "/ekip-sonuclarim",
+    label: "Ekip sonuçları",
+    icon: Users,
+  },
+  mentorInventoryProgress: {
+    href: "/envanter-gelisimi",
+    label: "Envanter gelişimi",
+    icon: TrendingUp,
+  },
+  myFeedbacks: {
+    href: "/geri-bildirimlerim",
+    label: "Geri bildirimlerim",
+    icon: MessageSquare,
+  },
+  periods: {
+    href: "/donemler",
+    label: "Dönemler",
+    icon: CalendarRange,
+  },
+  questionBank: {
+    href: "/soru-havuzu",
+    label: "Soru havuzu",
+    icon: BookOpen,
+  },
+  imports: {
+    href: "/aktarim/akran",
+    label: "Aktarım",
+    icon: Upload,
+    matchPrefixes: ["/aktarim"],
+  },
+  progress: {
+    href: "/ilerleme",
+    label: "İlerleme",
+    icon: Activity,
+  },
+  teamResults: {
+    href: "/sonuclar/ekipler",
+    label: "Ekip sonuçları",
+    icon: Users,
+  },
+  inventoryResults: {
+    href: "/sonuclar/baslangic-envanteri",
+    label: "Envanter sonuçları",
+    icon: ClipboardList,
+  },
+  comparison: {
+    href: "/karsilastirma/gelisim",
+    label: "Karşılaştırma",
+    icon: ArrowLeftRight,
+    matchPrefixes: ["/karsilastirma"],
+  },
+  peerReviewGrants: {
+    href: "/akran-inceleme-yetkisi",
+    label: "Akran inceleme yetkisi",
+    icon: UserCheck,
+  },
+  peerReviewRecords: {
+    href: "/akran-degerlendirme-kayitlari",
+    label: "Akran değerlendirme kayıtları",
+    icon: FileSearch,
+  },
+} as const satisfies Record<string, NavItem>;
+
+const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
+  katilimci: [
+    {
+      id: "main",
+      label: null,
+      items: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults],
+    },
+  ],
+  mentor: [
+    {
+      id: "evaluation",
+      label: "Değerlendirme",
+      items: [NAV_ITEMS.myEvaluations],
+    },
+    {
+      id: "results",
+      label: "Sonuçlar",
+      items: [
+        NAV_ITEMS.myResults,
+        NAV_ITEMS.mentorTeamResults,
+        NAV_ITEMS.mentorInventoryProgress,
+        NAV_ITEMS.myFeedbacks,
+      ],
+    },
+  ],
   program_ekibi: [
-    { href: "/donemler", label: "Dönemler" },
-    { href: "/soru-havuzu", label: "Soru havuzu" },
-    { href: "/ilerleme", label: "İlerleme" },
-    { href: "/karsilastirma/gelisim", label: "Karşılaştırma" },
-    { href: "/aktarim/akran", label: "Aktarım" },
-    { href: "/sonuclar/baslangic-envanteri", label: "Envanter sonuçları" },
-    { href: "/sonuclar/ekipler", label: "Ekip sonuçları" },
-    { href: "/geri-bildirimlerim", label: "Geri bildirimlerim" },
-    { href: "/akran-inceleme-yetkisi", label: "Akran inceleme yetkisi" },
+    {
+      id: "period",
+      label: "Dönem",
+      items: [NAV_ITEMS.periods, NAV_ITEMS.questionBank, NAV_ITEMS.imports],
+    },
+    {
+      id: "monitoring",
+      label: "İzleme",
+      items: [NAV_ITEMS.progress],
+    },
+    {
+      id: "results",
+      label: "Sonuçlar",
+      items: [NAV_ITEMS.teamResults, NAV_ITEMS.inventoryResults, NAV_ITEMS.comparison],
+    },
+    {
+      id: "mine",
+      label: "Benim",
+      items: [NAV_ITEMS.myFeedbacks, NAV_ITEMS.peerReviewGrants, NAV_ITEMS.peerReviewRecords],
+    },
   ],
   // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
-  direktor: [{ href: "/sonuclar/ekipler", label: "Ekip sonuçları" }],
-  mentor: [
-    { href: "/degerlendirmelerim", label: "Değerlendirmelerim" },
-    { href: "/sonuclarim", label: "Sonuçlarım" },
-    { href: "/ekip-sonuclarim", label: "Ekip sonuçları" },
-    { href: "/geri-bildirimlerim", label: "Geri bildirimlerim" },
+  direktor: [
+    {
+      id: "main",
+      label: null,
+      items: [NAV_ITEMS.teamResults],
+    },
   ],
-  katilimci: [
-    { href: "/degerlendirmelerim", label: "Değerlendirmelerim" },
-    { href: "/sonuclarim", label: "Sonuçlarım" },
-  ],
+};
+
+const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
+  katilimci: {
+    tabs: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults],
+    moreItems: [],
+  },
+  mentor: {
+    tabs: [
+      NAV_ITEMS.myEvaluations,
+      NAV_ITEMS.myResults,
+      NAV_ITEMS.mentorTeamResults,
+      NAV_ITEMS.myFeedbacks,
+    ],
+    moreItems: [NAV_ITEMS.mentorInventoryProgress],
+  },
+  program_ekibi: {
+    tabs: [NAV_ITEMS.periods, NAV_ITEMS.progress, NAV_ITEMS.teamResults, NAV_ITEMS.imports],
+    moreItems: [
+      NAV_ITEMS.questionBank,
+      NAV_ITEMS.inventoryResults,
+      NAV_ITEMS.comparison,
+      NAV_ITEMS.myFeedbacks,
+      NAV_ITEMS.peerReviewGrants,
+      NAV_ITEMS.peerReviewRecords,
+    ],
+  },
+  direktor: {
+    tabs: [],
+    moreItems: [],
+  },
 };
 
 /**
- * Returns top-bar links for display based on role.
+ * Returns grouped sidebar navigation items for display based on role.
  * This only filters navigation UI; real access control stays in each page and Server Action.
  */
+export function getNavGroupsForRole(role: Role): readonly NavGroup[] {
+  return NAV_GROUPS_BY_ROLE[role];
+}
+
+/**
+ * Returns flat navigation items for display based on role.
+ * Preserves the exact order defined in `getNavGroupsForRole`.
+ */
 export function getNavItemsForRole(role: Role): readonly NavItem[] {
-  return NAV_ITEMS_BY_ROLE[role];
+  return NAV_GROUPS_BY_ROLE[role].flatMap((group) => group.items);
+}
+
+/**
+ * Returns mobile bottom-tab navigation config for a role (at most 5 tabs total including "Diğer").
+ */
+export function getMobileNavForRole(role: Role): MobileNavConfig {
+  return MOBILE_NAV_BY_ROLE[role];
+}
+
+/** Returns whether any menu item for this role displays a pending-evaluation count badge. */
+export function roleHasPendingBadge(role: Role): boolean {
+  return getNavItemsForRole(role).some((item) => item.showPendingBadge === true);
+}
+
+function normalizePath(path: string): string {
+  if (path.length > 1 && path.endsWith("/")) {
+    return path.slice(0, -1);
+  }
+  return path;
+}
+
+function findActiveNavItem(pathname: string, items: readonly NavItem[]): NavItem | null {
+  const normalizedPathname = normalizePath(pathname);
+  let bestMatch: { item: NavItem; prefixLength: number } | null = null;
+
+  for (const item of items) {
+    const prefixes = item.matchPrefixes ?? [item.href];
+    for (const rawPrefix of prefixes) {
+      const prefix = normalizePath(rawPrefix);
+      const isMatch =
+        normalizedPathname === prefix || normalizedPathname.startsWith(`${prefix}/`);
+      if (!isMatch) continue;
+
+      if (!bestMatch || prefix.length > bestMatch.prefixLength) {
+        bestMatch = { item, prefixLength: prefix.length };
+      }
+    }
+  }
+
+  return bestMatch?.item ?? null;
+}
+
+/**
+ * Finds the matching navigation item `href` for the given pathname (longest prefix wins).
+ */
+export function findActiveNavHref(pathname: string, items: readonly NavItem[]): string | null {
+  return findActiveNavItem(pathname, items)?.href ?? null;
+}
+
+/**
+ * Resolves the page title shown in the mobile top bar for the active pathname.
+ */
+export function getMobilePageTitle(pathname: string, items: readonly NavItem[]): string {
+  return findActiveNavItem(pathname, items)?.label ?? "360° Değerlendirme";
 }

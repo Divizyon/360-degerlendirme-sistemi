@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Textarea } from "@/components/ui/textarea";
 import { selectClassName } from "@/features/period/form-styles";
 import type { ActionResult } from "@/lib/action-result";
@@ -59,7 +60,7 @@ export function CorrectionList({
       {groups.map((group) => (
         <Card key={group.key}>
           <CardHeader>
-            <CardTitle>
+            <CardTitle as="h2">
               Satır {group.rowNumber} · {group.rateeName}
             </CardTitle>
             <CardDescription>
@@ -148,9 +149,9 @@ function ResultsNotice({
 
   if (notice.kind === "updated") {
     return (
-      <p role="status" className="text-sm text-muted-foreground">
+      <StatusMessage variant="success">
         Düzeltme kaydedildi; katılımcının sonuçları yeniden hesaplandı.
-      </p>
+      </StatusMessage>
     );
   }
 
@@ -162,14 +163,14 @@ function ResultsNotice({
   }
 
   return (
-    <div role="alert" className="flex flex-col gap-2 rounded-lg border border-destructive/40 p-3">
-      <p className="text-sm">
-        Düzeltme kaydedildi ancak sonuçlar güncellenmedi. <span className="text-destructive">{notice.message}</span>
+    <StatusMessage as="div" variant="error" appearance="box">
+      <p>
+        Düzeltme kaydedildi ancak sonuçlar güncellenmedi. {notice.message}
       </p>
-      <Button type="button" variant="outline" size="sm" className="w-fit" disabled={isPending} onClick={retry}>
+      <Button type="button" variant="outline" size="sm" className="mt-2 w-fit" disabled={isPending} onClick={retry}>
         {isPending ? "Hesaplanıyor…" : "Sonuçları yeniden hesapla"}
       </Button>
-    </div>
+    </StatusMessage>
   );
 }
 

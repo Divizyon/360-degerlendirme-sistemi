@@ -1,6 +1,7 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirim ekranı (US 6.2.1).
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
 // Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
+import { MessageSquare } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,6 +24,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
   if (data.selectedPeriod === null) {
     return (
       <EmptyState
+        icon={<MessageSquare />}
         role="status"
         title={MY_FEEDBACK_MESSAGES.noFeedback}
         description={MY_FEEDBACK_MESSAGES.anonymityNote}
@@ -35,7 +37,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-3" aria-labelledby="my-feedback-period">
-        <h2 id="my-feedback-period" className="text-sm font-semibold">
+        <h2 id="my-feedback-period" className="text-h3">
           Değerlendirme dönemi
         </h2>
         <form method="get" className="flex flex-wrap gap-2">
@@ -56,6 +58,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
 
       {!data.hasFeedback ? (
         <EmptyState
+          icon={<MessageSquare />}
           role="status"
           title={MY_FEEDBACK_MESSAGES.noFeedback}
           description="Bu dönem için gönderilmiş bir geri bildirim bulunmuyor."
@@ -64,9 +67,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
         <div className="flex flex-col gap-5">
           <Card>
             <CardHeader>
-              <CardTitle>
-                <h3>{data.selectedPeriod.label}</h3>
-              </CardTitle>
+              <CardTitle>{data.selectedPeriod.label}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="flex flex-col gap-1">
@@ -109,9 +110,7 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>
-                <h3>Açık uçlu geri bildirimler</h3>
-              </CardTitle>
+              <CardTitle>Açık uçlu geri bildirimler</CardTitle>
             </CardHeader>
             <CardContent>
               {data.comments.length === 0 ? (

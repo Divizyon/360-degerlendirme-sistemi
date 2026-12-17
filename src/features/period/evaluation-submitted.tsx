@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 
 export const NEXT_EVALUATION_LABEL = "Sıradaki değerlendirmeye geç";
 export const BACK_TO_TASKS_LABEL = "Değerlendirme görevlerime dön";
@@ -32,13 +32,9 @@ export function EvaluationSubmitted({
   return (
     <Card className="w-full">
       <CardContent className="flex flex-col items-start gap-4 py-6">
-        <p
-          role="status"
-          className="flex items-center gap-2 text-base font-semibold text-[var(--status-success-fg)]"
-        >
-          <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
-          <span>Değerlendirmen gönderildi.</span>
-        </p>
+        <StatusMessage variant="success" className="text-base font-semibold">
+          Değerlendirmen gönderildi.
+        </StatusMessage>
         <Link href={next.href} className={buttonVariants()}>
           {next.label}
         </Link>

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
-import Link from "next/link";
 import { Suspense } from "react";
 
-import { TopNav } from "@/features/login/top-nav";
+import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
+import { AppShellFallback } from "@/features/login/app-shell-fallback";
+import { AppShell } from "@/features/login/top-nav";
 import "./globals.css";
 
 const inter = Inter({
@@ -32,18 +33,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${manrope.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <header className="border-b border-border bg-[var(--bg-surface)]">
-          <div className="mx-auto flex min-h-14 w-full max-w-5xl items-center justify-between gap-6 px-4 py-2">
-            <Link href="/" className="shrink-0 font-heading font-semibold text-foreground">
-              360° Değerlendirme
-            </Link>
-            <Suspense fallback={null}>
-              <TopNav />
-            </Suspense>
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-[var(--radius-button)] focus:bg-[var(--bg-inverse)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--text-on-inverse)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--accent-default)]"
+        >
+          İçeriğe atla
+        </a>
+        <div className="group/shell flex min-h-screen flex-1 flex-col">
+          <Suspense fallback={<AppShellFallback />}>
+            <AppShell loadAssignedEvaluations={getAssignedEvaluations} />
+          </Suspense>
+          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[236px]">
+            <main
+              id="main"
+              tabIndex={-1}
+              className="flex w-full max-w-[1200px] flex-1 flex-col px-4 py-4 outline-none sm:px-6 sm:py-6 lg:px-8 lg:py-8 group-has-[[data-app-nav=signed-out]]/shell:mx-auto group-has-[[data-mobile-bottom-nav=true]]/shell:pb-[calc(5rem+env(safe-area-inset-bottom))] group-has-[[data-mobile-bottom-nav=true]]/shell:sm:pb-6 group-has-[[data-mobile-bottom-nav=true]]/shell:lg:pb-8"
+            >
+              {children}
+            </main>
           </div>
-        </header>
-        <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8">
-          {children}
         </div>
       </body>
     </html>

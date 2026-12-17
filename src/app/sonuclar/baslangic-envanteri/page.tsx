@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getInventoryResultsPage } from "@/features/baseline-inventory-results/data";
 import { InventoryResultsView } from "@/features/baseline-inventory-results/inventory-results-view";
 import { parseParticipantParam } from "@/features/baseline-inventory-results/params";
@@ -14,8 +15,8 @@ export default function BaselineInventoryResultsPage({
   searchParams,
 }: PageProps<"/sonuclar/baslangic-envanteri">) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <h1 className="text-xl font-semibold">Başlangıç envanteri sonuçları</h1>
+    <div className="flex w-full max-w-3xl flex-col gap-6">
+      <h1>Başlangıç envanteri sonuçları</h1>
       {/* URL parameters, the session and the database are read per request, so
           with cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -42,9 +43,9 @@ async function ResultsContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

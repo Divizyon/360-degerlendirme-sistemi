@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluations-list";
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { getMyReminderNotifications } from "@/features/evaluation/get-my-notifications";
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function AssignedEvaluationsPage() {
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="w-full max-w-3xl">
       {/* Per-request data (session + database) streams inside Suspense under cacheComponents. */}
       <Suspense
         fallback={
@@ -43,20 +44,23 @@ async function AssignedEvaluationsContent() {
   if (!result.ok) {
     return (
       <MessageCard>
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {result.message}
-        </p>
+        </StatusMessage>
       </MessageCard>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {notificationsResult.ok && (
-        <ReminderNotificationsBanner notifications={notificationsResult.data} />
-      )}
-      <AssignedEvaluationsList summary={result.data} serverNow={serverNow} />
-    </div>
+    <AssignedEvaluationsList
+      summary={result.data}
+      serverNow={serverNow}
+      banner={
+        notificationsResult.ok ? (
+          <ReminderNotificationsBanner notifications={notificationsResult.data} />
+        ) : null
+      }
+    />
   );
 }
 

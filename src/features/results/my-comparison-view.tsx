@@ -2,13 +2,14 @@
 // the comparison and masking are done on the server (compare-my-periods.ts,
 // load-my-results.ts). The selection form is a plain GET form, so it works
 // without JavaScript.
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, GitCompareArrows } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -18,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { selectClassName } from "@/features/period/form-styles";
 
 import { formatScore } from "./calculate-results";
 import {
@@ -37,15 +39,6 @@ export const COMPARISON_MESSAGES = {
   samePeriod: "Karşılaştırmak için iki farklı dönem seçin.",
 } as const;
 
-// Same look as <Input> (design rules section 5). Kept here instead of
-// importing another epic's select style (ADR-0013).
-export const selectClassName = [
-  "h-[var(--button-height)] w-full min-w-0 rounded-[var(--radius-field)] border-0 bg-[var(--bg-card)] px-3.5 py-2 text-base text-[var(--text-primary)] transition-colors outline-none",
-  "focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]",
-  "aria-invalid:ring-2 aria-invalid:ring-[var(--status-error-fg)]",
-  "disabled:cursor-not-allowed disabled:opacity-45",
-].join(" ");
-
 export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
   return (
     <section className="flex w-full flex-col gap-6" aria-labelledby="comparison-heading">
@@ -58,13 +51,14 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
             ← Sonuçlarıma dön
           </Link>
         </div>
-        <h1 id="comparison-heading" className="text-2xl font-semibold">
+        <h1 id="comparison-heading">
           Dönemleri karşılaştır
         </h1>
       </div>
 
       {data.notEnoughPeriods ? (
         <EmptyState
+          icon={<GitCompareArrows />}
           title={COMPARISON_MESSAGES.notEnoughPeriods}
           description="İkinci dönemin sonuçları yayımlandığında dönemlerinizi burada karşılaştırabilirsiniz."
         />
@@ -72,9 +66,9 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
         <>
           <PeriodSelectionForm data={data} />
           {data.samePeriodChosen && (
-            <p role="status" className="text-sm text-[var(--text-secondary)]">
+            <StatusMessage variant="info">
               {COMPARISON_MESSAGES.samePeriod}
-            </p>
+            </StatusMessage>
           )}
           {data.comparison && <ComparisonTable comparison={data.comparison} />}
         </>
@@ -87,7 +81,7 @@ function PeriodSelectionForm({ data }: { data: MyComparisonPageData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Dönem seçin</CardTitle>
+        <CardTitle as="h2">Dönem seçin</CardTitle>
       </CardHeader>
       <CardContent>
         <form
@@ -158,6 +152,7 @@ function ComparisonTable({ comparison }: { comparison: MyPeriodComparison }) {
   if (comparison.rows.length === 0 && comparison.overall === null) {
     return (
       <EmptyState
+        icon={<GitCompareArrows />}
         title="Karşılaştırılacak sonuç bulunamadı"
         description="Seçilen dönemlerde yetkinlik puanı yok."
       />
@@ -166,7 +161,7 @@ function ComparisonTable({ comparison }: { comparison: MyPeriodComparison }) {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="comparison-table-heading">
-      <h2 id="comparison-table-heading" className="text-lg font-semibold">
+      <h2 id="comparison-table-heading">
         {comparison.first.title} → {comparison.second.title}
       </h2>
       <p className="text-sm text-[var(--text-secondary)]">

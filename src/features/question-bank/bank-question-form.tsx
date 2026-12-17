@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Textarea } from "@/components/ui/textarea";
 
 import { updateBankQuestionAction } from "./actions";
@@ -28,7 +29,7 @@ import {
   type BankQuestionFormInput,
   type BankQuestionInput,
 } from "./schemas";
-import { selectClassName } from "./select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 const FORM_FIELDS = ["body", "competencyId", "questionType", "relations", "options"] as const;
 
@@ -90,7 +91,7 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
   return (
     <Card className="w-full max-w-2xl">
       <CardHeader>
-        <CardTitle>Soruyu düzenle</CardTitle>
+        <CardTitle as="h1">Soruyu düzenle</CardTitle>
       </CardHeader>
       <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <CardContent className="flex flex-col gap-5">
@@ -218,9 +219,9 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
 
         <CardFooter className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           {formError && (
-            <p role="alert" className="text-sm text-destructive sm:mr-auto">
+            <StatusMessage variant="error" className="sm:mr-auto">
               {formError}
-            </p>
+            </StatusMessage>
           )}
           <Link href={QUESTION_BANK_PATH} className={buttonVariants({ variant: "ghost" })}>
             Vazgeç

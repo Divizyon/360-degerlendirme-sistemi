@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getMyProgressData } from "@/features/results/my-progress-data";
 import {
   MyProgressView,
@@ -21,7 +22,7 @@ export default function MyProgressPage({
   searchParams: Promise<SearchParams>;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full max-w-5xl flex-col gap-6">
       {/* Query, session, and database queries run per request behind Suspense under cacheComponents. */}
       <Suspense
         fallback={
@@ -51,9 +52,9 @@ async function MyProgressContent({ searchParams }: { searchParams: Promise<Searc
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

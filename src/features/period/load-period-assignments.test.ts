@@ -410,6 +410,37 @@ describe("loadPeriodAssignments", () => {
     });
   });
 
+  it("shows unfinished tasks as Süresi geçti after the end time of an open period (Tasarım Uyum 10 AC4)", async () => {
+    const endsAt = "2026-12-16T21:00:00.000Z";
+    const load = (now: string) =>
+      loadPeriodAssignments(
+        PERIOD_ID,
+        undefined,
+        createDeps({
+          getPeriod: vi.fn(async () => createPeriodHeader({ status: "active", endsAt })),
+          now: () => new Date(now),
+        }),
+      );
+
+    const after = await load("2026-12-17T09:00:00.000Z");
+    expect(after.ok).toBe(true);
+    if (!after.ok) return;
+    expect(
+      after.data.assignments.map(({ id, status, displayStatus }) => ({ id, status, displayStatus })),
+    ).toEqual(
+      expect.arrayContaining([
+        { id: "a-1", status: "pending", displayStatus: "not_completed" },
+        { id: "a-2", status: "draft", displayStatus: "not_completed" },
+        { id: "a-3", status: "completed", displayStatus: "completed" },
+      ]),
+    );
+
+    const before = await load("2026-12-16T20:00:00.000Z");
+    expect(before.ok).toBe(true);
+    if (!before.ok) return;
+    expect(before.data.assignments.map((item) => item.displayStatus)).not.toContain("not_completed");
+  });
+
   it("loads assignmentSettings summary for system periods and null for import periods", async () => {
     const systemDeps = createDeps({
       getPeriod: vi.fn(async () =>

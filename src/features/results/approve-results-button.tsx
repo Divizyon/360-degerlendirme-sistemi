@@ -15,11 +15,18 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { approveResultsAction } from "./actions";
 import { RESULT_MESSAGES } from "./messages";
 
-export function ApproveResultsButton({ periodId }: { periodId: string }) {
+export function ApproveResultsButton({
+  periodId,
+  description = "Dönemin sonuçları onaylanacak. Onaydan sonra sonuçlar yeniden hesaplanamaz.",
+}: {
+  periodId: string;
+  description?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -56,14 +63,12 @@ export function ApproveResultsButton({ periodId }: { periodId: string }) {
       <DialogPopup role="alertdialog" showCloseButton={false}>
         <DialogHeader className="pr-0">
           <DialogTitle>Sonuçları onayla</DialogTitle>
-          <DialogDescription>
-            Dönemin sonuçları onaylanacak. Onaydan sonra sonuçlar yeniden hesaplanamaz.
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {error && (
-          <p role="alert" className="mt-3 text-sm text-[var(--status-error-fg)]">
-            ✕ {error}
-          </p>
+          <StatusMessage variant="error" className="mt-3">
+            {error}
+          </StatusMessage>
         )}
         {/* Birincil eylem sağda (mobilde üstte). */}
         <DialogFooter>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getInventoryAnswers } from "@/features/period/inventory-answers-data";
 import { InventoryAnswersView } from "@/features/period/inventory-answers-view";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
@@ -15,7 +16,7 @@ export default function InventoryAnswersPage({
   params,
 }: PageProps<"/donemler/[periodId]/cevaplar">) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full max-w-5xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -39,9 +40,9 @@ async function InventoryAnswersContent({ params }: { params: Promise<{ periodId:
     return (
       <Card>
         <CardContent className="flex flex-col gap-3">
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
           <Link href={PERIOD_LIST_PATH} className="w-fit text-sm font-medium underline">
             Dönemlere dön
           </Link>

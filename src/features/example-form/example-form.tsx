@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { exampleFormSchema, type ExampleFormValues } from "./schemas";
 
@@ -35,7 +36,7 @@ export function ExampleForm() {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>Örnek form</CardTitle>
+        <CardTitle as="h1">Örnek form</CardTitle>
         <CardDescription>
           Alanları boş ya da hatalı bırakıp göndererek doğrulamayı deneyin.
         </CardDescription>
@@ -54,9 +55,9 @@ export function ExampleForm() {
               {...register("fullName")}
             />
             {errors.fullName && (
-              <p id="fullName-error" className="text-sm text-destructive">
+              <StatusMessage variant="error" id="fullName-error">
                 {errors.fullName.message}
-              </p>
+              </StatusMessage>
             )}
           </div>
           <div className="flex flex-col gap-1.5">
@@ -72,9 +73,9 @@ export function ExampleForm() {
               {...register("email")}
             />
             {errors.email && (
-              <p id="email-error" className="text-sm text-destructive">
+              <StatusMessage variant="error" id="email-error">
                 {errors.email.message}
-              </p>
+              </StatusMessage>
             )}
           </div>
         </CardContent>
@@ -83,9 +84,9 @@ export function ExampleForm() {
             Gönder
           </Button>
           {submitted && (
-            <p role="status" className="text-sm text-muted-foreground">
+            <StatusMessage variant="success">
               Form geçerli: {submitted.fullName} ({submitted.email})
-            </p>
+            </StatusMessage>
           )}
         </CardFooter>
       </form>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getPeerComparisonData } from "@/features/results/peer-comparison-data";
 import { PeerComparisonView } from "@/features/results/peer-comparison-view";
 
@@ -21,7 +22,7 @@ export default function PeerComparisonPage({
   searchParams,
 }: PeerComparisonPageProps) {
   return (
-    <div className="mx-auto w-full max-w-4xl">
+    <div className="w-full max-w-4xl">
       <Suspense
         fallback={
           <Card>
@@ -63,9 +64,9 @@ async function PeerComparisonContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

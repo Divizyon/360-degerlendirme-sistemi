@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type Control, type Resolver, useForm, useFormState, useWatch } from "react-hook-form";
 
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import type { ActionResult } from "@/lib/action-result";
 
 import type { ScoringQuestionView } from "./load-scoring";
@@ -150,9 +151,9 @@ export function QuestionScoringForm({ questions, editable, onSave }: ScoringForm
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
           {/* The success message is about the values just saved, so it goes once something changes. */}
           {isDirty && !isSubmitting && feedback?.type !== "error" ? (
-            <p className="text-sm font-medium text-[var(--status-warning-fg)]">
+            <StatusMessage variant="warning" className="font-medium">
               Kaydedilmemiş değişiklikler var.
-            </p>
+            </StatusMessage>
           ) : (
             feedback && <FeedbackMessage feedback={feedback} />
           )}
@@ -172,18 +173,10 @@ export function QuestionScoringForm({ questions, editable, onSave }: ScoringForm
 }
 
 function FeedbackMessage({ feedback }: { feedback: Feedback }) {
-  const isError = feedback.type === "error";
-  const Icon = isError ? AlertCircle : CheckCircle2;
   return (
-    <p
-      role={isError ? "alert" : "status"}
-      className={`flex items-center gap-2 text-sm font-medium ${
-        isError ? "text-[var(--status-error-fg)]" : "text-[var(--status-success-fg)]"
-      }`}
-    >
-      <Icon aria-hidden className="size-4 shrink-0" />
+    <StatusMessage variant={feedback.type === "error" ? "error" : "success"} className="font-medium">
       {feedback.message}
-    </p>
+    </StatusMessage>
   );
 }
 
@@ -205,7 +198,7 @@ function QuestionScoringCard({ control, index, question, editable, staleErrors }
   return (
     <Card size="sm" className="w-full">
       <CardHeader>
-        <CardTitle>
+        <CardTitle as="h2">
           {question.position}. {question.body}
         </CardTitle>
         <CardDescription>
@@ -268,9 +261,9 @@ function QuestionScoringCard({ control, index, question, editable, staleErrors }
             })}
             <FieldError>{errors?.options?.message ?? errors?.options?.root?.message}</FieldError>
             {missingCount > 0 && (
-              <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
+              <StatusMessage variant="warning" className="font-medium">
                 {missingCount} seçeneğin puanı eksik. Dönem bu puanlar tamamlanmadan başlatılamaz.
-              </p>
+              </StatusMessage>
             )}
           </div>
         )}

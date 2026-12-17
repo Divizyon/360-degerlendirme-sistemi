@@ -3,8 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getFrameworkPicker } from "@/features/competency-framework/data";
 import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
+import { QUESTION_SET_PATH, questionSetHref } from "@/features/inventory-questions/question-set";
 import { findStartBlockers } from "@/features/period/start-period";
 import { isInventorySource } from "@/features/period/schemas";
 import { StartPeriodButton } from "@/features/period/start-period-button";
@@ -29,7 +31,7 @@ export default function PeriodQuestionsPage({
   params: Promise<{ periodId: string }>;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full max-w-2xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -53,28 +55,31 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );
   }
 
-  const { period, canEdit, isInventory, competencies, questions } = result.data;
+  const { period, canEdit, isInventory, iterationId, competencies, questions } = result.data;
   // Inventory questions are defined once for the iteration (CU-z8r3fece71 AC7).
   const canAdd = canEdit && !isInventory;
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{period.title ?? "Değerlendirme dönemi"} · Sorular</h1>
+      <h1>{period.title ?? "Değerlendirme dönemi"} · Sorular</h1>
 
       {isInventory && (
         <p className="text-sm text-muted-foreground">
           {canEdit && questions.length > 0
             ? "Bu dönemde elle eklenmiş sorular var. Envanter soruları iterasyon için tanımlanır; önce buradaki soruları kaldırın."
             : "Bu dönemin soruları iterasyonun envanter sorularından gelir; buradan değiştirilemez."}{" "}
-          <Link href="/envanter-sorulari" className="font-medium underline">
+          <Link
+            href={iterationId === null ? QUESTION_SET_PATH : questionSetHref(iterationId)}
+            className="font-medium underline"
+          >
             Envanter sorularına git
           </Link>
         </p>
@@ -121,7 +126,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">Dönemin soruları</h2>
+        <h2>Dönemin soruları</h2>
         {/* US 1.2.8 AC1: the order can be changed only in a draft period. The
             key resets the editor after the saved order comes back. */}
         {canEdit && (
@@ -142,10 +147,10 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
       {/* US 1.2.8 AC2–AC4: the form as each relation will see it, and what
           blocks the start (only a draft period can still be started). */}
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">Form önizleme</h2>
+        <h2>Form önizleme</h2>
         <QuestionPreview
           questions={questions}
-          problems={period.status === "draft" ? findStartProblems(questions) : []}
+          problems={period.status === "draft" ? findStartProblems(questions, { isInventory }) : []}
         />
         {/* US 1.4.1: start the period, under the preview that shows what the raters will see. */}
         <Suspense
@@ -174,9 +179,9 @@ async function StartPeriodSection({
   const result = await getStartPeriodInfo(periodId, status);
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
   // Only people with periods:update see the button.
@@ -205,9 +210,9 @@ async function BankPickerSection({ periodId }: { periodId: string }) {
   const result = await getBankPicker(periodId);
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
   return <BankQuestionPicker periodId={periodId} picker={result.data} />;
@@ -217,9 +222,9 @@ async function FrameworkPickerSection({ periodId }: { periodId: string }) {
   const result = await getFrameworkPicker(periodId);
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
   return <FrameworkPicker periodId={periodId} picker={result.data} />;

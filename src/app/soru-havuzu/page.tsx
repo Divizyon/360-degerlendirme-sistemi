@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getQuestionBank } from "@/features/question-bank/data";
 import { QuestionBankList } from "@/features/question-bank/question-bank-list";
 import { parseBankFilter } from "@/features/question-bank/schemas";
@@ -43,9 +44,9 @@ async function QuestionBankContent({
   if (!result.ok) {
     return (
       <MessageCard>
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {result.message}
-        </p>
+        </StatusMessage>
       </MessageCard>
     );
   }

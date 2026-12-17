@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 import { PeriodList } from "@/features/period/period-list";
 import { getPeriodList } from "@/features/period/period-list-data";
 import {
@@ -18,7 +19,7 @@ export default function PeriodsPage({ searchParams }: PageProps<"/donemler">) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">Değerlendirme dönemleri</h1>
+        <h1>Değerlendirme dönemleri</h1>
         {/* A link styled as a button: navigation keeps link semantics. */}
         <div className="flex flex-wrap justify-end gap-3">
           <Link href="/envanter-sorulari" className={buttonVariants({ variant: "ghost" })}>
@@ -56,9 +57,9 @@ async function PeriodListSection({
 
   if (!result.ok) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {result.message}
-      </p>
+      </StatusMessage>
     );
   }
 

@@ -1,6 +1,7 @@
 // Mentorun ekip sonuçları ekranı (US 6.1.1).
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
 // Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
+import { Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -30,6 +31,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
   if (data.selectedPeriod === null || data.view === null) {
     return (
       <EmptyState
+        icon={<Users />}
         role="status"
         title="Gösterilecek ekip sonucu yok"
         description={MENTOR_TEAM_RESULTS_MESSAGES.noPublishedPeriods}
@@ -43,7 +45,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-3" aria-labelledby="mentor-team-results-period">
-        <h2 id="mentor-team-results-period" className="text-sm font-semibold">
+        <h2 id="mentor-team-results-period" className="text-h3">
           Değerlendirme dönemi
         </h2>
         <form method="get" className="flex flex-wrap gap-2">
@@ -66,9 +68,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
 
       <Card>
         <CardHeader>
-          <CardTitle>
-            <h3>{data.selectedPeriod.label}</h3>
-          </CardTitle>
+          <CardTitle>{data.selectedPeriod.label}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-1">
@@ -93,11 +93,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
           return (
             <Card key={type}>
               <CardHeader>
-                <CardTitle>
-                  <h3>
-                    {TYPE_LABELS[type]} {SCALE}
-                  </h3>
-                </CardTitle>
+                <CardTitle>{TYPE_LABELS[type]} {SCALE}</CardTitle>
               </CardHeader>
               <CardContent>
                 {cell.score === null ? (
@@ -115,9 +111,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
 
       <Card>
         <CardHeader>
-          <CardTitle>
-            <h3>Yetkinlik puanları</h3>
-          </CardTitle>
+          <CardTitle>Yetkinlik puanları</CardTitle>
         </CardHeader>
         <CardContent>
           {view.competencies.length === 0 ? (

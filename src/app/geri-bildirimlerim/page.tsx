@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getMyFeedbackPageData } from "@/features/my-feedback/data";
 import { parsePeriodParam } from "@/features/my-feedback/load-my-feedback";
 import { MyFeedbackView, PERIOD_PARAM } from "@/features/my-feedback/my-feedback-view";
@@ -12,8 +13,8 @@ export const metadata: Metadata = {
 
 export default function MyFeedbackPage({ searchParams }: PageProps<"/geri-bildirimlerim">) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <h1 className="text-xl font-semibold">Geri bildirimlerim</h1>
+    <div className="flex w-full max-w-5xl flex-col gap-6">
+      <h1>Geri bildirimlerim</h1>
       {/* URL, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={
@@ -40,9 +41,9 @@ async function MyFeedbackContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

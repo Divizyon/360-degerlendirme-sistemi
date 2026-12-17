@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { saveScoringAction } from "@/features/question-scores/actions";
 import { getScoringPageData } from "@/features/question-scores/data";
 import { QuestionScoringForm } from "@/features/question-scores/question-scoring-form";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function PeriodScoringPage({ params }: { params: Promise<{ periodId: string }> }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full max-w-2xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -36,9 +37,9 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );
@@ -49,7 +50,7 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{period.title ?? "Değerlendirme dönemi"} · Soru puanlaması</h1>
+        <h1>{period.title ?? "Değerlendirme dönemi"} · Soru puanlaması</h1>
         {!editable && (
           <p className="text-sm text-muted-foreground">
             Dönem taslak olmadığı için puanlar ve soru ağırlıkları değiştirilemez.
@@ -59,9 +60,9 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
 
       {/* AC2: saving with missing scores is allowed; starting the period is not. */}
       {missingQuestionIds.length > 0 && (
-        <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
+        <StatusMessage variant="warning" className="font-medium">
           {missingQuestionIds.length} sorunun puanı eksik. Dönem bu puanlar tamamlanmadan başlatılamaz.
-        </p>
+        </StatusMessage>
       )}
 
       {questions.length === 0 ? (

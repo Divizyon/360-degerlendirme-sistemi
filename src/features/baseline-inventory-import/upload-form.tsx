@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
+import { selectClassName } from "@/features/period/form-styles";
 import { IMPORT_BUCKET, importUploadSchema } from "@/lib/import/schemas";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -81,10 +83,6 @@ async function uploadFile(
 const initialState: InventoryPreviewState = { status: "idle" };
 const initialSaveState: InventorySaveState = { status: "idle" };
 
-/** Design-rules §5 form alanı: ortak Input gibi dolgulu ve kenarsız. */
-const selectClassName =
-  "h-[var(--button-height)] w-full min-w-0 rounded-[var(--radius-field)] border-0 bg-[var(--bg-card)] px-3.5 py-2 text-base text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)] disabled:cursor-not-allowed disabled:opacity-45";
-
 /** Önizlenen yükleme: kaydetme aynı dönemi, dosyayı ve seçimi kullanır. */
 type PreviewedUpload = { periodId: string; path: string; fileName: string; mode: string };
 
@@ -133,7 +131,7 @@ export function InventoryUploadForm({
   return (
     <Card className="w-full max-w-2xl">
       <CardHeader>
-        <CardTitle>{config.title}</CardTitle>
+        <CardTitle as="h1">{config.title}</CardTitle>
         <CardDescription>
           Tek katılımcının ya da birden çok katılımcının cevaplarını CSV veya XLSX dosyasıyla yükleyin.
           Satırlar katılımcıyla e-posta adresinden eşleşir.
@@ -244,9 +242,9 @@ export function InventoryUploadForm({
           </fieldset>
 
           {uploadError !== null && (
-            <p role="alert" className="text-sm text-destructive">
+            <StatusMessage variant="error">
               {uploadError}
-            </p>
+            </StatusMessage>
           )}
           {/* Yeni yükleme başarısız olursa önceki dosyanın önizlemesi gösterilmez. */}
           {previewed !== null && !pending && <PreviewResult state={state} />}
@@ -276,9 +274,9 @@ function PreviewResult({ state }: { state: InventoryPreviewState }) {
   if (state.status === "error") {
     return (
       <div className="flex flex-col gap-3">
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {state.message}
-        </p>
+        </StatusMessage>
         {state.issueList !== null && <ImportIssueList data={state.issueList} fileName={ISSUES_FILE_NAME} />}
       </div>
     );
@@ -288,9 +286,9 @@ function PreviewResult({ state }: { state: InventoryPreviewState }) {
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
       {state.duplicateMessage !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {state.duplicateMessage}
-        </p>
+        </StatusMessage>
       )}
       <p className="text-sm text-muted-foreground">
         Önizleme: dosya kontrol edildi, henüz hiçbir kayıt yazılmadı.
@@ -323,9 +321,9 @@ function SaveResult({ state }: { state: InventorySaveState }) {
   if (state.status === "error") {
     return (
       <div className="flex flex-col gap-3">
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {state.message}
-        </p>
+        </StatusMessage>
         {state.issueList !== null && <ImportIssueList data={state.issueList} fileName={ISSUES_FILE_NAME} />}
       </div>
     );

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { requireRole } from "@/lib/auth/guard";
 
 import { initialPeriodId } from "./inventory-periods";
@@ -21,7 +22,7 @@ type InventoryImportPageProps = {
 
 export function InventoryImportPage({ kind, searchParams }: InventoryImportPageProps) {
   return (
-    <div className="flex justify-center">
+    <div>
       {/* Oturum istek anında okunur; cacheComponents açıkken Suspense içinde olmalı. */}
       <Suspense
         fallback={
@@ -67,9 +68,9 @@ async function InventoryImportContent({ kind, searchParams }: InventoryImportPag
 function ErrorCard({ message }: { message: string }) {
   return (
     <MessageCard>
-      <p role="alert" className="text-sm text-destructive">
+      <StatusMessage variant="error">
         {message}
-      </p>
+      </StatusMessage>
     </MessageCard>
   );
 }

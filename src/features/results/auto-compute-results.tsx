@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { autoComputeResultsAction } from "./actions";
 import { ComputeResultsButton } from "./compute-results-button";
@@ -84,9 +85,9 @@ export function AutoComputeResults({
     const timedOut = pollCount >= MAX_POLL_COUNT;
     return (
       <div className="flex flex-wrap items-center gap-3">
-        <p role="status" className="text-sm text-[var(--text-secondary)]">
+        <StatusMessage variant="info">
           {timedOut ? RESULT_MESSAGES.computeStillInProgress : RESULT_MESSAGES.computeInProgress}
-        </p>
+        </StatusMessage>
         <Button type="button" variant="outline" size="sm" onClick={() => router.refresh()}>
           Yenile
         </Button>
@@ -97,17 +98,17 @@ export function AutoComputeResults({
   if (status === "error") {
     return (
       <div className="flex flex-col items-start gap-3">
-        <p role="alert" className="text-sm text-[var(--status-error-fg)]">
-          ✕ {errorMessage ?? RESULT_MESSAGES.computeFailed}
-        </p>
+        <StatusMessage variant="error">
+          {errorMessage ?? RESULT_MESSAGES.computeFailed}
+        </StatusMessage>
         {canCompute && <ComputeResultsButton periodId={periodId} hasResults={hasResults} />}
       </div>
     );
   }
 
   return (
-    <p role="status" className="text-sm text-[var(--text-secondary)]">
+    <StatusMessage variant="info">
       {RESULT_MESSAGES.autoComputing}
-    </p>
+    </StatusMessage>
   );
 }

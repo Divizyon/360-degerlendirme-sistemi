@@ -1,6 +1,7 @@
 // The bank list with its filters (US 1.2.4 AC2) and the archive view (AC4). A Server Component: the
 // filter is a plain GET form, so it works without JavaScript and the URL can
 // be shared or bookmarked.
+import { Archive, CircleHelp, SearchX } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +32,7 @@ import {
   RELATION_LABELS,
   RELATIONS,
 } from "./schemas";
-import { selectClassName } from "./select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 export function QuestionBankList({
   page,
@@ -48,7 +49,7 @@ export function QuestionBankList({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-2xl font-semibold text-[var(--text-primary)]">
+          <h1>
             Soru havuzu
           </h1>
           <p className="text-base text-[var(--text-secondary)]">
@@ -162,6 +163,7 @@ export function QuestionBankList({
 
       {questions.length === 0 ? (
         <EmptyState
+          icon={isFiltered ? <SearchX /> : isArchiveView ? <Archive /> : <CircleHelp />}
           title={emptyTitle(isFiltered, isArchiveView)}
           description={
             isFiltered

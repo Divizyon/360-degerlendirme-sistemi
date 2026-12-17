@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getQuestionImportOptions } from "@/features/question-import/load-options";
 import { QuestionImportForm } from "@/features/question-import/question-import-form";
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function QuestionImportPage() {
   return (
-    <div className="flex justify-center">
+    <div>
       {/* The lists depend on the signed-in person, so with cacheComponents
           they stream in behind a Suspense boundary. */}
       <Suspense
@@ -35,10 +36,10 @@ async function QuestionImportContent() {
   if (!result.ok) {
     return (
       <MessageCard>
-        <h1 className="mb-2 font-semibold">Toplu soru yükleme</h1>
-        <p role="alert" className="text-sm text-destructive">
-          ✕ {result.message}
-        </p>
+        <h1 className="mb-2">Toplu soru yükleme</h1>
+        <StatusMessage variant="error">
+          {result.message}
+        </StatusMessage>
       </MessageCard>
     );
   }

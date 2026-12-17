@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  Minus,
-} from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, GitCompareArrows, Minus, UsersRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +21,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { selectClassName } from "@/features/period/form-styles";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { cn } from "@/lib/utils";
 
 import {
   formatScoreValue,
@@ -74,7 +71,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
     <section className="space-y-6" aria-labelledby="peer-comparison-heading">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 id="peer-comparison-heading" className="text-2xl font-semibold">
+          <h1 id="peer-comparison-heading">
             Akran Değerlendirmeleri Karşılaştırması
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -95,7 +92,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
                 id="peer-participant-select"
                 value={selectedParticipant.id}
                 onChange={(e) => navigate({ participantId: e.target.value })}
-                className="h-9 min-w-44 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                className={cn(selectClassName, "min-w-44")}
               >
                 {participants.map((person) => (
                   <option key={person.id} value={person.id}>
@@ -119,7 +116,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
                   id="peer-first-period"
                   value={firstPeriod?.id ?? ""}
                   onChange={(e) => navigate({ firstPeriodId: e.target.value })}
-                  className="h-9 min-w-48 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                  className={cn(selectClassName, "min-w-48")}
                 >
                   {availablePeriods.map((period) => (
                     <option key={period.id} value={period.id}>
@@ -141,7 +138,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
                   id="peer-second-period"
                   value={secondPeriod?.id ?? ""}
                   onChange={(e) => navigate({ secondPeriodId: e.target.value })}
-                  className="h-9 min-w-48 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                  className={cn(selectClassName, "min-w-48")}
                 >
                   {availablePeriods.map((period) => (
                     <option key={period.id} value={period.id}>
@@ -174,18 +171,20 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
 
       {availablePeriods.length < 2 || !firstPeriod || !secondPeriod ? (
         <EmptyState
+          icon={<GitCompareArrows />}
           title="Karşılaştırma için en az iki dönem gerekli"
           description="Akran değerlendirmelerini karşılaştırmak için en az iki yayımlanmış veya aktarılmış dönem bulunmalıdır."
         />
       ) : rows.length === 0 ? (
         <EmptyState
+          icon={<UsersRound />}
           title="Akran sonucu bulunamadı"
           description="Seçilen dönemlerde bu katılımcıya ait akran yetkinlik sonucu yer almıyor."
         />
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>
+            <CardTitle as="h2">
               {firstPeriod.title} → {secondPeriod.title}
             </CardTitle>
             <CardDescription>

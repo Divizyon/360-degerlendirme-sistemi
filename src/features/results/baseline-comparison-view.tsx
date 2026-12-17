@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Minus, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, GitCompareArrows, Minus, TrendingUp } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { selectClassName } from "@/features/period/form-styles";
+import { cn } from "@/lib/utils";
 
 import type {
   BaselineComparisonData,
@@ -72,10 +74,7 @@ export function BaselineComparisonView({
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1
-            id="baseline-comparison-heading"
-            className="text-2xl font-semibold"
-          >
+          <h1 id="baseline-comparison-heading">
             Başlangıç ve Güncel Sonuç Karşılaştırması
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -98,7 +97,7 @@ export function BaselineComparisonView({
                 onChange={(e) =>
                   navigate(e.target.value, selectedCurrentPeriod?.id ?? "")
                 }
-                className="h-9 min-w-48 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                className={cn(selectClassName, "min-w-48")}
               >
                 {participants.map((person) => (
                   <option key={person.id} value={person.id}>
@@ -123,7 +122,7 @@ export function BaselineComparisonView({
                 onChange={(e) =>
                   navigate(selectedParticipant.id, e.target.value)
                 }
-                className="h-9 min-w-52 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                className={cn(selectClassName, "min-w-52")}
               >
                 {availableCurrentPeriods.map((period) => (
                   <option key={period.id} value={period.id}>
@@ -139,7 +138,7 @@ export function BaselineComparisonView({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Başlangıç kaynağı</CardTitle>
+            <CardTitle as="h2">Başlangıç kaynağı</CardTitle>
             <CardDescription>
               {baselinePeriod
                 ? `${baselinePeriod.title} · ${baselinePeriod.sourceLabel}`
@@ -153,7 +152,7 @@ export function BaselineComparisonView({
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Güncel kaynak</CardTitle>
+            <CardTitle as="h2">Güncel kaynak</CardTitle>
             <CardDescription>
               {selectedCurrentPeriod
                 ? `${selectedCurrentPeriod.title} · ${selectedCurrentPeriod.sourceLabel}`
@@ -168,6 +167,7 @@ export function BaselineComparisonView({
 
       {selfRows.length === 0 && otherRows.length === 0 ? (
         <EmptyState
+          icon={<GitCompareArrows />}
           title="Karşılaştırılacak sonuç yok"
           description="Seçilen katılımcı için başlangıç veya güncel döneme ait yetkinlik sonucu bulunamadı."
         />
@@ -201,7 +201,7 @@ function ComparisonTrackCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle as="h2">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>

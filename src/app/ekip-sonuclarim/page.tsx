@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getMentorTeamResultsPageData } from "@/features/mentor-team-results/data";
 import { parsePeriodParam } from "@/features/mentor-team-results/load-mentor-team-results";
 import { MentorTeamResultsView, PERIOD_PARAM } from "@/features/mentor-team-results/mentor-team-results-view";
@@ -12,8 +13,8 @@ export const metadata: Metadata = {
 
 export default function MentorTeamResultsPage({ searchParams }: PageProps<"/ekip-sonuclarim">) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <h1 className="text-xl font-semibold">Ekip sonuçları</h1>
+    <div className="flex w-full max-w-5xl flex-col gap-6">
+      <h1>Ekip sonuçları</h1>
       {/* URL, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={
@@ -40,9 +41,9 @@ async function MentorTeamResultsContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

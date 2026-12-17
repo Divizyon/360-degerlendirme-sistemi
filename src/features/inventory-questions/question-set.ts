@@ -23,12 +23,20 @@ export const QUESTION_SET_MESSAGES = {
 
 export const QUESTION_SET_PATH = "/envanter-sorulari";
 
+/** The page with the iteration open. */
+export function questionSetHref(iterationId: number): string {
+  return `${QUESTION_SET_PATH}?iterasyon=${iterationId}`;
+}
+
 export type Iteration = { id: number; name: string; startsOn: string; endsOn: string };
 
 export type QuestionSetPageData = {
   iterations: Iteration[];
-  /** Null only when there is no iteration. */
-  selectedId: number | null;
+  /**
+   * The iteration of the address. Null when the address names none: the person chooses it,
+   * so questions are not saved to an iteration nobody picked (B-22).
+   */
+  selected: Iteration | null;
   isLocked: boolean;
   /** Empty when the iteration has no set yet. */
   questions: QuestionInput[];
@@ -41,8 +49,6 @@ export interface LoadQuestionSetDeps {
   listIterations(): Promise<Iteration[]>;
   /** The set with its questions as a raw row; null when there is none. */
   getSet(iterationId: number): Promise<unknown>;
-  /** Turkey date, YYYY-MM-DD. */
-  today(): string;
   logError(error: unknown): void;
 }
 
@@ -57,7 +63,8 @@ const setRowSchema = z.object({
       question_type: z.enum(["multiple_choice", "open_ended"]),
       allow_multiple: z.boolean(),
       is_scored: z.boolean(),
-      options: z.array(z.object({ label: z.string(), score: z.number().nullable() })),
+      // Options of unscored questions may have no `score` key at all (seed data); same as null (B-24).
+      options: z.array(z.object({ label: z.string(), score: z.number().nullable().default(null) })),
     }),
   ),
 });
@@ -73,15 +80,16 @@ export async function loadQuestionSet(
     const iterations = (await deps.listIterations()).toSorted((a, b) =>
       b.startsOn.localeCompare(a.startsOn),
     );
-    const selectedId = pickIteration(iterations, requestedId, deps.today());
-    const row = selectedId === null ? null : await deps.getSet(selectedId);
+    const requested = iterationIdSchema.safeParse(requestedId);
+    const selected = iterations.find((item) => requested.success && item.id === requested.data) ?? null;
+    const row = selected === null ? null : await deps.getSet(selected.id);
     const set = row === null ? null : setRowSchema.parse(row);
 
     return {
       ok: true,
       data: {
         iterations,
-        selectedId,
+        selected,
         isLocked: set !== null && set.locked_at !== null,
         questions: (set?.inventory_set_questions ?? [])
           .toSorted((a, b) => a.position - b.position)
@@ -92,20 +100,6 @@ export async function loadQuestionSet(
     deps.logError(error);
     return { ok: false, message: QUESTION_SET_MESSAGES.loadFailed };
   }
-}
-
-/** The iteration of the address, else the one running today, else the newest. */
-function pickIteration(
-  iterations: readonly Iteration[],
-  requestedId: unknown,
-  today: string,
-): number | null {
-  const requested = iterationIdSchema.safeParse(requestedId);
-  const selected =
-    iterations.find((item) => requested.success && item.id === requested.data) ??
-    iterations.find((item) => item.startsOn <= today && today <= item.endsOn) ??
-    iterations[0];
-  return selected?.id ?? null;
 }
 
 export interface SaveQuestionSetDeps {

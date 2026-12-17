@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { SaveToBankButton } from "@/features/question-bank/save-to-bank-button";
 import { INVALID_ROUTES_WARNING, ROUTE_PROBLEM_MESSAGES } from "@/features/question-routing/messages";
 import { RouteEditor } from "@/features/question-routing/route-editor";
@@ -45,9 +46,9 @@ export function QuestionList({ periodId, questions, competencies, canEdit }: Que
   return (
     <>
       {invalidRoutes.length > 0 && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {INVALID_ROUTES_WARNING}
-        </p>
+        </StatusMessage>
       )}
       <ol className="flex flex-col gap-3">
         {questions.map((question, index) => {
@@ -62,7 +63,7 @@ export function QuestionList({ periodId, questions, competencies, canEdit }: Que
           const details = (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">
+                <CardTitle>
                   {/* Shown as 1..n: removing a question leaves a gap in position. */}
                   {index + 1}. {question.body}
                 </CardTitle>
@@ -87,7 +88,7 @@ export function QuestionList({ periodId, questions, competencies, canEdit }: Que
                           {option.label}
                           {summary && <span className="text-muted-foreground"> → {summary}</span>}
                           {problem && (
-                            <span className="block text-destructive">{ROUTE_PROBLEM_MESSAGES[problem]}</span>
+                            <StatusMessage as="span" variant="error" className="flex">{ROUTE_PROBLEM_MESSAGES[problem]}</StatusMessage>
                           )}
                         </li>
                       );

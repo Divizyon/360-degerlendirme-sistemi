@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { PeriodForm } from "@/features/period/period-form";
 import { getPeriodForEdit } from "@/features/period/period-edit-data";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function EditPeriodPage({ params }: PageProps<"/donemler/[periodId]/duzenle">) {
   return (
-    <div className="flex justify-center">
+    <div>
       {/* The id (address bar) and the data (session + database) are read per
           request, so with cacheComponents they stream in behind Suspense. */}
       <Suspense
@@ -38,9 +39,9 @@ async function EditPeriodContent({ params }: { params: Promise<{ periodId: strin
   if (!result.ok) {
     return (
       <MessageCard>
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {result.message}
-        </p>
+        </StatusMessage>
         <BackToListLink />
       </MessageCard>
     );
@@ -74,9 +75,7 @@ function MessageCard({ children }: { children: React.ReactNode }) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>
-          <h1>Dönemi düzenle</h1>
-        </CardTitle>
+        <CardTitle as="h1">Dönemi düzenle</CardTitle>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

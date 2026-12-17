@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChartLine, Minus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
@@ -31,6 +31,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { selectClassName } from "@/features/period/form-styles";
+import { cn } from "@/lib/utils";
 
 import {
   formatScoreValue,
@@ -104,7 +106,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 id="competency-trend-heading" className="text-2xl font-semibold">
+          <h1 id="competency-trend-heading">
             Dönemsel Yetkinlik Gelişimi
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -125,7 +127,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                 id="trend-participant-select"
                 value={selectedParticipant.id}
                 onChange={(e) => navigate({ participantId: e.target.value })}
-                className="h-9 min-w-44 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                className={cn(selectClassName, "min-w-44")}
               >
                 {participants.map((person) => (
                   <option key={person.id} value={person.id}>
@@ -148,7 +150,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                 id="trend-competency-select"
                 value={selectedCompetency?.id ?? ""}
                 onChange={(e) => navigate({ competencyId: e.target.value })}
-                className="h-9 min-w-52 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                className={cn(selectClassName, "min-w-52")}
               >
                 {competencies.map((comp) => (
                   <option key={comp.id} value={comp.id}>
@@ -163,6 +165,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
 
       {!selectedCompetency || points.length === 0 ? (
         <EmptyState
+          icon={<ChartLine />}
           title="Gelişim verisi bulunamadı"
           description="Seçilen katılımcı için görüntülenecek yetkinlik sonucu bulunmuyor."
         />
@@ -170,7 +173,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
         <>
           <Card>
             <CardHeader>
-              <CardTitle>{selectedCompetency.name}</CardTitle>
+              <CardTitle as="h2">{selectedCompetency.name}</CardTitle>
               <CardDescription>
                 Puan ekseni 0–5 aralığındadır. Eksik veya karşılaştırılamayan dönemlerde çizgi kesilir.
               </CardDescription>
@@ -248,7 +251,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>Dönem bazında puan ve değişimler</CardTitle>
+              <CardTitle as="h2">Dönem bazında puan ve değişimler</CardTitle>
               <CardDescription>
                 Tarih sırasıyla tüm dönemler, kaynaklar ve önceki döneme göre değişimler.
               </CardDescription>

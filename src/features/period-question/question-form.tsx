@@ -13,6 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
+import { selectClassName } from "@/features/period/form-styles";
 
 import { addQuestionAction, editQuestionAction } from "./actions";
 import type { QuestionView, SelectOption } from "./load-questions";
@@ -155,7 +157,7 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle>{isEdit ? "Soruyu düzenle" : "Soru ekle"}</CardTitle>
+        <CardTitle as={isEdit ? "h3" : "h2"}>{isEdit ? "Soruyu düzenle" : "Soru ekle"}</CardTitle>
         <CardDescription>
           {isEdit
             ? "Ekleme sırasındaki kurallar burada da geçerlidir."
@@ -180,7 +182,7 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
           <Field id={fieldId("competencyId")} label="Yetkinlik" error={errors.competencyId}>
             <select
               id={fieldId("competencyId")}
-              className={`${controlClassName} h-8`}
+              className={selectClassName}
               aria-invalid={errors.competencyId ? true : undefined}
               aria-describedby={errors.competencyId ? `${fieldId("competencyId")}-error` : undefined}
               {...register("competencyId")}
@@ -198,7 +200,7 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
           <Field id={fieldId("questionType")} label="Soru türü" error={errors.questionType}>
             <select
               id={fieldId("questionType")}
-              className={`${controlClassName} h-8`}
+              className={selectClassName}
               aria-invalid={errors.questionType ? true : undefined}
               aria-describedby={errors.questionType ? `${fieldId("questionType")}-error` : undefined}
               {...register("questionType")}
@@ -254,9 +256,9 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
               ))}
             </div>
             {errors.relations && (
-              <p id={fieldId("relations-error")} className="text-sm text-destructive">
+              <StatusMessage variant="error" id={fieldId("relations-error")}>
                 {errors.relations.message ?? errors.relations.root?.message}
-              </p>
+              </StatusMessage>
             )}
           </fieldset>
         </CardContent>
@@ -272,14 +274,9 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
             )}
           </div>
           {feedback && (
-            <p
-              role={feedback.type === "error" ? "alert" : "status"}
-              className={
-                feedback.type === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"
-              }
-            >
+            <StatusMessage variant={feedback.type === "error" ? "error" : "success"}>
               {feedback.message}
-            </p>
+            </StatusMessage>
           )}
         </CardFooter>
       </form>
@@ -302,9 +299,9 @@ function Field({ id, label, error, children }: FieldProps) {
       </label>
       {children}
       {error && (
-        <p id={`${id}-error`} className="text-sm text-destructive">
+        <StatusMessage variant="error" id={`${id}-error`}>
           {error.message}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

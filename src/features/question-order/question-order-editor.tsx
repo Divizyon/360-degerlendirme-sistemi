@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { saveOrderAction } from "./actions";
 import { moveItem, ORDER_MESSAGES } from "./save-order";
@@ -133,12 +134,7 @@ export function QuestionOrderEditor({ periodId, questions }: QuestionOrderEditor
             </Button>
           </div>
           {message && (
-            <p
-              role={message.kind === "error" ? "alert" : "status"}
-              className={`text-sm ${message.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
-            >
-              {message.text}
-            </p>
+            <StatusMessage variant={message.kind === "error" ? "error" : "success"}>{message.text}</StatusMessage>
           )}
         </div>
       )}
