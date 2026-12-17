@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ASSIGNMENT_STATUS_META,
   assignmentStatusLabel,
+  visibleAssignmentStatus,
   derivePeriodDisplayStatus,
   getPeriodStatusMeta,
   isPeriodDisplayStatus,
@@ -121,5 +122,38 @@ describe("assignmentStatusLabel", () => {
   it("keeps the answered count between 0 and the total", () => {
     expect(assignmentStatusLabel("draft", { answered: 9, total: 8 })).toBe("Devam ediyor (8/8 soru)");
     expect(assignmentStatusLabel("draft", { answered: -1, total: 8 })).toBe("Devam ediyor (0/8 soru)");
+  });
+});
+
+describe("visibleAssignmentStatus (Tasarım Uyum 10 AC4, PO 17 Dec)", () => {
+  const endsAt = "2026-12-16T21:00:00.000Z";
+  const before = new Date("2026-12-16T20:59:59.000Z");
+  const atEnd = new Date(endsAt);
+  const after = new Date("2026-12-16T21:00:01.000Z");
+  const open = { status: "active" as const, endsAt };
+
+  it("shows an unfinished task as Süresi geçti after the period's end time, even if the period is open", () => {
+    expect(visibleAssignmentStatus("pending", open, after)).toBe("not_completed");
+    expect(visibleAssignmentStatus("draft", open, after)).toBe("not_completed");
+  });
+
+  it("keeps the status until the end time (same rule as the form lock)", () => {
+    expect(visibleAssignmentStatus("pending", open, before)).toBe("pending");
+    expect(visibleAssignmentStatus("draft", open, atEnd)).toBe("draft");
+  });
+
+  it("never changes finished tasks", () => {
+    expect(visibleAssignmentStatus("completed", open, after)).toBe("completed");
+    expect(visibleAssignmentStatus("not_completed", open, before)).toBe("not_completed");
+  });
+
+  it("leaves tasks of a draft period (not started) and unknown end times alone", () => {
+    expect(visibleAssignmentStatus("pending", { status: "draft", endsAt }, after)).toBe("pending");
+    expect(visibleAssignmentStatus("pending", { status: "active", endsAt: null }, after)).toBe("pending");
+    expect(visibleAssignmentStatus("pending", { status: "active", endsAt: "bad" }, after)).toBe("pending");
+  });
+
+  it("also applies to a closed period", () => {
+    expect(visibleAssignmentStatus("draft", { status: "closed", endsAt }, after)).toBe("not_completed");
   });
 });
