@@ -274,14 +274,9 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
             )}
           </div>
           {feedback && (
-            <p
-              role={feedback.type === "error" ? "alert" : "status"}
-              className={
-                feedback.type === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"
-              }
-            >
+            <StatusMessage variant={feedback.type === "error" ? "error" : "success"}>
               {feedback.message}
-            </p>
+            </StatusMessage>
           )}
         </CardFooter>
       </form>

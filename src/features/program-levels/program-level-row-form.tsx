@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import { selectClassName } from "@/features/period/form-styles";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
@@ -149,16 +150,9 @@ export function ProgramLevelRowForm({ row, onSave, onDelete }: ProgramLevelRowFo
       {errors.levelId?.message && <FieldError id={`${selectId}-error`}>{errors.levelId.message}</FieldError>}
 
       {feedback && (
-        <p
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={
-            feedback.type === "error"
-              ? "text-xs text-[var(--status-error-fg)]"
-              : "text-xs text-[var(--status-success-fg)]"
-          }
-        >
+        <StatusMessage variant={feedback.type === "error" ? "error" : "success"} className="text-xs">
           {feedback.message}
-        </p>
+        </StatusMessage>
       )}
     </form>
   );
