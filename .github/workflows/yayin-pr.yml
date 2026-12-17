@@ -1,0 +1,52 @@
+# Otomatik yayın PR'ı (docs/devops.md → Otomatik yayın PR'ı).
+#
+# dev'e her birleştirmede çalışır. Son yayından bu yana THRESHOLD kadar PR
+# biriktiyse dev → main PR'ını açar ve otomatik birleştirmeyi (auto-merge) kurar.
+# PR, main ruleset'indeki onay ve zorunlu kontroller (ci, sira) tamamlanmadan
+# birleşmez; bu iş onay vermez.
+#
+# RELEASE_TOKEN gerekir: GitHub'ın kendi github.token'ı ile açılan PR'da ci ve
+# sira kendiliğinden başlamaz. Token yoksa iş uyarı yazıp durur.
+name: yayin-pr
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch: # sayı dolmadan yayın PR'ı açmak için
+
+permissions:
+  contents: read
+
+# Art arda gelen birleştirmeler sırayla işlenir; aynı anda iki PR açılmaz.
+concurrency:
+  group: yayin-pr
+  cancel-in-progress: false
+
+jobs:
+  yayin-pr:
+    name: yayin-pr
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      THRESHOLD: "5"
+      FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0 # dev ile main'in farkını görmek için
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Yayın PR'ını aç ya da güncelle
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::RELEASE_TOKEN tanımlı değil, yayın PR'ı açılmadı."
+            exit 0
+          fi
+          node .github/scripts/release-pr.mjs
