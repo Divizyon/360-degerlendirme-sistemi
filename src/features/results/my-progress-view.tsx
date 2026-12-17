@@ -20,11 +20,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { selectClassName } from "@/features/period/form-styles";
 
 import { formatScore, RELATIONS } from "./calculate-results";
 import { RELATION_LABELS } from "./load-results";
 import { MAX_PROGRESS_PERIODS, type MyCompetencyProgress } from "./my-competency-progress";
-import { DifferenceCell, selectClassName } from "./my-comparison-view";
+import { DifferenceCell } from "./my-comparison-view";
 import { MyProgressChart } from "./my-progress-chart";
 import type { MyProgressPageData } from "./my-progress-data";
 

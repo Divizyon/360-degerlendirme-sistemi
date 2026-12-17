@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
+import { selectClassName } from "@/features/period/form-styles";
 import type { ImportIssueListData } from "@/lib/import/issue-view";
 import { IMPORT_BUCKET, importUploadSchema } from "@/lib/import/schemas";
 import { createClient } from "@/lib/supabase/browser";
@@ -152,7 +153,7 @@ export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] 
                 setPeriodId(event.target.value);
                 setPreviewed(null);
               }}
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+              className={selectClassName}
               required
             >
               {periods.map((period) => (

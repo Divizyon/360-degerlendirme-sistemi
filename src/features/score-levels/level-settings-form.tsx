@@ -346,16 +346,9 @@ export function LevelSettingsForm({
           </Button>
 
           {feedback && (
-            <p
-              role={feedback.type === "error" ? "alert" : "status"}
-              className={
-                feedback.type === "error"
-                  ? "text-sm text-[var(--status-error-fg)]"
-                  : "text-sm text-[var(--status-success-fg)]"
-              }
-            >
+            <StatusMessage variant={feedback.type === "error" ? "error" : "success"}>
               {feedback.message}
-            </p>
+            </StatusMessage>
           )}
 
           {needsRecompute && (

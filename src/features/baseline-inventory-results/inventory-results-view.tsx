@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { StatusMessage } from "@/components/ui/status-message";
-import { selectClassName } from "@/features/question-bank/select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 import type { CompetencyResultView, InventoryResultsPage } from "./inventory-results";
 import { PARTICIPANT_PARAM } from "./params";

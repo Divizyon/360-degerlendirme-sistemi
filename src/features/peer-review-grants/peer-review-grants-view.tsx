@@ -3,7 +3,7 @@
 // Akran inceleme yetkisi ekranı (US 6.3.2, T6.3.2-02, CU-z8r3feba6a).
 // Kendine yetki verme düğmesi gösterilmez (AC6, arayüz tarafı); sunucu ve veritabanı ayrıca reddeder.
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Users, XCircle } from "lucide-react";
+import { Users } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 
@@ -31,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { StatusMessage } from "@/components/ui/status-message";
 import type { ActionResult } from "@/lib/action-result";
 
 import type { PeerReviewGrantsPageData, PeerReviewMemberRow } from "./load-peer-review-grants";
@@ -236,18 +237,10 @@ function MemberAction({
 }
 
 function FeedbackMessage({ feedback }: { feedback: Feedback }) {
-  const isError = feedback.type === "error";
-  const Icon = isError ? XCircle : CheckCircle2;
   return (
-    <p
-      role={isError ? "alert" : "status"}
-      className={`inline-flex items-center gap-2 text-base ${
-        isError ? "text-[var(--status-error-fg)]" : "text-[var(--status-success-fg)]"
-      }`}
-    >
-      <Icon className="size-5 shrink-0" aria-hidden="true" />
-      <span>{feedback.message}</span>
-    </p>
+    <StatusMessage variant={feedback.type === "error" ? "error" : "success"} className="text-base">
+      {feedback.message}
+    </StatusMessage>
   );
 }
 

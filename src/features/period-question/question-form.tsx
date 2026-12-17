@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { selectClassName } from "@/features/period/form-styles";
 
 import { addQuestionAction, editQuestionAction } from "./actions";
 import type { QuestionView, SelectOption } from "./load-questions";
@@ -181,7 +182,7 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
           <Field id={fieldId("competencyId")} label="Yetkinlik" error={errors.competencyId}>
             <select
               id={fieldId("competencyId")}
-              className={`${controlClassName} h-8`}
+              className={selectClassName}
               aria-invalid={errors.competencyId ? true : undefined}
               aria-describedby={errors.competencyId ? `${fieldId("competencyId")}-error` : undefined}
               {...register("competencyId")}
@@ -199,7 +200,7 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
           <Field id={fieldId("questionType")} label="Soru türü" error={errors.questionType}>
             <select
               id={fieldId("questionType")}
-              className={`${controlClassName} h-8`}
+              className={selectClassName}
               aria-invalid={errors.questionType ? true : undefined}
               aria-describedby={errors.questionType ? `${fieldId("questionType")}-error` : undefined}
               {...register("questionType")}
@@ -273,14 +274,9 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
             )}
           </div>
           {feedback && (
-            <p
-              role={feedback.type === "error" ? "alert" : "status"}
-              className={
-                feedback.type === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"
-              }
-            >
+            <StatusMessage variant={feedback.type === "error" ? "error" : "success"}>
               {feedback.message}
-            </p>
+            </StatusMessage>
           )}
         </CardFooter>
       </form>

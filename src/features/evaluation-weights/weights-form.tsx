@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import type { ActionResult } from "@/lib/action-result";
 
 import { parsePercent, toFormValues, toWeightsInput, weightFormSchema, type WeightFormValues } from "./form-schema";
@@ -148,16 +149,9 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
               {isSubmitting ? "Kaydediliyor…" : "Kaydet"}
             </Button>
             {feedback && (
-              <p
-                role={feedback.type === "error" ? "alert" : "status"}
-                className={
-                  feedback.type === "error"
-                    ? "text-sm text-[var(--status-error-fg)]"
-                    : "text-sm text-[var(--text-secondary)]"
-                }
-              >
+              <StatusMessage variant={feedback.type === "error" ? "error" : "success"}>
                 {feedback.message}
-              </p>
+              </StatusMessage>
             )}
           </CardFooter>
         )}

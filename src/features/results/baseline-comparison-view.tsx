@@ -21,6 +21,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { selectClassName } from "@/features/period/form-styles";
+import { cn } from "@/lib/utils";
 
 import type {
   BaselineComparisonData,
@@ -95,7 +97,7 @@ export function BaselineComparisonView({
                 onChange={(e) =>
                   navigate(e.target.value, selectedCurrentPeriod?.id ?? "")
                 }
-                className="h-9 min-w-48 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                className={cn(selectClassName, "min-w-48")}
               >
                 {participants.map((person) => (
                   <option key={person.id} value={person.id}>
@@ -120,7 +122,7 @@ export function BaselineComparisonView({
                 onChange={(e) =>
                   navigate(selectedParticipant.id, e.target.value)
                 }
-                className="h-9 min-w-52 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                className={cn(selectClassName, "min-w-52")}
               >
                 {availableCurrentPeriods.map((period) => (
                   <option key={period.id} value={period.id}>

@@ -4,6 +4,7 @@ import { ClipboardList } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import { ApproveResultsButton } from "./approve-results-button";
@@ -31,7 +32,7 @@ export function InventoryResultsView({ data }: { data: InventoryResultsData }) {
         </p>
         {data.approval && <ApprovalNote approval={data.approval} />}
         {data.publishedAt && (
-          <p className="text-sm text-[var(--status-success-fg)]">✓ Yayımlandı — {formatDate(data.publishedAt)}</p>
+          <StatusMessage variant="success">Yayımlandı — {formatDate(data.publishedAt)}</StatusMessage>
         )}
         {data.canApprove && (
           <ApproveResultsButton

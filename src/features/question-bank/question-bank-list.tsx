@@ -32,7 +32,7 @@ import {
   RELATION_LABELS,
   RELATIONS,
 } from "./schemas";
-import { selectClassName } from "./select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 export function QuestionBankList({
   page,

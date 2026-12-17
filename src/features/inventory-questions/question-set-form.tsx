@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Textarea } from "@/components/ui/textarea";
 
 import { saveQuestionSetAction } from "./actions";
@@ -24,7 +25,7 @@ import {
   questionSetSchema,
   type QuestionSetInput,
 } from "./schemas";
-import { selectClassName } from "./select-class";
+import { selectClassName } from "@/features/period/form-styles";
 
 const SECTION_LIST_ID = "inventory-sections";
 
@@ -140,16 +141,9 @@ export function QuestionSetForm({ iterations, iteration, questions }: QuestionSe
       </fieldset>
 
       {feedback && (
-        <p
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={
-            feedback.type === "error"
-              ? "text-sm font-medium text-[var(--status-error-fg)]"
-              : "text-sm font-medium text-[var(--status-success-fg)]"
-          }
-        >
+        <StatusMessage variant={feedback.type === "error" ? "error" : "success"} className="font-medium">
           {feedback.message}
-        </p>
+        </StatusMessage>
       )}
     </form>
   );
