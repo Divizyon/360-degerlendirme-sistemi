@@ -162,9 +162,9 @@ export interface LoadPeriodAssignmentsDeps {
   listProgramTeamUserIds?(): Promise<readonly string[]>;
   /** Counts active `uye` members in `teamId` for the AC4 small-team warning. */
   countTeamMembers?(teamId: number): Promise<number>;
-  /** Writes technical details to the server log. Never shown to the user. */
   /** Current time for the "Süresi geçti" rule; tests pass a fixed time. */
   now?(): Date;
+  /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
 
