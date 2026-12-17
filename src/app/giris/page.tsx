@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { DemoLoginSection } from "@/features/demo-login/demo-login-section";
 import { LoginForm } from "@/features/login/login-form";
 import { sanitizeNextPath } from "@/features/login/next-path";
 import { getCurrentRole } from "@/lib/auth/guard";
@@ -64,5 +65,11 @@ async function LoginContent({ searchParams }: LoginPageProps) {
     redirect(nextPath);
   }
 
-  return <LoginForm nextPath={nextPath} initialError={initialError} />;
+  return (
+    <div className="flex w-full max-w-md flex-col gap-5">
+      <LoginForm nextPath={nextPath} initialError={initialError} />
+      {/* TEMPORARY: demo sign-in, remove before the showcase. */}
+      <DemoLoginSection />
+    </div>
+  );
 }
