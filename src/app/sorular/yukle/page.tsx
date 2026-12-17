@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getQuestionImportOptions } from "@/features/question-import/load-options";
 import { QuestionImportForm } from "@/features/question-import/question-import-form";
 
@@ -36,9 +37,9 @@ async function QuestionImportContent() {
     return (
       <MessageCard>
         <h1 className="mb-2">Toplu soru yükleme</h1>
-        <p role="alert" className="text-sm text-destructive">
-          ✕ {result.message}
-        </p>
+        <StatusMessage variant="error">
+          {result.message}
+        </StatusMessage>
       </MessageCard>
     );
   }

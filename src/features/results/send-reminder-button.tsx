@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { sendReminderAction } from "./actions";
 import { REMINDER_MESSAGES } from "./reminders";
@@ -56,17 +57,14 @@ export function SendReminderButton({
         Hatırlat
       </Button>
       {feedback?.kind === "success" && (
-        <span
-          role="status"
-          className="text-xs text-[var(--status-success-fg)]"
-        >
+        <StatusMessage variant="success" as="span" className="text-xs">
           {feedback.message}
-        </span>
+        </StatusMessage>
       )}
       {feedback?.kind === "error" && (
-        <span role="alert" className="text-xs text-[var(--status-error-fg)]">
+        <StatusMessage variant="error" as="span" className="text-xs">
           {feedback.message}
-        </span>
+        </StatusMessage>
       )}
     </div>
   );

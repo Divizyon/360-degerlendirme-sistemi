@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { StatusMessage } from "@/components/ui/status-message";
 import type { QuestionView } from "@/features/period-question/load-questions";
 import { CANNOT_EVALUATE_LABEL, OPEN_ENDED_MAX_LENGTH } from "@/features/period-question/schemas";
 import { questionsForRelation } from "@/features/question-routing/routing-rules";
@@ -33,9 +34,9 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
   return (
     <div className="flex flex-col gap-4">
       {problems.length > 0 && (
-        <div role="alert" className="flex flex-col gap-1 rounded-lg border border-destructive p-3 text-sm">
-          <p className="font-semibold text-destructive">Dönem başlatılamaz</p>
-          <ul className="list-disc pl-5 text-destructive">
+        <StatusMessage as="div" variant="error" appearance="box">
+          <p className="font-semibold">Dönem başlatılamaz</p>
+          <ul className="list-disc pl-5">
             {problems.map((problem) => (
               <li key={problem.kind}>
                 {problem.message}
@@ -53,7 +54,7 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
               </li>
             ))}
           </ul>
-        </div>
+        </StatusMessage>
       )}
 
       <div role="group" aria-label="Değerlendirme ilişkisi" className="flex flex-wrap gap-2">

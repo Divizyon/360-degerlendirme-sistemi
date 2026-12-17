@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   formatEvaluationDeadline,
   RATER_TYPE_LABELS,
@@ -65,9 +66,9 @@ async function EvaluationFormContent({
   if (!result.ok) {
     return (
       <MessageCard>
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {result.message}
-        </p>
+        </StatusMessage>
       </MessageCard>
     );
   }
@@ -95,22 +96,14 @@ async function EvaluationFormContent({
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {/* Anonymity notice per relation: always shown, stays for the whole form (design-rules v4 §1.5, §6). */}
-        <p
-          role="status"
-          className="flex items-start gap-2 text-sm font-medium text-[var(--status-info-fg)]"
-        >
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{anonymityNotice(view.raterType)}</span>
-        </p>
+        <StatusMessage variant="info" className="font-medium">
+          {anonymityNotice(view.raterType)}
+        </StatusMessage>
 
         {view.readOnly && readOnlyMessage && (
-          <p
-            role="status"
-            className="flex items-center gap-2 rounded-sm border bg-muted px-3 py-2 text-sm text-foreground"
-          >
-            <Info className="size-4 shrink-0" aria-hidden="true" />
-            <span>{readOnlyMessage}</span>
-          </p>
+          <StatusMessage variant="info" appearance="box">
+            {readOnlyMessage}
+          </StatusMessage>
         )}
 
         {view.questions.length === 0 ? (

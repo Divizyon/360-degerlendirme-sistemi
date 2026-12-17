@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { saveLevelSettingsAction } from "@/features/score-levels/level-settings-actions";
 import { getLevelSettingsPageData } from "@/features/score-levels/level-settings-data";
 import { LevelSettingsForm } from "@/features/score-levels/level-settings-form";
@@ -35,9 +36,9 @@ async function PeriodScoreLevelsContent({ params }: { params: Promise<{ periodId
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

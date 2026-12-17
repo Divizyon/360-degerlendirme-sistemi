@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 import { selectClassName } from "@/features/period/form-styles";
 
 import { saveRouteAction } from "./actions";
@@ -134,9 +135,9 @@ function OptionRoute({ periodId, questionId, option, targets, problem }: OptionR
         <option value={END_FORM_VALUE}>Formu bitir</option>
       </select>
       {shownError && (
-        <p id={errorId} role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error" id={errorId}>
           {shownError}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

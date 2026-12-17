@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { saveWeightsAction } from "@/features/evaluation-weights/actions";
 import { getWeightsPageData } from "@/features/evaluation-weights/data";
 import { WeightsForm } from "@/features/evaluation-weights/weights-form";
@@ -36,9 +37,9 @@ async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: st
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

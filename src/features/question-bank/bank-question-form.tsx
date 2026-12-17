@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Textarea } from "@/components/ui/textarea";
 
 import { updateBankQuestionAction } from "./actions";
@@ -218,9 +219,9 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
 
         <CardFooter className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           {formError && (
-            <p role="alert" className="text-sm text-destructive sm:mr-auto">
+            <StatusMessage variant="error" className="sm:mr-auto">
               {formError}
-            </p>
+            </StatusMessage>
           )}
           <Link href={QUESTION_BANK_PATH} className={buttonVariants({ variant: "ghost" })}>
             Vazgeç

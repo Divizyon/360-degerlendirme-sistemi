@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { addQuestionAction, editQuestionAction } from "./actions";
 import type { QuestionView, SelectOption } from "./load-questions";
@@ -254,9 +255,9 @@ export function QuestionForm({ periodId, competencies, question, onDone }: Quest
               ))}
             </div>
             {errors.relations && (
-              <p id={fieldId("relations-error")} className="text-sm text-destructive">
+              <StatusMessage variant="error" id={fieldId("relations-error")}>
                 {errors.relations.message ?? errors.relations.root?.message}
-              </p>
+              </StatusMessage>
             )}
           </fieldset>
         </CardContent>
@@ -302,9 +303,9 @@ function Field({ id, label, error, children }: FieldProps) {
       </label>
       {children}
       {error && (
-        <p id={`${id}-error`} className="text-sm text-destructive">
+        <StatusMessage variant="error" id={`${id}-error`}>
           {error.message}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

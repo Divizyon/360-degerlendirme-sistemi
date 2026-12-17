@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { removeQuestionAction } from "./actions";
 import type { QuestionView, SelectOption } from "./load-questions";
@@ -112,9 +113,9 @@ export function QuestionActions({ periodId, question, competencies, children }: 
       )}
 
       {message && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage variant="error">
           {message}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

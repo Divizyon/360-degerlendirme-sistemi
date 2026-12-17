@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getMentorTeamResultsPageData } from "@/features/mentor-team-results/data";
 import { parsePeriodParam } from "@/features/mentor-team-results/load-mentor-team-results";
 import { MentorTeamResultsView, PERIOD_PARAM } from "@/features/mentor-team-results/mentor-team-results-view";
@@ -40,9 +41,9 @@ async function MentorTeamResultsContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

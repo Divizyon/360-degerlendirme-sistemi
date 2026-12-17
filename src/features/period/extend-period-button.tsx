@@ -20,6 +20,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 
 import { extendPeriodAction } from "./actions";
 import {
@@ -213,12 +214,9 @@ export function ExtendPeriodButton({
 
           {bounds.isAtLimit ? (
             <>
-              <p
-                role="status"
-                className="mt-3 text-sm text-[var(--status-warning-fg)]"
-              >
-                ! {EXTEND_PERIOD_MESSAGES.alreadyAtLimit}
-              </p>
+              <StatusMessage variant="warning" className="mt-3">
+                {EXTEND_PERIOD_MESSAGES.alreadyAtLimit}
+              </StatusMessage>
               <DialogFooter>
                 <Button
                   type="button"
@@ -259,23 +257,16 @@ export function ExtendPeriodButton({
                   seçilebilir.
                 </p>
                 {errors.endsAt && (
-                  <p
-                    id={errorId}
-                    role="alert"
-                    className="text-sm text-[var(--status-error-fg)]"
-                  >
-                    ✕ {errors.endsAt.message}
-                  </p>
+                  <StatusMessage variant="error" id={errorId}>
+                    {errors.endsAt.message}
+                  </StatusMessage>
                 )}
               </div>
 
               {serverError && (
-                <p
-                  role="alert"
-                  className="text-sm text-[var(--status-error-fg)]"
-                >
-                  ✕ {serverError}
-                </p>
+                <StatusMessage variant="error">
+                  {serverError}
+                </StatusMessage>
               )}
 
               {/* Primary action on the right (on top on mobile). */}
@@ -302,17 +293,12 @@ export function ExtendPeriodButton({
       </Dialog>
 
       {outcome && (
-        <p
-          role="status"
-          className={
-            outcome.kind === "warning"
-              ? "text-xs text-[var(--status-warning-fg)]"
-              : "text-xs text-[var(--status-success-fg)]"
-          }
+        <StatusMessage
+          variant={outcome.kind === "warning" ? "warning" : "success"}
+          className="text-xs"
         >
-          {outcome.kind === "warning" ? "! " : "✓ "}
           {outcome.text}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

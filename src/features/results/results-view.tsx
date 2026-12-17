@@ -3,6 +3,7 @@ import { ChartColumn } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
@@ -42,13 +43,13 @@ export function ResultsView({ data }: { data: ResultsPageData }) {
           {hasResults ? `Son hesaplama: ${formatDateTime(data.computedAt!)}` : "Sonuçlar henüz hesaplanmadı."}
         </p>
         {data.resultsUpdatedAt && (
-          <p className="text-sm text-[var(--status-info-fg)]">
-            ⓘ Düzeltme sonrası güncellendi: {formatDateTime(data.resultsUpdatedAt)}
-          </p>
+          <StatusMessage variant="info">
+            Düzeltme sonrası güncellendi: {formatDateTime(data.resultsUpdatedAt)}
+          </StatusMessage>
         )}
         {data.approval && <ApprovalNote approval={data.approval} />}
         {data.publishedAt && (
-          <p className="text-sm text-[var(--status-success-fg)]">✓ Yayımlandı — {formatDate(data.publishedAt)}</p>
+          <StatusMessage variant="success">Yayımlandı — {formatDate(data.publishedAt)}</StatusMessage>
         )}
         {data.autoCompute && (
           <AutoComputeResults
@@ -74,7 +75,7 @@ export function ResultsView({ data }: { data: ResultsPageData }) {
         {/* Her zaman yerinde: buton yalnızca yayımlanmış dönemde görünür, kaldırma mesajı ekran yenilendikten sonra da kalır. */}
         <UnpublishResultsButton periodId={data.period.id} canUnpublish={data.canUnpublish} />
         {data.computeBlockedReason && (
-          <p className="text-sm text-[var(--status-info-fg)]">ⓘ {data.computeBlockedReason}</p>
+          <StatusMessage variant="info">{data.computeBlockedReason}</StatusMessage>
         )}
       </div>
 
@@ -104,9 +105,9 @@ export function formatDate(value: string): string {
 export function ApprovalNote({ approval }: { approval: ResultsApproval }) {
   const date = formatDate(approval.approvedAt);
   return (
-    <p className="text-sm text-[var(--status-success-fg)]">
-      ✓ Onaylandı — {approval.approverName ? `${approval.approverName} · ${date}` : date}
-    </p>
+    <StatusMessage variant="success">
+      Onaylandı — {approval.approverName ? `${approval.approverName} · ${date}` : date}
+    </StatusMessage>
   );
 }
 
@@ -169,12 +170,12 @@ function ParticipantSection({ participant }: { participant: ParticipantView }) {
           Genel dönem puanı: <strong className="tabular-nums">{formatScore(overall.score)}</strong>
         </p>
       ) : (
-        <p className="text-[var(--status-warning-fg)]">
-          ! Genel puan hesaplanamadı
+        <StatusMessage variant="warning" className="text-base">
+          Genel puan hesaplanamadı
           {overall.missingTypeIds.length > 0 &&
             `: ${overall.missingTypeIds.map(typeLabel).join(", ")} puanı yok`}
           .
-        </p>
+        </StatusMessage>
       )}
 
       {participant.typeScores.length > 0 && <TypeScores typeScores={participant.typeScores} />}

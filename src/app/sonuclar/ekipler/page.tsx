@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getTeamResultsPageData } from "@/features/team-results/data";
 import { parseSprintParam } from "@/features/team-results/load-team-results";
 import { SPRINT_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
@@ -36,9 +37,9 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { PeriodAssignmentList } from "@/features/period/period-assignment-list";
 import { getPeriodAssignmentsData } from "@/features/period/period-assignments-data";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
@@ -55,9 +56,9 @@ async function PeriodAssignmentsContent({
     return (
       <Card>
         <CardContent className="flex flex-col gap-3">
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
           <Link
             href={PERIOD_LIST_PATH}
             className="w-fit text-sm font-medium underline"

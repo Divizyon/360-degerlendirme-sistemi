@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
 import { getMyFeedbackPageData } from "@/features/my-feedback/data";
 import { parsePeriodParam } from "@/features/my-feedback/load-my-feedback";
 import { MyFeedbackView, PERIOD_PARAM } from "@/features/my-feedback/my-feedback-view";
@@ -40,9 +41,9 @@ async function MyFeedbackContent({
     return (
       <Card>
         <CardContent>
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage variant="error">
             {result.message}
-          </p>
+          </StatusMessage>
         </CardContent>
       </Card>
     );

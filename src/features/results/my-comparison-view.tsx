@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -73,9 +74,9 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
         <>
           <PeriodSelectionForm data={data} />
           {data.samePeriodChosen && (
-            <p role="status" className="text-sm text-[var(--text-secondary)]">
+            <StatusMessage variant="info">
               {COMPARISON_MESSAGES.samePeriod}
-            </p>
+            </StatusMessage>
           )}
           {data.comparison && <ComparisonTable comparison={data.comparison} />}
         </>
