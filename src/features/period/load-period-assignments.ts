@@ -5,6 +5,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { isRaterType, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 import {
   derivePeriodDisplayStatus,
+  visibleAssignmentStatus,
   type DbPeriodStatus,
   type DbResultStatus,
   type PeriodDisplayStatus,
@@ -35,6 +36,8 @@ export type PeriodAssignmentHeaderRow = {
   title: string | null;
   status: DbPeriodStatus;
   resultStatus: DbResultStatus;
+  /** periods.ends_at: unfinished tasks show "Süresi geçti" after it (Tasarım Uyum 10 AC4). */
+  endsAt?: string | null;
   teamId: number | null;
   teamName: string | null;
   sprintName: string | null;
@@ -103,6 +106,11 @@ export type PeriodAssignmentItem = {
   rateeName: string;
   raterType: RaterType;
   status: DbAssignmentStatus;
+  /**
+   * The status shown in the table: an unfinished task past the period's end
+   * time shows as `not_completed` ("Süresi geçti"); `status` keeps the DB value.
+   */
+  displayStatus: DbAssignmentStatus;
   /** Form filling time (US 3.4.6): only for sent forms, otherwise null. */
   durationMs: number | null;
 };
@@ -155,6 +163,8 @@ export interface LoadPeriodAssignmentsDeps {
   /** Counts active `uye` members in `teamId` for the AC4 small-team warning. */
   countTeamMembers?(teamId: number): Promise<number>;
   /** Writes technical details to the server log. Never shown to the user. */
+  /** Current time for the "Süresi geçti" rule; tests pass a fixed time. */
+  now?(): Date;
   logError?(error: unknown): void;
 }
 
@@ -274,6 +284,7 @@ export async function loadPeriodAssignments(
       programTeamIdSet.has(person.id),
     );
 
+    const now = deps.now?.() ?? new Date();
     const assignments: PeriodAssignmentItem[] = filteredAssignments
       .map((row) => ({
         id: row.id,
@@ -286,6 +297,11 @@ export async function loadPeriodAssignments(
         rateeName: userNameById.get(row.rateeId) ?? MISSING_USER_NAME,
         raterType: row.raterType,
         status: row.status,
+        displayStatus: visibleAssignmentStatus(
+          row.status,
+          { status: period.status, endsAt: period.endsAt },
+          now,
+        ),
         durationMs:
           row.status === "completed"
             ? calculateFormDurationMs(row.firstOpenedAt, row.completedAt)

@@ -96,3 +96,24 @@ export function assignmentStatusLabel(
   const answered = Math.min(Math.max(progress.answered, 0), progress.total);
   return `${label} (${answered}/${progress.total} soru)`;
 }
+
+/**
+ * The task status shown in the UI. PO decision (17 Dec): a task that is not
+ * finished (`pending` / `draft`) shows as "Süresi geçti" once its period's end
+ * time has passed, even while the period is still open. The status is judged
+ * on its own, apart from the period status; the value in the database does not
+ * change (`not_completed` is still written when the period closes). A draft
+ * period has not started, so its tasks keep their status. Uses the same rule as
+ * the evaluation form, which is locked once `now` is after `ends_at`.
+ */
+export function visibleAssignmentStatus(
+  status: DbAssignmentStatus,
+  period: { status: DbPeriodStatus; endsAt: string | null | undefined },
+  now: Date = new Date(),
+): DbAssignmentStatus {
+  if (status !== "pending" && status !== "draft") return status;
+  if (period.status === "draft" || !period.endsAt) return status;
+  const endsAt = Date.parse(period.endsAt);
+  if (Number.isNaN(endsAt) || now.getTime() <= endsAt) return status;
+  return "not_completed";
+}

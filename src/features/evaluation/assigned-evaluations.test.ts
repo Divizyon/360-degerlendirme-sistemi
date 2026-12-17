@@ -10,6 +10,9 @@ import {
   type RawAssignmentRow,
 } from "./assigned-evaluations";
 
+/** Before every period end in these fixtures, so no task is past its deadline. */
+const NOW = new Date("2026-12-01T09:00:00.000Z");
+
 function makeRow(overrides: Partial<RawAssignmentRow> = {}): RawAssignmentRow {
   return {
     id: "asgn-1",
@@ -44,7 +47,7 @@ describe("buildAssignedEvaluations", () => {
       makeRow({ id: "unassigned", raterId: null, rateeName: "Sahipsiz" }),
     ];
 
-    const summary = buildAssignedEvaluations(rows, "user-1");
+    const summary = buildAssignedEvaluations(rows, "user-1", NOW);
 
     expect(summary.totalCount).toBe(1);
     expect(summary.items.map((item) => item.id)).toEqual(["mine"]);
@@ -57,7 +60,7 @@ describe("buildAssignedEvaluations", () => {
       makeRow({ id: "draft-task", periodStatus: "draft" }),
     ];
 
-    const summary = buildAssignedEvaluations(rows, "user-1");
+    const summary = buildAssignedEvaluations(rows, "user-1", NOW);
 
     expect(summary.totalCount).toBe(2);
     expect(summary.items.map((item) => item.id)).not.toContain("draft-task");
@@ -79,7 +82,7 @@ describe("buildAssignedEvaluations", () => {
       }),
     ];
 
-    const summary = buildAssignedEvaluations(rows, "user-1");
+    const summary = buildAssignedEvaluations(rows, "user-1", NOW);
 
     expect(summary.totalCount).toBe(2);
     expect(summary.completedCount).toBe(1);
@@ -114,7 +117,7 @@ describe("buildAssignedEvaluations", () => {
       }),
     ];
 
-    const summary = buildAssignedEvaluations(rows, "user-1");
+    const summary = buildAssignedEvaluations(rows, "user-1", NOW);
 
     const byId = Object.fromEntries(summary.items.map((item) => [item.id, item]));
     expect(byId["t-assigned"]).toMatchObject({
@@ -152,7 +155,7 @@ describe("buildAssignedEvaluations", () => {
     ];
 
     const byId = Object.fromEntries(
-      buildAssignedEvaluations(rows, "user-1").items.map((item) => [item.id, item]),
+      buildAssignedEvaluations(rows, "user-1", NOW).items.map((item) => [item.id, item]),
     );
     expect(byId["t-draft"].statusLabel).toBe("Devam ediyor (3/8 soru)");
     expect(byId["t-draft-unknown"].statusLabel).toBe("Devam ediyor");
@@ -171,7 +174,7 @@ describe("buildAssignedEvaluations", () => {
       makeRow({ id: "7", status: "completed", periodStatus: "draft" }),
     ];
 
-    const summary = buildAssignedEvaluations(rows, "user-1");
+    const summary = buildAssignedEvaluations(rows, "user-1", NOW);
 
     expect(summary.completedCount).toBe(3);
     expect(summary.totalCount).toBe(6);
@@ -196,7 +199,7 @@ describe("buildAssignedEvaluations", () => {
       }),
     ];
 
-    const summary = buildAssignedEvaluations(rows, "user-1");
+    const summary = buildAssignedEvaluations(rows, "user-1", NOW);
 
     expect(summary.items.map((item) => item.id)).toEqual([
       "todo-early",
@@ -205,10 +208,36 @@ describe("buildAssignedEvaluations", () => {
     ]);
   });
 
+  it("shows an unfinished task past its period's end time as Süresi geçti while the period is open (Tasarım Uyum 10 AC4)", () => {
+    const rows = [
+      makeRow({ id: "overdue-pending", status: "pending", periodEndsAt: "2026-12-10T10:00:00.000Z" }),
+      makeRow({
+        id: "overdue-draft",
+        status: "draft",
+        periodEndsAt: "2026-12-10T10:00:00.000Z",
+        progress: { answered: 3, total: 8 },
+      }),
+      makeRow({ id: "overdue-done", status: "completed", periodEndsAt: "2026-12-10T10:00:00.000Z" }),
+      makeRow({ id: "open", status: "pending", periodEndsAt: "2026-12-20T15:00:00.000Z" }),
+    ];
+
+    const summary = buildAssignedEvaluations(rows, "user-1", new Date("2026-12-17T12:00:00.000Z"));
+    const byId = Object.fromEntries(summary.items.map((item) => [item.id, item]));
+
+    expect(byId["overdue-pending"]).toMatchObject({ status: "not_completed", statusLabel: "Süresi geçti" });
+    expect(byId["overdue-draft"]).toMatchObject({ status: "not_completed", statusLabel: "Süresi geçti" });
+    expect(byId["overdue-done"]).toMatchObject({ status: "submitted", statusLabel: "Tamamlandı" });
+    expect(byId["open"]).toMatchObject({ status: "assigned", statusLabel: "Bekliyor" });
+    // Overdue tasks move below the tasks that can still be done.
+    expect(summary.items[0].id).toBe("open");
+    expect(summary.completedCount).toBe(1);
+  });
+
   it("falls back cleanly when rateeName or periodTitle is missing", () => {
     const summary = buildAssignedEvaluations(
       [makeRow({ rateeName: null, periodTitle: "   " })],
       "user-1",
+      NOW,
     );
 
     expect(summary.items[0]).toMatchObject({
