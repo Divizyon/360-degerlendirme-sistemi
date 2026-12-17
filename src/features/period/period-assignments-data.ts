@@ -46,7 +46,7 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
         .schema("deg360")
         .from("periods")
         .select(
-          "id, source, title, status, result_status, team_id, sprint_id, peer_count, assignment_rater_types",
+          "id, source, title, status, result_status, ends_at, team_id, sprint_id, peer_count, assignment_rater_types",
         )
         .eq("id", periodId)
         .maybeSingle();
@@ -64,6 +64,7 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
         title: data.title,
         status: data.status,
         resultStatus: data.result_status,
+        endsAt: data.ends_at,
         teamId: data.team_id,
         teamName,
         sprintName,

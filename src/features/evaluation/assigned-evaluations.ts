@@ -5,6 +5,7 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   ASSIGNMENT_STATUS_META,
   assignmentStatusLabel,
+  visibleAssignmentStatus,
   type AssignmentProgress,
 } from "@/lib/status-labels";
 import type { Database } from "@/types/database";
@@ -97,10 +98,13 @@ export function deriveEvaluationTaskStatus(
  * - AC5: Excludes rows whose period is in `"draft"` status
  * - AC2/AC3: Maps evaluatee name, relation label, period end date-time, and task status
  * - AC4: Computes `completedCount` and `totalCount`
+ * - Tasarım Uyum 10 AC4: an unfinished task past its period's end time shows as
+ *   "Süresi geçti" while the period is still open (PO, 17 Dec)
  */
 export function buildAssignedEvaluations(
   rows: readonly RawAssignmentRow[],
   currentUserId: string,
+  now: Date = new Date(),
 ): AssignedEvaluationsSummary {
   const items: AssignedEvaluationItem[] = [];
 
@@ -112,7 +116,12 @@ export function buildAssignedEvaluations(
     // Soft-removed assignments must not appear in the participant's list or counts.
     if (row.removedAt != null) continue;
 
-    const status = deriveEvaluationTaskStatus(row.status);
+    const shownStatus = visibleAssignmentStatus(
+      row.status,
+      { status: row.periodStatus, endsAt: row.periodEndsAt },
+      now,
+    );
+    const status = deriveEvaluationTaskStatus(shownStatus);
     const rateeName = row.rateeName?.trim() || "Bilinmeyen katılımcı";
     const periodTitle = row.periodTitle?.trim() || "Değerlendirme dönemi";
 
@@ -126,7 +135,7 @@ export function buildAssignedEvaluations(
       periodStatus: row.periodStatus,
       periodEndsAt: row.periodEndsAt,
       status,
-      statusLabel: assignmentStatusLabel(row.status, row.progress),
+      statusLabel: assignmentStatusLabel(shownStatus, row.progress),
     });
   }
 
