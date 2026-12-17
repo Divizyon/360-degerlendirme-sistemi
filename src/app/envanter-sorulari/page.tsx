@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ListChecksIcon } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { getQuestionSetPageData } from "@/features/inventory-questions/data";
+import { IterationPicker } from "@/features/inventory-questions/iteration-picker";
 import { QUESTION_SET_MESSAGES } from "@/features/inventory-questions/question-set";
 import { QuestionSetForm } from "@/features/inventory-questions/question-set-form";
 import { QuestionSetView } from "@/features/inventory-questions/question-set-view";
-import { selectClassName } from "@/features/inventory-questions/select-class";
 
 export const metadata: Metadata = {
   title: "Envanter soruları",
@@ -56,56 +55,49 @@ async function InventoryQuestionsContent({
     );
   }
 
-  const { iterations, selectedId, isLocked, questions } = result.data;
-  if (selectedId === null) {
+  const { iterations, selected, isLocked, questions } = result.data;
+  if (iterations.length === 0) {
     return (
       <EmptyState
+        icon={<ListChecksIcon />}
         title="İterasyon yok"
         description="Envanter soruları iterasyona bağlıdır. Önce iterasyon tanımlanmalı."
       />
     );
   }
 
-  return (
-    <>
-      <form method="get" className="flex items-end gap-3">
-        <Field className="w-full max-w-xs">
-          <FieldLabel htmlFor="iterasyon">İterasyon</FieldLabel>
-          <select
-            // Follows the address when the page is opened with another iteration.
-            key={selectedId}
-            id="iterasyon"
-            name="iterasyon"
-            defaultValue={selectedId}
-            className={selectClassName}
-          >
-            {iterations.map((iteration) => (
-              <option key={iteration.id} value={iteration.id}>
-                {iteration.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Button type="submit" variant="ghost">
-          Göster
-        </Button>
-      </form>
+  if (selected === null) {
+    return (
+      <>
+        <IterationPicker iterations={iterations} selectedId={null} />
+        <EmptyState
+          icon={<ListChecksIcon />}
+          title="İterasyon seçilmedi"
+          description="Soruları görmek ya da tanımlamak için iterasyonu seçin."
+        />
+      </>
+    );
+  }
 
-      {isLocked ? (
-        <>
-          <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
-            {QUESTION_SET_MESSAGES.locked}
-          </p>
-          <QuestionSetView questions={questions} />
-        </>
-      ) : (
-        <>
-          <p className="text-sm text-[var(--text-secondary)]">
-            İlk cevap aktarılınca ya da iterasyonun bir envanter dönemi başlayınca sorular kilitlenir.
-          </p>
-          <QuestionSetForm key={selectedId} iterationId={selectedId} questions={questions} />
-        </>
-      )}
-    </>
+  if (isLocked) {
+    return (
+      <>
+        <IterationPicker iterations={iterations} selectedId={selected.id} />
+        <h2 className="text-lg font-semibold">{selected.name} için envanter soruları</h2>
+        <p role="status" className="text-sm font-medium text-[var(--status-warning-fg)]">
+          {QUESTION_SET_MESSAGES.locked}
+        </p>
+        <QuestionSetView questions={questions} />
+      </>
+    );
+  }
+
+  return (
+    <QuestionSetForm
+      key={selected.id}
+      iterations={iterations}
+      iteration={selected}
+      questions={questions}
+    />
   );
 }

@@ -94,12 +94,12 @@ export function ResultsView({ data }: { data: ResultsPageData }) {
   );
 }
 
-function formatDate(value: string): string {
+export function formatDate(value: string): string {
   return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" }).format(new Date(value));
 }
 
 /** US 3.1.5 AC3: kim ve ne zaman onayladı; ad bilinmiyorsa yalnızca tarih. */
-function ApprovalNote({ approval }: { approval: ResultsApproval }) {
+export function ApprovalNote({ approval }: { approval: ResultsApproval }) {
   const date = formatDate(approval.approvedAt);
   return (
     <p className="text-sm text-[var(--status-success-fg)]">

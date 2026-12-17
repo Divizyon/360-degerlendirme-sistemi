@@ -15,6 +15,7 @@ describe("getNavItemsForRole", () => {
       "/sonuclar/ekipler",
       "/geri-bildirimlerim",
       "/akran-inceleme-yetkisi",
+      "/akran-degerlendirme-kayitlari",
     ]);
   });
 
