@@ -40,9 +40,9 @@ describe("parsePercent", () => {
 });
 
 describe("toFormValues", () => {
-  it("lists all six types, unchecked, when nothing is saved", () => {
+  it("lists the types without the inventories, unchecked, when nothing is saved", () => {
     const { rows } = toFormValues();
-    expect(rows).toHaveLength(6);
+    expect(rows.map((row) => row.evaluationType)).toEqual(["self", "teammate", "mentor", "technical"]);
     expect(rows.every((row) => !row.included && row.weight === "")).toBe(true);
   });
 
@@ -55,6 +55,28 @@ describe("toFormValues", () => {
       { evaluationType: "teammate", included: true, weight: "66,7" },
       { evaluationType: "mentor", included: true, weight: "33,3" },
     ]);
+  });
+});
+
+describe("inventory with an old saved weight", () => {
+  const saved = toFormValues([
+    { evaluationType: "mentor", weight: 80 },
+    { evaluationType: "baseline_inventory", weight: 20 },
+  ]);
+
+  it("is listed so it can be removed, and blocks saving until then", () => {
+    // Rows: self, teammate, mentor, baseline_inventory, technical.
+    expect(saved.rows[3]).toEqual({ evaluationType: "baseline_inventory", included: true, weight: "20" });
+    expect(issues(saved)).toEqual([
+      ["rows.3.included", "Envanterler genel puana dahil edilmez. Seçimi kaldırın."],
+    ]);
+  });
+
+  it("can be saved after it is unchecked", () => {
+    const rows = saved.rows.map((row) =>
+      row.evaluationType === "mentor" ? { ...row, weight: "100" } : { ...row, included: false },
+    );
+    expect(issues({ rows })).toEqual([]);
   });
 });
 
@@ -73,7 +95,7 @@ describe("toWeightsInput", () => {
 
 describe("weightFormSchema", () => {
   it("accepts included types that add up to 100 (AC5)", () => {
-    expect(issues(form({ teammate: "50", mentor: "30", baseline_inventory: "20" }))).toEqual([]);
+    expect(issues(form({ teammate: "50", mentor: "30", self: "20" }))).toEqual([]);
   });
 
   it("puts a wrong weight on its own row", () => {
@@ -85,9 +107,9 @@ describe("weightFormSchema", () => {
   });
 
   it("puts a type that cannot be chosen yet on its checkbox", () => {
-    // technical is row 5 (order of EVALUATION_TYPES).
+    // technical is row 3: inventories are not listed.
     expect(issues(form({ self: "85", technical: "15" }))).toContainEqual([
-      "rows.5.included",
+      "rows.3.included",
       "Bu türün puanı henüz sisteme girilemiyor; genel puana dahil edilemez. Seçimi kaldırın.",
     ]);
   });
