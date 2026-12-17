@@ -1,5 +1,5 @@
 // Mentorun sorumlu olduğu ekibin toplu sonuçlarını yükler (US 6.1.1).
-// Yalnızca saf kurallar; Supabase bağlantısı data.ts ve rpc.ts'dedir.
+// Yalnızca saf kurallar; Supabase bağlantısı data.ts'dedir.
 import type { ActionResult } from "@/lib/action-result";
 
 import {

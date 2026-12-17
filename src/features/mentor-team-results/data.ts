@@ -11,9 +11,19 @@ import { recordScopeDenied } from "@/lib/scope-denied";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadMentorTeamResults, type MentorTeamResultsPageData } from "./load-mentor-team-results";
-import { callMentorTeamRpc, MentorTeamDatabaseError } from "./rpc";
 
 const RESOURCE = "mentor_team_results_page";
+
+/** Wraps Supabase errors so their `code` is preserved in the server log. */
+export class MentorTeamDatabaseError extends Error {
+  readonly code?: string;
+
+  constructor(error: { message: string; code?: string }) {
+    super(error.message);
+    this.name = "MentorTeamDatabaseError";
+    this.code = error.code;
+  }
+}
 
 function check<T>({ data, error }: { data: T; error: { message: string; code?: string } | null }): T {
   if (error) throw new MentorTeamDatabaseError(error);
@@ -44,7 +54,7 @@ export async function getMentorTeamResultsPageData(
     },
 
     async listMentorTeamPeriods() {
-      return callMentorTeamRpc(await supabase(), "get_mentor_team_periods");
+      return check(await (await supabase()).schema("deg360").rpc("get_mentor_team_periods"));
     },
 
     async listSprints(ids) {
@@ -56,7 +66,7 @@ export async function getMentorTeamResultsPageData(
     },
 
     async getMentorTeamScores(periodId) {
-      return callMentorTeamRpc(await supabase(), "get_mentor_team_scores", { p_period_id: periodId });
+      return check(await (await supabase()).schema("deg360").rpc("get_mentor_team_scores", { p_period_id: periodId }));
     },
 
     async listCompetencies(ids) {
