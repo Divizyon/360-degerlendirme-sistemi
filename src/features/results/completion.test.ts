@@ -3,15 +3,17 @@ import { describe, expect, it, vi } from "vitest";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 import {
-  buildIncompleteParticipantsByTeam,
+  buildParticipantCompletionByTeam,
   calculateCompletionFromAssignments,
   calculateCompletionRate,
   calculateTeamCompletionRates,
+  hasUnsubmittedTasks,
   isBelowFullCompletion,
   loadOverallCompletion,
   resolveSelectedPeriod,
   selectVisiblePeriods,
   sortTeamCompletionRates,
+  splitRaterTypeCompletion,
   type CompletionAssignmentRow,
   type LoadOverallCompletionDeps,
   type RawPeriodRow,
@@ -240,26 +242,27 @@ describe("sortTeamCompletionRates (US 3.4.3)", () => {
   });
 });
 
-describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
-  it("groups incomplete participants by team with submitted/total counts and excludes completed & removed", () => {
+describe("buildParticipantCompletionByTeam (US 3.4.4, US 8.2.2 AC2)", () => {
+  it("lists every evaluator per team, including those who completed everything, and skips removed tasks", () => {
     const rows: CompletionAssignmentRow[] = [
-      // Team 1 (Alfa): u1 completed all (2/2 -> excluded), u2 incomplete (1/2 -> included)
-      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
-      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
-      { raterId: "u2", raterTeamId: 1, status: "completed", removedAt: null },
-      { raterId: "u2", raterTeamId: 1, status: "draft", removedAt: null },
-      // Team 2 (Beta): u3 completed all (1/1 -> team omitted)
-      { raterId: "u3", raterTeamId: 2, status: "completed", removedAt: null },
-      // Soft-removed pending task for u3 must not put u3 back in the list
+      // Team 1 (Alfa): u1 completed all, u2 has one unsubmitted task
+      { raterId: "u1", raterTeamId: 1, status: "completed", raterType: "self", removedAt: null },
+      { raterId: "u1", raterTeamId: 1, status: "completed", raterType: "teammate", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "completed", raterType: "self", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "draft", raterType: "teammate", removedAt: null },
+      // Team 2 (Beta): u3 completed all
+      { raterId: "u3", raterTeamId: 2, status: "completed", raterType: "self", removedAt: null },
+      // A soft-removed task must not count
       {
         raterId: "u3",
         raterTeamId: 2,
         status: "pending",
+        raterType: "member_to_mentor",
         removedAt: "2026-12-07T08:00:00.000Z",
       },
     ];
 
-    const groups = buildIncompleteParticipantsByTeam(
+    const groups = buildParticipantCompletionByTeam(
       rows,
       new Map([
         [1, "Alfa"],
@@ -283,6 +286,36 @@ describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
             userName: "Deniz Kaya",
             completed: 1,
             total: 2,
+            byRaterType: [
+              { raterType: "self", label: "Öz", completed: 1, total: 1 },
+              { raterType: "teammate", label: "Akran", completed: 0, total: 1 },
+            ],
+            lastRemindedAt: null,
+          },
+          {
+            userId: "u1",
+            userName: "Ada Yılmaz",
+            completed: 2,
+            total: 2,
+            byRaterType: [
+              { raterType: "self", label: "Öz", completed: 1, total: 1 },
+              { raterType: "teammate", label: "Akran", completed: 1, total: 1 },
+            ],
+            lastRemindedAt: null,
+          },
+        ],
+      },
+      {
+        teamId: 2,
+        teamName: "Beta",
+        completion: { assigned: 1, completed: 1, remaining: 0, percent: 100 },
+        participants: [
+          {
+            userId: "u3",
+            userName: "Mert Demir",
+            completed: 1,
+            total: 1,
+            byRaterType: [{ raterType: "self", label: "Öz", completed: 1, total: 1 }],
             lastRemindedAt: null,
           },
         ],
@@ -290,10 +323,37 @@ describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
     ]);
   });
 
-  it("AC3: removes participant and updates team & period rates once all tasks are submitted", () => {
+  it("orders relations as in RATER_TYPES and counts several tasks of one relation", () => {
+    const rows: CompletionAssignmentRow[] = [
+      { raterId: "u1", raterTeamId: 1, status: "pending", raterType: "member_to_program_team" },
+      { raterId: "u1", raterTeamId: 1, status: "completed", raterType: "teammate" },
+      { raterId: "u1", raterTeamId: 1, status: "completed", raterType: "teammate" },
+      { raterId: "u1", raterTeamId: 1, status: "not_completed", raterType: "teammate" },
+      { raterId: "u1", raterTeamId: 1, status: "completed", raterType: "self" },
+    ];
+
+    const [group] = buildParticipantCompletionByTeam(
+      rows,
+      new Map([[1, "Alfa"]]),
+      new Map([["u1", "Ada Yılmaz"]]),
+    );
+
+    expect(group.participants[0].byRaterType).toEqual([
+      { raterType: "self", label: "Öz", completed: 1, total: 1 },
+      { raterType: "teammate", label: "Akran", completed: 2, total: 3 },
+      {
+        raterType: "member_to_program_team",
+        label: "Üye → Program yürütücüsü",
+        completed: 0,
+        total: 1,
+      },
+    ]);
+  });
+
+  it("AC3 (US 3.4.4): once all tasks are submitted the person stays listed with nothing left", () => {
     const updatedRows: CompletionAssignmentRow[] = [
-      { raterId: "u1", raterTeamId: 1, status: "completed", removedAt: null },
-      { raterId: "u2", raterTeamId: 1, status: "completed", removedAt: null },
+      { raterId: "u1", raterTeamId: 1, status: "completed", raterType: "self", removedAt: null },
+      { raterId: "u2", raterTeamId: 1, status: "completed", raterType: "self", removedAt: null },
     ];
 
     expect(calculateCompletionFromAssignments(updatedRows)).toEqual({
@@ -302,16 +362,35 @@ describe("buildIncompleteParticipantsByTeam (US 3.4.4)", () => {
       remaining: 0,
       percent: 100,
     });
+    const [group] = buildParticipantCompletionByTeam(
+      updatedRows,
+      new Map([[1, "Alfa"]]),
+      new Map([
+        ["u1", "Ada Yılmaz"],
+        ["u2", "Deniz Kaya"],
+      ]),
+    );
+    expect(group.participants.map((p) => p.userName)).toEqual(["Ada Yılmaz", "Deniz Kaya"]);
+    expect(group.participants.some(hasUnsubmittedTasks)).toBe(false);
+  });
+});
+
+describe("splitRaterTypeCompletion (US 8.2.2 AC2)", () => {
+  it("puts a relation in both lists when it is partly done and writes counts above one", () => {
     expect(
-      buildIncompleteParticipantsByTeam(
-        updatedRows,
-        new Map([[1, "Alfa"]]),
-        new Map([
-          ["u1", "Ada Yılmaz"],
-          ["u2", "Deniz Kaya"],
-        ]),
-      ),
-    ).toEqual([]);
+      splitRaterTypeCompletion([
+        { raterType: "self", label: "Öz", completed: 1, total: 1 },
+        { raterType: "teammate", label: "Akran", completed: 2, total: 3 },
+        { raterType: "member_to_mentor", label: "Üye → Mentor", completed: 0, total: 2 },
+      ]),
+    ).toEqual({
+      completed: ["Öz", "Akran (2)"],
+      notCompleted: ["Akran", "Üye → Mentor (2)"],
+    });
+  });
+
+  it("returns empty lists when there are no tasks", () => {
+    expect(splitRaterTypeCompletion([])).toEqual({ completed: [], notCompleted: [] });
   });
 });
 
@@ -466,7 +545,7 @@ describe("loadOverallCompletion", () => {
         selectedPeriod: null,
         completion: null,
         teamCompletions: [],
-        incompleteByTeam: [],
+        participantsByTeam: [],
       },
     });
   });

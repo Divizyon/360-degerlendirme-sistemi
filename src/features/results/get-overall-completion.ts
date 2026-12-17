@@ -1,5 +1,5 @@
 // Server-only Supabase query adapter for program-wide evaluation completion
-// and team-grouped incomplete participants (US 3.4.1, US 3.4.4).
+// and team-grouped participant completion by relation (US 3.4.1, US 3.4.4, US 8.2.2).
 import "server-only";
 
 import { connection } from "next/server";
@@ -66,7 +66,7 @@ export async function getOverallCompletion(
       const { data: assignmentRows, error: assignmentsError } = await supabase
         .schema("deg360")
         .from("assignments")
-        .select("rater_id, rater_team_id, status, removed_at, last_reminded_at")
+        .select("rater_id, rater_team_id, status, rater_type, removed_at, last_reminded_at")
         .eq("period_id", periodId)
         .is("removed_at", null);
 
@@ -81,6 +81,7 @@ export async function getOverallCompletion(
           raterId: row.rater_id,
           raterTeamId: row.rater_team_id,
           status: row.status as DbAssignmentStatus,
+          raterType: row.rater_type,
           removedAt: row.removed_at,
           lastRemindedAt: row.last_reminded_at,
         }),

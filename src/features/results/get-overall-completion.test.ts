@@ -59,7 +59,7 @@ describe("getOverallCompletion", () => {
     });
   });
 
-  it("queries active assignments with removed_at IS NULL and computes overall, team, and incomplete lists", async () => {
+  it("queries active assignments with removed_at IS NULL and computes overall, team, and per-person lists by relation", async () => {
     const queryCalls: { schema: string; table: string; calls: RecordedCall[] }[] = [];
 
     const fakeSupabase = {
@@ -93,6 +93,7 @@ describe("getOverallCompletion", () => {
                     rater_id: "u-1",
                     rater_team_id: 1,
                     status: "completed",
+                    rater_type: "self",
                     removed_at: null,
                     last_reminded_at: null,
                   },
@@ -100,6 +101,7 @@ describe("getOverallCompletion", () => {
                     rater_id: "u-1",
                     rater_team_id: 1,
                     status: "pending",
+                    rater_type: "teammate",
                     removed_at: null,
                     last_reminded_at: "2026-12-06T09:00:00.000Z",
                   },
@@ -107,6 +109,7 @@ describe("getOverallCompletion", () => {
                     rater_id: "u-2",
                     rater_team_id: 1,
                     status: "completed",
+                    rater_type: "self",
                     removed_at: null,
                     last_reminded_at: null,
                   },
@@ -187,7 +190,7 @@ describe("getOverallCompletion", () => {
           completion: { assigned: 0, completed: 0, remaining: 0, percent: null },
         },
       ]);
-      expect(result.data.incompleteByTeam).toEqual([
+      expect(result.data.participantsByTeam).toEqual([
         {
           teamId: 1,
           teamName: "Squad 02",
@@ -198,7 +201,19 @@ describe("getOverallCompletion", () => {
               userName: "Ada Yılmaz",
               completed: 1,
               total: 2,
+              byRaterType: [
+                { raterType: "self", label: "Öz", completed: 1, total: 1 },
+                { raterType: "teammate", label: "Akran", completed: 0, total: 1 },
+              ],
               lastRemindedAt: "2026-12-07T10:30:00.000Z",
+            },
+            {
+              userId: "u-2",
+              userName: "Deniz Kaya",
+              completed: 1,
+              total: 1,
+              byRaterType: [{ raterType: "self", label: "Öz", completed: 1, total: 1 }],
+              lastRemindedAt: null,
             },
           ],
         },
@@ -211,6 +226,10 @@ describe("getOverallCompletion", () => {
     expect(assignmentQuery).toBeDefined();
     expect(assignmentQuery?.calls).toContainEqual(["eq", "period_id", "p-1"]);
     expect(assignmentQuery?.calls).toContainEqual(["is", "removed_at", null]);
+    expect(assignmentQuery?.calls).toContainEqual([
+      "select",
+      "rater_id, rater_team_id, status, rater_type, removed_at, last_reminded_at",
+    ]);
   });
 });
 

@@ -1,7 +1,8 @@
 // Pure calculation and loading logic for program-wide evaluation completion
-// rate (US 3.4.1, AC1–AC3). No Supabase/Next.js imports for direct unit testing.
+// rate (US 3.4.1, AC1–AC3) and per-person completion by relation (US 8.2.2 AC2). No Supabase/Next.js imports for direct unit testing.
 
 import type { ActionResult } from "@/lib/action-result";
+import { RATER_TYPES, RATER_TYPE_LABELS, type RaterType } from "@/lib/rater-types";
 import type { Database } from "@/types/database";
 
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
@@ -41,7 +42,7 @@ export type OverallCompletionData = {
   selectedPeriod: SelectablePeriod | null;
   completion: CompletionRate | null;
   teamCompletions: TeamCompletionSummary[];
-  incompleteByTeam: IncompleteTeamGroup[];
+  participantsByTeam: ParticipantTeamGroup[];
 };
 
 export type AssignmentCounts = {
@@ -54,6 +55,8 @@ export type CompletionAssignmentRow = {
   raterId: string | null;
   raterTeamId: number | null;
   status: DbAssignmentStatus;
+  /** Evaluation relation of the task (US 8.2.2 AC2). Optional for callers that only count. */
+  raterType?: RaterType;
   removedAt?: string | null;
   lastRemindedAt?: string | null;
 };
@@ -66,19 +69,29 @@ export type TeamCompletionSummary = {
 
 export type TeamSortDirection = "asc" | "desc";
 
-export type IncompleteParticipantItem = {
+/** One evaluation relation's task counts for one evaluator (US 8.2.2 AC2). */
+export type RaterTypeCompletion = {
+  raterType: RaterType;
+  label: string;
+  completed: number;
+  total: number;
+};
+
+export type ParticipantCompletionItem = {
   userId: string;
   userName: string;
   completed: number;
   total: number;
+  /** Relations the person has tasks in, in `RATER_TYPES` order. */
+  byRaterType: RaterTypeCompletion[];
   lastRemindedAt: string | null;
 };
 
-export type IncompleteTeamGroup = {
+export type ParticipantTeamGroup = {
   teamId: number | null;
   teamName: string;
   completion: CompletionRate;
-  participants: IncompleteParticipantItem[];
+  participants: ParticipantCompletionItem[];
 };
 
 export type PeriodCompletionSnapshot = {
@@ -224,25 +237,27 @@ export function sortTeamCompletionRates(
 }
 
 /**
- * Builds team-grouped list of participants who still have at least one
- * unsubmitted assignment (US 3.4.4 AC1–AC3). Excludes soft-removed rows
- * (`removedAt != null`) and participants who have completed all assignments.
+ * Builds the team-grouped list of every evaluator with their submitted and
+ * total task counts, broken down by evaluation relation (US 3.4.4, US 8.2.2
+ * AC2). People who completed everything stay in the list. Soft-removed rows
+ * (`removedAt != null`) are left out. Within a team, people with the most
+ * unsubmitted tasks come first, then by Turkish name.
  */
-export function buildIncompleteParticipantsByTeam(
+export function buildParticipantCompletionByTeam(
   rows: readonly CompletionAssignmentRow[],
   teamNamesById: ReadonlyMap<number, string>,
   userNamesById: ReadonlyMap<string, string>,
   lastRemindedByUserId?: ReadonlyMap<string, string>,
-): IncompleteTeamGroup[] {
+): ParticipantTeamGroup[] {
   const teamCompletions = calculateTeamCompletionRates(rows, teamNamesById);
-  const completionByTeamId = new Map<number | null, TeamCompletionSummary>(
-    teamCompletions.map((summary) => [summary.teamId, summary]),
-  );
 
-  const byTeamAndUser = new Map<
-    number | null,
-    Map<string, { completed: number; total: number; lastRemindedAt: string | null }>
-  >();
+  type Counts = {
+    completed: number;
+    total: number;
+    byRaterType: Map<RaterType, { completed: number; total: number }>;
+    lastRemindedAt: string | null;
+  };
+  const byTeamAndUser = new Map<number | null, Map<string, Counts>>();
 
   for (const row of rows) {
     if (row.removedAt != null || row.raterId === null) continue;
@@ -251,35 +266,51 @@ export function buildIncompleteParticipantsByTeam(
       userMap = new Map();
       byTeamAndUser.set(row.raterTeamId, userMap);
     }
-    const current = userMap.get(row.raterId) ?? {
-      completed: 0,
-      total: 0,
-      lastRemindedAt: null,
-    };
+    let current = userMap.get(row.raterId);
+    if (!current) {
+      current = { completed: 0, total: 0, byRaterType: new Map(), lastRemindedAt: null };
+      userMap.set(row.raterId, current);
+    }
+    const isCompleted = row.status === "completed";
     current.total += 1;
-    if (row.status === "completed") current.completed += 1;
+    if (isCompleted) current.completed += 1;
+    if (row.raterType) {
+      const typeCounts = current.byRaterType.get(row.raterType) ?? { completed: 0, total: 0 };
+      typeCounts.total += 1;
+      if (isCompleted) typeCounts.completed += 1;
+      current.byRaterType.set(row.raterType, typeCounts);
+    }
     current.lastRemindedAt = pickLatestTimestamp(
       current.lastRemindedAt,
       row.lastRemindedAt ?? null,
     );
-    userMap.set(row.raterId, current);
   }
 
-  const groups: IncompleteTeamGroup[] = [];
+  const groups: ParticipantTeamGroup[] = [];
 
   for (const teamSummary of teamCompletions) {
     const userMap = byTeamAndUser.get(teamSummary.teamId);
     if (!userMap) continue;
 
-    const participants: IncompleteParticipantItem[] = [];
+    const participants: ParticipantCompletionItem[] = [];
     for (const [userId, counts] of userMap) {
-      // AC1 & AC3: only include people with at least one unsubmitted assignment.
-      if (counts.completed >= counts.total) continue;
+      const byRaterType: RaterTypeCompletion[] = [];
+      for (const raterType of RATER_TYPES) {
+        const typeCounts = counts.byRaterType.get(raterType);
+        if (!typeCounts) continue;
+        byRaterType.push({
+          raterType,
+          label: RATER_TYPE_LABELS[raterType],
+          completed: typeCounts.completed,
+          total: typeCounts.total,
+        });
+      }
       participants.push({
         userId,
         userName: userNamesById.get(userId)?.trim() || UNKNOWN_PARTICIPANT_NAME,
         completed: counts.completed,
         total: counts.total,
+        byRaterType,
         lastRemindedAt: pickLatestTimestamp(
           counts.lastRemindedAt,
           lastRemindedByUserId?.get(userId) ?? null,
@@ -287,24 +318,49 @@ export function buildIncompleteParticipantsByTeam(
       });
     }
 
-    if (participants.length === 0) continue;
-
     participants.sort((a, b) => {
       const remainingDiff = b.total - b.completed - (a.total - a.completed);
       if (remainingDiff !== 0) return remainingDiff;
       return a.userName.localeCompare(b.userName, "tr");
     });
 
-    const summary = completionByTeamId.get(teamSummary.teamId)!;
     groups.push({
-      teamId: summary.teamId,
-      teamName: summary.teamName,
-      completion: summary.completion,
+      teamId: teamSummary.teamId,
+      teamName: teamSummary.teamName,
+      completion: teamSummary.completion,
       participants,
     });
   }
 
   return groups;
+}
+
+/** True when the person still has at least one unsubmitted task. */
+export function hasUnsubmittedTasks(participant: ParticipantCompletionItem): boolean {
+  return participant.completed < participant.total;
+}
+
+/**
+ * Splits a person's relations into submitted and unsubmitted lists for the
+ * table cells (US 8.2.2 AC2). A relation with tasks on both sides appears in
+ * both lists. The count is written only when it is more than one: "Akran (2)".
+ */
+export function splitRaterTypeCompletion(byRaterType: readonly RaterTypeCompletion[]): {
+  completed: string[];
+  notCompleted: string[];
+} {
+  const completed: string[] = [];
+  const notCompleted: string[] = [];
+  for (const item of byRaterType) {
+    const remaining = item.total - item.completed;
+    if (item.completed > 0) completed.push(withCount(item.label, item.completed));
+    if (remaining > 0) notCompleted.push(withCount(item.label, remaining));
+  }
+  return { completed, notCompleted };
+}
+
+function withCount(label: string, count: number): string {
+  return count > 1 ? `${label} (${count})` : label;
 }
 
 /** Excludes draft periods (AC1) and orders active periods first, then newest first. */
@@ -388,7 +444,7 @@ export async function loadOverallCompletion(
           selectedPeriod: null,
           completion: null,
           teamCompletions: [],
-          incompleteByTeam: [],
+          participantsByTeam: [],
         },
       };
     }
@@ -400,7 +456,7 @@ export async function loadOverallCompletion(
         snapshot.assignments,
         snapshot.teamNamesById,
       );
-      const incompleteByTeam = buildIncompleteParticipantsByTeam(
+      const participantsByTeam = buildParticipantCompletionByTeam(
         snapshot.assignments,
         snapshot.teamNamesById,
         snapshot.userNamesById,
@@ -414,7 +470,7 @@ export async function loadOverallCompletion(
           selectedPeriod,
           completion,
           teamCompletions,
-          incompleteByTeam,
+          participantsByTeam,
         },
       };
     }
@@ -435,7 +491,7 @@ export async function loadOverallCompletion(
         selectedPeriod,
         completion,
         teamCompletions: [],
-        incompleteByTeam: [],
+        participantsByTeam: [],
       },
     };
   } catch (error) {

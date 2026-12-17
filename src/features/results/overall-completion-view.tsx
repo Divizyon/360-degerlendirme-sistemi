@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck } from "lucide-react";
+import { Users } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -28,9 +28,11 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
 
 import {
+  hasUnsubmittedTasks,
   isBelowFullCompletion,
   sortTeamCompletionRates,
-  type IncompleteTeamGroup,
+  splitRaterTypeCompletion,
+  type ParticipantTeamGroup,
   type OverallCompletionData,
   type TeamCompletionSummary,
   type TeamSortDirection,
@@ -49,7 +51,7 @@ export function OverallCompletionView({
     selectedPeriod,
     completion,
     teamCompletions,
-    incompleteByTeam,
+    participantsByTeam,
   } = data;
 
   if (!selectedPeriod || !completion) {
@@ -177,10 +179,10 @@ export function OverallCompletionView({
       )}
 
       {completion.assigned > 0 && (
-        <IncompleteParticipantsSection
+        <ParticipantCompletionSection
           periodId={selectedPeriod.id}
           canSendReminder={selectedPeriod.status === "active"}
-          groups={incompleteByTeam}
+          groups={participantsByTeam}
         />
       )}
     </section>
@@ -281,37 +283,35 @@ function TeamCompletionSection({
   );
 }
 
-function IncompleteParticipantsSection({
+function ParticipantCompletionSection({
   periodId,
   canSendReminder,
   groups,
 }: {
   periodId: string;
   canSendReminder: boolean;
-  groups: readonly IncompleteTeamGroup[];
+  groups: readonly ParticipantTeamGroup[];
 }) {
   return (
     <section
       className="space-y-4"
-      aria-labelledby="incomplete-participants-heading"
+      aria-labelledby="participant-completion-heading"
     >
       <div>
-        <h2
-          id="incomplete-participants-heading"
-        >
-          Tamamlamayan katılımcılar
+        <h2 id="participant-completion-heading">
+          Katılımcı bazında tamamlanma
         </h2>
         <p className="text-sm text-muted-foreground">
-          En az bir gönderilmemiş değerlendirme görevi bulunan kişiler ekip bazında listelenir.
+          Her kişinin tamamladığı ve tamamlamadığı değerlendirmeler, türleriyle birlikte ekip
+          bazında listelenir. Aynı türde birden fazla görev varsa sayısı parantez içinde yazılır.
         </p>
       </div>
 
       {groups.length === 0 ? (
         <EmptyState
-          icon={<CircleCheck />}
-          titleAs="h3"
-          title="Tüm değerlendirmeler tamamlandı"
-          description="Bu dönemde gönderilmemiş değerlendirme görevi kalan katılımcı bulunmuyor."
+          icon={<Users />}
+          title="Listelenecek katılımcı yok"
+          description="Bu dönemde değerlendirme görevi atanmış katılımcı bulunmuyor."
         />
       ) : (
         <div className="space-y-4">
@@ -329,11 +329,13 @@ function IncompleteParticipantsSection({
               <CardContent>
                 <Table>
                   <TableCaption className="sr-only">
-                    {group.teamName} tamamlamayan katılımcılar
+                    {group.teamName} katılımcılarının tür bazında tamamlanma durumu
                   </TableCaption>
                   <TableHeader>
                     <TableRow>
                       <TableHead scope="col">Katılımcı</TableHead>
+                      <TableHead scope="col">Tamamlanan</TableHead>
+                      <TableHead scope="col">Tamamlanmayan</TableHead>
                       <TableHead scope="col" numeric>
                         Gönderilen / Toplam
                       </TableHead>
@@ -346,26 +348,41 @@ function IncompleteParticipantsSection({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {group.participants.map((participant) => (
-                      <TableRow key={participant.userId}>
-                        <TableCell>{participant.userName}</TableCell>
-                        <TableCell numeric>
-                          {participant.completed}/{participant.total}
-                        </TableCell>
-                        <TableCell className="tabular-nums text-sm text-muted-foreground">
-                          {formatReminderDateTime(participant.lastRemindedAt)}
-                        </TableCell>
-                        {canSendReminder && (
-                          <TableCell numeric>
-                            <SendReminderButton
-                              periodId={periodId}
-                              userId={participant.userId}
-                              userName={participant.userName}
-                            />
+                    {group.participants.map((participant) => {
+                      const split = splitRaterTypeCompletion(participant.byRaterType);
+                      return (
+                        <TableRow key={participant.userId}>
+                          <TableCell className="font-medium">
+                            {participant.userName}
                           </TableCell>
-                        )}
-                      </TableRow>
-                    ))}
+                          <TableCell>
+                            <RaterTypeList items={split.completed} />
+                          </TableCell>
+                          <TableCell>
+                            <RaterTypeList items={split.notCompleted} />
+                          </TableCell>
+                          <TableCell numeric>
+                            {participant.completed}/{participant.total}
+                          </TableCell>
+                          <TableCell className="tabular-nums text-sm text-muted-foreground">
+                            {formatReminderDateTime(participant.lastRemindedAt)}
+                          </TableCell>
+                          {canSendReminder && (
+                            <TableCell numeric>
+                              {hasUnsubmittedTasks(participant) ? (
+                                <SendReminderButton
+                                  periodId={periodId}
+                                  userId={participant.userId}
+                                  userName={participant.userName}
+                                />
+                              ) : (
+                                "—"
+                              )}
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </CardContent>
@@ -374,5 +391,17 @@ function IncompleteParticipantsSection({
         </div>
       )}
     </section>
+  );
+}
+
+/** Relation names in a table cell, one per line; "—" when the list is empty. */
+function RaterTypeList({ items }: { items: readonly string[] }) {
+  if (items.length === 0) return "—";
+  return (
+    <ul className="space-y-0.5 text-sm">
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
   );
 }
