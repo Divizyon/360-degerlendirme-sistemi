@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Chip } from "@/components/ui/chip";
 import { StatusMessage } from "@/components/ui/status-message";
 import type { QuestionView } from "@/features/period-question/load-questions";
 import { CANNOT_EVALUATE_LABEL, OPEN_ENDED_MAX_LENGTH } from "@/features/period-question/schemas";
@@ -9,6 +10,11 @@ import { questionsForRelation } from "@/features/question-routing/routing-rules"
 import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 
 import type { StartProblem } from "./start-readiness";
+
+// Design rules §5 (radio and checkbox): 20px mark, 2px --border-strong edge,
+// --bg-page fill; the row with its label is at least 44px tall, 8px gap.
+const OPTION_ROW_CLASS = "flex min-h-11 items-center gap-2";
+const OPTION_MARK_CLASS = "size-5 shrink-0 border-2 border-[var(--border-strong)] bg-[var(--bg-page)]";
 
 type QuestionPreviewProps = {
   questions: QuestionView[];
@@ -59,15 +65,16 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
 
       <div role="group" aria-label="Değerlendirme ilişkisi" className="flex flex-wrap gap-2">
         {RATER_TYPES.map((value) => (
-          <button
+          // Design rules §5 (Buton → Dokunma hedefi): the chip stays 34px, an invisible
+          // ::after layer makes the clickable area 44px.
+          <Chip
             key={value}
-            type="button"
-            aria-pressed={relation === value}
+            selected={relation === value}
             onClick={() => setRelation(value)}
-            className="min-h-9 rounded-full border border-[var(--border-card)] bg-white px-3 text-sm text-[var(--text-primary)] aria-pressed:border-[var(--bg-inverse)] aria-pressed:bg-[var(--bg-inverse)] aria-pressed:text-white"
+            className="relative after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2"
           >
             {RATER_TYPE_LABELS[value]}
-          </button>
+          </Chip>
         ))}
       </div>
 
@@ -98,11 +105,11 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
                     ).map((option) => {
                       const target = option.nextQuestionId ? formNumber.get(option.nextQuestionId) : undefined;
                       return (
-                        <li key={option.id} className="flex items-center gap-2">
-                          {/* Design rules §5: round for one choice, square for several. */}
+                        <li key={option.id} className={OPTION_ROW_CLASS}>
+                          {/* Design rules §5: round for one choice, square (4px) for several. */}
                           <span
                             aria-hidden
-                            className={`size-4 shrink-0 border border-[var(--bg-inverse)] ${view.allowMultiple ? "rounded-[var(--radius-field)]" : "rounded-full"}`}
+                            className={`${OPTION_MARK_CLASS} ${view.allowMultiple ? "rounded-[var(--radius-field)]" : "rounded-full"}`}
                           />
                           {option.label}
                           {option.endsForm ? (
@@ -116,8 +123,8 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
                         </li>
                       );
                     })}
-                    <li className="flex items-center gap-2 text-muted-foreground">
-                      <span aria-hidden className="size-4 shrink-0 rounded-full border border-[var(--bg-inverse)]" />
+                    <li className={`${OPTION_ROW_CLASS} text-muted-foreground`}>
+                      <span aria-hidden className={`${OPTION_MARK_CLASS} rounded-full`} />
                       {CANNOT_EVALUATE_LABEL}
                     </li>
                   </ul>
