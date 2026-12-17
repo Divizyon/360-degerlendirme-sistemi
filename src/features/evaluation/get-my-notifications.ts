@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import type { ActionResult } from "@/lib/action-result";
 import { requireRole } from "@/lib/auth/guard";
 import { ROLES } from "@/lib/auth/roles";
+import { PARTICIPANT_RATER_TYPES } from "@/lib/rater-types";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -104,18 +105,23 @@ export async function getMyReminderNotifications(): Promise<
         (periodRows ?? []).map((period) => [period.id, period]),
       );
 
-      const assignmentSummaryByPeriod = summarizePendingAssignments(
-        (assignmentRows ?? []).map((assignment) => ({
-          periodId: assignment.period_id,
-          raterType: assignment.rater_type,
-          status: assignment.status,
-        })),
+      const mappedAssignments = (assignmentRows ?? []).map((assignment) => ({
+        periodId: assignment.period_id,
+        raterType: assignment.rater_type,
+        status: assignment.status,
+      }));
+      const allSummaryByPeriod = summarizePendingAssignments(mappedAssignments);
+      const participantSummaryByPeriod = summarizePendingAssignments(
+        mappedAssignments,
+        PARTICIPANT_RATER_TYPES,
       );
 
       return rows.flatMap((row) => {
         if (!isSupportedNotificationKind(row.kind)) return [];
         const period = periodById.get(row.period_id);
-        const assignmentSummary = assignmentSummaryByPeriod.get(row.period_id);
+        const assignmentSummary = (
+          row.kind === "reminder" ? participantSummaryByPeriod : allSummaryByPeriod
+        ).get(row.period_id);
 
         return [
           {
