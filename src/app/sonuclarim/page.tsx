@@ -3,8 +3,10 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { getMyOverallScoresData } from "@/features/results/my-period-scores-data";
 import { getMyResultPeriodsData } from "@/features/results/my-results-data";
 import { MyResultsListView } from "@/features/results/my-results-list-view";
+import { getMyResultNotifications } from "@/features/results/result-notifications-data";
 
 export const metadata: Metadata = {
   title: "Sonuçlarım",
@@ -12,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function MyResultsPage() {
   return (
-    <div className="flex w-full max-w-4xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       {/* Per-request session and database queries stream inside Suspense under cacheComponents. */}
       <Suspense
         fallback={
@@ -46,5 +48,23 @@ async function MyResultsContent() {
     );
   }
 
-  return <MyResultsListView periods={result.data} />;
+  // Puan ya da bildirim okunamazsa dönem listesi yine gösterilir; hata sunucu günlüğüne yazılır.
+  const [notifications, ...overallResults] = await Promise.all([
+    getMyResultNotifications(result.data),
+    ...result.data.map((period) => getMyOverallScoresData(period.id)),
+  ]);
+  const scores = new Map(
+    result.data.flatMap((period, index) => {
+      const overall = overallResults[index];
+      return overall.ok ? [[period.id, overall.data] as const] : [];
+    }),
+  );
+
+  return (
+    <MyResultsListView
+      periods={result.data}
+      scores={scores}
+      notifications={notifications.ok ? notifications.data : []}
+    />
+  );
 }
