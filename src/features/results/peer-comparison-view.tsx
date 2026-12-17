@@ -21,7 +21,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { selectClassName } from "@/features/period/form-styles";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { cn } from "@/lib/utils";
 
 import {
   formatScoreValue,
@@ -90,7 +92,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
                 id="peer-participant-select"
                 value={selectedParticipant.id}
                 onChange={(e) => navigate({ participantId: e.target.value })}
-                className="h-9 min-w-44 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                className={cn(selectClassName, "min-w-44")}
               >
                 {participants.map((person) => (
                   <option key={person.id} value={person.id}>
@@ -114,7 +116,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
                   id="peer-first-period"
                   value={firstPeriod?.id ?? ""}
                   onChange={(e) => navigate({ firstPeriodId: e.target.value })}
-                  className="h-9 min-w-48 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                  className={cn(selectClassName, "min-w-48")}
                 >
                   {availablePeriods.map((period) => (
                     <option key={period.id} value={period.id}>
@@ -136,7 +138,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
                   id="peer-second-period"
                   value={secondPeriod?.id ?? ""}
                   onChange={(e) => navigate({ secondPeriodId: e.target.value })}
-                  className="h-9 min-w-48 rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
+                  className={cn(selectClassName, "min-w-48")}
                 >
                   {availablePeriods.map((period) => (
                     <option key={period.id} value={period.id}>
