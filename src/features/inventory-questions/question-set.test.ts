@@ -74,6 +74,26 @@ describe("loadQuestionSet", () => {
     expect(result.data.questions.map((question) => question.body)).toEqual(["Birinci", "İkinci"]);
   });
 
+  it("reads an option without a score key as an empty score (B-24)", async () => {
+    const question = {
+      ...setQuestion(1, "En çok hangi alanda gelişmek istersin?"),
+      question_type: "multiple_choice",
+      allow_multiple: true,
+      options: [{ label: "Frontend" }, { label: "Backend", score: null }],
+    };
+    const getSet = async () => ({ locked_at: null, inventory_set_questions: [question] });
+    const result = await loadQuestionSet("2", loadDeps({ getSet }));
+
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.questions[0]).toMatchObject({
+      kind: "multiple",
+      options: [
+        { label: "Frontend", score: "" },
+        { label: "Backend", score: "" },
+      ],
+    });
+  });
+
   it("selects nothing when there is no iteration", async () => {
     const deps = loadDeps({ listIterations: async () => [] });
     expect(await loadQuestionSet("1", deps)).toMatchObject({ ok: true, data: { iterations: [], selected: null } });

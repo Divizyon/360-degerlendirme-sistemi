@@ -63,7 +63,8 @@ const setRowSchema = z.object({
       question_type: z.enum(["multiple_choice", "open_ended"]),
       allow_multiple: z.boolean(),
       is_scored: z.boolean(),
-      options: z.array(z.object({ label: z.string(), score: z.number().nullable() })),
+      // Options of unscored questions may have no `score` key at all (seed data); same as null (B-24).
+      options: z.array(z.object({ label: z.string(), score: z.number().nullable().default(null) })),
     }),
   ),
 });
