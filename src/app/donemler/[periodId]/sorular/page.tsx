@@ -30,7 +30,7 @@ export default function PeriodQuestionsPage({
   params: Promise<{ periodId: string }>;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full max-w-2xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -68,7 +68,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{period.title ?? "Değerlendirme dönemi"} · Sorular</h1>
+      <h1>{period.title ?? "Değerlendirme dönemi"} · Sorular</h1>
 
       {isInventory && (
         <p className="text-sm text-muted-foreground">
@@ -125,7 +125,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">Dönemin soruları</h2>
+        <h2>Dönemin soruları</h2>
         {/* US 1.2.8 AC1: the order can be changed only in a draft period. The
             key resets the editor after the saved order comes back. */}
         {canEdit && (
@@ -146,7 +146,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
       {/* US 1.2.8 AC2–AC4: the form as each relation will see it, and what
           blocks the start (only a draft period can still be started). */}
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">Form önizleme</h2>
+        <h2>Form önizleme</h2>
         <QuestionPreview
           questions={questions}
           problems={period.status === "draft" ? findStartProblems(questions, { isInventory }) : []}

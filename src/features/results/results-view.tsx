@@ -36,7 +36,7 @@ export function ResultsView({ data }: { data: ResultsPageData }) {
   return (
     <>
       <div className="flex flex-col gap-3">
-        <h1 className="text-xl font-semibold">{data.period.title ?? "Değerlendirme dönemi"} · Sonuçlar</h1>
+        <h1>{data.period.title ?? "Değerlendirme dönemi"} · Sonuçlar</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           {hasResults ? `Son hesaplama: ${formatDateTime(data.computedAt!)}` : "Sonuçlar henüz hesaplanmadı."}
         </p>
@@ -115,7 +115,7 @@ function SprintSummary({ data }: { data: ResultsPageData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sprint özeti</CardTitle>
+        <CardTitle as="h2">Sprint özeti</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {sprint === null ? (
@@ -127,11 +127,11 @@ function SprintSummary({ data }: { data: ResultsPageData }) {
           <dl className="grid grid-cols-2 gap-4">
             <div>
               <dt className="text-sm text-[var(--text-secondary)]">Sprint toplam puanı</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{formatScore(sprint.total)}</dd>
+              <dd className="font-heading text-display font-semibold tabular-nums">{formatScore(sprint.total)}</dd>
             </div>
             <div>
               <dt className="text-sm text-[var(--text-secondary)]">Sprint ortalaması (1–5)</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{formatScore(sprint.average)}</dd>
+              <dd className="font-heading text-display font-semibold tabular-nums">{formatScore(sprint.average)}</dd>
             </div>
           </dl>
         )}
@@ -157,7 +157,7 @@ function ParticipantSection({ participant }: { participant: ParticipantView }) {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby={`participant-${participant.id}`}>
-      <h2 id={`participant-${participant.id}`} className="text-lg font-medium">
+      <h2 id={`participant-${participant.id}`}>
         {participant.name}
       </h2>
 
@@ -303,7 +303,7 @@ function Comments({ participant }: { participant: ParticipantView }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="font-medium">Açık uçlu cevaplar ve yorumlar</h3>
+      <h3>Açık uçlu cevaplar ve yorumlar</h3>
       {withComments.map((competency) => (
         <div key={competency.id} className="flex flex-col gap-2">
           <h4 className="text-sm font-semibold">{competency.name}</h4>

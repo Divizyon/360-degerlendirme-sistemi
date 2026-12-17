@@ -205,7 +205,7 @@ function QuestionScoringCard({ control, index, question, editable, staleErrors }
   return (
     <Card size="sm" className="w-full">
       <CardHeader>
-        <CardTitle>
+        <CardTitle as="h2">
           {question.position}. {question.body}
         </CardTitle>
         <CardDescription>

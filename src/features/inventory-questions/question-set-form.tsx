@@ -187,9 +187,7 @@ function QuestionCard({ control, index, count, onMove, onDuplicate, onRemove }: 
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-        <CardTitle>
-          <h2>Soru {number}</h2>
-        </CardTitle>
+        <CardTitle as="h2">Soru {number}</CardTitle>
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"

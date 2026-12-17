@@ -16,12 +16,12 @@ export const metadata: Metadata = {
 
 export default function InventoryQuestionsPage({ searchParams }: PageProps<"/envanter-sorulari">) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Link href="/donemler" className="w-fit text-sm font-medium underline">
           Dönemlere dön
         </Link>
-        <h1 className="text-xl font-semibold">Envanter soruları</h1>
+        <h1>Envanter soruları</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           Sorular iterasyon için bir kez tanımlanır; başlangıç ve bitiş envanteri dönemleri aynı
           soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır.

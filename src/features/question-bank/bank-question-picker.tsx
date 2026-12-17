@@ -54,7 +54,7 @@ export function BankQuestionPicker({ periodId, picker }: { periodId: string; pic
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Havuzdan soru ekle</CardTitle>
+        <CardTitle as="h2">Havuzdan soru ekle</CardTitle>
         <CardDescription>
           Seçilen sorular döneme kopya olarak eklenir. Dönemde yapılan değişiklik havuzdaki soruyu
           değiştirmez. Arşivlenen sorular burada görünmez.

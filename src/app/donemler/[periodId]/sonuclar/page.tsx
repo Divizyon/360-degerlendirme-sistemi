@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function PeriodResultsPage({ params }: { params: Promise<{ periodId: string }> }) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full max-w-5xl flex-col gap-6">
       {/* Params, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={
