@@ -19,7 +19,7 @@ type LoginPageProps = {
 
 export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
-    <main className="flex flex-1 items-center justify-center py-6">
+    <div className="flex flex-1 items-center justify-center py-6">
       {/* Per-request session and query params stream inside Suspense under cacheComponents. */}
       <Suspense
         fallback={
@@ -34,7 +34,7 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
       >
         <LoginContent searchParams={searchParams} />
       </Suspense>
-    </main>
+    </div>
   );
 }
 

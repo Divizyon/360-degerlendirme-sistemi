@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
 import { saveLevelSettingsAction } from "@/features/score-levels/level-settings-actions";
 import { getLevelSettingsPageData } from "@/features/score-levels/level-settings-data";
 import { LevelSettingsForm } from "@/features/score-levels/level-settings-form";
@@ -48,7 +49,12 @@ async function PeriodScoreLevelsContent({ params }: { params: Promise<{ periodId
 
   return (
     <>
-      <h1>{period.title ?? "Değerlendirme dönemi"} · Seviyeler</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1>{period.title ?? "Değerlendirme dönemi"} · Seviyeler</h1>
+        <Suspense fallback={null}>
+          <ProgramLevelNavLink />
+        </Suspense>
+      </div>
       <LevelSettingsForm
         periodId={period.id}
         initialLevels={levels}

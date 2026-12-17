@@ -1,38 +1,155 @@
 import { describe, expect, it } from "vitest";
 
-import { getNavItemsForRole } from "./nav-items";
+import { ROLES } from "@/lib/auth/roles";
 
-describe("getNavItemsForRole", () => {
-  it("returns program team navigation links", () => {
-    const hrefs = getNavItemsForRole("program_ekibi").map((item) => item.href);
-    expect(hrefs).toEqual([
+import {
+  findActiveNavHref,
+  getMobileNavForRole,
+  getMobilePageTitle,
+  getNavGroupsForRole,
+  getNavItemsForRole,
+  roleHasPendingBadge,
+} from "./nav-items";
+
+describe("getNavGroupsForRole", () => {
+  it("organizes program team navigation into four design-rules v4 groups without program-seviyesi", () => {
+    const groups = getNavGroupsForRole("program_ekibi");
+
+    expect(groups.map((group) => group.label)).toEqual([
+      "Dönem",
+      "İzleme",
+      "Sonuçlar",
+      "Benim",
+    ]);
+    expect(groups.map((group) => group.items.map((item) => item.href))).toEqual([
+      ["/donemler", "/soru-havuzu", "/aktarim/akran"],
+      ["/ilerleme"],
+      ["/sonuclar/ekipler", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
+      ["/geri-bildirimlerim", "/akran-inceleme-yetkisi", "/akran-degerlendirme-kayitlari"],
+    ]);
+
+    const flatHrefs = getNavItemsForRole("program_ekibi").map((item) => item.href);
+    expect(flatHrefs).not.toContain("/program-seviyesi");
+  });
+
+  it("organizes participant and mentor groups per design-rules v4", () => {
+    const participantGroups = getNavGroupsForRole("katilimci");
+    expect(participantGroups).toHaveLength(1);
+    expect(participantGroups[0].label).toBeNull();
+    expect(participantGroups[0].items.map((item) => item.href)).toEqual([
+      "/degerlendirmelerim",
+      "/sonuclarim",
+    ]);
+
+    const mentorGroups = getNavGroupsForRole("mentor");
+    expect(mentorGroups.map((group) => group.label)).toEqual(["Değerlendirme", "Sonuçlar"]);
+    expect(mentorGroups.map((group) => group.items.map((item) => item.href))).toEqual([
+      ["/degerlendirmelerim"],
+      ["/sonuclarim", "/ekip-sonuclarim", "/geri-bildirimlerim"],
+    ]);
+  });
+
+  it("gives direktor only the aggregate team results link without group headings or program-seviyesi", () => {
+    const groups = getNavGroupsForRole("direktor");
+    expect(groups).toHaveLength(1);
+    expect(groups[0].label).toBeNull();
+    expect(groups[0].items.map((item) => ({ href: item.href, label: item.label }))).toEqual([
+      { href: "/sonuclar/ekipler", label: "Ekip sonuçları" },
+    ]);
+  });
+
+  it("attaches a lucide icon component to every nav item for every role", () => {
+    for (const role of ROLES) {
+      const items = getNavItemsForRole(role);
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        expect(item.icon).toBeDefined();
+      }
+    }
+  });
+});
+
+describe("getMobileNavForRole", () => {
+  it("keeps total mobile bottom tabs at or below 5 for every role", () => {
+    for (const role of ROLES) {
+      const mobile = getMobileNavForRole(role);
+      const totalButtons = mobile.tabs.length + (mobile.moreItems.length > 0 ? 1 : 0);
+      expect(totalButtons).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it("gives program team 4 primary tabs plus 6 items under Diğer", () => {
+    const mobile = getMobileNavForRole("program_ekibi");
+    expect(mobile.tabs.map((item) => item.href)).toEqual([
       "/donemler",
-      "/soru-havuzu",
       "/ilerleme",
-      "/karsilastirma/gelisim",
-      "/aktarim/akran",
-      "/sonuclar/baslangic-envanteri",
       "/sonuclar/ekipler",
+      "/aktarim/akran",
+    ]);
+    expect(mobile.moreItems.map((item) => item.href)).toEqual([
+      "/soru-havuzu",
+      "/sonuclar/baslangic-envanteri",
+      "/karsilastirma/gelisim",
       "/geri-bildirimlerim",
       "/akran-inceleme-yetkisi",
       "/akran-degerlendirme-kayitlari",
     ]);
   });
 
-  it("returns participant and mentor evaluation and results links", () => {
-    expect(getNavItemsForRole("katilimci").map((item) => item.href)).toEqual([
+  it("omits bottom tabs for direktor", () => {
+    const mobile = getMobileNavForRole("direktor");
+    expect(mobile.tabs).toEqual([]);
+    expect(mobile.moreItems).toEqual([]);
+  });
+});
+
+describe("roleHasPendingBadge", () => {
+  it("enables pending badge only for roles with Değerlendirmelerim", () => {
+    expect(roleHasPendingBadge("katilimci")).toBe(true);
+    expect(roleHasPendingBadge("mentor")).toBe(true);
+    expect(roleHasPendingBadge("program_ekibi")).toBe(false);
+    expect(roleHasPendingBadge("direktor")).toBe(false);
+  });
+});
+
+describe("findActiveNavHref", () => {
+  const programItems = getNavItemsForRole("program_ekibi");
+  const participantItems = getNavItemsForRole("katilimci");
+
+  it("matches exact paths and nested subpaths", () => {
+    expect(findActiveNavHref("/donemler", programItems)).toBe("/donemler");
+    expect(findActiveNavHref("/donemler/123", programItems)).toBe("/donemler");
+    expect(findActiveNavHref("/donemler/123/seviyeler", programItems)).toBe("/donemler");
+    expect(findActiveNavHref("/soru-havuzu/q-1/duzenle", programItems)).toBe("/soru-havuzu");
+    expect(findActiveNavHref("/degerlendirmeler/abc", participantItems)).toBe(
       "/degerlendirmelerim",
-      "/sonuclarim",
-    ]);
-    expect(getNavItemsForRole("mentor").map((item) => item.href)).toEqual([
-      "/degerlendirmelerim",
-      "/sonuclarim",
-      "/ekip-sonuclarim",
-      "/geri-bildirimlerim",
-    ]);
+    );
+    expect(findActiveNavHref("/sonuclarim/gelisim", participantItems)).toBe("/sonuclarim");
   });
 
-  it("gives direktor only the aggregate team results link (Program seviyesi comes from ProgramLevelNavLink)", () => {
-    expect(getNavItemsForRole("direktor")).toEqual([{ href: "/sonuclar/ekipler", label: "Ekip sonuçları" }]);
+  it("matches grouped section prefixes for imports and comparisons", () => {
+    expect(findActiveNavHref("/aktarim/baslangic-envanteri", programItems)).toBe(
+      "/aktarim/akran",
+    );
+    expect(findActiveNavHref("/aktarim/imp-1", programItems)).toBe("/aktarim/akran");
+    expect(findActiveNavHref("/karsilastirma/akran", programItems)).toBe(
+      "/karsilastirma/gelisim",
+    );
+  });
+
+  it("handles trailing slashes and isolates sibling paths", () => {
+    expect(findActiveNavHref("/donemler/", programItems)).toBe("/donemler");
+    expect(findActiveNavHref("/sonuclar/ekipler", programItems)).toBe("/sonuclar/ekipler");
+    expect(findActiveNavHref("/sonuclar/baslangic-envanteri", programItems)).toBe(
+      "/sonuclar/baslangic-envanteri",
+    );
+    expect(findActiveNavHref("/sonuclarim", participantItems)).toBe("/sonuclarim");
+    expect(findActiveNavHref("/sonuclar/ekipler", participantItems)).toBeNull();
+    expect(findActiveNavHref("/bilinmeyen-sayfa", programItems)).toBeNull();
+  });
+
+  it("resolves mobile page title from matched item or falls back", () => {
+    expect(getMobilePageTitle("/donemler/123", programItems)).toBe("Dönemler");
+    expect(getMobilePageTitle("/bilinmeyen", programItems)).toBe("360° Değerlendirme");
   });
 });
