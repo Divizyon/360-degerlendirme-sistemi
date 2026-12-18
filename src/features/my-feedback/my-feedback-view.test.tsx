@@ -126,6 +126,20 @@ describe("MyFeedbackView yorum türü (UI 13)", () => {
     expect(html).toContain("Gelişim önerisi");
     expect(html).not.toContain("Faydalı");
   });
+
+  it("yorum kartında yetkinlik adı etiketini gösterir (get_my_feedback_comments_v3)", () => {
+    const html = renderToStaticMarkup(
+      <MyFeedbackView
+        data={{
+          ...fullData,
+          comments: [{ text: "Çok açık iletişim kuruyor.", kind: "strength", competencyName: "Liderlik" }],
+        }}
+      />,
+    );
+    expect(html).toContain("Liderlik");
+    expect(html).toContain("Çok açık iletişim kuruyor.");
+    expect(html).toContain("Güçlü yön");
+  });
 });
 
 describe("MyFeedbackView önceki dönem farkı", () => {

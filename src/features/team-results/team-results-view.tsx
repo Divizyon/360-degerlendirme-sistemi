@@ -148,7 +148,7 @@ function TeamComparison({
       name: team.teamName,
       score: team.overall,
       pending: false,
-      // Katılım yalnız görev verisi okunabildiğinde gelir (direktörde yok, raporda backend notu).
+      // Katılım: program ekibinde görevlerden, direktörde get_team_participation RPC'sinden gelir.
       percent: data.participationByPeriod?.[team.periodId]?.percent ?? null,
     })),
     ...(data.pendingTeams ?? []).map((team) => ({

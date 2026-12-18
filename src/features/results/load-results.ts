@@ -4,6 +4,7 @@
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { COMMENT_KINDS, commentKindSchema, type CommentKind } from "@/lib/comment-kinds";
 
 import { ANSWER_EVALUATION_TYPES } from "./build-period-results";
 import type { OverallScoreResult } from "./calculate-overall-score";
@@ -39,7 +40,12 @@ export type RelationCell = {
   raters: RaterScore[];
 };
 
-export type CommentView = { relation: Relation; raterName: string | null; texts: string[] };
+export type CommentView = {
+  relation: Relation;
+  raterName: string | null;
+  kind: CommentKind;
+  texts: string[];
+};
 
 export type CompetencyView = {
   id: string;
@@ -195,7 +201,9 @@ const commentRowsSchema = z.array(
   z.object({
     participant_id: z.string(),
     competency_id: z.string().nullable(),
+    competency_name: z.string().nullable().optional(),
     rater_type: z.string(),
+    comment_kind: commentKindSchema.optional().default("unspecified"),
     texts: z.array(z.string()),
     rater_id: z.string().nullish(),
   }),
@@ -282,6 +290,11 @@ export async function loadResults(
       userIds.length > 0 ? deps.listUsers(userIds) : [],
     ]);
     const competencyNames = new Map(competencyRowsSchema.parse(competencyRows).map((c) => [c.id, c.name]));
+    const competencyNamesFromComments = new Map(
+      comments.flatMap((c) =>
+        c.competency_id && c.competency_name?.trim() ? [[c.competency_id, c.competency_name.trim()] as const] : [],
+      ),
+    );
     const userNames = new Map(userRowsSchema.parse(userRows).map((u) => [u.id, `${u.name} ${u.surname}`.trim()]));
     const nameOf = (userId: string) => userNames.get(userId) || UNKNOWN_NAME;
 
@@ -335,7 +348,7 @@ export async function loadResults(
               const relation = relationSchema.safeParse(c.rater_type);
               if (!relation.success) continue; // member_to_* katılımcıyı değerlendirmez
               const identifiedId = stripAnonymousRaterId(relation.data, c.rater_id);
-              const groupKey = `${relation.data}\u0000${identifiedId ?? ""}`;
+              const groupKey = `${relation.data}\u0000${identifiedId ?? ""}\u0000${c.comment_kind}`;
               const existing = commentGroups.get(groupKey);
               if (existing) {
                 existing.texts.push(...c.texts);
@@ -343,6 +356,7 @@ export async function loadResults(
                 commentGroups.set(groupKey, {
                   relation: relation.data,
                   raterName: identifiedId ? nameOf(identifiedId) : null,
+                  kind: c.comment_kind,
                   texts: [...c.texts],
                 });
               }
@@ -350,14 +364,18 @@ export async function loadResults(
             const competencyComments = [...commentGroups.values()].toSorted(
               (a, b) =>
                 RELATIONS.indexOf(a.relation) - RELATIONS.indexOf(b.relation) ||
-                (a.raterName ?? "").localeCompare(b.raterName ?? "", "tr"),
+                (a.raterName ?? "").localeCompare(b.raterName ?? "", "tr") ||
+                COMMENT_KINDS.indexOf(a.kind) - COMMENT_KINDS.indexOf(b.kind),
             );
 
             const relationScore = (relation: Relation) => relations.find((r) => r.relation === relation)?.score ?? null;
 
             return {
               id: competencyId,
-              name: competencyNames.get(competencyId) ?? "Adı bilinmeyen yetkinlik",
+              name:
+                competencyNames.get(competencyId) ??
+                competencyNamesFromComments.get(competencyId) ??
+                "Adı bilinmeyen yetkinlik",
               relations,
               comments: competencyComments,
               // US 3.1.3 AC3: program ekibi farkı akran sayısından bağımsız görür.

@@ -13,10 +13,17 @@ export type ParticipationAssignmentRow = {
 };
 
 export type TeamParticipation = {
-  /** En az bir görevini tamamlamış farklı değerlendiren sayısı. */
-  raterCount: number;
+  /** En az bir görevini tamamlamış farklı değerlendiren sayısı; yalnızca toplu RPC geldiyse null. */
+  raterCount: number | null;
   /** Tamamlanma yüzdesi; dönemde görev yoksa null. */
   percent: number | null;
+};
+
+export type ParticipationRpcRow = {
+  periodId: string;
+  assignedCount: number;
+  completedCount: number;
+  participationRate: number | null;
 };
 
 /** Dönem kimliğine göre katılım özeti; görevi olmayan dönem haritada yer almaz. */
@@ -45,9 +52,36 @@ export function summarizeTeamParticipation(
   return result;
 }
 
+/**
+ * `deg360.get_team_participation` toplu satırlarını dönem bazında katılım yüzdesine çevirir.
+ * Direktörlükte `assignments` tablosu kapalı olduğu için kişi sayısı dönmez (`raterCount: null`).
+ */
+export function summarizeTeamParticipationRpc(
+  rows: readonly ParticipationRpcRow[],
+): Map<string, TeamParticipation> {
+  const byPeriod = new Map<string, { assigned: number; completed: number }>();
+  for (const row of rows) {
+    if (row.assignedCount <= 0) continue;
+    const entry = byPeriod.get(row.periodId) ?? { assigned: 0, completed: 0 };
+    entry.assigned += row.assignedCount;
+    entry.completed += row.completedCount;
+    byPeriod.set(row.periodId, entry);
+  }
+
+  const result = new Map<string, TeamParticipation>();
+  for (const [periodId, entry] of byPeriod) {
+    result.set(periodId, {
+      raterCount: null,
+      percent: calculateCompletionRate(entry.completed, entry.assigned).percent,
+    });
+  }
+  return result;
+}
+
 /** "N değerlendiren · %X katılım"; veri yoksa "—" (uydurma sayı yok). */
 export function participationLabel(participation: TeamParticipation | null): string {
   if (participation === null) return "— değerlendiren · %— katılım";
+  const rater = participation.raterCount === null ? "—" : String(participation.raterCount);
   const percent = participation.percent === null ? "%—" : `%${participation.percent}`;
-  return `${participation.raterCount} değerlendiren · ${percent} katılım`;
+  return `${rater} değerlendiren · ${percent} katılım`;
 }

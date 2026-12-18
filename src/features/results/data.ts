@@ -5,6 +5,7 @@ import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
 import { checkPermission, requirePermission } from "@/lib/auth/guard";
+import { callCommentRpc } from "@/lib/comment-rpc";
 
 import { loadResults, type ResultsPageData } from "./load-results";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
@@ -86,7 +87,8 @@ export async function getResultsPageData(periodId: string): Promise<ActionResult
     },
 
     async listComments(id) {
-      return check(await (await deg360()).rpc("get_period_comments", { p_period_id: id }));
+      // _v3 (CU-z8r3fedk9n): yetkinlik adı ve yorum türüyle; anonim ilişkilerde rater_id null.
+      return check(await callCommentRpc(await supabase(), "get_period_comments_v3", { p_period_id: id }));
     },
 
     async listCompetencies(ids) {

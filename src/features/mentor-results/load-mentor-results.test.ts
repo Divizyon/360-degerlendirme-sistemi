@@ -63,6 +63,13 @@ describe("loadMentorResults", () => {
     expect(result.ok && result.data.overallDelta).toBeNull();
   });
 
+  it("loads the distinct evaluator count from get_my_mentor_evaluator_count", async () => {
+    const getEvaluatorCount = vi.fn(async () => 4);
+    const result = await loadMentorResults(null, deps({ getEvaluatorCount }));
+    expect(getEvaluatorCount).toHaveBeenCalledWith(P_NEW);
+    expect(result.ok && result.data.evaluatorCount).toBe(4);
+  });
+
   it("returns an empty view when the mentor has no published period", async () => {
     const result = await loadMentorResults(null, deps({ listFeedbackPeriods: async () => [] }));
     expect(result).toEqual({

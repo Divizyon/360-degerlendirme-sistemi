@@ -67,7 +67,7 @@ function fakeClient({
       return {
         rpc: async (fn: string, args: unknown) => {
           calls.deg360Rpc.push([fn, args]);
-          if (fn === "get_period_comments") return { data: [], error: null };
+          if (fn === "get_period_comments_v3") return { data: [], error: null };
           return { data: null, error: rpcError };
         },
         from: (table: string) => {
@@ -192,6 +192,6 @@ describe("getResultsPageData access denial log (US 3.2.3 AC2, AC3)", () => {
 
     const result = await getResultsPageData(PERIOD_ID);
     expect(result.ok).toBe(true);
-    expect(calls.deg360Rpc).toEqual([["get_period_comments", { p_period_id: PERIOD_ID }]]);
+    expect(calls.deg360Rpc).toEqual([["get_period_comments_v3", { p_period_id: PERIOD_ID }]]);
   });
 });

@@ -12,6 +12,7 @@ import { AutoComputeResults } from "./auto-compute-results";
 import { formatScore, RELATIONS } from "./calculate-results";
 import { HEAT_CHIP_CLASS, heatStyle } from "@/features/ui-kit/heat-cell";
 import { ComputeResultsButton } from "./compute-results-button";
+import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { PublishResultsButton } from "./publish-results-button";
 import { formatSelfGap, type SelfGap, SELF_GAP_LABELS } from "./self-gap";
 import { UnpublishResultsButton } from "./unpublish-results-button";
@@ -300,32 +301,35 @@ function RelationScore({ cell }: { cell: RelationCell }) {
   );
 }
 
-/** AC6: açık uçlu cevaplar ve yorumlar yetkinlik ve ilişkiye göre gruplu. */
+const COMMENT_BORDER_COLORS: Record<string, string> = {
+  self: "var(--accent-default)",
+  teammate: "var(--status-success-fg)",
+  mentor: "var(--status-info-fg)",
+  program_team: "var(--status-warning-fg)",
+};
+
+/** AC6: açık uçlu cevaplar ve yorumlar tür sekmeleri ve yetkinlik etiketiyle. */
 function Comments({ participant }: { participant: ParticipantView }) {
   const withComments = participant.competencies.filter((c) => c.comments.length > 0);
   if (withComments.length === 0 && participant.inventoryTexts.length === 0) return null;
 
+  const items: MyCommentItem[] = withComments.flatMap((competency) =>
+    competency.comments.flatMap((group, groupIndex) =>
+      group.texts.map((text, textIndex) => ({
+        key: `${competency.id}-${group.relation}-${groupIndex}-${textIndex}`,
+        text,
+        kind: group.kind,
+        source: group.raterName ? `${RELATION_LABELS[group.relation]} · ${group.raterName}` : RELATION_LABELS[group.relation],
+        competencyName: competency.name,
+        borderColor: COMMENT_BORDER_COLORS[group.relation] ?? "var(--accent-default)",
+      })),
+    ),
+  );
+
   return (
     <div className="flex flex-col gap-3">
       <h3>Açık uçlu cevaplar ve yorumlar</h3>
-      {withComments.map((competency) => (
-        <div key={competency.id} className="flex flex-col gap-2">
-          <h4 className="text-sm font-semibold">{competency.name}</h4>
-          {competency.comments.map((group) => (
-            <div key={`${group.relation}-${group.raterName ?? ""}`} className="text-sm">
-              <p className="text-[var(--text-secondary)]">
-                {RELATION_LABELS[group.relation]}
-                {group.raterName && ` · ${group.raterName}`}
-              </p>
-              <ul className="list-disc pl-5">
-                {group.texts.map((text, index) => (
-                  <li key={index}>{text}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ))}
+      {items.length > 0 && <MyCommentTabs items={items} />}
       {participant.inventoryTexts.length > 0 && (
         <div className="flex flex-col gap-2 text-sm">
           <h4 className="font-semibold">Envanter soruları</h4>
