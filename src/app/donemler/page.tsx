@@ -59,7 +59,9 @@ async function PeriodListSection({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const { status, ...sprintAndTeam } = parsePeriodListFilters(await searchParams);
+  const params = await searchParams;
+  const { status, ...sprintAndTeam } = parsePeriodListFilters(params);
+  const query = (Array.isArray(params.q) ? params.q[0] : params.q) ?? "";
   // The status is filtered in the view, so the KPI cards and pill counts see every status.
   const result = await getPeriodList(sprintAndTeam);
   // Read after the request data above, so it is request time, not build time.
@@ -73,5 +75,5 @@ async function PeriodListSection({
     );
   }
 
-  return <PeriodList {...result.data} statusFilter={status} now={now} />;
+  return <PeriodList {...result.data} statusFilter={status} query={query} now={now} />;
 }

@@ -4,7 +4,7 @@
 // The sprint/team filter form is a plain GET form, so it works without JavaScript.
 
 import Link from "next/link";
-import { Flag, PencilLine, Users, Zap } from "lucide-react";
+import { Flag, PencilLine, Search, Users, Zap } from "lucide-react";
 import { cn } from "cn";
 
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +71,8 @@ type PeriodListProps = PeriodListData & {
    * filter is applied here.
    */
   statusFilter?: PeriodDisplayStatus;
+  /** "Sprint ya da ekip ara…" text (address bar `q`); matched in the view. */
+  query?: string;
   /** Current time, for "this month" and the timeline (read once per request). */
   now: Date;
 };
@@ -84,12 +86,13 @@ export function PeriodList({
   canClosePeriods,
   participationByPeriodId,
   statusFilter,
+  query = "",
   now,
 }: PeriodListProps) {
   const filters: PeriodListFilters = statusFilter
     ? { ...appliedFilters, status: statusFilter }
     : appliedFilters;
-  const filtered = hasPeriodListFilters(filters);
+  const filtered = hasPeriodListFilters(filters) || query.trim() !== "";
 
   // AC4: no periods at all -> a message instead of an empty table.
   if (periods.length === 0 && !filtered) {
@@ -101,9 +104,10 @@ export function PeriodList({
   }
 
   const counts = countPeriodsByStatus(periods);
-  const shown = statusFilter
-    ? periods.filter((period) => period.status === statusFilter)
-    : periods;
+  const shown = searchPeriods(
+    statusFilter ? periods.filter((period) => period.status === statusFilter) : periods,
+    query,
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -112,7 +116,7 @@ export function PeriodList({
 
       <div className="flex flex-col gap-4">
         <StatusPills filters={filters} counts={counts} total={periods.length} />
-        <PeriodListFilterForm filters={filters} sprints={sprints} teams={teams} />
+        <PeriodListFilterForm filters={filters} query={query} sprints={sprints} teams={teams} />
       </div>
 
       {shown.length === 0 ? (
@@ -129,6 +133,18 @@ export function PeriodList({
         />
       )}
     </div>
+  );
+}
+
+/** Periods whose sprint or team name contains the text (Turkish case-insensitive). */
+export function searchPeriods<T extends Pick<PeriodListItem, "sprintName" | "teamName">>(
+  periods: readonly T[],
+  query: string,
+): T[] {
+  const needle = query.trim().toLocaleLowerCase("tr");
+  if (!needle) return [...periods];
+  return periods.filter((period) =>
+    `${period.sprintName} ${period.teamName}`.toLocaleLowerCase("tr").includes(needle),
   );
 }
 
@@ -353,12 +369,14 @@ function StatusPills({
 
 type PeriodListFilterFormProps = {
   filters: PeriodListFilters;
+  query: string;
   sprints: SelectOption[];
   teams: SelectOption[];
 };
 
 function PeriodListFilterForm({
   filters,
+  query,
   sprints,
   teams,
 }: PeriodListFilterFormProps) {
@@ -368,6 +386,22 @@ function PeriodListFilterForm({
       action={PERIOD_LIST_PATH}
       className="flex flex-wrap items-end gap-3"
     >
+      <div className="flex w-72 flex-col gap-1.5">
+        <label htmlFor="filter-query" className="text-sm font-medium">
+          Ara
+        </label>
+        <div className="flex items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3">
+          <Search className="size-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+          <input
+            id="filter-query"
+            name="q"
+            type="search"
+            defaultValue={query}
+            placeholder="Sprint ya da ekip ara…"
+            className="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
+        </div>
+      </div>
       <FilterSelect
         id="filter-sprint"
         name="sprint"
@@ -388,7 +422,7 @@ function PeriodListFilterForm({
       <Button type="submit" variant="ghost">
         Filtrele
       </Button>
-      {hasPeriodListFilters(filters) && <ClearFiltersLink />}
+      {(hasPeriodListFilters(filters) || query.trim() !== "") && <ClearFiltersLink />}
     </form>
   );
 }
@@ -581,6 +615,16 @@ function PeriodActions({
       ) : (
         <Link href={`${base}/atamalar`} className={linkClass} aria-label={`${names.genitive} atamaları`}>
           Atamalar
+        </Link>
+      )}
+      {period.status === "draft" && (
+        // Prototype "Yayımla": the period is opened from its questions page (StartPeriodButton checks blockers there).
+        <Link
+          href={`${base}/sorular`}
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
+          aria-label={`${names.accusative} yayımla (sorular sayfasında)`}
+        >
+          Yayımla
         </Link>
       )}
       {RESULT_STATUSES.has(period.status) && (
