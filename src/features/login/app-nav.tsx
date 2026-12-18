@@ -49,6 +49,8 @@ type AppNavProps = {
   peerReviewAccessPromise?: Promise<boolean> | null;
   /** Top-bar bell with its panel (passed in from the layout); undefined shows the disabled bell. */
   notificationBell?: ReactNode;
+  /** Top-bar search box (search feature, passed in from the layout); undefined shows the disabled box. */
+  searchBox?: ReactNode;
 };
 
 export function AppNav({
@@ -57,6 +59,7 @@ export function AppNav({
   pendingEvaluationCountPromise,
   peerReviewAccessPromise,
   notificationBell,
+  searchBox,
 }: AppNavProps) {
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
@@ -327,21 +330,23 @@ export function AppNav({
             </li>
           </ol>
         </nav>
-        {/* Prototype tools: search has no data yet (disabled); the bell comes from the layout. */}
+        {/* Search box and bell come from the layout; without them the disabled prototype tools show. */}
         <div className="ml-auto flex items-center gap-1.5">
-          <label
-            title="Yakında"
-            className="hidden w-64 items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-secondary)] opacity-70 md:flex"
-          >
-            <Search className="size-4 shrink-0" aria-hidden="true" />
-            <input
-              type="search"
-              disabled
-              aria-label="Ara (yakında)"
-              placeholder="Kişi, ekip ya da soru ara…"
-              className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none"
-            />
-          </label>
+          {searchBox ?? (
+            <label
+              title="Yakında"
+              className="hidden w-64 items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-secondary)] opacity-70 md:flex"
+            >
+              <Search className="size-4 shrink-0" aria-hidden="true" />
+              <input
+                type="search"
+                disabled
+                aria-label="Ara (yakında)"
+                placeholder="Kişi, ekip ya da soru ara…"
+                className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none"
+              />
+            </label>
+          )}
           {notificationBell ?? (
             <button
               type="button"

@@ -6,6 +6,7 @@ import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evalu
 import { AppShellFallback } from "@/features/login/app-shell-fallback";
 import { AppShell } from "@/features/login/top-nav";
 import { NotificationBell } from "@/features/notifications/notification-bell";
+import { SearchBox } from "@/features/search/search-box";
 import "./globals.css";
 
 const inter = Inter({
@@ -42,7 +43,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <div className="group/shell flex min-h-screen flex-1 flex-col">
           <Suspense fallback={<AppShellFallback />}>
-            <AppShell loadAssignedEvaluations={getAssignedEvaluations} notificationBell={<NotificationBell />} />
+            <AppShell loadAssignedEvaluations={getAssignedEvaluations} notificationBell={<NotificationBell />}
+              searchBox={<SearchBox />}
+            />
           </Suspense>
           <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[72px]">
             <main
