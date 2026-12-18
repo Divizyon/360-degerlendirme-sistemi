@@ -5,11 +5,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, X } from "lucide-react";
+import { ArrowLeft, Plus, X } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -89,12 +89,21 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
   const optionsError = errors.options?.message ?? errors.options?.root?.message;
 
   return (
-    <Card className="w-full max-w-2xl">
-      <CardHeader>
-        <CardTitle as="h1">Soruyu düzenle</CardTitle>
-      </CardHeader>
-      <form noValidate onSubmit={handleSubmit(onSubmit)}>
-        <CardContent className="flex flex-col gap-5">
+    <div className="flex w-full max-w-2xl flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <Link
+          href={QUESTION_BANK_PATH}
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          Soru havuzuna dön
+        </Link>
+        <h1>Soruyu düzenle</h1>
+      </div>
+
+      <Card className="w-full">
+        <form noValidate onSubmit={handleSubmit(onSubmit)}>
+          <CardContent className="flex flex-col gap-5 pt-6">
           <Field>
             <FieldLabel htmlFor="body">Soru metni</FieldLabel>
             <Textarea
@@ -230,8 +239,9 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
             Kaydet
           </Button>
         </CardFooter>
-      </form>
-    </Card>
+        </form>
+      </Card>
+    </div>
   );
 }
 

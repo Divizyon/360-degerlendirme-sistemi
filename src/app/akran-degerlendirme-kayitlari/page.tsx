@@ -1,11 +1,10 @@
-import { CalendarX } from "lucide-react";
+import { CalendarX, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { StatusMessage } from "@/components/ui/status-message";
 import { getPeerReviewRecordsPageData } from "@/features/peer-review-records/data";
 import { PeerReviewRecordsView } from "@/features/peer-review-records/peer-review-records-view";
 import { PEER_REVIEW_RECORDS_MESSAGES } from "@/features/peer-review-records/rules";
@@ -48,8 +47,16 @@ async function PeerReviewRecordsContent({
   if (!result.ok) {
     return (
       <Card>
-        <CardContent>
-          <StatusMessage variant="error">{result.message}</StatusMessage>
+        <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
+          <div className="flex size-20 items-center justify-center rounded-[var(--radius-card)] bg-[var(--accent-subtle)] text-[var(--accent-text)]">
+            <Lock aria-hidden="true" className="size-8" />
+          </div>
+          <div className="flex max-w-md flex-col gap-1.5">
+            <h2 className="text-xl font-semibold text-[var(--text-primary)]">
+              Bu kayıtlar özel yetki gerektirir
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">{result.message}</p>
+          </div>
         </CardContent>
       </Card>
     );

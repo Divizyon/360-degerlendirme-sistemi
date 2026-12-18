@@ -3,13 +3,21 @@
 // T2.2.1-1: akran değerlendirmesi aktarım ekranı. Önce dönem seçilir; şablon o
 // dönemin sorularıyla indirilir. Dosya Storage'daki özel bucket'a yüklenir
 // (ADR-0012), önizleme o dosyayı seçilen döneme göre okur, Kaydet yazar.
-// Görünüm shadcn bileşenlerinin varsayılanıdır (tasarım kuralı bekleniyor).
-import { startTransition, useActionState, useState } from "react";
+import {
+  Check,
+  Download,
+  EyeOff,
+  FileSpreadsheet,
+  Mail,
+  RefreshCw,
+  Upload,
+  X,
+} from "lucide-react";
+import { startTransition, useActionState, useId, useRef, useState } from "react";
 
 import { ImportIssueList } from "@/components/import-issue-list";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { selectClassName } from "@/features/period/form-styles";
 import type { ImportIssueListData } from "@/lib/import/issue-view";
@@ -57,8 +65,13 @@ const initialSaveState: PeerSaveState = { status: "idle" };
 type PreviewedUpload = { periodId: string; path: string; fileName: string; mode: string };
 
 export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] }) {
+  const fileInputId = useId();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [state, formAction, pending] = useActionState(previewPeerImportAction, initialState);
   const [periodId, setPeriodId] = useState(periods[0]?.id ?? "");
+  const [mode, setMode] = useState<"skip" | "update">("skip");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [previewed, setPreviewed] = useState<PreviewedUpload | null>(null);
@@ -66,6 +79,10 @@ export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] 
   /** Kayıt sonucu yalnızca kaydedilen dosya hâlâ ekrandaysa gösterilir. */
   const [savedPath, setSavedPath] = useState<string | null>(null);
   const busy = uploading || pending || saving;
+
+  const isSaved = previewed !== null && savedPath === previewed.path && saveState.status === "saved";
+  const isChecked = previewed !== null && !pending && state.status === "done";
+  const currentStep = isSaved ? 4 : isChecked ? 3 : selectedFile ? 2 : 1;
 
   const canSave =
     previewed !== null &&
@@ -75,6 +92,19 @@ export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] 
     state.summary.created + state.summary.updated > 0 &&
     // Hata olursa aynı dosya yeniden kaydedilebilir (import_responses tek işlemdir).
     (savedPath !== previewed.path || saveState.status === "error");
+
+  function pickFile(file: File | null) {
+    setSelectedFile(file);
+    setPreviewed(null);
+    setUploadError(null);
+    if (fileInputRef.current && file) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      fileInputRef.current.files = dt.files;
+    } else if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
 
   function save() {
     if (previewed === null) return;
@@ -88,139 +118,345 @@ export function PeerImportUploadForm({ periods }: { periods: PeerPeriodOption[] 
   }
 
   return (
-    <Card className="w-full max-w-2xl">
-      <CardHeader>
-        <CardTitle as="h1">Akran değerlendirmesi aktarımı</CardTitle>
-        <CardDescription>
-          Dışarıda (ör. Google Forms) toplanan akran değerlendirmelerini CSV veya XLSX dosyasıyla yükleyin. Her
-          satır bir değerlendirmedir; kişiler e-posta adresinden eşleşir. Değerlendiren boşsa cevap anonim
-          kaydedilir.
-        </CardDescription>
-      </CardHeader>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <h1>Akran değerlendirmesi aktarımı</h1>
+        <p className="max-w-[65ch] text-base text-[var(--text-secondary)]">
+          Dışarıda (ör. Google Forms) toplanan akran değerlendirmelerini CSV ya da XLSX dosyasıyla
+          sisteme aktar.
+        </p>
+      </div>
 
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          const file = form.get("file");
-          setPreviewed(null);
-          if (periodId === "") {
-            setUploadError(NO_PERIOD);
-            return;
-          }
-          if (!(file instanceof File)) {
-            setUploadError(NO_FILE);
-            return;
-          }
-          // Sunucudaki şemanın aynısı (ad, uzantı, boyut); sunucu yine ayrıca denetler.
-          const checked = importUploadSchema.safeParse({ kind: "peer_import", fileName: file.name, sizeBytes: file.size });
-          if (!checked.success) {
-            setUploadError(checked.error.issues[0]?.message ?? NO_FILE);
-            return;
-          }
+      <PeerStepper steps={["Dönem seç", "Dosya yükle", "Kontrol", "İçe aktar"]} currentStep={currentStep} />
 
-          setUploadError(null);
-          setUploading(true);
-          try {
-            const upload = await uploadFile(file);
-            if (!upload.ok) {
-              setUploadError(upload.message);
-              return;
-            }
-            const mode = String(form.get("mode") ?? "");
-            const request = new FormData();
-            request.set("periodId", periodId);
-            request.set("path", upload.path);
-            request.set("mode", mode);
-            setPreviewed({ periodId, path: upload.path, fileName: file.name, mode });
-            startTransition(() => formAction(request));
-          } catch {
-            setUploadError(UPLOAD_ERROR);
-          } finally {
-            setUploading(false);
-          }
-        }}
-      >
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="peer-period" className="text-sm font-medium">
-              Dönem
-            </label>
-            <select
-              id="peer-period"
-              value={periodId}
-              onChange={(event) => {
-                setPeriodId(event.target.value);
-                setPreviewed(null);
-              }}
-              className={selectClassName}
-              required
-            >
-              {periods.map((period) => (
-                <option key={period.id} value={period.id}>
-                  {periodLabel(period)}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[3fr_2fr]">
+        <Card className="w-full">
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const file = selectedFile ?? fileInputRef.current?.files?.[0] ?? null;
+              setPreviewed(null);
+              if (periodId === "") {
+                setUploadError(NO_PERIOD);
+                return;
+              }
+              if (!(file instanceof File)) {
+                setUploadError(NO_FILE);
+                return;
+              }
+              // Sunucudaki şemanın aynısı (ad, uzantı, boyut); sunucu yine ayrıca denetler.
+              const checked = importUploadSchema.safeParse({
+                kind: "peer_import",
+                fileName: file.name,
+                sizeBytes: file.size,
+              });
+              if (!checked.success) {
+                setUploadError(checked.error.issues[0]?.message ?? NO_FILE);
+                return;
+              }
 
-          <a
-            href={`${TEMPLATE_URL}?periodId=${encodeURIComponent(periodId)}`}
-            className={buttonVariants({ variant: "outline", className: "self-start" })}
+              setUploadError(null);
+              setUploading(true);
+              try {
+                const upload = await uploadFile(file);
+                if (!upload.ok) {
+                  setUploadError(upload.message);
+                  return;
+                }
+                const request = new FormData();
+                request.set("periodId", periodId);
+                request.set("path", upload.path);
+                request.set("mode", mode);
+                setPreviewed({ periodId, path: upload.path, fileName: file.name, mode });
+                startTransition(() => formAction(request));
+              } catch {
+                setUploadError(UPLOAD_ERROR);
+              } finally {
+                setUploading(false);
+              }
+            }}
           >
-            Seçilen dönemin şablonunu indir
-          </a>
+            <CardContent className="flex flex-col gap-5 pt-6">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="peer-period" className="text-sm font-semibold text-[var(--text-primary)]">
+                  Dönem
+                </label>
+                <select
+                  id="peer-period"
+                  value={periodId}
+                  onChange={(event) => {
+                    setPeriodId(event.target.value);
+                    setPreviewed(null);
+                  }}
+                  className={selectClassName}
+                  required
+                >
+                  {periods.map((period) => (
+                    <option key={period.id} value={period.id}>
+                      {periodLabel(period)}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="peer-file" className="text-sm font-medium">
-              Dosya
-            </label>
-            <Input id="peer-file" name="file" type="file" accept=".csv,.xlsx" required />
-          </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">Dönemin şablonu</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {["degerlendiren_eposta", "degerlendirilen_eposta", "iliski", "soru_1…n"].map(
+                      (col) => (
+                        <code
+                          key={col}
+                          className="rounded-[var(--radius-button)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs text-[var(--text-primary)]"
+                        >
+                          {col}
+                        </code>
+                      ),
+                    )}
+                  </div>
+                </div>
+                <a
+                  href={`${TEMPLATE_URL}?periodId=${encodeURIComponent(periodId)}`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <Download aria-hidden="true" className="size-3.5" />
+                  Şablonu indir
+                </a>
+              </div>
 
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium">Zaten kayıtlı değerlendirmeler için</legend>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name="mode" value="skip" defaultChecked />
-              Mevcut kaydı koru, satırı atla
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name="mode" value="update" />
-              Mevcut kaydı güncelle
-            </label>
-          </fieldset>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={fileInputId} className="text-sm font-semibold text-[var(--text-primary)]">
+                  Dosya
+                </label>
+                <input
+                  id={fileInputId}
+                  ref={fileInputRef}
+                  name="file"
+                  type="file"
+                  accept=".csv,.xlsx"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    setSelectedFile(file);
+                    setPreviewed(null);
+                    setUploadError(null);
+                  }}
+                />
+                {selectedFile ? (
+                  <div className="flex items-center gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--accent-subtle)] p-4">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--status-success-fg)]">
+                      <FileSpreadsheet aria-hidden="true" className="size-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                        {selectedFile.name}
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                        {Math.max(1, Math.round(selectedFile.size / 1024))} KB
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Seçili dosyayı kaldır"
+                      disabled={busy}
+                      onClick={() => pickFile(null)}
+                      className="inline-flex size-8 items-center justify-center rounded-[var(--radius-button)] text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+                    >
+                      <X aria-hidden="true" className="size-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <label
+                    htmlFor={fileInputId}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setDragOver(true);
+                    }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setDragOver(false);
+                      const file = event.dataTransfer.files?.[0] ?? null;
+                      if (file) pickFile(file);
+                    }}
+                    className={`flex cursor-pointer flex-col items-center justify-center rounded-[var(--radius-card)] border-2 border-dashed p-8 text-center transition-colors ${
+                      dragOver
+                        ? "border-[var(--accent-default)] bg-[var(--accent-subtle)]"
+                        : "border-[var(--border-card)] bg-[var(--bg-page)] hover:border-[var(--accent-default)] hover:bg-[var(--accent-subtle)]"
+                    }`}
+                  >
+                    <span className="mb-3 flex size-12 items-center justify-center rounded-[var(--radius-card)] bg-[var(--bg-card)] text-[var(--accent-text)]">
+                      <Upload aria-hidden="true" className="size-6" />
+                    </span>
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">
+                      Dosyayı buraya sürükle ya da{" "}
+                      <span className="text-[var(--accent-text)] underline">seç</span>
+                    </span>
+                    <span className="mt-1 text-xs text-[var(--text-secondary)]">
+                      CSV · XLSX · en fazla 10 MB
+                    </span>
+                  </label>
+                )}
+              </div>
 
-          {uploadError !== null && (
-            <StatusMessage variant="error">
-              {uploadError}
-            </StatusMessage>
-          )}
-          {/* Yeni yükleme başarısız olursa önceki dosyanın önizlemesi gösterilmez. */}
-          {previewed !== null && !pending && <PreviewResult state={state} />}
-          {previewed !== null && savedPath === previewed.path && <SaveResult state={saveState} />}
-        </CardContent>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-sm font-semibold text-[var(--text-primary)]">
+                  Zaten kayıtlı değerlendirmeler için
+                </legend>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {[
+                    {
+                      value: "skip" as const,
+                      title: "Mevcut kaydı koru",
+                      desc: "Eşleşen satırlar atlanır, var olan yanıtlar değişmez.",
+                    },
+                    {
+                      value: "update" as const,
+                      title: "Mevcut kaydı güncelle",
+                      desc: "Eşleşen satırlardaki yanıtlar dosyadakiyle değiştirilir.",
+                    },
+                  ].map((opt) => {
+                    const selected = mode === opt.value;
+                    return (
+                      <label
+                        key={opt.value}
+                        className={`flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border p-3.5 transition-colors ${
+                          selected
+                            ? "border-[var(--accent-default)] bg-[var(--accent-subtle)]"
+                            : "border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--border-card)]"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="mode"
+                          value={opt.value}
+                          checked={selected}
+                          onChange={() => {
+                            setMode(opt.value);
+                            setPreviewed(null);
+                          }}
+                          className="sr-only"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                            selected ? "border-[var(--accent-text)]" : "border-[var(--border-strong)]"
+                          }`}
+                        >
+                          {selected && <span className="size-2 rounded-full bg-[var(--accent-text)]" />}
+                        </span>
+                        <span>
+                          <span className="block text-sm font-semibold text-[var(--text-primary)]">
+                            {opt.title}
+                          </span>
+                          <span className="block text-xs text-[var(--text-secondary)]">{opt.desc}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
 
-        <CardFooter className="gap-2">
-          <Button type="submit" variant={canSave ? "outline" : "default"} disabled={busy}>
-            {uploading ? "Yükleniyor…" : pending ? "İşleniyor…" : "Dosyayı kontrol et"}
-          </Button>
-          {canSave && (
-            <Button type="button" onClick={save} disabled={busy}>
-              {saving ? "Kaydediliyor…" : "Kaydet"}
-            </Button>
-          )}
-        </CardFooter>
-      </form>
-    </Card>
+              {uploadError !== null && <StatusMessage variant="error">{uploadError}</StatusMessage>}
+              {/* Yeni yükleme başarısız olursa önceki dosyanın önizlemesi gösterilmez. */}
+              {previewed !== null && !pending && <PreviewResult state={state} />}
+              {previewed !== null && savedPath === previewed.path && <SaveResult state={saveState} />}
+            </CardContent>
+
+            <CardFooter className="flex flex-wrap gap-3 border-t border-[var(--border-default)] pt-4">
+              <Button type="submit" variant={canSave ? "outline" : "default"} disabled={busy}>
+                {canSave ? <RefreshCw aria-hidden="true" className="size-4" /> : <Check aria-hidden="true" className="size-4" />}
+                {uploading ? "Yükleniyor…" : pending ? "İşleniyor…" : canSave ? "Yeniden kontrol et" : "Dosyayı kontrol et"}
+              </Button>
+              {canSave && (
+                <Button type="button" onClick={save} disabled={busy} className="ml-auto">
+                  {saving
+                    ? "Kaydediliyor…"
+                    : `${state.status === "done" ? state.summary.created + state.summary.updated : ""} satırı içe aktar`}
+                </Button>
+              )}
+            </CardFooter>
+          </form>
+        </Card>
+
+        <Card className="w-full">
+          <CardHeader>
+            <CardTitle className="text-base">Nasıl çalışır?</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
+              <FileSpreadsheet aria-hidden="true" className="size-4 shrink-0 text-[var(--accent-text)]" />
+              <span>
+                Her satır <b>bir değerlendirmedir</b>.
+              </span>
+            </div>
+            <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
+              <Mail aria-hidden="true" className="size-4 shrink-0 text-[var(--accent-text)]" />
+              <span>
+                Kişiler <b>e-posta adresinden</b> eşleşir.
+              </span>
+            </div>
+            <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
+              <EyeOff aria-hidden="true" className="size-4 shrink-0 text-[var(--accent-text)]" />
+              <span>
+                Değerlendiren boşsa cevap <b>anonim</b> kaydedilir.
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function PeerStepper({ steps, currentStep }: { steps: string[]; currentStep: number }) {
+  return (
+    <ol className="flex items-center gap-2" aria-label="Aktarım adımları">
+      {steps.map((label, index) => {
+        const stepNumber = index + 1;
+        const done = stepNumber < currentStep;
+        const active = stepNumber === currentStep;
+        return (
+          <li key={label} className="flex min-w-0 flex-1 items-center gap-2">
+            {index > 0 && (
+              <div
+                aria-hidden="true"
+                className={`h-0.5 flex-1 rounded-full ${
+                  done || active ? "bg-[var(--bg-inverse)]" : "bg-[var(--bg-muted)]"
+                }`}
+              />
+            )}
+            <div className="flex shrink-0 items-center gap-2">
+              <span
+                className={`flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
+                  done
+                    ? "bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
+                    : active
+                      ? "bg-[var(--accent-default)] text-[var(--text-on-accent)]"
+                      : "bg-[var(--bg-muted)] text-[var(--text-secondary)]"
+                }`}
+              >
+                {done ? <Check aria-hidden="true" className="size-3.5" /> : stepNumber}
+              </span>
+              <span
+                className={`hidden text-sm font-semibold sm:inline ${
+                  active || done ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+                }`}
+              >
+                {label}
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
 function ErrorResult({ message, issueList }: { message: string; issueList: ImportIssueListData | null }) {
   return (
     <div className="flex flex-col gap-3">
-      <StatusMessage variant="error">
-        {message}
-      </StatusMessage>
+      <StatusMessage variant="error">{message}</StatusMessage>
       {issueList !== null && <ImportIssueList data={issueList} fileName={ISSUES_FILE_NAME} />}
     </div>
   );
@@ -231,23 +467,90 @@ function PreviewResult({ state }: { state: PeerPreviewState }) {
   if (state.status === "error") return <ErrorResult message={state.message} issueList={state.issueList} />;
 
   const { summary } = state;
+  const matched = summary.created + summary.updated;
+  const segments = [
+    { label: "Eşleşen", value: matched, color: "var(--status-success-fg)" },
+    { label: "Atlanan", value: summary.skipped, color: "var(--accent-default)" },
+    { label: "Hatalı", value: summary.failed, color: "var(--status-error-fg)" },
+  ].filter((s) => s.value > 0);
+
   return (
-    <div className="flex flex-col gap-3" aria-live="polite">
+    <div className="flex flex-col gap-4 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-4" aria-live="polite">
       {state.duplicateMessage !== null && (
-        <StatusMessage variant="error">
-          {state.duplicateMessage}
-        </StatusMessage>
+        <StatusMessage variant="error">{state.duplicateMessage}</StatusMessage>
       )}
-      <p className="text-sm text-muted-foreground">Önizleme: dosya kontrol edildi, henüz hiçbir kayıt yazılmadı.</p>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
-        <Count label="Toplam satır" value={summary.totalRows} />
-        <Count label="Eklenecek" value={summary.created} />
-        <Count label="Güncellenecek" value={summary.updated} />
-        <Count label="Anonim" value={summary.anonymous} />
-        <Count label="Atlanan" value={summary.skipped} />
-        <Count label="Hatalı" value={summary.failed} />
-      </dl>
+      <div className="flex flex-wrap items-center gap-5">
+        <SummaryDonut total={summary.totalRows} segments={segments} />
+        <div className="min-w-0 flex-1">
+          <p className="mb-2 text-xs text-[var(--text-secondary)]">
+            Önizleme: dosya kontrol edildi, henüz hiçbir kayıt yazılmadı.
+          </p>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+            <Count label="Toplam satır" value={summary.totalRows} />
+            <Count label="Eklenecek" value={summary.created} />
+            <Count label="Güncellenecek" value={summary.updated} />
+            <Count label="Anonim" value={summary.anonymous} />
+            <Count label="Atlanan" value={summary.skipped} />
+            <Count label="Hatalı" value={summary.failed} />
+          </dl>
+        </div>
+      </div>
       <ImportIssueList data={state.issueList} fileName={ISSUES_FILE_NAME} />
+    </div>
+  );
+}
+
+function SummaryDonut({
+  total,
+  segments,
+}: {
+  total: number;
+  segments: { label: string; value: number; color: string }[];
+}) {
+  const size = 96;
+  const strokeWidth = 12;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+
+  const arcs = segments.reduce<{ acc: number; items: React.ReactNode[] }>(
+    (state, seg) => {
+      const length = total > 0 ? (circumference * seg.value) / total : 0;
+      const gap = segments.length > 1 ? 3 : 0;
+      const el = (
+        <circle
+          key={seg.label}
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={seg.color}
+          strokeWidth={strokeWidth}
+          strokeDasharray={`${Math.max(length - gap, 0)} ${circumference}`}
+          strokeDashoffset={-state.acc}
+        />
+      );
+      return { acc: state.acc + length, items: [...state.items, el] };
+    },
+    { acc: 0, items: [] },
+  ).items;
+
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="var(--bg-muted)"
+          strokeWidth={strokeWidth}
+        />
+        {arcs}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-lg font-semibold text-[var(--text-primary)] tabular-nums">{total}</span>
+        <span className="text-[11px] text-[var(--text-secondary)]">satır</span>
+      </div>
     </div>
   );
 }
@@ -255,8 +558,8 @@ function PreviewResult({ state }: { state: PeerPreviewState }) {
 function Count({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex justify-between gap-2">
-      <dt>{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
+      <dt className="text-[var(--text-secondary)]">{label}</dt>
+      <dd className="font-semibold text-[var(--text-primary)] tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -268,7 +571,9 @@ function SaveResult({ state }: { state: PeerSaveState }) {
   const { responses } = state;
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
-      <p className="text-sm font-medium">Kaydedildi: {state.savedRows} değerlendirme yazıldı.</p>
+      <StatusMessage variant="success">
+        Kaydedildi: {state.savedRows} değerlendirme yazıldı.
+      </StatusMessage>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
         <Count label="Yeni cevap" value={responses.inserted} />
         <Count label="Güncellenen cevap" value={responses.updated} />
