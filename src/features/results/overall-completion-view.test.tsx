@@ -192,3 +192,42 @@ describe("OverallCompletionView prototype summary (Katılım takibi)", () => {
     expect(html).not.toContain("için hatırlatma gönder");
   });
 });
+
+describe("OverallCompletionView dark card and pending reminders (tur 2)", () => {
+  it("shows days left, last 7 days and reminder buttons in the pending card", () => {
+    const data = buildViewData("active", [
+      { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
+      { raterId: "u-done", raterTeamId: 1, raterType: "teammate", status: "completed" },
+    ]);
+    data.activity = {
+      daysLeft: 3,
+      lastSevenDays: [
+        { date: "2026-12-12", count: 1 },
+        { date: "2026-12-13", count: 0 },
+        { date: "2026-12-14", count: 0 },
+        { date: "2026-12-15", count: 0 },
+        { date: "2026-12-16", count: 0 },
+        { date: "2026-12-17", count: 0 },
+        { date: "2026-12-18", count: 2 },
+      ],
+    };
+
+    const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
+
+    expect(html).toContain(">Katılım takibi</h1>");
+    expect(html).toContain("Dönemin bitmesine");
+    expect(html).toContain(">3 gün</p>");
+    expect(html).toContain("Cum: 2 görev");
+    const pending = html.slice(html.indexOf(">Bekleyenler</h2>"));
+    expect(pending).toContain('aria-label="Ada Katılımcı için hatırlatma gönder"');
+  });
+
+  it("shows a dash when activity is not loaded", () => {
+    const data = buildViewData("active", [
+      { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
+    ]);
+    const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
+    expect(html).toContain(">—</p>");
+    expect(html).toContain("Henüz veri yok.");
+  });
+});

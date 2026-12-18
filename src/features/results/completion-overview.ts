@@ -4,7 +4,11 @@
 
 import { RATER_TYPES, RATER_TYPE_LABELS, type RaterType } from "@/lib/rater-types";
 
-import type { ParticipantTeamGroup, RaterTypeCompletion } from "./completion";
+import {
+  hasUnsubmittedParticipantTasks,
+  type ParticipantTeamGroup,
+  type RaterTypeCompletion,
+} from "./completion";
 
 /**
  * Completed / assigned tasks per relation, summed over every listed person, in
@@ -39,6 +43,8 @@ export type PendingPerson = {
   teamName: string;
   /** Unsubmitted tasks of the person. */
   remaining: number;
+  /** True when an unsubmitted task is the person's own (a reminder can go out, US 8.2.1). */
+  canRemind: boolean;
 };
 
 /**
@@ -59,6 +65,7 @@ export function listPendingPeople(
           userName: participant.userName,
           teamName: group.teamName,
           remaining,
+          canRemind: hasUnsubmittedParticipantTasks(participant),
         });
       }
     }
