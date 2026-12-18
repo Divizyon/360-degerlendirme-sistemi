@@ -35,10 +35,11 @@ describe("getNavGroupsForRole", () => {
   it("organizes participant and mentor groups per design-rules v4", () => {
     const participantGroups = getNavGroupsForRole("katilimci");
     expect(participantGroups).toHaveLength(1);
-    expect(participantGroups[0].label).toBeNull();
+    expect(participantGroups[0].label).toBe("Benim");
     expect(participantGroups[0].items.map((item) => item.href)).toEqual([
       "/degerlendirmelerim",
       "/sonuclarim",
+      "/sonuclarim/karsilastir",
     ]);
 
     const mentorGroups = getNavGroupsForRole("mentor");
@@ -101,6 +102,27 @@ describe("getMobileNavForRole", () => {
     expect(mobile.tabs).toEqual([]);
     expect(mobile.moreItems).toEqual([]);
   });
+
+  it("defines non-empty mobileLabel only for myEvaluations, myResults, and myFeedbacks", () => {
+    const uniqueItems = new Map(
+      ROLES.flatMap((role) => getNavItemsForRole(role)).map((item) => [item.href, item]),
+    );
+    const expected = new Map<string, string>([
+      ["/degerlendirmelerim", "Görevler"],
+      ["/sonuclarim", "Sonuçlar"],
+      ["/geri-bildirimlerim", "Geri bildirim"],
+    ]);
+
+    for (const [href, item] of uniqueItems) {
+      const expectedLabel = expected.get(href);
+      if (expectedLabel !== undefined) {
+        expect(item.mobileLabel).toBe(expectedLabel);
+        expect(item.mobileLabel?.trim().length).toBeGreaterThan(0);
+      } else {
+        expect(item.mobileLabel).toBeUndefined();
+      }
+    }
+  });
 });
 
 describe("roleHasPendingBadge", () => {
@@ -125,6 +147,9 @@ describe("findActiveNavHref", () => {
       "/degerlendirmelerim",
     );
     expect(findActiveNavHref("/sonuclarim/gelisim", participantItems)).toBe("/sonuclarim");
+    expect(findActiveNavHref("/sonuclarim/karsilastir", participantItems)).toBe(
+      "/sonuclarim/karsilastir",
+    );
   });
 
   it("matches grouped section prefixes for imports and comparisons", () => {

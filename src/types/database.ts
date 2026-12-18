@@ -703,6 +703,59 @@ export type Database = {
         }
         Relationships: []
       }
+      period_participants: {
+        Row: {
+          added_at: string
+          added_by: string | null
+          id: string
+          participant_id: string
+          period_id: string
+          removed_at: string | null
+          removed_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          added_by?: string | null
+          id?: string
+          participant_id: string
+          period_id: string
+          removed_at?: string | null
+          removed_by?: string | null
+        }
+        Update: {
+          added_at?: string
+          added_by?: string | null
+          id?: string
+          participant_id?: string
+          period_id?: string
+          removed_at?: string | null
+          removed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "period_participants_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "period_participants_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_agirlik_v1"
+            referencedColumns: ["period_id"]
+          },
+          {
+            foreignKeyName: "period_participants_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
+        ]
+      }
       period_questions: {
         Row: {
           allow_multiple: boolean
@@ -1835,6 +1888,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_period_participant: {
+        Args: { p_participant_id: string; p_period_id: string }
+        Returns: string
+      }
       auto_close_periods: { Args: { p_now?: string }; Returns: number }
       auto_draft_period_dates: {
         Args: { p_sprint_ends_on: string }
@@ -2159,6 +2216,7 @@ export type Database = {
       is_period_mentor: { Args: { p_period_id: string }; Returns: boolean }
       is_program_team: { Args: { p_user_id: string }; Returns: boolean }
       is_rater_in_period: { Args: { p_period_id: string }; Returns: boolean }
+      lock_period_scope: { Args: { p_period_id: string }; Returns: undefined }
       log_access_denied: {
         Args: { p_detail?: Json; p_resource: string }
         Returns: undefined
@@ -2185,6 +2243,18 @@ export type Database = {
       }
       period_is_open: { Args: { p_period_id: string }; Returns: boolean }
       period_is_published: { Args: { p_period_id: string }; Returns: boolean }
+      populate_period_scope: {
+        Args: { p_period_id: string; p_reason?: string }
+        Returns: number
+      }
+      remove_period_participant: {
+        Args: {
+          p_participant_id: string
+          p_period_id: string
+          p_reason?: string
+        }
+        Returns: undefined
+      }
       reopen_assignment: {
         Args: { p_assignment_id: string; p_reason: string }
         Returns: undefined

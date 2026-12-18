@@ -20,6 +20,7 @@ import type { Role } from "@/lib/auth/roles";
 export type NavItem = {
   href: string;
   label: string;
+  mobileLabel?: string;
   icon: LucideIcon;
   matchPrefixes?: readonly string[];
   showPendingBadge?: boolean;
@@ -47,6 +48,7 @@ const NAV_ITEMS = {
   myEvaluations: {
     href: "/degerlendirmelerim",
     label: "Değerlendirmelerim",
+    mobileLabel: "Görevler",
     icon: ClipboardCheck,
     matchPrefixes: ["/degerlendirmelerim", "/degerlendirmeler"],
     showPendingBadge: true,
@@ -54,7 +56,13 @@ const NAV_ITEMS = {
   myResults: {
     href: "/sonuclarim",
     label: "Sonuçlarım",
+    mobileLabel: "Sonuçlar",
     icon: BarChart3,
+  },
+  myComparison: {
+    href: "/sonuclarim/karsilastir",
+    label: "Karşılaştırma",
+    icon: ArrowLeftRight,
   },
   mentorTeamResults: {
     href: "/ekip-sonuclarim",
@@ -69,6 +77,7 @@ const NAV_ITEMS = {
   myFeedbacks: {
     href: "/geri-bildirimlerim",
     label: "Geri bildirimlerim",
+    mobileLabel: "Geri bildirim",
     icon: MessageSquare,
   },
   periods: {
@@ -124,8 +133,8 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
   katilimci: [
     {
       id: "main",
-      label: null,
-      items: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults],
+      label: "Benim",
+      items: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     },
   ],
   mentor: [
@@ -179,7 +188,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
 
 const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
   katilimci: {
-    tabs: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults],
+    tabs: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     moreItems: [],
   },
   mentor: {
