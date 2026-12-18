@@ -61,8 +61,8 @@ describe("TeamResultsView", () => {
   it("hesaplanamayan puanda sıfır yerine \"Hesaplanamadı\" yazar (AC5)", () => {
     const html = renderToStaticMarkup(<TeamResultsView data={data} />);
 
-    // Alfa'da iki boş ilişki + Beta'nın genel puanı (Program Geneli "—" yazar).
-    expect(html.match(/Hesaplanamadı/g)).toHaveLength(3);
+    // Alfa'da iki boş ilişki + Beta'nın genel puanı (karşılaştırma ve ekip kartı; Program Geneli "—" yazar).
+    expect(html.match(/Hesaplanamadı/g)).toHaveLength(4);
     expect(html).not.toMatch(/>0,0</);
     expect(html).toContain("Bu ekip için yetkinlik sonucu yok.");
   });
@@ -85,8 +85,19 @@ describe("TeamResultsView", () => {
     expect(html).toContain("3,5");
     expect(html).toContain("3,9");
     // Program Geneli'nde boş yetkinlik "—" yazar, "Hesaplanamadı" yazmaz.
-    expect(html.slice(html.indexOf("Program Geneli"), html.indexOf("Squad Alfa"))).toContain("—");
-    expect(html.slice(html.indexOf("Program Geneli"), html.indexOf("Squad Alfa"))).not.toContain("Hesaplanamadı");
+    expect(html.slice(html.indexOf("Program Geneli"), html.indexOf("Ekip detayı"))).toContain("—");
+    expect(html.slice(html.indexOf("Program Geneli"), html.indexOf("Ekip karşılaştırması"))).not.toContain("Hesaplanamadı");
     expect(html.indexOf("Program Geneli")).toBeLessThan(html.indexOf("Squad Alfa"));
+  });
+
+  it("ekip karşılaştırması, güçlü yönler ve öz – diğerleri farkını gösterir (prototip uyarlaması)", () => {
+    const html = renderToStaticMarkup(<TeamResultsView data={data} />);
+
+    expect(html).toContain("Ekip karşılaştırması");
+    expect(html).toContain("Güçlü yönler");
+    // Tek puanlı yetkinlik güçlü yön olur; gelişim alanı kartı boş olduğu için çizilmez.
+    expect(html).not.toContain("Gelişim alanları");
+    // İletişim: öz 4,25, diğerleri yalnız mentor 3 → +1,3.
+    expect(html).toMatch(/\+(<!-- -->)?1,3/);
   });
 });

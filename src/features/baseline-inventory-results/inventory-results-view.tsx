@@ -17,6 +17,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
 import { formatScore } from "@/features/results/calculate-results";
+import { rankStrengths } from "@/features/results/result-visuals-math";
 import { cn } from "@/lib/utils";
 
 import {
@@ -178,7 +179,7 @@ function SelectField<T extends string | number>({
   );
 }
 
-/** Dark summary card (design-rules §2 `--bg-inverse`): who, which form, and the counts. */
+/** Summary card, light accent gradient (CU-z8r3fedk9n prototype; was `--bg-inverse`): who, which form, and the counts. */
 function SummaryCard({ page, result }: { page: InventoryResultsPage; result: InventoryResultView }) {
   const { query } = page;
   const name = labelOf(page.participants, query.participantId) ?? "Katılımcı";
@@ -196,13 +197,13 @@ function SummaryCard({ page, result }: { page: InventoryResultsPage; result: Inv
   return (
     <section
       aria-labelledby="inventory-participant-name"
-      className="flex flex-col gap-5 rounded-[var(--radius-card)] bg-[var(--bg-inverse)] p-5 text-[var(--text-on-inverse)] sm:p-6"
+      className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[linear-gradient(120deg,var(--bg-surface),var(--accent-subtle))] p-5 text-[var(--text-primary)] sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <span
             aria-hidden="true"
-            className="grid size-12 shrink-0 place-items-center rounded-full bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] sm:size-14 sm:text-lg"
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-[var(--accent-default)] font-semibold text-[var(--text-on-accent)] sm:size-14 sm:text-lg"
           >
             {initialsOf(name)}
           </span>
@@ -211,7 +212,7 @@ function SummaryCard({ page, result }: { page: InventoryResultsPage; result: Inv
               {name}
             </h2>
             {(squad || iteration) && (
-              <p className="text-sm text-white/70">{[squad, iteration].filter(Boolean).join(" · ")}</p>
+              <p className="text-sm text-[var(--text-secondary)]">{[squad, iteration].filter(Boolean).join(" · ")}</p>
             )}
           </div>
         </div>
@@ -224,19 +225,19 @@ function SummaryCard({ page, result }: { page: InventoryResultsPage; result: Inv
         </dl>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 border-t border-white/15 pt-5 sm:gap-5">
+      <div className="grid grid-cols-3 gap-3 border-t border-[var(--border-default)] pt-5 sm:gap-5">
         <SummaryNumber label="Puanlanan bölüm" value={result.sections.length - notScored} total={totalSections}>
           {sectionNote.length > 0 && <span className="hidden sm:inline">{sectionNote.join(" · ")}</span>}
         </SummaryNumber>
         <SummaryNumber label="Cevaplanan soru" value={result.answeredCount} total={result.questionCount}>
           <span className="hidden items-center gap-2 sm:flex">
-            <span aria-hidden="true" className="relative h-3 flex-1 overflow-hidden rounded-[var(--radius-button)] bg-white/15">
+            <span aria-hidden="true" className="relative h-3 flex-1 overflow-hidden rounded-[var(--radius-button)] bg-[var(--bg-muted)]">
               <span
-                className="absolute inset-y-0 left-0 rounded-[var(--radius-button)] bg-[var(--text-on-inverse)]"
+                className="absolute inset-y-0 left-0 rounded-[var(--radius-button)] bg-[var(--accent-default)]"
                 style={{ width: `${answeredPercent}%` }}
               />
             </span>
-            <span className="tabular-nums text-[var(--text-on-inverse)]">%{answeredPercent}</span>
+            <span className="tabular-nums text-[var(--text-primary)]">%{answeredPercent}</span>
           </span>
         </SummaryNumber>
         <SummaryNumber label="Eksik cevap" value={counts.missing}>
@@ -250,7 +251,7 @@ function SummaryCard({ page, result }: { page: InventoryResultsPage; result: Inv
 function SummaryTerm({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs font-semibold tracking-[.02em] text-[var(--accent-on-inverse)] uppercase">{label}</dt>
+      <dt className="text-xs font-semibold tracking-[.02em] text-[var(--accent-text)] uppercase">{label}</dt>
       <dd className="mt-0.5">{children}</dd>
     </div>
   );
@@ -268,11 +269,11 @@ function SummaryNumber({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 text-sm text-white/70">
+    <div className="flex min-w-0 flex-col gap-2 text-sm text-[var(--text-secondary)]">
       <span className="text-xs sm:text-sm">{label}</span>
-      <span className="font-heading text-h2 font-semibold text-[var(--text-on-inverse)] tabular-nums sm:text-display">
+      <span className="font-heading text-h2 font-semibold text-[var(--text-primary)] tabular-nums sm:text-display">
         {value}
-        {total !== undefined && <span className="text-base text-white/70 sm:text-xl"> / {total}</span>}
+        {total !== undefined && <span className="text-base text-[var(--text-secondary)] sm:text-xl"> / {total}</span>}
       </span>
       {children}
     </div>
@@ -314,43 +315,95 @@ function Tabs({ query }: { query: InventoryQuery }) {
 function InventoryScores({ result }: { result: InventoryResultView }) {
   const questionsBySection = Map.groupBy(result.answers, (row) => row.section);
   return (
-    <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-      <SectionBars sections={result.sections} />
-
-      <div className="flex min-w-0 flex-col gap-5 lg:flex-1">
-        {result.unscoredSections.length > 0 && (
-          <Card className="gap-3 px-5">
-            <h3 className="text-h3">Puanlanmayan bölüm</h3>
-            <ul className="flex flex-col gap-3">
-              {result.unscoredSections.map((name) => (
-                <li key={name} className="flex flex-col gap-1">
-                  <span className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">{name}</span>
-                    <Badge>{ANSWER_STATUS_LABELS.unscoredSection}</Badge>
-                  </span>
-                  <span className="text-sm text-[var(--text-secondary)]">
-                    {questionsBySection.get(name)?.length ?? 0} soru, puana girmez. Cevaplar Ham cevaplar sekmesinde.
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-
-        {/* AC7; highlighted info box: --accent-subtle with the orange line (design-rules §2). */}
-        <aside
-          aria-label="Hesaplama notu"
-          className="flex flex-col gap-2 rounded-[var(--radius-card)] border-l-[3px] border-[var(--accent-default)] bg-[var(--accent-subtle)] px-5 py-4 text-sm"
-        >
-          <p className="font-semibold">Envanter puanı genel sprint puanına katılmaz.</p>
-          <p className="text-[var(--text-secondary)]">
-            Bölüm puanı, bölümdeki puanlı soruların eşit ağırlıklı ortalamasıdır. Boş cevap hesaba girmez ve 0 sayılmaz.
-            {result.pairedScores &&
-              " Bitiş envanteri de olduğu için puan, iki envanterde de cevaplanan sorulardan hesaplandı."}
-          </p>
-        </aside>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+        <SectionBars sections={result.sections} />
+  
+        <div className="flex min-w-0 flex-col gap-5 lg:flex-1">
+          {result.unscoredSections.length > 0 && (
+            <Card className="gap-3 px-5">
+              <h3 className="text-h3">Puanlanmayan bölüm</h3>
+              <ul className="flex flex-col gap-3">
+                {result.unscoredSections.map((name) => (
+                  <li key={name} className="flex flex-col gap-1">
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">{name}</span>
+                      <Badge>{ANSWER_STATUS_LABELS.unscoredSection}</Badge>
+                    </span>
+                    <span className="text-sm text-[var(--text-secondary)]">
+                      {questionsBySection.get(name)?.length ?? 0} soru, puana girmez. Cevaplar Ham cevaplar sekmesinde.
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+  
+          {/* AC7; highlighted info box: --accent-subtle with the orange line (design-rules §2). */}
+          <aside
+            aria-label="Hesaplama notu"
+            className="flex flex-col gap-2 rounded-[var(--radius-card)] border-l-[3px] border-[var(--accent-default)] bg-[var(--accent-subtle)] px-5 py-4 text-sm"
+          >
+            <p className="font-semibold">Envanter puanı genel sprint puanına katılmaz.</p>
+            <p className="text-[var(--text-secondary)]">
+              Bölüm puanı, bölümdeki puanlı soruların eşit ağırlıklı ortalamasıdır. Boş cevap hesaba girmez ve 0 sayılmaz.
+              {result.pairedScores &&
+                " Bitiş envanteri de olduğu için puan, iki envanterde de cevaplanan sorulardan hesaplandı."}
+            </p>
+          </aside>
+        </div>
       </div>
+      <SectionCards sections={result.sections} />
     </div>
+  );
+}
+
+/**
+ * Prototype "section cards": one card per scored section with a five-dot scale. The two highest are marked
+ * "Güçlü yön" and the two lowest "Gelişim alanı" (rankStrengths; no fixed threshold). Unscored sections are left out.
+ */
+function SectionCards({ sections }: { sections: SectionView[] }) {
+  const scored = sections.filter((section) => section.score !== null);
+  if (scored.length === 0) return null;
+  const { strengths, growth } = rankStrengths(
+    scored.map((section) => ({ id: section.name, name: section.name, score: section.score })),
+  );
+  const strengthIds = new Set(strengths.map((item) => item.id));
+  const growthIds = new Set(growth.map((item) => item.id));
+  return (
+    <ul aria-label="Bölüm puanları" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {scored.map((section) => {
+        const score = section.score ?? 0;
+        const filled = Math.round(Math.min(score, SCALE_MAX));
+        return (
+          <li key={section.name}>
+            <Card className="gap-3 px-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded-[var(--radius-button)] bg-[var(--accent-subtle)] px-2 py-0.5 text-sm font-semibold">
+                  {section.name}
+                </span>
+                {strengthIds.has(section.name) && <Badge variant="success">Güçlü yön</Badge>}
+                {growthIds.has(section.name) && <Badge>Gelişim alanı</Badge>}
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-heading text-h2 font-semibold tabular-nums">{formatScore(score)}</span>
+                <span aria-hidden="true" className="flex gap-1">
+                  {Array.from({ length: SCALE_MAX }, (_, index) => (
+                    <i
+                      key={index}
+                      className={cn(
+                        "size-3 rounded-full",
+                        index < filled ? "bg-[var(--accent-default)]" : "bg-[var(--bg-muted)]",
+                      )}
+                    />
+                  ))}
+                </span>
+              </div>
+            </Card>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
