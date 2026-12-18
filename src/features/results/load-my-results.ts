@@ -2,6 +2,7 @@
 // Everything touching Supabase is injected via `deps`; real wiring lives in my-results-data.ts.
 // Reuses rater-identity.ts (US 3.2.1) and result-rows.ts without redefining shared constants.
 
+import { COMMENT_KINDS, commentKindSchema, type CommentKind } from "@/lib/comment-kinds";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -51,6 +52,8 @@ export type MyCommentGroup = {
   relation: Relation;
   /** Populated only for `mentor` and `program_team`; always null for `teammate` and `self`. */
   raterName: string | null;
+  /** Comment kind of the question (UI 13); "unspecified" when the question has none. */
+  kind: CommentKind;
   texts: string[];
 };
 
@@ -219,6 +222,8 @@ const commentRowsSchema = z.array(
   z.object({
     competency_id: z.string().nullable(),
     rater_type: raterTypeSchema,
+    // get_my_comments_v2 (UI 12): kind of the question; missing/unknown reads as "unspecified".
+    comment_kind: commentKindSchema.optional().default("unspecified"),
     texts: z.array(z.string()),
     // `get_my_comments` returns null for anonymous types and `self`, even though
     // generated Supabase types declare `rater_id: string`.
@@ -444,27 +449,28 @@ export async function loadMyPeriodResults(
         // open-ended-only competency with < 3 peer comments is also treated as below threshold.
         const commentBuckets = new Map<
           string,
-          { relation: Relation; safeRaterId: string | null; rawTexts: string[] }
+          { relation: Relation; safeRaterId: string | null; kind: CommentKind; rawTexts: string[] }
         >();
 
         for (const row of ownComments) {
           if (row.competency_id !== competencyId) continue;
           if (!isParticipantRelation(row.rater_type)) continue;
           const safeRaterId = stripAnonymousRaterId(row.rater_type, row.rater_id);
-          const key = `${row.rater_type}\u0000${safeRaterId ?? ""}`;
+          const key = `${row.rater_type}\u0000${safeRaterId ?? ""}\u0000${row.comment_kind}`;
           const existing = commentBuckets.get(key) ?? {
             relation: row.rater_type,
             safeRaterId,
+            kind: row.comment_kind,
             rawTexts: [],
           };
           existing.rawTexts.push(...row.texts);
           commentBuckets.set(key, existing);
         }
 
-        const peerCommentCount =
-          commentBuckets
-            .get("teammate\u0000")
-            ?.rawTexts.filter((t) => t.trim().length > 0).length ?? 0;
+        // Every kind counts toward the peer threshold (the kind only splits the same comments).
+        const peerCommentCount = [...commentBuckets.values()]
+          .filter((bucket) => bucket.relation === "teammate" && bucket.safeRaterId === null)
+          .reduce((sum, bucket) => sum + bucket.rawTexts.filter((t) => t.trim().length > 0).length, 0);
 
         const relations: MyRelationCell[] = RELATIONS.map((relation): MyRelationCell => {
           const combined = competencyResults.find(
@@ -546,6 +552,8 @@ export async function loadMyPeriodResults(
               competencyId,
               bucket.relation,
               bucket.safeRaterId ?? "",
+              // Typed comments get their own order; untyped keep the old seed (same order as before).
+              ...(bucket.kind === "unspecified" ? [] : [bucket.kind]),
             ].join("\u0000");
             const shuffled = shuffleComments(bucket.rawTexts, seed);
             if (shuffled.length === 0) return [];
@@ -554,6 +562,7 @@ export async function loadMyPeriodResults(
               {
                 relation: bucket.relation,
                 raterName: bucket.safeRaterId ? nameOf(bucket.safeRaterId) : null,
+                kind: bucket.kind,
                 texts: shuffled,
               },
             ];
@@ -561,7 +570,8 @@ export async function loadMyPeriodResults(
           .toSorted(
             (a, b) =>
               RELATIONS.indexOf(a.relation) - RELATIONS.indexOf(b.relation) ||
-              (a.raterName ?? "").localeCompare(b.raterName ?? "", "tr"),
+              (a.raterName ?? "").localeCompare(b.raterName ?? "", "tr") ||
+              COMMENT_KINDS.indexOf(a.kind) - COMMENT_KINDS.indexOf(b.kind),
           );
 
         const cellOf = (relation: Relation) => relations.find((r) => r.relation === relation)!;

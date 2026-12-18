@@ -151,7 +151,7 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
     expect(fromCalls).not.toContain("deg360.score_levels");
   });
 
-  it("getMyPeriodResultsData reads get_my_results(p_period_id), calls get_my_comments, and selects only id, name, surname from ortak.users", async () => {
+  it("getMyPeriodResultsData reads get_my_results(p_period_id), calls get_my_comments_v2, and selects only id, name, surname from ortak.users", async () => {
     const selectedColumns = new Map<string, string>();
     const rpcCalls: [string, unknown][] = [];
     const fromCalls: string[] = [];
@@ -286,7 +286,7 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
     expect(rpcCalls).toEqual(
       expect.arrayContaining([
         ["get_my_results", { p_period_id: PERIOD_ID }],
-        ["get_my_comments", { p_period_id: PERIOD_ID }],
+        ["get_my_comments_v2", { p_period_id: PERIOD_ID }],
         ["get_my_self_gap_weights", { p_period_id: PERIOD_ID }],
       ]),
     );

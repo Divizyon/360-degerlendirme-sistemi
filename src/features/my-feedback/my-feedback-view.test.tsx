@@ -16,7 +16,11 @@ const fullData: MyFeedbackPageData = {
     { competencyId: "c1", name: "Geri bildirim", score: 4.5 },
     { competencyId: "c2", name: "İletişim", score: null },
   ],
-  comments: ["Çok destekleyiciydi.", "Toplantılar verimli geçiyor."],
+  comments: [
+    { text: "Çok destekleyiciydi.", kind: "strength" },
+    { text: "Toplantılar verimli geçiyor.", kind: "improvement" },
+    { text: "Türsüz eski yorum.", kind: "unspecified" },
+  ],
 };
 
 describe("MyFeedbackView", () => {
@@ -101,13 +105,26 @@ describe("MyFeedbackView", () => {
           hasFeedback: true,
           overallScore: null,
           competencies: [{ competencyId: "c1", name: "İletişim", score: null }],
-          comments: ["Sadece yazılı yorum"],
+          comments: [{ text: "Sadece yazılı yorum", kind: "unspecified" }],
         }}
       />,
     );
 
     expect(html.match(/—/g)).toHaveLength(2);
     expect(html).toContain("Sadece yazılı yorum");
+  });
+});
+
+describe("MyFeedbackView yorum türü (UI 13)", () => {
+  it("sekmeleri sayılarla gösterir, Tümü türsüz yorumu da içerir, Faydalı düğmesi yok", () => {
+    const html = renderToStaticMarkup(<MyFeedbackView data={fullData} />);
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Tümü · 3");
+    expect(text).toContain("Güçlü yönler · 1");
+    expect(text).toContain("Gelişim önerileri · 1");
+    expect(html).toContain("Türsüz eski yorum.");
+    expect(html).toContain("Gelişim önerisi");
+    expect(html).not.toContain("Faydalı");
   });
 });
 
@@ -130,7 +147,8 @@ describe("MyFeedbackView önceki dönem farkı", () => {
     expect(withPrevious).toContain("+0,4");
     expect(withPrevious).toContain("önceki döneme göre");
     expect(withPrevious).toContain("−0,1");
-    expect(withPrevious).toContain('title="Yakında"');
+    // Pasif "Yakında" sekme ve "Faydalı" düğmesi kalktı (UI 13, karar #83 S6).
+    expect(withPrevious).not.toContain("Yakında");
 
     const without = renderToStaticMarkup(<MyFeedbackView data={data} />);
     expect(without).not.toContain("önceki döneme göre");

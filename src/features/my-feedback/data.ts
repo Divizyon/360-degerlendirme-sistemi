@@ -8,6 +8,7 @@ import { connection } from "next/server";
 import type { ActionResult } from "@/lib/action-result";
 import { requireRole, type ServerClient } from "@/lib/auth/guard";
 import { recordScopeDenied } from "@/lib/scope-denied";
+import { callCommentRpc } from "@/lib/comment-rpc";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadMyFeedback, type MyFeedbackPageData } from "./load-my-feedback";
@@ -80,7 +81,8 @@ export async function getMyFeedbackPageData(periodParam: string | null): Promise
     },
 
     async getFeedbackComments(periodId) {
-      return check(await (await supabase()).schema("deg360").rpc("get_my_feedback_comments", { p_period_id: periodId }));
+      // _v2: yorum türüyle (UI 12); kimlik alanı yok, anonimlik eskisiyle aynı.
+      return check(await callCommentRpc(await supabase(), "get_my_feedback_comments_v2", { p_period_id: periodId }));
     },
 
     async listCompetencies(ids) {

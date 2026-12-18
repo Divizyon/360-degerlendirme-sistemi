@@ -31,8 +31,9 @@ import {
   type BankQuestionInput,
 } from "./schemas";
 import { selectClassName } from "@/features/period/form-styles";
+import { COMMENT_KIND_LABELS, COMMENT_KINDS } from "@/lib/comment-kinds";
 
-const FORM_FIELDS = ["body", "competencyId", "questionType", "relations", "options"] as const;
+const FORM_FIELDS = ["body", "competencyId", "questionType", "relations", "options", "commentKind"] as const;
 
 /** Starting values of a new question: empty, so every field is chosen on purpose. */
 const NEW_QUESTION: Omit<BankQuestionEdit["question"], "id"> = {
@@ -41,6 +42,7 @@ const NEW_QUESTION: Omit<BankQuestionEdit["question"], "id"> = {
   questionType: "",
   relations: [],
   optionLabels: [],
+  commentKind: "unspecified",
 };
 
 type BankQuestionFormProps = {
@@ -70,6 +72,7 @@ export function BankQuestionForm({ question, competencies }: BankQuestionFormPro
       relations: start.relations,
       questionType: start.questionType as BankQuestionFormInput["questionType"],
       options: startingOptions(start.optionLabels),
+      commentKind: start.commentKind ?? "unspecified",
     },
   });
 
@@ -196,6 +199,30 @@ export function BankQuestionForm({ question, competencies }: BankQuestionFormPro
             </div>
             <FieldError id="relations-error">{errors.relations?.message}</FieldError>
           </fieldset>
+
+          {questionType === "open_ended" && (
+            <Field>
+              <FieldLabel htmlFor="commentKind">Yorum türü</FieldLabel>
+              <FieldDescription>
+                Yanıtlar sonuçlarda bu türün sekmesinde gösterilir; belirtilmemişler yalnız
+                &quot;Tümü&quot;de görünür.
+              </FieldDescription>
+              <select
+                id="commentKind"
+                className={selectClassName}
+                aria-invalid={errors.commentKind ? true : undefined}
+                aria-describedby={errors.commentKind ? "commentKind-error" : undefined}
+                {...register("commentKind")}
+              >
+                {COMMENT_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {COMMENT_KIND_LABELS[kind]}
+                  </option>
+                ))}
+              </select>
+              <FieldError id="commentKind-error">{errors.commentKind?.message}</FieldError>
+            </Field>
+          )}
 
           {questionType === "multiple_choice" && (
             <fieldset className="flex flex-col gap-3">
