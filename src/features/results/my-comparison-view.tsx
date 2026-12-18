@@ -3,7 +3,7 @@
 // done on the server (compare-my-periods.ts, load-my-results.ts), nothing here
 // makes a new score. The period pickers are plain GET forms, so they work
 // without JavaScript.
-import { ArrowDown, ArrowUp, GitCompareArrows } from "lucide-react";
+import { ArrowDown, ArrowUp, GitCompareArrows, Layers, Target, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +22,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import { KpiCard } from "@/features/ui-kit/kpi-card";
+import { PageHeader } from "@/features/ui-kit/page-header";
+import { Radar, RadarLegend } from "@/features/ui-kit/radar";
 import { PERIOD_STATUS_META } from "@/lib/status-labels";
 
 import { formatScore, RELATIONS, type Relation } from "./calculate-results";
@@ -36,7 +39,8 @@ import {
   type MyPeriodComparison,
 } from "./compare-my-periods";
 import { ChangeBars } from "./change-visuals";
-import type { ChangeItem } from "./change-summary";
+import { summarizeChanges, type ChangeItem } from "./change-summary";
+import { beforeAfterRadar } from "./comparison-radar";
 import { countCommonCompetencies, type OverallTrendPoint } from "./comparison-overview";
 import { EVALUATION_TYPE_LABELS, RELATION_LABELS } from "./load-results";
 import type { MyRelationStatus } from "./load-my-results";
@@ -44,6 +48,8 @@ import type { MyComparisonPageData } from "./my-comparison-data";
 import { OverallTrendChart } from "./overall-trend-chart";
 
 export const COMPARISON_PATH = "/sonuclarim/karsilastir";
+/** Inventory progress is a separate screen (US 9.2.1); linked from here like the prototype's "Başlangıç". */
+export const MY_INVENTORY_PROGRESS_PATH = "/sonuclarim/envanter-gelisimi";
 export const FIRST_PERIOD_PARAM = "ilk";
 export const SECOND_PERIOD_PARAM = "ikinci";
 export const RELATION_PARAM = "iliski";
@@ -69,12 +75,16 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
 
   return (
     <section className="flex w-full flex-col gap-5" aria-labelledby="comparison-heading">
-      <div className="flex flex-col gap-2">
-        <h1 id="comparison-heading">Dönem karşılaştırması</h1>
-        <p className="max-w-[65ch] text-[var(--text-secondary)]">
-          Yayımlanmış iki dönemin sonuçlarını yan yana görün. Envanter gelişimi ayrı ekrandadır.
-        </p>
-      </div>
+      <PageHeader
+        titleId="comparison-heading"
+        title="Karşılaştırma"
+        description="İki dönemi seç, yetkinliklerindeki değişimi gör. Başlangıç envanteriyle karşılaştırma Envanter gelişimi ekranındadır."
+        actions={
+          <Link href={MY_INVENTORY_PROGRESS_PATH} className={buttonVariants({ variant: "ghost" })}>
+            Envanter gelişimi
+          </Link>
+        }
+      />
 
       {data.notEnoughPeriods ? (
         <EmptyState
@@ -251,7 +261,7 @@ export function PeriodComparisonResult({
 
   return (
     <div className="flex flex-col gap-5">
-      <SummaryCards comparison={comparison} publishedAt={publishedAt} />
+      <SummaryCards comparison={comparison} publishedAt={publishedAt} selected={relationFilter?.selected ?? null} />
 
       {(showTrend || showTypes) && (
         <div className={showTrend && showTypes ? "grid gap-5 xl:grid-cols-2" : "grid gap-5"}>
@@ -271,11 +281,14 @@ export function PeriodComparisonResult({
         </div>
       )}
 
-      <ChangeBars
-        title="Yetkinlik bazında değişim"
-        description={`${comparison.first.title} → ${comparison.second.title}`}
-        items={changeItemsOf(comparison, relationFilter?.selected)}
-      />
+      <div className="grid gap-5 xl:grid-cols-2">
+        <BeforeAfterCard comparison={comparison} selected={relationFilter?.selected ?? null} />
+        <ChangeBars
+          title="Yetkinlik bazında değişim"
+          description={`${comparison.first.title} → ${comparison.second.title}`}
+          items={changeItemsOf(comparison, relationFilter?.selected)}
+        />
+      </div>
 
       <CompetencyTable comparison={comparison} relationFilter={relationFilter} />
     </div>
@@ -295,108 +308,137 @@ function changeItemsOf(comparison: MyPeriodComparison, selected?: Relation | nul
   }));
 }
 
+/**
+ * Prototype KPI row (PAGES.kkars): Genel değişim · En çok gelişen · Ortak yetkinlik.
+ * Every number is already computed on the server (compare-my-periods.ts); "En çok
+ * gelişen" is the largest shown difference, no new score is made here.
+ * "Seviye A → B" of the prototype is left out: the participant's level is not loaded.
+ */
 function SummaryCards({
   comparison,
   publishedAt,
+  selected,
 }: {
   comparison: MyPeriodComparison;
   publishedAt?: { first: string | null; second: string | null };
+  selected: Relation | null;
 }) {
   const overall = comparison.overall;
   const common = countCommonCompetencies(comparison);
+  const best = summarizeChanges(changeItemsOf(comparison, selected)).best;
+  const improved = best && best.difference !== null && best.difference > 0 ? best : null;
 
   return (
-    <dl className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-      <SummaryCard label={`${comparison.first.title} genel puanı`}>
-        <OverallScoreValue
-          score={overall?.first ?? null}
-          status={overall ? overall.firstStatus : null}
-        />
-        {publishedAt?.first && <PublishedOn value={publishedAt.first} />}
-      </SummaryCard>
-      <SummaryCard label={`${comparison.second.title} genel puanı`}>
-        <OverallScoreValue
-          score={overall?.second ?? null}
-          status={overall ? overall.secondStatus : null}
-        />
-        {publishedAt?.second && <PublishedOn value={publishedAt.second} />}
-      </SummaryCard>
-      <SummaryCard label="Genel puan farkı">
-        {overall && overall.difference !== null ? (
-          <>
-            <BigNumber>{formatDifference(overall.difference)}</BigNumber>
-            <span>
-              <ChangeBadge cell={overall} />
+    <div className="flex flex-col gap-2">
+      <div className="grid gap-5 md:grid-cols-3">
+        <KpiCard
+          tone="info"
+          icon={<Target />}
+          label="Genel değişim"
+          value={
+            <span className="tabular-nums">
+              <OverallScoreText score={overall?.first ?? null} /> → <OverallScoreText score={overall?.second ?? null} />
             </span>
-          </>
-        ) : (
-          <>
-            <BigNumber>—</BigNumber>
-            <span className="text-sm text-[var(--text-secondary)]">
-              Fark hesaplanmadı: {overall?.reason ?? COMPARISON_MESSAGES.overallNotLoaded}
-            </span>
-          </>
-        )}
-      </SummaryCard>
-      <SummaryCard label="Ortak yetkinlik">
-        <BigNumber>{common}</BigNumber>
-        <span className="text-sm text-[var(--text-secondary)]">İki dönemde de puanı olan</span>
-      </SummaryCard>
-    </dl>
-  );
-}
-
-function SummaryCard({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5">
-      <dt className="text-sm font-semibold">{label}</dt>
-      <dd className="flex flex-col items-start gap-2">{children}</dd>
+          }
+          hint={
+            overall && overall.difference !== null ? (
+              <span className="inline-flex items-center gap-2">
+                <SignedDifference difference={overall.difference} />
+                <ChangeBadge cell={overall} />
+              </span>
+            ) : (
+              <span>
+                Fark hesaplanmadı: {overall?.reason ?? overallReason(overall ? overall.firstStatus : null)}
+              </span>
+            )
+          }
+        />
+        <KpiCard
+          tone="success"
+          icon={<TrendingUp />}
+          label="En çok gelişen"
+          value={improved ? improved.label : "—"}
+          hint={
+            improved && improved.difference !== null ? (
+              <SignedDifference difference={improved.difference} />
+            ) : (
+              "Artış olan yetkinlik yok"
+            )
+          }
+        />
+        <KpiCard
+          tone="accent"
+          icon={<Layers />}
+          label="Ortak yetkinlik"
+          value={common}
+          hint="İki dönemde de puanı olan"
+        />
+      </div>
+      {(publishedAt?.first || publishedAt?.second) && (
+        <p className="text-sm text-[var(--text-secondary)]">
+          {publishedAt?.first && (
+            <>
+              {comparison.first.title} yayım: <PublishedDate value={publishedAt.first} />
+            </>
+          )}
+          {publishedAt?.first && publishedAt?.second ? " · " : null}
+          {publishedAt?.second && (
+            <>
+              {comparison.second.title} yayım: <PublishedDate value={publishedAt.second} />
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 }
 
-function BigNumber({ children }: { children: React.ReactNode }) {
+/** "3,4" or "—" (never 0); the reason is written in the hint. */
+function OverallScoreText({ score }: { score: number | null }) {
+  return <>{score === null ? "—" : formatScore(score)}</>;
+}
+
+function overallReason(status: MyRelationStatus | null): string {
+  return status === null
+    ? COMPARISON_MESSAGES.overallNotLoaded
+    : status === "insufficient_responses"
+      ? COMPARISON_MESSAGES.overallHidden
+      : COMPARISON_MESSAGES.overallNotComputed;
+}
+
+/**
+ * Prototype "Önce / sonra" card: competencies of one relation, older period dashed.
+ * Drawn only with at least three common competencies (comparison-radar.ts).
+ */
+function BeforeAfterCard({ comparison, selected }: { comparison: MyPeriodComparison; selected: Relation | null }) {
+  const radar = beforeAfterRadar(comparison, selected);
+  if (!radar) return null;
+  const series = [
+    { name: comparison.first.title, color: "var(--border-strong)", values: radar.first, dashed: true },
+    { name: comparison.second.title, color: "var(--accent-default)", values: radar.second },
+  ];
   return (
-    <span className="font-heading text-display font-semibold tabular-nums">{children}</span>
+    <Card>
+      <CardHeader>
+        <CardTitle as="h2">Önce / sonra</CardTitle>
+        <CardDescription>
+          {comparison.first.title} ve {comparison.second.title} · {RELATION_LABELS[radar.relation]} puanları
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <Radar
+          axes={radar.axes}
+          series={series}
+          label={`${comparison.first.title} ile ${comparison.second.title} yetkinlik puanları; değerler tabloda`}
+        />
+        <RadarLegend series={series} className="justify-center" />
+      </CardContent>
+    </Card>
   );
 }
 
-/** "3,4 / 5", or "—" with the reason (never 0). */
-function OverallScoreValue({
-  score,
-  status,
-}: {
-  score: number | null;
-  status: MyRelationStatus | null;
-}) {
-  if (score !== null) {
-    return (
-      <span className="flex items-baseline gap-1">
-        <BigNumber>{formatScore(score)}</BigNumber>
-        <span className="text-sm text-[var(--text-secondary)]">/ 5</span>
-      </span>
-    );
-  }
-  const reason =
-    status === null
-      ? COMPARISON_MESSAGES.overallNotLoaded
-      : status === "insufficient_responses"
-        ? COMPARISON_MESSAGES.overallHidden
-        : COMPARISON_MESSAGES.overallNotComputed;
-  return (
-    <>
-      <BigNumber>—</BigNumber>
-      <span className="text-sm text-[var(--text-secondary)]">{reason}</span>
-    </>
-  );
-}
-
-function PublishedOn({ value }: { value: string }) {
-  return (
-    <span className="text-sm text-[var(--text-secondary)]">
-      Yayım: <time dateTime={value}>{DATE_FORMATTER.format(new Date(value))}</time>
-    </span>
-  );
+function PublishedDate({ value }: { value: string }) {
+  return <time dateTime={value}>{DATE_FORMATTER.format(new Date(value))}</time>;
 }
 
 /** Periods on the line without a score, in words (the line has a gap there). */
