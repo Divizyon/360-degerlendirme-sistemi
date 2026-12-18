@@ -114,6 +114,39 @@ describe("MyInventoryProgressView", () => {
     expect(html).toContain("Karşılaştırılamaz");
   });
 
+  it("writes each tied section's own scores in the highlight card (PR #189 review)", () => {
+    const progress = buildMyInventoryProgress(
+      USER,
+      GROUP,
+      [
+        sectionRow(USER, "İletişim", 1, 2, 3, 1),
+        sectionRow(USER, "Takım çalışması", 2, 3.5, 4.5, 1),
+        sectionRow(USER, "Planlama", 3, 3, 2.5, -0.5),
+      ],
+      [],
+    );
+    if (!progress) throw new Error("Expected participant progress");
+
+    const html = renderToStaticMarkup(
+      <MyInventoryProgressView data={{ groups: [GROUP], progress }} />,
+    ).replaceAll("<!-- -->", "");
+    const improvedCard = html.slice(
+      html.indexOf("En çok gelişen bölüm"),
+      html.indexOf("En çok gerileyen bölüm"),
+    );
+
+    expect(improvedCard).toContain("İletişim, Takım çalışması");
+    expect(improvedCard).toMatch(/İletişim:.*?2,0 → 3,0.*?\+1,0 Artış/);
+    expect(improvedCard).toMatch(/Takım çalışması:.*?3,5 → 4,5.*?\+1,0 Artış/);
+    // Takım çalışması must not borrow İletişim's scores any more.
+    expect(improvedCard.match(/2,0 → 3,0/g)).toHaveLength(1);
+
+    // A single section keeps the old look: no section prefix, just its scores.
+    const declinedCard = html.slice(html.indexOf("En çok gerileyen bölüm"));
+    expect(declinedCard).toContain("3,0 → 2,5");
+    expect(declinedCard).not.toContain("Planlama:");
+  });
+
   it("does not render another participant's section or answer even if RPC rows contain them", () => {
     const sections = [
       sectionRow(USER, "Kendi bölümüm", 1, 2, 3, 1),

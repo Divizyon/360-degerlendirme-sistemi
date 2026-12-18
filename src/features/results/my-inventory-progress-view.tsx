@@ -162,22 +162,39 @@ function ProgressContent({ progress }: { progress: MyInventoryProgress }) {
 }
 
 function HighlightCard({ label, cells }: { label: string; cells: readonly MemberSectionCell[] }) {
-  const first = cells[0];
   return (
     <Card className="gap-2 px-5">
       <p className="text-sm text-[var(--text-secondary)]">{label}</p>
       <p className="font-heading text-h3 font-semibold">
         {cells.length === 0 ? EMPTY_CELL : cells.map((cell) => cell.section).join(", ")}
       </p>
-      {first && first.baseline !== null && first.end !== null ? (
-        <p className="inline-flex flex-wrap items-center gap-2 text-sm text-[var(--text-secondary)] tabular-nums">
-          <span>
-            {formatScore(first.baseline)} → {formatScore(first.end)}
-          </span>
-          <GapText gap={first.gap} />
-        </p>
+      {cells.length === 1 ? (
+        <ScoreChange cell={cells[0]} />
+      ) : cells.length > 1 ? (
+        // A tie: every section with its own scores (PR #189 review), not the first one's.
+        <ul className="flex flex-col gap-1">
+          {cells.map((cell) => (
+            <li key={cell.section}>
+              <ScoreChange cell={cell} showSection />
+            </li>
+          ))}
+        </ul>
       ) : null}
     </Card>
+  );
+}
+
+/** "2,0 → 3,0 +1,0 Artış"; with `showSection`, the section name first. */
+function ScoreChange({ cell, showSection = false }: { cell: MemberSectionCell; showSection?: boolean }) {
+  if (cell.baseline === null || cell.end === null) return null;
+  return (
+    <p className="inline-flex flex-wrap items-center gap-2 text-sm text-[var(--text-secondary)] tabular-nums">
+      {showSection ? <span className="text-[var(--text-primary)]">{cell.section}:</span> : null}
+      <span>
+        {formatScore(cell.baseline)} → {formatScore(cell.end)}
+      </span>
+      <GapText gap={cell.gap} />
+    </p>
   );
 }
 
