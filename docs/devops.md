@@ -18,9 +18,25 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 3. `dev`'de biriken işler test ortamında denenir.
 4. Hazır olunca dev → main **release PR**'ı açılır ve **merge commit** ile birleşir. `main` demoya çıkar.
 
-Release PR'ı [yayın şablonuyla](../.github/PULL_REQUEST_TEMPLATE/yayin.md) açılır: [bu bağlantı](https://github.com/Divizyon/360-degerlendirme-sistemi/compare/main...dev?template=yayin.md) şablonu kendiliğinden getirir (adresin sonundaki `?template=yayin.md`). Şablon, yayına giren PR'ları ve demoya çıkmadan önceki kontrolleri ister; en önemlisi, gereken migration'ların ortak Supabase'e uygulanmış olmasıdır.
+5 PR birikince yayın zamanını bildiren bir issue açılır ve release PR'ı oradaki bağlantıyla açılır ([Yayın bildirimi](#yayın-bildirimi)). Issue olmadan açılacaksa [yayın şablonuyla](../.github/PULL_REQUEST_TEMPLATE/yayin.md) açılır: [bu bağlantı](https://github.com/Divizyon/360-degerlendirme-sistemi/compare/main...dev?template=yayin.md) şablonu kendiliğinden getirir (adresin sonundaki `?template=yayin.md`). Şablon, yayına giren PR'ları ve demoya çıkmadan önceki kontrolleri ister; en önemlisi, gereken migration'ların ortak Supabase'e uygulanmış olmasıdır.
 
 dev → main'de squash kullanılmaz. Squash, `dev`'deki commit'leri `main`'de yeni bir commit'e çevirir; iki dalın geçmişi ayrışır ve sonraki release PR'larında çakışma çıkar.
+
+### Yayın bildirimi
+
+[`.github/workflows/yayin-pr.yml`](../.github/workflows/yayin-pr.yml) `dev`'e her birleştirmede çalışır:
+
+1. Son yayından bu yana `dev`'e giren PR'ları sayar. 5'ten azsa bekler.
+2. 5 olunca `yayin` etiketli bir issue açar ve DevOps'a atar. Issue'da giren PR'lar ve **Yayın PR'ını aç** bağlantısı vardır.
+3. DevOps bağlantıya basar; dev → main PR sayfası başlığı ve açıklaması dolu gelir. **Create pull request** ile açar, açıklamadaki kontrolleri tamamlar.
+4. Tech Lead onaylar ve merge commit ile birleştirir. Yayın `main`'e girince issue kendiliğinden kapanır.
+
+- Bağlantıya Tech Lead basmaz: PR'ı açan kendi PR'ını onaylayamaz.
+- Issue açıkken `dev`'e giren yeni PR'lar listeye ve bağlantıya eklenir. Daha önce açılmış yayın PR'ının açıklaması güncellenmez, elle eklenir.
+- **Yayını şimdi istemiyorsan** issue'yu kapat. Sayaç o andan itibaren yeniden başlar; 5 yeni PR girince yeni issue açılır ve bekleyen bütün işleri içerir.
+- **5'i beklemeden** issue açmak için Actions → `yayin-pr` → **Run workflow**.
+- Sayı, workflow dosyasındaki `THRESHOLD`; atanan kişi `ASSIGNEE` değeridir.
+- PR otomatik açılmaz, çünkü organizasyon ayarı GitHub Actions'ın PR açmasına izin vermiyor. Ek token gerekmez.
 
 **Bir user story = bir dal = bir PR.** Story'nin altındaki task'ların hepsi aynı dalda yapılır ve her task ayrı bir commit olur. Squash merge'de bu commit'ler `dev`'de tek commit'e dönüşür.
 
