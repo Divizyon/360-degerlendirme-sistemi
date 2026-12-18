@@ -6,11 +6,10 @@ import "server-only";
 import { requirePermission } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
+import type { AuthorizeScopeResult } from "./manage-scope";
 import { PERIOD_SCOPE_RESOURCE } from "./rules";
 
 export type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
-
-export type AuthorizeScopeResult = { ok: true; userId: string } | { ok: false; message: string };
 
 export class DatabaseError extends Error {
   readonly code?: string;

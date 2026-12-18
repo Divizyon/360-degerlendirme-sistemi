@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { hasPeriodScope } from "@/features/period-scope/rules";
 import { getPeriodStatusMeta, PERIOD_DISPLAY_STATUSES } from "@/lib/status-labels";
 
 import { formatIstanbulDateTime } from "./date-time";
@@ -297,7 +298,7 @@ function PeriodActions({
           Atamalar
         </Link>
       )}
-      {period.source === "system" && (
+      {hasPeriodScope(period) && (
         // CU-z8r3federh: dönem kapsamı yalnızca ekibi olan sistem dönemlerinde vardır; sayfa izni ve dönem durumunu kendisi kontrol eder.
         <Link
           href={`${PERIOD_LIST_PATH}/${period.id}/kapsam`}

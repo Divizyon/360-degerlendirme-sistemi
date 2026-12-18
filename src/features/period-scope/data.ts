@@ -5,10 +5,14 @@ import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
 import { checkPermission } from "@/lib/auth/guard";
+import { APP_ID } from "@/lib/auth/roles";
 
 import { loadPeriodScope, type PeriodScopePageData } from "./load-period-scope";
 import { PERIOD_SCOPE_RESOURCE } from "./rules";
 import { authorizeScope, check, lazyClient, logTo } from "./supabase-deps";
+
+const PARTICIPANT_ROLE = "katilimci";
+const USER_QUERY_CHUNK = 100;
 
 export async function getPeriodScopePageData(periodId: string): Promise<ActionResult<PeriodScopePageData>> {
   // Kişiye özel veri: gerçek bir istek beklenir.
@@ -43,10 +47,35 @@ export async function getPeriodScopePageData(periodId: string): Promise<ActionRe
     },
 
     async listUsers(ids) {
-      if (ids !== undefined && ids.length === 0) return [];
       // Yalnızca ad ve durum okunur; e-posta ve diğer alanlar sayfaya taşınmaz.
-      const query = (await ortak()).from("users").select("id, name, surname, is_active");
-      return check(await (ids === undefined ? query : query.in("id", ids)));
+      // Kimlikler parça parça sorulur: kalabalık kapsamda tek sorgunun adresi sınırı aşar.
+      const db = await ortak();
+      const rows: unknown[] = [];
+      for (let start = 0; start < ids.length; start += USER_QUERY_CHUNK) {
+        const chunk = ids.slice(start, start + USER_QUERY_CHUNK);
+        rows.push(...(check(await db.from("users").select("id, name, surname, is_active").in("id", chunk)) ?? []));
+      }
+      return rows;
+    },
+
+    async listParticipantRoleRows() {
+      // Rol satırına kişi gömülür: kimlik listesini adrese yazan ikinci bir sorgu gerekmez
+      // (baseline-inventory-import/load-context.ts ile aynı kalıp).
+      const rows = check(
+        await (await ortak())
+          .from("user_roles")
+          .select("expires_at, roles!inner(key, app_id), users!user_id(id, name, surname, is_active)")
+          .eq("roles.key", PARTICIPANT_ROLE)
+          .eq("roles.app_id", APP_ID),
+      );
+      return (rows ?? []).flatMap((row) => {
+        // Üretilen tipler gömülü kişiyi dizi sanıyor; PostgREST tek kişiyi nesne olarak verir.
+        const user = Array.isArray(row.users) ? (row.users[0] ?? null) : row.users;
+        if (!user) return [];
+        return [
+          { userId: user.id, expiresAt: row.expires_at, name: user.name, surname: user.surname, isActive: user.is_active },
+        ];
+      });
     },
 
     async listCurrentMemberships() {

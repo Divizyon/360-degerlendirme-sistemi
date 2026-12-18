@@ -43,8 +43,14 @@ export interface LoadPeriodScopeDeps {
   getPeriod(periodId: string): Promise<unknown>;
   /** Çıkarılmış satırlar dahil. */
   listScopeRows(periodId: string): Promise<unknown>;
-  /** ids verilirse yalnızca onlar, verilmezse bütün kullanıcılar. */
-  listUsers(ids: string[] | undefined): Promise<unknown>;
+  /** Kapsamdaki kişilerin adları (rolleri ne olursa olsun). */
+  listUsers(ids: string[]): Promise<unknown>;
+  /**
+   * `degerlendirme` uygulamasında `katilimci` rolü olan satırlar ve kişileri. Aday listesi yalnızca buradan kurulur:
+   * mentor, program ekibi ve direktör aday olmaz (AGENTS.md: her kişinin tek rolü vardır).
+   */
+  listParticipantRoleRows(): Promise<unknown>;
+  now?(): Date;
   /** Güncel ekip üyelikleri (left_on boş). */
   listCurrentMemberships(): Promise<unknown>;
   listTeams(): Promise<unknown>;
@@ -79,6 +85,16 @@ const userRowsSchema = z.array(
   }),
 );
 
+const participantRoleRowsSchema = z.array(
+  z.object({
+    userId: z.string(),
+    expiresAt: z.string().nullable(),
+    name: z.string().nullable(),
+    surname: z.string().nullable(),
+    isActive: z.boolean(),
+  }),
+);
+
 const membershipRowsSchema = z.array(z.object({ user_id: z.string(), squad_id: z.number() }));
 const nameRowsSchema = z.array(z.object({ id: z.number(), name: z.string() }));
 
@@ -87,6 +103,33 @@ const collator = new Intl.Collator("tr-TR", { sensitivity: "base" });
 function fullName(row: { name: string | null; surname: string | null }): string {
   const value = [row.name, row.surname].filter((part) => part && part.trim()).join(" ").trim();
   return value || MISSING_NAME;
+}
+
+/**
+ * Katılımcı rolü olan, rolü süresi dolmamış, hesabı açık ve kapsamda olmayan kişiler.
+ * Ekranda aday seçmek yetki değildir: aynı kural veritabanında da uygulanmalıdır (divizyon-veri).
+ */
+function toCandidates(
+  rows: z.infer<typeof participantRoleRowsSchema>,
+  context: {
+    inScopeIds: ReadonlySet<string>;
+    removedIds: ReadonlySet<string>;
+    now: Date;
+    teamOf: (userId: string) => string;
+  },
+): ScopeCandidate[] {
+  const byUser = new Map<string, ScopeCandidate>();
+  for (const row of rows) {
+    if (!row.isActive || context.inScopeIds.has(row.userId)) continue;
+    if (row.expiresAt !== null && new Date(row.expiresAt) <= context.now) continue;
+    byUser.set(row.userId, {
+      participantId: row.userId,
+      fullName: fullName(row),
+      teamName: context.teamOf(row.userId),
+      previouslyRemoved: context.removedIds.has(row.userId),
+    });
+  }
+  return [...byUser.values()].sort((a, b) => collator.compare(a.fullName, b.fullName));
 }
 
 export async function loadPeriodScope(
@@ -140,9 +183,9 @@ export async function loadPeriodScope(
     const removedIds = new Set(scopeRows.filter((row) => row.removed_at !== null).map((row) => row.participant_id));
     const inScopeIds = new Set(inScope.map((row) => row.participant_id));
 
-    // Aday listesi yalnızca eklenebiliyorsa okunur: gerekmedikçe bütün kullanıcıların adı sayfaya taşınmaz.
+    // Aday listesi yalnızca eklenebiliyorsa okunur: gerekmedikçe katılımcıların adı sayfaya taşınmaz.
     const needCandidates = availability.kind === "editable" && canAdd;
-    const users = userRowsSchema.parse(await deps.listUsers(needCandidates ? undefined : [...inScopeIds]));
+    const users = userRowsSchema.parse(await deps.listUsers([...inScopeIds]));
     const userById = new Map(users.map((user) => [user.id, user]));
 
     const teamsByUser = new Map<string, string[]>();
@@ -169,15 +212,10 @@ export async function loadPeriodScope(
       .sort((a, b) => collator.compare(a.fullName, b.fullName));
 
     const candidates = needCandidates
-      ? users
-          .filter((user) => user.is_active && !inScopeIds.has(user.id))
-          .map((user): ScopeCandidate => ({
-            participantId: user.id,
-            fullName: fullName(user),
-            teamName: teamOf(user.id),
-            previouslyRemoved: removedIds.has(user.id),
-          }))
-          .sort((a, b) => collator.compare(a.fullName, b.fullName))
+      ? toCandidates(
+          participantRoleRowsSchema.parse(await deps.listParticipantRoleRows()),
+          { inScopeIds, removedIds, now: deps.now?.() ?? new Date(), teamOf },
+        )
       : [];
 
     return { ok: true, data: { period: base, availability, members, candidates, canAdd, canRemove } };
