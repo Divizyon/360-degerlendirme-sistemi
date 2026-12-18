@@ -10,6 +10,13 @@ import type { ActionResult } from "@/lib/action-result";
 
 import { buildProgramOverview, type ProgramOverview } from "./program-overview";
 import { buildTeamScores, type TeamScore } from "./team-scores";
+import {
+  buildSprintTrend,
+  buildTeamCompetencyAverages,
+  previousSprintDelta,
+  type SprintTrendPoint,
+  type TeamCompetencyAverage,
+} from "./team-results-extras";
 
 export const TEAM_RESULTS_MESSAGES = {
   loadFailed: "Ekip sonuçları yüklenemedi. Lütfen sayfayı yenileyin.",
@@ -26,6 +33,12 @@ export type TeamResultsPageData = {
   teams: TeamScore[];
   /** Program Geneli bölümü (T6.3.1-02); seçili sprint yoksa null. */
   programOverview: ProgramOverview | null;
+  /** Prototip ekleri (2. tur); eski çağıranlar için isteğe bağlı. Sprint trendi eskiden yeniye. */
+  sprintTrend?: SprintTrendPoint[];
+  previousSprintDelta?: number | null;
+  /** Sprintte dönemi olup sonucu yayımlanmamış ekipler. */
+  pendingTeams?: { teamId: number; teamName: string }[];
+  teamCompetencyAverages?: TeamCompetencyAverage[];
 };
 
 export type AuthorizeResult = { ok: true } | { ok: false; message: string };
@@ -202,9 +215,41 @@ export async function loadTeamResults(
       competencies,
     });
 
-    const programOverview = await loadProgramOverview(selectedSprint.id, deps);
+    const { overview: programOverview, unpublishedTeamIds, competencyAverages } = await loadProgramOverview(
+      selectedSprint.id,
+      deps,
+    );
 
-    return { ok: true, data: { sprints, selectedSprint, teams, programOverview } };
+    // Prototip ekleri (2. tur): sprint trendi ve önceki sprint farkı, yayımlanmamış ekipler, ekip × yetkinlik.
+    const [rawAllTotals, rawPendingTeams] = await Promise.all([
+      deps.listPeriodTotals(periods.map((p) => p.id)),
+      unpublishedTeamIds.length === 0 ? [] : deps.listTeams(unpublishedTeamIds),
+    ]);
+    const sprintTrend = buildSprintTrend({
+      sprintsOldestFirst: sprints.toReversed(),
+      periods: periods.map((p) => ({ id: p.id, sprintId: p.sprintId })),
+      totals: periodTotalRowsSchema
+        .parse(rawAllTotals ?? [])
+        .map((r) => ({ periodId: r.period_id, totalScore: r.total_score, scoredCount: r.scored_count })),
+    });
+    const pendingNames = new Map(teamRowsSchema.parse(rawPendingTeams ?? []).map((t) => [t.id, t.name]));
+    const pendingTeams = unpublishedTeamIds
+      .map((teamId) => ({ teamId, teamName: pendingNames.get(teamId) ?? `Ekip ${teamId}` }))
+      .toSorted((a, b) => a.teamName.localeCompare(b.teamName, "tr"));
+
+    return {
+      ok: true,
+      data: {
+        sprints,
+        selectedSprint,
+        teams,
+        programOverview,
+        sprintTrend,
+        previousSprintDelta: previousSprintDelta(sprintTrend, selectedSprint.id),
+        pendingTeams,
+        teamCompetencyAverages: competencyAverages,
+      },
+    };
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: TEAM_RESULTS_MESSAGES.loadFailed };
@@ -212,7 +257,10 @@ export async function loadTeamResults(
 }
 
 /** Program Geneli (T6.3.1-02): sprintin bütün ekip dönemleri okunur, hesap program-overview.ts'de. */
-async function loadProgramOverview(sprintId: number, deps: LoadTeamResultsDeps): Promise<ProgramOverview> {
+async function loadProgramOverview(
+  sprintId: number,
+  deps: LoadTeamResultsDeps,
+): Promise<{ overview: ProgramOverview; unpublishedTeamIds: number[]; competencyAverages: TeamCompetencyAverage[] }> {
   const periods = sprintPeriodRowsSchema
     .parse(await deps.listSprintPeriods(sprintId))
     .filter((p) => !NON_SPRINT_SOURCES.has(p.source))
@@ -243,7 +291,15 @@ async function loadProgramOverview(sprintId: number, deps: LoadTeamResultsDeps):
   const competencies =
     competencyIds.length === 0 ? [] : competencyRowsSchema.parse(await deps.listCompetencies(competencyIds));
 
-  return buildProgramOverview({
+  const publishedTeams = new Set(periods.flatMap((p) => (p.published ? [p.teamId] : [])));
+  const unpublishedTeamIds = [...new Set(periods.map((p) => p.teamId))].filter((id) => !publishedTeams.has(id));
+  const competencyAverages = buildTeamCompetencyAverages(
+    results
+      .filter((r) => r.rater_type === null && r.rater_id === null)
+      .map((r) => ({ periodId: r.period_id, competencyId: r.competency_id, score: r.avg_score, hidden: r.hidden_by_threshold })),
+  );
+
+  const overview = buildProgramOverview({
     periods,
     periodTotals: periodTotals.map((r) => ({
       periodId: r.period_id,
@@ -262,4 +318,5 @@ async function loadProgramOverview(sprintId: number, deps: LoadTeamResultsDeps):
       })),
     competencies,
   });
+  return { overview, unpublishedTeamIds, competencyAverages };
 }
