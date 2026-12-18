@@ -133,6 +133,7 @@ Yetki testleri bu tabloya göre yapılır. Değerler user story'lerden alınmı�
 | Durum geçişi | İzin verilen geçişler kabul, diğerleri red (ör. Taslak → Yayımlandı) | DEG-1.3, DEG-3.4, DEG-3.5 |
 | Aktarım satırı doğrulama | Eksik e-posta · 0 ve 6 puan (ölçek dışı) · bilinmeyen yetkinlik · boş satır | DEG-2.1, DEG-2.7 |
 | Gelişim farkı | +0,5 → "İlerleme" · +0,4 → etiket yok · eksik veri → "Karşılaştırılamaz" (0 sayılmaz) | DEG-2.4 |
+| Atamaları oluştur: açılış günü kuralı | Taslak dönemde üye ve mentorlar `coalesce(started_at, starts_at)` günü (Türkiye saati) ekipte olanlardan seçilir · o günden önce ayrılan ve sonra katılan atanmaz · o gün ekipte üye yoksa hata mesajı | CU-z8r3fedfn5 |
 
 ---
 
