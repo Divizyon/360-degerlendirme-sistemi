@@ -89,7 +89,7 @@ export async function getQuestionBankStats(): Promise<QuestionBankStats | null> 
               .filter((r): r is { bank_question_id: string; period_id: string } => r.bank_question_id !== null)
               .map((r) => ({ bankQuestionId: r.bank_question_id, periodId: r.period_id })),
           )
-        : {};
+        : null;
 
     return { activeCount, archivedCount, usageByQuestionId };
   } catch (error) {

@@ -56,6 +56,15 @@ describe("QuestionBankList — Yeni soru", () => {
     );
     expect(html).toContain("3 dönemde kullanıldı");
   });
+
+  it("shows a dash, not a made-up 0, when usage could not be read", () => {
+    for (const stats of [null, { activeCount: 1, archivedCount: 0, usageByQuestionId: null }]) {
+      const html = renderToStaticMarkup(<QuestionBankList page={page} stats={stats} />);
+      expect(html).toContain("Kullanım bilgisi okunamadı");
+      expect(html).not.toContain("dönemde kullanıldı");
+      expect(html).toContain("En çok kullanılan: —");
+    }
+  });
 });
 
 describe("BankQuestionForm — new question", () => {
