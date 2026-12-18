@@ -61,7 +61,7 @@ describe("TeamResultsView", () => {
   it("hesaplanamayan puanda sıfır yerine \"Hesaplanamadı\" yazar (AC5)", () => {
     const html = renderToStaticMarkup(<TeamResultsView data={data} />);
 
-    // Alfa'da iki boş ilişki + Beta'nın genel puanı (karşılaştırma); Program Geneli "—" yazar.
+    // Alfa'da iki boş ilişki + Beta'nın genel puanı (karşılaştırma); Program geneli "—" yazar.
     expect(html.match(/Hesaplanamadı/g)).toHaveLength(3);
     expect(html).not.toMatch(/>0,0</);
     const beta = renderToStaticMarkup(<TeamResultsView data={data} teamParam={20} />);
@@ -78,17 +78,17 @@ describe("TeamResultsView", () => {
     expect(html).not.toContain('aria-label="Değerlendirme dönemi"');
   });
 
-  it("shows the Program Geneli section above the team list with coverage (T6.3.1-02)", () => {
+  it("shows the Program geneli section above the team list with coverage (T6.3.1-02)", () => {
     const html = renderToStaticMarkup(<TeamResultsView data={data} />);
 
-    expect(html).toContain("Program Geneli");
+    expect(html).toContain("Program geneli");
     expect(html).toMatch(/3(<!-- -->)? \/ (<!-- -->)?5(<!-- -->)? ekip yayımlandı/);
     expect(html).toContain("3,5");
     expect(html).toContain("3,9");
-    // Program Geneli'nde boş yetkinlik "—" yazar, "Hesaplanamadı" yazmaz.
+    // Program geneli'nde boş yetkinlik "—" yazar, "Hesaplanamadı" yazmaz.
     expect(html.slice(html.indexOf("Yetkinlik bazında"), html.indexOf("Ekip detayı"))).toContain("—");
-    expect(html.slice(html.indexOf("Program Geneli"), html.indexOf("Ekip karşılaştırması"))).not.toContain("Hesaplanamadı");
-    expect(html.indexOf("Program Geneli")).toBeLessThan(html.indexOf("Squad Alfa"));
+    expect(html.slice(html.indexOf("Program geneli"), html.indexOf("Ekip karşılaştırması"))).not.toContain("Hesaplanamadı");
+    expect(html.indexOf("Program geneli")).toBeLessThan(html.indexOf("Squad Alfa"));
   });
 
   it("ekip karşılaştırması, trend, güçlü yönler ve öz – diğerleri farkını gösterir (prototip)", () => {
@@ -125,6 +125,19 @@ describe("TeamResultsView", () => {
     expect(html).toContain("En yüksek ekip");
     expect(html).not.toContain("Öz – diğerleri");
     expect(html).not.toContain("Akran (1–5)");
+  });
+
+  it("shows participation next to the team score only when it is known (PAGES.dir)", () => {
+    const withParticipation = renderToStaticMarkup(
+      <TeamResultsView
+        data={{ ...data, participationByPeriod: { p1: { raterCount: 4, percent: 92 } } }}
+        audience="director"
+      />,
+    );
+    expect(withParticipation).toMatch(/%(<!-- -->)?92(<!-- -->)? katılım · /);
+
+    const without = renderToStaticMarkup(<TeamResultsView data={data} audience="director" />);
+    expect(without).not.toContain("katılım · ");
   });
 
   it("renders an active PDF print button when a sprint is selected", () => {
