@@ -11,6 +11,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import {
+  bankQuestionFormSchema,
   buildStoredOptions,
   isEditableQuestionType,
   normalizeLabel,
@@ -91,6 +92,7 @@ export const QUESTION_BANK_MESSAGES = {
   saveToBankFailed: "Soru havuza kaydedilemedi. Lütfen tekrar deneyin.",
   alreadyArchived: "Bu soru havuzda arşivlenmiş. Arşivden çıkararak tekrar kullanabilirsiniz.",
   archiveFailed: "Sorunun arşiv durumu değiştirilemedi. Lütfen tekrar deneyin.",
+  createFailed: "Soru havuza eklenemedi. Lütfen tekrar deneyin.",
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -379,6 +381,104 @@ export async function saveQuestionToBank(
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: QUESTION_BANK_MESSAGES.saveToBankFailed };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// New question ("+ Yeni soru" on the bank list). Writes the same table and
+// needs the same permission (question_bank create) as "Havuza kaydet" (AC1),
+// and checks the form with the same schema as the edit form.
+
+/** Data for the new question page: active competencies only. */
+export type NewBankQuestion = { competencies: BankCompetency[] };
+
+export interface NewBankQuestionDeps {
+  /** Session and create permission on the bank. */
+  authorize: Authorize;
+  listCompetencies(): Promise<BankCompetency[]>;
+  logError?(error: unknown): void;
+}
+
+export async function loadNewBankQuestion(
+  deps: NewBankQuestionDeps,
+): Promise<ActionResult<NewBankQuestion>> {
+  try {
+    const auth = await deps.authorize();
+    if (!auth.ok) return auth;
+
+    const competencies = await deps.listCompetencies();
+    return {
+      ok: true,
+      data: { competencies: competencies.filter((competency) => competency.isActive).sort(byName) },
+    };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: QUESTION_BANK_MESSAGES.loadFailed };
+  }
+}
+
+export interface CreateBankQuestionDeps
+  extends NewBankQuestionDeps,
+    Pick<SaveToBankDeps, "listSimilarBankQuestions" | "insertBankQuestion" | "newId"> {}
+
+export async function createBankQuestion(
+  input: unknown,
+  deps: CreateBankQuestionDeps,
+): Promise<ActionResult<{ bankQuestionId: string }>> {
+  try {
+    // 1. Session and permission, before anything else.
+    const auth = await deps.authorize();
+    if (!auth.ok) return auth;
+
+    // 2. The same schema as the form (and the edit form).
+    const parsed = bankQuestionFormSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: QUESTION_BANK_MESSAGES.invalidForm,
+        fieldErrors: z.flattenError(parsed.error).fieldErrors,
+      };
+    }
+    const values = parsed.data;
+
+    // 3. A new question may only use an active competency.
+    const competencies = await deps.listCompetencies();
+    const competency = competencies.find((item) => item.id === values.competencyId);
+    if (!competency || !competency.isActive) {
+      return {
+        ok: false,
+        message: QUESTION_BANK_MESSAGES.competencyInactive,
+        fieldErrors: { competencyId: [QUESTION_BANK_MESSAGES.competencyInactive] },
+      };
+    }
+
+    // 4. Same duplicate rule as "Havuza kaydet": same text (case and spaces
+    // ignored) with the same competency and type, archived copies included.
+    const similar = await deps.listSimilarBankQuestions(values.competencyId, values.questionType);
+    const key = normalizeLabel(values.body);
+    const duplicates = similar.filter((question) => normalizeLabel(question.body) === key);
+    if (duplicates.length > 0) {
+      const isActive = duplicates.some((question) => question.archivedAt === null);
+      const message = isActive ? QUESTION_BANK_MESSAGES.alreadyInBank : QUESTION_BANK_MESSAGES.alreadyArchived;
+      return { ok: false, message, fieldErrors: { body: [message] } };
+    }
+
+    // 5. Save. A new multiple choice option has no score yet (T1.2.3).
+    const bankQuestionId = deps.newId();
+    await deps.insertBankQuestion({
+      id: bankQuestionId,
+      body: values.body,
+      competency_id: values.competencyId,
+      question_type: values.questionType,
+      rater_types: values.relations,
+      options: buildStoredOptions(values.questionType, values.options, []),
+      created_by: auth.userId,
+    });
+
+    return { ok: true, data: { bankQuestionId } };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: QUESTION_BANK_MESSAGES.createFailed };
   }
 }
 

@@ -17,8 +17,12 @@ import {
 } from "./add-to-period";
 import {
   loadBankQuestionForEdit,
+  loadNewBankQuestion,
   loadQuestionBank,
   type Authorize,
+  type BankQuestionInsert,
+  type CreateBankQuestionDeps,
+  type NewBankQuestion,
   type BankCompetency,
   type BankQuestionEdit,
   type BankQuestionRow,
@@ -29,7 +33,7 @@ import {
   type SetArchivedDeps,
   type UpdateBankQuestionDeps,
 } from "./question-bank";
-import { BANK_QUESTION_TYPES, type BankFilter } from "./schemas";
+import { BANK_QUESTION_TYPES, type BankFilter, type BankQuestionType } from "./schemas";
 import { countUsagePerQuestion, type QuestionBankStats } from "./summary";
 
 /**
@@ -168,6 +172,29 @@ async function listLinkedBankQuestionIds(deg360: Deg360, periodId: string): Prom
     .map((row) => row.bank_question_id);
 }
 
+/** Bank questions with the same competency and type (archived too), to find a duplicate. */
+async function listSimilarBankQuestions(
+  deg360: Deg360,
+  competencyId: string,
+  questionType: BankQuestionType,
+): Promise<{ body: string; archivedAt: string | null }[]> {
+  const { data, error } = await deg360
+    .from("question_bank")
+    .select("body, archived_at")
+    .eq("competency_id", competencyId)
+    .eq("question_type", questionType);
+  if (error) throw new Error(`Could not read question bank: ${error.message}`);
+  return z
+    .array(z.object({ body: z.string(), archived_at: z.string().nullable() }))
+    .parse(data)
+    .map((row) => ({ body: row.body, archivedAt: row.archived_at }));
+}
+
+async function insertBankQuestion(deg360: Deg360, values: BankQuestionInsert): Promise<void> {
+  const { error } = await deg360.from("question_bank").insert(values);
+  if (error) throw new Error(`Could not save bank question: ${error.message}`);
+}
+
 function createListDeps(): LoadQuestionBankDeps {
   const { authorize, deg360 } = createSession("read");
 
@@ -255,28 +282,36 @@ export function createSaveToBankDeps(): SaveToBankDeps {
       return data === null ? null : periodQuestionSchema.parse(data);
     },
 
-    async listSimilarBankQuestions(competencyId, questionType) {
-      const { data, error } = await deg360()
-        .from("question_bank")
-        .select("body, archived_at")
-        .eq("competency_id", competencyId)
-        .eq("question_type", questionType);
-      if (error) throw new Error(`Could not read question bank: ${error.message}`);
-      return z
-        .array(z.object({ body: z.string(), archived_at: z.string().nullable() }))
-        .parse(data)
-        .map((row) => ({ body: row.body, archivedAt: row.archived_at }));
-    },
-
-    async insertBankQuestion(values) {
-      const { error } = await deg360().from("question_bank").insert(values);
-      if (error) throw new Error(`Could not save bank question: ${error.message}`);
-    },
+    listSimilarBankQuestions: (competencyId, questionType) =>
+      listSimilarBankQuestions(deg360(), competencyId, questionType),
+    insertBankQuestion: (values) => insertBankQuestion(deg360(), values),
 
     newId: () => crypto.randomUUID(),
 
     logError: (error) => console.error("[saveQuestionToBankAction]", error),
   };
+}
+
+/** Deps for the new question page and its Server Action ("+ Yeni soru"). */
+export function createNewBankQuestionDeps(logLabel: string): CreateBankQuestionDeps {
+  const { authorize, deg360 } = createSession("create");
+
+  return {
+    authorize,
+    listCompetencies: () => listCompetencies(deg360()),
+    listSimilarBankQuestions: (competencyId, questionType) =>
+      listSimilarBankQuestions(deg360(), competencyId, questionType),
+    insertBankQuestion: (values) => insertBankQuestion(deg360(), values),
+    newId: () => crypto.randomUUID(),
+    // Server log only (ADR-0013). Never sent to the browser.
+    logError: (error) => console.error(logLabel, error),
+  };
+}
+
+/** Reads the active competencies for the new question page. The caller sits in <Suspense>. */
+export async function getNewBankQuestion(): Promise<ActionResult<NewBankQuestion>> {
+  await connection();
+  return loadNewBankQuestion(createNewBankQuestionDeps("[getNewBankQuestion]"));
 }
 
 /** Deps for the archive / unarchive Server Action (AC4). */

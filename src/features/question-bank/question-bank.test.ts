@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  createBankQuestion,
   loadBankQuestionForEdit,
+  loadNewBankQuestion,
   loadQuestionBank,
   QUESTION_BANK_MESSAGES,
   updateBankQuestion,
@@ -9,6 +11,7 @@ import {
   saveQuestionToBank,
   setBankQuestionArchived,
   type BankQuestionRow,
+  type CreateBankQuestionDeps,
   type PeriodQuestionSource,
   type SaveToBankDeps,
   type SetArchivedDeps,
@@ -465,5 +468,162 @@ describe("setBankQuestionArchived", () => {
       message: QUESTION_BANK_MESSAGES.archiveFailed,
     });
     expect(deps.logError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("loadNewBankQuestion", () => {
+  it("lists only active competencies, by name", async () => {
+    const result = await loadNewBankQuestion({ authorize: allow, listCompetencies: async () => competencies });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        competencies: [
+          { id: ACTIVE_ID, name: "Çözüm odaklılık", isActive: true },
+          { id: OTHER_ID, name: "İletişim", isActive: true },
+        ],
+      },
+    });
+  });
+
+  it("checks permission before reading", async () => {
+    const listCompetencies = vi.fn();
+    expect(await loadNewBankQuestion({ authorize: deny, listCompetencies })).toEqual({
+      ok: false,
+      message: "Bu işlem için yetkiniz yok.",
+    });
+    expect(listCompetencies).not.toHaveBeenCalled();
+  });
+
+  it("returns a general message when reading fails", async () => {
+    const logError = vi.fn();
+    const result = await loadNewBankQuestion({
+      authorize: allow,
+      listCompetencies: async () => {
+        throw new Error("db down");
+      },
+      logError,
+    });
+    expect(result).toEqual({ ok: false, message: QUESTION_BANK_MESSAGES.loadFailed });
+    expect(logError).toHaveBeenCalled();
+  });
+});
+
+describe("createBankQuestion", () => {
+  const NEW_ID = "99999999-9999-4999-8999-999999999999";
+
+  const validInput = {
+    body: "  Toplantılara   hazırlıklı gelir. ",
+    competencyId: ACTIVE_ID,
+    questionType: "multiple_choice",
+    relations: ["teammate", "self"],
+    options: [{ label: " Her zaman " }, { label: "Bazen" }],
+  };
+
+  function makeDeps(overrides: Partial<CreateBankQuestionDeps> = {}) {
+    return {
+      authorize: allow,
+      listCompetencies: vi.fn(async () => competencies),
+      listSimilarBankQuestions: vi.fn(async () => [{ body: "Başka bir soru", archivedAt: null }]),
+      insertBankQuestion: vi.fn(async () => {}),
+      newId: () => NEW_ID,
+      logError: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  it("saves a new question with cleaned text, relations and unscored options", async () => {
+    const deps = makeDeps();
+    expect(await createBankQuestion(validInput, deps)).toEqual({ ok: true, data: { bankQuestionId: NEW_ID } });
+    expect(deps.listSimilarBankQuestions).toHaveBeenCalledWith(ACTIVE_ID, "multiple_choice");
+    expect(deps.insertBankQuestion).toHaveBeenCalledWith({
+      id: NEW_ID,
+      body: "Toplantılara hazırlıklı gelir.",
+      competency_id: ACTIVE_ID,
+      question_type: "multiple_choice",
+      rater_types: ["self", "teammate"],
+      options: [
+        { label: "Her zaman", score: null },
+        { label: "Bazen", score: null },
+      ],
+      created_by: USER_ID,
+    });
+  });
+
+  it("stores no options for a scale question", async () => {
+    const deps = makeDeps();
+    await createBankQuestion({ ...validInput, questionType: "scale" }, deps);
+    expect(deps.insertBankQuestion).toHaveBeenCalledWith(expect.objectContaining({ options: [] }));
+  });
+
+  it("checks permission first", async () => {
+    const deps = makeDeps({ authorize: deny });
+    expect(await createBankQuestion(validInput, deps)).toEqual({
+      ok: false,
+      message: "Bu işlem için yetkiniz yok.",
+    });
+    expect(deps.listCompetencies).not.toHaveBeenCalled();
+    expect(deps.insertBankQuestion).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for an invalid form", async () => {
+    const deps = makeDeps();
+    const result = await createBankQuestion(
+      { ...validInput, body: "  ", relations: [], options: [{ label: "Tek" }] },
+      deps,
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.message).toBe(QUESTION_BANK_MESSAGES.invalidForm);
+    expect(result.fieldErrors?.body).toEqual([BANK_MESSAGES.bodyRequired]);
+    expect(result.fieldErrors?.relations).toEqual([BANK_MESSAGES.relationRequired]);
+    expect(deps.insertBankQuestion).not.toHaveBeenCalled();
+  });
+
+  it("refuses an inactive or unknown competency", async () => {
+    for (const competencyId of [INACTIVE_ID, QUESTION_ID]) {
+      const deps = makeDeps();
+      expect(await createBankQuestion({ ...validInput, competencyId }, deps)).toEqual({
+        ok: false,
+        message: QUESTION_BANK_MESSAGES.competencyInactive,
+        fieldErrors: { competencyId: [QUESTION_BANK_MESSAGES.competencyInactive] },
+      });
+      expect(deps.insertBankQuestion).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuses the same text already in the bank (case and spaces ignored)", async () => {
+    const active = makeDeps({
+      listSimilarBankQuestions: vi.fn(async () => [{ body: "toplantılara HAZIRLIKLI gelir.", archivedAt: null }]),
+    });
+    expect(await createBankQuestion(validInput, active)).toEqual({
+      ok: false,
+      message: QUESTION_BANK_MESSAGES.alreadyInBank,
+      fieldErrors: { body: [QUESTION_BANK_MESSAGES.alreadyInBank] },
+    });
+    expect(active.insertBankQuestion).not.toHaveBeenCalled();
+
+    const archived = makeDeps({
+      listSimilarBankQuestions: vi.fn(async () => [
+        { body: "Toplantılara hazırlıklı gelir.", archivedAt: "2026-12-01T00:00:00Z" },
+      ]),
+    });
+    expect(await createBankQuestion(validInput, archived)).toEqual({
+      ok: false,
+      message: QUESTION_BANK_MESSAGES.alreadyArchived,
+      fieldErrors: { body: [QUESTION_BANK_MESSAGES.alreadyArchived] },
+    });
+  });
+
+  it("returns a general message when saving fails", async () => {
+    const deps = makeDeps({
+      insertBankQuestion: vi.fn(async () => {
+        throw new Error("insert failed");
+      }),
+    });
+    expect(await createBankQuestion(validInput, deps)).toEqual({
+      ok: false,
+      message: QUESTION_BANK_MESSAGES.createFailed,
+    });
+    expect(deps.logError).toHaveBeenCalled();
   });
 });

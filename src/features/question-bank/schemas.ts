@@ -62,6 +62,9 @@ export const BANK_MESSAGES = {
 /** Address of the bank list page. */
 export const QUESTION_BANK_PATH = "/soru-havuzu";
 
+/** Address of the new question page ("+ Yeni soru"). */
+export const NEW_BANK_QUESTION_PATH = `${QUESTION_BANK_PATH}/yeni`;
+
 /** Address of the edit page of one bank question. */
 export function bankQuestionEditPath(id: string): string {
   return `${QUESTION_BANK_PATH}/${id}/duzenle`;

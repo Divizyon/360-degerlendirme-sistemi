@@ -2,7 +2,7 @@
 import { AlertCircle, CheckCircle2, Eye, Plus, Upload } from "lucide-react";
 import Link from "next/link";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Donut } from "@/features/ui-kit/donut";
 import { MeterBar } from "@/features/ui-kit/meter-bar";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/features/ui-kit/page-header";
 
 import { QuestionBankTable } from "./question-bank-table";
 import type { QuestionBankPage } from "./question-bank";
-import { isFiltered as hasFilter } from "./schemas";
+import { isFiltered as hasFilter, NEW_BANK_QUESTION_PATH } from "./schemas";
 import {
   buildCompetencyColorMap,
   buildCompetencyDistribution,
@@ -24,10 +24,13 @@ export function QuestionBankList({
   page,
   stats = null,
   canImport = false,
+  canCreate = false,
 }: {
   page: QuestionBankPage;
   stats?: QuestionBankStats | null;
   canImport?: boolean;
+  /** Shows "+ Yeni soru"; the new question page and its action check access themselves. */
+  canCreate?: boolean;
 }) {
   const { filter, competencies, questions } = page;
   const isFiltered = hasFilter(filter);
@@ -56,10 +59,12 @@ export function QuestionBankList({
                 Toplu soru yükle
               </Link>
             )}
-            <Button type="button" disabled title="Yakında">
-              <Plus aria-hidden="true" className="size-4" />
-              Yeni soru
-            </Button>
+            {canCreate && (
+              <Link href={NEW_BANK_QUESTION_PATH} className={buttonVariants()}>
+                <Plus aria-hidden="true" className="size-4" />
+                Yeni soru
+              </Link>
+            )}
           </>
         }
       />
