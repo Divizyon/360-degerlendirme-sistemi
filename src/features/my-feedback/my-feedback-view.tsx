@@ -180,7 +180,8 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
             {data.comments.length === 0 ? (
               <p className="text-sm text-[var(--text-secondary)]">Bu dönemde yazılı yorum bulunmuyor.</p>
             ) : (
-              <ul className="grid gap-3">
+              // Prototype PAGES.mgeri: comment cards in two columns.
+              <ul className="grid gap-3 md:grid-cols-2">
                 {data.comments.map((comment, index) => (
                   <li
                     key={index}

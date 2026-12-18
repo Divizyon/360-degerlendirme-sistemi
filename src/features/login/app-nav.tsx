@@ -14,6 +14,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { TONE_ICON_CLASSES, type Tone } from "@/features/ui-kit/tones";
 import type { Role } from "@/lib/auth/roles";
 
 import { AppLogo } from "./app-logo";
@@ -462,6 +463,17 @@ export function AppNav({
   );
 }
 
+/**
+ * Prototype ROLES colours for the avatar (pe amber, dir blue, men lavender, kat green),
+ * approximated with globals.css tones; there is no lavender token, so the mentor uses warning.
+ */
+export const ROLE_AVATAR_TONES: Record<Role, Tone> = {
+  program_ekibi: "accent",
+  direktor: "info",
+  mentor: "warning",
+  katilimci: "success",
+};
+
 /** "Elif Kaya" -> "EK"; without a name, the first letter of the role. */
 export function userInitials(userName: string | null, role: Role): string {
   const source = userName?.trim() || ROLE_DISPLAY_LABELS[role];
@@ -485,7 +497,10 @@ function UserMenu({ role, userName }: { role: Role; userName: string | null }) {
       >
         <span
           aria-hidden="true"
-          className="inline-flex size-9 items-center justify-center rounded-full bg-[var(--accent-default)] text-xs font-semibold text-[var(--text-on-accent)]"
+          className={cn(
+            "inline-flex size-9 items-center justify-center rounded-full text-xs font-semibold",
+            TONE_ICON_CLASSES[ROLE_AVATAR_TONES[role]],
+          )}
         >
           {userInitials(userName, role)}
         </span>

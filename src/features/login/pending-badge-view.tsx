@@ -39,9 +39,15 @@ function PendingCountBadgeInner({ countPromise, variant }: PendingCountBadgeProp
     );
   }
 
+  // Prototype `.nav a>.cnt`: an amber dot on the icon while the sidebar is collapsed,
+  // a pill at the end of the row once it opens (hover or keyboard focus).
   return (
-    <span className="rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-xs leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+    <span
+      data-pending-badge="sidebar"
+      className="absolute top-[3px] left-[26px] rounded-full border-2 border-[var(--sidebar)] bg-[var(--accent-on-inverse)] px-[5px] text-[10px] leading-[15px] font-bold text-[var(--text-primary)] tabular-nums group-hover/side:static group-hover/side:ml-auto group-hover/side:border-0 group-hover/side:px-[7px] group-hover/side:py-px group-hover/side:text-[11px] group-focus-within/side:static group-focus-within/side:ml-auto group-focus-within/side:border-0 group-focus-within/side:px-[7px] group-focus-within/side:py-px group-focus-within/side:text-[11px]"
+    >
       {count}
+      <span className="sr-only"> bekleyen</span>
     </span>
   );
 }
