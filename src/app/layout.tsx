@@ -43,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={<AppShellFallback />}>
             <AppShell loadAssignedEvaluations={getAssignedEvaluations} />
           </Suspense>
-          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[236px]">
+          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[72px]">
             <main
               id="main"
               tabIndex={-1}

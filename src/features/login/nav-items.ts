@@ -98,7 +98,7 @@ const NAV_ITEMS = {
   },
   progress: {
     href: "/ilerleme",
-    label: "İlerleme",
+    label: "Katılım takibi",
     icon: Activity,
   },
   teamResults: {

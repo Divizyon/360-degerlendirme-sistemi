@@ -67,14 +67,20 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
       {/* Desktop sidebar (>=1024px) */}
       <aside
         aria-label="Yan menü"
-        className="hidden bg-[var(--sidebar)] text-[var(--sidebar-foreground)] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[236px] lg:flex-col"
+        className="hidden bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:transition-[width,box-shadow] lg:duration-300 lg:hover:w-[264px] lg:hover:shadow-2xl lg:focus-within:w-[264px]"
       >
-        <div className="border-b border-[var(--sidebar-foreground)]/10 px-6 py-6">
+        <div className="flex h-[76px] items-center border-b border-[var(--sidebar-foreground)]/10 px-[18px]">
           <Link
             href={homePath}
             className="inline-flex rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
           >
-            <AppLogo variant="dark" />
+            <span className="inline-flex group-hover/side:hidden group-focus-within/side:hidden">
+              <AppLogo variant="dark" compact />
+            </span>
+            <span className="hidden flex-col gap-1.5 whitespace-nowrap group-hover/side:flex group-focus-within/side:flex">
+              <AppLogo variant="dark" />
+              <small className="text-[12.5px] font-semibold text-[var(--sidebar-foreground)]/90">360° Değerlendirme</small>
+            </span>
           </Link>
         </div>
 
@@ -83,7 +89,7 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
             {groups.map((group) => (
               <div key={group.id} className="flex flex-col gap-0.5">
                 {group.label ? (
-                  <p className="px-[15px] pb-2 text-[11px] font-semibold tracking-[0.12em] text-[var(--sidebar-foreground)]/55 uppercase">
+                  <p className="px-[15px] pb-2 text-[11px] font-semibold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-foreground)]/55 uppercase opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100">
                     {group.label}
                   </p>
                 ) : null}
@@ -106,7 +112,7 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
                       )}
                     >
                       <Icon className="size-[18px] shrink-0" aria-hidden="true" />
-                      <span className="flex-1 truncate">{item.label}</span>
+                      <span className="flex-1 truncate whitespace-nowrap opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100">{item.label}</span>
                       {showBadge && pendingEvaluationCountPromise ? (
                         <PendingCountBadge
                           countPromise={pendingEvaluationCountPromise}
@@ -121,23 +127,6 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
           </div>
         </nav>
 
-        <div className="border-t border-[var(--sidebar-foreground)]/10 p-3">
-          <div data-slot="user-card" className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--sidebar-foreground)]/5 px-3 py-2.5">
-            <span
-              aria-hidden="true"
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-default)] text-[var(--text-on-accent)]"
-            >
-              <User className="size-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] text-[var(--sidebar-foreground)]/55">Rol</p>
-              <p className="truncate text-sm font-semibold text-[var(--sidebar-foreground)]">
-                {ROLE_DISPLAY_LABELS[role]}
-              </p>
-            </div>
-          </div>
-          <SignOutButton appearance="sidebar" className="mt-1" />
-        </div>
       </aside>
 
       {/* Tablet collapsed icon rail (640-1023px) */}
@@ -277,7 +266,7 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
       {/* Top bar with breadcrumb (>=640px) */}
       <header
         data-app-topbar
-        className="sticky top-0 z-20 hidden min-h-14 items-center border-b border-[var(--border-default)] bg-[var(--bg-page)] px-6 sm:ml-[72px] sm:flex lg:ml-[236px] lg:px-8"
+        className="sticky top-0 z-20 hidden min-h-14 items-center border-b border-[var(--border-default)] bg-[var(--bg-page)] px-6 sm:ml-[72px] sm:flex lg:ml-[72px] lg:px-8"
       >
         <nav aria-label="Konum">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -327,6 +316,7 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
             </span>
             <span className="font-semibold">{ROLE_DISPLAY_LABELS[role]}</span>
           </span>
+          <SignOutButton className="ml-2 hidden lg:inline-flex" />
         </div>
       </header>
 
