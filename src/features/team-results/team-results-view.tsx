@@ -5,6 +5,7 @@ import { Info, Lock, ShieldCheck, Sprout, Star, Users } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 
+import { PrintButton } from "@/components/print-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore, RELATIONS } from "@/features/results/calculate-results";
@@ -489,6 +490,7 @@ export function TeamResultsView({
         <>
           {audience === "program" && programLevel}
           {data.selectedSprint && <SprintSwitch data={data} />}
+          {data.selectedSprint && <PrintButton />}
         </>
       }
     />
