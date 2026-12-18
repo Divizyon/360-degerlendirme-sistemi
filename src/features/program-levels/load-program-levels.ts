@@ -46,6 +46,31 @@ export type ProgramLevelsPageData = {
   periods: ProgramLevelPeriodRow[];
 };
 
+/**
+ * Seçili sprint/ekip dönemlerine karşılık gelen tek ProgramLevelPeriodRow satırını seçer.
+ * Önce preferredPeriodId aranır; yoksa periodIds içinden seviyesi seçilmiş, sonra seviye listesi olan,
+ * en son ilk eşleşen satır döner.
+ */
+export function selectProgramLevelRow(
+  rows: readonly ProgramLevelPeriodRow[],
+  periodIds: readonly string[],
+  preferredPeriodId?: string | null,
+): ProgramLevelPeriodRow | null {
+  if (preferredPeriodId) {
+    const preferred = rows.find((row) => row.periodId === preferredPeriodId);
+    if (preferred) return preferred;
+  }
+  if (periodIds.length === 0) return null;
+  const idSet = new Set(periodIds);
+  const matching = rows.filter((row) => idSet.has(row.periodId));
+  if (matching.length === 0) return null;
+  return (
+    matching.find((row) => row.selectedLevelId !== null) ??
+    matching.find((row) => row.levels.length > 0) ??
+    matching[0]
+  );
+}
+
 export interface LoadProgramLevelsDeps {
   authorize(): Promise<AuthorizeProgramLevelResult>;
   listPeriods(): Promise<unknown>;

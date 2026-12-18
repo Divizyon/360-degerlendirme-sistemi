@@ -498,12 +498,15 @@ export function TeamResultsView({
   audience = "program",
   teamParam = null,
   programLevel,
+  programLevelLink,
 }: {
   data: TeamResultsPageData;
   audience?: TeamResultsAudience;
   teamParam?: number | null;
-  /** Program seviyesi bağlantısı/kartı (izin kontrolü sayfada). */
+  /** Seçili dönem için yeniden kullanılabilir ProgramLevelCard (izin kontrolü sayfada). */
   programLevel?: React.ReactNode;
+  /** Program ekibi üst çubuğunda /program-seviyesi bağlantısı. */
+  programLevelLink?: React.ReactNode;
 }) {
   const header = (
     <PageHeader
@@ -526,7 +529,7 @@ export function TeamResultsView({
       }
       actions={
         <>
-          {audience === "program" && programLevel}
+          {audience === "program" && programLevelLink}
           {data.selectedSprint && <SprintSwitch data={data} />}
           {data.selectedSprint && <PrintButton />}
         </>
@@ -562,9 +565,11 @@ export function TeamResultsView({
         </p>
         <div className="grid gap-5 lg:grid-cols-3">
           <ProgramCard data={data} />
-          <SectionCard title="Program seviyesi" description={`${data.selectedSprint.name} · dönem başına bir seviye`} tone="accent">
-            {programLevel ?? <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>}
-          </SectionCard>
+          {programLevel ?? (
+            <SectionCard title="Program seviyesi" description={`${data.selectedSprint.name} · dönem başına bir seviye`} tone="accent">
+              <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>
+            </SectionCard>
+          )}
           <SprintTrend data={data} />
         </div>
         <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
@@ -601,6 +606,7 @@ export function TeamResultsView({
       <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
         <ProgramCompetencyBars data={data} />
         <div className="flex flex-col gap-5">
+          {programLevel}
           <StrengthCards data={data} />
         </div>
       </div>

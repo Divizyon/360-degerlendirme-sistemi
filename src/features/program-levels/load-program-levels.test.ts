@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
-import { loadProgramLevels, type LoadProgramLevelsDeps } from "./load-program-levels";
+import {
+  loadProgramLevels,
+  type LoadProgramLevelsDeps,
+  type ProgramLevelPeriodRow,
+  selectProgramLevelRow,
+} from "./load-program-levels";
 import { PROGRAM_LEVEL_MESSAGES } from "./rules";
 
 function makeDeps(overrides: Partial<LoadProgramLevelsDeps> = {}): LoadProgramLevelsDeps {
@@ -162,5 +167,55 @@ describe("loadProgramLevels", () => {
     const result = await loadProgramLevels(deps);
     if (!result.ok) throw new Error(result.message);
     expect(result.data.periods.find((row) => row.periodId === "per-new-a")!.entry?.byName).toBeNull();
+  });
+});
+
+function makePeriodRow(overrides: Partial<ProgramLevelPeriodRow>): ProgramLevelPeriodRow {
+  return {
+    periodId: "p1",
+    periodTitle: "Demo",
+    periodSource: "system",
+    sprintName: "Sprint 1",
+    teamName: "Ekip A",
+    periodStatus: "closed",
+    resultStatus: "published",
+    displayStatus: "published",
+    levels: [],
+    selectedLevelId: null,
+    selectedLevelLabel: null,
+    entry: null,
+    locked: true,
+    ...overrides,
+  };
+}
+
+describe("selectProgramLevelRow", () => {
+  const rows: ProgramLevelPeriodRow[] = [
+    makePeriodRow({ periodId: "p1" }),
+    makePeriodRow({
+      periodId: "p2",
+      levels: [{ id: "l1", label: "Yetkin", rank: 1, minScore: 3, maxScore: 4 }],
+    }),
+    makePeriodRow({
+      periodId: "p3",
+      levels: [{ id: "l2", label: "İleri", rank: 2, minScore: 4, maxScore: 5 }],
+      selectedLevelId: "l2",
+      selectedLevelLabel: "İleri",
+    }),
+  ];
+
+  it("prefers preferredPeriodId when present", () => {
+    expect(selectProgramLevelRow(rows, ["p1", "p2", "p3"], "p1")?.periodId).toBe("p1");
+  });
+
+  it("picks a row with a selected level first, then one with defined levels, then first match", () => {
+    expect(selectProgramLevelRow(rows, ["p1", "p2", "p3"])?.periodId).toBe("p3");
+    expect(selectProgramLevelRow(rows, ["p1", "p2"])?.periodId).toBe("p2");
+    expect(selectProgramLevelRow(rows, ["p1"])?.periodId).toBe("p1");
+  });
+
+  it("returns null when no period matches", () => {
+    expect(selectProgramLevelRow(rows, ["p99"])).toBeNull();
+    expect(selectProgramLevelRow(rows, [])).toBeNull();
   });
 });

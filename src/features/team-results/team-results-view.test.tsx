@@ -147,4 +147,34 @@ describe("TeamResultsView", () => {
     expect(html).toContain("> PDF</button>");
     expect(html).not.toContain('disabled=""');
   });
+
+  it("renders the provided programLevel card directly for both director and program audiences", () => {
+    const card = (
+      <section data-slot="program-level-card">
+        <h3>Program seviyesi</h3>
+        <p>Yetkin</p>
+        <p>★★★☆</p>
+      </section>
+    );
+
+    const dirHtml = renderToStaticMarkup(<TeamResultsView data={data} audience="director" programLevel={card} />);
+    expect(dirHtml).toContain('data-slot="program-level-card"');
+    expect(dirHtml).toContain("Yetkin");
+    expect(dirHtml).toContain("★★★☆");
+    // Kart tekrar bir SectionCard içine sarılmamalı (tek "Program seviyesi" başlığı).
+    expect(dirHtml.match(/Program seviyesi/g)).toHaveLength(1);
+
+    const progHtml = renderToStaticMarkup(
+      <TeamResultsView
+        data={data}
+        audience="program"
+        programLevel={card}
+        programLevelLink={<a href="/program-seviyesi">Program düzeyi seviye</a>}
+      />,
+    );
+    expect(progHtml).toContain('data-slot="program-level-card"');
+    expect(progHtml).toContain("Yetkin");
+    expect(progHtml).toContain("★★★☆");
+    expect(progHtml).toContain('href="/program-seviyesi"');
+  });
 });

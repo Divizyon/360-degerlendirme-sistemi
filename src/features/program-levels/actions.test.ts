@@ -94,6 +94,7 @@ describe("program-levels Server Actions Supabase/auth wiring", () => {
       },
     ]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/program-seviyesi");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/sonuclar/ekipler");
   });
 
   it("maps published (55000) and wrong-list (23514) Supabase errors to Turkish messages", async () => {
@@ -143,6 +144,7 @@ describe("program-levels Server Actions Supabase/auth wiring", () => {
       },
     ]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/program-seviyesi");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/sonuclar/ekipler");
   });
 
   it("returns deleteNotFoundOrForbidden and does not revalidate when delete affects 0 rows", async () => {
@@ -182,8 +184,9 @@ describe("program-levels Server Actions Supabase/auth wiring", () => {
       expect(deleteResult).toEqual({ ok: true, data: { periodId: PERIOD_ID } });
 
       expect(ops).toHaveLength(2);
-      expect(mocks.revalidatePath).toHaveBeenCalledTimes(2);
+      expect(mocks.revalidatePath).toHaveBeenCalledTimes(4);
       expect(mocks.revalidatePath).toHaveBeenCalledWith("/program-seviyesi");
+      expect(mocks.revalidatePath).toHaveBeenCalledWith("/sonuclar/ekipler");
     },
   );
 

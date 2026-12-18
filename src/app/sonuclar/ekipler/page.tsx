@@ -4,6 +4,10 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { deleteProgramLevelAction, saveProgramLevelAction } from "@/features/program-levels/actions";
+import { getProgramLevelsPageData } from "@/features/program-levels/data";
+import { selectProgramLevelRow } from "@/features/program-levels/load-program-levels";
+import { ProgramLevelCard } from "@/features/program-levels/program-level-card";
 import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
 import { getTeamResultsPageData } from "@/features/team-results/data";
 import { parseSprintParam } from "@/features/team-results/load-team-results";
@@ -53,12 +57,40 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
 
   // Rol yalnız düzeni seçer (prototip PAGES.dir); erişim kontrolü data.ts'deki izin kontrolündedir.
   const audience = role.status === "ok" && role.role === "direktor" ? "director" : "program";
+  const teamParam = parseSprintParam(params[TEAM_PARAM]);
+  const selectedTeam = result.data.teams.find((team) => team.teamId === teamParam) ?? result.data.teams[0];
+  const canReadProgramLevels =
+    role.status === "ok" && (role.role === "direktor" || role.role === "program_ekibi");
+
+  const programLevelsResult =
+    canReadProgramLevels && result.data.selectedSprint !== null
+      ? await getProgramLevelsPageData()
+      : null;
+
+  const programLevelRow = programLevelsResult?.ok
+    ? selectProgramLevelRow(
+        programLevelsResult.data.periods,
+        result.data.teams.map((team) => team.periodId),
+        audience === "program" ? selectedTeam?.periodId : undefined,
+      )
+    : null;
+
+  const programLevelCard = programLevelRow ? (
+    <ProgramLevelCard
+      key={programLevelRow.periodId}
+      row={programLevelRow}
+      onSave={saveProgramLevelAction}
+      onDelete={deleteProgramLevelAction}
+    />
+  ) : undefined;
+
   return (
     <TeamResultsView
       data={result.data}
       audience={audience}
-      teamParam={parseSprintParam(params[TEAM_PARAM])}
-      programLevel={
+      teamParam={teamParam}
+      programLevel={programLevelCard}
+      programLevelLink={
         <Suspense fallback={null}>
           <ProgramLevelNavLink />
         </Suspense>
