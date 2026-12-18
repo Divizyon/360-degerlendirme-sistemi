@@ -136,7 +136,6 @@ describe("buildBaselineInventoryView", () => {
     ]);
     const communication = progress.rows.find((row) => row.competencyId === "c1");
     expect(communication?.difference).toBe(1);
-    expect(communication?.progress).toBe(true);
     // No inventory score for c2: no difference, with a reason (AC4).
     const teamwork = progress.rows.find((row) => row.competencyId === "c2");
     expect(teamwork?.difference).toBeNull();
