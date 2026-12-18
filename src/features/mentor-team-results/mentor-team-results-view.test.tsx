@@ -46,13 +46,13 @@ describe("MentorTeamResultsView", () => {
     const html = renderToStaticMarkup(<MentorTeamResultsView data={fullData} />);
 
     expect(html).toContain("Sprint 2 · Squad Alfa");
-    expect(html).toContain("Genel puan (1–5)");
+    expect(html).toContain("Ekip ortalaması (1–5)");
     expect(html).toContain("4,2");
-    expect(html).toContain("Öz (1–5)");
+    expect(html).toContain(">Öz<");
     expect(html).toContain("4,3");
-    expect(html).toContain("Akran (1–5)");
+    expect(html).toContain(">Akran<");
     expect(html).toContain("3,9");
-    expect(html).toContain("Mentor (1–5)");
+    expect(html).toContain("Mentor (sen)");
     expect(html).toContain("Geri bildirim");
     expect(html).toContain("4,4");
     expect(html).toContain("İletişim");
@@ -102,7 +102,8 @@ describe("MentorTeamResultsView", () => {
       />,
     );
 
-    expect(html.match(/—/g)).toHaveLength(4);
+    // 4 KPI kartı (ekip ortalaması, üye, kör nokta, gizli güç) + ekip satırında genel, öz, akran, mentor, öz farkı.
+    expect(html.match(/—/g)).toHaveLength(9);
     expect(html).not.toMatch(/>0,0</);
     expect(html).toContain("Bu dönem için yetkinlik sonucu yok.");
   });

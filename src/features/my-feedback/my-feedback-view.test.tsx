@@ -24,7 +24,7 @@ describe("MyFeedbackView", () => {
     const html = renderToStaticMarkup(<MyFeedbackView data={fullData} />);
 
     expect(html).toContain("Sprint 2 · Squad Alfa");
-    expect(html).toContain("Genel puan (1–5)");
+    expect(html).toContain("Genel puan");
     expect(html).toContain("4,3");
     expect(html).toContain("Geri bildirim");
     expect(html).toContain("4,5");
@@ -108,5 +108,31 @@ describe("MyFeedbackView", () => {
 
     expect(html.match(/—/g)).toHaveLength(2);
     expect(html).toContain("Sadece yazılı yorum");
+  });
+});
+
+describe("MyFeedbackView önceki dönem farkı", () => {
+  it("önceki dönem varsa genel ve yetkinlik farkını gösterir, yoksa göstermez", () => {
+    const data = {
+      periods: [
+        { id: "p2", label: "Sprint 2 · Squad Alfa" },
+        { id: "p1", label: "Sprint 1 · Squad Alfa" },
+      ],
+      selectedPeriod: { id: "p2", label: "Sprint 2 · Squad Alfa" },
+      hasFeedback: true,
+      overallScore: 4,
+      competencies: [{ competencyId: "c1", name: "İletişim", score: 3.8 }],
+      comments: [],
+    };
+    const withPrevious = renderToStaticMarkup(
+      <MyFeedbackView data={data} previous={{ overallScore: 3.6, competencies: [{ competencyId: "c1", score: 3.9 }] }} />,
+    );
+    expect(withPrevious).toContain("+0,4");
+    expect(withPrevious).toContain("önceki döneme göre");
+    expect(withPrevious).toContain("−0,1");
+    expect(withPrevious).toContain('title="Yakında"');
+
+    const without = renderToStaticMarkup(<MyFeedbackView data={data} />);
+    expect(without).not.toContain("önceki döneme göre");
   });
 });

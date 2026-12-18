@@ -13,8 +13,7 @@ export const metadata: Metadata = {
 
 export default function MentorTeamResultsPage({ searchParams }: PageProps<"/ekip-sonuclarim">) {
   return (
-    <div className="flex w-full max-w-5xl flex-col gap-6">
-      <h1>Ekip sonuçları</h1>
+    <div className="flex w-full max-w-6xl flex-col gap-6">
       {/* URL, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={

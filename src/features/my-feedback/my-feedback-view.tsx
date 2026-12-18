@@ -1,57 +1,73 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirim ekranı (US 6.2.1).
+// Prototip: PAGES.msonuc (puan özeti) + PAGES.mgeri (yorumlar) tek sayfada.
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
-// Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
-import { MessageSquare } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Info, MessageSquare, VenetianMask } from "lucide-react";
+
+import { Card, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatScore } from "@/features/results/calculate-results";
+import { Delta } from "@/features/ui-kit/change-bars";
+import { Gauge } from "@/features/ui-kit/gauge";
+import { PageHeader } from "@/features/ui-kit/page-header";
+import { ScoreBar } from "@/features/ui-kit/score-bar";
 
-import { ScoreBar, ScoreRing } from "@/features/mentor-team-results/score-visuals";
-
+import { competencyDeltas, scoreDelta, type ScoreLike } from "./feedback-deltas";
 import { MY_FEEDBACK_MESSAGES, type MyFeedbackPageData } from "./load-my-feedback";
 
 export const PERIOD_PARAM = "donem";
 
 const EMPTY_CELL = "—";
-const SCALE = "(1–5)";
+const SOON = "Yakında";
 
+/** Önceki yayımlanmış dönemin puanları (fark için); yoksa null. */
+export type PreviousFeedback = { overallScore: number | null; competencies: readonly ScoreLike[] } | null;
 
-export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
+export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPageData; previous?: PreviousFeedback }) {
   if (data.selectedPeriod === null) {
     return (
-      <EmptyState
-        icon={<MessageSquare />}
-        role="status"
-        title={MY_FEEDBACK_MESSAGES.noFeedback}
-        description={MY_FEEDBACK_MESSAGES.anonymityNote}
-      />
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Geri bildirimlerim" description="Ekibindeki üyelerin sana yaptığı değerlendirmenin özeti." />
+        <EmptyState
+          icon={<MessageSquare />}
+          role="status"
+          title={MY_FEEDBACK_MESSAGES.noFeedback}
+          description={MY_FEEDBACK_MESSAGES.anonymityNote}
+        />
+      </div>
     );
   }
 
   const selectedId = data.selectedPeriod.id;
+  const overallDelta = scoreDelta(data.overallScore, previous?.overallScore);
+  const deltas = competencyDeltas(data.competencies, previous ? previous.competencies : null);
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-3" aria-labelledby="my-feedback-period">
-        <h2 id="my-feedback-period" className="text-h3">
-          Değerlendirme dönemi
-        </h2>
-        <form method="get" className="flex flex-wrap gap-2">
-          {data.periods.map((period) => (
-            <Chip
-              key={period.id}
-              type="submit"
-              name={PERIOD_PARAM}
-              value={period.id}
-              selected={period.id === selectedId}
-            >
-              {period.label}
-            </Chip>
-          ))}
-        </form>
-        <p className="max-w-[65ch] text-sm text-[var(--text-secondary)]">{MY_FEEDBACK_MESSAGES.anonymityNote}</p>
-      </section>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Geri bildirimlerim"
+        description={`Ekibindeki üyelerin sana yaptığı değerlendirmenin özeti · ${data.selectedPeriod.label}`}
+        actions={
+          <form method="get" className="flex flex-wrap gap-2" aria-label="Değerlendirme dönemi">
+            {data.periods.map((period) => (
+              <Chip
+                key={period.id}
+                type="submit"
+                name={PERIOD_PARAM}
+                value={period.id}
+                selected={period.id === selectedId}
+              >
+                {period.label}
+              </Chip>
+            ))}
+          </form>
+        }
+      />
+
+      <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
+        <VenetianMask className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" aria-hidden="true" />
+        <span className="max-w-[65ch]">{MY_FEEDBACK_MESSAGES.anonymityNote}</span>
+      </p>
 
       {!data.hasFeedback ? (
         <EmptyState
@@ -61,63 +77,108 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
           description="Bu dönem için gönderilmiş bir geri bildirim bulunmuyor."
         />
       ) : (
-        <div className="flex flex-col gap-5">
-          <Card>
-            <CardHeader>
-              <CardTitle>{data.selectedPeriod.label}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              <div className="flex items-center gap-4">
-                {data.overallScore === null ? null : (
-                  <ScoreRing score={data.overallScore} label={`Genel puan ${formatScore(data.overallScore)} / 5`} />
-                )}
-                <div className="flex flex-col gap-1">
-                <p className="text-sm text-[var(--text-secondary)]">Genel puan {SCALE}</p>
-                {data.overallScore === null ? (
-                  <p className="text-[var(--text-secondary)]">{EMPTY_CELL}</p>
-                ) : (
-                  <p className="font-heading text-[2.4em] leading-none font-semibold tabular-nums">
-                    {formatScore(data.overallScore)}
-                  </p>
-                )}
-                </div>
+        <>
+          <div className="grid gap-5 lg:grid-cols-3">
+            <Card className="items-center px-5 text-center">
+              <div className="w-full text-left">
+                <CardTitle>Genel puan</CardTitle>
+                <p className="text-sm text-[var(--text-secondary)]">Üyelerin anonim değerlendirmesi</p>
               </div>
+              {data.overallScore === null ? (
+                <p className="py-6 text-[var(--text-secondary)]">{EMPTY_CELL}</p>
+              ) : (
+                <>
+                  <Gauge value={data.overallScore} label="Genel puan" valueText={formatScore(data.overallScore)} />
+                  <p className="-mt-3 font-heading text-[2.5rem] leading-none font-extrabold tabular-nums">
+                    {formatScore(data.overallScore)}
+                    <span className="text-base font-semibold text-[var(--text-secondary)]"> / 5</span>
+                  </p>
+                </>
+              )}
+              {overallDelta !== null ? <Delta value={overallDelta} suffix="önceki döneme göre" /> : null}
+            </Card>
 
+            <Card className="px-5 lg:col-span-2">
+              <div>
+                <CardTitle>Yetkinlik bazında</CardTitle>
+                <p className="text-sm text-[var(--text-secondary)]">
+                  {previous ? "Önceki dönemle karşılaştırma" : "Puanlar 1–5 ölçeğinde"}
+                </p>
+              </div>
               {data.competencies.length === 0 ? (
                 <p className="text-sm text-[var(--text-secondary)]">Bu dönem için puanlı yetkinlik sonucu yok.</p>
               ) : (
-                <div className="flex flex-col gap-3">
-                  {data.competencies.map((competency) => (
-                    <ScoreBar key={competency.competencyId} label={competency.name} score={competency.score} />
-                  ))}
+                <div className="flex flex-col gap-3.5">
+                  {data.competencies.map((competency) => {
+                    const delta = deltas.get(competency.competencyId) ?? null;
+                    return (
+                      <ScoreBar
+                        key={competency.competencyId}
+                        label={competency.name}
+                        score={competency.score}
+                        trailing={
+                          <span className="w-16 shrink-0 text-center">
+                            {delta !== null ? <Delta value={delta} /> : null}
+                          </span>
+                        }
+                      />
+                    );
+                  })}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </Card>
+          </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Açık uçlu geri bildirimler</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {data.comments.length === 0 ? (
-                <p className="text-sm text-[var(--text-secondary)]">Bu dönemde yazılı yorum bulunmuyor.</p>
-              ) : (
-                <ul className="grid gap-3 md:grid-cols-2">
-                  {data.comments.map((comment, index) => (
-                    <li
-                      key={index}
-                      className="flex flex-col gap-3 border-l-4 border-[var(--accent-default)] bg-[var(--accent-subtle)] p-4"
-                    >
-                      <p className="max-w-[65ch] text-base leading-relaxed">{comment}</p>
-                      <span className="text-sm font-semibold text-[var(--text-secondary)]">Üye · anonim</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+          <section className="flex flex-col gap-4" aria-labelledby="my-feedback-comments">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 id="my-feedback-comments" className="text-h3">
+                Açık uçlu geri bildirimler
+              </h2>
+              <div className="inline-flex gap-0.5 rounded-[var(--radius-card)] bg-[var(--bg-muted)] p-1" role="group" aria-label="Yorum türü">
+                <span className="rounded-[var(--radius-button)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-semibold">
+                  Tümü · {data.comments.length}
+                </span>
+                <button
+                  type="button"
+                  disabled
+                  title={SOON}
+                  className="rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text-secondary)] disabled:cursor-not-allowed"
+                >
+                  Güçlü yönler
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  title={SOON}
+                  className="rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text-secondary)] disabled:cursor-not-allowed"
+                >
+                  Gelişim önerileri
+                </button>
+              </div>
+              <span className="ml-auto inline-flex items-center gap-1.5 rounded-[var(--radius-button)] bg-[color-mix(in_srgb,var(--status-info-fg)_10%,transparent)] px-3 py-2 text-xs font-semibold text-[var(--status-info-fg)]">
+                <Info className="size-3.5" aria-hidden="true" />
+                Yorumlar anonimdir · dönem yayımlanınca görünür
+              </span>
+            </div>
+            {data.comments.length === 0 ? (
+              <p className="text-sm text-[var(--text-secondary)]">Bu dönemde yazılı yorum bulunmuyor.</p>
+            ) : (
+              <ul className="grid gap-3 md:grid-cols-2">
+                {data.comments.map((comment, index) => (
+                  <li
+                    key={index}
+                    className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] border-l-4 border-l-[var(--accent-default)] bg-[var(--bg-surface)] p-4"
+                  >
+                    <p className="max-w-[65ch] text-base leading-relaxed">“{comment}”</p>
+                    <span className="w-fit rounded-[var(--radius-button)] bg-[color-mix(in_srgb,var(--status-info-fg)_12%,transparent)] px-2.5 py-1 text-xs font-semibold">
+                      Üye · anonim
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
       )}
     </div>
   );

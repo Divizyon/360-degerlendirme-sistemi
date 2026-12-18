@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
+import { PageHeader } from "@/features/ui-kit/page-header";
 import { cn } from "@/lib/utils";
 
 import {
@@ -23,8 +24,8 @@ import {
 } from "./inventory-progress";
 import { INVENTORY_PROGRESS_MESSAGES, type GroupOption, type InventoryProgressPageData } from "./load-inventory-progress";
 import { GROUP_PARAM, memberDetailHref, teamProgressHref } from "./paths";
-import { EMPTY_CELL, GapValue, MemberAvatar, SummaryCard } from "./progress-parts";
-import { GapHeatmap, SectionGapBars } from "./team-gap-parts";
+import { EMPTY_CELL, GapValue, MemberAvatar } from "./progress-parts";
+import { TeamOverview } from "./team-overview";
 
 export const SCORE_NOTE =
   "Yalnızca sonucu yayımlanmış envanterler gösterilir. Puanlar 1–5 ölçeğindedir; fark, bitiş puanı eksi başlangıç puanıdır ve yalnızca iki envanterde de cevaplanan sorulardan hesaplanır.";
@@ -37,6 +38,9 @@ const STATUS_NOTES: Record<Exclude<MemberProgress["status"], "compared">, string
 
 type View = "members" | "sections";
 
+const TITLE = "Envanter gelişimi";
+const DESCRIPTION = "Ekibindeki üyelerin başlangıç ve bitiş envanteri arasındaki fark, form bölümü bazında";
+
 export function InventoryProgressView({
   data,
   view,
@@ -48,12 +52,15 @@ export function InventoryProgressView({
 }) {
   if (data.selected === null || data.progress === null) {
     return (
-      <EmptyState
-        icon={<ClipboardList />}
-        role="status"
-        title="Gösterilecek envanter sonucu yok"
-        description={INVENTORY_PROGRESS_MESSAGES.noResults}
-      />
+      <div className="flex flex-col gap-6">
+        <PageHeader title={TITLE} description={DESCRIPTION} />
+        <EmptyState
+          icon={<ClipboardList />}
+          role="status"
+          title="Gösterilecek envanter sonucu yok"
+          description={INVENTORY_PROGRESS_MESSAGES.noResults}
+        />
+      </div>
     );
   }
 
@@ -61,21 +68,16 @@ export function InventoryProgressView({
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm font-semibold text-[var(--accent-text)]">
-        {[selected.teamName, selected.iterationName].filter(Boolean).join(" · ")}
-      </p>
+      <PageHeader
+        title={TITLE}
+        description={`${DESCRIPTION} · ${[selected.teamName, selected.iterationName].filter(Boolean).join(" · ")}`}
+      />
       {data.groups.length > 1 ? <GroupPicker groups={data.groups} selected={selected} view={view} /> : null}
+      <TeamOverview progress={progress} />
       <StatusMessage variant="info">{SCORE_NOTE}</StatusMessage>
-      <TeamSummary progress={progress} />
       <ViewTabs groupKey={selected.key} view={view} />
       {view === "members" ? (
-        <>
-          <div className="grid gap-5">
-            <SectionGapBars progress={progress} />
-            <GapHeatmap progress={progress} />
-          </div>
-          <MemberCards progress={progress} groupKey={selected.key} />
-        </>
+        <MemberCards progress={progress} groupKey={selected.key} />
       ) : (
         <SectionComparisonPanel progress={progress} groupKey={selected.key} sectionParam={sectionParam} />
       )}
@@ -98,39 +100,6 @@ function GroupPicker({ groups, selected, view }: { groups: GroupOption[]; select
         ))}
       </form>
     </section>
-  );
-}
-
-function TeamSummary({ progress }: { progress: TeamProgress }) {
-  const best = progress.bestSections;
-  return (
-    <div className="grid gap-5 md:grid-cols-3">
-      <SummaryCard
-        label="Karşılaştırılan üye"
-        value={
-          <span className="tabular-nums">
-            {progress.comparedMemberCount} / {progress.members.length}
-          </span>
-        }
-        note="İki envanteri de olan üyeler"
-      />
-      <SummaryCard
-        label="Ekip ortalaması farkı"
-        value={progress.teamAverageGap === null ? EMPTY_CELL : <GapValue gap={progress.teamAverageGap} />}
-        note="Üyelerin ortalama farklarının ortalaması"
-      />
-      <SummaryCard
-        label="En çok gelişen bölüm"
-        value={best.length === 0 ? EMPTY_CELL : <span className="text-h3">{best.map((s) => s.section).join(", ")}</span>}
-        note={
-          best[0]?.averageGap != null ? (
-            <span className="inline-flex items-center gap-1">
-              Ekip ortalaması <GapValue gap={best[0].averageGap} />
-            </span>
-          ) : null
-        }
-      />
-    </div>
   );
 }
 

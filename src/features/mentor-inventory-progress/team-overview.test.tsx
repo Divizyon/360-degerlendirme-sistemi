@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { endInventorySummary } from "./end-inventory";
 import { buildTeamProgress } from "./inventory-progress";
 import type { SectionProgressRow } from "./schemas";
-import { GapHeatmap, SectionGapBars, gapTint } from "./team-gap-parts";
+import { TeamOverview } from "./team-overview";
 
 function row(participant: string, section: string, position: number, baseline: number, end: number | null) {
   return {
@@ -29,31 +30,23 @@ const progress = buildTeamProgress(
   ]),
 );
 
-describe("gapTint", () => {
-  it("boş ve sıfır farkı nötr bırakır", () => {
-    expect(gapTint(null)).toBe("var(--bg-muted)");
-    expect(gapTint(0)).toBe("var(--bg-muted)");
-  });
-
-  it("artışı yeşil, düşüşü kırmızı token ile karıştırır", () => {
-    expect(gapTint(0.4)).toContain("--status-success-fg");
-    expect(gapTint(-0.4)).toContain("--status-error-fg");
+describe("endInventorySummary", () => {
+  it("bitiş sonucu olmayanları bekleyen sayar", () => {
+    const summary = endInventorySummary(progress);
+    expect(summary.filled).toBe(1);
+    expect(summary.total).toBe(2);
+    expect(summary.waiting.map((member) => member.name)).toEqual(["Ece Yıldız"]);
   });
 });
 
-describe("GapHeatmap ve SectionGapBars", () => {
-  it("üye × bölüm hücrelerini işaretli yazar, bitişi olmayan hücrede — gösterir", () => {
-    const html = renderToStaticMarkup(<GapHeatmap progress={progress} />);
+describe("TeamOverview", () => {
+  it("fark çubuklarını, dolduran sayısını, bekleyenleri ve ısı haritasını gösterir", () => {
+    const html = renderToStaticMarkup(<TeamOverview progress={progress} />);
+    expect(html).toContain("Ekip ortalaması farkı");
+    expect(html).toContain("1 / 2");
+    expect(html).toContain("Bitiş envanteri bekleniyor");
+    expect(html).toContain("Üye × form bölümü");
     expect(html).toContain("+0,6");
     expect(html).toContain("−0,4");
-    expect(html).toContain("Ece Yıldız");
-    expect(html).toContain("—");
-  });
-
-  it("bölüm başına ekip ortalaması farkını gösterir", () => {
-    const html = renderToStaticMarkup(<SectionGapBars progress={progress} />);
-    expect(html).toContain("İletişim");
-    expect(html).toContain("Teknik");
-    expect(html).toContain("1 üye karşılaştırıldı");
   });
 });
