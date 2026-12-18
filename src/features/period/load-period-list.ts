@@ -37,6 +37,8 @@ export type PeriodListItem = {
   id: string;
   sprintName: string;
   teamName: string;
+  /** Null for periods without a team (e.g. imported ones); decides whether the period has a scope page. */
+  teamId: number | null;
   startsAt: string;
   endsAt: string;
   originalEndsAt: string;
@@ -111,6 +113,7 @@ export async function loadPeriodList(
         id: row.id,
         sprintName: sprintNameOf(sprintNames, row),
         teamName: nameOf(teamNames, row.teamId),
+        teamId: row.teamId,
         startsAt: row.startsAt,
         endsAt: row.endsAt,
         originalEndsAt: row.originalEndsAt,

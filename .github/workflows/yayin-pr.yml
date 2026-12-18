@@ -1,0 +1,46 @@
+# Yayın bildirimi (docs/devops.md → Yayın bildirimi).
+#
+# dev'e her birleştirmede çalışır. Son yayından bu yana THRESHOLD kadar PR
+# biriktiyse ASSIGNEE'ye atanmış bir issue açar; issue'daki bağlantı dolu bir
+# dev → main PR sayfası getirir. Yayın main'e birleşince issue'yu kapatır.
+#
+# PR'ı kendisi açmaz: organizasyon ayarı Actions'ın PR açmasına izin vermiyor.
+name: yayin-pr
+
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch: # sayı dolmadan issue açmak için
+
+permissions:
+  contents: read
+  issues: write
+
+# Art arda gelen birleştirmeler sırayla işlenir; aynı anda iki issue açılmaz.
+concurrency:
+  group: yayin-pr
+  cancel-in-progress: false
+
+jobs:
+  yayin-pr:
+    name: yayin-pr
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      THRESHOLD: "5"
+      ASSIGNEE: tahaha
+      FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # dev ile main'in farkını görmek için
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Yayın issue'sunu aç, güncelle ya da kapat
+        run: node .github/scripts/release-pr.mjs
