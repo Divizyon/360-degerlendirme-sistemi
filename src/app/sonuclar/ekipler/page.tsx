@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -31,6 +32,9 @@ export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/e
 }
 
 async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/sonuclar/ekipler">["searchParams"] }) {
+  // İstek anında okunan veri: getCurrentRole rol süresi için saati (new Date()) okur; cacheComponents
+  // ön-render sırasında bunu hata sayar, bu yüzden önce gerçek isteği bekle.
+  await connection();
   const params = await searchParams;
   const [result, role] = await Promise.all([
     getTeamResultsPageData(parseSprintParam(params[SPRINT_PARAM])),
