@@ -1,39 +1,31 @@
-// Mentorun ekip sonuçları ekranı (US 6.1.1).
+// Mentorun ekip sonuçları ekranı (US 6.1.1). Prototip: PAGES.mekip.
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
-// Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
-import { User, UserCheck, Users } from "lucide-react";
-import type { ReactNode } from "react";
+// Veri ekip toplamıdır (get_mentor_team_scores); üye bazlı satır yoktur, tabloda ekip ortalaması gösterilir.
+import { Eye, Info, Lock, Star, UserCheck, Users } from "lucide-react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
+import { formatSelfGap, SELF_GAP_LABELS } from "@/features/results/self-gap";
+import { KpiCard } from "@/features/ui-kit/kpi-card";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
-import { KpiCard, ScoreBar, ScoreRing } from "./score-visuals";
 import { MENTOR_TEAM_RESULTS_MESSAGES, type MentorTeamResultsPageData } from "./load-mentor-team-results";
-import { MENTOR_TEAM_RATER_TYPES, type MentorTeamRaterType } from "./mentor-team-scores";
+import { MENTOR_TEAM_RATER_TYPES, type MentorTeamCell, type MentorTeamRaterType } from "./mentor-team-scores";
+import { countSelfGapLabels, teamSelfGap } from "./team-self-gap";
 
 export const PERIOD_PARAM = "donem";
 
 const EMPTY_CELL = "—";
 const SCALE = "(1–5)";
+const TITLE = "Ekip sonuçları";
 
 const TYPE_LABELS: Record<MentorTeamRaterType, string> = {
   self: "Öz",
   teammate: "Akran",
-  mentor: "Mentor",
-};
-
-const TYPE_COLORS: Record<MentorTeamRaterType, string> = {
-  self: "var(--chart-self)",
-  teammate: "var(--chart-peer)",
-  mentor: "var(--chart-mentor)",
-};
-
-const TYPE_ICONS: Record<MentorTeamRaterType, ReactNode> = {
-  self: <User />,
-  teammate: <Users />,
-  mentor: <UserCheck />,
+  mentor: "Mentor (sen)",
 };
 
 function ScoreCell({ score }: { score: number | null }) {
@@ -41,117 +33,166 @@ function ScoreCell({ score }: { score: number | null }) {
   return <span className="tabular-nums">{formatScore(score)}</span>;
 }
 
+/** Akran hücresi: eşik altıysa kilitli "Gizli" (prototip .hid), değilse puan ve kişi sayısı. */
+function PeerCell({ cell }: { cell: MentorTeamCell }) {
+  if (cell.score === null) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 text-sm text-[var(--text-secondary)]"
+        title={MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote}
+      >
+        <Lock className="size-3.5" aria-hidden="true" />
+        {EMPTY_CELL}
+      </span>
+    );
+  }
+  return (
+    <span className="tabular-nums">
+      {formatScore(cell.score)}{" "}
+      <span className="text-sm text-[var(--text-secondary)]">· {cell.participantCount} kişi</span>
+    </span>
+  );
+}
+
+function SelfGapText({ cells }: { cells: { self: MentorTeamCell; teammate: MentorTeamCell; mentor: MentorTeamCell } }) {
+  const gap = teamSelfGap(cells);
+  if (gap === null) return <span className="text-[var(--text-secondary)]">{EMPTY_CELL}</span>;
+  const label = gap.label ? SELF_GAP_LABELS[gap.label] : "Uyumlu";
+  const tone =
+    gap.label === "blindSpot"
+      ? "text-[var(--status-warning-fg)]"
+      : gap.label === "hiddenStrength"
+        ? "text-[var(--status-success-fg)]"
+        : "text-[var(--text-secondary)]";
+  return (
+    <span className={`text-sm font-bold ${tone}`}>
+      {label} · {formatSelfGap(gap.gap)}
+    </span>
+  );
+}
+
 export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageData }) {
   if (data.selectedPeriod === null || data.view === null) {
     return (
-      <EmptyState
-        icon={<Users />}
-        role="status"
-        title="Gösterilecek ekip sonucu yok"
-        description={MENTOR_TEAM_RESULTS_MESSAGES.noPublishedPeriods}
-      />
+      <div className="flex flex-col gap-6">
+        <PageHeader title={TITLE} description="Mentorluğunu yaptığın ekibin yayımlanmış sonuçları." />
+        <EmptyState
+          icon={<Users />}
+          role="status"
+          title="Gösterilecek ekip sonucu yok"
+          description={MENTOR_TEAM_RESULTS_MESSAGES.noPublishedPeriods}
+        />
+      </div>
     );
   }
 
   const selectedId = data.selectedPeriod.id;
   const { view } = data;
+  const labels = countSelfGapLabels(view);
+  const competencyNote = "yetkinlik · ekip ortalamasında";
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-3" aria-labelledby="mentor-team-results-period">
-        <h2 id="mentor-team-results-period" className="text-h3">
-          Değerlendirme dönemi
-        </h2>
-        <form method="get" className="flex flex-wrap gap-2">
-          {data.periods.map((period) => (
-            <Chip
-              key={period.id}
-              type="submit"
-              name={PERIOD_PARAM}
-              value={period.id}
-              selected={period.id === selectedId}
-            >
-              {period.label}
-            </Chip>
-          ))}
-        </form>
-        <p className="max-w-[65ch] text-sm text-[var(--text-secondary)]">
-          {MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote}
-        </p>
-      </section>
-
-      <section className="grid grid-cols-1 gap-5 lg:grid-cols-4" aria-label="Ekip özeti">
-        <Card className="flex-row items-center gap-4 bg-[var(--accent-subtle)] px-5">
-          {view.overall.score === null ? null : (
-            <ScoreRing score={view.overall.score} label={`Genel puan ${formatScore(view.overall.score)} / 5`} />
-          )}
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-sm text-[var(--text-secondary)]">
-              {data.selectedPeriod.label} · Genel puan {SCALE}
-            </p>
-            {view.overall.score === null ? (
-              <p className="text-[var(--text-secondary)]">{EMPTY_CELL}</p>
-            ) : (
-              <p className="font-heading text-[2.4em] leading-none font-semibold tabular-nums">
-                {formatScore(view.overall.score)}
-              </p>
-            )}
-          </div>
-        </Card>
-        {MENTOR_TEAM_RATER_TYPES.map((type) => {
-          const cell = view.byType[type];
-          return (
-            <KpiCard
-              key={type}
-              icon={TYPE_ICONS[type]}
-              label={`${TYPE_LABELS[type]} ${SCALE}`}
-              note={cell.score === null ? null : `${cell.participantCount} kişi`}
-            >
-              {cell.score === null ? (
-                <span className="text-[var(--text-secondary)]">{EMPTY_CELL}</span>
-              ) : (
-                formatScore(cell.score)
-              )}
-            </KpiCard>
-          );
-        })}
-      </section>
-
-      {view.competencies.length === 0 ? null : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Yetkinlik karşılaştırması</CardTitle>
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Renk açıklaması">
-              {MENTOR_TEAM_RATER_TYPES.map((type) => (
-                <li key={type} className="inline-flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-3 rounded-[var(--radius-field)]"
-                    style={{ background: TYPE_COLORS[type] }}
-                  />
-                  {TYPE_LABELS[type]}
-                </li>
-              ))}
-            </ul>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-5">
-            {view.competencies.map((competency) => (
-              <div key={competency.id} className="flex flex-col gap-1.5">
-                <p className="text-sm font-semibold">{competency.name}</p>
-                {MENTOR_TEAM_RATER_TYPES.map((type) =>
-                  competency[type].score === null ? null : (
-                    <ScoreBar key={type} label={TYPE_LABELS[type]} score={competency[type].score} color={TYPE_COLORS[type]} />
-                  ),
-                )}
-              </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={TITLE}
+        description={`Mentorluğunu yaptığın ekibin yayımlanmış sonuçları · ${data.selectedPeriod.label}`}
+        actions={
+          <form method="get" className="flex flex-wrap gap-2" aria-label="Değerlendirme dönemi">
+            {data.periods.map((period) => (
+              <Chip
+                key={period.id}
+                type="submit"
+                name={PERIOD_PARAM}
+                value={period.id}
+                selected={period.id === selectedId}
+              >
+                {period.label}
+              </Chip>
             ))}
-          </CardContent>
-        </Card>
-      )}
+          </form>
+        }
+      />
+
+      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ekip özeti">
+        <KpiCard
+          label={`Ekip ortalaması ${SCALE}`}
+          icon={<Users />}
+          tone="accent"
+          value={view.overall.score === null ? EMPTY_CELL : formatScore(view.overall.score)}
+        />
+        <KpiCard
+          label="Üye"
+          icon={<UserCheck />}
+          tone="info"
+          value={view.overall.score === null ? EMPTY_CELL : view.overall.participantCount}
+          hint={view.overall.score === null ? undefined : "Puanı hesaplanan"}
+        />
+        <KpiCard
+          label="Kör nokta"
+          icon={<Eye />}
+          tone="error"
+          value={labels === null ? EMPTY_CELL : labels.blindSpot}
+          hint={labels === null ? undefined : competencyNote}
+        />
+        <KpiCard
+          label="Gizli güç"
+          icon={<Star />}
+          tone="success"
+          value={labels === null ? EMPTY_CELL : labels.hiddenStrength}
+          hint={labels === null ? undefined : competencyNote}
+        />
+      </section>
 
       <Card>
         <CardHeader>
-          <CardTitle>Yetkinlik puanları</CardTitle>
+          <CardTitle as="h2">Üyeler</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Üye</TableHead>
+                <TableHead numeric>Genel puan</TableHead>
+                {MENTOR_TEAM_RATER_TYPES.map((type) => (
+                  <TableHead key={type}>{TYPE_LABELS[type]}</TableHead>
+                ))}
+                <TableHead>Öz farkı</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell className="font-semibold">Ekip ortalaması</TableCell>
+                <TableCell numeric>
+                  <b>
+                    <ScoreCell score={view.overall.score} />
+                  </b>
+                </TableCell>
+                <TableCell>
+                  <ScoreCell score={view.byType.self.score} />
+                </TableCell>
+                <TableCell>
+                  <PeerCell cell={view.byType.teammate} />
+                </TableCell>
+                <TableCell>
+                  <ScoreCell score={view.byType.mentor.score} />
+                </TableCell>
+                <TableCell>
+                  <SelfGapText cells={view.byType} />
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell colSpan={6} className="text-sm text-[var(--text-secondary)]">
+                  Üye bazlı sonuç bu ekranda henüz yok.
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">Yetkinlik puanları</CardTitle>
         </CardHeader>
         <CardContent>
           {view.competencies.length === 0 ? (
@@ -164,9 +205,10 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
                   <TableHead numeric>Puan {SCALE}</TableHead>
                   {MENTOR_TEAM_RATER_TYPES.map((type) => (
                     <TableHead key={type} numeric>
-                      {TYPE_LABELS[type]} {SCALE}
+                      {TYPE_LABELS[type]}
                     </TableHead>
                   ))}
+                  <TableHead>Öz farkı</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -187,6 +229,9 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
                     <TableCell numeric>
                       <ScoreCell score={competency.mentor.score} />
                     </TableCell>
+                    <TableCell>
+                      <SelfGapText cells={competency} />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -194,6 +239,14 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
           )}
         </CardContent>
       </Card>
+
+      <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] p-3.5 text-sm">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          {MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote} Eşik altındaki akran puanı genel puana katılmaz, sıfır sayılmaz.
+          Öz farkı burada akran ve mentorun eşit ağırlıklı ortalamasıyla hesaplanır.
+        </span>
+      </p>
     </div>
   );
 }
