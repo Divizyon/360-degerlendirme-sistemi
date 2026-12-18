@@ -64,6 +64,13 @@ export function MyResultsListView({
             </Link>
           </div>
         )}
+        {/* US 9.2.1: inventory results are separate from periods, so always linked. */}
+        <Link
+          href="/sonuclarim/envanter-gelisimi"
+          className="w-fit text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
+        >
+          Envanter gelişimi
+        </Link>
       </div>
 
       {latestNotification && <LatestResultNotification notification={latestNotification} />}

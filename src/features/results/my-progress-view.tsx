@@ -5,7 +5,6 @@
 import { TrendingUp } from "lucide-react";
 import Link from "next/link";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -37,7 +36,6 @@ export const PROGRESS_MESSAGES = {
   notEnoughPeriods: "Gelişimi görmek için en az iki yayımlanmış dönem gerekir.",
   selectTwo: "Karşılaştırma için en az iki dönem seçin.",
   tooMany: `En fazla ${MAX_PROGRESS_PERIODS} dönem seçebilirsiniz.`,
-  progress: "İlerleme",
 } as const;
 
 export function MyProgressView({ data }: { data: MyProgressPageData }) {
@@ -169,8 +167,8 @@ function ProgressResult({ progress }: { progress: MyCompetencyProgress }) {
         }))}
       />
       <p className="text-sm text-[var(--text-secondary)]">
-        Fark = en yeni dönem − en eski dönem. Artış + ve yukarı okla, azalış − ve aşağı okla
-        gösterilir. 0,5 ve üzeri artış &quot;{PROGRESS_MESSAGES.progress}&quot; olarak işaretlenir.
+        Fark = en yeni dönem − en eski dönem. Fark 0&apos;dan büyükse artış, küçükse azalış, 0
+        ise değişmedi olarak gösterilir.
       </p>
       <Table>
         <TableCaption className="sr-only">
@@ -185,7 +183,6 @@ function ProgressResult({ progress }: { progress: MyCompetencyProgress }) {
               </TableHead>
             ))}
             <TableHead scope="col">Fark</TableHead>
-            <TableHead scope="col">{PROGRESS_MESSAGES.progress}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -199,9 +196,6 @@ function ProgressResult({ progress }: { progress: MyCompetencyProgress }) {
               ))}
               <TableCell>
                 <DifferenceCell cell={row} />
-              </TableCell>
-              <TableCell>
-                {row.progress ? <Badge variant="success">{PROGRESS_MESSAGES.progress}</Badge> : "—"}
               </TableCell>
             </TableRow>
           ))}

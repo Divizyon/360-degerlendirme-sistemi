@@ -25,6 +25,11 @@ import type { MyRelationStatus } from "./load-my-results";
 
 export type ProgressChartRow = {
   name: string;
+  /**
+   * Optional second text under the name, e.g. the change "+0,4 Artış" on the
+   * comparison page. Wrapped to fit the name column, so it is never cut off.
+   */
+  note?: string;
   /** One per period, in legend order. */
   cells: { status: MyRelationStatus; score: number | null }[];
 };
@@ -35,6 +40,12 @@ const BAR_GAP = 3;
 const GROUP_GAP = 14;
 const CHART_EXTRA_HEIGHT = 80;
 const SCORE_TICKS = [0, 1, 2, 3, 4, 5];
+/** Name column width (px). On a 360 px screen this leaves the bars ~120 px. */
+const CATEGORY_WIDTH = 160;
+/** Row name and note text: 12 px font, 14 px line, ~22 characters per line in 160 px. */
+const TICK_FONT_SIZE = 12;
+const TICK_LINE_HEIGHT = 14;
+const TICK_MAX_CHARS = 22;
 const PERIOD_COLOR = "var(--chart-single)";
 /** Fill opacity per period, oldest first. */
 const PERIOD_FILL_OPACITY = [1, 0.75, 0.55, 0.4, 0.25] as const;
@@ -62,12 +73,18 @@ function PeriodLegendIcon({ index }: { index: number }) {
   );
 }
 
+const DEFAULT_ARIA_LABEL =
+  "Dönemlere göre yetkinlik puanları grafiği; ayrıntılar aşağıdaki tabloda";
+
 export function MyProgressChart({
   periodTitles,
   rows,
+  ariaLabel = DEFAULT_ARIA_LABEL,
 }: {
   periodTitles: readonly string[];
   rows: readonly ProgressChartRow[];
+  /** The chart's accessible name (role="img"); say what it shows. */
+  ariaLabel?: string;
 }) {
   const config: ChartConfig = Object.fromEntries(
     periodTitles.map((title, index) => [
@@ -88,14 +105,21 @@ export function MyProgressChart({
     ),
   }));
 
-  const groupHeight =
+  // Rows with a note get a wrapped, multi line name; each row is then at least
+  // as tall as its text. Without notes (progress page) nothing changes.
+  const hasNotes = rows.some((row) => row.note);
+  const tickLines = rows.map((row) => tickLinesOf(row));
+  const barsHeight =
     periodTitles.length * BAR_SIZE + (periodTitles.length - 1) * BAR_GAP + GROUP_GAP;
+  const groupHeight = hasNotes
+    ? Math.max(barsHeight, Math.max(...tickLines.map((lines) => lines.length)) * TICK_LINE_HEIGHT + GROUP_GAP)
+    : barsHeight;
 
   return (
     <ChartContainer
       config={config}
       role="img"
-      aria-label="Dönemlere göre yetkinlik puanları grafiği; ayrıntılar aşağıdaki tabloda"
+      aria-label={ariaLabel}
       className="aspect-auto w-full"
       style={{ height: rows.length * groupHeight + CHART_EXTRA_HEIGHT }}
     >
@@ -109,7 +133,20 @@ export function MyProgressChart({
       >
         <CartesianGrid horizontal={false} />
         <XAxis type="number" domain={[0, 5]} ticks={SCORE_TICKS} allowDataOverflow={false} />
-        <YAxis type="category" dataKey="name" width={160} tickLine={false} axisLine={false} />
+        <YAxis
+          type="category"
+          dataKey="name"
+          width={CATEGORY_WIDTH}
+          tickLine={false}
+          axisLine={false}
+          {...(hasNotes
+            ? {
+                tick: (props: TickProps) => (
+                  <WrappedTick {...props} lines={tickLines[props.index ?? -1] ?? []} />
+                ),
+              }
+            : {})}
+        />
         <ChartLegend
           verticalAlign="top"
           // Period order (oldest first); recharts sorts by name by default.
@@ -129,6 +166,44 @@ export function MyProgressChart({
         ))}
       </BarChart>
     </ChartContainer>
+  );
+}
+
+type TickProps = { x?: number | string; y?: number | string; index?: number };
+
+/** Name and note lines of a row, each at most TICK_MAX_CHARS long (word wrap). */
+function tickLinesOf(row: ProgressChartRow): string[] {
+  return [row.name, row.note]
+    .filter((text): text is string => Boolean(text))
+    .flatMap((text) => wrapWords(text, TICK_MAX_CHARS));
+}
+
+function wrapWords(text: string, maxChars: number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = lines.at(-1);
+    if (last !== undefined && `${last} ${word}`.length <= maxChars) {
+      lines[lines.length - 1] = `${last} ${word}`;
+    } else {
+      lines.push(word);
+    }
+  }
+  return lines;
+}
+
+/** Row name tick on several lines, right aligned and centred on the row. */
+function WrappedTick({ x, y, lines }: TickProps & { lines: readonly string[] }) {
+  const left = Number(x ?? 0);
+  const middle = Number(y ?? 0);
+  const top = middle - ((lines.length - 1) * TICK_LINE_HEIGHT) / 2;
+  return (
+    <text x={left} y={top} textAnchor="end" fontSize={TICK_FONT_SIZE} dominantBaseline="central">
+      {lines.map((line, index) => (
+        <tspan key={index} x={left - 4} dy={index === 0 ? 0 : TICK_LINE_HEIGHT}>
+          {line}
+        </tspan>
+      ))}
+    </text>
   );
 }
 
