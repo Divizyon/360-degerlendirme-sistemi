@@ -64,7 +64,10 @@ function SprintSwitch({ data }: { data: TeamResultsPageData }) {
               selected ? "bg-[var(--bg-surface)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
             )}
           >
-            {sprint.name}
+            <span className="flex flex-col leading-tight">
+              {sprint.name}
+              {sprint.dateLabel && <small className="text-xs font-normal text-[var(--text-secondary)]">{sprint.dateLabel}</small>}
+            </span>
           </Link>
         );
       })}
@@ -90,7 +93,7 @@ function ProgramCard({ data }: { data: TeamResultsPageData }) {
       description={
         overview ? (
           <>
-            {overview.teamCount} ekipten {overview.publishedTeamCount} ekibin sonuçları yayımlandı.
+            {overview.publishedTeamCount} / {overview.teamCount} ekip yayımlandı
           </>
         ) : undefined
       }
@@ -331,7 +334,10 @@ function TeamDetail({ team, teams, sprintId }: { team: TeamScore; teams: TeamSco
                   <TableHead className="sticky left-0 bg-[var(--bg-muted)]">Yetkinlik</TableHead>
                   {RELATIONS.map((relation) => (
                     <TableHead key={relation} numeric>
-                      {RATER_TYPE_LABELS[relation]} {SCALE}
+                      <span className="inline-flex items-center gap-1.5">
+                        <i aria-hidden="true" className="size-2 rounded-full" style={{ background: RELATION_COLORS[relation] }} />
+                        {RATER_TYPE_LABELS[relation]} {SCALE}
+                      </span>
                     </TableHead>
                   ))}
                   <TableHead className="min-w-36">Öz – diğerleri</TableHead>

@@ -23,7 +23,14 @@ export const TEAM_RESULTS_MESSAGES = {
   noPublished: "Henüz sonucu yayımlanmış bir ekip dönemi yok.",
 } as const;
 
-export type SprintOption = { id: number; name: string };
+export type SprintOption = { id: number; name: string; /** Başlangıç tarihi, ör. "14 Ara" (prototip sprint anahtarı alt satırı). */ dateLabel?: string };
+
+const SPRINT_DATE_FORMAT = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
+
+function sprintDateLabel(startsOn: string): string | undefined {
+  const date = new Date(`${startsOn}T00:00:00Z`);
+  return startsOn && !Number.isNaN(date.getTime()) ? SPRINT_DATE_FORMAT.format(date) : undefined;
+}
 
 export type TeamResultsPageData = {
   /** Sonucu yayımlanmış ekip dönemi olan sprintler, yeniden eskiye. */
@@ -173,7 +180,10 @@ export async function loadTeamResults(
     const sprints: SprintOption[] = sprintIds
       .map((id) => ({ id, name: sprintById.get(id)?.name ?? `Sprint ${id}`, startsOn: sprintById.get(id)?.starts_on ?? "" }))
       .toSorted((a, b) => b.startsOn.localeCompare(a.startsOn) || b.id - a.id)
-      .map(({ id, name }) => ({ id, name }));
+      .map(({ id, name, startsOn }) => {
+        const dateLabel = sprintDateLabel(startsOn);
+        return dateLabel ? { id, name, dateLabel } : { id, name };
+      });
 
     const selectedSprint = sprints.find((s) => s.id === sprintParam) ?? sprints[0];
     const selectedPeriods = periods.filter((p) => p.sprintId === selectedSprint.id);

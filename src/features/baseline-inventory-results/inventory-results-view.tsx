@@ -4,7 +4,7 @@
 // Scores are shown as the database gives them (AC5); an empty score is never
 // drawn as 0 (AC4). Look: docs/design/design-rules.md only (tokens, 4px
 // corners, dark summary card §2, bars §7, table §5).
-import { ClipboardList, Info } from "lucide-react";
+import { ClipboardList, Download, Info } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -223,6 +223,10 @@ function SummaryCard({ page, result }: { page: InventoryResultsPage; result: Inv
             <span className="tabular-nums">{result.sentAt ?? "Bilinmiyor"}</span>
           </SummaryTerm>
         </dl>
+        {/* Prototip PDF düğmesi: dışa aktarma henüz yok, pasif ("Yakında"). */}
+        <Button type="button" variant="outline" size="sm" disabled title="Yakında">
+          <Download aria-hidden="true" /> PDF
+        </Button>
       </div>
 
       <div className="grid grid-cols-3 gap-3 border-t border-[var(--border-default)] pt-5 sm:gap-5">
