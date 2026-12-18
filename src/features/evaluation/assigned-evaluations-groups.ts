@@ -1,6 +1,6 @@
-// Değerlendirmelerim ekranı için saf gruplama: açık dönem görevleri, geçmiş dönemler ve sayaçlar.
+// Değerlendirmelerim ekranı için saf gruplama ve biçimleme: açık dönem görevleri, geçmiş dönemler, sayaçlar.
 
-import type { AssignedEvaluationItem, EvaluationTaskStatus } from "./assigned-evaluations";
+import type { AssignedEvaluationItem, DbRaterType, EvaluationTaskStatus } from "./assigned-evaluations";
 
 export type AssignedEvaluationGroups = {
   current: AssignedEvaluationItem[];
@@ -23,4 +23,57 @@ export function groupAssignedEvaluations(items: AssignedEvaluationItem[]): Assig
   for (const item of current) counts[item.status] += 1;
   const percent = current.length === 0 ? 0 : Math.round((counts.submitted / current.length) * 100);
   return { current, past, counts, percent };
+}
+
+/** Değerlendirilen kişinin yanıtı adıyla göremediği ilişkiler (AGENTS.md §6 Anonimlik). */
+const ANONYMOUS_RELATIONS: ReadonlySet<DbRaterType> = new Set([
+  "teammate",
+  "member_to_mentor",
+  "member_to_program_team",
+]);
+
+export function isAnonymousRelation(relation: DbRaterType): boolean {
+  return ANONYMOUS_RELATIONS.has(relation);
+}
+
+/** İlerleme yüzdesi; soru sayısı bilinmiyorsa gönderilmiş görev %100, diğerleri %0. */
+export function taskPercent(item: Pick<AssignedEvaluationItem, "progress" | "status">): number {
+  if (item.progress && item.progress.total > 0) {
+    return Math.round((Math.min(item.progress.answered, item.progress.total) / item.progress.total) * 100);
+  }
+  return item.status === "submitted" ? 100 : 0;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Kapanışa kalan süre, büyük gösterim için: "3 gün", "5 saat", "40 dk", "Kapandı". */
+export function formatTimeLeft(endsAt: string, nowMs: number): string {
+  const left = Date.parse(endsAt) - nowMs;
+  if (Number.isNaN(left) || left <= 0) return "Kapandı";
+  if (left >= DAY_MS) return `${Math.floor(left / DAY_MS)} gün`;
+  if (left >= HOUR_MS) return `${Math.floor(left / HOUR_MS)} saat`;
+  return `${Math.max(1, Math.floor(left / 60000))} dk`;
+}
+
+const SHORT_FORMATTER = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** "21 Ara 18:00" (Türkiye saati). */
+export function formatShortDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return SHORT_FORMATTER.format(date).replace(",", "");
+}
+
+/** Ad soyadın baş harfleri (avatar): "Ayşe Yılmaz" → "AY". */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
+  return letters.map((part) => part.charAt(0).toLocaleUpperCase("tr")).join("") || "?";
 }

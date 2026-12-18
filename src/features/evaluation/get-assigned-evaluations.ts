@@ -24,6 +24,7 @@ type PeriodRow = {
   title: string | null;
   status: DbPeriodStatus;
   ends_at: string;
+  starts_at: string | null;
 };
 
 type AssignmentRow = {
@@ -77,7 +78,7 @@ export const getAssignedEvaluations = cache(
           supabase
             .schema("deg360")
             .from("periods")
-            .select("id, title, status, ends_at")
+            .select("id, title, status, ends_at, starts_at")
             .in("id", periodIds)
             // Imported periods (inventory, past peer answers) have no form to fill.
             .eq("source", "system")
@@ -124,6 +125,7 @@ export const getAssignedEvaluations = cache(
             periodTitle: period.title,
             periodStatus: period.status,
             periodEndsAt: period.ends_at,
+            periodStartsAt: period.starts_at,
           });
         }
 
