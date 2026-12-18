@@ -3,6 +3,7 @@ import Image from "next/image";
 type AppLogoProps = {
   variant: "light" | "dark";
   compact?: boolean;
+  compactSize?: "sm" | "md";
 };
 
 const LOGO_ASSETS = {
@@ -18,16 +19,43 @@ const LOGO_ASSETS = {
   },
 } as const;
 
-export function AppLogo({ variant, compact = false }: AppLogoProps) {
+const COMPACT_LOGO_ASSETS = {
+  light: {
+    src: "/brand/divizyon-mark-dark.svg",
+    width: 819,
+    height: 819,
+  },
+  dark: {
+    src: "/brand/divizyon-mark-light.svg",
+    width: 819,
+    height: 819,
+  },
+} as const;
+
+const COMPACT_SIZE_CLASSES = {
+  sm: "size-8",
+  md: "size-10",
+} as const;
+
+export function AppLogo({
+  variant,
+  compact = false,
+  compactSize = "sm",
+}: AppLogoProps) {
   if (compact) {
+    const mark = COMPACT_LOGO_ASSETS[variant];
     return (
       <span className="inline-flex items-center">
-        <span
+        <Image
+          src={mark.src}
+          alt=""
           aria-hidden="true"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--accent-default)] font-heading text-base font-semibold text-[var(--text-on-accent)]"
-        >
-          D
-        </span>
+          width={mark.width}
+          height={mark.height}
+          unoptimized
+          loading="eager"
+          className={`${COMPACT_SIZE_CLASSES[compactSize]} shrink-0 object-contain`}
+        />
       </span>
     );
   }
