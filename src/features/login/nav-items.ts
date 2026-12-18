@@ -24,6 +24,8 @@ export type NavItem = {
   icon: LucideIcon;
   matchPrefixes?: readonly string[];
   showPendingBadge?: boolean;
+  /** Shows a lock icon when the user has no peer-review access (display only; the page still checks). */
+  lockWithoutPeerReviewAccess?: boolean;
 };
 
 export type NavGroup = {
@@ -126,6 +128,7 @@ const NAV_ITEMS = {
     href: "/akran-degerlendirme-kayitlari",
     label: "Akran değerlendirme kayıtları",
     icon: FileSearch,
+    lockWithoutPeerReviewAccess: true,
   },
 } as const satisfies Record<string, NavItem>;
 
@@ -243,6 +246,11 @@ export function getNavItemsForRole(role: Role): readonly NavItem[] {
  */
 export function getMobileNavForRole(role: Role): MobileNavConfig {
   return MOBILE_NAV_BY_ROLE[role];
+}
+
+/** Returns whether any menu item for this role shows a lock when peer-review access is missing. */
+export function roleHasPeerReviewLock(role: Role): boolean {
+  return getNavItemsForRole(role).some((item) => item.lockWithoutPeerReviewAccess === true);
 }
 
 /** Returns whether any menu item for this role displays a pending-evaluation count badge. */
