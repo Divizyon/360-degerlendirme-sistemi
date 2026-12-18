@@ -3,6 +3,7 @@ import { describe, expect, it, vi, type Mock } from "vitest";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 import {
+  countParticipation,
   LIST_MESSAGES,
   loadPeriodList,
   type LoadPeriodListDeps,
@@ -10,7 +11,7 @@ import {
 } from "./load-period-list";
 
 type Deps = Required<LoadPeriodListDeps>;
-type FakeDeps = { [K in keyof Deps]: Mock<Deps[K]> };
+type FakeDeps = { [K in Exclude<keyof Deps, "listAssignmentStatuses">]-?: Mock<NonNullable<Deps[K]>> };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -495,5 +496,17 @@ describe("loadPeriodList close permission (US 1.4.3)", () => {
 
     expect(await loadPeriodList({}, deps)).toEqual({ ok: false, message: LIST_MESSAGES.unexpected });
     expect(deps.logError).toHaveBeenCalledWith(error);
+  });
+});
+
+describe("countParticipation", () => {
+  it("counts assigned and completed tasks per period", () => {
+    expect(
+      countParticipation([
+        { periodId: "a", status: "completed" },
+        { periodId: "a", status: "pending" },
+        { periodId: "b", status: "draft" },
+      ]),
+    ).toEqual({ a: { assigned: 2, completed: 1 }, b: { assigned: 1, completed: 0 } });
   });
 });

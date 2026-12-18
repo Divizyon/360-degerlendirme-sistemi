@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { checkPermission, requirePermission } from "@/lib/auth/guard";
+import { fetchAllPages } from "@/features/team-results/fetch-all-pages";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -103,6 +104,29 @@ function createSupabaseDeps(): LoadPeriodListDeps {
       if (error) throw new DatabaseError(error);
       if (!Array.isArray(data)) throw new Error("Unexpected result: not a list");
       return data.map(readPeriodRow);
+    },
+
+    async listAssignmentStatuses(periodIds) {
+      const client = await supabase();
+      // Read in id chunks so the request URL stays short; each chunk page by page.
+      const rows: { periodId: string; status: string }[] = [];
+      for (let index = 0; index < periodIds.length; index += 100) {
+        const chunk = periodIds.slice(index, index + 100);
+        const page = await fetchAllPages(async (from, to) => {
+          const { data, error } = await client
+            .schema("deg360")
+            .from("assignments")
+            .select("period_id, status")
+            .in("period_id", chunk)
+            .is("removed_at", null)
+            .order("id")
+            .range(from, to);
+          if (error) throw new DatabaseError(error);
+          return data ?? [];
+        });
+        for (const row of page) rows.push({ periodId: row.period_id, status: row.status });
+      }
+      return rows;
     },
 
     listSprints: async () => querySprints(await supabase()),

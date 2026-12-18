@@ -4,7 +4,7 @@
 // The sprint/team filter form is a plain GET form, so it works without JavaScript.
 
 import Link from "next/link";
-import { CheckCheck, Flag, PencilLine, Zap } from "lucide-react";
+import { Flag, PencilLine, Users, Zap } from "lucide-react";
 import { cn } from "cn";
 
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { hasPeriodScope } from "@/features/period-scope/rules";
 import { KpiCard } from "@/features/ui-kit/kpi-card";
+import { MeterBar } from "@/features/ui-kit/meter-bar";
 import { TONE_ICON_CLASSES, type Tone } from "@/features/ui-kit/tones";
 import {
   getPeriodStatusMeta,
@@ -39,6 +40,7 @@ import {
   MISSING_NAME,
   type PeriodList as PeriodListData,
   type PeriodListItem,
+  type PeriodParticipation,
 } from "./load-period-list";
 import {
   hasPeriodListFilters,
@@ -80,6 +82,7 @@ export function PeriodList({
   teams,
   canUpdatePeriods,
   canClosePeriods,
+  participationByPeriodId,
   statusFilter,
   now,
 }: PeriodListProps) {
@@ -104,7 +107,7 @@ export function PeriodList({
 
   return (
     <div className="flex flex-col gap-6">
-      <PeriodKpis periods={periods} counts={counts} now={now} />
+      <PeriodKpis periods={periods} counts={counts} now={now} participation={participationByPeriodId} />
       <PeriodTimeline periods={shown} now={now} />
 
       <div className="flex flex-col gap-4">
@@ -122,25 +125,54 @@ export function PeriodList({
           periods={shown}
           canUpdatePeriods={canUpdatePeriods}
           canClosePeriods={canClosePeriods}
+          participation={participationByPeriodId}
         />
       )}
     </div>
   );
 }
 
+/**
+ * Average completion rate over open and closed periods that have tasks
+ * (each period counts once). Null when there is none.
+ */
+export function averageParticipationPercent(
+  periods: readonly Pick<PeriodListItem, "id" | "status">[],
+  participation: Record<string, PeriodParticipation> | undefined,
+): number | null {
+  if (!participation) return null;
+  const rates = periods.flatMap((period) => {
+    const counts = participation[period.id];
+    if (period.status === "draft" || !counts || counts.assigned === 0) return [];
+    return [counts.completed / counts.assigned];
+  });
+  if (rates.length === 0) return null;
+  return Math.round((rates.reduce((sum, rate) => sum + rate, 0) / rates.length) * 100);
+}
+
 function PeriodKpis({
   periods,
   counts,
   now,
+  participation,
 }: {
   periods: PeriodListItem[];
   counts: Record<PeriodListStatus, number>;
   now: Date;
+  participation?: Record<string, PeriodParticipation>;
 }) {
+  const average = averageParticipationPercent(periods, participation);
+  const activeName = periods.find((period) => period.status === "active")?.sprintName;
   return (
     <section aria-label="Dönem özeti" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <KpiCard label="Açık dönem" value={counts.active} hint="Yanıt toplanıyor" icon={<Zap />} tone="info" />
-      <KpiCard label="Taslak" value={counts.draft} hint="Henüz açılmadı" icon={<PencilLine />} tone="accent" />
+      <KpiCard
+        label="Aktif dönem"
+        value={counts.active}
+        hint={activeName ?? "Açık dönem yok"}
+        icon={<Zap />}
+        tone="info"
+      />
+      <KpiCard label="Taslak" value={counts.draft} hint="Yayına hazır" icon={<PencilLine />} tone="accent" />
       <KpiCard
         label="Bu ay biten"
         value={countPeriodsEndingThisMonth(periods, now)}
@@ -149,10 +181,10 @@ function PeriodKpis({
         tone="neutral"
       />
       <KpiCard
-        label="Sonucu yayımlanmayan"
-        value={counts.closed + counts.approved}
-        hint="Kapandı ya da onaylandı"
-        icon={<CheckCheck />}
+        label="Ortalama katılım"
+        value={average === null ? "—" : `%${average}`}
+        hint="Açık ve geçmiş dönemler"
+        icon={<Users />}
         tone="success"
       />
     </section>
@@ -404,10 +436,12 @@ function PeriodTable({
   periods,
   canUpdatePeriods,
   canClosePeriods,
+  participation,
 }: {
   periods: PeriodListItem[];
   canUpdatePeriods: boolean;
   canClosePeriods: boolean;
+  participation?: Record<string, PeriodParticipation>;
 }) {
   return (
     <div className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)]">
@@ -438,6 +472,18 @@ function PeriodTable({
               </TableCell>
               <TableCell className="min-w-52">
                 <PeriodDateRange period={period} />
+                {period.status === "active" && participation?.[period.id] && (
+                  <MeterBar
+                    size="sm"
+                    className="mt-1.5"
+                    label={`${period.sprintName} katılım oranı`}
+                    percent={
+                      participation[period.id].assigned === 0
+                        ? 0
+                        : (participation[period.id].completed / participation[period.id].assigned) * 100
+                    }
+                  />
+                )}
               </TableCell>
               <TableCell>
                 <PeriodStatusBadge status={period.status} />
