@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,6 +34,8 @@ export default function AssignedEvaluationsPage() {
 }
 
 async function AssignedEvaluationsContent() {
+  // getCurrentRole saati okur; cacheComponents altında önce gerçek isteği bekle.
+  await connection();
   const [result, notificationsResult, role] = await Promise.all([
     getAssignedEvaluations(),
     getMyReminderNotifications(),
