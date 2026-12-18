@@ -1,0 +1,107 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/donemler",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock("./actions", () => ({}));
+
+import type { PeriodList as PeriodListData, PeriodListItem } from "./load-period-list";
+import { PeriodList } from "./period-list";
+
+// 18 Dec 2026, 10:00 in Turkey.
+const NOW = new Date("2026-12-18T07:00:00Z");
+
+function item(overrides: Partial<PeriodListItem>): PeriodListItem {
+  return {
+    id: "p",
+    sprintName: "Sprint 3",
+    teamName: "Çınar",
+    teamId: 11,
+    startsAt: "2026-12-14T07:00:00Z",
+    endsAt: "2026-12-21T15:00:00Z",
+    originalEndsAt: "2026-12-21T15:00:00Z",
+    source: "system",
+    status: "active",
+    ...overrides,
+  };
+}
+
+function data(periods: PeriodListItem[], overrides: Partial<PeriodListData> = {}): PeriodListData {
+  return {
+    periods,
+    appliedFilters: {},
+    sprints: [{ id: 3, name: "Sprint 3" }],
+    teams: [{ id: 11, name: "Çınar" }],
+    canUpdatePeriods: false,
+    canClosePeriods: false,
+    ...overrides,
+  };
+}
+
+const PERIODS = [
+  item({ id: "active-1" }),
+  item({ id: "draft-1", status: "draft", sprintName: "Sprint 4", startsAt: "2026-12-22T07:00:00Z", endsAt: "2026-12-29T15:00:00Z" }),
+  item({ id: "closed-1", status: "closed", sprintName: "Sprint 2", startsAt: "2026-12-01T07:00:00Z", endsAt: "2026-12-08T15:00:00Z" }),
+];
+
+describe("PeriodList (prototype Dönemler layout)", () => {
+  it("shows KPI cards counted over every status", () => {
+    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} now={NOW} />);
+
+    expect(html).toContain('aria-label="Dönem özeti"');
+    expect(html).toMatch(/>Açık dönem<\/dt><dd[^>]*>1<\/dd>/);
+    expect(html).toMatch(/>Taslak<\/dt><dd[^>]*>1<\/dd>/);
+    // active ends 21 Dec, closed ends 8 Dec; the draft does not count.
+    expect(html).toMatch(/>Bu ay biten<\/dt><dd[^>]*>2<\/dd>/);
+    expect(html).toContain("Aralık 2026");
+    expect(html).toMatch(/>Sonucu yayımlanmayan<\/dt><dd[^>]*>1<\/dd>/);
+  });
+
+  it("filters the table by the status pill but keeps all counts on the pills", () => {
+    const html = renderToStaticMarkup(
+      <PeriodList {...data(PERIODS, { appliedFilters: { teamId: 11 } })} statusFilter="draft" now={NOW} />,
+    );
+
+    expect(html).toContain("Sprint 4");
+    expect(html).not.toContain("Sprint 2 döneminin");
+    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/donemler\?team=11&amp;status=draft"/);
+    expect(html).toContain('href="/donemler?team=11"');
+    expect(html).toContain('<input type="hidden" name="status" value="draft"/>');
+    // The KPI cards still count the active period.
+    expect(html).toMatch(/>Açık dönem<\/dt><dd[^>]*>1<\/dd>/);
+  });
+
+  it("draws the two-week timeline with periods that overlap it", () => {
+    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} now={NOW} />);
+
+    expect(html).toContain("12 – 25 Aralık 2026");
+    expect(html).toContain("grid-column:4 / 12"); // active: 14–21 Dec
+    expect(html).toContain("grid-column:12 / 16"); // draft: 22 Dec – clipped at 25 Dec
+    expect(html).not.toContain("Sprint 2 <span"); // closed on 8 Dec, outside the window
+  });
+
+  it("keeps frequent links in the row and moves the others to the ⋯ menu", () => {
+    const html = renderToStaticMarkup(<PeriodList {...data([item({ id: "a" })])} now={NOW} />);
+
+    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin soruları"');
+    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin atamaları"');
+    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin diğer işlemleri"');
+    // The menu popup is closed, so its links are not in the page yet.
+    expect(html).not.toContain("döneminin soru puanlaması");
+  });
+
+  it("still shows the empty message when there are no periods at all", () => {
+    const html = renderToStaticMarkup(<PeriodList {...data([])} now={NOW} />);
+    expect(html).toContain("Henüz değerlendirme dönemi yok");
+    expect(html).not.toContain("Dönem özeti");
+  });
+
+  it("shows the no-match message when the status pill leaves nothing", () => {
+    const html = renderToStaticMarkup(
+      <PeriodList {...data([item({ id: "a" })])} statusFilter="published" now={NOW} />,
+    );
+    expect(html).toContain("Bu filtrelere uygun dönem yok.");
+  });
+});
