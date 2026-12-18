@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -18,9 +19,11 @@ import { SignOutButton } from "./sign-out-button";
 
 type AppShellProps = {
   loadAssignedEvaluations: () => Promise<ActionResult<AssignedEvaluationsForBadge>>;
+  /** Top-bar bell (notifications feature), rendered only for a signed-in user with a role. */
+  notificationBell?: ReactNode;
 };
 
-export async function AppShell({ loadAssignedEvaluations }: AppShellProps) {
+export async function AppShell({ loadAssignedEvaluations, notificationBell }: AppShellProps) {
   // Per-request session read: stop build prerender here under cacheComponents.
   await connection();
 
@@ -64,6 +67,7 @@ export async function AppShell({ loadAssignedEvaluations }: AppShellProps) {
         userName={current.userName}
         pendingEvaluationCountPromise={pendingEvaluationCountPromise}
         peerReviewAccessPromise={peerReviewAccessPromise}
+        notificationBell={notificationBell}
       />
     );
   }
