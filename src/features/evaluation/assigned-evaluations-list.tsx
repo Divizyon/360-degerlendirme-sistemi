@@ -124,7 +124,7 @@ export function AssignedEvaluationsList({
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-[linear-gradient(160deg,var(--sidebar-hover),var(--text-primary))] p-[22px] text-[var(--text-on-inverse)] shadow-[var(--shadow-card)]">
+            <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-[linear-gradient(160deg,var(--bg-dark-card),var(--bg-dark-card-end))] p-[22px] text-[var(--text-on-dark-card)] shadow-[var(--shadow-card)]">
               <div
                 aria-hidden="true"
                 className="absolute -top-10 -right-10 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--accent-default)_35%,transparent),transparent_70%)]"

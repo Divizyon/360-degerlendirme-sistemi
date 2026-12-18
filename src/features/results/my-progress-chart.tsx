@@ -197,7 +197,14 @@ function WrappedTick({ x, y, lines }: TickProps & { lines: readonly string[] }) 
   const middle = Number(y ?? 0);
   const top = middle - ((lines.length - 1) * TICK_LINE_HEIGHT) / 2;
   return (
-    <text x={left} y={top} textAnchor="end" fontSize={TICK_FONT_SIZE} dominantBaseline="central">
+    <text
+      x={left}
+      y={top}
+      textAnchor="end"
+      fontSize={TICK_FONT_SIZE}
+      dominantBaseline="central"
+      fill="var(--text-secondary)"
+    >
       {lines.map((line, index) => (
         <tspan key={index} x={left - 4} dy={index === 0 ? 0 : TICK_LINE_HEIGHT}>
           {line}

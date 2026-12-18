@@ -368,26 +368,26 @@ function PeriodClockCard({
   return (
     <section
       aria-label="Dönem süresi ve son 7 gün"
-      className="relative overflow-hidden rounded-[var(--radius-card)] bg-[var(--bg-inverse)] p-5 text-[var(--text-on-inverse)]"
+      className="relative overflow-hidden rounded-[var(--radius-card)] bg-[var(--bg-dark-card)] p-5 text-[var(--text-on-dark-card)]"
     >
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -top-10 -right-10 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--accent-default)_35%,transparent),transparent_70%)]"
       />
-      <p className="text-sm text-[var(--text-on-inverse)]/70">
+      <p className="text-sm text-[var(--text-on-dark-card)]/70">
         {isActive ? "Dönemin bitmesine" : "Dönem tamamlandı"}
       </p>
       <p className="my-1.5 font-heading text-[2.9rem] leading-none font-semibold text-[var(--accent-on-inverse)] tabular-nums">
         {isActive ? (daysLeft === null ? "—" : `${daysLeft} gün`) : "✓"}
       </p>
-      <p className="mb-5 text-sm text-[var(--text-on-inverse)]/70">
+      <p className="mb-5 text-sm text-[var(--text-on-dark-card)]/70">
         {isActive
           ? `${endsAt ? formatIstanbulDateTime(endsAt) : "—"} · ${remaining} görev bekliyor`
           : "Dönemin görevleri kapandı"}
       </p>
-      <p className="mb-2 text-sm text-[var(--text-on-inverse)]/70">Son 7 gün · tamamlanan</p>
+      <p className="mb-2 text-sm text-[var(--text-on-dark-card)]/70">Son 7 gün · tamamlanan</p>
       {days.length === 0 ? (
-        <p className="text-sm text-[var(--text-on-inverse)]/70">Henüz veri yok.</p>
+        <p className="text-sm text-[var(--text-on-dark-card)]/70">Henüz veri yok.</p>
       ) : (
         <ul className="flex h-20 items-end gap-2">
           {days.map((day, index) => {
@@ -408,7 +408,7 @@ function PeriodClockCard({
                   )}
                   style={{ height: `${8 + (day.count / max) * 48}px` }}
                 />
-                <span aria-hidden="true" className="mt-1 block text-[10px] text-[var(--text-on-inverse)]/60">
+                <span aria-hidden="true" className="mt-1 block text-[10px] text-[var(--text-on-dark-card)]/60">
                   {weekday}
                 </span>
               </li>
