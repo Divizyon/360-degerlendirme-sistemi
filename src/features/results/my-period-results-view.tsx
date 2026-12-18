@@ -29,9 +29,11 @@ import { buildCompetencyChartData } from "./my-competency-chart-data";
 import { SELF_GAP_LABELS } from "./self-gap";
 
 function formatUpdatedAt(value: string): string {
-  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(
-    new Date(value),
-  );
+  return new Intl.DateTimeFormat("tr-TR", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "Europe/Istanbul",
+  }).format(new Date(value));
 }
 
 export function MyPeriodResultsView({
@@ -58,7 +60,10 @@ export function MyPeriodResultsView({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1>{data.period.title} · Sonuçlarım</h1>
-          <Badge variant={publishedBadge.variant} className={publishedBadge.className}>
+          <Badge
+            variant={publishedBadge.variant}
+            className={publishedBadge.className}
+          >
             {publishedBadge.label}
           </Badge>
         </div>
@@ -72,11 +77,15 @@ export function MyPeriodResultsView({
 
         {/* design-rules.md Section 1.5 & Section 6: anonymity rule must remain visible. */}
         <p className="rounded-[var(--radius-card)] border-l-[3px] border-[var(--accent-default)] bg-[var(--accent-subtle)] px-4 py-3 text-sm text-[var(--text-primary)]">
-          <span className="font-semibold text-[var(--status-info-fg)]" aria-hidden="true">
+          <span
+            className="font-semibold text-[var(--status-info-fg)]"
+            aria-hidden="true"
+          >
             ⓘ{" "}
           </span>
-          Akran değerlendirmeleri kimlik gizlenerek tek ortalama olarak paylaşılır; en az 3
-          değerlendirici olmadan akran puanı ve yorumları gösterilmez.
+          Akran değerlendirmeleri kimlik gizlenerek tek ortalama olarak
+          paylaşılır; en az 3 değerlendirici olmadan akran puanı ve yorumları
+          gösterilmez.
         </p>
       </div>
 
@@ -90,10 +99,11 @@ export function MyPeriodResultsView({
         />
       ) : (
         <>
-          <section aria-labelledby="competency-scores-heading" className="flex flex-col gap-3">
-            <h2 id="competency-scores-heading">
-              Yetkinlik puanları
-            </h2>
+          <section
+            aria-labelledby="competency-scores-heading"
+            className="flex flex-col gap-3"
+          >
+            <h2 id="competency-scores-heading">Yetkinlik puanları</h2>
             {/* US 3.3.1 AC1: the same scores as a chart, above the table. */}
             <MyCompetencyChart rows={buildCompetencyChartData(data)} />
             <Table>
@@ -101,7 +111,9 @@ export function MyPeriodResultsView({
                 <TableRow>
                   <TableHead>Yetkinlik</TableHead>
                   {RELATIONS.map((relation) => (
-                    <TableHead key={relation}>{RELATION_LABELS[relation]} (1–5)</TableHead>
+                    <TableHead key={relation}>
+                      {RELATION_LABELS[relation]} (1–5)
+                    </TableHead>
                   ))}
                 </TableRow>
               </TableHeader>
@@ -113,7 +125,13 @@ export function MyPeriodResultsView({
                       <div className="flex flex-col items-start gap-1">
                         <span>{competency.name}</span>
                         {competency.selfGapLabel && (
-                          <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
+                          <Badge
+                            variant={
+                              competency.selfGapLabel === "blindSpot"
+                                ? "warning"
+                                : "info"
+                            }
+                          >
                             {SELF_GAP_LABELS[competency.selfGapLabel]}
                           </Badge>
                         )}
@@ -157,7 +175,16 @@ function MyRelationScoreCell({ cell }: { cell: MyRelationCell }) {
   return (
     <div className="flex flex-col items-start gap-1 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold tabular-nums">{formatScore(cell.score)}</span>
+        <span
+          className="rounded bg-[color-mix(in_srgb,var(--accent-default)_calc(var(--score-pct)*0.6),var(--bg-page))] px-2 py-0.5 font-semibold tabular-nums"
+          style={
+            {
+              "--score-pct": `${Math.round((cell.score / 5) * 100)}%`,
+            } as React.CSSProperties
+          }
+        >
+          {formatScore(cell.score)}
+        </span>
       </div>
       {cell.raterCount !== null ? (
         <span className="text-xs text-[var(--text-secondary)] tabular-nums">
@@ -168,7 +195,8 @@ function MyRelationScoreCell({ cell }: { cell: MyRelationCell }) {
         <ul className="text-xs text-[var(--text-primary)]">
           {cell.raters.map((rater, index) => (
             <li key={`${rater.raterName}-${index}`} className="tabular-nums">
-              {rater.raterName}: {rater.score === null ? "—" : formatScore(rater.score)}
+              {rater.raterName}:{" "}
+              {rater.score === null ? "—" : formatScore(rater.score)}
             </li>
           ))}
         </ul>
@@ -186,10 +214,11 @@ function MyCommentsSection({
   if (withComments.length === 0) return null;
 
   return (
-    <section aria-labelledby="my-comments-heading" className="flex flex-col gap-4">
-      <h2 id="my-comments-heading">
-        Açık uçlu cevaplar ve yorumlar
-      </h2>
+    <section
+      aria-labelledby="my-comments-heading"
+      className="flex flex-col gap-4"
+    >
+      <h2 id="my-comments-heading">Açık uçlu cevaplar ve yorumlar</h2>
       {withComments.map((competency) => (
         <div key={competency.id} className="flex flex-col gap-2">
           <h3>{competency.name}</h3>
