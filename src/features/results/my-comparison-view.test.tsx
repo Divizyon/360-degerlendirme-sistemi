@@ -75,10 +75,19 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "
 describe("MyComparisonView (BUGRA-UI-01)", () => {
   it("shows both overall scores, the signed difference and its direction (AC2–AC4)", () => {
     const shown = text(render(page()));
-    expect(shown).toContain("Sprint 3 genel puanı 3,4 / 5");
-    expect(shown).toContain("Sprint 5 genel puanı 4,0 / 5");
-    expect(shown).toContain("Genel puan farkı +0,6 Artış");
-    expect(shown).toContain("Yayım: 21 Mart 2025");
+    expect(shown).toContain("Genel değişim 3,4 → 4,0 +0,6 Artış");
+    expect(shown).toContain("Sprint 3 yayım: 21 Mart 2025 · Sprint 5 yayım: 30 Mayıs 2025");
+  });
+
+  it("names the largest shown increase as En çok gelişen (no new score)", () => {
+    expect(text(render(page()))).toContain("En çok gelişen Sorumluluk · Akran +0,5");
+    expect(text(render(page({ relation: "self" })))).toContain("En çok gelişen — Artış olan yetkinlik yok");
+  });
+
+  it("uses the prototype title and links to the inventory progress screen", () => {
+    const html = render(page());
+    expect(text(html)).toContain("Karşılaştırma İki dönemi seç");
+    expect(html).toContain('href="/sonuclarim/envanter-gelisimi"');
   });
 
   it("counts only competencies with a difference as common", () => {
@@ -164,8 +173,7 @@ describe("MyComparisonView (BUGRA-UI-01)", () => {
         }),
       ),
     );
-    expect(shown).toContain(`Sprint 3 genel puanı — ${COMPARISON_MESSAGES.overallHidden}`);
-    expect(shown).toContain(`Fark hesaplanmadı: ${COMPARISON_REASONS.insufficientResponses}`);
+    expect(shown).toContain(`Genel değişim — → 4,0 Fark hesaplanmadı: ${COMPARISON_REASONS.insufficientResponses}`);
   });
 
   it("says so when no competency is scored in both periods", () => {
