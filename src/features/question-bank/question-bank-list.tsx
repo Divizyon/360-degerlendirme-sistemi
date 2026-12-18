@@ -2,7 +2,7 @@
 import { AlertCircle, CheckCircle2, Eye, Plus, Upload } from "lucide-react";
 import Link from "next/link";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Donut } from "@/features/ui-kit/donut";
 import { MeterBar } from "@/features/ui-kit/meter-bar";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/features/ui-kit/page-header";
 
 import { QuestionBankTable } from "./question-bank-table";
 import type { QuestionBankPage } from "./question-bank";
-import { isFiltered as hasFilter } from "./schemas";
+import { isFiltered as hasFilter, NEW_BANK_QUESTION_PATH } from "./schemas";
 import {
   buildCompetencyColorMap,
   buildCompetencyDistribution,
@@ -24,16 +24,20 @@ export function QuestionBankList({
   page,
   stats = null,
   canImport = false,
+  canCreate = false,
 }: {
   page: QuestionBankPage;
   stats?: QuestionBankStats | null;
   canImport?: boolean;
+  /** Shows "+ Yeni soru"; the new question page and its action check access themselves. */
+  canCreate?: boolean;
 }) {
   const { filter, competencies, questions } = page;
   const isFiltered = hasFilter(filter);
   const isArchiveView = filter.status === "archived";
 
-  const usageByQuestionId = stats?.usageByQuestionId ?? {};
+  // null: usage could not be read, so it is shown as "—" (not 0).
+  const usageByQuestionId = stats?.usageByQuestionId ?? null;
   const activeCount = stats?.activeCount ?? (isArchiveView ? null : questions.length);
   const archivedCount = stats?.archivedCount ?? (isArchiveView ? questions.length : null);
 
@@ -41,7 +45,7 @@ export function QuestionBankList({
   const competencyDist = buildCompetencyDistribution(questions, competencyColors);
   const typeDist = buildQuestionTypeDistribution(questions);
   const lowCompetencies = !isArchiveView && !isFiltered ? findLowCompetencies(competencies, questions) : [];
-  const mostUsed = findMostUsedQuestion(questions, usageByQuestionId);
+  const mostUsed = usageByQuestionId ? findMostUsedQuestion(questions, usageByQuestionId) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,10 +60,12 @@ export function QuestionBankList({
                 Toplu soru yükle
               </Link>
             )}
-            <Button type="button" disabled title="Yakında">
-              <Plus aria-hidden="true" className="size-4" />
-              Yeni soru
-            </Button>
+            {canCreate && (
+              <Link href={NEW_BANK_QUESTION_PATH} className={buttonVariants()}>
+                <Plus aria-hidden="true" className="size-4" />
+                Yeni soru
+              </Link>
+            )}
           </>
         }
       />
@@ -169,7 +175,9 @@ export function QuestionBankList({
               <div className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,transparent)] p-3 text-xs text-[var(--text-primary)]">
                 <Eye aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />
                 <div>
-                  {mostUsed ? (
+                  {usageByQuestionId === null ? (
+                    <span>En çok kullanılan: —</span>
+                  ) : mostUsed ? (
                     <>
                       En çok kullanılan: <span className="font-semibold">“{mostUsed.body}”</span> ·{" "}
                       <span className="tabular-nums">{mostUsed.count}</span> dönem

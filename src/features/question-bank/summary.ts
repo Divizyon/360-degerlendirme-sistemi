@@ -23,8 +23,12 @@ export type PeriodQuestionLink = {
 export type QuestionBankStats = {
   activeCount: number;
   archivedCount: number;
-  /** Distinct period count per bank_question_id. */
-  usageByQuestionId: Record<string, number>;
+  /**
+   * Distinct period count per bank_question_id (period_questions rows that
+   * came from the bank). null when it could not be read: the list then shows
+   * "—", never a made-up 0.
+   */
+  usageByQuestionId: Record<string, number> | null;
 };
 
 export const COMPETENCY_COLORS = [

@@ -49,6 +49,13 @@ describe("TrendKpis ve TrendDetailCards", () => {
     expect(cards).toContain("3,6");
   });
 
+  it("seçili çifti radar ve değişimde, bütün dönemleri ısı haritasında kullanır", () => {
+    const three = [...points, point("Sprint 2", 4.1, 3.4)];
+    const html = renderToStaticMarkup(<TrendDetailCards points={three} pair={three.slice(-2)} />);
+    expect(html).toContain("Sprint 1 → Sprint 2");
+    expect(html).toContain("Başlangıç"); // ısı haritası sütunu
+  });
+
   it("fark yoksa KPI'larda — gösterir", () => {
     const html = renderToStaticMarkup(<TrendKpis points={[point("A", 3, null)]} />);
     expect(html).toContain("—");

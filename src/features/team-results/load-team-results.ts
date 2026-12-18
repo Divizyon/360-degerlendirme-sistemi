@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import { buildProgramOverview, type ProgramOverview } from "./program-overview";
+import { summarizeTeamParticipation, type TeamParticipation } from "./team-participation";
 import { buildTeamScores, type TeamScore } from "./team-scores";
 import {
   buildSprintTrend,
@@ -46,6 +47,8 @@ export type TeamResultsPageData = {
   /** Sprintte dönemi olup sonucu yayımlanmamış ekipler. */
   pendingTeams?: { teamId: number; teamName: string }[];
   teamCompetencyAverages?: TeamCompetencyAverage[];
+  /** Ekip dönemi kimliğine göre "N değerlendiren · %X katılım"; görevi olmayan dönem yer almaz. */
+  participationByPeriod?: Record<string, TeamParticipation>;
 };
 
 export type AuthorizeResult = { ok: true } | { ok: false; message: string };
@@ -66,8 +69,14 @@ export interface LoadTeamResultsDeps {
   listPeriodTotals(periodIds: string[]): Promise<unknown>;
   /** Program Geneli: birleşik yetkinlik satırları (rater_type ve rater_id boş). */
   listProgramParticipantResults(periodIds: string[]): Promise<unknown>;
+  /** Ekip detayı katılım satırı: seçili sprint dönemlerinin görevleri (period_id, rater_id, status, removed_at). */
+  listPeriodAssignments?(periodIds: string[]): Promise<unknown>;
   logError?(error: unknown): void;
 }
+
+const assignmentRowsSchema = z.array(
+  z.object({ period_id: z.string(), rater_id: z.string(), status: z.string(), removed_at: z.string().nullable() }),
+);
 
 const periodRowsSchema = z.array(
   z.object({
@@ -231,10 +240,21 @@ export async function loadTeamResults(
     );
 
     // Prototip ekleri (2. tur): sprint trendi ve önceki sprint farkı, yayımlanmamış ekipler, ekip × yetkinlik.
-    const [rawAllTotals, rawPendingTeams] = await Promise.all([
+    const [rawAllTotals, rawPendingTeams, rawAssignments] = await Promise.all([
       deps.listPeriodTotals(periods.map((p) => p.id)),
       unpublishedTeamIds.length === 0 ? [] : deps.listTeams(unpublishedTeamIds),
+      deps.listPeriodAssignments ? deps.listPeriodAssignments(periodIds) : undefined,
     ]);
+    const participationByPeriod =
+      rawAssignments === undefined
+        ? undefined
+        : Object.fromEntries(
+            summarizeTeamParticipation(
+              assignmentRowsSchema
+                .parse(rawAssignments ?? [])
+                .map((r) => ({ periodId: r.period_id, raterId: r.rater_id, status: r.status, removedAt: r.removed_at })),
+            ),
+          );
     const sprintTrend = buildSprintTrend({
       sprintsOldestFirst: sprints.toReversed(),
       periods: periods.map((p) => ({ id: p.id, sprintId: p.sprintId })),
@@ -258,6 +278,7 @@ export async function loadTeamResults(
         previousSprintDelta: previousSprintDelta(sprintTrend, selectedSprint.id),
         pendingTeams,
         teamCompetencyAverages: competencyAverages,
+        ...(participationByPeriod ? { participationByPeriod } : {}),
       },
     };
   } catch (error) {

@@ -41,7 +41,8 @@ type QuestionBankTableProps = {
   competencies: BankCompetency[];
   questions: BankQuestionView[];
   competencyColors: Record<string, string>;
-  usageByQuestionId: Record<string, number>;
+  /** Period usage per question; null when it could not be read ("—"). */
+  usageByQuestionId: Record<string, number> | null;
   activeCount: number | null;
   archivedCount: number | null;
 };
@@ -287,7 +288,7 @@ export function QuestionBankTable({
                 {visibleQuestions.map((question) => {
                   const shownRelations = question.relationLabels.slice(0, 3);
                   const extraRelations = question.relationLabels.length - shownRelations.length;
-                  const usage = usageByQuestionId[question.id] ?? 0;
+                  const usage = usageByQuestionId ? (usageByQuestionId[question.id] ?? 0) : null;
                   const compColor = competencyColors[question.competencyName] ?? "var(--accent-default)";
                   const typeColor = TYPE_COLORS[question.questionType];
                   return (
@@ -370,28 +371,37 @@ export function QuestionBankTable({
                         )}
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
-                        <span
-                          title={`${usage} dönemde kullanıldı`}
-                          className="inline-flex items-center justify-end gap-1.5 tabular-nums"
-                        >
-                          <span aria-hidden="true" className="inline-flex gap-0.5">
-                            {Array.from({ length: 7 }, (_, barIdx) => (
-                              <i
-                                key={barIdx}
-                                className="block h-3.5 w-1 rounded-[2px]"
-                                style={{
-                                  backgroundColor:
-                                    barIdx < Math.min(usage, 7)
-                                      ? "var(--accent-default)"
-                                      : "var(--bg-muted)",
-                                }}
-                              />
-                            ))}
+                        {usage === null ? (
+                          <span
+                            title="Kullanım bilgisi okunamadı"
+                            className="text-sm text-[var(--text-secondary)]"
+                          >
+                            —
                           </span>
-                          <span className="min-w-4 text-sm font-medium text-[var(--text-primary)]">
-                            {usage}
+                        ) : (
+                          <span
+                            title={`${usage} dönemde kullanıldı`}
+                            className="inline-flex items-center justify-end gap-1.5 tabular-nums"
+                          >
+                            <span aria-hidden="true" className="inline-flex gap-0.5">
+                              {Array.from({ length: 7 }, (_, barIdx) => (
+                                <i
+                                  key={barIdx}
+                                  className="block h-3.5 w-1 rounded-[2px]"
+                                  style={{
+                                    backgroundColor:
+                                      barIdx < Math.min(usage, 7)
+                                        ? "var(--accent-default)"
+                                        : "var(--bg-muted)",
+                                  }}
+                                />
+                              ))}
+                            </span>
+                            <span className="min-w-4 text-sm font-medium text-[var(--text-primary)]">
+                              {usage}
+                            </span>
                           </span>
-                        </span>
+                        )}
                       </TableCell>
                       <TableCell
                         className="text-right whitespace-nowrap"
@@ -574,7 +584,7 @@ export function QuestionBankTable({
                 variant="inset"
                 tone="accent"
                 icon={<Calendar />}
-                value={usageByQuestionId[selected.id] ?? 0}
+                value={usageByQuestionId ? (usageByQuestionId[selected.id] ?? 0) : "—"}
                 label="dönemde kullanıldı"
               />
             </div>

@@ -133,6 +133,23 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
       );
     },
 
+    async listPeriodAssignments(periodIds) {
+      // Katılım takibiyle aynı kaynak (results/get-overall-completion.ts); kaldırılan görev sayılmaz.
+      if (periodIds.length === 0) return [];
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("assignments")
+            .select("period_id, rater_id, status, removed_at")
+            .in("period_id", periodIds)
+            .is("removed_at", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
     logError: logTo("getTeamResultsPageData"),
   });
 }
