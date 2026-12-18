@@ -278,4 +278,20 @@ describe("loadTeamResults", () => {
       competencies: [],
     });
   });
+
+  it("seçili sprint dönemlerinin görevlerinden ekip katılımını türetir", async () => {
+    const listPeriodAssignments = vi.fn(async (): Promise<unknown> => [
+      { period_id: "p-new-a", rater_id: "u1", status: "completed", removed_at: null },
+      { period_id: "p-new-a", rater_id: "u2", status: "pending", removed_at: null },
+    ]);
+    const result = await loadTeamResults(2, makeDeps({ listPeriodAssignments }));
+
+    expect(listPeriodAssignments).toHaveBeenCalledWith(["p-new-a", "p-new-b"]);
+    expect(result.ok && result.data.participationByPeriod).toEqual({ "p-new-a": { raterCount: 1, percent: 50 } });
+  });
+
+  it("görev okuyucusu verilmezse katılım alanını eklemez", async () => {
+    const result = await loadTeamResults(2, makeDeps());
+    expect(result.ok && "participationByPeriod" in result.data).toBe(false);
+  });
 });
