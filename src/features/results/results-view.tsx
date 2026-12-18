@@ -10,7 +10,7 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { ApproveResultsButton } from "./approve-results-button";
 import { AutoComputeResults } from "./auto-compute-results";
 import { formatScore, RELATIONS } from "./calculate-results";
-import { HEAT_CHIP_CLASS, heatStyle } from "./result-visuals";
+import { HEAT_CHIP_CLASS, heatStyle } from "@/features/ui-kit/heat-cell";
 import { ComputeResultsButton } from "./compute-results-button";
 import { PublishResultsButton } from "./publish-results-button";
 import { formatSelfGap, type SelfGap, SELF_GAP_LABELS } from "./self-gap";

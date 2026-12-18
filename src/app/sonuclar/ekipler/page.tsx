@@ -6,7 +6,8 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
 import { getTeamResultsPageData } from "@/features/team-results/data";
 import { parseSprintParam } from "@/features/team-results/load-team-results";
-import { SPRINT_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
+import { SPRINT_PARAM, TEAM_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
+import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
   title: "Ekip sonuçları",
@@ -14,13 +15,7 @@ export const metadata: Metadata = {
 
 export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/ekipler">) {
   return (
-    <div className="flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1>Ekip sonuçları</h1>
-        <Suspense fallback={null}>
-          <ProgramLevelNavLink />
-        </Suspense>
-      </div>
+    <div className="flex w-full max-w-6xl flex-col gap-6">
       {/* URL, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={
@@ -37,19 +32,33 @@ export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/e
 
 async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/sonuclar/ekipler">["searchParams"] }) {
   const params = await searchParams;
-  const result = await getTeamResultsPageData(parseSprintParam(params[SPRINT_PARAM]));
+  const [result, role] = await Promise.all([
+    getTeamResultsPageData(parseSprintParam(params[SPRINT_PARAM])),
+    getCurrentRole(),
+  ]);
 
   if (!result.ok) {
     return (
       <Card>
         <CardContent>
-          <StatusMessage variant="error">
-            {result.message}
-          </StatusMessage>
+          <StatusMessage variant="error">{result.message}</StatusMessage>
         </CardContent>
       </Card>
     );
   }
 
-  return <TeamResultsView data={result.data} />;
+  // Rol yalnız düzeni seçer (prototip PAGES.dir); erişim kontrolü data.ts'deki izin kontrolündedir.
+  const audience = role.status === "ok" && role.role === "direktor" ? "director" : "program";
+  return (
+    <TeamResultsView
+      data={result.data}
+      audience={audience}
+      teamParam={parseSprintParam(params[TEAM_PARAM])}
+      programLevel={
+        <Suspense fallback={null}>
+          <ProgramLevelNavLink />
+        </Suspense>
+      }
+    />
+  );
 }

@@ -31,7 +31,7 @@ import {
   formatTurkishDate,
   INCOMPARABLE_LABEL,
 } from "./comparison-shared";
-import { HEAT_CHIP_CLASS, heatStyle } from "./result-visuals";
+import { HEAT_CHIP_CLASS, heatStyle } from "@/features/ui-kit/heat-cell";
 import {
   INCOMPARABLE_BELOW_THRESHOLD_LABEL,
   type PeerComparisonData,

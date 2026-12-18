@@ -269,7 +269,8 @@ describe("loadTeamResults", () => {
 
     const result = await loadTeamResults(2, deps);
 
-    expect(deps.listPeriodTotals).not.toHaveBeenCalled();
+    // Program Geneli bu sprintin yayımlanmamış dönemini okumaz (sprint trendi yalnız yayımlanmış dönemleri okur).
+    expect(deps.listPeriodTotals).not.toHaveBeenCalledWith(expect.arrayContaining(["p-new-c"]));
     expect(result.ok && result.data.programOverview).toEqual({
       teamCount: 1,
       publishedTeamCount: 0,
