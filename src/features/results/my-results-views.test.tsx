@@ -23,8 +23,8 @@ const data: MyPeriodResultView = {
         { relation: "program_team", status: "no_evaluation", score: null, raterCount: null, raters: [] },
       ],
       comments: [
-        { relation: "teammate", raterName: null, texts: ["Toplantılarda net konuşuyor."] },
-        { relation: "mentor", raterName: "Selim Kara", texts: ["Sorumluluk alıyor."] },
+        { relation: "teammate", raterName: null, kind: "strength", texts: ["Toplantılarda net konuşuyor."] },
+        { relation: "mentor", raterName: "Selim Kara", kind: "unspecified", texts: ["Sorumluluk alıyor."] },
       ],
     },
     {
@@ -52,6 +52,15 @@ describe("MyPeriodResultsBody (prototype ksonuc)", () => {
     expect(html).toContain("Kör nokta");
     expect(html).toContain("Yorumlar");
     expect(html).toContain("Toplantılarda net konuşuyor.");
+  });
+
+  it("shows comment kind tabs with counts; Tümü includes untyped comments (UI 13)", () => {
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Tümü · 2");
+    expect(text).toContain("Güçlü yönler · 1");
+    expect(text).toContain("Gelişim önerileri · 0");
+    expect(html).toContain("Sorumluluk alıyor.");
+    expect(html).not.toContain("Yakında");
   });
 
   it("keeps the anonymity rules: hidden peer score, no peer identity", () => {
