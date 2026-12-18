@@ -62,8 +62,10 @@ function SprintSwitch({ data }: { data: TeamResultsPageData }) {
             href={hrefFor(sprint.id)}
             aria-current={selected ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-9 items-center rounded-[var(--radius-button)] px-3.5 text-sm font-semibold",
-              selected ? "bg-[var(--bg-surface)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+              "inline-flex min-h-9 items-center rounded-[var(--radius-button)] px-3.5 text-sm font-semibold transition-colors",
+              selected
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
             )}
           >
             <span className="flex flex-col leading-tight">
@@ -112,16 +114,22 @@ function ProgramCard({ data }: { data: TeamResultsPageData }) {
           </p>
         </>
       )}
-      <p
-        className={cn(
-          "text-sm font-semibold",
-          delta === null && "text-[var(--text-secondary)]",
-          delta !== null && delta >= 0 && "text-[var(--status-success-fg)]",
-          delta !== null && delta < 0 && "text-[var(--status-error-fg)]",
-        )}
-      >
-        {delta === null ? "Önceki sprintle karşılaştırma yok" : `${delta >= 0 ? "▲" : "▼"} ${signed(delta)} önceki sprinte göre`}
-      </p>
+      {delta === null ? (
+        <p className="text-sm text-[var(--text-secondary)]">Önceki sprintle karşılaştırma yok</p>
+      ) : (
+        <p className="flex justify-center">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-[var(--radius-button)] px-2.5 py-0.5 text-xs font-semibold tabular-nums",
+              delta >= 0
+                ? "bg-[color-mix(in_srgb,var(--status-success-fg)_12%,var(--bg-surface))] text-[var(--status-success-fg)]"
+                : "bg-[color-mix(in_srgb,var(--status-error-fg)_12%,var(--bg-surface))] text-[var(--status-error-fg)]",
+            )}
+          >
+            {delta >= 0 ? "▲" : "▼"} {signed(delta)} önceki sprinte göre
+          </span>
+        </p>
+      )}
     </SectionCard>
   );
 }
@@ -163,7 +171,7 @@ function TeamComparison({
               <span className="font-semibold">{row.name}</span>
               {row.pending ? (
                 <span
-                  className="inline-flex items-center gap-1 text-[var(--text-secondary)]"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] bg-[repeating-linear-gradient(135deg,var(--bg-muted)_0_5px,var(--bg-surface)_5px_10px)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
                   title="Bu ekibin sonuçları henüz yayımlanmadı"
                 >
                   <Clock aria-hidden="true" className="size-3.5" /> Yayımlanmadı
@@ -180,7 +188,7 @@ function TeamComparison({
             {row.pending ? (
               <div
                 aria-hidden="true"
-                className="h-3 rounded-full bg-[repeating-linear-gradient(135deg,var(--bg-muted)_0_5px,var(--bg-card)_5px_10px)]"
+                className="h-3 rounded-[var(--radius-button)] bg-[repeating-linear-gradient(135deg,var(--bg-muted)_0_5px,var(--bg-card)_5px_10px)]"
               />
             ) : (
               <MeterBar percent={scorePercent(row.score)} size="lg" color={TEAM_BAR_COLORS[index % TEAM_BAR_COLORS.length]} />
@@ -306,10 +314,10 @@ function TeamDetail({
               href={hrefFor(sprintId, item.teamId)}
               aria-current={item.periodId === team.periodId ? "page" : undefined}
               className={cn(
-                "inline-flex min-h-9 items-center rounded-full border px-3.5 text-sm font-semibold",
+                "inline-flex min-h-9 items-center rounded-[var(--radius-button)] border px-3.5 text-[13px] font-medium transition-colors",
                 item.periodId === team.periodId
-                  ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-surface)]"
-                  : "border-[var(--border-default)] bg-[var(--bg-surface)]",
+                  ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)] font-semibold text-[var(--text-on-inverse)]"
+                  : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] shadow-[var(--shadow-rest)] hover:border-[color-mix(in_srgb,var(--accent-default)_55%,var(--border-card))] hover:bg-[var(--accent-subtle)] hover:text-[var(--text-primary)]",
               )}
             >
               {item.teamName}
@@ -357,7 +365,7 @@ function TeamDetail({
             </ul>
           </SectionCard>
 
-          <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)]">
+          <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
             <h3 className="sr-only">{team.teamName}</h3>
             <Table>
               <TableHeader>
@@ -452,7 +460,7 @@ function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
                   {competencies.map((c) => {
                     const value = cell(team.periodId, c.competencyId);
                     return (
-                      <td key={c.competencyId} className="rounded-md py-2 text-center font-semibold tabular-nums" style={value === null ? undefined : heatStyle(value)}>
+                      <td key={c.competencyId} className="rounded-[var(--radius-button)] py-2.5 text-center font-semibold tabular-nums" style={value === null ? undefined : heatStyle(value)}>
                         {value === null ? <span className="text-[var(--text-secondary)]">—</span> : formatScore(value)}
                       </td>
                     );
@@ -466,7 +474,7 @@ function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
                 {competencies.map((c) => (
                   <td
                     key={c.competencyId}
-                    className="rounded-md py-2 text-center font-semibold tabular-nums outline-2 -outline-offset-2 outline-[var(--accent-default)]"
+                    className="rounded-[var(--radius-button)] py-2.5 text-center font-semibold tabular-nums outline-2 -outline-offset-2 outline-[var(--accent-default)]"
                     style={c.average === null ? undefined : heatStyle(c.average)}
                   >
                     {c.average === null ? "—" : formatScore(c.average)}
@@ -545,8 +553,8 @@ export function TeamResultsView({
     return (
       <div className="flex flex-col gap-5">
         {header}
-        <p className="flex items-start gap-2 rounded-[var(--radius-card)] border-l-[3px] border-[var(--status-info-fg)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] px-4 py-3 text-sm">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />
           <span>
             Bu ekranda yalnızca <b>ortalamalar</b> var. Kişi sonuçları, yorumlar ve kimin kimi değerlendirdiği direktörlüğe
             gösterilmez.
