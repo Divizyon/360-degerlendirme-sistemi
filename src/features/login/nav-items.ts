@@ -296,6 +296,8 @@ export function findActiveNavHref(pathname: string, items: readonly NavItem[]): 
 /** Pages reachable outside the sidebar menu (e.g. user menu) that still have a title/breadcrumb. */
 const STANDALONE_BREADCRUMBS: Record<string, Breadcrumb> = {
   "/profilim": { group: "Hesap", page: "Profilim" },
+  "/ayarlar": { group: "Hesap", page: "Ayarlar" },
+  "/bildirimler": { group: "Hesap", page: "Bildirimler" },
 };
 
 function findStandaloneBreadcrumb(pathname: string): Breadcrumb | null {

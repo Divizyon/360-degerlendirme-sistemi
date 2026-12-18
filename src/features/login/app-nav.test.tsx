@@ -112,3 +112,22 @@ describe("AppNav desktop shell", () => {
   });
 
 });
+
+describe("AppNav notification bell", () => {
+  it("renders the bell from the layout instead of the disabled one", () => {
+    const html = renderToStaticMarkup(
+      <AppNav
+        role="katilimci"
+        pendingEvaluationCountPromise={null}
+        notificationBell={<button type="button" data-testid="bell">Zil</button>}
+      />,
+    );
+    expect(html).toContain('data-testid="bell"');
+    expect(html).not.toContain("Bildirimler (yakında)");
+  });
+
+  it("keeps the disabled bell when no bell is passed", () => {
+    const html = renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
+    expect(html).toContain("Bildirimler (yakında)");
+  });
+});

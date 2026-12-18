@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
@@ -46,6 +46,8 @@ type AppNavProps = {
   pendingEvaluationCountPromise: Promise<number> | null;
   /** Peer-review access for the menu lock icon; null/undefined shows no lock. */
   peerReviewAccessPromise?: Promise<boolean> | null;
+  /** Top-bar bell with its panel (passed in from the layout); undefined shows the disabled bell. */
+  notificationBell?: ReactNode;
 };
 
 export function AppNav({
@@ -53,6 +55,7 @@ export function AppNav({
   userName,
   pendingEvaluationCountPromise,
   peerReviewAccessPromise,
+  notificationBell,
 }: AppNavProps) {
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
@@ -282,6 +285,20 @@ export function AppNav({
                 >
                   <UserRound className="size-4" aria-hidden="true" /> Profilim
                 </Link>
+                <Link
+                  href="/bildirimler"
+                  onClick={() => setMobileProfileOpen(false)}
+                  className="flex min-h-11 items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+                >
+                  <Bell className="size-4" aria-hidden="true" /> Bildirimler
+                </Link>
+                <Link
+                  href="/ayarlar"
+                  onClick={() => setMobileProfileOpen(false)}
+                  className="flex min-h-11 items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+                >
+                  <SlidersHorizontal className="size-4" aria-hidden="true" /> Ayarlar
+                </Link>
                 <SignOutButton className="min-h-11 w-full justify-start" />
               </Popover.Popup>
             </Popover.Positioner>
@@ -309,7 +326,7 @@ export function AppNav({
             </li>
           </ol>
         </nav>
-        {/* Prototype tools: search and notifications have no data yet, so they are shown disabled. */}
+        {/* Prototype tools: search has no data yet (disabled); the bell comes from the layout. */}
         <div className="ml-auto flex items-center gap-1.5">
           <label
             title="Yakında"
@@ -324,15 +341,17 @@ export function AppNav({
               className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none"
             />
           </label>
-          <button
-            type="button"
-            disabled
-            title="Yakında"
-            aria-label="Bildirimler (yakında)"
-            className="inline-flex size-10 cursor-not-allowed items-center justify-center rounded-[var(--radius-button)] text-[var(--text-secondary)] opacity-60"
-          >
-            <Bell className="size-[18px]" aria-hidden="true" />
-          </button>
+          {notificationBell ?? (
+            <button
+              type="button"
+              disabled
+              title="Yakında"
+              aria-label="Bildirimler (yakında)"
+              className="inline-flex size-10 cursor-not-allowed items-center justify-center rounded-[var(--radius-button)] text-[var(--text-secondary)] opacity-60"
+            >
+              <Bell className="size-[18px]" aria-hidden="true" />
+            </button>
+          )}
           <UserMenu role={role} userName={userName ?? null} />
         </div>
       </header>
@@ -454,7 +473,7 @@ export function userInitials(userName: string | null, role: Role): string {
     .join("");
 }
 
-/** Top-right user button (prototype): avatar, name, role; menu with Profilim link, Ayarlar (Yakında) and Çıkış yap. */
+/** Top-right user button (prototype): avatar, name, role; menu with Profilim and Ayarlar links and Çıkış yap. */
 function UserMenu({ role, userName }: { role: Role; userName: string | null }) {
   const [open, setOpen] = useState(false);
 
@@ -496,9 +515,13 @@ function UserMenu({ role, userName }: { role: Role; userName: string | null }) {
             >
               <UserRound className="size-4" aria-hidden="true" /> Profilim
             </Link>
-            <button type="button" disabled title="Yakında" className="flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium opacity-60">
+            <Link
+              href="/ayarlar"
+              onClick={() => setOpen(false)}
+              className="flex min-h-9 items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+            >
               <SlidersHorizontal className="size-4" aria-hidden="true" /> Ayarlar
-            </button>
+            </Link>
             <hr className="my-1 border-[var(--border-default)]" />
             <SignOutButton className="w-full justify-start text-[var(--status-error-fg)]" />
           </Popover.Popup>
