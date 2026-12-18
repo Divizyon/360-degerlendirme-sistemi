@@ -271,6 +271,12 @@
 [data-slot="card"] {
   box-shadow: var(--shadow-card);
 }
+[data-slot="card"]:not([data-size="sm"]) {
+  --card-spacing: 22px;
+}
+[data-slot="card-description"] {
+  font-size: 13px;
+}
 
 /* Tablo: krem başlık bandı, küçük büyük harf başlık, geniş satır, sıcak hover */
 [data-slot="table-header"] {

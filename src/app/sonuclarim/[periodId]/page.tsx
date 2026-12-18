@@ -20,7 +20,7 @@ export default function MyPeriodResultsPage({
   params: Promise<{ periodId: string }>;
 }) {
   return (
-    <div className="flex w-full max-w-5xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       {/* Params, session, and database queries run per request behind Suspense under cacheComponents. */}
       <Suspense
         fallback={

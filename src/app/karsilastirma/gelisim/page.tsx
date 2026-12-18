@@ -21,7 +21,7 @@ export default function CompetencyTrendPage({
   searchParams,
 }: CompetencyTrendPageProps) {
   return (
-    <div className="w-full max-w-6xl">
+    <div className="w-full">
       <Suspense
         fallback={
           <Card>
