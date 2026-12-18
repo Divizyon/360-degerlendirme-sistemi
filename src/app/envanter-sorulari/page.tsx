@@ -1,4 +1,4 @@
-import { CalendarX, ListChecksIcon } from "lucide-react";
+import { ArrowLeft, CalendarX, ListChecksIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -17,13 +17,17 @@ export const metadata: Metadata = {
 
 export default function InventoryQuestionsPage({ searchParams }: PageProps<"/envanter-sorulari">) {
   return (
-    <div className="flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full max-w-4xl flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link href="/donemler" className="w-fit text-sm font-medium underline">
+        <Link
+          href="/donemler"
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
           Dönemlere dön
         </Link>
         <h1>Envanter soruları</h1>
-        <p className="text-sm text-[var(--text-secondary)]">
+        <p className="max-w-[65ch] text-base text-[var(--text-secondary)]">
           Sorular iterasyon için bir kez tanımlanır; başlangıç ve bitiş envanteri dönemleri aynı
           soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır.
         </p>

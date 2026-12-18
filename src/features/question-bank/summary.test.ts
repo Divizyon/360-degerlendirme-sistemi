@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+
+import type { BankCompetency, BankQuestionView } from "./question-bank";
+import {
+  buildCompetencyDistribution,
+  buildQuestionTypeDistribution,
+  findLowCompetencies,
+} from "./summary";
+
+function makeQuestion(overrides: Partial<BankQuestionView> = {}): BankQuestionView {
+  return {
+    id: "q1",
+    body: "Örnek soru",
+    competencyName: "İletişim",
+    questionType: "scale",
+    questionTypeLabel: "Ölçek (1–5)",
+    relationLabels: ["Akran"],
+    optionLabels: [],
+    isArchived: false,
+    ...overrides,
+  };
+}
+
+describe("buildCompetencyDistribution", () => {
+  it("groups and sorts competencies descending by count", () => {
+    const questions = [
+      makeQuestion({ id: "1", competencyName: "İletişim" }),
+      makeQuestion({ id: "2", competencyName: "İş birliği" }),
+      makeQuestion({ id: "3", competencyName: "İletişim" }),
+    ];
+    const dist = buildCompetencyDistribution(questions);
+    expect(dist.map((d) => [d.name, d.count])).toEqual([
+      ["İletişim", 2],
+      ["İş birliği", 1],
+    ]);
+  });
+});
+
+describe("buildQuestionTypeDistribution", () => {
+  it("computes counts and percentages", () => {
+    const questions = [
+      makeQuestion({ id: "1", questionType: "scale" }),
+      makeQuestion({ id: "2", questionType: "scale" }),
+      makeQuestion({ id: "3", questionType: "open_ended" }),
+    ];
+    const dist = buildQuestionTypeDistribution(questions);
+    expect(dist.map((d) => [d.type, d.count, d.percent])).toEqual([
+      ["scale", 2, 67],
+      ["open_ended", 1, 33],
+    ]);
+  });
+});
+
+describe("findLowCompetencies", () => {
+  it("returns only active competencies with <= 1 question", () => {
+    const competencies: BankCompetency[] = [
+      { id: "c1", name: "İletişim", isActive: true },
+      { id: "c2", name: "Geri bildirim", isActive: true },
+      { id: "c3", name: "Eski yetkinlik", isActive: false },
+    ];
+    const questions = [
+      makeQuestion({ id: "1", competencyName: "İletişim" }),
+      makeQuestion({ id: "2", competencyName: "İletişim" }),
+      makeQuestion({ id: "3", competencyName: "Geri bildirim" }),
+    ];
+    expect(findLowCompetencies(competencies, questions)).toEqual([{ name: "Geri bildirim", count: 1 }]);
+  });
+});
