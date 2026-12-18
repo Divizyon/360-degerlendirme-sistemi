@@ -169,6 +169,29 @@ describe("getResultsPageData access denial log (US 3.2.3 AC2, AC3)", () => {
     if (!result.ok) throw new Error("unexpected");
     expect(result.data.canCompute).toBe(false);
     expect(result.data.canApprove).toBe(false);
+    // No responses.read permission: get_period_comments would throw, so it is not called.
+    expect(calls.deg360Rpc).toEqual([]);
+  });
+
+  it("reads comments only with the responses read permission", async () => {
+    const { client, calls } = fakeClient({
+      permitted: (resource, action) =>
+        (resource === "participant_results" || resource === "responses") && action === "read",
+      periodRow: {
+        id: PERIOD_ID,
+        title: "Sprint 1",
+        status: "closed",
+        result_status: "pending",
+        approved_by: null,
+        approved_at: null,
+        published_at: null,
+        results_updated_at: null,
+      },
+    });
+    mocks.createClient.mockResolvedValue(client);
+
+    const result = await getResultsPageData(PERIOD_ID);
+    expect(result.ok).toBe(true);
     expect(calls.deg360Rpc).toEqual([["get_period_comments", { p_period_id: PERIOD_ID }]]);
   });
 });

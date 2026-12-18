@@ -59,6 +59,7 @@ function makeDeps(overrides: Partial<LoadResultsDeps> = {}) {
       { evaluation_type: "mentor", weight: 40 },
     ]),
     listParticipantIds: vi.fn(async (): Promise<unknown> => [{ ratee_id: "p1" }, { ratee_id: "p2" }, { ratee_id: "p1" }]),
+    canReadComments: vi.fn(async () => true),
     listComments: vi.fn(async (): Promise<unknown> => [
       { participant_id: "p1", competency_id: "c1", rater_type: "mentor", texts: ["İkinci"], rater_id: "m2" },
       { participant_id: "p1", competency_id: "c1", rater_type: "teammate", texts: ["Alfa", "Zebra"], rater_id: null },
@@ -466,6 +467,21 @@ describe("loadResults", () => {
     const noRead = makeDeps({ canReadResults: vi.fn(async () => false) });
     expect(await loadResults(PERIOD_ID, noRead)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
     expect(noRead.getPeriod).not.toHaveBeenCalled();
+  });
+
+  it("opens without comments when the role may not read them (get_period_comments would throw)", async () => {
+    const deps = makeDeps({ canReadComments: vi.fn(async () => false) });
+    const result = await loadResults(PERIOD_ID, deps);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(deps.listComments).not.toHaveBeenCalled();
+    for (const participant of result.data.participants) {
+      expect(participant.inventoryTexts).toEqual([]);
+      for (const competency of participant.competencies) expect(competency.comments).toEqual([]);
+    }
+    // Scores are still shown.
+    expect(result.data.participants.length).toBeGreaterThan(0);
   });
 
   it("logs a database failure and shows a plain message", async () => {
