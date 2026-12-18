@@ -6,7 +6,6 @@ import { ArrowRight, ClipboardList, TrendingDown, TrendingUp } from "lucide-reac
 import type { ReactNode } from "react";
 
 import { GapChart, ScorePairChart } from "@/components/inventory-progress-charts";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -109,17 +108,30 @@ function ViewTabs({ groupKey, view }: { groupKey: string; view: View }) {
     { id: "sections" as const, label: "Bölüm karşılaştırması", href: teamProgressHref(groupKey, { sectionView: true }) },
   ];
   return (
-    <nav aria-label="Görünüm" className="flex flex-wrap gap-2 border-b border-[var(--border-default)] pb-3">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.id}
-          href={tab.href}
-          aria-current={tab.id === view ? "page" : undefined}
-          className={buttonVariants({ variant: tab.id === view ? "secondary" : "ghost", size: "sm" })}
-        >
-          {tab.label}
-        </Link>
-      ))}
+    <nav
+      aria-label="Görünüm"
+      className="inline-flex w-fit flex-wrap gap-0.5 rounded-[var(--radius-card)] bg-[var(--bg-muted)] p-1"
+    >
+      {tabs.map((tab) => {
+        const active = tab.id === view;
+        return (
+          <Link
+            key={tab.id}
+            href={tab.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "relative inline-flex min-h-9 items-center rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold transition-colors",
+              "after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2",
+              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+              active
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+            )}
+          >
+            {tab.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }
@@ -258,10 +270,10 @@ function SectionComparisonPanel({
               href={teamProgressHref(groupKey, { sectionView: true, section: name })}
               aria-current={name === section ? "page" : undefined}
               className={cn(
-                "inline-flex h-[34px] items-center rounded-[var(--radius-button)] px-3 text-sm font-semibold",
+                "inline-flex h-[34px] items-center rounded-[var(--radius-button)] border px-3 text-[13px] font-medium transition-colors",
                 name === section
-                  ? "bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
-                  : "bg-[var(--bg-muted)] text-[var(--text-primary)] hover:bg-[color-mix(in_srgb,var(--bg-muted),black_6%)]",
+                  ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)] font-semibold text-[var(--text-on-inverse)]"
+                  : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] shadow-[var(--shadow-rest)] hover:border-[color-mix(in_srgb,var(--accent-default)_55%,var(--border-card))] hover:bg-[var(--accent-subtle)] hover:text-[var(--text-primary)]",
               )}
             >
               {name}
@@ -328,49 +340,51 @@ function SectionComparisonPanel({
           <h2 id="inventory-progress-table" className="text-h3">
             Tablo
           </h2>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Üye</TableHead>
-                <TableHead scope="col" className="text-right">
-                  Başlangıç (1–5)
-                </TableHead>
-                <TableHead scope="col" className="text-right">
-                  Bitiş (1–5)
-                </TableHead>
-                <TableHead scope="col" className="text-right">
-                  Fark
-                </TableHead>
-                <TableHead scope="col" className="text-right">
-                  Karşılaştırılan soru
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {comparison.ranked.map((member) => (
-                <TableRow key={member.participantId}>
-                  <TableHead scope="row" className="font-normal">
-                    <Link
-                      href={memberDetailHref(member.participantId, groupKey)}
-                      className="underline underline-offset-4"
-                    >
-                      {member.name}
-                    </Link>
+          <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Üye</TableHead>
+                  <TableHead scope="col" className="text-right">
+                    Başlangıç (1–5)
                   </TableHead>
-                  <TableCell className="text-right">
-                    <ScoreCell score={member.baseline} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <ScoreCell score={member.end} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <GapValue gap={member.gap} />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{member.comparedQuestions}</TableCell>
+                  <TableHead scope="col" className="text-right">
+                    Bitiş (1–5)
+                  </TableHead>
+                  <TableHead scope="col" className="text-right">
+                    Fark
+                  </TableHead>
+                  <TableHead scope="col" className="text-right">
+                    Karşılaştırılan soru
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {comparison.ranked.map((member) => (
+                  <TableRow key={member.participantId}>
+                    <TableHead scope="row" className="font-normal">
+                      <Link
+                        href={memberDetailHref(member.participantId, groupKey)}
+                        className="underline underline-offset-4"
+                      >
+                        {member.name}
+                      </Link>
+                    </TableHead>
+                    <TableCell className="text-right">
+                      <ScoreCell score={member.baseline} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <ScoreCell score={member.end} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <GapValue gap={member.gap} />
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{member.comparedQuestions}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </section>
       ) : null}
     </div>

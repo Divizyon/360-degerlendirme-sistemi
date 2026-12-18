@@ -78,7 +78,7 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
       {note}
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="items-center px-5 text-center">
+        <Card className="items-center p-[22px] text-center">
           <div className="w-full text-left">
             <CardTitle>Genel puan</CardTitle>
             <p className="text-sm text-[var(--text-secondary)]">Üyelerin anonim değerlendirmesi</p>
@@ -88,7 +88,7 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
           ) : (
             <>
               <Gauge value={data.overallScore} label="Genel puan" valueText={formatScore(data.overallScore)} />
-              <p className="-mt-3 font-heading text-[2.5rem] leading-none font-extrabold tabular-nums">
+              <p className="-mt-3 font-heading text-[2.5rem] leading-none font-semibold tabular-nums">
                 {formatScore(data.overallScore)}
                 <span className="text-base font-semibold text-[var(--text-secondary)]"> / 5</span>
               </p>
@@ -97,7 +97,7 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
           {data.overallDelta !== null ? <Delta value={data.overallDelta} suffix="önceki döneme göre" /> : null}
         </Card>
 
-        <Card className="px-5 lg:col-span-2">
+        <Card className="p-[22px] lg:col-span-2">
           <div>
             <CardTitle>Yetkinlik bazında</CardTitle>
             <p className="text-sm text-[var(--text-secondary)]">

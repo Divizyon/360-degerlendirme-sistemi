@@ -42,7 +42,7 @@ function PeerCell({ cell }: { cell: MentorTeamCell }) {
   if (cell.score === null) {
     return (
       <span
-        className="inline-flex items-center gap-1 text-sm text-[var(--text-secondary)]"
+        className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] bg-[repeating-linear-gradient(135deg,var(--bg-muted)_0_5px,var(--bg-surface)_5px_10px)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
         title={MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote}
       >
         <Lock className="size-3.5" aria-hidden="true" />
@@ -216,7 +216,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="sticky left-0 bg-[var(--bg-muted)]">Yetkinlik</TableHead>
+                  <TableHead className="sticky left-0 bg-[var(--bg-card)]">Yetkinlik</TableHead>
                   <TableHead numeric>Puan {SCALE}</TableHead>
                   {MENTOR_TEAM_RATER_TYPES.map((type) => (
                     <TableHead key={type} numeric>
@@ -255,7 +255,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
         </CardContent>
       </Card>
 
-      <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] p-3.5 text-sm">
+      <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--accent-default)_45%,var(--border-card))] bg-[var(--accent-subtle)] p-3.5 text-sm text-[var(--accent-text)]">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>
           {MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote} Eşik altındaki akran puanı genel puana katılmaz, sıfır sayılmaz.
