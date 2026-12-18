@@ -143,7 +143,7 @@ describe("my-results-data Supabase wiring (US 3.2.2)", () => {
     const res = await getMyResultPeriodsData();
     expect(res).toEqual({
       ok: true,
-      data: [{ id: PERIOD_ID, title: "Sprint 4" }],
+      data: [{ id: PERIOD_ID, title: "Sprint 4", publishedAt: "2026-12-03T10:00:00Z" }],
     });
     expect(rpcCalls).toEqual([["get_my_results", undefined]]);
     expect(periodsEq).toEqual([["result_status", "published"]]);

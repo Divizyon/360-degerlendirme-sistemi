@@ -735,8 +735,8 @@ describe("loadMyResultPeriods (US 3.2.2)", () => {
     expect(res).toEqual({
       ok: true,
       data: [
-        { id: PERIOD_2_ID, title: "Sprint 5" },
-        { id: PERIOD_ID, title: "Sprint 4 – Alfa Ekibi" },
+        { id: PERIOD_2_ID, title: "Sprint 5", publishedAt: "2026-12-03T10:00:00Z" },
+        { id: PERIOD_ID, title: "Sprint 4 – Alfa Ekibi", publishedAt: "2026-11-18T10:00:00Z" },
       ],
     });
     expect(deps.listPublishedPeriods).toHaveBeenCalledWith([PERIOD_ID, PERIOD_2_ID]);

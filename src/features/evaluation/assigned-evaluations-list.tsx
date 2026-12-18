@@ -57,26 +57,28 @@ export function AssignedEvaluationsList({
 
       {banner}
 
-      {summary.items.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center">
-            <p className="text-sm text-muted-foreground">
-              Size atanmış görünür bir değerlendirme görevi bulunmuyor.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <ServerClockProvider
-          serverNow={serverNow}
-          deadlines={summary.items.map((item) => item.periodEndsAt)}
-        >
-          <ul className="space-y-3">
-            {summary.items.map((item) => (
-              <AssignedEvaluationRow key={item.id} item={item} />
-            ))}
-          </ul>
-        </ServerClockProvider>
-      )}
+      <div id="gorevler" className="scroll-mt-6">
+        {summary.items.length === 0 ? (
+          <Card>
+            <CardContent className="py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                Size atanmış görünür bir değerlendirme görevi bulunmuyor.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <ServerClockProvider
+            serverNow={serverNow}
+            deadlines={summary.items.map((item) => item.periodEndsAt)}
+          >
+            <ul className="space-y-3">
+              {summary.items.map((item) => (
+                <AssignedEvaluationRow key={item.id} item={item} />
+              ))}
+            </ul>
+          </ServerClockProvider>
+        )}
+      </div>
     </section>
   );
 }
