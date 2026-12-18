@@ -6,7 +6,9 @@
 // tarayıcı yalnızca o yola yükler. Sonra önizleme Server Action'ı o dosyayı okur;
 // ekran sonuç sayılarını ve sorunları gösterir.
 import {
+  Calendar,
   Check,
+  ChevronDown,
   Download,
   FileSpreadsheet,
   Info,
@@ -22,9 +24,7 @@ import { ImportIssueList } from "@/components/import-issue-list";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { StatusMessage } from "@/components/ui/status-message";
-import { selectClassName } from "@/features/period/form-styles";
 import { Donut } from "@/features/ui-kit/donut";
 import { PageHeader } from "@/features/ui-kit/page-header";
 import { Stepper } from "@/features/ui-kit/stepper";
@@ -81,6 +81,31 @@ const shortDateFormat = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
 });
 
+function parseInventoryLabel(label: string): {
+  title: string;
+  subtitle: string | null;
+  status: string | null;
+  statusVariant: "warning" | "info" | "neutral" | "success";
+} {
+  const parts = label.split(" · ").map((p) => p.trim()).filter(Boolean);
+  if (parts.length <= 1) {
+    return { title: label, subtitle: null, status: null, statusVariant: "neutral" };
+  }
+  const status = parts[parts.length - 1] ?? null;
+  const rest = parts.slice(0, -1);
+  const title = rest[0] ?? label;
+  const subtitle = rest.length > 1 ? rest.slice(1).join(" · ") : null;
+  const statusVariant =
+    status === "Taslak"
+      ? "warning"
+      : status === "Açık"
+        ? "info"
+        : status === "Yayımlandı"
+          ? "success"
+          : "neutral";
+  return { title, subtitle, status, statusVariant };
+}
+
 const UPLOAD_ERROR = "Dosya yüklenemedi. Lütfen tekrar deneyin.";
 const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
 
@@ -126,6 +151,7 @@ export function InventoryUploadForm({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [state, formAction, pending] = useActionState(actions.preview, initialState);
   const [periodId, setPeriodId] = useState(selectedPeriodId);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [mode, setMode] = useState<"skip" | "update">("skip");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -137,6 +163,8 @@ export function InventoryUploadForm({
   const [savedPath, setSavedPath] = useState<string | null>(null);
   const busy = uploading || pending || saving;
 
+  const selectedPeriod = periods.find((p) => p.id === periodId) ?? null;
+  const parsedSelected = selectedPeriod ? parseInventoryLabel(selectedPeriod.label) : null;
   const isSaved = previewed !== null && savedPath === previewed.path && saveState.status === "saved";
   const isChecked = previewed !== null && !pending && state.status === "done";
   const currentStep = isSaved ? 4 : isChecked ? 3 : selectedFile ? 2 : 1;
@@ -173,6 +201,8 @@ export function InventoryUploadForm({
     setSavedPath(previewed.path);
     startTransition(() => saveAction(request));
   }
+
+  const checkedRowCount = isChecked && state.status === "done" ? state.summary.totalRows : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -235,35 +265,102 @@ export function InventoryUploadForm({
             }}
           >
             <CardContent className="flex flex-col gap-5 pt-6">
-              <Field>
-                <FieldLabel htmlFor="inventory-period">Dönem</FieldLabel>
-                <select
-                  id="inventory-period"
-                  value={periodId}
-                  onChange={(event) => {
-                    setPeriodId(event.target.value);
-                    setPreviewed(null);
-                    setUploadError(null);
-                  }}
-                  className={selectClassName}
+              {/* Rich Period Picker (prototype .picker) */}
+              <div className="relative flex flex-col gap-1.5">
+                <span id="inventory-period-label" className="text-sm font-semibold text-[var(--text-primary)]">
+                  Dönem
+                </span>
+                <button
+                  type="button"
+                  aria-labelledby="inventory-period-label"
+                  aria-expanded={pickerOpen}
                   disabled={busy}
-                  required
+                  onClick={() => setPickerOpen((open) => !open)}
+                  className="flex w-full items-center gap-3 rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--accent-default)]"
                 >
-                  <option value="">Dönem seçin</option>
-                  {periods.map((period) => (
-                    <option key={period.id} value={period.id}>
-                      {period.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                  <Calendar aria-hidden="true" className="size-4 shrink-0 text-[var(--text-secondary)]" />
+                  {parsedSelected ? (
+                    <>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-[var(--text-primary)]">
+                          {parsedSelected.title}
+                        </span>
+                        {parsedSelected.subtitle && (
+                          <span className="block truncate text-xs text-[var(--text-secondary)] tabular-nums">
+                            {parsedSelected.subtitle}
+                          </span>
+                        )}
+                      </span>
+                      {parsedSelected.status && (
+                        <Badge variant={parsedSelected.statusVariant}>{parsedSelected.status}</Badge>
+                      )}
+                    </>
+                  ) : (
+                    <span className="flex-1 text-sm text-[var(--text-secondary)]">Dönem seçin</span>
+                  )}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`size-4 shrink-0 text-[var(--text-secondary)] transition-transform ${
+                      pickerOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {pickerOpen && (
+                  <div
+                    role="listbox"
+                    aria-labelledby="inventory-period-label"
+                    className="absolute top-[calc(100%+6px)] right-0 left-0 z-30 max-h-64 overflow-y-auto rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-1.5 shadow-lg"
+                  >
+                    {periods.map((period) => {
+                      const active = period.id === periodId;
+                      const parsed = parseInventoryLabel(period.label);
+                      return (
+                        <button
+                          key={period.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            setPeriodId(period.id);
+                            setPreviewed(null);
+                            setUploadError(null);
+                            setPickerOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-3 rounded-[var(--radius-button)] px-3 py-2 text-left transition-colors ${
+                            active ? "bg-[var(--accent-subtle)]" : "hover:bg-[var(--bg-card)]"
+                          }`}
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-[var(--text-primary)]">
+                              {parsed.title}
+                            </span>
+                            {parsed.subtitle && (
+                              <span className="block truncate text-xs text-[var(--text-secondary)] tabular-nums">
+                                {parsed.subtitle}
+                              </span>
+                            )}
+                          </span>
+                          {parsed.status && <Badge variant={parsed.statusVariant}>{parsed.status}</Badge>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-4">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-[var(--text-primary)]">Dönemin şablonu</p>
-                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                    İterasyonun envanter soruları sütun başlıkları olarak hazırlanır.
-                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {["eposta", "soru_1…n"].map((col) => (
+                      <code
+                        key={col}
+                        className="rounded-[var(--radius-button)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs text-[var(--text-primary)]"
+                      >
+                        {col}
+                      </code>
+                    ))}
+                  </div>
                 </div>
                 {periodId === "" ? (
                   <Button type="button" variant="outline" size="sm" disabled>
@@ -300,7 +397,7 @@ export function InventoryUploadForm({
                   }}
                 />
                 {selectedFile ? (
-                  <div className="flex items-center gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--accent-subtle)] p-4">
+                  <div className="flex items-center gap-3 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-success-fg)_35%,transparent)] bg-[color-mix(in_srgb,var(--status-success-fg)_7%,transparent)] p-4">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--status-success-fg)]">
                       <FileSpreadsheet aria-hidden="true" className="size-5" />
                     </div>
@@ -310,6 +407,7 @@ export function InventoryUploadForm({
                       </p>
                       <p className="text-xs text-[var(--text-secondary)] tabular-nums">
                         {Math.max(1, Math.round(selectedFile.size / 1024))} KB
+                        {checkedRowCount !== null ? ` · ${checkedRowCount} satır` : ""}
                       </p>
                     </div>
                     <button
@@ -336,13 +434,21 @@ export function InventoryUploadForm({
                       const file = event.dataTransfer.files?.[0] ?? null;
                       if (file) pickFile(file);
                     }}
+                    style={
+                      dragOver
+                        ? undefined
+                        : {
+                            backgroundImage:
+                              "repeating-linear-gradient(135deg, var(--bg-surface) 0 12px, var(--bg-card) 12px 24px)",
+                          }
+                    }
                     className={`flex cursor-pointer flex-col items-center justify-center rounded-[var(--radius-card)] border-2 border-dashed p-8 text-center transition-colors ${
                       dragOver
                         ? "border-[var(--accent-default)] bg-[var(--accent-subtle)]"
-                        : "border-[var(--border-card)] bg-[var(--bg-page)] hover:border-[var(--accent-default)] hover:bg-[var(--accent-subtle)]"
+                        : "border-[var(--border-card)] hover:border-[var(--accent-default)]"
                     }`}
                   >
-                    <span className="mb-3 flex size-12 items-center justify-center rounded-[var(--radius-card)] bg-[var(--bg-card)] text-[var(--accent-text)]">
+                    <span className="mb-3 flex size-14 items-center justify-center rounded-[var(--radius-card)] bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-xs">
                       <Upload aria-hidden="true" className="size-6" />
                     </span>
                     <span className="text-sm font-semibold text-[var(--text-primary)]">
@@ -423,13 +529,17 @@ export function InventoryUploadForm({
             <CardFooter className="flex flex-wrap items-center gap-3 border-t border-[var(--border-default)] pt-4">
               {!canSave && (
                 <span className="text-xs text-[var(--text-secondary)]">
-                  {selectedFile ? "Dosya hazır, kontrol edebilirsin." : "Önce bir dosya yükle."}
+                  {selectedFile
+                    ? periodId
+                      ? "Dosya hazır, kontrol edebilirsin."
+                      : "Kontrol için önce dönem seç."
+                    : "Önce bir dosya yükle."}
                 </span>
               )}
               <Button
                 type="submit"
                 variant={canSave ? "outline" : "default"}
-                disabled={busy}
+                disabled={busy || !selectedFile || periodId === ""}
                 className={canSave ? undefined : "ml-auto"}
               >
                 {canSave ? (
@@ -463,19 +573,25 @@ export function InventoryUploadForm({
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
-                <FileSpreadsheet aria-hidden="true" className="size-4 shrink-0 text-[var(--accent-text)]" />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
+                  <FileSpreadsheet aria-hidden="true" className="size-4" />
+                </span>
                 <span>
                   Her satır <b>bir katılımcının envanteridir</b>.
                 </span>
               </div>
               <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
-                <Mail aria-hidden="true" className="size-4 shrink-0 text-[var(--accent-text)]" />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
+                  <Mail aria-hidden="true" className="size-4" />
+                </span>
                 <span>
                   Katılımcılar <b>e-posta adresinden</b> eşleşir.
                 </span>
               </div>
               <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
-                <Info aria-hidden="true" className="size-4 shrink-0 text-[var(--accent-text)]" />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
+                  <Info aria-hidden="true" className="size-4" />
+                </span>
                 <span>
                   Hatalı aktarılan satırları kayıt sonrası <b>Aktarım detayı</b> ekranından düzeltebilirsin.
                 </span>
@@ -554,7 +670,7 @@ function PreviewResult({ state }: { state: InventoryPreviewState }) {
         <StatusMessage variant="error">{state.duplicateMessage}</StatusMessage>
       )}
       <div className="flex flex-wrap items-center gap-5">
-        <Donut segments={segments} size={112} strokeWidth={14} label="Satır kontrol özeti">
+        <Donut segments={segments} size={116} strokeWidth={15} label="Satır kontrol özeti">
           <div>
             <div className="font-heading text-xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
               {summary.totalRows}
@@ -565,8 +681,8 @@ function PreviewResult({ state }: { state: InventoryPreviewState }) {
         <div className="min-w-0 flex-1">
           <div className="mb-2.5 flex flex-wrap gap-2">
             <Badge variant="success">{matched} eşleşti</Badge>
-            {summary.skipped > 0 && <Badge variant="warning">{summary.skipped} atlandı</Badge>}
-            {summary.failed > 0 && <Badge variant="error">{summary.failed} hata</Badge>}
+            <Badge variant="warning">{summary.skipped} atlandı</Badge>
+            <Badge variant="error">{summary.failed} hata</Badge>
           </div>
           <p className="mb-2 text-xs text-[var(--text-secondary)]">
             Önizleme: dosya kontrol edildi, henüz hiçbir kayıt yazılmadı.
