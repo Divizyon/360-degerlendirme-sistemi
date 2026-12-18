@@ -50,3 +50,12 @@ describe("TeamOverview", () => {
     expect(html).toContain("−0,4");
   });
 });
+
+describe("TeamOverview — bekleyen üye satırı", () => {
+  it("bitiş envanteri bekleyen üyenin hücrelerini taralı ve \"—\" gösterir (prototip menv)", () => {
+    const html = renderToStaticMarkup(<TeamOverview progress={progress} />);
+    // Ece Yıldız'ın iki bölümü taralı; Deniz Arslan'ınki değil.
+    expect(html.match(/repeating-linear-gradient/g)).toHaveLength(2);
+    expect(html).toContain('title="Bitiş envanteri bekleniyor"');
+  });
+});
