@@ -52,7 +52,8 @@ export const ASSIGNMENT_MESSAGES = {
   missingTeam: "Bu döneme bağlı bir ekip bulunamadı.",
   /** US 2.2.1: an import period's assignments are opened by the import, not generated. */
   importPeriod: "Aktarım dönemlerinde değerlendirme görevleri sistemde oluşturulmaz; görevler aktarımla açılır.",
-  noTeamMembers: "Ekibe bağlı aktif üye bulunmadığı için atama oluşturulamadı.",
+  noTeamMembers:
+    "Dönemin başlangıç gününde ekipte üye bulunmadığı için atama oluşturulamadı.",
   invalidAddForm: "Lütfen değerlendiren, değerlendirilen ve ilişki alanlarını kontrol edin.",
   added: "Atama eklendi.",
   addFailed: "Atama eklenemedi. Lütfen tekrar deneyin.",

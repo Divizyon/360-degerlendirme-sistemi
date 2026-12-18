@@ -220,7 +220,7 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
             aria-label="360° Değerlendirme"
             className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
           >
-            <AppLogo variant="light" compact />
+            <AppLogo variant="light" compact compactSize="md" />
           </Link>
           <span className="truncate font-heading text-sm font-semibold text-[var(--text-primary)]">
             {mobileTitle}

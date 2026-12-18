@@ -15,9 +15,11 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 import { getInventoryResultsPage } from "./data";
 import { INVENTORY_RESULT_MESSAGES } from "./inventory-results";
 
+const QUERY = { iterationId: null, squadId: null, participantId: null, tab: "baseline" as const };
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 
-function fakeClient({ signedIn = true, permitted }: { signedIn?: boolean; permitted: boolean }) {
+/** permitted: true/false for every permission, or the resources that are allowed. */
+function fakeClient({ signedIn = true, permitted }: { signedIn?: boolean; permitted: boolean | string[] }) {
   const calls = {
     permissions: [] as [string, unknown][],
     deg360Rpc: [] as [string, unknown][],
@@ -33,7 +35,8 @@ function fakeClient({ signedIn = true, permitted }: { signedIn?: boolean; permit
         return {
           rpc: async (fn: string, args: unknown) => {
             calls.permissions.push([fn, args]);
-            return { data: permitted, error: null };
+            const resource = (args as { p_resource: string }).p_resource;
+            return { data: Array.isArray(permitted) ? permitted.includes(resource) : permitted, error: null };
           },
           from: (table: string) => {
             if (table !== "user_roles") throw new Error(`Unexpected ortak table: ${table}`);
@@ -57,10 +60,9 @@ function fakeClient({ signedIn = true, permitted }: { signedIn?: boolean; permit
           calls.tables.push(table);
           const chain = {
             select: () => chain,
-            eq: () => chain,
-            order: () => chain,
-            limit: () => chain,
-            maybeSingle: async () => ({ data: null, error: null }),
+            in: () => chain,
+            not: () => chain,
+            then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
           };
           return chain;
         },
@@ -80,7 +82,7 @@ describe("getInventoryResultsPage access control", () => {
     const { client, calls } = fakeClient({ permitted: false });
     mocks.createClient.mockResolvedValue(client);
 
-    expect(await getInventoryResultsPage(null)).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.forbidden });
+    expect(await getInventoryResultsPage(QUERY)).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.forbidden });
     expect(calls.permissions).toEqual([
       ["has_permission", { p_app: "degerlendirme", p_resource: "participant_results", p_action: "read" }],
     ]);
@@ -90,16 +92,27 @@ describe("getInventoryResultsPage access control", () => {
     expect(calls.tables).toEqual([]);
   });
 
+  it("refuses and logs Direktörlük, which reads results but not answers (AC8)", async () => {
+    const { client, calls } = fakeClient({ permitted: ["participant_results"] });
+    mocks.createClient.mockResolvedValue(client);
+
+    expect(await getInventoryResultsPage(QUERY)).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.forbidden });
+    expect(calls.deg360Rpc).toEqual([
+      ["log_access_denied", { p_resource: "responses:read", p_detail: { reason: "forbidden" } }],
+    ]);
+    expect(calls.tables).toEqual([]);
+  });
+
   it("does not log when allowed or signed out", async () => {
     const signedOut = fakeClient({ signedIn: false, permitted: false });
     mocks.createClient.mockResolvedValue(signedOut.client);
-    expect(await getInventoryResultsPage(null)).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.notLoggedIn });
+    expect(await getInventoryResultsPage(QUERY)).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.notLoggedIn });
     expect(signedOut.calls.permissions).toEqual([]);
     expect(signedOut.calls.deg360Rpc).toEqual([]);
 
     const allowed = fakeClient({ permitted: true });
     mocks.createClient.mockResolvedValue(allowed.client);
-    const result = await getInventoryResultsPage(null);
+    const result = await getInventoryResultsPage(QUERY);
     expect(result.ok).toBe(true);
     expect(allowed.calls.tables).toEqual(["periods"]);
     expect(allowed.calls.deg360Rpc).toEqual([]);

@@ -62,4 +62,20 @@ describe("AppNav mobile bottom bar", () => {
 
     expect(extractMobileBottomNav(html)).toBe("");
   });
+
+  it("renders square SVG marks in collapsed rail and mobile top bar without D box", () => {
+    const html = renderToStaticMarkup(
+      <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
+    );
+    const headerStart = html.indexOf("<header");
+    const headerEnd = html.indexOf("</header>", headerStart);
+    const mobileHeader = html.slice(headerStart, headerEnd);
+
+    expect(html).not.toContain(">D</span>");
+    expect(html).toContain('src="/brand/divizyon-mark-light.svg"');
+    expect(mobileHeader).toContain('src="/brand/divizyon-mark-dark.svg"');
+    expect(mobileHeader).toContain("size-10");
+    expect(mobileHeader).toContain("min-h-11");
+    expect(mobileHeader).toContain("truncate");
+  });
 });

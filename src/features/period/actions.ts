@@ -448,7 +448,9 @@ function createGenerateAssignmentsDeps(): GenerateAssignmentsDeps {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("id, source, status, team_id, peer_count, assignment_rater_types")
+        .select(
+          "id, source, status, team_id, peer_count, assignment_rater_types, starts_at, started_at",
+        )
         .eq("id", periodId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
@@ -461,21 +463,25 @@ function createGenerateAssignmentsDeps(): GenerateAssignmentsDeps {
         teamId: data.team_id,
         peerCount: data.peer_count,
         assignmentRaterTypes: data.assignment_rater_types,
+        startsAt: data.starts_at,
+        startedAt: data.started_at,
       };
     },
 
     async listSquadMembers(teamId) {
+      // All rows of the team; the opening-day rule (joined_on / left_on) is applied in generate-assignments.ts.
       const { data, error } = await (await supabase())
         .schema("ortak")
         .from("squad_members")
-        .select("user_id, member_role, left_on")
+        .select("user_id, member_role, joined_on, left_on")
         .eq("squad_id", teamId)
-        .is("left_on", null);
+        .in("member_role", ["uye", "mentor"]);
       if (error) throw new DatabaseError(error);
 
       return data.map((row) => ({
         userId: row.user_id,
         memberRole: row.member_role,
+        joinedOn: row.joined_on,
         leftOn: row.left_on,
       }));
     },

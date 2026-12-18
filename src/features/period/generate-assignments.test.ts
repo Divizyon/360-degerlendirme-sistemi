@@ -7,7 +7,9 @@ import {
   generatePeriodAssignments,
   type GenerateAssignmentsDeps,
   type PeriodForAssignmentGeneration,
+  periodOpeningDay,
   type SquadMemberRow,
+  wasOnTeamOn,
 } from "./generate-assignments";
 import { ASSIGNMENT_MESSAGES } from "./period-messages";
 
@@ -23,20 +25,34 @@ function createPeriod(
     teamId: 42,
     peerCount: 4,
     assignmentRaterTypes: ["self", "teammate", "mentor", "member_to_mentor"],
+    // 01.12.2026 09:00 Turkey time → opening day 2026-12-01.
+    startsAt: "2026-12-01T06:00:00+00:00",
+    startedAt: null,
     ...overrides,
   };
 }
+
+const JOINED = "2026-09-01";
 
 function createMembers(count: number, mentorId?: string): SquadMemberRow[] {
   const rows: SquadMemberRow[] = Array.from({ length: count }, (_, index) => ({
     userId: `member-${String(index + 1).padStart(2, "0")}`,
     memberRole: "uye",
+    joinedOn: JOINED,
     leftOn: null,
   }));
   if (mentorId) {
-    rows.push({ userId: mentorId, memberRole: "mentor", leftOn: null });
+    rows.push(mentor(mentorId));
   }
   return rows;
+}
+
+function mentor(userId: string, joinedOn = JOINED, leftOn: string | null = null): SquadMemberRow {
+  return { userId, memberRole: "mentor", joinedOn, leftOn };
+}
+
+function member(userId: string, joinedOn = JOINED, leftOn: string | null = null): SquadMemberRow {
+  return { userId, memberRole: "uye", joinedOn, leftOn };
 }
 
 function createDeps(
@@ -125,11 +141,12 @@ describe("generatePeriodAssignments", () => {
     expect(deps.listSquadMembers).not.toHaveBeenCalled();
   });
 
-  it("rejects when the team has no active uye members", async () => {
+  it("rejects when the team has no uye member on the opening day", async () => {
     const deps = createDeps({
       listSquadMembers: vi.fn(async () => [
-        { userId: "left-1", memberRole: "uye", leftOn: "2026-11-01" },
-        { userId: "mentor-01", memberRole: "mentor", leftOn: null },
+        member("left-1", JOINED, "2026-11-01"),
+        member("joined-later", "2026-12-05"),
+        mentor("mentor-01"),
       ]),
     });
 
@@ -140,6 +157,92 @@ describe("generatePeriodAssignments", () => {
       message: ASSIGNMENT_MESSAGES.noTeamMembers,
     });
     expect(deps.insertAssignments).not.toHaveBeenCalled();
+  });
+
+  describe("members and mentors on the opening day (Ahmet Özçelik, 18.12)", () => {
+    async function mentorIdsFor(
+      mentors: SquadMemberRow[],
+      period = createPeriod(),
+    ): Promise<string[]> {
+      let capturedRows: readonly InsertAssignmentRow[] = [];
+      const deps = createDeps({
+        getPeriod: vi.fn(async () => period),
+        listSquadMembers: vi.fn(async () => [...createMembers(3), ...mentors]),
+        insertAssignments: vi.fn(async (_periodId, rows) => {
+          capturedRows = rows;
+          return rows.length;
+        }),
+      });
+      await generatePeriodAssignments(PERIOD_ID, deps);
+      return [
+        ...new Set(
+          capturedRows.filter((row) => row.rater_type === "mentor").map((row) => row.rater_id),
+        ),
+      ].sort();
+    }
+
+    it("skips a member who left before the opening day or joined after it", async () => {
+      let capturedRows: readonly InsertAssignmentRow[] = [];
+      const deps = createDeps({
+        listSquadMembers: vi.fn(async () => [
+          ...createMembers(3),
+          member("member-left-before", JOINED, "2026-11-30"),
+          member("member-joined-after", "2026-12-02"),
+          member("member-joined-that-day", "2026-12-01"),
+        ]),
+        insertAssignments: vi.fn(async (_periodId, rows) => {
+          capturedRows = rows;
+          return rows.length;
+        }),
+      });
+
+      await generatePeriodAssignments(PERIOD_ID, deps);
+
+      const selfIds = capturedRows.filter((row) => row.rater_type === "self").map((row) => row.rater_id);
+      expect(selfIds.sort()).toEqual(["member-01", "member-02", "member-03", "member-joined-that-day"]);
+    });
+
+    it("skips a mentor who left before the opening day and one who joined after it", async () => {
+      const ids = await mentorIdsFor([
+        mentor("mentor-on-team"),
+        mentor("mentor-left-before", JOINED, "2026-11-30"),
+        mentor("mentor-joined-after", "2026-12-02"),
+      ]);
+
+      expect(ids).toEqual(["mentor-on-team"]);
+    });
+
+    it("keeps a mentor who joined on the opening day or left on/after it", async () => {
+      const ids = await mentorIdsFor([
+        mentor("mentor-joined-that-day", "2026-12-01"),
+        mentor("mentor-left-that-day", JOINED, "2026-12-01"),
+        mentor("mentor-left-later", JOINED, "2026-12-10"),
+      ]);
+
+      expect(ids).toEqual(["mentor-joined-that-day", "mentor-left-later", "mentor-left-that-day"]);
+    });
+
+    it("uses started_at over starts_at, in Turkey time", async () => {
+      // starts_at is 01.12, but the period was started on 05.12 at 01:30 Turkey time (04.12 22:30 UTC).
+      const period = createPeriod({ startedAt: "2026-12-04T22:30:00+00:00" });
+
+      const ids = await mentorIdsFor(
+        [mentor("mentor-left-03-12", JOINED, "2026-12-03"), mentor("mentor-joined-05-12", "2026-12-05")],
+        period,
+      );
+
+      expect(ids).toEqual(["mentor-joined-05-12"]);
+    });
+  });
+
+  it("periodOpeningDay and wasOnTeamOn follow the database rule", () => {
+    expect(periodOpeningDay({ startsAt: "2026-11-30T21:30:00+00:00", startedAt: null })).toBe(
+      "2026-12-01",
+    );
+    expect(wasOnTeamOn({ joinedOn: "2026-12-01", leftOn: null }, "2026-12-01")).toBe(true);
+    expect(wasOnTeamOn({ joinedOn: "2026-12-01", leftOn: "2026-12-01" }, "2026-12-01")).toBe(true);
+    expect(wasOnTeamOn({ joinedOn: "2026-12-02", leftOn: null }, "2026-12-01")).toBe(false);
+    expect(wasOnTeamOn({ joinedOn: "2026-11-01", leftOn: "2026-11-30" }, "2026-12-01")).toBe(false);
   });
 
   it("maps all 4 relations to database rater_types and sets team ids", async () => {
@@ -282,8 +385,8 @@ describe("generatePeriodAssignments", () => {
     const deps = createDeps({
       listSquadMembers: vi.fn(async () => [
         ...createMembers(3, "mentor-02"),
-        { userId: "mentor-01", memberRole: "mentor", leftOn: null },
-        { userId: "mentor-left", memberRole: "mentor", leftOn: "2026-11-01" },
+        mentor("mentor-01"),
+        mentor("mentor-left", JOINED, "2026-11-01"),
       ]),
       insertAssignments: vi.fn(async (_periodId, rows) => {
         capturedRows = rows;
@@ -469,13 +572,13 @@ describe("generatePeriodAssignments", () => {
       await generatePeriodAssignments(PERIOD_ID, deps);
       const firstRows = table.insertAssignments.mock.calls[0][1];
 
-      // member-03's self assignment is removed, then member-03 leaves the team.
+      // member-03's self assignment is removed, then member-03 turns out to have left before the opening day.
       const removedSelf = firstRows.find(
         (row) => row.rater_type === "self" && row.rater_id === "member-03",
       )!;
       table.active.delete(table.key(removedSelf));
       squad = squad.map((row) =>
-        row.userId === "member-03" ? { ...row, leftOn: "2026-12-14" } : row,
+        row.userId === "member-03" ? { ...row, leftOn: "2026-11-20" } : row,
       );
 
       const second = await generatePeriodAssignments(PERIOD_ID, deps);
