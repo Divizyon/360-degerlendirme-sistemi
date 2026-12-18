@@ -5,21 +5,21 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatEvaluationDeadline } from "@/features/evaluation/assigned-evaluations";
+import { PageHeader } from "@/features/ui-kit/page-header";
 import { ProgressRing } from "@/features/ui-kit/progress-ring";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { cn } from "cn";
 
 import { formatScore } from "./calculate-results";
-import type {
-  MyPeriodResultView,
-  MyResultPeriodListItem,
-} from "./load-my-results";
+import type { MyPeriodResultView, MyResultPeriodListItem } from "./load-my-results";
 import {
   MY_PERIOD_SCORE_MESSAGES,
   type MyOverallScore,
 } from "./my-period-scores";
-import { MyPerspectivesCard } from "./my-perspectives-card";
 import { buildMyResultsSummary } from "./my-results-summary";
+import { MyPerspectivesCard } from "./my-perspectives-card";
 import { MyResultsSummaryCard } from "./my-results-summary-card";
+import { myResultsPeriodHref } from "./my-results-period-param";
 import type { ResultNotificationItem } from "./result-notifications";
 import {
   LatestResultNotification,
@@ -31,7 +31,14 @@ type MyResultsListViewProps = {
   periods: readonly MyResultPeriodListItem[];
   /** Overall score by period id; a period whose score could not be read is missing. */
   scores?: ReadonlyMap<string, MyOverallScore>;
-  /** Competency results of the newest period; missing when they could not be read. */
+  /** Period chosen with the period switch (prototype `ksonuc`); null when there is none. */
+  selectedPeriodId?: string | null;
+  /** Results of the selected period (overall score, radar, table, comments), built by the page. */
+  selectedContent?: React.ReactNode;
+  /**
+   * Competency results of the selected period for the perspectives card and
+   * competency map (US 3.2.2); missing when they could not be read.
+   */
   latestResults?: MyPeriodResultView | null;
   /** Newest first. */
   notifications?: readonly ResultNotificationItem[];
@@ -40,6 +47,8 @@ type MyResultsListViewProps = {
 export function MyResultsListView({
   periods,
   scores = new Map(),
+  selectedPeriodId = null,
+  selectedContent = null,
   latestResults = null,
   notifications = [],
 }: MyResultsListViewProps) {
@@ -61,13 +70,20 @@ export function MyResultsListView({
       className="flex w-full flex-col gap-8"
       aria-labelledby="my-results-heading"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 id="my-results-heading">Sonuçlarım</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Yayımlanan dönemlerdeki puanlarınız ve dönemden döneme gelişiminiz.
-          </p>
-        </div>
+      <PageHeader
+        titleId="my-results-heading"
+        title="Sonuçlarım"
+        description="Yayımlanmış dönemlerde aldığın değerlendirmelerin özeti."
+        actions={
+          periods.length > 0 ? (
+            <PeriodSwitch periods={periods} selectedId={selectedPeriodId} />
+          ) : undefined
+        }
+      />
+
+      {selectedContent}
+
+      <div className="flex flex-wrap items-center gap-4">
         {/* US 3.3.4: comparing needs at least two published periods (AC4). */}
         {periods.length >= 2 && (
           <div className="flex flex-wrap gap-2">
@@ -137,6 +153,43 @@ export function MyResultsListView({
         </div>
       )}
     </section>
+  );
+}
+
+/** Prototype period switch (`.seg`): one link per published period, newest first. */
+function PeriodSwitch({
+  periods,
+  selectedId,
+}: {
+  periods: readonly MyResultPeriodListItem[];
+  selectedId: string | null;
+}) {
+  return (
+    <nav
+      aria-label="Dönem seçimi"
+      className="flex flex-wrap gap-1 rounded-[var(--radius-button)] bg-[var(--bg-muted)] p-1"
+    >
+      {periods.map((period) => {
+        const selected = period.id === selectedId;
+        return (
+          <Link
+            key={period.id}
+            href={myResultsPeriodHref(periods, period.id)}
+            aria-current={selected ? "page" : undefined}
+            className={cn(
+              "relative inline-flex min-h-9 flex-col items-start justify-center rounded-[var(--radius-button)] px-4 py-1 text-sm font-semibold text-[var(--text-primary)] transition-colors",
+              // 44px touch target without changing the visible height (design-rules §5).
+              "after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2",
+              "outline-none focus-visible:shadow-[0_0_0_1px_var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+              selected ? "bg-[var(--bg-surface)]" : "hover:bg-[color-mix(in_srgb,var(--bg-muted),black_6%)]",
+            )}
+          >
+            <span>{period.title}</span>
+            <small className="text-xs font-medium text-[var(--text-secondary)]">Yayımlandı</small>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
