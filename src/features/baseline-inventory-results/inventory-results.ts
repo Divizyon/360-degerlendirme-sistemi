@@ -183,13 +183,16 @@ export type InventoryResultView = {
   answers: AnswerRowView[];
 };
 
+/** A participant of the baseline; `completed` = sent the baseline form (picker badge "✓ Envanter" / "Bekliyor"). */
+export type ParticipantOption = Option<string> & { completed: boolean };
+
 export type InventoryResultsPage = {
   /** Shown instead of the page when there is no inventory period at all. */
   emptyMessage: string | null;
   query: InventoryQuery;
   iterations: Option<number>[];
   squads: Option<number>[];
-  participants: Option<string>[];
+  participants: ParticipantOption[];
   /** The result of the chosen tab, or why there is none; null when nothing could be chosen. */
   result: { ok: true; data: InventoryResultView } | { ok: false; message: string } | null;
 };
@@ -244,10 +247,17 @@ export async function loadInventoryResults(
       : [];
     const rateeIds = unique(baselineAssignments.map((row) => row.ratee_id));
     const users = z.array(userRowSchema).parse(rateeIds.length > 0 ? await deps.listUsers(rateeIds) : []);
+    const completedIds = new Set(
+      baselineAssignments.filter((row) => row.status === "completed").map((row) => row.ratee_id),
+    );
     const participants = users
-      .map((row) => ({ value: row.id, label: fullName(row) }))
+      .map((row) => ({ value: row.id, label: fullName(row), completed: completedIds.has(row.id) }))
       .toSorted((a, b) => a.label.localeCompare(b.label, "tr"));
-    const participantId = pick(participants, query.participantId);
+    // Prototype: nobody is chosen until the user picks someone (empty state + person cards).
+    const participantId =
+      query.participantId !== null && participants.some((option) => option.value === query.participantId)
+        ? query.participantId
+        : null;
 
     const page: InventoryResultsPage = {
       ...empty,
@@ -261,7 +271,8 @@ export async function loadInventoryResults(
       data: { ...page, result: { ok: false, message } },
     });
     if (!baseline) return fail(INVENTORY_RESULT_MESSAGES.noBaselinePeriod);
-    if (participantId === null) return fail(INVENTORY_RESULT_MESSAGES.noParticipant);
+    if (participants.length === 0) return fail(INVENTORY_RESULT_MESSAGES.noParticipant);
+    if (participantId === null) return { ok: true, data: page };
 
     // 4. The result of the chosen tab (the raw answers are the baseline's).
     const kind: InventoryKind = query.tab === "end" ? "end" : "baseline";

@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { InventoryResultsPage, InventoryResultView } from "./inventory-results";
-import { InventoryResultsView } from "./inventory-results-view";
+import { averageSectionScore, InventoryResultsView } from "./inventory-results-view";
+import { filterPeople, personInitials } from "./participant-picker";
 
 const result: InventoryResultView = {
   kind: "baseline",
@@ -34,7 +35,7 @@ function page(tab: InventoryResultsPage["query"]["tab"]): InventoryResultsPage {
     query: { iterationId: 2, squadId: 89, participantId: "11111111-1111-4111-8111-111111111111", tab },
     iterations: [{ value: 2, label: "T-3.5" }],
     squads: [{ value: 89, label: "Mobil" }],
-    participants: [{ value: "11111111-1111-4111-8111-111111111111", label: "Ada Yıldız" }],
+    participants: [{ value: "11111111-1111-4111-8111-111111111111", label: "Ada Yıldız", completed: true }],
     result: { ok: true, data: result },
   };
 }
@@ -101,5 +102,45 @@ describe("InventoryResultsView", () => {
     );
     expect(empty).toContain("Henüz envanter sonucu yok");
     expect(empty).not.toContain("İterasyon");
+  });
+});
+
+describe("prototype parts (ui4)", () => {
+  it("shows the empty state and person cards with badges when nobody is chosen", () => {
+    const base = page("baseline");
+    const html = renderToStaticMarkup(
+      <InventoryResultsView
+        page={{
+          ...base,
+          query: { ...base.query, participantId: null },
+          participants: [
+            { value: "a", label: "Ada Yıldız", completed: true },
+            { value: "c", label: "Can Demir", completed: false },
+          ],
+          result: null,
+        }}
+      />,
+    );
+    const text = textOf(html);
+    expect(text).toContain("Bir katılımcı seçerek başla");
+    expect(text).toContain("✓ Envanter");
+    expect(text).toContain("Bekliyor");
+    expect(html).toContain("katilimci=c");
+  });
+
+  it("shows the baseline score, a dash for the last 360 and the start → now card", () => {
+    const text = textOf(renderToStaticMarkup(<InventoryResultsView page={page("baseline")} />));
+    expect(text).toContain("Başlangıç puanı 3,5");
+    expect(text).toContain("Son 360 puanı —");
+    expect(text).toContain("Başlangıç → şimdi");
+    expect(text).toContain("3,5 → —");
+    expect(text).toContain("Radar için en az 3 puanlı bölüm gerekir.");
+  });
+
+  it("averages scored sections and finds people by name", () => {
+    expect(averageSectionScore([{ score: 3 }, { score: null }, { score: 4 }])).toBe(3.5);
+    expect(averageSectionScore([{ score: null }])).toBeNull();
+    expect(personInitials("ada yıldız")).toBe("AY");
+    expect(filterPeople([{ name: "Çağla Işık" }, { name: "Ali" }], "çağ")).toEqual([{ name: "Çağla Işık" }]);
   });
 });

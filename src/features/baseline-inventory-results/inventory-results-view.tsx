@@ -4,7 +4,7 @@
 // Scores are shown as the database gives them (AC5); an empty score is never
 // drawn as 0 (AC4). Look: docs/design/design-rules.md only (tokens, 4px
 // corners, dark summary card §2, bars §7, table §5).
-import { ClipboardList, Download, Info } from "lucide-react";
+import { ArrowRight, ClipboardList, Download, Info, UserSearch } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { selectClassName } from "@/features/period/form-styles";
 import { formatScore } from "@/features/results/calculate-results";
 import { rankStrengths } from "@/features/results/result-visuals-math";
+import { Radar } from "@/features/ui-kit/radar";
 import { cn } from "@/lib/utils";
 
 import {
@@ -44,6 +45,7 @@ import {
   TAB_PARAM,
   TAB_SLUGS,
 } from "./params";
+import { InventoryStatusBadge, ParticipantPicker, personInitials, type PickerPerson } from "./participant-picker";
 
 const EMPTY = "—";
 const SCALE_MAX = 5;
@@ -81,9 +83,12 @@ export function InventoryResultsView({
   }
 
   const { query, result } = page;
+  const people = pickerPeople(page);
   return (
     <div className="flex flex-col gap-5">
-      <FilterBand page={page} />
+      <FilterBand page={page} people={people} />
+
+      {query.participantId === null && result === null && people.length > 0 && <ChoosePerson people={people} />}
 
       {result?.ok && <SummaryCard page={page} result={result.data} />}
 
@@ -107,12 +112,12 @@ export function InventoryResultsView({
 // ---------------------------------------------------------------------------
 // Filters (AC1), summary (AC3) and tabs
 
-function FilterBand({ page }: { page: InventoryResultsPage }) {
+function FilterBand({ page, people }: { page: InventoryResultsPage; people: PickerPerson[] }) {
   const { query } = page;
   return (
     <Card className="py-4">
-      <CardContent>
-        <form method="get" className="flex flex-col gap-3 md:flex-row md:items-end">
+      <CardContent className="flex flex-col gap-3 lg:flex-row lg:items-end">
+        <form method="get" className="flex flex-1 flex-col gap-3 md:flex-row md:items-end">
           <SelectField
             id="inventory-iteration"
             label="İterasyon"
@@ -121,23 +126,63 @@ function FilterBand({ page }: { page: InventoryResultsPage }) {
             options={page.iterations}
           />
           <SelectField id="inventory-squad" label="Squad" name={SQUAD_PARAM} value={query.squadId} options={page.squads} />
-          <SelectField
-            id="inventory-participant"
-            label="Katılımcı"
-            name={PARTICIPANT_PARAM}
-            value={query.participantId}
-            options={page.participants}
-            emptyLabel="Katılımcı yok"
-            wide
-          />
           {query.tab !== "baseline" && <input type="hidden" name={TAB_PARAM} value={TAB_SLUGS[query.tab]} />}
           {/* A filter uses the ghost button (design-rules §5). */}
           <Button type="submit" variant="ghost">
             Göster
           </Button>
         </form>
+        {/* Prototype person picker: searchable, with the baseline badge on each row. */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">Katılımcı</span>
+          <ParticipantPicker people={people} selectedId={query.participantId} />
+        </div>
       </CardContent>
     </Card>
+  );
+}
+
+/** Picker rows: each links to the person with the current iteration, squad and tab. */
+function pickerPeople(page: InventoryResultsPage): PickerPerson[] {
+  return page.participants.map((option) => ({
+    id: option.value,
+    name: option.label,
+    completed: option.completed,
+    href: inventoryResultsHref({ ...page.query, participantId: option.value }),
+  }));
+}
+
+/** Prototype empty state: nobody chosen yet; person cards to start from. */
+function ChoosePerson({ people }: { people: PickerPerson[] }) {
+  return (
+    <>
+      <EmptyState
+        icon={<UserSearch />}
+        title="Bir katılımcı seçerek başla"
+        description="Sağ üstteki seçiciden ya da aşağıdaki kartlardan bir katılımcı seç; başlangıç profili ve bölüm puanları açılır."
+      />
+      <ul aria-label="Katılımcılar" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {people.map((person) => (
+          <li key={person.id}>
+            <Link
+              href={person.href}
+              className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--accent-default)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+            >
+              <span className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-xs font-semibold"
+                >
+                  {personInitials(person.name)}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-semibold">{person.name}</span>
+              </span>
+              <InventoryStatusBadge completed={person.completed} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -248,6 +293,23 @@ function SummaryCard({ page, result }: { page: InventoryResultsPage; result: Inv
           <span className="hidden sm:inline">Puanlı soru boş bırakılmış; 0 sayılmaz</span>
         </SummaryNumber>
       </div>
+      <dl className="grid grid-cols-2 gap-3 border-t border-[var(--border-default)] pt-4 sm:max-w-md">
+        <div>
+          <dt className="text-xs text-[var(--text-secondary)]">
+            {result.kind === "end" ? "Bitiş puanı" : "Başlangıç puanı"}
+          </dt>
+          <dd className="font-heading text-2xl font-semibold tabular-nums">
+            {(() => {
+              const average = averageSectionScore(result.sections);
+              return average === null ? EMPTY : formatScore(average);
+            })()}
+          </dd>
+        </div>
+        <div title="360 sonucu bu ekrana henüz bağlı değil">
+          <dt className="text-xs text-[var(--text-secondary)]">Son 360 puanı</dt>
+          <dd className="font-heading text-2xl font-semibold tabular-nums">{EMPTY}</dd>
+        </div>
+      </dl>
     </section>
   );
 }
@@ -318,8 +380,70 @@ function Tabs({ query }: { query: InventoryQuery }) {
 
 function InventoryScores({ result }: { result: InventoryResultView }) {
   const questionsBySection = Map.groupBy(result.answers, (row) => row.section);
+  const scored = result.sections.filter((section) => section.score !== null);
   return (
     <div className="flex flex-col gap-5">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card className="gap-3 px-5">
+          <h3 className="text-h3">{result.kind === "end" ? "Bitiş profili" : "Başlangıç profili"}</h3>
+          {scored.length >= 3 ? (
+            <>
+              <Radar
+                label={`${result.sourceLabel} bölüm puanları`}
+                axes={scored.map((section) => section.name)}
+                min={0}
+                max={SCALE_MAX}
+                series={[
+                  {
+                    name: result.sourceLabel,
+                    color: "var(--accent-default)",
+                    values: scored.map((section) => section.score),
+                  },
+                ]}
+              />
+              <p className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <i aria-hidden="true" className="size-2.5 rounded-sm bg-[var(--accent-default)]" />
+                {result.sourceLabel} · Son 360 (kesikli): {EMPTY}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-[var(--text-secondary)]">Radar için en az 3 puanlı bölüm gerekir.</p>
+          )}
+        </Card>
+
+        <Card className="gap-3 px-5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-h3">Başlangıç → şimdi</h3>
+            <Link href="/karsilastirma/gelisim" className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent-text)] hover:underline">
+              Gelişimi gör <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>
+          {scored.length === 0 ? (
+            <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {scored.map((section) => (
+                <li key={section.name} className="flex flex-col gap-1">
+                  <span className="flex justify-between gap-2 text-sm">
+                    <span className="font-medium">{section.name}</span>
+                    <span className="tabular-nums text-[var(--text-secondary)]">
+                      {formatScore(section.score ?? 0)} → {EMPTY}
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="relative h-2.5 overflow-hidden rounded-[var(--radius-button)] bg-[var(--bg-muted)]">
+                    <span
+                      className="absolute inset-y-0 left-0 rounded-[var(--radius-button)] bg-[var(--accent-default)]"
+                      style={{ width: `${Math.min(100, ((section.score ?? 0) / SCALE_MAX) * 100)}%` }}
+                    />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-[var(--text-secondary)]">&quot;Şimdi&quot; değeri (son 360) bu ekrana henüz bağlı değil.</p>
+        </Card>
+      </div>
+
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         <SectionBars sections={result.sections} />
   
@@ -656,4 +780,11 @@ function initialsOf(name: string): string {
     .slice(0, 2)
     .map((part) => part.charAt(0).toLocaleUpperCase("tr"))
     .join("");
+}
+
+/** Mean of the scored sections (equal weight); null when none is scored. */
+export function averageSectionScore(sections: readonly Pick<SectionView, "score">[]): number | null {
+  const scores = sections.flatMap((section) => (section.score === null ? [] : [section.score]));
+  if (scores.length === 0) return null;
+  return scores.reduce((sum, score) => sum + score, 0) / scores.length;
 }
