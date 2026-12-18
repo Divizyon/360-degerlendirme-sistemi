@@ -35,6 +35,8 @@ import {
   type MyOverallComparison,
   type MyPeriodComparison,
 } from "./compare-my-periods";
+import { ChangeBars } from "./change-visuals";
+import type { ChangeItem } from "./change-summary";
 import { countCommonCompetencies, type OverallTrendPoint } from "./comparison-overview";
 import { EVALUATION_TYPE_LABELS, RELATION_LABELS } from "./load-results";
 import type { MyRelationStatus } from "./load-my-results";
@@ -269,9 +271,28 @@ export function PeriodComparisonResult({
         </div>
       )}
 
+      <ChangeBars
+        title="Yetkinlik bazında değişim"
+        description={`${comparison.first.title} → ${comparison.second.title}`}
+        items={changeItemsOf(comparison, relationFilter?.selected)}
+      />
+
       <CompetencyTable comparison={comparison} relationFilter={relationFilter} />
     </div>
   );
+}
+
+/** Fark çubukları için öğeler: seçili ilişki varsa yalnız o, yoksa her ilişki ayrı satır. */
+function changeItemsOf(comparison: MyPeriodComparison, selected?: Relation | null): ChangeItem[] {
+  const cells = comparison.rows.flatMap((row) =>
+    row.cells.filter(isShown).map((cell) => ({ name: row.competencyName, cell })),
+  );
+  const chosen = selected ? cells.filter(({ cell }) => cell.relation === selected) : cells;
+  const relations = new Set(chosen.map(({ cell }) => cell.relation));
+  return chosen.map(({ name, cell }) => ({
+    label: relations.size > 1 ? `${name} · ${RELATION_LABELS[cell.relation]}` : name,
+    difference: cell.difference,
+  }));
 }
 
 function SummaryCards({
