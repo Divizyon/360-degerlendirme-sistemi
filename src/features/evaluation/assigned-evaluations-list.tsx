@@ -169,48 +169,51 @@ export function AssignedEvaluationsList({
         {past.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)]">Henüz geçmiş dönem görevin yok.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Değerlendirilen</TableHead>
-                <TableHead>İlişki</TableHead>
-                <TableHead>Dönem</TableHead>
-                <TableHead>Durum</TableHead>
-                <TableHead>
-                  <span className="sr-only">İşlem</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {past.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <span className="flex items-center gap-2.5">
-                      <Avatar name={item.rateeName} small />
-                      <b className="font-semibold">{rateeLabel(item)}</b>
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <RelationTag relation={item.relation} />
-                  </TableCell>
-                  <TableCell className="text-[var(--text-secondary)]">{item.periodTitle}</TableCell>
-                  <TableCell>
-                    <Badge variant={STATUS_BADGE_VARIANTS[item.status]}>{item.statusLabel}</Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {item.status === "submitted" ? (
-                      <Link
-                        href={`/degerlendirmeler/${item.id}`}
-                        className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      >
-                        <Eye aria-hidden="true" /> Görüntüle
-                      </Link>
-                    ) : null}
-                  </TableCell>
+          // Prototype .tblwrap: the table sits in its own bordered card.
+          <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Değerlendirilen</TableHead>
+                  <TableHead>İlişki</TableHead>
+                  <TableHead>Dönem</TableHead>
+                  <TableHead>Durum</TableHead>
+                  <TableHead>
+                    <span className="sr-only">İşlem</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {past.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      <span className="flex items-center gap-2.5">
+                        <Avatar name={item.rateeName} small />
+                        <b className="font-semibold">{rateeLabel(item)}</b>
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <RelationTag relation={item.relation} />
+                    </TableCell>
+                    <TableCell className="text-[var(--text-secondary)]">{item.periodTitle}</TableCell>
+                    <TableCell>
+                      <Badge variant={STATUS_BADGE_VARIANTS[item.status]}>{item.statusLabel}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {item.status === "submitted" ? (
+                        <Link
+                          href={`/degerlendirmeler/${item.id}`}
+                          className={buttonVariants({ variant: "outline", size: "sm" })}
+                        >
+                          <Eye aria-hidden="true" /> Görüntüle
+                        </Link>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </ServerClockProvider>
     </section>
@@ -239,8 +242,8 @@ function Avatar({ name, small = false }: { name: string; small?: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        "grid shrink-0 place-items-center rounded-full bg-[var(--bg-muted)] font-semibold text-[var(--accent-text)]",
-        small ? "size-8 text-xs" : "size-10 text-sm",
+        "grid shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-program_ekibi)] font-bold text-[var(--avatar-text)]",
+        small ? "size-[26px] text-[10.5px]" : "size-[34px] text-xs",
       )}
     >
       {initials(name)}
@@ -252,7 +255,7 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
   const percent = taskPercent(item);
   const href = `/degerlendirmeler/${item.id}`;
   return (
-    <li className="flex flex-col gap-3.5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[18px]">
+    <li className="flex flex-col gap-3.5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[18px] shadow-[var(--shadow-card)]">
       <div className="flex items-center justify-between gap-2">
         <RelationTag relation={item.relation} />
         {isAnonymousRelation(item.relation) ? (
@@ -267,7 +270,7 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
       <div className="flex items-center gap-3">
         <Avatar name={item.rateeName} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-bold">{rateeLabel(item)}</h3>
+          <h3 className="truncate font-sans text-base font-semibold">{rateeLabel(item)}</h3>
           <p className="text-xs text-[var(--text-secondary)] tabular-nums">
             {item.progress ? `${item.progress.total} soru` : "—"}
           </p>
@@ -280,7 +283,7 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
       <div className="flex items-center justify-between gap-2">
         <Badge variant={STATUS_BADGE_VARIANTS[item.status]}>{item.statusLabel}</Badge>
         {item.status === "submitted" ? (
-          <Link href={href} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}>
             <Eye aria-hidden="true" /> Görüntüle
           </Link>
         ) : item.status === "not_completed" ? (

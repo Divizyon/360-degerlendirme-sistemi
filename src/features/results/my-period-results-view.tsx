@@ -184,42 +184,45 @@ export function MyPeriodResultsBody({
               <summary className="cursor-pointer text-[var(--text-secondary)]">Çubuk grafik olarak gör</summary>
               <MyCompetencyChart rows={buildCompetencyChartData(data)} />
             </details>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Yetkinlik</TableHead>
-                  {RELATIONS.map((relation) => (
-                    <TableHead key={relation}>
-                      {RELATION_LABELS[relation]} (1–5)
-                    </TableHead>
-                  ))}
-                  <TableHead>Öz farkı</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.competencies.map((competency) => (
-                  <TableRow key={competency.id} className="h-auto align-top">
-                    <TableCell className="font-medium">{competency.name}</TableCell>
-                    {competency.relations.map((cell) => (
-                      <TableCell key={cell.relation}>
-                        <MyRelationScoreCell cell={cell} />
-                      </TableCell>
+            {/* Prototype .tblwrap: bordered card around the table. */}
+            <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Yetkinlik</TableHead>
+                    {RELATIONS.map((relation) => (
+                      <TableHead key={relation}>
+                        {RELATION_LABELS[relation]} (1–5)
+                      </TableHead>
                     ))}
-                    <TableCell>
-                      {/* US 3.1.3 AC4: yalnızca etiket; fark değeri, sıralama ya da seviye gösterilmez.
-                          Etiket yoksa (uyumlu ya da akran < 3 / hesaplanamadı) ayrım yapılmaz: "—". */}
-                      {competency.selfGapLabel ? (
-                        <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
-                          {SELF_GAP_LABELS[competency.selfGapLabel]}
-                        </Badge>
-                      ) : (
-                        <span className="text-sm text-[var(--text-secondary)]">—</span>
-                      )}
-                    </TableCell>
+                    <TableHead>Öz farkı</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {data.competencies.map((competency) => (
+                    <TableRow key={competency.id} className="h-auto align-top">
+                      <TableCell className="font-semibold">{competency.name}</TableCell>
+                      {competency.relations.map((cell) => (
+                        <TableCell key={cell.relation}>
+                          <MyRelationScoreCell cell={cell} />
+                        </TableCell>
+                      ))}
+                      <TableCell>
+                        {/* US 3.1.3 AC4: yalnızca etiket; fark değeri, sıralama ya da seviye gösterilmez.
+                            Etiket yoksa (uyumlu ya da akran < 3 / hesaplanamadı) ayrım yapılmaz: "—". */}
+                        {competency.selfGapLabel ? (
+                          <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
+                            {SELF_GAP_LABELS[competency.selfGapLabel]}
+                          </Badge>
+                        ) : (
+                          <span className="text-sm text-[var(--text-secondary)]">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </section>
 
           <MyCommentsSection competencies={data.competencies} />
