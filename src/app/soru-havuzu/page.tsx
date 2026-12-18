@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { getQuestionBank } from "@/features/question-bank/data";
+import { getQuestionBank, getQuestionBankStats } from "@/features/question-bank/data";
 import { QuestionBankList } from "@/features/question-bank/question-bank-list";
 import { parseBankFilter } from "@/features/question-bank/schemas";
 import { getCurrentRole } from "@/lib/auth/guard";
@@ -35,8 +35,9 @@ async function QuestionBankContent({
 }: {
   searchParams: PageProps<"/soru-havuzu">["searchParams"];
 }) {
-  const [result, current] = await Promise.all([
+  const [result, stats, current] = await Promise.all([
     getQuestionBank(parseBankFilter(await searchParams)),
+    getQuestionBankStats(),
     // Only decides whether to show the import link; /sorular/yukle checks access itself.
     getCurrentRole(),
   ]);
@@ -54,6 +55,7 @@ async function QuestionBankContent({
   return (
     <QuestionBankList
       page={result.data}
+      stats={stats}
       canImport={current.status === "ok" && current.role === "program_ekibi"}
     />
   );

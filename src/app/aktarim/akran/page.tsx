@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { loadPeerPeriods } from "@/features/peer-import/load-context";
+import { loadPeerPeriods, loadRecentPeerImports } from "@/features/peer-import/load-context";
 import { PeerImportUploadForm } from "@/features/peer-import/upload-form";
 import { requireRole } from "@/lib/auth/guard";
 
@@ -42,14 +42,18 @@ async function PeerImportContent() {
   if (!auth.ok) return <ErrorCard message={auth.message} />;
 
   let periods;
+  let recentImports;
   try {
-    periods = await loadPeerPeriods(auth.supabase);
+    [periods, recentImports] = await Promise.all([
+      loadPeerPeriods(auth.supabase),
+      loadRecentPeerImports(auth.supabase),
+    ]);
   } catch (error) {
     console.error("[PeerImportPage]", error);
     return <ErrorCard message={LOAD_ERROR} />;
   }
   if (periods.length === 0) return <ErrorCard message={NO_PERIODS} />;
-  return <PeerImportUploadForm periods={periods} />;
+  return <PeerImportUploadForm periods={periods} recentImports={recentImports} />;
 }
 
 function ErrorCard({ message }: { message: string }) {

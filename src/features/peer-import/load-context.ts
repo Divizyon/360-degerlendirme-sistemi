@@ -29,6 +29,38 @@ export type PeerPeriodOption = {
   resultsPublished: boolean;
 };
 
+/** Sağ sütundaki "Son aktarımlar" listesi satırı. */
+export type RecentPeerImport = {
+  id: string;
+  fileName: string;
+  createdAt: string;
+  rowCount: number | null;
+  status: "uploaded" | "processing" | "done" | "failed";
+};
+
+/** Son 5 akran aktarım kaydı (yalnız okuma, mevcut RLS altında). */
+export async function loadRecentPeerImports(supabase: ServerClient): Promise<RecentPeerImport[]> {
+  try {
+    const { data, error } = await supabase
+      .schema("deg360")
+      .from("imports")
+      .select("id, file_name, created_at, row_count, status")
+      .eq("kind", PEER_SOURCE)
+      .order("created_at", { ascending: false })
+      .limit(5);
+    if (error || !data) return [];
+    return data.map((row) => ({
+      id: row.id,
+      fileName: row.file_name,
+      createdAt: row.created_at,
+      rowCount: row.row_count,
+      status: row.status,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 /** Kaynağı akran aktarımı olan dönemler, en yenisi önce. */
 export async function loadPeerPeriods(supabase: ServerClient): Promise<PeerPeriodOption[]> {
   const { data, error } = await supabase

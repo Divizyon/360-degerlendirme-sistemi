@@ -6,6 +6,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { grantPeerReviewAction, revokePeerReviewAction } from "@/features/peer-review-grants/actions";
 import { getPeerReviewGrantsPageData } from "@/features/peer-review-grants/data";
 import { PeerReviewGrantsView } from "@/features/peer-review-grants/peer-review-grants-view";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Akran inceleme yetkisi",
@@ -14,13 +15,10 @@ export const metadata: Metadata = {
 export default function PeerReviewGrantsPage() {
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <h1>Akran inceleme yetkisi</h1>
-        <p className="max-w-[65ch] text-[var(--text-secondary)]">
-          Yetki verilen program ekibi üyesi, akran değerlendirmelerinde kimin kimi değerlendirdiğini ve soru bazındaki
-          yanıtları görebilir. Yetki bütün programı kapsar. Sonuç ekranlarındaki anonimlik kuralları değişmez.
-        </p>
-      </div>
+      <PageHeader
+        title="Akran inceleme yetkisi"
+        description="Program ekibinden kimlerin akran değerlendirme kayıtlarını inceleyebileceğini yönet."
+      />
 
       {/* Oturum ve veritabanı istek anında okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense

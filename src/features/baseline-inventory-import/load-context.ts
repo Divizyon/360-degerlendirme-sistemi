@@ -44,6 +44,40 @@ function fail(what: string, message: string): never {
   throw new Error(`Could not read ${what}: ${message}`);
 }
 
+export type RecentInventoryImport = {
+  id: string;
+  fileName: string;
+  createdAt: string;
+  rowCount: number | null;
+  status: "uploaded" | "processing" | "done" | "failed";
+};
+
+/** Bu envanter türünün son 5 aktarımı (yalnız okuma, mevcut RLS altında). */
+export async function loadRecentInventoryImports(
+  supabase: ServerClient,
+  kind: InventoryKind,
+): Promise<RecentInventoryImport[]> {
+  try {
+    const { data, error } = await supabase
+      .schema("deg360")
+      .from("imports")
+      .select("id, file_name, created_at, row_count, status")
+      .eq("kind", kind)
+      .order("created_at", { ascending: false })
+      .limit(5);
+    if (error || !data) return [];
+    return data.map((row) => ({
+      id: row.id,
+      fileName: row.file_name,
+      createdAt: row.created_at,
+      rowCount: row.row_count,
+      status: row.status,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 /** Bu türün envanter dönemleri, en yenisi önce; adında sprint ve squad da yazar. */
 export async function loadInventoryPeriods(
   supabase: ServerClient,

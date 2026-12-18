@@ -15,6 +15,18 @@ export type QuestionTypeCount = {
   colorVar: string;
 };
 
+export type PeriodQuestionLink = {
+  bankQuestionId: string;
+  periodId: string;
+};
+
+export type QuestionBankStats = {
+  activeCount: number;
+  archivedCount: number;
+  /** Distinct period count per bank_question_id. */
+  usageByQuestionId: Record<string, number>;
+};
+
 const COMPETENCY_COLORS = [
   "var(--accent-default)",
   "var(--status-info-fg)",
@@ -30,6 +42,39 @@ const TYPE_COLORS: Record<BankQuestionType, string> = {
   open_ended: "var(--status-success-fg)",
   true_false: "var(--chart-lead)",
 };
+
+/** Counts distinct periods in which each bank question has been used. */
+export function countUsagePerQuestion(links: readonly PeriodQuestionLink[]): Record<string, number> {
+  const periodsByQuestion = new Map<string, Set<string>>();
+  for (const link of links) {
+    let set = periodsByQuestion.get(link.bankQuestionId);
+    if (!set) {
+      set = new Set<string>();
+      periodsByQuestion.set(link.bankQuestionId, set);
+    }
+    set.add(link.periodId);
+  }
+  const counts: Record<string, number> = {};
+  for (const [id, periods] of periodsByQuestion.entries()) {
+    counts[id] = periods.size;
+  }
+  return counts;
+}
+
+/** Finds the most-used question among the given list (usage > 0). */
+export function findMostUsedQuestion(
+  questions: readonly BankQuestionView[],
+  usageByQuestionId: Record<string, number>,
+): { body: string; count: number } | null {
+  let best: { body: string; count: number } | null = null;
+  for (const q of questions) {
+    const count = usageByQuestionId[q.id] ?? 0;
+    if (count > 0 && (best === null || count > best.count)) {
+      best = { body: q.body, count };
+    }
+  }
+  return best;
+}
 
 /** Computes competency counts sorted descending for the donut chart and legend. */
 export function buildCompetencyDistribution(questions: readonly BankQuestionView[]): CompetencyCount[] {

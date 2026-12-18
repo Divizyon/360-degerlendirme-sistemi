@@ -1,13 +1,15 @@
-import { CalendarX, Lock } from "lucide-react";
+import { CalendarX, Lock, Send } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getPeerReviewRecordsPageData } from "@/features/peer-review-records/data";
 import { PeerReviewRecordsView } from "@/features/peer-review-records/peer-review-records-view";
 import { PEER_REVIEW_RECORDS_MESSAGES } from "@/features/peer-review-records/rules";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Akran değerlendirme kayıtları",
@@ -16,13 +18,10 @@ export const metadata: Metadata = {
 export default function PeerReviewRecordsPage({ searchParams }: PageProps<"/akran-degerlendirme-kayitlari">) {
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <h1>Akran değerlendirme kayıtları</h1>
-        <p className="max-w-[65ch] text-[var(--text-secondary)]">
-          Tamamlanmış akran değerlendirmelerinde değerlendiren, değerlendirilen ve soru bazındaki yanıtlar. Yalnızca
-          akran inceleme yetkisi verilmiş program ekibi üyeleri görür.
-        </p>
-      </div>
+      <PageHeader
+        title="Akran değerlendirme kayıtları"
+        description="Tamamlanmış akran değerlendirmelerinde değerlendiren, değerlendirilen ve soru bazındaki yanıtlar."
+      />
 
       {/* Adres, oturum ve veritabanı istek anında okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
@@ -57,6 +56,10 @@ async function PeerReviewRecordsContent({
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">{result.message}</p>
           </div>
+          <Button type="button" disabled title="Yakında">
+            <Send aria-hidden="true" className="size-4" />
+            Yetki iste
+          </Button>
         </CardContent>
       </Card>
     );

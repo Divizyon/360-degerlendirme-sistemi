@@ -30,6 +30,7 @@ import {
   type UpdateBankQuestionDeps,
 } from "./question-bank";
 import { BANK_QUESTION_TYPES, type BankFilter } from "./schemas";
+import { countUsagePerQuestion, type QuestionBankStats } from "./summary";
 
 /**
  * Permission resource for the bank in ortak.role_permissions.
@@ -47,6 +48,50 @@ export async function getQuestionBank(filter: BankFilter): Promise<ActionResult<
   // Per-request data (session + database): wait for a real request under cacheComponents.
   await connection();
   return loadQuestionBank(filter, createListDeps());
+}
+
+/**
+ * Reads active/archived totals and per-question period usage counts (read-only, existing RLS).
+ * Returns null if permission check or query fails so the list still renders.
+ */
+export async function getQuestionBankStats(): Promise<QuestionBankStats | null> {
+  await connection();
+  const { authorize, deg360 } = createSession("read");
+  const auth = await authorize();
+  if (!auth.ok) return null;
+
+  try {
+    const [bankRes, linksRes] = await Promise.all([
+      deg360().from("question_bank").select("archived_at"),
+      deg360()
+        .from("period_questions")
+        .select("bank_question_id, period_id")
+        .not("bank_question_id", "is", null),
+    ]);
+
+    let activeCount = 0;
+    let archivedCount = 0;
+    if (!bankRes.error && bankRes.data) {
+      for (const row of bankRes.data) {
+        if (row.archived_at === null) activeCount += 1;
+        else archivedCount += 1;
+      }
+    }
+
+    const usageByQuestionId =
+      !linksRes.error && linksRes.data
+        ? countUsagePerQuestion(
+            linksRes.data
+              .filter((r): r is { bank_question_id: string; period_id: string } => r.bank_question_id !== null)
+              .map((r) => ({ bankQuestionId: r.bank_question_id, periodId: r.period_id })),
+          )
+        : {};
+
+    return { activeCount, archivedCount, usageByQuestionId };
+  } catch (error) {
+    console.error("[getQuestionBankStats]", error);
+    return null;
+  }
 }
 
 /** Reads one bank question for the edit page. The caller sits in <Suspense>. */
