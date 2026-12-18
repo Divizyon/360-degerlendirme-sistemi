@@ -61,6 +61,11 @@ describe("MyPeriodResultsBody (prototype ksonuc)", () => {
     expect(html).toContain("Mentor · Selim Kara");
   });
 
+  it("falls back to bars with only 2 competencies instead of a collapsed radar (KAT 4)", () => {
+    expect(html).toContain('data-slot="radar-fallback-bars"');
+    expect(html).toContain("Radar için en az 3 yetkinlik gerekir");
+  });
+
   it("shows the self-gap only as a label, never as a number (US 3.1.3 AC4)", () => {
     // 4,6 − ortalama(3,2; 3,4) = 1,3: bu fark hiçbir yerde yazılmaz.
     expect(html).not.toContain("1,3");
