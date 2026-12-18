@@ -12,6 +12,7 @@ import {
   toInsertAssignmentRows,
   type InsertAssignmentRow,
 } from "./assignments";
+import { toIstanbulDateTimeLocal } from "./date-time";
 import type { PeriodAuthorization } from "./period-access";
 import { ASSIGNMENT_MESSAGES } from "./period-messages";
 import {
@@ -32,11 +33,17 @@ export type PeriodForAssignmentGeneration = {
   teamId: number | null;
   peerCount: number;
   assignmentRaterTypes: readonly RaterType[];
+  /** periods.starts_at (ISO). */
+  startsAt: string;
+  /** periods.started_at (ISO); null until the period is started. */
+  startedAt: string | null;
 };
 
 export type SquadMemberRow = {
   userId: string;
   memberRole: string;
+  /** ortak.squad_members.joined_on ("YYYY-MM-DD"). */
+  joinedOn: string;
   leftOn: string | null;
 };
 
@@ -51,7 +58,7 @@ export interface GenerateAssignmentsDeps {
   /** Checks session and `program_ekibi` role (`requireRole(["program_ekibi"])`). */
   authorize(): Promise<PeriodAuthorization>;
   getPeriod(periodId: string): Promise<PeriodForAssignmentGeneration | null>;
-  /** Active members (`left_on IS NULL`) of `teamId` from `ortak.squad_members`. */
+  /** `uye` and `mentor` rows of `teamId` from `ortak.squad_members`, with join and leave dates. */
   listSquadMembers(teamId: number): Promise<readonly SquadMemberRow[]>;
   /** Active user ids holding the `program_ekibi` role (`app_id = 'degerlendirme'`). */
   listProgramTeamUserIds?(): Promise<readonly string[]>;
@@ -99,25 +106,32 @@ export async function generatePeriodAssignments(
       return { ok: false, message: ASSIGNMENT_MESSAGES.peerCountTooLow };
     }
 
-    // 4. Read active squad members and mentor for period.team_id.
+    // 4. Members and mentors of period.team_id on the opening day (Ahmet Özçelik, 18.12):
+    //    on the team on coalesce(started_at, starts_at) in Turkey time. Same rule as
+    //    deg360.populate_period_scope, which fills the period scope when the period opens.
+    //    Assignments are generated only in a draft period, before the scope exists, so the
+    //    participants come from the team here, not from period_participants.
+    const openingDay = periodOpeningDay(period);
     const squadMembers = await deps.listSquadMembers(period.teamId);
-    const activeMembers = squadMembers.filter((row) => row.leftOn === null);
+    const onTeamIds = (role: string) =>
+      [
+        ...new Set(
+          squadMembers
+            .filter((row) => row.memberRole === role && wasOnTeamOn(row, openingDay))
+            .map((row) => row.userId),
+        ),
+      ].sort(compareIds);
 
     const teamKey = String(period.teamId);
-    const members = activeMembers
-      .filter((row) => row.memberRole === "uye")
-      .map((row) => ({ id: row.userId, teamId: teamKey }));
+    const members = onTeamIds("uye").map((id) => ({ id, teamId: teamKey }));
 
     if (members.length === 0) {
       return { ok: false, message: ASSIGNMENT_MESSAGES.noTeamMembers };
     }
 
-    const mentorIds = activeMembers
-      .filter((row) => row.memberRole === "mentor")
-      .map((row) => row.userId)
-      .sort(compareIds);
+    const mentorIds = onTeamIds("mentor");
 
-    // US 6.2.1: every active mentor of the team, not only the first one.
+    // US 6.2.1: every mentor of the team on the opening day, not only the first one.
     const teamMentors = mentorIds.length > 0 ? { [teamKey]: mentorIds } : {};
 
     // 5. Build assignments from period config (assignment_rater_types + peer_count).
@@ -155,20 +169,36 @@ export async function generatePeriodAssignments(
     });
 
     const rows = toInsertAssignmentRows(generated, period.teamId);
-    if (rows.length === 0) {
-      return { ok: true, data: warning ? { created: 0, warning } : { created: 0 } };
-    }
 
     // 6. Save via RPC (skips duplicates and returns the inserted row count).
-    const created = await deps.insertAssignments(period.id, rows);
+    const created =
+      rows.length === 0 ? 0 : await deps.insertAssignments(period.id, rows);
     return {
       ok: true,
-      data: warning ? { created, warning } : { created },
+      data: {
+        created,
+        ...(warning ? { warning } : {}),
+      },
     };
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: ASSIGNMENT_MESSAGES.generateFailed };
   }
+}
+
+/** Opening day "YYYY-MM-DD" in Turkey time: coalesce(started_at, starts_at). */
+export function periodOpeningDay(
+  period: Pick<PeriodForAssignmentGeneration, "startsAt" | "startedAt">,
+): string {
+  return toIstanbulDateTimeLocal(new Date(period.startedAt ?? period.startsAt)).slice(0, 10);
+}
+
+/** joined_on <= day and (left_on is null or left_on >= day); same rule as the database. */
+export function wasOnTeamOn(
+  row: Pick<SquadMemberRow, "joinedOn" | "leftOn">,
+  day: string,
+): boolean {
+  return row.joinedOn <= day && (row.leftOn === null || row.leftOn >= day);
 }
 
 function compareIds(a: string, b: string): number {
