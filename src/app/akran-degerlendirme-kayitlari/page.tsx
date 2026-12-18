@@ -6,6 +6,9 @@ import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { cancelAccessRequestAction, requestAccessAction } from "@/features/access-requests/actions";
+import { getRequestAccessCardData } from "@/features/access-requests/data";
+import { RequestAccessCard } from "@/features/access-requests/request-access-card";
 import { getPeerReviewRecordsPageData } from "@/features/peer-review-records/data";
 import { PeerReviewRecordsView } from "@/features/peer-review-records/peer-review-records-view";
 import { PEER_REVIEW_RECORDS_MESSAGES } from "@/features/peer-review-records/rules";
@@ -44,6 +47,8 @@ async function PeerReviewRecordsContent({
   const result = await getPeerReviewRecordsPageData(donem);
 
   if (!result.ok) {
+    // Program ekibi üyesi talep gönderebilir; diğer rollerde düğme pasif kalır.
+    const requestCard = await getRequestAccessCardData();
     return (
       <Card>
         <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
@@ -56,10 +61,18 @@ async function PeerReviewRecordsContent({
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">{result.message}</p>
           </div>
-          <Button type="button" disabled title="Yakında">
-            <Send aria-hidden="true" className="size-4" />
-            Yetki iste
-          </Button>
+          {requestCard ? (
+            <RequestAccessCard
+              latest={requestCard.latest}
+              onRequest={requestAccessAction}
+              onCancel={cancelAccessRequestAction}
+            />
+          ) : (
+            <Button type="button" disabled title="Yalnız program ekibi üyeleri yetki isteyebilir">
+              <Send aria-hidden="true" className="size-4" />
+              Yetki iste
+            </Button>
+          )}
         </CardContent>
       </Card>
     );
