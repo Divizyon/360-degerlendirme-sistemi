@@ -9,8 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import {
   formatEvaluationDeadline,
-  RATER_TYPE_LABELS,
 } from "@/features/evaluation/assigned-evaluations";
+import { RELATION_SHORT_LABELS } from "@/features/evaluation/assigned-evaluations-groups";
 import { anonymityNotice } from "@/features/period/anonymity-notice";
 import { EvaluationFormHeader } from "@/features/period/evaluation-form-header";
 import type { EvaluationFormResult } from "@/features/period/evaluation-form-data";
@@ -85,7 +85,7 @@ async function EvaluationFormContent({
 
   // Prototip `openTask` düzeni: etiket + değerlendirilen kartı, notlar, soru kartları, alt çubuk.
   const header = {
-    relationLabel: RATER_TYPE_LABELS[view.raterType],
+    relationLabel: RELATION_SHORT_LABELS[view.raterType],
     raterType: view.raterType,
     rateeName: view.rateeName,
     periodTitle: view.periodTitle,

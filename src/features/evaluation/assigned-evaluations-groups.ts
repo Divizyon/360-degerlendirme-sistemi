@@ -77,3 +77,23 @@ export function initials(name: string): string {
   const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
   return letters.map((part) => part.charAt(0).toLocaleUpperCase("tr")).join("") || "?";
 }
+
+/** Prototipteki kısa ilişki adları (görev kartı, geçmiş tablo, form üstü). */
+export const RELATION_SHORT_LABELS: Record<DbRaterType, string> = {
+  self: "Öz değerlendirme",
+  teammate: "Akran",
+  mentor: "Mentor → üye",
+  member_to_mentor: "Üye → mentor",
+  program_team: "Program ekibi → üye",
+  member_to_program_team: "Üye → program ekibi",
+};
+
+export type TaskListAudience = "participant" | "mentor";
+
+/** Sayfa açıklaması (prototip PAGES.kdeg / PAGES.mdeg). */
+export const TASK_LIST_DESCRIPTIONS: Record<TaskListAudience, string> = {
+  participant:
+    "Bu dönem doldurman gereken değerlendirmeler. Akran ve üye → mentor / program ekibi değerlendirmelerin anonimdir.",
+  mentor:
+    "Ekibindeki üyeler için doldurman gereken mentor değerlendirmeleri. Mentor değerlendirmesi üyeye adınla gösterilir.",
+};
