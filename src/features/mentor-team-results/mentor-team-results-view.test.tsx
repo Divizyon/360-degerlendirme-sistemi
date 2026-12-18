@@ -108,3 +108,29 @@ describe("MentorTeamResultsView", () => {
     expect(html).toContain("Bu dönem için yetkinlik sonucu yok.");
   });
 });
+
+describe("MentorTeamResultsView — üye satırları", () => {
+  it("üye varsa üye tablosunu ve üye sayılarını gösterir", async () => {
+    const { buildMemberRow } = await import("./member-rows");
+    const member = buildMemberRow(
+      { id: "u1", name: "Ada Yıldız" },
+      [
+        { evaluation_type: null, score: 3.6, hidden: false },
+        { evaluation_type: "self", score: 4.6, hidden: false },
+        { evaluation_type: "teammate", score: 3.4, hidden: false },
+        { evaluation_type: "mentor", score: 3.4, hidden: false },
+      ],
+      [{ competency_id: "c1", rater_type: "teammate", avg_score: 3.4, rater_count: 3, hidden_by_threshold: false }],
+      new Map([["c1", "Geri bildirim"]]),
+    );
+    const html = renderToStaticMarkup(<MentorTeamResultsView data={{ ...fullData, members: [member] }} />);
+    expect(html).toContain("Ada Yıldız");
+    expect(html).toContain("Kör nokta · +1,2");
+    expect(html).not.toContain("Üye bazlı sonuç");
+  });
+
+  it("üye verisi okunamadıysa ekip ortalamasıyla açılır ve bunu söyler", () => {
+    const html = renderToStaticMarkup(<MentorTeamResultsView data={{ ...fullData, members: null }} />);
+    expect(html).toContain("Üye bazlı sonuçlar okunamadı");
+  });
+});
