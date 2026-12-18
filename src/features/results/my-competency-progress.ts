@@ -10,8 +10,6 @@ import type { MyPeriodResultView, MyRelationCell, MyRelationStatus } from "./loa
 
 /** At most this many periods are compared at once (one chart colour each). */
 export const MAX_PROGRESS_PERIODS = 5;
-/** An increase of at least this much is marked as progress (AC3). */
-export const PROGRESS_THRESHOLD = 0.5;
 
 export type MyProgressPeriod = { id: string; title: string };
 
@@ -31,8 +29,6 @@ export type MyProgressRow = {
   /** Newest − oldest period, of the shown one decimal scores; null with a reason when any chosen period is not scored (AC4). */
   difference: number | null;
   reason: string | null;
-  /** True when the difference is at least PROGRESS_THRESHOLD (AC3). */
-  progress: boolean;
 };
 
 export type MyCompetencyProgress = {
@@ -75,7 +71,6 @@ export function buildMyCompetencyProgress(
       cells,
       difference,
       reason,
-      progress: difference !== null && difference >= PROGRESS_THRESHOLD,
     };
   });
 
