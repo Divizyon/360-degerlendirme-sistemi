@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { hasPeriodScope } from "@/features/period-scope/rules";
 import { getPeriodStatusMeta, PERIOD_DISPLAY_STATUSES } from "@/lib/status-labels";
 
 import { formatIstanbulDateTime } from "./date-time";
@@ -295,6 +296,16 @@ function PeriodActions({
           aria-label={`${names.genitive} atamaları`}
         >
           Atamalar
+        </Link>
+      )}
+      {hasPeriodScope(period) && (
+        // CU-z8r3federh: dönem kapsamı yalnızca ekibi olan sistem dönemlerinde vardır; sayfa izni ve dönem durumunu kendisi kontrol eder.
+        <Link
+          href={`${PERIOD_LIST_PATH}/${period.id}/kapsam`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          aria-label={`${names.genitive} kapsamı`}
+        >
+          Kapsam
         </Link>
       )}
       {RESULT_STATUSES.has(period.status) && (
