@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, ClipboardList, TrendingDown, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { GapChart, ScorePairChart } from "@/components/inventory-progress-charts";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -22,7 +23,6 @@ import {
 } from "./inventory-progress";
 import { INVENTORY_PROGRESS_MESSAGES, type GroupOption, type InventoryProgressPageData } from "./load-inventory-progress";
 import { GROUP_PARAM, memberDetailHref, teamProgressHref } from "./paths";
-import { GapChart, ScorePairChart } from "./progress-charts";
 import { EMPTY_CELL, GapValue, MemberAvatar, SummaryCard } from "./progress-parts";
 
 export const SCORE_NOTE =

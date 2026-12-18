@@ -26,6 +26,8 @@ export type MyResultsAuthorization =
 export type MyResultPeriodListItem = {
   id: string;
   title: string;
+  /** Yayın zamanı. İsteğe bağlı: bu tipi kuran başka kodlar (ör. başlangıç envanteri) alanı vermeyebilir. */
+  publishedAt?: string | null;
 };
 
 export type MyRelationStatus = "scored" | "no_evaluation" | "insufficient_responses";
@@ -321,6 +323,7 @@ export async function loadMyResultPeriods(
           period.sprint_id !== null ? sprintNames.get(period.sprint_id) : undefined,
           period.team_id !== null ? teamNames.get(period.team_id) : undefined,
         ),
+        publishedAt: period.published_at ?? null,
       }));
 
     return { ok: true, data: items };

@@ -101,6 +101,27 @@ describe("getMobileNavForRole", () => {
     expect(mobile.tabs).toEqual([]);
     expect(mobile.moreItems).toEqual([]);
   });
+
+  it("defines non-empty mobileLabel only for myEvaluations, myResults, and myFeedbacks", () => {
+    const uniqueItems = new Map(
+      ROLES.flatMap((role) => getNavItemsForRole(role)).map((item) => [item.href, item]),
+    );
+    const expected = new Map<string, string>([
+      ["/degerlendirmelerim", "Görevler"],
+      ["/sonuclarim", "Sonuçlar"],
+      ["/geri-bildirimlerim", "Geri bildirim"],
+    ]);
+
+    for (const [href, item] of uniqueItems) {
+      const expectedLabel = expected.get(href);
+      if (expectedLabel !== undefined) {
+        expect(item.mobileLabel).toBe(expectedLabel);
+        expect(item.mobileLabel?.trim().length).toBeGreaterThan(0);
+      } else {
+        expect(item.mobileLabel).toBeUndefined();
+      }
+    }
+  });
 });
 
 describe("roleHasPendingBadge", () => {
