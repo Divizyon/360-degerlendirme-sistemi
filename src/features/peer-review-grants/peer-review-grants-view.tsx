@@ -285,7 +285,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
                               )}
                               {missingName && (
                                 <Badge
-                                  variant="warning"
+                                  variant="neutral"
                                   title="Profilde ad soyad tanımlı değil, e-posta ile gösteriliyor"
                                 >
                                   Profil eksik
@@ -649,7 +649,7 @@ function RevokeDialog({
             <AlertDialogCancel variant="ghost" disabled={isSubmitting}>
               Vazgeç
             </AlertDialogCancel>
-            <AlertDialogAction type="submit" disabled={isSubmitting}>
+            <AlertDialogAction type="submit" variant="destructive" disabled={isSubmitting}>
               {isSubmitting ? "Geri alınıyor…" : "Yetkiyi geri al"}
             </AlertDialogAction>
           </AlertDialogFooter>
