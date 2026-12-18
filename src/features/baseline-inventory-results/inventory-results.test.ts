@@ -1,249 +1,342 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { PeriodScoreRow } from "@/features/results/period-scores";
-
 import {
+  buildInventoryResult,
+  countAnswerStatuses,
   INVENTORY_RESULT_MESSAGES,
-  SOURCE_LABEL,
-  buildCompetencyGroups,
-  buildSectionGroups,
   loadInventoryResults,
-  type CompetencyRow,
+  type InventoryQuery,
   type InventoryQuestionRow,
   type LoadInventoryResultsDeps,
-  type PeriodCommentRow,
+  type SectionScoreRow,
 } from "./inventory-results";
 
-const PERIOD = { id: "period-1", title: "Başlangıç envanteri" };
 const ADA = "11111111-1111-4111-8111-111111111111";
 const CAN = "22222222-2222-4222-8222-222222222222";
-const EMRE = "33333333-3333-4333-8333-333333333333";
+const BASELINE = "b0000000-0000-4000-8000-000000000001";
+const END = "e0000000-0000-4000-8000-000000000001";
+const OLD_BASELINE = "b0000000-0000-4000-8000-000000000002";
 
-const competencies: CompetencyRow[] = [
-  { id: "c-code", name: "Kod kalitesi", type: "domain_specific" },
-  { id: "c-talk", name: "İletişim", type: "common" },
-  { id: "c-team", name: "Ekip çalışması", type: "common" },
-  { id: "c-unused", name: "Kullanılmayan", type: "common" },
+const options = [
+  { label: "Hiç", score: 1 },
+  { label: "Bazen", score: 3 },
+  { label: "Her zaman", score: 5 },
 ];
 
-const questions: InventoryQuestionRow[] = [
-  { id: "q1", body: "Fikrini açıkça söyler.", position: 1, competency_id: "c-talk", question_type: "scale", weight: 1 },
-  { id: "q2", body: "Dinler.", position: 2, competency_id: "c-talk", question_type: "scale", weight: 3 },
-  { id: "q3", body: "Kod incelemesi yapar.", position: 3, competency_id: "c-code", question_type: "scale", weight: 1 },
-  { id: "q4", body: "Ekipte rolün nedir?", position: 4, competency_id: "c-team", question_type: "open_ended", weight: 1 },
-  { id: "q5", body: "Yardım ister.", position: 5, competency_id: "c-team", question_type: "scale", weight: 1 },
-];
-
-function score(participant: string, question: string, competency: string, value: number, raterType = "self"): PeriodScoreRow {
+function question(
+  position: number,
+  section: string,
+  extra: Partial<InventoryQuestionRow> = {},
+): InventoryQuestionRow {
   return {
-    participant_id: participant,
-    rater_type: raterType as PeriodScoreRow["rater_type"],
-    rater_key: `${participant}-key`,
-    competency_id: competency,
-    period_question_id: question,
-    score: value,
+    id: `pq-${position}`,
+    inventory_question_id: `iq-${position}`,
+    body: `Soru ${position}`,
+    position,
+    section,
+    question_type: "multiple_choice",
+    allow_multiple: false,
+    is_scored: true,
+    options,
+    ...extra,
   };
 }
 
-const scores: PeriodScoreRow[] = [
-  score(ADA, "q1", "c-talk", 2),
-  score(ADA, "q2", "c-talk", 4),
-  score(ADA, "q3", "c-code", 5),
-  score(CAN, "q1", "c-talk", 1),
-  // Not a self answer: never part of the inventory.
-  score(ADA, "q3", "c-code", 1, "mentor"),
+const questions: InventoryQuestionRow[] = [
+  question(1, "Öz yönetim"),
+  question(2, "Öz yönetim"),
+  question(3, "Öz yönetim", { is_scored: false }),
+  question(4, "İş birliği"),
+  question(5, "Tercihler", { is_scored: false, allow_multiple: true, options: [] }),
+  question(6, "Tercihler", { is_scored: false, question_type: "open_ended", options: [] }),
+  question(7, "Teknik"),
 ];
 
-const comments: PeriodCommentRow[] = [
-  { participant_id: ADA, competency_id: "c-team", rater_type: "self", texts: ["  Ekip lideri  ", " "] },
-  { participant_id: CAN, competency_id: "c-team", rater_type: "self", texts: ["Başka kişi"] },
+const sectionScores: SectionScoreRow[] = [
+  { section: "Öz yönetim", baseline_period_id: BASELINE, end_period_id: null, baseline_score: 3.5, end_score: null, compared_question_count: 0 },
+  { section: "İş birliği", baseline_period_id: BASELINE, end_period_id: null, baseline_score: 5, end_score: null, compared_question_count: 0 },
+  // Another period's row is not this inventory's.
+  { section: "Teknik", baseline_period_id: OLD_BASELINE, end_period_id: null, baseline_score: 2, end_score: null, compared_question_count: 0 },
 ];
 
-function makeDeps(overrides: Partial<LoadInventoryResultsDeps> = {}): LoadInventoryResultsDeps {
-  return {
-    getUserId: async () => "user-1",
-    canReadResults: async () => true,
-    getInventoryPeriod: async () => PERIOD,
-    listInventoryAssignments: async () => [
-      { ratee_id: ADA, status: "completed", completed_at: "2026-12-05T09:30:00Z" },
-      { ratee_id: CAN, status: "completed", completed_at: "2026-12-05T09:30:00Z" },
-      { ratee_id: EMRE, status: "pending", completed_at: null },
+function build(overrides: Partial<Parameters<typeof buildInventoryResult>[0]> = {}) {
+  return buildInventoryResult({
+    kind: "baseline",
+    periodId: BASELINE,
+    completedAt: "2026-12-05T11:00:00Z",
+    questions,
+    sectionScores,
+    questionScores: [
+      { period_question_id: "pq-1", score: 3 },
+      { period_question_id: "pq-2", score: 4 },
+      { period_question_id: "pq-4", score: 5 },
     ],
-    listParticipants: async () => [
+    answerChanges: [
+      { inventory_question_id: "iq-3", baseline_period_id: BASELINE, end_period_id: null, baseline_answers: ["Bazen"], end_answers: null },
+      { inventory_question_id: "iq-5", baseline_period_id: BASELINE, end_period_id: null, baseline_answers: ["Frontend", "Tasarım"], end_answers: null },
+    ],
+    ...overrides,
+  });
+}
+
+describe("buildInventoryResult", () => {
+  it("shows the section scores the database gives, in form order (AC5)", () => {
+    const result = build();
+    expect(result.sections.map((section) => [section.name, section.score])).toEqual([
+      ["Öz yönetim", 3.5],
+      ["İş birliği", 5],
+      ["Teknik", null],
+    ]);
+    expect(result.unscoredSections).toEqual(["Tercihler"]);
+    expect(result.sourceLabel).toBe("Başlangıç envanteri");
+    expect(result.sentAt).toBe("05.12.2026 14:00");
+  });
+
+  it("never shows a missing section score as 0 and says why (AC4)", () => {
+    const teknik = build().sections.find((section) => section.name === "Teknik");
+    expect(teknik?.score).toBeNull();
+    expect(teknik?.reason).toContain("1 puanlı sorunun hiçbiri cevaplanmamış");
+    expect(teknik?.reason).toContain("0 demek değildir");
+  });
+
+  it("does not claim the answers are empty when the database scored another form", () => {
+    // Answers exist, but no section row belongs to this period.
+    const result = build({ sectionScores: [] });
+    const ozYonetim = result.sections.find((section) => section.name === "Öz yönetim");
+    expect(ozYonetim?.score).toBeNull();
+    expect(ozYonetim?.reason).toContain("Bu form için bölüm puanı hesaplanmadı");
+    expect(ozYonetim?.reason).not.toContain("cevaplanmamış");
+  });
+
+  it("gives every answer a status (AC6)", () => {
+    const rows = build().answers;
+    expect(rows.map((row) => [row.body, row.answer, row.score, row.status])).toEqual([
+      ["Soru 1", "Bazen", 3, "scored"],
+      // A score no option has: the score stays, the label is unknown.
+      ["Soru 2", null, 4, "scored"],
+      ["Soru 3", "Bazen", null, "poDecision"],
+      ["Soru 4", "Her zaman", 5, "scored"],
+      ["Soru 5", "Frontend, Tasarım", null, "unscoredSection"],
+      ["Soru 6", null, null, "unscoredSection"],
+      ["Soru 7", null, null, "missing"],
+    ]);
+    expect(countAnswerStatuses(rows)).toEqual({ scored: 3, unscored: 3, missing: 1 });
+  });
+
+  it("marks a multi-select or open question in a scored section as an unscored question", () => {
+    const rows = build({
+      questions: [question(1, "Öz yönetim"), question(2, "Öz yönetim", { is_scored: false, question_type: "open_ended" })],
+    }).answers;
+    expect(rows[1].status).toBe("unscoredQuestion");
+  });
+
+  it("counts answered questions, scored or not", () => {
+    const result = build();
+    expect(result.questionCount).toBe(7);
+    expect(result.answeredCount).toBe(5);
+  });
+
+  it("reads the end side for the end inventory and says when scores are paired", () => {
+    const result = build({
+      kind: "end",
+      periodId: END,
+      sectionScores: [
+        { section: "Öz yönetim", baseline_period_id: BASELINE, end_period_id: END, baseline_score: 3.5, end_score: 4, compared_question_count: 2 },
+      ],
+      answerChanges: [
+        { inventory_question_id: "iq-5", baseline_period_id: BASELINE, end_period_id: END, baseline_answers: ["Frontend"], end_answers: ["Backend"] },
+      ],
+    });
+    expect(result.sourceLabel).toBe("Bitiş envanteri");
+    expect(result.sections[0]).toMatchObject({ name: "Öz yönetim", score: 4 });
+    expect(result.answers.find((row) => row.body === "Soru 5")?.answer).toBe("Backend");
+    expect(result.pairedScores).toBe(true);
+    expect(build().pairedScores).toBe(false);
+  });
+
+  it("puts a question without a section under 'Diğer'", () => {
+    const result = build({ questions: [question(1, "x", { section: null })] });
+    expect(result.sections.map((section) => section.name)).toEqual(["Diğer"]);
+  });
+
+  it("matches section names as the database stores them", () => {
+    const result = build({
+      questions: [question(1, "Liderlik ")],
+      sectionScores: [
+        { section: "Liderlik ", baseline_period_id: BASELINE, end_period_id: null, baseline_score: 4, end_score: null, compared_question_count: 0 },
+      ],
+    });
+    expect(result.sections[0].score).toBe(4);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+const QUERY: InventoryQuery = { iterationId: null, squadId: null, participantId: null, tab: "baseline" };
+
+function deps(overrides: Partial<LoadInventoryResultsDeps> = {}): LoadInventoryResultsDeps {
+  return {
+    getUserId: async () => "viewer",
+    canReadResults: async () => true,
+    listInventoryPeriods: async () => [
+      { id: BASELINE, source: "baseline_inventory", status: "closed", iteration_id: 2, team_id: 89, starts_at: "2026-12-01T00:00:00Z" },
+      { id: END, source: "end_inventory", status: "active", iteration_id: 2, team_id: 89, starts_at: "2026-12-20T00:00:00Z" },
+      { id: OLD_BASELINE, source: "baseline_inventory", status: "closed", iteration_id: 1, team_id: 70, starts_at: "2026-09-01T00:00:00Z" },
+    ],
+    listIterations: async () => [
+      { id: 1, name: "T-3.4" },
+      { id: 2, name: "T-3.5" },
+    ],
+    listSquads: async () => [
+      { id: 89, name: "Mobil" },
+      { id: 70, name: "Web" },
+    ],
+    listAssignments: async (periodId) =>
+      periodId === BASELINE
+        ? [
+            { ratee_id: CAN, status: "completed", completed_at: "2026-12-05T11:00:00Z" },
+            { ratee_id: ADA, status: "draft", completed_at: null },
+          ]
+        : [],
+    listUsers: async () => [
       { id: CAN, name: "Can", surname: "Demir" },
-      { id: ADA, name: "Ada", surname: "Yılmaz" },
-      { id: EMRE, name: "Emre", surname: "Kaya" },
+      { id: ADA, name: "Ada", surname: "Yıldız" },
     ],
     listQuestions: async () => questions,
-    listCompetencies: async () => competencies,
-    listScores: async () => scores,
-    listComments: async () => comments,
+    listSectionScores: async () => sectionScores,
+    listQuestionScores: async () => [{ period_question_id: "pq-1", score: 3 }],
+    listAnswerChanges: async () => [],
     ...overrides,
   };
 }
 
 describe("loadInventoryResults", () => {
-  it("checks the session and the permission before reading data", async () => {
-    const getInventoryPeriod = vi.fn();
-    expect(await loadInventoryResults(null, makeDeps({ getUserId: async () => null, getInventoryPeriod }))).toEqual({
+  it("checks the session and the permission before reading data (AC8)", async () => {
+    const listInventoryPeriods = vi.fn();
+    expect(await loadInventoryResults(QUERY, deps({ getUserId: async () => null, listInventoryPeriods }))).toEqual({
       ok: false,
       message: INVENTORY_RESULT_MESSAGES.notLoggedIn,
     });
-    expect(
-      await loadInventoryResults(null, makeDeps({ canReadResults: async () => false, getInventoryPeriod })),
-    ).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.forbidden });
-    expect(getInventoryPeriod).not.toHaveBeenCalled();
-  });
-
-  it("says why there is nothing to show when no inventory period exists (AC4)", async () => {
-    const result = await loadInventoryResults(ADA, makeDeps({ getInventoryPeriod: async () => null }));
-    expect(result).toEqual({
-      ok: true,
-      data: { period: null, emptyMessage: INVENTORY_RESULT_MESSAGES.noPeriod, participants: [], selected: null },
+    expect(await loadInventoryResults(QUERY, deps({ canReadResults: async () => false, listInventoryPeriods }))).toEqual({
+      ok: false,
+      message: INVENTORY_RESULT_MESSAGES.forbidden,
     });
+    expect(listInventoryPeriods).not.toHaveBeenCalled();
   });
 
-  it("lists participants with an inventory assignment, by name, and reads no answers without a selection", async () => {
-    const listScores = vi.fn();
-    const result = await loadInventoryResults(null, makeDeps({ listScores }));
+  it("shows an empty state when there is no inventory period", async () => {
+    const result = await loadInventoryResults(QUERY, deps({ listInventoryPeriods: async () => [] }));
+    expect(result.ok && result.data.emptyMessage).toBe(INVENTORY_RESULT_MESSAGES.noPeriod);
+  });
+
+  it("picks the newest iteration, its squad and the first participant by name", async () => {
+    const result = await loadInventoryResults(QUERY, deps());
     if (!result.ok) throw new Error(result.message);
-    expect(result.data.participants.map((option) => option.name)).toEqual(["Ada Yılmaz", "Can Demir", "Emre Kaya"]);
-    expect(result.data.selected).toBeNull();
-    expect(listScores).not.toHaveBeenCalled();
+    expect(result.data.iterations).toEqual([
+      { value: 2, label: "T-3.5" },
+      { value: 1, label: "T-3.4" },
+    ]);
+    expect(result.data.squads).toEqual([{ value: 89, label: "Mobil" }]);
+    expect(result.data.participants.map((option) => option.label)).toEqual(["Ada Yıldız", "Can Demir"]);
+    expect(result.data.query).toEqual({ iterationId: 2, squadId: 89, participantId: ADA, tab: "baseline" });
+    expect(result.data.result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.notCompleted });
   });
 
-  it("shows the source and the date of the result (AC3)", async () => {
-    const result = await loadInventoryResults(ADA, makeDeps());
+  it("shows the chosen participant's result", async () => {
+    const result = await loadInventoryResults({ ...QUERY, participantId: CAN }, deps());
+    if (!result.ok || !result.data.result?.ok) throw new Error("no result");
+    expect(result.data.result.data.sections[0]).toMatchObject({ name: "Öz yönetim", score: 3.5 });
+  });
+
+  it("falls back to the default when the chosen value is not offered", async () => {
+    const result = await loadInventoryResults({ ...QUERY, iterationId: 1, squadId: 89, participantId: CAN }, deps());
     if (!result.ok) throw new Error(result.message);
-    const selected = result.data.selected;
-    expect(selected?.status).toBe("ready");
-    if (selected?.status !== "ready") return;
-    expect(selected.sourceLabel).toBe(SOURCE_LABEL);
-    expect(selected.dateLabel).toMatch(/05\.12\.2026/);
+    // Iteration 1 only has squad 70; its baseline has no assignments.
+    expect(result.data.query).toMatchObject({ iterationId: 1, squadId: 70, participantId: null });
+    expect(result.data.result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.noParticipant });
   });
 
-  it("explains a participant without saved answers or without an import (AC4)", async () => {
-    const pending = await loadInventoryResults(EMRE, makeDeps());
-    if (!pending.ok) throw new Error(pending.message);
-    expect(pending.data.selected).toEqual({
-      status: "noResult",
-      id: EMRE,
-      name: "Emre Kaya",
-      reason: INVENTORY_RESULT_MESSAGES.notCompleted,
-    });
-
-    const unknown = await loadInventoryResults("44444444-4444-4444-8444-444444444444", makeDeps());
-    if (!unknown.ok) throw new Error(unknown.message);
-    expect(unknown.data.selected).toMatchObject({ status: "noResult", reason: INVENTORY_RESULT_MESSAGES.notImported });
+  it("opens on the squad with the newest inventory and lists squads by name", async () => {
+    const result = await loadInventoryResults(
+      QUERY,
+      deps({
+        listInventoryPeriods: async () => [
+          { id: OLD_BASELINE, source: "baseline_inventory", status: "closed", iteration_id: 2, team_id: 70, starts_at: "2026-11-01T00:00:00Z" },
+          { id: BASELINE, source: "baseline_inventory", status: "closed", iteration_id: 2, team_id: 89, starts_at: "2026-12-01T00:00:00Z" },
+        ],
+        listSquads: async () => [
+          { id: 89, name: "Zeta" },
+          { id: 70, name: "Alfa" },
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.squads.map((option) => option.label)).toEqual(["Alfa", "Zeta"]);
+    expect(result.data.query.squadId).toBe(89);
   });
 
-  it("returns a generic message and logs when a query fails", async () => {
+  it("picks the same period as the database when two start at the same time", async () => {
+    const listAssignments = vi.fn(async () => []);
+    await loadInventoryResults(
+      QUERY,
+      deps({
+        listInventoryPeriods: async () => [
+          { id: OLD_BASELINE, source: "baseline_inventory", status: "closed", iteration_id: 2, team_id: 89, starts_at: "2026-12-01T00:00:00Z" },
+          { id: BASELINE, source: "baseline_inventory", status: "closed", iteration_id: 2, team_id: 89, starts_at: "2026-12-01T00:00:00Z" },
+        ],
+        listAssignments,
+      }),
+    );
+    // Larger id first, like "order by starts_at desc, id desc".
+    expect(listAssignments).toHaveBeenCalledWith(OLD_BASELINE);
+  });
+
+  it("says when the participant has no end inventory assignment", async () => {
+    const result = await loadInventoryResults(
+      { ...QUERY, participantId: CAN, tab: "end" },
+      deps({
+        listInventoryPeriods: async () => [
+          { id: BASELINE, source: "baseline_inventory", status: "closed", iteration_id: 2, team_id: 89, starts_at: "2026-12-01T00:00:00Z" },
+          { id: END, source: "end_inventory", status: "closed", iteration_id: 2, team_id: 89, starts_at: "2026-12-20T00:00:00Z" },
+        ],
+      }),
+    );
+    expect(result.ok && result.data.result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.notAssigned });
+  });
+
+  it("says why the end tab has no result", async () => {
+    const open = await loadInventoryResults({ ...QUERY, participantId: CAN, tab: "end" }, deps());
+    expect(open.ok && open.data.result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.notClosed });
+
+    const none = await loadInventoryResults(
+      { ...QUERY, participantId: CAN, tab: "end" },
+      deps({
+        listInventoryPeriods: async () => [
+          { id: BASELINE, source: "baseline_inventory", status: "closed", iteration_id: 2, team_id: 89, starts_at: null },
+        ],
+      }),
+    );
+    expect(none.ok && none.data.result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.noEndPeriod });
+  });
+
+  it("uses the baseline for the raw answers tab", async () => {
+    const listQuestions = vi.fn(async () => questions);
+    await loadInventoryResults({ ...QUERY, participantId: CAN, tab: "answers" }, deps({ listQuestions }));
+    expect(listQuestions).toHaveBeenCalledWith(BASELINE);
+  });
+
+  it("says when the questions do not come from a question set", async () => {
+    const result = await loadInventoryResults({ ...QUERY, participantId: CAN }, deps({ listQuestions: async () => [] }));
+    expect(result.ok && result.data.result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.noQuestions });
+  });
+
+  it("logs an unexpected error and shows a plain message", async () => {
     const logError = vi.fn();
     const result = await loadInventoryResults(
-      ADA,
-      makeDeps({
-        listScores: async () => {
-          throw new Error("boom");
-        },
-        logError,
-      }),
+      { ...QUERY, participantId: CAN },
+      deps({ listSectionScores: async () => [{ wrong: true }], logError }),
     );
     expect(result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.loadFailed });
     expect(logError).toHaveBeenCalledOnce();
-  });
-});
-
-describe("buildCompetencyGroups", () => {
-  const groups = buildCompetencyGroups(ADA, questions, competencies, scores, comments);
-
-  it("keeps common and domain-specific competencies apart, common first (AC2)", () => {
-    expect(groups.map((group) => [group.label, group.competencies.map((competency) => competency.name)])).toEqual([
-      ["Ortak yetkinlikler", ["Ekip çalışması", "İletişim"]],
-      ["Alana özgü yetkinlikler", ["Kod kalitesi"]],
-    ]);
-  });
-
-  it("scores competencies with question weights and only the participant's own answers (AC1)", () => {
-    const [common, domain] = groups;
-    // (2 × 1 + 4 × 3) / 4 = 3.5
-    expect(common?.competencies.find((competency) => competency.id === "c-talk")?.score).toBe("3,5");
-    // The mentor's 1 is not part of the inventory.
-    expect(domain?.competencies[0]?.score).toBe("5,0");
-  });
-
-  it("shows each answer with its item code, and open answers under the competency", () => {
-    const team = groups[0]?.competencies.find((competency) => competency.id === "c-team");
-    expect(team?.texts).toEqual(["Ekip lideri"]);
-    expect(team?.answers).toEqual([
-      { code: "M4", body: "Ekipte rolün nedir?", answer: null, reason: null },
-      { code: "M5", body: "Yardım ister.", answer: null, reason: INVENTORY_RESULT_MESSAGES.unscoredAnswer },
-    ]);
-    expect(groups[0]?.competencies.find((competency) => competency.id === "c-talk")?.answers[0]).toEqual({
-      code: "M1",
-      body: "Fikrini açıkça söyler.",
-      answer: "2",
-      reason: null,
-    });
-  });
-
-  it("never shows a missing score as zero (AC4)", () => {
-    const team = groups[0]?.competencies.find((competency) => competency.id === "c-team");
-    expect(team?.score).toBeNull();
-    expect(team?.reason).toBe(INVENTORY_RESULT_MESSAGES.noScoredAnswer);
-
-    const empty = buildCompetencyGroups(EMRE, questions, competencies, scores, []);
-    const allAnswers = empty.flatMap((group) => group.competencies.flatMap((competency) => competency.answers));
-    expect(allAnswers.every((answer) => answer.answer === null && answer.reason !== null)).toBe(true);
-    expect(empty.flatMap((group) => group.competencies).every((competency) => competency.score === null)).toBe(true);
-  });
-});
-
-describe("buildSectionGroups (iteration inventory set)", () => {
-  const setQuestion = (id: string, position: number, section: string, extra: Partial<InventoryQuestionRow> = {}) => ({
-    id,
-    body: `Soru ${position}`,
-    position,
-    competency_id: null,
-    section,
-    question_type: "multiple_choice",
-    weight: 1,
-    question_options: [{ score: 1 }, { score: 5 }],
-    ...extra,
-  });
-  const setQuestions: InventoryQuestionRow[] = [
-    setQuestion("s3", 3, "Tercihler", { question_options: [{ score: null }, { score: null }] }),
-    setQuestion("s1", 1, "Beceriler"),
-    setQuestion("s2", 2, "Beceriler"),
-    setQuestion("s4", 4, "Beklentiler", { question_type: "open_ended", question_options: [] }),
-  ];
-  const setScore = (participant: string, question: string, value: number): PeriodScoreRow => ({
-    ...score(participant, question, "", value),
-    competency_id: null,
-  });
-
-  it("groups by section in form order and averages the scored questions equally", () => {
-    const [group] = buildSectionGroups(
-      ADA,
-      setQuestions,
-      [setScore(ADA, "s1", 2.33), setScore(ADA, "s2", 5), setScore(CAN, "s1", 1)],
-      [
-        { participant_id: ADA, competency_id: null, rater_type: "self", texts: [" Pratik yapmak "] },
-        { participant_id: CAN, competency_id: null, rater_type: "self", texts: ["Başka kişi"] },
-      ],
-    );
-
-    expect(group.competencies.map((c) => [c.name, c.score, c.reason])).toEqual([
-      ["Beceriler", "3,7", null],
-      ["Tercihler", null, INVENTORY_RESULT_MESSAGES.noScoredSection],
-      ["Beklentiler", null, INVENTORY_RESULT_MESSAGES.noScoredSection],
-      ["Yazılı cevaplar", null, null],
-    ]);
-    expect(group.competencies[0].answers[0].answer).toBe("2,33");
-    expect(group.competencies[1].answers[0].reason).toBe(INVENTORY_RESULT_MESSAGES.notScoredQuestion);
-    expect(group.competencies[3].texts).toEqual(["Pratik yapmak"]);
-  });
-
-  it("is empty for periods whose questions have competencies", () => {
-    expect(buildSectionGroups(ADA, questions, scores, comments)).toEqual([]);
   });
 });
