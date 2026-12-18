@@ -3,6 +3,9 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { AccessRequestsSection } from "@/features/access-requests/access-requests-section";
+import { decideAccessRequestAction } from "@/features/access-requests/actions";
+import { getAccessRequestsSectionData } from "@/features/access-requests/data";
 import { grantPeerReviewAction, revokePeerReviewAction } from "@/features/peer-review-grants/actions";
 import { getPeerReviewGrantsPageData } from "@/features/peer-review-grants/data";
 import { PeerReviewGrantsView } from "@/features/peer-review-grants/peer-review-grants-view";
@@ -49,7 +52,23 @@ async function PeerReviewGrantsContent() {
     );
   }
 
+  const requests = await getAccessRequestsSectionData();
+
   return (
-    <PeerReviewGrantsView data={result.data} onGrant={grantPeerReviewAction} onRevoke={revokePeerReviewAction} />
+    <div className="flex flex-col gap-6">
+      {requests.ok ? (
+        <AccessRequestsSection
+          pending={requests.pending}
+          decided={requests.decided}
+          currentUserId={requests.currentUserId}
+          onDecide={decideAccessRequestAction}
+        />
+      ) : (
+        <StatusMessage variant="warning" appearance="box">
+          {requests.message}
+        </StatusMessage>
+      )}
+      <PeerReviewGrantsView data={result.data} onGrant={grantPeerReviewAction} onRevoke={revokePeerReviewAction} />
+    </div>
   );
 }

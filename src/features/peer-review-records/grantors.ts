@@ -31,13 +31,3 @@ export function buildGrantors(input: {
     .sort((a, b) => collator.compare(a.fullName, b.fullName));
 }
 
-/** Yetki isteği için e-posta bağlantısı; e-postası olan kimse yoksa null. */
-export function grantRequestMailto(grantors: readonly Grantor[]): string | null {
-  const emails = grantors.map((grantor) => grantor.email).filter((email): email is string => Boolean(email));
-  if (emails.length === 0) return null;
-  const subject = encodeURIComponent("Akran inceleme yetkisi isteği");
-  const body = encodeURIComponent(
-    "Merhaba,\n\nAkran değerlendirme kayıtlarını inceleyebilmem için Akran inceleme yetkisi sayfasından bana yetki verebilir misiniz?\n\nTeşekkürler.",
-  );
-  return `mailto:${emails.join(",")}?subject=${subject}&body=${body}`;
-}

@@ -3,11 +3,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { cancelAccessRequestAction, requestAccessAction } from "@/features/access-requests/actions";
+import { getRequestAccessCardData, type RequestAccessCardData } from "@/features/access-requests/data";
+import { RequestAccessCard } from "@/features/access-requests/request-access-card";
 import { getPeerReviewGrantors, getPeerReviewRecordsPageData } from "@/features/peer-review-records/data";
-import { type Grantor, grantRequestMailto } from "@/features/peer-review-records/grantors";
+import type { Grantor } from "@/features/peer-review-records/grantors";
 import { PeerReviewRecordsView } from "@/features/peer-review-records/peer-review-records-view";
 import { PEER_REVIEW_RECORDS_MESSAGES } from "@/features/peer-review-records/rules";
 import { PageHeader } from "@/features/ui-kit/page-header";
@@ -46,8 +49,13 @@ async function PeerReviewRecordsContent({
 
   if (!result.ok) {
     // Yalnız akran inceleme yetkisi olmayan program ekibi üyesine yetki verebilecek kişiler gösterilir.
-    const grantors = result.message === PEER_REVIEW_RECORDS_MESSAGES.noAccess ? await getPeerReviewGrantors() : [];
-    return <NoAccessCard message={result.message} grantors={grantors} />;
+    const noAccess = result.message === PEER_REVIEW_RECORDS_MESSAGES.noAccess;
+    // Program ekibi üyesi uygulama içinden talep gönderir; diğer rollerde düğme pasif kalır.
+    const [grantors, requestCard] = await Promise.all([
+      noAccess ? getPeerReviewGrantors() : Promise.resolve([]),
+      getRequestAccessCardData(),
+    ]);
+    return <NoAccessCard message={result.message} grantors={grantors} requestCard={requestCard} />;
   }
 
   const { data } = result;
@@ -82,9 +90,15 @@ function grantorSentence(grantors: Grantor[]): string {
   return `${names.slice(0, 2).join(", ")} ve ${names.length - 2} kişi daha`;
 }
 
-function NoAccessCard({ message, grantors }: { message: string; grantors: Grantor[] }) {
-  // "Yetki iste": uygulama içi talep akışı yok (backend gerekir); verebilecek kişilere e-posta açılır.
-  const mailto = grantRequestMailto(grantors);
+function NoAccessCard({
+  message,
+  grantors,
+  requestCard,
+}: {
+  message: string;
+  grantors: Grantor[];
+  requestCard: RequestAccessCardData;
+}) {
   return (
     <Card>
       <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
@@ -114,11 +128,18 @@ function NoAccessCard({ message, grantors }: { message: string; grantors: Granto
             </p>
           </div>
         )}
-        {mailto && (
-          <a href={mailto} className={buttonVariants()}>
+        {/* "Yetki iste": uygulama içi talep (deg360.request_access); onaylanınca yetki kendiliğinden açılır. */}
+        {requestCard ? (
+          <RequestAccessCard
+            latest={requestCard.latest}
+            onRequest={requestAccessAction}
+            onCancel={cancelAccessRequestAction}
+          />
+        ) : (
+          <Button type="button" disabled title="Yalnız program ekibi üyeleri yetki isteyebilir">
             <Send aria-hidden="true" className="size-4" />
             Yetki iste
-          </a>
+          </Button>
         )}
       </CardContent>
     </Card>

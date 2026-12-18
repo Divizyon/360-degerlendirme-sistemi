@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildGrantors, grantRequestMailto } from "./grantors";
+import { buildGrantors } from "./grantors";
 
 const now = new Date("2026-12-18T12:00:00Z");
 
@@ -49,18 +49,3 @@ describe("buildGrantors", () => {
   });
 });
 
-describe("grantRequestMailto", () => {
-  it("joins the grantors' emails and skips missing ones", () => {
-    const link = grantRequestMailto([
-      { userId: "a", fullName: "A", email: "a@x.dev" },
-      { userId: "b", fullName: "B", email: null },
-      { userId: "c", fullName: "C", email: "c@x.dev" },
-    ]);
-    expect(link).toMatch(/^mailto:a@x\.dev,c@x\.dev\?subject=/);
-  });
-
-  it("returns null when nobody has an email", () => {
-    expect(grantRequestMailto([{ userId: "a", fullName: "A", email: null }])).toBeNull();
-    expect(grantRequestMailto([])).toBeNull();
-  });
-});
