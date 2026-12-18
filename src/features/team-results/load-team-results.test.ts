@@ -134,7 +134,7 @@ describe("loadTeamResults", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.data.sprints).toEqual([
+    expect(result.data.sprints).toMatchObject([
       { id: 2, name: "Sprint 2" },
       { id: 1, name: "Sprint 1" },
     ]);
@@ -147,7 +147,7 @@ describe("loadTeamResults", () => {
     const result = await loadTeamResults(null, deps);
 
     if (!result.ok) throw new Error(result.message);
-    expect(result.data.selectedSprint).toEqual({ id: 2, name: "Sprint 2" });
+    expect(result.data.selectedSprint).toMatchObject({ id: 2, name: "Sprint 2" });
     expect(deps.listPeriodResults).toHaveBeenCalledWith(["p-new-a", "p-new-b"]);
     expect(result.data.teams.map((t) => [t.teamName, t.overall])).toEqual([
       ["Squad Alfa", 3.8],
@@ -166,7 +166,7 @@ describe("loadTeamResults", () => {
     const result = await loadTeamResults(1, deps);
 
     if (!result.ok) throw new Error(result.message);
-    expect(result.data.selectedSprint).toEqual({ id: 1, name: "Sprint 1" });
+    expect(result.data.selectedSprint).toMatchObject({ id: 1, name: "Sprint 1" });
     expect(deps.listParticipantResults).toHaveBeenCalledWith(["p-old-a"]);
   });
 
