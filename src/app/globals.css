@@ -58,22 +58,40 @@
 
 /* Divizyon 360° tema · light · başlık Manrope 600 · gövde Inter 16px */
 :root {
-  --bg-page: #ffffff;
-  --bg-surface: #fffdf9;
-  --bg-card: #f8f0e2;
-  --bg-muted: #f5e4c8;
+  --bg-page: #f7f2e8; /* prototip --bg (sıcak krem) */
+  --bg-surface: #fbf7f0; /* prototip --card */
+  --bg-card: #f3ece1; /* prototip --cream: form alanı, tablo başlığı */
+  --bg-muted: #f0e5d2; /* prototip --cream2: sekme rayı, çubuk zemini */
   --bg-inverse: #212121;
-  --text-primary: #212121;
-  --text-secondary: #60697b;
+  --text-primary: #1c1a17; /* prototip --ink */
+  --text-secondary: #6f665a; /* prototip --muted (#7a7165), AA için bir ton koyu */
   --text-on-inverse: #ffffff;
-  --text-on-accent: #111111;
-  --accent-default: #fab758;
-  --accent-subtle: #fff8ee;
+  --text-on-accent: #2a1c05;
+  --accent-default: #f7b24a; /* prototip --amber */
+  --accent-subtle: #fdf0d9; /* prototip --amberbg */
   --accent-text: #83653a;
-  --accent-on-inverse: #fab758;
-  --border-default: #efe0c7;
+  --accent-on-inverse: #f7b24a;
+  --border-default: #eee4d3; /* prototip --line2 */
   --border-strong: #888f9c;
-  --border-card: #d6c6a8;
+  --border-card: #eaddc5; /* prototip --line */
+  --ink-secondary: #3a362f; /* prototip --ink2: hayalet buton, ikincil yazı */
+  --text-muted-soft: #a39a8c; /* prototip --muted2: yalnız süs (ipucu ikonu) */
+  --bg-beige: #f0dfc1; /* prototip --beige: yumuşak buton, bej rozet */
+  --bg-row-hover: #fdf7ec; /* prototip tablo satırı üzerine gelince */
+  --sidebar-bg: #1e1e1e; /* prototip --side */
+  --sidebar-hover: #2a2a2a; /* prototip --side2 */
+  --sidebar-active: #353535; /* prototip --side3 */
+  --sidebar-text: #d9d4cb; /* prototip --sidetext */
+  --sidebar-muted: #9a948a; /* prototip --sidemuted */
+  /* kullanıcı avatarı: role göre (prototip ROLES.c) */
+  --avatar-program_ekibi: #f7c77a;
+  --avatar-direktor: #c3dbf2;
+  --avatar-mentor: #d4ccf2;
+  --avatar-katilimci: #bfe0cc;
+  --avatar-text: #3b2a10;
+  --shadow-card: 0 1px 2px rgb(60 40 10 / 0.04), 0 6px 24px -8px rgb(120 80 20 / 0.1);
+  --shadow-pop: 0 2px 4px rgb(60 40 10 / 0.05), 0 18px 40px -12px rgb(120 80 20 / 0.18);
+  --shadow-rest: 0 1px 2px rgb(60 40 10 / 0.07), 0 3px 8px -4px rgb(120 80 20 / 0.18);
   --status-success-fg: #15803d;
   --status-warning-fg: #b54708;
   --status-error-fg: #b42318;
@@ -95,7 +113,7 @@
   --font-size-h2: 1.6rem;
   --font-size-h3: 1.15rem;
   --font-size-display: 2.4rem; /* büyük sayı: puan, KPI */
-  --button-height: 46px;
+  --button-height: 44px;
   --button-weight: 600;
 
   /* shadcn/ui token mapping (no duplicate hex codes) */
@@ -118,8 +136,8 @@
   --input: var(--border-strong); /* yalnızca radyo ve onay kutusu kenarı; form alanı kenarsız */
   --ring: var(--accent-default);
   --radius: var(--radius-button);
-  --sidebar: var(--bg-inverse);
-  --sidebar-foreground: var(--text-on-inverse);
+  --sidebar: var(--sidebar-bg);
+  --sidebar-foreground: var(--sidebar-text);
   --sidebar-primary: var(--accent-default);
   --sidebar-primary-foreground: var(--text-on-accent);
   --sidebar-accent: var(--accent-subtle);
@@ -243,4 +261,79 @@
   .overflow-hidden {
     overflow: visible !important;
   }
+}
+
+/*
+ * Prototip görünümü (tasarim/prototip/index.html, CU-z8r3fedk9n).
+ * components/ui dosyalarına dokunmadan, data-slot üzerinden ortak görünüm.
+ * Katmansız yazıldı: shadcn bileşenlerinin kendi Tailwind sınıflarının önüne geçmesi için.
+ */
+[data-slot="card"] {
+  box-shadow: var(--shadow-card);
+}
+
+/* Tablo: krem başlık bandı, küçük büyük harf başlık, geniş satır, sıcak hover */
+[data-slot="table-header"] {
+  background: var(--bg-card);
+}
+[data-slot="table-header"] tr {
+  --table-row-bg: var(--bg-card);
+  border-bottom: 1px solid var(--border-card);
+}
+[data-slot="table-header"] tr:hover {
+  background: var(--bg-card);
+}
+[data-slot="table-head"] {
+  height: auto;
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+[data-slot="table-cell"] {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+[data-slot="table-body"] [data-slot="table-row"]:hover {
+  background: var(--bg-row-hover);
+  --table-row-bg: var(--bg-row-hover);
+}
+
+/* Filtre çipi: kenarlı açık hap; seçili olan koyu */
+[data-slot="chip"] {
+  font-weight: 500;
+  font-size: 13px;
+}
+[data-slot="chip"][aria-pressed="false"] {
+  border: 1px solid var(--border-card);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  box-shadow: var(--shadow-rest);
+}
+[data-slot="chip"][aria-pressed="false"]:hover {
+  border-color: color-mix(in srgb, var(--accent-default) 55%, var(--border-card));
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+}
+[data-slot="chip"][aria-pressed="true"] {
+  border: 1px solid var(--bg-inverse);
+}
+
+/* Rozet: prototipteki gibi biraz daha geniş iç boşluk; nötr rozet bej */
+[data-slot="badge"] {
+  padding-inline: 10px;
+}
+
+/* Arama ve metin alanı: krem zemin, ince kenar */
+[data-slot="input"],
+[data-slot="textarea"] {
+  border: 1px solid var(--border-card);
+}
+
+/* Açılır pencere ve menü: sıcak gölge */
+[data-slot="dialog-popup"],
+[data-slot="alert-dialog-content"] {
+  box-shadow: var(--shadow-pop);
 }

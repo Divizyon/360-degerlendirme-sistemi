@@ -82,7 +82,7 @@ export function NotificationBell() {
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
       <Popover.Trigger
         aria-label={label}
-        className="relative inline-flex size-10 cursor-pointer items-center justify-center rounded-[var(--radius-button)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] data-[popup-open]:bg-[var(--accent-subtle)]"
+        className="relative inline-flex size-10 cursor-pointer items-center justify-center rounded-[var(--radius-button)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] data-[popup-open]:bg-[var(--accent-subtle)]"
       >
         <Bell className="size-[18px]" aria-hidden="true" />
         {badge && (

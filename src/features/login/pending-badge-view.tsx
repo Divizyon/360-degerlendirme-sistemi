@@ -40,7 +40,8 @@ function PendingCountBadgeInner({ countPromise, variant }: PendingCountBadgeProp
   }
 
   return (
-    <span className="rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-xs leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+    // Prototype `.cnt`: amber count on the icon corner when the rail is closed, at the row end when open.
+    <span className="absolute top-[3px] left-[26px] rounded-[var(--radius-button)] border-2 border-[var(--sidebar)] bg-[var(--accent-default)] px-[5px] text-[10px] leading-[15px] font-bold text-[var(--text-on-accent)] tabular-nums group-hover/side:static group-hover/side:ml-auto group-hover/side:border-0 group-hover/side:px-[7px] group-hover/side:py-px group-hover/side:text-[11px] group-hover/side:leading-[1.4] group-focus-within/side:static group-focus-within/side:ml-auto group-focus-within/side:border-0">
       {count}
     </span>
   );
