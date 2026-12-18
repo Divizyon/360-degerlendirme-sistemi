@@ -337,3 +337,32 @@
 [data-slot="alert-dialog-content"] {
   box-shadow: var(--shadow-pop);
 }
+
+/*
+ * Buton görünümü (prototip .btn-ghost / .btn-soft). Button bileşeninin varyant
+ * sınıflarına göre seçilir; components/ui değişmez.
+ * outline: taban sınıftaki border-transparent kenarı gizliyordu; kenar ve hafif gölge görünür.
+ */
+.border-transparent.border-\[var\(--border-card\)\] {
+  border-color: var(--border-card);
+  color: var(--ink-secondary);
+  box-shadow: inset 0 1px 0 var(--bg-surface), var(--shadow-rest);
+}
+.border-transparent.border-\[var\(--border-card\)\]:hover {
+  border-color: color-mix(in srgb, var(--accent-default) 60%, var(--border-card));
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+}
+/* ghost (yumuşak): bej zemin */
+.border-transparent.bg-\[var\(--bg-muted\)\] {
+  background: var(--bg-beige);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), var(--shadow-rest);
+}
+.border-transparent.bg-\[var\(--bg-muted\)\]:hover {
+  background: color-mix(in srgb, var(--bg-beige), var(--accent-default) 25%);
+}
+/* birincil: prototipteki gibi sıcak gölge */
+[data-slot="button"].bg-\[var\(--accent-default\)\],
+a.border-transparent.bg-\[var\(--accent-default\)\] {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 -2px 0 rgb(176 105 18 / 0.22), 0 1px 2px rgb(120 70 10 / 0.18), 0 6px 16px -6px rgb(227 150 42 / 0.55);
+}
