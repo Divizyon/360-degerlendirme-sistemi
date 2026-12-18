@@ -1,6 +1,7 @@
 "use client";
 
-// Edit form for one bank question (US 1.2.4 AC4, edit part).
+// Form for one bank question: editing (US 1.2.4 AC4) or adding a new one
+// ("+ Yeni soru"). Both use the same schema; only the Server Action differs.
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,8 +16,8 @@ import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Textarea } from "@/components/ui/textarea";
 
-import { updateBankQuestionAction } from "./actions";
-import type { BankQuestionEdit } from "./question-bank";
+import { createBankQuestionAction, updateBankQuestionAction } from "./actions";
+import type { BankCompetency, BankQuestionEdit } from "./question-bank";
 import {
   bankQuestionFormSchema,
   CANNOT_EVALUATE_LABEL,
@@ -33,7 +34,24 @@ import { selectClassName } from "@/features/period/form-styles";
 
 const FORM_FIELDS = ["body", "competencyId", "questionType", "relations", "options"] as const;
 
-export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
+/** Starting values of a new question: empty, so every field is chosen on purpose. */
+const NEW_QUESTION: Omit<BankQuestionEdit["question"], "id"> = {
+  body: "",
+  competencyId: "",
+  questionType: "",
+  relations: [],
+  optionLabels: [],
+};
+
+type BankQuestionFormProps = {
+  /** The question to edit; null for a new question. */
+  question: BankQuestionEdit["question"] | null;
+  competencies: BankCompetency[];
+};
+
+export function BankQuestionForm({ question, competencies }: BankQuestionFormProps) {
+  const isNew = question === null;
+  const start = question ?? NEW_QUESTION;
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -47,11 +65,11 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
     resolver: zodResolver(bankQuestionFormSchema),
     mode: "onTouched",
     defaultValues: {
-      body: question.body,
-      competencyId: question.competencyId,
-      relations: question.relations,
-      questionType: question.questionType as BankQuestionFormInput["questionType"],
-      options: startingOptions(question.optionLabels),
+      body: start.body,
+      competencyId: start.competencyId,
+      relations: start.relations,
+      questionType: start.questionType as BankQuestionFormInput["questionType"],
+      options: startingOptions(start.optionLabels),
     },
   });
 
@@ -61,11 +79,10 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
   async function onSubmit(values: BankQuestionInput) {
     setFormError(null);
     try {
-      const result = await updateBankQuestionAction({
-        id: question.id,
-        ...values,
-        options: values.options.map((label) => ({ label })),
-      });
+      const payload = { ...values, options: values.options.map((label) => ({ label })) };
+      const result = isNew
+        ? await createBankQuestionAction(payload)
+        : await updateBankQuestionAction({ id: question.id, ...payload });
 
       if (result.ok) {
         router.push(QUESTION_BANK_PATH);
@@ -98,7 +115,12 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
           <ArrowLeft aria-hidden="true" className="size-4" />
           Soru havuzuna dön
         </Link>
-        <h1>Soruyu düzenle</h1>
+        <h1>{isNew ? "Yeni soru" : "Soruyu düzenle"}</h1>
+        {isNew && (
+          <p className="text-sm text-[var(--text-secondary)]">
+            Soru havuza eklenir; dönemlere havuzdan eklenebilir.
+          </p>
+        )}
       </div>
 
       <Card className="w-full">
@@ -236,7 +258,7 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
             Vazgeç
           </Link>
           <Button type="submit" loading={isSubmitting} loadingText="Kaydediliyor…">
-            Kaydet
+            {isNew ? "Havuza ekle" : "Kaydet"}
           </Button>
         </CardFooter>
         </form>
