@@ -25,7 +25,11 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: mocks.createClient,
 }));
 
-import { getMyOverallScoresData, getMyPeriodScoresData } from "./my-period-scores-data";
+import {
+  getMyOverallScoresData,
+  getMyPeriodScoresData,
+  getMyScoreSummaryData,
+} from "./my-period-scores-data";
 import { RESULT_MESSAGES } from "./messages";
 
 const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
@@ -56,6 +60,41 @@ describe("my-period-scores-data Supabase wiring", () => {
     const result = await getMyOverallScoresData(PERIOD_ID);
 
     expect(result).toEqual({ ok: true, data: { status: "not_computed" } });
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(rpc).toHaveBeenCalledWith("get_my_scores", { p_period_id: PERIOD_ID });
+  });
+
+  it("loads the overall and type scores from one get_my_scores call (US 7.1.1)", async () => {
+    const rpc = vi.fn(async () => ({
+      data: [
+        { evaluation_type: null, score: 3.5, hidden: false },
+        { evaluation_type: "self", score: 4, hidden: false },
+        { evaluation_type: "mentor", score: 3, hidden: false },
+      ],
+      error: null,
+    }));
+    const fakeSupabase = {
+      schema: vi.fn(() => ({ rpc })),
+    } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "katilimci" },
+      supabase: fakeSupabase,
+    });
+
+    const result = await getMyScoreSummaryData(PERIOD_ID);
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        overall: { status: "scored", score: 3.5 },
+        typeScores: [
+          { type: "self", status: "scored", score: 4 },
+          { type: "mentor", status: "scored", score: 3 },
+        ],
+      },
+    });
     expect(rpc).toHaveBeenCalledOnce();
     expect(rpc).toHaveBeenCalledWith("get_my_scores", { p_period_id: PERIOD_ID });
   });

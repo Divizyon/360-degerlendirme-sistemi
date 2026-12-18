@@ -52,7 +52,7 @@ describe("buildMyCompetencyProgress", () => {
       "self",
     );
 
-    expect(result.rows[0]).toMatchObject({ difference: 0.5, progress: true });
+    expect(result.rows[0]).toMatchObject({ difference: 0.5 });
   });
 
   it("has no difference when a middle period has no evaluation", () => {
@@ -69,7 +69,6 @@ describe("buildMyCompetencyProgress", () => {
 
     expect(result.rows[0]).toMatchObject({
       difference: null,
-      progress: false,
       reason: "Bu dönemlerden birinde veri yok.",
     });
   });
@@ -90,31 +89,33 @@ describe("buildMyCompetencyProgress", () => {
 
     expect(result.rows[0]).toMatchObject({
       difference: null,
-      progress: false,
       reason: "Yeterli yanıt yok.",
     });
   });
 
-  it("computes progress from the endpoints when every period is scored", () => {
+  it("computes the difference from the endpoints when every period is scored", () => {
     const result = buildMyCompetencyProgress(
       [scoredPeriod("first", 3), scoredPeriod("middle", 2), scoredPeriod("last", 3.5)],
       "self",
     );
 
-    expect(result.rows[0]).toMatchObject({ difference: 0.5, progress: true, reason: null });
+    expect(result.rows[0]).toMatchObject({ difference: 0.5, reason: null });
   });
 
   it.each([
-    [3, 3.5, 0.5, true],
-    [3, 3.4, 0.4, false],
-    [3, 2.4, -0.6, false],
-  ])("marks progress only at an increase of 0.5 or more (%s to %s)", (first, last, difference, progress) => {
+    [3, 3.5, 0.5],
+    [3, 3.4, 0.4],
+    [3, 2.4, -0.6],
+    [3, 3, 0],
+  ])("works out newest − oldest with no progress mark (%s to %s)", (first, last, difference) => {
     const result = buildMyCompetencyProgress(
       [scoredPeriod("first", first), scoredPeriod("last", last)],
       "self",
     );
 
-    expect(result.rows[0]).toMatchObject({ difference, progress });
+    expect(result.rows[0].difference).toBe(difference);
+    // T7.1.1-02 (Kararlar 5): the 0,5 "İlerleme" mark is gone.
+    expect(result.rows[0]).not.toHaveProperty("progress");
   });
 
   it("uses the selected relation and combined mentor scores, not rater scores", () => {

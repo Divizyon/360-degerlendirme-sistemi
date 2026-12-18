@@ -270,9 +270,11 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-label={item.label}
+                  title={item.label}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-t-[3px] px-1 py-1.5 text-center text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]",
+                    "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-start gap-1 border-t-[3px] px-0.5 pt-2 pb-1.5 text-center text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]",
                     isActive
                       ? "border-t-[var(--accent-default)] text-[var(--text-primary)]"
                       : "border-t-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
@@ -287,7 +289,9 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
                       />
                     ) : null}
                   </span>
-                  <span className="max-w-full truncate leading-tight">{item.label}</span>
+                  <span className="w-full break-words leading-tight text-balance">
+                    {item.mobileLabel ?? item.label}
+                  </span>
                 </Link>
               );
             })}
@@ -299,14 +303,14 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
                 aria-expanded={moreOpen}
                 aria-haspopup="dialog"
                 className={cn(
-                  "flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 border-t-[3px] px-1 py-1.5 text-center text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]",
+                  "flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col items-center justify-start gap-1 border-t-[3px] px-0.5 pt-2 pb-1.5 text-center text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]",
                   isMoreActive
                     ? "border-t-[var(--accent-default)] text-[var(--text-primary)]"
                     : "border-t-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
                 )}
               >
                 <MoreHorizontal className="size-5" aria-hidden="true" />
-                <span className="leading-tight">Diğer</span>
+                <span className="w-full break-words leading-tight">Diğer</span>
               </button>
             ) : null}
           </div>
