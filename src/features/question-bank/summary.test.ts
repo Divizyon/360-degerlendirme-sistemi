@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BankCompetency, BankQuestionView } from "./question-bank";
 import {
+  buildCompetencyColorMap,
   buildCompetencyDistribution,
   buildQuestionTypeDistribution,
   countUsagePerQuestion,
@@ -61,8 +62,23 @@ describe("buildCompetencyDistribution", () => {
   });
 });
 
+describe("buildCompetencyColorMap", () => {
+  it("assigns stable token colors for competencies", () => {
+    const map = buildCompetencyColorMap(
+      [
+        { id: "c1", name: "İletişim", isActive: true },
+        { id: "c2", name: "İş birliği", isActive: true },
+      ],
+      [],
+    );
+    expect(map["İletişim"]).toBeTruthy();
+    expect(map["İş birliği"]).toBeTruthy();
+    expect(map["İletişim"]).not.toBe(map["İş birliği"]);
+  });
+});
+
 describe("buildQuestionTypeDistribution", () => {
-  it("computes counts and percentages", () => {
+  it("always returns the 3 core question types with counts and percentages", () => {
     const questions = [
       makeQuestion({ id: "1", questionType: "scale" }),
       makeQuestion({ id: "2", questionType: "scale" }),
@@ -71,6 +87,7 @@ describe("buildQuestionTypeDistribution", () => {
     const dist = buildQuestionTypeDistribution(questions);
     expect(dist.map((d) => [d.type, d.count, d.percent])).toEqual([
       ["scale", 2, 67],
+      ["multiple_choice", 0, 0],
       ["open_ended", 1, 33],
     ]);
   });
