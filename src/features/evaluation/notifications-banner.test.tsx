@@ -25,12 +25,12 @@ const REMINDER_ITEM: ReminderNotificationItem = {
   periodId: "p-4",
   periodTitle: "Sprint 4",
   kind: "reminder",
-  title: "Hatırlatma",
-  emoji: null,
+  title: "Sprint 4 için hatırlatma",
+  emoji: "⏳",
   remainingCount: 2,
-  message: "Sprint 4 dönemi için 2 tamamlanmamış değerlendirme göreviniz bulunuyor.",
+  message: "Hâlâ 2 değerlendirme seni bekliyor: kendin ve ekip arkadaşların.",
   deadlineText: null,
-  actionLabel: "Değerlendirmelerime git",
+  actionLabel: "Değerlendirmelere devam et",
   href: "/degerlendirmelerim#gorevler",
   createdAt: "2026-12-16T09:00:00.000Z",
   isRead: false,
@@ -59,16 +59,16 @@ describe("ReminderNotificationsBanner", () => {
     expect(html).toContain("after:h-11");
   });
 
-  it("renders reminder notification without deadline line", () => {
+  it("renders reminder notification with emoji and without deadline line when deadlineText is null", () => {
     const html = renderToStaticMarkup(
       <ReminderNotificationsBanner notifications={[REMINDER_ITEM]} />,
     );
 
-    expect(html).toContain("Hatırlatma");
-    expect(html).toContain("lucide-clock");
-    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('<span aria-hidden="true">⏳</span>');
+    expect(html).toContain("Sprint 4 için hatırlatma");
+    expect(html).not.toContain("lucide-clock");
     expect(html).toContain(REMINDER_ITEM.message);
-    expect(html).toContain("Değerlendirmelerime git");
+    expect(html).toContain("Değerlendirmelere devam et");
     expect(html).toContain('href="/degerlendirmelerim#gorevler"');
     expect(html).not.toContain("Son gün:");
   });
