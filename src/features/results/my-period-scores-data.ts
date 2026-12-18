@@ -83,6 +83,16 @@ export async function getMyOverallScoresData(
   );
 }
 
+/** Overall and evaluation type scores (US 7.1.1 comparison): one get_my_scores call, no question scores. */
+export async function getMyScoreSummaryData(
+  periodId: string,
+): Promise<ActionResult<Pick<MyPeriodScoresView, "overall" | "typeScores">>> {
+  return loadForMyPeriod(periodId, logTo("getMyScoreSummaryData"), async (deg360) => {
+    const scoreRows = await loadScoreRows(deg360, periodId);
+    return { overall: buildMyOverallScore(scoreRows), typeScores: buildMyTypeScores(scoreRows) };
+  });
+}
+
 export async function getMyPeriodScoresData(
   periodId: string,
 ): Promise<ActionResult<MyPeriodScoresView>> {
