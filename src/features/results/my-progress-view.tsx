@@ -25,6 +25,7 @@ import { formatScore, RELATIONS } from "./calculate-results";
 import { RELATION_LABELS } from "./load-results";
 import { MAX_PROGRESS_PERIODS, type MyCompetencyProgress } from "./my-competency-progress";
 import { DifferenceCell } from "./my-comparison-view";
+import { ChangeBars, ChangeKpis } from "./change-visuals";
 import { MyProgressChart } from "./my-progress-chart";
 import type { MyProgressPageData } from "./my-progress-data";
 
@@ -153,12 +154,19 @@ function ProgressResult({ progress }: { progress: MyCompetencyProgress }) {
 
   const titles = progress.periods.map((period) => period.title);
   const relationLabel = RELATION_LABELS[progress.relation];
+  const changeItems = progress.rows.map((row) => ({ label: row.competencyName, difference: row.difference }));
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="progress-result-heading">
       <h2 id="progress-result-heading">
         {relationLabel}: {titles.join(" → ")}
       </h2>
+      <ChangeKpis items={changeItems} />
+      <ChangeBars
+        title="Yetkinlik bazında değişim"
+        description={`${titles[0]} → ${titles[titles.length - 1]}`}
+        items={changeItems}
+      />
       <MyProgressChart
         periodTitles={titles}
         rows={progress.rows.map((row) => ({
