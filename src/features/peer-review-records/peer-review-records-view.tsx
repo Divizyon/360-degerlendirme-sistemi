@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
+import { HeatCell } from "@/features/ui-kit/heat-cell";
 import { SlideOverDrawer } from "@/features/ui-kit/slide-over-drawer";
 
 import type { PeriodOption, RateeView } from "./load-peer-review-records";
@@ -229,9 +230,7 @@ export function PeerReviewRecordsView({
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {row.numericAverage !== null ? (
-                            <span className="inline-flex rounded-[var(--radius-button)] bg-[color-mix(in_srgb,var(--accent-default)_30%,transparent)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]">
-                              {scoreFormat.format(row.numericAverage)}
-                            </span>
+                            <HeatCell score={row.numericAverage} text={scoreFormat.format(row.numericAverage)} empty="—" className="px-2.5 py-1" />
                           ) : (
                             <span className="text-xs text-[var(--text-secondary)]">
                               {row.answers.length} yanıt
