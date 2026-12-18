@@ -37,6 +37,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
+import { PageHeader } from "@/features/ui-kit/page-header";
+import { Stepper } from "@/features/ui-kit/stepper";
 
 import {
   previewQuestionImportAction,
@@ -87,16 +89,16 @@ export function QuestionImportForm({ periods, exampleCompetency }: QuestionImpor
           <ArrowLeft aria-hidden="true" className="size-4" />
           Soru havuzuna dön
         </Link>
-        <h1>Toplu soru yükleme</h1>
-        <p className="max-w-[65ch] text-base text-[var(--text-secondary)]">
-          Soruları şablondaki sütunlarla bir CSV ya da Excel dosyasına yazın. Dosya kontrol edilir,
-          eklenmeden önce önizlemesini görürsünüz.
-        </p>
+        <PageHeader
+          title="Toplu soru yükleme"
+          description="Soruları şablondaki sütunlarla bir CSV ya da Excel dosyasına yazın. Dosya kontrol edilir, eklenmeden önce önizlemesini görürsünüz."
+        />
       </div>
 
-      <ImportStepper
+      <Stepper
         steps={["Dosya seç", "Önizleme ve kontrol", "Tamamlandı"]}
         currentStep={activeStepIndex}
+        label="Yükleme adımları"
       />
 
       {step.kind === "preview" ? (
@@ -116,50 +118,6 @@ export function QuestionImportForm({ periods, exampleCompetency }: QuestionImpor
         />
       )}
     </div>
-  );
-}
-
-function ImportStepper({ steps, currentStep }: { steps: string[]; currentStep: number }) {
-  return (
-    <ol className="flex items-center gap-2" aria-label="Yükleme adımları">
-      {steps.map((label, index) => {
-        const stepNumber = index + 1;
-        const done = stepNumber < currentStep;
-        const active = stepNumber === currentStep;
-        return (
-          <li key={label} className="flex min-w-0 flex-1 items-center gap-2">
-            {index > 0 && (
-              <div
-                aria-hidden="true"
-                className={`h-0.5 flex-1 rounded-full ${
-                  done || active ? "bg-[var(--bg-inverse)]" : "bg-[var(--bg-muted)]"
-                }`}
-              />
-            )}
-            <div className="flex shrink-0 items-center gap-2">
-              <span
-                className={`flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
-                  done
-                    ? "bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
-                    : active
-                      ? "bg-[var(--accent-default)] text-[var(--text-on-accent)]"
-                      : "bg-[var(--bg-muted)] text-[var(--text-secondary)]"
-                }`}
-              >
-                {done ? <Check aria-hidden="true" className="size-3.5" /> : stepNumber}
-              </span>
-              <span
-                className={`hidden text-sm font-semibold sm:inline ${
-                  active || done ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
-                }`}
-              >
-                {label}
-              </span>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 

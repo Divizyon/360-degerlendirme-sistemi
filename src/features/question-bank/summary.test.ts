@@ -4,7 +4,9 @@ import type { BankCompetency, BankQuestionView } from "./question-bank";
 import {
   buildCompetencyDistribution,
   buildQuestionTypeDistribution,
+  countUsagePerQuestion,
   findLowCompetencies,
+  findMostUsedQuestion,
 } from "./summary";
 
 function makeQuestion(overrides: Partial<BankQuestionView> = {}): BankQuestionView {
@@ -20,6 +22,29 @@ function makeQuestion(overrides: Partial<BankQuestionView> = {}): BankQuestionVi
     ...overrides,
   };
 }
+
+describe("countUsagePerQuestion", () => {
+  it("counts distinct periods per bank question", () => {
+    const counts = countUsagePerQuestion([
+      { bankQuestionId: "q1", periodId: "p1" },
+      { bankQuestionId: "q1", periodId: "p1" },
+      { bankQuestionId: "q1", periodId: "p2" },
+      { bankQuestionId: "q2", periodId: "p1" },
+    ]);
+    expect(counts).toEqual({ q1: 2, q2: 1 });
+  });
+});
+
+describe("findMostUsedQuestion", () => {
+  it("returns the highest-usage question when usage > 0", () => {
+    const questions = [
+      makeQuestion({ id: "q1", body: "Soru 1" }),
+      makeQuestion({ id: "q2", body: "Soru 2" }),
+    ];
+    expect(findMostUsedQuestion(questions, { q1: 2, q2: 5 })).toEqual({ body: "Soru 2", count: 5 });
+    expect(findMostUsedQuestion(questions, {})).toBeNull();
+  });
+});
 
 describe("buildCompetencyDistribution", () => {
   it("groups and sorts competencies descending by count", () => {

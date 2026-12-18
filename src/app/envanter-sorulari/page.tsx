@@ -10,6 +10,7 @@ import { IterationPicker } from "@/features/inventory-questions/iteration-picker
 import { QUESTION_SET_MESSAGES } from "@/features/inventory-questions/question-set";
 import { QuestionSetForm } from "@/features/inventory-questions/question-set-form";
 import { QuestionSetView } from "@/features/inventory-questions/question-set-view";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Envanter soruları",
@@ -26,11 +27,10 @@ export default function InventoryQuestionsPage({ searchParams }: PageProps<"/env
           <ArrowLeft aria-hidden="true" className="size-4" />
           Dönemlere dön
         </Link>
-        <h1>Envanter soruları</h1>
-        <p className="max-w-[65ch] text-base text-[var(--text-secondary)]">
-          Sorular iterasyon için bir kez tanımlanır; başlangıç ve bitiş envanteri dönemleri aynı
-          soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır.
-        </p>
+        <PageHeader
+          title="Envanter soruları"
+          description="Sorular iterasyon için bir kez tanımlanır; başlangıç ve bitiş envanteri dönemleri aynı soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır."
+        />
       </div>
       {/* Address, session and database are read per request, so they stream in behind Suspense. */}
       <Suspense

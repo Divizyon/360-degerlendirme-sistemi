@@ -1,12 +1,15 @@
 // The bank list with its filters (US 1.2.4 AC2) and the archive view (AC4).
-import { AlertCircle, Archive, CheckCircle2, CircleHelp, SearchX, Upload } from "lucide-react";
+import { AlertCircle, Archive, CheckCircle2, CircleHelp, Eye, Plus, SearchX, Upload } from "lucide-react";
 import Link from "next/link";
 
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { selectClassName } from "@/features/period/form-styles";
+import { Donut } from "@/features/ui-kit/donut";
+import { MeterBar } from "@/features/ui-kit/meter-bar";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
 import { QuestionBankTable } from "./question-bank-table";
 import type { QuestionBankPage } from "./question-bank";
@@ -26,49 +29,79 @@ import {
   buildCompetencyDistribution,
   buildQuestionTypeDistribution,
   findLowCompetencies,
+  findMostUsedQuestion,
+  type QuestionBankStats,
 } from "./summary";
 
 export function QuestionBankList({
   page,
+  stats = null,
   canImport = false,
 }: {
   page: QuestionBankPage;
+  stats?: QuestionBankStats | null;
   canImport?: boolean;
 }) {
   const { filter, competencies, questions } = page;
   const isFiltered = hasFilter(filter);
   const isArchiveView = filter.status === "archived";
 
+  const usageByQuestionId = stats?.usageByQuestionId ?? {};
+  const activeCount = stats?.activeCount ?? (isArchiveView ? null : questions.length);
+  const archivedCount = stats?.archivedCount ?? (isArchiveView ? questions.length : null);
+
   const competencyDist = buildCompetencyDistribution(questions);
   const typeDist = buildQuestionTypeDistribution(questions);
   const lowCompetencies = !isArchiveView && !isFiltered ? findLowCompetencies(competencies, questions) : [];
+  const mostUsed = findMostUsedQuestion(questions, usageByQuestionId);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1.5">
-          <h1>Soru havuzu</h1>
-          <p className="max-w-[65ch] text-base text-[var(--text-secondary)]">
-            Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek
-            geçmiş dönemleri değiştirmez.
-          </p>
-        </div>
-        {canImport && (
-          <Link href="/sorular/yukle" className={buttonVariants({ variant: "outline" })}>
-            <Upload aria-hidden="true" className="size-4" />
-            Toplu soru yükle
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        title="Soru havuzu"
+        description="Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek geçmiş dönemleri değiştirmez."
+        actions={
+          <>
+            {canImport && (
+              <Link href="/sorular/yukle" className={buttonVariants({ variant: "outline" })}>
+                <Upload aria-hidden="true" className="size-4" />
+                Toplu soru yükle
+              </Link>
+            )}
+            <Button type="button" disabled title="Yakında">
+              <Plus aria-hidden="true" className="size-4" />
+              Yeni soru
+            </Button>
+          </>
+        }
+      />
 
       {questions.length > 0 && !isArchiveView && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {/* Card 1: Competency distribution donut */}
           <Card>
             <CardContent className="flex items-center gap-5 p-5">
-              <CompetencyDonut segments={competencyDist} total={questions.length} />
+              <Donut
+                segments={competencyDist.map((c) => ({
+                  label: c.name,
+                  value: c.count,
+                  color: c.colorVar,
+                }))}
+                size={132}
+                strokeWidth={18}
+                label="Yetkinlik dağılımı"
+              >
+                <div>
+                  <div className="font-heading text-2xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+                    {questions.length}
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)]">soru</div>
+                </div>
+              </Donut>
               <div className="min-w-0 flex-1">
-                <h2 className="mb-2 text-base font-semibold text-[var(--text-primary)]">Yetkinlik dağılımı</h2>
+                <h2 className="mb-2 text-base font-semibold text-[var(--text-primary)]">
+                  Yetkinlik dağılımı
+                </h2>
                 <div className="flex flex-col gap-1.5">
                   {competencyDist.slice(0, 6).map((item) => (
                     <div key={item.name} className="flex items-center gap-2 text-xs">
@@ -77,7 +110,9 @@ export function QuestionBankList({
                         className="size-2.5 shrink-0 rounded-[2px]"
                         style={{ backgroundColor: item.colorVar }}
                       />
-                      <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">{item.name}</span>
+                      <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">
+                        {item.name}
+                      </span>
                       <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                         {item.count}
                       </span>
@@ -93,9 +128,9 @@ export function QuestionBankList({
             <CardContent className="flex flex-col gap-3 p-5">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">Soru türleri</h2>
-                <p className="text-xs text-[var(--text-secondary)]">Listelenen soruların türü</p>
+                <p className="text-xs text-[var(--text-secondary)]">Havuzdaki aktif soruların türü</p>
               </div>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-3.5">
                 {typeDist.map((item) => (
                   <div key={item.type} className="flex flex-col gap-1">
                     <div className="flex items-center justify-between text-xs">
@@ -104,24 +139,19 @@ export function QuestionBankList({
                         {item.count}
                       </span>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-[var(--radius-button)] bg-[var(--bg-muted)]">
-                      <div
-                        className="h-full rounded-[var(--radius-button)]"
-                        style={{ width: `${item.percent}%`, backgroundColor: item.colorVar }}
-                      />
-                    </div>
+                    <MeterBar percent={item.percent} color={item.colorVar} size="lg" />
                   </div>
                 ))}
               </div>
             </CardContent>
           </Card>
 
-          {/* Card 3: Pool balance */}
+          {/* Card 3: Attention / Pool balance */}
           <Card>
-            <CardContent className="flex flex-col gap-3 p-5">
+            <CardContent className="flex flex-col gap-2.5 p-5">
               <div>
-                <h2 className="text-base font-semibold text-[var(--text-primary)]">Havuz dengesi</h2>
-                <p className="text-xs text-[var(--text-secondary)]">Yetkinlik kapsamı özeti</p>
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">Dikkat</h2>
+                <p className="text-xs text-[var(--text-secondary)]">Havuz dengesi önerileri</p>
               </div>
               {lowCompetencies.length > 0 ? (
                 <div className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--accent-subtle)] p-3 text-xs text-[var(--text-primary)]">
@@ -133,11 +163,6 @@ export function QuestionBankList({
                     <span className="font-semibold">{lowCompetencies[0].name}</span> yetkinliğinde{" "}
                     {lowCompetencies[0].count === 0 ? "henüz soru yok" : "yalnızca 1 soru var"}. En az 2–3
                     soru önerilir.
-                    {lowCompetencies.length > 1 && (
-                      <span className="mt-1 block text-[var(--text-secondary)]">
-                        Diğer az sorulu yetkinlikler: {lowCompetencies.slice(1).map((c) => c.name).join(", ")}
-                      </span>
-                    )}
                   </div>
                 </div>
               ) : (
@@ -148,16 +173,30 @@ export function QuestionBankList({
                   />
                   <div>
                     <span className="font-semibold">{competencyDist.length} yetkinlikte</span> toplam{" "}
-                    <span className="font-semibold tabular-nums">{questions.length}</span> soru listeleniyor.
+                    <span className="font-semibold tabular-nums">{questions.length}</span> aktif soru var.
                   </div>
                 </div>
               )}
+
+              <div className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,transparent)] p-3 text-xs text-[var(--text-primary)]">
+                <Eye aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />
+                <div>
+                  {mostUsed ? (
+                    <>
+                      En çok kullanılan: <span className="font-semibold">“{mostUsed.body}”</span> ·{" "}
+                      <span className="tabular-nums">{mostUsed.count}</span> dönem
+                    </>
+                  ) : (
+                    <span>En çok kullanılan: henüz dönemlerde kullanılan soru yok.</span>
+                  )}
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
       )}
 
-      {/* Segmented Aktif / Arşiv switch + GET filter form */}
+      {/* Segmented Aktif / Arşiv switch + Competency pills + GET filter form */}
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav
@@ -173,10 +212,10 @@ export function QuestionBankList({
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              Aktif sorular
-              {!isArchiveView && (
+              Aktif
+              {activeCount !== null && (
                 <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                  · {questions.length}
+                  · {activeCount}
                 </span>
               )}
             </Link>
@@ -190,9 +229,9 @@ export function QuestionBankList({
               }`}
             >
               Arşiv
-              {isArchiveView && (
+              {archivedCount !== null && (
                 <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                  · {questions.length}
+                  · {archivedCount}
                 </span>
               )}
             </Link>
@@ -322,65 +361,24 @@ export function QuestionBankList({
                 ? "Arşivlenen sorular burada listelenir ve yeni dönemlere eklenemez."
                 : "Döneme eklenen sorular havuza kaydedildikçe burada listelenir."
           }
+          action={
+            isArchiveView && !isFiltered ? (
+              <Link
+                href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...EMPTY_BANK_FILTER, status: "active" })}`}
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                Aktif sorulara dön
+              </Link>
+            ) : undefined
+          }
         />
       ) : (
-        <QuestionBankTable questions={questions} isArchiveView={isArchiveView} />
+        <QuestionBankTable
+          questions={questions}
+          usageByQuestionId={usageByQuestionId}
+          isArchiveView={isArchiveView}
+        />
       )}
-    </div>
-  );
-}
-
-function CompetencyDonut({
-  segments,
-  total,
-}: {
-  segments: { name: string; count: number; colorVar: string }[];
-  total: number;
-}) {
-  const size = 124;
-  const strokeWidth = 16;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-
-  const arcs = segments.reduce<{ acc: number; items: React.ReactNode[] }>(
-    (state, seg) => {
-      const length = total > 0 ? (circumference * seg.count) / total : 0;
-      const gap = segments.length > 1 ? 3 : 0;
-      const el = (
-        <circle
-          key={seg.name}
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke={seg.colorVar}
-          strokeWidth={strokeWidth}
-          strokeDasharray={`${Math.max(length - gap, 0)} ${circumference}`}
-          strokeDashoffset={-state.acc}
-        />
-      );
-      return { acc: state.acc + length, items: [...state.items, el] };
-    },
-    { acc: 0, items: [] },
-  ).items;
-
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="var(--bg-muted)"
-          strokeWidth={strokeWidth}
-        />
-        {arcs}
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-2xl font-semibold text-[var(--text-primary)] tabular-nums">{total}</span>
-        <span className="text-xs text-[var(--text-secondary)]">soru</span>
-      </div>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { getImportCorrectionData } from "@/features/import-correction/data";
 import { fixImportRowAction } from "@/features/import-row-fix/actions";
 import { getFixableRowsData } from "@/features/import-row-fix/data";
 import { FixableRows } from "@/features/import-row-fix/fixable-rows";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Aktarım detayı",
@@ -58,14 +59,10 @@ async function ImportDetailContent({ params }: { params: Promise<{ importId: str
   const data = result.data;
   return (
     <>
-      <div className="flex flex-col gap-1.5">
-        <h1 className="break-words">
-          {data.kindLabel} · {data.fileName}
-        </h1>
-        <p className="text-base text-[var(--text-secondary)]">
-          {data.periodTitle ?? "Değerlendirme dönemi"} · {dateTimeFormat.format(new Date(data.createdAt))}
-        </p>
-      </div>
+      <PageHeader
+        title={<span className="break-words">{data.kindLabel} · {data.fileName}</span>}
+        description={`${data.periodTitle ?? "Değerlendirme dönemi"} · ${dateTimeFormat.format(new Date(data.createdAt))}`}
+      />
       {data.lockedMessage && (
         <Card>
           <CardContent>

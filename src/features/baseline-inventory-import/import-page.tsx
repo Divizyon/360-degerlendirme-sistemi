@@ -8,7 +8,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { requireRole } from "@/lib/auth/guard";
 
 import { initialPeriodId } from "./inventory-periods";
-import { loadInventoryPeriods } from "./load-context";
+import { loadInventoryPeriods, loadRecentInventoryImports } from "./load-context";
 import { INVENTORY_CONFIG, type InventoryKind } from "./schemas";
 import { InventoryUploadForm } from "./upload-form";
 
@@ -46,8 +46,12 @@ async function InventoryImportContent({ kind, searchParams }: InventoryImportPag
   if (!auth.ok) return <ErrorCard message={auth.message} />;
 
   let periods;
+  let recentImports;
   try {
-    periods = await loadInventoryPeriods(auth.supabase, kind);
+    [periods, recentImports] = await Promise.all([
+      loadInventoryPeriods(auth.supabase, kind),
+      loadRecentInventoryImports(auth.supabase, kind),
+    ]);
   } catch (error) {
     console.error("[InventoryImportPage]", error);
     return <ErrorCard message={LOAD_ERROR} />;
@@ -61,7 +65,12 @@ async function InventoryImportContent({ kind, searchParams }: InventoryImportPag
   }
   const { donem } = await searchParams;
   return (
-    <InventoryUploadForm kind={kind} periods={periods} selectedPeriodId={initialPeriodId(periods, donem)} />
+    <InventoryUploadForm
+      kind={kind}
+      periods={periods}
+      selectedPeriodId={initialPeriodId(periods, donem)}
+      recentImports={recentImports}
+    />
   );
 }
 
