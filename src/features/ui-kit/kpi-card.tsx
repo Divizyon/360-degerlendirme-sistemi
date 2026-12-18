@@ -32,7 +32,7 @@ export function KpiCard({
       className={cn(
         "flex items-center gap-3.5 rounded-[var(--radius-card)]",
         variant === "card"
-          ? "border border-[var(--border-card)] bg-[var(--bg-surface)] p-5"
+          ? "border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)]"
           : "bg-[var(--bg-card)] p-3.5",
         className,
       )}
@@ -48,10 +48,10 @@ export function KpiCard({
           {icon}
         </span>
       ) : null}
-      <dl className="flex min-w-0 flex-col">
-        <dt className="text-xs text-[var(--text-secondary)]">{label}</dt>
-        <dd className="font-heading text-2xl leading-tight font-semibold tabular-nums">{value}</dd>
-        {hint ? <dd className="text-xs text-[var(--text-secondary)]">{hint}</dd> : null}
+      <dl className={cn("flex min-w-0", variant === "inset" && !hint ? "flex-col-reverse" : "flex-col")}>
+        <dt className="text-[12.5px] text-[var(--text-secondary)]">{label}</dt>
+        <dd className="font-heading text-2xl leading-[1.1] font-semibold tabular-nums">{value}</dd>
+        {hint ? <dd className="text-[12.5px] text-[var(--text-secondary)]">{hint}</dd> : null}
       </dl>
     </div>
   );
