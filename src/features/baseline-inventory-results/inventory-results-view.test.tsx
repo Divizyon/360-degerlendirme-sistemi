@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { InventoryResultsPage, InventoryResultView } from "./inventory-results";
 import { averageSectionScore, InventoryResultsView } from "./inventory-results-view";
-import { filterPeople, personInitials } from "./participant-picker";
+import { filterPeople, personInitials } from "./people";
 
 const result: InventoryResultView = {
   kind: "baseline",

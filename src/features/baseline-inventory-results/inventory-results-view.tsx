@@ -47,7 +47,8 @@ import {
   TAB_PARAM,
   TAB_SLUGS,
 } from "./params";
-import { InventoryStatusBadge, ParticipantPicker, personInitials, type PickerPerson } from "./participant-picker";
+import { InventoryStatusBadge, ParticipantPicker, type PickerPerson } from "./participant-picker";
+import { personInitials } from "./people";
 
 const EMPTY = "—";
 const SCALE_MAX = 5;
