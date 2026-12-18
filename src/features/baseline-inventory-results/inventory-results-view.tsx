@@ -353,7 +353,7 @@ function InventoryScores({ result }: { result: InventoryResultView }) {
           </aside>
         </div>
       </div>
-    <SectionCards sections={result.sections} />
+      <SectionCards sections={result.sections} />
     </div>
   );
 }

@@ -44,6 +44,7 @@ import {
   type CompetencyTrendData,
   type TrendSeriesPoint,
 } from "./competency-trend";
+import { seriesChange, type TrendSeriesKey } from "./competency-trend-change";
 
 // Design Rules Section 7: fixed source colors from theme tokens.
 const TREND_CHART_CONFIG = {
@@ -66,6 +67,71 @@ const TREND_CHART_CONFIG = {
 } satisfies ChartConfig;
 
 const SERIES_ORDER = Object.keys(TREND_CHART_CONFIG);
+
+/**
+ * Prototip "Genel değişim" kartları: her kaynak için ilk → son karşılaştırılabilir puan ve fark.
+ * Değişim hesaplanamayan kaynakta (iki geçerli dönem yok) kart "—" yazar; sıfır gösterilmez.
+ */
+function SeriesChangeCards({ points }: { points: CompetencyTrendData["points"] }) {
+  const keys = SERIES_ORDER as TrendSeriesKey[];
+  return (
+    <ul aria-label="Kaynaklara göre değişim" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {keys.map((key) => {
+        const change = seriesChange(points, key);
+        const up = change !== null && change.delta > 0;
+        const down = change !== null && change.delta < 0;
+        return (
+          <li key={key}>
+            <Card className="h-full">
+              <CardContent className="flex flex-col gap-1">
+                <p className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+                  <span
+                    aria-hidden="true"
+                    className="size-2.5 rounded-full"
+                    style={{ background: TREND_CHART_CONFIG[key].color }}
+                  />
+                  {TREND_CHART_CONFIG[key].label}
+                </p>
+                {change === null ? (
+                  <>
+                    <p className="font-heading text-xl font-semibold">—</p>
+                    <p className="text-sm text-[var(--text-secondary)]">Karşılaştırılabilir iki dönem yok</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-heading text-xl font-semibold tabular-nums">
+                      {formatScoreValue(change.first)} → {formatScoreValue(change.last)}
+                    </p>
+                    <p
+                      className={cn(
+                        "inline-flex items-center gap-1 text-sm font-semibold tabular-nums",
+                        up && "text-[var(--status-success-fg)]",
+                        down && "text-[var(--status-error-fg)]",
+                        !up && !down && "text-[var(--text-secondary)]",
+                      )}
+                    >
+                      {up ? (
+                        <ArrowUpRight aria-hidden="true" className="size-4" />
+                      ) : down ? (
+                        <ArrowDownRight aria-hidden="true" className="size-4" />
+                      ) : (
+                        <Minus aria-hidden="true" className="size-4" />
+                      )}
+                      {formatSignedDelta(change.delta)}
+                      <span className="font-normal text-[var(--text-secondary)]">
+                        {change.firstTitle} → {change.lastTitle}
+                      </span>
+                    </p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
   const router = useRouter();
@@ -171,6 +237,8 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
         />
       ) : (
         <>
+          <SeriesChangeCards points={points} />
+
           <Card>
             <CardHeader>
               <CardTitle as="h2">{selectedCompetency.name}</CardTitle>

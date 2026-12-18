@@ -10,6 +10,7 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { ApproveResultsButton } from "./approve-results-button";
 import { AutoComputeResults } from "./auto-compute-results";
 import { formatScore, RELATIONS } from "./calculate-results";
+import { HEAT_CHIP_CLASS, heatStyle } from "./result-visuals";
 import { ComputeResultsButton } from "./compute-results-button";
 import { PublishResultsButton } from "./publish-results-button";
 import { formatSelfGap, type SelfGap, SELF_GAP_LABELS } from "./self-gap";
@@ -251,7 +252,7 @@ function TypeScores({ typeScores }: { typeScores: TypeScoreView[] }) {
               {type.score === null ? (
                 <span className="text-sm">{SYSTEM_MESSAGES.noEvaluation}</span>
               ) : (
-                <span className="font-semibold tabular-nums">{formatScore(type.score)}</span>
+                <span className={HEAT_CHIP_CLASS} style={heatStyle(type.score)}>{formatScore(type.score)}</span>
               )}
             </TableCell>
           </TableRow>
@@ -284,7 +285,7 @@ function RelationScore({ cell }: { cell: RelationCell }) {
 
   return (
     <div className="flex flex-col gap-1 py-2">
-      <span className="font-semibold tabular-nums">{formatScore(cell.score)}</span>
+      <span className={`${HEAT_CHIP_CLASS} w-fit`} style={heatStyle(cell.score)}>{formatScore(cell.score)}</span>
       <span className="text-xs text-[var(--text-secondary)]">{cell.raterCount} değerlendirici</span>
       {cell.raters.length > 0 && (
         <ul className="text-xs">

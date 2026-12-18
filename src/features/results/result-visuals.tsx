@@ -105,6 +105,15 @@ export function ScoreBar({
   );
 }
 
+/** Isı hücresi sınıfı ve rengi: başka ekranlardaki mevcut puan metnine aynı görünümü vermek için. */
+export const HEAT_CHIP_CLASS = "inline-block rounded-md px-2 py-0.5 font-semibold tabular-nums text-[var(--text-primary)]";
+
+export function heatStyle(score: number): { background: string } {
+  return {
+    background: `color-mix(in oklab, var(--accent-default) ${heatMixPercent(score)}%, var(--bg-surface))`,
+  };
+}
+
 /** Isı rengiyle boyanmış puan hücresi. Puan yoksa `empty` metni (ör. "Hesaplanamadı"). */
 export function HeatScore({
   score,
