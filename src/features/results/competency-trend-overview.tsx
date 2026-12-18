@@ -64,10 +64,14 @@ export function TrendKpis({ points }: { points: Points }) {
   );
 }
 
-export function TrendDetailCards({ points }: { points: Points }) {
-  if (points.length === 0) return null;
-  const first = points[0];
-  const last = points[points.length - 1];
+/**
+ * `pair`: the periods compared in the radar and change bars (competency-trend-pairs.ts);
+ * the heat map always shows every period. Defaults to every period (first ↔ last).
+ */
+export function TrendDetailCards({ points, pair = points }: { points: Points; pair?: Points }) {
+  if (points.length === 0 || pair.length === 0) return null;
+  const first = pair[0];
+  const last = pair[pair.length - 1];
   const radarSeries = [
     { name: first.periodTitle, color: "var(--border-strong)", values: TREND_SERIES.map((s) => first[s.key].score), dashed: true },
     { name: last.periodTitle, color: "var(--accent-default)", values: TREND_SERIES.map((s) => last[s.key].score) },
@@ -96,11 +100,13 @@ export function TrendDetailCards({ points }: { points: Points }) {
         <Card>
           <CardHeader>
             <CardTitle as="h2">Değişim</CardTitle>
-            <p className="text-sm text-[var(--text-secondary)]">İlk → son karşılaştırılabilir dönem</p>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {first.periodTitle} → {last.periodTitle} (karşılaştırılabilir dönemler)
+            </p>
           </CardHeader>
           <CardContent>
-            {trendChangeItems(points).some((item) => item.difference !== null) ? (
-              <ChangeBars items={trendChangeItems(points)} full={1.3} />
+            {trendChangeItems(pair).some((item) => item.difference !== null) ? (
+              <ChangeBars items={trendChangeItems(pair)} full={1.3} />
             ) : (
               <p className="text-sm text-[var(--text-secondary)]">Karşılaştırılabilir iki dönem yok.</p>
             )}

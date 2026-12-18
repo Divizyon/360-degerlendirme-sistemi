@@ -31,7 +31,6 @@ import {
 import { formatIstanbulDateTime } from "./date-time";
 import { isClosablePeriod } from "./close-period";
 import { ClosePeriodButton } from "./close-period-button";
-import { DeletePeriodButton } from "./delete-period-button";
 import { ExtendPeriodButton } from "./extend-period-button";
 import { selectClassName } from "./form-styles";
 import { inventoryAnswersHref } from "./inventory-answers";
@@ -646,13 +645,6 @@ function PeriodActions({
           originalEndsAt={period.originalEndsAt}
         />
       )}
-      {isEditablePeriodStatus(period.status) && (
-        <DeletePeriodButton
-          periodId={period.id}
-          periodName={names.nominative}
-          periodNameAccusative={names.accusative}
-        />
-      )}
       {/* US 1.4.3: close an active period by hand (periods:update only; the server checks too).
           Kept in the row after the close so the result message stays. */}
       {canClosePeriods && (
@@ -663,7 +655,15 @@ function PeriodActions({
           source={period.source}
         />
       )}
-      <PeriodRowMenu links={menuLinks} triggerLabel={`${names.genitive} diğer işlemleri`} />
+      <PeriodRowMenu
+        links={menuLinks}
+        triggerLabel={`${names.genitive} diğer işlemleri`}
+        deletePeriod={
+          isEditablePeriodStatus(period.status)
+            ? { periodId: period.id, periodName: names.nominative, periodNameAccusative: names.accusative }
+            : null
+        }
+      />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   createPendingEvaluationCountPromise,
   type AssignedEvaluationsForBadge,
 } from "./pending-badge";
+import { createPeerReviewAccessPromise } from "./peer-review-lock";
 import { SignOutButton } from "./sign-out-button";
 
 type AppShellProps = {
@@ -49,12 +50,20 @@ export async function AppShell({ loadAssignedEvaluations }: AppShellProps) {
       current.role,
       loadAssignedEvaluations,
     );
+    // Menu lock only (prototype): the records page still does the real access check.
+    const peerReviewAccessPromise = createPeerReviewAccessPromise(current.role, async () => {
+      const supabase = await createClient();
+      const { data, error } = await supabase.schema("deg360").rpc("has_peer_review_access");
+      if (error) throw new Error(error.message);
+      return data === true;
+    });
 
     return (
       <AppNav
         role={current.role}
         userName={current.userName}
         pendingEvaluationCountPromise={pendingEvaluationCountPromise}
+        peerReviewAccessPromise={peerReviewAccessPromise}
       />
     );
   }

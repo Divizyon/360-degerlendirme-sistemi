@@ -28,6 +28,7 @@ import {
   getNavItemsForRole,
 } from "./nav-items";
 import { PendingCountBadge } from "./pending-badge-view";
+import { PeerReviewLock } from "./peer-review-lock-view";
 import { SignOutButton } from "./sign-out-button";
 
 // Shared sidebar link look (desktop list and tablet rail): rounded row, amber bar on the left when active.
@@ -43,9 +44,16 @@ type AppNavProps = {
   /** "Ad Soyad" for the user button; null/undefined shows the role only. */
   userName?: string | null;
   pendingEvaluationCountPromise: Promise<number> | null;
+  /** Peer-review access for the menu lock icon; null/undefined shows no lock. */
+  peerReviewAccessPromise?: Promise<boolean> | null;
 };
 
-export function AppNav({ role, userName, pendingEvaluationCountPromise }: AppNavProps) {
+export function AppNav({
+  role,
+  userName,
+  pendingEvaluationCountPromise,
+  peerReviewAccessPromise,
+}: AppNavProps) {
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -121,6 +129,11 @@ export function AppNav({ role, userName, pendingEvaluationCountPromise }: AppNav
                           variant="sidebar"
                         />
                       ) : null}
+                      {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
+                        <span className="opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100">
+                          <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="sidebar" />
+                        </span>
+                      ) : null}
                     </Link>
                   );
                 })}
@@ -186,6 +199,9 @@ export function AppNav({ role, userName, pendingEvaluationCountPromise }: AppNav
                                 countPromise={pendingEvaluationCountPromise}
                                 variant="rail"
                               />
+                            ) : null}
+                            {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
+                              <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="rail" />
                             ) : null}
                           </Link>
                         }
@@ -405,6 +421,9 @@ export function AppNav({ role, userName, pendingEvaluationCountPromise }: AppNav
                   >
                     <Icon className="size-4 shrink-0" aria-hidden="true" />
                     <span>{item.label}</span>
+                    {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
+                      <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="mobile-sheet" />
+                    ) : null}
                   </Link>
                 );
               })}

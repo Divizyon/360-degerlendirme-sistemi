@@ -106,6 +106,17 @@ describe("PeriodList (prototype Dönemler layout)", () => {
     expect(html).not.toContain("döneminin soru puanlaması");
   });
 
+  it("moves Sil of a draft into the ⋯ menu (no delete button in the row)", () => {
+    const html = renderToStaticMarkup(
+      <PeriodList {...data([item({ id: "d", status: "draft" })])} now={NOW} />,
+    );
+
+    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin diğer işlemleri"');
+    // Menu and dialog are closed, so neither the menu item nor a row button is rendered.
+    expect(html).not.toContain("dönemini sil");
+    expect(html).not.toContain(">Sil<");
+  });
+
   it("still shows the empty message when there are no periods at all", () => {
     const html = renderToStaticMarkup(<PeriodList {...data([])} now={NOW} />);
     expect(html).toContain("Henüz değerlendirme dönemi yok");
