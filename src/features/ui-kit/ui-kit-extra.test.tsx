@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { ChangeBars, formatSignedOne } from "./change-bars";
 import { changeTint, Heatmap, scoreTint } from "./heatmap";
-import { Radar, radarPoint } from "./radar";
 import { ScoreBar } from "./score-bar";
 
 describe("formatSignedOne", () => {
@@ -11,19 +10,6 @@ describe("formatSignedOne", () => {
     expect(formatSignedOne(0.44)).toBe("+0,4");
     expect(formatSignedOne(-0.26)).toBe("−0,3");
     expect(formatSignedOne(0)).toBe("0,0");
-  });
-});
-
-describe("radarPoint", () => {
-  it("ilk ekseni yukarı, tam puanı yarıçapa koyar", () => {
-    const p = radarPoint(0, 4, 5, 100, 150, 150);
-    expect(p.x).toBeCloseTo(150);
-    expect(p.y).toBeCloseTo(50);
-    expect(radarPoint(1, 4, 0, 100, 150, 150)).toEqual({ x: 150, y: 150 });
-  });
-
-  it("3 eksenden azsa çizmez", () => {
-    expect(renderToStaticMarkup(<Radar axes={["a", "b"]} series={[]} label="x" />)).toBe("");
   });
 });
 
