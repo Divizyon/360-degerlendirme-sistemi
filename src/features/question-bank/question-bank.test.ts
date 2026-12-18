@@ -94,6 +94,7 @@ describe("loadQuestionBank", () => {
             relationLabels: ["Öz", "Mentor → Üye"],
             optionLabels: ["Her zaman", "Bazen"],
             isArchived: false,
+            commentKindLabel: null,
           },
           {
             id: "q2",
@@ -104,6 +105,7 @@ describe("loadQuestionBank", () => {
             relationLabels: ["Öz", "Mentor → Üye"],
             optionLabels: [],
             isArchived: true,
+            commentKindLabel: null,
           },
         ],
       },
@@ -144,6 +146,7 @@ describe("loadBankQuestionForEdit", () => {
           questionType: "multiple_choice",
           relations: ["self", "mentor"],
           optionLabels: ["Her zaman", "Bazen"],
+          commentKind: "unspecified",
         },
         competencies: [competencies[1], competencies[0]],
       },
@@ -217,6 +220,7 @@ describe("updateBankQuestion", () => {
         { label: "her zaman", score: 5 },
         { label: "Hiç", score: null },
       ],
+      comment_kind: null,
     });
   });
 
@@ -546,6 +550,7 @@ describe("createBankQuestion", () => {
         { label: "Bazen", score: null },
       ],
       created_by: USER_ID,
+      comment_kind: null,
     });
   });
 

@@ -6,6 +6,7 @@
 // A period keeps its own copy of a question (period_questions), so editing a
 // bank question never changes past periods. Archiving only sets
 // question_bank.archived_at; nothing is deleted.
+import { COMMENT_KIND_LABELS, type CommentKind, type StoredCommentKind } from "@/lib/comment-kinds";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -42,6 +43,8 @@ export type BankQuestionRow = {
   options: unknown;
   /** When the question was archived; null while it is active. */
   archivedAt: string | null;
+  /** UI 13: kind of an open-ended question; null = belirtilmemiş. */
+  commentKind?: StoredCommentKind | null;
 };
 
 /** One line of the bank list. */
@@ -54,6 +57,8 @@ export type BankQuestionView = {
   relationLabels: string[];
   optionLabels: string[];
   isArchived: boolean;
+  /** "Güçlü yön" / "Gelişim önerisi" for a typed open-ended question; null otherwise. */
+  commentKindLabel?: string | null;
 };
 
 export type QuestionBankPage = {
@@ -72,6 +77,7 @@ export type BankQuestionEdit = {
     questionType: EditableQuestionType | "";
     relations: Relation[];
     optionLabels: string[];
+    commentKind?: CommentKind;
   };
   /** Active competencies, plus the question's own one if it is inactive. */
   competencies: BankCompetency[];
@@ -147,6 +153,7 @@ export function toBankQuestionView(row: BankQuestionRow, competencyName: string)
     relationLabels: readRelations(row.raterTypes).map((relation) => RELATION_LABELS[relation]),
     optionLabels: optionLabels(row),
     isArchived: row.archivedAt !== null,
+    commentKindLabel: row.commentKind ? COMMENT_KIND_LABELS[row.commentKind] : null,
   };
 }
 
@@ -200,6 +207,7 @@ export async function loadBankQuestionForEdit(
           questionType: isEditableQuestionType(row.questionType) ? row.questionType : "",
           relations: readRelations(row.raterTypes),
           optionLabels: optionLabels(row),
+          commentKind: row.commentKind ?? "unspecified",
         },
         competencies: competencies
           .filter((competency) => competency.isActive || competency.id === row.competencyId)
@@ -219,6 +227,8 @@ export type BankQuestionUpdate = {
   question_type: EditableQuestionType;
   rater_types: Relation[];
   options: StoredOption[];
+  /** UI 13: null = belirtilmemiş (always null for non open-ended questions). */
+  comment_kind: StoredCommentKind | null;
 };
 
 export interface UpdateBankQuestionDeps extends BankQuestionEditDeps {
@@ -274,6 +284,7 @@ export async function updateBankQuestion(
         values.options,
         parseStoredOptions(row.options),
       ),
+      comment_kind: values.commentKind,
     });
     if (!changed) return { ok: false, message: QUESTION_BANK_MESSAGES.notFound };
 
@@ -306,6 +317,8 @@ export type BankQuestionInsert = {
   rater_types: Relation[];
   options: StoredOption[];
   created_by: string;
+  /** UI 13: left out when saving a period question to the bank (stays empty). */
+  comment_kind?: StoredCommentKind | null;
 };
 
 export interface SaveToBankDeps {
@@ -473,6 +486,7 @@ export async function createBankQuestion(
       rater_types: values.relations,
       options: buildStoredOptions(values.questionType, values.options, []),
       created_by: auth.userId,
+      comment_kind: values.commentKind,
     });
 
     return { ok: true, data: { bankQuestionId } };

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { COMMENT_KINDS } from "@/lib/comment-kinds";
+
 import {
   CANNOT_EVALUATE_LABEL,
   checkOptions,
@@ -170,6 +172,9 @@ export const bankQuestionFormSchema = z
 
     // Only read for multiple choice questions (rules of US 1.2.1 AC4).
     options: z.array(optionField).default([]),
+
+    // UI 13: kind of an open-ended question (Güçlü yön / Gelişim önerisi / Belirtilmemiş).
+    commentKind: z.enum(COMMENT_KINDS).default("unspecified"),
   })
   .superRefine((values, ctx) => {
     if (values.questionType === "multiple_choice") checkOptions(values.options, ctx);
@@ -183,6 +188,9 @@ export const bankQuestionFormSchema = z
       values.questionType === "multiple_choice"
         ? values.options.map((option) => option.label.replace(/\s+/g, " ").trim())
         : [],
+    // The database allows a kind only on open-ended questions (23514); "unspecified" is stored as null.
+    commentKind:
+      values.questionType === "open_ended" && values.commentKind !== "unspecified" ? values.commentKind : null,
   }));
 
 export type BankQuestionFormInput = z.input<typeof bankQuestionFormSchema>;

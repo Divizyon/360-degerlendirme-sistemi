@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { STORED_COMMENT_KINDS } from "@/lib/comment-kinds";
 import { requirePermission, type ServerClient } from "@/lib/auth/guard";
 
 import {
@@ -402,7 +403,7 @@ export function createAddToPeriodDeps(): AddToPeriodDeps {
 // The server client is not typed with src/types/database.ts, so each row's
 // shape is checked here. A wrong shape throws and ends as the generic message.
 
-const BANK_COLUMNS = "id, body, competency_id, question_type, rater_types, options, archived_at";
+const BANK_COLUMNS = "id, body, competency_id, question_type, rater_types, options, archived_at, comment_kind";
 
 const periodStatusSchema = z.object({
   status: z.enum(["draft", "active", "closed"] satisfies PeriodStatus[]),
@@ -423,6 +424,8 @@ const bankRowSchema = z
     rater_types: z.array(z.string()),
     options: z.unknown(),
     archived_at: z.string().nullable(),
+    // UI 13 (divizyon-veri 20261219100000): not in the generated types yet; missing reads as null.
+    comment_kind: z.enum(STORED_COMMENT_KINDS).nullable().optional(),
   })
   .transform(
     (row): BankQuestionRow => ({
@@ -433,6 +436,7 @@ const bankRowSchema = z
       raterTypes: row.rater_types,
       options: row.options,
       archivedAt: row.archived_at,
+      commentKind: row.comment_kind ?? null,
     }),
   );
 
