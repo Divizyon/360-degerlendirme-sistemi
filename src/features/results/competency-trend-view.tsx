@@ -1,10 +1,12 @@
 "use client";
 
 import { ArrowDownRight, ArrowUpRight, ChartLine, Minus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -44,7 +46,7 @@ import {
   type CompetencyTrendData,
   type TrendSeriesPoint,
 } from "./competency-trend";
-import { seriesChange, type TrendSeriesKey } from "./competency-trend-change";
+import { TrendDetailCards, TrendKpis } from "./competency-trend-overview";
 
 // Design Rules Section 7: fixed source colors from theme tokens.
 const TREND_CHART_CONFIG = {
@@ -67,71 +69,6 @@ const TREND_CHART_CONFIG = {
 } satisfies ChartConfig;
 
 const SERIES_ORDER = Object.keys(TREND_CHART_CONFIG);
-
-/**
- * Prototip "Genel değişim" kartları: her kaynak için ilk → son karşılaştırılabilir puan ve fark.
- * Değişim hesaplanamayan kaynakta (iki geçerli dönem yok) kart "—" yazar; sıfır gösterilmez.
- */
-function SeriesChangeCards({ points }: { points: CompetencyTrendData["points"] }) {
-  const keys = SERIES_ORDER as TrendSeriesKey[];
-  return (
-    <ul aria-label="Kaynaklara göre değişim" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {keys.map((key) => {
-        const change = seriesChange(points, key);
-        const up = change !== null && change.delta > 0;
-        const down = change !== null && change.delta < 0;
-        return (
-          <li key={key}>
-            <Card className="h-full">
-              <CardContent className="flex flex-col gap-1">
-                <p className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-                  <span
-                    aria-hidden="true"
-                    className="size-2.5 rounded-full"
-                    style={{ background: TREND_CHART_CONFIG[key].color }}
-                  />
-                  {TREND_CHART_CONFIG[key].label}
-                </p>
-                {change === null ? (
-                  <>
-                    <p className="font-heading text-xl font-semibold">—</p>
-                    <p className="text-sm text-[var(--text-secondary)]">Karşılaştırılabilir iki dönem yok</p>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-heading text-xl font-semibold tabular-nums">
-                      {formatScoreValue(change.first)} → {formatScoreValue(change.last)}
-                    </p>
-                    <p
-                      className={cn(
-                        "inline-flex items-center gap-1 text-sm font-semibold tabular-nums",
-                        up && "text-[var(--status-success-fg)]",
-                        down && "text-[var(--status-error-fg)]",
-                        !up && !down && "text-[var(--text-secondary)]",
-                      )}
-                    >
-                      {up ? (
-                        <ArrowUpRight aria-hidden="true" className="size-4" />
-                      ) : down ? (
-                        <ArrowDownRight aria-hidden="true" className="size-4" />
-                      ) : (
-                        <Minus aria-hidden="true" className="size-4" />
-                      )}
-                      {formatSignedDelta(change.delta)}
-                      <span className="font-normal text-[var(--text-secondary)]">
-                        {change.firstTitle} → {change.lastTitle}
-                      </span>
-                    </p>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
   const router = useRouter();
@@ -173,14 +110,22 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 id="competency-trend-heading">
-            Dönemsel Yetkinlik Gelişimi
+            Dönemsel yetkinlik gelişimi
           </h1>
           <p className="text-sm text-muted-foreground">
-            {selectedParticipant.name} için başlangıç envanteri dahil dönemler arası yetkinlik değişimi.
+            Başlangıç envanteri dahil, dönemler arası yetkinlik değişimi.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-end gap-3">
+      </div>
+
+      <Card>
+        <CardContent className="flex flex-wrap items-end gap-4">
+          <p className="text-sm text-[var(--text-secondary)]">
+            {selectedParticipant.name} · {points.length} dönem
+            {points.length > 0 ? ` · ${points[0].periodTitle} → ${points[points.length - 1].periodTitle}` : ""}
+          </p>
+        <div className="ml-auto flex flex-wrap items-end gap-3">
           {canSelectParticipant && participants.length > 0 && (
             <div className="space-y-1.5">
               <label
@@ -227,17 +172,28 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
             </div>
           )}
         </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {!selectedCompetency || points.length === 0 ? (
         <EmptyState
           icon={<ChartLine />}
-          title="Gelişim verisi bulunamadı"
-          description="Seçilen katılımcı için görüntülenecek yetkinlik sonucu bulunmuyor."
+          title="Henüz gelişim verisi yok"
+          description="Seçilen katılımcı henüz yayımlanmış bir dönemde değerlendirilmedi. İlk sonuçlar yayımlandığında gelişim eğrisi burada oluşacak."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link href="/aktarim/baslangic-envanteri" className={buttonVariants({ variant: "ghost" })}>
+                Envanter aktar
+              </Link>
+              <Link href="/donemler" className={buttonVariants()}>
+                Dönemlere git
+              </Link>
+            </div>
+          }
         />
       ) : (
         <>
-          <SeriesChangeCards points={points} />
+          <TrendKpis points={points} />
 
           <Card>
             <CardHeader>
@@ -316,6 +272,8 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
               </ChartContainer>
             </CardContent>
           </Card>
+
+          <TrendDetailCards points={points} />
 
           <Card>
             <CardHeader>
