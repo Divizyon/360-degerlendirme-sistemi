@@ -94,7 +94,7 @@ export function AssignedEvaluationsList({
       >
         {currentPeriod ? (
           <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
-            <div className="flex flex-wrap items-center gap-7 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-6">
+            <div className="flex flex-wrap items-center gap-7 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)]">
               <ProgressRing percent={percent} size={140} strokeWidth={14} label="Bu dönem tamamlanma oranı">
                 <div>
                   <div className="font-heading text-3xl leading-none font-extrabold tabular-nums">
@@ -124,13 +124,13 @@ export function AssignedEvaluationsList({
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-[var(--bg-inverse)] p-6 text-[var(--text-on-inverse)]">
+            <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-[linear-gradient(160deg,var(--sidebar-hover),var(--text-primary))] p-[22px] text-[var(--text-on-inverse)] shadow-[var(--shadow-card)]">
               <div
                 aria-hidden="true"
                 className="absolute -top-10 -right-10 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--accent-default)_35%,transparent),transparent_70%)]"
               />
               <p className="text-sm opacity-75">Dönemin kapanmasına</p>
-              <p className="my-1.5 font-heading text-5xl font-extrabold text-[var(--accent-on-inverse)]">
+              <p className="my-1.5 font-heading text-[46px] leading-none font-semibold text-[var(--accent-on-inverse)] tabular-nums">
                 {formatTimeLeft(currentPeriod.periodEndsAt, nowMs)}
               </p>
               <p className="text-sm opacity-75">
@@ -153,7 +153,7 @@ export function AssignedEvaluationsList({
               description="Yeni dönem açıldığında değerlendirme görevlerin burada görünecek."
             />
           ) : (
-            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {current.map((item) => (
                 <TaskCard key={item.id} item={item} />
               ))}
@@ -292,7 +292,7 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
         ) : (
           <Link
             href={href}
-            className={buttonVariants({ variant: item.status === "draft" ? "default" : "outline", size: "sm" })}
+            className={buttonVariants({ variant: item.status === "draft" ? "default" : "ghost", size: "sm" })}
           >
             {item.status === "draft" ? "Devam et" : "Başla"} <ArrowRight aria-hidden="true" />
           </Link>

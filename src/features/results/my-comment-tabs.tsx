@@ -47,7 +47,7 @@ export function MyCommentTabs({ items }: { items: readonly MyCommentItem[] }) {
             className={cn(
               "cursor-pointer rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
               tab === key
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
             )}
           >
@@ -62,7 +62,7 @@ export function MyCommentTabs({ items }: { items: readonly MyCommentItem[] }) {
           {shown.map((item) => (
             <li
               key={item.key}
-              className="flex flex-col gap-3 rounded-[var(--radius-card)] border-l-4 bg-[var(--bg-card)] p-4"
+              className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-default)] border-l-4 bg-[var(--bg-card)] p-4"
               style={{ borderLeftColor: item.borderColor }}
             >
               <p className="text-base text-[var(--text-primary)]">“{item.text}”</p>

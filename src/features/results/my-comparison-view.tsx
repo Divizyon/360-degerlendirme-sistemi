@@ -80,7 +80,7 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
         title="Karşılaştırma"
         description="İki dönemi seç, yetkinliklerindeki değişimi gör. Başlangıç envanteriyle karşılaştırma Envanter gelişimi ekranındadır."
         actions={
-          <Link href={MY_INVENTORY_PROGRESS_PATH} className={buttonVariants({ variant: "ghost" })}>
+          <Link href={MY_INVENTORY_PROGRESS_PATH} className={buttonVariants({ variant: "outline" })}>
             Envanter gelişimi
           </Link>
         }
