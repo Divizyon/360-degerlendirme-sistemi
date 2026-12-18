@@ -27,21 +27,43 @@ export type QuestionBankStats = {
   usageByQuestionId: Record<string, number>;
 };
 
-const COMPETENCY_COLORS = [
+export const COMPETENCY_COLORS = [
   "var(--accent-default)",
   "var(--status-info-fg)",
   "var(--status-success-fg)",
   "var(--chart-self)",
+  "var(--status-warning-fg)",
   "var(--chart-lead)",
-  "var(--chart-peer)",
 ] as const;
 
-const TYPE_COLORS: Record<BankQuestionType, string> = {
+export const TYPE_COLORS: Record<BankQuestionType, string> = {
   scale: "var(--accent-default)",
   multiple_choice: "var(--status-info-fg)",
   open_ended: "var(--status-success-fg)",
   true_false: "var(--chart-lead)",
 };
+
+/** Assigns a stable palette token to each competency name for pills, donut, and tags. */
+export function buildCompetencyColorMap(
+  competencies: readonly BankCompetency[],
+  questions: readonly BankQuestionView[],
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  let index = 0;
+  for (const c of competencies) {
+    if (!(c.name in map)) {
+      map[c.name] = COMPETENCY_COLORS[index % COMPETENCY_COLORS.length];
+      index += 1;
+    }
+  }
+  for (const q of questions) {
+    if (!(q.competencyName in map)) {
+      map[q.competencyName] = COMPETENCY_COLORS[index % COMPETENCY_COLORS.length];
+      index += 1;
+    }
+  }
+  return map;
+}
 
 /** Counts distinct periods in which each bank question has been used. */
 export function countUsagePerQuestion(links: readonly PeriodQuestionLink[]): Record<string, number> {
@@ -77,7 +99,10 @@ export function findMostUsedQuestion(
 }
 
 /** Computes competency counts sorted descending for the donut chart and legend. */
-export function buildCompetencyDistribution(questions: readonly BankQuestionView[]): CompetencyCount[] {
+export function buildCompetencyDistribution(
+  questions: readonly BankQuestionView[],
+  colorMap?: Record<string, string>,
+): CompetencyCount[] {
   const counts = new Map<string, number>();
   for (const q of questions) {
     counts.set(q.competencyName, (counts.get(q.competencyName) ?? 0) + 1);
@@ -87,31 +112,30 @@ export function buildCompetencyDistribution(questions: readonly BankQuestionView
     .map(([name, count], index) => ({
       name,
       count,
-      colorVar: COMPETENCY_COLORS[index % COMPETENCY_COLORS.length],
+      colorVar: colorMap?.[name] ?? COMPETENCY_COLORS[index % COMPETENCY_COLORS.length],
     }));
 }
 
-/** Computes question type counts and percentages for the progress bars. */
+/** Computes question type counts and percentages for the 3 core bars (+ true_false if present). */
 export function buildQuestionTypeDistribution(questions: readonly BankQuestionView[]): QuestionTypeCount[] {
   const total = questions.length;
-  if (total === 0) return [];
   const counts = new Map<BankQuestionType, number>();
   for (const q of questions) {
     counts.set(q.questionType, (counts.get(q.questionType) ?? 0) + 1);
   }
-  const order: BankQuestionType[] = ["scale", "multiple_choice", "open_ended", "true_false"];
-  return order
-    .filter((type) => (counts.get(type) ?? 0) > 0)
-    .map((type) => {
-      const count = counts.get(type) ?? 0;
-      return {
-        type,
-        label: QUESTION_TYPE_LABELS[type],
-        count,
-        percent: Math.round((count / total) * 100),
-        colorVar: TYPE_COLORS[type],
-      };
-    });
+  const core: BankQuestionType[] = ["scale", "multiple_choice", "open_ended"];
+  const types: BankQuestionType[] =
+    (counts.get("true_false") ?? 0) > 0 ? [...core, "true_false"] : core;
+  return types.map((type) => {
+    const count = counts.get(type) ?? 0;
+    return {
+      type,
+      label: QUESTION_TYPE_LABELS[type],
+      count,
+      percent: total > 0 ? Math.round((count / total) * 100) : 0,
+      colorVar: TYPE_COLORS[type],
+    };
+  });
 }
 
 /** Finds active competencies that have 0 or 1 question in the given list. */
