@@ -11,6 +11,7 @@ import { PARTICIPANT_RATER_TYPES } from "@/lib/rater-types";
 import { createClient } from "@/lib/supabase/server";
 
 import {
+  formatNotificationPeriodTitle,
   loadMyReminderNotifications,
   summarizePendingAssignments,
   type NotificationKind,
@@ -83,7 +84,7 @@ export async function getMyReminderNotifications(): Promise<
         supabase
           .schema("deg360")
           .from("periods")
-          .select("id, title, status, ends_at")
+          .select("id, title, sprint_id, team_id, status, ends_at")
           .in("id", periodIds),
         supabase
           .schema("deg360")
@@ -101,9 +102,47 @@ export async function getMyReminderNotifications(): Promise<
         throw new Error(`Could not read assignments: ${assignmentsError.message}`);
       }
 
-      const periodById = new Map(
-        (periodRows ?? []).map((period) => [period.id, period]),
+      const periods = periodRows ?? [];
+      const untitledPeriods = periods.filter((period) => !period.title?.trim());
+      const sprintIds = [
+        ...new Set(
+          untitledPeriods
+            .map((period) => period.sprint_id)
+            .filter((id): id is number => id !== null),
+        ),
+      ];
+      const teamIds = [
+        ...new Set(
+          untitledPeriods
+            .map((period) => period.team_id)
+            .filter((id): id is number => id !== null),
+        ),
+      ];
+
+      const [sprintsResult, squadsResult] = await Promise.all([
+        sprintIds.length > 0
+          ? supabase.schema("ortak").from("sprints").select("id, name").in("id", sprintIds)
+          : Promise.resolve({ data: [] as { id: number; name: string }[], error: null }),
+        teamIds.length > 0
+          ? supabase.schema("ortak").from("squads").select("id, name").in("id", teamIds)
+          : Promise.resolve({ data: [] as { id: number; name: string }[], error: null }),
+      ]);
+
+      if (sprintsResult.error) {
+        throw new Error(`Could not read sprints: ${sprintsResult.error.message}`);
+      }
+      if (squadsResult.error) {
+        throw new Error(`Could not read squads: ${squadsResult.error.message}`);
+      }
+
+      const sprintNameById = new Map(
+        (sprintsResult.data ?? []).map((sprint) => [sprint.id, sprint.name]),
       );
+      const teamNameById = new Map(
+        (squadsResult.data ?? []).map((team) => [team.id, team.name]),
+      );
+
+      const periodById = new Map(periods.map((period) => [period.id, period]));
 
       const mappedAssignments = (assignmentRows ?? []).map((assignment) => ({
         periodId: assignment.period_id,
@@ -127,7 +166,17 @@ export async function getMyReminderNotifications(): Promise<
           {
             id: row.id,
             periodId: row.period_id,
-            periodTitle: period?.title ?? null,
+            periodTitle: period
+              ? formatNotificationPeriodTitle(
+                  period.title,
+                  period.sprint_id !== null
+                    ? sprintNameById.get(period.sprint_id)
+                    : null,
+                  period.team_id !== null
+                    ? teamNameById.get(period.team_id)
+                    : null,
+                )
+              : null,
             kind: row.kind,
             periodStatus: period?.status ?? null,
             endsAt: period?.ends_at ?? null,

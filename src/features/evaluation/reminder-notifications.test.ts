@@ -5,6 +5,7 @@ import { PARTICIPANT_RATER_TYPES } from "@/lib/rater-types";
 import {
   buildReminderNotifications,
   formatNotificationDeadline,
+  formatNotificationPeriodTitle,
   formatNotificationRaterTypes,
   formatPeriodStartedNotification,
   formatReminderNotification,
@@ -687,5 +688,72 @@ describe("period start notifications (US 8.1.1 AC2)", () => {
       "reminder-mid",
       "start-old",
     ]);
+  });
+
+  it("formats notification period titles from explicit title or sprint and team (B-29)", () => {
+    expect(
+      formatNotificationPeriodTitle("  Özel Dönem  ", "Seed Sprint 3", "Divizyon Günlüğü"),
+    ).toBe("Özel Dönem");
+    expect(
+      formatNotificationPeriodTitle(null, "Seed Sprint 3", "Divizyon Günlüğü"),
+    ).toBe("Seed Sprint 3 – Divizyon Günlüğü");
+    expect(
+      formatNotificationPeriodTitle("   ", "Seed Sprint 3", "Divizyon Günlüğü"),
+    ).toBe("Seed Sprint 3 – Divizyon Günlüğü");
+    expect(formatNotificationPeriodTitle(null, "Seed Sprint 3", null)).toBe(
+      "Seed Sprint 3",
+    );
+    expect(formatNotificationPeriodTitle(null, null, "Divizyon Günlüğü")).toBe(
+      "Divizyon Günlüğü",
+    );
+    expect(formatNotificationPeriodTitle("  ", " ", null)).toBe("Değerlendirme dönemi");
+  });
+
+  it("includes resolved sprint and team title in period_started, reminder, and due-today headings (B-29)", () => {
+    const resolvedTitle = formatNotificationPeriodTitle(
+      null,
+      "Seed Sprint 3",
+      "Divizyon Günlüğü",
+    );
+    const fallbackTitle = formatNotificationPeriodTitle(null, null, null);
+
+    expect(
+      formatPeriodStartedNotification({
+        periodTitle: resolvedTitle,
+        raterTypes: ["self", "teammate"],
+        pendingCount: 2,
+        endsAt: "2026-12-23T15:00:00.000Z",
+      }).title,
+    ).toBe("Seed Sprint 3 – Divizyon Günlüğü dönemi başladı");
+
+    expect(
+      formatReminderNotification({
+        periodTitle: resolvedTitle,
+        raterTypes: ["self"],
+        pendingCount: 1,
+        endsAt: "2026-12-23T15:00:00.000Z",
+        now: new Date("2026-12-18T10:00:00.000Z"),
+      }).title,
+    ).toBe("Seed Sprint 3 – Divizyon Günlüğü için hatırlatma");
+
+    expect(
+      formatReminderNotification({
+        periodTitle: resolvedTitle,
+        raterTypes: ["self"],
+        pendingCount: 1,
+        endsAt: "2026-12-23T15:00:00.000Z",
+        now: new Date("2026-12-23T10:00:00.000Z"),
+      }).title,
+    ).toBe("Seed Sprint 3 – Divizyon Günlüğü için bugün son gün");
+
+    expect(
+      formatReminderNotification({
+        periodTitle: fallbackTitle,
+        raterTypes: ["self"],
+        pendingCount: 1,
+        endsAt: "2026-12-23T15:00:00.000Z",
+        now: new Date("2026-12-18T10:00:00.000Z"),
+      }).title,
+    ).toBe("Değerlendirme dönemi için hatırlatma");
   });
 });

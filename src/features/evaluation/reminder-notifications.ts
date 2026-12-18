@@ -166,6 +166,22 @@ export function summarizePendingAssignments(
   return summaries;
 }
 
+/** Resolves a notification period title from explicit title or `Sprint – Ekip`. */
+export function formatNotificationPeriodTitle(
+  title: string | null | undefined,
+  sprintName: string | null | undefined,
+  teamName: string | null | undefined,
+): string {
+  const explicit = title?.trim();
+  if (explicit) return explicit;
+
+  const parts = [sprintName?.trim(), teamName?.trim()].filter(
+    (part): part is string => Boolean(part),
+  );
+  if (parts.length > 0) return parts.join(" – ");
+  return "Değerlendirme dönemi";
+}
+
 export function formatReminderNotification(input: {
   periodTitle: string | null;
   raterTypes: readonly RaterType[];
