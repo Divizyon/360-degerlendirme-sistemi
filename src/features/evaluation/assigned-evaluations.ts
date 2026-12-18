@@ -45,6 +45,7 @@ export type RawAssignmentRow = {
   periodTitle: string | null;
   periodStatus: DbPeriodStatus;
   periodEndsAt: string;
+  periodStartsAt?: string | null;
   /** Answered / total questions of a task in progress, if known. */
   progress?: AssignmentProgress | null;
 };
@@ -58,8 +59,12 @@ export type AssignedEvaluationItem = {
   periodTitle: string;
   periodStatus: Exclude<DbPeriodStatus, "draft">;
   periodEndsAt: string;
+  /** Dönemin açılış zamanı; okunamadıysa null. */
+  periodStartsAt: string | null;
   status: EvaluationTaskStatus;
   statusLabel: string;
+  /** Yanıtlanan / toplam soru; okunamadıysa null. */
+  progress: AssignmentProgress | null;
 };
 
 export type AssignedEvaluationsSummary = {
@@ -134,8 +139,10 @@ export function buildAssignedEvaluations(
       periodTitle,
       periodStatus: row.periodStatus,
       periodEndsAt: row.periodEndsAt,
+      periodStartsAt: row.periodStartsAt ?? null,
       status,
       statusLabel: assignmentStatusLabel(shownStatus, row.progress),
+      progress: row.progress ?? null,
     });
   }
 

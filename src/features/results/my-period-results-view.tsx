@@ -24,6 +24,8 @@ import type {
   MyRelationCell,
 } from "./load-my-results";
 import { RELATION_LABELS } from "./load-results";
+import { Radar, RadarLegend, type RadarSeries } from "@/features/ui-kit/radar";
+
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
 import { SELF_GAP_LABELS } from "./self-gap";
@@ -89,7 +91,59 @@ export function MyPeriodResultsView({
         </p>
       </div>
 
-      {summary}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="flex flex-col gap-5">{summary}</div>
+        {data.competencies.length > 0 && (
+          <section
+            aria-labelledby="raters-radar-heading"
+            className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 lg:col-span-2"
+          >
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="raters-radar-heading" className="text-h3">
+                  Sen ve değerlendirenler
+                </h2>
+                <p className="text-sm text-[var(--text-secondary)]">İlişki türüne göre yetkinlik puanların</p>
+              </div>
+              <RadarLegend series={radarSeries(data)} />
+            </div>
+            <div className="grid items-center gap-4 md:grid-cols-2">
+              <Radar
+                axes={data.competencies.map((c) => c.name)}
+                series={radarSeries(data)}
+                label="İlişki türüne göre yetkinlik puanları; değerler aşağıdaki tabloda"
+              />
+              <ul className="grid gap-2.5">
+                {data.competencies
+                  .filter((c) => c.selfGapLabel)
+                  .map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] px-3 py-2.5"
+                    >
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold">{c.name}</p>
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          {c.selfGapLabel === "blindSpot"
+                            ? "Kendini akran ve mentordan yüksek görüyorsun"
+                            : "Akran ve mentor seni daha güçlü görüyor"}
+                        </p>
+                      </div>
+                      <Badge variant={c.selfGapLabel === "blindSpot" ? "warning" : "info"}>
+                        {SELF_GAP_LABELS[c.selfGapLabel!]}
+                      </Badge>
+                    </li>
+                  ))}
+                {data.competencies.every((c) => !c.selfGapLabel) && (
+                  <li className="text-sm text-[var(--text-secondary)]">
+                    Öz değerlendirmen diğerleriyle uyumlu.
+                  </li>
+                )}
+              </ul>
+            </div>
+          </section>
+        )}
+      </div>
 
       {data.competencies.length === 0 ? (
         <EmptyState
@@ -105,7 +159,10 @@ export function MyPeriodResultsView({
           >
             <h2 id="competency-scores-heading">Yetkinlik puanları</h2>
             {/* US 3.3.1 AC1: the same scores as a chart, above the table. */}
-            <MyCompetencyChart rows={buildCompetencyChartData(data)} />
+            <details className="text-sm">
+              <summary className="cursor-pointer text-[var(--text-secondary)]">Çubuk grafik olarak gör</summary>
+              <MyCompetencyChart rows={buildCompetencyChartData(data)} />
+            </details>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -242,4 +299,24 @@ function MyCommentsSection({
       ))}
     </section>
   );
+}
+
+const RADAR_COLORS: Record<string, string> = {
+  self: "var(--accent-default)",
+  teammate: "var(--status-success-fg)",
+  mentor: "var(--status-info-fg)",
+  program_team: "var(--status-warning-fg)",
+};
+
+/** Radar serileri: her ilişki için yetkinlik puanları; gizli/eksik puan null. */
+function radarSeries(data: MyPeriodResultView): RadarSeries[] {
+  return RELATIONS.map((relation) => ({
+    name: RELATION_LABELS[relation],
+    color: RADAR_COLORS[relation],
+    dashed: relation === "self",
+    values: data.competencies.map((c) => {
+      const cell = c.relations.find((r) => r.relation === relation);
+      return cell && cell.status === "scored" ? cell.score : null;
+    }),
+  }));
 }

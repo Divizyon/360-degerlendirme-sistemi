@@ -5,7 +5,7 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatEvaluationDeadline } from "@/features/evaluation/assigned-evaluations";
-import { ProgressRing } from "@/features/evaluation/progress-ring";
+import { ProgressRing } from "@/features/ui-kit/progress-ring";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import { formatScore } from "./calculate-results";
@@ -157,7 +157,7 @@ function PeriodRow({
         <ProgressRing
           percent={(scored / 5) * 100}
           size={64}
-          stroke={7}
+          strokeWidth={7}
           label={`${period.title} genel puanı`}
         >
           <span className="text-sm font-bold tabular-nums">
