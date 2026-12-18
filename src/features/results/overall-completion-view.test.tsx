@@ -159,3 +159,36 @@ describe("OverallCompletionView reminder buttons (US 8.2.1 AC1)", () => {
     expect(delegatedHtml).not.toContain('data-slot="status-message"');
   });
 });
+
+describe("OverallCompletionView prototype summary (Katılım takibi)", () => {
+  const assignments = [
+    { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
+    { raterId: "u-mentor", raterTeamId: 1, raterType: "mentor", status: "pending" },
+    { raterId: "u-pt", raterTeamId: 1, raterType: "program_team", status: "draft" },
+    { raterId: "u-done", raterTeamId: 1, raterType: "teammate", status: "completed" },
+  ] as const;
+
+  it("shows the ring, the three counts and the relation donut from loaded data", () => {
+    const html = renderToStaticMarkup(
+      <OverallCompletionView data={buildViewData("active", [...assignments])} />,
+    );
+
+    expect(html).toContain('aria-label="Değerlendirme tamamlama oranı"');
+    expect(html).toContain('aria-valuenow="25"');
+    expect(html).toMatch(/>Atanan<\/dt><dd[^>]*>4<\/dd>/);
+    expect(html).toMatch(/>Tamamlanan<\/dt><dd[^>]*>1<\/dd>/);
+    expect(html).toMatch(/>Kalan<\/dt><dd[^>]*>3<\/dd>/);
+    expect(html).toContain("İlişki türüne göre tamamlanan görevler: Öz 0, Akran 1, Mentor → Üye 0, Program yürütücüsü → Üye 0");
+  });
+
+  it("lists people with open tasks without adding reminder buttons there", () => {
+    const html = renderToStaticMarkup(
+      <OverallCompletionView data={buildViewData("closed", [...assignments])} />,
+    );
+
+    expect(html).toContain(">Bekleyenler</h2>");
+    expect(html).toContain("Squad Alfa · 1 görev bekliyor");
+    expect(html).not.toContain("Bora Tamam</p>");
+    expect(html).not.toContain("için hatırlatma gönder");
+  });
+});

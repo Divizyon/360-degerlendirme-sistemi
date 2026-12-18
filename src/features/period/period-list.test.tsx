@@ -32,8 +32,8 @@ function data(periods: PeriodListItem[], overrides: Partial<PeriodListData> = {}
   return {
     periods,
     appliedFilters: {},
-    sprints: [{ id: 3, name: "Sprint 3" }],
-    teams: [{ id: 11, name: "Çınar" }],
+    sprints: [{ id: "3", name: "Sprint 3" }],
+    teams: [{ id: "11", name: "Çınar" }],
     canUpdatePeriods: false,
     canClosePeriods: false,
     ...overrides,
