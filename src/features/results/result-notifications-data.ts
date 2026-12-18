@@ -33,8 +33,7 @@ export async function getMyResultNotifications(
           .eq("user_id", userId)
           .eq("kind", "results_published")
           .in("period_id", periodIds)
-          .order("created_at", { ascending: false })
-          .limit(10),
+          .order("created_at", { ascending: false }),
       );
     },
 

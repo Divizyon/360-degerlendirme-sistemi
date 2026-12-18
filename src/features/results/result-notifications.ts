@@ -27,7 +27,17 @@ const notificationRowsSchema = z.array(
   z.object({ id: z.string(), user_id: z.string(), period_id: z.string(), created_at: z.string() }),
 );
 
-export function formatResultNotification(periodTitle: string): Pick<ResultNotificationItem, "title" | "description"> {
+/** `republished`: bu dönem için kişinin daha eski bir yayın bildirimi var (CU-z8r3fedfq9). */
+export function formatResultNotification(
+  periodTitle: string,
+  republished = false,
+): Pick<ResultNotificationItem, "title" | "description"> {
+  if (republished) {
+    return {
+      title: `${periodTitle} değerlendirme sonuçlarınız yeniden yayımlandı.`,
+      description: "Güncel sonuçlarınızı inceleyebilirsiniz.",
+    };
+  }
   return {
     title: `${periodTitle} değerlendirme sonuçlarınız yayımlandı.`,
     description: "Sonuçlarınızı inceleyebilirsiniz.",
@@ -35,7 +45,7 @@ export function formatResultNotification(periodTitle: string): Pick<ResultNotifi
 }
 
 /**
- * Bildirimler, yeniden eskiye. `periods` kişinin şu an yayımda olan dönemleridir (loadMyResultPeriods);
+ * Dönem başına yalnızca en son bildirim, yeniden eskiye. `periods` kişinin şu an yayımda olan dönemleridir (loadMyResultPeriods);
  * yayından kaldırılan dönem bu listede olmadığı için bildirimi de gösterilmez (AC5).
  */
 export async function loadResultNotifications(
@@ -50,22 +60,23 @@ export async function loadResultNotifications(
     const titles = new Map(periods.map((period) => [period.id, period.title]));
     const rows = notificationRowsSchema.parse(await deps.listNotifications(auth.userId, [...titles.keys()]));
 
-    const items = rows
+    // Eskiden yeniye gezilir: dönemin sonraki bildirimi öncekinin yerine geçer ve "yeniden yayımlandı" olur.
+    const latestByPeriod = new Map<string, ResultNotificationItem>();
+    const ownRows = rows
       // Program ekibi RLS'te herkesin bildirimini okuyabilir; burada yalnızca kişinin kendisininki kalır (AC4).
       .filter((row) => row.user_id === auth.userId)
-      .flatMap((row) => {
-        const title = titles.get(row.period_id);
-        if (title === undefined) return [];
-        return [
-          {
-            id: row.id,
-            periodId: row.period_id,
-            ...formatResultNotification(title),
-            createdAt: row.created_at,
-          },
-        ];
-      })
-      .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      .toSorted((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    for (const row of ownRows) {
+      const title = titles.get(row.period_id);
+      if (title === undefined) continue;
+      latestByPeriod.set(row.period_id, {
+        id: row.id,
+        periodId: row.period_id,
+        ...formatResultNotification(title, latestByPeriod.has(row.period_id)),
+        createdAt: row.created_at,
+      });
+    }
+    const items = [...latestByPeriod.values()].toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
     return { ok: true, data: items };
   } catch (error) {

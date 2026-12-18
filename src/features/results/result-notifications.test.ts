@@ -53,6 +53,21 @@ describe("loadResultNotifications (CU-z8r3fedfq7)", () => {
     expect(deps.listNotifications).toHaveBeenCalledWith(USER_ID, ["p2", "p1"]);
   });
 
+  it("shows only the latest notification of a republished period and keeps the other periods (CU-z8r3fedfq9)", async () => {
+    const deps = fakeDeps([
+      row("n3", "p2", "2026-12-18T09:00:00Z"),
+      row("n2", "p1", "2026-12-17T11:30:00Z"),
+      row("n1", "p2", "2026-12-16T07:00:00Z"),
+    ]);
+
+    const result = await loadResultNotifications(PERIODS, deps);
+
+    expect(result.ok && result.data.map((item) => [item.id, item.title, item.description])).toEqual([
+      ["n3", "Sprint 2 değerlendirme sonuçlarınız yeniden yayımlandı.", "Güncel sonuçlarınızı inceleyebilirsiniz."],
+      ["n2", "Sprint 1 değerlendirme sonuçlarınız yayımlandı.", "Sonuçlarınızı inceleyebilirsiniz."],
+    ]);
+  });
+
   it("drops another user's notification (AC4)", async () => {
     const deps = fakeDeps([row("n1", "p1", "2026-12-03T07:00:00Z", "user-2")]);
 
