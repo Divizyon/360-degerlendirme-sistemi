@@ -493,7 +493,17 @@ function TeamCompletionSection({
                 const belowFull = isBelowFullCompletion(team.completion);
                 return (
                   <TableRow key={team.teamId ?? "unassigned"}>
-                    <TableCell className="font-medium">{team.teamName}</TableCell>
+                    <TableCell className="font-medium">
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-[10.5px] font-semibold"
+                        >
+                          {initialsOf(team.teamName)}
+                        </span>
+                        {team.teamName}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       {percent === null ? (
                         <span className="text-sm text-muted-foreground">—</span>
@@ -514,7 +524,7 @@ function TeamCompletionSection({
                           {SYSTEM_MESSAGES.noAssignments}
                         </Badge>
                       ) : (
-                        <Badge variant={belowFull ? "warning" : "success"}>
+                        <Badge variant={teamRateBadgeVariant(percent)}>
                           %{percent}
                         </Badge>
                       )}
@@ -789,4 +799,11 @@ function RaterTypeList({ items }: { items: readonly string[] }) {
       ))}
     </ul>
   );
+}
+
+/** Prototype rate badge: %100 green, below %60 red, otherwise beige (warning). */
+export function teamRateBadgeVariant(percent: number): "success" | "error" | "warning" {
+  if (percent >= 100) return "success";
+  if (percent < 60) return "error";
+  return "warning";
 }
