@@ -13,6 +13,10 @@ import { MyResultsListView } from "@/features/results/my-results-list-view";
 import { MY_RESULTS_PERIOD_PARAM, selectMyResultsPeriod } from "@/features/results/my-results-period-param";
 import { MyTypeScores } from "@/features/results/my-type-scores";
 import { getMyResultNotifications } from "@/features/results/result-notifications-data";
+import { getMentorResultsData } from "@/features/mentor-results/data";
+import { parseMentorPeriodParam } from "@/features/mentor-results/load-mentor-results";
+import { MentorResultsView } from "@/features/mentor-results/mentor-results-view";
+import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
   title: "Sonuçlarım",
@@ -40,6 +44,12 @@ export default function MyResultsPage({ searchParams }: PageProps<"/sonuclarim">
 }
 
 async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/sonuclarim">["searchParams"] }) {
+  // Mentorun Sonuçlarım ekranı ayrıdır (prototip PAGES.msonuc): üyelerin mentora yaptığı anonim değerlendirme.
+  const role = await getCurrentRole();
+  if (role.status === "ok" && role.role === "mentor") {
+    return <MentorResultsContent searchParams={searchParams} />;
+  }
+
   const [result, params] = await Promise.all([getMyResultPeriodsData(), searchParams]);
 
   if (!result.ok) {
@@ -116,4 +126,19 @@ async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/so
       notifications={notifications.ok ? notifications.data : []}
     />
   );
+}
+
+async function MentorResultsContent({ searchParams }: { searchParams: PageProps<"/sonuclarim">["searchParams"] }) {
+  const params = await searchParams;
+  const result = await getMentorResultsData(parseMentorPeriodParam(params.donem));
+  if (!result.ok) {
+    return (
+      <Card>
+        <CardContent>
+          <StatusMessage variant="error">{result.message}</StatusMessage>
+        </CardContent>
+      </Card>
+    );
+  }
+  return <MentorResultsView data={result.data} />;
 }
