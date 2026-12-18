@@ -28,6 +28,7 @@ export async function getResultsPageData(periodId: string): Promise<ActionResult
       ).ok,
     canWriteResults: async () => checkPermission("participant_results", "create", { supabase: await supabase() }),
     canApproveResults: async () => checkPermission("periods", "update", { supabase: await supabase() }),
+    canReadComments: async () => checkPermission("responses", "read", { supabase: await supabase() }),
 
     async getPeriod(id) {
       return check(

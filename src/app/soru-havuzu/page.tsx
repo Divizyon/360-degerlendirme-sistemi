@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,6 +36,9 @@ async function QuestionBankContent({
 }: {
   searchParams: PageProps<"/soru-havuzu">["searchParams"];
 }) {
+  // Per-request data: getCurrentRole/checkPermission read the clock (new Date()) for role expiry,
+  // so wait for a real request first; otherwise cacheComponents prerendering reports it.
+  await connection();
   const [result, stats, current, canCreate] = await Promise.all([
     getQuestionBank(parseBankFilter(await searchParams)),
     getQuestionBankStats(),

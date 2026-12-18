@@ -131,6 +131,11 @@ export interface LoadResultsDeps {
   listTypeWeights(periodId: string): Promise<unknown>;
   /** Kaldırılmamış atamaların ratee_id'si (katılımcıyı değerlendiren ilişkiler). */
   listParticipantIds(periodId: string): Promise<unknown>;
+  /**
+   * ortak.has_permission('degerlendirme', 'responses', 'read'): get_period_comments bu izin yoksa
+   * hata fırlatır. İzni olmayan rolde yorumlar okunmaz, sayfa yorum bölümü olmadan açılır.
+   */
+  canReadComments(): Promise<boolean>;
   /** deg360.get_period_comments satırları. */
   listComments(periodId: string): Promise<unknown>;
   listCompetencies(ids: string[]): Promise<unknown>;
@@ -230,7 +235,8 @@ export async function loadResults(
       deps.getPeriodResult(id.data),
       deps.listTypeWeights(id.data),
       deps.listParticipantIds(id.data),
-      deps.listComments(id.data),
+      // Yorum okuma izni yoksa RPC hata verir; yorumsuz devam edilir (bölüm görünmez).
+      deps.canReadComments().then((canRead) => (canRead ? deps.listComments(id.data) : [])),
     ]);
 
     const results = resultRowsSchema.parse(resultRows);

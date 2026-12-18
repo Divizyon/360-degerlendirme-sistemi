@@ -7,29 +7,14 @@ import { ChevronDown, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 
+import { filterPeople, personInitials } from "./people";
+
 export type PickerPerson = {
   id: string;
   name: string;
   completed: boolean;
   href: string;
 };
-
-/** "Ada Yıldız" -> "AY" */
-export function personInitials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase("tr"))
-    .join("");
-}
-
-/** People whose name contains the text (Turkish case-insensitive). */
-export function filterPeople<T extends { name: string }>(people: readonly T[], query: string): T[] {
-  const needle = query.trim().toLocaleLowerCase("tr");
-  if (!needle) return [...people];
-  return people.filter((person) => person.name.toLocaleLowerCase("tr").includes(needle));
-}
 
 /** Badge of a person: sent the baseline form or not (prototype "✓ Envanter" / "Bekliyor"). */
 export function InventoryStatusBadge({ completed }: { completed: boolean }) {
