@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { buildParticipantCompletionByTeam, type OverallCompletionData } from "./completion";
-import { OverallCompletionView } from "./overall-completion-view";
+import { OverallCompletionView, teamRateBadgeVariant } from "./overall-completion-view";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
 
 const PERIOD_ID = "11111111-1111-4111-8111-111111111111";
@@ -229,5 +229,14 @@ describe("OverallCompletionView dark card and pending reminders (tur 2)", () => 
     const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
     expect(html).toContain(">—</p>");
     expect(html).toContain("Henüz veri yok.");
+  });
+});
+
+describe("teamRateBadgeVariant", () => {
+  it("colours rates like the prototype", () => {
+    expect(teamRateBadgeVariant(100)).toBe("success");
+    expect(teamRateBadgeVariant(59)).toBe("error");
+    expect(teamRateBadgeVariant(60)).toBe("warning");
+    expect(teamRateBadgeVariant(99)).toBe("warning");
   });
 });
