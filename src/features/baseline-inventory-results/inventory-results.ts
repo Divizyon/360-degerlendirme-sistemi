@@ -1,225 +1,300 @@
-// Baseline inventory results for one participant (US 2.1.2, T2.1.2-1).
-// Rules only, no database access: Supabase comes in through `deps` (see data.ts).
+// Baseline inventory results for one participant (US 2.1.2, T2.1.2-1; redesign
+// BUGRA-UI-02, CU-z8r3fedka1). Rules only, no database access: Supabase comes
+// in through `deps` (see data.ts).
 //
-// The inventory is imported into the latest period with source
-// "baseline_inventory", as a self assignment of each participant (US 2.1.1).
-// Scored answers come from deg360.get_period_scores and open answers from
-// get_period_comments: both read only completed, not removed assignments.
-// Competency scores use the same rule as the period results
-// (calculateCompetencyResults: question averages, weighted by question).
-// An empty value is never shown as zero (AC4).
+// The inventory is a self assessment in a period with source
+// "baseline_inventory" (or "end_inventory"), one per iteration and squad, with
+// its questions copied from the iteration's question set. Section scores come
+// from the database (get_inventory_section_progress: equal-weight average of the
+// scored questions, AC5); nothing here makes a score. An empty value is never
+// shown as zero (AC4).
+import { z } from "zod";
+
 import type { ActionResult } from "@/lib/action-result";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
-import { calculateCompetencyResults, formatScore } from "@/features/results/calculate-results";
-import { toAnswerInputs, type PeriodScoreRow, type QuestionWeights } from "@/features/results/period-scores";
 
-export type CompetencyType = "common" | "domain_specific";
+export type InventoryKind = "baseline" | "end";
 
-export const SOURCE_LABEL = "Başlangıç Envanteri";
+export const INVENTORY_SOURCES: Record<InventoryKind, string> = {
+  baseline: "baseline_inventory",
+  end: "end_inventory",
+};
 
-const COMPETENCY_GROUPS: { type: CompetencyType; label: string }[] = [
-  { type: "common", label: "Ortak yetkinlikler" },
-  { type: "domain_specific", label: "Alana özgü yetkinlikler" },
-];
+export const SOURCE_LABELS: Record<InventoryKind, string> = {
+  baseline: "Başlangıç envanteri",
+  end: "Bitiş envanteri",
+};
+
+/** Page tabs: the two inventories and the raw answers of the baseline. */
+export const INVENTORY_TABS = ["baseline", "end", "answers"] as const;
+export type InventoryTab = (typeof INVENTORY_TABS)[number];
 
 export const INVENTORY_RESULT_MESSAGES = {
   notLoggedIn: "Bu sayfayı görmek için giriş yapın.",
   forbidden: "Başlangıç envanteri sonuçlarını görme yetkiniz yok.",
   loadFailed: "Başlangıç envanteri sonuçları yüklenemedi. Lütfen sayfayı yenileyin.",
-  noPeriod: "Başlangıç envanteri dönemi tanımlı değil; henüz sonuç yok.",
-  notImported: "Bu katılımcının başlangıç envanteri aktarılmamış; sonuç yok.",
-  notCompleted: "Bu katılımcının envanter görevi var ama cevapları kaydedilmemiş; sonuç yok.",
-  noScoredAnswer: "Bu yetkinlikte puanlanabilen cevap yok.",
-  unscoredAnswer: "Puanlanamadı: cevap boş ya da “Değerlendiremiyorum”.",
-  noTextAnswer: "Cevap yok.",
-  noScoredSection: "Bu bölümde puanlanabilen cevap yok.",
-  notScoredQuestion: "Bu soru puanlanmaz.",
+  noPeriod: "Henüz iterasyonu ve squad'ı olan bir envanter dönemi yok; sonuç oluşmadı.",
+  noBaselinePeriod: "Bu squad için başlangıç envanteri dönemi yok.",
+  noParticipant: "Bu squad'ın başlangıç envanterinde görevi olan katılımcı yok.",
+  noEndPeriod: "Bu squad için bitiş envanteri dönemi yok.",
+  notClosed: "Envanter dönemi henüz kapanmadı; sonuçlar dönem kapanınca görünür.",
+  notAssigned: "Bu katılımcının bu envanterde görevi yok; sonuç yok.",
+  notCompleted: "Bu katılımcı envanter formunu göndermemiş; sonuç yok.",
+  noQuestions: "Bu envanterin soruları soru setinden gelmiyor; bölüm puanı oluşmaz.",
 } as const;
 
+export const ANSWER_STATUS_LABELS = {
+  scored: "Puanlandı",
+  missing: "Eksik cevap",
+  poDecision: "Puanlanmaz · PO kararı",
+  unscoredQuestion: "Puanlanmayan soru",
+  unscoredSection: "Puanlanmayan bölüm",
+} as const;
+
+export type AnswerStatus = keyof typeof ANSWER_STATUS_LABELS;
+
 // ---------------------------------------------------------------------------
-// Inputs (rows as the data layer returns them)
+// Inputs (rows as the data layer returns them, checked with Zod)
 
-export type InventoryPeriodRow = { id: string; title: string | null };
+export const periodRowSchema = z.object({
+  id: z.string(),
+  source: z.string(),
+  status: z.enum(["draft", "active", "closed"]),
+  iteration_id: z.number().nullable(),
+  team_id: z.number().nullable(),
+  starts_at: z.string().nullable(),
+});
+export type InventoryPeriodRow = z.infer<typeof periodRowSchema>;
 
-export type InventoryAssignmentRow = {
-  ratee_id: string;
-  status: string;
-  completed_at: string | null;
-};
+export const namedRowSchema = z.object({ id: z.number(), name: z.string() });
+export type NamedRow = z.infer<typeof namedRowSchema>;
 
-export type ParticipantRow = { id: string; name: string; surname: string };
+export const assignmentRowSchema = z.object({
+  ratee_id: z.string(),
+  status: z.string(),
+  completed_at: z.string().nullable(),
+});
+export type InventoryAssignmentRow = z.infer<typeof assignmentRowSchema>;
 
-export type InventoryQuestionRow = {
-  id: string;
-  body: string;
-  position: number;
-  /** Null for a question of the iteration's inventory set: then `section` is filled. */
-  competency_id: string | null;
-  section?: string | null;
-  question_type: string;
-  weight: number;
-  question_options?: { score: number | null }[];
-};
+export const userRowSchema = z.object({ id: z.string(), name: z.string(), surname: z.string() });
+export type ParticipantRow = z.infer<typeof userRowSchema>;
 
-export type CompetencyRow = { id: string; name: string; type: CompetencyType };
+export const questionRowSchema = z.object({
+  id: z.string(),
+  inventory_question_id: z.string(),
+  body: z.string(),
+  position: z.number(),
+  section: z.string().nullable(),
+  question_type: z.string(),
+  allow_multiple: z.boolean(),
+  /** From the question set (inventory_set_questions.is_scored). */
+  is_scored: z.boolean(),
+  options: z.array(z.object({ label: z.string(), score: z.number().nullable() })),
+});
+export type InventoryQuestionRow = z.infer<typeof questionRowSchema>;
 
-export type PeriodCommentRow = {
-  participant_id: string;
-  competency_id: string | null;
-  rater_type: string;
-  texts: string[];
-};
+/** get_inventory_section_progress, already filtered to the participant. */
+export const sectionRowSchema = z.object({
+  section: z.string(),
+  baseline_period_id: z.string().nullable(),
+  end_period_id: z.string().nullable(),
+  baseline_score: z.number().nullable(),
+  end_score: z.number().nullable(),
+  compared_question_count: z.number(),
+});
+export type SectionScoreRow = z.infer<typeof sectionRowSchema>;
+
+/** get_period_scores, already filtered to the participant's own (self) answers. */
+export const scoreRowSchema = z.object({ period_question_id: z.string(), score: z.number() });
+export type QuestionScoreRow = z.infer<typeof scoreRowSchema>;
+
+/** get_inventory_answer_changes: answers of the questions that are not scored. */
+export const answerChangeRowSchema = z.object({
+  inventory_question_id: z.string(),
+  baseline_period_id: z.string().nullable(),
+  end_period_id: z.string().nullable(),
+  baseline_answers: z.array(z.string()).nullable(),
+  end_answers: z.array(z.string()).nullable(),
+});
+export type AnswerChangeRow = z.infer<typeof answerChangeRowSchema>;
 
 export interface LoadInventoryResultsDeps {
   getUserId(): Promise<string | null>;
-  /** ortak.has_permission('degerlendirme', 'participant_results', 'read'). */
+  /** requirePermission('participant_results', 'read'); a refusal is logged there (AC8). */
   canReadResults(): Promise<boolean>;
-  /** The latest period with source "baseline_inventory", or null. */
-  getInventoryPeriod(): Promise<InventoryPeriodRow | null>;
+  /** Inventory periods (both kinds) that have an iteration and a squad. */
+  listInventoryPeriods(): Promise<unknown>;
+  listIterations(ids: number[]): Promise<unknown>;
+  listSquads(ids: number[]): Promise<unknown>;
   /** Self assignments of the period that are not removed. */
-  listInventoryAssignments(periodId: string): Promise<InventoryAssignmentRow[]>;
-  listParticipants(ids: string[]): Promise<ParticipantRow[]>;
-  listQuestions(periodId: string): Promise<InventoryQuestionRow[]>;
-  listCompetencies(): Promise<CompetencyRow[]>;
-  listScores(periodId: string): Promise<PeriodScoreRow[]>;
-  listComments(periodId: string): Promise<PeriodCommentRow[]>;
+  listAssignments(periodId: string): Promise<unknown>;
+  listUsers(ids: string[]): Promise<unknown>;
+  /** Questions of the period that come from the question set. */
+  listQuestions(periodId: string): Promise<unknown>;
+  listSectionScores(participantId: string): Promise<unknown>;
+  listQuestionScores(periodId: string, participantId: string): Promise<unknown>;
+  listAnswerChanges(participantId: string): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
 // ---------------------------------------------------------------------------
 // Output (what the page shows)
 
-export type ParticipantOption = { id: string; name: string };
-
-export type AnswerView = {
-  code: string;
-  body: string;
-  /** The answer as text: the score for scored items, null when there is none. */
-  answer: string | null;
-  /** Why there is no answer (AC4), or null. */
-  reason: string | null;
+export type InventoryQuery = {
+  iterationId: number | null;
+  squadId: number | null;
+  participantId: string | null;
+  tab: InventoryTab;
 };
 
-export type CompetencyResultView = {
-  id: string;
+export type Option<T> = { value: T; label: string };
+
+export type SectionView = {
   name: string;
-  /** Formatted score ("3,7"), or null: then `reason` says why (AC4). */
-  score: string | null;
+  /** Unrounded score from the database, or null: then `reason` says why (AC4). */
+  score: number | null;
   reason: string | null;
-  answers: AnswerView[];
-  /** Open answers of this competency (get_period_comments groups them by competency). */
-  texts: string[];
 };
 
-export type CompetencyGroupView = { label: string; competencies: CompetencyResultView[] };
+export type AnswerRowView = {
+  questionId: string;
+  section: string;
+  body: string;
+  /** The answer as text, or null when there is none. */
+  answer: string | null;
+  /** Score of a scored answer, or null. */
+  score: number | null;
+  status: AnswerStatus;
+};
 
-export type ParticipantResultView =
-  | { status: "noResult"; id: string; name: string; reason: string }
-  | {
-      status: "ready";
-      id: string;
-      name: string;
-      sourceLabel: string;
-      /** When the answers were saved (assignment completed_at), formatted; AC3. */
-      dateLabel: string | null;
-      groups: CompetencyGroupView[];
-    };
+export type InventoryResultView = {
+  kind: InventoryKind;
+  sourceLabel: string;
+  /** When the form was sent, "DD.MM.YYYY HH:mm" (AC3); null if not known. */
+  sentAt: string | null;
+  /** Sections with at least one scored question, in form order. */
+  sections: SectionView[];
+  /** Sections where no question is scored (e.g. "Tercihler"). */
+  unscoredSections: string[];
+  answeredCount: number;
+  questionCount: number;
+  /** True when the end inventory is paired: the scores then use only the questions answered in both. */
+  pairedScores: boolean;
+  answers: AnswerRowView[];
+};
 
 export type InventoryResultsPage = {
-  period: InventoryPeriodRow | null;
-  /** Shown when there is no inventory period. */
+  /** Shown instead of the page when there is no inventory period at all. */
   emptyMessage: string | null;
-  participants: ParticipantOption[];
-  selected: ParticipantResultView | null;
+  query: InventoryQuery;
+  iterations: Option<number>[];
+  squads: Option<number>[];
+  participants: Option<string>[];
+  /** The result of the chosen tab, or why there is none; null when nothing could be chosen. */
+  result: { ok: true; data: InventoryResultView } | { ok: false; message: string } | null;
 };
 
 // ---------------------------------------------------------------------------
 
 export async function loadInventoryResults(
-  participantId: string | null,
+  query: InventoryQuery,
   deps: LoadInventoryResultsDeps,
 ): Promise<ActionResult<InventoryResultsPage>> {
   try {
-    // 1. Session and permission, before reading anything else.
+    // 1. Session and permission, before reading anything else (AC8).
     if (!(await deps.getUserId())) return { ok: false, message: INVENTORY_RESULT_MESSAGES.notLoggedIn };
     if (!(await deps.canReadResults())) return { ok: false, message: INVENTORY_RESULT_MESSAGES.forbidden };
 
-    const period = await deps.getInventoryPeriod();
-    if (!period) {
-      return {
-        ok: true,
-        data: { period: null, emptyMessage: INVENTORY_RESULT_MESSAGES.noPeriod, participants: [], selected: null },
-      };
-    }
-
-    // 2. Participants: those with an inventory assignment in the period.
-    const assignments = await deps.listInventoryAssignments(period.id);
-    const assignmentByParticipant = new Map(assignments.map((row) => [row.ratee_id, row]));
-    const participantRows = await deps.listParticipants([...assignmentByParticipant.keys()]);
-    const participants = participantRows
-      .map((row) => ({ id: row.id, name: fullName(row) }))
-      .toSorted((a, b) => a.name.localeCompare(b.name, "tr"));
-
-    const page: InventoryResultsPage = { period, emptyMessage: null, participants, selected: null };
-    if (participantId === null) return { ok: true, data: page };
-
-    // 3. The selected participant. One the user cannot see is "not imported":
-    // the page never tells whether a hidden person exists.
-    const participant = participants.find((option) => option.id === participantId);
-    const assignment = assignmentByParticipant.get(participantId);
-    if (!participant || !assignment) {
-      return {
-        ok: true,
-        data: {
-          ...page,
-          selected: {
-            status: "noResult",
-            id: participantId,
-            name: participant?.name ?? "Katılımcı",
-            reason: INVENTORY_RESULT_MESSAGES.notImported,
-          },
-        },
-      };
-    }
-    if (assignment.status !== "completed") {
-      return {
-        ok: true,
-        data: {
-          ...page,
-          selected: {
-            status: "noResult",
-            id: participant.id,
-            name: participant.name,
-            reason: INVENTORY_RESULT_MESSAGES.notCompleted,
-          },
-        },
-      };
-    }
-
-    const [questions, competencies, scores, comments] = await Promise.all([
-      deps.listQuestions(period.id),
-      deps.listCompetencies(),
-      deps.listScores(period.id),
-      deps.listComments(period.id),
-    ]);
-
-    return {
-      ok: true,
-      data: {
-        ...page,
-        selected: {
-          status: "ready",
-          id: participant.id,
-          name: participant.name,
-          sourceLabel: SOURCE_LABEL,
-          dateLabel: assignment.completed_at ? formatIstanbulDateTime(assignment.completed_at) : null,
-          groups: [
-            ...buildCompetencyGroups(participant.id, questions, competencies, scores, comments),
-            ...buildSectionGroups(participant.id, questions, scores, comments),
-          ],
-        },
-      },
+    const periods = z.array(periodRowSchema).parse(await deps.listInventoryPeriods());
+    const empty: InventoryResultsPage = {
+      emptyMessage: null,
+      query,
+      iterations: [],
+      squads: [],
+      participants: [],
+      result: null,
     };
+    if (periods.length === 0) {
+      return { ok: true, data: { ...empty, emptyMessage: INVENTORY_RESULT_MESSAGES.noPeriod } };
+    }
+
+    // 2. Iteration and squad: the chosen ones, or the newest.
+    const [iterationRows, squadRows] = await Promise.all([
+      deps.listIterations(unique(periods.map((period) => period.iteration_id))),
+      deps.listSquads(unique(periods.map((period) => period.team_id))),
+    ]);
+    const iterationNames = toNameMap(z.array(namedRowSchema).parse(iterationRows));
+    const squadNames = toNameMap(z.array(namedRowSchema).parse(squadRows));
+
+    const iterations = optionsOf(periods, (period) => period.iteration_id, iterationNames, "İterasyon");
+    const iterationId = pick(iterations, query.iterationId);
+    const inIteration = periods.filter((period) => period.iteration_id === iterationId);
+    // The default squad is the one with the newest inventory; the list is shown by name.
+    const squadsByNewest = optionsOf(inIteration, (period) => period.team_id, squadNames, "Squad");
+    const squadId = pick(squadsByNewest, query.squadId);
+    const squads = squadsByNewest.toSorted((a, b) => a.label.localeCompare(b.label, "tr"));
+    const inSquad = inIteration.filter((period) => period.team_id === squadId);
+    const periodOf = (kind: InventoryKind) =>
+      newest(inSquad.filter((period) => period.source === INVENTORY_SOURCES[kind]));
+    const baseline = periodOf("baseline");
+
+    // 3. Participants: those with a baseline assignment (the screen is about the baseline).
+    const baselineAssignments = baseline
+      ? z.array(assignmentRowSchema).parse(await deps.listAssignments(baseline.id))
+      : [];
+    const rateeIds = unique(baselineAssignments.map((row) => row.ratee_id));
+    const users = z.array(userRowSchema).parse(rateeIds.length > 0 ? await deps.listUsers(rateeIds) : []);
+    const participants = users
+      .map((row) => ({ value: row.id, label: fullName(row) }))
+      .toSorted((a, b) => a.label.localeCompare(b.label, "tr"));
+    const participantId = pick(participants, query.participantId);
+
+    const page: InventoryResultsPage = {
+      ...empty,
+      query: { ...query, iterationId, squadId, participantId },
+      iterations,
+      squads,
+      participants,
+    };
+    const fail = (message: string): ActionResult<InventoryResultsPage> => ({
+      ok: true,
+      data: { ...page, result: { ok: false, message } },
+    });
+    if (!baseline) return fail(INVENTORY_RESULT_MESSAGES.noBaselinePeriod);
+    if (participantId === null) return fail(INVENTORY_RESULT_MESSAGES.noParticipant);
+
+    // 4. The result of the chosen tab (the raw answers are the baseline's).
+    const kind: InventoryKind = query.tab === "end" ? "end" : "baseline";
+    const period = kind === "end" ? periodOf("end") : baseline;
+    if (!period) return fail(INVENTORY_RESULT_MESSAGES.noEndPeriod);
+    if (period.status !== "closed") return fail(INVENTORY_RESULT_MESSAGES.notClosed);
+
+    const assignments =
+      period === baseline
+        ? baselineAssignments
+        : z.array(assignmentRowSchema).parse(await deps.listAssignments(period.id));
+    const assignment = assignments.find((row) => row.ratee_id === participantId);
+    if (!assignment) return fail(INVENTORY_RESULT_MESSAGES.notAssigned);
+    if (assignment.status !== "completed") return fail(INVENTORY_RESULT_MESSAGES.notCompleted);
+
+    const questions = z.array(questionRowSchema).parse(await deps.listQuestions(period.id));
+    if (questions.length === 0) return fail(INVENTORY_RESULT_MESSAGES.noQuestions);
+
+    const [sectionRows, scoreRows, changeRows] = await Promise.all([
+      deps.listSectionScores(participantId),
+      deps.listQuestionScores(period.id, participantId),
+      deps.listAnswerChanges(participantId),
+    ]);
+    const data = buildInventoryResult({
+      kind,
+      periodId: period.id,
+      completedAt: assignment.completed_at,
+      questions,
+      sectionScores: z.array(sectionRowSchema).parse(sectionRows),
+      questionScores: z.array(scoreRowSchema).parse(scoreRows),
+      answerChanges: z.array(answerChangeRowSchema).parse(changeRows),
+    });
+    return { ok: true, data: { ...page, result: { ok: true, data } } };
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: INVENTORY_RESULT_MESSAGES.loadFailed };
@@ -227,136 +302,141 @@ export async function loadInventoryResults(
 }
 
 /**
- * The participant's answers and competency scores, common competencies first
- * (AC2). Only the participant's own (self) answers count: the inventory is a
- * self assessment. Competencies without questions in the period are left out.
+ * One inventory of one participant: section scores as the database gives them,
+ * the answer of every question and how it enters the scoring (AC4–AC6).
  */
-export function buildCompetencyGroups(
-  participantId: string,
-  questions: readonly InventoryQuestionRow[],
-  competencies: readonly CompetencyRow[],
-  scores: readonly PeriodScoreRow[],
-  comments: readonly PeriodCommentRow[],
-): CompetencyGroupView[] {
-  const ownScores = scores.filter((row) => row.participant_id === participantId && row.rater_type === "self");
-  const weights: QuestionWeights = new Map(questions.map((question) => [question.id, question.weight]));
-  const results = calculateCompetencyResults(toAnswerInputs(ownScores, weights)).filter(
-    (result) => result.relation === "self" && result.raterId === undefined,
+export function buildInventoryResult(input: {
+  kind: InventoryKind;
+  periodId: string;
+  completedAt: string | null;
+  questions: readonly InventoryQuestionRow[];
+  sectionScores: readonly SectionScoreRow[];
+  questionScores: readonly QuestionScoreRow[];
+  answerChanges: readonly AnswerChangeRow[];
+}): InventoryResultView {
+  const { kind, periodId } = input;
+  const isBaseline = kind === "baseline";
+  const questions = input.questions.toSorted((a, b) => a.position - b.position);
+  // Matched to the database rows as stored (not trimmed); a set question always has a section.
+  const sectionOf = (question: InventoryQuestionRow) => question.section || "Diğer";
+  const bySection = Map.groupBy(questions, sectionOf);
+  const scoredSections = new Set(
+    [...bySection].filter(([, rows]) => rows.some((row) => row.is_scored)).map(([name]) => name),
   );
-  const scoreByCompetency = new Map(results.map((result) => [result.competencyId, result]));
-  const scoreByQuestion = new Map(ownScores.map((row) => [row.period_question_id, Number(row.score)]));
 
-  const textsByCompetency = new Map<string | null, string[]>();
-  for (const row of comments) {
-    if (row.participant_id !== participantId || row.rater_type !== "self") continue;
-    const texts = row.texts.map((text) => text.trim()).filter((text) => text !== "");
-    textsByCompetency.set(row.competency_id, [...(textsByCompetency.get(row.competency_id) ?? []), ...texts]);
-  }
+  // Rows of this inventory: its period is on the side of this kind.
+  const ofThisPeriod = (row: { baseline_period_id: string | null; end_period_id: string | null }) =>
+    (isBaseline ? row.baseline_period_id : row.end_period_id) === periodId;
+  const sectionRows = input.sectionScores.filter(ofThisPeriod);
+  const scoreBySection = new Map(
+    sectionRows.map((row) => [row.section, isBaseline ? row.baseline_score : row.end_score]),
+  );
+  const scoreByQuestion = new Map(input.questionScores.map((row) => [row.period_question_id, row.score]));
+  const answersByQuestion = new Map(
+    input.answerChanges
+      .filter(ofThisPeriod)
+      .map((row) => [row.inventory_question_id, isBaseline ? row.baseline_answers : row.end_answers]),
+  );
 
-  const sortedQuestions = questions.toSorted((a, b) => a.position - b.position);
-  const questionsByCompetency = Map.groupBy(sortedQuestions, (question) => question.competency_id);
+  const answers: AnswerRowView[] = questions.map((question) => {
+    const section = sectionOf(question);
+    const base = { questionId: question.id, section, body: question.body };
+    if (question.is_scored) {
+      const score = scoreByQuestion.get(question.id);
+      if (score === undefined) return { ...base, answer: null, score: null, status: "missing" };
+      return { ...base, answer: labelOf(question, score), score, status: "scored" };
+    }
+    const given = answersByQuestion.get(question.inventory_question_id);
+    const status: AnswerStatus = !scoredSections.has(section)
+      ? "unscoredSection"
+      : question.question_type === "multiple_choice" && !question.allow_multiple
+        ? "poDecision"
+        : "unscoredQuestion";
+    return { ...base, answer: given && given.length > 0 ? given.join(", ") : null, score: null, status };
+  });
 
-  return COMPETENCY_GROUPS.map(({ type, label }) => ({
-    label,
-    competencies: competencies
-      .filter((competency) => competency.type === type && questionsByCompetency.has(competency.id))
-      .toSorted((a, b) => a.name.localeCompare(b.name, "tr"))
-      .map((competency): CompetencyResultView => {
-        const result = scoreByCompetency.get(competency.id);
-        const scored = result?.score ?? null;
-        const texts = textsByCompetency.get(competency.id) ?? [];
-        return {
-          id: competency.id,
-          name: competency.name,
-          score: scored === null ? null : formatScore(scored),
-          reason: scored === null ? INVENTORY_RESULT_MESSAGES.noScoredAnswer : null,
-          answers: (questionsByCompetency.get(competency.id) ?? []).map((question) =>
-            toAnswerView(question, scoreByQuestion.get(question.id), texts.length > 0),
-          ),
-          texts,
-        };
-      }),
-  })).filter((group) => group.competencies.length > 0);
+  const sections: SectionView[] = [...scoredSections].map((name) => {
+    const score = scoreBySection.get(name) ?? null;
+    return { name, score, reason: score === null ? notScoredReason(name, answers) : null };
+  });
+
+  return {
+    kind,
+    sourceLabel: SOURCE_LABELS[kind],
+    sentAt: input.completedAt ? formatIstanbulDateTime(input.completedAt) : null,
+    sections,
+    unscoredSections: [...bySection.keys()].filter((name) => !scoredSections.has(name)),
+    answeredCount: answers.filter((row) => row.answer !== null || row.score !== null).length,
+    questionCount: answers.length,
+    pairedScores: sectionRows.some(
+      (row) => row.baseline_period_id !== null && row.end_period_id !== null && row.compared_question_count > 0,
+    ),
+    answers,
+  };
 }
 
 /**
- * Questions of the iteration's inventory set have a section instead of a
- * competency. Section score: the same rule as a competency (weighted question
- * averages; the copies all weigh 1, so every question counts equally).
- * get_period_comments does not say which section an open answer belongs to, so
- * the open answers are listed once, in their own card.
+ * Why a section with scored questions has no score: the database leaves out a
+ * section where no scored question was answered. Says it in counts, never 0.
  */
-export function buildSectionGroups(
-  participantId: string,
-  questions: readonly InventoryQuestionRow[],
-  scores: readonly PeriodScoreRow[],
-  comments: readonly PeriodCommentRow[],
-): CompetencyGroupView[] {
-  const sectionQuestions = questions
-    .filter((question) => question.competency_id === null)
-    .toSorted((a, b) => a.position - b.position);
-  if (sectionQuestions.length === 0) return [];
-
-  const sectionOf = (question: InventoryQuestionRow) => question.section?.trim() || "Diğer";
-  const sectionByQuestion = new Map(sectionQuestions.map((question) => [question.id, sectionOf(question)]));
-  const ownScores = scores.filter(
-    (row) =>
-      row.participant_id === participantId && row.rater_type === "self" && sectionByQuestion.has(row.period_question_id),
-  );
-  const weights: QuestionWeights = new Map(sectionQuestions.map((question) => [question.id, question.weight]));
-  const scoreBySection = new Map(
-    calculateCompetencyResults(
-      // The section takes the place of the competency.
-      toAnswerInputs(ownScores, weights).map((answer) => ({
-        ...answer,
-        competencyId: sectionByQuestion.get(answer.questionId) ?? null,
-      })),
-    )
-      .filter((result) => result.relation === "self")
-      .map((result) => [result.competencyId, result.score]),
-  );
-  const scoreByQuestion = new Map(ownScores.map((row) => [row.period_question_id, Number(row.score)]));
-  const texts = comments
-    .filter((row) => row.participant_id === participantId && row.rater_type === "self" && row.competency_id === null)
-    .flatMap((row) => row.texts.map((text) => text.trim()).filter((text) => text !== ""));
-
-  // Sections in form order (first question of each section).
-  const cards = [...Map.groupBy(sectionQuestions, sectionOf)].map(([section, rows]): CompetencyResultView => {
-    const scored = scoreBySection.get(section) ?? null;
-    return {
-      id: `section:${section}`,
-      name: section,
-      score: scored === null ? null : formatScore(scored),
-      reason: scored === null ? INVENTORY_RESULT_MESSAGES.noScoredSection : null,
-      answers: rows.map((question) => toAnswerView(question, scoreByQuestion.get(question.id), texts.length > 0)),
-      texts: [],
-    };
-  });
-  if (texts.length > 0) {
-    cards.push({ id: "section-texts", name: "Yazılı cevaplar", score: null, reason: null, answers: [], texts });
+export function notScoredReason(section: string, answers: readonly AnswerRowView[]): string {
+  const rows = answers.filter((row) => row.section === section);
+  const missing = rows.filter((row) => row.status === "missing").length;
+  const scored = rows.filter((row) => row.status === "scored").length;
+  // Answers but no score: the database scored another form of this participant (e.g. two
+  // inventories in one squad). Say so instead of claiming the answers are empty.
+  if (scored > 0 || missing === 0) {
+    return "Bu form için bölüm puanı hesaplanmadı. Puan oluşmadı; bu 0 demek değildir.";
   }
-  return [{ label: "Envanter bölümleri", competencies: cards }];
+  return `Bölümdeki ${missing} puanlı sorunun hiçbiri cevaplanmamış. Puan oluşmadı; bu 0 demek değildir.`;
 }
 
-/** Item codes follow the import template (US 2.1.1): "M" + position. */
-export function itemCode(position: number): string {
-  return `M${position}`;
+/** Counts for the raw answers header: "24 puanlandı · 3 puanlanmaz · 1 eksik". */
+export function countAnswerStatuses(answers: readonly AnswerRowView[]) {
+  const scored = answers.filter((row) => row.status === "scored").length;
+  const missing = answers.filter((row) => row.status === "missing").length;
+  return { scored, missing, unscored: answers.length - scored - missing };
 }
 
-function toAnswerView(question: InventoryQuestionRow, score: number | undefined, hasTexts: boolean): AnswerView {
-  const base = { code: itemCode(question.position), body: question.body };
-  if (score !== undefined) return { ...base, answer: String(score).replace(".", ","), reason: null };
+/** The option label that has this score, when exactly one option has it; otherwise only the score is shown. */
+function labelOf(question: InventoryQuestionRow, score: number): string | null {
+  const matches = question.options.filter((option) => option.score === score);
+  return matches.length === 1 ? matches[0].label : null;
+}
 
-  // Open answers are listed under the competency: get_period_comments does not
-  // say which question they belong to.
-  if (question.question_type === "open_ended") {
-    return { ...base, answer: null, reason: hasTexts ? null : INVENTORY_RESULT_MESSAGES.noTextAnswer };
-  }
-  const options = question.question_options ?? [];
-  if (options.length > 0 && options.every((option) => option.score === null)) {
-    return { ...base, answer: null, reason: INVENTORY_RESULT_MESSAGES.notScoredQuestion };
-  }
-  return { ...base, answer: null, reason: INVENTORY_RESULT_MESSAGES.unscoredAnswer };
+function optionsOf(
+  periods: readonly InventoryPeriodRow[],
+  key: (period: InventoryPeriodRow) => number | null,
+  names: ReadonlyMap<number, string>,
+  fallback: string,
+): Option<number>[] {
+  // Newest first: each value in the order of its newest period.
+  return unique(byNewest(periods).map(key)).map((id) => ({ value: id, label: names.get(id) ?? `${fallback} ${id}` }));
+}
+
+/** The chosen value if it is offered, else the first option. */
+function pick<T>(options: readonly Option<T>[], chosen: T | null): T | null {
+  if (chosen !== null && options.some((option) => option.value === chosen)) return chosen;
+  return options[0]?.value ?? null;
+}
+
+/** Same order as the database's choice (inventory_answer_pairs): newest start, then the larger id. */
+function byNewest(periods: readonly InventoryPeriodRow[]): InventoryPeriodRow[] {
+  return periods.toSorted(
+    (a, b) => (b.starts_at ?? "").localeCompare(a.starts_at ?? "") || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0),
+  );
+}
+
+function newest(periods: readonly InventoryPeriodRow[]): InventoryPeriodRow | null {
+  return byNewest(periods)[0] ?? null;
+}
+
+function unique<T>(values: readonly (T | null)[]): T[] {
+  return [...new Set(values.filter((value): value is T => value !== null))];
+}
+
+function toNameMap(rows: readonly NamedRow[]): Map<number, string> {
+  return new Map(rows.map((row) => [row.id, row.name]));
 }
 
 function fullName(row: ParticipantRow): string {
