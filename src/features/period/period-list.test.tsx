@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("./actions", () => ({}));
 
 import type { PeriodList as PeriodListData, PeriodListItem } from "./load-period-list";
-import { averageParticipationPercent, PeriodList } from "./period-list";
+import { averageParticipationPercent, PeriodList, searchPeriods } from "./period-list";
 
 // 18 Dec 2026, 10:00 in Turkey.
 const NOW = new Date("2026-12-18T07:00:00Z");
@@ -117,5 +117,21 @@ describe("PeriodList (prototype Dönemler layout)", () => {
       <PeriodList {...data([item({ id: "a" })])} statusFilter="published" now={NOW} />,
     );
     expect(html).toContain("Bu filtrelere uygun dönem yok.");
+  });
+});
+
+describe("search and Yayımla (tur 3)", () => {
+  it("searches sprint and team names, Turkish case-insensitive", () => {
+    expect(searchPeriods(PERIODS, "sprint 4").map((p) => p.id)).toEqual(["draft-1"]);
+    expect(searchPeriods(PERIODS, "ÇINAR")).toHaveLength(3);
+    expect(searchPeriods(PERIODS, "  ")).toHaveLength(3);
+  });
+
+  it("filters the table by q and offers Yayımla on drafts", () => {
+    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} query="sprint 4" now={NOW} />);
+    expect(html).toContain('placeholder="Sprint ya da ekip ara…"');
+    expect(html).toContain('value="sprint 4"');
+    expect(html).toContain(">Yayımla</a>");
+    expect(html).not.toContain("Sprint 3 – Çınar döneminin soruları");
   });
 });

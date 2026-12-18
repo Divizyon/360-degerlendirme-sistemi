@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
-import { AppNav } from "./app-nav";
+import { AppNav, userInitials } from "./app-nav";
 
 function extractMobileBottomNav(html: string): string {
   const start = html.indexOf('aria-label="Alt menü"');
@@ -94,13 +94,21 @@ describe("AppNav desktop shell", () => {
     expect(topBar).toContain(">Değerlendirmelerim</li>");
   });
 
-  it("shows the role in the sidebar user card and marks the active item", () => {
+  it("shows the user button with name, initials and role in the top bar", () => {
     const html = renderToStaticMarkup(
-      <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
+      <AppNav role="program_ekibi" userName="Ada Yılmaz" pendingEvaluationCountPromise={null} />,
     );
-    const start = html.indexOf('data-slot="user-card"');
+    const start = html.indexOf('aria-label="Kullanıcı menüsü"');
     expect(start).toBeGreaterThan(-1);
-    expect(html.slice(start, start + 1500)).toContain("Katılımcı");
-    expect(html).toContain("before:bg-[var(--accent-on-inverse)]");
+    const button = html.slice(start, html.indexOf("</button>", start));
+    expect(button).toContain(">AY</span>");
+    expect(button).toContain("Ada Yılmaz</b>");
+    expect(button).toContain("Program ekibi</span>");
   });
+
+  it("falls back to the role when the name is unknown", () => {
+    expect(userInitials(null, "mentor")).toBe("M");
+    expect(userInitials("elif kaya", "mentor")).toBe("EK");
+  });
+
 });

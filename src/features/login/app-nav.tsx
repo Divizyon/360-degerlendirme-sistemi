@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { cn } from "cn";
-import { Bell, ChevronRight, MoreHorizontal, Search, User } from "lucide-react";
+import { Bell, ChevronDown, ChevronRight, MoreHorizontal, Search, User, SlidersHorizontal, UserRound } from "lucide-react";
 
 import {
   Dialog,
@@ -40,10 +40,12 @@ const SIDEBAR_LINK_IDLE =
 
 type AppNavProps = {
   role: Role;
+  /** "Ad Soyad" for the user button; null/undefined shows the role only. */
+  userName?: string | null;
   pendingEvaluationCountPromise: Promise<number> | null;
 };
 
-export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
+export function AppNav({ role, userName, pendingEvaluationCountPromise }: AppNavProps) {
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -307,16 +309,7 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
           >
             <Bell className="size-[18px]" aria-hidden="true" />
           </button>
-          <span className="ml-1 hidden items-center gap-2 text-sm lg:flex">
-            <span
-              aria-hidden="true"
-              className="inline-flex size-8 items-center justify-center rounded-full bg-[var(--accent-default)] text-[var(--text-on-accent)]"
-            >
-              <User className="size-4" />
-            </span>
-            <span className="font-semibold">{ROLE_DISPLAY_LABELS[role]}</span>
-          </span>
-          <SignOutButton className="ml-2 hidden lg:inline-flex" />
+          <UserMenu role={role} userName={userName ?? null} />
         </div>
       </header>
 
@@ -420,5 +413,64 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
         </Dialog>
       ) : null}
     </div>
+  );
+}
+
+/** "Elif Kaya" -> "EK"; without a name, the first letter of the role. */
+export function userInitials(userName: string | null, role: Role): string {
+  const source = userName?.trim() || ROLE_DISPLAY_LABELS[role];
+  return source
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, userName ? 2 : 1)
+    .map((part) => part.charAt(0).toLocaleUpperCase("tr"))
+    .join("");
+}
+
+/** Top-right user button (prototype): avatar, name, role; menu with Profilim/Ayarlar (Yakında) and Çıkış yap. */
+function UserMenu({ role, userName }: { role: Role; userName: string | null }) {
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        aria-label="Kullanıcı menüsü"
+        className="ml-1 inline-flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-button)] py-1 pr-2 pl-1 text-left transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] data-[popup-open]:bg-[var(--accent-subtle)]"
+      >
+        <span
+          aria-hidden="true"
+          className="inline-flex size-9 items-center justify-center rounded-full bg-[var(--accent-default)] text-xs font-semibold text-[var(--text-on-accent)]"
+        >
+          {userInitials(userName, role)}
+        </span>
+        <span className="hidden leading-tight lg:block">
+          <b className="block text-[13px] font-semibold text-[var(--text-primary)]">
+            {userName ?? ROLE_DISPLAY_LABELS[role]}
+          </b>
+          <span className="block text-[11.5px] text-[var(--text-secondary)]">{ROLE_DISPLAY_LABELS[role]}</span>
+        </span>
+        <ChevronDown className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
+          <Popover.Popup className="flex w-60 flex-col rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)] shadow-lg outline-none">
+            <div className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.08em] text-[var(--text-secondary)] uppercase">
+              Rol
+            </div>
+            <p className="flex items-center gap-2 px-3 py-2 text-sm font-semibold">
+              <User className="size-4" aria-hidden="true" />
+              {ROLE_DISPLAY_LABELS[role]}
+            </p>
+            <hr className="my-1 border-[var(--border-default)]" />
+            <button type="button" disabled title="Yakında" className="flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium opacity-60">
+              <UserRound className="size-4" aria-hidden="true" /> Profilim
+            </button>
+            <button type="button" disabled title="Yakında" className="flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium opacity-60">
+              <SlidersHorizontal className="size-4" aria-hidden="true" /> Ayarlar
+            </button>
+            <hr className="my-1 border-[var(--border-default)]" />
+            <SignOutButton className="w-full justify-start text-[var(--status-error-fg)]" />
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

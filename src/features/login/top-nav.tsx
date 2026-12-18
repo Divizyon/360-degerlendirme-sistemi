@@ -2,7 +2,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { getCurrentRole } from "@/lib/auth/guard";
+import { getCurrentUser } from "@/lib/auth/guard";
+import { createClient } from "@/lib/supabase/server";
+
+import type { Role } from "@/lib/auth/roles";
 
 import { AppLogo } from "./app-logo";
 import { AppNav } from "./app-nav";
@@ -22,9 +25,14 @@ export async function AppShell({ loadAssignedEvaluations }: AppShellProps) {
 
   // Only decides what to show, so it uses getCurrentRole, which does not
   // write to audit_log. Pages and actions do the logged role check.
-  let current;
+  let current: { status: "signed-out" } | { status: "no-role" } | { status: "ok"; role: Role; userName: string | null };
   try {
-    current = await getCurrentRole();
+    const supabase = await createClient();
+    const user = await getCurrentUser(supabase);
+    current =
+      user.status === "ok"
+        ? { status: "ok", role: user.user.role, userName: await readUserName(supabase, user.user.id) }
+        : { status: user.status };
   } catch (error) {
     console.error("[AppShell]", error);
     current = { status: "signed-out" as const };
@@ -39,6 +47,7 @@ export async function AppShell({ loadAssignedEvaluations }: AppShellProps) {
     return (
       <AppNav
         role={current.role}
+        userName={current.userName}
         pendingEvaluationCountPromise={pendingEvaluationCountPromise}
       />
     );
@@ -72,4 +81,25 @@ export async function AppShell({ loadAssignedEvaluations }: AppShellProps) {
       </div>
     </header>
   );
+}
+
+/** Name for the user button (ortak.users); null when it cannot be read. Display only. */
+async function readUserName(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+): Promise<string | null> {
+  try {
+    const { data, error } = await supabase
+      .schema("ortak")
+      .from("users")
+      .select("name, surname")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error || !data) return null;
+    const name = `${data.name ?? ""} ${data.surname ?? ""}`.trim();
+    return name || null;
+  } catch (error) {
+    console.error("[AppShell] user name", error);
+    return null;
+  }
 }
