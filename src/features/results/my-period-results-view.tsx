@@ -25,7 +25,8 @@ import type {
   MyRelationCell,
 } from "./load-my-results";
 import { RELATION_LABELS } from "./load-results";
-import { Radar, RadarLegend, type RadarSeries } from "@/features/ui-kit/radar";
+import { RadarLegend, type RadarSeries } from "@/features/ui-kit/radar";
+import { RadarOrBars } from "@/features/ui-kit/radar-or-bars";
 
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
@@ -129,7 +130,8 @@ export function MyPeriodResultsBody({
               <RadarLegend series={radarSeries(data)} />
             </div>
             <div className="grid items-center gap-4 md:grid-cols-2">
-              <Radar
+              {/* KAT 4: with fewer than 3 competencies the radar falls back to bars. */}
+              <RadarOrBars
                 axes={data.competencies.map((c) => c.name)}
                 series={radarSeries(data)}
                 label="İlişki türüne göre yetkinlik puanları; değerler aşağıdaki tabloda"
