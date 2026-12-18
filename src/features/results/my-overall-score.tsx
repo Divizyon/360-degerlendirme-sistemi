@@ -4,6 +4,7 @@
 // No level label (Tech Lead, 2026-12-08).
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { Gauge } from "@/features/ui-kit/gauge";
 
 import { formatScore } from "./calculate-results";
 import { MY_PERIOD_SCORE_MESSAGES, type MyOverallScore as MyOverallScoreValue } from "./my-period-scores";
@@ -20,6 +21,8 @@ export function MyOverallScore({ overall, errorMessage }: MyOverallScoreProps) {
           <CardTitle as="h2" id="overall-score-heading">
             Genel dönem puanı
           </CardTitle>
+          {/* Project rule, not the prototype text: the stored score is the period type weights' weighted average. */}
+          <p className="text-sm text-[var(--text-secondary)]">Dönemin değerlendirme türü ağırlıklarıyla hesaplanır</p>
         </CardHeader>
         <CardContent>
           {errorMessage !== undefined ? (
@@ -27,10 +30,13 @@ export function MyOverallScore({ overall, errorMessage }: MyOverallScoreProps) {
               {errorMessage}
             </StatusMessage>
           ) : overall.status === "scored" ? (
-            <p className="font-heading text-display font-semibold tabular-nums">
-              {formatScore(overall.score)}
-              <span className="ml-1 text-base font-normal text-[var(--text-secondary)]">/ 5</span>
-            </p>
+            <div className="flex flex-col items-center">
+              <Gauge value={overall.score} label="Genel dönem puanı" valueText={`${formatScore(overall.score)} / 5`} className="w-full max-w-[260px]" />
+              <p className="-mt-3 font-heading text-display font-semibold tabular-nums">
+                {formatScore(overall.score)}
+                <span className="ml-1 text-base font-normal text-[var(--text-secondary)]">/ 5</span>
+              </p>
+            </div>
           ) : (
             <p className="text-sm text-[var(--text-secondary)]">
               {overall.status === "hidden"
