@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import {
   formatEvaluationDeadline,
@@ -66,9 +67,7 @@ async function EvaluationFormContent({
   if (!result.ok) {
     return (
       <MessageCard>
-        <StatusMessage variant="error">
-          {result.message}
-        </StatusMessage>
+        <StatusMessage variant="error">{result.message}</StatusMessage>
       </MessageCard>
     );
   }
@@ -86,13 +85,26 @@ async function EvaluationFormContent({
   return (
     <Card className="w-full">
       <CardHeader>
-        <h1>
-          {view.rateeName}
-        </h1>
-        <CardDescription>
-          {RATER_TYPE_LABELS[view.raterType]} · {view.periodTitle} · Bitiş:{" "}
-          <time dateTime={view.periodEndsAt}>{formatEvaluationDeadline(view.periodEndsAt)}</time>
-        </CardDescription>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="neutral">{RATER_TYPE_LABELS[view.raterType]}</Badge>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-4">
+          <div>
+            <p className="text-sm text-muted-foreground">
+              {view.raterType === "self" ? "Öz değerlendirme" : "Değerlendirilen"}
+            </p>
+            <h1>{view.raterType === "self" ? "Kendin" : view.rateeName}</h1>
+          </div>
+          <div className="text-right text-sm text-muted-foreground">
+            <p>{view.periodTitle}</p>
+            <p>
+              Bitiş:{" "}
+              <time dateTime={view.periodEndsAt}>
+                {formatEvaluationDeadline(view.periodEndsAt)}
+              </time>
+            </p>
+          </div>
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {/* Anonymity notice per relation: always shown, stays for the whole form (design-rules v4 §1.5, §6). */}

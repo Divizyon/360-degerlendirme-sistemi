@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleCheck, CircleX } from "lucide-react";
-import { Controller, useForm, useWatch, type FieldErrors, type Resolver } from "react-hook-form";
+import {
+  Controller,
+  useForm,
+  useWatch,
+  type FieldErrors,
+  type Resolver,
+} from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -15,12 +21,25 @@ import {
   type Autosaver,
   type AutosaveStatus,
 } from "./evaluation-autosave";
-import { EVALUATION_ACTION_MESSAGES, MAX_SAVE_DURATION_MS } from "./evaluation-answer-save";
-import { buildAnswersSchema, missingQuestionsMessage } from "./evaluation-answer-schemas";
+import {
+  EVALUATION_ACTION_MESSAGES,
+  MAX_SAVE_DURATION_MS,
+} from "./evaluation-answer-save";
+import {
+  buildAnswersSchema,
+  missingQuestionsMessage,
+} from "./evaluation-answer-schemas";
 import { evaluationFormPath, shownAnswers } from "./evaluation-form-path";
-import type { EvaluationQuestion, FormAnswer, FormAnswers } from "./evaluation-form-types";
+import type {
+  EvaluationQuestion,
+  FormAnswer,
+  FormAnswers,
+} from "./evaluation-form-types";
 import { missingQuestionIds } from "./evaluation-missing-questions";
-import { isPeriodClosedFailure, PERIOD_CLOSED_MESSAGE } from "./evaluation-period-closed";
+import {
+  isPeriodClosedFailure,
+  PERIOD_CLOSED_MESSAGE,
+} from "./evaluation-period-closed";
 import { QuestionField } from "./evaluation-question-field";
 import type { SubmitEvaluationOutcome } from "./next-evaluation";
 import { EvaluationSubmitDialog } from "./evaluation-submit-dialog";
@@ -76,10 +95,13 @@ function questionFocusTarget(questionId: string): HTMLElement | null {
 
 /** Scrolls the question into view; no animation if the user asked for less motion. */
 function scrollToQuestion(questionId: string) {
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document
-    .getElementById(questionBlockId(questionId))
-    ?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  const reduceMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+  document.getElementById(questionBlockId(questionId))?.scrollIntoView({
+    behavior: reduceMotion ? "auto" : "smooth",
+    block: "start",
+  });
 }
 
 /** Scrolls to the question and focuses it (US 4.5.2 AC2). */
@@ -109,7 +131,11 @@ export function EvaluationForm({
   const resolver = useCallback<Resolver<FormAnswers>>(
     (values, context, options) => {
       const { shown } = evaluationFormPath(sortedQuestions, values);
-      return zodResolver(buildAnswersSchema(shown))(shownAnswers(sortedQuestions, values), context, options);
+      return zodResolver(buildAnswersSchema(shown))(
+        shownAnswers(sortedQuestions, values),
+        context,
+        options,
+      );
     },
     [sortedQuestions],
   );
@@ -155,7 +181,10 @@ export function EvaluationForm({
       async save(questionId, answer) {
         // The server refuses more than 24 hours per save. Send at most that;
         // the rest is dropped, otherwise this question could never be saved.
-        const durationMs = Math.min(timer.takeElapsed(questionId), MAX_SAVE_DURATION_MS);
+        const durationMs = Math.min(
+          timer.takeElapsed(questionId),
+          MAX_SAVE_DURATION_MS,
+        );
         try {
           await onAutosaveRef.current(questionId, answer, durationMs);
         } catch (error) {
@@ -193,7 +222,9 @@ export function EvaluationForm({
   }
 
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [pendingAnswers, setPendingAnswers] = useState<FormAnswers | null>(null);
+  const [pendingAnswers, setPendingAnswers] = useState<FormAnswers | null>(
+    null,
+  );
   const [isConfirmSubmitting, setIsConfirmSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   // Next waiting evaluation returned by the send; null goes back to the task list.
@@ -214,7 +245,10 @@ export function EvaluationForm({
 
   /** The browser check found errors: go to the first missing question (AC2). */
   function showFirstMissing(formErrors: FieldErrors<FormAnswers>) {
-    const [firstId] = missingQuestionIds(shownQuestions, (id) => formErrors[id]?.message);
+    const [firstId] = missingQuestionIds(
+      shownQuestions,
+      (id) => formErrors[id]?.message,
+    );
     if (firstId) moveToQuestion(firstId);
   }
 
@@ -248,14 +282,19 @@ export function EvaluationForm({
         }
         setSubmitError(result.message);
         if (result.fieldErrors) {
-          for (const [questionId, messages] of Object.entries(result.fieldErrors)) {
+          for (const [questionId, messages] of Object.entries(
+            result.fieldErrors,
+          )) {
             const message = messages[0];
             if (message) {
               setError(questionId, { message });
             }
           }
           const fieldErrors = result.fieldErrors;
-          const [firstId] = missingQuestionIds(shownQuestions, (id) => fieldErrors[id]?.[0]);
+          const [firstId] = missingQuestionIds(
+            shownQuestions,
+            (id) => fieldErrors[id]?.[0],
+          );
           // The dialog is closing: it focuses this question (finalFocus below).
           focusAfterDialogRef.current = firstId ?? null;
           if (firstId) scrollToQuestion(firstId);
@@ -263,7 +302,9 @@ export function EvaluationForm({
         return;
       }
       setConfirmOpen(false);
-      setNextAssignmentId(result && result.data ? result.data.nextAssignmentId : null);
+      setNextAssignmentId(
+        result && result.data ? result.data.nextAssignmentId : null,
+      );
       setSubmitted(true);
     } catch {
       resumeTimerAfterFailedSubmit();
@@ -288,6 +329,10 @@ export function EvaluationForm({
     : missingQuestionIds(shownQuestions, (id) => errors[id]?.message).length;
   // The server's general "answer all required questions" message is replaced
   // by the count, and is not left behind once everything is answered.
+  // Yanıtlanan soru sayısı: gösterilen sorulardan cevabı olanlar (devam durumu sayacı).
+  const answeredCount = shownQuestions.filter(
+    (q) => (answers as FormAnswers)?.[q.id] !== undefined,
+  ).length;
   const errorMessage = periodClosed
     ? PERIOD_CLOSED_MESSAGE
     : missingCount > 0
@@ -322,7 +367,7 @@ export function EvaluationForm({
           key={question.id}
           id={questionBlockId(question.id)}
           tabIndex={-1}
-          className="scroll-mt-6 outline-none"
+          className="scroll-mt-6 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 outline-none"
           onFocusCapture={() => timerRef.current?.activate(question.id)}
           onPointerDownCapture={() => timerRef.current?.activate(question.id)}
         >
@@ -354,7 +399,13 @@ export function EvaluationForm({
 
       {!readOnly && (
         <>
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-default)] bg-[var(--bg-page)] px-1 py-3">
+            <p className="mr-auto text-sm text-[var(--text-secondary)] tabular-nums">
+              Yanıtlanan:{" "}
+              <b className="text-[var(--text-primary)]">
+                {answeredCount}/{shownQuestions.length}
+              </b>
+            </p>
             {/* Duyuru bölgesi sabit kalır ki durum değişince ekran okuyucu okusun (§8). */}
             <p
               role="status"
@@ -367,7 +418,9 @@ export function EvaluationForm({
                     : "flex items-center gap-1.5 text-sm text-[var(--text-secondary)]"
               }
             >
-              {!periodClosed && autosaveStatus === "error" && <CircleX className="size-4 shrink-0" aria-hidden="true" />}
+              {!periodClosed && autosaveStatus === "error" && (
+                <CircleX className="size-4 shrink-0" aria-hidden="true" />
+              )}
               {!periodClosed && autosaveStatus === "saved" && (
                 <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
               )}
