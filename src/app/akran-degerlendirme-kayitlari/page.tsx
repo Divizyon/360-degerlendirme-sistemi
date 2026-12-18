@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getPeerReviewRecordsPageData } from "@/features/peer-review-records/data";
+import { getPeerReviewGrantors, getPeerReviewRecordsPageData } from "@/features/peer-review-records/data";
+import { type Grantor, grantRequestMailto } from "@/features/peer-review-records/grantors";
 import { PeerReviewRecordsView } from "@/features/peer-review-records/peer-review-records-view";
 import { PEER_REVIEW_RECORDS_MESSAGES } from "@/features/peer-review-records/rules";
 import { PageHeader } from "@/features/ui-kit/page-header";
@@ -44,25 +45,9 @@ async function PeerReviewRecordsContent({
   const result = await getPeerReviewRecordsPageData(donem);
 
   if (!result.ok) {
-    return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
-          <div className="flex size-20 items-center justify-center rounded-[var(--radius-card)] bg-[var(--accent-subtle)] text-[var(--accent-text)]">
-            <Lock aria-hidden="true" className="size-8" />
-          </div>
-          <div className="flex max-w-md flex-col gap-1.5">
-            <h2 className="text-xl font-semibold text-[var(--text-primary)]">
-              Bu kayıtlar özel yetki gerektirir
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)]">{result.message}</p>
-          </div>
-          <Button type="button" disabled title="Yakında">
-            <Send aria-hidden="true" className="size-4" />
-            Yetki iste
-          </Button>
-        </CardContent>
-      </Card>
-    );
+    // Yalnız akran inceleme yetkisi olmayan program ekibi üyesine yetki verebilecek kişiler gösterilir.
+    const grantors = result.message === PEER_REVIEW_RECORDS_MESSAGES.noAccess ? await getPeerReviewGrantors() : [];
+    return <NoAccessCard message={result.message} grantors={grantors} />;
   }
 
   const { data } = result;
@@ -78,4 +63,64 @@ async function PeerReviewRecordsContent({
   }
 
   return <PeerReviewRecordsView periods={data.periods} selectedPeriodId={data.selectedPeriodId} ratees={data.ratees} />;
+}
+
+const MAX_GRANTOR_AVATARS = 4;
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toLocaleUpperCase("tr"))
+    .join("");
+}
+
+function grantorSentence(grantors: Grantor[]): string {
+  const names = grantors.map((grantor) => grantor.fullName);
+  if (names.length <= 2) return names.join(" ve ");
+  return `${names.slice(0, 2).join(", ")} ve ${names.length - 2} kişi daha`;
+}
+
+function NoAccessCard({ message, grantors }: { message: string; grantors: Grantor[] }) {
+  // "Yetki iste": uygulama içi talep akışı yok (backend gerekir); verebilecek kişilere e-posta açılır.
+  const mailto = grantRequestMailto(grantors);
+  return (
+    <Card>
+      <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
+        <div className="flex size-20 items-center justify-center rounded-[var(--radius-card)] bg-[var(--accent-subtle)] text-[var(--accent-text)]">
+          <Lock aria-hidden="true" className="size-8" />
+        </div>
+        <div className="flex max-w-md flex-col gap-1.5">
+          <h2 className="text-xl font-semibold text-[var(--text-primary)]">Bu kayıtlar özel yetki gerektirir</h2>
+          <p className="text-sm text-[var(--text-secondary)]">{message}</p>
+        </div>
+        {grantors.length > 0 && (
+          <div className="inline-flex items-center gap-3.5 rounded-[var(--radius-card)] bg-[var(--bg-muted)] px-4 py-3">
+            <div className="flex -space-x-2" aria-hidden="true">
+              {grantors.slice(0, MAX_GRANTOR_AVATARS).map((grantor) => (
+                <span
+                  key={grantor.userId}
+                  className="flex size-8 items-center justify-center rounded-full border-2 border-[var(--bg-card)] bg-[var(--accent-subtle)] text-xs font-semibold text-[var(--accent-text)]"
+                >
+                  {initials(grantor.fullName)}
+                </span>
+              ))}
+            </div>
+            <p className="text-left text-sm">
+              <b className="font-semibold text-[var(--text-primary)]">{grantorSentence(grantors)}</b>
+              <br />
+              <span className="text-[var(--text-secondary)]">yetki verebilir</span>
+            </p>
+          </div>
+        )}
+        {mailto && (
+          <a href={mailto} className={buttonVariants()}>
+            <Send aria-hidden="true" className="size-4" />
+            Yetki iste
+          </a>
+        )}
+      </CardContent>
+    </Card>
+  );
 }

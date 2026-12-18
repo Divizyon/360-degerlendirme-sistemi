@@ -22,6 +22,7 @@ import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 import { cn } from "@/lib/utils";
 
 import { TEAM_RESULTS_MESSAGES, type TeamResultsPageData } from "./load-team-results";
+import { participationLabel, type TeamParticipation } from "./team-participation";
 import type { TeamScore } from "./team-scores";
 
 export const SPRINT_PARAM = "sprint";
@@ -253,7 +254,17 @@ function ProgramCompetencyBars({ data }: { data: TeamResultsPageData }) {
   );
 }
 
-function TeamDetail({ team, teams, sprintId }: { team: TeamScore; teams: TeamScore[]; sprintId: number }) {
+function TeamDetail({
+  team,
+  teams,
+  sprintId,
+  participation,
+}: {
+  team: TeamScore;
+  teams: TeamScore[];
+  sprintId: number;
+  participation: TeamParticipation | null;
+}) {
   const hiddenSources = RELATIONS.filter((relation) =>
     team.competencies.every((c) => c.relations.find((cell) => cell.relation === relation)?.score == null),
   );
@@ -377,8 +388,8 @@ function TeamDetail({ team, teams, sprintId }: { team: TeamScore; teams: TeamSco
                 <i aria-hidden="true" className="size-2.5 rounded-sm bg-[var(--status-info-fg)]" />
                 Kendini daha düşük görüyor
               </span>
-              {/* Değerlendiren sayısı ve katılım oranı ekip sonucunda tutulmuyor (rapor: "—"). */}
-              <span className="ml-auto">— değerlendiren · %— katılım</span>
+              {/* Görev (assignments) verisinden: tamamlamış farklı değerlendiren ve tamamlanma oranı. */}
+              <span className="ml-auto tabular-nums">{participationLabel(participation)}</span>
             </div>
           </div>
         </div>
@@ -564,7 +575,14 @@ export function TeamResultsView({
           <StrengthCards data={data} />
         </div>
       </div>
-      {selectedTeam && <TeamDetail team={selectedTeam} teams={data.teams} sprintId={sprintId} />}
+      {selectedTeam && (
+        <TeamDetail
+          team={selectedTeam}
+          teams={data.teams}
+          sprintId={sprintId}
+          participation={data.participationByPeriod?.[selectedTeam.periodId] ?? null}
+        />
+      )}
     </div>
   );
 }
