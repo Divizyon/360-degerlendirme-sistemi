@@ -173,14 +173,19 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "mine",
       label: "Benim",
-      items: [NAV_ITEMS.myFeedbacks, NAV_ITEMS.peerReviewGrants, NAV_ITEMS.peerReviewRecords],
+      items: [NAV_ITEMS.myFeedbacks],
+    },
+    {
+      id: "admin",
+      label: "Yönetim",
+      items: [NAV_ITEMS.peerReviewGrants, NAV_ITEMS.peerReviewRecords],
     },
   ],
   // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
   direktor: [
     {
-      id: "main",
-      label: null,
+      id: "results",
+      label: "Sonuçlar",
       items: [NAV_ITEMS.teamResults],
     },
   ],
@@ -285,4 +290,23 @@ export function findActiveNavHref(pathname: string, items: readonly NavItem[]): 
  */
 export function getMobilePageTitle(pathname: string, items: readonly NavItem[]): string {
   return findActiveNavItem(pathname, items)?.label ?? "360° Değerlendirme";
+}
+
+export type Breadcrumb = {
+  /** Menu group of the page (e.g. "Dönem"); null when the group has no heading. */
+  group: string | null;
+  /** Menu label of the page (e.g. "Dönemler"). */
+  page: string;
+};
+
+/**
+ * Breadcrumb for the top bar: the menu group and item that match the pathname
+ * (longest prefix wins, so sub-pages like /donemler/yeni show "Dönem › Dönemler").
+ * Null when no menu item matches.
+ */
+export function getBreadcrumb(pathname: string, groups: readonly NavGroup[]): Breadcrumb | null {
+  const item = findActiveNavItem(pathname, groups.flatMap((group) => group.items));
+  if (!item) return null;
+  const group = groups.find((candidate) => candidate.items.includes(item));
+  return { group: group?.label ?? null, page: item.label };
 }

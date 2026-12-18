@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { cn } from "cn";
-import { MoreHorizontal, User } from "lucide-react";
+import { ChevronRight, MoreHorizontal, User } from "lucide-react";
 
 import {
   Dialog,
@@ -21,6 +21,7 @@ import { getHomePath } from "./home-path";
 import {
   ROLE_DISPLAY_LABELS,
   findActiveNavHref,
+  getBreadcrumb,
   getMobileNavForRole,
   getMobilePageTitle,
   getNavGroupsForRole,
@@ -28,6 +29,14 @@ import {
 } from "./nav-items";
 import { PendingCountBadge } from "./pending-badge-view";
 import { SignOutButton } from "./sign-out-button";
+
+// Shared sidebar link look (desktop list and tablet rail): rounded row, amber bar on the left when active.
+const SIDEBAR_LINK_BASE =
+  "relative flex items-center rounded-[var(--radius-button)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
+const SIDEBAR_LINK_ACTIVE =
+  "bg-[var(--sidebar-foreground)]/15 font-semibold text-[var(--sidebar-foreground)] before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)]";
+const SIDEBAR_LINK_IDLE =
+  "font-medium text-[var(--sidebar-foreground)]/75 hover:bg-[var(--sidebar-foreground)]/10 hover:text-[var(--sidebar-foreground)]";
 
 type AppNavProps = {
   role: Role;
@@ -44,6 +53,7 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
   const activeHref = findActiveNavHref(pathname, allItems);
   const mobileTitle = getMobilePageTitle(pathname, allItems);
   const homePath = getHomePath({ status: "ok", role });
+  const breadcrumb = getBreadcrumb(pathname, groups);
 
   const hasMobileBottomNav = mobileNav.tabs.length > 0;
   const isMoreActive = mobileNav.moreItems.some((item) => item.href === activeHref);
@@ -59,7 +69,7 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
         aria-label="Yan menü"
         className="hidden bg-[var(--sidebar)] text-[var(--sidebar-foreground)] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[236px] lg:flex-col"
       >
-        <div className="px-5 py-7">
+        <div className="border-b border-[var(--sidebar-foreground)]/10 px-6 py-6">
           <Link
             href={homePath}
             className="inline-flex rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
@@ -68,12 +78,12 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
           </Link>
         </div>
 
-        <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 py-2">
-          <div className="flex flex-col gap-4">
+        <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 py-4">
+          <div className="flex flex-col gap-5">
             {groups.map((group) => (
-              <div key={group.id} className="flex flex-col gap-1">
+              <div key={group.id} className="flex flex-col gap-0.5">
                 {group.label ? (
-                  <p className="px-3 pt-2 pb-1 text-xs font-semibold tracking-[0.04em] text-[var(--sidebar-foreground)]/70 uppercase">
+                  <p className="px-[15px] pb-2 text-[11px] font-semibold tracking-[0.12em] text-[var(--sidebar-foreground)]/55 uppercase">
                     {group.label}
                   </p>
                 ) : null}
@@ -90,13 +100,12 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
                       href={item.href}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "flex min-h-11 items-center gap-3 rounded-[var(--radius-button)] border-l-[3px] px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-                        isActive
-                          ? "border-l-[var(--accent-on-inverse)] bg-[var(--sidebar-foreground)]/10 font-semibold text-[var(--sidebar-foreground)]"
-                          : "border-l-transparent font-medium text-[var(--sidebar-foreground)]/70 hover:bg-[var(--sidebar-foreground)]/10 hover:text-[var(--sidebar-foreground)]",
+                        SIDEBAR_LINK_BASE,
+                        "min-h-[42px] gap-3.5 px-[15px] py-2 text-sm",
+                        isActive ? SIDEBAR_LINK_ACTIVE : SIDEBAR_LINK_IDLE,
                       )}
                     >
-                      <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      <Icon className="size-[18px] shrink-0" aria-hidden="true" />
                       <span className="flex-1 truncate">{item.label}</span>
                       {showBadge && pendingEvaluationCountPromise ? (
                         <PendingCountBadge
@@ -112,8 +121,22 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
           </div>
         </nav>
 
-        <div className="border-t border-[var(--sidebar-foreground)]/15 p-3">
-          <SignOutButton appearance="sidebar" />
+        <div className="border-t border-[var(--sidebar-foreground)]/10 p-3">
+          <div data-slot="user-card" className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--sidebar-foreground)]/5 px-3 py-2.5">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-default)] text-[var(--text-on-accent)]"
+            >
+              <User className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] text-[var(--sidebar-foreground)]/55">Rol</p>
+              <p className="truncate text-sm font-semibold text-[var(--sidebar-foreground)]">
+                {ROLE_DISPLAY_LABELS[role]}
+              </p>
+            </div>
+          </div>
+          <SignOutButton appearance="sidebar" className="mt-1" />
         </div>
       </aside>
 
@@ -160,10 +183,9 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
                             href={item.href}
                             aria-current={isActive ? "page" : undefined}
                             className={cn(
-                              "relative inline-flex size-11 items-center justify-center rounded-[var(--radius-button)] border-l-[3px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-                              isActive
-                                ? "border-l-[var(--accent-on-inverse)] bg-[var(--sidebar-foreground)]/10 text-[var(--sidebar-foreground)]"
-                                : "border-l-transparent text-[var(--sidebar-foreground)]/70 hover:bg-[var(--sidebar-foreground)]/10 hover:text-[var(--sidebar-foreground)]",
+                              SIDEBAR_LINK_BASE,
+                              "size-11 justify-center",
+                              isActive ? SIDEBAR_LINK_ACTIVE : SIDEBAR_LINK_IDLE,
                             )}
                           >
                             <span className="sr-only">{item.label}</span>
@@ -250,6 +272,28 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
+      </header>
+
+      {/* Top bar with breadcrumb (>=640px) */}
+      <header
+        data-app-topbar
+        className="sticky top-0 z-20 hidden min-h-14 items-center border-b border-[var(--border-default)] bg-[var(--bg-page)] px-6 sm:ml-[72px] sm:flex lg:ml-[236px] lg:px-8"
+      >
+        <nav aria-label="Konum">
+          <ol className="flex flex-wrap items-center gap-1.5 text-sm">
+            {breadcrumb?.group ? (
+              <>
+                <li className="text-[var(--text-secondary)]">{breadcrumb.group}</li>
+                <li aria-hidden="true" className="text-[var(--text-secondary)]">
+                  <ChevronRight className="size-3.5" />
+                </li>
+              </>
+            ) : null}
+            <li aria-current="page" className="font-semibold text-[var(--text-primary)]">
+              {breadcrumb?.page ?? "360° Değerlendirme"}
+            </li>
+          </ol>
+        </nav>
       </header>
 
       {/* Mobile bottom tab bar (<640px) */}
