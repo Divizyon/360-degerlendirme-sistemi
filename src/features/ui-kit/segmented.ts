@@ -17,3 +17,14 @@ export function segmentedButtonClass(selected: boolean, className?: string): str
     className,
   );
 }
+
+/** Prototype `.pill`: bordered light filter pill; the selected one is dark. */
+export function pillClass(selected: boolean, className?: string): string {
+  return cn(
+    "inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-button)] border px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap shadow-[var(--shadow-rest)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+    selected
+      ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
+      : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--accent-subtle)] hover:text-[var(--text-primary)]",
+    className,
+  );
+}

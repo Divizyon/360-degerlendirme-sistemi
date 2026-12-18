@@ -343,7 +343,7 @@ function TeamDetail({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="sticky left-0 bg-[var(--bg-muted)]">Yetkinlik</TableHead>
+                  <TableHead className="sticky left-0 bg-[var(--bg-card)]">Yetkinlik</TableHead>
                   {RELATIONS.map((relation) => (
                     <TableHead key={relation} numeric>
                       <span className="inline-flex items-center gap-1.5">

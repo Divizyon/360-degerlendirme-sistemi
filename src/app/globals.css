@@ -372,3 +372,23 @@
 a.border-transparent.bg-\[var\(--accent-default\)\] {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 -2px 0 rgb(176 105 18 / 0.22), 0 1px 2px rgb(120 70 10 / 0.18), 0 6px 16px -6px rgb(227 150 42 / 0.55);
 }
+
+/* Boş durum (prototip .card .empty): düz kart, ortada sıcak daire içinde ikon */
+[data-slot="empty-state"] {
+  border: 1px solid var(--border-card);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  padding: 40px 24px 48px;
+}
+[data-slot="empty-state"] > div:first-child {
+  width: 96px;
+  height: 96px;
+  border-radius: 9999px;
+  margin-bottom: 6px;
+  background: linear-gradient(145deg, var(--accent-subtle), color-mix(in srgb, var(--accent-default) 30%, var(--accent-subtle)));
+  color: var(--accent-text);
+}
+[data-slot="empty-state"] > div:first-child svg {
+  width: 26px;
+  height: 26px;
+}
