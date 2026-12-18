@@ -6,6 +6,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { saveScoringAction } from "@/features/question-scores/actions";
 import { getScoringPageData } from "@/features/question-scores/data";
 import { QuestionScoringForm } from "@/features/question-scores/question-scoring-form";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Soru puanlaması",
@@ -49,14 +50,14 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
 
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h1>{period.title ?? "Değerlendirme dönemi"} · Soru puanlaması</h1>
-        {!editable && (
-          <p className="text-sm text-muted-foreground">
-            Dönem taslak olmadığı için puanlar ve soru ağırlıkları değiştirilemez.
-          </p>
-        )}
-      </div>
+      <PageHeader
+        title={`${period.title ?? "Değerlendirme dönemi"} · Soru puanlaması`}
+        description={
+          editable
+            ? undefined
+            : "Dönem taslak olmadığı için puanlar ve soru ağırlıkları değiştirilemez."
+        }
+      />
 
       {/* AC2: saving with missing scores is allowed; starting the period is not. */}
       {missingQuestionIds.length > 0 && (

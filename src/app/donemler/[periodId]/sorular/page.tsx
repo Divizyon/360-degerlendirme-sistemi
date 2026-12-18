@@ -20,6 +20,7 @@ import { getBankPicker } from "@/features/question-bank/data";
 import { QuestionOrderEditor } from "@/features/question-order/question-order-editor";
 import { QuestionPreview } from "@/features/question-order/question-preview";
 import { findStartProblems } from "@/features/question-order/start-readiness";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Dönem soruları",
@@ -69,7 +70,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
 
   return (
     <>
-      <h1>{period.title ?? "Değerlendirme dönemi"} · Sorular</h1>
+      <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Sorular`} />
 
       {isInventory && (
         <p className="text-sm text-muted-foreground">

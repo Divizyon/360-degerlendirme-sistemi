@@ -6,6 +6,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { saveWeightsAction } from "@/features/evaluation-weights/actions";
 import { getWeightsPageData } from "@/features/evaluation-weights/data";
 import { WeightsForm } from "@/features/evaluation-weights/weights-form";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Puan ağırlıkları",
@@ -49,7 +50,7 @@ async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: st
 
   return (
     <>
-      <h1>{period.title ?? "Değerlendirme dönemi"} · Puan ağırlıkları</h1>
+      <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Puan ağırlıkları`} />
       {/* The bound action still checks session, permission and the draft rule on the server. */}
       <WeightsForm saved={saved} editable={editable} onSave={saveWeightsAction.bind(null, period.id)} />
     </>

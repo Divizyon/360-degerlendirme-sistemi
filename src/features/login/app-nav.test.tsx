@@ -79,3 +79,28 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileHeader).toContain("truncate");
   });
 });
+
+describe("AppNav desktop shell", () => {
+  it("shows the menu group and page as a breadcrumb in the top bar", () => {
+    const html = renderToStaticMarkup(
+      <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
+    );
+    const start = html.indexOf("data-app-topbar");
+    const topBar = html.slice(start, html.indexOf("</header>", start));
+
+    expect(topBar).toContain('aria-label="Konum"');
+    expect(topBar).toContain(">Benim</li>");
+    expect(topBar).toContain('aria-current="page"');
+    expect(topBar).toContain(">Değerlendirmelerim</li>");
+  });
+
+  it("shows the role in the sidebar user card and marks the active item", () => {
+    const html = renderToStaticMarkup(
+      <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
+    );
+    const start = html.indexOf('data-slot="user-card"');
+    expect(start).toBeGreaterThan(-1);
+    expect(html.slice(start, start + 1500)).toContain("Katılımcı");
+    expect(html).toContain("before:bg-[var(--accent-on-inverse)]");
+  });
+});
