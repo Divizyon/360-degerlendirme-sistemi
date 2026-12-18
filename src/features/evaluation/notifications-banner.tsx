@@ -1,7 +1,7 @@
-// In-app notifications shown on the user's evaluations page (US 3.4.5 AC1, US 8.1.1 AC2).
+// In-app notifications shown on the user's evaluations page (US 3.4.5 AC1, US 8.1.1 AC2, US 8.2.1).
 
 import Link from "next/link";
-import { Bell, Clock } from "lucide-react";
+import { Bell } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -40,15 +40,7 @@ export function ReminderNotificationsBanner({
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex items-center gap-2 text-base font-semibold text-[var(--text-primary)]">
-                  {item.kind === "period_started" && item.emoji && (
-                    <span aria-hidden="true">{item.emoji}</span>
-                  )}
-                  {item.kind === "reminder" && (
-                    <Clock
-                      className="size-4 shrink-0 text-[var(--status-warning-fg)]"
-                      aria-hidden="true"
-                    />
-                  )}
+                  {item.emoji && <span aria-hidden="true">{item.emoji}</span>}
                   <span>{item.title}</span>
                 </div>
                 <time

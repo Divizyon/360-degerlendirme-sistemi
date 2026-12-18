@@ -8,8 +8,10 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 
 import { toPeriodAuthorization } from "@/features/period/period-access";
+import { fetchAllPages } from "@/features/team-results/fetch-all-pages";
 import type { ActionResult } from "@/lib/action-result";
 import { requirePermission, requireRole } from "@/lib/auth/guard";
+import { PARTICIPANT_RATER_TYPES } from "@/lib/rater-types";
 
 import { approveResults, type ApproveResultsDeps } from "./approve-results";
 import { type ComputeResultsDeps, computeResults, type ComputeSummary } from "./compute-results";
@@ -18,7 +20,10 @@ import { keepComputedAt } from "./keep-computed-at";
 import { RESULT_MESSAGES } from "./messages";
 import { publishResults, type PublishResultsDeps, type PublishSummary } from "./publish-results";
 import {
+  sendBulkReminders,
   sendManualReminder,
+  type SendBulkRemindersDeps,
+  type SendBulkRemindersResult,
   type SendManualReminderDeps,
   type SendReminderResult,
 } from "./reminders";
@@ -48,6 +53,17 @@ export async function sendReminderAction(
     sendManualReminderDeps(),
   );
   if (result.ok) {
+    revalidatePath("/ilerleme");
+    revalidatePath("/degerlendirmelerim");
+  }
+  return result;
+}
+
+export async function sendBulkRemindersAction(
+  periodId: unknown,
+): Promise<ActionResult<SendBulkRemindersResult>> {
+  const result = await sendBulkReminders(periodId, sendBulkRemindersDeps());
+  if (result.ok && result.data.sent > 0) {
     revalidatePath("/ilerleme");
     revalidatePath("/degerlendirmelerim");
   }
@@ -364,13 +380,14 @@ function sendManualReminderDeps(): SendManualReminderDeps {
       const rows = check(
         await (await deg360())
           .from("assignments")
-          .select("id, status, removed_at")
+          .select("id, rater_type, status, removed_at")
           .eq("period_id", periodId)
           .eq("rater_id", userId)
           .is("removed_at", null),
       );
       return (rows ?? []).map((row) => ({
         id: row.id,
+        raterType: row.rater_type,
         status: row.status,
         removedAt: row.removed_at,
       }));
@@ -400,5 +417,108 @@ function sendManualReminderDeps(): SendManualReminderDeps {
 
     now: () => new Date(),
     logError: logTo("sendReminderAction"),
+  };
+}
+
+function sendBulkRemindersDeps(): SendBulkRemindersDeps {
+  const supabase = lazyClient();
+  const deg360 = async () => (await supabase()).schema("deg360");
+
+  return {
+    async authorize(periodId) {
+      const auth = await requireRole(["program_ekibi"], {
+        supabase: await supabase(),
+        audit: { resource: "send_bulk_reminder", periodId },
+      });
+      if (!auth.ok) return { ok: false, message: auth.message };
+      return { ok: true, userId: auth.user.id };
+    },
+
+    async getPeriod(periodId) {
+      const row = check(
+        await (await deg360())
+          .from("periods")
+          .select("id, status")
+          .eq("id", periodId)
+          .maybeSingle(),
+      );
+      return row ? { id: row.id, status: row.status } : null;
+    },
+
+    async listPeriodAssignments(periodId) {
+      const db = await deg360();
+      const rows = await fetchAllPages(async (from, to) => {
+        const page = check(
+          await db
+            .from("assignments")
+            .select("id, rater_id, rater_type, status, removed_at, last_reminded_at")
+            .eq("period_id", periodId)
+            .is("removed_at", null)
+            .order("id")
+            .range(from, to),
+        );
+        return page ?? [];
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        raterId: row.rater_id,
+        raterType: row.rater_type,
+        status: row.status,
+        removedAt: row.removed_at,
+        lastRemindedAt: row.last_reminded_at,
+      }));
+    },
+
+    async listPeriodReminderNotifications(periodId, sinceIso) {
+      const db = await deg360();
+      const rows = await fetchAllPages(async (from, to) => {
+        const page = check(
+          await db
+            .from("notifications")
+            .select("user_id, created_at")
+            .eq("period_id", periodId)
+            .eq("kind", "reminder")
+            .gte("created_at", sinceIso)
+            .order("id")
+            .range(from, to),
+        );
+        return page ?? [];
+      });
+      return rows.map((row) => ({
+        userId: row.user_id,
+        createdAt: row.created_at,
+      }));
+    },
+
+    async insertReminderNotifications(rows) {
+      if (rows.length === 0) return;
+      check(
+        await (await deg360()).from("notifications").insert(
+          rows.map((row) => ({
+            user_id: row.userId,
+            period_id: row.periodId,
+            kind: "reminder" as const,
+            remaining_count: row.remainingCount,
+          })),
+        ),
+      );
+    },
+
+    async markParticipantTasksReminded({ periodId, raterIds, remindedAtIso }) {
+      if (raterIds.length === 0) return;
+      check(
+        await (await deg360())
+          .from("assignments")
+          .update({ last_reminded_at: remindedAtIso })
+          .eq("period_id", periodId)
+          .in("rater_id", [...raterIds])
+          .in("rater_type", [...PARTICIPANT_RATER_TYPES])
+          .in("status", ["pending", "draft"])
+          .is("removed_at", null),
+      );
+    },
+
+    now: () => new Date(),
+    logError: logTo("sendBulkRemindersAction"),
   };
 }

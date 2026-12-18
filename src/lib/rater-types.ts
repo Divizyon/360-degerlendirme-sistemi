@@ -30,6 +30,20 @@ export function isRaterType(value: string): value is RaterType {
   return (RATER_TYPES as readonly string[]).includes(value);
 }
 
+/** Evaluation relations filled out by participants (excludes mentor and program team). */
+export const PARTICIPANT_RATER_TYPES = [
+  "self",
+  "teammate",
+  "member_to_mentor",
+  "member_to_program_team",
+] as const satisfies readonly RaterType[];
+
+export type ParticipantRaterType = (typeof PARTICIPANT_RATER_TYPES)[number];
+
+export function isParticipantRaterType(value: string): value is ParticipantRaterType {
+  return (PARTICIPANT_RATER_TYPES as readonly string[]).includes(value);
+}
+
 /**
  * src/features/period/assignments.ts names the same relations differently.
  * Code that saves assignments must turn those names into database values

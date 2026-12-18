@@ -2,7 +2,12 @@
 // rate (US 3.4.1, AC1–AC3) and per-person completion by relation (US 8.2.2 AC2). No Supabase/Next.js imports for direct unit testing.
 
 import type { ActionResult } from "@/lib/action-result";
-import { RATER_TYPES, RATER_TYPE_LABELS, type RaterType } from "@/lib/rater-types";
+import {
+  isParticipantRaterType,
+  RATER_TYPES,
+  RATER_TYPE_LABELS,
+  type RaterType,
+} from "@/lib/rater-types";
 import type { Database } from "@/types/database";
 
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
@@ -340,6 +345,15 @@ export function hasUnsubmittedTasks(participant: ParticipantCompletionItem): boo
   return participant.completed < participant.total;
 }
 
+/** True when the person still has at least one unsubmitted participant task (US 8.2.1). */
+export function hasUnsubmittedParticipantTasks(
+  participant: ParticipantCompletionItem,
+): boolean {
+  return participant.byRaterType.some(
+    (item) => isParticipantRaterType(item.raterType) && item.completed < item.total,
+  );
+}
+
 /**
  * Splits a person's relations into submitted and unsubmitted lists for the
  * table cells (US 8.2.2 AC2). A relation with tasks on both sides appears in
@@ -393,6 +407,7 @@ export const EMPTY_PARTICIPANT_FILTERS: ParticipantCompletionFilters = {
 /** A listed person after filtering; the reminder still depends on all of their tasks. */
 export type FilteredParticipantItem = ParticipantCompletionItem & {
   hasUnsubmittedOverall: boolean;
+  hasPendingParticipantTasks: boolean;
 };
 
 export type FilteredParticipantTeamGroup = Omit<ParticipantTeamGroup, "participants"> & {
@@ -452,7 +467,11 @@ export function filterParticipantCompletion(
       if (filters.status === "completed" && unsubmitted) continue;
       if (filters.status === "not_completed" && !unsubmitted) continue;
 
-      participants.push({ ...view, hasUnsubmittedOverall: hasUnsubmittedTasks(participant) });
+      participants.push({
+        ...view,
+        hasUnsubmittedOverall: hasUnsubmittedTasks(participant),
+        hasPendingParticipantTasks: hasUnsubmittedParticipantTasks(participant),
+      });
     }
 
     if (participants.length === 0) continue;

@@ -490,6 +490,8 @@ describe("period Supabase/auth wiring", () => {
                     team_id: 34,
                     peer_count: 4,
                     assignment_rater_types: ["self", "program_team", "member_to_program_team"],
+                    starts_at: "2026-12-01T06:00:00+00:00",
+                    started_at: null,
                   },
                   error: null,
                 }),
@@ -501,8 +503,12 @@ describe("period Supabase/auth wiring", () => {
           return {
             select: () => ({
               eq: () => ({
-                is: async () => ({
-                  data: [{ user_id: "member-1", member_role: "uye", left_on: null }],
+                in: async () => ({
+                  data: [
+                    { user_id: "member-1", member_role: "uye", joined_on: "2026-09-01", left_on: null },
+                    // Left before the opening day (2026-12-01): gets no assignment.
+                    { user_id: "member-left", member_role: "uye", joined_on: "2026-09-01", left_on: "2026-11-30" },
+                  ],
                   error: null,
                 }),
               }),
@@ -575,6 +581,7 @@ describe("period Supabase/auth wiring", () => {
         expect.objectContaining({ rater_id: "member-1", ratee_id: "pt-active", rater_type: "member_to_program_team" }),
       ]),
     );
+    expect(rows.some((row) => row.rater_id === "member-left" || row.ratee_id === "member-left")).toBe(false);
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/atamalar`);
   });
 

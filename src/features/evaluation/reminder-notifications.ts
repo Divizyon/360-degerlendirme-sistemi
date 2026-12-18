@@ -1,8 +1,13 @@
 // Pure formatter and loader for the signed-in user's in-app reminder and
-// period-start notifications (US 3.4.5 AC1, US 8.1.1 AC2).
+// period-start notifications (US 3.4.5 AC1, US 8.1.1 AC2, US 8.2.1).
 
 import type { ActionResult } from "@/lib/action-result";
-import { isRaterType, RATER_TYPES, type RaterType } from "@/lib/rater-types";
+import {
+  isParticipantRaterType,
+  isRaterType,
+  RATER_TYPES,
+  type RaterType,
+} from "@/lib/rater-types";
 import { visibleAssignmentStatus } from "@/lib/status-labels";
 
 export type NotificationKind = "reminder" | "period_started";
@@ -82,9 +87,56 @@ const NOTIFICATION_TIME_FORMATTER = new Intl.DateTimeFormat("tr-TR", {
   hourCycle: "h23",
 });
 
+const ISTANBUL_DAY_NUMBER_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Istanbul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const MS_PER_DAY = 86_400_000;
+
+const NORMAL_REMINDER_TEMPLATES = [
+  (count: number, types: string) =>
+    `Hâlâ ${count} değerlendirme seni bekliyor: ${types}.`,
+  (count: number, types: string) =>
+    `Unutma, ${count} değerlendirmen kaldı: ${types}.`,
+  (count: number, types: string) =>
+    `Az kaldı! ${count} değerlendirme daha: ${types}.`,
+  (count: number, types: string) =>
+    `Bir göz atmaya ne dersin? ${count} değerlendirme seni bekliyor: ${types}.`,
+] as const;
+
+const DUE_TODAY_REMINDER_TEMPLATES = [
+  (count: number, types: string) =>
+    `Son saatler! ${count} değerlendirme seni bekliyor: ${types}.`,
+  (count: number, types: string) =>
+    `Bugün son gün, ${count} değerlendirmen kaldı: ${types}.`,
+] as const;
+
+function toIstanbulDayNumber(date: Date): number | null {
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = ISTANBUL_DAY_NUMBER_FORMATTER.formatToParts(date);
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  const day = Number(parts.find((part) => part.type === "day")?.value);
+  if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) return null;
+  return Math.floor(Date.UTC(year, month - 1, day) / MS_PER_DAY);
+}
+
+function pickTemplateByDay<T>(templates: readonly T[], dayNumber: number | null): T {
+  const index =
+    dayNumber === null
+      ? 0
+      : ((dayNumber % templates.length) + templates.length) % templates.length;
+  return templates[index];
+}
+
 export function summarizePendingAssignments(
   rows: readonly RawPendingAssignmentRow[],
+  allowedTypes?: readonly RaterType[],
 ): Map<string, PeriodPendingAssignmentSummary> {
+  const allowedSet = allowedTypes ? new Set(allowedTypes) : null;
   const grouped = new Map<
     string,
     { raterTypes: Set<RaterType>; pendingCount: number }
@@ -93,6 +145,7 @@ export function summarizePendingAssignments(
   for (const row of rows) {
     if (row.status !== "pending" && row.status !== "draft") continue;
     if (!isRaterType(row.raterType)) continue;
+    if (allowedSet && !allowedSet.has(row.raterType)) continue;
 
     let entry = grouped.get(row.periodId);
     if (!entry) {
@@ -113,11 +166,66 @@ export function summarizePendingAssignments(
   return summaries;
 }
 
-export function formatReminderNotificationMessage(
-  periodTitle: string,
-  remainingCount: number,
+/** Resolves a notification period title from explicit title or `Sprint – Ekip`. */
+export function formatNotificationPeriodTitle(
+  title: string | null | undefined,
+  sprintName: string | null | undefined,
+  teamName: string | null | undefined,
 ): string {
-  return `${periodTitle} dönemi için ${remainingCount} tamamlanmamış değerlendirme göreviniz bulunuyor.`;
+  const explicit = title?.trim();
+  if (explicit) return explicit;
+
+  const parts = [sprintName?.trim(), teamName?.trim()].filter(
+    (part): part is string => Boolean(part),
+  );
+  if (parts.length > 0) return parts.join(" – ");
+  return "Değerlendirme dönemi";
+}
+
+export function formatReminderNotification(input: {
+  periodTitle: string | null;
+  raterTypes: readonly RaterType[];
+  pendingCount: number;
+  endsAt: string | null;
+  now?: Date;
+}): {
+  title: string;
+  message: string;
+  deadlineText: string | null;
+  actionLabel: string;
+  emoji: string;
+} {
+  const now = input.now ?? new Date();
+  const nowDay = toIstanbulDayNumber(now);
+  const endDate = input.endsAt ? new Date(input.endsAt) : null;
+  const endDay = endDate ? toIstanbulDayNumber(endDate) : null;
+  const isDueToday = nowDay !== null && endDay !== null && nowDay === endDay;
+
+  const trimmedTitle = input.periodTitle?.trim() ?? "";
+  const phrases = formatNotificationRaterTypes(input.raterTypes);
+
+  if (isDueToday) {
+    const template = pickTemplateByDay(DUE_TODAY_REMINDER_TEMPLATES, nowDay);
+    return {
+      title: trimmedTitle ? `${trimmedTitle} için bugün son gün` : "Bugün son gün",
+      message: template(input.pendingCount, phrases),
+      deadlineText:
+        endDate && !Number.isNaN(endDate.getTime())
+          ? `Son saat: ${NOTIFICATION_TIME_FORMATTER.format(endDate)}`
+          : null,
+      actionLabel: "Değerlendirmelere devam et",
+      emoji: "⏰",
+    };
+  }
+
+  const template = pickTemplateByDay(NORMAL_REMINDER_TEMPLATES, nowDay);
+  return {
+    title: trimmedTitle ? `${trimmedTitle} için hatırlatma` : "Hatırlatma",
+    message: template(input.pendingCount, phrases),
+    deadlineText: formatNotificationDeadline(input.endsAt),
+    actionLabel: "Değerlendirmelere devam et",
+    emoji: "⏳",
+  };
 }
 
 export function formatNotificationRaterTypes(
@@ -190,20 +298,36 @@ export function buildReminderNotifications(
     const isRead = row.readAt !== null;
 
     if (row.kind === "reminder") {
-      const remainingCount = row.remainingCount ?? 0;
-      if (remainingCount <= 0) continue;
+      const participantTypes = row.raterTypes.filter(isParticipantRaterType);
+      if (
+        row.periodStatus !== "active" ||
+        participantTypes.length === 0 ||
+        row.pendingCount <= 0 ||
+        visibleAssignmentStatus("pending", { status: "active", endsAt: row.endsAt }, now) ===
+          "not_completed"
+      ) {
+        continue;
+      }
+
+      const formatted = formatReminderNotification({
+        periodTitle: row.periodTitle,
+        raterTypes: participantTypes,
+        pendingCount: row.pendingCount,
+        endsAt: row.endsAt,
+        now,
+      });
 
       items.push({
         id: row.id,
         periodId: row.periodId,
         periodTitle,
         kind: "reminder",
-        title: "Hatırlatma",
-        emoji: null,
-        remainingCount,
-        message: formatReminderNotificationMessage(periodTitle, remainingCount),
-        deadlineText: null,
-        actionLabel: "Değerlendirmelerime git",
+        title: formatted.title,
+        emoji: formatted.emoji,
+        remainingCount: row.pendingCount,
+        message: formatted.message,
+        deadlineText: formatted.deadlineText,
+        actionLabel: formatted.actionLabel,
         href: EVALUATIONS_LIST_PATH,
         createdAt: row.createdAt,
         isRead,
