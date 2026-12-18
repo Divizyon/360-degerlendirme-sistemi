@@ -59,6 +59,11 @@ const NAV_ITEMS = {
     mobileLabel: "Sonuçlar",
     icon: BarChart3,
   },
+  myComparison: {
+    href: "/sonuclarim/karsilastir",
+    label: "Karşılaştırma",
+    icon: ArrowLeftRight,
+  },
   mentorTeamResults: {
     href: "/ekip-sonuclarim",
     label: "Ekip sonuçları",
@@ -128,8 +133,8 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
   katilimci: [
     {
       id: "main",
-      label: null,
-      items: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults],
+      label: "Benim",
+      items: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     },
   ],
   mentor: [
@@ -183,7 +188,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
 
 const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
   katilimci: {
-    tabs: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults],
+    tabs: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     moreItems: [],
   },
   mentor: {

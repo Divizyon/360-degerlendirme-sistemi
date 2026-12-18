@@ -35,10 +35,11 @@ describe("getNavGroupsForRole", () => {
   it("organizes participant and mentor groups per design-rules v4", () => {
     const participantGroups = getNavGroupsForRole("katilimci");
     expect(participantGroups).toHaveLength(1);
-    expect(participantGroups[0].label).toBeNull();
+    expect(participantGroups[0].label).toBe("Benim");
     expect(participantGroups[0].items.map((item) => item.href)).toEqual([
       "/degerlendirmelerim",
       "/sonuclarim",
+      "/sonuclarim/karsilastir",
     ]);
 
     const mentorGroups = getNavGroupsForRole("mentor");
@@ -146,6 +147,9 @@ describe("findActiveNavHref", () => {
       "/degerlendirmelerim",
     );
     expect(findActiveNavHref("/sonuclarim/gelisim", participantItems)).toBe("/sonuclarim");
+    expect(findActiveNavHref("/sonuclarim/karsilastir", participantItems)).toBe(
+      "/sonuclarim/karsilastir",
+    );
   });
 
   it("matches grouped section prefixes for imports and comparisons", () => {

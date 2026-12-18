@@ -7,11 +7,12 @@ import { getMyComparisonData } from "@/features/results/my-comparison-data";
 import {
   FIRST_PERIOD_PARAM,
   MyComparisonView,
+  RELATION_PARAM,
   SECOND_PERIOD_PARAM,
 } from "@/features/results/my-comparison-view";
 
 export const metadata: Metadata = {
-  title: "Dönemleri karşılaştır",
+  title: "Dönem karşılaştırması",
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -47,7 +48,11 @@ async function MyComparisonContent({
   searchParams: Promise<SearchParams>;
 }) {
   const query = await searchParams;
-  const result = await getMyComparisonData(query[FIRST_PERIOD_PARAM], query[SECOND_PERIOD_PARAM]);
+  const result = await getMyComparisonData(
+    query[FIRST_PERIOD_PARAM],
+    query[SECOND_PERIOD_PARAM],
+    query[RELATION_PARAM],
+  );
 
   if (!result.ok) {
     return (
