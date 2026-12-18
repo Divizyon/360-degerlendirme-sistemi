@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,6 +46,8 @@ export default function MyResultsPage({ searchParams }: PageProps<"/sonuclarim">
 
 async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/sonuclarim">["searchParams"] }) {
   // Mentorun Sonuçlarım ekranı ayrıdır (prototip PAGES.msonuc): üyelerin mentora yaptığı anonim değerlendirme.
+  // getCurrentRole saati okur; cacheComponents altında önce gerçek isteği bekle.
+  await connection();
   const role = await getCurrentRole();
   if (role.status === "ok" && role.role === "mentor") {
     return <MentorResultsContent searchParams={searchParams} />;
