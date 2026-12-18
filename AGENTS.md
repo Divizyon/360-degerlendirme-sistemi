@@ -165,7 +165,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 - PR başlığı ve commit: Conventional Commits, **tür İngilizce, açıklama Türkçe**, küçük harfle başlar, sonda nokta yok. Örn. `feat: dönem açma formu`.
 - PR açıklaması `.github/pull_request_template.md` ile doldurulur; **AI notu** bölümü boş bırakılmaz.
 - `main`'e ve korumalı dallara doğrudan push yapılmaz, force push yapılmaz.
-- Birleştirmeyi (squash merge) yalnızca Tech Lead yapar.
+- Birleştirmeyi (squash merge) yalnızca Tech Lead yapar. 5 PR birikince yayın zamanını bildiren bir issue otomatik açılır; dev → main PR'ını DevOps oradaki bağlantıyla açar (`docs/devops.md` → Yayın bildirimi).
 
 ## 8. Yasaklar — ajan burada durur ve insana sorar
 
@@ -198,6 +198,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Ağırlık | `weight` |
 | Genel puan | `overallScore` |
 | Sprint toplam puanı | `sprintTotal` |
+| Dönem kapsamı (dönemde değerlendirilen katılımcı listesi) | `periodScope` (veritabanında `period_participants`; çıkarma silmez, `removed_at` yazar) |
 | Aktarım (CSV/Excel) | `import` |
 | Başlangıç envanteri | `baselineInventory` |
 | Envanter soru seti (iterasyon başına bir kez tanımlanır) | `questionSet` (veritabanında `inventory_question_sets`) |

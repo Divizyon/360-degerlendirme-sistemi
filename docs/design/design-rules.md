@@ -199,7 +199,7 @@ Bu temada hap/yuvarlak biçim yoktur; yukarıdaki üç istisna dışında her yu
 
 | Rol | Yan menü (grup başlığı: öğeler) | Mobil alt menü |
 |---|---|---|
-| Katılımcı | Grup başlığı yok: Değerlendirmelerim, Sonuçlarım | Değerlendirmelerim · Sonuçlarım |
+| Katılımcı | BENİM: Değerlendirmelerim, Sonuçlarım, Karşılaştırma (BUGRA-UI-01, 18 Aralık) | Değerlendirmelerim · Sonuçlarım · Karşılaştırma |
 | Mentor | DEĞERLENDİRME: Değerlendirmelerim · SONUÇLAR: Sonuçlarım, Ekip sonuçları, Geri bildirimlerim | Değerlendirmelerim · Sonuçlarım · Ekip sonuçları · Geri bildirimlerim |
 | Program ekibi | DÖNEM: Dönemler, Soru havuzu, Aktarım · İZLEME: İlerleme · SONUÇLAR: Ekip sonuçları, Envanter sonuçları, Karşılaştırma · BENİM: Geri bildirimlerim | Dönemler · İlerleme · Ekip sonuçları · Aktarım · Diğer |
 | Direktör | Grup başlığı yok: Ekip sonuçları | Alt menü yok; üst çubukta logo ve sayfa adı |
