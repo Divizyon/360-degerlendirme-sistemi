@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { cn } from "cn";
-import { ChevronRight, MoreHorizontal, User } from "lucide-react";
+import { Bell, ChevronRight, MoreHorizontal, Search, User } from "lucide-react";
 
 import {
   Dialog,
@@ -294,6 +294,40 @@ export function AppNav({ role, pendingEvaluationCountPromise }: AppNavProps) {
             </li>
           </ol>
         </nav>
+        {/* Prototype tools: search and notifications have no data yet, so they are shown disabled. */}
+        <div className="ml-auto flex items-center gap-1.5">
+          <label
+            title="Yakında"
+            className="hidden w-64 items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-secondary)] opacity-70 md:flex"
+          >
+            <Search className="size-4 shrink-0" aria-hidden="true" />
+            <input
+              type="search"
+              disabled
+              aria-label="Ara (yakında)"
+              placeholder="Kişi, ekip ya da soru ara…"
+              className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            disabled
+            title="Yakında"
+            aria-label="Bildirimler (yakında)"
+            className="inline-flex size-10 cursor-not-allowed items-center justify-center rounded-[var(--radius-button)] text-[var(--text-secondary)] opacity-60"
+          >
+            <Bell className="size-[18px]" aria-hidden="true" />
+          </button>
+          <span className="ml-1 hidden items-center gap-2 text-sm lg:flex">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-8 items-center justify-center rounded-full bg-[var(--accent-default)] text-[var(--text-on-accent)]"
+            >
+              <User className="size-4" />
+            </span>
+            <span className="font-semibold">{ROLE_DISPLAY_LABELS[role]}</span>
+          </span>
+        </div>
       </header>
 
       {/* Mobile bottom tab bar (<640px) */}

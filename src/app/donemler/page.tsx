@@ -22,7 +22,7 @@ export default function PeriodsPage({ searchParams }: PageProps<"/donemler">) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Değerlendirme dönemleri"
-        description="Sprint bazında açılan değerlendirme dönemlerini planla, aç ve takip et."
+        description="Sprint bazında açılan değerlendirme dönemlerini planla, yayımla ve takip et."
         actions={
           // Links styled as buttons: navigation keeps link semantics.
           <>

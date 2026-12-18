@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("./actions", () => ({}));
 
 import type { PeriodList as PeriodListData, PeriodListItem } from "./load-period-list";
-import { PeriodList } from "./period-list";
+import { averageParticipationPercent, PeriodList } from "./period-list";
 
 // 18 Dec 2026, 10:00 in Turkey.
 const NOW = new Date("2026-12-18T07:00:00Z");
@@ -46,17 +46,31 @@ const PERIODS = [
   item({ id: "closed-1", status: "closed", sprintName: "Sprint 2", startsAt: "2026-12-01T07:00:00Z", endsAt: "2026-12-08T15:00:00Z" }),
 ];
 
+describe("averageParticipationPercent", () => {
+  it("averages open and closed periods with tasks", () => {
+    expect(
+      averageParticipationPercent(PERIODS, {
+        "active-1": { assigned: 4, completed: 2 },
+        "closed-1": { assigned: 2, completed: 2 },
+        "draft-1": { assigned: 5, completed: 0 },
+      }),
+    ).toBe(75);
+    expect(averageParticipationPercent(PERIODS, undefined)).toBeNull();
+    expect(averageParticipationPercent(PERIODS, {})).toBeNull();
+  });
+});
+
 describe("PeriodList (prototype Dönemler layout)", () => {
   it("shows KPI cards counted over every status", () => {
     const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} now={NOW} />);
 
     expect(html).toContain('aria-label="Dönem özeti"');
-    expect(html).toMatch(/>Açık dönem<\/dt><dd[^>]*>1<\/dd>/);
+    expect(html).toMatch(/>Aktif dönem<\/dt><dd[^>]*>1<\/dd>/);
     expect(html).toMatch(/>Taslak<\/dt><dd[^>]*>1<\/dd>/);
     // active ends 21 Dec, closed ends 8 Dec; the draft does not count.
     expect(html).toMatch(/>Bu ay biten<\/dt><dd[^>]*>2<\/dd>/);
     expect(html).toContain("Aralık 2026");
-    expect(html).toMatch(/>Sonucu yayımlanmayan<\/dt><dd[^>]*>1<\/dd>/);
+    expect(html).toMatch(/>Ortalama katılım<\/dt><dd[^>]*>—<\/dd>/);
   });
 
   it("filters the table by the status pill but keeps all counts on the pills", () => {
@@ -70,7 +84,7 @@ describe("PeriodList (prototype Dönemler layout)", () => {
     expect(html).toContain('href="/donemler?team=11"');
     expect(html).toContain('<input type="hidden" name="status" value="draft"/>');
     // The KPI cards still count the active period.
-    expect(html).toMatch(/>Açık dönem<\/dt><dd[^>]*>1<\/dd>/);
+    expect(html).toMatch(/>Aktif dönem<\/dt><dd[^>]*>1<\/dd>/);
   });
 
   it("draws the two-week timeline with periods that overlap it", () => {

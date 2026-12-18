@@ -47,7 +47,7 @@ export async function getOverallCompletion(
         const { data: page, error } = await supabase
           .schema("deg360")
           .from("periods")
-          .select("id, title, status, starts_at")
+          .select("id, title, status, starts_at, ends_at")
           .neq("status", "draft")
           .order("starts_at", { ascending: false })
           .order("id")
@@ -63,6 +63,7 @@ export async function getOverallCompletion(
         title: row.title,
         status: row.status as DbPeriodStatus,
         startsAt: row.starts_at,
+        endsAt: row.ends_at,
       }));
     },
 
@@ -74,7 +75,7 @@ export async function getOverallCompletion(
         const { data, error } = await supabase
           .schema("deg360")
           .from("assignments")
-          .select("rater_id, rater_team_id, status, rater_type, removed_at, last_reminded_at")
+          .select("rater_id, rater_team_id, status, rater_type, removed_at, last_reminded_at, completed_at")
           .eq("period_id", periodId)
           .is("removed_at", null)
           .order("id")
@@ -93,6 +94,7 @@ export async function getOverallCompletion(
           raterType: row.rater_type,
           removedAt: row.removed_at,
           lastRemindedAt: row.last_reminded_at,
+          completedAt: row.completed_at,
         }),
       );
 
