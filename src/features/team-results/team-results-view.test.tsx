@@ -126,4 +126,12 @@ describe("TeamResultsView", () => {
     expect(html).not.toContain("Öz – diğerleri");
     expect(html).not.toContain("Akran (1–5)");
   });
+
+  it("renders an active PDF print button when a sprint is selected", () => {
+    const html = renderToStaticMarkup(<TeamResultsView data={data} />);
+
+    expect(html).toContain("data-print-hidden");
+    expect(html).toContain("> PDF</button>");
+    expect(html).not.toContain('disabled=""');
+  });
 });

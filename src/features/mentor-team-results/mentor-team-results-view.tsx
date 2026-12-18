@@ -3,6 +3,7 @@
 // Veri ekip toplamıdır (get_mentor_team_scores); üye bazlı satır yoktur, tabloda ekip ortalaması gösterilir.
 import { Eye, Info, Lock, Star, UserCheck, Users } from "lucide-react";
 
+import { PrintButton } from "@/components/print-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -97,19 +98,22 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
         title={TITLE}
         description={`Mentorluğunu yaptığın ekibin yayımlanmış sonuçları · ${data.selectedPeriod.label}`}
         actions={
-          <form method="get" className="flex flex-wrap gap-2" aria-label="Değerlendirme dönemi">
-            {data.periods.map((period) => (
-              <Chip
-                key={period.id}
-                type="submit"
-                name={PERIOD_PARAM}
-                value={period.id}
-                selected={period.id === selectedId}
-              >
-                {period.label}
-              </Chip>
-            ))}
-          </form>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <form method="get" className="flex flex-wrap gap-2" aria-label="Değerlendirme dönemi">
+              {data.periods.map((period) => (
+                <Chip
+                  key={period.id}
+                  type="submit"
+                  name={PERIOD_PARAM}
+                  value={period.id}
+                  selected={period.id === selectedId}
+                >
+                  {period.label}
+                </Chip>
+              ))}
+            </form>
+            <PrintButton />
+          </div>
         }
       />
 

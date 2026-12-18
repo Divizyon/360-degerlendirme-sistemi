@@ -293,11 +293,30 @@ export function findActiveNavHref(pathname: string, items: readonly NavItem[]): 
   return findActiveNavItem(pathname, items)?.href ?? null;
 }
 
+/** Pages reachable outside the sidebar menu (e.g. user menu) that still have a title/breadcrumb. */
+const STANDALONE_BREADCRUMBS: Record<string, Breadcrumb> = {
+  "/profilim": { group: "Hesap", page: "Profilim" },
+};
+
+function findStandaloneBreadcrumb(pathname: string): Breadcrumb | null {
+  const normalizedPathname = normalizePath(pathname);
+  for (const [prefix, crumb] of Object.entries(STANDALONE_BREADCRUMBS)) {
+    if (normalizedPathname === prefix || normalizedPathname.startsWith(`${prefix}/`)) {
+      return crumb;
+    }
+  }
+  return null;
+}
+
 /**
  * Resolves the page title shown in the mobile top bar for the active pathname.
  */
 export function getMobilePageTitle(pathname: string, items: readonly NavItem[]): string {
-  return findActiveNavItem(pathname, items)?.label ?? "360° Değerlendirme";
+  return (
+    findActiveNavItem(pathname, items)?.label ??
+    findStandaloneBreadcrumb(pathname)?.page ??
+    "360° Değerlendirme"
+  );
 }
 
 export type Breadcrumb = {
@@ -310,11 +329,13 @@ export type Breadcrumb = {
 /**
  * Breadcrumb for the top bar: the menu group and item that match the pathname
  * (longest prefix wins, so sub-pages like /donemler/yeni show "Dönem › Dönemler").
- * Null when no menu item matches.
+ * Falls back to standalone pages (e.g. /profilim). Null when no page matches.
  */
 export function getBreadcrumb(pathname: string, groups: readonly NavGroup[]): Breadcrumb | null {
   const item = findActiveNavItem(pathname, groups.flatMap((group) => group.items));
-  if (!item) return null;
-  const group = groups.find((candidate) => candidate.items.includes(item));
-  return { group: group?.label ?? null, page: item.label };
+  if (item) {
+    const group = groups.find((candidate) => candidate.items.includes(item));
+    return { group: group?.label ?? null, page: item.label };
+  }
+  return findStandaloneBreadcrumb(pathname);
 }

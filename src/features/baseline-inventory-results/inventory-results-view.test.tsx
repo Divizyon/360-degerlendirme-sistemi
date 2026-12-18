@@ -143,4 +143,12 @@ describe("prototype parts (ui4)", () => {
     expect(personInitials("ada yıldız")).toBe("AY");
     expect(filterPeople([{ name: "Çağla Işık" }, { name: "Ali" }], "çağ")).toEqual([{ name: "Çağla Işık" }]);
   });
+
+  it("renders an active PDF print button for the selected participant", () => {
+    const html = renderToStaticMarkup(<InventoryResultsView page={page("baseline")} />);
+
+    expect(html).toContain("data-print-hidden");
+    expect(html).toContain("PDF");
+    expect(html).not.toContain('title="Yakında"');
+  });
 });

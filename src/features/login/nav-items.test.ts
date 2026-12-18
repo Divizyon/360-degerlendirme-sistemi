@@ -176,8 +176,9 @@ describe("findActiveNavHref", () => {
     expect(findActiveNavHref("/bilinmeyen-sayfa", programItems)).toBeNull();
   });
 
-  it("resolves mobile page title from matched item or falls back", () => {
+  it("resolves mobile page title from matched item, standalone pages, or falls back", () => {
     expect(getMobilePageTitle("/donemler/123", programItems)).toBe("Dönemler");
+    expect(getMobilePageTitle("/profilim", programItems)).toBe("Profilim");
     expect(getMobilePageTitle("/bilinmeyen", programItems)).toBe("360° Değerlendirme");
   });
 });
@@ -194,7 +195,9 @@ describe("getBreadcrumb", () => {
     });
   });
 
-  it("returns null when no menu item matches", () => {
-    expect(getBreadcrumb("/bilinmeyen", getNavGroupsForRole("katilimci"))).toBeNull();
+  it("resolves standalone pages like /profilim and returns null when unknown", () => {
+    const groups = getNavGroupsForRole("katilimci");
+    expect(getBreadcrumb("/profilim", groups)).toEqual({ group: "Hesap", page: "Profilim" });
+    expect(getBreadcrumb("/bilinmeyen", groups)).toBeNull();
   });
 });

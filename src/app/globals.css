@@ -178,3 +178,69 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Yazdırma / PDF görünümü (plan §1.7, karar #83 S9): menü, üst çubuk ve düğmeler gizli; kartlar bölünmez. */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  body {
+    background: var(--bg-page) !important;
+    color: var(--text-primary) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  [data-app-nav],
+  [data-app-topbar],
+  [data-print-hidden],
+  aside,
+  header,
+  button,
+  nav[aria-label="Alt menü"],
+  nav[aria-label="Değerlendirme dönemi"],
+  nav[aria-label="Ekip seçimi"],
+  form[method="get"] {
+    display: none !important;
+  }
+
+  [data-app-nav] ~ div {
+    padding-left: 0 !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  [data-slot="card"],
+  [data-slot="section-card"],
+  [data-slot="kpi-card"],
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  .sticky {
+    position: static !important;
+  }
+
+  .overflow-x-auto,
+  .overflow-hidden {
+    overflow: visible !important;
+  }
+}

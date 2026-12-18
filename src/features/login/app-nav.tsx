@@ -56,6 +56,7 @@ export function AppNav({
 }: AppNavProps) {
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
 
   const groups = getNavGroupsForRole(role);
   const allItems = getNavItemsForRole(role);
@@ -256,7 +257,7 @@ export function AppNav({
           </span>
         </div>
 
-        <Popover.Root>
+        <Popover.Root open={mobileProfileOpen} onOpenChange={setMobileProfileOpen}>
           <Popover.Trigger
             aria-label="Profil menüsü"
             className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] focus-visible:shadow-[0_0_0_1px_var(--text-primary)]"
@@ -267,13 +268,20 @@ export function AppNav({
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner side="bottom" align="end" sideOffset={8} className="z-50">
-              <Popover.Popup className="flex w-52 flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-3 text-[var(--text-primary)] outline-none">
+              <Popover.Popup className="flex w-52 flex-col gap-2 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-3 text-[var(--text-primary)] outline-none">
                 <div className="border-b border-[var(--border-default)] pb-2">
                   <p className="text-xs font-semibold text-[var(--text-secondary)]">Rol</p>
                   <p className="text-sm font-semibold text-[var(--text-primary)]">
                     {ROLE_DISPLAY_LABELS[role]}
                   </p>
                 </div>
+                <Link
+                  href="/profilim"
+                  onClick={() => setMobileProfileOpen(false)}
+                  className="flex min-h-11 items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+                >
+                  <UserRound className="size-4" aria-hidden="true" /> Profilim
+                </Link>
                 <SignOutButton className="min-h-11 w-full justify-start" />
               </Popover.Popup>
             </Popover.Positioner>
@@ -446,10 +454,12 @@ export function userInitials(userName: string | null, role: Role): string {
     .join("");
 }
 
-/** Top-right user button (prototype): avatar, name, role; menu with Profilim/Ayarlar (Yakında) and Çıkış yap. */
+/** Top-right user button (prototype): avatar, name, role; menu with Profilim link, Ayarlar (Yakında) and Çıkış yap. */
 function UserMenu({ role, userName }: { role: Role; userName: string | null }) {
+  const [open, setOpen] = useState(false);
+
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         aria-label="Kullanıcı menüsü"
         className="ml-1 inline-flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-button)] py-1 pr-2 pl-1 text-left transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] data-[popup-open]:bg-[var(--accent-subtle)]"
@@ -479,9 +489,13 @@ function UserMenu({ role, userName }: { role: Role; userName: string | null }) {
               {ROLE_DISPLAY_LABELS[role]}
             </p>
             <hr className="my-1 border-[var(--border-default)]" />
-            <button type="button" disabled title="Yakında" className="flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium opacity-60">
+            <Link
+              href="/profilim"
+              onClick={() => setOpen(false)}
+              className="flex min-h-9 items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+            >
               <UserRound className="size-4" aria-hidden="true" /> Profilim
-            </button>
+            </Link>
             <button type="button" disabled title="Yakında" className="flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium opacity-60">
               <SlidersHorizontal className="size-4" aria-hidden="true" /> Ayarlar
             </button>
