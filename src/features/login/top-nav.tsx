@@ -16,6 +16,7 @@ import {
 } from "./pending-badge";
 import { createPeerReviewAccessPromise } from "./peer-review-lock";
 import { SignOutButton } from "./sign-out-button";
+import { ThemeToggle } from "./theme-toggle";
 
 type AppShellProps = {
   loadAssignedEvaluations: () => Promise<ActionResult<AssignedEvaluationsForBadge>>;
@@ -85,7 +86,10 @@ export async function AppShell({ loadAssignedEvaluations, notificationBell, sear
           <Link href="/giris" className="shrink-0">
             <AppLogo variant="light" />
           </Link>
-          <SignOutButton />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <SignOutButton />
+          </div>
         </div>
       </header>
     );
@@ -100,6 +104,7 @@ export async function AppShell({ loadAssignedEvaluations, notificationBell, sear
         <Link href="/giris" className="shrink-0">
           <AppLogo variant="light" />
         </Link>
+        <ThemeToggle />
       </div>
     </header>
   );

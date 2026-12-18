@@ -32,14 +32,15 @@ import {
 import { PendingCountBadge } from "./pending-badge-view";
 import { PeerReviewLock } from "./peer-review-lock-view";
 import { SignOutButton } from "./sign-out-button";
+import { ThemeToggle } from "./theme-toggle";
 
 // Shared sidebar link look (desktop list and tablet rail): rounded row, amber bar on the left when active.
 const SIDEBAR_LINK_BASE =
   "relative flex items-center rounded-[var(--radius-button)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 const SIDEBAR_LINK_ACTIVE =
-  "bg-[var(--sidebar-active)] font-semibold text-[var(--text-on-inverse)] before:absolute before:inset-y-3 before:-left-[14px] before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)] group-hover/side:before:-left-3";
+  "bg-[var(--sidebar-active)] font-semibold text-[var(--sidebar-active-text)] before:absolute before:inset-y-3 before:-left-[14px] before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)] group-hover/side:before:-left-3";
 const SIDEBAR_LINK_IDLE =
-  "font-medium text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-on-inverse)]";
+  "font-medium text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-active-text)]";
 
 type AppNavProps = {
   role: Role;
@@ -294,7 +295,9 @@ export function AppNav({
           </span>
         </div>
 
-        <Popover.Root open={mobileProfileOpen} onOpenChange={setMobileProfileOpen}>
+        <div className="flex shrink-0 items-center gap-1">
+          <ThemeToggle />
+          <Popover.Root open={mobileProfileOpen} onOpenChange={setMobileProfileOpen}>
           <Popover.Trigger
             aria-label="Profil menüsü"
             className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] focus-visible:shadow-[0_0_0_1px_var(--text-primary)]"
@@ -338,6 +341,7 @@ export function AppNav({
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
+        </div>
       </header>
 
       {/* Top bar with breadcrumb (>=640px) */}
@@ -381,6 +385,7 @@ export function AppNav({
               </span>
             </label>
           )}
+          <ThemeToggle />
           {notificationBell ?? (
             <button
               type="button"

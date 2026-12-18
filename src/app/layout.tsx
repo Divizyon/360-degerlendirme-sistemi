@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { AppShellFallback } from "@/features/login/app-shell-fallback";
+import { THEME_INIT_SCRIPT } from "@/features/login/theme";
 import { AppShell } from "@/features/login/top-nav";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { SearchBox } from "@/features/search/search-box";
@@ -32,8 +33,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="tr"
+      suppressHydrationWarning
       className={`${inter.variable} ${manrope.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <a
           href="#main"
