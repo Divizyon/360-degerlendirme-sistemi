@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { getCurrentUser } from "@/lib/auth/guard";
+import { getCurrentRole } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
 import type { Role } from "@/lib/auth/roles";
@@ -27,12 +27,18 @@ export async function AppShell({ loadAssignedEvaluations }: AppShellProps) {
   // write to audit_log. Pages and actions do the logged role check.
   let current: { status: "signed-out" } | { status: "no-role" } | { status: "ok"; role: Role; userName: string | null };
   try {
-    const supabase = await createClient();
-    const user = await getCurrentUser(supabase);
-    current =
-      user.status === "ok"
-        ? { status: "ok", role: user.user.role, userName: await readUserName(supabase, user.user.id) }
-        : { status: user.status };
+    const role = await getCurrentRole();
+    if (role.status === "ok") {
+      const supabase = await createClient();
+      const { data } = await supabase.auth.getUser();
+      current = {
+        status: "ok",
+        role: role.role,
+        userName: data.user ? await readUserName(supabase, data.user.id) : null,
+      };
+    } else {
+      current = { status: role.status };
+    }
   } catch (error) {
     console.error("[AppShell]", error);
     current = { status: "signed-out" as const };
