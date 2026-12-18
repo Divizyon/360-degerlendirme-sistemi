@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CircleCheck, CircleX } from "lucide-react";
+import { CircleCheck, CircleX, Send } from "lucide-react";
 import {
   Controller,
   useForm,
@@ -72,6 +72,13 @@ type EvaluationFormProps = {
     | void;
   /** When true, fields cannot be edited and submit/autosave are disabled. */
   readOnly?: boolean;
+  /** Top of the form (prototype: ratee card with "Yanıtlanan x/n"); gets the live counts. */
+  renderSummary?: (counts: { answered: number; total: number }) => ReactNode;
+  /**
+   * "Taslak olarak kaydet" (prototype): waiting answers are saved with the same
+   * autosave, then this is called (e.g. go back to the task list). No button when absent.
+   */
+  onDraftSaved?: () => void;
 };
 
 /** Id of the box around one question; the target when moving to a missing question. */
@@ -122,6 +129,8 @@ export function EvaluationForm({
   onAutosave,
   onSubmit,
   readOnly = false,
+  renderSummary,
+  onDraftSaved,
 }: EvaluationFormProps) {
   const sortedQuestions = useMemo(
     () => [...questions].sort((a, b) => a.position - b.position),
@@ -315,6 +324,31 @@ export function EvaluationForm({
     }
   }
 
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+
+  /** "Taslak olarak kaydet": sends waiting answers now; on success hands over to the page. */
+  async function saveDraft() {
+    if (readOnly || periodClosedRef.current || isSavingDraft) return;
+    setIsSavingDraft(true);
+    setSubmitError(null);
+    try {
+      await autosaverRef.current?.flush();
+      if (autosaverRef.current?.getStatus() === "error") {
+        setSubmitError(
+          periodClosedRef.current
+            ? PERIOD_CLOSED_MESSAGE
+            : "Bazı cevapların kaydedilemedi. Lütfen tekrar dene.",
+        );
+        return;
+      }
+      onDraftSaved?.();
+    } catch {
+      setSubmitError("Taslak kaydedilemedi. Lütfen tekrar dene.");
+    } finally {
+      setIsSavingDraft(false);
+    }
+  }
+
   if (submitted) {
     return <EvaluationSubmitted nextAssignmentId={nextAssignmentId} />;
   }
@@ -353,6 +387,8 @@ export function EvaluationForm({
       }}
       className="flex flex-col gap-6"
     >
+      {renderSummary?.({ answered: answeredCount, total: shownQuestions.length })}
+
       {!readOnly && (
         <p className="rounded-sm border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
           Formun ilk açılış ve gönderim zamanı kaydedilir.
@@ -400,12 +436,17 @@ export function EvaluationForm({
       {!readOnly && (
         <>
           <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-default)] bg-[var(--bg-page)] px-1 py-3">
-            <p className="mr-auto text-sm text-[var(--text-secondary)] tabular-nums">
-              Yanıtlanan:{" "}
-              <b className="text-[var(--text-primary)]">
-                {answeredCount}/{shownQuestions.length}
-              </b>
-            </p>
+            {/* With a summary card the count is shown at the top (prototype); the bar keeps the space. */}
+            {renderSummary ? (
+              <span className="mr-auto" />
+            ) : (
+              <p className="mr-auto text-sm text-[var(--text-secondary)] tabular-nums">
+                Yanıtlanan:{" "}
+                <b className="text-[var(--text-primary)]">
+                  {answeredCount}/{shownQuestions.length}
+                </b>
+              </p>
+            )}
             {/* Duyuru bölgesi sabit kalır ki durum değişince ekran okuyucu okusun (§8). */}
             <p
               role="status"
@@ -426,11 +467,22 @@ export function EvaluationForm({
               )}
               {periodClosed ? "" : AUTOSAVE_STATUS_LABELS[autosaveStatus]}
             </p>
+            {onDraftSaved && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => void saveDraft()}
+                disabled={submitting || isSavingDraft || periodClosed}
+              >
+                {isSavingDraft ? "Kaydediliyor…" : "Taslak olarak kaydet"}
+              </Button>
+            )}
             <Button
               type="submit"
-              disabled={submitting || periodClosed}
+              disabled={submitting || isSavingDraft || periodClosed}
               aria-disabled={submitting || periodClosed || undefined}
             >
+              <Send className="size-4" aria-hidden="true" />
               {submitting ? "Gönderiliyor…" : "Gönder"}
             </Button>
           </div>

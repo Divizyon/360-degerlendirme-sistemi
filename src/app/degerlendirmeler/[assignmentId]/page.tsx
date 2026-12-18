@@ -4,14 +4,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+
+import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import {
   formatEvaluationDeadline,
   RATER_TYPE_LABELS,
 } from "@/features/evaluation/assigned-evaluations";
 import { anonymityNotice } from "@/features/period/anonymity-notice";
+import { EvaluationFormHeader } from "@/features/period/evaluation-form-header";
 import type { EvaluationFormResult } from "@/features/period/evaluation-form-data";
 import { getEvaluationForm } from "@/features/period/get-evaluation-form";
 
@@ -75,59 +76,56 @@ async function EvaluationFormContent({
   const view = result.data;
   const readOnlyMessage =
     view.readOnlyReason === "submitted"
-      ? "Bu formu gönderdin."
+      ? "Bu değerlendirme gönderildi, değiştirilemez."
       : view.readOnlyReason === "notCompleted"
         ? "Bu değerlendirme tamamlanmadan kapandı."
         : view.readOnlyReason === "periodClosed"
           ? "Dönem kapandı."
           : null;
 
+  // Prototip `openTask` düzeni: etiket + değerlendirilen kartı, notlar, soru kartları, alt çubuk.
+  const header = {
+    relationLabel: RATER_TYPE_LABELS[view.raterType],
+    raterType: view.raterType,
+    rateeName: view.rateeName,
+    periodTitle: view.periodTitle,
+    deadlineLabel: formatEvaluationDeadline(view.periodEndsAt),
+    deadlineIso: view.periodEndsAt,
+  };
+  const notices = (
+    <>
+      {/* Anonymity notice per relation: always shown, stays for the whole form (design-rules v4 §1.5, §6). */}
+      <StatusMessage variant="info" className="font-medium">
+        {anonymityNotice(view.raterType)}
+      </StatusMessage>
+
+      {view.readOnly && readOnlyMessage && (
+        <StatusMessage variant={view.readOnlyReason === "submitted" ? "success" : "info"} appearance="box">
+          {readOnlyMessage}
+        </StatusMessage>
+      )}
+    </>
+  );
+
   return (
     <Card className="w-full">
-      <CardHeader>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="neutral">{RATER_TYPE_LABELS[view.raterType]}</Badge>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-4">
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {view.raterType === "self" ? "Öz değerlendirme" : "Değerlendirilen"}
-            </p>
-            <h1>{view.raterType === "self" ? "Kendin" : view.rateeName}</h1>
-          </div>
-          <div className="text-right text-sm text-muted-foreground">
-            <p>{view.periodTitle}</p>
-            <p>
-              Bitiş:{" "}
-              <time dateTime={view.periodEndsAt}>
-                {formatEvaluationDeadline(view.periodEndsAt)}
-              </time>
-            </p>
-          </div>
-        </div>
-      </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        {/* Anonymity notice per relation: always shown, stays for the whole form (design-rules v4 §1.5, §6). */}
-        <StatusMessage variant="info" className="font-medium">
-          {anonymityNotice(view.raterType)}
-        </StatusMessage>
-
-        {view.readOnly && readOnlyMessage && (
-          <StatusMessage variant="info" appearance="box">
-            {readOnlyMessage}
-          </StatusMessage>
-        )}
-
         {view.questions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Bu dönem için henüz soru eklenmemiş.
-          </p>
+          <>
+            <EvaluationFormHeader {...header} answered={0} total={0} />
+            {notices}
+            <p className="text-sm text-muted-foreground">
+              Bu dönem için henüz soru eklenmemiş.
+            </p>
+          </>
         ) : (
           <EvaluationFormClient
             assignmentId={view.assignmentId}
             questions={view.questions}
             initialAnswers={view.initialAnswers}
             readOnly={view.readOnly}
+            header={header}
+            notices={notices}
           />
         )}
       </CardContent>

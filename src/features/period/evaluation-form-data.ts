@@ -66,7 +66,10 @@ export type FormPeriodRow = Pick<Tables["periods"]["Row"], "title" | "status" | 
 export type FormQuestionRow = Pick<
   Tables["period_questions"]["Row"],
   "id" | "body" | "position" | "question_type" | "rater_types"
->;
+> & {
+  /** competencies.name via competency_id (form tag only); absent when the reader does not join it. */
+  competency_name?: string | null;
+};
 export type FormOptionRow = Pick<
   Tables["question_options"]["Row"],
   "id" | "period_question_id" | "label" | "position" | "score" | "next_question_id" | "ends_form"
@@ -224,6 +227,7 @@ export function buildQuestions(
       body: question.body,
       position: question.position,
       question_type: question.question_type,
+      ...(question.competency_name !== undefined ? { competencyName: question.competency_name } : {}),
       options: (optionsByQuestion.get(question.id) ?? [])
         .sort((a, b) => a.position - b.position)
         .map(({ id, label, position, score, next_question_id, ends_form }) => ({
