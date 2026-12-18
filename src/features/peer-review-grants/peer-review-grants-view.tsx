@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { MeterBar } from "@/features/ui-kit/meter-bar";
+import { pillClass } from "@/features/ui-kit/segmented";
 import type { ActionResult } from "@/lib/action-result";
 
 import type { PeerReviewGrantsPageData, PeerReviewMemberRow } from "./load-peer-review-grants";
@@ -104,9 +105,9 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
 
       {/* Top info + KPI summary row */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
-        <Card>
-          <CardContent className="flex flex-col gap-4 p-5">
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">Bu yetki ne sağlar?</h2>
+        <Card className="py-0">
+          <CardContent className="flex flex-col gap-4 p-[22px]">
+            <h2 className="text-h3">Bu yetki ne sağlar?</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-2 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3.5">
                 <span className="flex size-8 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
@@ -139,8 +140,8 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
           </CardContent>
         </Card>
 
-        <Card className="border-[var(--border-card)] bg-[var(--accent-subtle)]">
-          <CardContent className="flex h-full flex-col justify-between gap-3 p-5">
+        <Card className="border-[var(--border-card)] bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))] py-0">
+          <CardContent className="flex h-full flex-col justify-between gap-3 p-[22px]">
             <div>
               <p className="text-xs font-medium text-[var(--text-secondary)]">Yetkili kişiler</p>
               <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
@@ -177,11 +178,11 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
 
       {/* Filter bar + Members table */}
       <section aria-labelledby="peer-review-members" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <h2 id="peer-review-members" className="sr-only">
             Program ekibi
           </h2>
-          <div className="relative w-full sm:max-w-xs">
+          <div className="relative w-full sm:w-[300px]">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--text-secondary)]"
@@ -192,7 +193,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
               onChange={(event) => setQuery(event.target.value)}
               placeholder="İsim ya da e-posta ara…"
               aria-label="İsim ya da e-posta ara"
-              className="h-10 w-full rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-default)] focus:outline-none"
+              className="h-[42px] w-full rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-surface)] pr-3 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-default)] focus:outline-none"
             />
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Yetki durumu filtresi">
@@ -207,11 +208,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
                 key={value}
                 type="button"
                 onClick={() => setFilterMode(value)}
-                className={`rounded-[var(--radius-button)] border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  filterMode === value
-                    ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
-                    : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-card)]"
-                }`}
+                className={pillClass(filterMode === value)}
               >
                 {label}
               </button>

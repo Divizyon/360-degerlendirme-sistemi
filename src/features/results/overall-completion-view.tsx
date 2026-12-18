@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Clock, ListChecks, SearchX, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleCheck, Clock, ListChecks, SearchX, Users } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -33,6 +33,7 @@ import { KpiCard } from "@/features/ui-kit/kpi-card";
 import { MeterBar } from "@/features/ui-kit/meter-bar";
 import { PageHeader } from "@/features/ui-kit/page-header";
 import { ProgressRing } from "@/features/ui-kit/progress-ring";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
 import { isRaterType, RATER_TYPE_LABELS, RATER_TYPES } from "@/lib/rater-types";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
@@ -124,7 +125,7 @@ export function OverallCompletionView({
             <div
               role="group"
               aria-label="Dönem"
-              className="inline-flex gap-0.5 rounded-[var(--radius-card)] bg-[var(--bg-muted)] p-1"
+              className={SEGMENTED_RAIL_CLASS}
             >
               {periods.map((period) => {
                 const selected = period.id === selectedPeriod.id;
@@ -449,22 +450,28 @@ function TeamCompletionSection({
           </div>
 
           <div
-            className="flex flex-wrap items-center gap-2"
+            className={SEGMENTED_RAIL_CLASS}
             role="group"
             aria-label="Ekip tamamlama oranı sıralaması"
           >
-            <Chip
-              selected={sortDirection === "asc"}
+            <button
+              type="button"
+              aria-pressed={sortDirection === "asc"}
               onClick={() => setSortDirection("asc")}
+              className={segmentedButtonClass(sortDirection === "asc")}
             >
+              <ArrowUp className="size-3.5" aria-hidden="true" />
               Düşükten yükseğe
-            </Chip>
-            <Chip
-              selected={sortDirection === "desc"}
+            </button>
+            <button
+              type="button"
+              aria-pressed={sortDirection === "desc"}
               onClick={() => setSortDirection("desc")}
+              className={segmentedButtonClass(sortDirection === "desc")}
             >
+              <ArrowDown className="size-3.5" aria-hidden="true" />
               Yüksekten düşüğe
-            </Chip>
+            </button>
           </div>
         </CardHeader>
 
@@ -493,7 +500,7 @@ function TeamCompletionSection({
                 const belowFull = isBelowFullCompletion(team.completion);
                 return (
                   <TableRow key={team.teamId ?? "unassigned"}>
-                    <TableCell className="font-medium">
+                    <TableCell className="font-semibold whitespace-nowrap">
                       <span className="flex items-center gap-2.5">
                         <span
                           aria-hidden="true"

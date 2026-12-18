@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function AssignedEvaluationsPage() {
   return (
-    <div className="w-full max-w-7xl">
+    <div className="w-full">
       {/* Per-request data (session + database) streams inside Suspense under cacheComponents. */}
       <Suspense
         fallback={

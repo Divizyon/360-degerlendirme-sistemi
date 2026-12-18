@@ -54,7 +54,7 @@ export function EvaluationFormHeader({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <span className="rounded-full bg-[var(--accent-subtle)] px-3 py-1 text-xs font-semibold text-[var(--accent-text)]">
+        <span className="rounded-[var(--radius-button)] bg-[var(--accent-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-text)]">
           {relationLabel}
         </span>
         {anonymous && (
@@ -75,7 +75,7 @@ export function EvaluationFormHeader({
       <div className="flex items-center gap-3.5 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-4">
         <span
           aria-hidden="true"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-default)] text-sm font-semibold text-[var(--text-on-accent)]"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-program_ekibi)] text-sm font-bold text-[var(--avatar-text)]"
         >
           {headerInitials(rateeName, raterType)}
         </span>
@@ -97,11 +97,11 @@ export function EvaluationFormHeader({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)]"
+        className="h-2 overflow-hidden rounded-[var(--radius-button)] bg-[var(--bg-muted)]"
       >
         <div
           className={cn(
-            "h-full rounded-full transition-[width]",
+            "h-full rounded-[var(--radius-button)] transition-[width]",
             complete ? "bg-[var(--status-success-fg)]" : "bg-[var(--accent-default)]",
           )}
           style={{ width: `${percent}%` }}

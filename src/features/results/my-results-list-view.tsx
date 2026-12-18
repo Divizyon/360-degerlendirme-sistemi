@@ -177,11 +177,13 @@ function PeriodSwitch({
             href={myResultsPeriodHref(periods, period.id)}
             aria-current={selected ? "page" : undefined}
             className={cn(
-              "relative inline-flex min-h-9 flex-col items-start justify-center rounded-[var(--radius-button)] px-4 py-1 text-sm font-semibold text-[var(--text-primary)] transition-colors",
+              "relative inline-flex min-h-9 flex-col items-start justify-center rounded-[var(--radius-button)] px-4 py-1 text-sm font-semibold transition-colors",
               // 44px touch target without changing the visible height (design-rules §5).
               "after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2",
               "outline-none focus-visible:shadow-[0_0_0_1px_var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-              selected ? "bg-[var(--bg-surface)]" : "hover:bg-[color-mix(in_srgb,var(--bg-muted),black_6%)]",
+              selected
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
             )}
           >
             <span>{period.title}</span>
@@ -204,7 +206,7 @@ function PeriodRow({
   return (
     <Link
       href={`/sonuclarim/${period.id}`}
-      className="flex min-h-24 items-center gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4 outline-none hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+      className="flex min-h-24 items-center gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)] transition-colors outline-none hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
     >
       {scored !== null && (
         <ProgressRing

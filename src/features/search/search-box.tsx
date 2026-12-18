@@ -125,8 +125,8 @@ export function SearchBox() {
           submit();
         }}
       >
-        <label className="flex w-64 items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-secondary)] focus-within:border-[var(--accent-default)]">
-          <Search className="size-4 shrink-0" aria-hidden="true" />
+        <label className="flex w-[260px] items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-secondary)] focus-within:border-[var(--accent-default)]">
+          <Search className="size-[15px] shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
             type="search"
@@ -149,7 +149,7 @@ export function SearchBox() {
             placeholder="Kişi, ekip ya da soru ara…"
             className="min-w-0 flex-1 bg-transparent text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)]"
           />
-          <kbd className="hidden rounded border border-[var(--border-default)] px-1 text-[0.6875rem] lg:inline">
+          <kbd className="hidden rounded-[var(--radius-button)] border border-[var(--border-card)] px-1.5 py-px text-[11px] lg:inline">
             Ctrl K
           </kbd>
         </label>
@@ -160,7 +160,7 @@ export function SearchBox() {
           id={panelId}
           role="region"
           aria-label="Arama önerileri"
-          className="absolute right-0 z-30 mt-2 max-h-[70vh] w-96 overflow-y-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-2 shadow-xl"
+          className="absolute right-0 z-30 mt-2 max-h-[70vh] w-96 overflow-y-auto rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-2 shadow-[var(--shadow-pop)]"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               close();
@@ -203,7 +203,7 @@ export function SearchBox() {
                     event.preventDefault();
                     submit();
                   }}
-                  className="rounded-[var(--radius-field)] px-2 py-2 text-sm font-semibold text-[var(--accent-default)] hover:bg-[var(--bg-card)]"
+                  className="rounded-[var(--radius-field)] px-2 py-2 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-card)]"
                 >
                   Tüm sonuçlar →
                 </a>

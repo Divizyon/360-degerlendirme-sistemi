@@ -21,10 +21,24 @@ function score(value: number | null) {
   return value === null ? <span className="text-[var(--text-secondary)]">{EMPTY}</span> : formatScore(value);
 }
 
+function memberInitials(name: string): string {
+  const letters = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toLocaleUpperCase("tr"))
+    .join("");
+  return letters || "?";
+}
+
 function PeerCell({ peer }: { peer: MemberPeer }) {
   if (peer.status === "hidden") {
     return (
-      <span className="inline-flex items-center gap-1 text-sm text-[var(--text-secondary)]" title={PEER_HIDDEN_NOTE}>
+      <span
+        className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] bg-[repeating-linear-gradient(135deg,var(--bg-muted)_0_5px,var(--bg-surface)_5px_10px)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
+        title={PEER_HIDDEN_NOTE}
+      >
         <Lock className="size-3.5" aria-hidden="true" />
         Gizli
       </span>
@@ -92,7 +106,17 @@ export function MemberTable({ members, periodLabel }: { members: readonly Mentor
         <TableBody>
           {members.map((row) => (
             <TableRow key={row.id} className="cursor-pointer" onClick={() => setOpenId(row.id)}>
-              <TableCell className="font-semibold">{row.name}</TableCell>
+              <TableCell className="font-semibold">
+                <span className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-[26px] shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-katilimci)] text-[10.5px] font-bold text-[var(--avatar-text)]"
+                  >
+                    {memberInitials(row.name)}
+                  </span>
+                  <span>{row.name}</span>
+                </span>
+              </TableCell>
               <TableCell numeric>
                 <b>{score(row.overall)}</b>
               </TableCell>
@@ -142,8 +166,14 @@ export function MemberDetail({
   const series = memberRadarSeries(row);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-start gap-3">
-        <div className="flex-1">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-14 shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-katilimci)] text-lg font-bold text-[var(--avatar-text)]"
+        >
+          {memberInitials(row.name)}
+        </span>
+        <div className="min-w-0 flex-1">
           <h3 id="member-drawer-title" className="text-h3">
             {row.name}
           </h3>
@@ -168,7 +198,7 @@ export function MemberDetail({
       )}
 
       {row.peer.status === "hidden" && (
-        <p className="flex items-start gap-2 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
+        <p className="flex items-start gap-2 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--accent-default)_45%,var(--border-card))] bg-[var(--accent-subtle)] p-3 text-sm text-[var(--accent-text)]">
           <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           Akran puanı eşik altında kaldığı için gizli.
         </p>

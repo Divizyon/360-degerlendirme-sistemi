@@ -119,7 +119,7 @@ export function MyPeriodResultsBody({
         {data.competencies.length > 0 && (
           <section
             aria-labelledby="raters-radar-heading"
-            className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 lg:col-span-2"
+            className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)] lg:col-span-2"
           >
             <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -143,7 +143,11 @@ export function MyPeriodResultsBody({
                   .map((c) => (
                     <li
                       key={c.id}
-                      className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] px-3 py-2.5"
+                      className={
+                        c.selfGapLabel === "blindSpot"
+                          ? "flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--accent-subtle)] px-3 py-2.5"
+                          : "flex items-center gap-3 rounded-[var(--radius-card)] bg-[color-mix(in_srgb,var(--status-success-fg)_10%,var(--bg-surface))] px-3 py-2.5"
+                      }
                     >
                       <div className="flex-1">
                         <p className="text-sm font-semibold">{c.name}</p>
@@ -187,42 +191,45 @@ export function MyPeriodResultsBody({
               <summary className="cursor-pointer text-[var(--text-secondary)]">Çubuk grafik olarak gör</summary>
               <MyCompetencyChart rows={buildCompetencyChartData(data)} />
             </details>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Yetkinlik</TableHead>
-                  {RELATIONS.map((relation) => (
-                    <TableHead key={relation}>
-                      {RELATION_LABELS[relation]} (1–5)
-                    </TableHead>
-                  ))}
-                  <TableHead>Öz farkı</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.competencies.map((competency) => (
-                  <TableRow key={competency.id} className="h-auto align-top">
-                    <TableCell className="font-medium">{competency.name}</TableCell>
-                    {competency.relations.map((cell) => (
-                      <TableCell key={cell.relation}>
-                        <MyRelationScoreCell cell={cell} />
-                      </TableCell>
+            {/* Prototype .tblwrap: bordered card around the table. */}
+            <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Yetkinlik</TableHead>
+                    {RELATIONS.map((relation) => (
+                      <TableHead key={relation}>
+                        {RELATION_LABELS[relation]} (1–5)
+                      </TableHead>
                     ))}
-                    <TableCell>
-                      {/* US 3.1.3 AC4: yalnızca etiket; fark değeri, sıralama ya da seviye gösterilmez.
-                          Etiket yoksa (uyumlu ya da akran < 3 / hesaplanamadı) ayrım yapılmaz: "—". */}
-                      {competency.selfGapLabel ? (
-                        <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
-                          {SELF_GAP_LABELS[competency.selfGapLabel]}
-                        </Badge>
-                      ) : (
-                        <span className="text-sm text-[var(--text-secondary)]">—</span>
-                      )}
-                    </TableCell>
+                    <TableHead>Öz farkı</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {data.competencies.map((competency) => (
+                    <TableRow key={competency.id} className="h-auto align-top">
+                      <TableCell className="font-semibold">{competency.name}</TableCell>
+                      {competency.relations.map((cell) => (
+                        <TableCell key={cell.relation}>
+                          <MyRelationScoreCell cell={cell} />
+                        </TableCell>
+                      ))}
+                      <TableCell>
+                        {/* US 3.1.3 AC4: yalnızca etiket; fark değeri, sıralama ya da seviye gösterilmez.
+                            Etiket yoksa (uyumlu ya da akran < 3 / hesaplanamadı) ayrım yapılmaz: "—". */}
+                        {competency.selfGapLabel ? (
+                          <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
+                            {SELF_GAP_LABELS[competency.selfGapLabel]}
+                          </Badge>
+                        ) : (
+                          <span className="text-sm text-[var(--text-secondary)]">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </section>
 
           <MyCommentsSection competencies={data.competencies} />
@@ -293,7 +300,7 @@ function MyCommentsSection({
   return (
     <section
       aria-labelledby="my-comments-heading"
-      className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5"
+      className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)]"
     >
       <div>
         <h2 id="my-comments-heading" className="text-h3">

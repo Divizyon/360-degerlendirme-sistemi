@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function MyFeedbackPage({ searchParams }: PageProps<"/geri-bildirimlerim">) {
   return (
-    <div className="flex w-full max-w-6xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       {/* URL, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={

@@ -26,7 +26,7 @@ export function SectionCard({
     <section
       data-slot="section-card"
       className={cn(
-        "flex flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] p-5",
+        "flex flex-col gap-[18px] rounded-[var(--radius-card)] border border-[var(--border-card)] p-[22px] shadow-[var(--shadow-card)]",
         tone === "plain" && "bg-[var(--bg-surface)]",
         tone === "accent" && "bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))]",
         tone === "success" &&

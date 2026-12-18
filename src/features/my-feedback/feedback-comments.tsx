@@ -43,7 +43,7 @@ export function FeedbackComments({ comments }: { comments: readonly FeedbackComm
               className={cn(
                 "cursor-pointer rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
                 tab === key
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
               )}
             >
@@ -66,7 +66,7 @@ export function FeedbackComments({ comments }: { comments: readonly FeedbackComm
           {shown.map((comment, index) => (
             <li
               key={`${comment.kind}-${index}`}
-              className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] border-l-4 border-l-[var(--accent-default)] bg-[var(--bg-surface)] p-4"
+              className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] border-l-4 border-l-[var(--accent-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]"
             >
               <p className="max-w-[65ch] text-base leading-relaxed">“{comment.text}”</p>
               <div className="flex flex-wrap items-center gap-2">

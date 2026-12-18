@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
@@ -14,7 +15,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { TONE_ICON_CLASSES, type Tone } from "@/features/ui-kit/tones";
+import type { Tone } from "@/features/ui-kit/tones";
 import type { Role } from "@/lib/auth/roles";
 
 import { AppLogo } from "./app-logo";
@@ -36,9 +37,9 @@ import { SignOutButton } from "./sign-out-button";
 const SIDEBAR_LINK_BASE =
   "relative flex items-center rounded-[var(--radius-button)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 const SIDEBAR_LINK_ACTIVE =
-  "bg-[var(--sidebar-foreground)]/15 font-semibold text-[var(--sidebar-foreground)] before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)]";
+  "bg-[var(--sidebar-active)] font-semibold text-[var(--text-on-inverse)] before:absolute before:inset-y-3 before:-left-[14px] before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)] group-hover/side:before:-left-3";
 const SIDEBAR_LINK_IDLE =
-  "font-medium text-[var(--sidebar-foreground)]/75 hover:bg-[var(--sidebar-foreground)]/10 hover:text-[var(--sidebar-foreground)]";
+  "font-medium text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-on-inverse)]";
 
 type AppNavProps = {
   role: Role;
@@ -82,32 +83,56 @@ export function AppNav({
       data-mobile-bottom-nav={hasMobileBottomNav ? "true" : "false"}
       className="contents"
     >
-      {/* Desktop sidebar (>=1024px) */}
+      {/* Desktop sidebar (>=1024px): prototype `.side` — 72px icon rail, opens to 256px on hover/focus */}
       <aside
         aria-label="Yan menü"
-        className="hidden bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:transition-[width,box-shadow] lg:duration-300 lg:hover:w-[264px] lg:hover:shadow-2xl lg:focus-within:w-[264px]"
+        className="hidden bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:transition-[width,box-shadow] lg:duration-300 lg:ease-[cubic-bezier(.2,.8,.2,1)] lg:hover:w-[256px] lg:hover:shadow-[16px_0_40px_-12px_rgb(20_12_0/0.45)] lg:focus-within:w-[256px]"
       >
-        <div className="flex h-[76px] items-center border-b border-[var(--sidebar-foreground)]/10 px-[18px]">
+        <div className="relative flex h-[76px] shrink-0 items-center border-b border-[var(--sidebar-hover)] pl-[21px]">
           <Link
             href={homePath}
             className="inline-flex rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
           >
             <span className="inline-flex group-hover/side:hidden group-focus-within/side:hidden">
-              <AppLogo variant="dark" compact />
+              <Image
+                src="/brand/divizyon-stack-light.svg"
+                alt=""
+                aria-hidden="true"
+                width={30}
+                height={46}
+                unoptimized
+                loading="eager"
+                className="h-[46px] w-[30px] shrink-0"
+              />
             </span>
-            <span className="hidden flex-col gap-1.5 whitespace-nowrap group-hover/side:flex group-focus-within/side:flex">
-              <AppLogo variant="dark" />
-              <small className="text-[12.5px] font-semibold text-[var(--sidebar-foreground)]/90">360° Değerlendirme</small>
+            <span className="hidden flex-col gap-1.5 pl-1.5 whitespace-nowrap group-hover/side:flex group-focus-within/side:flex">
+              <Image
+                src="/brand/divizyon-logo-light.svg"
+                alt="Divizyon"
+                width={1000}
+                height={249}
+                unoptimized
+                loading="eager"
+                className="h-[22px] w-auto"
+              />
+              <small className="text-xs font-semibold text-[var(--sidebar-muted)]">360° Değerlendirme</small>
             </span>
           </Link>
         </div>
 
-        <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 py-4">
-          <div className="flex flex-col gap-5">
-            {groups.map((group) => (
-              <div key={group.id} className="flex flex-col gap-0.5">
+        <nav aria-label="Ana menü" className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto p-3">
+          <div className="my-auto flex flex-col group-hover/side:mt-0 group-focus-within/side:mt-0">
+            {groups.map((group, groupIndex) => (
+              <div key={group.id} className="flex flex-col">
                 {group.label ? (
-                  <p className="px-[15px] pb-2 text-[11px] font-semibold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-foreground)]/55 uppercase opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100">
+                  <p
+                    className={cn(
+                      "mx-[15px] h-0 overflow-hidden text-[11px] font-bold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-muted)] uppercase transition-[height,margin] duration-300 group-hover/side:mb-2 group-hover/side:h-4 group-focus-within/side:mb-2 group-focus-within/side:h-4",
+                      groupIndex === 0
+                        ? "group-hover/side:mt-1 group-focus-within/side:mt-1"
+                        : "group-hover/side:mt-4 group-focus-within/side:mt-4",
+                    )}
+                  >
                     {group.label}
                   </p>
                 ) : null}
@@ -125,12 +150,17 @@ export function AppNav({
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
                         SIDEBAR_LINK_BASE,
-                        "min-h-[42px] gap-3.5 px-[15px] py-2 text-sm",
+                        "mb-1 ml-0.5 h-11 w-11 shrink-0 gap-3.5 px-[11px] text-base whitespace-nowrap transition-[width,padding,margin,background-color,color] duration-300",
+                        "group-hover/side:mx-0 group-hover/side:mb-0.5 group-hover/side:h-[42px] group-hover/side:w-full group-hover/side:px-[15px]",
+                        "group-focus-within/side:mx-0 group-focus-within/side:mb-0.5 group-focus-within/side:h-[42px] group-focus-within/side:w-full group-focus-within/side:px-[15px]",
                         isActive ? SIDEBAR_LINK_ACTIVE : SIDEBAR_LINK_IDLE,
                       )}
                     >
-                      <Icon className="size-[18px] shrink-0" aria-hidden="true" />
-                      <span className="flex-1 truncate whitespace-nowrap opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100">{item.label}</span>
+                      <Icon
+                        className="size-[22px] shrink-0 opacity-85 transition-[width,height] duration-300 group-hover/side:size-[18px] group-focus-within/side:size-[18px]"
+                        aria-hidden="true"
+                      />
+                      <span className="flex-1 truncate opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100">{item.label}</span>
                       {showBadge && pendingEvaluationCountPromise ? (
                         <PendingCountBadge
                           countPromise={pendingEvaluationCountPromise}
@@ -313,9 +343,10 @@ export function AppNav({
       {/* Top bar with breadcrumb (>=640px) */}
       <header
         data-app-topbar
-        className="sticky top-0 z-20 hidden min-h-14 items-center border-b border-[var(--border-default)] bg-[var(--bg-page)] px-6 sm:ml-[72px] sm:flex lg:ml-[72px] lg:px-8"
+        className="relative z-20 hidden w-full max-w-[1440px] items-center px-6 pt-[18px] sm:flex sm:pl-[calc(72px+24px)] lg:pr-10 lg:pl-[calc(72px+40px)]"
       >
-        <nav aria-label="Konum">
+        {/* Prototype has no visible breadcrumb; kept for screen readers. */}
+        <nav aria-label="Konum" className="sr-only">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm">
             {breadcrumb?.group ? (
               <>
@@ -335,16 +366,19 @@ export function AppNav({
           {searchBox ?? (
             <label
               title="Yakında"
-              className="hidden w-64 items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-secondary)] opacity-70 md:flex"
+              className="hidden w-[260px] items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-secondary)] md:flex"
             >
-              <Search className="size-4 shrink-0" aria-hidden="true" />
+              <Search className="size-[15px] shrink-0" aria-hidden="true" />
               <input
                 type="search"
                 disabled
                 aria-label="Ara (yakında)"
                 placeholder="Kişi, ekip ya da soru ara…"
-                className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none"
+                className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none placeholder:text-[var(--text-secondary)]"
               />
+              <span aria-hidden="true" className="hidden rounded-[var(--radius-button)] border border-[var(--border-card)] px-1.5 py-px text-[11px] text-[var(--text-secondary)] lg:inline">
+                Ctrl K
+              </span>
             </label>
           )}
           {notificationBell ?? (
@@ -498,14 +532,12 @@ function UserMenu({ role, userName }: { role: Role; userName: string | null }) {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         aria-label="Kullanıcı menüsü"
-        className="ml-1 inline-flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-button)] py-1 pr-2 pl-1 text-left transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] data-[popup-open]:bg-[var(--accent-subtle)]"
+        className="ml-1 inline-flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-button)] py-[5px] pr-2.5 pl-[5px] text-left text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:shadow-[var(--shadow-rest)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] data-[popup-open]:bg-[var(--accent-subtle)]"
       >
         <span
           aria-hidden="true"
-          className={cn(
-            "inline-flex size-9 items-center justify-center rounded-full text-xs font-semibold",
-            TONE_ICON_CLASSES[ROLE_AVATAR_TONES[role]],
-          )}
+          style={{ background: `var(--avatar-${role})` }}
+          className="inline-flex size-[34px] items-center justify-center rounded-full border-2 border-[var(--bg-surface)] text-xs font-bold text-[var(--avatar-text)]"
         >
           {userInitials(userName, role)}
         </span>
@@ -515,11 +547,11 @@ function UserMenu({ role, userName }: { role: Role; userName: string | null }) {
           </b>
           <span className="block text-[11.5px] text-[var(--text-secondary)]">{ROLE_DISPLAY_LABELS[role]}</span>
         </span>
-        <ChevronDown className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
+        <ChevronDown className="size-[15px]" aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
-          <Popover.Popup className="flex w-60 flex-col rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)] shadow-lg outline-none">
+          <Popover.Popup className="flex w-60 flex-col rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)] shadow-[var(--shadow-pop)] outline-none">
             <div className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.08em] text-[var(--text-secondary)] uppercase">
               Rol
             </div>

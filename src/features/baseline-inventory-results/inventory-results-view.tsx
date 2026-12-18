@@ -169,12 +169,12 @@ function ChoosePerson({ people }: { people: PickerPerson[] }) {
           <li key={person.id}>
             <Link
               href={person.href}
-              className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--accent-default)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+              className="flex flex-col items-start gap-3 rounded-[var(--radius-card)] border-[1.5px] border-[var(--border-card)] bg-[var(--bg-surface)] p-[18px] shadow-[var(--shadow-card)] transition-[border-color,transform,box-shadow] hover:-translate-y-0.5 hover:border-[var(--accent-default)] hover:shadow-[var(--shadow-pop)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
             >
-              <span className="flex items-center gap-2.5">
+              <span className="flex w-full items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-xs font-semibold"
+                  className="grid size-[34px] shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-program_ekibi)] text-xs font-bold text-[var(--avatar-text)]"
                 >
                   {personInitials(person.name)}
                 </span>

@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { loadPeerPeriods, loadRecentPeerImports } from "@/features/peer-import/load-context";
 import { PeerImportUploadForm } from "@/features/peer-import/upload-form";
+import { PageHeader } from "@/features/ui-kit/page-header";
 import { requireRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
@@ -52,7 +53,18 @@ async function PeerImportContent() {
     console.error("[PeerImportPage]", error);
     return <ErrorCard message={LOAD_ERROR} />;
   }
-  if (periods.length === 0) return <ErrorCard message={NO_PERIODS} />;
+  if (periods.length === 0) {
+    // Same title row as the form (prototype .ph), so the empty page still reads as the import screen.
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Akran değerlendirmesi aktarımı"
+          description="Dışarıda (ör. Google Forms) toplanan akran değerlendirmelerini CSV ya da XLSX dosyasıyla sisteme aktar."
+        />
+        <ErrorCard message={NO_PERIODS} />
+      </div>
+    );
+  }
   return <PeerImportUploadForm periods={periods} recentImports={recentImports} />;
 }
 

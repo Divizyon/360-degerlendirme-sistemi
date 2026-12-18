@@ -82,7 +82,7 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
       ) : (
         <>
           <div className="grid gap-5 lg:grid-cols-3">
-            <Card className="items-center px-5 text-center">
+            <Card className="items-center p-[22px] text-center">
               <div className="w-full text-left">
                 <CardTitle>Nasıl görünüyorsun?</CardTitle>
                 <p className="text-sm text-[var(--text-secondary)]">Genel puan · diğerlerinin anonim değerlendirmesi</p>
@@ -92,7 +92,7 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
               ) : (
                 <>
                   <Gauge value={data.overallScore} label="Genel puan" valueText={formatScore(data.overallScore)} />
-                  <p className="-mt-3 font-heading text-[2.5rem] leading-none font-extrabold tabular-nums">
+                  <p className="-mt-3 font-heading text-[2.5rem] leading-none font-semibold tabular-nums">
                     {formatScore(data.overallScore)}
                     <span className="text-base font-semibold text-[var(--text-secondary)]"> / 5</span>
                   </p>
@@ -114,7 +114,7 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
               </div>
             </Card>
 
-            <Card className="px-5 lg:col-span-2">
+            <Card className="p-[22px] lg:col-span-2">
               <div>
                 <CardTitle>Yetkinlik bazında</CardTitle>
                 <p className="text-sm text-[var(--text-secondary)]">
@@ -159,7 +159,7 @@ function WordCloudCard({ comments }: { comments: readonly string[] }) {
   const words = topWords(comments);
   const max = Math.max(1, ...words.map((word) => word.count));
   return (
-    <Card className="px-5">
+    <Card className="p-[22px]">
       <div>
         <CardTitle as="h2">Seni anlatan kelimeler</CardTitle>
         <p className="text-sm text-[var(--text-secondary)]">Yorumlarda en sık geçenler</p>

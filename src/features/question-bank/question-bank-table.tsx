@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "cn";
 import Link from "next/link";
 import { Archive, Calendar, CircleHelp, Pencil, Search, SearchX, X } from "lucide-react";
 
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
 import { KpiCard } from "@/features/ui-kit/kpi-card";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
 import { SlideOverDrawer } from "@/features/ui-kit/slide-over-drawer";
 
 import { ArchiveButton } from "./archive-button";
@@ -93,16 +95,12 @@ export function QuestionBankTable({
       <div className="flex flex-wrap items-center gap-3">
         <nav
           aria-label="Soru durumu"
-          className="inline-flex rounded-[var(--radius-button)] bg-[var(--bg-muted)] p-1"
+          className={SEGMENTED_RAIL_CLASS}
         >
           <Link
             href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, status: "active" })}`}
             aria-current={isArchiveView ? undefined : "page"}
-            className={`inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold transition-colors ${
-              !isArchiveView
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
+            className={segmentedButtonClass(!isArchiveView)}
           >
             Aktif
             {activeCount !== null && (
@@ -112,11 +110,7 @@ export function QuestionBankTable({
           <Link
             href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, status: "archived" })}`}
             aria-current={isArchiveView ? "page" : undefined}
-            className={`inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold transition-colors ${
-              isArchiveView
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
+            className={segmentedButtonClass(isArchiveView)}
           >
             Arşiv
             {archivedCount !== null && (
@@ -125,7 +119,7 @@ export function QuestionBankTable({
           </Link>
         </nav>
 
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full sm:w-[300px]">
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--text-secondary)]"
@@ -136,7 +130,7 @@ export function QuestionBankTable({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Soru metninde ara…"
             aria-label="Soru metninde ara"
-            className="h-10 w-full rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-default)] focus:outline-none"
+            className="h-[42px] w-full rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-surface)] pr-3 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-default)] focus:outline-none"
           />
         </div>
 
@@ -159,7 +153,7 @@ export function QuestionBankTable({
             aria-label="Soru türü"
             name={FILTER_PARAMS.questionType}
             defaultValue={filter.questionType ?? ""}
-            className={`${selectClassName} !h-10 w-auto text-sm`}
+            className={cn(selectClassName, "h-10 w-auto text-sm")}
           >
             <option value="">Tüm türler</option>
             {BANK_QUESTION_TYPES.map((type) => (
@@ -172,7 +166,7 @@ export function QuestionBankTable({
             aria-label="İlişki"
             name={FILTER_PARAMS.relation}
             defaultValue={filter.relation ?? ""}
-            className={`${selectClassName} !h-10 w-auto text-sm`}
+            className={cn(selectClassName, "h-10 w-auto text-sm")}
           >
             <option value="">Tüm ilişkiler</option>
             {RELATIONS.map((relation) => (
@@ -200,10 +194,10 @@ export function QuestionBankTable({
         <div className="flex flex-wrap gap-2" role="navigation" aria-label="Yetkinlik filtresi">
           <Link
             href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, competencyId: null })}`}
-            className={`inline-flex items-center rounded-[var(--radius-button)] border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center rounded-[var(--radius-button)] border px-3.5 py-[7px] text-[13px] font-medium shadow-[var(--shadow-rest)] transition-colors ${
               !filter.competencyId
                 ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
-                : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-card)]"
+                : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--accent-subtle)]"
             }`}
           >
             Tümü
@@ -215,10 +209,10 @@ export function QuestionBankTable({
               <Link
                 key={competency.id}
                 href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, competencyId: competency.id })}`}
-                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-button)] border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-button)] border px-3.5 py-[7px] text-[13px] font-medium shadow-[var(--shadow-rest)] transition-colors ${
                   active
                     ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
-                    : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-card)]"
+                    : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--accent-subtle)]"
                 }`}
               >
                 <span
@@ -543,7 +537,7 @@ export function QuestionBankTable({
                           className={`flex h-10 items-center justify-center rounded-[var(--radius-button)] border text-sm font-semibold tabular-nums transition-colors ${
                             n === previewScale
                               ? "border-[var(--accent-default)] bg-[var(--accent-subtle)] text-[var(--text-primary)]"
-                              : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-card)]"
+                              : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--accent-subtle)]"
                           }`}
                         >
                           {n}

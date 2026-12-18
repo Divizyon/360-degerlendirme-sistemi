@@ -403,7 +403,7 @@ export function EvaluationForm({
           key={question.id}
           id={questionBlockId(question.id)}
           tabIndex={-1}
-          className="scroll-mt-6 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 outline-none"
+          className="scroll-mt-6 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[18px] shadow-[var(--shadow-card)] outline-none"
           onFocusCapture={() => timerRef.current?.activate(question.id)}
           onPointerDownCapture={() => timerRef.current?.activate(question.id)}
         >
@@ -470,7 +470,7 @@ export function EvaluationForm({
             {onDraftSaved && (
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 onClick={() => void saveDraft()}
                 disabled={submitting || isSavingDraft || periodClosed}
               >

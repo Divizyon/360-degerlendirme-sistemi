@@ -83,7 +83,7 @@ export function QuestionField({
   );
   // Prototip: yetkinlik etiketi sorunun sağında.
   const competencyTag = question.competencyName ? (
-    <span className="shrink-0 rounded-full bg-[var(--accent-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-text)]">
+    <span className="shrink-0 rounded-[var(--radius-button)] bg-[var(--accent-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-text)]">
       {question.competencyName}
     </span>
   ) : null;

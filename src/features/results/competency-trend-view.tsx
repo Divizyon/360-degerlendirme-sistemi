@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/table";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { selectClassName } from "@/features/period/form-styles";
+import { PageHeader } from "@/features/ui-kit/page-header";
 import { cn } from "@/lib/utils";
 
 import {
@@ -123,17 +124,11 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
       className="space-y-6"
       aria-labelledby="competency-trend-heading"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 id="competency-trend-heading">
-            Dönemsel yetkinlik gelişimi
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Başlangıç envanteri dahil, dönemler arası yetkinlik değişimi.
-          </p>
-        </div>
-
-      </div>
+      <PageHeader
+        title="Dönemsel yetkinlik gelişimi"
+        titleId="competency-trend-heading"
+        description="Başlangıç envanteri dahil, dönemler arası yetkinlik değişimi."
+      />
 
       <Card>
         <CardContent className="flex flex-wrap items-end gap-4">
@@ -274,7 +269,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
               </div>
               <ChartContainer
                 config={TREND_CHART_CONFIG}
-                className="min-h-[280px] w-full"
+                className="aspect-auto h-[380px] min-h-[280px] w-full"
               >
                 <LineChart
                   data={chartData}
