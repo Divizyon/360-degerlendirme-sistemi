@@ -24,6 +24,7 @@ import {
 import { INVENTORY_PROGRESS_MESSAGES, type GroupOption, type InventoryProgressPageData } from "./load-inventory-progress";
 import { GROUP_PARAM, memberDetailHref, teamProgressHref } from "./paths";
 import { EMPTY_CELL, GapValue, MemberAvatar, SummaryCard } from "./progress-parts";
+import { GapHeatmap, SectionGapBars } from "./team-gap-parts";
 
 export const SCORE_NOTE =
   "Yalnızca sonucu yayımlanmış envanterler gösterilir. Puanlar 1–5 ölçeğindedir; fark, bitiş puanı eksi başlangıç puanıdır ve yalnızca iki envanterde de cevaplanan sorulardan hesaplanır.";
@@ -68,7 +69,13 @@ export function InventoryProgressView({
       <TeamSummary progress={progress} />
       <ViewTabs groupKey={selected.key} view={view} />
       {view === "members" ? (
-        <MemberCards progress={progress} groupKey={selected.key} />
+        <>
+          <div className="grid gap-5">
+            <SectionGapBars progress={progress} />
+            <GapHeatmap progress={progress} />
+          </div>
+          <MemberCards progress={progress} groupKey={selected.key} />
+        </>
       ) : (
         <SectionComparisonPanel progress={progress} groupKey={selected.key} sectionParam={sectionParam} />
       )}
