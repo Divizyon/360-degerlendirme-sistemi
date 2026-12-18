@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,6 +8,7 @@ import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluati
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { getMyReminderNotifications } from "@/features/evaluation/get-my-notifications";
 import { ReminderNotificationsBanner } from "@/features/evaluation/notifications-banner";
+import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
   title: "Değerlendirme Görevlerim",
@@ -32,9 +34,13 @@ export default function AssignedEvaluationsPage() {
 }
 
 async function AssignedEvaluationsContent() {
-  const [result, notificationsResult] = await Promise.all([
+  // getCurrentRole saati okur; cacheComponents altında önce gerçek isteği bekle.
+  await connection();
+  const [result, notificationsResult, role] = await Promise.all([
     getAssignedEvaluations(),
     getMyReminderNotifications(),
+    // Rol yalnız açıklama metnini seçer (prototip PAGES.kdeg / PAGES.mdeg); erişimi veri okuyucusu denetler.
+    getCurrentRole(),
   ]);
 
   // Read after the data: getAssignedEvaluations awaited connection(), so this is request time.
@@ -55,6 +61,7 @@ async function AssignedEvaluationsContent() {
     <AssignedEvaluationsList
       summary={result.data}
       serverNow={serverNow}
+      audience={role.status === "ok" && role.role === "mentor" ? "mentor" : "participant"}
       banner={
         notificationsResult.ok ? (
           <ReminderNotificationsBanner notifications={notificationsResult.data} />

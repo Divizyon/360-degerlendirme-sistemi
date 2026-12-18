@@ -1,7 +1,7 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirim ekranı (US 6.2.1).
 // Prototip: PAGES.msonuc (puan özeti) + PAGES.mgeri (yorumlar) tek sayfada.
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
-import { Info, MessageSquare, VenetianMask } from "lucide-react";
+import { MessageSquare, VenetianMask } from "lucide-react";
 
 import { Card, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -12,6 +12,7 @@ import { Gauge } from "@/features/ui-kit/gauge";
 import { PageHeader } from "@/features/ui-kit/page-header";
 import { ScoreBar } from "@/features/ui-kit/score-bar";
 
+import { FeedbackComments } from "./feedback-comments";
 import { topWords } from "./word-cloud";
 import { competencyDeltas, scoreDelta, type ScoreLike } from "./feedback-deltas";
 import { MY_FEEDBACK_MESSAGES, type MyFeedbackPageData } from "./load-my-feedback";
@@ -19,7 +20,6 @@ import { MY_FEEDBACK_MESSAGES, type MyFeedbackPageData } from "./load-my-feedbac
 export const PERIOD_PARAM = "donem";
 
 const EMPTY_CELL = "—";
-const SOON = "Yakında";
 const CLOUD_COLORS = ["var(--accent-text)", "var(--chart-mentor)", "var(--status-success-fg)", "var(--chart-self)", "var(--text-primary)"];
 const DESCRIPTION = "Seninle ilgili yayımlanmış değerlendirme sonuçları ve anonim yorumlar";
 
@@ -146,66 +146,8 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
           </div>
 
           <div className="grid gap-5 lg:grid-cols-3">
-          <section className="flex flex-col gap-4 lg:col-span-2" aria-labelledby="my-feedback-comments">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 id="my-feedback-comments" className="text-h3">
-                Açık uçlu geri bildirimler
-              </h2>
-              <div className="inline-flex gap-0.5 rounded-[var(--radius-card)] bg-[var(--bg-muted)] p-1" role="group" aria-label="Yorum türü">
-                <span className="rounded-[var(--radius-button)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-semibold">
-                  Tümü · {data.comments.length}
-                </span>
-                <button
-                  type="button"
-                  disabled
-                  title={SOON}
-                  className="rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text-secondary)] disabled:cursor-not-allowed"
-                >
-                  Güçlü yönler
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  title={SOON}
-                  className="rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text-secondary)] disabled:cursor-not-allowed"
-                >
-                  Gelişim önerileri
-                </button>
-              </div>
-              <span className="ml-auto inline-flex items-center gap-1.5 rounded-[var(--radius-button)] bg-[color-mix(in_srgb,var(--status-info-fg)_10%,transparent)] px-3 py-2 text-xs font-semibold text-[var(--status-info-fg)]">
-                <Info className="size-3.5" aria-hidden="true" />
-                Yorumlar anonimdir · dönem yayımlanınca görünür
-              </span>
-            </div>
-            {data.comments.length === 0 ? (
-              <p className="text-sm text-[var(--text-secondary)]">Bu dönemde yazılı yorum bulunmuyor.</p>
-            ) : (
-              <ul className="grid gap-3">
-                {data.comments.map((comment, index) => (
-                  <li
-                    key={index}
-                    className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] border-l-4 border-l-[var(--accent-default)] bg-[var(--bg-surface)] p-4"
-                  >
-                    <p className="max-w-[65ch] text-base leading-relaxed">“{comment}”</p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="w-fit rounded-[var(--radius-button)] bg-[color-mix(in_srgb,var(--status-info-fg)_12%,transparent)] px-2.5 py-1 text-xs font-semibold">
-                        Üye · anonim
-                      </span>
-                      <button
-                        type="button"
-                        disabled
-                        title={SOON}
-                        className="ml-auto rounded-[var(--radius-button)] border border-[var(--border-default)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)] disabled:cursor-not-allowed"
-                      >
-                        👍 Faydalı
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <WordCloudCard comments={data.comments} />
+          <FeedbackComments comments={data.comments} />
+          <WordCloudCard comments={data.comments.map((comment) => comment.text)} />
           </div>
         </>
       )}

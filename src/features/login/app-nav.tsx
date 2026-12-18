@@ -15,6 +15,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { Tone } from "@/features/ui-kit/tones";
 import type { Role } from "@/lib/auth/roles";
 
 import { AppLogo } from "./app-logo";
@@ -49,6 +50,8 @@ type AppNavProps = {
   peerReviewAccessPromise?: Promise<boolean> | null;
   /** Top-bar bell with its panel (passed in from the layout); undefined shows the disabled bell. */
   notificationBell?: ReactNode;
+  /** Top-bar search box (search feature, passed in from the layout); undefined shows the disabled box. */
+  searchBox?: ReactNode;
 };
 
 export function AppNav({
@@ -57,6 +60,7 @@ export function AppNav({
   pendingEvaluationCountPromise,
   peerReviewAccessPromise,
   notificationBell,
+  searchBox,
 }: AppNavProps) {
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
@@ -357,24 +361,26 @@ export function AppNav({
             </li>
           </ol>
         </nav>
-        {/* Prototype tools: search has no data yet (disabled); the bell comes from the layout. */}
+        {/* Search box and bell come from the layout; without them the disabled prototype tools show. */}
         <div className="ml-auto flex items-center gap-1.5">
-          <label
-            title="Yakında"
-            className="hidden w-[260px] items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-secondary)] md:flex"
-          >
-            <Search className="size-[15px] shrink-0" aria-hidden="true" />
-            <input
-              type="search"
-              disabled
-              aria-label="Ara (yakında)"
-              placeholder="Kişi, ekip ya da soru ara…"
-              className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none placeholder:text-[var(--text-secondary)]"
-            />
-            <span aria-hidden="true" className="hidden rounded-[var(--radius-button)] border border-[var(--border-card)] px-1.5 py-px text-[11px] text-[var(--text-secondary)] lg:inline">
-              Ctrl K
-            </span>
-          </label>
+          {searchBox ?? (
+            <label
+              title="Yakında"
+              className="hidden w-[260px] items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-secondary)] md:flex"
+            >
+              <Search className="size-[15px] shrink-0" aria-hidden="true" />
+              <input
+                type="search"
+                disabled
+                aria-label="Ara (yakında)"
+                placeholder="Kişi, ekip ya da soru ara…"
+                className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none placeholder:text-[var(--text-secondary)]"
+              />
+              <span aria-hidden="true" className="hidden rounded-[var(--radius-button)] border border-[var(--border-card)] px-1.5 py-px text-[11px] text-[var(--text-secondary)] lg:inline">
+                Ctrl K
+              </span>
+            </label>
+          )}
           {notificationBell ?? (
             <button
               type="button"
@@ -495,6 +501,17 @@ export function AppNav({
     </div>
   );
 }
+
+/**
+ * Prototype ROLES colours for the avatar (pe amber, dir blue, men lavender, kat green),
+ * approximated with globals.css tones; there is no lavender token, so the mentor uses warning.
+ */
+export const ROLE_AVATAR_TONES: Record<Role, Tone> = {
+  program_ekibi: "accent",
+  direktor: "info",
+  mentor: "warning",
+  katilimci: "success",
+};
 
 /** "Elif Kaya" -> "EK"; without a name, the first letter of the role. */
 export function userInitials(userName: string | null, role: Role): string {

@@ -128,4 +128,39 @@ describe("loadProgramLevels", () => {
     });
     expect(deps.logError).toHaveBeenCalledWith(error);
   });
+
+  it("adds level ranges and who entered the level when (DIR-2)", async () => {
+    const deps = makeDeps({
+      listProgramLevels: vi.fn(async (): Promise<unknown> => [
+        { period_id: "per-new-a", level_id: "lvl-2", entered_by: "u1", updated_at: "2026-12-17T09:00:00Z" },
+        { period_id: "per-old-b", level_id: "lvl-old", entered_by: "u-unknown", updated_at: "2026-12-10T09:00:00Z" },
+      ]),
+      listUsersByIds: vi.fn(async (): Promise<unknown> => [{ id: "u1", name: "Elif", surname: "Kaya" }]),
+    });
+    const result = await loadProgramLevels(deps);
+    if (!result.ok) throw new Error(result.message);
+    const a = result.data.periods.find((row) => row.periodId === "per-new-a")!;
+    expect(a.levels.map((level) => [level.label, level.minScore, level.maxScore])).toEqual([
+      ["Gelişmeli", 1, 2.99],
+      ["Güçlü", 4, 5],
+    ]);
+    expect(a.entry).toEqual({ byName: "Elif Kaya", at: "2026-12-17T09:00:00Z" });
+    expect(result.data.periods.find((row) => row.periodId === "per-old-b")!.entry).toEqual({
+      byName: null,
+      at: "2026-12-10T09:00:00Z",
+    });
+    expect(result.data.periods.find((row) => row.periodId === "per-new-b")!.entry).toBeNull();
+  });
+
+  it("still loads when the names cannot be read", async () => {
+    const deps = makeDeps({
+      listProgramLevels: vi.fn(async (): Promise<unknown> => [
+        { period_id: "per-new-a", level_id: "lvl-2", entered_by: "u1", updated_at: "2026-12-17T09:00:00Z" },
+      ]),
+      listUsersByIds: vi.fn(async () => Promise.reject(new Error("rls"))),
+    });
+    const result = await loadProgramLevels(deps);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.periods.find((row) => row.periodId === "per-new-a")!.entry?.byName).toBeNull();
+  });
 });

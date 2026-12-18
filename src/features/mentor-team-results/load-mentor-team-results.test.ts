@@ -161,3 +161,51 @@ describe("loadMentorTeamResults", () => {
     expect(logError).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("loadMentorTeamResults — üye satırları (US 7.3.1)", () => {
+  const MEMBER = "33333333-3333-4333-8333-333333333333";
+  const memberDeps = (overrides: Partial<LoadMentorTeamResultsDeps> = {}) =>
+    makeDeps({
+      listMentorMembers: vi.fn(async () => [
+        { participant_id: MEMBER, period_id: PERIOD_2 },
+        { participant_id: "44444444-4444-4444-8444-444444444444", period_id: PERIOD_1 },
+      ]),
+      getMemberScores: vi.fn(async () => [
+        { evaluation_type: null, score: "3.9", hidden: false },
+        { evaluation_type: "teammate", score: 3.8, hidden: false },
+      ]),
+      getMemberResults: vi.fn(async () => [
+        { competency_id: "c3", rater_type: "teammate", avg_score: 3.8, rater_count: 3, hidden_by_threshold: false },
+      ]),
+      listUsers: vi.fn(async () => [{ id: MEMBER, name: "Ada", surname: "Yıldız" }]),
+      listCompetencies: vi.fn(async (ids: string[]) =>
+        [
+          { id: "c1", name: "İletişim" },
+          { id: "c2", name: "Geri bildirim" },
+          { id: "c3", name: "Sahiplik" },
+        ].filter((c) => ids.includes(c.id)),
+      ),
+      ...overrides,
+    });
+
+  it("reads only the selected period's members and names them", async () => {
+    const deps = memberDeps();
+    const result = await loadMentorTeamResults(null, deps);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.members?.map((m) => m.name)).toEqual(["Ada Yıldız"]);
+    expect(result.data.members?.[0]).toMatchObject({ overall: 3.9, competencies: [{ name: "Sahiplik" }] });
+    expect(deps.getMemberScores).toHaveBeenCalledWith(MEMBER, PERIOD_2);
+    expect(deps.getMemberScores).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the team page when the member reads fail (members null, error logged)", async () => {
+    const deps = memberDeps({ listMentorMembers: vi.fn(async () => Promise.reject(new Error("rpc yok"))) });
+    const result = await loadMentorTeamResults(null, deps);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.members).toBeNull();
+    expect(result.data.view).not.toBeNull();
+    expect(deps.logError).toHaveBeenCalled();
+  });
+});

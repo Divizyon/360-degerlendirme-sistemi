@@ -31,7 +31,10 @@ import {
   groupAssignedEvaluations,
   initials,
   isAnonymousRelation,
+  RELATION_SHORT_LABELS,
+  TASK_LIST_DESCRIPTIONS,
   taskPercent,
+  type TaskListAudience,
 } from "./assigned-evaluations-groups";
 import { ServerClockProvider } from "./remaining-time-display";
 
@@ -56,26 +59,19 @@ const RELATION_TONES: Record<DbRaterType, Tone> = {
   member_to_program_team: "warning",
 };
 
-/** Prototipteki kısa ilişki adları. */
-const RELATION_SHORT_LABELS: Record<DbRaterType, string> = {
-  self: "Öz değerlendirme",
-  teammate: "Akran",
-  mentor: "Mentor → üye",
-  member_to_mentor: "Üye → mentor",
-  program_team: "Program ekibi → üye",
-  member_to_program_team: "Üye → program ekibi",
-};
-
 export function AssignedEvaluationsList({
   summary,
   banner,
   serverNow,
+  audience = "participant",
 }: {
   summary: AssignedEvaluationsSummary;
   /** Shown under the page title, so the h1 stays the first heading. */
   banner?: React.ReactNode;
   /** Server time when the page was made (ISO); remaining time is measured from it (US 4.1.2 AC2). */
   serverNow: string;
+  /** Only picks the description text (prototype kdeg / mdeg); access is checked by the data loader. */
+  audience?: TaskListAudience;
 }) {
   const { current, past, counts, percent } = groupAssignedEvaluations(summary.items);
   const openTasks = current.filter((i) => i.status === "assigned" || i.status === "draft");
@@ -87,7 +83,7 @@ export function AssignedEvaluationsList({
       <PageHeader
         titleId="assigned-evaluations-heading"
         title="Değerlendirmelerim"
-        description="Bu dönem doldurman gereken değerlendirmeler. Akran ve üye → mentor / program ekibi değerlendirmelerin anonimdir."
+        description={TASK_LIST_DESCRIPTIONS[audience]}
       />
 
       {banner}

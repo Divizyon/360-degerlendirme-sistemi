@@ -23,8 +23,8 @@ const data: MyPeriodResultView = {
         { relation: "program_team", status: "no_evaluation", score: null, raterCount: null, raters: [] },
       ],
       comments: [
-        { relation: "teammate", raterName: null, texts: ["Toplantılarda net konuşuyor."] },
-        { relation: "mentor", raterName: "Selim Kara", texts: ["Sorumluluk alıyor."] },
+        { relation: "teammate", raterName: null, kind: "strength", texts: ["Toplantılarda net konuşuyor."] },
+        { relation: "mentor", raterName: "Selim Kara", kind: "unspecified", texts: ["Sorumluluk alıyor."] },
       ],
     },
     {
@@ -54,11 +54,25 @@ describe("MyPeriodResultsBody (prototype ksonuc)", () => {
     expect(html).toContain("Toplantılarda net konuşuyor.");
   });
 
+  it("shows comment kind tabs with counts; Tümü includes untyped comments (UI 13)", () => {
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Tümü · 2");
+    expect(text).toContain("Güçlü yönler · 1");
+    expect(text).toContain("Gelişim önerileri · 0");
+    expect(html).toContain("Sorumluluk alıyor.");
+    expect(html).not.toContain("Yakında");
+  });
+
   it("keeps the anonymity rules: hidden peer score, no peer identity", () => {
     expect(html).toContain(SYSTEM_MESSAGES.insufficientResponses);
     expect(html).not.toContain("4,8");
     expect(html).toContain("Akran · anonim");
     expect(html).toContain("Mentor · Selim Kara");
+  });
+
+  it("falls back to bars with only 2 competencies instead of a collapsed radar (KAT 4)", () => {
+    expect(html).toContain('data-slot="radar-fallback-bars"');
+    expect(html).toContain("Radar için en az 3 yetkinlik gerekir");
   });
 
   it("shows the self-gap only as a label, never as a number (US 3.1.3 AC4)", () => {

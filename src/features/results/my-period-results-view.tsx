@@ -25,8 +25,10 @@ import type {
   MyRelationCell,
 } from "./load-my-results";
 import { RELATION_LABELS } from "./load-results";
-import { Radar, RadarLegend, type RadarSeries } from "@/features/ui-kit/radar";
+import { RadarLegend, type RadarSeries } from "@/features/ui-kit/radar";
+import { RadarOrBars } from "@/features/ui-kit/radar-or-bars";
 
+import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
 import { SELF_GAP_LABELS } from "./self-gap";
@@ -129,7 +131,8 @@ export function MyPeriodResultsBody({
               <RadarLegend series={radarSeries(data)} />
             </div>
             <div className="grid items-center gap-4 md:grid-cols-2">
-              <Radar
+              {/* KAT 4: with fewer than 3 competencies the radar falls back to bars. */}
+              <RadarOrBars
                 axes={data.competencies.map((c) => c.name)}
                 series={radarSeries(data)}
                 label="İlişki türüne göre yetkinlik puanları; değerler aşağıdaki tabloda"
@@ -303,30 +306,24 @@ function MyCommentsSection({
           Akran yorumları anonimdir; mentor ve program ekibi yorumları adıyla gösterilir.
         </p>
       </div>
-      <ul className="grid gap-3 md:grid-cols-2">
-        {withComments.flatMap((competency) =>
-          competency.comments.flatMap((group, groupIndex) =>
-            group.texts.map((text, textIndex) => (
-              <li
-                key={`${competency.id}-${group.relation}-${groupIndex}-${textIndex}`}
-                className="flex flex-col gap-3 rounded-[var(--radius-card)] border-l-4 bg-[var(--bg-card)] p-4"
-                style={{ borderLeftColor: RADAR_COLORS[group.relation] ?? "var(--accent-default)" }}
-              >
-                <p className="text-base text-[var(--text-primary)]">“{text}”</p>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-2 py-0.5 font-semibold">
-                    {commentSource(group)}
-                  </span>
-                  <span className="rounded-[var(--radius-button)] bg-[var(--accent-subtle)] px-2 py-0.5 font-semibold">
-                    {competency.name}
-                  </span>
-                </div>
-              </li>
-            )),
-          ),
-        )}
-      </ul>
+      <MyCommentTabs items={commentItems(withComments)} />
     </section>
+  );
+}
+
+/** Flat, serialisable comment cards for the tabs (sources are already masked on the server). */
+function commentItems(competencies: readonly MyCompetencyResultView[]): MyCommentItem[] {
+  return competencies.flatMap((competency) =>
+    competency.comments.flatMap((group, groupIndex) =>
+      group.texts.map((text, textIndex) => ({
+        key: `${competency.id}-${group.relation}-${groupIndex}-${textIndex}`,
+        text,
+        kind: group.kind,
+        source: commentSource(group),
+        competencyName: competency.name,
+        borderColor: RADAR_COLORS[group.relation] ?? "var(--accent-default)",
+      })),
+    ),
   );
 }
 

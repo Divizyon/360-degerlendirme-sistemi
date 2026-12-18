@@ -1,7 +1,7 @@
 // Ekip sonuçları ekranı (US 6.3.1; görünüm CU-z8r3fedk9n: prototip `PAGES.ekip` program ekibi için,
 // `PAGES.dir` direktör için). Server Component: sprint ve ekip düz GET bağlantılarıyla seçilir
 // (?sprint=<id>&ekip=<teamId>); JavaScript gerekmez. Puan kuralı yok; veriler load-team-results.ts'den.
-import { Info, Lock, ShieldCheck, Sprout, Star, Users } from "lucide-react";
+import { Clock, Info, Lock, ShieldCheck, Sprout, Star, Users } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 
@@ -91,7 +91,7 @@ function ProgramCard({ data }: { data: TeamResultsPageData }) {
   const delta = data.previousSprintDelta ?? null;
   return (
     <SectionCard
-      title="Program Geneli"
+      title="Program geneli"
       description={
         overview ? (
           <>
@@ -134,9 +134,22 @@ function TeamComparison({
   audience: TeamResultsAudience;
 }) {
   const average = data.programOverview?.overall.average ?? null;
-  const rows: { key: string; name: string; score: number | null; pending: boolean }[] = [
-    ...data.teams.map((team) => ({ key: team.periodId, name: team.teamName, score: team.overall, pending: false })),
-    ...(data.pendingTeams ?? []).map((team) => ({ key: `t${team.teamId}`, name: team.teamName, score: null, pending: true })),
+  const rows: { key: string; name: string; score: number | null; pending: boolean; percent: number | null }[] = [
+    ...data.teams.map((team) => ({
+      key: team.periodId,
+      name: team.teamName,
+      score: team.overall,
+      pending: false,
+      // Katılım yalnız görev verisi okunabildiğinde gelir (direktörde yok, raporda backend notu).
+      percent: data.participationByPeriod?.[team.periodId]?.percent ?? null,
+    })),
+    ...(data.pendingTeams ?? []).map((team) => ({
+      key: `t${team.teamId}`,
+      name: team.teamName,
+      score: null,
+      pending: true,
+      percent: null,
+    })),
   ];
   return (
     <SectionCard
@@ -149,13 +162,19 @@ function TeamComparison({
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="font-semibold">{row.name}</span>
               {row.pending ? (
-                <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                  <Lock aria-hidden="true" className="size-3.5" /> Yayımlanmadı
+                <span
+                  className="inline-flex items-center gap-1 text-[var(--text-secondary)]"
+                  title="Bu ekibin sonuçları henüz yayımlanmadı"
+                >
+                  <Clock aria-hidden="true" className="size-3.5" /> Yayımlanmadı
                 </span>
               ) : row.score === null ? (
                 <span className="text-[var(--text-secondary)]">{NOT_CALCULATED}</span>
               ) : (
-                <b className="tabular-nums">{formatScore(row.score)}</b>
+                <span className="tabular-nums">
+                  {row.percent !== null && <span className="text-[var(--text-secondary)]">%{row.percent} katılım · </span>}
+                  <b>{formatScore(row.score)}</b>
+                </span>
               )}
             </div>
             {row.pending ? (

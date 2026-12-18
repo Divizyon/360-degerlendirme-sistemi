@@ -1,6 +1,7 @@
 // Mentorun ekip sonuçları ekranı (US 6.1.1). Prototip: PAGES.mekip.
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
-// Veri ekip toplamıdır (get_mentor_team_scores); üye bazlı satır yoktur, tabloda ekip ortalaması gösterilir.
+// Ekip özeti get_mentor_team_scores'tan; üye satırları ve çekmece US 7.3.1 okumalarından (member-rows.ts).
+// Üye verisi okunamazsa tabloda yalnız ekip ortalaması gösterilir.
 import { Eye, Info, Lock, Star, UserCheck, Users } from "lucide-react";
 
 import { PrintButton } from "@/components/print-button";
@@ -15,6 +16,8 @@ import { PageHeader } from "@/features/ui-kit/page-header";
 
 import { MENTOR_TEAM_RESULTS_MESSAGES, type MentorTeamResultsPageData } from "./load-mentor-team-results";
 import { MENTOR_TEAM_RATER_TYPES, type MentorTeamCell, type MentorTeamRaterType } from "./mentor-team-scores";
+import { countMemberGapLabels } from "./member-rows";
+import { MemberTable } from "./member-table";
 import { countSelfGapLabels, teamSelfGap } from "./team-self-gap";
 
 export const PERIOD_PARAM = "donem";
@@ -89,8 +92,11 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
 
   const selectedId = data.selectedPeriod.id;
   const { view } = data;
-  const labels = countSelfGapLabels(view);
-  const competencyNote = "yetkinlik · ekip ortalamasında";
+  const members = data.members ?? null;
+  const hasMembers = members !== null && members.length > 0;
+  // Prototip: kör nokta / gizli güç üye sayısıdır. Üye verisi yoksa ekip ortalamasındaki yetkinlik sayısı.
+  const labels = hasMembers ? countMemberGapLabels(members) : countSelfGapLabels(view);
+  const labelNote = hasMembers ? "üye" : "yetkinlik · ekip ortalamasında";
 
   return (
     <div className="flex flex-col gap-6">
@@ -128,22 +134,22 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
           label="Üye"
           icon={<UserCheck />}
           tone="info"
-          value={view.overall.score === null ? EMPTY_CELL : view.overall.participantCount}
-          hint={view.overall.score === null ? undefined : "Puanı hesaplanan"}
+          value={hasMembers ? members.length : view.overall.score === null ? EMPTY_CELL : view.overall.participantCount}
+          hint={hasMembers ? undefined : view.overall.score === null ? undefined : "Puanı hesaplanan"}
         />
         <KpiCard
           label="Kör nokta"
           icon={<Eye />}
           tone="error"
           value={labels === null ? EMPTY_CELL : labels.blindSpot}
-          hint={labels === null ? undefined : competencyNote}
+          hint={labels === null ? undefined : labelNote}
         />
         <KpiCard
           label="Gizli güç"
           icon={<Star />}
           tone="success"
           value={labels === null ? EMPTY_CELL : labels.hiddenStrength}
-          hint={labels === null ? undefined : competencyNote}
+          hint={labels === null ? undefined : labelNote}
         />
       </section>
 
@@ -151,11 +157,12 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
         <CardHeader>
           <CardTitle as="h2">Üyeler</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-4">
+          {hasMembers && <MemberTable members={members} periodLabel={data.selectedPeriod.label} />}
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Üye</TableHead>
+                <TableHead>{hasMembers ? "Ekip" : "Üye"}</TableHead>
                 <TableHead numeric>Genel puan</TableHead>
                 {MENTOR_TEAM_RATER_TYPES.map((type) => (
                   <TableHead key={type}>{TYPE_LABELS[type]}</TableHead>
@@ -184,11 +191,15 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
                   <SelfGapText cells={view.byType} />
                 </TableCell>
               </TableRow>
-              <TableRow>
-                <TableCell colSpan={6} className="text-sm text-[var(--text-secondary)]">
-                  Üye bazlı sonuç bu ekranda henüz yok.
-                </TableCell>
-              </TableRow>
+              {!hasMembers && (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-sm text-[var(--text-secondary)]">
+                    {members === null
+                      ? "Üye bazlı sonuçlar okunamadı; ekip ortalaması gösteriliyor."
+                      : "Bu dönemde sonucu olan üye yok."}
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>

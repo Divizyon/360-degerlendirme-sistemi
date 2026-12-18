@@ -333,6 +333,11 @@ export function QuestionBankTable({
                           </span>
                           {question.questionTypeLabel}
                         </span>
+                        {question.commentKindLabel ? (
+                          <span className="mt-0.5 block text-xs text-[var(--text-secondary)]">
+                            {question.commentKindLabel}
+                          </span>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         {question.relationLabels.length > 0 ? (
@@ -459,6 +464,7 @@ export function QuestionBankTable({
               </span>
               <span className="text-xs font-medium text-[var(--text-secondary)]">
                 {selected.questionTypeLabel}
+                {selected.commentKindLabel ? ` · ${selected.commentKindLabel}` : ""}
               </span>
               <button
                 type="button"

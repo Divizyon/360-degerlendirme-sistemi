@@ -94,5 +94,27 @@ describe("BankQuestionForm — new question", () => {
     );
     expect(html).toContain("Soruyu düzenle");
     expect(html).toContain("Kaydet");
+    // A scale question has no comment kind (UI 13).
+    expect(html).not.toContain("Yorum türü");
+  });
+
+  it("offers the comment kind for an open-ended question (UI 13)", () => {
+    const html = renderToStaticMarkup(
+      <BankQuestionForm
+        question={{
+          id: "22222222-2222-4222-8222-222222222222",
+          body: "En güçlü yanı nedir?",
+          competencyId: competencies[0].id,
+          questionType: "open_ended",
+          relations: ["teammate"],
+          optionLabels: [],
+          commentKind: "improvement",
+        }}
+        competencies={competencies}
+      />,
+    );
+    expect(html).toContain("Yorum türü");
+    expect(html).toContain("Güçlü yön");
+    expect(html).toContain("Belirtilmemiş");
   });
 });

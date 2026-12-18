@@ -9,6 +9,10 @@ import { endInventorySummary } from "./end-inventory";
 import { formatGap, type TeamProgress } from "./inventory-progress";
 import { EMPTY_CELL, MemberAvatar } from "./progress-parts";
 
+/** Prototip: bitiş envanteri bekleyen üyenin hücresi taralı "—" (yalnız token renkleri). */
+export const WAITING_CELL_BACKGROUND =
+  "repeating-linear-gradient(135deg, var(--bg-muted) 0 5px, var(--bg-card) 5px 10px)";
+
 function formatOptional(score: number | null): string {
   return score === null ? EMPTY_CELL : score.toFixed(1).replace(".", ",");
 }
@@ -78,7 +82,7 @@ export function TeamOverview({ progress }: { progress: TeamProgress }) {
                 label: member.name,
                 cells: member.sections.map((cell) => ({
                   text: cell.gap === null ? EMPTY_CELL : formatGap(cell.gap),
-                  background: changeTint(cell.gap),
+                  background: member.status === "no_end" ? WAITING_CELL_BACKGROUND : changeTint(cell.gap),
                   title:
                     member.status === "no_end"
                       ? "Bitiş envanteri bekleniyor"

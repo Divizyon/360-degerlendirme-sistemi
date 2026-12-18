@@ -1,0 +1,154 @@
+// Mentorun "Sonuçlarım" ekranı (prototip PAGES.msonuc, CU-z8r3fedk9n): ekibindeki üyelerin mentora yaptığı
+// değerlendirmenin (üye → mentor, anonim) özeti. Saf kural: Supabase bağlantısı data.ts'dedir.
+//
+// Kaynak deg360.get_my_feedback_* fonksiyonlarıdır (yalnız oturumdaki kişinin kendi, yayımlanmış dönemleri;
+// değerlendirici kimliği dönmez). Önceki yayımlanmış döneme göre fark gösterilir; iki taraftan biri yoksa fark yok.
+import { z } from "zod";
+
+import { competencyDeltas, previousPeriodId, scoreDelta } from "@/features/my-feedback/feedback-deltas";
+import { feedbackPeriodRowsSchema, feedbackScoreRowsSchema } from "@/features/my-feedback/schemas";
+import type { ActionResult } from "@/lib/action-result";
+
+export const MENTOR_RESULTS_MESSAGES = {
+  loadFailed: "Sonuçlar yüklenemedi. Lütfen sayfayı yenileyin.",
+  periodNotFound: "Bu dönem için sonucun yok ya da henüz yayımlanmadı.",
+} as const;
+
+export const MENTOR_RESULTS_PERIOD_PARAM = "donem";
+
+export type MentorResultsPeriod = { id: string; label: string };
+
+export type MentorCompetencyResult = {
+  competencyId: string;
+  name: string;
+  score: number | null;
+  /** Önceki yayımlanmış döneme göre fark (bir ondalık); hesaplanamıyorsa null. */
+  delta: number | null;
+};
+
+export type MentorResultsData = {
+  /** Mentorun üye → mentor değerlendirmesi aldığı yayımlanmış dönemler, yeniden eskiye. */
+  periods: MentorResultsPeriod[];
+  selectedPeriod: MentorResultsPeriod | null;
+  overallScore: number | null;
+  overallDelta: number | null;
+  competencies: MentorCompetencyResult[];
+};
+
+export type AuthorizeResult = { ok: true } | { ok: false; message: string };
+
+export interface LoadMentorResultsDeps {
+  authorize(): Promise<AuthorizeResult>;
+  /** deg360.get_my_feedback_periods() */
+  listFeedbackPeriods(): Promise<unknown>;
+  /** deg360.periods: id, title, published_at */
+  listPeriodMeta(periodIds: string[]): Promise<unknown>;
+  /** deg360.get_my_feedback_scores(p_period_id) */
+  getScores(periodId: string): Promise<unknown>;
+  /** deg360.competencies: id, name */
+  listCompetencies(ids: string[]): Promise<unknown>;
+  logError?(error: unknown): void;
+}
+
+const periodMetaSchema = z.array(
+  z.object({ id: z.string(), title: z.string().nullable(), published_at: z.string().nullable() }),
+);
+const competencyRowsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
+
+const collator = new Intl.Collator("tr", { sensitivity: "base" });
+
+type ParsedScores = { overall: number | null; byCompetency: { competencyId: string; score: number | null }[] };
+
+function parseScores(raw: unknown): ParsedScores {
+  let overall: number | null = null;
+  const byCompetency: ParsedScores["byCompetency"] = [];
+  for (const row of feedbackScoreRowsSchema.parse(raw ?? [])) {
+    if (row.competency_id === null) overall = row.avg_score;
+    else byCompetency.push({ competencyId: row.competency_id, score: row.avg_score });
+  }
+  return { overall, byCompetency };
+}
+
+function publishedMs(value: string | null | undefined): number {
+  const ms = value ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
+}
+
+/** Dönemleri yeniden eskiye sıralar; başlığı boş dönem "Değerlendirme dönemi" olur. */
+export function sortMentorPeriods(
+  ids: readonly string[],
+  meta: readonly { id: string; title: string | null; published_at: string | null }[],
+): MentorResultsPeriod[] {
+  const byId = new Map(meta.map((row) => [row.id, row]));
+  return [...ids]
+    .sort((a, b) => publishedMs(byId.get(b)?.published_at) - publishedMs(byId.get(a)?.published_at) || b.localeCompare(a))
+    .map((id) => ({ id, label: byId.get(id)?.title?.trim() || "Değerlendirme dönemi" }));
+}
+
+export function parseMentorPeriodParam(value: string | string[] | undefined): string | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw && raw.trim() ? raw.trim() : null;
+}
+
+const EMPTY: MentorResultsData = {
+  periods: [],
+  selectedPeriod: null,
+  overallScore: null,
+  overallDelta: null,
+  competencies: [],
+};
+
+export async function loadMentorResults(
+  periodParam: string | null,
+  deps: LoadMentorResultsDeps,
+): Promise<ActionResult<MentorResultsData>> {
+  const auth = await deps.authorize();
+  if (!auth.ok) return auth;
+
+  try {
+    const rows = feedbackPeriodRowsSchema.parse((await deps.listFeedbackPeriods()) ?? []);
+    const ids = [...new Set(rows.filter((row) => row.rater_type === "member_to_mentor").map((row) => row.period_id))];
+    if (ids.length === 0) return { ok: true, data: EMPTY };
+
+    const periods = sortMentorPeriods(ids, periodMetaSchema.parse((await deps.listPeriodMeta(ids)) ?? []));
+    const selectedPeriod = periodParam === null ? periods[0] : periods.find((period) => period.id === periodParam);
+    if (!selectedPeriod) return { ok: false, message: MENTOR_RESULTS_MESSAGES.periodNotFound };
+
+    const previousId = previousPeriodId(periods, selectedPeriod.id);
+    const [current, previous] = await Promise.all([
+      deps.getScores(selectedPeriod.id).then(parseScores),
+      previousId ? deps.getScores(previousId).then(parseScores) : Promise.resolve(null),
+    ]);
+
+    const competencyIds = [...new Set(current.byCompetency.map((item) => item.competencyId))];
+    const names = new Map(
+      competencyIds.length > 0
+        ? competencyRowsSchema.parse((await deps.listCompetencies(competencyIds)) ?? []).map((row) => [row.id, row.name])
+        : [],
+    );
+    const deltas = competencyDeltas(current.byCompetency, previous ? previous.byCompetency : null);
+
+    const competencies = current.byCompetency
+      .map((item) => ({
+        competencyId: item.competencyId,
+        name: names.get(item.competencyId) ?? "Adı bilinmeyen yetkinlik",
+        score: item.score,
+        delta: deltas.get(item.competencyId) ?? null,
+      }))
+      .sort((a, b) => collator.compare(a.name, b.name));
+
+    return {
+      ok: true,
+      data: {
+        periods,
+        selectedPeriod,
+        overallScore: current.overall,
+        overallDelta: previous ? scoreDelta(current.overall, previous.overall) : null,
+        competencies,
+      },
+    };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: MENTOR_RESULTS_MESSAGES.loadFailed };
+  }
+}

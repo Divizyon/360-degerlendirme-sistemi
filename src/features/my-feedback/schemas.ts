@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { commentKindSchema } from "@/lib/comment-kinds";
+
 export const feedbackRaterTypeSchema = z.enum(["member_to_mentor", "member_to_program_team"]);
 export type FeedbackRaterType = z.infer<typeof feedbackRaterTypeSchema>;
 
@@ -36,8 +38,10 @@ export const feedbackScoreRowsSchema = z.array(
   }),
 );
 
+/** get_my_feedback_comments_v2: yalnız tür ve metin; kimlik alanları atılır (anonim). */
 export const feedbackCommentRowsSchema = z.array(
   z.object({
+    comment_kind: commentKindSchema,
     text_answer: z.string(),
   }),
 );

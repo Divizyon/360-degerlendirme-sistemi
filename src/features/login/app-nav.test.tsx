@@ -131,3 +131,17 @@ describe("AppNav notification bell", () => {
     expect(html).toContain("Bildirimler (yakında)");
   });
 });
+
+describe("AppNav search box", () => {
+  it("renders the search box from the layout instead of the disabled one", () => {
+    const html = renderToStaticMarkup(
+      <AppNav
+        role="katilimci"
+        pendingEvaluationCountPromise={null}
+        searchBox={<input type="search" data-testid="search" />}
+      />,
+    );
+    expect(html).toContain('data-testid="search"');
+    expect(html).not.toContain("Ara (yakında)");
+  });
+});
