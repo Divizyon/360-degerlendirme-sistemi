@@ -23,6 +23,7 @@ function fail(what: string, message: string): never {
 export type PeerPeriodOption = {
   id: string;
   title: string | null;
+  teamName: string | null;
   startsAt: string;
   endsAt: string;
   status: string;
@@ -63,16 +64,21 @@ export async function loadRecentPeerImports(supabase: ServerClient): Promise<Rec
 
 /** Kaynağı akran aktarımı olan dönemler, en yenisi önce. */
 export async function loadPeerPeriods(supabase: ServerClient): Promise<PeerPeriodOption[]> {
-  const { data, error } = await supabase
-    .schema("deg360")
-    .from("periods")
-    .select("id, title, starts_at, ends_at, status, result_status")
-    .eq("source", PEER_SOURCE)
-    .order("starts_at", { ascending: false });
-  if (error) fail("peer import periods", error.message);
-  return data.map((period) => ({
+  const [periodsRes, teamsRes] = await Promise.all([
+    supabase
+      .schema("deg360")
+      .from("periods")
+      .select("id, title, team_id, starts_at, ends_at, status, result_status")
+      .eq("source", PEER_SOURCE)
+      .order("starts_at", { ascending: false }),
+    supabase.schema("ortak").from("teams").select("id, name"),
+  ]);
+  if (periodsRes.error) fail("peer import periods", periodsRes.error.message);
+  const teamNames = new Map((teamsRes.data ?? []).map((t) => [t.id, t.name]));
+  return periodsRes.data.map((period) => ({
     id: period.id,
     title: period.title,
+    teamName: period.team_id !== null ? (teamNames.get(period.team_id) ?? null) : null,
     startsAt: period.starts_at,
     endsAt: period.ends_at,
     status: period.status,

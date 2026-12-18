@@ -4,10 +4,13 @@
 // dönemin sorularıyla indirilir. Dosya Storage'daki özel bucket'a yüklenir
 // (ADR-0012), önizleme o dosyayı seçilen döneme göre okur, Kaydet yazar.
 import {
+  Calendar,
   Check,
+  ChevronDown,
   Download,
   EyeOff,
   FileSpreadsheet,
+  Info,
   Mail,
   RefreshCw,
   Upload,
@@ -21,7 +24,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { selectClassName } from "@/features/period/form-styles";
 import { Donut } from "@/features/ui-kit/donut";
 import { PageHeader } from "@/features/ui-kit/page-header";
 import { Stepper } from "@/features/ui-kit/stepper";
@@ -40,7 +42,15 @@ const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
 const NO_PERIOD = "Dosyanın ait olduğu dönemi seçin.";
 const ISSUES_FILE_NAME = "akran-aktarim-sorunlari.csv";
 
-const STATUS_LABELS: Record<string, string> = { draft: "taslak", active: "aktif", closed: "kapandı" };
+const PERIOD_STATUS_META: Record<
+  string,
+  { label: string; variant: "warning" | "info" | "neutral" | "success" }
+> = {
+  draft: { label: "Taslak", variant: "warning" },
+  active: { label: "Açık", variant: "info" },
+  closed: { label: "Kapandı", variant: "neutral" },
+  published: { label: "Yayımlandı", variant: "success" },
+};
 
 const IMPORT_STATUS_BADGE: Record<
   RecentPeerImport["status"],
@@ -59,12 +69,13 @@ const shortDateFormat = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
 });
 
-/** Dönem seçeneğinin adı: başlık (yoksa tarih aralığı) ve durumu. */
-function periodLabel(period: PeerPeriodOption): string {
-  const range = `${dateFormat.format(new Date(period.startsAt))} – ${dateFormat.format(new Date(period.endsAt))}`;
-  const name = period.title ? `${period.title} (${range})` : range;
-  const status = period.resultsPublished ? "sonuç yayımlandı" : (STATUS_LABELS[period.status] ?? period.status);
-  return `${name} · ${status}`;
+function periodStatusMeta(period: PeerPeriodOption) {
+  if (period.resultsPublished) return PERIOD_STATUS_META.published;
+  return PERIOD_STATUS_META[period.status] ?? { label: period.status, variant: "neutral" as const };
+}
+
+function periodRange(period: PeerPeriodOption): string {
+  return `${dateFormat.format(new Date(period.startsAt))} → ${dateFormat.format(new Date(period.endsAt))}`;
 }
 
 async function uploadFile(file: File): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
@@ -95,6 +106,7 @@ export function PeerImportUploadForm({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [state, formAction, pending] = useActionState(previewPeerImportAction, initialState);
   const [periodId, setPeriodId] = useState(periods[0]?.id ?? "");
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [mode, setMode] = useState<"skip" | "update">("skip");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -106,6 +118,7 @@ export function PeerImportUploadForm({
   const [savedPath, setSavedPath] = useState<string | null>(null);
   const busy = uploading || pending || saving;
 
+  const selectedPeriod = periods.find((p) => p.id === periodId) ?? periods[0] ?? null;
   const isSaved = previewed !== null && savedPath === previewed.path && saveState.status === "saved";
   const isChecked = previewed !== null && !pending && state.status === "done";
   const currentStep = isSaved ? 4 : isChecked ? 3 : selectedFile ? 2 : 1;
@@ -142,6 +155,8 @@ export function PeerImportUploadForm({
     setSavedPath(previewed.path);
     startTransition(() => saveAction(request));
   }
+
+  const checkedRowCount = isChecked && state.status === "done" ? state.summary.totalRows : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -204,26 +219,84 @@ export function PeerImportUploadForm({
             }}
           >
             <CardContent className="flex flex-col gap-5 pt-6">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="peer-period" className="text-sm font-semibold text-[var(--text-primary)]">
+              {/* Rich Period Picker (prototype .picker) */}
+              <div className="relative flex flex-col gap-1.5">
+                <span id="peer-period-label" className="text-sm font-semibold text-[var(--text-primary)]">
                   Dönem
-                </label>
-                <select
-                  id="peer-period"
-                  value={periodId}
-                  onChange={(event) => {
-                    setPeriodId(event.target.value);
-                    setPreviewed(null);
-                  }}
-                  className={selectClassName}
-                  required
+                </span>
+                <button
+                  type="button"
+                  aria-labelledby="peer-period-label"
+                  aria-expanded={pickerOpen}
+                  disabled={busy}
+                  onClick={() => setPickerOpen((open) => !open)}
+                  className="flex w-full items-center gap-3 rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--accent-default)]"
                 >
-                  {periods.map((period) => (
-                    <option key={period.id} value={period.id}>
-                      {periodLabel(period)}
-                    </option>
-                  ))}
-                </select>
+                  <Calendar aria-hidden="true" className="size-4 shrink-0 text-[var(--text-secondary)]" />
+                  {selectedPeriod ? (
+                    <>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-[var(--text-primary)]">
+                          {selectedPeriod.title || "Akran aktarımı dönemi"}
+                        </span>
+                        <span className="block truncate text-xs text-[var(--text-secondary)] tabular-nums">
+                          {periodRange(selectedPeriod)} · {selectedPeriod.teamName ?? "Ekipsiz"}
+                        </span>
+                      </span>
+                      <Badge variant={periodStatusMeta(selectedPeriod).variant}>
+                        {periodStatusMeta(selectedPeriod).label}
+                      </Badge>
+                    </>
+                  ) : (
+                    <span className="flex-1 text-sm text-[var(--text-secondary)]">Dönem seçin</span>
+                  )}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`size-4 shrink-0 text-[var(--text-secondary)] transition-transform ${
+                      pickerOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {pickerOpen && (
+                  <div
+                    role="listbox"
+                    aria-labelledby="peer-period-label"
+                    className="absolute top-[calc(100%+6px)] right-0 left-0 z-30 max-h-64 overflow-y-auto rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-1.5 shadow-lg"
+                  >
+                    {periods.map((period) => {
+                      const active = period.id === periodId;
+                      const meta = periodStatusMeta(period);
+                      return (
+                        <button
+                          key={period.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            setPeriodId(period.id);
+                            setPreviewed(null);
+                            setPickerOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-3 rounded-[var(--radius-button)] px-3 py-2 text-left transition-colors ${
+                            active
+                              ? "bg-[var(--accent-subtle)]"
+                              : "hover:bg-[var(--bg-card)]"
+                          }`}
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-[var(--text-primary)]">
+                              {period.title || "Akran aktarımı dönemi"}
+                            </span>
+                            <span className="block truncate text-xs text-[var(--text-secondary)] tabular-nums">
+                              {periodRange(period)} · {period.teamName ?? "Ekipsiz"}
+                            </span>
+                          </span>
+                          <Badge variant={meta.variant}>{meta.label}</Badge>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-4">
@@ -270,7 +343,7 @@ export function PeerImportUploadForm({
                   }}
                 />
                 {selectedFile ? (
-                  <div className="flex items-center gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--accent-subtle)] p-4">
+                  <div className="flex items-center gap-3 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-success-fg)_35%,transparent)] bg-[color-mix(in_srgb,var(--status-success-fg)_7%,transparent)] p-4">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--status-success-fg)]">
                       <FileSpreadsheet aria-hidden="true" className="size-5" />
                     </div>
@@ -280,6 +353,7 @@ export function PeerImportUploadForm({
                       </p>
                       <p className="text-xs text-[var(--text-secondary)] tabular-nums">
                         {Math.max(1, Math.round(selectedFile.size / 1024))} KB
+                        {checkedRowCount !== null ? ` · ${checkedRowCount} satır` : ""}
                       </p>
                     </div>
                     <button
@@ -306,13 +380,21 @@ export function PeerImportUploadForm({
                       const file = event.dataTransfer.files?.[0] ?? null;
                       if (file) pickFile(file);
                     }}
+                    style={
+                      dragOver
+                        ? undefined
+                        : {
+                            backgroundImage:
+                              "repeating-linear-gradient(135deg, var(--bg-surface) 0 12px, var(--bg-card) 12px 24px)",
+                          }
+                    }
                     className={`flex cursor-pointer flex-col items-center justify-center rounded-[var(--radius-card)] border-2 border-dashed p-8 text-center transition-colors ${
                       dragOver
                         ? "border-[var(--accent-default)] bg-[var(--accent-subtle)]"
-                        : "border-[var(--border-card)] bg-[var(--bg-page)] hover:border-[var(--accent-default)] hover:bg-[var(--accent-subtle)]"
+                        : "border-[var(--border-card)] hover:border-[var(--accent-default)]"
                     }`}
                   >
-                    <span className="mb-3 flex size-12 items-center justify-center rounded-[var(--radius-card)] bg-[var(--bg-card)] text-[var(--accent-text)]">
+                    <span className="mb-3 flex size-14 items-center justify-center rounded-[var(--radius-card)] bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-xs">
                       <Upload aria-hidden="true" className="size-6" />
                     </span>
                     <span className="text-sm font-semibold text-[var(--text-primary)]">
@@ -399,7 +481,7 @@ export function PeerImportUploadForm({
               <Button
                 type="submit"
                 variant={canSave ? "outline" : "default"}
-                disabled={busy}
+                disabled={busy || !selectedFile}
                 className={canSave ? undefined : "ml-auto"}
               >
                 {canSave ? (
@@ -433,19 +515,25 @@ export function PeerImportUploadForm({
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
-                <FileSpreadsheet aria-hidden="true" className="size-4 shrink-0 text-[var(--accent-text)]" />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
+                  <FileSpreadsheet aria-hidden="true" className="size-4" />
+                </span>
                 <span>
                   Her satır <b>bir değerlendirmedir</b>.
                 </span>
               </div>
               <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
-                <Mail aria-hidden="true" className="size-4 shrink-0 text-[var(--accent-text)]" />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
+                  <Mail aria-hidden="true" className="size-4" />
+                </span>
                 <span>
                   Kişiler <b>e-posta adresinden</b> eşleşir.
                 </span>
               </div>
               <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3 text-sm">
-                <EyeOff aria-hidden="true" className="size-4 shrink-0 text-[var(--accent-text)]" />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
+                  <EyeOff aria-hidden="true" className="size-4" />
+                </span>
                 <span>
                   Değerlendiren boşsa cevap <b>anonim</b> kaydedilir.
                 </span>
@@ -523,7 +611,7 @@ function PreviewResult({ state }: { state: PeerPreviewState }) {
         <StatusMessage variant="error">{state.duplicateMessage}</StatusMessage>
       )}
       <div className="flex flex-wrap items-center gap-5">
-        <Donut segments={segments} size={112} strokeWidth={14} label="Satır kontrol özeti">
+        <Donut segments={segments} size={116} strokeWidth={15} label="Satır kontrol özeti">
           <div>
             <div className="font-heading text-xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
               {summary.totalRows}
@@ -534,12 +622,18 @@ function PreviewResult({ state }: { state: PeerPreviewState }) {
         <div className="min-w-0 flex-1">
           <div className="mb-2.5 flex flex-wrap gap-2">
             <Badge variant="success">{matched} eşleşti</Badge>
-            {summary.skipped > 0 && <Badge variant="warning">{summary.skipped} atlandı</Badge>}
-            {summary.failed > 0 && <Badge variant="error">{summary.failed} hata</Badge>}
+            <Badge variant="warning">{summary.skipped} atlandı</Badge>
+            <Badge variant="error">{summary.failed} hata</Badge>
           </div>
-          <p className="mb-2 text-xs text-[var(--text-secondary)]">
-            Önizleme: dosya kontrol edildi, henüz hiçbir kayıt yazılmadı.
-          </p>
+          {summary.anonymous > 0 && (
+            <p className="mb-2 flex items-center gap-1.5 text-xs text-[var(--text-primary)]">
+              <Info aria-hidden="true" className="size-3.5 shrink-0 text-[var(--accent-text)]" />
+              <span>
+                <b className="tabular-nums">{summary.anonymous} satır</b> değerlendiren boş olduğu için
+                anonim kaydedilecek.
+              </span>
+            </p>
+          )}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
             <Count label="Toplam satır" value={summary.totalRows} />
             <Count label="Eklenecek" value={summary.created} />
