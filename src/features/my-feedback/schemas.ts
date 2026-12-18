@@ -38,9 +38,11 @@ export const feedbackScoreRowsSchema = z.array(
   }),
 );
 
-/** get_my_feedback_comments_v2: yalnız tür ve metin; kimlik alanları atılır (anonim). */
+/** get_my_feedback_comments_v3: yetkinlik, tür ve metin; kimlik alanları atılır (anonim). */
 export const feedbackCommentRowsSchema = z.array(
   z.object({
+    competency_id: z.string().nullable().optional(),
+    competency_name: z.string().nullable().optional(),
     comment_kind: commentKindSchema,
     text_answer: z.string(),
   }),

@@ -9,7 +9,11 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 
 import { buildProgramOverview, type ProgramOverview } from "./program-overview";
-import { summarizeTeamParticipation, type TeamParticipation } from "./team-participation";
+import {
+  summarizeTeamParticipation,
+  summarizeTeamParticipationRpc,
+  type TeamParticipation,
+} from "./team-participation";
 import { buildTeamScores, type TeamScore } from "./team-scores";
 import {
   buildSprintTrend,
@@ -71,11 +75,23 @@ export interface LoadTeamResultsDeps {
   listProgramParticipantResults(periodIds: string[]): Promise<unknown>;
   /** Ekip detayı katılım satırı: seçili sprint dönemlerinin görevleri (period_id, rater_id, status, removed_at). */
   listPeriodAssignments?(periodIds: string[]): Promise<unknown>;
+  /** Direktör ve program ekibi için toplu ekip katılım oranları: deg360.get_team_participation(). */
+  listTeamParticipation?(): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
 const assignmentRowsSchema = z.array(
   z.object({ period_id: z.string(), rater_id: z.string(), status: z.string(), removed_at: z.string().nullable() }),
+);
+
+const teamParticipationRowsSchema = z.array(
+  z.object({
+    period_id: z.string(),
+    team_id: z.coerce.number().nullable().optional(),
+    assigned_count: z.coerce.number(),
+    completed_count: z.coerce.number(),
+    participation_rate: z.coerce.number().nullable().optional(),
+  }),
 );
 
 const periodRowsSchema = z.array(
@@ -240,21 +256,42 @@ export async function loadTeamResults(
     );
 
     // Prototip ekleri (2. tur): sprint trendi ve önceki sprint farkı, yayımlanmamış ekipler, ekip × yetkinlik.
-    const [rawAllTotals, rawPendingTeams, rawAssignments] = await Promise.all([
+    const [rawAllTotals, rawPendingTeams, rawAssignments, rawParticipationRpc] = await Promise.all([
       deps.listPeriodTotals(periods.map((p) => p.id)),
       unpublishedTeamIds.length === 0 ? [] : deps.listTeams(unpublishedTeamIds),
       deps.listPeriodAssignments ? deps.listPeriodAssignments(periodIds) : undefined,
+      deps.listTeamParticipation ? deps.listTeamParticipation() : undefined,
     ]);
-    const participationByPeriod =
-      rawAssignments === undefined
-        ? undefined
-        : Object.fromEntries(
-            summarizeTeamParticipation(
-              assignmentRowsSchema
-                .parse(rawAssignments ?? [])
-                .map((r) => ({ periodId: r.period_id, raterId: r.rater_id, status: r.status, removedAt: r.removed_at })),
-            ),
-          );
+    let participationByPeriod: Record<string, TeamParticipation> | undefined;
+    if (rawAssignments !== undefined || rawParticipationRpc !== undefined) {
+      const selectedPeriodIds = new Set(periodIds);
+      const merged = new Map<string, TeamParticipation>();
+      if (rawParticipationRpc !== undefined) {
+        const rpcRows = teamParticipationRowsSchema
+          .parse(rawParticipationRpc ?? [])
+          .filter((row) => selectedPeriodIds.has(row.period_id))
+          .map((row) => ({
+            periodId: row.period_id,
+            assignedCount: row.assigned_count,
+            completedCount: row.completed_count,
+            participationRate: row.participation_rate ?? null,
+          }));
+        for (const [periodId, value] of summarizeTeamParticipationRpc(rpcRows)) {
+          merged.set(periodId, value);
+        }
+      }
+      if (rawAssignments !== undefined) {
+        const fromAssignments = summarizeTeamParticipation(
+          assignmentRowsSchema
+            .parse(rawAssignments ?? [])
+            .map((r) => ({ periodId: r.period_id, raterId: r.rater_id, status: r.status, removedAt: r.removed_at })),
+        );
+        for (const [periodId, value] of fromAssignments) {
+          merged.set(periodId, value);
+        }
+      }
+      participationByPeriod = Object.fromEntries(merged);
+    }
     const sprintTrend = buildSprintTrend({
       sprintsOldestFirst: sprints.toReversed(),
       periods: periods.map((p) => ({ id: p.id, sprintId: p.sprintId })),

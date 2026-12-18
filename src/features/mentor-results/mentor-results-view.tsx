@@ -95,6 +95,9 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
             </>
           )}
           {data.overallDelta !== null ? <Delta value={data.overallDelta} suffix="önceki döneme göre" /> : null}
+          <p className="text-sm text-[var(--text-secondary)] tabular-nums">
+            {data.evaluatorCount != null ? `${data.evaluatorCount} üye değerlendirdi` : "—"}
+          </p>
         </Card>
 
         <Card className="p-[22px] lg:col-span-2">

@@ -119,8 +119,42 @@ describe("loadResults", () => {
     const ayse = data.participants.find((p) => p.id === "p1")!;
 
     expect(ayse.competencies[0].comments).toEqual([
-      { relation: "teammate", raterName: null, texts: ["Alfa", "Zebra"] },
-      { relation: "mentor", raterName: "Deniz Yıldız", texts: ["İkinci"] },
+      { relation: "teammate", raterName: null, kind: "unspecified", texts: ["Alfa", "Zebra"] },
+      { relation: "mentor", raterName: "Deniz Yıldız", kind: "unspecified", texts: ["İkinci"] },
+    ]);
+  });
+
+  it("preserves comment_kind and falls back to competency_name from get_period_comments_v3", async () => {
+    const data = await load({
+      listCompetencies: vi.fn(async (): Promise<unknown> => [{ id: "c1", name: "İletişim" }]),
+      listComments: vi.fn(async (): Promise<unknown> => [
+        {
+          participant_id: "p1",
+          competency_id: "c9",
+          competency_name: "Liderlik",
+          rater_type: "teammate",
+          comment_kind: "strength",
+          texts: ["Çok iyi yönlendiriyor"],
+          rater_id: null,
+        },
+        {
+          participant_id: "p1",
+          competency_id: "c9",
+          competency_name: "Liderlik",
+          rater_type: "teammate",
+          comment_kind: "improvement",
+          texts: ["Daha sık özet geçebilir"],
+          rater_id: null,
+        },
+      ]),
+    });
+    const ayse = data.participants.find((p) => p.id === "p1")!;
+    const liderlik = ayse.competencies.find((c) => c.id === "c9")!;
+
+    expect(liderlik.name).toBe("Liderlik");
+    expect(liderlik.comments).toEqual([
+      { relation: "teammate", raterName: null, kind: "strength", texts: ["Çok iyi yönlendiriyor"] },
+      { relation: "teammate", raterName: null, kind: "improvement", texts: ["Daha sık özet geçebilir"] },
     ]);
   });
 
@@ -158,9 +192,9 @@ describe("loadResults", () => {
     expect(peerCell).toEqual({ relation: "teammate", score: 4, raterCount: 3, raters: [] });
     expect(mentorCell.raters).toEqual([{ raterId: "m1", name: "Cem Arslan", score: 4 }]);
     expect(ayse.competencies[0].comments).toEqual([
-      { relation: "self", raterName: null, texts: ["Öz 1", "Öz 2"] },
-      { relation: "teammate", raterName: null, texts: ["Alfa", "Zebra"] },
-      { relation: "mentor", raterName: "Cem Arslan", texts: ["Mentor yorumu"] },
+      { relation: "self", raterName: null, kind: "unspecified", texts: ["Öz 1", "Öz 2"] },
+      { relation: "teammate", raterName: null, kind: "unspecified", texts: ["Alfa", "Zebra"] },
+      { relation: "mentor", raterName: "Cem Arslan", kind: "unspecified", texts: ["Mentor yorumu"] },
     ]);
     expect(deps.listUsers).toHaveBeenCalledWith(["p1", "p2", "m1"]);
 

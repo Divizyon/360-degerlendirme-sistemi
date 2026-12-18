@@ -294,4 +294,18 @@ describe("loadTeamResults", () => {
     const result = await loadTeamResults(2, makeDeps());
     expect(result.ok && "participationByPeriod" in result.data).toBe(false);
   });
+
+  it("direktörde görevler boşken get_team_participation RPC verisinden katılım yüzdesini üretir", async () => {
+    const listPeriodAssignments = vi.fn(async (): Promise<unknown> => []);
+    const listTeamParticipation = vi.fn(async (): Promise<unknown> => [
+      { period_id: "p-new-a", team_id: 10, assigned_count: 20, completed_count: 12, participation_rate: 60 },
+      { period_id: "p-other", team_id: 99, assigned_count: 10, completed_count: 10, participation_rate: 100 },
+    ]);
+    const result = await loadTeamResults(2, makeDeps({ listPeriodAssignments, listTeamParticipation }));
+
+    expect(listTeamParticipation).toHaveBeenCalledTimes(1);
+    expect(result.ok && result.data.participationByPeriod).toEqual({
+      "p-new-a": { raterCount: null, percent: 60 },
+    });
+  });
 });

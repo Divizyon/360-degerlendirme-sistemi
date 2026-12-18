@@ -48,7 +48,7 @@ export type MyFeedbackPageData = {
   comments: FeedbackComment[];
 };
 
-export type FeedbackComment = { text: string; kind: CommentKind };
+export type FeedbackComment = { text: string; kind: CommentKind; competencyName?: string | null };
 
 export type AuthorizeResult = { ok: true } | { ok: false; message: string };
 
@@ -224,7 +224,14 @@ export async function loadMyFeedback(
 
     // Yorum sırası SQL'den gelen deterministik karışık sırayla korunur; yeniden sıralanmaz.
     const comments = commentRows
-      .map((row) => ({ text: row.text_answer.trim(), kind: row.comment_kind }))
+      .map((row) => {
+        const competencyName = row.competency_name?.trim() || null;
+        return {
+          text: row.text_answer.trim(),
+          kind: row.comment_kind,
+          ...(competencyName ? { competencyName } : {}),
+        };
+      })
       .filter((comment) => comment.text.length > 0);
 
     return {

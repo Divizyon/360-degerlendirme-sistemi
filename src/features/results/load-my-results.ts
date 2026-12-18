@@ -221,8 +221,10 @@ const resultRowsSchema = z.array(
 const commentRowsSchema = z.array(
   z.object({
     competency_id: z.string().nullable(),
+    // get_my_comments_v3 (CU-z8r3fedk9n): competency name alongside competency_id.
+    competency_name: z.string().nullable().optional(),
     rater_type: raterTypeSchema,
-    // get_my_comments_v2 (UI 12): kind of the question; missing/unknown reads as "unspecified".
+    // get_my_comments_v3: kind of the question; missing/unknown reads as "unspecified".
     comment_kind: commentKindSchema.optional().default("unspecified"),
     texts: z.array(z.string()),
     // `get_my_comments` returns null for anonymous types and `self`, even though
@@ -432,6 +434,11 @@ export async function loadMyPeriodResults(
     const competencyNames = new Map(
       competencyRowsSchema.parse(rawCompetencies).map((c) => [c.id, c.name]),
     );
+    const competencyNamesFromComments = new Map(
+      ownComments.flatMap((row) =>
+        row.competency_name?.trim() ? [[row.competency_id, row.competency_name.trim()] as const] : [],
+      ),
+    );
     const usersById = new Map(
       userRowsSchema
         .parse(rawUsers)
@@ -582,7 +589,10 @@ export async function loadMyPeriodResults(
 
         return {
           id: competencyId,
-          name: competencyNames.get(competencyId) ?? "Adı bilinmeyen yetkinlik",
+          name:
+            competencyNames.get(competencyId) ??
+            competencyNamesFromComments.get(competencyId) ??
+            "Adı bilinmeyen yetkinlik",
           relations,
           comments,
           // US 3.1.3 AC3: akran 3 kişiden azsa etiket yok; mentorla ayrıca hesaplanmaz.

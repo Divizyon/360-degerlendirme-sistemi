@@ -126,8 +126,8 @@ function createPeriodDetailDeps(): LoadMyPeriodResultsDeps {
     },
 
     async listMyComments(id) {
-      // _v2 (UI 12): same rows and anonymity as get_my_comments, plus comment_kind.
-      return check(await callCommentRpc(await supabase(), "get_my_comments_v2", { p_period_id: id }));
+      // _v3 (CU-z8r3fedk9n): same rows and anonymity as get_my_comments, plus comment_kind and competency_name.
+      return check(await callCommentRpc(await supabase(), "get_my_comments_v3", { p_period_id: id }));
     },
 
     async listCompetencies(ids) {

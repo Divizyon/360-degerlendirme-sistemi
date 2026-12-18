@@ -81,8 +81,8 @@ export async function getMyFeedbackPageData(periodParam: string | null): Promise
     },
 
     async getFeedbackComments(periodId) {
-      // _v2: yorum türüyle (UI 12); kimlik alanı yok, anonimlik eskisiyle aynı.
-      return check(await callCommentRpc(await supabase(), "get_my_feedback_comments_v2", { p_period_id: periodId }));
+      // _v3: yetkinlik adı ve yorum türüyle (CU-z8r3fedk9n); kimlik alanı yok, anonimlik eskisiyle aynı.
+      return check(await callCommentRpc(await supabase(), "get_my_feedback_comments_v3", { p_period_id: periodId }));
     },
 
     async listCompetencies(ids) {

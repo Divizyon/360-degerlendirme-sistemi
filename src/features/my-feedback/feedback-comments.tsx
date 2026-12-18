@@ -73,6 +73,11 @@ export function FeedbackComments({ comments }: { comments: readonly FeedbackComm
                 <span className="w-fit rounded-[var(--radius-button)] bg-[color-mix(in_srgb,var(--status-info-fg)_12%,transparent)] px-2.5 py-1 text-xs font-semibold">
                   Üye · anonim
                 </span>
+                {comment.competencyName ? (
+                  <span className="rounded-[var(--radius-button)] bg-[var(--accent-subtle)] px-2 py-0.5 text-xs font-semibold">
+                    {comment.competencyName}
+                  </span>
+                ) : null}
                 {comment.kind !== "unspecified" ? (
                   <span className="ml-auto text-xs text-[var(--text-secondary)]">
                     {COMMENT_KIND_LABELS[comment.kind]}

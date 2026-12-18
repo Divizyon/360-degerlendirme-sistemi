@@ -32,6 +32,8 @@ export type MentorResultsData = {
   selectedPeriod: MentorResultsPeriod | null;
   overallScore: number | null;
   overallDelta: number | null;
+  /** Seçili dönemde mentoru değerlendiren farklı üye sayısı; okunamıyorsa null. */
+  evaluatorCount?: number | null;
   competencies: MentorCompetencyResult[];
 };
 
@@ -45,10 +47,17 @@ export interface LoadMentorResultsDeps {
   listPeriodMeta(periodIds: string[]): Promise<unknown>;
   /** deg360.get_my_feedback_scores(p_period_id) */
   getScores(periodId: string): Promise<unknown>;
+  /** deg360.get_my_mentor_evaluator_count(p_period_id) */
+  getEvaluatorCount?(periodId: string): Promise<unknown>;
   /** deg360.competencies: id, name */
   listCompetencies(ids: string[]): Promise<unknown>;
   logError?(error: unknown): void;
 }
+
+const evaluatorCountSchema = z.preprocess(
+  (value) => (value === null || value === undefined ? null : value),
+  z.coerce.number().int().nonnegative().nullable(),
+);
 
 const periodMetaSchema = z.array(
   z.object({ id: z.string(), title: z.string().nullable(), published_at: z.string().nullable() }),
@@ -115,10 +124,13 @@ export async function loadMentorResults(
     if (!selectedPeriod) return { ok: false, message: MENTOR_RESULTS_MESSAGES.periodNotFound };
 
     const previousId = previousPeriodId(periods, selectedPeriod.id);
-    const [current, previous] = await Promise.all([
+    const [current, previous, rawEvaluatorCount] = await Promise.all([
       deps.getScores(selectedPeriod.id).then(parseScores),
       previousId ? deps.getScores(previousId).then(parseScores) : Promise.resolve(null),
+      deps.getEvaluatorCount ? deps.getEvaluatorCount(selectedPeriod.id) : Promise.resolve(undefined),
     ]);
+    const evaluatorCount =
+      rawEvaluatorCount === undefined ? undefined : evaluatorCountSchema.parse(rawEvaluatorCount);
 
     const competencyIds = [...new Set(current.byCompetency.map((item) => item.competencyId))];
     const names = new Map(
@@ -144,6 +156,7 @@ export async function loadMentorResults(
         selectedPeriod,
         overallScore: current.overall,
         overallDelta: previous ? scoreDelta(current.overall, previous.overall) : null,
+        ...(evaluatorCount !== undefined ? { evaluatorCount } : {}),
         competencies,
       },
     };

@@ -9,6 +9,7 @@ import { requireRole, type ServerClient } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadMentorResults, type MentorResultsData } from "./load-mentor-results";
+import { callMentorResultsRpc } from "./rpc-types";
 
 function check<T>({ data, error }: { data: T; error: { message: string; code?: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -38,6 +39,9 @@ export async function getMentorResultsData(periodParam: string | null): Promise<
     },
     async getScores(periodId) {
       return check(await (await supabase()).schema("deg360").rpc("get_my_feedback_scores", { p_period_id: periodId }));
+    },
+    async getEvaluatorCount(periodId) {
+      return check(await callMentorResultsRpc(await supabase(), "get_my_mentor_evaluator_count", { p_period_id: periodId }));
     },
     async listCompetencies(ids) {
       return check(await (await supabase()).schema("deg360").from("competencies").select("id, name").in("id", ids));
