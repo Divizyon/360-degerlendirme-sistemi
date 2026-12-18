@@ -16,7 +16,7 @@ type ProgressPageProps = {
 
 export default function ProgressPage({ searchParams }: ProgressPageProps) {
   return (
-    <div className="w-full max-w-3xl">
+    <div className="w-full max-w-5xl">
       {/* Per-request data (session + database) streams inside Suspense under cacheComponents. */}
       <Suspense
         fallback={

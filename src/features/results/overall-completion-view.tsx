@@ -16,6 +16,7 @@ import {
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -48,7 +49,10 @@ import {
   type TeamSortDirection,
 } from "./completion";
 import { formatReminderDateTime } from "./reminders";
-import { SendBulkReminderButton } from "./send-bulk-reminder-button";
+import {
+  SendBulkReminderButton,
+  type BulkReminderFeedback,
+} from "./send-bulk-reminder-button";
 import { SendReminderButton } from "./send-reminder-button";
 
 export function OverallCompletionView({
@@ -306,6 +310,10 @@ function ParticipantCompletionSection({
   groups: readonly ParticipantTeamGroup[];
 }) {
   const [filters, setFilters] = useState<ParticipantCompletionFilters>(EMPTY_PARTICIPANT_FILTERS);
+  const [bulkFeedback, setBulkFeedback] = useState<
+    (BulkReminderFeedback & { periodId: string }) | null
+  >(null);
+  const activeBulkFeedback = bulkFeedback?.periodId === periodId ? bulkFeedback : null;
   const filteredGroups = filterParticipantCompletion(groups, filters);
   const shownCount = filteredGroups.reduce((sum, group) => sum + group.participants.length, 0);
   const filtersActive = hasActiveParticipantFilters(filters);
@@ -322,18 +330,31 @@ function ParticipantCompletionSection({
       className="space-y-4"
       aria-labelledby="participant-completion-heading"
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 id="participant-completion-heading">
-            Katılımcı bazında tamamlanma
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Her kişinin tamamladığı ve tamamlamadığı değerlendirmeler, türleriyle birlikte ekip
-            bazında listelenir. Aynı türde birden fazla görev varsa sayısı parantez içinde yazılır.
-          </p>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
+          <div className="min-w-0">
+            <h2 id="participant-completion-heading">
+              Katılımcı bazında tamamlanma
+            </h2>
+            <p className="max-w-[65ch] text-sm text-muted-foreground">
+              Her kişinin tamamladığı ve tamamlamadığı değerlendirmeler, türleriyle birlikte ekip
+              bazında listelenir. Aynı türde birden fazla görev varsa sayısı parantez içinde yazılır.
+            </p>
+          </div>
+          {canSendReminder && hasEligibleParticipant && (
+            <SendBulkReminderButton
+              periodId={periodId}
+              onFeedback={(next) =>
+                setBulkFeedback(next ? { ...next, periodId } : null)
+              }
+            />
+          )}
         </div>
-        {canSendReminder && hasEligibleParticipant && (
-          <SendBulkReminderButton periodId={periodId} />
+
+        {activeBulkFeedback && (
+          <StatusMessage variant={activeBulkFeedback.kind} className="w-full">
+            {activeBulkFeedback.message}
+          </StatusMessage>
         )}
       </div>
 
@@ -466,12 +487,12 @@ function ParticipantCompletionSection({
                           <TableHead scope="col">Katılımcı</TableHead>
                           <TableHead scope="col">Tamamlanan</TableHead>
                           <TableHead scope="col">Tamamlanmayan</TableHead>
-                          <TableHead scope="col" numeric>
+                          <TableHead scope="col" numeric className="whitespace-normal">
                             Gönderilen / Toplam
                           </TableHead>
                           <TableHead scope="col">Son hatırlatma</TableHead>
                           {canSendReminder && (
-                            <TableHead scope="col" numeric>
+                            <TableHead scope="col" numeric className="w-px whitespace-nowrap">
                               İşlem
                             </TableHead>
                           )}
@@ -482,23 +503,23 @@ function ParticipantCompletionSection({
                           const split = splitRaterTypeCompletion(participant.byRaterType);
                           return (
                             <TableRow key={participant.userId}>
-                              <TableCell className="font-medium">
+                              <TableCell className="font-medium whitespace-normal">
                                 {participant.userName}
                               </TableCell>
-                              <TableCell>
+                              <TableCell className="max-w-48 whitespace-normal">
                                 <RaterTypeList items={split.completed} />
                               </TableCell>
-                              <TableCell>
+                              <TableCell className="max-w-48 whitespace-normal">
                                 <RaterTypeList items={split.notCompleted} />
                               </TableCell>
                               <TableCell numeric>
                                 {participant.completed}/{participant.total}
                               </TableCell>
-                              <TableCell className="tabular-nums text-sm text-muted-foreground">
+                              <TableCell className="tabular-nums text-sm text-muted-foreground whitespace-normal">
                                 {formatReminderDateTime(participant.lastRemindedAt)}
                               </TableCell>
                               {canSendReminder && (
-                                <TableCell numeric>
+                                <TableCell numeric className="w-px whitespace-nowrap">
                                   {participant.hasPendingParticipantTasks ? (
                                     <SendReminderButton
                                       periodId={periodId}

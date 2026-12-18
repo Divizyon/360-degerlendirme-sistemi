@@ -19,26 +19,43 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { sendBulkRemindersAction } from "./actions";
 import { formatBulkReminderResultMessage, REMINDER_MESSAGES } from "./reminders";
 
-export function SendBulkReminderButton({ periodId }: { periodId: string }) {
+export type BulkReminderFeedback = {
+  kind: "success" | "info" | "error";
+  message: string;
+};
+
+type SendBulkReminderButtonProps = {
+  periodId: string;
+  onFeedback?: (feedback: BulkReminderFeedback | null) => void;
+  initialFeedback?: BulkReminderFeedback | null;
+};
+
+export function SendBulkReminderButton({
+  periodId,
+  onFeedback,
+  initialFeedback = null,
+}: SendBulkReminderButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [feedback, setFeedback] = useState<{
-    kind: "success" | "info" | "error";
-    message: string;
-  } | null>(null);
+  const [feedback, setFeedback] = useState<BulkReminderFeedback | null>(initialFeedback);
+
+  function updateFeedback(next: BulkReminderFeedback | null) {
+    setFeedback(next);
+    onFeedback?.(next);
+  }
 
   function handleConfirm() {
-    setFeedback(null);
+    updateFeedback(null);
     startTransition(async () => {
       try {
         const result = await sendBulkRemindersAction(periodId);
         setOpen(false);
         if (!result.ok) {
-          setFeedback({ kind: "error", message: result.message });
+          updateFeedback({ kind: "error", message: result.message });
           return;
         }
-        setFeedback({
+        updateFeedback({
           kind: result.data.sent > 0 ? "success" : "info",
           message: formatBulkReminderResultMessage(result.data),
         });
@@ -47,16 +64,17 @@ export function SendBulkReminderButton({ periodId }: { periodId: string }) {
         }
       } catch {
         setOpen(false);
-        setFeedback({ kind: "error", message: REMINDER_MESSAGES.sendFailed });
+        updateFeedback({ kind: "error", message: REMINDER_MESSAGES.sendFailed });
       }
     });
   }
 
   return (
-    <div className="flex flex-col items-start gap-2 sm:items-end">
+    <div className={onFeedback ? "shrink-0" : "flex flex-col items-start gap-2 sm:items-end"}>
       <Button
         type="button"
         variant="secondary"
+        className="shrink-0 whitespace-nowrap"
         loading={isPending}
         loadingText="Gönderiliyor…"
         disabled={isPending}
@@ -96,7 +114,7 @@ export function SendBulkReminderButton({ periodId }: { periodId: string }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      {feedback && (
+      {!onFeedback && feedback && (
         <StatusMessage variant={feedback.kind}>{feedback.message}</StatusMessage>
       )}
     </div>

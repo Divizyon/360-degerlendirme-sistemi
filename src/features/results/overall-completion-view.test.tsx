@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({
 
 import { buildParticipantCompletionByTeam, type OverallCompletionData } from "./completion";
 import { OverallCompletionView } from "./overall-completion-view";
+import { SendBulkReminderButton } from "./send-bulk-reminder-button";
 
 const PERIOD_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -100,5 +101,61 @@ describe("OverallCompletionView reminder buttons (US 8.2.1 AC1)", () => {
 
     expect(html).not.toContain("Hepsine hatırlat");
     expect(html).not.toContain("için hatırlatma gönder");
+  });
+
+  it("wraps completion relation cells and keeps the row reminder action column unwrapped", () => {
+    const data = buildViewData("active", [
+      {
+        raterId: "u-participant",
+        raterTeamId: 1,
+        raterType: "member_to_program_team",
+        status: "pending",
+      },
+      {
+        raterId: "u-participant",
+        raterTeamId: 1,
+        raterType: "member_to_mentor",
+        status: "completed",
+      },
+    ]);
+
+    const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
+
+    expect(html).toContain("max-w-48 whitespace-normal");
+    expect(html).toContain("w-px whitespace-nowrap");
+    expect(html).toContain(">Hatırlat</button>");
+    expect(html).not.toContain('data-slot="status-message"');
+  });
+
+  it("renders SendBulkReminderButton feedback in a StatusMessage unless delegated to parent", () => {
+    const standaloneHtml = renderToStaticMarkup(
+      <SendBulkReminderButton
+        periodId={PERIOD_ID}
+        initialFeedback={{
+          kind: "success",
+          message: "8 kişiye hatırlatma gönderildi. 2 kişi bugün zaten hatırlatılmıştı.",
+        }}
+      />,
+    );
+
+    expect(standaloneHtml).toContain(">Hepsine hatırlat</button>");
+    expect(standaloneHtml).toContain('role="status"');
+    expect(standaloneHtml).toContain(
+      "8 kişiye hatırlatma gönderildi. 2 kişi bugün zaten hatırlatılmıştı.",
+    );
+
+    const delegatedHtml = renderToStaticMarkup(
+      <SendBulkReminderButton
+        periodId={PERIOD_ID}
+        onFeedback={vi.fn()}
+        initialFeedback={{
+          kind: "success",
+          message: "8 kişiye hatırlatma gönderildi.",
+        }}
+      />,
+    );
+
+    expect(delegatedHtml).toContain(">Hepsine hatırlat</button>");
+    expect(delegatedHtml).not.toContain('data-slot="status-message"');
   });
 });
