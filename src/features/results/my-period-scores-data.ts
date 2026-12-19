@@ -8,7 +8,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
-import { requireRole } from "@/lib/auth/guard";
+import { requireRole, type ServerClient } from "@/lib/auth/guard";
 import type { Role } from "@/lib/auth/roles";
 
 import { RESULT_MESSAGES } from "./messages";
@@ -22,6 +22,7 @@ import {
 } from "./my-period-scores";
 import { check, lazyClient, logTo } from "./supabase-deps";
 import { buildWeightBreakdown, type WeightBreakdown } from "./weight-breakdown-rows";
+import { callPeriodWeightRpc, toBreakdownWeights } from "./weight-rpc-types";
 
 /** Same roles as the other "Sonuçlarım" pages (my-results-data.ts). */
 const MY_RESULTS_ROLES: readonly Role[] = ["katilimci", "mentor", "program_ekibi"];
@@ -46,7 +47,7 @@ type Deg360Client = ReturnType<Awaited<ReturnType<ReturnType<typeof lazyClient>>
 async function loadForMyPeriod<T>(
   periodId: string,
   logError: (error: unknown) => void,
-  load: (deg360: Deg360Client) => Promise<T>,
+  load: (deg360: Deg360Client, client: ServerClient) => Promise<T>,
 ): Promise<ActionResult<T>> {
   // Per-request user data: wait for a real request outside try/catch under cacheComponents.
   await connection();
@@ -61,7 +62,8 @@ async function loadForMyPeriod<T>(
       return { ok: false, message: RESULT_MESSAGES.periodNotFound };
     }
 
-    return { ok: true, data: await load((await supabase()).schema("deg360")) };
+    const client = await supabase();
+    return { ok: true, data: await load(client.schema("deg360"), client) };
   } catch (error) {
     logError(error);
     return { ok: false, message: RESULT_MESSAGES.loadFailed };
@@ -90,10 +92,10 @@ export async function getMyOverallScoresData(
 export async function getMyScoreSummaryData(
   periodId: string,
 ): Promise<ActionResult<Pick<MyPeriodScoresView, "overall" | "typeScores" | "weightBreakdown">>> {
-  return loadForMyPeriod(periodId, logTo("getMyScoreSummaryData"), async (deg360) => {
+  return loadForMyPeriod(periodId, logTo("getMyScoreSummaryData"), async (deg360, client) => {
     const [scoreRows, weights] = await Promise.all([
       loadScoreRows(deg360, periodId),
-      loadTypeWeights(deg360, periodId),
+      loadTypeWeights(client, periodId),
     ]);
     const typeScores = buildMyTypeScores(scoreRows);
     return {
@@ -106,15 +108,15 @@ export async function getMyScoreSummaryData(
 
 /**
  * REV23: the period's type weights, best effort. The participant cannot read
- * period_type_weights (RLS); get_my_self_gap_weights returns the weights the
- * caller may see. When they are not a full set, buildWeightBreakdown shows
- * nothing, and a failure here only hides the breakdown.
+ * period_type_weights (RLS); get_my_period_weights returns every weighted type
+ * of the caller's own published period (a type without a row does not count).
+ * A failure here only hides the breakdown.
  */
-async function loadTypeWeights(deg360: Deg360Client, periodId: string) {
+async function loadTypeWeights(supabase: ServerClient, periodId: string) {
   try {
-    const rows = await deg360.rpc("get_my_self_gap_weights", { p_period_id: periodId }).then(check);
-    const list: readonly { evaluation_type: string; weight: number }[] = rows ?? [];
-    return list.map((row) => ({ typeId: row.evaluation_type, weight: Number(row.weight) }));
+    return toBreakdownWeights(
+      check(await callPeriodWeightRpc(supabase, "get_my_period_weights", { p_period_id: periodId })),
+    );
   } catch (error) {
     logTo("getMyPeriodScoresData.weights")(error);
     return null;
@@ -124,11 +126,11 @@ async function loadTypeWeights(deg360: Deg360Client, periodId: string) {
 export async function getMyPeriodScoresData(
   periodId: string,
 ): Promise<ActionResult<MyPeriodScoresView>> {
-  return loadForMyPeriod(periodId, logTo("getMyPeriodScoresData"), async (deg360) => {
+  return loadForMyPeriod(periodId, logTo("getMyPeriodScoresData"), async (deg360, client) => {
     const [scoreRows, questionRows, weights] = await Promise.all([
       loadScoreRows(deg360, periodId),
       deg360.rpc("get_my_question_scores", { p_period_id: periodId }).then(check),
-      loadTypeWeights(deg360, periodId),
+      loadTypeWeights(client, periodId),
     ]);
     const typeScores = buildMyTypeScores(scoreRows);
     return {

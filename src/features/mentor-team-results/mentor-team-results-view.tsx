@@ -256,7 +256,9 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>
           {MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote} Eşik altındaki akran puanı genel puana katılmaz, sıfır sayılmaz.
-          Öz farkı burada akran ve mentorun eşit ağırlıklı ortalamasıyla hesaplanır.
+          {hasMembers && members.some((member) => member.weightBreakdown)
+            ? "Öz farkı, dönemin akran ve mentor ağırlıklarıyla hesaplanır."
+            : "Öz farkı burada akran ve mentorun eşit ağırlıklı ortalamasıyla hesaplanır."}
         </span>
       </p>
     </div>

@@ -199,6 +199,29 @@ describe("loadMentorTeamResults — üye satırları (US 7.3.1)", () => {
     expect(deps.getMemberScores).toHaveBeenCalledTimes(1);
   });
 
+  it("reads the period weights once and passes them to every member (REV23)", async () => {
+    const getPeriodWeights = vi.fn(async () => [
+      { evaluation_type: "teammate", weight: "50" },
+      { evaluation_type: "mentor", weight: 50 },
+    ]);
+    const deps = memberDeps({ getPeriodWeights });
+    const result = await loadMentorTeamResults(null, deps);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(getPeriodWeights).toHaveBeenCalledWith(PERIOD_2);
+    expect(getPeriodWeights).toHaveBeenCalledTimes(1);
+    expect(result.data.members?.[0].weightBreakdown?.rows[0]).toMatchObject({ type: "teammate", weight: 50 });
+  });
+
+  it("keeps the members when the weights fail (breakdown null, error logged)", async () => {
+    const deps = memberDeps({ getPeriodWeights: vi.fn(async () => Promise.reject(new Error("izin yok"))) });
+    const result = await loadMentorTeamResults(null, deps);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.members?.[0]).toMatchObject({ name: "Ada Yıldız", weightBreakdown: null });
+    expect(deps.logError).toHaveBeenCalled();
+  });
+
   it("keeps the team page when the member reads fail (members null, error logged)", async () => {
     const deps = memberDeps({ listMentorMembers: vi.fn(async () => Promise.reject(new Error("rpc yok"))) });
     const result = await loadMentorTeamResults(null, deps);
