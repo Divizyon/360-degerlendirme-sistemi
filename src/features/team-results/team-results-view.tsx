@@ -561,7 +561,7 @@ export function TeamResultsView({
           )}
           <SprintTrend data={data} />
         </div>
-        <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
+        <div className="grid gap-5 lg:grid-cols-[2fr_1fr] lg:items-start">
           <TeamComparison data={data} audience="director" />
           <div className="flex flex-col gap-5">
             <KpiCard
@@ -592,7 +592,7 @@ export function TeamResultsView({
         <TeamComparison data={data} audience="program" />
         <SprintTrend data={data} />
       </div>
-      <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
+      <div className="grid gap-5 lg:grid-cols-[2fr_1fr] lg:items-start">
         <ProgramCompetencyBars data={data} />
         <div className="flex flex-col gap-5">
           {programLevel}
