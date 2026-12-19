@@ -59,6 +59,7 @@
 /* Divizyon 360° tema · light · başlık Manrope 600 · gövde Inter 16px */
 :root {
   --bg-page: #f7f2e8; /* prototip --bg (sıcak krem) */
+  --bg-canvas: var(--bg-page); /* yalnız sayfa zemini (body); Efe rev7 */
   --bg-surface: #fbf7f0; /* prototip --card */
   --bg-card: #f3ece1; /* prototip --cream: form alanı, tablo başlığı */
   --bg-muted: #f0e5d2; /* prototip --cream2: sekme rayı, çubuk zemini */
@@ -159,6 +160,7 @@
 .dark {
   color-scheme: dark;
   --bg-page: #151412; /* prototip --bg */
+  --bg-canvas: #000000; /* Efe rev7: koyu temada sayfa zemini tam siyah (geri alınabilir) */
   --bg-surface: #1e1c19; /* prototip --card */
   --bg-card: #26231f; /* prototip --cream */
   --bg-muted: #2e2a25; /* prototip --cream2 */
