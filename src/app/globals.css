@@ -470,3 +470,64 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
   width: 26px;
   height: 26px;
 }
+
+/* 360° Değerlendirme üst çubuk marka yazısı animasyonları (Efe rev10) */
+@property --wordmark-sweep-angle {
+  syntax: "<angle>";
+  initial-value: 118deg;
+  inherits: false;
+}
+
+@keyframes wordmark-zero-sweep {
+  0%,
+  28% {
+    --wordmark-sweep-angle: 118deg;
+  }
+  78%,
+  100% {
+    --wordmark-sweep-angle: 478deg;
+  }
+}
+
+@keyframes wordmark-accent-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.68;
+    filter: brightness(1.12);
+  }
+}
+
+.wordmark-zero-slice {
+  -webkit-mask-image: conic-gradient(
+    from var(--wordmark-sweep-angle) at 50% 52%,
+    currentColor 0deg 88deg,
+    transparent 88deg 360deg
+  );
+  mask-image: conic-gradient(
+    from var(--wordmark-sweep-angle) at 50% 52%,
+    currentColor 0deg 88deg,
+    transparent 88deg 360deg
+  );
+  animation: wordmark-zero-sweep 5.4s ease-in-out infinite;
+}
+
+.wordmark-accent-pulse {
+  animation: wordmark-accent-pulse 4.8s ease-in-out infinite;
+}
+
+.wordmark-n-feet {
+  clip-path: polygon(0 60%, 100% 72%, 100% 100%, 0 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wordmark-zero-slice,
+  .wordmark-accent-pulse {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+  }
+}
