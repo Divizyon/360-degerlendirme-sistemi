@@ -21,7 +21,7 @@ const inter = Inter({
 const manrope = Manrope({
   variable: "--font-manrope",
   subsets: ["latin", "latin-ext"],
-  weight: ["600"],
+  weight: ["600", "700", "800"],
   display: "swap",
 });
 

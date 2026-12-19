@@ -33,6 +33,7 @@ import { PendingCountBadge } from "./pending-badge-view";
 import { PeerReviewLock } from "./peer-review-lock-view";
 import { SignOutButton } from "./sign-out-button";
 import { ThemeToggle } from "./theme-toggle";
+import { Wordmark360 } from "./wordmark-360";
 
 // Shared sidebar link look (desktop list and tablet rail): rounded row, amber bar on the left when active.
 const SIDEBAR_MOTION =
@@ -489,10 +490,10 @@ export function AppNav({
         </div>
       </header>
 
-      {/* Top bar with breadcrumb (>=640px) */}
+      {/* Top bar with brand wordmark and breadcrumb (>=640px) */}
       <header
         data-app-topbar
-        className="relative z-20 hidden w-full max-w-[1440px] items-center px-6 pt-[18px] sm:flex sm:pl-[calc(72px+24px)] lg:pr-10 lg:pl-[calc(72px+40px)]"
+        className="relative z-20 hidden w-full max-w-[1440px] items-center gap-4 px-6 pt-[18px] sm:flex sm:pl-[calc(72px+24px)] lg:pr-10 lg:pl-[calc(72px+40px)]"
       >
         {/* Prototype has no visible breadcrumb; kept for screen readers. */}
         <nav aria-label="Konum" className="sr-only">
@@ -510,6 +511,12 @@ export function AppNav({
             </li>
           </ol>
         </nav>
+        <Link
+          href={homePath}
+          className="inline-flex shrink-0 items-center rounded-[var(--radius-button)] py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-default)]"
+        >
+          <Wordmark360 />
+        </Link>
         {/* Search box and bell come from the layout; without them the disabled prototype tools show. */}
         <div className="ml-auto flex items-center gap-1.5">
           {searchBox ?? (

@@ -84,7 +84,7 @@ describe("AppNav mobile bottom bar", () => {
 });
 
 describe("AppNav desktop shell", () => {
-  it("shows the menu group and page as a breadcrumb in the top bar", () => {
+  it("shows the menu group and page as a breadcrumb and the 360° wordmark in the top bar", () => {
     const html = renderToStaticMarkup(
       <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
     );
@@ -95,6 +95,8 @@ describe("AppNav desktop shell", () => {
     expect(topBar).toContain(">Benim</li>");
     expect(topBar).toContain('aria-current="page"');
     expect(topBar).toContain(">Değerlendirmelerim</li>");
+    expect(topBar).toContain('data-wordmark="360"');
+    expect(topBar).toContain('aria-label="360° Değerlendirme"');
   });
 
   it("shows the user button with name, initials and role in the top bar", () => {
