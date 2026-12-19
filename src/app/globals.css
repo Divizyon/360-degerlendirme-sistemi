@@ -573,6 +573,25 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
     wordmark-lava-4 17s ease-in-out infinite alternate;
 }
 
+/*
+ * Efe rev17: the same lava blobs inside the big sign-in background logo. The logo file is
+ * used as a mask so the blobs stay inside the letters; the shape below keeps its own colours.
+ */
+.login-lava {
+  background-image:
+    radial-gradient(circle 9vw at var(--wm-b1x) var(--wm-b1y), var(--accent-default) 0 35%, transparent 100%),
+    radial-gradient(circle 7vw at var(--wm-b2x) var(--wm-b2y), var(--accent-default) 0 35%, transparent 100%),
+    radial-gradient(circle 10vw at var(--wm-b3x) var(--wm-b3y), var(--accent-default) 0 33%, transparent 100%),
+    radial-gradient(circle 6vw at var(--wm-b4x) var(--wm-b4y), var(--accent-default) 0 38%, transparent 100%);
+  -webkit-mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
+  mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
+  animation:
+    wordmark-lava-1 7s ease-in-out infinite alternate,
+    wordmark-lava-2 11s ease-in-out infinite alternate,
+    wordmark-lava-3 13s ease-in-out infinite alternate,
+    wordmark-lava-4 17s ease-in-out infinite alternate;
+}
+
 /* The fixed accent pieces keep their own amber fill on top of the lava. */
 .wordmark-lava [data-wordmark-accent] {
   -webkit-text-fill-color: currentColor;
@@ -584,6 +603,7 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
 
 @media (prefers-reduced-motion: reduce) {
   .wordmark-lava,
+  .login-lava,
   .wordmark-zero-slice,
   .wordmark-accent-pulse {
     animation: none !important;

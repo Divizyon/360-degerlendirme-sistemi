@@ -16,6 +16,7 @@ import {
 } from "./pending-badge";
 import { createPeerReviewAccessPromise } from "./peer-review-lock";
 import { SignOutButton } from "./sign-out-button";
+import { LoginBackdrop } from "./login-backdrop";
 import { ThemeToggle } from "./theme-toggle";
 
 type AppShellProps = {
@@ -111,18 +112,12 @@ export async function AppShell({
     );
   }
 
+  // Efe rev17: no top bar on the sign-in screen; a blurred lava logo sits behind the
+  // cards and the theme toggle is pinned bottom-right.
   return (
-    <header
-      data-app-nav="signed-out"
-      className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]"
-    >
-      <div className="flex min-h-14 w-full max-w-[1200px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <Link href="/giris" className="shrink-0">
-          <AppLogo variant="light" />
-        </Link>
-        <ThemeToggle />
-      </div>
-    </header>
+    <div data-app-nav="signed-out">
+      <LoginBackdrop />
+    </div>
   );
 }
 
