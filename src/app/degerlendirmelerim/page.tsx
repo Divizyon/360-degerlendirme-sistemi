@@ -6,8 +6,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluations-list";
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
-import { getMyReminderNotifications } from "@/features/evaluation/get-my-notifications";
-import { ReminderNotificationsBanner } from "@/features/evaluation/notifications-banner";
 import { PAST_PERIOD_PARAM } from "@/features/evaluation/past-periods";
 import { getCurrentRole } from "@/lib/auth/guard";
 
@@ -40,9 +38,8 @@ async function AssignedEvaluationsContent({
   // getCurrentRole saati okur; cacheComponents altında önce gerçek isteği bekle.
   await connection();
   const params = await searchParams;
-  const [result, notificationsResult, role] = await Promise.all([
+  const [result, role] = await Promise.all([
     getAssignedEvaluations(),
-    getMyReminderNotifications(),
     // Rol yalnız açıklama metnini seçer (prototip PAGES.kdeg / PAGES.mdeg); erişimi veri okuyucusu denetler.
     getCurrentRole(),
   ]);
@@ -67,11 +64,6 @@ async function AssignedEvaluationsContent({
       serverNow={serverNow}
       pastPeriodParam={params[PAST_PERIOD_PARAM] ?? null}
       audience={role.status === "ok" && role.role === "mentor" ? "mentor" : "participant"}
-      banner={
-        notificationsResult.ok ? (
-          <ReminderNotificationsBanner notifications={notificationsResult.data} />
-        ) : null
-      }
     />
   );
 }

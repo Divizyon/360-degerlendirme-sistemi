@@ -122,8 +122,8 @@ describe("AppNav desktop shell", () => {
     const asideEnd = html.indexOf("</aside>", asideStart);
     const desktopAside = html.slice(asideStart, asideEnd);
 
-    expect(desktopAside).toContain("duration-[220ms]");
-    expect(desktopAside).toContain("ease-[cubic-bezier(0.2,0,0,1)]");
+    expect(desktopAside).toContain("duration-[420ms]");
+    expect(desktopAside).toContain("ease-[cubic-bezier(0.4,0,0.2,1)]");
     expect(desktopAside).toContain("motion-reduce:transition-none");
     expect(desktopAside).toContain('data-expanded="false"');
     expect(desktopAside).toContain("lg:data-[expanded=true]:w-[312px]");

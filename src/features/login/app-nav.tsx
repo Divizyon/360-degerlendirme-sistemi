@@ -36,7 +36,7 @@ import { ThemeToggle } from "./theme-toggle";
 
 // Shared sidebar link look (desktop list and tablet rail): rounded row, amber bar on the left when active.
 const SIDEBAR_MOTION =
-  "duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
+  "duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none";
 const SIDEBAR_LINK_BASE =
   "relative flex items-center rounded-[var(--radius-button)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 const SIDEBAR_LINK_ACTIVE =
