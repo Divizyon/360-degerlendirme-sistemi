@@ -60,9 +60,9 @@ const SIDEBAR_LINK_IDLE =
 export const DESKTOP_SIDEBAR_ID = "desktop-sidebar";
 
 /**
- * Whether the desktop menu is open (REV22). The button always works; hover/focus open it
- * only when the "auto open" preference is on, and not after it was closed on purpose
- * until the pointer or focus leaves.
+ * Whether the desktop menu is open (REV22). Preference off: only the menu button opens it.
+ * Preference on: the button is hidden and hover/focus open it. Either way, after a deliberate
+ * close (Esc, backdrop, link) it stays closed until the pointer or focus leaves.
  */
 export function sidebarExpanded(state: {
   autoOpen: boolean;
@@ -72,8 +72,8 @@ export function sidebarExpanded(state: {
   dismissed: boolean;
 }): boolean {
   if (state.dismissed) return false;
-  if (state.buttonOpen) return true;
-  return state.autoOpen && (state.hoverOpen || state.focusOpen);
+  if (state.autoOpen) return state.hoverOpen || state.focusOpen;
+  return state.buttonOpen;
 }
 
 /** Menu button of the desktop rail (REV18): the only way to open the menu; same place when open, then it closes. */
@@ -281,13 +281,12 @@ export function AppNav({
           </Link>
         </div>
 
-        <div className="shrink-0 px-3 pt-3">
-          <SidebarToggle
-            ref={toggleRef}
-            expanded={isSidebarExpanded}
-            onToggle={toggleSidebar}
-          />
-        </div>
+        {/* REV22: with auto open on the menu opens on hover/focus only, so the button is hidden. */}
+        {!autoOpen && (
+          <div className="shrink-0 px-3 pt-3">
+            <SidebarToggle ref={toggleRef} expanded={isSidebarExpanded} onToggle={toggleSidebar} />
+          </div>
+        )}
 
         <nav aria-label="Ana menü" className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 py-3">
           <div className="flex flex-col">
