@@ -35,10 +35,12 @@ import { SignOutButton } from "./sign-out-button";
 import { ThemeToggle } from "./theme-toggle";
 
 // Shared sidebar link look (desktop list and tablet rail): rounded row, amber bar on the left when active.
+const SIDEBAR_MOTION =
+  "duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
 const SIDEBAR_LINK_BASE =
-  "relative flex items-center rounded-[var(--radius-button)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
+  "relative flex items-center rounded-[var(--radius-button)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 const SIDEBAR_LINK_ACTIVE =
-  "bg-[var(--sidebar-active)] font-semibold text-[var(--sidebar-active-text)] before:absolute before:inset-y-3 before:-left-[14px] before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)] group-hover/side:before:-left-3";
+  "bg-[var(--sidebar-active)] font-semibold text-[var(--sidebar-active-text)] before:absolute before:inset-y-2.5 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)]";
 const SIDEBAR_LINK_IDLE =
   "font-medium text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-active-text)]";
 
@@ -84,21 +86,29 @@ export function AppNav({
       data-mobile-bottom-nav={hasMobileBottomNav ? "true" : "false"}
       className="contents"
     >
-      {/* Desktop sidebar (>=1024px): prototype `.side` — 72px icon rail, opens to 256px on hover/focus */}
+      {/* Desktop sidebar (>=1024px): prototype `.side` — 72px icon rail, opens smoothly to 256px on hover/focus */}
       <aside
         aria-label="Yan menü"
-        className="hidden bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:transition-[width,box-shadow] lg:duration-300 lg:ease-[cubic-bezier(.2,.8,.2,1)] lg:hover:w-[256px] lg:hover:shadow-[16px_0_40px_-12px_rgb(20_12_0/0.45)] lg:focus-within:w-[256px]"
+        className={cn(
+          "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:hover:w-[256px] lg:hover:shadow-[var(--shadow-sidebar)] lg:focus-within:w-[256px] lg:focus-within:shadow-[var(--shadow-sidebar)]",
+          SIDEBAR_MOTION,
+        )}
       >
-        <div className="relative flex h-[76px] shrink-0 items-center border-b border-[var(--sidebar-hover)] pl-[21px]">
+        <div className="relative flex h-[76px] shrink-0 items-center border-b border-[var(--sidebar-hover)]">
           <Link
             href={homePath}
-            className="inline-flex rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+            className="relative flex h-full w-full items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
           >
-            <span className="inline-flex group-hover/side:hidden group-focus-within/side:hidden">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute top-[15px] left-[21px] inline-flex transition-[opacity,transform] group-hover/side:scale-90 group-hover/side:opacity-0 group-focus-within/side:scale-90 group-focus-within/side:opacity-0",
+                SIDEBAR_MOTION,
+              )}
+            >
               <Image
                 src="/brand/divizyon-stack-light.svg"
                 alt=""
-                aria-hidden="true"
                 width={30}
                 height={46}
                 unoptimized
@@ -106,7 +116,12 @@ export function AppNav({
                 className="h-[46px] w-[30px] shrink-0"
               />
             </span>
-            <span className="hidden flex-col gap-1.5 pl-1.5 whitespace-nowrap group-hover/side:flex group-focus-within/side:flex">
+            <span
+              className={cn(
+                "flex w-[256px] shrink-0 -translate-x-1.5 flex-col gap-1.5 pl-[26px] whitespace-nowrap opacity-0 transition-[opacity,transform] group-hover/side:translate-x-0 group-hover/side:opacity-100 group-focus-within/side:translate-x-0 group-focus-within/side:opacity-100",
+                SIDEBAR_MOTION,
+              )}
+            >
               <Image
                 src="/brand/divizyon-logo-light.svg"
                 alt="Divizyon"
@@ -114,28 +129,42 @@ export function AppNav({
                 height={249}
                 unoptimized
                 loading="eager"
-                className="h-[22px] w-auto"
+                className="h-[22px] w-auto self-start"
               />
               <small className="text-xs font-semibold text-[var(--sidebar-muted)]">360° Değerlendirme</small>
             </span>
           </Link>
         </div>
 
-        <nav aria-label="Ana menü" className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto p-3">
-          <div className="my-auto flex flex-col group-hover/side:mt-0 group-focus-within/side:mt-0">
+        <nav aria-label="Ana menü" className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 py-3">
+          <div className="flex flex-col">
             {groups.map((group, groupIndex) => (
-              <div key={group.id} className="flex flex-col">
+              <div key={group.id} className="flex flex-col gap-0.5">
                 {group.label ? (
-                  <p
+                  <div
                     className={cn(
-                      "mx-[15px] h-0 overflow-hidden text-[11px] font-bold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-muted)] uppercase transition-[height,margin] duration-300 group-hover/side:mb-2 group-hover/side:h-4 group-focus-within/side:mb-2 group-focus-within/side:h-4",
-                      groupIndex === 0
-                        ? "group-hover/side:mt-1 group-focus-within/side:mt-1"
-                        : "group-hover/side:mt-4 group-focus-within/side:mt-4",
+                      "relative flex items-end overflow-hidden",
+                      groupIndex === 0 ? "h-6 pb-1" : "h-8 pb-1",
                     )}
                   >
-                    {group.label}
-                  </p>
+                    {groupIndex > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "pointer-events-none absolute top-1/2 left-3 h-px w-6 -translate-y-1/2 bg-[var(--sidebar-hover)] transition-opacity group-hover/side:opacity-0 group-focus-within/side:opacity-0",
+                          SIDEBAR_MOTION,
+                        )}
+                      />
+                    ) : null}
+                    <p
+                      className={cn(
+                        "w-[204px] shrink-0 -translate-x-1 pl-[14px] text-[11px] leading-4 font-bold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-muted)] uppercase opacity-0 transition-[opacity,transform] group-hover/side:translate-x-0 group-hover/side:opacity-100 group-focus-within/side:translate-x-0 group-focus-within/side:opacity-100",
+                        SIDEBAR_MOTION,
+                      )}
+                    >
+                      {group.label}
+                    </p>
+                  </div>
                 ) : null}
                 {group.items.map((item) => {
                   const Icon = item.icon;
@@ -151,28 +180,44 @@ export function AppNav({
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
                         SIDEBAR_LINK_BASE,
-                        "mb-1 ml-0.5 h-11 w-11 shrink-0 gap-3.5 px-[11px] text-base whitespace-nowrap transition-[width,padding,margin,background-color,color] duration-300",
-                        "group-hover/side:mx-0 group-hover/side:mb-0.5 group-hover/side:h-[42px] group-hover/side:w-full group-hover/side:px-[15px]",
-                        "group-focus-within/side:mx-0 group-focus-within/side:mb-0.5 group-focus-within/side:h-[42px] group-focus-within/side:w-full group-focus-within/side:px-[15px]",
-                        isActive ? SIDEBAR_LINK_ACTIVE : SIDEBAR_LINK_IDLE,
+                        "h-11 w-full shrink-0 pr-3 pl-[14px] text-base whitespace-nowrap",
+                        isActive
+                          ? cn(SIDEBAR_LINK_ACTIVE, "before:-left-3")
+                          : SIDEBAR_LINK_IDLE,
                       )}
                     >
-                      <Icon
-                        className="size-[22px] shrink-0 opacity-85 transition-[width,height] duration-300 group-hover/side:size-[18px] group-focus-within/side:size-[18px]"
-                        aria-hidden="true"
-                      />
-                      <span className="flex-1 truncate opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100">{item.label}</span>
-                      {showBadge && pendingEvaluationCountPromise ? (
-                        <PendingCountBadge
-                          countPromise={pendingEvaluationCountPromise}
-                          variant="sidebar"
-                        />
-                      ) : null}
-                      {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
-                        <span className="opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100">
-                          <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="sidebar" />
+                      <span className="flex min-w-0 flex-1 items-center overflow-hidden">
+                        <span className="flex w-[204px] shrink-0 items-center gap-3">
+                          <Icon
+                            className="size-5 shrink-0 opacity-85"
+                            aria-hidden="true"
+                          />
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 -translate-x-1 truncate opacity-0 transition-[opacity,transform] group-hover/side:translate-x-0 group-hover/side:opacity-100 group-focus-within/side:translate-x-0 group-focus-within/side:opacity-100",
+                              SIDEBAR_MOTION,
+                            )}
+                          >
+                            {item.label}
+                          </span>
+                          {showBadge && pendingEvaluationCountPromise ? (
+                            <PendingCountBadge
+                              countPromise={pendingEvaluationCountPromise}
+                              variant="sidebar"
+                            />
+                          ) : null}
+                          {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
+                            <span
+                              className={cn(
+                                "ml-auto shrink-0 opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100",
+                                SIDEBAR_MOTION,
+                              )}
+                            >
+                              <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="sidebar" />
+                            </span>
+                          ) : null}
                         </span>
-                      ) : null}
+                      </span>
                     </Link>
                   );
                 })}
@@ -228,7 +273,9 @@ export function AppNav({
                             className={cn(
                               SIDEBAR_LINK_BASE,
                               "size-11 justify-center",
-                              isActive ? SIDEBAR_LINK_ACTIVE : SIDEBAR_LINK_IDLE,
+                              isActive
+                                ? cn(SIDEBAR_LINK_ACTIVE, "before:-left-[14px]")
+                                : SIDEBAR_LINK_IDLE,
                             )}
                           >
                             <span className="sr-only">{item.label}</span>

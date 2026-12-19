@@ -100,6 +100,7 @@
   --shadow-card: 0 1px 2px rgb(60 40 10 / 0.04), 0 6px 24px -8px rgb(120 80 20 / 0.1);
   --shadow-pop: 0 2px 4px rgb(60 40 10 / 0.05), 0 18px 40px -12px rgb(120 80 20 / 0.18);
   --shadow-rest: 0 1px 2px rgb(60 40 10 / 0.07), 0 3px 8px -4px rgb(120 80 20 / 0.18);
+  --shadow-sidebar: 16px 0 40px -12px rgb(20 12 0 / 0.45);
   --status-success-fg: #15803d;
   --status-warning-fg: #b54708;
   --status-error-fg: #b42318;
@@ -198,6 +199,7 @@
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 24px -8px rgb(0 0 0 / 0.5);
   --shadow-pop: 0 2px 4px rgb(0 0 0 / 0.35), 0 18px 40px -12px rgb(0 0 0 / 0.6);
   --shadow-rest: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 10px -4px rgb(0 0 0 / 0.45);
+  --shadow-sidebar: 16px 0 40px -12px rgb(0 0 0 / 0.6);
   --status-success-fg: #5cc58a; /* prototip --green */
   --status-warning-fg: #f7b24a;
   --status-error-fg: #ef7b6c; /* prototip --red */

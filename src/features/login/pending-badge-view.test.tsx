@@ -14,7 +14,8 @@ describe("PendingCountBadge sidebar", () => {
     const html = await renderAll(<PendingCountBadge countPromise={Promise.resolve(3)} variant="sidebar" />);
     expect(html).toContain('data-pending-badge="sidebar"');
     expect(html).toContain("bg-[var(--accent-on-inverse)]");
-    expect(html).toContain("group-hover/side:static");
+    expect(html).toContain("group-hover/side:opacity-0");
+    expect(html).toContain("group-hover/side:opacity-100");
     expect(html).toContain("3");
   });
 

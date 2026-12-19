@@ -39,16 +39,24 @@ function PendingCountBadgeInner({ countPromise, variant }: PendingCountBadgeProp
     );
   }
 
-  // Prototype `.nav a>.cnt`: an amber dot on the icon while the sidebar is collapsed,
-  // a pill at the end of the row once it opens (hover or keyboard focus).
+  // Prototype `.nav a>.cnt`: an amber pill on the icon corner while collapsed,
+  // cross-fading smoothly to the end-of-row pill once expanded (no position jump).
   return (
-    <span
-      data-pending-badge="sidebar"
-      className="absolute top-[3px] left-[26px] rounded-[var(--radius-button)] border-2 border-[var(--sidebar)] bg-[var(--accent-on-inverse)] px-[5px] text-[10px] leading-[15px] font-bold text-[var(--text-on-accent)] tabular-nums group-hover/side:static group-hover/side:ml-auto group-hover/side:border-0 group-hover/side:px-[7px] group-hover/side:py-px group-hover/side:text-[11px] group-hover/side:leading-[1.4] group-focus-within/side:static group-focus-within/side:ml-auto group-focus-within/side:border-0 group-focus-within/side:px-[7px] group-focus-within/side:py-px group-focus-within/side:text-[11px] group-focus-within/side:leading-[1.4]"
-    >
-      {count}
-      <span className="sr-only"> bekleyen</span>
-    </span>
+    <>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1 left-[26px] rounded-[var(--radius-button)] border-2 border-[var(--sidebar)] bg-[var(--accent-on-inverse)] px-[5px] text-[10px] leading-[15px] font-bold text-[var(--text-on-accent)] tabular-nums transition-opacity duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] group-hover/side:opacity-0 group-focus-within/side:opacity-0 motion-reduce:transition-none"
+      >
+        {count}
+      </span>
+      <span
+        data-pending-badge="sidebar"
+        className="ml-auto shrink-0 rounded-[var(--radius-button)] bg-[var(--accent-on-inverse)] px-[7px] py-px text-[11px] leading-[1.4] font-bold text-[var(--text-on-accent)] tabular-nums opacity-0 transition-opacity duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] group-hover/side:opacity-100 group-focus-within/side:opacity-100 motion-reduce:transition-none"
+      >
+        {count}
+        <span className="sr-only"> bekleyen</span>
+      </span>
+    </>
   );
 }
 

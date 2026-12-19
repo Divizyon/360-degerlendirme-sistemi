@@ -111,6 +111,25 @@ describe("AppNav desktop shell", () => {
     expect(userInitials("elif kaya", "mentor")).toBe("EK");
   });
 
+  it("animates desktop sidebar smoothly without layout snaps and respects reduced motion", () => {
+    const html = renderToStaticMarkup(
+      <AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />,
+    );
+    const asideStart = html.indexOf('<aside aria-label="Yan menü"');
+    const asideEnd = html.indexOf("</aside>", asideStart);
+    const desktopAside = html.slice(asideStart, asideEnd);
+
+    expect(desktopAside).toContain("duration-[220ms]");
+    expect(desktopAside).toContain("ease-[cubic-bezier(0.2,0,0,1)]");
+    expect(desktopAside).toContain("motion-reduce:transition-none");
+    expect(desktopAside).toContain("lg:focus-within:w-[256px]");
+    // No instant margin-auto teleport or display:none logo snap
+    expect(desktopAside).not.toContain("my-auto");
+    expect(desktopAside).not.toContain("group-hover/side:hidden");
+    expect(desktopAside).not.toContain("group-hover/side:h-[42px]");
+    expect(desktopAside).not.toContain("group-hover/side:size-[18px]");
+  });
+
 });
 
 describe("AppNav notification bell", () => {
