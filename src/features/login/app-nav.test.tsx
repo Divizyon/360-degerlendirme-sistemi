@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
-import { AppNav, DESKTOP_SIDEBAR_ID, SidebarToggle, userInitials } from "./app-nav";
+import { AppNav, DESKTOP_SIDEBAR_ID, SidebarToggle, sidebarExpanded, userInitials } from "./app-nav";
 
 function extractMobileBottomNav(html: string): string {
   const start = html.indexOf('aria-label="Alt menü"');
@@ -243,5 +243,34 @@ describe("AppNav search box", () => {
     );
     expect(html).toContain('data-testid="search"');
     expect(html).not.toContain("Ara (yakında)");
+  });
+});
+
+describe("sidebarExpanded (Efe rev22)", () => {
+  const base = { autoOpen: false, buttonOpen: false, hoverOpen: false, focusOpen: false, dismissed: false };
+
+  it("does not open on hover or focus when the preference is off (default)", () => {
+    expect(sidebarExpanded({ ...base, hoverOpen: true })).toBe(false);
+    expect(sidebarExpanded({ ...base, focusOpen: true })).toBe(false);
+  });
+
+  it("opens on hover or focus when the preference is on", () => {
+    expect(sidebarExpanded({ ...base, autoOpen: true, hoverOpen: true })).toBe(true);
+    expect(sidebarExpanded({ ...base, autoOpen: true, focusOpen: true })).toBe(true);
+    expect(sidebarExpanded({ ...base, autoOpen: true })).toBe(false);
+  });
+
+  it("opens with the button in both modes and stays closed after Esc/backdrop/link until left", () => {
+    expect(sidebarExpanded({ ...base, buttonOpen: true })).toBe(true);
+    expect(sidebarExpanded({ ...base, autoOpen: true, buttonOpen: true })).toBe(true);
+    expect(sidebarExpanded({ ...base, autoOpen: true, hoverOpen: true, dismissed: true })).toBe(false);
+  });
+
+  it("renders closed on the server whatever the preference", () => {
+    const html = renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
+    const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
+    const aside = html.slice(asideStart, html.indexOf(">", asideStart));
+    expect(aside).toContain(`data-expanded="false"`);
+    expect(aside).toContain(`data-auto-open="false"`);
   });
 });

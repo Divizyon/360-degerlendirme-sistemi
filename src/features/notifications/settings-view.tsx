@@ -9,53 +9,13 @@ import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 import { PageHeader } from "@/features/ui-kit/page-header";
 import { SectionCard } from "@/features/ui-kit/section-card";
-import { cn } from "@/lib/utils";
 
 import { savePreferencesAction } from "./actions";
+import { MenuSettings } from "./menu-settings";
+import { Switch } from "./preference-switch";
 import { NOTIFICATION_MESSAGES as M, PREFERENCE_FIELDS, type NotificationPreferences, type PreferenceKey } from "./notifications";
 
 type Feedback = { kind: "success" | "error"; message: string } | null;
-
-function Switch({
-  id,
-  checked,
-  onChange,
-  labelledBy,
-  describedBy,
-  disabled,
-}: {
-  id: string;
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  labelledBy: string;
-  describedBy: string;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      id={id}
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-labelledby={labelledBy}
-      aria-describedby={describedBy}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] disabled:cursor-not-allowed disabled:opacity-60",
-        checked ? "bg-[var(--accent-default)]" : "bg-[var(--border-default)]",
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "inline-block size-5 rounded-full bg-[var(--bg-surface)] shadow-sm transition-transform",
-          checked ? "translate-x-[22px]" : "translate-x-0.5",
-        )}
-      />
-    </button>
-  );
-}
 
 function isSame(a: NotificationPreferences, b: NotificationPreferences): boolean {
   return PREFERENCE_FIELDS.every((field) => a[field.key] === b[field.key]);
@@ -129,6 +89,8 @@ export function SettingsView({ initial }: { initial: NotificationPreferences }) 
           {feedback && <StatusMessage variant={feedback.kind}>{feedback.message}</StatusMessage>}
         </div>
       </SectionCard>
+
+      <MenuSettings />
 
       <p className="flex items-start gap-2 text-sm text-[var(--text-secondary)]">
         <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

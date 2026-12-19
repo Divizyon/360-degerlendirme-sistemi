@@ -63,9 +63,20 @@ describe("SettingsView", () => {
     const html = renderToStaticMarkup(
       <SettingsView initial={{ notifyReminder: true, notifyPeriod: false, notifyResults: true, notifyAccess: true }} />,
     );
-    expect(html.match(/role="switch"/g)).toHaveLength(4);
+    // 4 notification types + the menu switch (rev22).
+    expect(html.match(/role="switch"/g)).toHaveLength(5);
     expect(html).toContain('id="pref-notifyPeriod" type="button" role="switch" aria-checked="false"');
     expect(html).toContain("Değerlendirme hatırlatmaları");
     expect(html).not.toMatch(/koyu|karanlık/i);
+  });
+
+  it("has a Menü ayarları section whose auto-open switch is off by default (Efe rev22)", () => {
+    const html = renderToStaticMarkup(
+      <SettingsView initial={{ notifyReminder: true, notifyPeriod: false, notifyResults: true, notifyAccess: true }} />,
+    );
+    expect(html).toContain("Menü ayarları");
+    expect(html).toContain("Yan menüyü fareyle üzerine gelince otomatik aç");
+    expect(html).toContain("Kapalıyken menü yalnız menü düğmesiyle açılır.");
+    expect(html).toContain('id="menu-auto-open" type="button" role="switch" aria-checked="false" aria-labelledby="menu-auto-open-label"');
   });
 });
