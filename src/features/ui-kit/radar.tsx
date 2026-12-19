@@ -1,6 +1,6 @@
 import { cn } from "cn";
 
-import { pointsAttr, radarPoint, radarPolygon } from "./radar-geometry";
+import { pointsAttr, radarPoint, radarPolygon, wrapAxisLabel } from "./radar-geometry";
 
 export type RadarSeries = {
   name: string;
@@ -24,6 +24,10 @@ type RadarProps = {
 
 const RINGS = 5;
 
+/** Yanlardaki etiketler için çizimin soluna ve sağına açılan boşluk (REV6: etiketler kesilmesin). */
+const LABEL_MARGIN = 64;
+const LABEL_LINE_HEIGHT = 14;
+
 /** Örümcek ağı grafiği (prototip `radar`). Düz SVG; renkler token. */
 export function Radar({ axes, series, min = 0, max = 5, size = 320, label, className }: RadarProps) {
   const pad = 56;
@@ -31,14 +35,15 @@ export function Radar({ axes, series, min = 0, max = 5, size = 320, label, class
   const cy = size / 2;
   const r = size / 2 - pad;
   const count = axes.length;
+  const width = size + LABEL_MARGIN * 2;
 
   return (
     <svg
       role="img"
       aria-label={label}
-      viewBox={`0 0 ${size} ${size}`}
-      className={cn("mx-auto w-full", className)}
-      style={{ maxWidth: size }}
+      viewBox={`${-LABEL_MARGIN} 0 ${width} ${size}`}
+      className={cn("mx-auto block w-full overflow-visible", className)}
+      style={{ maxWidth: width }}
     >
       {Array.from({ length: RINGS }, (_, ring) => {
         const fraction = (ring + 1) / RINGS;
@@ -49,7 +54,10 @@ export function Radar({ axes, series, min = 0, max = 5, size = 320, label, class
       })}
       {axes.map((axis, i) => {
         const end = radarPoint(i, count, 1, cx, cy, r);
-        const text = radarPoint(i, count, 1, cx, cy, r + 22);
+        const text = radarPoint(i, count, 1, cx, cy, r + 18);
+        const lines = wrapAxisLabel(axis);
+        // Satırları noktanın çevresinde dikeyde ortala.
+        const firstDy = -((lines.length - 1) * LABEL_LINE_HEIGHT) / 2;
         return (
           <g key={axis}>
             <line x1={cx} y1={cy} x2={end.x} y2={end.y} stroke="var(--border-default)" strokeWidth={1} />
@@ -58,10 +66,15 @@ export function Radar({ axes, series, min = 0, max = 5, size = 320, label, class
               y={text.y}
               textAnchor={Math.abs(text.x - cx) < 4 ? "middle" : text.x > cx ? "start" : "end"}
               dominantBaseline="middle"
-              fontSize={11}
-              fill="var(--text-secondary)"
+              fontSize={12}
+              fontWeight={600}
+              fill="var(--ink-secondary)"
             >
-              {axis}
+              {lines.map((line, lineIndex) => (
+                <tspan key={lineIndex} x={text.x} dy={lineIndex === 0 ? firstDy : LABEL_LINE_HEIGHT}>
+                  {line}
+                </tspan>
+              ))}
             </text>
           </g>
         );
