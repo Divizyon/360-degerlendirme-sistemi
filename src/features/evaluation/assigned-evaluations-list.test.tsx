@@ -110,3 +110,94 @@ describe("AssignedEvaluationsList past periods picker", () => {
     expect(html).toContain("Henüz geçmiş dönem görevin yok.");
   });
 });
+
+describe("AssignedEvaluationsList current period status tabs (rev26)", () => {
+  const now = "2026-12-19T12:00:00Z";
+  const task = (id: string, status: "assigned" | "draft" | "submitted" | "not_completed", label: string) => ({
+    id,
+    rateeName: `Kişi ${id}`,
+    relation: "teammate" as const,
+    relationLabel: "Akran",
+    periodId: "p9",
+    periodTitle: "Sprint 9",
+    periodStatus: "active" as const,
+    periodEndsAt: "2026-12-21T15:00:00Z",
+    periodStartsAt: null,
+    completedAt: null,
+    status,
+    statusLabel: label,
+    progress: null,
+  });
+  const summary = {
+    completedCount: 1,
+    totalCount: 3,
+    items: [task("done", "submitted", "Tamamlandı"), task("todo", "assigned", "Bekliyor"), task("half", "draft", "Devam ediyor")],
+  };
+  const current = (html: string) => html.slice(html.indexOf('id="gorevler"'), html.indexOf('id="gecmis-donemler"'));
+
+  it("shows the tabs with counts and Tümü selected, open tasks first", () => {
+    const html = current(renderToStaticMarkup(<AssignedEvaluationsList serverNow={now} summary={summary} />));
+    expect(html).toContain('aria-label="Görev durumu"');
+    expect(html).toMatch(/aria-current="page"[^>]*>Tümü<span[^>]*>3<\/span>/);
+    expect(html).toMatch(/>Devam ediyor<span[^>]*>1<\/span>/);
+    expect(html).not.toContain("Süresi geçti");
+    expect(html.indexOf("Kişi todo")).toBeLessThan(html.indexOf("Kişi half"));
+    expect(html.indexOf("Kişi half")).toBeLessThan(html.indexOf("Kişi done"));
+  });
+
+  it("filters by the status in the URL", () => {
+    const html = current(
+      renderToStaticMarkup(<AssignedEvaluationsList serverNow={now} summary={summary} statusParam="tamamlandi" />),
+    );
+    expect(html).toMatch(/aria-current="page"[^>]*>Tamamlandı/);
+    expect(html).toContain("Kişi done");
+    expect(html).not.toContain("Kişi todo");
+  });
+
+  it("shows a short empty message for an empty tab", () => {
+    const html = current(
+      renderToStaticMarkup(
+        <AssignedEvaluationsList
+          serverNow={now}
+          summary={{ ...summary, items: [task("todo", "assigned", "Bekliyor")] }}
+          statusParam="tamamlandi"
+        />,
+      ),
+    );
+    expect(html).toContain("Bu durumda değerlendirme yok.");
+  });
+
+  it("shows Süresi geçti only when an expired task exists, and has no tabs without tasks", () => {
+    const expired = renderToStaticMarkup(
+      <AssignedEvaluationsList
+        serverNow={now}
+        summary={{ ...summary, items: [...summary.items, task("late", "not_completed", "Süresi geçti")] }}
+      />,
+    );
+    expect(current(expired)).toMatch(/>Süresi geçti<span[^>]*>1<\/span>/);
+    expect(renderToStaticMarkup(<AssignedEvaluationsList serverNow={now} summary={empty} />)).not.toContain(
+      'aria-label="Görev durumu"',
+    );
+  });
+
+  it("keeps the past period in status links and the status in past period links", () => {
+    const html = renderToStaticMarkup(
+      <AssignedEvaluationsList
+        serverNow={now}
+        statusParam="bekliyor"
+        pastPeriodParam="p1"
+        summary={{
+          ...summary,
+          items: [
+            ...summary.items,
+            { ...task("old1", "submitted", "Tamamlandı"), periodId: "p1", periodTitle: "Sprint 1", periodStatus: "closed" as const, periodEndsAt: "2026-01-15T12:00:00Z" },
+            { ...task("old2", "submitted", "Tamamlandı"), periodId: "p2", periodTitle: "Sprint 2", periodStatus: "closed" as const, periodEndsAt: "2026-02-15T12:00:00Z" },
+          ],
+        }}
+      />,
+    );
+    expect(html).toContain('href="/degerlendirmelerim?durum=tamamlandi&amp;donem=p1#gorevler"');
+    expect(html).toContain('href="/degerlendirmelerim?durum=bekliyor#gecmis-donemler"');
+    expect(html).toContain('href="/degerlendirmelerim?durum=bekliyor&amp;donem=p1#gecmis-donemler"');
+  });
+});
