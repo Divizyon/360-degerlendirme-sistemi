@@ -3,14 +3,14 @@
 // "Yetkinlik haritası": katılımcının kendine verdiği puanlar ile seçilen ilişkinin puanları aynı örümcek ağı
 // grafiğinde. Puanlar sunucuda maskelenmiş gelir; gizli akran puanı burada hiç yoktur. Aynı sayılar yandaki
 // tablodadır, bu yüzden grafik ekran okuyucuya tek görsel olarak sunulur.
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/ui/chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import type { Relation } from "./calculate-results";
-import { comparableRelations, defaultRelation, mapPoint, mapShape } from "./competency-map";
+import { defaultRelation, mapPoint, mapShape, mapTabs, NO_PROGRAM_TEAM_MESSAGE } from "./competency-map";
 import {
   PERSPECTIVE_LABELS,
   type PerspectiveRow,
@@ -24,20 +24,24 @@ const LABEL_SCORE = 5.5;
 const RING_SCORES = [1, 2, 3, 4, 5];
 
 export function MyCompetencyMap({ rows }: { rows: readonly PerspectiveRow[] }) {
-  const relations = comparableRelations(rows);
+  const tabs = mapTabs(rows);
   const [selected, setSelected] = useState<Relation | null>(() => defaultRelation(rows));
   const shown: Relation[] = selected ? ["self", selected] : ["self"];
+  const missingId = useId();
+  const programTeamMissing = tabs.some((tab) => tab.relation === "program_team" && !tab.available);
 
   return (
     <div className="grid items-center gap-8 lg:grid-cols-2">
       <CompetencyMapChart rows={rows} shown={shown} />
       <div className="flex min-w-0 flex-col gap-5">
-        {relations.length > 0 && (
+        <div className="flex flex-col gap-2">
           <div role="group" aria-label="Kiminle karşılaştırılsın" className="flex flex-wrap gap-x-2 gap-y-3">
-            {relations.map((relation) => (
+            {tabs.map(({ relation, available }) => (
               <Chip
                 key={relation}
                 selected={relation === selected}
+                disabled={!available}
+                aria-describedby={available ? undefined : missingId}
                 onClick={() => setSelected(relation)}
                 className="relative after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2"
               >
@@ -45,7 +49,12 @@ export function MyCompetencyMap({ rows }: { rows: readonly PerspectiveRow[] }) {
               </Chip>
             ))}
           </div>
-        )}
+          {programTeamMissing && (
+            <p id={missingId} className="text-sm text-[var(--text-secondary)]">
+              {NO_PROGRAM_TEAM_MESSAGE}
+            </p>
+          )}
+        </div>
         <Table>
           <TableHeader>
             <TableRow>

@@ -53,3 +53,18 @@ export function defaultRelation(rows: readonly CompetencyChartRow[]): Relation |
   const relations = comparableRelations(rows);
   return relations.find((relation) => rows.some((row) => row.scores[relation] !== null)) ?? relations[0] ?? null;
 }
+
+export const NO_PROGRAM_TEAM_MESSAGE = "Bu dönemde program ekibi değerlendirmesi yok";
+
+export type MapTab = { relation: Relation; available: boolean };
+
+/**
+ * Karşılaştırma sekmeleri: değerlendirmesi olan ilişkiler, ayrıca "Program ekibi" her zaman.
+ * Program ekibi değerlendirmesi yoksa sekme pasif durur (Efe rev28).
+ */
+export function mapTabs(rows: readonly CompetencyChartRow[]): MapTab[] {
+  const available = new Set(comparableRelations(rows));
+  return RELATIONS.filter((relation) => relation !== "self" && (available.has(relation) || relation === "program_team")).map(
+    (relation) => ({ relation, available: available.has(relation) }),
+  );
+}

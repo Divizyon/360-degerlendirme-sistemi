@@ -43,6 +43,7 @@ import { ChangeBars } from "./change-visuals";
 import { summarizeChanges, type ChangeItem } from "./change-summary";
 import { beforeAfterRadar } from "./comparison-radar";
 import { countCommonCompetencies, type OverallTrendPoint } from "./comparison-overview";
+import { NO_PROGRAM_TEAM_MESSAGE } from "./competency-map";
 import { EVALUATION_TYPE_LABELS, RELATION_LABELS } from "./load-results";
 import type { MyRelationStatus } from "./load-my-results";
 import type { MyComparisonPageData } from "./my-comparison-data";
@@ -649,7 +650,18 @@ function CompetencyTable({
                     {RELATION_LABELS[relation]}
                   </Chip>
                 ))}
+                {/* Efe rev28: "Program ekibi" always shows; passive when neither period has its evaluation. */}
+                {!relations.includes("program_team") && (
+                  <Chip type="button" disabled aria-describedby="comparison-no-program-team">
+                    {RELATION_LABELS.program_team}
+                  </Chip>
+                )}
               </div>
+              {!relations.includes("program_team") && (
+                <p id="comparison-no-program-team" className="text-sm text-[var(--text-secondary)]">
+                  {NO_PROGRAM_TEAM_MESSAGE}
+                </p>
+              )}
             </fieldset>
           </form>
         )}

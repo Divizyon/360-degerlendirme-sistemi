@@ -61,7 +61,7 @@ export const ASSIGNMENT_MESSAGES = {
   peerCountTooLow:
     "Bu dönemin akran sayısı 3'ten az. Atamaları oluşturmadan önce dönem ayarlarından akran sayısını güncelleyin.",
   noProgramTeamUsers:
-    "Aktif program yürütücüsü bulunamadığı için program yürütücüsü atamaları oluşturulmadı.",
+    "Aktif program ekibi üyesi bulunamadığı için program ekibi atamaları oluşturulmadı.",
   generateFailed: "Atamalar oluşturulamadı. Lütfen tekrar deneyin.",
   loadFailed: "Atamalar yüklenemedi. Lütfen sayfayı yenileyin.",
 } as const;

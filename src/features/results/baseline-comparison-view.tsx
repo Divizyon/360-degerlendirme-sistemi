@@ -181,7 +181,7 @@ export function BaselineComparisonView({
           />
           <ComparisonTrackCard
             title="Diğer kaynaklardan gelen farklar"
-            description="Akran, mentor ve program yürütücüsü değerlendirmelerinden gelen başlangıç ve güncel farklar."
+            description="Akran, mentor ve program ekibi değerlendirmelerinden gelen başlangıç ve güncel farklar."
             rows={otherRows}
           />
         </div>
