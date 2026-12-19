@@ -7,7 +7,18 @@ import { usePathname } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { cn } from "cn";
-import { Bell, ChevronDown, ChevronRight, MoreHorizontal, Search, User, SlidersHorizontal, UserRound } from "lucide-react";
+import {
+  Bell,
+  ChevronDown,
+  ChevronRight,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  SlidersHorizontal,
+  User,
+  UserRound,
+} from "lucide-react";
 
 import {
   Dialog,
@@ -45,6 +56,48 @@ const SIDEBAR_LINK_ACTIVE =
 const SIDEBAR_LINK_IDLE =
   "font-medium text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-active-text)]";
 
+export const DESKTOP_SIDEBAR_ID = "desktop-sidebar";
+
+/** Menu button of the desktop rail (REV18): the only way to open the menu; same place when open, then it closes. */
+export function SidebarToggle({
+  expanded,
+  onToggle,
+  ref,
+}: {
+  expanded: boolean;
+  onToggle: () => void;
+  ref?: React.Ref<HTMLButtonElement>;
+}) {
+  const label = expanded ? "Menüyü kapat" : "Menüyü aç";
+  const Icon = expanded ? PanelLeftClose : PanelLeftOpen;
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onToggle}
+      aria-expanded={expanded}
+      aria-controls={DESKTOP_SIDEBAR_ID}
+      aria-label={label}
+      title={label}
+      data-sidebar-toggle=""
+      className={cn(SIDEBAR_LINK_BASE, SIDEBAR_LINK_IDLE, "h-11 w-full shrink-0 pr-3 pl-[14px] text-sm whitespace-nowrap")}
+    >
+      <span className="flex w-[262px] shrink-0 items-center gap-2.5">
+        <Icon className="size-5 shrink-0 opacity-85" aria-hidden="true" />
+        <span
+          aria-hidden="true"
+          className={cn(
+            "min-w-0 flex-1 -translate-x-1 text-left whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
+            SIDEBAR_MOTION,
+          )}
+        >
+          {label}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 type AppNavProps = {
   role: Role;
   /** "Ad Soyad" for the user button; null/undefined shows the role only. */
@@ -73,25 +126,12 @@ export function AppNav({
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
   const asideRef = useRef<HTMLElement | null>(null);
-  const [hoverOpen, setHoverOpen] = useState(false);
-  const [focusOpen, setFocusOpen] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-
-  const isSidebarExpanded = !dismissed && (hoverOpen || focusOpen);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  // REV18: the menu opens and closes only with its button (no hover/focus opening).
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
 
   const collapseSidebar = useCallback(() => {
-    setDismissed(true);
-    setHoverOpen(false);
-    setFocusOpen(false);
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && asideRef.current?.contains(active)) {
-      const main = document.getElementById("main");
-      if (main instanceof HTMLElement) {
-        main.focus({ preventScroll: true });
-      } else {
-        active.blur();
-      }
-    }
+    setIsSidebarExpanded(false);
   }, []);
 
   useEffect(() => {
@@ -99,6 +139,9 @@ export function AppNav({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
+        // Keyboard users inside the menu land back on the button that opened it.
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && asideRef.current?.contains(active)) toggleRef.current?.focus();
         collapseSidebar();
       }
     }
@@ -136,29 +179,12 @@ export function AppNav({
         )}
       />
 
-      {/* Desktop sidebar (>=1024px): 72px icon rail, opens smoothly to 312px on hover/focus so every label fits on one line */}
+      {/* Desktop sidebar (>=1024px): 72px icon rail, opens smoothly to 312px with the menu button so every label fits on one line */}
       <aside
         ref={asideRef}
+        id={DESKTOP_SIDEBAR_ID}
         aria-label="Yan menü"
         data-expanded={isSidebarExpanded ? "true" : "false"}
-        onMouseEnter={() => {
-          setDismissed(false);
-          setHoverOpen(true);
-        }}
-        onMouseLeave={() => {
-          setHoverOpen(false);
-          setDismissed(false);
-        }}
-        onFocus={() => {
-          setDismissed(false);
-          setFocusOpen(true);
-        }}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) {
-            setFocusOpen(false);
-            setDismissed(false);
-          }
-        }}
         className={cn(
           "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[312px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)]",
           SIDEBAR_MOTION,
@@ -205,6 +231,14 @@ export function AppNav({
               <small className="text-xs font-semibold text-[var(--sidebar-muted)]">360° Değerlendirme</small>
             </span>
           </Link>
+        </div>
+
+        <div className="shrink-0 px-3 pt-3">
+          <SidebarToggle
+            ref={toggleRef}
+            expanded={isSidebarExpanded}
+            onToggle={() => setIsSidebarExpanded((open) => !open)}
+          />
         </div>
 
         <nav aria-label="Ana menü" className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 py-3">
@@ -493,7 +527,12 @@ export function AppNav({
       {/* Top bar with brand wordmark and breadcrumb (>=640px) */}
       <header
         data-app-topbar
-        className="relative z-20 hidden w-full max-w-[1440px] items-center gap-4 px-6 pt-[18px] sm:flex sm:pl-[calc(72px+24px)] lg:pr-10 lg:pl-[calc(72px+40px)]"
+        className="relative z-20 hidden w-full sm:block sm:pl-[72px]"
+      >
+        {/* Same box as <main> (layout.tsx): centred 1440px column right of the 72px rail (Efe rev19). */}
+        <div
+          data-app-topbar-row=""
+          className="mx-auto flex w-full max-w-[1440px] items-center gap-4 px-6 pt-[18px] lg:px-10"
       >
         {/* Prototype has no visible breadcrumb; kept for screen readers. */}
         <nav aria-label="Konum" className="sr-only">
@@ -550,6 +589,7 @@ export function AppNav({
             </button>
           )}
           <UserMenu role={role} userName={userName ?? null} />
+        </div>
         </div>
       </header>
 
