@@ -527,7 +527,12 @@ export function AppNav({
       {/* Top bar with brand wordmark and breadcrumb (>=640px) */}
       <header
         data-app-topbar
-        className="relative z-20 hidden w-full max-w-[1440px] items-center gap-4 px-6 pt-[18px] sm:flex sm:pl-[calc(72px+24px)] lg:pr-10 lg:pl-[calc(72px+40px)]"
+        className="relative z-20 hidden w-full sm:block sm:pl-[72px]"
+      >
+        {/* Same box as <main> (layout.tsx): centred 1440px column right of the 72px rail (Efe rev19). */}
+        <div
+          data-app-topbar-row=""
+          className="mx-auto flex w-full max-w-[1440px] items-center gap-4 px-6 pt-[18px] lg:px-10"
       >
         {/* Prototype has no visible breadcrumb; kept for screen readers. */}
         <nav aria-label="Konum" className="sr-only">
@@ -584,6 +589,7 @@ export function AppNav({
             </button>
           )}
           <UserMenu role={role} userName={userName ?? null} />
+        </div>
         </div>
       </header>
 

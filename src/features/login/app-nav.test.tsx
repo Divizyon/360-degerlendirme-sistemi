@@ -162,6 +162,19 @@ describe("AppNav desktop shell", () => {
     expect(desktopAside).not.toContain("group-hover/side");
   });
 
+  it("centres the top bar like the main content, right of the 72px rail (rev19)", () => {
+    const html = renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
+    const start = html.indexOf("data-app-topbar");
+    const header = html.slice(start, html.indexOf(">", start));
+    expect(header).toContain("sm:pl-[72px]");
+    expect(header).not.toContain("max-w-[1440px]");
+    const rowStart = html.indexOf("data-app-topbar-row");
+    const row = html.slice(rowStart, html.indexOf(">", rowStart));
+    expect(row).toContain("mx-auto");
+    expect(row).toContain("max-w-[1440px]");
+    expect(row).toContain("lg:px-10");
+  });
+
   it("turns the menu button into a close button when open", () => {
     const open = renderToStaticMarkup(<SidebarToggle expanded onToggle={() => {}} />);
     expect(open).toContain(`aria-expanded="true"`);
