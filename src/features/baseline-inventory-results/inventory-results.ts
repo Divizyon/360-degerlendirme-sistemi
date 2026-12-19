@@ -134,6 +134,8 @@ export interface LoadInventoryResultsDeps {
   listSectionScores(participantId: string): Promise<unknown>;
   listQuestionScores(periodId: string, participantId: string): Promise<unknown>;
   listAnswerChanges(participantId: string): Promise<unknown>;
+  /** The participant's overall scores (evaluation_type null) of published sprint periods; optional. */
+  listLatestOverallScores?(participantId: string): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
@@ -154,6 +156,8 @@ export type SectionView = {
   /** Unrounded score from the database, or null: then `reason` says why (AC4). */
   score: number | null;
   reason: string | null;
+  /** Score of the same section in the paired other inventory (end for baseline, baseline for end); null if none. */
+  otherScore: number | null;
 };
 
 export type AnswerRowView = {
@@ -181,7 +185,12 @@ export type InventoryResultView = {
   /** True when the end inventory is paired: the scores then use only the questions answered in both. */
   pairedScores: boolean;
   answers: AnswerRowView[];
+  /** Newest published sprint (360) overall score of the participant; null if none. */
+  latest360: Latest360Score | null;
 };
+
+/** A participant of the baseline; `completed` = sent the baseline form (picker badge "✓ Envanter" / "Bekliyor"). */
+export type ParticipantOption = Option<string> & { completed: boolean };
 
 export type InventoryResultsPage = {
   /** Shown instead of the page when there is no inventory period at all. */
@@ -189,7 +198,7 @@ export type InventoryResultsPage = {
   query: InventoryQuery;
   iterations: Option<number>[];
   squads: Option<number>[];
-  participants: Option<string>[];
+  participants: ParticipantOption[];
   /** The result of the chosen tab, or why there is none; null when nothing could be chosen. */
   result: { ok: true; data: InventoryResultView } | { ok: false; message: string } | null;
 };
@@ -244,10 +253,17 @@ export async function loadInventoryResults(
       : [];
     const rateeIds = unique(baselineAssignments.map((row) => row.ratee_id));
     const users = z.array(userRowSchema).parse(rateeIds.length > 0 ? await deps.listUsers(rateeIds) : []);
+    const completedIds = new Set(
+      baselineAssignments.filter((row) => row.status === "completed").map((row) => row.ratee_id),
+    );
     const participants = users
-      .map((row) => ({ value: row.id, label: fullName(row) }))
+      .map((row) => ({ value: row.id, label: fullName(row), completed: completedIds.has(row.id) }))
       .toSorted((a, b) => a.label.localeCompare(b.label, "tr"));
-    const participantId = pick(participants, query.participantId);
+    // Prototype: nobody is chosen until the user picks someone (empty state + person cards).
+    const participantId =
+      query.participantId !== null && participants.some((option) => option.value === query.participantId)
+        ? query.participantId
+        : null;
 
     const page: InventoryResultsPage = {
       ...empty,
@@ -261,7 +277,8 @@ export async function loadInventoryResults(
       data: { ...page, result: { ok: false, message } },
     });
     if (!baseline) return fail(INVENTORY_RESULT_MESSAGES.noBaselinePeriod);
-    if (participantId === null) return fail(INVENTORY_RESULT_MESSAGES.noParticipant);
+    if (participants.length === 0) return fail(INVENTORY_RESULT_MESSAGES.noParticipant);
+    if (participantId === null) return { ok: true, data: page };
 
     // 4. The result of the chosen tab (the raw answers are the baseline's).
     const kind: InventoryKind = query.tab === "end" ? "end" : "baseline";
@@ -280,10 +297,11 @@ export async function loadInventoryResults(
     const questions = z.array(questionRowSchema).parse(await deps.listQuestions(period.id));
     if (questions.length === 0) return fail(INVENTORY_RESULT_MESSAGES.noQuestions);
 
-    const [sectionRows, scoreRows, changeRows] = await Promise.all([
+    const [sectionRows, scoreRows, changeRows, overallRows] = await Promise.all([
       deps.listSectionScores(participantId),
       deps.listQuestionScores(period.id, participantId),
       deps.listAnswerChanges(participantId),
+      deps.listLatestOverallScores ? deps.listLatestOverallScores(participantId) : [],
     ]);
     const data = buildInventoryResult({
       kind,
@@ -293,6 +311,7 @@ export async function loadInventoryResults(
       sectionScores: z.array(sectionRowSchema).parse(sectionRows),
       questionScores: z.array(scoreRowSchema).parse(scoreRows),
       answerChanges: z.array(answerChangeRowSchema).parse(changeRows),
+      latest360: pickLatest360(z.array(overallScoreRowSchema).parse(overallRows ?? [])),
     });
     return { ok: true, data: { ...page, result: { ok: true, data } } };
   } catch (error) {
@@ -313,6 +332,7 @@ export function buildInventoryResult(input: {
   sectionScores: readonly SectionScoreRow[];
   questionScores: readonly QuestionScoreRow[];
   answerChanges: readonly AnswerChangeRow[];
+  latest360?: Latest360Score | null;
 }): InventoryResultView {
   const { kind, periodId } = input;
   const isBaseline = kind === "baseline";
@@ -330,6 +350,10 @@ export function buildInventoryResult(input: {
   const sectionRows = input.sectionScores.filter(ofThisPeriod);
   const scoreBySection = new Map(
     sectionRows.map((row) => [row.section, isBaseline ? row.baseline_score : row.end_score]),
+  );
+  // The other side of the same paired row: end score on the baseline tab, baseline score on the end tab.
+  const otherBySection = new Map(
+    sectionRows.map((row) => [row.section, isBaseline ? row.end_score : row.baseline_score]),
   );
   const scoreByQuestion = new Map(input.questionScores.map((row) => [row.period_question_id, row.score]));
   const answersByQuestion = new Map(
@@ -357,7 +381,8 @@ export function buildInventoryResult(input: {
 
   const sections: SectionView[] = [...scoredSections].map((name) => {
     const score = scoreBySection.get(name) ?? null;
-    return { name, score, reason: score === null ? notScoredReason(name, answers) : null };
+    const otherScore = otherBySection.get(name) ?? null;
+    return { name, score, reason: score === null ? notScoredReason(name, answers) : null, otherScore };
   });
 
   return {
@@ -372,6 +397,7 @@ export function buildInventoryResult(input: {
       (row) => row.baseline_period_id !== null && row.end_period_id !== null && row.compared_question_count > 0,
     ),
     answers,
+    latest360: input.latest360 ?? null,
   };
 }
 
@@ -441,4 +467,27 @@ function toNameMap(rows: readonly NamedRow[]): Map<number, string> {
 
 function fullName(row: ParticipantRow): string {
   return `${row.name} ${row.surname}`.trim() || "Katılımcı";
+}
+
+// ---------------------------------------------------------------------------
+// Newest 360 (sprint) overall score, for "Son 360 puanı" (TV3 E2)
+
+/** participant_type_scores (evaluation_type null) with its period. */
+export const overallScoreRowSchema = z.object({
+  score: z.number(),
+  period: z.object({ title: z.string().nullable(), published_at: z.string().nullable() }).nullable(),
+});
+export type OverallScoreRow = z.infer<typeof overallScoreRowSchema>;
+
+export type Latest360Score = { score: number; periodTitle: string | null };
+
+/** The row of the newest published period; rows without a publish date are skipped. */
+export function pickLatest360(rows: readonly OverallScoreRow[]): Latest360Score | null {
+  let best: { row: OverallScoreRow; at: number } | null = null;
+  for (const row of rows) {
+    const at = row.period?.published_at ? Date.parse(row.period.published_at) : Number.NaN;
+    if (Number.isNaN(at)) continue;
+    if (best === null || at > best.at) best = { row, at };
+  }
+  return best ? { score: best.row.score, periodTitle: best.row.period?.title ?? null } : null;
 }

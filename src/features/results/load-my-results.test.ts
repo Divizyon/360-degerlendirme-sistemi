@@ -254,6 +254,39 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
     expect(listCompetencies).not.toHaveBeenCalled();
   });
 
+  it("splits comments by kind (UI 13) and keeps peer comments anonymous; kinds still count together for the threshold", async () => {
+    const res = await loadMyPeriodResults(
+      PERIOD_ID,
+      makeDetailDeps({
+        listMyParticipantResults: vi.fn(async () => [
+          {
+            participant_id: USER_ID,
+            competency_id: "c1",
+            rater_type: "teammate",
+            rater_id: null,
+            avg_score: 4,
+            rater_count: 3,
+            hidden_by_threshold: false,
+          },
+        ]),
+        listMyComments: vi.fn(async () => [
+          { competency_id: "c1", rater_type: "teammate", comment_kind: "strength", texts: ["Net konuşuyor", "Yardımsever"], rater_id: PEER_1_ID },
+          { competency_id: "c1", rater_type: "teammate", comment_kind: "improvement", texts: ["Daha erken sorabilir"], rater_id: null },
+          { competency_id: "c1", rater_type: "teammate", comment_kind: "unspecified", texts: [], rater_id: null },
+        ]),
+      }),
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    const comments = res.data.competencies[0].comments;
+    expect(comments.map((group) => [group.relation, group.raterName, group.kind, [...group.texts].sort()])).toEqual([
+      ["teammate", null, "strength", ["Net konuşuyor", "Yardımsever"]],
+      ["teammate", null, "improvement", ["Daha erken sorabilir"]],
+    ]);
+    expect(JSON.stringify(res.data)).not.toContain(PEER_1_ID);
+  });
+
   it("shows peer score as a single stored average per competency when >= 3 raters exist (AC1, AC3, AC4)", async () => {
     const deps = makeDetailDeps({
       listMyParticipantResults: vi.fn(async () => [
@@ -299,7 +332,8 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
     );
     expect(html).toContain("4,3");
     // Level labels are no longer shown to the participant (Tech Lead, 2026-12-08).
-    expect(html).not.toContain("Güçlü");
+    // "Güçlü yönler" is now a comment tab (UI 13); a level label would be a badge of its own.
+    expect(html).not.toMatch(/>Güçlü</);
     expect(html).not.toContain(PEER_1_ID);
   });
 
@@ -366,7 +400,7 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
 
     // Peer comments are completely removed when threshold is not met, while mentor comment stays.
     expect(competency.comments).toEqual([
-      { relation: "mentor", raterName: "Cem Arslan", texts: ["Mentorun açık yorumu"] },
+      { relation: "mentor", raterName: "Cem Arslan", kind: "unspecified", texts: ["Mentorun açık yorumu"] },
     ]);
 
     const html = renderToStaticMarkup(
@@ -716,6 +750,19 @@ describe("loadMyPeriodResults self evaluation gap label (US 3.1.3, T3.1.3-1)", (
 
   it("hides the label when no peer rated at all (AC3, PO 10 Aralık)", async () => {
     expect(await labelFor([row("self", 5, 1), row("mentor", 3, 1)])).toBeNull();
+  });
+
+  it("marks a computed small gap as aligned (E1: Uyumlu)", async () => {
+    const result = await loadMyPeriodResults(
+      PERIOD_ID,
+      makeDetailDeps({
+        listMyParticipantResults: vi.fn(async () => [row("self", 5, 1), row("teammate", 5, 3), row("mentor", 5, 1)]),
+        listMyComments: vi.fn(async () => []),
+        listTypeWeights: vi.fn(async () => WEIGHTS),
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.competencies[0]).toMatchObject({ selfGapLabel: null, selfGapAligned: true });
   });
 
   it("shows no label when the gap is below 1,0", async () => {

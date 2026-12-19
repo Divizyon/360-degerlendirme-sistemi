@@ -10,6 +10,7 @@ import { requirePermission } from "@/lib/auth/guard";
 
 import { fetchAllPages } from "./fetch-all-pages";
 import { loadTeamResults, type TeamResultsPageData } from "./load-team-results";
+import { callTeamResultsRpc } from "./rpc-types";
 
 export async function getTeamResultsPageData(sprintId: number | null): Promise<ActionResult<TeamResultsPageData>> {
   // Kişiye özel veri: gerçek bir istek beklenir.
@@ -131,6 +132,28 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
             .range(from, to),
         ) ?? [],
       );
+    },
+
+    async listPeriodAssignments(periodIds) {
+      // Katılım takibiyle aynı kaynak (results/get-overall-completion.ts); kaldırılan görev sayılmaz.
+      if (periodIds.length === 0) return [];
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("assignments")
+            .select("period_id, rater_id, status, removed_at")
+            .in("period_id", periodIds)
+            .is("removed_at", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
+    async listTeamParticipation() {
+      // Direktörlükte deg360.assignments kapalıdır; toplu katılım oranını RPC'den okur (CU-z8r3fedk9n).
+      return check(await callTeamResultsRpc(await supabase(), "get_team_participation"));
     },
 
     logError: logTo("getTeamResultsPageData"),

@@ -1,60 +1,74 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirim ekranı (US 6.2.1).
+// Prototip: PAGES.msonuc (puan özeti) + PAGES.mgeri (yorumlar) tek sayfada.
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
-// Tasarım: docs/design/design-rules.md (çip = dönem seçici, tablo satır çizgili, sayılar sağa hizalı).
-import { MessageSquare } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatScore } from "@/features/results/calculate-results";
+import { MessageSquare, VenetianMask } from "lucide-react";
 
+import { Card, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { formatScore } from "@/features/results/calculate-results";
+import { Delta } from "@/features/ui-kit/change-bars";
+import { Gauge } from "@/features/ui-kit/gauge";
+import { PageHeader } from "@/features/ui-kit/page-header";
+import { PeriodSelect } from "@/features/ui-kit/period-select";
+import { ScoreBar } from "@/features/ui-kit/score-bar";
+
+import { FeedbackComments } from "./feedback-comments";
+import { topWords } from "./word-cloud";
+import { competencyDeltas, scoreDelta, type ScoreLike } from "./feedback-deltas";
 import { MY_FEEDBACK_MESSAGES, type MyFeedbackPageData } from "./load-my-feedback";
 
 export const PERIOD_PARAM = "donem";
 
 const EMPTY_CELL = "—";
-const SCALE = "(1–5)";
+const CLOUD_COLORS = ["var(--accent-text)", "var(--chart-mentor)", "var(--status-success-fg)", "var(--chart-self)", "var(--text-primary)"];
+const DESCRIPTION = "Seninle ilgili yayımlanmış değerlendirme sonuçları ve anonim yorumlar";
 
-function ScoreCell({ score }: { score: number | null }) {
-  if (score === null) return <span className="text-[var(--text-secondary)]">{EMPTY_CELL}</span>;
-  return <span className="tabular-nums">{formatScore(score)}</span>;
-}
+/** Önceki yayımlanmış dönemin puanları (fark için); yoksa null. */
+export type PreviousFeedback = { overallScore: number | null; competencies: readonly ScoreLike[] } | null;
 
-export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
+export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPageData; previous?: PreviousFeedback }) {
   if (data.selectedPeriod === null) {
     return (
-      <EmptyState
-        icon={<MessageSquare />}
-        role="status"
-        title={MY_FEEDBACK_MESSAGES.noFeedback}
-        description={MY_FEEDBACK_MESSAGES.anonymityNote}
-      />
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Geri bildirimlerim" description={DESCRIPTION} />
+        <EmptyState
+          icon={<MessageSquare />}
+          role="status"
+          title={MY_FEEDBACK_MESSAGES.noFeedback}
+          description={MY_FEEDBACK_MESSAGES.anonymityNote}
+        />
+      </div>
     );
   }
 
   const selectedId = data.selectedPeriod.id;
+  const overallDelta = scoreDelta(data.overallScore, previous?.overallScore);
+  const deltas = competencyDeltas(data.competencies, previous ? previous.competencies : null);
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-3" aria-labelledby="my-feedback-period">
-        <h2 id="my-feedback-period" className="text-h3">
-          Değerlendirme dönemi
-        </h2>
-        <form method="get" className="flex flex-wrap gap-2">
-          {data.periods.map((period) => (
-            <Chip
-              key={period.id}
-              type="submit"
-              name={PERIOD_PARAM}
-              value={period.id}
-              selected={period.id === selectedId}
-            >
-              {period.label}
-            </Chip>
-          ))}
-        </form>
-        <p className="max-w-[65ch] text-sm text-[var(--text-secondary)]">{MY_FEEDBACK_MESSAGES.anonymityNote}</p>
-      </section>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Geri bildirimlerim"
+        description={`${DESCRIPTION} · ${data.selectedPeriod.label}`}
+        actions={
+          <PeriodSelect
+            label="Değerlendirme dönemi"
+            hideLabel
+            selectedId={selectedId}
+            options={data.periods.map((period) => ({
+              id: period.id,
+              label: period.label,
+              description: "Yayımlandı",
+              href: `?${new URLSearchParams({ [PERIOD_PARAM]: period.id })}`,
+            }))}
+          />
+        }
+      />
+
+      <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
+        <VenetianMask className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" aria-hidden="true" />
+        <span className="max-w-[65ch]">{MY_FEEDBACK_MESSAGES.anonymityNote}</span>
+      </p>
 
       {!data.hasFeedback ? (
         <EmptyState
@@ -64,70 +78,110 @@ export function MyFeedbackView({ data }: { data: MyFeedbackPageData }) {
           description="Bu dönem için gönderilmiş bir geri bildirim bulunmuyor."
         />
       ) : (
-        <div className="flex flex-col gap-5">
-          <Card>
-            <CardHeader>
-              <CardTitle>{data.selectedPeriod.label}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              <div className="flex flex-col gap-1">
-                <p className="text-sm text-[var(--text-secondary)]">Genel puan {SCALE}</p>
-                {data.overallScore === null ? (
-                  <p className="text-[var(--text-secondary)]">{EMPTY_CELL}</p>
-                ) : (
-                  <p className="font-heading text-[2.4em] leading-none font-semibold tabular-nums">
-                    {formatScore(data.overallScore)}
-                  </p>
-                )}
+        <>
+          <div className="grid gap-5 lg:grid-cols-3">
+            <Card className="items-center p-[22px] text-center">
+              <div className="w-full text-left">
+                <CardTitle>Nasıl görünüyorsun?</CardTitle>
+                <p className="text-sm text-[var(--text-secondary)]">Genel puan · diğerlerinin anonim değerlendirmesi</p>
               </div>
+              {data.overallScore === null ? (
+                <p className="py-6 text-[var(--text-secondary)]">{EMPTY_CELL}</p>
+              ) : (
+                <>
+                  <Gauge value={data.overallScore} label="Genel puan" valueText={formatScore(data.overallScore)} />
+                  <p className="-mt-3 font-heading text-[2.5rem] leading-none font-semibold tabular-nums">
+                    {formatScore(data.overallScore)}
+                    <span className="text-base font-semibold text-[var(--text-secondary)]"> / 5</span>
+                  </p>
+                </>
+              )}
+              {overallDelta !== null ? <Delta value={overallDelta} suffix="önceki döneme göre" /> : null}
+              <div className="flex items-center justify-center gap-2" aria-hidden="true">
+                <div className="flex">
+                  {[0, 1, 2, 3, 4].map((index) => (
+                    <span
+                      key={index}
+                      className="-ml-2 grid size-7 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--bg-muted)] text-xs font-bold text-[var(--text-secondary)] first:ml-0"
+                    >
+                      ?
+                    </span>
+                  ))}
+                </div>
+                <span className="text-sm text-[var(--text-secondary)]">Değerlendirenler anonim</span>
+              </div>
+            </Card>
 
+            <Card className="p-[22px] lg:col-span-2">
+              <div>
+                <CardTitle>Yetkinlik bazında</CardTitle>
+                <p className="text-sm text-[var(--text-secondary)]">
+                  {previous ? "Önceki dönemle karşılaştırma" : "Puanlar 1–5 ölçeğinde"}
+                </p>
+              </div>
               {data.competencies.length === 0 ? (
                 <p className="text-sm text-[var(--text-secondary)]">Bu dönem için puanlı yetkinlik sonucu yok.</p>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="sticky left-0 bg-[var(--bg-muted)]">Yetkinlik</TableHead>
-                      <TableHead numeric>Puan {SCALE}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.competencies.map((competency) => (
-                      <TableRow key={competency.competencyId}>
-                        <TableCell className="sticky left-0 bg-[var(--bg-surface)] font-semibold">
-                          {competency.name}
-                        </TableCell>
-                        <TableCell numeric>
-                          <ScoreCell score={competency.score} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <div className="flex flex-col gap-3.5">
+                  {data.competencies.map((competency) => {
+                    const delta = deltas.get(competency.competencyId) ?? null;
+                    return (
+                      <ScoreBar
+                        key={competency.competencyId}
+                        label={competency.name}
+                        score={competency.score}
+                        trailing={
+                          <span className="w-16 shrink-0 text-center">
+                            {delta !== null ? <Delta value={delta} /> : null}
+                          </span>
+                        }
+                      />
+                    );
+                  })}
+                </div>
               )}
-            </CardContent>
-          </Card>
+            </Card>
+          </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Açık uçlu geri bildirimler</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {data.comments.length === 0 ? (
-                <p className="text-sm text-[var(--text-secondary)]">Bu dönemde yazılı yorum bulunmuyor.</p>
-              ) : (
-                <ul className="flex flex-col divide-y divide-[var(--border-default)]">
-                  {data.comments.map((comment, index) => (
-                    <li key={index} className="max-w-[65ch] py-3 text-base leading-relaxed first:pt-0 last:pb-0">
-                      {comment}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+          <div className="grid gap-5 lg:grid-cols-3">
+          <FeedbackComments comments={data.comments} />
+          <WordCloudCard comments={data.comments.map((comment) => comment.text)} />
+          </div>
+        </>
       )}
     </div>
+  );
+}
+
+function WordCloudCard({ comments }: { comments: readonly string[] }) {
+  const words = topWords(comments);
+  const max = Math.max(1, ...words.map((word) => word.count));
+  return (
+    <Card className="p-[22px]">
+      <div>
+        <CardTitle as="h2">Seni anlatan kelimeler</CardTitle>
+        <p className="text-sm text-[var(--text-secondary)]">Yorumlarda en sık geçenler</p>
+      </div>
+      {words.length === 0 ? (
+        <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok.</p>
+      ) : (
+        <ul className="flex min-h-[200px] flex-wrap content-center items-center justify-center gap-x-3 gap-y-1">
+          {words.map((word, index) => (
+            <li
+              key={word.word}
+              title={`${word.count} kez`}
+              className="font-heading font-semibold"
+              style={{
+                fontSize: `${13 + (word.count / max) * 20}px`,
+                color: CLOUD_COLORS[index % CLOUD_COLORS.length],
+                opacity: 0.65 + (word.count / max) * 0.35,
+              }}
+            >
+              {word.word}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }

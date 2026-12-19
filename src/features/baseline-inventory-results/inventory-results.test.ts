@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  pickLatest360,
   buildInventoryResult,
   countAnswerStatuses,
   INVENTORY_RESULT_MESSAGES,
@@ -229,7 +230,7 @@ describe("loadInventoryResults", () => {
     expect(result.ok && result.data.emptyMessage).toBe(INVENTORY_RESULT_MESSAGES.noPeriod);
   });
 
-  it("picks the newest iteration, its squad and the first participant by name", async () => {
+  it("picks the newest iteration and its squad, and chooses nobody until a participant is picked", async () => {
     const result = await loadInventoryResults(QUERY, deps());
     if (!result.ok) throw new Error(result.message);
     expect(result.data.iterations).toEqual([
@@ -238,7 +239,15 @@ describe("loadInventoryResults", () => {
     ]);
     expect(result.data.squads).toEqual([{ value: 89, label: "Mobil" }]);
     expect(result.data.participants.map((option) => option.label)).toEqual(["Ada Yıldız", "Can Demir"]);
-    expect(result.data.query).toEqual({ iterationId: 2, squadId: 89, participantId: ADA, tab: "baseline" });
+    expect(result.data.query).toEqual({ iterationId: 2, squadId: 89, participantId: null, tab: "baseline" });
+    expect(result.data.result).toBeNull();
+    // Picker badges: Ada has not sent the baseline, Can has.
+    expect(result.data.participants.map((option) => option.completed)).toEqual([false, true]);
+  });
+
+  it("shows the not-completed message for a chosen participant without a sent form", async () => {
+    const result = await loadInventoryResults({ ...QUERY, participantId: ADA }, deps());
+    if (!result.ok) throw new Error(result.message);
     expect(result.data.result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.notCompleted });
   });
 
@@ -338,5 +347,22 @@ describe("loadInventoryResults", () => {
     );
     expect(result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.loadFailed });
     expect(logError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("pickLatest360 (TV3 E2)", () => {
+  it("takes the newest published period and skips rows without a date", () => {
+    expect(
+      pickLatest360([
+        { score: 4.1, period: { title: "Sprint 2", published_at: "2026-12-10T10:00:00Z" } },
+        { score: 4.8, period: { title: "Sprint 3", published_at: "2026-12-18T19:00:00Z" } },
+        { score: 2, period: { title: "Taslak", published_at: null } },
+        { score: 1, period: null },
+      ]),
+    ).toEqual({ score: 4.8, periodTitle: "Sprint 3" });
+  });
+
+  it("returns null without published rows", () => {
+    expect(pickLatest360([])).toBeNull();
   });
 });

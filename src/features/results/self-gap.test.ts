@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateSelfGap, formatSelfGap, participantSelfGapLabel } from "./self-gap";
+import { calculateSelfGap, formatSelfGap, participantSelfGapLabel, participantSelfGapStatus } from "./self-gap";
 
 const WEIGHTS = [
   { typeId: "teammate", weight: 60 },
@@ -103,5 +103,30 @@ describe("formatSelfGap", () => {
     expect(formatSelfGap(1.24)).toBe("+1,2");
     expect(formatSelfGap(-0.5)).toBe("−0,5");
     expect(formatSelfGap(0.02)).toBe("0,0");
+  });
+});
+
+describe("participantSelfGapStatus (E1: Uyumlu)", () => {
+  const weights = [
+    { typeId: "teammate", weight: 40 },
+    { typeId: "mentor", weight: 40 },
+  ];
+  const base = { selfScore: 5, peerScore: 5, mentorScore: 5, typeWeights: weights, peerRaterCount: 3, peerHidden: false };
+
+  it("returns aligned when the gap is computed and under the threshold", () => {
+    expect(participantSelfGapStatus(base)).toBe("aligned");
+    expect(participantSelfGapLabel(base)).toBeNull();
+  });
+
+  it("keeps the labels for large gaps", () => {
+    expect(participantSelfGapStatus({ ...base, peerScore: 3, mentorScore: 3 })).toBe("blindSpot");
+    expect(participantSelfGapStatus({ ...base, selfScore: 2 })).toBe("hiddenStrength");
+  });
+
+  it("returns null when the gap cannot be shown", () => {
+    expect(participantSelfGapStatus({ ...base, peerRaterCount: 2 })).toBeNull();
+    expect(participantSelfGapStatus({ ...base, peerHidden: true })).toBeNull();
+    expect(participantSelfGapStatus({ ...base, selfScore: null })).toBeNull();
+    expect(participantSelfGapStatus({ ...base, peerScore: null, mentorScore: null })).toBeNull();
   });
 });

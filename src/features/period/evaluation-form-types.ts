@@ -29,6 +29,8 @@ export type EvaluationQuestion = Pick<
 > & {
   /** Rows from question_options. A scale question has 1–5 rows; open ended has none. */
   options: EvaluationOption[];
+  /** Competency of the question (prototype tag); absent or null when not read or not set. */
+  competencyName?: string | null;
 };
 
 /** Question types that get a score and are required (scale, multiple choice, true/false). */

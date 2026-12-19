@@ -55,7 +55,7 @@ async function QuestionImportContent() {
 /** Same width as the form card, so the page does not jump between states. */
 function MessageCard({ children }: { children: React.ReactNode }) {
   return (
-    <Card className="w-full max-w-xl">
+    <Card className="mx-auto w-full max-w-4xl">
       <CardContent>{children}</CardContent>
     </Card>
   );

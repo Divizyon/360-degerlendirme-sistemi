@@ -18,7 +18,13 @@ export type ProgramLevelOption = {
   id: string;
   label: string;
   rank: number;
+  /** Score range of the level (score_levels.min_score / max_score). */
+  minScore: number;
+  maxScore: number;
 };
+
+/** Who entered the program level and when (program_levels.entered_by, updated_at); null when unknown. */
+export type ProgramLevelEntry = { byName: string | null; at: string };
 
 export type ProgramLevelPeriodRow = {
   periodId: string;
@@ -32,12 +38,38 @@ export type ProgramLevelPeriodRow = {
   levels: ProgramLevelOption[];
   selectedLevelId: string | null;
   selectedLevelLabel: string | null;
+  entry: ProgramLevelEntry | null;
   locked: boolean;
 };
 
 export type ProgramLevelsPageData = {
   periods: ProgramLevelPeriodRow[];
 };
+
+/**
+ * Seçili sprint/ekip dönemlerine karşılık gelen tek ProgramLevelPeriodRow satırını seçer.
+ * Önce preferredPeriodId aranır; yoksa periodIds içinden seviyesi seçilmiş, sonra seviye listesi olan,
+ * en son ilk eşleşen satır döner.
+ */
+export function selectProgramLevelRow(
+  rows: readonly ProgramLevelPeriodRow[],
+  periodIds: readonly string[],
+  preferredPeriodId?: string | null,
+): ProgramLevelPeriodRow | null {
+  if (preferredPeriodId) {
+    const preferred = rows.find((row) => row.periodId === preferredPeriodId);
+    if (preferred) return preferred;
+  }
+  if (periodIds.length === 0) return null;
+  const idSet = new Set(periodIds);
+  const matching = rows.filter((row) => idSet.has(row.periodId));
+  if (matching.length === 0) return null;
+  return (
+    matching.find((row) => row.selectedLevelId !== null) ??
+    matching.find((row) => row.levels.length > 0) ??
+    matching[0]
+  );
+}
 
 export interface LoadProgramLevelsDeps {
   authorize(): Promise<AuthorizeProgramLevelResult>;
@@ -46,6 +78,8 @@ export interface LoadProgramLevelsDeps {
   listProgramLevels(): Promise<unknown>;
   listSprints(): Promise<unknown>;
   listTeams(): Promise<unknown>;
+  /** Names for "kim girdi"; optional, without it the name is not shown. */
+  listUsersByIds?(ids: string[]): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
@@ -79,6 +113,8 @@ const programLevelRowsSchema = z.array(
   z.object({
     period_id: z.string(),
     level_id: z.string(),
+    entered_by: z.string().nullable().optional(),
+    updated_at: z.string().optional(),
   }),
 );
 
@@ -119,6 +155,17 @@ export async function loadProgramLevels(
     const programLevels = programLevelRowsSchema.parse(rawProgramLevels);
     const sprints = sprintRowsSchema.parse(rawSprints);
     const teams = teamRowsSchema.parse(rawTeams);
+    const userNames = await loadUserNames(
+      deps,
+      [...new Set(programLevels.flatMap((row) => (row.entered_by ? [row.entered_by] : [])))],
+    );
+    const entryByPeriod = new Map(
+      programLevels.flatMap((row) =>
+        row.updated_at
+          ? [[row.period_id, { byName: row.entered_by ? (userNames.get(row.entered_by) ?? null) : null, at: row.updated_at }] as const]
+          : [],
+      ),
+    );
 
     const sprintById = new Map(sprints.map((sprint) => [sprint.id, sprint]));
     const teamById = new Map(teams.map((team) => [team.id, team.name]));
@@ -142,6 +189,8 @@ export async function loadProgramLevels(
         id: level.id,
         label: level.label,
         rank: index + 1,
+        minScore: level.min_score,
+        maxScore: level.max_score,
       }));
 
       const rawSelectedId = selectedByPeriod.get(period.id) ?? null;
@@ -160,6 +209,7 @@ export async function loadProgramLevels(
           levels: options,
           selectedLevelId: selectedOption?.id ?? null,
           selectedLevelLabel: selectedOption?.label ?? null,
+          entry: selectedOption ? (entryByPeriod.get(period.id) ?? null) : null,
           locked: isProgramLevelLocked(period.result_status),
         } satisfies ProgramLevelPeriodRow,
         sprintStartsOn: sprint?.starts_on ?? null,
@@ -192,5 +242,24 @@ export async function loadProgramLevels(
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: PROGRAM_LEVEL_MESSAGES.loadFailed };
+  }
+}
+
+const userRowsSchema = z.array(z.object({ id: z.string(), name: z.string().nullable(), surname: z.string().nullable() }));
+
+/** "Ad Soyad" by user id. A failed read only hides the names; the page still loads. */
+async function loadUserNames(deps: LoadProgramLevelsDeps, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0 || !deps.listUsersByIds) return new Map();
+  try {
+    const rows = userRowsSchema.parse(await deps.listUsersByIds(ids));
+    return new Map(
+      rows.flatMap((row) => {
+        const name = [row.name, row.surname].map((part) => part?.trim()).filter(Boolean).join(" ");
+        return name ? [[row.id, name] as const] : [];
+      }),
+    );
+  } catch (error) {
+    deps.logError?.(error);
+    return new Map();
   }
 }

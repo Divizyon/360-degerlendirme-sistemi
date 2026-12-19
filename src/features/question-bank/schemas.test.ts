@@ -94,7 +94,19 @@ describe("bankQuestionFormSchema", () => {
       competencyId: COMPETENCY_ID,
       relations: ["self", "mentor"],
       options: [],
+      commentKind: null,
     });
+  });
+
+  it("keeps a comment kind only on open-ended questions (UI 13)", () => {
+    const openEnded = { ...valid, questionType: "open_ended" };
+    expect(bankQuestionFormSchema.parse({ ...openEnded, commentKind: "strength" }).commentKind).toBe("strength");
+    expect(bankQuestionFormSchema.parse({ ...openEnded, commentKind: "improvement" }).commentKind).toBe("improvement");
+    expect(bankQuestionFormSchema.parse({ ...openEnded, commentKind: "unspecified" }).commentKind).toBeNull();
+    expect(bankQuestionFormSchema.parse(openEnded).commentKind).toBeNull();
+    // The database refuses a kind on other types (23514), so it is dropped here.
+    expect(bankQuestionFormSchema.parse({ ...valid, commentKind: "strength" }).commentKind).toBeNull();
+    expect(bankQuestionFormSchema.safeParse({ ...openEnded, commentKind: "other" }).success).toBe(false);
   });
 
   it("requires text, type, competency and at least one relation", () => {
@@ -167,6 +179,7 @@ describe("updateBankQuestionSchema", () => {
       competencyId: COMPETENCY_ID,
       relations: ["teammate"],
       options: [],
+      commentKind: null,
     });
   });
 

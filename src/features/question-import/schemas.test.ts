@@ -41,6 +41,15 @@ describe("question row schema", () => {
     });
   });
 
+  it("reads the new Program ekibi labels and still the older Program yürütücüsü wording (Efe rev28)", () => {
+    const parse = (raterTypes: string) =>
+      schema.parse({ body: "Soru", questionType: "çoktan seçmeli", competency: "iletişim", raterTypes, options: "Evet=5; Hayır=1" })
+        .raterTypes;
+
+    expect(parse("Program ekibi → Üye; Üye -> Program ekibi")).toEqual(["program_team", "member_to_program_team"]);
+    expect(parse("Program yürütücüsü → Üye")).toEqual(["program_team"]);
+  });
+
   it("writes only the six database rater types", () => {
     expect(Object.values(RATER_TYPE_BY_LABEL).sort()).toEqual([
       "member_to_mentor",
@@ -73,7 +82,7 @@ describe("question row schema", () => {
       ["competency", "'Liderlik' adında bir yetkinlik yok."],
       [
         "raterTypes",
-        'Tanınmayan ilişki: "Yönetici". Geçerli ilişkiler: "Öz", "Akran", "Mentor → Üye", "Üye → Mentor", "Program yürütücüsü → Üye", "Üye → Program yürütücüsü" ("→" yerine "->" yazılabilir).',
+        'Tanınmayan ilişki: "Yönetici". Geçerli ilişkiler: "Öz", "Akran", "Mentor → Üye", "Üye → Mentor", "Program ekibi → Üye", "Üye → Program ekibi" ("→" yerine "->" yazılabilir).',
       ],
     ]);
   });

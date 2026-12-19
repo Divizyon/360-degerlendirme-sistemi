@@ -8,11 +8,12 @@ import {
   getMobilePageTitle,
   getNavGroupsForRole,
   getNavItemsForRole,
+  getBreadcrumb,
   roleHasPendingBadge,
 } from "./nav-items";
 
 describe("getNavGroupsForRole", () => {
-  it("organizes program team navigation into four design-rules v4 groups without program-seviyesi", () => {
+  it("organizes program team navigation into the five prototype groups plus bottom Hesap (Bildirimler) without program-seviyesi", () => {
     const groups = getNavGroupsForRole("program_ekibi");
 
     expect(groups.map((group) => group.label)).toEqual([
@@ -20,43 +21,57 @@ describe("getNavGroupsForRole", () => {
       "İzleme",
       "Sonuçlar",
       "Benim",
+      "Yönetim",
+      "Hesap",
     ]);
     expect(groups.map((group) => group.items.map((item) => item.href))).toEqual([
       ["/donemler", "/soru-havuzu", "/aktarim/akran"],
       ["/ilerleme"],
       ["/sonuclar/ekipler", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
-      ["/geri-bildirimlerim", "/akran-inceleme-yetkisi", "/akran-degerlendirme-kayitlari"],
+      ["/geri-bildirimlerim"],
+      ["/akran-inceleme-yetkisi", "/akran-degerlendirme-kayitlari"],
+      ["/bildirimler"],
     ]);
 
     const flatHrefs = getNavItemsForRole("program_ekibi").map((item) => item.href);
     expect(flatHrefs).not.toContain("/program-seviyesi");
   });
 
-  it("organizes participant and mentor groups per design-rules v4", () => {
+  it("organizes participant and mentor groups per design-rules v4 with Bildirimler at the bottom", () => {
     const participantGroups = getNavGroupsForRole("katilimci");
-    expect(participantGroups).toHaveLength(1);
-    expect(participantGroups[0].label).toBe("Benim");
-    expect(participantGroups[0].items.map((item) => item.href)).toEqual([
-      "/degerlendirmelerim",
-      "/sonuclarim",
-      "/sonuclarim/karsilastir",
+    expect(participantGroups.map((group) => group.label)).toEqual(["Benim", "Hesap"]);
+    expect(participantGroups.map((group) => group.items.map((item) => item.href))).toEqual([
+      ["/degerlendirmelerim", "/sonuclarim", "/sonuclarim/karsilastir"],
+      ["/bildirimler"],
     ]);
 
     const mentorGroups = getNavGroupsForRole("mentor");
-    expect(mentorGroups.map((group) => group.label)).toEqual(["Değerlendirme", "Sonuçlar"]);
+    expect(mentorGroups.map((group) => group.label)).toEqual(["Değerlendirme", "Sonuçlar", "Hesap"]);
     expect(mentorGroups.map((group) => group.items.map((item) => item.href))).toEqual([
       ["/degerlendirmelerim"],
       ["/sonuclarim", "/ekip-sonuclarim", "/envanter-gelisimi", "/geri-bildirimlerim"],
+      ["/bildirimler"],
     ]);
   });
 
-  it("gives direktor only the aggregate team results link without group headings or program-seviyesi", () => {
+  it("gives direktor only the aggregate team results link plus bottom Bildirimler, without program-seviyesi", () => {
     const groups = getNavGroupsForRole("direktor");
-    expect(groups).toHaveLength(1);
-    expect(groups[0].label).toBeNull();
-    expect(groups[0].items.map((item) => ({ href: item.href, label: item.label }))).toEqual([
-      { href: "/sonuclar/ekipler", label: "Ekip sonuçları" },
+    expect(groups.map((group) => group.label)).toEqual(["Sonuçlar", "Hesap"]);
+    expect(groups.map((group) => group.items.map((item) => ({ href: item.href, label: item.label })))).toEqual([
+      [{ href: "/sonuclar/ekipler", label: "Ekip sonuçları" }],
+      [{ href: "/bildirimler", label: "Bildirimler" }],
     ]);
+  });
+
+  it("includes Bildirimler with unread badge at the bottom of the sidebar for all 4 roles", () => {
+    for (const role of ROLES) {
+      const groups = getNavGroupsForRole(role);
+      const lastGroup = groups[groups.length - 1];
+      const notificationsItem = lastGroup.items.find((item) => item.href === "/bildirimler");
+      expect(notificationsItem).toBeDefined();
+      expect(notificationsItem?.label).toBe("Bildirimler");
+      expect(notificationsItem?.showUnreadBadge).toBe(true);
+    }
   });
 
   it("attaches a lucide icon component to every nav item for every role", () => {
@@ -173,8 +188,28 @@ describe("findActiveNavHref", () => {
     expect(findActiveNavHref("/bilinmeyen-sayfa", programItems)).toBeNull();
   });
 
-  it("resolves mobile page title from matched item or falls back", () => {
+  it("resolves mobile page title from matched item, standalone pages, or falls back", () => {
     expect(getMobilePageTitle("/donemler/123", programItems)).toBe("Dönemler");
+    expect(getMobilePageTitle("/profilim", programItems)).toBe("Profilim");
     expect(getMobilePageTitle("/bilinmeyen", programItems)).toBe("360° Değerlendirme");
+  });
+});
+
+describe("getBreadcrumb", () => {
+  it("returns the menu group and item of the current page, also for sub-pages", () => {
+    const groups = getNavGroupsForRole("program_ekibi");
+    expect(getBreadcrumb("/donemler", groups)).toEqual({ group: "Dönem", page: "Dönemler" });
+    expect(getBreadcrumb("/donemler/abc/atamalar", groups)).toEqual({ group: "Dönem", page: "Dönemler" });
+    expect(getBreadcrumb("/aktarim/bitis-envanteri", groups)).toEqual({ group: "Dönem", page: "Aktarım" });
+    expect(getBreadcrumb("/akran-degerlendirme-kayitlari", groups)).toEqual({
+      group: "Yönetim",
+      page: "Akran değerlendirme kayıtları",
+    });
+  });
+
+  it("resolves standalone pages like /profilim and returns null when unknown", () => {
+    const groups = getNavGroupsForRole("katilimci");
+    expect(getBreadcrumb("/profilim", groups)).toEqual({ group: "Hesap", page: "Profilim" });
+    expect(getBreadcrumb("/bilinmeyen", groups)).toBeNull();
   });
 });

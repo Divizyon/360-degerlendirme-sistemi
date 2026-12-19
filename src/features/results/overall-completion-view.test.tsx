@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { buildParticipantCompletionByTeam, type OverallCompletionData } from "./completion";
-import { OverallCompletionView } from "./overall-completion-view";
+import { OverallCompletionView, teamRateBadgeVariant } from "./overall-completion-view";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
 
 const PERIOD_ID = "11111111-1111-4111-8111-111111111111";
@@ -157,5 +157,86 @@ describe("OverallCompletionView reminder buttons (US 8.2.1 AC1)", () => {
 
     expect(delegatedHtml).toContain(">Hepsine hatırlat</button>");
     expect(delegatedHtml).not.toContain('data-slot="status-message"');
+  });
+});
+
+describe("OverallCompletionView prototype summary (Katılım takibi)", () => {
+  const assignments = [
+    { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
+    { raterId: "u-mentor", raterTeamId: 1, raterType: "mentor", status: "pending" },
+    { raterId: "u-pt", raterTeamId: 1, raterType: "program_team", status: "draft" },
+    { raterId: "u-done", raterTeamId: 1, raterType: "teammate", status: "completed" },
+  ] as const;
+
+  it("shows the ring, the three counts and the relation donut from loaded data", () => {
+    const html = renderToStaticMarkup(
+      <OverallCompletionView data={buildViewData("active", [...assignments])} />,
+    );
+
+    expect(html).toContain('aria-label="Değerlendirme tamamlama oranı"');
+    expect(html).toContain('aria-valuenow="25"');
+    expect(html).toMatch(/>Atanan<\/dt><dd[^>]*>4<\/dd>/);
+    expect(html).toMatch(/>Tamamlanan<\/dt><dd[^>]*>1<\/dd>/);
+    expect(html).toMatch(/>Kalan<\/dt><dd[^>]*>3<\/dd>/);
+    expect(html).toContain("İlişki türüne göre tamamlanan görevler: Öz 0, Akran 1, Mentor → Üye 0, Program ekibi → Üye 0");
+  });
+
+  it("lists people with open tasks without adding reminder buttons there", () => {
+    const html = renderToStaticMarkup(
+      <OverallCompletionView data={buildViewData("closed", [...assignments])} />,
+    );
+
+    expect(html).toContain(">Bekleyenler</h2>");
+    expect(html).toContain("Squad Alfa · 1 görev bekliyor");
+    expect(html).not.toContain("Bora Tamam</p>");
+    expect(html).not.toContain("için hatırlatma gönder");
+  });
+});
+
+describe("OverallCompletionView dark card and pending reminders (tur 2)", () => {
+  it("shows days left, last 7 days and reminder buttons in the pending card", () => {
+    const data = buildViewData("active", [
+      { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
+      { raterId: "u-done", raterTeamId: 1, raterType: "teammate", status: "completed" },
+    ]);
+    data.activity = {
+      daysLeft: 3,
+      lastSevenDays: [
+        { date: "2026-12-12", count: 1 },
+        { date: "2026-12-13", count: 0 },
+        { date: "2026-12-14", count: 0 },
+        { date: "2026-12-15", count: 0 },
+        { date: "2026-12-16", count: 0 },
+        { date: "2026-12-17", count: 0 },
+        { date: "2026-12-18", count: 2 },
+      ],
+    };
+
+    const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
+
+    expect(html).toContain(">Katılım takibi</h1>");
+    expect(html).toContain("Dönemin bitmesine");
+    expect(html).toContain(">3 gün</p>");
+    expect(html).toContain("Cum: 2 görev");
+    const pending = html.slice(html.indexOf(">Bekleyenler</h2>"));
+    expect(pending).toContain('aria-label="Ada Katılımcı için hatırlatma gönder"');
+  });
+
+  it("shows a dash when activity is not loaded", () => {
+    const data = buildViewData("active", [
+      { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
+    ]);
+    const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
+    expect(html).toContain(">—</p>");
+    expect(html).toContain("Henüz veri yok.");
+  });
+});
+
+describe("teamRateBadgeVariant", () => {
+  it("colours rates like the prototype", () => {
+    expect(teamRateBadgeVariant(100)).toBe("success");
+    expect(teamRateBadgeVariant(59)).toBe("error");
+    expect(teamRateBadgeVariant(60)).toBe("warning");
+    expect(teamRateBadgeVariant(99)).toBe("warning");
   });
 });

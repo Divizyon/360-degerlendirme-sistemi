@@ -9,13 +9,17 @@ Kabul edildi
 
 Güncelleme: 2026-12-12 (font ve renkler `docs/design/design-rules.md` ile belirlendi)
 
+Güncelleme: 2026-12-19 (koyu tema eklendi; Tech Lead onayı bekliyor, CU-z8r3fedk9n)
+
 ## Bağlam
 Ekranların hızlı ve tutarlı yapılması gerekiyor. Yapay zekâ araçlarının yaygın arayüz kütüphanelerinde daha iyi kod ürettiği biliniyor. Sonuç ekranları grafik ve tamamlama oranı gösterecek.
 
 ## Karar
-Stil için Tailwind CSS v4, bileşenler için shadcn/ui (Base UI altyapısı, lucide-react ikonlar) kullanılır. Yalnızca açık tema vardır. Grafikler shadcn Chart (Recharts v3 tabanlı), tamamlama oranı Progress bileşeni ile gösterilir.
+Stil için Tailwind CSS v4, bileşenler için shadcn/ui (Base UI altyapısı, lucide-react ikonlar) kullanılır. Açık ve koyu tema vardır (2026-12-19 güncellemesi). Grafikler shadcn Chart (Recharts v3 tabanlı), tamamlama oranı Progress bileşeni ile gösterilir.
 
-Font ve renkler `docs/design/design-rules.md` (v3, Divizyon teması) ile belirlendi: başlıklar Manrope, gövde Inter; ikisi de `next/font` ile `app/layout.tsx`'te yüklenir. Renk, boşluk ve köşe değerleri `app/globals.css`'teki token'lardan verilir, kodda ham hex yazılmaz. Tasarım kurallarında PO onayı bekleyen notlar (marka rengi birliği, sitedeki yazı tipiyle uyum vb.) o dosyanın 10. bölümünde tutulur; bu ADR'yi değiştirmez.
+Font ve renkler `docs/design/design-rules.md` (v3, Divizyon teması) ile belirlendi: başlıklar Manrope, gövde Inter; ikisi de `next/font` ile `app/layout.tsx`'te yüklenir. Renk, boşluk ve köşe değerleri `app/globals.css`'teki token'lardan verilir, kodda ham hex yazılmaz. Koyu tema `.dark` sınıfı ile açılır: `app/globals.css`'te `@custom-variant dark` tanımlı, koyu renk token'ları `.dark` bloğunda ezilir. Seçim `src/features/login/theme-toggle.tsx` ile yapılır ve tarayıcıda saklanır; kayıt yoksa işletim sisteminin tercihi kullanılır. Sayfa açılmadan önce çalışan küçük bir script (`theme.ts`) temayı uygular, böylece açılışta renk yanıp sönmez. Bileşenler yine yalnız token kullanır, ham renk yazılmaz. Yeni paket eklenmedi.
+
+Tasarım kurallarında PO onayı bekleyen notlar (marka rengi birliği, sitedeki yazı tipiyle uyum vb.) o dosyanın 10. bölümünde tutulur; bu ADR'yi değiştirmez.
 
 ## Değerlendirilen seçenekler ve neden seçilmedikleri
 - **Bileşenleri sıfırdan yazmak:** Zaman alır, tutarlılık düşer.
@@ -23,7 +27,7 @@ Font ve renkler `docs/design/design-rules.md` (v3, Divizyon teması) ile belirle
 
 ## Sonuçlar
 - **Neyi kolaylaştırıyor:** Hazır bileşenler repoya kopyalanır, istenildiği gibi değiştirilebilir. Tasarım tutarlı kalır.
-- **Neyi zorlaştırıyor:** Tasarım kurallarındaki açık notlar (10. bölüm) kapanana kadar bazı renkler öneri olarak kalır. Koyu tema yok.
+- **Neyi zorlaştırıyor:** Tasarım kurallarındaki açık notlar (10. bölüm) kapanana kadar bazı renkler öneri olarak kalır. Her yeni ekran iki temada da kontrol edilmelidir.
 
 ## Sahibi
 Tech Lead (Ahmet Özçelik); tasarım kuralları (`docs/design/design-rules.md`) için Tech Lead'ler

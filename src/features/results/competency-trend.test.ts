@@ -9,6 +9,7 @@ import type {
 import {
   buildCompetencyTrend,
   loadCompetencyTrend,
+  periodsWithParticipantResults,
   type LoadCompetencyTrendDeps,
 } from "./competency-trend";
 import type { PeriodScoreRow } from "./period-scores";
@@ -552,5 +553,19 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     expect(points[2].mentor).toMatchObject({ score: 4, status: "comparable", deltaFromPrevious: 1 });
     expect(points[2].programTeam).toMatchObject({ score: 2, status: "comparable", deltaFromPrevious: null });
     expect(points[1].programTeam.status).toBe("missing");
+  });
+});
+
+describe("periodsWithParticipantResults (TV3 E3c)", () => {
+  it("keeps only periods where the participant has a competency result, in order", () => {
+    const periods = [{ id: "base" }, { id: "s1" }, { id: "other-team" }, { id: "s2" }];
+    const rows = [
+      { periodId: "s2", competencyId: "c1", raterType: "self" as const },
+      { periodId: "s1", competencyId: "c1", raterType: "teammate" as const },
+      // Envanter: yetkinliğe bağlı satır yok.
+      { periodId: "base", competencyId: null, raterType: "self" as const },
+      { periodId: "other-team", competencyId: "c1", raterType: null },
+    ];
+    expect(periodsWithParticipantResults(periods, rows).map((p) => p.id)).toEqual(["s1", "s2"]);
   });
 });

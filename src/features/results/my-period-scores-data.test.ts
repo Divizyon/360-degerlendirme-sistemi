@@ -65,12 +65,18 @@ describe("my-period-scores-data Supabase wiring", () => {
   });
 
   it("loads the overall and type scores from one get_my_scores call (US 7.1.1)", async () => {
-    const rpc = vi.fn(async () => ({
-      data: [
-        { evaluation_type: null, score: 3.5, hidden: false },
-        { evaluation_type: "self", score: 4, hidden: false },
-        { evaluation_type: "mentor", score: 3, hidden: false },
-      ],
+    const rpc = vi.fn(async (name: string) => ({
+      data:
+        name === "get_my_scores"
+          ? [
+              { evaluation_type: null, score: 3.5, hidden: false },
+              { evaluation_type: "self", score: 4, hidden: false },
+              { evaluation_type: "mentor", score: 3, hidden: false },
+            ]
+          : [
+              { evaluation_type: "self", weight: 50 },
+              { evaluation_type: "mentor", weight: 50 },
+            ],
       error: null,
     }));
     const fakeSupabase = {
@@ -93,10 +99,49 @@ describe("my-period-scores-data Supabase wiring", () => {
           { type: "self", status: "scored", score: 4 },
           { type: "mentor", status: "scored", score: 3 },
         ],
+        weightBreakdown: {
+          rows: [
+            { kind: "included", type: "self", label: "Öz değerlendirme", weight: 50, score: { status: "scored", value: 4 } },
+            { kind: "included", type: "mentor", label: "Mentor değerlendirmesi", weight: 50, score: { status: "scored", value: 3 } },
+            { kind: "excluded", type: "teammate", label: "Akran değerlendirmesi", score: null },
+            { kind: "excluded", type: "technical", label: "Teknik değerlendirme", score: null },
+            { kind: "excluded", type: "baseline_inventory", label: "Başlangıç envanteri", score: null },
+            { kind: "excluded", type: "end_inventory", label: "Bitiş envanteri", score: null },
+          ],
+          peerHidden: false,
+          hasMissing: false,
+        },
       },
     });
-    expect(rpc).toHaveBeenCalledOnce();
+    expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc).toHaveBeenCalledWith("get_my_scores", { p_period_id: PERIOD_ID });
+    expect(rpc).toHaveBeenCalledWith("get_my_period_weights", { p_period_id: PERIOD_ID });
+  });
+
+  it("still loads the scores when the weights cannot be read (REV23)", async () => {
+    const rpc = vi.fn(async (name: string) =>
+      name === "get_my_scores"
+        ? { data: [{ evaluation_type: null, score: 3.5, hidden: false }], error: null }
+        : { data: null, error: { message: "permission denied", code: "42501" } },
+    );
+    const fakeSupabase = {
+      schema: vi.fn(() => ({ rpc })),
+    } as unknown as ServerClient;
+    mocks.createClient.mockResolvedValue(fakeSupabase);
+    mocks.requireRole.mockResolvedValue({
+      ok: true,
+      user: { id: USER_ID, role: "katilimci" },
+      supabase: fakeSupabase,
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await getMyScoreSummaryData(PERIOD_ID);
+
+    expect(result).toEqual({
+      ok: true,
+      data: { overall: { status: "scored", score: 3.5 }, typeScores: [], weightBreakdown: null },
+    });
+    consoleError.mockRestore();
   });
 
   it("does not call any RPC when authorization is denied for the overall score", async () => {
@@ -181,11 +226,13 @@ describe("my-period-scores-data Supabase wiring", () => {
         overall: { status: "scored", score: 3.8 },
         typeScores: [{ type: "self", status: "scored", score: 4 }],
         questionDetails: [],
+        weightBreakdown: null,
       },
     });
     expect(rpcCalls).toEqual([
       ["get_my_scores", { p_period_id: PERIOD_ID }],
       ["get_my_question_scores", { p_period_id: PERIOD_ID }],
+      ["get_my_period_weights", { p_period_id: PERIOD_ID }],
     ]);
   });
 

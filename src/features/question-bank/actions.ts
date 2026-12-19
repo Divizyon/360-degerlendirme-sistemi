@@ -9,12 +9,27 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/lib/action-result";
 
 import { addBankQuestionsToPeriod } from "./add-to-period";
-import { createAddToPeriodDeps, createEditDeps, createSaveToBankDeps, createSetArchivedDeps } from "./data";
-import { saveQuestionToBank, setBankQuestionArchived, updateBankQuestion } from "./question-bank";
+import {
+  createAddToPeriodDeps,
+  createEditDeps,
+  createNewBankQuestionDeps,
+  createSaveToBankDeps,
+  createSetArchivedDeps,
+} from "./data";
+import { createBankQuestion, saveQuestionToBank, setBankQuestionArchived, updateBankQuestion } from "./question-bank";
 import { QUESTION_BANK_PATH } from "./schemas";
 
 export async function updateBankQuestionAction(input: unknown): Promise<ActionResult> {
   const result = await updateBankQuestion(input, createEditDeps("[updateBankQuestionAction]"));
+  if (result.ok) revalidatePath(QUESTION_BANK_PATH);
+  return result;
+}
+
+/** "+ Yeni soru" on the bank list: one new bank question. */
+export async function createBankQuestionAction(
+  input: unknown,
+): Promise<ActionResult<{ bankQuestionId: string }>> {
+  const result = await createBankQuestion(input, createNewBankQuestionDeps("[createBankQuestionAction]"));
   if (result.ok) revalidatePath(QUESTION_BANK_PATH);
   return result;
 }

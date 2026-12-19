@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { deleteProgramLevelAction, saveProgramLevelAction } from "@/features/program-levels/actions";
+import { getProgramLevelsPageData } from "@/features/program-levels/data";
+import { selectProgramLevelRow } from "@/features/program-levels/load-program-levels";
+import { ProgramLevelCard } from "@/features/program-levels/program-level-card";
 import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
 import { getTeamResultsPageData } from "@/features/team-results/data";
 import { parseSprintParam } from "@/features/team-results/load-team-results";
-import { SPRINT_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
+import { SPRINT_PARAM, TEAM_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
+import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
   title: "Ekip sonuçları",
@@ -14,13 +20,7 @@ export const metadata: Metadata = {
 
 export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/ekipler">) {
   return (
-    <div className="flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1>Ekip sonuçları</h1>
-        <Suspense fallback={null}>
-          <ProgramLevelNavLink />
-        </Suspense>
-      </div>
+    <div className="flex w-full flex-col gap-6">
       {/* URL, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={
@@ -36,20 +36,65 @@ export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/e
 }
 
 async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/sonuclar/ekipler">["searchParams"] }) {
+  // İstek anında okunan veri: getCurrentRole rol süresi için saati (new Date()) okur; cacheComponents
+  // ön-render sırasında bunu hata sayar, bu yüzden önce gerçek isteği bekle.
+  await connection();
   const params = await searchParams;
-  const result = await getTeamResultsPageData(parseSprintParam(params[SPRINT_PARAM]));
+  const [result, role] = await Promise.all([
+    getTeamResultsPageData(parseSprintParam(params[SPRINT_PARAM])),
+    getCurrentRole(),
+  ]);
 
   if (!result.ok) {
     return (
       <Card>
         <CardContent>
-          <StatusMessage variant="error">
-            {result.message}
-          </StatusMessage>
+          <StatusMessage variant="error">{result.message}</StatusMessage>
         </CardContent>
       </Card>
     );
   }
 
-  return <TeamResultsView data={result.data} />;
+  // Rol yalnız düzeni seçer (prototip PAGES.dir); erişim kontrolü data.ts'deki izin kontrolündedir.
+  const audience = role.status === "ok" && role.role === "direktor" ? "director" : "program";
+  const teamParam = parseSprintParam(params[TEAM_PARAM]);
+  const selectedTeam = result.data.teams.find((team) => team.teamId === teamParam) ?? result.data.teams[0];
+  const canReadProgramLevels =
+    role.status === "ok" && (role.role === "direktor" || role.role === "program_ekibi");
+
+  const programLevelsResult =
+    canReadProgramLevels && result.data.selectedSprint !== null
+      ? await getProgramLevelsPageData()
+      : null;
+
+  const programLevelRow = programLevelsResult?.ok
+    ? selectProgramLevelRow(
+        programLevelsResult.data.periods,
+        result.data.teams.map((team) => team.periodId),
+        audience === "program" ? selectedTeam?.periodId : undefined,
+      )
+    : null;
+
+  const programLevelCard = programLevelRow ? (
+    <ProgramLevelCard
+      key={programLevelRow.periodId}
+      row={programLevelRow}
+      onSave={saveProgramLevelAction}
+      onDelete={deleteProgramLevelAction}
+    />
+  ) : undefined;
+
+  return (
+    <TeamResultsView
+      data={result.data}
+      audience={audience}
+      teamParam={teamParam}
+      programLevel={programLevelCard}
+      programLevelLink={
+        <Suspense fallback={null}>
+          <ProgramLevelNavLink />
+        </Suspense>
+      }
+    />
+  );
 }

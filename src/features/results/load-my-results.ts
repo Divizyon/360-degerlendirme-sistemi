@@ -2,6 +2,7 @@
 // Everything touching Supabase is injected via `deps`; real wiring lives in my-results-data.ts.
 // Reuses rater-identity.ts (US 3.2.1) and result-rows.ts without redefining shared constants.
 
+import { COMMENT_KINDS, commentKindSchema, type CommentKind } from "@/lib/comment-kinds";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -17,7 +18,7 @@ import {
   stripAnonymousRaterId,
 } from "./rater-identity";
 import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
-import { participantSelfGapLabel, type SelfGapLabel } from "./self-gap";
+import { participantSelfGapStatus, type SelfGapLabel } from "./self-gap";
 
 export type MyResultsAuthorization =
   | { ok: true; userId: string }
@@ -51,6 +52,8 @@ export type MyCommentGroup = {
   relation: Relation;
   /** Populated only for `mentor` and `program_team`; always null for `teammate` and `self`. */
   raterName: string | null;
+  /** Comment kind of the question (UI 13); "unspecified" when the question has none. */
+  kind: CommentKind;
   texts: string[];
 };
 
@@ -65,6 +68,8 @@ export type MyCompetencyResultView = {
    * kuran başka kodlar (ör. grafik verisi testleri) alanı vermeyebilir.
    */
   selfGapLabel?: SelfGapLabel | null;
+  /** Fark hesaplandı ve eşiğin altında ("Uyumlu"); hesaplanamıyorsa false. */
+  selfGapAligned?: boolean;
 };
 
 export type MyPeriodResultView = {
@@ -218,7 +223,11 @@ const resultRowsSchema = z.array(
 const commentRowsSchema = z.array(
   z.object({
     competency_id: z.string().nullable(),
+    // get_my_comments_v3 (CU-z8r3fedk9n): competency name alongside competency_id.
+    competency_name: z.string().nullable().optional(),
     rater_type: raterTypeSchema,
+    // get_my_comments_v3: kind of the question; missing/unknown reads as "unspecified".
+    comment_kind: commentKindSchema.optional().default("unspecified"),
     texts: z.array(z.string()),
     // `get_my_comments` returns null for anonymous types and `self`, even though
     // generated Supabase types declare `rater_id: string`.
@@ -427,6 +436,11 @@ export async function loadMyPeriodResults(
     const competencyNames = new Map(
       competencyRowsSchema.parse(rawCompetencies).map((c) => [c.id, c.name]),
     );
+    const competencyNamesFromComments = new Map(
+      ownComments.flatMap((row) =>
+        row.competency_name?.trim() ? [[row.competency_id, row.competency_name.trim()] as const] : [],
+      ),
+    );
     const usersById = new Map(
       userRowsSchema
         .parse(rawUsers)
@@ -444,27 +458,28 @@ export async function loadMyPeriodResults(
         // open-ended-only competency with < 3 peer comments is also treated as below threshold.
         const commentBuckets = new Map<
           string,
-          { relation: Relation; safeRaterId: string | null; rawTexts: string[] }
+          { relation: Relation; safeRaterId: string | null; kind: CommentKind; rawTexts: string[] }
         >();
 
         for (const row of ownComments) {
           if (row.competency_id !== competencyId) continue;
           if (!isParticipantRelation(row.rater_type)) continue;
           const safeRaterId = stripAnonymousRaterId(row.rater_type, row.rater_id);
-          const key = `${row.rater_type}\u0000${safeRaterId ?? ""}`;
+          const key = `${row.rater_type}\u0000${safeRaterId ?? ""}\u0000${row.comment_kind}`;
           const existing = commentBuckets.get(key) ?? {
             relation: row.rater_type,
             safeRaterId,
+            kind: row.comment_kind,
             rawTexts: [],
           };
           existing.rawTexts.push(...row.texts);
           commentBuckets.set(key, existing);
         }
 
-        const peerCommentCount =
-          commentBuckets
-            .get("teammate\u0000")
-            ?.rawTexts.filter((t) => t.trim().length > 0).length ?? 0;
+        // Every kind counts toward the peer threshold (the kind only splits the same comments).
+        const peerCommentCount = [...commentBuckets.values()]
+          .filter((bucket) => bucket.relation === "teammate" && bucket.safeRaterId === null)
+          .reduce((sum, bucket) => sum + bucket.rawTexts.filter((t) => t.trim().length > 0).length, 0);
 
         const relations: MyRelationCell[] = RELATIONS.map((relation): MyRelationCell => {
           const combined = competencyResults.find(
@@ -546,6 +561,8 @@ export async function loadMyPeriodResults(
               competencyId,
               bucket.relation,
               bucket.safeRaterId ?? "",
+              // Typed comments get their own order; untyped keep the old seed (same order as before).
+              ...(bucket.kind === "unspecified" ? [] : [bucket.kind]),
             ].join("\u0000");
             const shuffled = shuffleComments(bucket.rawTexts, seed);
             if (shuffled.length === 0) return [];
@@ -554,6 +571,7 @@ export async function loadMyPeriodResults(
               {
                 relation: bucket.relation,
                 raterName: bucket.safeRaterId ? nameOf(bucket.safeRaterId) : null,
+                kind: bucket.kind,
                 texts: shuffled,
               },
             ];
@@ -561,7 +579,8 @@ export async function loadMyPeriodResults(
           .toSorted(
             (a, b) =>
               RELATIONS.indexOf(a.relation) - RELATIONS.indexOf(b.relation) ||
-              (a.raterName ?? "").localeCompare(b.raterName ?? "", "tr"),
+              (a.raterName ?? "").localeCompare(b.raterName ?? "", "tr") ||
+              COMMENT_KINDS.indexOf(a.kind) - COMMENT_KINDS.indexOf(b.kind),
           );
 
         const cellOf = (relation: Relation) => relations.find((r) => r.relation === relation)!;
@@ -570,20 +589,25 @@ export async function loadMyPeriodResults(
           return cell.status === "scored" ? cell.score : null;
         };
 
+        // US 3.1.3 AC3: akran 3 kişiden azsa etiket yok; mentorla ayrıca hesaplanmaz.
+        const selfGapStatus = participantSelfGapStatus({
+          selfScore: scoredOf("self"),
+          peerScore: scoredOf("teammate"),
+          mentorScore: scoredOf("mentor"),
+          typeWeights,
+          peerRaterCount: peerCell.raterCount ?? 0,
+          peerHidden: peerCell.status === "insufficient_responses",
+        });
         return {
           id: competencyId,
-          name: competencyNames.get(competencyId) ?? "Adı bilinmeyen yetkinlik",
+          name:
+            competencyNames.get(competencyId) ??
+            competencyNamesFromComments.get(competencyId) ??
+            "Adı bilinmeyen yetkinlik",
           relations,
           comments,
-          // US 3.1.3 AC3: akran 3 kişiden azsa etiket yok; mentorla ayrıca hesaplanmaz.
-          selfGapLabel: participantSelfGapLabel({
-            selfScore: scoredOf("self"),
-            peerScore: scoredOf("teammate"),
-            mentorScore: scoredOf("mentor"),
-            typeWeights,
-            peerRaterCount: peerCell.raterCount ?? 0,
-            peerHidden: peerCell.status === "insufficient_responses",
-          }),
+          selfGapLabel: selfGapStatus === "aligned" ? null : selfGapStatus,
+          selfGapAligned: selfGapStatus === "aligned",
         };
       })
       .toSorted((a, b) => a.name.localeCompare(b.name, "tr"));

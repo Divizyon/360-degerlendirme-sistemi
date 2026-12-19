@@ -3,7 +3,7 @@
 // Akran inceleme yetkisi ekranı (US 6.3.2, T6.3.2-02, CU-z8r3feba6a).
 // Kendine yetki verme düğmesi gösterilmez (AC6, arayüz tarafı); sunucu ve veritabanı ayrıca reddeder.
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Users } from "lucide-react";
+import { ChevronDown, Clock, Eye, EyeOff, Globe, Lock, Search, Users } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 
@@ -18,9 +18,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { StatusMessage } from "@/components/ui/status-message";
 import {
   Table,
   TableBody,
@@ -31,16 +32,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { StatusMessage } from "@/components/ui/status-message";
+import { MeterBar } from "@/features/ui-kit/meter-bar";
+import { pillClass } from "@/features/ui-kit/segmented";
 import type { ActionResult } from "@/lib/action-result";
 
 import type { PeerReviewGrantsPageData, PeerReviewMemberRow } from "./load-peer-review-grants";
 import { PEER_REVIEW_GRANT_MESSAGES, REVOKE_REASON_MAX_LENGTH } from "./rules";
 import { type RevokePeerReviewData, type RevokePeerReviewInput, revokePeerReviewSchema } from "./schemas";
+import { buildGrantAuditTimeline } from "./timeline";
 
 type GrantAction = (input: unknown) => Promise<ActionResult<{ userId: string }>>;
 
 type Feedback = { type: "success" | "error"; message: string };
+
+type FilterMode = "all" | "granted" | "ungranted";
 
 type PeerReviewGrantsViewProps = {
   data: PeerReviewGrantsPageData;
@@ -58,20 +63,159 @@ function formatDateTime(value: string): string {
   return dateTimeFormat.format(new Date(value));
 }
 
-// Küçük buton görünür boyunu korur, tıklanabilir alan 44px olur (design-rules §5, Dokunma hedefi).
-const SMALL_TOUCH_TARGET = "relative after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2";
+function getInitials(name: string): string {
+  if (name === "—") return "?";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase("tr");
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase("tr");
+}
+
+function displayLabel(member: PeerReviewMemberRow): string {
+  return member.fullName !== "—" ? member.fullName : (member.email ?? "—");
+}
 
 export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGrantsViewProps) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [grantTarget, setGrantTarget] = useState<PeerReviewMemberRow | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<PeerReviewMemberRow | null>(null);
+  const [query, setQuery] = useState("");
+  const [filterMode, setFilterMode] = useState<FilterMode>("all");
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const grantedMembers = data.members.filter((m) => m.activeGrant !== null);
+  const totalCount = data.members.length;
+  const grantedPct = totalCount > 0 ? Math.round((grantedMembers.length / totalCount) * 100) : 0;
+  const auditEvents = buildGrantAuditTimeline(data);
+
+  const normalizedQuery = query.trim().toLocaleLowerCase("tr");
+  const visibleMembers = data.members.filter((m) => {
+    if (filterMode === "granted" && m.activeGrant === null) return false;
+    if (filterMode === "ungranted" && m.activeGrant !== null) return false;
+    if (normalizedQuery) {
+      const hay = `${m.fullName} ${m.email ?? ""}`.toLocaleLowerCase("tr");
+      if (!hay.includes(normalizedQuery)) return false;
+    }
+    return true;
+  });
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       {feedback && <FeedbackMessage feedback={feedback} />}
 
-      <section aria-labelledby="peer-review-members" className="flex flex-col gap-3">
-        <h2 id="peer-review-members">Program ekibi</h2>
+      {/* Top info + KPI summary row */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
+        <Card className="py-0">
+          <CardContent className="flex flex-col gap-4 p-[22px]">
+            <h2 className="text-h3">Bu yetki ne sağlar?</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="flex flex-col gap-2 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3.5">
+                <span className="flex size-8 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
+                  <Eye aria-hidden="true" className="size-4" />
+                </span>
+                <p className="text-xs text-[var(--text-primary)]">
+                  <b className="block font-semibold">Ne görebilir?</b>
+                  Kimin kimi değerlendirdiğini ve soru bazındaki yanıtları.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3.5">
+                <span className="flex size-8 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
+                  <Globe aria-hidden="true" className="size-4" />
+                </span>
+                <p className="text-xs text-[var(--text-primary)]">
+                  <b className="block font-semibold">Kapsam</b>
+                  Yetki bütün programı kapsar.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3.5">
+                <span className="flex size-8 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-surface)] text-[var(--accent-text)]">
+                  <EyeOff aria-hidden="true" className="size-4" />
+                </span>
+                <p className="text-xs text-[var(--text-primary)]">
+                  <b className="block font-semibold">Anonimlik</b>
+                  Sonuç ekranlarındaki anonimlik kuralları değişmez.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-[var(--border-card)] bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))] py-0">
+          <CardContent className="flex h-full flex-col justify-between gap-3 p-[22px]">
+            <div>
+              <p className="text-xs font-medium text-[var(--text-secondary)]">Yetkili kişiler</p>
+              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                <span className="font-heading text-4xl font-semibold text-[var(--text-primary)]">
+                  {grantedMembers.length}
+                </span>
+                <span className="text-base text-[var(--text-secondary)]">/ {totalCount}</span>
+              </div>
+            </div>
+            {grantedMembers.length > 0 ? (
+              <div className="flex items-center gap-2.5">
+                <div className="flex -space-x-2">
+                  {grantedMembers.slice(0, 4).map((m) => (
+                    <span
+                      key={m.userId}
+                      title={displayLabel(m)}
+                      className="flex size-8 items-center justify-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--bg-muted)] text-xs font-semibold text-[var(--text-primary)]"
+                    >
+                      {getInitials(m.fullName)}
+                    </span>
+                  ))}
+                </div>
+                <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
+                  {grantedMembers.map((m) => displayLabel(m)).join(", ")}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-secondary)]">Henüz yetkili kişi yok.</p>
+            )}
+            <MeterBar percent={grantedPct} label="Yetkili program ekibi oranı" size="md" />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filter bar + Members table */}
+      <section aria-labelledby="peer-review-members" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id="peer-review-members" className="sr-only">
+            Program ekibi
+          </h2>
+          <div className="relative w-full sm:w-[300px]">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--text-secondary)]"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="İsim ya da e-posta ara…"
+              aria-label="İsim ya da e-posta ara"
+              className="h-[42px] w-full rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-surface)] pr-3 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-default)] focus:outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Yetki durumu filtresi">
+            {(
+              [
+                ["all", "Tümü"],
+                ["granted", "Yetkili"],
+                ["ungranted", "Yetkisiz"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setFilterMode(value)}
+                className={pillClass(filterMode === value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {data.members.length === 0 ? (
           <EmptyState
             icon={<Users />}
@@ -79,105 +223,187 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
             title="Program ekibi üyesi yok"
             description="Yetki verilebilecek program ekibi üyesi bulunamadı."
           />
+        ) : visibleMembers.length === 0 ? (
+          <EmptyState
+            icon={<Users />}
+            titleAs="h3"
+            title="Eşleşen üye yok"
+            description="Aramayı ya da yetki filtresini değiştirin."
+          />
         ) : (
-          <Table>
-            <TableCaption className="sr-only">Program ekibi üyeleri ve akran inceleme yetkileri</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Ad soyad</TableHead>
-                <TableHead scope="col">Durum</TableHead>
-                <TableHead scope="col">Yetkiyi veren</TableHead>
-                <TableHead scope="col">Verilme tarihi</TableHead>
-                <TableHead scope="col">
-                  <span className="sr-only">İşlem</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.members.map((member) => (
-                <TableRow key={member.userId}>
-                  <TableCell>
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-medium">
-                        {member.fullName}
-                        {member.isSelf && <span className="font-normal text-[var(--text-secondary)]"> (siz)</span>}
-                      </span>
-                      {!member.isProgramTeam && (
-                        <span className="text-sm text-[var(--text-secondary)]">Artık program ekibinde değil</span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {member.activeGrant ? (
-                      <Badge variant="success">Yetkili</Badge>
-                    ) : (
-                      <Badge variant="neutral">Yetki yok</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>{member.activeGrant?.grantedByName ?? "—"}</TableCell>
-                  <TableCell>
-                    {member.activeGrant ? (
-                      <time dateTime={member.activeGrant.grantedAt}>
-                        {formatDateTime(member.activeGrant.grantedAt)}
-                      </time>
-                    ) : (
-                      "—"
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <MemberAction
-                      member={member}
-                      onGrant={() => {
-                        setFeedback(null);
-                        setGrantTarget(member);
-                      }}
-                      onRevoke={() => {
-                        setFeedback(null);
-                        setRevokeTarget(member);
-                      }}
-                    />
-                  </TableCell>
+          <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)]">
+            <Table>
+              <TableCaption className="sr-only">Program ekibi üyeleri ve akran inceleme yetkileri</TableCaption>
+              <TableHeader>
+                <TableRow className="bg-[var(--bg-card)] hover:bg-[var(--bg-card)]">
+                  <TableHead scope="col">Kişi</TableHead>
+                  <TableHead scope="col">Yetkiyi veren</TableHead>
+                  <TableHead scope="col">Verilme tarihi</TableHead>
+                  <TableHead scope="col" className="text-right">
+                    Yetki
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {visibleMembers.map((member) => {
+                  const hasGrant = member.activeGrant !== null;
+                  const missingName = member.fullName === "—";
+                  return (
+                    <TableRow
+                      key={member.userId}
+                      className={hasGrant ? "bg-[var(--accent-subtle)]" : undefined}
+                    >
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                              missingName
+                                ? "bg-[var(--bg-card)] text-[var(--text-secondary)]"
+                                : "bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {getInitials(member.fullName)}
+                          </span>
+                          <div className="flex flex-col gap-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={
+                                  missingName
+                                    ? "font-medium text-[var(--text-secondary)]"
+                                    : "font-semibold text-[var(--text-primary)]"
+                                }
+                              >
+                                {missingName ? "İsim eksik" : member.fullName}
+                              </span>
+                              {member.isSelf && (
+                                <span className="inline-flex rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
+                                  siz
+                                </span>
+                              )}
+                              {missingName && (
+                                <Badge
+                                  variant="neutral"
+                                  title="Profilde ad soyad tanımlı değil, e-posta ile gösteriliyor"
+                                >
+                                  Profil eksik
+                                </Badge>
+                              )}
+                            </div>
+                            {member.email && (
+                              <span className="text-xs text-[var(--text-secondary)]">{member.email}</span>
+                            )}
+                            {!member.isProgramTeam && (
+                              <span className="text-xs text-[var(--text-secondary)]">
+                                Artık program ekibinde değil
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {member.activeGrant ? (
+                          <span className="inline-flex items-center gap-2 text-sm">
+                            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card)] text-[10px] font-semibold text-[var(--text-primary)]">
+                              {getInitials(member.activeGrant.grantedByName)}
+                            </span>
+                            <span>{member.activeGrant.grantedByName}</span>
+                          </span>
+                        ) : (
+                          <span className="text-sm text-[var(--text-secondary)]">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {member.activeGrant ? (
+                          <time dateTime={member.activeGrant.grantedAt} className="text-sm tabular-nums">
+                            {formatDateTime(member.activeGrant.grantedAt)}
+                          </time>
+                        ) : (
+                          <span className="text-sm text-[var(--text-secondary)]">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <MemberToggle
+                          member={member}
+                          onGrant={() => {
+                            setFeedback(null);
+                            setGrantTarget(member);
+                          }}
+                          onRevoke={() => {
+                            setFeedback(null);
+                            setRevokeTarget(member);
+                          }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </section>
 
-      <section aria-labelledby="peer-review-history" className="flex flex-col gap-3">
-        <h2 id="peer-review-history">Geri alınan yetkiler</h2>
-        {data.history.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">Henüz geri alınan yetki yok.</p>
-        ) : (
-          <Table>
-            <TableCaption className="sr-only">Geri alınan akran inceleme yetkileri</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Ad soyad</TableHead>
-                <TableHead scope="col">Yetkiyi veren</TableHead>
-                <TableHead scope="col">Verilme tarihi</TableHead>
-                <TableHead scope="col">Geri alan</TableHead>
-                <TableHead scope="col">Geri alınma tarihi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.history.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-medium">{row.userName}</TableCell>
-                  <TableCell>{row.grantedByName}</TableCell>
-                  <TableCell>
-                    <time dateTime={row.grantedAt}>{formatDateTime(row.grantedAt)}</time>
-                  </TableCell>
-                  <TableCell>{row.revokedByName}</TableCell>
-                  <TableCell>
-                    <time dateTime={row.revokedAt}>{formatDateTime(row.revokedAt)}</time>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </section>
+      {/* Collapsible audit timeline */}
+      <Card>
+        <CardContent className="p-0">
+          <button
+            type="button"
+            onClick={() => setHistoryOpen((prev) => !prev)}
+            aria-expanded={historyOpen}
+            className="flex w-full items-center gap-3 p-5 text-left"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-[var(--bg-card)] text-[var(--text-secondary)]">
+              <Clock aria-hidden="true" className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold text-[var(--text-primary)]">
+                Yetki geçmişi
+              </span>
+              <span className="block text-xs text-[var(--text-secondary)] tabular-nums">
+                Verilen ve geri alınan yetkilerin kaydı · {auditEvents.length} olay
+              </span>
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`size-5 text-[var(--text-secondary)] transition-transform ${
+                historyOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+          {historyOpen && (
+            <div className="border-t border-[var(--border-default)] p-5">
+              {auditEvents.length === 0 ? (
+                <p className="text-sm text-[var(--text-secondary)]">Henüz yetki kaydı yok.</p>
+              ) : (
+                <ol className="relative flex flex-col gap-4 pl-6 before:absolute before:top-1.5 before:bottom-1.5 before:left-[7px] before:w-0.5 before:bg-[var(--border-default)]">
+                  {auditEvents.map((event) => (
+                    <li key={event.id} className="relative text-sm">
+                      <span
+                        aria-hidden="true"
+                        className={`absolute top-1 -left-[22px] size-3 rounded-full border-[3px] bg-[var(--bg-surface)] ${
+                          event.kind === "granted"
+                            ? "border-[var(--accent-default)]"
+                            : "border-[var(--border-strong)]"
+                        }`}
+                      />
+                      <time dateTime={event.at} className="block text-xs text-[var(--text-secondary)] tabular-nums">
+                        {formatDateTime(event.at)}
+                      </time>
+                      <p className="text-[var(--text-primary)]">
+                        <b className="font-semibold">{event.actorName}</b>,{" "}
+                        <b className="font-semibold">{event.targetName}</b>{" "}
+                        {event.kind === "granted"
+                          ? "kişisine yetki verdi"
+                          : "kişisinden yetkiyi geri aldı"}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <GrantDialog
         member={grantTarget}
@@ -195,7 +421,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
   );
 }
 
-function MemberAction({
+function MemberToggle({
   member,
   onGrant,
   onRevoke,
@@ -204,35 +430,60 @@ function MemberAction({
   onGrant: () => void;
   onRevoke: () => void;
 }) {
-  if (member.activeGrant) {
+  const hasGrant = member.activeGrant !== null;
+  const label = displayLabel(member);
+
+  if (!hasGrant && member.isSelf) {
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={SMALL_TOUCH_TARGET}
-        onClick={onRevoke}
-        aria-label={`${member.fullName} için yetkiyi geri al`}
+      <div
+        className="inline-flex items-center justify-end gap-2.5"
+        title="Kendinize yetki veremezsiniz"
       >
-        Yetkiyi geri al
-      </Button>
+        <Lock aria-hidden="true" className="size-3.5 text-[var(--text-secondary)]" />
+        <button
+          type="button"
+          role="switch"
+          aria-checked={false}
+          aria-label="Kendinize yetki veremezsiniz"
+          disabled
+          className="relative h-[26px] w-[44px] shrink-0 cursor-not-allowed rounded-full bg-[var(--bg-muted)] opacity-50"
+        >
+          <span className="absolute top-[3px] left-[3px] size-5 rounded-full bg-[var(--bg-surface)] shadow-xs" />
+        </button>
+      </div>
     );
   }
-  if (member.isSelf) {
-    return <span className="text-sm text-[var(--text-secondary)]">Kendinize yetki veremezsiniz</span>;
+
+  if (!hasGrant && !member.isProgramTeam) {
+    return <span className="text-xs text-[var(--text-secondary)]">Kapalı</span>;
   }
-  if (!member.isProgramTeam) return null;
+
   return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="sm"
-      className={SMALL_TOUCH_TARGET}
-      onClick={onGrant}
-      aria-label={`${member.fullName} için yetki ver`}
-    >
-      Yetki ver
-    </Button>
+    <div className="inline-flex items-center justify-end gap-2.5">
+      <span
+        className={`text-xs font-semibold ${
+          hasGrant ? "text-[var(--accent-text)]" : "text-[var(--text-secondary)]"
+        }`}
+      >
+        {hasGrant ? "Yetkili" : "Kapalı"}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={hasGrant}
+        aria-label={hasGrant ? `${label} için yetkiyi geri al` : `${label} için yetki ver`}
+        onClick={hasGrant ? onRevoke : onGrant}
+        className={`relative h-[26px] w-[44px] shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] ${
+          hasGrant ? "bg-[var(--accent-default)]" : "bg-[var(--bg-muted)]"
+        }`}
+      >
+        <span
+          className={`absolute top-[3px] size-5 rounded-full bg-[var(--bg-surface)] shadow-xs transition-all ${
+            hasGrant ? "left-[21px]" : "left-[3px]"
+          }`}
+        />
+      </button>
+    </div>
   );
 }
 
@@ -268,7 +519,7 @@ function GrantDialog({
           setError(result.message);
           return;
         }
-        onDone({ type: "success", message: `${PEER_REVIEW_GRANT_MESSAGES.granted} (${member.fullName})` });
+        onDone({ type: "success", message: `${PEER_REVIEW_GRANT_MESSAGES.granted} (${displayLabel(member)})` });
         onClose();
       } catch {
         setError(PEER_REVIEW_GRANT_MESSAGES.grantFailed);
@@ -290,8 +541,8 @@ function GrantDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Akran inceleme yetkisi verilsin mi?</AlertDialogTitle>
           <AlertDialogDescription>
-            {member?.fullName}, akran değerlendirmelerinde kimin kimi değerlendirdiğini ve soru bazındaki yanıtları
-            görebilecek. Yetkiyi istediğiniz zaman geri alabilirsiniz.
+            {member ? displayLabel(member) : ""}, akran değerlendirmelerinde kimin kimi değerlendirdiğini ve
+            soru bazındaki yanıtları görebilecek. Yetkiyi istediğiniz zaman geri alabilirsiniz.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <FieldError>{error}</FieldError>}
@@ -345,7 +596,7 @@ function RevokeDialog({
         setError(result.message);
         return;
       }
-      onDone({ type: "success", message: `${PEER_REVIEW_GRANT_MESSAGES.revoked} (${member.fullName})` });
+      onDone({ type: "success", message: `${PEER_REVIEW_GRANT_MESSAGES.revoked} (${displayLabel(member)})` });
       close();
     } catch {
       setError(PEER_REVIEW_GRANT_MESSAGES.revokeFailed);
@@ -368,7 +619,7 @@ function RevokeDialog({
             <AlertDialogDescription>
               {member?.isSelf
                 ? "Akran değerlendirme kayıtlarını ve değerlendirici kimliklerini artık göremeyeceksiniz. Yetkiyi size yalnızca başka bir program ekibi üyesi yeniden verebilir."
-                : `${member?.fullName ?? ""} artık akran değerlendirme kayıtlarını ve değerlendirici kimliklerini göremeyecek.`}
+                : `${member ? displayLabel(member) : ""} artık akran değerlendirme kayıtlarını ve değerlendirici kimliklerini göremeyecek.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -395,7 +646,7 @@ function RevokeDialog({
             <AlertDialogCancel variant="ghost" disabled={isSubmitting}>
               Vazgeç
             </AlertDialogCancel>
-            <AlertDialogAction type="submit" disabled={isSubmitting}>
+            <AlertDialogAction type="submit" variant="destructive" disabled={isSubmitting}>
               {isSubmitting ? "Geri alınıyor…" : "Yetkiyi geri al"}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -16,7 +16,11 @@ const fullData: MyFeedbackPageData = {
     { competencyId: "c1", name: "Geri bildirim", score: 4.5 },
     { competencyId: "c2", name: "İletişim", score: null },
   ],
-  comments: ["Çok destekleyiciydi.", "Toplantılar verimli geçiyor."],
+  comments: [
+    { text: "Çok destekleyiciydi.", kind: "strength" },
+    { text: "Toplantılar verimli geçiyor.", kind: "improvement" },
+    { text: "Türsüz eski yorum.", kind: "unspecified" },
+  ],
 };
 
 describe("MyFeedbackView", () => {
@@ -24,7 +28,7 @@ describe("MyFeedbackView", () => {
     const html = renderToStaticMarkup(<MyFeedbackView data={fullData} />);
 
     expect(html).toContain("Sprint 2 · Squad Alfa");
-    expect(html).toContain("Genel puan (1–5)");
+    expect(html).toContain("Genel puan");
     expect(html).toContain("4,3");
     expect(html).toContain("Geri bildirim");
     expect(html).toContain("4,5");
@@ -34,13 +38,10 @@ describe("MyFeedbackView", () => {
     expect(html).not.toMatch(/>0,0</);
     expect(html).toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
 
-    // Dönem seçimi çiplerle (?donem=).
-    expect(html).toMatch(
-      /<button type="submit"[^>]*aria-pressed="true"[^>]*value="p2" name="donem">Sprint 2 · Squad Alfa<\/button>/,
-    );
-    expect(html).toMatch(
-      /<button type="submit"[^>]*aria-pressed="false"[^>]*value="p1" name="donem">Sprint 1 · Squad Alfa<\/button>/,
-    );
+    // Dönem seçimi ortak açılır seçimle; seçili dönem işaretli, diğeri ?donem= bağlantısı.
+    expect(html).toContain('aria-haspopup="listbox"');
+    expect(html).toMatch(/<a href="\?donem=p2" aria-current="page"[^>]*>Sprint 2 · Squad Alfa/);
+    expect(html).toMatch(/<a href="\?donem=p1" class="underline">Sprint 1 · Squad Alfa/);
 
     // Yorum sırası korunur, tarih elemanı yoktur.
     const firstIdx = html.indexOf("Çok destekleyiciydi.");
@@ -101,12 +102,66 @@ describe("MyFeedbackView", () => {
           hasFeedback: true,
           overallScore: null,
           competencies: [{ competencyId: "c1", name: "İletişim", score: null }],
-          comments: ["Sadece yazılı yorum"],
+          comments: [{ text: "Sadece yazılı yorum", kind: "unspecified" }],
         }}
       />,
     );
 
     expect(html.match(/—/g)).toHaveLength(2);
     expect(html).toContain("Sadece yazılı yorum");
+  });
+});
+
+describe("MyFeedbackView yorum türü (UI 13)", () => {
+  it("sekmeleri sayılarla gösterir, Tümü türsüz yorumu da içerir, Faydalı düğmesi yok", () => {
+    const html = renderToStaticMarkup(<MyFeedbackView data={fullData} />);
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Tümü · 3");
+    expect(text).toContain("Güçlü yönler · 1");
+    expect(text).toContain("Gelişim önerileri · 1");
+    expect(html).toContain("Türsüz eski yorum.");
+    expect(html).toContain("Gelişim önerisi");
+    expect(html).not.toContain("Faydalı");
+  });
+
+  it("yorum kartında yetkinlik adı etiketini gösterir (get_my_feedback_comments_v3)", () => {
+    const html = renderToStaticMarkup(
+      <MyFeedbackView
+        data={{
+          ...fullData,
+          comments: [{ text: "Çok açık iletişim kuruyor.", kind: "strength", competencyName: "Liderlik" }],
+        }}
+      />,
+    );
+    expect(html).toContain("Liderlik");
+    expect(html).toContain("Çok açık iletişim kuruyor.");
+    expect(html).toContain("Güçlü yön");
+  });
+});
+
+describe("MyFeedbackView önceki dönem farkı", () => {
+  it("önceki dönem varsa genel ve yetkinlik farkını gösterir, yoksa göstermez", () => {
+    const data = {
+      periods: [
+        { id: "p2", label: "Sprint 2 · Squad Alfa" },
+        { id: "p1", label: "Sprint 1 · Squad Alfa" },
+      ],
+      selectedPeriod: { id: "p2", label: "Sprint 2 · Squad Alfa" },
+      hasFeedback: true,
+      overallScore: 4,
+      competencies: [{ competencyId: "c1", name: "İletişim", score: 3.8 }],
+      comments: [],
+    };
+    const withPrevious = renderToStaticMarkup(
+      <MyFeedbackView data={data} previous={{ overallScore: 3.6, competencies: [{ competencyId: "c1", score: 3.9 }] }} />,
+    );
+    expect(withPrevious).toContain("+0,4");
+    expect(withPrevious).toContain("önceki döneme göre");
+    expect(withPrevious).toContain("−0,1");
+    // Pasif "Yakında" sekme ve "Faydalı" düğmesi kalktı (UI 13, karar #83 S6).
+    expect(withPrevious).not.toContain("Yakında");
+
+    const without = renderToStaticMarkup(<MyFeedbackView data={data} />);
+    expect(without).not.toContain("önceki döneme göre");
   });
 });

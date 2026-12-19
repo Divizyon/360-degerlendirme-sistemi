@@ -31,6 +31,7 @@ import {
   formatTurkishDate,
   INCOMPARABLE_LABEL,
 } from "./comparison-shared";
+import { HEAT_CHIP_CLASS, heatStyle } from "@/features/ui-kit/heat-cell";
 import {
   INCOMPARABLE_BELOW_THRESHOLD_LABEL,
   type PeerComparisonData,
@@ -253,7 +254,7 @@ function PeerScoreCell({ point }: { point: PeerPointView | null }) {
   }
   return (
     <div className="flex flex-col items-end">
-      <span className="font-semibold tabular-nums">
+      <span className={HEAT_CHIP_CLASS} style={heatStyle(point.score)}>
         {formatScoreValue(point.score)}
       </span>
       <span className="text-xs text-muted-foreground tabular-nums">

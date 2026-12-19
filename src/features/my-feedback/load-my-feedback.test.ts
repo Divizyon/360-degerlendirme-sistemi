@@ -35,9 +35,9 @@ function makeDeps(overrides: Partial<LoadMyFeedbackDeps> = {}): LoadMyFeedbackDe
       { competency_id: "c1", avg_score: null },
     ]),
     getFeedbackComments: vi.fn(async () => [
-      { text_answer: "İkinci gelen ama karışık ilk yorum" },
-      { text_answer: "   " },
-      { text_answer: "Birinci gelen ama karışık ikinci yorum" },
+      { comment_kind: "strength", text_answer: "İkinci gelen ama karışık ilk yorum" },
+      { comment_kind: "unspecified", text_answer: "   " },
+      { comment_kind: "unspecified", text_answer: "Birinci gelen ama karışık ikinci yorum" },
     ]),
     listCompetencies: vi.fn(async () => [
       { id: "c1", name: "İletişim" },
@@ -166,8 +166,8 @@ describe("loadMyFeedback", () => {
     ]);
     // Yorum sırası RPC'den geldiği gibi korunur, boşluk satırı atılır.
     expect(result.data.comments).toEqual([
-      "İkinci gelen ama karışık ilk yorum",
-      "Birinci gelen ama karışık ikinci yorum",
+      { text: "İkinci gelen ama karışık ilk yorum", kind: "strength" },
+      { text: "Birinci gelen ama karışık ikinci yorum", kind: "unspecified" },
     ]);
   });
 
@@ -212,6 +212,7 @@ describe("loadMyFeedback", () => {
       ]),
       getFeedbackComments: vi.fn(async () => [
         {
+          comment_kind: "improvement",
           text_answer: "Faydalı yönlendirme",
           rater_id: LEAKED_RATER_ID,
           user_id: LEAKED_RATER_ID,

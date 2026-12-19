@@ -159,3 +159,34 @@ describe("calculateOverallScore", () => {
     );
   });
 });
+
+describe("calculateOverallScore — bounds (KAT 1 puan tutarsızlığı)", () => {
+  it("never lies outside the lowest and highest included type score", () => {
+    // Demo verisindeki tür puanları: öz 3,1 · akran 3,8 · mentor 3,4 · teknik 3,3.
+    const typeScores = { self: 3.1, teammate: 3.8, mentor: 3.4, technical: 3.3 };
+    const weightSets = [
+      [
+        { typeId: "self", weight: 10 },
+        { typeId: "teammate", weight: 40 },
+        { typeId: "mentor", weight: 30 },
+        { typeId: "technical", weight: 20 },
+      ],
+      [
+        { typeId: "teammate", weight: 60 },
+        { typeId: "mentor", weight: 40 },
+      ],
+      [{ typeId: "teammate", weight: 100 }],
+    ];
+
+    for (const weights of weightSets) {
+      const result = calculateOverallScore(typeScores, weights);
+      expect(result.status).toBe("scored");
+      if (result.status !== "scored") continue;
+      const included = weights.map((w) => typeScores[w.typeId as keyof typeof typeScores]);
+      expect(result.score).toBeGreaterThanOrEqual(Math.min(...included) - 1e-9);
+      expect(result.score).toBeLessThanOrEqual(Math.max(...included) + 1e-9);
+      // 4,4 gibi en yüksek türden büyük bir genel puan bu hesaptan çıkamaz.
+      expect(result.score).toBeLessThan(4.4);
+    }
+  });
+});

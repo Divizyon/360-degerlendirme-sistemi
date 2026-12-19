@@ -22,8 +22,8 @@ export const RATER_TYPE_LABELS: Record<RaterType, string> = {
   teammate: "Akran",
   mentor: "Mentor → Üye",
   member_to_mentor: "Üye → Mentor",
-  program_team: "Program yürütücüsü → Üye",
-  member_to_program_team: "Üye → Program yürütücüsü",
+  program_team: "Program ekibi → Üye",
+  member_to_program_team: "Üye → Program ekibi",
 };
 
 export function isRaterType(value: string): value is RaterType {

@@ -2,6 +2,7 @@ import {
   Activity,
   ArrowLeftRight,
   BarChart3,
+  Bell,
   BookOpen,
   CalendarRange,
   ClipboardCheck,
@@ -24,6 +25,9 @@ export type NavItem = {
   icon: LucideIcon;
   matchPrefixes?: readonly string[];
   showPendingBadge?: boolean;
+  showUnreadBadge?: boolean;
+  /** Shows a lock icon when the user has no peer-review access (display only; the page still checks). */
+  lockWithoutPeerReviewAccess?: boolean;
 };
 
 export type NavGroup = {
@@ -98,7 +102,7 @@ const NAV_ITEMS = {
   },
   progress: {
     href: "/ilerleme",
-    label: "İlerleme",
+    label: "Katılım takibi",
     icon: Activity,
   },
   teamResults: {
@@ -126,8 +130,21 @@ const NAV_ITEMS = {
     href: "/akran-degerlendirme-kayitlari",
     label: "Akran değerlendirme kayıtları",
     icon: FileSearch,
+    lockWithoutPeerReviewAccess: true,
+  },
+  notifications: {
+    href: "/bildirimler",
+    label: "Bildirimler",
+    icon: Bell,
+    showUnreadBadge: true,
   },
 } as const satisfies Record<string, NavItem>;
+
+const ACCOUNT_NAV_GROUP: NavGroup = {
+  id: "account",
+  label: "Hesap",
+  items: [NAV_ITEMS.notifications],
+};
 
 const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
   katilimci: [
@@ -136,6 +153,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
       label: "Benim",
       items: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     },
+    ACCOUNT_NAV_GROUP,
   ],
   mentor: [
     {
@@ -153,6 +171,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
         NAV_ITEMS.myFeedbacks,
       ],
     },
+    ACCOUNT_NAV_GROUP,
   ],
   program_ekibi: [
     {
@@ -173,16 +192,23 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "mine",
       label: "Benim",
-      items: [NAV_ITEMS.myFeedbacks, NAV_ITEMS.peerReviewGrants, NAV_ITEMS.peerReviewRecords],
+      items: [NAV_ITEMS.myFeedbacks],
     },
+    {
+      id: "admin",
+      label: "Yönetim",
+      items: [NAV_ITEMS.peerReviewGrants, NAV_ITEMS.peerReviewRecords],
+    },
+    ACCOUNT_NAV_GROUP,
   ],
   // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
   direktor: [
     {
-      id: "main",
-      label: null,
+      id: "results",
+      label: "Sonuçlar",
       items: [NAV_ITEMS.teamResults],
     },
+    ACCOUNT_NAV_GROUP,
   ],
 };
 
@@ -240,6 +266,11 @@ export function getMobileNavForRole(role: Role): MobileNavConfig {
   return MOBILE_NAV_BY_ROLE[role];
 }
 
+/** Returns whether any menu item for this role shows a lock when peer-review access is missing. */
+export function roleHasPeerReviewLock(role: Role): boolean {
+  return getNavItemsForRole(role).some((item) => item.lockWithoutPeerReviewAccess === true);
+}
+
 /** Returns whether any menu item for this role displays a pending-evaluation count badge. */
 export function roleHasPendingBadge(role: Role): boolean {
   return getNavItemsForRole(role).some((item) => item.showPendingBadge === true);
@@ -280,9 +311,52 @@ export function findActiveNavHref(pathname: string, items: readonly NavItem[]): 
   return findActiveNavItem(pathname, items)?.href ?? null;
 }
 
+/** Pages reachable outside the sidebar menu (e.g. user menu) that still have a title/breadcrumb. */
+const STANDALONE_BREADCRUMBS: Record<string, Breadcrumb> = {
+  "/profilim": { group: "Hesap", page: "Profilim" },
+  "/ayarlar": { group: "Hesap", page: "Ayarlar" },
+  "/bildirimler": { group: "Hesap", page: "Bildirimler" },
+  "/arama": { group: "Hesap", page: "Arama" },
+};
+
+function findStandaloneBreadcrumb(pathname: string): Breadcrumb | null {
+  const normalizedPathname = normalizePath(pathname);
+  for (const [prefix, crumb] of Object.entries(STANDALONE_BREADCRUMBS)) {
+    if (normalizedPathname === prefix || normalizedPathname.startsWith(`${prefix}/`)) {
+      return crumb;
+    }
+  }
+  return null;
+}
+
 /**
  * Resolves the page title shown in the mobile top bar for the active pathname.
  */
 export function getMobilePageTitle(pathname: string, items: readonly NavItem[]): string {
-  return findActiveNavItem(pathname, items)?.label ?? "360° Değerlendirme";
+  return (
+    findActiveNavItem(pathname, items)?.label ??
+    findStandaloneBreadcrumb(pathname)?.page ??
+    "360° Değerlendirme"
+  );
+}
+
+export type Breadcrumb = {
+  /** Menu group of the page (e.g. "Dönem"); null when the group has no heading. */
+  group: string | null;
+  /** Menu label of the page (e.g. "Dönemler"). */
+  page: string;
+};
+
+/**
+ * Breadcrumb for the top bar: the menu group and item that match the pathname
+ * (longest prefix wins, so sub-pages like /donemler/yeni show "Dönem › Dönemler").
+ * Falls back to standalone pages (e.g. /profilim). Null when no page matches.
+ */
+export function getBreadcrumb(pathname: string, groups: readonly NavGroup[]): Breadcrumb | null {
+  const item = findActiveNavItem(pathname, groups.flatMap((group) => group.items));
+  if (item) {
+    const group = groups.find((candidate) => candidate.items.includes(item));
+    return { group: group?.label ?? null, page: item.label };
+  }
+  return findStandaloneBreadcrumb(pathname);
 }

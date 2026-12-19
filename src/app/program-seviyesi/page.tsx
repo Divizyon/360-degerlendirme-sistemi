@@ -5,21 +5,20 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { deleteProgramLevelAction, saveProgramLevelAction } from "@/features/program-levels/actions";
 import { getProgramLevelsPageData } from "@/features/program-levels/data";
-import { ProgramLevelsView } from "@/features/program-levels/program-levels-view";
+import { ProgramLevelsCardsView } from "@/features/program-levels/program-levels-cards-view";
+import { PageHeader } from "@/features/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Program düzeyi seviye",
+  title: "Program seviyesi",
 };
 
 export default function ProgramLevelsPage() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1>Program düzeyi seviye</h1>
-        <p className="text-sm text-[var(--text-secondary)]">
-          Her dönem için program ekibinin tanımladığı genel seviye listesinden program düzeyi seviyeyi seçin.
-        </p>
-      </div>
+      <PageHeader
+        title="Program seviyesi"
+        description="Her dönem için program ekibinin tanımladığı genel seviye listesinden bir seviye seç. Sonuçlar yayımlanınca seviye kilitlenir."
+      />
 
       {/* Oturum ve veritabanı istek anında okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
@@ -51,7 +50,7 @@ async function ProgramLevelsContent() {
   }
 
   return (
-    <ProgramLevelsView
+    <ProgramLevelsCardsView
       data={result.data}
       onSave={saveProgramLevelAction}
       onDelete={deleteProgramLevelAction}

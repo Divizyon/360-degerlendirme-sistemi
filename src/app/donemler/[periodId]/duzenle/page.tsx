@@ -73,7 +73,7 @@ function BackToListLink() {
 /** Same width and heading as the form card, so the page does not jump between states. */
 function MessageCard({ children }: { children: React.ReactNode }) {
   return (
-    <Card className="w-full max-w-md">
+    <Card className="mx-auto w-full max-w-4xl">
       <CardHeader>
         <CardTitle as="h1">Dönemi düzenle</CardTitle>
       </CardHeader>
