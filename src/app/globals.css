@@ -226,7 +226,7 @@
     font-size: var(--font-size-base);
     line-height: 1.5;
     color: var(--text-primary);
-    background: var(--bg-page);
+    background: var(--bg-canvas);
     transition: background-color 0.25s, color 0.25s;
   }
   h1,
