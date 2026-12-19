@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { CompetencyTrendPeriodPoint, TrendSeriesPoint } from "./competency-trend";
-import { TrendDetailCards, TrendKpis, trendChangeItems } from "./competency-trend-overview";
+import { seriesWithData, TrendDetailCards, TrendKpis, trendChangeItems } from "./competency-trend-overview";
 
 const s = (score: number | null): TrendSeriesPoint => ({
   score,
@@ -59,5 +59,17 @@ describe("TrendKpis ve TrendDetailCards", () => {
   it("fark yoksa KPI'larda — gösterir", () => {
     const html = renderToStaticMarkup(<TrendKpis points={[point("A", 3, null)]} />);
     expect(html).toContain("—");
+  });
+});
+
+describe("seriesWithData (TV3 E3a)", () => {
+  it("drops sources without a score in any period from the heat map", () => {
+    expect(seriesWithData(points).map((series) => series.key)).toEqual(["self", "peer"]);
+    const html = renderToStaticMarkup(<TrendDetailCards points={points} />);
+    expect(html).not.toContain("Program yürütücüsü ·");
+  });
+
+  it("keeps every source when nothing is scored", () => {
+    expect(seriesWithData([point("A", null, null)])).toHaveLength(4);
   });
 });

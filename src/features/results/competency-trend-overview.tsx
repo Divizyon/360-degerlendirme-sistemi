@@ -121,7 +121,7 @@ export function TrendDetailCards({ points, pair = points }: { points: Points; pa
             <Heatmap
               caption="Kaynak ve dönem bazında puanlar"
               columns={points.map((point) => point.periodTitle)}
-              rows={TREND_SERIES.map((series) => ({
+              rows={seriesWithData(points).map((series) => ({
                 key: series.key,
                 label: series.label,
                 cells: points.map((point) => ({
@@ -136,4 +136,10 @@ export function TrendDetailCards({ points, pair = points }: { points: Points; pa
       </div>
     </div>
   );
+}
+
+/** Kaynaklar içinden en az bir dönemde puanı olanlar (TV3 E3a: hiç verisi olmayan satır "—" dolu görünmesin). */
+export function seriesWithData(points: Points): typeof TREND_SERIES {
+  const withData = TREND_SERIES.filter((series) => points.some((point) => point[series.key].score !== null));
+  return withData.length > 0 ? withData : TREND_SERIES;
 }
