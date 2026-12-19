@@ -478,13 +478,12 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
   inherits: false;
 }
 
+/* REV15: no hold at either end; the slice keeps turning. */
 @keyframes wordmark-zero-sweep {
-  0%,
-  28% {
+  from {
     --wordmark-sweep-angle: 118deg;
   }
-  78%,
-  100% {
+  to {
     --wordmark-sweep-angle: 478deg;
   }
 }
@@ -512,11 +511,71 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
     currentColor 0deg 88deg,
     transparent 88deg 360deg
   );
-  animation: wordmark-zero-sweep 5.4s ease-in-out infinite;
+  animation: wordmark-zero-sweep 9s linear infinite;
 }
 
 .wordmark-accent-pulse {
   animation: wordmark-accent-pulse 4.8s ease-in-out infinite;
+}
+
+/*
+ * REV15 lava lamp: four soft amber blobs drift inside the letters without stopping.
+ * Each blob has its own registered position, animated by its own keyframes and duration,
+ * so the blobs meet, merge and part. background-clip: text keeps them inside the glyphs;
+ * the base fill stays --text-primary (dark on light, light on dark).
+ */
+@property --wm-b1x { syntax: "<percentage>"; initial-value: 8%; inherits: false; }
+@property --wm-b1y { syntax: "<percentage>"; initial-value: 40%; inherits: false; }
+@property --wm-b2x { syntax: "<percentage>"; initial-value: 38%; inherits: false; }
+@property --wm-b2y { syntax: "<percentage>"; initial-value: 70%; inherits: false; }
+@property --wm-b3x { syntax: "<percentage>"; initial-value: 66%; inherits: false; }
+@property --wm-b3y { syntax: "<percentage>"; initial-value: 30%; inherits: false; }
+@property --wm-b4x { syntax: "<percentage>"; initial-value: 92%; inherits: false; }
+@property --wm-b4y { syntax: "<percentage>"; initial-value: 62%; inherits: false; }
+
+@keyframes wordmark-lava-1 {
+  0% { --wm-b1x: 0%; --wm-b1y: 35%; }
+  35% { --wm-b1x: 34%; --wm-b1y: 80%; }
+  70% { --wm-b1x: 62%; --wm-b1y: 25%; }
+  100% { --wm-b1x: 100%; --wm-b1y: 60%; }
+}
+@keyframes wordmark-lava-2 {
+  0% { --wm-b2x: 100%; --wm-b2y: 75%; }
+  40% { --wm-b2x: 58%; --wm-b2y: 20%; }
+  100% { --wm-b2x: 4%; --wm-b2y: 55%; }
+}
+@keyframes wordmark-lava-3 {
+  0% { --wm-b3x: 30%; --wm-b3y: 20%; }
+  50% { --wm-b3x: 88%; --wm-b3y: 85%; }
+  100% { --wm-b3x: 50%; --wm-b3y: 40%; }
+}
+@keyframes wordmark-lava-4 {
+  0% { --wm-b4x: 72%; --wm-b4y: 90%; }
+  50% { --wm-b4x: 18%; --wm-b4y: 30%; }
+  100% { --wm-b4x: 96%; --wm-b4y: 15%; }
+}
+
+.wordmark-lava {
+  background-color: var(--text-primary);
+  background-image:
+    radial-gradient(circle 0.95em at var(--wm-b1x) var(--wm-b1y), var(--accent-default) 0 38%, transparent 100%),
+    radial-gradient(circle 0.8em at var(--wm-b2x) var(--wm-b2y), var(--accent-default) 0 38%, transparent 100%),
+    radial-gradient(circle 1.05em at var(--wm-b3x) var(--wm-b3y), var(--accent-default) 0 36%, transparent 100%),
+    radial-gradient(circle 0.7em at var(--wm-b4x) var(--wm-b4y), var(--accent-default) 0 40%, transparent 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation:
+    wordmark-lava-1 7s ease-in-out infinite alternate,
+    wordmark-lava-2 11s ease-in-out infinite alternate,
+    wordmark-lava-3 13s ease-in-out infinite alternate,
+    wordmark-lava-4 17s ease-in-out infinite alternate;
+}
+
+/* The fixed accent pieces keep their own amber fill on top of the lava. */
+.wordmark-lava [data-wordmark-accent] {
+  -webkit-text-fill-color: currentColor;
 }
 
 .wordmark-n-feet {
@@ -524,6 +583,7 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .wordmark-lava,
   .wordmark-zero-slice,
   .wordmark-accent-pulse {
     animation: none !important;

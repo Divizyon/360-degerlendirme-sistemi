@@ -37,13 +37,34 @@ describe("Wordmark360", () => {
     expect(html).toContain("hidden items-baseline lg:inline-flex");
   });
 
+  it("is large enough for the top bar (REV15: ~30–34px)", () => {
+    const html = renderToStaticMarkup(<Wordmark360 />);
+
+    expect(html).toContain("text-[28px]");
+    expect(html).toContain("lg:text-[32px]");
+    expect(html).not.toContain("text-[21px]");
+  });
+
+  it("fills the letters like a lava lamp: drifting amber blobs that never pause (REV15)", () => {
+    const html = renderToStaticMarkup(<Wordmark360 />);
+    const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
+
+    expect(html).toContain("wordmark-lava");
+    expect(css).toMatch(/\.wordmark-lava\s*\{[\s\S]*?background-clip:\s*text/);
+    for (const blob of ["wordmark-lava-1 7s", "wordmark-lava-2 11s", "wordmark-lava-3 13s", "wordmark-lava-4 17s"]) {
+      expect(css).toContain(`${blob} ease-in-out infinite alternate`);
+    }
+    // No hold in the zero slice either.
+    expect(css).toContain("wordmark-zero-sweep 9s linear infinite");
+  });
+
   it("respects prefers-reduced-motion for wordmark animations in globals.css", () => {
     const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
 
     expect(css).toContain("@keyframes wordmark-zero-sweep");
     expect(css).toContain("@keyframes wordmark-accent-pulse");
     expect(css).toMatch(
-      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.wordmark-zero-slice[\s\S]*?animation:\s*none\s*!important/,
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.wordmark-lava,[\s\S]*?\.wordmark-zero-slice[\s\S]*?animation:\s*none\s*!important/,
     );
   });
 });
