@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Tone } from "@/features/ui-kit/tones";
 import type { Role } from "@/lib/auth/roles";
+import { useSidebarAutoOpen } from "@/lib/sidebar-preference";
 
 import { AppLogo } from "./app-logo";
 import { getHomePath } from "./home-path";
@@ -57,6 +58,23 @@ const SIDEBAR_LINK_IDLE =
   "font-medium text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-active-text)]";
 
 export const DESKTOP_SIDEBAR_ID = "desktop-sidebar";
+
+/**
+ * Whether the desktop menu is open (REV22). The button always works; hover/focus open it
+ * only when the "auto open" preference is on, and not after it was closed on purpose
+ * until the pointer or focus leaves.
+ */
+export function sidebarExpanded(state: {
+  autoOpen: boolean;
+  buttonOpen: boolean;
+  hoverOpen: boolean;
+  focusOpen: boolean;
+  dismissed: boolean;
+}): boolean {
+  if (state.dismissed) return false;
+  if (state.buttonOpen) return true;
+  return state.autoOpen && (state.hoverOpen || state.focusOpen);
+}
 
 /** Menu button of the desktop rail (REV18): the only way to open the menu; same place when open, then it closes. */
 export function SidebarToggle({
@@ -127,12 +145,29 @@ export function AppNav({
   const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
   const asideRef = useRef<HTMLElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
-  // REV18: the menu opens and closes only with its button (no hover/focus opening).
-  const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
+  // REV18: the menu button opens and closes the menu. REV22: with "Menü ayarları" on
+  // (device preference, default off) hover/focus opens it too, as before REV18.
+  const autoOpen = useSidebarAutoOpen();
+  const [buttonOpen, setButtonOpen] = useState(false);
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const [focusOpen, setFocusOpen] = useState(false);
+  // Closed on purpose (Esc, backdrop, link, button) while the pointer/focus is still inside.
+  const [dismissed, setDismissed] = useState(false);
+  const isSidebarExpanded = sidebarExpanded({ autoOpen, buttonOpen, hoverOpen, focusOpen, dismissed });
 
   const collapseSidebar = useCallback(() => {
-    setIsSidebarExpanded(false);
+    setButtonOpen(false);
+    setDismissed(true);
   }, []);
+
+  function toggleSidebar() {
+    if (isSidebarExpanded) {
+      collapseSidebar();
+    } else {
+      setDismissed(false);
+      setButtonOpen(true);
+    }
+  }
 
   useEffect(() => {
     if (!isSidebarExpanded) return;
@@ -185,6 +220,19 @@ export function AppNav({
         id={DESKTOP_SIDEBAR_ID}
         aria-label="Yan menü"
         data-expanded={isSidebarExpanded ? "true" : "false"}
+        data-auto-open={autoOpen ? "true" : "false"}
+        onMouseEnter={() => setHoverOpen(true)}
+        onMouseLeave={() => {
+          setHoverOpen(false);
+          setDismissed(false);
+        }}
+        onFocus={() => setFocusOpen(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setFocusOpen(false);
+            setDismissed(false);
+          }
+        }}
         className={cn(
           "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[312px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)]",
           SIDEBAR_MOTION,
@@ -237,7 +285,7 @@ export function AppNav({
           <SidebarToggle
             ref={toggleRef}
             expanded={isSidebarExpanded}
-            onToggle={() => setIsSidebarExpanded((open) => !open)}
+            onToggle={toggleSidebar}
           />
         </div>
 
