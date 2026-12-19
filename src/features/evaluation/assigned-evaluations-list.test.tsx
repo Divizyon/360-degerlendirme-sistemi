@@ -51,7 +51,7 @@ describe("AssignedEvaluationsList past periods picker", () => {
   const summary = (items: ReturnType<typeof item>[]) => ({ completedCount: 0, totalCount: items.length, items });
   const now = "2026-12-19T12:00:00Z";
 
-  it("shows only the latest closed period by default, with tabs for each period", () => {
+  it("shows only the latest closed period by default, with a period select", () => {
     const html = renderToStaticMarkup(
       <AssignedEvaluationsList
         serverNow={now}
@@ -64,14 +64,15 @@ describe("AssignedEvaluationsList past periods picker", () => {
       />,
     );
     const past = html.slice(html.indexOf('id="gecmis-donemler"'));
-    expect(past).toContain('aria-label="Geçmiş dönem seç"');
+    expect(past).toContain('aria-haspopup="listbox"');
+    expect(past).toContain("Kapanış:");
     expect(past).toContain("Can Üç");
     expect(past).not.toContain("Ada Bir");
     expect(past).not.toContain("Ece İki");
-    // Seçili sekme işaretli; en son kapanan parametresiz, diğerleri ?donem=
-    expect(past).toMatch(/<a[^>]*aria-current="page"[^>]*>Sprint 3<\/a>/);
+    // Seçili dönem işaretli; en son kapanan parametresiz, diğerleri ?donem=
+    expect(past).toMatch(/<a href="\/degerlendirmelerim#gecmis-donemler" aria-current="page"[^>]*>Sprint 3/);
     expect(past).toContain('href="/degerlendirmelerim?donem=p1#gecmis-donemler"');
-    // Açık dönem sekmede yok.
+    // Açık dönem seçicide yok.
     expect(past).not.toContain(">Sprint 4<");
     expect(past).toContain('href="/degerlendirmeler/b"');
     expect(past).toContain("Gönderim");
@@ -87,10 +88,10 @@ describe("AssignedEvaluationsList past periods picker", () => {
     );
     const past = html.slice(html.indexOf('id="gecmis-donemler"'));
     expect(past).toContain("Ece İki");
-    expect(past).toMatch(/<a[^>]*aria-current="page"[^>]*>Sprint 2<\/a>/);
+    expect(past).toMatch(/<a href="[^"]*donem=p2[^"]*" aria-current="page"[^>]*>Sprint 2/);
   });
 
-  it("switches to a select when there are many periods", () => {
+  it("uses the same select with many periods (no tabs)", () => {
     const html = renderToStaticMarkup(
       <AssignedEvaluationsList
         serverNow={now}
@@ -98,9 +99,10 @@ describe("AssignedEvaluationsList past periods picker", () => {
         summary={summary([1, 2, 3, 4, 5, 6].map((n) => item(`t${n}`, n)))}
       />,
     );
-    expect(html).toContain('name="donem"');
-    expect(html).toMatch(/<option value="p2" selected="">/);
-    expect(html).not.toContain('aria-label="Geçmiş dönem seç"');
+    const past = html.slice(html.indexOf('id="gecmis-donemler"'));
+    expect(past).toContain('aria-haspopup="listbox"');
+    expect(past.match(/<a href="\/degerlendirmelerim[^"]*"/g)).toHaveLength(6);
+    expect(past).not.toContain('aria-label="Geçmiş dönem seç"');
   });
 
   it("keeps the empty text without past periods", () => {

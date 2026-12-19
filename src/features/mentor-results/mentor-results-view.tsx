@@ -5,12 +5,12 @@ import { BarChart3, VenetianMask } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatScore } from "@/features/results/calculate-results";
 import { Delta } from "@/features/ui-kit/change-bars";
 import { Gauge } from "@/features/ui-kit/gauge";
 import { PageHeader } from "@/features/ui-kit/page-header";
+import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { ScoreBar } from "@/features/ui-kit/score-bar";
 
 import { MENTOR_RESULTS_PERIOD_PARAM, type MentorResultsData } from "./load-mentor-results";
@@ -58,19 +58,17 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
         description={`${DESCRIPTION} · ${selected.label}`}
         actions={
           data.periods.length > 1 ? (
-            <form method="get" className="flex flex-wrap gap-2" aria-label="Değerlendirme dönemi">
-              {data.periods.map((period) => (
-                <Chip
-                  key={period.id}
-                  type="submit"
-                  name={MENTOR_RESULTS_PERIOD_PARAM}
-                  value={period.id}
-                  selected={period.id === selected.id}
-                >
-                  {period.label}
-                </Chip>
-              ))}
-            </form>
+            <PeriodSelect
+              label="Değerlendirme dönemi"
+              hideLabel
+              selectedId={selected.id}
+              options={data.periods.map((period) => ({
+                id: period.id,
+                label: period.label,
+                description: "Yayımlandı",
+                href: `?${new URLSearchParams({ [MENTOR_RESULTS_PERIOD_PARAM]: period.id })}`,
+              }))}
+            />
           ) : null
         }
       />

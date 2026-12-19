@@ -6,9 +6,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatEvaluationDeadline } from "@/features/evaluation/assigned-evaluations";
 import { PageHeader } from "@/features/ui-kit/page-header";
+import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { ProgressRing } from "@/features/ui-kit/progress-ring";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
-import { cn } from "cn";
 
 import { formatScore } from "./calculate-results";
 import type { MyPeriodResultView, MyResultPeriodListItem } from "./load-my-results";
@@ -156,7 +156,7 @@ export function MyResultsListView({
   );
 }
 
-/** Prototype period switch (`.seg`): one link per published period, newest first. */
+/** Dönem seçimi: ortak açılır seçim (en yeni üstte); seçim URL'de (?donem=). */
 function PeriodSwitch({
   periods,
   selectedId,
@@ -165,33 +165,17 @@ function PeriodSwitch({
   selectedId: string | null;
 }) {
   return (
-    <nav
-      aria-label="Dönem seçimi"
-      className="flex flex-wrap gap-1 rounded-[var(--radius-button)] bg-[var(--bg-muted)] p-1"
-    >
-      {periods.map((period) => {
-        const selected = period.id === selectedId;
-        return (
-          <Link
-            key={period.id}
-            href={myResultsPeriodHref(periods, period.id)}
-            aria-current={selected ? "page" : undefined}
-            className={cn(
-              "relative inline-flex min-h-9 flex-col items-start justify-center rounded-[var(--radius-button)] px-4 py-1 text-sm font-semibold transition-colors",
-              // 44px touch target without changing the visible height (design-rules §5).
-              "after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2",
-              "outline-none focus-visible:shadow-[0_0_0_1px_var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-              selected
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-            )}
-          >
-            <span>{period.title}</span>
-            <small className="text-xs font-medium text-[var(--text-secondary)]">Yayımlandı</small>
-          </Link>
-        );
-      })}
-    </nav>
+    <PeriodSelect
+      label="Dönem seçimi"
+      hideLabel
+      selectedId={selectedId}
+      options={periods.map((period) => ({
+        id: period.id,
+        label: period.title,
+        description: "Yayımlandı",
+        href: myResultsPeriodHref(periods, period.id),
+      }))}
+    />
   );
 }
 

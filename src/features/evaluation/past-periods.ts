@@ -6,8 +6,6 @@ import type { AssignedEvaluationItem } from "./assigned-evaluations";
 export const PAST_PERIOD_PARAM = "donem";
 /** Geçmiş dönemler bölümünün çapası; seçim değişince sayfa bu bölüme döner. */
 export const PAST_PERIODS_ANCHOR = "gecmis-donemler";
-/** Bu sayıya kadar dönem sekme (segmented) olarak, fazlası açılır seçimle gösterilir. */
-export const MAX_PAST_PERIOD_TABS = 4;
 
 export type PastPeriod = {
   periodId: string;

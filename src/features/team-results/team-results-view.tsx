@@ -17,6 +17,7 @@ import { KpiCard } from "@/features/ui-kit/kpi-card";
 import { LineChart } from "@/features/ui-kit/line-chart";
 import { MeterBar } from "@/features/ui-kit/meter-bar";
 import { PageHeader } from "@/features/ui-kit/page-header";
+import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { Radar } from "@/features/ui-kit/radar";
 import { SectionCard } from "@/features/ui-kit/section-card";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
@@ -53,29 +54,17 @@ function hrefFor(sprintId: number, teamId?: number): string {
 
 function SprintSwitch({ data }: { data: TeamResultsPageData }) {
   return (
-    <nav aria-label="Değerlendirme dönemi" className="flex flex-wrap gap-1 rounded-[var(--radius-button)] bg-[var(--bg-muted)] p-1">
-      {data.sprints.map((sprint) => {
-        const selected = sprint.id === data.selectedSprint?.id;
-        return (
-          <Link
-            key={sprint.id}
-            href={hrefFor(sprint.id)}
-            aria-current={selected ? "page" : undefined}
-            className={cn(
-              "inline-flex min-h-9 items-center rounded-[var(--radius-button)] px-3.5 text-sm font-semibold transition-colors",
-              selected
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-            )}
-          >
-            <span className="flex flex-col leading-tight">
-              {sprint.name}
-              {sprint.dateLabel && <small className="text-xs font-normal text-[var(--text-secondary)]">{sprint.dateLabel}</small>}
-            </span>
-          </Link>
-        );
-      })}
-    </nav>
+    <PeriodSelect
+      label="Değerlendirme dönemi"
+      hideLabel
+      selectedId={data.selectedSprint ? String(data.selectedSprint.id) : null}
+      options={data.sprints.map((sprint) => ({
+        id: String(sprint.id),
+        label: sprint.name,
+        description: sprint.dateLabel ?? null,
+        href: hrefFor(sprint.id),
+      }))}
+    />
   );
 }
 

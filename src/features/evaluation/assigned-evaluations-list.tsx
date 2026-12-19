@@ -16,7 +16,7 @@ import {
 import { KpiCard } from "@/features/ui-kit/kpi-card";
 import { MeterBar } from "@/features/ui-kit/meter-bar";
 import { PageHeader } from "@/features/ui-kit/page-header";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
+import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { ProgressRing } from "@/features/ui-kit/progress-ring";
 import { TONE_ICON_CLASSES, type Tone } from "@/features/ui-kit/tones";
 
@@ -37,10 +37,8 @@ import {
   taskPercent,
   type TaskListAudience,
 } from "./assigned-evaluations-groups";
-import { PastPeriodSelect } from "./past-period-select";
 import {
   groupPastPeriods,
-  MAX_PAST_PERIOD_TABS,
   PAST_PERIODS_ANCHOR,
   pastPeriodHref,
   selectPastPeriod,
@@ -240,38 +238,20 @@ export function AssignedEvaluationsList({
   );
 }
 
-function pastPeriodLabel(period: PastPeriod): string {
-  return `${period.title} · ${formatShortDateTime(period.endsAt)}`;
-}
-
-/** Az dönemde sekme (prototip .seg), çokta açılır seçim. Seçim URL'de (?donem=). */
+/** Dönem seçimi: ortak açılır seçim, en son kapanan üstte. Seçim URL'de (?donem=). */
 function PastPeriodPicker({ periods, selected }: { periods: PastPeriod[]; selected: PastPeriod }) {
-  if (periods.length > MAX_PAST_PERIOD_TABS) {
-    return (
-      <PastPeriodSelect
-        options={periods.map((period) => ({ id: period.periodId, label: pastPeriodLabel(period) }))}
-        selectedId={selected.periodId}
-      />
-    );
-  }
   return (
-    <nav aria-label="Geçmiş dönem seç" className={cn(SEGMENTED_RAIL_CLASS, "max-w-full overflow-x-auto")}>
-      {periods.map((period) => {
-        const isSelected = period.periodId === selected.periodId;
-        return (
-          <Link
-            key={period.periodId}
-            href={pastPeriodHref(periods, period.periodId)}
-            scroll={false}
-            aria-current={isSelected ? "page" : undefined}
-            title={`Kapanış: ${formatShortDateTime(period.endsAt)}`}
-            className={segmentedButtonClass(isSelected)}
-          >
-            {period.title}
-          </Link>
-        );
-      })}
-    </nav>
+    <PeriodSelect
+      label="Geçmiş dönem"
+      hideLabel
+      selectedId={selected.periodId}
+      options={periods.map((period) => ({
+        id: period.periodId,
+        label: period.title,
+        description: `Kapanış: ${formatShortDateTime(period.endsAt)}`,
+        href: pastPeriodHref(periods, period.periodId),
+      }))}
+    />
   );
 }
 

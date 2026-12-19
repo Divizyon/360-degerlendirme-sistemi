@@ -29,7 +29,9 @@ describe("MentorResultsView", () => {
     expect(html).toContain("Yetkinlik bazında");
     expect(html).toContain("Önceki dönemle karşılaştırma");
     expect(html).toContain("İletişim");
-    expect(html).toContain('name="donem"');
+    // Dönem seçimi ortak açılır seçimle (?donem=).
+    expect(html).toContain('aria-haspopup="listbox"');
+    expect(html).toMatch(/href="\?donem=[^"]*"/);
   });
 
   it("shows a dash when evaluator count is unknown", () => {

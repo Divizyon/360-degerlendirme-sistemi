@@ -7,12 +7,12 @@ import type { ReactNode } from "react";
 
 import { GapChart, ScorePairChart } from "@/components/inventory-progress-charts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
 import { PageHeader } from "@/features/ui-kit/page-header";
+import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { cn } from "@/lib/utils";
 
 import {
@@ -22,7 +22,7 @@ import {
   type TeamProgress,
 } from "./inventory-progress";
 import { INVENTORY_PROGRESS_MESSAGES, type GroupOption, type InventoryProgressPageData } from "./load-inventory-progress";
-import { GROUP_PARAM, memberDetailHref, teamProgressHref } from "./paths";
+import { memberDetailHref, teamProgressHref } from "./paths";
 import { EMPTY_CELL, GapValue, MemberAvatar } from "./progress-parts";
 import { TeamOverview } from "./team-overview";
 
@@ -90,14 +90,16 @@ function GroupPicker({ groups, selected, view }: { groups: GroupOption[]; select
       <h2 id="inventory-progress-group" className="text-h3">
         İterasyon
       </h2>
-      <form method="get" className="flex flex-wrap gap-2">
-        {view === "sections" ? <input type="hidden" name="gorunum" value="bolum" /> : null}
-        {groups.map((group) => (
-          <Chip key={group.key} type="submit" name={GROUP_PARAM} value={group.key} selected={group.key === selected.key}>
-            {group.label}
-          </Chip>
-        ))}
-      </form>
+      <PeriodSelect
+        label="İterasyon"
+        hideLabel
+        selectedId={selected.key}
+        options={groups.map((group) => ({
+          id: group.key,
+          label: group.label,
+          href: teamProgressHref(group.key, { sectionView: view === "sections" }),
+        }))}
+      />
     </section>
   );
 }

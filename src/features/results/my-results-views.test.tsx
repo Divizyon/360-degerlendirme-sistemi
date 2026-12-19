@@ -114,7 +114,8 @@ describe("MyResultsListView period switch", () => {
     const html = renderToStaticMarkup(
       <MyResultsListView periods={periods} selectedPeriodId="p1" selectedContent={<p>seçili içerik</p>} />,
     );
-    expect(html).toContain('aria-label="Dönem seçimi"');
+    expect(html).toContain(">Dönem seçimi<");
+    expect(html).toContain('aria-haspopup="listbox"');
     const selectedLink = html.match(/<a [^>]*aria-current="page"[^>]*>/)?.[0] ?? "";
     expect(selectedLink).toContain("/sonuclarim?donem=p1");
     expect(html).toContain("seçili içerik");
