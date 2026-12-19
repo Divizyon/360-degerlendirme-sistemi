@@ -21,6 +21,8 @@ function errors(input: unknown) {
   return z.flattenError(result.error);
 }
 
+const SOURCE_ID = "22222222-2222-4222-8222-222222222222";
+
 describe("EVALUATION_TYPES (AC1)", () => {
   it("lists the six evaluation types with the database names", () => {
     expect(EVALUATION_TYPES).toEqual([
@@ -58,10 +60,11 @@ describe("evaluationWeightsSchema", () => {
   it.each(["technical", "baseline_inventory", "end_inventory"])(
     "accepts a weight for %s (karar #91: every type can be chosen)",
     (evaluationType) => {
+      const source = evaluationType === "technical" ? {} : { sourcePeriodId: SOURCE_ID };
       const result = evaluationWeightsSchema.safeParse({
         weights: [
           { evaluationType: "self", weight: 85 },
-          { evaluationType, weight: 15 },
+          { evaluationType, weight: 15, ...source },
         ],
       });
       expect(result.success).toBe(true);
@@ -72,8 +75,24 @@ describe("evaluationWeightsSchema", () => {
     const weights = EVALUATION_TYPES.map((evaluationType, index) => ({
       evaluationType,
       weight: index === 0 ? 50 : 10,
+      sourcePeriodId: evaluationType.endsWith("_inventory") ? SOURCE_ID : null,
     }));
     expect(evaluationWeightsSchema.safeParse({ weights }).success).toBe(true);
+  });
+
+  it.each(["baseline_inventory", "end_inventory"])("requires the source inventory period of %s (test finding)", (evaluationType) => {
+    for (const sourcePeriodId of [undefined, null]) {
+      const result = evaluationWeightsSchema.safeParse({
+        weights: [
+          { evaluationType: "self", weight: 50 },
+          { evaluationType, weight: 50, sourcePeriodId },
+        ],
+      });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues).toContainEqual(
+        expect.objectContaining({ path: ["weights", 1, "sourcePeriodId"], message: "Envanter dönemi seçin." }),
+      );
+    }
   });
 
   it("accepts decimal weights that add up to 100", () => {

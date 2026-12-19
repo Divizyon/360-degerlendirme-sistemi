@@ -8,13 +8,17 @@ import {
   type WeightFormValues,
 } from "./form-schema";
 
-function form(entries: Record<string, string>): WeightFormValues {
+const SOURCE_ID = "22222222-2222-4222-8222-222222222222";
+
+/** Checks the given types with their weights; inventory types get a source period unless `noSource`. */
+function form(entries: Record<string, string>, { noSource = false } = {}): WeightFormValues {
   const values = toFormValues();
   for (const row of values.rows) {
     const weight = entries[row.evaluationType];
     if (weight !== undefined) {
       row.included = true;
       row.weight = weight;
+      if (row.evaluationType.endsWith("_inventory") && !noSource) row.sourcePeriodId = SOURCE_ID;
     }
   }
   return values;
@@ -69,10 +73,21 @@ describe("inventory with a saved weight", () => {
   it("is checked and can be saved (karar #91)", () => {
     const saved = toFormValues([
       { evaluationType: "mentor", weight: 80 },
-      { evaluationType: "baseline_inventory", weight: 20 },
+      { evaluationType: "baseline_inventory", weight: 20, sourcePeriodId: SOURCE_ID },
     ]);
-    expect(saved.rows[3]).toEqual({ evaluationType: "baseline_inventory", included: true, weight: "20", sourcePeriodId: "" });
+    expect(saved.rows[3]).toEqual({
+      evaluationType: "baseline_inventory",
+      included: true,
+      weight: "20",
+      sourcePeriodId: SOURCE_ID,
+    });
     expect(issues(saved)).toEqual([]);
+  });
+
+  it("cannot be saved without its source inventory period; the error is under the select", () => {
+    expect(issues(form({ mentor: "80", baseline_inventory: "20" }, { noSource: true }))).toEqual([
+      ["rows.3.sourcePeriodId", "Envanter dönemi seçin."],
+    ]);
   });
 });
 
@@ -120,20 +135,22 @@ describe("weightFormSchema", () => {
 describe("inventory source period in the form (karar #94)", () => {
   const INV = "22222222-2222-4222-8222-222222222222";
 
-  it("keeps the saved source and sends it only for inventory types (empty → null)", () => {
+  it("keeps the saved sources and sends them only for inventory types (empty → null)", () => {
     const values = toFormValues([
       { evaluationType: "teammate", weight: 50 },
       { evaluationType: "baseline_inventory", weight: 25, sourcePeriodId: INV },
-      { evaluationType: "end_inventory", weight: 25, sourcePeriodId: null },
+      { evaluationType: "end_inventory", weight: 25, sourcePeriodId: INV },
     ]);
     expect(values.rows[3].sourcePeriodId).toBe(INV);
     expect(toWeightsInput(values.rows)).toEqual({
       weights: [
         { evaluationType: "teammate", weight: 50 },
         { evaluationType: "baseline_inventory", weight: 25, sourcePeriodId: INV },
-        { evaluationType: "end_inventory", weight: 25, sourcePeriodId: null },
+        { evaluationType: "end_inventory", weight: 25, sourcePeriodId: INV },
       ],
     });
     expect(issues(values)).toEqual([]);
+    values.rows[4].sourcePeriodId = "";
+    expect(toWeightsInput(values.rows).weights[2]).toEqual({ evaluationType: "end_inventory", weight: 25, sourcePeriodId: null });
   });
 });

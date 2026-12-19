@@ -91,14 +91,16 @@ describe("saveWeights", () => {
   });
 
   it("saves technical and inventory weights (karar #91)", async () => {
-    const deps = makeDeps();
     const input = {
       weights: [
         { evaluationType: "technical", weight: 40 },
-        { evaluationType: "end_inventory", weight: 60 },
+        { evaluationType: "end_inventory", weight: 60, sourcePeriodId: "33333333-3333-4333-8333-333333333333" },
       ],
     };
+    const options = { baseline_inventory: [], end_inventory: [{ id: "33333333-3333-4333-8333-333333333333", label: "Bitiş" }] };
+    const deps = makeDeps({ listInventoryOptions: vi.fn(async () => options) });
     expect(await saveWeights(PERIOD_ID, input, deps)).toEqual({ ok: true, data: { recalculation: "none" } });
+    expect(deps.replaceWeights).toHaveBeenCalled();
   });
 
   it("refuses once the results are published", async () => {
@@ -185,9 +187,10 @@ describe("saveWeights inventory source (karar #94)", () => {
     expect(await saveWeights(PERIOD_ID, bad, deps)).toEqual({ ok: false, message: INVENTORY_SOURCE_MESSAGES.onlyInventory });
   });
 
-  it("allows an inventory weight without a source (that type then has no score)", async () => {
+  it("refuses an inventory weight without a source period (test finding)", async () => {
     const deps = makeDeps();
     const none = { weights: [{ evaluationType: "end_inventory", weight: 100, sourcePeriodId: null }] };
-    expect((await saveWeights(PERIOD_ID, none, deps)).ok).toBe(true);
+    expect(await saveWeights(PERIOD_ID, none, deps)).toEqual({ ok: false, message: INVENTORY_SOURCE_MESSAGES.required });
+    expect(deps.replaceWeights).not.toHaveBeenCalled();
   });
 });

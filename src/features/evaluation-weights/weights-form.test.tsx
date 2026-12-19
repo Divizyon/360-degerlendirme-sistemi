@@ -45,7 +45,7 @@ describe("WeightsForm inventory source select (karar #94)", () => {
     end_inventory: [],
   };
 
-  it("shows a period select under a checked inventory type, with the team's periods", () => {
+  it("shows a required period select under a checked inventory type, with the team's periods", () => {
     const html = renderToStaticMarkup(
       <WeightsForm
         editable
@@ -56,20 +56,17 @@ describe("WeightsForm inventory source select (karar #94)", () => {
     );
     expect(html).toContain('id="weight-baseline_inventory-source"');
     expect(html).toContain("Başlangıç envanteri · Ekim");
-    expect(html).toContain("Envanter dönemi seçilmezse bu türde puan olmaz ve genel puan hesaplanmaz.");
+    expect(html).toContain(">Envanter dönemi seçin</option>");
+    expect(html).toContain("Zorunlu:");
     // Unchecked inventory type: no select.
     expect(html).not.toContain('id="weight-end_inventory-source"');
   });
 
-  it("says when the team has no inventory period", () => {
-    const html = renderToStaticMarkup(
-      <WeightsForm
-        editable
-        saved={[{ evaluationType: "end_inventory", weight: 100, sourcePeriodId: null }]}
-        inventoryOptions={options}
-        onSave={onSave}
-      />,
-    );
-    expect(html).toContain("Bu ekibin envanter dönemi yok.");
+  it("disables an inventory type the team has no inventory period for, and says why", () => {
+    const html = renderToStaticMarkup(<WeightsForm editable inventoryOptions={options} onSave={onSave} />);
+    expect(html).toMatch(/<input id="weight-end_inventory-included" type="checkbox"[^>]*disabled=""/);
+    expect(html).toContain("Bu ekibin bu türde envanter dönemi yok.");
+    // The type with a period stays selectable.
+    expect(html).not.toMatch(/<input id="weight-baseline_inventory-included" type="checkbox"[^>]*disabled=""/);
   });
 });

@@ -68,6 +68,10 @@ export const evaluationWeightsSchema = z.object({
       if (weights.length === 0) return;
 
       weights.forEach((item, index) => {
+        // An inventory weight needs its source inventory period (karar #94).
+        if (isInventoryType(item.evaluationType) && !item.sourcePeriodId) {
+          ctx.addIssue({ code: "custom", message: INVENTORY_SOURCE_MESSAGES.required, path: [index, "sourcePeriodId"] });
+        }
         if (item.sourcePeriodId && !isInventoryType(item.evaluationType)) {
           ctx.addIssue({
             code: "custom",
