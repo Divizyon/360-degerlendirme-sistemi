@@ -32,7 +32,7 @@ export async function getWeightsPageData(periodId: string): Promise<ActionResult
     },
 
     async getPeriod(id) {
-      return check(await (await deg360()).from("periods").select("id, title, status").eq("id", id).maybeSingle());
+      return check(await (await deg360()).from("periods").select("id, title, status, result_status").eq("id", id).maybeSingle());
     },
 
     async listWeights(id) {

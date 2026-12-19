@@ -10,7 +10,9 @@ function makeDeps(overrides: Partial<LoadWeightsDeps> = {}) {
     getUserId: vi.fn(async () => "user-1"),
     canReadWeights: vi.fn(async () => true),
     canEditWeights: vi.fn(async () => true),
-    getPeriod: vi.fn(async (): Promise<unknown> => ({ id: PERIOD_ID, title: "Sprint 3", status: "draft" })),
+    getPeriod: vi.fn(
+      async (): Promise<unknown> => ({ id: PERIOD_ID, title: "Sprint 3", status: "draft", result_status: null }),
+    ),
     listWeights: vi.fn(
       async (): Promise<unknown> => [
         { evaluation_type: "mentor", weight: "50" },
@@ -33,16 +35,33 @@ describe("loadWeights", () => {
           { evaluationType: "mentor", weight: 50 },
         ],
         editable: true,
+        lockedMessage: null,
+        saveRecalculates: false,
       },
     });
   });
 
-  it("is read-only once the period is no longer a draft", async () => {
+  it("stays editable in an active period and says saving recalculates the scores (karar #90)", async () => {
     const deps = makeDeps({
-      getPeriod: vi.fn(async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "active" })),
+      getPeriod: vi.fn(
+        async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "active", result_status: "calculated" }),
+      ),
     });
     const result = await loadWeights(PERIOD_ID, deps);
-    expect(result.ok && result.data.editable).toBe(false);
+    expect(result.ok && result.data).toMatchObject({ editable: true, lockedMessage: null, saveRecalculates: true });
+  });
+
+  it("is read-only once the results are published", async () => {
+    const deps = makeDeps({
+      getPeriod: vi.fn(
+        async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "closed", result_status: "published" }),
+      ),
+    });
+    const result = await loadWeights(PERIOD_ID, deps);
+    expect(result.ok && result.data).toMatchObject({
+      editable: false,
+      lockedMessage: "Sonuçlar yayımlandı, ağırlıklar kilitli.",
+    });
   });
 
   it("is read-only without edit permission", async () => {

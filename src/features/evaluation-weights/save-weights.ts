@@ -23,11 +23,11 @@ export interface SaveWeightsDeps {
   getUserId(): Promise<string | null>;
   /** period_type_weights için create, update ve delete izinlerinin hepsi. */
   canEditWeights(): Promise<boolean>;
-  /** Dönemin durumu (deg360.periods.status); yoksa ya da okunamıyorsa null. */
-  getPeriodStatus(periodId: string): Promise<string | null>;
+  /** Dönemin sonuç durumu (deg360.periods.result_status); dönem yoksa ya da okunamıyorsa null. */
+  getPeriodResultStatus(periodId: string): Promise<{ resultStatus: string | null } | null>;
   /**
    * Gelen türleri yazar (period_id + evaluation_type üzerinde upsert), listede olmayan
-   * türlerin satırlarını siler. Veritabanı da yalnızca taslak dönemde izin verir.
+   * türlerin satırlarını siler. Veritabanı da yayımlanmış dönemde reddeder (REV24).
    */
   replaceWeights(periodId: string, rows: TypeWeightRow[]): Promise<void>;
   logError?(error: unknown): void;
@@ -54,10 +54,10 @@ export async function saveWeights(
       return { ok: false, message: parsed.error.issues[0]?.message ?? WEIGHT_MESSAGES.invalidForm };
     }
 
-    // 3. Yalnızca taslak dönemde (AC6).
-    const status = await deps.getPeriodStatus(id.data);
-    if (status === null) return { ok: false, message: WEIGHT_MESSAGES.periodNotFound };
-    const editable = checkWeightsEditable(status);
+    // 3. Sonuçlar yayımlanana kadar (karar #90).
+    const period = await deps.getPeriodResultStatus(id.data);
+    if (period === null) return { ok: false, message: WEIGHT_MESSAGES.periodNotFound };
+    const editable = checkWeightsEditable(period.resultStatus);
     if (!editable.ok) return { ok: false, message: editable.message };
 
     await deps.replaceWeights(

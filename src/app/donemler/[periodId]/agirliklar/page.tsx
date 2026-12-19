@@ -46,13 +46,19 @@ async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: st
     );
   }
 
-  const { period, saved, editable } = result.data;
+  const { period, saved, editable, lockedMessage, saveRecalculates } = result.data;
 
   return (
     <>
       <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Puan ağırlıkları`} />
-      {/* The bound action still checks session, permission and the draft rule on the server. */}
-      <WeightsForm saved={saved} editable={editable} onSave={saveWeightsAction.bind(null, period.id)} />
+      {/* The bound action still checks session, permission and the publishing lock on the server. */}
+      <WeightsForm
+        saved={saved}
+        editable={editable}
+        lockedMessage={lockedMessage}
+        saveRecalculates={saveRecalculates}
+        onSave={saveWeightsAction.bind(null, period.id)}
+      />
     </>
   );
 }

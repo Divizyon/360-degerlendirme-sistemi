@@ -28,9 +28,9 @@ export async function saveWeightsAction(periodId: string, input: unknown): Promi
       return true;
     },
 
-    async getPeriodStatus(id) {
-      const row = check(await (await deg360()).from("periods").select("status").eq("id", id).maybeSingle());
-      return row?.status ?? null;
+    async getPeriodResultStatus(id) {
+      const row = check(await (await deg360()).from("periods").select("result_status").eq("id", id).maybeSingle());
+      return row ? { resultStatus: row.result_status } : null;
     },
 
     async replaceWeights(id, rows) {

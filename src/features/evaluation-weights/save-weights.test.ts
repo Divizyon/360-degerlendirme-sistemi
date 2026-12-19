@@ -16,7 +16,7 @@ function makeDeps(overrides: Partial<SaveWeightsDeps> = {}) {
   return {
     getUserId: vi.fn(async () => "user-1"),
     canEditWeights: vi.fn(async () => true),
-    getPeriodStatus: vi.fn(async () => "draft"),
+    getPeriodResultStatus: vi.fn(async (): Promise<{ resultStatus: string | null } | null> => ({ resultStatus: null })),
     replaceWeights: vi.fn<SaveWeightsDeps["replaceWeights"]>(async () => {}),
     logError: vi.fn(),
     ...overrides,
@@ -24,7 +24,7 @@ function makeDeps(overrides: Partial<SaveWeightsDeps> = {}) {
 }
 
 describe("saveWeights", () => {
-  it("saves the weights of a draft period", async () => {
+  it("saves the weights before publishing", async () => {
     const deps = makeDeps();
     const result = await saveWeights(PERIOD_ID, VALID_INPUT, deps);
 
@@ -52,7 +52,7 @@ describe("saveWeights", () => {
       ok: false,
       message: WEIGHT_MESSAGES.forbidden,
     });
-    expect(deps.getPeriodStatus).not.toHaveBeenCalled();
+    expect(deps.getPeriodResultStatus).not.toHaveBeenCalled();
   });
 
   it("treats an invalid period id as not found", async () => {
@@ -61,7 +61,7 @@ describe("saveWeights", () => {
       ok: false,
       message: WEIGHT_MESSAGES.periodNotFound,
     });
-    expect(deps.getPeriodStatus).not.toHaveBeenCalled();
+    expect(deps.getPeriodResultStatus).not.toHaveBeenCalled();
   });
 
   it("refuses when the total is not 100", async () => {
@@ -76,18 +76,35 @@ describe("saveWeights", () => {
   });
 
   it("refuses when the period does not exist", async () => {
-    const deps = makeDeps({ getPeriodStatus: vi.fn(async () => null) });
+    const deps = makeDeps({ getPeriodResultStatus: vi.fn(async () => null) });
     expect(await saveWeights(PERIOD_ID, VALID_INPUT, deps)).toEqual({
       ok: false,
       message: WEIGHT_MESSAGES.periodNotFound,
     });
   });
 
-  it("refuses once the period is no longer a draft (AC6)", async () => {
-    const deps = makeDeps({ getPeriodStatus: vi.fn(async () => "active") });
+  it("saves in an open or closed period while the results are not published (karar #90)", async () => {
+    const deps = makeDeps({ getPeriodResultStatus: vi.fn(async () => ({ resultStatus: "calculated" })) });
+    expect(await saveWeights(PERIOD_ID, VALID_INPUT, deps)).toEqual({ ok: true, data: undefined });
+    expect(deps.replaceWeights).toHaveBeenCalled();
+  });
+
+  it("saves technical and inventory weights (karar #91)", async () => {
+    const deps = makeDeps();
+    const input = {
+      weights: [
+        { evaluationType: "technical", weight: 40 },
+        { evaluationType: "end_inventory", weight: 60 },
+      ],
+    };
+    expect(await saveWeights(PERIOD_ID, input, deps)).toEqual({ ok: true, data: undefined });
+  });
+
+  it("refuses once the results are published", async () => {
+    const deps = makeDeps({ getPeriodResultStatus: vi.fn(async () => ({ resultStatus: "published" })) });
     expect(await saveWeights(PERIOD_ID, VALID_INPUT, deps)).toEqual({
       ok: false,
-      message: WEIGHT_RULE_MESSAGES.notDraft,
+      message: WEIGHT_RULE_MESSAGES.locked,
     });
     expect(deps.replaceWeights).not.toHaveBeenCalled();
   });

@@ -5,7 +5,6 @@ import {
   evaluationWeightsSchema,
   type EvaluationType,
   type EvaluationWeightsInput,
-  isInventoryType,
 } from "./schemas";
 
 // Form shape for the weights screen (US 1.2.3, T1.2.3-02): one row per
@@ -38,14 +37,11 @@ export function toWeightsInput(rows: readonly WeightFormRow[]): EvaluationWeight
   };
 }
 
-/**
- * One row per type, filled from saved weights (types without a weight start unchecked).
- * Inventories are not offered; one with an old saved weight is listed so it can be removed.
- */
+/** One row for each of the six types (karar #91), filled from saved weights; others start unchecked. */
 export function toFormValues(saved: EvaluationWeightsInput["weights"] = []): WeightFormValues {
   const byType = new Map(saved.map((item) => [item.evaluationType, item.weight]));
   return {
-    rows: EVALUATION_TYPES.filter((type) => !isInventoryType(type) || byType.has(type)).map((evaluationType) => {
+    rows: EVALUATION_TYPES.map((evaluationType) => {
       const weight = byType.get(evaluationType);
       return {
         evaluationType,
@@ -75,7 +71,7 @@ export const weightFormSchema = z
     for (const issue of result.error.issues) {
       const [field, position, rowField] = issue.path;
       if (field === "weights" && typeof position === "number") {
-        // A type that cannot be chosen is shown on its checkbox; a bad percent on its field.
+        // A type problem is shown on its checkbox; a bad percent on its field.
         const target = rowField === "evaluationType" ? "included" : "weight";
         ctx.addIssue({ code: "custom", message: issue.message, path: ["rows", rowIndexes[position], target] });
       } else {

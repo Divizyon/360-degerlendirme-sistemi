@@ -31,33 +31,8 @@ export const EVALUATION_TYPE_LABELS: Record<EvaluationType, string> = {
   technical: "Teknik değerlendirme",
 };
 
-/**
- * Envanterler genel puana girmez; gelişim farkı için ayrı izlenir (PO kararı, 15 Aralık 2026).
- * Veritabanındaki türler durur: eski bir dönemde kayıtlı ağırlık okunabilmeli ve kaldırılabilmelidir.
- */
-export function isInventoryType(type: EvaluationType): boolean {
-  return type === "baseline_inventory" || type === "end_inventory";
-}
-
-/**
- * Ağırlık verilebilen tür mü? Verilemeyen türe ağırlık verilirse genel puan hesabı eksik tür yüzünden
- * hiçbir katılımcı için genel puan üretmez (calculate-overall-score). Teknik değerlendirmenin
- * kaynağı PO kararını bekliyor.
- */
-export function isEvaluationTypeAvailable(type: EvaluationType): boolean {
-  return type !== "technical" && !isInventoryType(type);
-}
-
-export const UNAVAILABLE_TYPE_MESSAGE =
-  "Bu türün puanı henüz sisteme girilemiyor; genel puana dahil edilemez. Seçimi kaldırın.";
-export const INVENTORY_TYPE_MESSAGE = "Envanterler genel puana dahil edilmez. Seçimi kaldırın.";
-
-/** Ağırlık verilemeyen türün altında görünen açıklama. */
-export function unavailableTypeHint(type: EvaluationType): string {
-  return isInventoryType(type)
-    ? "Envanterler genel puana dahil edilmez."
-    : "Henüz bu türün puanı sisteme girilemiyor.";
-}
+// Karar #91 (Efe rev25): altı türün hepsi program ekibinin seçimine açıktır (öz, akran, mentor,
+// teknik, başlangıç ve bitiş envanteri); sabit kural yok. Yalnız toplam %100 kuralı geçerlidir.
 
 const TOTAL_WEIGHT = 100;
 // Ondalıklı ağırlıklar (33,3 + 33,3 + 33,4) toplanırken oluşan küçük kayma için.
@@ -68,9 +43,7 @@ const requiredMessage = "En az bir değerlendirme türü seçin.";
 
 const typeWeightSchema = z.object({
   evaluationType: z
-    .enum(EVALUATION_TYPES, { error: "Geçersiz değerlendirme türü." })
-    .refine((type) => !isInventoryType(type), { error: INVENTORY_TYPE_MESSAGE })
-    .refine((type) => type !== "technical", { error: UNAVAILABLE_TYPE_MESSAGE }),
+    .enum(EVALUATION_TYPES, { error: "Geçersiz değerlendirme türü." }),
   weight: z
     .number({ error: weightMessage })
     .gt(0, { error: weightMessage })
