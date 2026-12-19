@@ -21,6 +21,7 @@ import {
   type MyTypeScore,
 } from "./my-period-scores";
 import { check, lazyClient, logTo } from "./supabase-deps";
+import { buildWeightBreakdown, type WeightBreakdown } from "./weight-breakdown-rows";
 
 /** Same roles as the other "Sonuçlarım" pages (my-results-data.ts). */
 const MY_RESULTS_ROLES: readonly Role[] = ["katilimci", "mentor", "program_ekibi"];
@@ -30,6 +31,8 @@ export type MyPeriodScoresView = {
   /** US 3.3.2: one score per evaluation type, from the same get_my_scores rows. */
   typeScores: MyTypeScore[];
   questionDetails: MyCompetencyQuestionDetails[];
+  /** REV23: which types make up the overall score; null when the weights cannot be read in full. */
+  weightBreakdown: WeightBreakdown | null;
 };
 
 const periodIdSchema = z.guid();
@@ -86,25 +89,53 @@ export async function getMyOverallScoresData(
 /** Overall and evaluation type scores (US 7.1.1 comparison): one get_my_scores call, no question scores. */
 export async function getMyScoreSummaryData(
   periodId: string,
-): Promise<ActionResult<Pick<MyPeriodScoresView, "overall" | "typeScores">>> {
+): Promise<ActionResult<Pick<MyPeriodScoresView, "overall" | "typeScores" | "weightBreakdown">>> {
   return loadForMyPeriod(periodId, logTo("getMyScoreSummaryData"), async (deg360) => {
-    const scoreRows = await loadScoreRows(deg360, periodId);
-    return { overall: buildMyOverallScore(scoreRows), typeScores: buildMyTypeScores(scoreRows) };
+    const [scoreRows, weights] = await Promise.all([
+      loadScoreRows(deg360, periodId),
+      loadTypeWeights(deg360, periodId),
+    ]);
+    const typeScores = buildMyTypeScores(scoreRows);
+    return {
+      overall: buildMyOverallScore(scoreRows),
+      typeScores,
+      weightBreakdown: buildWeightBreakdown(typeScores, weights),
+    };
   });
+}
+
+/**
+ * REV23: the period's type weights, best effort. The participant cannot read
+ * period_type_weights (RLS); get_my_self_gap_weights returns the weights the
+ * caller may see. When they are not a full set, buildWeightBreakdown shows
+ * nothing, and a failure here only hides the breakdown.
+ */
+async function loadTypeWeights(deg360: Deg360Client, periodId: string) {
+  try {
+    const rows = await deg360.rpc("get_my_self_gap_weights", { p_period_id: periodId }).then(check);
+    const list: readonly { evaluation_type: string; weight: number }[] = rows ?? [];
+    return list.map((row) => ({ typeId: row.evaluation_type, weight: Number(row.weight) }));
+  } catch (error) {
+    logTo("getMyPeriodScoresData.weights")(error);
+    return null;
+  }
 }
 
 export async function getMyPeriodScoresData(
   periodId: string,
 ): Promise<ActionResult<MyPeriodScoresView>> {
   return loadForMyPeriod(periodId, logTo("getMyPeriodScoresData"), async (deg360) => {
-    const [scoreRows, questionRows] = await Promise.all([
+    const [scoreRows, questionRows, weights] = await Promise.all([
       loadScoreRows(deg360, periodId),
       deg360.rpc("get_my_question_scores", { p_period_id: periodId }).then(check),
+      loadTypeWeights(deg360, periodId),
     ]);
+    const typeScores = buildMyTypeScores(scoreRows);
     return {
       overall: buildMyOverallScore(scoreRows),
-      typeScores: buildMyTypeScores(scoreRows),
+      typeScores,
       questionDetails: buildMyQuestionDetails(questionRows),
+      weightBreakdown: buildWeightBreakdown(typeScores, weights),
     };
   });
 }
