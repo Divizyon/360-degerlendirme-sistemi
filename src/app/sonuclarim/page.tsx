@@ -97,7 +97,10 @@ async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/so
                 summary={
                   selectedScores?.ok ? (
                     <>
-                      <MyOverallScore overall={selectedScores.data.overall} />
+                      <MyOverallScore
+                        overall={selectedScores.data.overall}
+                        breakdown={selectedScores.data.weightBreakdown}
+                      />
                       <MyTypeScores typeScores={selectedScores.data.typeScores} />
                     </>
                   ) : (

@@ -8,12 +8,19 @@ import { Gauge } from "@/features/ui-kit/gauge";
 
 import { formatScore } from "./calculate-results";
 import { MY_PERIOD_SCORE_MESSAGES, type MyOverallScore as MyOverallScoreValue } from "./my-period-scores";
+import { WeightBreakdown } from "./weight-breakdown";
+import type { WeightBreakdown as WeightBreakdownValue } from "./weight-breakdown-rows";
 
 type MyOverallScoreProps =
-  | { overall: MyOverallScoreValue; errorMessage?: undefined }
-  | { overall?: undefined; errorMessage: string };
+  | {
+      overall: MyOverallScoreValue;
+      /** REV23: types and weights under the gauge; nothing is shown when null or left out. */
+      breakdown?: WeightBreakdownValue | null;
+      errorMessage?: undefined;
+    }
+  | { overall?: undefined; breakdown?: undefined; errorMessage: string };
 
-export function MyOverallScore({ overall, errorMessage }: MyOverallScoreProps) {
+export function MyOverallScore({ overall, breakdown, errorMessage }: MyOverallScoreProps) {
   return (
     <section aria-labelledby="overall-score-heading">
       <Card>
@@ -44,6 +51,9 @@ export function MyOverallScore({ overall, errorMessage }: MyOverallScoreProps) {
                 : MY_PERIOD_SCORE_MESSAGES.overallNotComputed}
             </p>
           )}
+          {errorMessage === undefined && breakdown ? (
+            <WeightBreakdown breakdown={breakdown} className="mt-5 border-t border-[var(--border-card)] pt-4" />
+          ) : null}
         </CardContent>
       </Card>
     </section>
