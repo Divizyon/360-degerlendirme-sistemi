@@ -451,9 +451,13 @@ export async function loadCompetencyTrend(
       competencies[0] ??
       null;
 
+    // TV3 E3c: yalnız katılımcının en az bir yetkinlik sonucu olan dönemleri (başka ekibin dönemleri
+    // ve yetkinliğe bağlı puanı olmayan envanter dönemleri "—" sütunu olarak görünmesin).
+    const participantPeriods = periodsWithParticipantResults(visiblePeriods, results);
+
     const points = selectedCompetency
       ? buildCompetencyTrend({
-          periods: visiblePeriods,
+          periods: participantPeriods,
           results,
           competencyId: selectedCompetency.id,
           viewerRole,
@@ -480,4 +484,15 @@ export async function loadCompetencyTrend(
       message: "Yetkinlik gelişimi verileri yüklenemedi. Lütfen tekrar deneyin.",
     };
   }
+}
+
+/** Dönemler içinden katılımcının en az bir yetkinlik sonucu (gizli satır dahil) olanlar; sıra korunur. */
+export function periodsWithParticipantResults<T extends { id: string }>(
+  periods: readonly T[],
+  results: readonly Pick<BaselineComparisonResultRow, "periodId" | "competencyId" | "raterType">[],
+): T[] {
+  const withResults = new Set(
+    results.filter((row) => row.raterType !== null && row.competencyId !== null).map((row) => row.periodId),
+  );
+  return periods.filter((period) => withResults.has(period.id));
 }

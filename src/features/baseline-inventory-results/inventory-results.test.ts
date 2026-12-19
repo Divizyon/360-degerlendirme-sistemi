@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  pickLatest360,
   buildInventoryResult,
   countAnswerStatuses,
   INVENTORY_RESULT_MESSAGES,
@@ -346,5 +347,22 @@ describe("loadInventoryResults", () => {
     );
     expect(result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.loadFailed });
     expect(logError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("pickLatest360 (TV3 E2)", () => {
+  it("takes the newest published period and skips rows without a date", () => {
+    expect(
+      pickLatest360([
+        { score: 4.1, period: { title: "Sprint 2", published_at: "2026-12-10T10:00:00Z" } },
+        { score: 4.8, period: { title: "Sprint 3", published_at: "2026-12-18T19:00:00Z" } },
+        { score: 2, period: { title: "Taslak", published_at: null } },
+        { score: 1, period: null },
+      ]),
+    ).toEqual({ score: 4.8, periodTitle: "Sprint 3" });
+  });
+
+  it("returns null without published rows", () => {
+    expect(pickLatest360([])).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { InventoryResultsPage, InventoryResultView } from "./inventory-results";
-import { averageSectionScore, InventoryResultsView } from "./inventory-results-view";
+import { averageSectionScore, InventoryResultsView, sectionPair } from "./inventory-results-view";
 import { filterPeople, personInitials } from "./people";
 
 const result: InventoryResultView = {
@@ -10,13 +10,14 @@ const result: InventoryResultView = {
   sourceLabel: "Başlangıç envanteri",
   sentAt: "05.12.2026 14:00",
   sections: [
-    { name: "Öz yönetim", score: 3.5, reason: null },
-    { name: "Teknik", score: null, reason: "Bölümdeki 1 puanlı sorunun hiçbiri cevaplanmamış. Puan oluşmadı; bu 0 demek değildir." },
+    { name: "Öz yönetim", score: 3.5, reason: null, otherScore: null },
+    { name: "Teknik", score: null, reason: "Bölümdeki 1 puanlı sorunun hiçbiri cevaplanmamış. Puan oluşmadı; bu 0 demek değildir.", otherScore: null },
   ],
   unscoredSections: ["Tercihler"],
   answeredCount: 2,
   questionCount: 3,
   pairedScores: false,
+  latest360: null,
   answers: [
     { questionId: "q1", section: "Öz yönetim", body: "Plan yaparım.", answer: "Bazen", score: 3, status: "scored" },
     { questionId: "q2", section: "Teknik", body: "Test yazarım.", answer: null, score: null, status: "missing" },
@@ -128,11 +129,13 @@ describe("prototype parts (ui4)", () => {
     expect(html).toContain("katilimci=c");
   });
 
-  it("shows the baseline score, a dash for the last 360 and the start → now card", () => {
+  it("shows the baseline score, a dash when there is no 360 score and the start → end card", () => {
     const text = textOf(renderToStaticMarkup(<InventoryResultsView page={page("baseline")} />));
     expect(text).toContain("Başlangıç puanı 3,5");
     expect(text).toContain("Son 360 puanı —");
-    expect(text).toContain("Başlangıç → şimdi");
+    expect(text).toContain("Başlangıç → bitiş");
+    expect(text).toContain("Bitiş envanteri henüz yok");
+    expect(text).not.toContain("henüz bağlı değil");
     expect(text).toContain("3,5 → —");
     expect(text).toContain("Radar için en az 3 puanlı bölüm gerekir.");
   });
@@ -150,5 +153,27 @@ describe("prototype parts (ui4)", () => {
     expect(html).toContain("data-print-hidden");
     expect(html).toContain("PDF");
     expect(html).not.toContain('title="Yakında"');
+  });
+});
+
+describe("TV3 E2: last 360 score and paired section scores", () => {
+  it("shows the newest 360 score and the baseline → end values", () => {
+    const data: InventoryResultView = {
+      ...result,
+      sections: [{ name: "Öz yönetim", score: 1.67, reason: null, otherScore: 3.5 }],
+      latest360: { score: 4.8, periodTitle: "Sprint 3" },
+    };
+    const text = textOf(
+      renderToStaticMarkup(<InventoryResultsView page={{ ...page("baseline"), result: { ok: true, data } }} />),
+    );
+    expect(text).toContain("Son 360 puanı 4,8");
+    expect(text).toContain("Sprint 3");
+    expect(text).toContain("1,7 → 3,5");
+    expect(text).not.toContain("Bitiş envanteri henüz yok");
+  });
+
+  it("orders the pair baseline → end on both tabs", () => {
+    expect(sectionPair("baseline", { score: 2, otherScore: 3 })).toEqual({ from: 2, to: 3 });
+    expect(sectionPair("end", { score: 3, otherScore: 2 })).toEqual({ from: 2, to: 3 });
   });
 });
