@@ -611,3 +611,13 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
     filter: none !important;
   }
 }
+
+/*
+ * Efe rev20: dar sayfa kapları (max-w-*) ana içerikte ortalı dursun.
+ * main bir flex sütunu; doğrudan çocuklar tam genişlik alır, kendi max-w sınırına
+ * göre daralır ve yatayda ortalanır. Tam genişlik çocuklar etkilenmez.
+ */
+#main > * {
+  width: 100%;
+  margin-inline: auto;
+}
