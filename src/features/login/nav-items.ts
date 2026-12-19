@@ -2,6 +2,7 @@ import {
   Activity,
   ArrowLeftRight,
   BarChart3,
+  Bell,
   BookOpen,
   CalendarRange,
   ClipboardCheck,
@@ -24,6 +25,7 @@ export type NavItem = {
   icon: LucideIcon;
   matchPrefixes?: readonly string[];
   showPendingBadge?: boolean;
+  showUnreadBadge?: boolean;
   /** Shows a lock icon when the user has no peer-review access (display only; the page still checks). */
   lockWithoutPeerReviewAccess?: boolean;
 };
@@ -130,7 +132,19 @@ const NAV_ITEMS = {
     icon: FileSearch,
     lockWithoutPeerReviewAccess: true,
   },
+  notifications: {
+    href: "/bildirimler",
+    label: "Bildirimler",
+    icon: Bell,
+    showUnreadBadge: true,
+  },
 } as const satisfies Record<string, NavItem>;
+
+const ACCOUNT_NAV_GROUP: NavGroup = {
+  id: "account",
+  label: "Hesap",
+  items: [NAV_ITEMS.notifications],
+};
 
 const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
   katilimci: [
@@ -139,6 +153,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
       label: "Benim",
       items: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     },
+    ACCOUNT_NAV_GROUP,
   ],
   mentor: [
     {
@@ -156,6 +171,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
         NAV_ITEMS.myFeedbacks,
       ],
     },
+    ACCOUNT_NAV_GROUP,
   ],
   program_ekibi: [
     {
@@ -183,6 +199,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
       label: "Yönetim",
       items: [NAV_ITEMS.peerReviewGrants, NAV_ITEMS.peerReviewRecords],
     },
+    ACCOUNT_NAV_GROUP,
   ],
   // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
   direktor: [
@@ -191,6 +208,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
       label: "Sonuçlar",
       items: [NAV_ITEMS.teamResults],
     },
+    ACCOUNT_NAV_GROUP,
   ],
 };
 

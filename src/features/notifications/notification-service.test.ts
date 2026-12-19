@@ -4,6 +4,7 @@ import {
   loadBell,
   loadNotificationsPage,
   loadPreferences,
+  loadUnreadCount,
   markAllNotificationsRead,
   markNotificationRead,
   savePreferences,
@@ -65,6 +66,35 @@ describe("loadBell", () => {
         throw new Error("permission denied for function");
       },
       list: async () => rows,
+      logError,
+    });
+    expect(result).toEqual({ ok: false, message: M.loadFailed });
+    expect(logError).toHaveBeenCalled();
+  });
+});
+
+describe("loadUnreadCount", () => {
+  it("does not read when the session check fails", async () => {
+    const countUnread = vi.fn();
+    expect(await loadUnreadCount({ authorize: deny, countUnread })).toEqual({
+      ok: false,
+      message: "Oturum açmanız gerekiyor.",
+    });
+    expect(countUnread).not.toHaveBeenCalled();
+  });
+
+  it("returns the non-negative unread count", async () => {
+    const result = await loadUnreadCount({ authorize: allow, countUnread: async () => 7 });
+    expect(result).toEqual({ ok: true, data: 7 });
+  });
+
+  it("hides technical errors", async () => {
+    const logError = vi.fn();
+    const result = await loadUnreadCount({
+      authorize: allow,
+      countUnread: async () => {
+        throw new Error("rpc failed");
+      },
       logError,
     });
     expect(result).toEqual({ ok: false, message: M.loadFailed });

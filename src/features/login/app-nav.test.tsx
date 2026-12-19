@@ -1,5 +1,8 @@
+import { prerender } from "react-dom/static";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+
+import { ROLES } from "@/lib/auth/roles";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/degerlendirmelerim",
@@ -111,7 +114,7 @@ describe("AppNav desktop shell", () => {
     expect(userInitials("elif kaya", "mentor")).toBe("EK");
   });
 
-  it("animates desktop sidebar smoothly without layout snaps and respects reduced motion", () => {
+  it("animates desktop sidebar smoothly without layout snaps, fits all labels without truncation, and renders synced backdrop blur", () => {
     const html = renderToStaticMarkup(
       <AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />,
     );
@@ -122,12 +125,47 @@ describe("AppNav desktop shell", () => {
     expect(desktopAside).toContain("duration-[220ms]");
     expect(desktopAside).toContain("ease-[cubic-bezier(0.2,0,0,1)]");
     expect(desktopAside).toContain("motion-reduce:transition-none");
-    expect(desktopAside).toContain("lg:focus-within:w-[256px]");
+    expect(desktopAside).toContain('data-expanded="false"');
+    expect(desktopAside).toContain("lg:data-[expanded=true]:w-[312px]");
+    expect(desktopAside).toContain("whitespace-nowrap");
+    // No ellipsis truncation on sidebar menu labels
+    expect(desktopAside).not.toContain("truncate");
     // No instant margin-auto teleport or display:none logo snap
     expect(desktopAside).not.toContain("my-auto");
     expect(desktopAside).not.toContain("group-hover/side:hidden");
     expect(desktopAside).not.toContain("group-hover/side:h-[42px]");
     expect(desktopAside).not.toContain("group-hover/side:size-[18px]");
+
+    // Backdrop overlay uses theme token, backdrop blur, same motion curve, and is inactive when collapsed
+    expect(html).toContain("data-sidebar-backdrop");
+    expect(html).toContain('data-visible="false"');
+    expect(html).toContain("bg-[var(--sidebar-backdrop)]");
+    expect(html).toContain("backdrop-blur-[4px]");
+    expect(html).toContain("pointer-events-none opacity-0");
+  });
+
+  it("renders Bildirimler in the desktop sidebar with unread count badge for all 4 roles while keeping top-bar bell", async () => {
+    for (const role of ROLES) {
+      const { prelude } = await prerender(
+        <AppNav
+          role={role}
+          pendingEvaluationCountPromise={null}
+          unreadNotificationCountPromise={Promise.resolve(4)}
+          notificationBell={<button type="button" data-testid="top-bell">Zil</button>}
+        />,
+      );
+      const html = await new Response(prelude).text();
+      const asideStart = html.indexOf('<aside aria-label="Yan menü"');
+      const asideEnd = html.indexOf("</aside>", asideStart);
+      const desktopAside = html.slice(asideStart, asideEnd);
+
+      expect(desktopAside).toContain('href="/bildirimler"');
+      expect(desktopAside).toContain(">Bildirimler</span>");
+      expect(desktopAside).toContain("lucide-bell");
+      expect(html).toContain('data-unread-badge="sidebar"');
+      expect(html).toContain(">4<span");
+      expect(html).toContain('data-testid="top-bell"');
+    }
   });
 
 });

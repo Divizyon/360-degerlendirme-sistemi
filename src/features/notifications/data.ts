@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   loadNotificationsPage,
   loadPreferences,
+  loadUnreadCount,
   type AuthorizeResult,
   type NotificationsPageData,
 } from "./notification-service";
@@ -25,9 +26,19 @@ function lazyClient() {
 
 const logTo = (label: string) => (error: unknown) => console.error(`[${label}]`, error);
 
-async function authorizeAnyRole(supabase: ServerClient, resource: string): Promise<AuthorizeResult> {
-  const auth = await requireRole(ROLES, { supabase, audit: { resource } });
+async function authorizeAnyRole(supabase: ServerClient, resource?: string): Promise<AuthorizeResult> {
+  const auth = await requireRole(ROLES, resource ? { supabase, audit: { resource } } : { supabase });
   return auth.ok ? { ok: true, userId: auth.user.id } : { ok: false, message: auth.message };
+}
+
+export async function getUnreadNotificationCount(): Promise<ActionResult<number>> {
+  await connection();
+  const supabase = lazyClient();
+  return loadUnreadCount({
+    authorize: async () => authorizeAnyRole(await supabase()),
+    countUnread: async () => check(await callDeg360Rpc(await supabase(), "count_my_unread_notifications")),
+    logError: logTo("getUnreadNotificationCount"),
+  });
 }
 
 export async function getNotificationsPageData(

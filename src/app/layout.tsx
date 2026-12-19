@@ -6,6 +6,7 @@ import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evalu
 import { AppShellFallback } from "@/features/login/app-shell-fallback";
 import { THEME_INIT_SCRIPT } from "@/features/login/theme";
 import { AppShell } from "@/features/login/top-nav";
+import { getUnreadNotificationCount } from "@/features/notifications/data";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { SearchBox } from "@/features/search/search-box";
 import "./globals.css";
@@ -48,7 +49,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <div className="group/shell flex min-h-screen flex-1 flex-col">
           <Suspense fallback={<AppShellFallback />}>
-            <AppShell loadAssignedEvaluations={getAssignedEvaluations} notificationBell={<NotificationBell />}
+            <AppShell
+              loadAssignedEvaluations={getAssignedEvaluations}
+              loadUnreadNotificationCount={getUnreadNotificationCount}
+              notificationBell={<NotificationBell />}
               searchBox={<SearchBox />}
             />
           </Suspense>
