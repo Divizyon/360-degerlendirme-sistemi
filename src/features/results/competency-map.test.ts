@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { comparableRelations, defaultRelation, mapPoint, mapShape } from "./competency-map";
+import { comparableRelations, defaultRelation, mapPoint, mapShape, mapTabs } from "./competency-map";
 import type { CompetencyChartRow } from "./my-competency-chart-data";
 
 function row(teammate: number | null | "hidden", mentor: number | null): CompetencyChartRow {
@@ -51,5 +51,27 @@ describe("comparable relations", () => {
     expect(defaultRelation([row(4, 4)])).toBe("teammate");
     expect(defaultRelation([row("hidden", null)])).toBe("teammate");
     expect(defaultRelation([row(null, null)])).toBeNull();
+  });
+});
+
+describe("map tabs (Efe rev28)", () => {
+  it("always offers Program ekibi, passive when there is no program team evaluation", () => {
+    expect(mapTabs([row(4, 4)])).toEqual([
+      { relation: "teammate", available: true },
+      { relation: "mentor", available: true },
+      { relation: "program_team", available: false },
+    ]);
+  });
+
+  it("makes Program ekibi selectable once it has an evaluation", () => {
+    const withProgramTeam: CompetencyChartRow = {
+      ...row(null, 4),
+      scores: { self: 4, teammate: null, mentor: 4, program_team: 3.5 },
+      statuses: { self: "scored", teammate: "no_evaluation", mentor: "scored", program_team: "scored" },
+    };
+    expect(mapTabs([withProgramTeam])).toEqual([
+      { relation: "mentor", available: true },
+      { relation: "program_team", available: true },
+    ]);
   });
 });

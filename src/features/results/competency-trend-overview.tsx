@@ -17,7 +17,7 @@ export const TREND_SERIES: readonly { key: TrendSeriesKey; label: string; color:
   { key: "self", label: "Öz değerlendirme", color: "var(--chart-self)" },
   { key: "peer", label: "Akran", color: "var(--chart-peer)" },
   { key: "mentor", label: "Mentor", color: "var(--chart-mentor)" },
-  { key: "programTeam", label: "Program yürütücüsü", color: "var(--chart-lead)" },
+  { key: "programTeam", label: "Program ekibi", color: "var(--chart-lead)" },
 ];
 
 type Points = CompetencyTrendData["points"];

@@ -108,7 +108,7 @@ export const PERIOD_RELATION_GROUP_LABELS: Record<PeriodRelationGroup, string> =
   self: "Öz",
   peer: "Akran",
   mentor: "Mentor ↔ Üye",
-  program_team: "Program yürütücüsü ↔ Üye",
+  program_team: "Program ekibi ↔ Üye",
 };
 
 export const PERIOD_RELATION_GROUP_TO_RATER_TYPES: Record<
@@ -307,10 +307,10 @@ export const assignmentSettingsSchema = z.object({
     .boolean({ error: "Üye → mentor ayarı geçersiz." })
     .default(true),
   directorateToMember: z
-    .boolean({ error: "Program yürütücüsü → üye ayarı geçersiz." })
+    .boolean({ error: "Program ekibi → üye ayarı geçersiz." })
     .default(true),
   memberToDirectorate: z
-    .boolean({ error: "Üye → program yürütücüsü ayarı geçersiz." })
+    .boolean({ error: "Üye → program ekibi ayarı geçersiz." })
     .default(true),
   peerCount: z
     .number({ error: "Akran sayısı bir sayı olmalıdır." })
