@@ -260,10 +260,15 @@ describe("sidebarExpanded (Efe rev22)", () => {
     expect(sidebarExpanded({ ...base, autoOpen: true })).toBe(false);
   });
 
-  it("opens with the button in both modes and stays closed after Esc/backdrop/link until left", () => {
+  it("opens with the button when the preference is off and stays closed after Esc/backdrop/link until left", () => {
     expect(sidebarExpanded({ ...base, buttonOpen: true })).toBe(true);
-    expect(sidebarExpanded({ ...base, autoOpen: true, buttonOpen: true })).toBe(true);
+    expect(sidebarExpanded({ ...base, buttonOpen: true, dismissed: true })).toBe(false);
     expect(sidebarExpanded({ ...base, autoOpen: true, hoverOpen: true, dismissed: true })).toBe(false);
+    expect(sidebarExpanded({ ...base, autoOpen: true, focusOpen: true, dismissed: true })).toBe(false);
+  });
+
+  it("ignores a leftover button state while auto open is on (the button is hidden then)", () => {
+    expect(sidebarExpanded({ ...base, autoOpen: true, buttonOpen: true })).toBe(false);
   });
 
   it("renders closed on the server whatever the preference", () => {
