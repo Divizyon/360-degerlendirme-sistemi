@@ -75,7 +75,7 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
 
       {note}
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-5 lg:grid-cols-3 lg:items-start">
         <Card className="items-center p-[22px] text-center">
           <div className="w-full text-left">
             <CardTitle>Genel puan</CardTitle>

@@ -77,7 +77,7 @@ export function WeightsForm({ saved, editable, onSave }: WeightsFormProps) {
   }
 
   return (
-    <Card className="w-full max-w-lg">
+    <Card className="mx-auto w-full max-w-4xl">
       <CardHeader>
         <CardTitle as="h2">Genel puan ağırlıkları</CardTitle>
         <CardDescription>

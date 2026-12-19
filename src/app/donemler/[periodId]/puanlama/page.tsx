@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function PeriodScoringPage({ params }: { params: Promise<{ periodId: string }> }) {
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full max-w-4xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense

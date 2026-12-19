@@ -109,7 +109,7 @@ export function BankQuestionForm({ question, competencies }: BankQuestionFormPro
   const optionsError = errors.options?.message ?? errors.options?.root?.message;
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <div className="flex flex-col gap-2">
         <Link
           href={QUESTION_BANK_PATH}

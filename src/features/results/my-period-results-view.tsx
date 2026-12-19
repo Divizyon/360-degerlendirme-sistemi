@@ -136,7 +136,7 @@ export function MyPeriodResultsBody({
               <RadarOrBars
                 axes={data.competencies.map((c) => c.name)}
                 series={radarSeries(data)}
-                size={340}
+                size={460}
                 label="İlişki türüne göre yetkinlik puanları; değerler aşağıdaki tabloda"
               />
               <ul className="grid content-center gap-2.5">

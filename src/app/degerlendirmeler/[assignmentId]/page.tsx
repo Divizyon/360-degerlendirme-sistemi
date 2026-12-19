@@ -28,7 +28,7 @@ export default function EvaluationFormPage({
   params: Promise<{ assignmentId: string }>;
 }) {
   return (
-    <div className="w-full max-w-3xl space-y-4">
+    <div className="w-full max-w-4xl space-y-4">
       <Link
         href="/degerlendirmelerim"
         className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none"
