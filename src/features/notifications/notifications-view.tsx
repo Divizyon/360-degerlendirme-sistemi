@@ -61,7 +61,7 @@ export function NotificationsView({ data, nowIso }: { data: NotificationsPageDat
         title="Bildirimler"
         description="Değerlendirme, dönem, sonuç ve yetki bildirimlerin. Yalnız uygulama içinde gösterilir."
         actions={
-          <Button type="button" variant="outline" onClick={handleMarkAll} disabled={isPending || data.unreadCount === 0}>
+          <Button type="button" variant="outline" size="sm" onClick={handleMarkAll} disabled={isPending || data.unreadCount === 0}>
             <CheckCheck aria-hidden="true" className="size-4" />
             Tümünü okundu işaretle
           </Button>

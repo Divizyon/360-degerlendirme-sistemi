@@ -1,5 +1,6 @@
 // Mentorun sorumlu olduğu ekibin toplu sonuçlarını yükler (US 6.1.1).
 // Yalnızca saf kurallar; Supabase bağlantısı data.ts'dedir.
+import { toBreakdownWeights } from "@/features/results/weight-rpc-types";
 import type { ActionResult } from "@/lib/action-result";
 
 import { buildMemberRow, type MentorMemberRow } from "./member-rows";
@@ -68,7 +69,23 @@ export interface LoadMentorTeamResultsDeps {
   getMemberResults?(participantId: string, periodId: string): Promise<unknown>;
   /** ortak.users: üye adları. */
   listUsers?(ids: string[]): Promise<unknown>;
+  /** deg360.get_mentor_period_weights(dönem): ağırlığı olan türler (REV23). Hata yalnız dökümü gizler. */
+  getPeriodWeights?(periodId: string): Promise<unknown>;
   logError?(error: unknown): void;
+}
+
+/** Dönem ağırlıkları; okuma yoksa, hata olursa ya da satırlar bozuksa null (hata günlüğe yazılır). */
+async function loadPeriodWeights(
+  periodId: string,
+  deps: LoadMentorTeamResultsDeps,
+): Promise<{ typeId: string; weight: number }[] | null> {
+  if (!deps.getPeriodWeights) return null;
+  try {
+    return toBreakdownWeights(await deps.getPeriodWeights(periodId));
+  } catch (error) {
+    deps.logError?.(error);
+    return null;
+  }
 }
 
 /** Seçili dönemin üye satırları; okuma yoksa ya da hata olursa null (hata günlüğe yazılır). */
@@ -90,7 +107,7 @@ async function loadMembers(
     ];
     if (memberIds.length === 0) return [];
 
-    const [users, details] = await Promise.all([
+    const [users, details, periodWeights] = await Promise.all([
       listUsers(memberIds).then((rows) => userNameRowsSchema.parse(rows)),
       Promise.all(
         memberIds.map(async (id) => ({
@@ -99,6 +116,7 @@ async function loadMembers(
           results: memberResultRowsSchema.parse(await getMemberResults(id, periodId)),
         })),
       ),
+      loadPeriodWeights(periodId, deps),
     ]);
 
     const missingNames = [
@@ -118,7 +136,9 @@ async function loadMembers(
       users.map((u) => [u.id, [u.name, u.surname].filter(Boolean).join(" ").trim() || "Üye"]),
     );
     return details
-      .map((d) => buildMemberRow({ id: d.id, name: names.get(d.id) ?? "Üye" }, d.scores, d.results, competencyNames))
+      .map((d) =>
+        buildMemberRow({ id: d.id, name: names.get(d.id) ?? "Üye" }, d.scores, d.results, competencyNames, periodWeights),
+      )
       .sort((a, b) => a.name.localeCompare(b.name, "tr"));
   } catch (error) {
     deps.logError?.(error);

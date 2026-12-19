@@ -163,7 +163,7 @@
   color-scheme: dark;
   --bg-page: #151412; /* prototip --bg */
   --bg-canvas: #000000; /* Efe rev7: koyu temada sayfa zemini tam siyah (geri alınabilir) */
-  --bg-canvas-glow: radial-gradient(ellipse 55% 70% at 100% 35%, color-mix(in srgb, var(--accent-default) 14%, transparent), transparent 70%); /* Efe rev8: sağda hafif sarı parıltı */
+  --bg-canvas-glow: radial-gradient(ellipse 55% 70% at 100% 35%, color-mix(in srgb, var(--accent-default) 26%, transparent), transparent 75%); /* Efe rev8: sağda hafif sarı parıltı */
   --bg-surface: #1e1c19; /* prototip --card */
   --bg-card: #26231f; /* prototip --cream */
   --bg-muted: #2e2a25; /* prototip --cream2 */

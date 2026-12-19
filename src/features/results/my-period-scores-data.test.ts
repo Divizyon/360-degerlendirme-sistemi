@@ -115,7 +115,7 @@ describe("my-period-scores-data Supabase wiring", () => {
     });
     expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc).toHaveBeenCalledWith("get_my_scores", { p_period_id: PERIOD_ID });
-    expect(rpc).toHaveBeenCalledWith("get_my_self_gap_weights", { p_period_id: PERIOD_ID });
+    expect(rpc).toHaveBeenCalledWith("get_my_period_weights", { p_period_id: PERIOD_ID });
   });
 
   it("still loads the scores when the weights cannot be read (REV23)", async () => {
@@ -232,7 +232,7 @@ describe("my-period-scores-data Supabase wiring", () => {
     expect(rpcCalls).toEqual([
       ["get_my_scores", { p_period_id: PERIOD_ID }],
       ["get_my_question_scores", { p_period_id: PERIOD_ID }],
-      ["get_my_self_gap_weights", { p_period_id: PERIOD_ID }],
+      ["get_my_period_weights", { p_period_id: PERIOD_ID }],
     ]);
   });
 

@@ -64,7 +64,7 @@ const TREND_CHART_CONFIG = {
     color: "var(--chart-mentor)",
   },
   programTeam: {
-    label: "Program yürütücüsü",
+    label: "Program ekibi",
     color: "var(--chart-lead)",
   },
 } satisfies ChartConfig;
@@ -362,7 +362,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                       Mentor (1–5)
                     </TableHead>
                     <TableHead scope="col" numeric>
-                      Program yürütücüsü (1–5)
+                      Program ekibi (1–5)
                     </TableHead>
                   </TableRow>
                 </TableHeader>

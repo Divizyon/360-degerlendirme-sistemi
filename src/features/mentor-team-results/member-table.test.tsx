@@ -51,6 +51,29 @@ describe("MemberDetail", () => {
     expect(html).toContain("İletişim");
   });
 
+  it("shows the weight breakdown when the period weights are known (REV23)", () => {
+    const withWeights = buildMemberRow(
+      { id: "u3", name: "Ece Kar" },
+      [
+        { evaluation_type: "self", score: 3.5, hidden: false },
+        { evaluation_type: "mentor", score: 3.5, hidden: false },
+      ],
+      [],
+      names,
+      [
+        { typeId: "self", weight: 40 },
+        { typeId: "mentor", weight: 60 },
+      ],
+    );
+    const html = renderToStaticMarkup(<MemberDetail row={withWeights} periodLabel="Sprint 2 · Alfa" />);
+    expect(html).toContain('data-slot="weight-breakdown"');
+    expect(html).toContain("%60");
+    expect(html).toContain('id="member-weight-u3"');
+    expect(renderToStaticMarkup(<MemberDetail row={visible} periodLabel="Sprint 2 · Alfa" />)).not.toContain(
+      'data-slot="weight-breakdown"',
+    );
+  });
+
   it("leaves peer out of the radar and shows the threshold note when hidden", () => {
     const html = renderToStaticMarkup(<MemberDetail row={hidden} periodLabel="Sprint 2 · Alfa" />);
     expect(memberRadarSeries(hidden).map((s) => s.name)).toEqual(["Öz", "Mentor"]);

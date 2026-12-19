@@ -5,9 +5,6 @@ import {
   EVALUATION_TYPE_LABELS,
   EVALUATION_TYPES,
   evaluationWeightsSchema,
-  INVENTORY_TYPE_MESSAGE,
-  isEvaluationTypeAvailable,
-  UNAVAILABLE_TYPE_MESSAGE,
 } from "./schemas";
 
 const validInput = {
@@ -58,23 +55,25 @@ describe("evaluationWeightsSchema", () => {
     expect(evaluationWeightsSchema.parse(input)).toEqual(input);
   });
 
-  it("allows a weight only for self, teammate and mentor", () => {
-    expect(EVALUATION_TYPES.filter(isEvaluationTypeAvailable)).toEqual(["self", "teammate", "mentor"]);
-  });
+  it.each(["technical", "baseline_inventory", "end_inventory"])(
+    "accepts a weight for %s (karar #91: every type can be chosen)",
+    (evaluationType) => {
+      const result = evaluationWeightsSchema.safeParse({
+        weights: [
+          { evaluationType: "self", weight: 85 },
+          { evaluationType, weight: 15 },
+        ],
+      });
+      expect(result.success).toBe(true);
+    },
+  );
 
-  it.each([
-    ["technical", UNAVAILABLE_TYPE_MESSAGE],
-    ["baseline_inventory", INVENTORY_TYPE_MESSAGE],
-    ["end_inventory", INVENTORY_TYPE_MESSAGE],
-  ])("rejects a weight for %s", (evaluationType, message) => {
-    const result = evaluationWeightsSchema.safeParse({
-      weights: [
-        { evaluationType: "self", weight: 85 },
-        { evaluationType, weight: 15 },
-      ],
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.message)).toEqual([message]);
+  it("accepts all six types together when they add up to 100", () => {
+    const weights = EVALUATION_TYPES.map((evaluationType, index) => ({
+      evaluationType,
+      weight: index === 0 ? 50 : 10,
+    }));
+    expect(evaluationWeightsSchema.safeParse({ weights }).success).toBe(true);
   });
 
   it("accepts decimal weights that add up to 100", () => {

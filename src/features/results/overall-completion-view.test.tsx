@@ -178,7 +178,7 @@ describe("OverallCompletionView prototype summary (Katılım takibi)", () => {
     expect(html).toMatch(/>Atanan<\/dt><dd[^>]*>4<\/dd>/);
     expect(html).toMatch(/>Tamamlanan<\/dt><dd[^>]*>1<\/dd>/);
     expect(html).toMatch(/>Kalan<\/dt><dd[^>]*>3<\/dd>/);
-    expect(html).toContain("İlişki türüne göre tamamlanan görevler: Öz 0, Akran 1, Mentor → Üye 0, Program yürütücüsü → Üye 0");
+    expect(html).toContain("İlişki türüne göre tamamlanan görevler: Öz 0, Akran 1, Mentor → Üye 0, Program ekibi → Üye 0");
   });
 
   it("lists people with open tasks without adding reminder buttons there", () => {

@@ -7,6 +7,12 @@
 // da gösterilmez (gizli akran puanı bunlardan çıkarılamasın; participantSelfGapLabel ile aynı kural).
 import { MIN_ANONYMOUS_RATER_COUNT } from "@/features/results/result-rows";
 import { calculateSelfGap, type SelfGap } from "@/features/results/self-gap";
+import {
+  buildWeightBreakdown,
+  type BreakdownTypeScore,
+  type BreakdownWeight,
+  type WeightBreakdown,
+} from "@/features/results/weight-breakdown-rows";
 
 /** get_mentor_member_scores satırı. evaluation_type boş = genel puan. */
 export type MemberScoreRow = { evaluation_type: string | null; score: number | null; hidden: boolean };
@@ -42,11 +48,17 @@ export type MentorMemberRow = {
   self: number | null;
   peer: MemberPeer;
   mentor: number | null;
-  /** Öz − (akran ve mentorun eşit ağırlıklı ortalaması); akran gizliyse ya da hesaplanamıyorsa null. */
+  /**
+   * Öz − (akran ve mentorun dönem ağırlıklı ortalaması; ağırlıklar okunamazsa eşit ağırlık);
+   * akran gizliyse ya da hesaplanamıyorsa null.
+   */
   selfGap: SelfGap | null;
   competencies: MemberCompetency[];
+  /** REV23: genel puanı oluşturan türler; dönem ağırlıkları okunamadıysa null. */
+  weightBreakdown?: WeightBreakdown | null;
 };
 
+/** Dönem ağırlıkları okunamazsa öz farkı için yedek (REV23 öncesi davranış). */
 const EQUAL_WEIGHTS = [
   { typeId: "teammate", weight: 1 },
   { typeId: "mentor", weight: 1 },
@@ -62,6 +74,8 @@ export function buildMemberRow(
   scoreRows: readonly MemberScoreRow[],
   resultRows: readonly MemberResultRow[],
   competencyNames: ReadonlyMap<string, string>,
+  /** deg360.get_mentor_period_weights: yalnız ağırlığı olan türler; okunamadıysa null. */
+  periodWeights: readonly BreakdownWeight[] | null = null,
 ): MentorMemberRow {
   const typeScore = (type: string | null) => scoreRows.find((row) => row.evaluation_type === type);
   const peerRow = typeScore("teammate");
@@ -96,8 +110,17 @@ export function buildMemberRow(
           selfScore: self,
           peerScore: peer.status === "scored" ? peer.score : null,
           mentorScore: mentor,
-          typeWeights: EQUAL_WEIGHTS,
+          typeWeights: periodWeights && periodWeights.length > 0 ? periodWeights : EQUAL_WEIGHTS,
         });
+
+  // Gizli akran puanı dökümde sayı taşımaz (gizli satır ya da gizli akran → "hidden").
+  const typeScores: BreakdownTypeScore[] = scoreRows.flatMap((row): BreakdownTypeScore[] => {
+    const type = row.evaluation_type;
+    if (type === null) return [];
+    if (row.hidden || (type === "teammate" && peer.status === "hidden")) return [{ type, status: "hidden" }];
+    const score = finite(row.score);
+    return score === null ? [] : [{ type, status: "scored", score }];
+  });
 
   const byCompetency = new Map<string, MemberCompetency>();
   for (const row of resultRows) {
@@ -125,6 +148,7 @@ export function buildMemberRow(
     mentor,
     selfGap,
     competencies: [...byCompetency.values()].sort((a, b) => a.name.localeCompare(b.name, "tr")),
+    weightBreakdown: buildWeightBreakdown(typeScores, periodWeights),
   };
 }
 

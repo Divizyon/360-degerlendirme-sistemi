@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPeriodResults, type PeriodResultsInput } from "./build-period-results";
+import { buildPeriodResults, competencyWeights, type PeriodResultsInput } from "./build-period-results";
 import type { PeriodScoreRow } from "./period-scores";
 
 function row(overrides: Partial<PeriodScoreRow>): PeriodScoreRow {
@@ -276,5 +276,87 @@ describe("buildPeriodResults", () => {
 
     const combined = participantResults.find((r) => r.rater_type === null);
     expect(combined?.avg_score).toBe(1.93);
+  });
+});
+
+describe("technical and inventory type scores (Efe rev25b)", () => {
+  const weights = [
+    { typeId: "self", weight: 20 },
+    { typeId: "teammate", weight: 30 },
+    { typeId: "mentor", weight: 20 },
+    { typeId: "technical", weight: 10 },
+    { typeId: "baseline_inventory", weight: 20 },
+  ];
+
+  it("puts every weighted type into the overall score and keeps the inventory source period", () => {
+    // öz 5 · akran 3 · mentor 4 · teknik 4,5 · başlangıç envanteri 2
+    // 5×0,2 + 3×0,3 + 4×0,2 + 4,5×0,1 + 2×0,2 = 1 + 0,9 + 0,8 + 0,45 + 0,4 = 3,55
+    const { typeScores, overall } = buildPeriodResults(
+      input({
+        scoreRows: fullRows,
+        typeWeights: weights,
+        externalTypeScores: [
+          { participantId: "p1", type: "technical", score: 4.5, sourcePeriodId: null },
+          { participantId: "p1", type: "baseline_inventory", score: 2, sourcePeriodId: "inv1" },
+          // Not weighted: ignored, not written.
+          { participantId: "p1", type: "end_inventory", score: 3, sourcePeriodId: "inv2" },
+        ],
+      }),
+    );
+
+    expect(overall[0].overall).toEqual({ status: "scored", score: expect.closeTo(3.55, 10) });
+    expect(typeScores).toContainEqual({
+      period_id: "per1",
+      participant_id: "p1",
+      evaluation_type: "baseline_inventory",
+      score: 2,
+      source_period_id: "inv1",
+    });
+    expect(typeScores).toContainEqual(expect.objectContaining({ evaluation_type: "technical", score: 4.5, source_period_id: null }));
+    expect(typeScores.some((t) => t.evaluation_type === "end_inventory")).toBe(false);
+  });
+
+  it("keeps the missing-type rule: no technical score → no overall score (no reweighting)", () => {
+    const { overall } = buildPeriodResults(
+      input({
+        scoreRows: fullRows,
+        typeWeights: weights,
+        externalTypeScores: [{ participantId: "p1", type: "baseline_inventory", score: 2, sourcePeriodId: "inv1" }],
+      }),
+    );
+    expect(overall[0].overall).toEqual({ status: "missingData", missingTypeIds: ["technical"] });
+  });
+
+  it("still gives each competency a combined score from self/peer/mentor, rescaled to 100", () => {
+    const { participantResults } = buildPeriodResults(
+      input({ scoreRows: fullRows, typeWeights: weights, externalTypeScores: [] }),
+    );
+    const combined = participantResults.find((r) => r.rater_type === null && r.competency_id === "c1");
+    // öz 5 ×20/70 + akran 3 ×30/70 + mentor 4 ×20/70 = (100 + 90 + 80) / 70 ≈ 3,857
+    expect(combined?.avg_score).toBe(3.86); // stored rounded to 2 decimals
+  });
+});
+
+describe("competencyWeights (rev25b)", () => {
+  it("keeps self/peer/mentor weights as they are when only those are weighted", () => {
+    const weights = [
+      { typeId: "self", weight: 20 },
+      { typeId: "teammate", weight: 80 },
+    ];
+    expect(competencyWeights(weights)).toEqual(weights);
+  });
+
+  it("drops technical/inventory and rescales the rest to 100; nothing left → empty", () => {
+    expect(
+      competencyWeights([
+        { typeId: "self", weight: 25 },
+        { typeId: "mentor", weight: 25 },
+        { typeId: "technical", weight: 50 },
+      ]),
+    ).toEqual([
+      { typeId: "self", weight: 50 },
+      { typeId: "mentor", weight: 50 },
+    ]);
+    expect(competencyWeights([{ typeId: "technical", weight: 100 }])).toEqual([]);
   });
 });

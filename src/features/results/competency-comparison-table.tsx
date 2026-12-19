@@ -34,6 +34,7 @@ import {
   SignedDifference,
 } from "./comparison-cells";
 import { countCommonCompetencies } from "./comparison-overview";
+import { NO_PROGRAM_TEAM_MESSAGE } from "./competency-map";
 import { RELATION_LABELS } from "./load-results";
 
 /**
@@ -123,7 +124,18 @@ export function CompetencyComparisonTable({
                     {RELATION_LABELS[relation]}
                   </Chip>
                 ))}
+                {/* Efe rev28: "Program ekibi" always shows; passive when neither period has its evaluation. */}
+                {!relations.includes("program_team") && (
+                  <Chip type="button" disabled aria-describedby="comparison-no-program-team">
+                    {RELATION_LABELS.program_team}
+                  </Chip>
+                )}
               </div>
+              {!relations.includes("program_team") && (
+                <p id="comparison-no-program-team" className="text-sm text-[var(--text-secondary)]">
+                  {NO_PROGRAM_TEAM_MESSAGE}
+                </p>
+              )}
             </fieldset>
           </form>
         )}

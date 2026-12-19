@@ -347,7 +347,7 @@ describe("buildParticipantCompletionByTeam (US 3.4.4, US 8.2.2 AC2)", () => {
       { raterType: "teammate", label: "Akran", completed: 2, total: 3 },
       {
         raterType: "member_to_program_team",
-        label: "Üye → Program yürütücüsü",
+        label: "Üye → Program ekibi",
         completed: 0,
         total: 1,
       },

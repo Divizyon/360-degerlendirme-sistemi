@@ -7,7 +7,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { checkPermission, requirePermission } from "@/lib/auth/guard";
 
 import { loadWeights, type WeightsPageData } from "./load-weights";
-import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
+import { check, lazyClient, listInventoryPeriods, logTo, sessionDeps, type UntypedWeights } from "./supabase-deps";
 
 export async function getWeightsPageData(periodId: string): Promise<ActionResult<WeightsPageData>> {
   // Kişiye özel veri: gerçek bir istek beklenir.
@@ -32,14 +32,18 @@ export async function getWeightsPageData(periodId: string): Promise<ActionResult
     },
 
     async getPeriod(id) {
-      return check(await (await deg360()).from("periods").select("id, title, status").eq("id", id).maybeSingle());
+      return check(
+        await (await deg360()).from("periods").select("id, title, status, result_status, team_id").eq("id", id).maybeSingle(),
+      );
     },
 
     async listWeights(id) {
-      return check(
-        await (await deg360()).from("period_type_weights").select("evaluation_type, weight").eq("period_id", id),
-      );
+      // source_period_id (REV27) is not in the generated types yet: untyped select, checked with zod.
+      const db = (await deg360()) as unknown as UntypedWeights;
+      return check(await db.from("period_type_weights").select("evaluation_type, weight, source_period_id").eq("period_id", id));
     },
+
+    listInventoryPeriods: async (teamId) => listInventoryPeriods(await deg360(), teamId),
 
     logError: logTo("getWeightsPageData"),
   });

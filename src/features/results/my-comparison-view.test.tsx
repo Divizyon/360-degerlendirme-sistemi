@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./overall-trend-chart", () => ({ OverallTrendChart: () => null }));
 
+import { NO_PROGRAM_TEAM_MESSAGE } from "./competency-map";
 import { COMPARISON_REASONS, type MyPeriodComparison } from "./compare-my-periods";
 import type { MyComparisonPageData } from "./my-comparison-data";
 import { COMPARISON_MESSAGES, MyComparisonView } from "./my-comparison-view";
@@ -158,6 +159,9 @@ describe("MyComparisonView (BUGRA-UI-01)", () => {
     expect(relationStart).toBeGreaterThan(-1);
     expect(text(relationForm)).toContain("İlişki Tümü Öz Akran");
     expect(relationForm).not.toContain('value="program_team"');
+    // Efe rev28: Program ekibi is offered too, passive with the reason, since neither period has it.
+    expect(text(relationForm)).toContain(`Program ekibi ${NO_PROGRAM_TEAM_MESSAGE}`);
+    expect(relationForm.match(/<button[^>]*>Program ekibi<\/button>/)?.[0]).toContain('disabled=""');
     expect(relationForm.match(/<button[^>]*value=""[^>]*>/)?.[0]).toContain('aria-pressed="true"');
     // The period choice travels with the relation chips.
     expect(relationForm).toContain(`name="ilk" value="${P3}"`);

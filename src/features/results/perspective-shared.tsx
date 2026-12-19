@@ -11,7 +11,7 @@ export const PERSPECTIVE_LABELS: Record<Relation, string> = {
   self: "Siz",
   teammate: "Akran",
   mentor: "Mentor",
-  program_team: "Program yürütücüsü",
+  program_team: "Program ekibi",
 };
 
 /** Renkler design-rules §7'de ilişkiye göre sabittir. */

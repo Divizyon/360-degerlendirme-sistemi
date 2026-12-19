@@ -17,7 +17,7 @@ export const RELATION_LABELS: Record<Relation, string> = {
   self: "Öz",
   teammate: "Akran",
   mentor: "Mentor",
-  program_team: "Program yürütücüsü",
+  program_team: "Program ekibi",
 };
 
 export const EVALUATION_TYPE_LABELS: Record<string, string> = {

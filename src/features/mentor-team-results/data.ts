@@ -13,6 +13,8 @@ import { recordScopeDenied } from "@/lib/scope-denied";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadMentorTeamResults, type MentorTeamResultsPageData } from "./load-mentor-team-results";
+import { callPeriodWeightRpc } from "@/features/results/weight-rpc-types";
+
 import { callMentorMemberRpc } from "./rpc-types";
 
 const RESOURCE = "mentor_team_results_page";
@@ -96,6 +98,10 @@ export async function getMentorTeamResultsPageData(
           p_period_id: periodId,
         }),
       );
+    },
+
+    async getPeriodWeights(periodId) {
+      return check(await callPeriodWeightRpc(await supabase(), "get_mentor_period_weights", { p_period_id: periodId }));
     },
 
     async listUsers(ids) {
