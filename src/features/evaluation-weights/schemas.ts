@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import type { Database } from "@/types/database";
 
+import { INVENTORY_SOURCE_MESSAGES, isInventoryType } from "./inventory-sources";
+
 // Değerlendirme türleri ve genel puan ağırlıkları (US 1.2.3, T1.2.3-02).
 // Model veritabanını izler (Tech Lead, 6 Aralık 2026): ağırlıklar dönem bazında
 // değerlendirme türlerine verilir ve deg360.period_type_weights tablosunda tutulur.
@@ -48,6 +50,8 @@ const typeWeightSchema = z.object({
     .number({ error: weightMessage })
     .gt(0, { error: weightMessage })
     .max(TOTAL_WEIGHT, { error: weightMessage }),
+  /** Inventory types only (karar #94): the inventory period that gives the score; empty = no score. */
+  sourcePeriodId: z.guid({ error: "Geçersiz envanter dönemi." }).nullish(),
 });
 
 /** Ekranda gösterim için: 90.5 → "90,5". */
@@ -62,6 +66,16 @@ export const evaluationWeightsSchema = z.object({
     .superRefine((weights, ctx) => {
       // Boş listede yalnızca "En az bir tür seçin" görünsün, "toplam %0" değil.
       if (weights.length === 0) return;
+
+      weights.forEach((item, index) => {
+        if (item.sourcePeriodId && !isInventoryType(item.evaluationType)) {
+          ctx.addIssue({
+            code: "custom",
+            message: INVENTORY_SOURCE_MESSAGES.onlyInventory,
+            path: [index, "sourcePeriodId"],
+          });
+        }
+      });
 
       const types = weights.map((item) => item.evaluationType);
       if (new Set(types).size !== types.length) {

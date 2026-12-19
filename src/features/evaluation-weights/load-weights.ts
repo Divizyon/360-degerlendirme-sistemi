@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 
+import { type InventoryOptions, inventoryPeriodRowsSchema, toInventoryOptions } from "./inventory-sources";
 import { checkWeightsEditable, WEIGHT_RULE_MESSAGES, weightsSaveRecalculates } from "./rules";
 import { EVALUATION_TYPES, type EvaluationWeightsInput } from "./schemas";
 import { WEIGHT_MESSAGES } from "./save-weights";
@@ -17,6 +18,8 @@ export type WeightsPageData = {
   lockedMessage: string | null;
   /** Açık/kapalı dönemde kayıt puanları yeniden hesaplatır; kaydet düğmesinin yanında söylenir. */
   saveRecalculates: boolean;
+  /** The team's inventory periods per inventory type (karar #94); empty when the period has no team. */
+  inventoryOptions: InventoryOptions;
 };
 
 export interface LoadWeightsDeps {
@@ -27,6 +30,8 @@ export interface LoadWeightsDeps {
   canEditWeights(): Promise<boolean>;
   getPeriod(periodId: string): Promise<unknown>;
   listWeights(periodId: string): Promise<unknown>;
+  /** deg360.periods of the team with source baseline_inventory / end_inventory. */
+  listInventoryPeriods(teamId: number): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
@@ -36,9 +41,14 @@ const periodSchema = z.object({
   title: z.string().nullable(),
   status: z.string(),
   result_status: z.string().nullable(),
+  team_id: z.number().nullish(),
 });
 const weightRowsSchema = z.array(
-  z.object({ evaluation_type: z.enum(EVALUATION_TYPES), weight: z.coerce.number() }),
+  z.object({
+    evaluation_type: z.enum(EVALUATION_TYPES),
+    weight: z.coerce.number(),
+    source_period_id: z.string().nullish(),
+  }),
 );
 
 export async function loadWeights(
@@ -56,7 +66,12 @@ export async function loadWeights(
     if (periodRow === null) return { ok: false, message: WEIGHT_MESSAGES.periodNotFound };
     const period = periodSchema.parse(periodRow);
 
-    const [canEdit, weightRows] = await Promise.all([deps.canEditWeights(), deps.listWeights(id.data)]);
+    const teamId = period.team_id ?? null;
+    const [canEdit, weightRows, inventoryRows] = await Promise.all([
+      deps.canEditWeights(),
+      deps.listWeights(id.data),
+      teamId === null ? Promise.resolve([]) : deps.listInventoryPeriods(teamId),
+    ]);
     const order = (type: string) => EVALUATION_TYPES.indexOf(type as (typeof EVALUATION_TYPES)[number]);
 
     return {
@@ -66,10 +81,15 @@ export async function loadWeights(
         saved: weightRowsSchema
           .parse(weightRows)
           .toSorted((a, b) => order(a.evaluation_type) - order(b.evaluation_type))
-          .map((row) => ({ evaluationType: row.evaluation_type, weight: row.weight })),
+          .map((row) => ({
+            evaluationType: row.evaluation_type,
+            weight: row.weight,
+            sourcePeriodId: row.source_period_id ?? null,
+          })),
         editable: canEdit && checkWeightsEditable(period.result_status).ok,
         lockedMessage: checkWeightsEditable(period.result_status).ok ? null : WEIGHT_RULE_MESSAGES.locked,
         saveRecalculates: weightsSaveRecalculates(period.status),
+        inventoryOptions: toInventoryOptions(inventoryPeriodRowsSchema.parse(inventoryRows)),
       },
     };
   } catch (error) {

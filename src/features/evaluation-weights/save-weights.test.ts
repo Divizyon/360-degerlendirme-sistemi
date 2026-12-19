@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { INVENTORY_SOURCE_MESSAGES } from "./inventory-sources";
 import { WEIGHT_RULE_MESSAGES } from "./rules";
 import { saveWeights, type SaveWeightsDeps, WEIGHT_MESSAGES } from "./save-weights";
 
@@ -30,9 +31,9 @@ describe("saveWeights", () => {
 
     expect(result).toEqual({ ok: true, data: { recalculation: "none" } });
     expect(deps.replaceWeights).toHaveBeenCalledWith(PERIOD_ID, [
-      { period_id: PERIOD_ID, evaluation_type: "self", weight: 20 },
-      { period_id: PERIOD_ID, evaluation_type: "teammate", weight: 30 },
-      { period_id: PERIOD_ID, evaluation_type: "mentor", weight: 50 },
+      { period_id: PERIOD_ID, evaluation_type: "self", weight: 20, source_period_id: null },
+      { period_id: PERIOD_ID, evaluation_type: "teammate", weight: 30, source_period_id: null },
+      { period_id: PERIOD_ID, evaluation_type: "mentor", weight: 50, source_period_id: null },
     ]);
   });
 
@@ -148,5 +149,45 @@ describe("saveWeights → recalculation (Efe rev25b)", () => {
     const deps = makeDeps({ recalculate, getPeriodResultStatus: vi.fn(async () => ({ resultStatus: "published" })) });
     expect((await saveWeights(PERIOD_ID, VALID_INPUT, deps)).ok).toBe(false);
     expect(recalculate).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveWeights inventory source (karar #94)", () => {
+  const INV = "22222222-2222-4222-8222-222222222222";
+  const input = {
+    weights: [
+      { evaluationType: "teammate", weight: 80 },
+      { evaluationType: "baseline_inventory", weight: 20, sourcePeriodId: INV },
+    ],
+  };
+  const options = { baseline_inventory: [{ id: INV, label: "Başlangıç" }], end_inventory: [] };
+
+  it("saves the chosen inventory period with the weight", async () => {
+    const deps = makeDeps({ listInventoryOptions: vi.fn(async () => options) });
+    expect((await saveWeights(PERIOD_ID, input, deps)).ok).toBe(true);
+    expect(deps.replaceWeights).toHaveBeenCalledWith(PERIOD_ID, [
+      { period_id: PERIOD_ID, evaluation_type: "teammate", weight: 80, source_period_id: null },
+      { period_id: PERIOD_ID, evaluation_type: "baseline_inventory", weight: 20, source_period_id: INV },
+    ]);
+  });
+
+  it("refuses a period that is not one of the team's inventory periods of that kind", async () => {
+    const deps = makeDeps({
+      listInventoryOptions: vi.fn(async () => ({ baseline_inventory: [], end_inventory: [{ id: INV, label: "Bitiş" }] })),
+    });
+    expect(await saveWeights(PERIOD_ID, input, deps)).toEqual({ ok: false, message: INVENTORY_SOURCE_MESSAGES.invalid });
+    expect(deps.replaceWeights).not.toHaveBeenCalled();
+  });
+
+  it("refuses a source on a non-inventory type", async () => {
+    const deps = makeDeps({ listInventoryOptions: vi.fn(async () => options) });
+    const bad = { weights: [{ evaluationType: "teammate", weight: 100, sourcePeriodId: INV }] };
+    expect(await saveWeights(PERIOD_ID, bad, deps)).toEqual({ ok: false, message: INVENTORY_SOURCE_MESSAGES.onlyInventory });
+  });
+
+  it("allows an inventory weight without a source (that type then has no score)", async () => {
+    const deps = makeDeps();
+    const none = { weights: [{ evaluationType: "end_inventory", weight: 100, sourcePeriodId: null }] };
+    expect((await saveWeights(PERIOD_ID, none, deps)).ok).toBe(true);
   });
 });

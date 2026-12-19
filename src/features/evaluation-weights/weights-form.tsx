@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { selectClassName } from "@/features/period/form-styles";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import type { ActionResult } from "@/lib/action-result";
 
 import { parsePercent, toFormValues, toWeightsInput, weightFormSchema, type WeightFormValues } from "./form-schema";
+import { INVENTORY_SOURCE_MESSAGES, type InventoryOptions, isInventoryType } from "./inventory-sources";
 import { WEIGHT_RULE_MESSAGES } from "./rules";
 import type { WeightsSaveSummary } from "./save-weights";
 import { EVALUATION_TYPE_LABELS, type EvaluationWeightsInput } from "./schemas";
@@ -29,6 +31,8 @@ type WeightsFormProps = {
   lockedMessage?: string | null;
   /** Open/closed period: saving recalculates the period's scores, said next to the button. */
   saveRecalculates?: boolean;
+  /** The team's inventory periods per inventory type, for the source select (karar #94). */
+  inventoryOptions?: InventoryOptions;
   onSave: (input: EvaluationWeightsInput) => Promise<ActionResult<WeightsSaveSummary | undefined>>;
 };
 
@@ -58,7 +62,16 @@ export function savedFeedback(recalculation: WeightsSaveSummary["recalculation"]
   return { type: "success", message: "Ağırlıklar kaydedildi." };
 }
 
-export function WeightsForm({ saved, editable, lockedMessage = null, saveRecalculates = false, onSave }: WeightsFormProps) {
+const NO_INVENTORY_OPTIONS: InventoryOptions = { baseline_inventory: [], end_inventory: [] };
+
+export function WeightsForm({
+  saved,
+  editable,
+  lockedMessage = null,
+  saveRecalculates = false,
+  inventoryOptions = NO_INVENTORY_OPTIONS,
+  onSave,
+}: WeightsFormProps) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const {
     control,
@@ -131,6 +144,17 @@ export function WeightsForm({ saved, editable, lockedMessage = null, saveRecalcu
                     />
                   </div>
                   {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
+                  {isInventoryType(row.evaluationType) && row.included && (
+                    <InventorySourceSelect
+                      id={`weight-${row.evaluationType}-source`}
+                      label={`${EVALUATION_TYPE_LABELS[row.evaluationType]} dönemi`}
+                      options={inventoryOptions[row.evaluationType]}
+                      selected={row.sourcePeriodId}
+                      disabled={!editable}
+                      error={errors.rows?.[index]?.sourcePeriodId?.message}
+                      {...register(`rows.${index}.sourcePeriodId`)}
+                    />
+                  )}
                 </div>
               );
             })}
@@ -162,5 +186,54 @@ export function WeightsForm({ saved, editable, lockedMessage = null, saveRecalcu
         )}
       </form>
     </Card>
+  );
+}
+
+type InventorySourceSelectProps = ReturnType<ReturnType<typeof useForm<WeightFormValues>>["register"]> & {
+  id: string;
+  label: string;
+  options: InventoryOptions[keyof InventoryOptions];
+  selected: string;
+  disabled: boolean;
+  error?: string;
+};
+
+/** Which inventory period gives this type's score (karar #94); empty means no score (karar #95). */
+function InventorySourceSelect({ id, label, options, selected, disabled, error, ...field }: InventorySourceSelectProps) {
+  const hintId = `${id}-hint`;
+  return (
+    <div className="ml-7 flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor={id} className="text-sm text-[var(--text-secondary)]">
+          {label}
+        </label>
+        <select
+          id={id}
+          className={`${selectClassName} max-w-xs`}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={hintId}
+          {...field}
+        >
+          <option value="">Seçilmedi</option>
+          {options.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {error ? (
+        <FieldError id={hintId}>{error}</FieldError>
+      ) : (
+        <p id={hintId} className="text-xs text-[var(--text-secondary)]">
+          {options.length === 0
+            ? "Bu ekibin envanter dönemi yok. " + INVENTORY_SOURCE_MESSAGES.missing
+            : selected
+              ? "Puan, bu dönemin bölüm puanlarının ortalamasıdır."
+              : INVENTORY_SOURCE_MESSAGES.missing}
+        </p>
+      )}
+    </div>
   );
 }

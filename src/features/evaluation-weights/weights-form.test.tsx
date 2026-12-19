@@ -38,3 +38,38 @@ describe("savedFeedback (rev25b)", () => {
     expect(savedFeedback("failed").type).toBe("error");
   });
 });
+
+describe("WeightsForm inventory source select (karar #94)", () => {
+  const options = {
+    baseline_inventory: [{ id: "inv-b", label: "Başlangıç envanteri · Ekim" }],
+    end_inventory: [],
+  };
+
+  it("shows a period select under a checked inventory type, with the team's periods", () => {
+    const html = renderToStaticMarkup(
+      <WeightsForm
+        editable
+        saved={[{ evaluationType: "baseline_inventory", weight: 100, sourcePeriodId: null }]}
+        inventoryOptions={options}
+        onSave={onSave}
+      />,
+    );
+    expect(html).toContain('id="weight-baseline_inventory-source"');
+    expect(html).toContain("Başlangıç envanteri · Ekim");
+    expect(html).toContain("Envanter dönemi seçilmezse bu türde puan olmaz ve genel puan hesaplanmaz.");
+    // Unchecked inventory type: no select.
+    expect(html).not.toContain('id="weight-end_inventory-source"');
+  });
+
+  it("says when the team has no inventory period", () => {
+    const html = renderToStaticMarkup(
+      <WeightsForm
+        editable
+        saved={[{ evaluationType: "end_inventory", weight: 100, sourcePeriodId: null }]}
+        inventoryOptions={options}
+        onSave={onSave}
+      />,
+    );
+    expect(html).toContain("Bu ekibin envanter dönemi yok.");
+  });
+});

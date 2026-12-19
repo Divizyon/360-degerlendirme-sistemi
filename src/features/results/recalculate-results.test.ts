@@ -2,12 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { buildPeriodResults } from "./build-period-results";
 import { RESULT_MESSAGES } from "./messages";
-import {
-  pickParticipantRows,
-  recalculatePeriodResults,
-  recalculateResults,
-  type RecalculateResultsDeps,
-} from "./recalculate-results";
+import { pickParticipantRows, recalculateResults, type RecalculateResultsDeps } from "./recalculate-results";
 
 const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
 const P1 = "5eed3000-0000-4000-8000-000000000001";
@@ -268,84 +263,5 @@ describe("pickParticipantRows", () => {
 
       expect(vi.mocked(deps.replaceParticipantResults).mock.calls[0][2].teamResults).toEqual([]);
     });
-  });
-});
-
-describe("recalculatePeriodResults (Efe rev25b, after a weight change)", () => {
-  it("rewrites every participant of a closed, computed period", async () => {
-    const deps = makeDeps();
-    expect(await recalculatePeriodResults(PERIOD_ID, deps)).toEqual({
-      ok: true,
-      data: { recalculated: true, participantCount: 2, updatedAt: NOW.toISOString() },
-    });
-    expect(vi.mocked(deps.replaceParticipantResults).mock.calls[0][1]).toEqual([P1, P2]);
-  });
-
-  it("changes nothing once the results are published", async () => {
-    const deps = makeDeps({ getPeriod: vi.fn(async (): Promise<unknown> => ({ status: "closed", result_status: "published" })) });
-    expect(await recalculatePeriodResults(PERIOD_ID, deps)).toEqual({
-      ok: false,
-      message: RESULT_MESSAGES.recalculatePublished,
-    });
-    expect(deps.replaceParticipantResults).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["an active period", { status: "active", result_status: "pending" }, true],
-    ["a closed period not computed yet", { status: "closed", result_status: "pending" }, false],
-  ])("has nothing to rewrite in %s", async (_label, period, computed) => {
-    const deps = makeDeps({
-      getPeriod: vi.fn(async (): Promise<unknown> => period),
-      hasComputedResults: vi.fn(async () => computed),
-    });
-    expect(await recalculatePeriodResults(PERIOD_ID, deps)).toEqual({ ok: true, data: { recalculated: false } });
-    expect(deps.replaceParticipantResults).not.toHaveBeenCalled();
-  });
-
-  it("checks session and permission first", async () => {
-    const deps = makeDeps({ canWriteResults: vi.fn(async () => false) });
-    expect(await recalculatePeriodResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.forbidden });
-    expect(deps.getPeriod).not.toHaveBeenCalled();
-  });
-
-  it("reads technical scores only when the technical type has a weight", async () => {
-    const listTechnicalScores = vi.fn(async (): Promise<unknown> => [{ participant_id: P1, technical_score: 5 }]);
-    await recalculatePeriodResults(PERIOD_ID, makeDeps({ listTechnicalScores }));
-    expect(listTechnicalScores).not.toHaveBeenCalled();
-
-    const deps = makeDeps({
-      listTechnicalScores,
-      listTypeWeights: vi.fn(async (): Promise<unknown> => [
-        { evaluation_type: "teammate", weight: "50" },
-        { evaluation_type: "technical", weight: "50" },
-      ]),
-    });
-    await recalculatePeriodResults(PERIOD_ID, deps);
-    expect(listTechnicalScores).toHaveBeenCalledWith(PERIOD_ID);
-    const rows = vi.mocked(deps.replaceParticipantResults).mock.calls[0][2];
-    // P1: akran 4 ×0,5 + teknik 5 ×0,5 = 4,5. P2 has no technical score → no overall row.
-    expect(rows.typeScores).toContainEqual(expect.objectContaining({ participant_id: P1, evaluation_type: null, score: 4.5 }));
-    expect(rows.typeScores.some((t) => t.participant_id === P2 && t.evaluation_type === null)).toBe(false);
-  });
-
-  it("reads inventory scores of the period's iteration when an inventory type has a weight", async () => {
-    const listInventoryScores = vi.fn(async (): Promise<unknown> => [
-      { participant_id: P1, period_id: "inv-a", score: 2, iteration_id: 3, ends_at: "2026-09-01" },
-      { participant_id: P1, period_id: "inv-b", score: 5, iteration_id: 4, ends_at: "2026-10-01" },
-    ]);
-    const deps = makeDeps({
-      listInventoryScores,
-      getIterationId: vi.fn(async () => 3),
-      listTypeWeights: vi.fn(async (): Promise<unknown> => [
-        { evaluation_type: "teammate", weight: "50" },
-        { evaluation_type: "baseline_inventory", weight: "50" },
-      ]),
-    });
-    await recalculatePeriodResults(PERIOD_ID, deps);
-    expect(listInventoryScores).toHaveBeenCalledWith("baseline_inventory");
-    const rows = vi.mocked(deps.replaceParticipantResults).mock.calls[0][2];
-    expect(rows.typeScores).toContainEqual(
-      expect.objectContaining({ participant_id: P1, evaluation_type: "baseline_inventory", score: 2, source_period_id: "inv-a" }),
-    );
   });
 });

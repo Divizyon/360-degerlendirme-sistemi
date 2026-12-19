@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 
+import { checkInventorySources, type InventoryOptions } from "./inventory-sources";
 import { checkWeightsEditable } from "./rules";
 import { type EvaluationType, evaluationWeightsSchema } from "./schemas";
 
@@ -17,7 +18,13 @@ export const WEIGHT_MESSAGES = {
 } as const;
 
 /** deg360.period_type_weights satırı. */
-export type TypeWeightRow = { period_id: string; evaluation_type: EvaluationType; weight: number };
+export type TypeWeightRow = {
+  period_id: string;
+  evaluation_type: EvaluationType;
+  weight: number;
+  /** Inventory types only (karar #94); null otherwise and when none is chosen. */
+  source_period_id: string | null;
+};
 
 export interface SaveWeightsDeps {
   getUserId(): Promise<string | null>;
@@ -30,10 +37,12 @@ export interface SaveWeightsDeps {
    * türlerin satırlarını siler. Veritabanı da yayımlanmış dönemde reddeder (REV24).
    */
   replaceWeights(periodId: string, rows: TypeWeightRow[]): Promise<void>;
+  /** The team's inventory periods the program team may choose (only read when a source is chosen). */
+  listInventoryOptions?(periodId: string): Promise<InventoryOptions>;
   /**
-   * rev25b: recalculates the period's results with the new weights
-   * (results/recalculate-results.ts). Returns whether rows were rewritten; a draft/active period
-   * or one not computed yet has nothing to rewrite.
+   * rev25b: computes the period's results again with the new weights
+   * (results/compute-results.ts → recomputeAfterWeightChange). Returns whether rows were rewritten;
+   * a draft/active period or one not computed yet has nothing to rewrite.
    */
   recalculate?(periodId: string): Promise<ActionResult<{ recalculated: boolean }>>;
   logError?(error: unknown): void;
@@ -72,9 +81,23 @@ export async function saveWeights(
     const editable = checkWeightsEditable(period.resultStatus);
     if (!editable.ok) return { ok: false, message: editable.message };
 
+    // Chosen inventory periods: right kind and same team (the database checks it too).
+    if (parsed.data.weights.some((w) => w.sourcePeriodId)) {
+      const options = deps.listInventoryOptions
+        ? await deps.listInventoryOptions(id.data)
+        : { baseline_inventory: [], end_inventory: [] };
+      const sourceError = checkInventorySources(parsed.data.weights, options);
+      if (sourceError) return { ok: false, message: sourceError };
+    }
+
     await deps.replaceWeights(
       id.data,
-      parsed.data.weights.map((w) => ({ period_id: id.data, evaluation_type: w.evaluationType, weight: w.weight })),
+      parsed.data.weights.map((w) => ({
+        period_id: id.data,
+        evaluation_type: w.evaluationType,
+        weight: w.weight,
+        source_period_id: w.sourcePeriodId ?? null,
+      })),
     );
 
     // 4. Scores follow the new weights. The weights stay saved even if this fails;

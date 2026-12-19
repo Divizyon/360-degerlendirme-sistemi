@@ -46,7 +46,7 @@ async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: st
     );
   }
 
-  const { period, saved, editable, lockedMessage, saveRecalculates } = result.data;
+  const { period, saved, editable, lockedMessage, saveRecalculates, inventoryOptions } = result.data;
 
   return (
     <>
@@ -57,6 +57,7 @@ async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: st
         editable={editable}
         lockedMessage={lockedMessage}
         saveRecalculates={saveRecalculates}
+        inventoryOptions={inventoryOptions}
         onSave={saveWeightsAction.bind(null, period.id)}
       />
     </>

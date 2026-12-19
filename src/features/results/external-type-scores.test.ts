@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { inventoryScores, isExternalEvaluationType, technicalScores } from "./external-type-scores";
+import { inventoryScores, inventorySources, isExternalEvaluationType, technicalScores } from "./external-type-scores";
 
 describe("technicalScores (rev25b)", () => {
   it("keeps only 1–5 scores; empty or out of range counts as missing, never 0", () => {
@@ -14,31 +14,39 @@ describe("technicalScores (rev25b)", () => {
   });
 });
 
-describe("inventoryScores (rev25b)", () => {
-  const row = (participant_id: string, period_id: string, score: number | null, iteration_id: number | null, ends_at: string) => ({
-    participant_id,
-    period_id,
-    score,
-    iteration_id,
-    ends_at,
+describe("inventorySources (karar #94)", () => {
+  it("returns the chosen period of each inventory type; a type without one is left out", () => {
+    expect(
+      inventorySources([
+        { evaluation_type: "baseline_inventory", source_period_id: "inv-b" },
+        { evaluation_type: "end_inventory", source_period_id: null },
+        { evaluation_type: "self", source_period_id: "x" },
+      ]),
+    ).toEqual([{ kind: "baseline_inventory", sourcePeriodId: "inv-b" }]);
   });
+});
 
-  it("prefers the inventory period of the same iteration", () => {
-    const rows = [row("p1", "inv-old", 3, 1, "2026-10-01"), row("p1", "inv-it2", 4, 2, "2026-09-01")];
-    expect(inventoryScores("baseline_inventory", rows, 2)).toEqual([
-      { participantId: "p1", type: "baseline_inventory", score: 4, sourcePeriodId: "inv-it2" },
+describe("inventoryScores (rev25b)", () => {
+  const row = (
+    participant_id: string,
+    baseline_period_id: string | null,
+    baseline_score: number | null,
+    end_period_id: string | null = null,
+    end_score: number | null = null,
+  ) => ({ participant_id, baseline_period_id, baseline_score, end_period_id, end_score });
+
+  it("averages the participant's section scores of the chosen period (equal weight per section)", () => {
+    const rows = [row("p1", "inv-b", 3), row("p1", "inv-b", 4.5), row("p1", "inv-b", null), row("p2", "inv-b", 2)];
+    expect(inventoryScores("baseline_inventory", "inv-b", rows)).toEqual([
+      { participantId: "p1", type: "baseline_inventory", score: 3.75, sourcePeriodId: "inv-b" },
+      { participantId: "p2", type: "baseline_inventory", score: 2, sourcePeriodId: "inv-b" },
     ]);
   });
 
-  it("otherwise takes the one that ended last, with a stable tie-break", () => {
-    const rows = [
-      row("p1", "b", 3, null, "2026-10-01"),
-      row("p1", "a", 2, null, "2026-10-01"),
-      row("p1", "c", 5, null, "2026-08-01"),
-      row("p2", "a", null, null, "2026-10-01"),
-    ];
-    expect(inventoryScores("end_inventory", rows, 7)).toEqual([
-      { participantId: "p1", type: "end_inventory", score: 2, sourcePeriodId: "a" },
+  it("uses only the chosen period and the score of its own kind", () => {
+    const rows = [row("p1", "other", 5), row("p1", "inv-b", 1, "inv-e", 4), row("p2", "inv-b", 2, "inv-e", null)];
+    expect(inventoryScores("end_inventory", "inv-e", rows)).toEqual([
+      { participantId: "p1", type: "end_inventory", score: 4, sourcePeriodId: "inv-e" },
     ]);
   });
 

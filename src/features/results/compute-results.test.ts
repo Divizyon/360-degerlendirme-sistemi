@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { computeResults, type ComputeResultsDeps } from "./compute-results";
+import { computeResults, type ComputeResultsDeps, recomputeAfterWeightChange } from "./compute-results";
 import { RESULT_MESSAGES } from "./messages";
 
 const PERIOD_ID = "5eed3000-0000-4000-8000-0000000000a1";
@@ -134,8 +134,8 @@ describe("computeResults", () => {
     expect(deps.replaceResults).not.toHaveBeenCalled();
   });
 
-  it.each(["approved", "published"])("does not recompute %s results", async (resultStatus) => {
-    const deps = makeDeps({ getPeriod: vi.fn(async () => ({ status: "closed", result_status: resultStatus })) });
+  it("does not recompute published results", async () => {
+    const deps = makeDeps({ getPeriod: vi.fn(async () => ({ status: "closed", result_status: "published" })) });
 
     expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.resultsLocked });
     expect(deps.replaceResults).not.toHaveBeenCalled();
@@ -285,5 +285,100 @@ describe("computeResults", () => {
 
       expect(replaceResults.mock.calls[0][1].teamResults).toEqual([]);
     });
+  });
+});
+
+describe("approved period and weight changes (Efe rev25b, karar #93)", () => {
+  it("recomputes approved results; computeResults never touches result_status", async () => {
+    const deps = makeDeps({ getPeriod: vi.fn(async () => ({ status: "closed", result_status: "approved" })) });
+    expect((await computeResults(PERIOD_ID, deps)).ok).toBe(true);
+    expect(deps.replaceResults).toHaveBeenCalledTimes(1);
+  });
+
+  it("after a weight change recomputes only already computed results", async () => {
+    const computed = makeDeps({ hasComputedResults: vi.fn(async () => true) });
+    expect(await recomputeAfterWeightChange(PERIOD_ID, computed)).toEqual({ ok: true, data: { recalculated: true } });
+    expect(computed.replaceResults).toHaveBeenCalledTimes(1);
+
+    const notYet = makeDeps({ hasComputedResults: vi.fn(async () => false) });
+    expect(await recomputeAfterWeightChange(PERIOD_ID, notYet)).toEqual({ ok: true, data: { recalculated: false } });
+    expect(notYet.startComputation).not.toHaveBeenCalled();
+  });
+
+  it("has nothing to update in a draft or active period", async () => {
+    const deps = makeDeps({ getPeriod: vi.fn(async () => ({ status: "active", result_status: "pending" })) });
+    expect(await recomputeAfterWeightChange(PERIOD_ID, deps)).toEqual({ ok: true, data: { recalculated: false } });
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+  });
+
+  it("refuses published results", async () => {
+    const deps = makeDeps({
+      hasComputedResults: vi.fn(async () => true),
+      getPeriod: vi.fn(async () => ({ status: "closed", result_status: "published" })),
+    });
+    expect(await recomputeAfterWeightChange(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.resultsLocked });
+    expect(deps.replaceResults).not.toHaveBeenCalled();
+  });
+});
+
+describe("technical and inventory type scores (karar #94, #95)", () => {
+  const weights = vi.fn(async (): Promise<unknown> => [
+    { evaluation_type: "teammate", weight: "50" },
+    { evaluation_type: "technical", weight: "25" },
+    { evaluation_type: "baseline_inventory", weight: "25" },
+  ]);
+
+  it("reads the technical score and the chosen inventory period's section scores", async () => {
+    const listInventorySectionScores = vi.fn(async (): Promise<unknown> => [
+      { participant_id: "p1", baseline_period_id: "inv-b", end_period_id: null, baseline_score: "3", end_score: null },
+      { participant_id: "p1", baseline_period_id: "inv-b", end_period_id: null, baseline_score: "5", end_score: null },
+    ]);
+    const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+    await computeResults(
+      PERIOD_ID,
+      makeDeps({
+        listTypeWeights: weights,
+        listTechnicalScores: vi.fn(async (): Promise<unknown> => [{ participant_id: "p1", technical_score: "5" }]),
+        listInventorySources: vi.fn(async (): Promise<unknown> => [
+          { evaluation_type: "baseline_inventory", source_period_id: "inv-b" },
+        ]),
+        listInventorySectionScores,
+        replaceResults,
+      }),
+    );
+    expect(listInventorySectionScores).toHaveBeenCalledWith("inv-b");
+    const { typeScores } = replaceResults.mock.calls[0][1];
+    // akran 4 ×0,5 + teknik 5 ×0,25 + başlangıç envanteri (3 + 5) / 2 = 4 ×0,25 = 4,25
+    expect(typeScores).toContainEqual(expect.objectContaining({ participant_id: "p1", evaluation_type: null, score: 4.25 }));
+    expect(typeScores).toContainEqual(
+      expect.objectContaining({ participant_id: "p1", evaluation_type: "baseline_inventory", score: 4, source_period_id: "inv-b" }),
+    );
+  });
+
+  it("gives no overall score when no inventory period is chosen (no reweighting)", async () => {
+    const listInventorySectionScores = vi.fn(async (): Promise<unknown> => []);
+    const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+    await computeResults(
+      PERIOD_ID,
+      makeDeps({
+        listTypeWeights: weights,
+        listTechnicalScores: vi.fn(async (): Promise<unknown> => [{ participant_id: "p1", technical_score: 5 }]),
+        listInventorySources: vi.fn(async (): Promise<unknown> => [
+          { evaluation_type: "baseline_inventory", source_period_id: null },
+        ]),
+        listInventorySectionScores,
+        replaceResults,
+      }),
+    );
+    expect(listInventorySectionScores).not.toHaveBeenCalled();
+    expect(replaceResults.mock.calls[0][1].typeScores.some((t) => t.evaluation_type === null)).toBe(false);
+  });
+
+  it("does not read technical or inventory sources when those types have no weight", async () => {
+    const listTechnicalScores = vi.fn(async (): Promise<unknown> => []);
+    const listInventorySources = vi.fn(async (): Promise<unknown> => []);
+    await computeResults(PERIOD_ID, makeDeps({ listTechnicalScores, listInventorySources }));
+    expect(listTechnicalScores).not.toHaveBeenCalled();
+    expect(listInventorySources).not.toHaveBeenCalled();
   });
 });

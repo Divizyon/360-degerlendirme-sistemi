@@ -59,8 +59,8 @@ describe("toFormValues", () => {
       { evaluationType: "mentor", weight: 33.3 },
     ]);
     expect(rows.filter((row) => row.included)).toEqual([
-      { evaluationType: "teammate", included: true, weight: "66,7" },
-      { evaluationType: "mentor", included: true, weight: "33,3" },
+      { evaluationType: "teammate", included: true, weight: "66,7", sourcePeriodId: "" },
+      { evaluationType: "mentor", included: true, weight: "33,3", sourcePeriodId: "" },
     ]);
   });
 });
@@ -71,7 +71,7 @@ describe("inventory with a saved weight", () => {
       { evaluationType: "mentor", weight: 80 },
       { evaluationType: "baseline_inventory", weight: 20 },
     ]);
-    expect(saved.rows[3]).toEqual({ evaluationType: "baseline_inventory", included: true, weight: "20" });
+    expect(saved.rows[3]).toEqual({ evaluationType: "baseline_inventory", included: true, weight: "20", sourcePeriodId: "" });
     expect(issues(saved)).toEqual([]);
   });
 });
@@ -114,5 +114,26 @@ describe("weightFormSchema", () => {
 
   it("asks for at least one type", () => {
     expect(issues(toFormValues())).toEqual([["rows", "En az bir değerlendirme türü seçin."]]);
+  });
+});
+
+describe("inventory source period in the form (karar #94)", () => {
+  const INV = "22222222-2222-4222-8222-222222222222";
+
+  it("keeps the saved source and sends it only for inventory types (empty → null)", () => {
+    const values = toFormValues([
+      { evaluationType: "teammate", weight: 50 },
+      { evaluationType: "baseline_inventory", weight: 25, sourcePeriodId: INV },
+      { evaluationType: "end_inventory", weight: 25, sourcePeriodId: null },
+    ]);
+    expect(values.rows[3].sourcePeriodId).toBe(INV);
+    expect(toWeightsInput(values.rows)).toEqual({
+      weights: [
+        { evaluationType: "teammate", weight: 50 },
+        { evaluationType: "baseline_inventory", weight: 25, sourcePeriodId: INV },
+        { evaluationType: "end_inventory", weight: 25, sourcePeriodId: null },
+      ],
+    });
+    expect(issues(values)).toEqual([]);
   });
 });

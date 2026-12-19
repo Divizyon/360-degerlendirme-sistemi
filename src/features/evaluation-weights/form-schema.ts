@@ -6,6 +6,7 @@ import {
   type EvaluationType,
   type EvaluationWeightsInput,
 } from "./schemas";
+import { isInventoryType } from "./inventory-sources";
 
 // Form shape for the weights screen (US 1.2.3, T1.2.3-02): one row per
 // evaluation type, a checkbox to include it (AC3) and a percent field (AC4).
@@ -18,6 +19,8 @@ export type WeightFormRow = {
   included: boolean;
   /** As typed: "40", "33,3" or "". */
   weight: string;
+  /** Inventory types: chosen inventory period id, "" when none (karar #94). Other types: always "". */
+  sourcePeriodId: string;
 };
 
 export type WeightFormValues = { rows: WeightFormRow[] };
@@ -33,20 +36,25 @@ export function toWeightsInput(rows: readonly WeightFormRow[]): EvaluationWeight
   return {
     weights: rows
       .filter((row) => row.included)
-      .map((row) => ({ evaluationType: row.evaluationType, weight: parsePercent(row.weight) })),
+      .map((row) =>
+        isInventoryType(row.evaluationType)
+          ? { evaluationType: row.evaluationType, weight: parsePercent(row.weight), sourcePeriodId: row.sourcePeriodId || null }
+          : { evaluationType: row.evaluationType, weight: parsePercent(row.weight) },
+      ),
   };
 }
 
 /** One row for each of the six types (karar #91), filled from saved weights; others start unchecked. */
 export function toFormValues(saved: EvaluationWeightsInput["weights"] = []): WeightFormValues {
-  const byType = new Map(saved.map((item) => [item.evaluationType, item.weight]));
+  const byType = new Map(saved.map((item) => [item.evaluationType, item]));
   return {
     rows: EVALUATION_TYPES.map((evaluationType) => {
-      const weight = byType.get(evaluationType);
+      const item = byType.get(evaluationType);
       return {
         evaluationType,
-        included: weight !== undefined,
-        weight: weight === undefined ? "" : String(weight).replace(".", ","),
+        included: item !== undefined,
+        weight: item === undefined ? "" : String(item.weight).replace(".", ","),
+        sourcePeriodId: item?.sourcePeriodId ?? "",
       };
     }),
   };
@@ -59,6 +67,7 @@ export const weightFormSchema = z
         evaluationType: z.enum(EVALUATION_TYPES),
         included: z.boolean(),
         weight: z.string(),
+        sourcePeriodId: z.string(),
       }),
     ),
   })
@@ -71,8 +80,8 @@ export const weightFormSchema = z
     for (const issue of result.error.issues) {
       const [field, position, rowField] = issue.path;
       if (field === "weights" && typeof position === "number") {
-        // A type problem is shown on its checkbox; a bad percent on its field.
-        const target = rowField === "evaluationType" ? "included" : "weight";
+        // A type problem is shown on its checkbox, a source problem on its select, a bad percent on its field.
+        const target = rowField === "evaluationType" ? "included" : rowField === "sourcePeriodId" ? "sourcePeriodId" : "weight";
         ctx.addIssue({ code: "custom", message: issue.message, path: ["rows", rowIndexes[position], target] });
       } else {
         // Whole-list rules: at least one type, total of 100 %.
