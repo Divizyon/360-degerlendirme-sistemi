@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,6 +57,15 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
           editable
             ? undefined
             : "Dönem taslak olmadığı için puanlar ve soru ağırlıkları değiştirilemez."
+        }
+        actions={
+          // REV25: the type weights page is reachable from here too, not only from the period list.
+          <Link
+            href={`/donemler/${period.id}/agirliklar`}
+            className="text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+          >
+            Genel puan ağırlıkları →
+          </Link>
         }
       />
 

@@ -40,9 +40,16 @@ describe("parsePercent", () => {
 });
 
 describe("toFormValues", () => {
-  it("lists the types without the inventories, unchecked, when nothing is saved", () => {
+  it("lists all six types, unchecked, when nothing is saved (karar #91)", () => {
     const { rows } = toFormValues();
-    expect(rows.map((row) => row.evaluationType)).toEqual(["self", "teammate", "mentor", "technical"]);
+    expect(rows.map((row) => row.evaluationType)).toEqual([
+      "self",
+      "teammate",
+      "mentor",
+      "baseline_inventory",
+      "end_inventory",
+      "technical",
+    ]);
     expect(rows.every((row) => !row.included && row.weight === "")).toBe(true);
   });
 
@@ -52,31 +59,20 @@ describe("toFormValues", () => {
       { evaluationType: "mentor", weight: 33.3 },
     ]);
     expect(rows.filter((row) => row.included)).toEqual([
-      { evaluationType: "teammate", included: true, weight: "66,7" },
-      { evaluationType: "mentor", included: true, weight: "33,3" },
+      { evaluationType: "teammate", included: true, weight: "66,7", sourcePeriodId: "" },
+      { evaluationType: "mentor", included: true, weight: "33,3", sourcePeriodId: "" },
     ]);
   });
 });
 
-describe("inventory with an old saved weight", () => {
-  const saved = toFormValues([
-    { evaluationType: "mentor", weight: 80 },
-    { evaluationType: "baseline_inventory", weight: 20 },
-  ]);
-
-  it("is listed so it can be removed, and blocks saving until then", () => {
-    // Rows: self, teammate, mentor, baseline_inventory, technical.
-    expect(saved.rows[3]).toEqual({ evaluationType: "baseline_inventory", included: true, weight: "20" });
-    expect(issues(saved)).toEqual([
-      ["rows.3.included", "Envanterler genel puana dahil edilmez. Seçimi kaldırın."],
+describe("inventory with a saved weight", () => {
+  it("is checked and can be saved (karar #91)", () => {
+    const saved = toFormValues([
+      { evaluationType: "mentor", weight: 80 },
+      { evaluationType: "baseline_inventory", weight: 20 },
     ]);
-  });
-
-  it("can be saved after it is unchecked", () => {
-    const rows = saved.rows.map((row) =>
-      row.evaluationType === "mentor" ? { ...row, weight: "100" } : { ...row, included: false },
-    );
-    expect(issues({ rows })).toEqual([]);
+    expect(saved.rows[3]).toEqual({ evaluationType: "baseline_inventory", included: true, weight: "20", sourcePeriodId: "" });
+    expect(issues(saved)).toEqual([]);
   });
 });
 
@@ -106,12 +102,8 @@ describe("weightFormSchema", () => {
     ]);
   });
 
-  it("puts a type that cannot be chosen yet on its checkbox", () => {
-    // technical is row 3: inventories are not listed.
-    expect(issues(form({ self: "85", technical: "15" }))).toContainEqual([
-      "rows.3.included",
-      "Bu türün puanı henüz sisteme girilemiyor; genel puana dahil edilemez. Seçimi kaldırın.",
-    ]);
+  it("accepts technical and inventory types (karar #91)", () => {
+    expect(issues(form({ self: "40", technical: "20", baseline_inventory: "20", end_inventory: "20" }))).toEqual([]);
   });
 
   it("shows a wrong total for the whole list", () => {
@@ -122,5 +114,26 @@ describe("weightFormSchema", () => {
 
   it("asks for at least one type", () => {
     expect(issues(toFormValues())).toEqual([["rows", "En az bir değerlendirme türü seçin."]]);
+  });
+});
+
+describe("inventory source period in the form (karar #94)", () => {
+  const INV = "22222222-2222-4222-8222-222222222222";
+
+  it("keeps the saved source and sends it only for inventory types (empty → null)", () => {
+    const values = toFormValues([
+      { evaluationType: "teammate", weight: 50 },
+      { evaluationType: "baseline_inventory", weight: 25, sourcePeriodId: INV },
+      { evaluationType: "end_inventory", weight: 25, sourcePeriodId: null },
+    ]);
+    expect(values.rows[3].sourcePeriodId).toBe(INV);
+    expect(toWeightsInput(values.rows)).toEqual({
+      weights: [
+        { evaluationType: "teammate", weight: 50 },
+        { evaluationType: "baseline_inventory", weight: 25, sourcePeriodId: INV },
+        { evaluationType: "end_inventory", weight: 25, sourcePeriodId: null },
+      ],
+    });
+    expect(issues(values)).toEqual([]);
   });
 });

@@ -5,13 +5,16 @@ import "server-only";
 
 import { revalidatePath } from "next/cache";
 
+import { recomputeAfterWeightChange } from "@/features/results/compute-results";
+import { computeResultsDeps } from "@/features/results/compute-results-deps";
 import type { ActionResult } from "@/lib/action-result";
 import { requirePermission } from "@/lib/auth/guard";
 
-import { saveWeights } from "./save-weights";
-import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
+import { saveWeights, type WeightsSaveSummary } from "./save-weights";
+import { type InventoryOptions, inventoryPeriodRowsSchema, toInventoryOptions } from "./inventory-sources";
+import { check, lazyClient, listInventoryPeriods, logTo, sessionDeps, type UntypedWeights } from "./supabase-deps";
 
-export async function saveWeightsAction(periodId: string, input: unknown): Promise<ActionResult> {
+export async function saveWeightsAction(periodId: string, input: unknown): Promise<ActionResult<WeightsSaveSummary>> {
   const supabase = lazyClient();
   const session = sessionDeps(supabase);
   const deg360 = async () => (await supabase()).schema("deg360");
@@ -28,15 +31,16 @@ export async function saveWeightsAction(periodId: string, input: unknown): Promi
       return true;
     },
 
-    async getPeriodStatus(id) {
-      const row = check(await (await deg360()).from("periods").select("status").eq("id", id).maybeSingle());
-      return row?.status ?? null;
+    async getPeriodResultStatus(id) {
+      const row = check(await (await deg360()).from("periods").select("result_status").eq("id", id).maybeSingle());
+      return row ? { resultStatus: row.result_status } : null;
     },
 
     async replaceWeights(id, rows) {
       // Önce yazılır, sonra listede olmayanlar silinir: arada dönem ağırlıksız kalmaz.
       const db = await deg360();
-      check(await db.from("period_type_weights").upsert(rows, { onConflict: "period_id,evaluation_type" }));
+      // source_period_id (REV27) is not in the generated types yet: untyped upsert.
+      check(await (db as unknown as UntypedWeights).from("period_type_weights").upsert(rows, { onConflict: "period_id,evaluation_type" }));
       const keep = rows.map((row) => row.evaluation_type);
       check(
         await db
@@ -47,9 +51,23 @@ export async function saveWeightsAction(periodId: string, input: unknown): Promi
       );
     },
 
+    async listInventoryOptions(id): Promise<InventoryOptions> {
+      const db = await deg360();
+      const period = check(await db.from("periods").select("team_id").eq("id", id).maybeSingle());
+      if (!period?.team_id) return { baseline_inventory: [], end_inventory: [] };
+      return toInventoryOptions(inventoryPeriodRowsSchema.parse(await listInventoryPeriods(db, period.team_id)));
+    },
+
+    // rev25b: the results computation itself (US 3.1.2); it checks its own permission, the period
+    // and the lock. Approved stays approved, published never changes (karar #93).
+    recalculate: (id) => recomputeAfterWeightChange(id, computeResultsDeps(id)),
+
     logError: logTo("saveWeightsAction"),
   });
 
-  if (result.ok) revalidatePath(`/donemler/${periodId}/agirliklar`);
+  if (result.ok) {
+    revalidatePath(`/donemler/${periodId}/agirliklar`);
+    if (result.data.recalculation === "done") revalidatePath(`/donemler/${periodId}/sonuclar`);
+  }
   return result;
 }

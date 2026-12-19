@@ -10,6 +10,7 @@ import { requirePermission } from "@/lib/auth/guard";
 
 import { keepComputedAt } from "./keep-computed-at";
 import type { RecalculateResultsDeps } from "./recalculate-results";
+import { externalScoreSourceDeps } from "./external-type-scores-supabase";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 import { replaceTeamResults } from "./write-team-results";
 
@@ -19,6 +20,8 @@ export function recalculateResultsDeps(): RecalculateResultsDeps {
   const deg360 = async () => (await supabase()).schema("deg360");
 
   return {
+    // rev25b: technical and inventory type scores, read only when those types have a weight.
+    ...externalScoreSourceDeps(deg360),
     getUserId: session.getUserId,
     canWriteResults: async (periodId) =>
       (
