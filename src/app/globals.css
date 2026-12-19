@@ -60,6 +60,7 @@
 :root {
   --bg-page: #f7f2e8; /* prototip --bg (sıcak krem) */
   --bg-canvas: var(--bg-page); /* yalnız sayfa zemini (body); Efe rev7 */
+  --bg-canvas-glow: none; /* Efe rev8: açık temada parıltı yok */
   --bg-surface: #fbf7f0; /* prototip --card */
   --bg-card: #f3ece1; /* prototip --cream: form alanı, tablo başlığı */
   --bg-muted: #f0e5d2; /* prototip --cream2: sekme rayı, çubuk zemini */
@@ -161,6 +162,7 @@
   color-scheme: dark;
   --bg-page: #151412; /* prototip --bg */
   --bg-canvas: #000000; /* Efe rev7: koyu temada sayfa zemini tam siyah (geri alınabilir) */
+  --bg-canvas-glow: radial-gradient(ellipse 55% 70% at 100% 35%, color-mix(in srgb, var(--accent-default) 14%, transparent), transparent 70%); /* Efe rev8: sağda hafif sarı parıltı */
   --bg-surface: #1e1c19; /* prototip --card */
   --bg-card: #26231f; /* prototip --cream */
   --bg-muted: #2e2a25; /* prototip --cream2 */
@@ -226,7 +228,7 @@
     font-size: var(--font-size-base);
     line-height: 1.5;
     color: var(--text-primary);
-    background: var(--bg-canvas);
+    background: var(--bg-canvas-glow) fixed, var(--bg-canvas);
     transition: background-color 0.25s, color 0.25s;
   }
   h1,
