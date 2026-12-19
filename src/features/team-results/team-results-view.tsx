@@ -299,6 +299,7 @@ function TeamDetail({
         <nav aria-label="Ekip seçimi" className="flex flex-wrap gap-2">
           {teams.map((item) => (
             <Link
+              scroll={false}
               key={item.periodId}
               href={hrefFor(sprintId, item.teamId)}
               aria-current={item.periodId === team.periodId ? "page" : undefined}

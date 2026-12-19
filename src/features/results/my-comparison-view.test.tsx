@@ -112,24 +112,38 @@ describe("MyComparisonView (BUGRA-UI-01)", () => {
   const option = (picker: string, id: string) =>
     picker.match(new RegExp(`<(?:a href="[^"]*${id}[^"]*"[^>]*|span aria-disabled="true"[^>]*)>[^<]*`))?.[0] ?? "";
 
-  it("marks the chosen periods and offers only an older Önceki and a newer Sonraki (AC1)", () => {
+  it("marks the chosen periods; only the other side's period is closed, the usual side comes first (AC1, rev29)", () => {
     const html = render(page());
-    expect(text(html)).toContain("Önceki dönem");
-    expect(text(html)).toContain("Sonraki dönem");
+    expect(text(html)).toContain("Karşılaştırılan dönem");
+    expect(text(html)).toContain("Dönem");
     const [first, second] = pickers(html);
-    // Önceki: Sprint 3 seçili, Sprint 4 seçilebilir, Sprint 5 Sonraki'den eski olmadığı için kapalı.
+    // ○: Sprint 3 seçili; Sprint 4 seçilebilir; Sprint 5 ● tarafında seçili olduğu için kapalı ve en sonda.
     expect(first).toMatch(new RegExp(`ilk=${P3}[^"]*" aria-current="page"`));
     expect(first).toContain(`ilk=${P4}`);
     expect(first).not.toContain(`ilk=${P5}`);
-    expect(first).toContain('aria-disabled="true"');
+    expect(first).toMatch(/aria-disabled="true"[^>]*>Sprint 5/);
+    expect(first.indexOf(`ilk=${P4}`)).toBeLessThan(first.indexOf("Sprint 5<"));
     // Diğer seçim bağlantıda korunur.
     expect(first).toContain(`ikinci=${P5}`);
-    // Sonraki: Sprint 5 seçili, Sprint 3 Önceki'de seçili olduğu için kapalı.
+    // ●: Sprint 5 seçili; Sprint 3 ○ tarafında seçili olduğu için kapalı.
     expect(second).toMatch(new RegExp(`ikinci=${P5}[^"]*" aria-current="page"`));
     expect(second).toContain(`ikinci=${P4}`);
     expect(second).not.toContain(`ikinci=${P3}`);
     expect(second).toContain(`ilk=${P3}`);
     expect(option(first, P4)).not.toBe("");
+  });
+
+  it("does not force the order: a newer period can be picked as ○ (the page swaps the pair)", () => {
+    // ○ = Sprint 4, ● = Sprint 3 seçilmiş gibi: Sprint 5 ○ tarafında da seçilebilir.
+    const [first] = pickers(render(page({ firstId: P4, secondId: P3 })));
+    expect(first).toContain(`ilk=${P5}`);
+    expect(first).toMatch(/aria-disabled="true"[^>]*>Sprint 3/);
+  });
+
+  it("names both periods in the type scores legend from the chosen comparison", () => {
+    const html = render(page());
+    const card = text(html.slice(html.indexOf("Değerlendirme türleri")));
+    expect(card).toContain("Sprint 3 Sprint 5");
   });
 
   it("keeps the chosen relation when another period is picked", () => {
@@ -156,6 +170,21 @@ describe("MyComparisonView (BUGRA-UI-01)", () => {
     expect(table).toContain("Sorumluluk 3,6 4,1 +0,5 Artış");
     expect(table).not.toContain("İlişki");
     expect(table).not.toContain("Problem çözme");
+  });
+
+  it("keeps the relation chips as a GET form that still works without JavaScript (rev29)", () => {
+    const html = render(page({ relation: "teammate" }));
+    const relationForm = html.slice(html.lastIndexOf("<form", html.indexOf("İlişki</legend>")));
+    expect(relationForm.slice(0, relationForm.indexOf(">"))).toMatch(/method="get"/);
+    expect(relationForm.slice(0, relationForm.indexOf(">"))).toContain('action="/sonuclarim/karsilastir"');
+    expect(relationForm.match(/<button[^>]*value="teammate"[^>]*>/)?.[0]).toContain('aria-pressed="true"');
+  });
+
+  it("shows the type scores as numbers and badges only, without the 0–5 dot track (rev29)", () => {
+    const html = render(page());
+    const card = html.slice(html.indexOf("Değerlendirme türleri"), html.indexOf("Yetkinlik karşılaştırması"));
+    expect(card).not.toContain("left:");
+    expect(text(card)).not.toMatch(/0 1 2 3 4 5/);
   });
 
   it("lists every competency as a card for narrow screens", () => {

@@ -1,70 +1,56 @@
 // Server Component for "/sonuclarim/karsilastir" (US 3.3.4, US 7.1.1;
 // redesign BUGRA-UI-01). Pure presentation: the comparison and masking are
 // done on the server (compare-my-periods.ts, load-my-results.ts), nothing here
-// makes a new score. The period pickers are plain GET forms, so they work
-// without JavaScript.
+// makes a new score. The period pickers are links (PeriodSelect) that keep the
+// scroll position; the relation chips filter the table in place (rev29).
 import { ArrowDown, ArrowUp, GitCompareArrows, Layers, Target, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 import { KpiCard } from "@/features/ui-kit/kpi-card";
 import { PageHeader } from "@/features/ui-kit/page-header";
 import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { Radar, RadarLegend } from "@/features/ui-kit/radar";
-import { PERIOD_STATUS_META } from "@/lib/status-labels";
 
-import { formatScore, RELATIONS, type Relation } from "./calculate-results";
+import { formatScore, type Relation } from "./calculate-results";
 import {
-  CHANGE_LABELS,
   changeDirection,
-  COMPARISON_REASONS,
   describeChange,
-  formatDifference,
   type MyComparisonCell,
-  type MyOverallComparison,
   type MyPeriodComparison,
 } from "./compare-my-periods";
 import { ChangeBars } from "./change-visuals";
 import { summarizeChanges, type ChangeItem } from "./change-summary";
 import { beforeAfterRadar } from "./comparison-radar";
-import { countCommonCompetencies, type OverallTrendPoint } from "./comparison-overview";
+import { countCommonCompetencies, orderPickerPeriods, type OverallTrendPoint } from "./comparison-overview";
 import { EVALUATION_TYPE_LABELS, RELATION_LABELS } from "./load-results";
 import type { MyRelationStatus } from "./load-my-results";
 import type { MyComparisonPageData } from "./my-comparison-data";
+import {
+  ChangeBadge,
+  COMPARISON_MESSAGES,
+  COMPARISON_PATH,
+  formatOptionalScore,
+  type HiddenParam,
+  isShown,
+  RELATION_PARAM,
+  type RelationFilter,
+  SignedDifference,
+} from "./comparison-cells";
+import { CompetencyComparisonTable } from "./competency-comparison-table";
 import { OverallTrendChart } from "./overall-trend-chart";
 
-export const COMPARISON_PATH = "/sonuclarim/karsilastir";
 /** Inventory progress is a separate screen (US 9.2.1); linked from here like the prototype's "Başlangıç". */
 export const MY_INVENTORY_PROGRESS_PATH = "/sonuclarim/envanter-gelisimi";
 export const FIRST_PERIOD_PARAM = "ilk";
 export const SECOND_PERIOD_PARAM = "ikinci";
-export const RELATION_PARAM = "iliski";
+// Shared with the client competency table (comparison-cells.tsx); re-exported for the page and tests.
+export { COMPARISON_MESSAGES, COMPARISON_PATH, RELATION_PARAM };
 
-export const COMPARISON_MESSAGES = {
-  notEnoughPeriods: "Karşılaştırma için en az iki yayımlanmış dönem gerekir.",
-  samePeriod: "Karşılaştırmak için iki farklı dönem seçin.",
-  noCommonCompetency:
-    "Bu iki dönemde iki tarafta da puanı olan yetkinlik yok; yetkinlik farkı hesaplanmadı.",
-  notComparable: "Karşılaştırılamaz",
-  overallHidden: "Yeterli akran yanıtı olmadığı için gösterilmiyor",
-  overallNotComputed: "Puan oluşmadı",
-  overallNotLoaded: "Puan yüklenemedi",
-} as const;
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "long",
@@ -128,94 +114,100 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
 }
 
 /**
- * Two chip groups (design rules section 5: chips pick a period). "Önceki"
- * offers only periods older than the chosen "Sonraki" and the other way
- * round, so the difference is always newer − older (AC3). Each group is its
- * own GET form that carries the other choice in a hidden field.
+ * Two period pickers (Efe rev29, shared PeriodSelect): "Karşılaştırılan dönem"
+ * (○) and "Dönem" (●). Any published period can be chosen except the one on
+ * the other side; the usual side is offered first (older for ○, newer for ●)
+ * without forcing it. The page orders the pair older first, so the difference
+ * is always newer − older (AC3) and ○ is the older one. Each link keeps the
+ * other choice and the relation filter.
  */
 function PeriodPickers({ data }: { data: MyComparisonPageData }) {
-  // Oldest first, left to right, like a timeline.
-  const oldestFirst = [...data.periods].reverse();
-  const indexOf = (id: string | null) => oldestFirst.findIndex((period) => period.id === id);
-  const firstIndex = indexOf(data.firstId);
-  const secondIndex = indexOf(data.secondId);
-
   return (
     <Card>
-      <CardContent className="flex flex-col gap-5">
-        <PeriodChipGroup
-          label="Önceki dönem"
-          name={FIRST_PERIOD_PARAM}
-          hidden={[
-            { name: SECOND_PERIOD_PARAM, value: data.secondId },
-            { name: RELATION_PARAM, value: data.relation },
-          ]}
-          periods={oldestFirst}
-          selectedId={data.firstId}
-          isAllowed={(index) => secondIndex === -1 || index < secondIndex}
-        />
-        <PeriodChipGroup
-          label="Sonraki dönem"
-          name={SECOND_PERIOD_PARAM}
-          hidden={[
-            { name: FIRST_PERIOD_PARAM, value: data.firstId },
-            { name: RELATION_PARAM, value: data.relation },
-          ]}
-          periods={oldestFirst}
-          selectedId={data.secondId}
-          isAllowed={(index) => firstIndex === -1 || index > firstIndex}
-        />
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <PeriodPicker
+            side="first"
+            label="Karşılaştırılan dönem"
+            name={FIRST_PERIOD_PARAM}
+            otherId={data.secondId}
+            keep={[
+              { name: SECOND_PERIOD_PARAM, value: data.secondId },
+              { name: RELATION_PARAM, value: data.relation },
+            ]}
+            periods={data.periods}
+            selectedId={data.firstId}
+          />
+          <PeriodPicker
+            side="second"
+            label="Dönem"
+            name={SECOND_PERIOD_PARAM}
+            otherId={data.firstId}
+            keep={[
+              { name: FIRST_PERIOD_PARAM, value: data.firstId },
+              { name: RELATION_PARAM, value: data.relation },
+            ]}
+            periods={data.periods}
+            selectedId={data.secondId}
+          />
+        </div>
         <p className="text-sm text-[var(--text-secondary)]">
-          Yalnız yayımlanmış dönemler listelenir. Fark = sonraki − önceki.
+          Yalnız yayımlanmış dönemler listelenir. Eski dönem ○, yeni dönem ● ile gösterilir; fark = yeni − eski.
         </p>
       </CardContent>
     </Card>
   );
 }
 
-function PeriodChipGroup({
+function PeriodPicker({
+  side,
   label,
   name,
-  hidden,
+  otherId,
+  keep,
   periods,
   selectedId,
-  isAllowed,
 }: {
+  side: "first" | "second";
   label: string;
   name: string;
-  hidden: HiddenParam[];
+  otherId: string | null;
+  keep: HiddenParam[];
+  /** Newest first. */
   periods: MyComparisonPageData["periods"];
   selectedId: string | null;
-  isAllowed: (index: number) => boolean;
 }) {
   return (
-    <PeriodSelect
-      label={label}
-      selectedId={selectedId}
-      options={periods.map((period, index) => {
-        const query = new URLSearchParams();
-        for (const param of hidden) if (param.value) query.set(param.name, param.value);
-        query.set(name, period.id);
-        return {
-          id: period.id,
-          label: period.title,
-          href: `${COMPARISON_PATH}?${query}`,
-          disabled: period.id !== selectedId && !isAllowed(index),
-        };
-      })}
-    />
+    <div className="flex items-center gap-2">
+      <Dot variant={side} />
+      <PeriodSelect
+        label={label}
+        selectedId={selectedId}
+        options={orderPickerPeriods(periods, otherId, side).map(({ period, taken }) => {
+          const query = new URLSearchParams();
+          for (const param of keep) if (param.value) query.set(param.name, param.value);
+          query.set(name, period.id);
+          return {
+            id: period.id,
+            label: period.title,
+            description: taken
+              ? "Diğer tarafta seçili"
+              : period.publishedAt
+                ? `Yayımlandı: ${formatPublishedDate(period.publishedAt)}`
+                : null,
+            href: `${COMPARISON_PATH}?${query}`,
+            // The same period cannot be on both sides.
+            disabled: taken,
+          };
+        })}
+      />
+    </div>
   );
 }
 
-type HiddenParam = { name: string; value: string | null };
-
-/** Carries the other choices of the page in a GET form; empty values are left out. */
-function HiddenParams({ params }: { params: readonly HiddenParam[] }) {
-  return params.map((param) =>
-    param.value ? (
-      <input key={param.name} type="hidden" name={param.name} value={param.value} />
-    ) : null,
-  );
+/** Short publish date for the picker, e.g. "30 May 2025". */
+function formatPublishedDate(value: string): string {
+  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeZone: "Europe/Istanbul" }).format(new Date(value));
 }
 
 /**
@@ -286,7 +278,7 @@ export function PeriodComparisonResult({
         />
       </div>
 
-      <CompetencyTable comparison={comparison} relationFilter={relationFilter} />
+      <CompetencyComparisonTable comparison={comparison} relationFilter={relationFilter} />
     </div>
   );
 }
@@ -483,7 +475,7 @@ function TypeScoresCard({ comparison }: { comparison: MyPeriodComparison }) {
         </ul>
         <ul className="flex flex-col divide-y divide-[var(--border-default)]">
           {comparison.types.map((type) => (
-            <li key={type.type} className="flex flex-col gap-2 py-3">
+            <li key={type.type} className="flex flex-col gap-0.5 py-2">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <span className="font-semibold">
                   {EVALUATION_TYPE_LABELS[type.type] ?? type.type}
@@ -498,71 +490,11 @@ function TypeScoresCard({ comparison }: { comparison: MyPeriodComparison }) {
               {type.reason && (
                 <span className="text-sm text-[var(--text-secondary)]">{type.reason}</span>
               )}
-              <DumbbellTrack cell={type} />
             </li>
           ))}
         </ul>
-        <ScaleLabels />
       </CardContent>
     </Card>
-  );
-}
-
-const SCALE_TICKS = [0, 1, 2, 3, 4, 5];
-
-const scalePosition = (score: number) => `${(Math.min(Math.max(score, 0), 5) / 5) * 100}%`;
-
-/** The 0–5 scale under the tracks, at the same positions as the tick lines. */
-function ScaleLabels() {
-  return (
-    <div className="relative mx-1.5 h-4 text-xs text-[var(--text-secondary)]" aria-hidden="true">
-      {SCALE_TICKS.map((tick) => (
-        <span
-          key={tick}
-          className="absolute top-0 -translate-x-1/2 tabular-nums"
-          style={{ left: scalePosition(tick) }}
-        >
-          {tick}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function DumbbellTrack({ cell }: { cell: MyOverallComparison }) {
-  const at = scalePosition;
-  const both = cell.first !== null && cell.second !== null;
-  const low = both ? Math.min(cell.first ?? 0, cell.second ?? 0) : 0;
-  const high = both ? Math.max(cell.first ?? 0, cell.second ?? 0) : 0;
-
-  return (
-    // The numbers are written next to the track, so the track itself is hidden from screen readers.
-    // mx-1.5: half a dot on each side, so a dot at 0 or 5 is not cut off.
-    <div className="relative mx-1.5 h-5" aria-hidden="true">
-      {SCALE_TICKS.map((tick) => (
-        <span
-          key={tick}
-          className="absolute inset-y-0 w-px bg-[var(--border-default)]"
-          style={{ left: at(tick) }}
-        />
-      ))}
-      {both && (
-        <span
-          className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-[var(--border-strong)]"
-          style={{ left: at(low), width: `calc(${at(high)} - ${at(low)})` }}
-        />
-      )}
-      {cell.first !== null && (
-        <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: at(cell.first) }}>
-          <Dot variant="first" />
-        </span>
-      )}
-      {cell.second !== null && (
-        <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: at(cell.second) }}>
-          <Dot variant="second" />
-        </span>
-      )}
-    </div>
   );
 }
 
@@ -578,249 +510,6 @@ function Dot({ variant }: { variant: "first" | "second" }) {
       }
     />
   );
-}
-
-/**
- * Competency × relation scores of both periods with the difference and the
- * change in words (AC2–AC5). Relations with no score or hidden score on both
- * sides are left out; a row with a score on one side only is "Karşılaştırılamaz"
- * with the reason.
- */
-function CompetencyTable({
-  comparison,
-  relationFilter,
-}: {
-  comparison: MyPeriodComparison;
-  relationFilter?: RelationFilter;
-}) {
-  const shownRows = comparison.rows
-    .map((row) => ({ ...row, cells: row.cells.filter(isShown) }))
-    .filter((row) => row.cells.length > 0);
-  // Relations that have a row at all, in RELATIONS order, for the chips.
-  const relations = RELATIONS.filter((relation) =>
-    shownRows.some((row) => row.cells.some((cell) => cell.relation === relation)),
-  );
-  const selected =
-    relationFilter?.selected && relations.includes(relationFilter.selected)
-      ? relationFilter.selected
-      : null;
-  const rows = shownRows
-    .map((row) => ({
-      ...row,
-      cells: selected ? row.cells.filter((cell) => cell.relation === selected) : row.cells,
-    }))
-    .filter((row) => row.cells.length > 0);
-  const hasCommon = countCommonCompetencies(comparison) > 0;
-  // The header states its unit (design rules section 7); it wraps under the title so the table fits.
-  const firstHeading = comparison.first.title;
-  const secondHeading = comparison.second.title;
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle as="h2">Yetkinlik karşılaştırması</CardTitle>
-        <CardDescription>
-          Fark = sonraki − önceki. Fark 0&apos;dan büyükse artış, küçükse azalış, 0 ise
-          değişmedi. Eksik ya da gizli puan için fark hesaplanmaz.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {!hasCommon && (
-          <StatusMessage variant="info">{COMPARISON_MESSAGES.noCommonCompetency}</StatusMessage>
-        )}
-        {relationFilter && relations.length > 1 && (
-          <form method="get" action={COMPARISON_PATH}>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-semibold">İlişki</legend>
-              <HiddenParams params={relationFilter.keep} />
-              <div className="flex flex-wrap gap-2">
-                {/* Empty value: the parameter is dropped and all relations show. */}
-                <Chip type="submit" name={RELATION_PARAM} value="" selected={selected === null}>
-                  Tümü
-                </Chip>
-                {relations.map((relation) => (
-                  <Chip
-                    key={relation}
-                    type="submit"
-                    name={RELATION_PARAM}
-                    value={relation}
-                    selected={selected === relation}
-                  >
-                    {RELATION_LABELS[relation]}
-                  </Chip>
-                ))}
-              </div>
-            </fieldset>
-          </form>
-        )}
-        {rows.length > 0 && (
-          <>
-            {/* From sm up: the table. Below sm: one card per competency (no sideways scrolling). */}
-            <div className="hidden sm:block">
-              <Table>
-                <TableCaption className="sr-only">
-                  {comparison.first.title} ile {comparison.second.title} dönemlerinin yetkinlik
-                  puanları{selected ? ` (${RELATION_LABELS[selected]})` : ""}
-                </TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">Yetkinlik</TableHead>
-                    {!selected && <TableHead scope="col">İlişki</TableHead>}
-                    <TableHead scope="col" numeric className="whitespace-normal">
-                      <span className="whitespace-nowrap">{firstHeading}</span>{" "}
-                      <span className="whitespace-nowrap">(1–5)</span>
-                    </TableHead>
-                    <TableHead scope="col" numeric className="whitespace-normal">
-                      <span className="whitespace-nowrap">{secondHeading}</span>{" "}
-                      <span className="whitespace-nowrap">(1–5)</span>
-                    </TableHead>
-                    <TableHead scope="col" numeric>
-                      Fark
-                    </TableHead>
-                    <TableHead scope="col">Durum</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.flatMap((row) =>
-                    row.cells.map((cell, index) => (
-                      <TableRow key={`${row.competencyId}-${cell.relation}`}>
-                        {selected ? (
-                          <TableHead scope="row">{row.competencyName}</TableHead>
-                        ) : index === 0 ? (
-                          <TableHead
-                            scope="rowgroup"
-                            rowSpan={row.cells.length}
-                            // Top aligned, with the padding of a cell, so the name sits on the first row's line.
-                            className="h-auto py-3.5 align-top"
-                          >
-                            {row.competencyName}
-                          </TableHead>
-                        ) : null}
-                        {!selected && (
-                          // Under the rowSpan cell this is the row's first cell but not the first column.
-                          <TableCell className="max-sm:first:static">
-                            {RELATION_LABELS[cell.relation]}
-                          </TableCell>
-                        )}
-                        <TableCell numeric>{formatOptionalScore(cell.first)}</TableCell>
-                        <TableCell numeric>{formatOptionalScore(cell.second)}</TableCell>
-                        <TableCell numeric>
-                          {cell.difference === null ? (
-                            "—"
-                          ) : (
-                            <SignedDifference difference={cell.difference} />
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <ChangeBadge cell={cell} withReason />
-                        </TableCell>
-                      </TableRow>
-                    )),
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-            <ul className="flex flex-col gap-3 sm:hidden">
-              {rows.map((row) => (
-                <li
-                  key={row.competencyId}
-                  className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-default)] p-4"
-                >
-                  <h3 className="text-base">{row.competencyName}</h3>
-                  <ul className="flex flex-col divide-y divide-[var(--border-default)]">
-                    {row.cells.map((cell) => (
-                      <li key={cell.relation} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="font-semibold">{RELATION_LABELS[cell.relation]}</span>
-                          <span className="tabular-nums">
-                            {formatOptionalScore(cell.first)} → {formatOptionalScore(cell.second)}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <ChangeBadge cell={cell} withReason />
-                          {cell.difference !== null && (
-                            <SignedDifference difference={cell.difference} />
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/** Relation chips over the competency table: the chosen relation and the page's other choices. */
-type RelationFilter = { selected: Relation | null; keep: readonly HiddenParam[] };
-
-function isShown(cell: MyComparisonCell): boolean {
-  return (
-    cell.first !== null ||
-    cell.second !== null ||
-    cell.reason === COMPARISON_REASONS.insufficientResponses
-  );
-}
-
-function formatOptionalScore(score: number | null): string {
-  return score === null ? "—" : formatScore(score);
-}
-
-/** "+0,4" with an up arrow, "−0,3" with a down arrow; colour only supports the sign. */
-function SignedDifference({ difference }: { difference: number }) {
-  const direction = changeDirection(difference);
-  const text = formatDifference(difference);
-  if (direction === "increase") {
-    return (
-      <span className="inline-flex items-center gap-1 font-semibold text-[var(--status-success-fg)] tabular-nums">
-        <ArrowUp className="size-4 shrink-0" aria-hidden="true" />
-        {text}
-      </span>
-    );
-  }
-  if (direction === "decrease") {
-    return (
-      <span className="inline-flex items-center gap-1 font-semibold text-[var(--status-error-fg)] tabular-nums">
-        <ArrowDown className="size-4 shrink-0" aria-hidden="true" />
-        {text}
-      </span>
-    );
-  }
-  return <span className="font-semibold tabular-nums">{text}</span>;
-}
-
-/**
- * Artış (success) · Azalış (error) · Değişmedi (neutral), the same rule in the
- * cards, the type chart and the table (AC4, Kararlar 5). With no difference:
- * "Karşılaştırılamaz" and, if asked, the reason next to it (AC5).
- */
-function ChangeBadge({
-  cell,
-  withReason = false,
-}: {
-  cell: Pick<MyComparisonCell, "difference" | "reason">;
-  withReason?: boolean;
-}) {
-  if (cell.difference === null) {
-    return (
-      <span className="inline-flex flex-wrap items-center gap-2">
-        {/* Muted gray, like "Kapandı", so it is not read as "Değişmedi" (neutral). */}
-        <Badge variant="neutral" className={PERIOD_STATUS_META.closed.className}>
-          {COMPARISON_MESSAGES.notComparable}
-        </Badge>
-        {withReason && cell.reason && (
-          <span className="text-sm text-[var(--text-secondary)]">{cell.reason}</span>
-        )}
-      </span>
-    );
-  }
-  const direction = changeDirection(cell.difference);
-  const variant = direction === "increase" ? "success" : direction === "decrease" ? "error" : "neutral";
-  return <Badge variant={variant}>{CHANGE_LABELS[direction]}</Badge>;
 }
 
 /**

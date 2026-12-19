@@ -23,6 +23,7 @@ import {
 import { selectClassName } from "@/features/period/form-styles";
 import { HeatCell } from "@/features/ui-kit/heat-cell";
 import { SlideOverDrawer } from "@/features/ui-kit/slide-over-drawer";
+import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
 
 import type { PeriodOption, RateeView } from "./load-peer-review-records";
 import {
@@ -87,7 +88,7 @@ export function PeerReviewRecordsView({
       </StatusMessage>
 
       {periods.length > 4 && (
-        <form method="get" className="flex flex-wrap items-end gap-3">
+        <SoftGetForm className="flex flex-wrap items-end gap-3">
           <Field className="w-full sm:w-72">
             <FieldLabel htmlFor="donem">Dönem</FieldLabel>
             <select
@@ -107,7 +108,7 @@ export function PeerReviewRecordsView({
           <Button type="submit" variant="secondary">
             Göster
           </Button>
-        </form>
+        </SoftGetForm>
       )}
 
       {ratees.length === 0 ? (

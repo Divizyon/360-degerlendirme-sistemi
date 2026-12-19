@@ -27,6 +27,7 @@ import {
   PERIOD_DISPLAY_STATUSES,
   type PeriodDisplayStatus,
 } from "@/lib/status-labels";
+import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
 
 import { formatIstanbulDateTime } from "./date-time";
 import { isClosablePeriod } from "./close-period";
@@ -346,6 +347,7 @@ function StatusPills({
           return (
             <li key={pill.label}>
               <Link
+                scroll={false}
                 href={periodListHref({ sprintId: filters.sprintId, teamId: filters.teamId, status: pill.status })}
                 aria-current={selected ? "page" : undefined}
                 className={cn(
@@ -380,8 +382,7 @@ function PeriodListFilterForm({
   teams,
 }: PeriodListFilterFormProps) {
   return (
-    <form
-      method="get"
+    <SoftGetForm
       action={PERIOD_LIST_PATH}
       className="flex flex-wrap items-end gap-3"
     >
@@ -422,7 +423,7 @@ function PeriodListFilterForm({
         Filtrele
       </Button>
       {(hasPeriodListFilters(filters) || query.trim() !== "") && <ClearFiltersLink />}
-    </form>
+    </SoftGetForm>
   );
 }
 

@@ -29,6 +29,7 @@ import type {
 import { formatGap, gapDirection } from "@/features/mentor-inventory-progress/inventory-progress";
 import { changeTint } from "@/features/ui-kit/heatmap";
 import { selectClassName } from "@/features/period/form-styles";
+import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
 
 import { formatScore } from "./calculate-results";
 import {
@@ -83,8 +84,7 @@ export function MyInventoryProgressView({ data }: { data: MyInventoryPageData })
 
 function GroupForm({ data, selectedKey }: { data: MyInventoryPageData; selectedKey: string }) {
   return (
-    <form
-      method="get"
+    <SoftGetForm
       action={INVENTORY_PROGRESS_PATH}
       className="flex flex-col gap-3 sm:flex-row sm:items-end"
     >
@@ -106,7 +106,7 @@ function GroupForm({ data, selectedKey }: { data: MyInventoryPageData; selectedK
         </select>
       </Field>
       <Button type="submit">Göster</Button>
-    </form>
+    </SoftGetForm>
   );
 }
 
