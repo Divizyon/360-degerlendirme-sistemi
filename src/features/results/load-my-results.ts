@@ -18,7 +18,7 @@ import {
   stripAnonymousRaterId,
 } from "./rater-identity";
 import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
-import { participantSelfGapLabel, type SelfGapLabel } from "./self-gap";
+import { participantSelfGapStatus, type SelfGapLabel } from "./self-gap";
 
 export type MyResultsAuthorization =
   | { ok: true; userId: string }
@@ -68,6 +68,8 @@ export type MyCompetencyResultView = {
    * kuran başka kodlar (ör. grafik verisi testleri) alanı vermeyebilir.
    */
   selfGapLabel?: SelfGapLabel | null;
+  /** Fark hesaplandı ve eşiğin altında ("Uyumlu"); hesaplanamıyorsa false. */
+  selfGapAligned?: boolean;
 };
 
 export type MyPeriodResultView = {
@@ -587,6 +589,15 @@ export async function loadMyPeriodResults(
           return cell.status === "scored" ? cell.score : null;
         };
 
+        // US 3.1.3 AC3: akran 3 kişiden azsa etiket yok; mentorla ayrıca hesaplanmaz.
+        const selfGapStatus = participantSelfGapStatus({
+          selfScore: scoredOf("self"),
+          peerScore: scoredOf("teammate"),
+          mentorScore: scoredOf("mentor"),
+          typeWeights,
+          peerRaterCount: peerCell.raterCount ?? 0,
+          peerHidden: peerCell.status === "insufficient_responses",
+        });
         return {
           id: competencyId,
           name:
@@ -595,15 +606,8 @@ export async function loadMyPeriodResults(
             "Adı bilinmeyen yetkinlik",
           relations,
           comments,
-          // US 3.1.3 AC3: akran 3 kişiden azsa etiket yok; mentorla ayrıca hesaplanmaz.
-          selfGapLabel: participantSelfGapLabel({
-            selfScore: scoredOf("self"),
-            peerScore: scoredOf("teammate"),
-            mentorScore: scoredOf("mentor"),
-            typeWeights,
-            peerRaterCount: peerCell.raterCount ?? 0,
-            peerHidden: peerCell.status === "insufficient_responses",
-          }),
+          selfGapLabel: selfGapStatus === "aligned" ? null : selfGapStatus,
+          selfGapAligned: selfGapStatus === "aligned",
         };
       })
       .toSorted((a, b) => a.name.localeCompare(b.name, "tr"));

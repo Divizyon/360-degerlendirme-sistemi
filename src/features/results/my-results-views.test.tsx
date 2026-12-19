@@ -63,6 +63,16 @@ describe("MyPeriodResultsBody (prototype ksonuc)", () => {
     expect(html).not.toContain("Yakında");
   });
 
+  it("shows Uyumlu when the gap is computed but small, and — when it cannot be computed (E1)", () => {
+    const aligned = renderToStaticMarkup(
+      <MyPeriodResultsBody
+        data={{ ...data, competencies: [{ ...data.competencies[0], selfGapLabel: null, selfGapAligned: true }] }}
+      />,
+    );
+    expect(aligned).toContain(">Uyumlu<");
+    expect(html).not.toContain(">Uyumlu<");
+  });
+
   it("keeps the anonymity rules: hidden peer score, no peer identity", () => {
     expect(html).toContain(SYSTEM_MESSAGES.insufficientResponses);
     expect(html).not.toContain("4,8");

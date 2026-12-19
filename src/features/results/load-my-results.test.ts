@@ -752,6 +752,19 @@ describe("loadMyPeriodResults self evaluation gap label (US 3.1.3, T3.1.3-1)", (
     expect(await labelFor([row("self", 5, 1), row("mentor", 3, 1)])).toBeNull();
   });
 
+  it("marks a computed small gap as aligned (E1: Uyumlu)", async () => {
+    const result = await loadMyPeriodResults(
+      PERIOD_ID,
+      makeDetailDeps({
+        listMyParticipantResults: vi.fn(async () => [row("self", 5, 1), row("teammate", 5, 3), row("mentor", 5, 1)]),
+        listMyComments: vi.fn(async () => []),
+        listTypeWeights: vi.fn(async () => WEIGHTS),
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.competencies[0]).toMatchObject({ selfGapLabel: null, selfGapAligned: true });
+  });
+
   it("shows no label when the gap is below 1,0", async () => {
     expect(await labelFor([row("self", 4, 1), row("teammate", 3.5, 3), row("mentor", 3.5, 1)])).toBeNull();
   });

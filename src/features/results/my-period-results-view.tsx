@@ -31,7 +31,7 @@ import { RadarOrBars } from "@/features/ui-kit/radar-or-bars";
 import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
-import { SELF_GAP_LABELS } from "./self-gap";
+import { SELF_GAP_ALIGNED_LABEL, SELF_GAP_LABELS } from "./self-gap";
 
 function formatUpdatedAt(value: string): string {
   return new Intl.DateTimeFormat("tr-TR", {
@@ -216,11 +216,13 @@ export function MyPeriodResultsBody({
                       ))}
                       <TableCell>
                         {/* US 3.1.3 AC4: yalnızca etiket; fark değeri, sıralama ya da seviye gösterilmez.
-                            Etiket yoksa (uyumlu ya da akran < 3 / hesaplanamadı) ayrım yapılmaz: "—". */}
+                            Hesaplanıp eşik altında kalırsa "Uyumlu"; hesaplanamadıysa (akran < 3 ya da dış puan yok) "—". */}
                         {competency.selfGapLabel ? (
                           <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
                             {SELF_GAP_LABELS[competency.selfGapLabel]}
                           </Badge>
+                        ) : competency.selfGapAligned ? (
+                          <Badge variant="success">{SELF_GAP_ALIGNED_LABEL}</Badge>
                         ) : (
                           <span className="text-sm text-[var(--text-secondary)]">—</span>
                         )}
