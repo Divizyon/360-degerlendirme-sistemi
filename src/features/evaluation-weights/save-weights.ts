@@ -31,7 +31,7 @@ export interface SaveWeightsDeps {
    */
   replaceWeights(periodId: string, rows: TypeWeightRow[]): Promise<void>;
   /**
-   * rev25b (karar #90): recalculates the period's results with the new weights
+   * rev25b: recalculates the period's results with the new weights
    * (results/recalculate-results.ts). Returns whether rows were rewritten; a draft/active period
    * or one not computed yet has nothing to rewrite.
    */
@@ -66,7 +66,7 @@ export async function saveWeights(
       return { ok: false, message: parsed.error.issues[0]?.message ?? WEIGHT_MESSAGES.invalidForm };
     }
 
-    // 3. Sonuçlar yayımlanana kadar (karar #90).
+    // 3. Sonuçlar yayımlanana kadar.
     const period = await deps.getPeriodResultStatus(id.data);
     if (period === null) return { ok: false, message: WEIGHT_MESSAGES.periodNotFound };
     const editable = checkWeightsEditable(period.resultStatus);
@@ -77,7 +77,7 @@ export async function saveWeights(
       parsed.data.weights.map((w) => ({ period_id: id.data, evaluation_type: w.evaluationType, weight: w.weight })),
     );
 
-    // 4. Scores follow the new weights (karar #90). The weights stay saved even if this fails;
+    // 4. Scores follow the new weights. The weights stay saved even if this fails;
     // the user is told and can recompute from the results page.
     if (!deps.recalculate) return { ok: true, data: { recalculation: "none" } };
     try {

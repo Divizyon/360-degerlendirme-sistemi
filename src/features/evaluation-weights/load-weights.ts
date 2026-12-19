@@ -11,7 +11,7 @@ export type WeightsPageData = {
   period: { id: string; title: string | null };
   /** Kayıtlı ağırlıklar; yeni dönemde boş. */
   saved: EvaluationWeightsInput["weights"];
-  /** Sonuçlar yayımlanmadıysa ve düzenleme izni varsa (karar #90). */
+  /** Sonuçlar yayımlanmadıysa ve düzenleme izni varsa. */
   editable: boolean;
   /** Neden düzenlenemiyor (sonuçlar yayımlandı); düzenlenebilir ya da yalnız izin yoksa null. */
   lockedMessage: string | null;

@@ -279,7 +279,7 @@ describe("buildPeriodResults", () => {
   });
 });
 
-describe("technical and inventory type scores (Efe rev25b, karar #91)", () => {
+describe("technical and inventory type scores (Efe rev25b)", () => {
   const weights = [
     { typeId: "self", weight: 20 },
     { typeId: "teammate", weight: 30 },

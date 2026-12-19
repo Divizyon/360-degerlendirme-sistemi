@@ -41,7 +41,7 @@ describe("loadWeights", () => {
     });
   });
 
-  it("stays editable in an active period and says saving recalculates the scores (karar #90)", async () => {
+  it("stays editable in an active period and says saving recalculates the scores", async () => {
     const deps = makeDeps({
       getPeriod: vi.fn(
         async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "active", result_status: "calculated" }),

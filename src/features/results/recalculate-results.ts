@@ -131,7 +131,7 @@ export type PeriodRecalculateSummary =
   | { recalculated: false };
 
 /**
- * Efe rev25b (karar #90): after the type weights change, every participant of the period is
+ * Efe rev25b: after the type weights change, every participant of the period is
  * recalculated with the same path as a correction (rows replaced, results_updated_at written).
  * - Published results never change: refused here and the weights page is locked then too.
  * - A draft or active period, or a closed one not computed yet, has nothing to update.

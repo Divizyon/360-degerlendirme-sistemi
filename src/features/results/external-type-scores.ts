@@ -1,4 +1,4 @@
-// Tür puanları that do not come from this period's answers (Efe rev25b, karar #91):
+// Type scores that do not come from this period's answers (Efe rev25b):
 // - technical: deg360.participant_technical_areas.technical_score (program team enters it per period);
 // - baseline_inventory / end_inventory: the participant's overall score (participant_type_scores,
 //   evaluation_type null) in an inventory period (deg360.periods.source = the inventory kind).

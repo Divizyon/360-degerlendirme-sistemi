@@ -83,7 +83,7 @@ describe("saveWeights", () => {
     });
   });
 
-  it("saves in an open or closed period while the results are not published (karar #90)", async () => {
+  it("saves in an open or closed period while the results are not published", async () => {
     const deps = makeDeps({ getPeriodResultStatus: vi.fn(async () => ({ resultStatus: "calculated" })) });
     expect(await saveWeights(PERIOD_ID, VALID_INPUT, deps)).toEqual({ ok: true, data: { recalculation: "none" } });
     expect(deps.replaceWeights).toHaveBeenCalled();
@@ -120,7 +120,7 @@ describe("saveWeights", () => {
   });
 });
 
-describe("saveWeights → recalculation (Efe rev25b, karar #90)", () => {
+describe("saveWeights → recalculation (Efe rev25b)", () => {
   it("recalculates the period after saving and says so", async () => {
     const recalculate = vi.fn(async () => ({ ok: true as const, data: { recalculated: true } }));
     const deps = makeDeps({ recalculate });
