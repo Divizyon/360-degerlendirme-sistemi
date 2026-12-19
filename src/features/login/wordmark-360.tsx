@@ -20,7 +20,7 @@ export function Wordmark360({ className }: Wordmark360Props) {
       aria-label="360° Değerlendirme"
       data-wordmark="360"
       className={cn(
-        "wordmark-lava inline-flex shrink-0 items-baseline font-heading text-[28px] leading-none font-extrabold tracking-[-0.02em] text-[var(--text-primary)] select-none lg:text-[32px]",
+        "wordmark-lava inline-flex shrink-0 items-baseline font-heading text-[28px] leading-[1.35] pb-[0.08em] font-extrabold tracking-[-0.02em] text-[var(--text-primary)] select-none lg:text-[32px]",
         className,
       )}
     >
