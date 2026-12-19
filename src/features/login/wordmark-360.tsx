@@ -9,6 +9,9 @@ type Wordmark360Props = {
  * Uses the heading font token with animated amber accents matching the Divizyon
  * brand language, and hides the second word below `lg` so narrow top bars stay
  * uncluttered.
+ *
+ * REV15: the letters are filled like a lava lamp: soft amber blobs keep drifting
+ * inside the glyphs (`wordmark-lava`, background-clip: text, globals.css).
  */
 export function Wordmark360({ className }: Wordmark360Props) {
   return (
@@ -17,7 +20,7 @@ export function Wordmark360({ className }: Wordmark360Props) {
       aria-label="360° Değerlendirme"
       data-wordmark="360"
       className={cn(
-        "inline-flex shrink-0 items-baseline font-heading text-[21px] leading-none font-extrabold tracking-[-0.02em] text-[var(--text-primary)] select-none",
+        "wordmark-lava inline-flex shrink-0 items-baseline font-heading text-[28px] leading-none font-extrabold tracking-[-0.02em] text-[var(--text-primary)] select-none lg:text-[32px]",
         className,
       )}
     >
