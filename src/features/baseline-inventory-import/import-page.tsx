@@ -86,7 +86,7 @@ function ErrorCard({ message }: { message: string }) {
 
 function MessageCard({ children }: { children: React.ReactNode }) {
   return (
-    <Card className="w-full max-w-2xl">
+    <Card className="mx-auto w-full max-w-4xl">
       <CardContent>{children}</CardContent>
     </Card>
   );

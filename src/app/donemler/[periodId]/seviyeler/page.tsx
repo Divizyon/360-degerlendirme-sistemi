@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function PeriodScoreLevelsPage({ params }: { params: Promise<{ periodId: string }> }) {
   return (
-    <div className="flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full max-w-4xl flex-col gap-6">
       {/* Params, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={

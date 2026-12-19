@@ -53,7 +53,7 @@ async function NewBankQuestionContent() {
 
 function MessageCard({ children }: { children: React.ReactNode }) {
   return (
-    <Card className="w-full max-w-2xl">
+    <Card className="mx-auto w-full max-w-4xl">
       <CardContent className="flex flex-col items-start gap-2">{children}</CardContent>
     </Card>
   );
