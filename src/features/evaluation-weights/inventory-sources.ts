@@ -1,7 +1,8 @@
 // Inventory source period of an inventory weight (Efe karar #94, #95; REV27 column
 // period_type_weights.source_period_id). The program team picks, on the weights page, which
-// inventory period of the same team gives the baseline / end inventory score. No pick → that type
-// has no score and nobody gets an overall score (the results computation applies this).
+// inventory period of the same team gives the baseline / end inventory score. A weighted inventory
+// type must have one (Claude Test finding): the form and the server refuse to save without it.
+// (Should a row still lack one, the results computation gives that type no score, karar #95.)
 // Pure: no database.
 import { z } from "zod";
 
@@ -15,7 +16,8 @@ export function isInventoryType(type: string): type is InventoryType {
 }
 
 export const INVENTORY_SOURCE_MESSAGES = {
-  missing: "Envanter dönemi seçilmezse bu türde puan olmaz ve genel puan hesaplanmaz.",
+  required: "Envanter dönemi seçin.",
+  noPeriods: "Bu ekibin bu türde envanter dönemi yok.",
   invalid: "Seçilen envanter dönemi bu türde değil ya da bu dönemin ekibine ait değil.",
   onlyInventory: "Kaynak dönem yalnızca envanter türlerinde seçilir.",
 } as const;

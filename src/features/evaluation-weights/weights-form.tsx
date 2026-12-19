@@ -117,6 +117,10 @@ export function WeightsForm({
               const checkboxId = `weight-${row.evaluationType}-included`;
               const inputId = `weight-${row.evaluationType}`;
               const error = errors.rows?.[index]?.weight?.message ?? errors.rows?.[index]?.included?.message;
+              // An inventory type with no inventory period of this team cannot be chosen (karar #94).
+              const noInventoryPeriods =
+                isInventoryType(row.evaluationType) && inventoryOptions[row.evaluationType].length === 0;
+              const noPeriodsId = `weight-${row.evaluationType}-no-periods`;
               return (
                 <div key={row.evaluationType} className="flex flex-col gap-1">
                   <div className="flex items-center gap-3">
@@ -124,6 +128,8 @@ export function WeightsForm({
                       id={checkboxId}
                       type="checkbox"
                       className="size-4 accent-[var(--accent-default)]"
+                      disabled={noInventoryPeriods && !row.included}
+                      aria-describedby={noInventoryPeriods ? noPeriodsId : undefined}
                       {...register(`rows.${index}.included`)}
                     />
                     <label htmlFor={checkboxId} className="flex-1 text-sm font-semibold">
@@ -144,6 +150,11 @@ export function WeightsForm({
                     />
                   </div>
                   {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
+                  {noInventoryPeriods && !row.included && (
+                    <p id={noPeriodsId} className="ml-7 text-xs text-[var(--text-secondary)]">
+                      {INVENTORY_SOURCE_MESSAGES.noPeriods}
+                    </p>
+                  )}
                   {isInventoryType(row.evaluationType) && row.included && (
                     <InventorySourceSelect
                       id={`weight-${row.evaluationType}-source`}
@@ -198,7 +209,7 @@ type InventorySourceSelectProps = ReturnType<ReturnType<typeof useForm<WeightFor
   error?: string;
 };
 
-/** Which inventory period gives this type's score (karar #94); empty means no score (karar #95). */
+/** Which inventory period gives this type's score (karar #94); required while the type is checked. */
 function InventorySourceSelect({ id, label, options, selected, disabled, error, ...field }: InventorySourceSelectProps) {
   const hintId = `${id}-hint`;
   return (
@@ -215,7 +226,7 @@ function InventorySourceSelect({ id, label, options, selected, disabled, error, 
           aria-describedby={hintId}
           {...field}
         >
-          <option value="">Seçilmedi</option>
+          <option value="">Envanter dönemi seçin</option>
           {options.map((option) => (
             <option key={option.id} value={option.id}>
               {option.label}
@@ -228,10 +239,10 @@ function InventorySourceSelect({ id, label, options, selected, disabled, error, 
       ) : (
         <p id={hintId} className="text-xs text-[var(--text-secondary)]">
           {options.length === 0
-            ? "Bu ekibin envanter dönemi yok. " + INVENTORY_SOURCE_MESSAGES.missing
+            ? INVENTORY_SOURCE_MESSAGES.noPeriods
             : selected
               ? "Puan, bu dönemin bölüm puanlarının ortalamasıdır."
-              : INVENTORY_SOURCE_MESSAGES.missing}
+              : "Zorunlu: puan bu dönemin bölüm puanlarının ortalamasıdır."}
         </p>
       )}
     </div>
