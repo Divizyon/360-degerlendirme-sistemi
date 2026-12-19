@@ -45,9 +45,17 @@ export function selectPastPeriod(
   return periods.find((period) => period.periodId === wanted) ?? periods[0] ?? null;
 }
 
-/** Bir geçmiş dönemi seçen bağlantı; en son kapanan parametresiz. Bölüm çapası korunur. */
-export function pastPeriodHref(periods: readonly PastPeriod[], periodId: string): string {
-  const query =
-    periods[0]?.periodId === periodId ? "" : `?${new URLSearchParams({ [PAST_PERIOD_PARAM]: periodId })}`;
-  return `/degerlendirmelerim${query}#${PAST_PERIODS_ANCHOR}`;
+/**
+ * Bir geçmiş dönemi seçen bağlantı; en son kapanan parametresiz. Bölüm çapası korunur.
+ * `keep`: sayfadaki diğer seçimler (ör. "Bu dönem" durum sekmesi, ?durum=) bağlantıda kalır.
+ */
+export function pastPeriodHref(
+  periods: readonly PastPeriod[],
+  periodId: string,
+  keep: Readonly<Record<string, string>> = {},
+): string {
+  const params = new URLSearchParams(keep);
+  if (periods[0]?.periodId !== periodId) params.set(PAST_PERIOD_PARAM, periodId);
+  const query = params.toString();
+  return `/degerlendirmelerim${query ? `?${query}` : ""}#${PAST_PERIODS_ANCHOR}`;
 }
