@@ -20,13 +20,20 @@ import { ThemeToggle } from "./theme-toggle";
 
 type AppShellProps = {
   loadAssignedEvaluations: () => Promise<ActionResult<AssignedEvaluationsForBadge>>;
+  /** Unread notification count for the sidebar Bildirimler badge (same RPC as the top-bar bell). */
+  loadUnreadNotificationCount?: () => Promise<ActionResult<number>>;
   /** Top-bar bell (notifications feature), rendered only for a signed-in user with a role. */
   notificationBell?: ReactNode;
   /** Top-bar search box (search feature), rendered only for a signed-in user with a role. */
   searchBox?: ReactNode;
 };
 
-export async function AppShell({ loadAssignedEvaluations, notificationBell, searchBox }: AppShellProps) {
+export async function AppShell({
+  loadAssignedEvaluations,
+  loadUnreadNotificationCount,
+  notificationBell,
+  searchBox,
+}: AppShellProps) {
   // Per-request session read: stop build prerender here under cacheComponents.
   await connection();
 
@@ -56,6 +63,14 @@ export async function AppShell({ loadAssignedEvaluations, notificationBell, sear
       current.role,
       loadAssignedEvaluations,
     );
+    const unreadNotificationCountPromise = loadUnreadNotificationCount
+      ? loadUnreadNotificationCount()
+          .then((result) => (result.ok && result.data > 0 ? result.data : 0))
+          .catch((error: unknown) => {
+            console.error("[AppShell] unread notifications", error);
+            return 0;
+          })
+      : null;
     // Menu lock only (prototype): the records page still does the real access check.
     const peerReviewAccessPromise = createPeerReviewAccessPromise(current.role, async () => {
       const supabase = await createClient();
@@ -69,6 +84,7 @@ export async function AppShell({ loadAssignedEvaluations, notificationBell, sear
         role={current.role}
         userName={current.userName}
         pendingEvaluationCountPromise={pendingEvaluationCountPromise}
+        unreadNotificationCountPromise={unreadNotificationCountPromise}
         peerReviewAccessPromise={peerReviewAccessPromise}
         notificationBell={notificationBell}
         searchBox={searchBox}

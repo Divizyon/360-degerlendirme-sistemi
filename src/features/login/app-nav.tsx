@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -49,6 +49,8 @@ type AppNavProps = {
   /** "Ad Soyad" for the user button; null/undefined shows the role only. */
   userName?: string | null;
   pendingEvaluationCountPromise: Promise<number> | null;
+  /** Unread notification count for the sidebar Bildirimler badge; null/undefined shows no badge. */
+  unreadNotificationCountPromise?: Promise<number> | null;
   /** Peer-review access for the menu lock icon; null/undefined shows no lock. */
   peerReviewAccessPromise?: Promise<boolean> | null;
   /** Top-bar bell with its panel (passed in from the layout); undefined shows the disabled bell. */
@@ -61,6 +63,7 @@ export function AppNav({
   role,
   userName,
   pendingEvaluationCountPromise,
+  unreadNotificationCountPromise,
   peerReviewAccessPromise,
   notificationBell,
   searchBox,
@@ -68,6 +71,39 @@ export function AppNav({
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  const isSidebarExpanded = !dismissed && (hoverOpen || focusOpen);
+
+  const collapseSidebar = useCallback(() => {
+    setDismissed(true);
+    setHoverOpen(false);
+    setFocusOpen(false);
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && asideRef.current?.contains(active)) {
+      const main = document.getElementById("main");
+      if (main instanceof HTMLElement) {
+        main.focus({ preventScroll: true });
+      } else {
+        active.blur();
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isSidebarExpanded) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        collapseSidebar();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSidebarExpanded, collapseSidebar]);
 
   const groups = getNavGroupsForRole(role);
   const allItems = getNavItemsForRole(role);
@@ -86,23 +122,57 @@ export function AppNav({
       data-mobile-bottom-nav={hasMobileBottomNav ? "true" : "false"}
       className="contents"
     >
-      {/* Desktop sidebar (>=1024px): prototype `.side` — 72px icon rail, opens smoothly to 256px on hover/focus */}
-      <aside
-        aria-label="Yan menü"
+      {/* Blurred backdrop behind the expanded desktop sidebar; fades in lockstep with sidebar motion */}
+      <div
+        aria-hidden="true"
+        data-sidebar-backdrop=""
+        data-visible={isSidebarExpanded ? "true" : "false"}
+        onClick={collapseSidebar}
         className={cn(
-          "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:hover:w-[256px] lg:hover:shadow-[var(--shadow-sidebar)] lg:focus-within:w-[256px] lg:focus-within:shadow-[var(--shadow-sidebar)]",
+          "fixed inset-0 z-[25] hidden bg-[var(--sidebar-backdrop)] backdrop-blur-[4px] transition-opacity lg:block",
+          SIDEBAR_MOTION,
+          isSidebarExpanded ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
+        )}
+      />
+
+      {/* Desktop sidebar (>=1024px): 72px icon rail, opens smoothly to 312px on hover/focus so every label fits on one line */}
+      <aside
+        ref={asideRef}
+        aria-label="Yan menü"
+        data-expanded={isSidebarExpanded ? "true" : "false"}
+        onMouseEnter={() => {
+          setDismissed(false);
+          setHoverOpen(true);
+        }}
+        onMouseLeave={() => {
+          setHoverOpen(false);
+          setDismissed(false);
+        }}
+        onFocus={() => {
+          setDismissed(false);
+          setFocusOpen(true);
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setFocusOpen(false);
+            setDismissed(false);
+          }
+        }}
+        className={cn(
+          "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[312px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)]",
           SIDEBAR_MOTION,
         )}
       >
         <div className="relative flex h-[76px] shrink-0 items-center border-b border-[var(--sidebar-hover)]">
           <Link
             href={homePath}
+            onClick={collapseSidebar}
             className="relative flex h-full w-full items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
           >
             <span
               aria-hidden="true"
               className={cn(
-                "pointer-events-none absolute top-[15px] left-[21px] inline-flex transition-[opacity,transform] group-hover/side:scale-90 group-hover/side:opacity-0 group-focus-within/side:scale-90 group-focus-within/side:opacity-0",
+                "pointer-events-none absolute top-[15px] left-[21px] inline-flex transition-[opacity,transform] group-data-[expanded=true]/side:scale-90 group-data-[expanded=true]/side:opacity-0",
                 SIDEBAR_MOTION,
               )}
             >
@@ -118,7 +188,7 @@ export function AppNav({
             </span>
             <span
               className={cn(
-                "flex w-[256px] shrink-0 -translate-x-1.5 flex-col gap-1.5 pl-[26px] whitespace-nowrap opacity-0 transition-[opacity,transform] group-hover/side:translate-x-0 group-hover/side:opacity-100 group-focus-within/side:translate-x-0 group-focus-within/side:opacity-100",
+                "flex w-[312px] shrink-0 -translate-x-1.5 flex-col gap-1.5 pl-[26px] whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                 SIDEBAR_MOTION,
               )}
             >
@@ -151,14 +221,14 @@ export function AppNav({
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "pointer-events-none absolute top-1/2 left-3 h-px w-6 -translate-y-1/2 bg-[var(--sidebar-hover)] transition-opacity group-hover/side:opacity-0 group-focus-within/side:opacity-0",
+                          "pointer-events-none absolute top-1/2 left-3 h-px w-6 -translate-y-1/2 bg-[var(--sidebar-hover)] transition-opacity group-data-[expanded=true]/side:opacity-0",
                           SIDEBAR_MOTION,
                         )}
                       />
                     ) : null}
                     <p
                       className={cn(
-                        "w-[204px] shrink-0 -translate-x-1 pl-[14px] text-[11px] leading-4 font-bold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-muted)] uppercase opacity-0 transition-[opacity,transform] group-hover/side:translate-x-0 group-hover/side:opacity-100 group-focus-within/side:translate-x-0 group-focus-within/side:opacity-100",
+                        "w-[262px] shrink-0 -translate-x-1 pl-[14px] text-[11px] leading-4 font-bold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-muted)] uppercase opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                         SIDEBAR_MOTION,
                       )}
                     >
@@ -169,47 +239,58 @@ export function AppNav({
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeHref === item.href;
-                  const showBadge = Boolean(
+                  const showPendingBadge = Boolean(
                     item.showPendingBadge && pendingEvaluationCountPromise,
+                  );
+                  const showUnreadBadge = Boolean(
+                    item.showUnreadBadge && unreadNotificationCountPromise,
                   );
 
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
+                      onClick={collapseSidebar}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
                         SIDEBAR_LINK_BASE,
-                        "h-11 w-full shrink-0 pr-3 pl-[14px] text-base whitespace-nowrap",
+                        "h-11 w-full shrink-0 pr-3 pl-[14px] text-sm whitespace-nowrap",
                         isActive
                           ? cn(SIDEBAR_LINK_ACTIVE, "before:-left-3")
                           : SIDEBAR_LINK_IDLE,
                       )}
                     >
                       <span className="flex min-w-0 flex-1 items-center overflow-hidden">
-                        <span className="flex w-[204px] shrink-0 items-center gap-3">
+                        <span className="flex w-[262px] shrink-0 items-center gap-2.5">
                           <Icon
                             className="size-5 shrink-0 opacity-85"
                             aria-hidden="true"
                           />
                           <span
                             className={cn(
-                              "min-w-0 flex-1 -translate-x-1 truncate opacity-0 transition-[opacity,transform] group-hover/side:translate-x-0 group-hover/side:opacity-100 group-focus-within/side:translate-x-0 group-focus-within/side:opacity-100",
+                              "min-w-0 flex-1 -translate-x-1 whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                               SIDEBAR_MOTION,
                             )}
                           >
                             {item.label}
                           </span>
-                          {showBadge && pendingEvaluationCountPromise ? (
+                          {showPendingBadge && pendingEvaluationCountPromise ? (
                             <PendingCountBadge
                               countPromise={pendingEvaluationCountPromise}
                               variant="sidebar"
                             />
                           ) : null}
+                          {showUnreadBadge && unreadNotificationCountPromise ? (
+                            <PendingCountBadge
+                              countPromise={unreadNotificationCountPromise}
+                              variant="sidebar"
+                              kind="unread"
+                            />
+                          ) : null}
                           {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
                             <span
                               className={cn(
-                                "ml-auto shrink-0 opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100",
+                                "ml-auto shrink-0 opacity-0 transition-opacity group-data-[expanded=true]/side:opacity-100",
                                 SIDEBAR_MOTION,
                               )}
                             >
@@ -259,8 +340,11 @@ export function AppNav({
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeHref === item.href;
-                  const showBadge = Boolean(
+                  const showPendingBadge = Boolean(
                     item.showPendingBadge && pendingEvaluationCountPromise,
+                  );
+                  const showUnreadBadge = Boolean(
+                    item.showUnreadBadge && unreadNotificationCountPromise,
                   );
 
                   return (
@@ -280,10 +364,17 @@ export function AppNav({
                           >
                             <span className="sr-only">{item.label}</span>
                             <Icon className="size-5 shrink-0" aria-hidden="true" />
-                            {showBadge && pendingEvaluationCountPromise ? (
+                            {showPendingBadge && pendingEvaluationCountPromise ? (
                               <PendingCountBadge
                                 countPromise={pendingEvaluationCountPromise}
                                 variant="rail"
+                              />
+                            ) : null}
+                            {showUnreadBadge && unreadNotificationCountPromise ? (
+                              <PendingCountBadge
+                                countPromise={unreadNotificationCountPromise}
+                                variant="rail"
+                                kind="unread"
                               />
                             ) : null}
                             {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
@@ -296,10 +387,17 @@ export function AppNav({
                         <Tooltip.Positioner side="right" sideOffset={8} className="z-50">
                           <Tooltip.Popup className="rounded-[var(--radius-button)] border border-[var(--sidebar-foreground)]/15 bg-[var(--bg-inverse)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-on-inverse)]">
                             {item.label}
-                            {showBadge && pendingEvaluationCountPromise ? (
+                            {showPendingBadge && pendingEvaluationCountPromise ? (
                               <PendingCountBadge
                                 countPromise={pendingEvaluationCountPromise}
                                 variant="tooltip-suffix"
+                              />
+                            ) : null}
+                            {showUnreadBadge && unreadNotificationCountPromise ? (
+                              <PendingCountBadge
+                                countPromise={unreadNotificationCountPromise}
+                                variant="tooltip-suffix"
+                                kind="unread"
                               />
                             ) : null}
                           </Tooltip.Popup>

@@ -61,6 +61,7 @@ export function NotificationBell() {
     startTransition(async () => {
       await markNotificationReadAction(item.id);
       await refresh();
+      router.refresh();
     });
   }
 

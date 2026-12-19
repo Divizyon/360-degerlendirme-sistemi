@@ -43,6 +43,20 @@ export async function loadBell(
   }
 }
 
+export async function loadUnreadCount(
+  deps: Base & { countUnread(): Promise<unknown> },
+): Promise<ActionResult<number>> {
+  const auth = await deps.authorize();
+  if (!auth.ok) return auth;
+  try {
+    const unreadCount = z.coerce.number().int().nonnegative().catch(0).parse(await deps.countUnread());
+    return { ok: true, data: unreadCount };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: M.loadFailed };
+  }
+}
+
 export type NotificationsPageData = {
   filter: NotificationFilter;
   items: NotificationItem[];

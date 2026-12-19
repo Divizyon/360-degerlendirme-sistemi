@@ -14,14 +14,23 @@ describe("PendingCountBadge sidebar", () => {
     const html = await renderAll(<PendingCountBadge countPromise={Promise.resolve(3)} variant="sidebar" />);
     expect(html).toContain('data-pending-badge="sidebar"');
     expect(html).toContain("bg-[var(--accent-on-inverse)]");
-    expect(html).toContain("group-hover/side:opacity-0");
-    expect(html).toContain("group-hover/side:opacity-100");
+    expect(html).toContain("group-data-[expanded=true]/side:opacity-0");
+    expect(html).toContain("group-data-[expanded=true]/side:opacity-100");
     expect(html).toContain("3");
   });
 
   it("shows nothing without open tasks", async () => {
     const html = await renderAll(<PendingCountBadge countPromise={Promise.resolve(0)} variant="sidebar" />);
     expect(html).not.toContain("data-pending-badge");
+  });
+
+  it("formats unread notification counts with 9+ cap and okunmamış label", async () => {
+    const html = await renderAll(
+      <PendingCountBadge countPromise={Promise.resolve(12)} variant="sidebar" kind="unread" />,
+    );
+    expect(html).toContain('data-unread-badge="sidebar"');
+    expect(html).toContain("9+");
+    expect(html).toContain("okunmamış");
   });
 });
 
