@@ -21,6 +21,38 @@ const results = (peerHidden = false): MemberResultRow[] => [
   { competency_id: "c2", rater_type: "self", avg_score: 4.7, rater_count: 1, hidden_by_threshold: false },
 ];
 
+describe("buildMemberRow – period weights (REV23)", () => {
+  const WEIGHTS = [
+    { typeId: "self", weight: 20 },
+    { typeId: "teammate", weight: 20 },
+    { typeId: "mentor", weight: 60 },
+  ];
+
+  it("uses the period weights for the self-gap and builds the breakdown", () => {
+    const row = buildMemberRow({ id: "u1", name: "Ada" }, scores(4.4), results(), names, WEIGHTS);
+    // 4,6 − (4,4×20 + 3,4×60)/80 = 4,6 − 3,65 = 0,95 (eşit ağırlıkta 0,7 olurdu)
+    expect(row.selfGap?.gap).toBe(0.95);
+    expect(row.weightBreakdown?.rows.filter((r) => r.kind === "included").map((r) => r.type)).toEqual([
+      "self",
+      "teammate",
+      "mentor",
+    ]);
+    expect(row.weightBreakdown?.rows.find((r) => r.type === "technical")).toMatchObject({ kind: "excluded" });
+  });
+
+  it("never carries a hidden peer score into the breakdown", () => {
+    const row = buildMemberRow({ id: "u1", name: "Ada" }, scores(3.4, true), results(true), names, WEIGHTS);
+    expect(row.weightBreakdown?.rows.find((r) => r.type === "teammate")).toMatchObject({ score: { status: "hidden" } });
+    expect(row.weightBreakdown?.peerHidden).toBe(true);
+  });
+
+  it("falls back to equal weights and no breakdown when the weights cannot be read", () => {
+    const row = buildMemberRow({ id: "u1", name: "Ada" }, scores(3.4), results(), names, null);
+    expect(row.selfGap).toMatchObject({ gap: 1.2 });
+    expect(row.weightBreakdown).toBeNull();
+  });
+});
+
 describe("buildMemberRow", () => {
   it("builds the row: overall, types, peer count, self-gap and competencies by name", () => {
     const row = buildMemberRow({ id: "u1", name: "Ada" }, scores(3.4), results(), names);

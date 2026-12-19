@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
 import { formatSelfGap, SELF_GAP_LABELS } from "@/features/results/self-gap";
+import { WeightBreakdown } from "@/features/results/weight-breakdown";
 import { Radar, RadarLegend, type RadarSeries } from "@/features/ui-kit/radar";
 import { SlideOverDrawer } from "@/features/ui-kit/slide-over-drawer";
 
@@ -203,6 +204,14 @@ export function MemberDetail({
           Akran puanı eşik altında kaldığı için gizli.
         </p>
       )}
+
+      {row.weightBreakdown ? (
+        <WeightBreakdown
+          breakdown={row.weightBreakdown}
+          headingId={`member-weight-${row.id}`}
+          className="rounded-[var(--radius-card)] bg-[var(--bg-card)] p-3"
+        />
+      ) : null}
 
       <ul className="grid gap-2">
         {row.competencies.map((c) => (

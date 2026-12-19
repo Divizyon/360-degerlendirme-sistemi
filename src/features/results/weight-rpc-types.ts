@@ -2,8 +2,7 @@
 // Until the data repo is merged and `src/types/database.ts` is regenerated the
 // types live here. database.ts is never edited by hand. Once the types exist,
 // delete this file and call `.schema("deg360").rpc(...)` directly.
-// Not wired yet: my-period-scores-data.ts still reads get_my_self_gap_weights
-// (only peer and mentor, so the breakdown stays hidden) until REV24 lands.
+// Used by my-period-scores-data.ts (participant) and mentor-team-results/data.ts (mentor).
 import { z } from "zod";
 
 import type { ServerClient } from "@/lib/auth/guard";
