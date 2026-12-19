@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { WeightsForm } from "./weights-form";
+import { savedFeedback, WeightsForm } from "./weights-form";
 
 const onSave = async () => ({ ok: true as const, data: undefined });
 
@@ -28,5 +28,13 @@ describe("WeightsForm (Efe rev25)", () => {
     expect(html).toContain("Sonuçlar yayımlandı, ağırlıklar kilitli.");
     expect(html).toMatch(/<fieldset disabled=""/);
     expect(html).not.toContain(">Kaydet<");
+  });
+});
+
+describe("savedFeedback (rev25b)", () => {
+  it("tells what happened to the scores", () => {
+    expect(savedFeedback("done")).toEqual({ type: "success", message: "Ağırlıklar kaydedildi; dönemin puanları yeniden hesaplandı." });
+    expect(savedFeedback("none")).toEqual({ type: "success", message: "Ağırlıklar kaydedildi." });
+    expect(savedFeedback("failed").type).toBe("error");
   });
 });

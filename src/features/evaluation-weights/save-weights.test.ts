@@ -28,7 +28,7 @@ describe("saveWeights", () => {
     const deps = makeDeps();
     const result = await saveWeights(PERIOD_ID, VALID_INPUT, deps);
 
-    expect(result).toEqual({ ok: true, data: undefined });
+    expect(result).toEqual({ ok: true, data: { recalculation: "none" } });
     expect(deps.replaceWeights).toHaveBeenCalledWith(PERIOD_ID, [
       { period_id: PERIOD_ID, evaluation_type: "self", weight: 20 },
       { period_id: PERIOD_ID, evaluation_type: "teammate", weight: 30 },
@@ -85,7 +85,7 @@ describe("saveWeights", () => {
 
   it("saves in an open or closed period while the results are not published (karar #90)", async () => {
     const deps = makeDeps({ getPeriodResultStatus: vi.fn(async () => ({ resultStatus: "calculated" })) });
-    expect(await saveWeights(PERIOD_ID, VALID_INPUT, deps)).toEqual({ ok: true, data: undefined });
+    expect(await saveWeights(PERIOD_ID, VALID_INPUT, deps)).toEqual({ ok: true, data: { recalculation: "none" } });
     expect(deps.replaceWeights).toHaveBeenCalled();
   });
 
@@ -97,7 +97,7 @@ describe("saveWeights", () => {
         { evaluationType: "end_inventory", weight: 60 },
       ],
     };
-    expect(await saveWeights(PERIOD_ID, input, deps)).toEqual({ ok: true, data: undefined });
+    expect(await saveWeights(PERIOD_ID, input, deps)).toEqual({ ok: true, data: { recalculation: "none" } });
   });
 
   it("refuses once the results are published", async () => {
@@ -117,5 +117,36 @@ describe("saveWeights", () => {
       message: WEIGHT_MESSAGES.saveFailed,
     });
     expect(deps.logError).toHaveBeenCalledWith(error);
+  });
+});
+
+describe("saveWeights → recalculation (Efe rev25b, karar #90)", () => {
+  it("recalculates the period after saving and says so", async () => {
+    const recalculate = vi.fn(async () => ({ ok: true as const, data: { recalculated: true } }));
+    const deps = makeDeps({ recalculate });
+    expect(await saveWeights(PERIOD_ID, VALID_INPUT, deps)).toEqual({ ok: true, data: { recalculation: "done" } });
+    expect(recalculate).toHaveBeenCalledWith(PERIOD_ID);
+    // Weights are written first, then the scores follow them.
+    expect(vi.mocked(deps.replaceWeights).mock.invocationCallOrder[0]).toBeLessThan(recalculate.mock.invocationCallOrder[0]);
+  });
+
+  it("reports 'none' when nothing was computed yet (draft/active period)", async () => {
+    const deps = makeDeps({ recalculate: vi.fn(async () => ({ ok: true as const, data: { recalculated: false } })) });
+    expect(await saveWeights(PERIOD_ID, VALID_INPUT, deps)).toEqual({ ok: true, data: { recalculation: "none" } });
+  });
+
+  it("keeps the saved weights but reports a failed recalculation", async () => {
+    const failing = makeDeps({ recalculate: vi.fn(async () => ({ ok: false as const, message: "x" })) });
+    expect(await saveWeights(PERIOD_ID, VALID_INPUT, failing)).toEqual({ ok: true, data: { recalculation: "failed" } });
+    const throwing = makeDeps({ recalculate: vi.fn(async () => Promise.reject(new Error("db"))) });
+    expect(await saveWeights(PERIOD_ID, VALID_INPUT, throwing)).toEqual({ ok: true, data: { recalculation: "failed" } });
+    expect(throwing.logError).toHaveBeenCalled();
+  });
+
+  it("does not recalculate when the results are published (save is refused)", async () => {
+    const recalculate = vi.fn();
+    const deps = makeDeps({ recalculate, getPeriodResultStatus: vi.fn(async () => ({ resultStatus: "published" })) });
+    expect((await saveWeights(PERIOD_ID, VALID_INPUT, deps)).ok).toBe(false);
+    expect(recalculate).not.toHaveBeenCalled();
   });
 });

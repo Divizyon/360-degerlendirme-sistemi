@@ -17,6 +17,7 @@ import type { ActionResult } from "@/lib/action-result";
 
 import { parsePercent, toFormValues, toWeightsInput, weightFormSchema, type WeightFormValues } from "./form-schema";
 import { WEIGHT_RULE_MESSAGES } from "./rules";
+import type { WeightsSaveSummary } from "./save-weights";
 import { EVALUATION_TYPE_LABELS, type EvaluationWeightsInput } from "./schemas";
 
 type WeightsFormProps = {
@@ -28,7 +29,7 @@ type WeightsFormProps = {
   lockedMessage?: string | null;
   /** Open/closed period: saving recalculates the period's scores, said next to the button. */
   saveRecalculates?: boolean;
-  onSave: (input: EvaluationWeightsInput) => Promise<ActionResult>;
+  onSave: (input: EvaluationWeightsInput) => Promise<ActionResult<WeightsSaveSummary | undefined>>;
 };
 
 type Feedback = { type: "success" | "error"; message: string };
@@ -43,6 +44,18 @@ function totalOf(rows: WeightFormValues["rows"]): number {
 
 function formatPercent(value: number): string {
   return String(Math.round(value * 100) / 100).replace(".", ",");
+}
+
+/** Message after a successful save, by what happened to the scores (rev25b). */
+export function savedFeedback(recalculation: WeightsSaveSummary["recalculation"] | undefined): Feedback {
+  if (recalculation === "done") return { type: "success", message: "Ağırlıklar kaydedildi; dönemin puanları yeniden hesaplandı." };
+  if (recalculation === "failed") {
+    return {
+      type: "error",
+      message: "Ağırlıklar kaydedildi ama puanlar yeniden hesaplanamadı. Lütfen tekrar kaydedin.",
+    };
+  }
+  return { type: "success", message: "Ağırlıklar kaydedildi." };
 }
 
 export function WeightsForm({ saved, editable, lockedMessage = null, saveRecalculates = false, onSave }: WeightsFormProps) {
@@ -65,16 +78,7 @@ export function WeightsForm({ saved, editable, lockedMessage = null, saveRecalcu
     setFeedback(null);
     try {
       const result = await onSave(toWeightsInput(values.rows));
-      setFeedback(
-        result.ok
-          ? {
-              type: "success",
-              message: saveRecalculates
-                ? "Ağırlıklar kaydedildi; dönemin puanları yeniden hesaplanıyor."
-                : "Ağırlıklar kaydedildi.",
-            }
-          : { type: "error", message: result.message },
-      );
+      setFeedback(result.ok ? savedFeedback(result.data?.recalculation) : { type: "error", message: result.message });
     } catch {
       setFeedback({ type: "error", message: "Ağırlıklar kaydedilemedi. Lütfen tekrar deneyin." });
     }

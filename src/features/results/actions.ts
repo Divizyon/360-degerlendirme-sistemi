@@ -27,6 +27,7 @@ import {
   type SendManualReminderDeps,
   type SendReminderResult,
 } from "./reminders";
+import { externalScoreSourceDeps } from "./external-type-scores-supabase";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 import { unpublishResults, type UnpublishResultsDeps } from "./unpublish-results";
 import { replaceTeamResults } from "./write-team-results";
@@ -252,6 +253,8 @@ function computeResultsDeps(periodId: unknown): ComputeResultsDeps {
   const deg360 = async () => (await supabase()).schema("deg360");
 
   return {
+    // rev25b: technical and inventory type scores, read only when those types have a weight.
+    ...externalScoreSourceDeps(deg360),
     getUserId: session.getUserId,
     canWriteResults: async () =>
       (

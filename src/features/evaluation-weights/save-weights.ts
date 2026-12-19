@@ -30,8 +30,20 @@ export interface SaveWeightsDeps {
    * türlerin satırlarını siler. Veritabanı da yayımlanmış dönemde reddeder (REV24).
    */
   replaceWeights(periodId: string, rows: TypeWeightRow[]): Promise<void>;
+  /**
+   * rev25b (karar #90): recalculates the period's results with the new weights
+   * (results/recalculate-results.ts). Returns whether rows were rewritten; a draft/active period
+   * or one not computed yet has nothing to rewrite.
+   */
+  recalculate?(periodId: string): Promise<ActionResult<{ recalculated: boolean }>>;
   logError?(error: unknown): void;
 }
+
+/** What happened to the scores after saving. */
+export type WeightsSaveSummary = {
+  /** done: results rewritten; none: nothing computed yet; failed: weights saved, scores not updated. */
+  recalculation: "done" | "none" | "failed";
+};
 
 const periodIdSchema = z.guid();
 
@@ -39,7 +51,7 @@ export async function saveWeights(
   periodId: unknown,
   input: unknown,
   deps: SaveWeightsDeps,
-): Promise<ActionResult> {
+): Promise<ActionResult<WeightsSaveSummary>> {
   try {
     // 1. Oturum ve yetki, girdiden ve veritabanından önce.
     if (!(await deps.getUserId())) return { ok: false, message: WEIGHT_MESSAGES.notSignedIn };
@@ -64,7 +76,21 @@ export async function saveWeights(
       id.data,
       parsed.data.weights.map((w) => ({ period_id: id.data, evaluation_type: w.evaluationType, weight: w.weight })),
     );
-    return { ok: true, data: undefined };
+
+    // 4. Scores follow the new weights (karar #90). The weights stay saved even if this fails;
+    // the user is told and can recompute from the results page.
+    if (!deps.recalculate) return { ok: true, data: { recalculation: "none" } };
+    try {
+      const recalculated = await deps.recalculate(id.data);
+      if (!recalculated.ok) {
+        deps.logError?.(new Error(`recalculate after weights: ${recalculated.message}`));
+        return { ok: true, data: { recalculation: "failed" } };
+      }
+      return { ok: true, data: { recalculation: recalculated.data.recalculated ? "done" : "none" } };
+    } catch (error) {
+      deps.logError?.(error);
+      return { ok: true, data: { recalculation: "failed" } };
+    }
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: WEIGHT_MESSAGES.saveFailed };

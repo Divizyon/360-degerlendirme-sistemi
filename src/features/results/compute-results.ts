@@ -16,6 +16,14 @@ import {
   type PeriodResultInsert,
   type PeriodResults,
 } from "./build-period-results";
+import {
+  type ExternalTypeScore,
+  inventoryScoreRowsSchema,
+  inventoryScores,
+  isExternalEvaluationType,
+  technicalScoreRowsSchema,
+  technicalScores,
+} from "./external-type-scores";
 import { RESULT_MESSAGES } from "./messages";
 import type { PeriodScoreRow } from "./period-scores";
 import type { ParticipantResultInsert } from "./result-rows";
@@ -41,6 +49,18 @@ export interface ResultSourceDeps {
   listTypeWeights(periodId: string): Promise<unknown>;
   /** Dönemde değerlendirilen katılımcılar: kaldırılmamış atamaların ratee_id'si. */
   listParticipantIds(periodId: string): Promise<unknown>;
+  /**
+   * rev25b, yalnız "technical" ağırlıklıysa çağrılır: deg360.participant_technical_areas
+   * (participant_id, technical_score). Verilmezse teknik puan eksik sayılır.
+   */
+  listTechnicalScores?(periodId: string): Promise<unknown>;
+  /**
+   * rev25b, yalnız envanter türü ağırlıklıysa çağrılır: o türün envanter dönemlerindeki genel puanlar
+   * (participant_id, period_id, score, iteration_id, ends_at). Verilmezse envanter puanı eksik sayılır.
+   */
+  listInventoryScores?(kind: "baseline_inventory" | "end_inventory"): Promise<unknown>;
+  /** rev25b: dönemin iterasyonu (deg360.periods.iteration_id); aynı iterasyonun envanteri seçilir. */
+  getIterationId?(periodId: string): Promise<number | null>;
 }
 
 export interface ComputeResultsDeps extends ResultSourceDeps {
@@ -208,6 +228,8 @@ export async function buildResultsFromSources(periodId: string, deps: ResultSour
     .map((w) => ({ typeId: w.evaluation_type, weight: w.weight }));
   if (typeWeights.length === 0) return null;
 
+  const externalTypeScores = await readExternalTypeScores(periodId, typeWeights.map((w) => w.typeId), deps);
+
   return buildPeriodResults({
     periodId,
     participantIds: participantRowsSchema.parse(participantRows).map((r) => r.ratee_id),
@@ -217,5 +239,29 @@ export async function buildResultsFromSources(periodId: string, deps: ResultSour
       .parse(levelRows)
       .map((l) => ({ id: l.id, label: l.label, minScore: l.min_score, maxScore: l.max_score, raterType: l.rater_type })),
     typeWeights,
+    externalTypeScores,
   });
+}
+
+/** Teknik ve envanter puanları; yalnız ağırlığı olan türler okunur (yetki ve sorgu gereksiz yere istenmez). */
+async function readExternalTypeScores(
+  periodId: string,
+  weightedTypes: readonly string[],
+  deps: ResultSourceDeps,
+): Promise<ExternalTypeScore[]> {
+  const types = weightedTypes.filter(isExternalEvaluationType);
+  if (types.length === 0) return [];
+
+  const scores: ExternalTypeScore[] = [];
+  if (types.includes("technical") && deps.listTechnicalScores) {
+    scores.push(...technicalScores(technicalScoreRowsSchema.parse(await deps.listTechnicalScores(periodId))));
+  }
+  const kinds = types.filter((type) => type !== "technical");
+  if (kinds.length > 0 && deps.listInventoryScores) {
+    const iterationId = (await deps.getIterationId?.(periodId)) ?? null;
+    for (const kind of kinds) {
+      scores.push(...inventoryScores(kind, inventoryScoreRowsSchema.parse(await deps.listInventoryScores(kind)), iterationId));
+    }
+  }
+  return scores;
 }

@@ -21,6 +21,7 @@ import {
   type TypeWeight,
 } from "./calculate-overall-score";
 import { type AnswerInput, calculateCompetencyResults, type CompetencyResult } from "./calculate-results";
+import type { ExternalTypeScore } from "./external-type-scores";
 import { type PeriodScoreRow, type QuestionWeights, toAnswerInputs } from "./period-scores";
 import {
   isBelowAnonymityThreshold,
@@ -42,8 +43,8 @@ export type PeriodResultInsert = Database["deg360"]["Tables"]["period_results"][
 /**
  * Bu dönemin cevaplarından hesaplanan türler: ilişki adlarıyla aynıdır.
  * Program yürütücüsü değerlendirmesinin genel puanda türü yoktur (deg360.evaluation_type).
- * Envanter ve teknik puanın kaynağı henüz belirlenmedi (PO'ya soruldu); ağırlığı varsa
- * o tür eksik sayılır ve genel puan oluşmaz.
+ * Teknik ve envanter puanları cevaplardan değil, `externalTypeScores` ile gelir (rev25b,
+ * external-type-scores.ts); ağırlığı olan bir türde kişinin puanı yoksa genel puan oluşmaz.
  */
 export const ANSWER_EVALUATION_TYPES = ["self", "teammate", "mentor"] as const satisfies readonly EvaluationType[];
 
@@ -56,6 +57,8 @@ export type PeriodResultsInput = {
   levels: readonly ScoreLevel[];
   /** deg360.period_type_weights; toplamı 100 olmalı (calculateOverallScore denetler). */
   typeWeights: readonly TypeWeight[];
+  /** Teknik ve envanter puanları (yalnız ağırlığı olan türler için okunur). */
+  externalTypeScores?: readonly ExternalTypeScore[];
 };
 
 export type PeriodResults = {
@@ -102,12 +105,13 @@ function combinedResultRows(
     groups.set(key, group);
   }
 
-  const weights = typeWeights.map((w) => ({ typeId: w.typeId, weight: w.weight }));
+  const weights = competencyWeights(typeWeights);
   const weightedTypes = new Set(weights.map((w) => w.typeId));
   return [...groups.values()].map((group) => {
     const sources = group.filter((r) => (ANSWER_EVALUATION_TYPES as readonly string[]).includes(r.relation));
     const scores = Object.fromEntries(sources.map((r) => [r.relation, r.score]));
-    const combined = calculateOverallScore(scores, weights);
+    const combined =
+      weights.length > 0 ? calculateOverallScore(scores, weights) : ({ status: "missingData", missingTypeIds: [] } as const);
     return toCombinedResultRow(
       {
         participantId: group[0].participantId,
@@ -123,6 +127,22 @@ function combinedResultRows(
   });
 }
 
+/**
+ * Yetkinlik birleşik satırının ağırlıkları (rev25b). Teknik ve envanter puanlarının yetkinlik boyutu
+ * yoktur; onlara ağırlık verilince her yetkinliğin birleşik puanı boş kalmasın diye yalnız
+ * öz/akran/mentor ağırlıkları alınır ve toplamları %100'e oranlanır. Yalnız bu üç tür ağırlıklıysa
+ * ağırlıklar aynen kalır (eski davranış).
+ */
+export function competencyWeights(typeWeights: readonly TypeWeight[]): TypeWeight[] {
+  const answerWeights = typeWeights.filter((w) => (ANSWER_EVALUATION_TYPES as readonly string[]).includes(w.typeId));
+  const total = answerWeights.reduce((sum, w) => sum + w.weight, 0);
+  if (answerWeights.length === typeWeights.length) {
+    return answerWeights.map((w) => ({ typeId: w.typeId, weight: w.weight }));
+  }
+  if (total <= 0) return [];
+  return answerWeights.map((w) => ({ typeId: w.typeId, weight: (w.weight * 100) / total }));
+}
+
 export function buildPeriodResults(input: PeriodResultsInput): PeriodResults {
   const answers = toAnswerInputs(input.scoreRows, input.questionWeights);
   const competencyResults = calculateCompetencyResults(answers);
@@ -134,6 +154,13 @@ export function buildPeriodResults(input: PeriodResultsInput): PeriodResults {
   ];
 
   const participantIds = [...new Set([...input.participantIds, ...answers.map((a) => a.participantId)])];
+  // Ağırlığı olan dış türlerin puanları (teknik, envanter): katılımcı → tür → puan.
+  const weightedTypes = new Set(input.typeWeights.map((w) => w.typeId));
+  const external = new Map<string, ExternalTypeScore[]>();
+  for (const item of input.externalTypeScores ?? []) {
+    if (!weightedTypes.has(item.type)) continue;
+    external.set(item.participantId, [...(external.get(item.participantId) ?? []), item]);
+  }
   const typeScores: ParticipantTypeScoreInsert[] = [];
   const overall: PeriodResults["overall"] = [];
 
@@ -147,6 +174,17 @@ export function buildPeriodResults(input: PeriodResultsInput): PeriodResults {
       if (score !== null) {
         typeScores.push({ period_id: input.periodId, participant_id: participantId, evaluation_type: type, score });
       }
+    }
+
+    for (const item of external.get(participantId) ?? []) {
+      scores[item.type] = item.score;
+      typeScores.push({
+        period_id: input.periodId,
+        participant_id: participantId,
+        evaluation_type: item.type,
+        score: item.score,
+        source_period_id: item.sourcePeriodId,
+      });
     }
 
     const result = calculateOverallScore(
