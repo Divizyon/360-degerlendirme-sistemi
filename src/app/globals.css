@@ -60,7 +60,7 @@
 :root {
   --bg-page: #f7f2e8; /* prototip --bg (sıcak krem) */
   --bg-canvas: var(--bg-page); /* yalnız sayfa zemini (body); Efe rev7 */
-  --bg-canvas-glow: none; /* Efe rev8: açık temada parıltı yok */
+  --bg-canvas-glow: radial-gradient(ellipse 55% 70% at 100% 35%, color-mix(in srgb, var(--accent-default) 18%, transparent), transparent 70%); /* Efe rev13: açık temada da sağda hafif sarı parıltı */
   --bg-surface: #fbf7f0; /* prototip --card */
   --bg-card: #f3ece1; /* prototip --cream: form alanı, tablo başlığı */
   --bg-muted: #f0e5d2; /* prototip --cream2: sekme rayı, çubuk zemini */
