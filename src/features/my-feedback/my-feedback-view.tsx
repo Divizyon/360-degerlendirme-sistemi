@@ -4,12 +4,12 @@
 import { MessageSquare, VenetianMask } from "lucide-react";
 
 import { Card, CardTitle } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatScore } from "@/features/results/calculate-results";
 import { Delta } from "@/features/ui-kit/change-bars";
 import { Gauge } from "@/features/ui-kit/gauge";
 import { PageHeader } from "@/features/ui-kit/page-header";
+import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { ScoreBar } from "@/features/ui-kit/score-bar";
 
 import { FeedbackComments } from "./feedback-comments";
@@ -51,19 +51,17 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
         title="Geri bildirimlerim"
         description={`${DESCRIPTION} · ${data.selectedPeriod.label}`}
         actions={
-          <form method="get" className="flex flex-wrap gap-2" aria-label="Değerlendirme dönemi">
-            {data.periods.map((period) => (
-              <Chip
-                key={period.id}
-                type="submit"
-                name={PERIOD_PARAM}
-                value={period.id}
-                selected={period.id === selectedId}
-              >
-                {period.label}
-              </Chip>
-            ))}
-          </form>
+          <PeriodSelect
+            label="Değerlendirme dönemi"
+            hideLabel
+            selectedId={selectedId}
+            options={data.periods.map((period) => ({
+              id: period.id,
+              label: period.label,
+              description: "Yayımlandı",
+              href: `?${new URLSearchParams({ [PERIOD_PARAM]: period.id })}`,
+            }))}
+          />
         }
       />
 

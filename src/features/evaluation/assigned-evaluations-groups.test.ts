@@ -25,6 +25,7 @@ function item(
     periodStatus,
     periodEndsAt: "2026-12-21T15:00:00Z",
     periodStartsAt: null,
+    completedAt: null,
     status,
     statusLabel: status,
     progress: null,

@@ -38,13 +38,10 @@ describe("MyFeedbackView", () => {
     expect(html).not.toMatch(/>0,0</);
     expect(html).toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
 
-    // Dönem seçimi çiplerle (?donem=).
-    expect(html).toMatch(
-      /<button type="submit"[^>]*aria-pressed="true"[^>]*value="p2" name="donem">Sprint 2 · Squad Alfa<\/button>/,
-    );
-    expect(html).toMatch(
-      /<button type="submit"[^>]*aria-pressed="false"[^>]*value="p1" name="donem">Sprint 1 · Squad Alfa<\/button>/,
-    );
+    // Dönem seçimi ortak açılır seçimle; seçili dönem işaretli, diğeri ?donem= bağlantısı.
+    expect(html).toContain('aria-haspopup="listbox"');
+    expect(html).toMatch(/<a href="\?donem=p2" aria-current="page"[^>]*>Sprint 2 · Squad Alfa/);
+    expect(html).toMatch(/<a href="\?donem=p1" class="underline">Sprint 1 · Squad Alfa/);
 
     // Yorum sırası korunur, tarih elemanı yoktur.
     const firstIdx = html.indexOf("Çok destekleyiciydi.");

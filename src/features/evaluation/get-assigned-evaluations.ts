@@ -35,6 +35,7 @@ type AssignmentRow = {
   status: DbAssignmentStatus;
   period_id: string;
   removed_at: string | null;
+  completed_at: string | null;
 };
 
 export const getAssignedEvaluations = cache(
@@ -60,7 +61,7 @@ export const getAssignedEvaluations = cache(
         const assignmentsResult = await supabase
           .schema("deg360")
           .from("assignments")
-          .select("id, rater_id, ratee_id, rater_type, status, period_id, removed_at")
+          .select("id, rater_id, ratee_id, rater_type, status, period_id, removed_at, completed_at")
           .eq("rater_id", userId)
           .is("removed_at", null);
 
@@ -126,6 +127,7 @@ export const getAssignedEvaluations = cache(
             periodStatus: period.status,
             periodEndsAt: period.ends_at,
             periodStartsAt: period.starts_at,
+            completedAt: assignment.completed_at,
           });
         }
 

@@ -8,13 +8,14 @@ import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluati
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { getMyReminderNotifications } from "@/features/evaluation/get-my-notifications";
 import { ReminderNotificationsBanner } from "@/features/evaluation/notifications-banner";
+import { PAST_PERIOD_PARAM } from "@/features/evaluation/past-periods";
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
   title: "Değerlendirme Görevlerim",
 };
 
-export default function AssignedEvaluationsPage() {
+export default function AssignedEvaluationsPage({ searchParams }: PageProps<"/degerlendirmelerim">) {
   return (
     <div className="w-full">
       {/* Per-request data (session + database) streams inside Suspense under cacheComponents. */}
@@ -27,15 +28,18 @@ export default function AssignedEvaluationsPage() {
           </MessageCard>
         }
       >
-        <AssignedEvaluationsContent />
+        <AssignedEvaluationsContent searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function AssignedEvaluationsContent() {
+async function AssignedEvaluationsContent({
+  searchParams,
+}: Pick<PageProps<"/degerlendirmelerim">, "searchParams">) {
   // getCurrentRole saati okur; cacheComponents altında önce gerçek isteği bekle.
   await connection();
+  const params = await searchParams;
   const [result, notificationsResult, role] = await Promise.all([
     getAssignedEvaluations(),
     getMyReminderNotifications(),
@@ -61,6 +65,7 @@ async function AssignedEvaluationsContent() {
     <AssignedEvaluationsList
       summary={result.data}
       serverNow={serverNow}
+      pastPeriodParam={params[PAST_PERIOD_PARAM] ?? null}
       audience={role.status === "ok" && role.role === "mentor" ? "mentor" : "participant"}
       banner={
         notificationsResult.ok ? (

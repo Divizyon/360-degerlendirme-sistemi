@@ -107,31 +107,41 @@ describe("MyComparisonView (BUGRA-UI-01)", () => {
     expect(shown).not.toContain("Program yürütücüsü");
   });
 
+  // Dönem seçicileri ortak açılır seçim; seçenekler noscript bağlantılarında da durur.
+  const pickers = (html: string) => html.split("<noscript>").slice(1, 3).map((part) => part.split("</noscript>")[0]!);
+  const option = (picker: string, id: string) =>
+    picker.match(new RegExp(`<(?:a href="[^"]*${id}[^"]*"[^>]*|span aria-disabled="true"[^>]*)>[^<]*`))?.[0] ?? "";
+
   it("marks the chosen periods and offers only an older Önceki and a newer Sonraki (AC1)", () => {
     const html = render(page());
-    // Önceki group: Sprint 5 is not older than Sonraki, so it is disabled.
-    const [firstForm, secondForm] = html.split("</form>");
-    const chip = (form: string, id: string) =>
-      form.match(new RegExp(`<button[^>]*value="${id}"[^>]*>`))?.[0] ?? "";
-    expect(chip(firstForm, P3)).toContain('aria-pressed="true"');
-    expect(chip(firstForm, P4)).not.toContain('disabled=""');
-    expect(chip(firstForm, P5)).toContain('disabled=""');
-    expect(firstForm).toContain(`name="ikinci" value="${P5}"`);
-    // Sonraki group: Sprint 3 is chosen in Önceki, so only newer periods are offered.
-    expect(chip(secondForm, P5)).toContain('aria-pressed="true"');
-    expect(chip(secondForm, P4)).not.toContain('disabled=""');
-    expect(chip(secondForm, P3)).toContain('disabled=""');
-    expect(secondForm).toContain(`name="ilk" value="${P3}"`);
+    expect(text(html)).toContain("Önceki dönem");
+    expect(text(html)).toContain("Sonraki dönem");
+    const [first, second] = pickers(html);
+    // Önceki: Sprint 3 seçili, Sprint 4 seçilebilir, Sprint 5 Sonraki'den eski olmadığı için kapalı.
+    expect(first).toMatch(new RegExp(`ilk=${P3}[^"]*" aria-current="page"`));
+    expect(first).toContain(`ilk=${P4}`);
+    expect(first).not.toContain(`ilk=${P5}`);
+    expect(first).toContain('aria-disabled="true"');
+    // Diğer seçim bağlantıda korunur.
+    expect(first).toContain(`ikinci=${P5}`);
+    // Sonraki: Sprint 5 seçili, Sprint 3 Önceki'de seçili olduğu için kapalı.
+    expect(second).toMatch(new RegExp(`ikinci=${P5}[^"]*" aria-current="page"`));
+    expect(second).toContain(`ikinci=${P4}`);
+    expect(second).not.toContain(`ikinci=${P3}`);
+    expect(second).toContain(`ilk=${P3}`);
+    expect(option(first, P4)).not.toBe("");
   });
 
   it("keeps the chosen relation when another period is picked", () => {
-    const [firstForm, secondForm] = render(page({ relation: "teammate" })).split("</form>");
-    expect(firstForm).toContain('name="iliski" value="teammate"');
-    expect(secondForm).toContain('name="iliski" value="teammate"');
+    const [first, second] = pickers(render(page({ relation: "teammate" })));
+    expect(first).toContain("iliski=teammate");
+    expect(second).toContain("iliski=teammate");
   });
 
   it("offers a chip for each relation in the table, with Tümü chosen by default", () => {
-    const relationForm = render(page()).split("</form>")[2];
+    const relationForm = render(page()).split("</form>")[0]!;
+    const relationStart = relationForm.lastIndexOf("<form");
+    expect(relationStart).toBeGreaterThan(-1);
     expect(text(relationForm)).toContain("İlişki Tümü Öz Akran");
     expect(relationForm).not.toContain('value="program_team"');
     expect(relationForm.match(/<button[^>]*value=""[^>]*>/)?.[0]).toContain('aria-pressed="true"');

@@ -24,6 +24,7 @@ import {
 
 import { KpiCard } from "@/features/ui-kit/kpi-card";
 import { PageHeader } from "@/features/ui-kit/page-header";
+import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { Radar, RadarLegend } from "@/features/ui-kit/radar";
 import { PERIOD_STATUS_META } from "@/lib/status-labels";
 
@@ -188,26 +189,21 @@ function PeriodChipGroup({
   isAllowed: (index: number) => boolean;
 }) {
   return (
-    <form method="get" action={COMPARISON_PATH}>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-semibold">{label}</legend>
-        <HiddenParams params={hidden} />
-        <div className="flex flex-wrap gap-2">
-          {periods.map((period, index) => (
-            <Chip
-              key={period.id}
-              type="submit"
-              name={name}
-              value={period.id}
-              selected={period.id === selectedId}
-              disabled={period.id !== selectedId && !isAllowed(index)}
-            >
-              {period.title}
-            </Chip>
-          ))}
-        </div>
-      </fieldset>
-    </form>
+    <PeriodSelect
+      label={label}
+      selectedId={selectedId}
+      options={periods.map((period, index) => {
+        const query = new URLSearchParams();
+        for (const param of hidden) if (param.value) query.set(param.name, param.value);
+        query.set(name, period.id);
+        return {
+          id: period.id,
+          label: period.title,
+          href: `${COMPARISON_PATH}?${query}`,
+          disabled: period.id !== selectedId && !isAllowed(index),
+        };
+      })}
+    />
   );
 }
 

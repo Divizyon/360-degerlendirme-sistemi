@@ -16,6 +16,7 @@ import {
 import { KpiCard } from "@/features/ui-kit/kpi-card";
 import { MeterBar } from "@/features/ui-kit/meter-bar";
 import { PageHeader } from "@/features/ui-kit/page-header";
+import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { ProgressRing } from "@/features/ui-kit/progress-ring";
 import { TONE_ICON_CLASSES, type Tone } from "@/features/ui-kit/tones";
 
@@ -36,6 +37,13 @@ import {
   taskPercent,
   type TaskListAudience,
 } from "./assigned-evaluations-groups";
+import {
+  groupPastPeriods,
+  PAST_PERIODS_ANCHOR,
+  pastPeriodHref,
+  selectPastPeriod,
+  type PastPeriod,
+} from "./past-periods";
 import { ServerClockProvider } from "./remaining-time-display";
 
 /** Badge colors for task statuses (design-rules §6). */
@@ -64,6 +72,7 @@ export function AssignedEvaluationsList({
   banner,
   serverNow,
   audience = "participant",
+  pastPeriodParam = null,
 }: {
   summary: AssignedEvaluationsSummary;
   /** Shown under the page title, so the h1 stays the first heading. */
@@ -72,8 +81,12 @@ export function AssignedEvaluationsList({
   serverNow: string;
   /** Only picks the description text (prototype kdeg / mdeg); access is checked by the data loader. */
   audience?: TaskListAudience;
+  /** URL'deki ?donem= değeri: geçmiş dönemler bölümünde hangi dönemin gösterileceği. */
+  pastPeriodParam?: string | string[] | null;
 }) {
   const { current, past, counts, percent } = groupAssignedEvaluations(summary.items);
+  const pastPeriods = groupPastPeriods(past);
+  const selectedPast = selectPastPeriod(pastPeriods, pastPeriodParam);
   const openTasks = current.filter((i) => i.status === "assigned" || i.status === "draft");
   const currentPeriod = current[0] ?? null;
   const nowMs = Date.parse(serverNow);
@@ -157,58 +170,84 @@ export function AssignedEvaluationsList({
           )}
         </div>
 
-        <h2 className="mt-8 mb-3.5 text-h2">Geçmiş dönemler</h2>
-        {past.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">Henüz geçmiş dönem görevin yok.</p>
-        ) : (
-          // Prototype .tblwrap: the table sits in its own bordered card.
-          <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Değerlendirilen</TableHead>
-                  <TableHead>İlişki</TableHead>
-                  <TableHead>Dönem</TableHead>
-                  <TableHead>Durum</TableHead>
-                  <TableHead>
-                    <span className="sr-only">İşlem</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {past.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <span className="flex items-center gap-2.5">
-                        <Avatar name={item.rateeName} small />
-                        <b className="font-semibold">{rateeLabel(item)}</b>
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <RelationTag relation={item.relation} />
-                    </TableCell>
-                    <TableCell className="text-[var(--text-secondary)]">{item.periodTitle}</TableCell>
-                    <TableCell>
-                      <Badge variant={STATUS_BADGE_VARIANTS[item.status]}>{item.statusLabel}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {item.status === "submitted" ? (
-                        <Link
-                          href={`/degerlendirmeler/${item.id}`}
-                          className={buttonVariants({ variant: "outline", size: "sm" })}
-                        >
-                          <Eye aria-hidden="true" /> Görüntüle
-                        </Link>
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+        <section id={PAST_PERIODS_ANCHOR} aria-labelledby="past-periods-heading" className="scroll-mt-6">
+          <div className="mt-8 mb-3.5 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="past-periods-heading" className="text-h2">
+              Geçmiş dönemler
+            </h2>
+            {selectedPast ? <PastPeriodPicker periods={pastPeriods} selected={selectedPast} /> : null}
           </div>
-        )}
+          {selectedPast === null ? (
+            <p className="text-sm text-[var(--text-secondary)]">Henüz geçmiş dönem görevin yok.</p>
+          ) : (
+            // Prototype .tblwrap: the table sits in its own bordered card.
+            <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Değerlendirilen</TableHead>
+                    <TableHead>İlişki</TableHead>
+                    <TableHead>Durum</TableHead>
+                    <TableHead>Gönderim</TableHead>
+                    <TableHead>
+                      <span className="sr-only">İşlem</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {selectedPast.items.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        <span className="flex items-center gap-2.5">
+                          <Avatar name={item.rateeName} small />
+                          <b className="font-semibold">{rateeLabel(item)}</b>
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <RelationTag relation={item.relation} />
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={STATUS_BADGE_VARIANTS[item.status]}>{item.statusLabel}</Badge>
+                      </TableCell>
+                      <TableCell className="text-[var(--text-secondary)] tabular-nums">
+                        {item.completedAt ? formatShortDateTime(item.completedAt) : "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {item.status === "submitted" ? (
+                          <Link
+                            href={`/degerlendirmeler/${item.id}`}
+                            className={buttonVariants({ variant: "outline", size: "sm" })}
+                          >
+                            <Eye aria-hidden="true" /> Görüntüle
+                          </Link>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </section>
       </ServerClockProvider>
     </section>
+  );
+}
+
+/** Dönem seçimi: ortak açılır seçim, en son kapanan üstte. Seçim URL'de (?donem=). */
+function PastPeriodPicker({ periods, selected }: { periods: PastPeriod[]; selected: PastPeriod }) {
+  return (
+    <PeriodSelect
+      label="Geçmiş dönem"
+      hideLabel
+      selectedId={selected.periodId}
+      options={periods.map((period) => ({
+        id: period.periodId,
+        label: period.title,
+        description: `Kapanış: ${formatShortDateTime(period.endsAt)}`,
+        href: pastPeriodHref(periods, period.periodId),
+      }))}
+    />
   );
 }
 
