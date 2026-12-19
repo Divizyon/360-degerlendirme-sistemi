@@ -22,6 +22,7 @@ import { formatScore } from "@/features/results/calculate-results";
 import { rankStrengths } from "@/features/results/result-visuals-math";
 import { Radar } from "@/features/ui-kit/radar";
 import { cn } from "@/lib/utils";
+import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
 
 import {
   ANSWER_STATUS_LABELS,
@@ -120,7 +121,7 @@ function FilterBand({ page, people }: { page: InventoryResultsPage; people: Pick
   return (
     <Card className="py-4">
       <CardContent className="flex flex-col gap-3 lg:flex-row lg:items-end">
-        <form method="get" className="flex flex-1 flex-col gap-3 md:flex-row md:items-end">
+        <SoftGetForm className="flex flex-1 flex-col gap-3 md:flex-row md:items-end">
           <SelectField
             id="inventory-iteration"
             label="İterasyon"
@@ -134,7 +135,7 @@ function FilterBand({ page, people }: { page: InventoryResultsPage; people: Pick
           <Button type="submit" variant="ghost">
             Göster
           </Button>
-        </form>
+        </SoftGetForm>
         {/* Prototype person picker: searchable, with the baseline badge on each row. */}
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">Katılımcı</span>
@@ -361,6 +362,7 @@ function Tabs({ query }: { query: InventoryQuery }) {
         const selected = tab === query.tab;
         return (
           <Link
+            scroll={false}
             key={tab}
             href={inventoryResultsHref(query, tab)}
             aria-current={selected ? "page" : undefined}
@@ -657,7 +659,7 @@ function RawAnswers({
         </p>
       </div>
 
-      <form method="get" className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <SoftGetForm className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <HiddenQuery query={query} />
         <Field className="sm:flex-1">
           <FieldLabel htmlFor="answers-section">Bölüm</FieldLabel>
@@ -689,7 +691,7 @@ function RawAnswers({
         <Button type="submit" variant="ghost">
           Filtrele
         </Button>
-      </form>
+      </SoftGetForm>
 
       {rows.length === 0 ? (
         <p className="text-sm text-[var(--text-secondary)]">Bu filtreye uyan cevap yok.</p>

@@ -19,6 +19,7 @@ import { selectClassName } from "@/features/period/form-styles";
 import { KpiCard } from "@/features/ui-kit/kpi-card";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
 import { SlideOverDrawer } from "@/features/ui-kit/slide-over-drawer";
+import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
 
 import { ArchiveButton } from "./archive-button";
 import type { BankCompetency, BankQuestionView } from "./question-bank";
@@ -98,6 +99,7 @@ export function QuestionBankTable({
           className={SEGMENTED_RAIL_CLASS}
         >
           <Link
+            scroll={false}
             href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, status: "active" })}`}
             aria-current={isArchiveView ? undefined : "page"}
             className={segmentedButtonClass(!isArchiveView)}
@@ -108,6 +110,7 @@ export function QuestionBankTable({
             )}
           </Link>
           <Link
+            scroll={false}
             href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, status: "archived" })}`}
             aria-current={isArchiveView ? "page" : undefined}
             className={segmentedButtonClass(isArchiveView)}
@@ -135,9 +138,8 @@ export function QuestionBankTable({
         </div>
 
         {/* Compact GET filter form for type & relation (keeps URL filtering intact) */}
-        <form
+        <SoftGetForm
           key={bankFilterQuery(filter)}
-          method="get"
           action={QUESTION_BANK_PATH}
           role="search"
           aria-label="Tür ve ilişki filtresi"
@@ -186,7 +188,7 @@ export function QuestionBankTable({
               Temizle
             </Link>
           )}
-        </form>
+        </SoftGetForm>
       </div>
 
       {/* Prototype .pills: Competency chips with colored dots */}

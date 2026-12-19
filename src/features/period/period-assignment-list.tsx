@@ -194,6 +194,7 @@ function RelationFilterBar({
   return (
     <nav aria-label="İlişkiye göre süz" className="flex flex-wrap gap-2">
       <Link
+        scroll={false}
         href={basePath}
         aria-current={selectedRelation === null ? "page" : undefined}
         className={buttonVariants({
@@ -207,6 +208,7 @@ function RelationFilterBar({
         const isSelected = selectedRelation === type;
         return (
           <Link
+            scroll={false}
             key={type}
             href={`${basePath}?iliski=${type}`}
             aria-current={isSelected ? "page" : undefined}

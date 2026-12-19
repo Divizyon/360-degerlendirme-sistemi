@@ -6,6 +6,7 @@ import {
   countCommonCompetencies,
   MAX_TREND_PERIODS,
   orderOlderFirst,
+  orderPickerPeriods,
   trendPeriodIds,
 } from "./comparison-overview";
 import type { MyOverallScore } from "./my-period-scores";
@@ -125,5 +126,25 @@ describe("buildOverallTrend", () => {
     // Newest (p0) is last on the line.
     expect(trend.at(-1)?.periodId).toBe("p0");
     expect(trendPeriodIds(many)).toHaveLength(MAX_TREND_PERIODS);
+  });
+});
+
+describe("orderPickerPeriods (rev29)", () => {
+  // Newest first, as the loader returns them.
+  const list = [{ id: "p5" }, { id: "p4" }, { id: "p3" }, { id: "p2" }];
+  const ids = (rows: ReturnType<typeof orderPickerPeriods>) =>
+    rows.map(({ period, taken }) => `${period.id}${taken ? "*" : ""}`);
+
+  it("offers older periods first for ○ and keeps the newer ones selectable", () => {
+    expect(ids(orderPickerPeriods(list, "p4", "first"))).toEqual(["p3", "p2", "p5", "p4*"]);
+  });
+
+  it("offers newer periods first for ●", () => {
+    expect(ids(orderPickerPeriods(list, "p3", "second"))).toEqual(["p5", "p4", "p2", "p3*"]);
+  });
+
+  it("marks only the other side's period as taken, and none without a choice", () => {
+    expect(ids(orderPickerPeriods(list, null, "first"))).toEqual(["p5", "p4", "p3", "p2"]);
+    expect(ids(orderPickerPeriods(list, "unknown", "second"))).toEqual(["p5", "p4", "p3", "p2"]);
   });
 });

@@ -73,6 +73,7 @@ export function NotificationsView({ data, nowIso }: { data: NotificationsPageDat
           const active = filter.key === data.filter;
           return (
             <Link
+              scroll={false}
               key={filter.key}
               href={filterHref(filter.key)}
               aria-current={active ? "page" : undefined}

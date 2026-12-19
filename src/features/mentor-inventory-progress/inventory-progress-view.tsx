@@ -118,6 +118,7 @@ function ViewTabs({ groupKey, view }: { groupKey: string; view: View }) {
         const active = tab.id === view;
         return (
           <Link
+            scroll={false}
             key={tab.id}
             href={tab.href}
             aria-current={active ? "page" : undefined}
@@ -268,6 +269,7 @@ function SectionComparisonPanel({
         <nav aria-label="Bölüm seçimi" className="flex flex-wrap gap-2">
           {sectionNames.map((name) => (
             <Link
+              scroll={false}
               key={name}
               href={teamProgressHref(groupKey, { sectionView: true, section: name })}
               aria-current={name === section ? "page" : undefined}

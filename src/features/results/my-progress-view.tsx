@@ -20,6 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
+import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
 
 import { formatScore, RELATIONS } from "./calculate-results";
 import { RELATION_LABELS } from "./load-results";
@@ -91,9 +92,8 @@ function SelectionForm({ data }: { data: MyProgressPageData }) {
       </CardHeader>
       <CardContent>
         {/* key: a new selection from the server resets the uncontrolled fields. */}
-        <form
+        <SoftGetForm
           key={`${data.selectedIds.join(",")}-${data.relation}`}
-          method="get"
           action={PROGRESS_PATH}
           className="flex flex-col gap-4"
         >
@@ -135,7 +135,7 @@ function SelectionForm({ data }: { data: MyProgressPageData }) {
             </Field>
             <Button type="submit">Göster</Button>
           </div>
-        </form>
+        </SoftGetForm>
       </CardContent>
     </Card>
   );
