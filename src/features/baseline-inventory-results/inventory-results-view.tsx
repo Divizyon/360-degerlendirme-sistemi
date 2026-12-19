@@ -305,9 +305,14 @@ function SummaryCard({ page, result }: { page: InventoryResultsPage; result: Inv
             })()}
           </dd>
         </div>
-        <div title="360 sonucu bu ekrana henüz bağlı değil">
+        <div title={result.latest360?.periodTitle ?? "Yayımlanmış 360 sonucu yok"}>
           <dt className="text-xs text-[var(--text-secondary)]">Son 360 puanı</dt>
-          <dd className="font-heading text-2xl font-semibold tabular-nums">{EMPTY}</dd>
+          <dd className="font-heading text-2xl font-semibold tabular-nums">
+            {result.latest360 ? formatScore(result.latest360.score) : EMPTY}
+          </dd>
+          {result.latest360?.periodTitle && (
+            <dd className="text-xs text-[var(--text-secondary)]">{result.latest360.periodTitle}</dd>
+          )}
         </div>
       </dl>
     </section>
@@ -403,7 +408,7 @@ function InventoryScores({ result }: { result: InventoryResultView }) {
               />
               <p className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                 <i aria-hidden="true" className="size-2.5 rounded-sm bg-[var(--accent-default)]" />
-                {result.sourceLabel} · Son 360 (kesikli): {EMPTY}
+                {result.sourceLabel} bölüm puanları
               </p>
             </>
           ) : (
@@ -413,7 +418,7 @@ function InventoryScores({ result }: { result: InventoryResultView }) {
 
         <Card className="gap-3 px-5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-h3">Başlangıç → şimdi</h3>
+            <h3 className="text-h3">Başlangıç → bitiş</h3>
             <Link href="/karsilastirma/gelisim" className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent-text)] hover:underline">
               Gelişimi gör <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
@@ -422,25 +427,35 @@ function InventoryScores({ result }: { result: InventoryResultView }) {
             <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok.</p>
           ) : (
             <ul className="flex flex-col gap-3">
-              {scored.map((section) => (
-                <li key={section.name} className="flex flex-col gap-1">
-                  <span className="flex justify-between gap-2 text-sm">
-                    <span className="font-medium">{section.name}</span>
-                    <span className="tabular-nums text-[var(--text-secondary)]">
-                      {formatScore(section.score ?? 0)} → {EMPTY}
+              {scored.map((section) => {
+                const pair = sectionPair(result.kind, section);
+                return (
+                  <li key={section.name} className="flex flex-col gap-1">
+                    <span className="flex justify-between gap-2 text-sm">
+                      <span className="font-medium">{section.name}</span>
+                      <span className="tabular-nums text-[var(--text-secondary)]">
+                        {pair.from === null ? EMPTY : formatScore(pair.from)} →{" "}
+                        {pair.to === null ? EMPTY : formatScore(pair.to)}
+                      </span>
                     </span>
-                  </span>
-                  <span aria-hidden="true" className="relative h-2.5 overflow-hidden rounded-[var(--radius-button)] bg-[var(--bg-muted)]">
-                    <span
-                      className="absolute inset-y-0 left-0 rounded-[var(--radius-button)] bg-[var(--accent-default)]"
-                      style={{ width: `${Math.min(100, ((section.score ?? 0) / SCALE_MAX) * 100)}%` }}
-                    />
-                  </span>
-                </li>
-              ))}
+                    <span aria-hidden="true" className="relative h-2.5 overflow-hidden rounded-[var(--radius-button)] bg-[var(--bg-muted)]">
+                      <span
+                        className="absolute inset-y-0 left-0 rounded-[var(--radius-button)] bg-[var(--accent-default)]"
+                        style={{ width: `${Math.min(100, ((section.score ?? 0) / SCALE_MAX) * 100)}%` }}
+                      />
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
-          <p className="text-xs text-[var(--text-secondary)]">&quot;Şimdi&quot; değeri (son 360) bu ekrana henüz bağlı değil.</p>
+          {scored.every((section) => section.otherScore === null) && (
+            <p className="text-xs text-[var(--text-secondary)]">
+              {result.kind === "end"
+                ? "Bu bitiş envanteriyle eşleşen başlangıç envanteri yok."
+                : "Bitiş envanteri henüz yok; karşılaştırma bitiş envanteri gelince görünür."}
+            </p>
+          )}
         </Card>
       </div>
 
@@ -787,4 +802,14 @@ export function averageSectionScore(sections: readonly Pick<SectionView, "score"
   const scores = sections.flatMap((section) => (section.score === null ? [] : [section.score]));
   if (scores.length === 0) return null;
   return scores.reduce((sum, score) => sum + score, 0) / scores.length;
+}
+
+/** Baseline → end values of one section; the tab's own score is on its side. */
+export function sectionPair(
+  kind: InventoryResultView["kind"],
+  section: Pick<SectionView, "score" | "otherScore">,
+): { from: number | null; to: number | null } {
+  return kind === "end"
+    ? { from: section.otherScore, to: section.score }
+    : { from: section.score, to: section.otherScore };
 }
