@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pointsAttr, radarAngle, radarPoint, radarPolygon } from "./radar-geometry";
+import { pointsAttr, radarAngle, radarPoint, radarPolygon, wrapAxisLabel } from "./radar-geometry";
 
 describe("radar geometrisi", () => {
   it("ilk eksen tepededir", () => {
@@ -18,5 +18,20 @@ describe("radar geometrisi", () => {
 
   it("nokta listesini svg biçimine çevirir", () => {
     expect(pointsAttr([{ x: 1, y: 2.25 }])).toBe("1.0,2.3");
+  });
+});
+
+describe("wrapAxisLabel (REV6)", () => {
+  it("keeps a short label on one line", () => {
+    expect(wrapAxisLabel("İletişim")).toEqual(["İletişim"]);
+  });
+
+  it("splits a long label into two lines without dropping words", () => {
+    expect(wrapAxisLabel("Seed Topluluk Birliği")).toEqual(["Seed Topluluk", "Birliği"]);
+    expect(wrapAxisLabel("Problem çözme ve analitik düşünme")).toEqual(["Problem çözme", "ve analitik düşünme"]);
+  });
+
+  it("never breaks a single long word", () => {
+    expect(wrapAxisLabel("Sorumluluksahipliği")).toEqual(["Sorumluluksahipliği"]);
   });
 });

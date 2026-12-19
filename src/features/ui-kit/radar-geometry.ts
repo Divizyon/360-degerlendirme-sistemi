@@ -32,6 +32,23 @@ export function radarPolygon(
   );
 }
 
+/**
+ * Eksen etiketini en çok iki satıra böler (REV6: uzun yetkinlik adı kesilmesin).
+ * Kelime bölünmez; iki satıra sığmayan metin ikinci satırda kalır, hiçbir kelime atılmaz.
+ */
+export function wrapAxisLabel(text: string, maxChars = 14): string[] {
+  const words = text.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  if (words.length === 0) return [""];
+  if (words.join(" ").length <= maxChars || words.length === 1) return [words.join(" ")];
+  let first = words[0];
+  let index = 1;
+  while (index < words.length - 1 && `${first} ${words[index]}`.length <= maxChars) {
+    first = `${first} ${words[index]}`;
+    index += 1;
+  }
+  return [first, words.slice(index).join(" ")];
+}
+
 export function pointsAttr(points: readonly Point[]): string {
   return points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 }

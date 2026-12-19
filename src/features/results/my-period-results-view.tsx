@@ -119,7 +119,7 @@ export function MyPeriodResultsBody({
         {data.competencies.length > 0 && (
           <section
             aria-labelledby="raters-radar-heading"
-            className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)] lg:col-span-2"
+            className="flex flex-col rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)] lg:col-span-2"
           >
             <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -130,14 +130,16 @@ export function MyPeriodResultsBody({
               </div>
               <RadarLegend series={radarSeries(data)} />
             </div>
-            <div className="grid items-center gap-4 md:grid-cols-2">
+            {/* REV6: the radar takes the larger column and the card's free height; the notes sit centred beside it. */}
+            <div className="grid flex-1 items-center gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               {/* KAT 4: with fewer than 3 competencies the radar falls back to bars. */}
               <RadarOrBars
                 axes={data.competencies.map((c) => c.name)}
                 series={radarSeries(data)}
+                size={340}
                 label="İlişki türüne göre yetkinlik puanları; değerler aşağıdaki tabloda"
               />
-              <ul className="grid gap-2.5">
+              <ul className="grid content-center gap-2.5">
                 {data.competencies
                   .filter((c) => c.selfGapLabel)
                   .map((c) => (
@@ -163,7 +165,7 @@ export function MyPeriodResultsBody({
                     </li>
                   ))}
                 {data.competencies.every((c) => !c.selfGapLabel) && (
-                  <li className="text-sm text-[var(--text-secondary)]">
+                  <li className="rounded-[var(--radius-card)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--text-secondary)]">
                     Öz değerlendirmen diğerleriyle uyumlu.
                   </li>
                 )}
@@ -342,7 +344,9 @@ const RADAR_COLORS: Record<string, string> = {
   self: "var(--accent-default)",
   teammate: "var(--status-success-fg)",
   mentor: "var(--status-info-fg)",
-  program_team: "var(--status-warning-fg)",
+  // REV6: --status-warning-fg equals --accent-default in the dark theme, so "Öz" and
+  // "Program yürütücüsü" looked the same; the chart token for the program team is used instead.
+  program_team: "var(--chart-lead)",
 };
 
 /** Radar serileri: her ilişki için yetkinlik puanları; gizli/eksik puan null. */
