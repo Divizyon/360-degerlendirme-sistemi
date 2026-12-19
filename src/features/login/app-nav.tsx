@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -76,6 +76,50 @@ export function sidebarExpanded(state: {
   return state.buttonOpen;
 }
 
+export type SidebarPresence = { hoverOpen: boolean; focusOpen: boolean; dismissed: boolean };
+
+export type SidebarPresenceEvent =
+  | { type: "pointerEnter" }
+  | { type: "pointerLeave" }
+  /** `keyboard`: the focused element matches :focus-visible (Tab), not focus left behind by a mouse click. */
+  | { type: "focusIn"; keyboard: boolean }
+  | { type: "focusOut" }
+  | { type: "dismiss" }
+  | { type: "reopen" };
+
+export const INITIAL_SIDEBAR_PRESENCE: SidebarPresence = { hoverOpen: false, focusOpen: false, dismissed: false };
+
+/**
+ * Pointer and focus inputs of the auto-open menu. Only keyboard focus keeps the menu open after
+ * the pointer leaves; a link or item focused by a click does not, so the menu does not stick open (Efe).
+ */
+export function nextSidebarPresence(state: SidebarPresence, event: SidebarPresenceEvent): SidebarPresence {
+  switch (event.type) {
+    case "pointerEnter":
+      return { ...state, hoverOpen: true };
+    case "pointerLeave":
+      return { ...state, hoverOpen: false, dismissed: false };
+    case "focusIn":
+      return { ...state, focusOpen: event.keyboard };
+    case "focusOut":
+      return { ...state, focusOpen: false, dismissed: false };
+    case "dismiss":
+      return { ...state, dismissed: true };
+    case "reopen":
+      return { ...state, dismissed: false };
+  }
+}
+
+function isKeyboardFocus(element: EventTarget): boolean {
+  if (!(element instanceof Element)) return false;
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    // Very old browsers without :focus-visible: treat focus as keyboard focus, as before.
+    return true;
+  }
+}
+
 /** Menu button of the desktop rail (REV18): the only way to open the menu; same place when open, then it closes. */
 export function SidebarToggle({
   expanded,
@@ -149,22 +193,20 @@ export function AppNav({
   // (device preference, default off) hover/focus opens it too, as before REV18.
   const autoOpen = useSidebarAutoOpen();
   const [buttonOpen, setButtonOpen] = useState(false);
-  const [hoverOpen, setHoverOpen] = useState(false);
-  const [focusOpen, setFocusOpen] = useState(false);
-  // Closed on purpose (Esc, backdrop, link, button) while the pointer/focus is still inside.
-  const [dismissed, setDismissed] = useState(false);
-  const isSidebarExpanded = sidebarExpanded({ autoOpen, buttonOpen, hoverOpen, focusOpen, dismissed });
+  // Pointer/focus inputs; `dismissed`: closed on purpose (Esc, backdrop, link, button) while still inside.
+  const [presence, updatePresence] = useReducer(nextSidebarPresence, INITIAL_SIDEBAR_PRESENCE);
+  const isSidebarExpanded = sidebarExpanded({ autoOpen, buttonOpen, ...presence });
 
   const collapseSidebar = useCallback(() => {
     setButtonOpen(false);
-    setDismissed(true);
+    updatePresence({ type: "dismiss" });
   }, []);
 
   function toggleSidebar() {
     if (isSidebarExpanded) {
       collapseSidebar();
     } else {
-      setDismissed(false);
+      updatePresence({ type: "reopen" });
       setButtonOpen(true);
     }
   }
@@ -221,17 +263,11 @@ export function AppNav({
         aria-label="Yan menü"
         data-expanded={isSidebarExpanded ? "true" : "false"}
         data-auto-open={autoOpen ? "true" : "false"}
-        onMouseEnter={() => setHoverOpen(true)}
-        onMouseLeave={() => {
-          setHoverOpen(false);
-          setDismissed(false);
-        }}
-        onFocus={() => setFocusOpen(true)}
+        onMouseEnter={() => updatePresence({ type: "pointerEnter" })}
+        onMouseLeave={() => updatePresence({ type: "pointerLeave" })}
+        onFocus={(event) => updatePresence({ type: "focusIn", keyboard: isKeyboardFocus(event.target) })}
         onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) {
-            setFocusOpen(false);
-            setDismissed(false);
-          }
+          if (!event.currentTarget.contains(event.relatedTarget)) updatePresence({ type: "focusOut" });
         }}
         className={cn(
           "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[312px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)]",
