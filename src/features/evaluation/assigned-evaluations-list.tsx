@@ -125,10 +125,6 @@ export function AssignedEvaluationsList({
             </div>
 
             <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-[linear-gradient(160deg,var(--bg-dark-card),var(--bg-dark-card-end))] p-[22px] text-[var(--text-on-dark-card)] shadow-[var(--shadow-card)]">
-              <div
-                aria-hidden="true"
-                className="absolute -top-10 -right-10 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--accent-default)_35%,transparent),transparent_70%)]"
-              />
               <p className="text-sm opacity-75">Dönemin kapanmasına</p>
               <p className="my-1.5 font-heading text-[46px] leading-none font-semibold text-[var(--accent-on-inverse)] tabular-nums">
                 {formatTimeLeft(currentPeriod.periodEndsAt, nowMs)}
