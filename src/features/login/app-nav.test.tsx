@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
-import { AppNav, userInitials } from "./app-nav";
+import { AppNav, DESKTOP_SIDEBAR_ID, SidebarToggle, userInitials } from "./app-nav";
 
 function extractMobileBottomNav(html: string): string {
   const start = html.indexOf('aria-label="Alt menü"');
@@ -120,7 +120,7 @@ describe("AppNav desktop shell", () => {
     const html = renderToStaticMarkup(
       <AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />,
     );
-    const asideStart = html.indexOf('<aside aria-label="Yan menü"');
+    const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const asideEnd = html.indexOf("</aside>", asideStart);
     const desktopAside = html.slice(asideStart, asideEnd);
 
@@ -144,6 +144,34 @@ describe("AppNav desktop shell", () => {
     expect(html).toContain("bg-[var(--sidebar-backdrop)]");
     expect(html).toContain("backdrop-blur-[4px]");
     expect(html).toContain("pointer-events-none opacity-0");
+  });
+
+  it("opens only with the menu button, not on hover or focus (REV18)", () => {
+    const html = renderToStaticMarkup(<AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />);
+    const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
+    expect(asideStart).toBeGreaterThan(-1);
+    const desktopAside = html.slice(asideStart, html.indexOf("</aside>", asideStart));
+
+    // Collapsed by default, with a button that controls the sidebar.
+    expect(desktopAside).toContain(`data-expanded="false"`);
+    expect(desktopAside).toContain("data-sidebar-toggle");
+    expect(desktopAside).toContain(`aria-expanded="false"`);
+    expect(desktopAside).toContain(`aria-controls="${DESKTOP_SIDEBAR_ID}"`);
+    expect(desktopAside).toContain(`aria-label="Menüyü aç"`);
+    // No hover/focus driven opening left in the class list.
+    expect(desktopAside).not.toContain("group-hover/side");
+  });
+
+  it("turns the menu button into a close button when open", () => {
+    const open = renderToStaticMarkup(<SidebarToggle expanded onToggle={() => {}} />);
+    expect(open).toContain(`aria-expanded="true"`);
+    expect(open).toContain(`aria-label="Menüyü kapat"`);
+    expect(open).toContain("lucide-panel-left-close");
+
+    const closed = renderToStaticMarkup(<SidebarToggle expanded={false} onToggle={() => {}} />);
+    expect(closed).toContain(`aria-label="Menüyü aç"`);
+    expect(closed).toContain("lucide-panel-left-open");
+    expect(closed).toContain(`type="button"`);
   });
 
   it("renders Bildirimler in the desktop sidebar with unread count badge for all 4 roles while keeping top-bar bell", async () => {
