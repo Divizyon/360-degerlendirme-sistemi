@@ -70,7 +70,7 @@ async function MyPeriodResultsContent({
         summary={
           scores.ok ? (
             <>
-              <MyOverallScore overall={scores.data.overall} />
+              <MyOverallScore overall={scores.data.overall} breakdown={scores.data.weightBreakdown} />
               <MyTypeScores typeScores={scores.data.typeScores} />
             </>
           ) : (

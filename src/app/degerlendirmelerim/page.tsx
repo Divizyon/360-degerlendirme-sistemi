@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluations-list";
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
+import { STATUS_FILTER_PARAM } from "@/features/evaluation/current-status-filter";
 import { PAST_PERIOD_PARAM } from "@/features/evaluation/past-periods";
 import { getCurrentRole } from "@/lib/auth/guard";
 
@@ -63,6 +64,7 @@ async function AssignedEvaluationsContent({
       summary={result.data}
       serverNow={serverNow}
       pastPeriodParam={params[PAST_PERIOD_PARAM] ?? null}
+      statusParam={params[STATUS_FILTER_PARAM] ?? null}
       audience={role.status === "ok" && role.role === "mentor" ? "mentor" : "participant"}
     />
   );

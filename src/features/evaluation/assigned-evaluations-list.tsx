@@ -18,6 +18,7 @@ import { MeterBar } from "@/features/ui-kit/meter-bar";
 import { PageHeader } from "@/features/ui-kit/page-header";
 import { PeriodSelect } from "@/features/ui-kit/period-select";
 import { ProgressRing } from "@/features/ui-kit/progress-ring";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
 import { TONE_ICON_CLASSES, type Tone } from "@/features/ui-kit/tones";
 
 import type {
@@ -44,6 +45,16 @@ import {
   selectPastPeriod,
   type PastPeriod,
 } from "./past-periods";
+import {
+  buildStatusTabs,
+  CURRENT_TASKS_ANCHOR,
+  filterCurrentTasks,
+  selectStatusFilter,
+  statusFilterHref,
+  statusFilterQuery,
+  type StatusFilter,
+  type StatusTab,
+} from "./current-status-filter";
 import { ServerClockProvider } from "./remaining-time-display";
 
 /** Badge colors for task statuses (design-rules §6). */
@@ -73,6 +84,7 @@ export function AssignedEvaluationsList({
   serverNow,
   audience = "participant",
   pastPeriodParam = null,
+  statusParam = null,
 }: {
   summary: AssignedEvaluationsSummary;
   /** Shown under the page title, so the h1 stays the first heading. */
@@ -83,12 +95,20 @@ export function AssignedEvaluationsList({
   audience?: TaskListAudience;
   /** URL'deki ?donem= değeri: geçmiş dönemler bölümünde hangi dönemin gösterileceği. */
   pastPeriodParam?: string | string[] | null;
+  /** URL'deki ?durum= değeri: "Bu dönem" bölümünde hangi durum sekmesinin gösterileceği (Efe rev26). */
+  statusParam?: string | string[] | null;
 }) {
   const { current, past, counts, percent } = groupAssignedEvaluations(summary.items);
   const pastPeriods = groupPastPeriods(past);
   const selectedPast = selectPastPeriod(pastPeriods, pastPeriodParam);
   const openTasks = current.filter((i) => i.status === "assigned" || i.status === "draft");
   const currentPeriod = current[0] ?? null;
+  const statusTabs = buildStatusTabs(current);
+  const statusFilter = selectStatusFilter(statusTabs, statusParam);
+  const shownTasks = filterCurrentTasks(current, statusFilter);
+  // Varsayılan (en son kapanan) dönem parametresizdir; yalnız başka bir geçmiş dönem seçiliyse korunur.
+  const keptPastPeriod =
+    selectedPast && pastPeriods[0]?.periodId !== selectedPast.periodId ? selectedPast.periodId : null;
   const nowMs = Date.parse(serverNow);
 
   return (
@@ -153,17 +173,24 @@ export function AssignedEvaluationsList({
           </div>
         ) : null}
 
-        <div id="gorevler" className="scroll-mt-6">
+        <div id={CURRENT_TASKS_ANCHOR} className="scroll-mt-6">
           <h2 className="mt-8 mb-3.5 text-h2">Bu dönem</h2>
+          {current.length > 0 ? (
+            <StatusTabs tabs={statusTabs} selected={statusFilter} pastPeriodParam={keptPastPeriod} />
+          ) : null}
           {current.length === 0 ? (
             <EmptyState
               icon={<Clock />}
               title="Açık dönemde görevin yok"
               description="Yeni dönem açıldığında değerlendirme görevlerin burada görünecek."
             />
+          ) : shownTasks.length === 0 ? (
+            <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border-card)] p-6 text-center text-sm text-[var(--text-secondary)]">
+              Bu durumda değerlendirme yok.
+            </p>
           ) : (
             <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {current.map((item) => (
+              {shownTasks.map((item) => (
                 <TaskCard key={item.id} item={item} />
               ))}
             </ul>
@@ -175,7 +202,9 @@ export function AssignedEvaluationsList({
             <h2 id="past-periods-heading" className="text-h2">
               Geçmiş dönemler
             </h2>
-            {selectedPast ? <PastPeriodPicker periods={pastPeriods} selected={selectedPast} /> : null}
+            {selectedPast ? (
+              <PastPeriodPicker periods={pastPeriods} selected={selectedPast} keep={statusFilterQuery(statusFilter)} />
+            ) : null}
           </div>
           {selectedPast === null ? (
             <p className="text-sm text-[var(--text-secondary)]">Henüz geçmiş dönem görevin yok.</p>
@@ -235,7 +264,16 @@ export function AssignedEvaluationsList({
 }
 
 /** Dönem seçimi: ortak açılır seçim, en son kapanan üstte. Seçim URL'de (?donem=). */
-function PastPeriodPicker({ periods, selected }: { periods: PastPeriod[]; selected: PastPeriod }) {
+function PastPeriodPicker({
+  periods,
+  selected,
+  keep,
+}: {
+  periods: PastPeriod[];
+  selected: PastPeriod;
+  /** "Bu dönem" durum sekmesi (?durum=) dönem değişince kaybolmasın. */
+  keep: Record<string, string>;
+}) {
   return (
     <PeriodSelect
       label="Geçmiş dönem"
@@ -245,9 +283,49 @@ function PastPeriodPicker({ periods, selected }: { periods: PastPeriod[]; select
         id: period.periodId,
         label: period.title,
         description: `Kapanış: ${formatShortDateTime(period.endsAt)}`,
-        href: pastPeriodHref(periods, period.periodId),
+        href: pastPeriodHref(periods, period.periodId, keep),
       }))}
     />
+  );
+}
+
+/** "Bu dönem" durum sekmeleri (prototip .seg), her birinde görev sayısı. Seçim URL'de (?durum=). */
+function StatusTabs({
+  tabs,
+  selected,
+  pastPeriodParam,
+}: {
+  tabs: StatusTab[];
+  selected: StatusFilter;
+  pastPeriodParam: string | null;
+}) {
+  return (
+    <nav aria-label="Görev durumu" className="mb-4">
+      <div className={cn(SEGMENTED_RAIL_CLASS, "flex-wrap")}>
+        {tabs.map((tab) => {
+          const isSelected = tab.filter === selected;
+          return (
+            <Link
+              key={tab.filter}
+              href={statusFilterHref(tab.filter, pastPeriodParam)}
+              aria-current={isSelected ? "page" : undefined}
+              scroll={false}
+              className={segmentedButtonClass(isSelected)}
+            >
+              {tab.label}
+              <span
+                className={cn(
+                  "min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums",
+                  isSelected ? "bg-[var(--accent-subtle)] text-[var(--text-primary)]" : "bg-[var(--bg-surface)]",
+                )}
+              >
+                {tab.count}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 

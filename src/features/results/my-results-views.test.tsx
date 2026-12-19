@@ -112,6 +112,26 @@ describe("MyOverallScore", () => {
     expect(html).not.toContain('role="img"');
     expect(html).toContain(MY_PERIOD_SCORE_MESSAGES.overallHidden);
   });
+
+  it("shows the weight breakdown under the gauge when given (REV23)", () => {
+    const html = renderToStaticMarkup(
+      <MyOverallScore
+        overall={{ status: "scored", score: 4.8 }}
+        breakdown={{
+          rows: [{ kind: "included", type: "self", label: "Öz değerlendirme", weight: 100, score: { status: "scored", value: 4.8 } }],
+          peerHidden: false,
+          hasMissing: false,
+        }}
+      />,
+    );
+    expect(html).toContain('data-slot="weight-breakdown"');
+    expect(html).toContain("%100");
+  });
+
+  it("shows no breakdown without weights", () => {
+    const html = renderToStaticMarkup(<MyOverallScore overall={{ status: "scored", score: 4.8 }} breakdown={null} />);
+    expect(html).not.toContain('data-slot="weight-breakdown"');
+  });
 });
 
 describe("MyResultsListView period switch", () => {
