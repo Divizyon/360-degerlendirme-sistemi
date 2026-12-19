@@ -28,7 +28,7 @@ Kişisel ve hassas veri işlenir. Anonim ilişkilerde (akran, üye → mentor, �
 | Sunucu işleri | Next.js içinde: Server Component, Server Action, gerekirse Route Handler. Ayrı backend yok. Next.js dışında çalışması gereken işler için Supabase Edge Function | 0002 |
 | Veri, giriş, dosya | Supabase: PostgreSQL, Auth, Storage. `supabase-js` + `@supabase/ssr`, ORM yok | 0003 |
 | Yetki | Sunucuda RBAC + veritabanında RLS | 0005 |
-| Arayüz | Tailwind CSS v4 + shadcn/ui (Base UI, lucide-react). Yalnızca açık tema | 0006 |
+| Arayüz | Tailwind CSS v4 + shadcn/ui (Base UI, lucide-react). Açık ve koyu tema | 0006 |
 | Grafik | shadcn Chart (Recharts v3), tamamlama oranı için Progress | 0006 |
 | Form ve doğrulama | React Hook Form 7 + Zod 4 | 0007 |
 | Test | Vitest (birim), Playwright (uçtan uca) | 0010 |
