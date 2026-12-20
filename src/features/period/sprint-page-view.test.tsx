@@ -59,7 +59,8 @@ describe("SprintPageView", () => {
     const html = render();
     expect(html).toMatch(/href="\/donemler\?donem=7"[^>]*>.*Değerlendirme dönemleri<\/a>/);
     expect(html).toContain("<h1>Sprint 3</h1>");
-    expect(html).toContain("Güz 2026 Dönemi · 21–25 Ara · 4 squad · 50 kişi");
+    // The draft squad period (Program İzleme, 14 people) is not counted (Efe, 21 Ara): 11 + 12 + 13.
+    expect(html).toContain("Güz 2026 Dönemi · 21–25 Ara · 4 squad · 36 kişi");
     expect(html).toMatch(/rounded-full[^"]*">Açık</);
   });
 

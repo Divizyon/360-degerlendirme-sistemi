@@ -178,9 +178,9 @@ describe("OverallCompletionView prototype summary (Katılım takibi)", () => {
 
     expect(html).toContain('aria-label="Değerlendirme tamamlama oranı"');
     expect(html).toContain('aria-valuenow="25"');
-    expect(html).toMatch(/>Atanan<\/dt><dd[^>]*>4<\/dd>/);
-    expect(html).toMatch(/>Tamamlanan<\/dt><dd[^>]*>1<\/dd>/);
-    expect(html).toMatch(/>Kalan<\/dt><dd[^>]*>3<\/dd>/);
+    expect(html).toMatch(/>Atanan görev<\/dt><dd[^>]*>4<\/dd>/);
+    expect(html).toMatch(/>Tamamlanan görev<\/dt><dd[^>]*>1<\/dd>/);
+    expect(html).toMatch(/>Kalan görev<\/dt><dd[^>]*>3<\/dd>/);
     expect(html).toContain("İlişki türüne göre tamamlanan görevler: Öz 0, Akran 1, Mentor → Üye 0, Program ekibi → Üye 0");
   });
 

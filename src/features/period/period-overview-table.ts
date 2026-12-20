@@ -186,6 +186,14 @@ function distinctParticipants(
   return ids.size;
 }
 
+/**
+ * Ids whose tasks are counted: draft periods are left out, the same definition as
+ * Genel bakış and Katılım takibi (getIterationCompletion reads non-draft periods only).
+ */
+function countedIds(periods: readonly OverviewPeriod[]): string[] {
+  return periods.filter((period) => period.status !== "draft").map((period) => period.id);
+}
+
 function taskTotals(
   periodIds: readonly string[],
   participation: Record<string, PeriodParticipation> | undefined,
@@ -230,11 +238,11 @@ export function buildOverviewRows(
     }
     // Only inventories without a sprint (as in "Sprintten bağımsız değerlendirmeler"); imports are left out.
     if (!isStandalonePeriod(period)) continue;
-    const own = distinctParticipants([period.id], participation);
+    const own = distinctParticipants(countedIds([period]), participation);
     const participants =
       own === 0
         ? distinctParticipants(
-            periods.filter((other) => other.sprintId !== null).map((other) => other.id),
+            countedIds(periods.filter((other) => other.sprintId !== null)),
             participation,
           )
         : own;
@@ -248,7 +256,7 @@ export function buildOverviewRows(
       endsAt: period.endsAt,
       scopeText: standaloneScopeText(participants),
       status: period.status,
-      ...taskTotals([period.id], participation),
+      ...taskTotals(countedIds([period]), participation),
       periodId: period.id,
       iterationId,
     });
@@ -265,7 +273,8 @@ export function buildOverviewRows(
       first.endsAt,
     );
     const squads = new Set(list.flatMap((period) => (period.teamId === null ? [] : [period.teamId])));
-    const ids = list.map((period) => period.id);
+    // Tasks and people of draft squad periods are not counted (Efe, 21 Ara).
+    const ids = countedIds(list);
     rows.push({
       key: `sprint-${sprintId}`,
       kind: "sprint",

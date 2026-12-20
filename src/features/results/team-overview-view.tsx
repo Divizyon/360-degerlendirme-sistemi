@@ -33,8 +33,11 @@ const DESCRIPTION = "Seçili dönemde her ekibin değerlendirme görevlerini ne 
 export function TeamOverviewView({
   data,
   timeline = [],
+  questionSetLabel = null,
 }: {
   data: OverallCompletionData;
+  /** Efe (21 Ara): "13 soru" / "13–15 soru" of the evaluations; null → not shown. */
+  questionSetLabel?: string | null;
   /** Efe rev42: the selected period's stages, built on the server; empty → no calendar card. */
   timeline?: readonly TimelineStep[];
 }) {
@@ -95,6 +98,7 @@ export function TeamOverviewView({
       <ProgramSummaryCard
         completion={completion}
         period={selectedPeriod}
+        questionSetLabel={questionSetLabel}
         teamCount={teams.length}
         completedTeamCount={teams.filter((team) => (team.completion.percent ?? 0) >= 100).length}
       />
@@ -208,11 +212,13 @@ function OverviewPeriodSelect({
 function ProgramSummaryCard({
   completion,
   period,
+  questionSetLabel,
   teamCount,
   completedTeamCount,
 }: {
   completion: CompletionRate;
   period: NonNullable<OverallCompletionData["selectedPeriod"]>;
+  questionSetLabel: string | null;
   teamCount: number;
   completedTeamCount: number;
 }) {
@@ -236,7 +242,10 @@ function ProgramSummaryCard({
               Program geneli
             </CardTitle>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <CardDescription>{period.title}</CardDescription>
+              <CardDescription>
+                {period.title}
+                {questionSetLabel ? ` · ${questionSetLabel}` : ""}
+              </CardDescription>
               <Badge variant={period.status === "active" ? "info" : "neutral"}>{period.statusLabel}</Badge>
             </div>
             {completion.percent === null && (
@@ -245,15 +254,15 @@ function ProgramSummaryCard({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <KpiCard variant="inset" label="Atanan" value={completion.assigned} icon={<ListChecks />} tone="accent" />
+            <KpiCard variant="inset" label="Atanan görev" value={completion.assigned} icon={<ListChecks />} tone="accent" />
             <KpiCard
               variant="inset"
-              label="Tamamlanan"
+              label="Tamamlanan görev"
               value={completion.completed}
               icon={<CircleCheck />}
               tone="success"
             />
-            <KpiCard variant="inset" label="Kalan" value={completion.remaining} icon={<Clock />} tone="info" />
+            <KpiCard variant="inset" label="Kalan görev" value={completion.remaining} icon={<Clock />} tone="info" />
             <KpiCard
               variant="inset"
               label="Tamamlayan ekip"

@@ -171,6 +171,22 @@ describe("buildOverviewRows", () => {
 
   const rows = buildOverviewRows(periods, sprints, 7, participation);
 
+  it("leaves the tasks and people of draft periods out of the totals (same as Genel bakış, Efe 21 Ara)", () => {
+    const withDraft = [
+      ...periods,
+      period({ id: "s1c", teamId: 3, startsAt: "2026-12-21T07:00:00Z", status: "draft" }),
+    ];
+    const draftParticipation = {
+      ...participation,
+      s1c: { assigned: 9, completed: 1, participantIds: ["u9"] },
+      "inv-end": { assigned: 3, completed: 0, participantIds: ["u1"] },
+    };
+    const sprintRow = buildOverviewRows(withDraft, sprints, 7, draftParticipation).find((row) => row.key === "sprint-11");
+    expect(sprintRow).toMatchObject({ assigned: 8, completed: 4, scopeText: "3 squad · 3 kişi" });
+    const endRow = buildOverviewRows(withDraft, sprints, 7, draftParticipation).find((row) => row.key === "inv-end");
+    expect(endRow).toMatchObject({ assigned: 0, completed: 0 });
+  });
+
   it("orders by start: start inventory, sprints, end inventory", () => {
     expect(rows.map((row) => row.key)).toEqual(["inv-start", "sprint-11", "sprint-12", "inv-end"]);
   });

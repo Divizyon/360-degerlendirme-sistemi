@@ -186,15 +186,15 @@ export function OverallCompletionView({
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
-                <KpiCard variant="inset" label="Atanan" value={completion.assigned} icon={<ListChecks />} tone="accent" />
+                <KpiCard variant="inset" label="Atanan görev" value={completion.assigned} icon={<ListChecks />} tone="accent" />
                 <KpiCard
                   variant="inset"
-                  label="Tamamlanan"
+                  label="Tamamlanan görev"
                   value={completion.completed}
                   icon={<CircleCheck />}
                   tone="success"
                 />
-                <KpiCard variant="inset" label="Kalan" value={completion.remaining} icon={<Clock />} tone="info" />
+                <KpiCard variant="inset" label="Kalan görev" value={completion.remaining} icon={<Clock />} tone="info" />
               </div>
             </div>
           </CardContent>

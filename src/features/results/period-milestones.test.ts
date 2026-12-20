@@ -4,6 +4,7 @@ import {
   buildTimeline,
   currentMilestoneIndex,
   istanbulToday,
+  mergeMilestoneGroups,
   milestoneDateLabel,
   toPeriodMilestones,
   type PeriodMilestone,
@@ -29,8 +30,8 @@ describe("toPeriodMilestones (Efe rev42)", () => {
       { title: "A", subtitle: " Program başı ", starts_on: null, ends_on: null, sort_order: 1 },
     ];
     expect(toPeriodMilestones(rows)).toEqual([
-      { title: "A", subtitle: "Program başı", startsOn: null, endsOn: null },
-      { title: "B", subtitle: null, startsOn: "2026-12-19", endsOn: "2026-12-19" },
+      { title: "A", subtitle: "Program başı", startsOn: null, endsOn: null, sortOrder: 1 },
+      { title: "B", subtitle: null, startsOn: "2026-12-19", endsOn: "2026-12-19", sortOrder: 2 },
     ]);
   });
 
@@ -99,5 +100,42 @@ describe("currentMilestoneIndex and buildTimeline", () => {
     expect(buildTimeline(STAGES, "2026-12-10").map((step) => step.dateLabel)).toEqual([
       "Program başı", "25 Kas – 3 Ara", "3–18 Ara", "19 Ara", "14–25 Ara", "Program sonu",
     ]);
+  });
+});
+
+describe("mergeMilestoneGroups (Efe, 21 Ara)", () => {
+  const withOrder = STAGES.map((item, index) => ({ ...item, sortOrder: index + 1 }));
+
+  it("shows identical stages of all evaluations once, in their order, without a team label", () => {
+    const merged = mergeMilestoneGroups([
+      { label: "Divizyon Günlüğü", milestones: withOrder },
+      { label: "Marketplace", milestones: withOrder },
+      { label: "Program İzleme", milestones: withOrder },
+    ]);
+    expect(merged.map((item) => [item.title, item.subtitle, item.scopeLabel])).toEqual(
+      STAGES.map((item) => [item.title, item.subtitle, null]),
+    );
+  });
+
+  it("keeps differing stages apart, labelled with the teams that have them", () => {
+    const later = { ...withOrder[3]!, startsOn: "2026-12-20" };
+    const merged = mergeMilestoneGroups([
+      { label: "Marketplace", milestones: withOrder },
+      { label: "Divizyon Günlüğü", milestones: withOrder.map((item, index) => (index === 3 ? later : item)) },
+      { label: "Program İzleme", milestones: withOrder },
+      { label: "Takvimsiz", milestones: [] },
+    ]);
+    const showcases = merged.filter((item) => item.title === "Showcase");
+    expect(showcases.map((item) => [item.startsOn, item.scopeLabel])).toEqual([
+      ["2026-12-19", "Marketplace, Program İzleme"],
+      ["2026-12-20", "Divizyon Günlüğü"],
+    ]);
+    expect(merged).toHaveLength(STAGES.length + 1);
+    expect(merged.filter((item) => item.scopeLabel === null)).toHaveLength(STAGES.length - 1);
+  });
+
+  it("is empty when no evaluation has stages", () => {
+    expect(mergeMilestoneGroups([])).toEqual([]);
+    expect(mergeMilestoneGroups([{ label: "A", milestones: [] }])).toEqual([]);
   });
 });
