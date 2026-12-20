@@ -180,6 +180,8 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     ACCOUNT_NAV_GROUP,
   ],
   program_ekibi: [
+    // Efe rev34: "Genel bakış" sits at the very top, in its own group without a heading.
+    { id: "overview", label: null, items: [NAV_ITEMS.overview] },
     {
       id: "period",
       label: "Dönem",
@@ -188,7 +190,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "monitoring",
       label: "İzleme",
-      items: [NAV_ITEMS.overview, NAV_ITEMS.progress],
+      items: [NAV_ITEMS.progress],
     },
     {
       id: "results",

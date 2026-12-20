@@ -13,10 +13,11 @@ import {
 } from "./nav-items";
 
 describe("getNavGroupsForRole", () => {
-  it("organizes program team navigation into the five prototype groups plus bottom Hesap (Bildirimler) without program-seviyesi", () => {
+  it("organizes program team navigation into Genel bakış on top (no heading), the five prototype groups and bottom Hesap (Bildirimler) without program-seviyesi", () => {
     const groups = getNavGroupsForRole("program_ekibi");
 
     expect(groups.map((group) => group.label)).toEqual([
+      null,
       "Dönem",
       "İzleme",
       "Sonuçlar",
@@ -25,8 +26,9 @@ describe("getNavGroupsForRole", () => {
       "Hesap",
     ]);
     expect(groups.map((group) => group.items.map((item) => item.href))).toEqual([
+      ["/genel-bakis"],
       ["/donemler", "/soru-havuzu", "/aktarim/akran"],
-      ["/genel-bakis", "/ilerleme"],
+      ["/ilerleme"],
       ["/sonuclar/ekipler", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
       ["/geri-bildirimlerim"],
       ["/akran-inceleme-yetkisi", "/akran-degerlendirme-kayitlari"],
