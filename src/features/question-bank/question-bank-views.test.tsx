@@ -78,7 +78,9 @@ describe("QuestionBankList — Yeni soru", () => {
     expect(html).toContain("Yetkinlik dağılımı");
     expect(html).toContain("Soru türleri");
     // Efe (21 Ara): every type, zeros included.
-    for (const label of ["Ölçek (1–5)", "Çoktan seçmeli", "Açık uçlu", "Doğru / yanlış"]) expect(html).toContain(label);
+    for (const label of ["Ölçek (1–5)", "Çoktan seçmeli", "Açık uçlu"]) expect(html).toContain(label);
+    // Efe (21 Ara): Doğru / yanlış was dropped; the type card does not list it.
+    expect(html).not.toContain("Doğru / yanlış");
     // Efe (21 Ara): "Toplam soru" heading above the donut card, before the donut.
     expect(html).toMatch(/<h2 class="text-base font-semibold text-\[var\(--text-primary\)\]">Toplam soru<\/h2>/);
     expect(html.indexOf("Toplam soru")).toBeLessThan(html.indexOf("Yetkinlik dağılımı"));

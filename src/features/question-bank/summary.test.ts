@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BankQuestionView } from "./question-bank";
-import { BANK_QUESTION_TYPES, QUESTION_TYPE_LABELS } from "./schemas";
+import { EDITABLE_QUESTION_TYPES, QUESTION_TYPE_LABELS } from "./schemas";
 import {
   buildCompetencyColorMap,
   buildCompetencyDistribution,
@@ -66,7 +66,7 @@ describe("buildCompetencyColorMap", () => {
 });
 
 describe("buildQuestionTypeDistribution", () => {
-  it("returns every bank question type, zeros included, with counts and percentages", () => {
+  it("returns every type the form offers, zeros included, with counts and percentages", () => {
     const questions = [
       makeQuestion({ id: "1", questionType: "scale" }),
       makeQuestion({ id: "2", questionType: "scale" }),
@@ -77,15 +77,15 @@ describe("buildQuestionTypeDistribution", () => {
       ["scale", 2, 67],
       ["multiple_choice", 0, 0],
       ["open_ended", 1, 33],
-      ["true_false", 0, 0],
     ]);
   });
 
-  it("follows BANK_QUESTION_TYPES and its labels", () => {
-    const dist = buildQuestionTypeDistribution([makeQuestion({ questionType: "true_false" })]);
-    expect(dist.map((d) => d.type)).toEqual([...BANK_QUESTION_TYPES]);
-    expect(dist.find((d) => d.type === "true_false")).toMatchObject({
-      label: QUESTION_TYPE_LABELS.true_false,
+  it("follows EDITABLE_QUESTION_TYPES and its labels; Doğru / yanlış is not a row (Efe, 21 Ara)", () => {
+    const dist = buildQuestionTypeDistribution([makeQuestion({ questionType: "multiple_choice" })]);
+    expect(dist.map((d) => d.type)).toEqual([...EDITABLE_QUESTION_TYPES]);
+    expect(dist.some((d) => d.type === "true_false")).toBe(false);
+    expect(dist.find((d) => d.type === "multiple_choice")).toMatchObject({
+      label: QUESTION_TYPE_LABELS.multiple_choice,
       count: 1,
       percent: 100,
     });

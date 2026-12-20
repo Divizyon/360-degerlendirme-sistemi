@@ -24,9 +24,9 @@ import { ArchiveButton } from "./archive-button";
 import { DeleteButton } from "./delete-button";
 import type { BankCompetency, BankQuestionView } from "./question-bank";
 import {
-  BANK_QUESTION_TYPES,
   bankFilterQuery,
   bankQuestionEditPath,
+  EDITABLE_QUESTION_TYPES,
   EMPTY_BANK_FILTER,
   FILTER_PARAMS,
   isFiltered as hasFilter,
@@ -99,7 +99,8 @@ export function QuestionBankTable({
             className={cn(selectClassName, "h-10 w-auto text-sm")}
           >
             <option value="">Tüm türler</option>
-            {BANK_QUESTION_TYPES.map((type) => (
+            {/* Efe (21 Ara): Doğru / yanlış was dropped, so the filter offers the form types only. */}
+            {EDITABLE_QUESTION_TYPES.map((type) => (
               <option key={type} value={type}>
                 {QUESTION_TYPE_LABELS[type]}
               </option>

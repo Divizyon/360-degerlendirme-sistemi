@@ -1,5 +1,5 @@
 import type { BankCompetency, BankQuestionView } from "./question-bank";
-import { BANK_QUESTION_TYPES, QUESTION_TYPE_LABELS, type BankQuestionType } from "./schemas";
+import { EDITABLE_QUESTION_TYPES, QUESTION_TYPE_LABELS, type BankQuestionType } from "./schemas";
 
 export type CompetencyCount = {
   name: string;
@@ -106,8 +106,9 @@ export function buildCompetencyDistribution(
 }
 
 /**
- * Counts and percentages for every bank question type, in BANK_QUESTION_TYPES order, zeros included
- * (Efe, 21 Ara: "tüm soru türleri"; a new type there shows up here by itself).
+ * Counts and percentages for every type the bank form offers, in EDITABLE_QUESTION_TYPES order,
+ * zeros included (Efe, 21 Ara: "tüm soru türleri"; Doğru / yanlış was dropped, so it is not shown).
+ * A type added to the form shows up here by itself.
  */
 export function buildQuestionTypeDistribution(questions: readonly BankQuestionView[]): QuestionTypeCount[] {
   const total = questions.length;
@@ -115,7 +116,7 @@ export function buildQuestionTypeDistribution(questions: readonly BankQuestionVi
   for (const q of questions) {
     counts.set(q.questionType, (counts.get(q.questionType) ?? 0) + 1);
   }
-  return BANK_QUESTION_TYPES.map((type) => {
+  return EDITABLE_QUESTION_TYPES.map((type) => {
     const count = counts.get(type) ?? 0;
     return {
       type,
