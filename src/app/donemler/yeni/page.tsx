@@ -125,7 +125,7 @@ async function WizardContent({ choice }: { choice: CreateChoice }) {
     return (
       <MessageCard>
         <p className="text-sm text-muted-foreground">
-          Dönem oluşturmak için önce sprint ve ekip tanımlanmalı.
+          Değerlendirme oluşturmak için önce Program İzleme’de sprint ve ekip tanımlanmalı.
         </p>
       </MessageCard>
     );

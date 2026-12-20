@@ -329,15 +329,12 @@ describe("squad cards of a sprint (026 EK 1, on the sprint page since 038 EK 2)"
     expect(html).toContain("Sprinti yönet");
   });
 
-  it("renders Dönem oluştur (permission-gated) next to Değerlendirme oluştur (user, 20 Ara)", () => {
-    const allowed = renderToStaticMarkup(<PeriodListHeaderActions canCreateIteration />);
-    expect(allowed).toContain('href="/donemler/yeni-donem"');
-    expect(allowed).toContain("Dönem oluştur");
-    expect(allowed).toContain('href="/donemler/yeni"');
-    expect(allowed.indexOf("Dönem oluştur")).toBeLessThan(allowed.indexOf("Değerlendirme oluştur"));
-    const restricted = renderToStaticMarkup(<PeriodListHeaderActions />);
-    expect(restricted).not.toContain("/donemler/yeni-donem");
-    expect(restricted).toContain("Değerlendirme oluştur");
+  it("renders only Değerlendirme oluştur: program periods come from Program İzleme (Efe, 21 Ara)", () => {
+    const html = renderToStaticMarkup(<PeriodListHeaderActions />);
+    expect(html).toContain('href="/donemler/yeni"');
+    expect(html).toContain("Değerlendirme oluştur");
+    expect(html).not.toContain("/donemler/yeni-donem");
+    expect(html).not.toContain("Dönem oluştur");
   });
 
   it("lists inventories without a sprint below the summary card (024, 038 EK 2)", () => {

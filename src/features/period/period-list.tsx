@@ -6,7 +6,6 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  CalendarPlus,
   Check,
   ChevronRight,
   ClipboardList,
@@ -24,7 +23,6 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { NEW_ITERATION_PATH } from "@/features/iteration/paths";
 import { cn } from "cn";
 
 import { Badge, badgeVariants } from "@/components/ui/badge";
@@ -239,19 +237,12 @@ export function PeriodList({
 }
 
 /**
- * Top-right header actions (038): [Dönem oluştur] [+ Değerlendirme oluştur]. User (20 Ara): the
- * "Yeni program dönemi" link was removed from this page.
+ * Top-right header action (038): [+ Değerlendirme oluştur]. Efe (21 Ara): program
+ * periods (ortak.iterations) come from Program İzleme, so "Dönem oluştur" was removed.
  */
-export function PeriodListHeaderActions({ canCreateIteration = false }: { canCreateIteration?: boolean }) {
+export function PeriodListHeaderActions() {
   return (
     <>
-      {/* User (20 Ara): "Dönem oluştur" (program dönemi, e.g. Güz 2026) next to it. */}
-      {canCreateIteration && (
-        <Link href={NEW_ITERATION_PATH} className={buttonVariants()}>
-          <CalendarPlus aria-hidden="true" />
-          Dönem oluştur
-        </Link>
-      )}
       <Link href={NEW_PERIOD_PATH} className={buttonVariants()}>
         <Plus aria-hidden="true" />
         Değerlendirme oluştur
