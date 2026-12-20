@@ -25,12 +25,15 @@ export function QuestionBankList({
   stats = null,
   canImport = false,
   canCreate = false,
+  canDelete = false,
 }: {
   page: QuestionBankPage;
   stats?: QuestionBankStats | null;
   canImport?: boolean;
   /** Shows "+ Yeni soru"; the new question page and its action check access themselves. */
   canCreate?: boolean;
+  /** Shows "Sil" on the questions; the delete action checks access itself. */
+  canDelete?: boolean;
 }) {
   const { filter, competencies, questions } = page;
   const isFiltered = hasFilter(filter);
@@ -195,6 +198,7 @@ export function QuestionBankList({
         questions={questions}
         competencyColors={competencyColors}
         usageByQuestionId={usageByQuestionId}
+        canDelete={canDelete}
       />
     </div>
   );

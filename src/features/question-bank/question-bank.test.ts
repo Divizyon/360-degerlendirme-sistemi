@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   createBankQuestion,
+  deleteBankQuestion,
   loadBankQuestionForEdit,
   loadNewBankQuestion,
   loadQuestionBank,
@@ -12,6 +13,7 @@ import {
   setBankQuestionArchived,
   type BankQuestionRow,
   type CreateBankQuestionDeps,
+  type DeleteBankQuestionDeps,
   type PeriodQuestionSource,
   type SaveToBankDeps,
   type SetArchivedDeps,
@@ -630,5 +632,56 @@ describe("createBankQuestion", () => {
       message: QUESTION_BANK_MESSAGES.createFailed,
     });
     expect(deps.logError).toHaveBeenCalled();
+  });
+});
+
+describe("deleteBankQuestion", () => {
+  function makeDeps(overrides: Partial<DeleteBankQuestionDeps> = {}) {
+    return {
+      authorize: allow,
+      deleteQuestion: vi.fn(async () => true),
+      logError: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  it("deletes the question", async () => {
+    const deps = makeDeps();
+    expect(await deleteBankQuestion({ id: QUESTION_ID }, deps)).toEqual({ ok: true, data: undefined });
+    expect(deps.deleteQuestion).toHaveBeenCalledWith(QUESTION_ID);
+  });
+
+  it("checks permission first", async () => {
+    const deps = makeDeps({ authorize: deny });
+    expect(await deleteBankQuestion({ id: QUESTION_ID }, deps)).toEqual({
+      ok: false,
+      message: "Bu işlem için yetkiniz yok.",
+    });
+    expect(deps.deleteQuestion).not.toHaveBeenCalled();
+  });
+
+  it("says not found for a broken id or a missing row", async () => {
+    const notFound = { ok: false, message: QUESTION_BANK_MESSAGES.notFound };
+    const deps = makeDeps();
+    expect(await deleteBankQuestion({ id: "abc" }, deps)).toEqual(notFound);
+    expect(await deleteBankQuestion(QUESTION_ID, deps)).toEqual(notFound);
+    expect(await deleteBankQuestion(undefined, deps)).toEqual(notFound);
+    expect(deps.deleteQuestion).not.toHaveBeenCalled();
+    expect(
+      await deleteBankQuestion({ id: QUESTION_ID }, makeDeps({ deleteQuestion: vi.fn(async () => false) })),
+    ).toEqual(notFound);
+  });
+
+  it("logs unexpected errors and shows a generic message", async () => {
+    const deps = makeDeps({
+      deleteQuestion: vi.fn(async () => {
+        throw new Error("db down");
+      }),
+    });
+    expect(await deleteBankQuestion({ id: QUESTION_ID }, deps)).toEqual({
+      ok: false,
+      message: QUESTION_BANK_MESSAGES.deleteFailed,
+    });
+    expect(deps.logError).toHaveBeenCalledOnce();
   });
 });

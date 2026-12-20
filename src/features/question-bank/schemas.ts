@@ -213,6 +213,16 @@ export const setArchivedSchema = z.object({
 export type SetArchivedInput = z.input<typeof setArchivedSchema>;
 
 // ---------------------------------------------------------------------------
+// Deleting (Efe, 21 Ara: archiving stays, deleting is added). The row leaves the
+// bank; period copies keep their text (period_questions.bank_question_id is set null).
+
+export const deleteBankQuestionSchema = z.object({
+  id: z.guid({ error: BANK_MESSAGES.questionInvalid }),
+});
+
+export type DeleteBankQuestionInput = z.input<typeof deleteBankQuestionSchema>;
+
+// ---------------------------------------------------------------------------
 // question_bank.options (jsonb). Saved as [{ label, score }]; score is null
 // until scoring rules exist for multiple choice (T1.2.3).
 

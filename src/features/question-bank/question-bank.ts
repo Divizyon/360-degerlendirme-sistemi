@@ -5,7 +5,8 @@
 //
 // A period keeps its own copy of a question (period_questions), so editing a
 // bank question never changes past periods. Archiving only sets
-// question_bank.archived_at; nothing is deleted.
+// question_bank.archived_at. Deleting removes the bank row; period copies stay
+// (period_questions.bank_question_id is set null by the database).
 import { COMMENT_KIND_LABELS, type CommentKind, type StoredCommentKind } from "@/lib/comment-kinds";
 import { z } from "zod";
 
@@ -20,6 +21,7 @@ import {
   QUESTION_TYPE_LABELS,
   readRelations,
   RELATION_LABELS,
+  deleteBankQuestionSchema,
   setArchivedSchema,
   updateBankQuestionSchema,
   type BankFilter,
@@ -98,6 +100,7 @@ export const QUESTION_BANK_MESSAGES = {
   saveToBankFailed: "Soru havuza kaydedilemedi. Lütfen tekrar deneyin.",
   alreadyArchived: "Bu soru havuzda arşivlenmiş. Arşivden çıkararak tekrar kullanabilirsiniz.",
   archiveFailed: "Sorunun arşiv durumu değiştirilemedi. Lütfen tekrar deneyin.",
+  deleteFailed: "Soru silinemedi. Lütfen tekrar deneyin.",
   createFailed: "Soru havuza eklenemedi. Lütfen tekrar deneyin.",
 } as const;
 
@@ -538,5 +541,42 @@ export async function setBankQuestionArchived(
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: QUESTION_BANK_MESSAGES.archiveFailed };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Delete (Efe, 21 Ara: "eleme var silme yok"; archiving stays)
+
+export interface DeleteBankQuestionDeps {
+  /** Session and delete permission on the bank. */
+  authorize: Authorize;
+  /**
+   * Deletes the bank row. Returns false when no row was deleted (already gone,
+   * or RLS). Period questions copied from it keep their text: the database
+   * sets their bank_question_id to null.
+   */
+  deleteQuestion(id: string): Promise<boolean>;
+  logError?(error: unknown): void;
+}
+
+/** Deletes a bank question for good. Past and current periods are not touched. */
+export async function deleteBankQuestion(input: unknown, deps: DeleteBankQuestionDeps): Promise<ActionResult> {
+  try {
+    // 1. Session and permission, before anything else.
+    const auth = await deps.authorize();
+    if (!auth.ok) return auth;
+
+    // 2. A broken id is "not found".
+    const parsed = deleteBankQuestionSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, message: QUESTION_BANK_MESSAGES.notFound };
+
+    // 3. Delete.
+    const deleted = await deps.deleteQuestion(parsed.data.id);
+    if (!deleted) return { ok: false, message: QUESTION_BANK_MESSAGES.notFound };
+
+    return { ok: true, data: undefined };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: QUESTION_BANK_MESSAGES.deleteFailed };
   }
 }

@@ -21,6 +21,7 @@ import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { ArchiveButton } from "./archive-button";
+import { DeleteButton } from "./delete-button";
 import type { BankCompetency, BankQuestionView } from "./question-bank";
 import {
   BANK_QUESTION_TYPES,
@@ -44,6 +45,8 @@ type QuestionBankTableProps = {
   competencyColors: Record<string, string>;
   /** Period usage per question; null when it could not be read ("—"). */
   usageByQuestionId: Record<string, number> | null;
+  /** Shows "Sil" (question_bank:delete); the action checks the permission again. */
+  canDelete?: boolean;
 };
 
 const RELATION_TONES = [
@@ -67,6 +70,7 @@ export function QuestionBankTable({
   questions,
   competencyColors,
   usageByQuestionId,
+  canDelete = false,
 }: QuestionBankTableProps) {
   const [selected, setSelected] = useState<BankQuestionView | null>(null);
   const [previewScale, setPreviewScale] = useState(4);
@@ -340,6 +344,9 @@ export function QuestionBankTable({
                             isArchived={question.isArchived}
                             iconOnly
                           />
+                          {canDelete && (
+                            <DeleteButton questionId={question.id} questionBody={question.body} iconOnly />
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -507,6 +514,13 @@ export function QuestionBankTable({
                 questionBody={selected.body}
                 isArchived={selected.isArchived}
               />
+              {canDelete && (
+                <DeleteButton
+                  questionId={selected.id}
+                  questionBody={selected.body}
+                  onDeleted={() => setSelected(null)}
+                />
+              )}
             </div>
           </div>
         )}

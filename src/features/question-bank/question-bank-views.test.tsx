@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("./actions", () => ({}));
 
 import { BankQuestionForm } from "./bank-question-form";
+import { DELETE_CONFIRM_TEXT, DeleteButton } from "./delete-button";
 import type { BankCompetency, QuestionBankPage } from "./question-bank";
 import { QuestionBankList } from "./question-bank-list";
 import { EMPTY_BANK_FILTER, NEW_BANK_QUESTION_PATH } from "./schemas";
@@ -78,6 +79,32 @@ describe("QuestionBankList — toolbar (Efe, 21 Ara)", () => {
     expect(html).not.toContain("durum=arsiv");
     expect(html).toContain("Tür ve ilişki filtresi");
     expect(html).toContain("Toplantılara hazırlıklı gelir.");
+  });
+});
+
+describe("QuestionBankList — Sil (Efe, 21 Ara)", () => {
+  it("shows Sil next to Arşivle when the user may delete", () => {
+    const html = renderToStaticMarkup(<QuestionBankList page={page} canDelete />);
+    expect(html).toContain('aria-label="Sil: Toplantılara hazırlıklı gelir."');
+    expect(html).toContain('aria-label="Arşivle: Toplantılara hazırlıklı gelir."');
+  });
+
+  it("hides Sil without the delete permission, archiving stays", () => {
+    const html = renderToStaticMarkup(<QuestionBankList page={page} />);
+    expect(html).not.toContain("Sil:");
+    expect(html).toContain('aria-label="Arşivle: Toplantılara hazırlıklı gelir."');
+  });
+
+  it("only opens the confirmation at first; the text says period copies stay", () => {
+    const html = renderToStaticMarkup(
+      <DeleteButton questionId={page.questions[0].id} questionBody={page.questions[0].body} />,
+    );
+    expect(html).toContain("Sil");
+    // Closed dialog: nothing is deleted until "Sil" in the dialog is pressed.
+    expect(html).not.toContain(DELETE_CONFIRM_TEXT);
+    expect(DELETE_CONFIRM_TEXT).toBe(
+      "Bu soru kalıcı olarak silinecek. Dönemlere kopyalanmış sorular etkilenmez.",
+    );
   });
 });
 

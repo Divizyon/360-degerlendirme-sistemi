@@ -39,7 +39,7 @@ async function QuestionBankContent({
   // Per-request data: getCurrentRole/checkPermission read the clock (new Date()) for role expiry,
   // so wait for a real request first; otherwise cacheComponents prerendering reports it.
   await connection();
-  const [result, stats, current, canCreate] = await Promise.all([
+  const [result, stats, current, canCreate, canDelete] = await Promise.all([
     // Efe (21 Ara): the page lists only active questions; ?durum=arsiv is ignored.
     getQuestionBank({ ...parseBankFilter(await searchParams), status: "active" }),
     getQuestionBankStats(),
@@ -47,6 +47,8 @@ async function QuestionBankContent({
     getCurrentRole(),
     // Only decides whether to show "+ Yeni soru"; /soru-havuzu/yeni and its action check access themselves.
     checkPermission("question_bank", "create"),
+    // Only decides whether to show "Sil"; the delete action checks access itself.
+    checkPermission("question_bank", "delete"),
   ]);
 
   if (!result.ok) {
@@ -65,6 +67,7 @@ async function QuestionBankContent({
       stats={stats}
       canImport={current.status === "ok" && current.role === "program_ekibi"}
       canCreate={canCreate}
+      canDelete={canDelete}
     />
   );
 }
