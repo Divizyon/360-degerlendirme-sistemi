@@ -1,10 +1,11 @@
 // Server Component for a participant's published period results ("/sonuclarim/[periodId]", US 3.2.2).
 // Pure presentation: all threshold masking, identity stripping, and comment shuffling happen on the server
 // inside load-my-results.ts and rater-identity.ts.
-import { SearchX } from "lucide-react";
+import { ChartColumn, ChevronDown, SearchX } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { PERIOD_STATUS_META } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { cn } from "@/lib/utils";
 
 import { formatScore, RELATIONS } from "./calculate-results";
 import type {
@@ -189,8 +191,19 @@ export function MyPeriodResultsBody({
           >
             <h2 id="competency-scores-heading">Yetkinlik puanları</h2>
             {/* US 3.3.1 AC1: the same scores as a chart, above the table. */}
-            <details className="text-sm">
-              <summary className="cursor-pointer text-[var(--text-secondary)]">Çubuk grafik olarak gör</summary>
+            <details className="group text-sm">
+              {/* Looks like a button (Efe); <details> keeps it working without JS. */}
+              <summary
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "w-fit cursor-pointer list-none gap-2 [&::-webkit-details-marker]:hidden",
+                )}
+              >
+                <ChartColumn aria-hidden="true" className="size-4" />
+                <span className="group-open:hidden">Çubuk grafik olarak gör</span>
+                <span className="hidden group-open:inline">Grafiği gizle</span>
+                <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
+              </summary>
               <MyCompetencyChart rows={buildCompetencyChartData(data)} />
             </details>
             {/* Prototype .tblwrap: bordered card around the table. */}
