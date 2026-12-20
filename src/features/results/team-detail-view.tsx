@@ -45,10 +45,12 @@ import {
   ASSIGNMENT_SORT_LABELS,
   ASSIGNMENT_STATUS_FILTER_LABELS,
   filterAssignmentRows,
+  squadRolesIn,
   toAssignmentRows,
   type AssignmentSort,
   type AssignmentStatusFilter,
 } from "./team-assignments";
+import { isSquadRole, SQUAD_ROLE_LABELS, SQUAD_ROLES, type SquadRole } from "./squad-roles";
 import {
   periodLengthDays,
   RATER_TYPE_DESCRIPTIONS,
@@ -75,9 +77,11 @@ type TeamDetailViewProps = {
   daysLeft: number | null;
   /** Period-wide actions (reminder, extend, close), built by the page. */
   actions?: ReactNode;
+  /** Participant id → squad role (rev41); empty when the column is not in the database. */
+  squadRoles?: Readonly<Record<string, SquadRole>>;
 };
 
-export function TeamDetailView({ detail, initialTab, daysLeft, actions }: TeamDetailViewProps) {
+export function TeamDetailView({ detail, initialTab, daysLeft, actions, squadRoles }: TeamDetailViewProps) {
   const { period, team, teamKey } = detail;
   const [tab, setTab] = useState<TeamDetailTab>(initialTab);
   const baseId = useId();
@@ -146,7 +150,7 @@ export function TeamDetailView({ detail, initialTab, daysLeft, actions }: TeamDe
 
       <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${tab}`}>
         {tab === "degerlendirmeler" && <EvaluationsTab detail={detail} daysLeft={daysLeft} />}
-        {tab === "atamalar" && <AssignmentsTab detail={detail} />}
+        {tab === "atamalar" && <AssignmentsTab detail={detail} squadRoles={squadRoles} />}
         {tab === "formlar" && <FormsTab detail={detail} />}
         {tab === "tamamlanma" && <CompletionTab detail={detail} />}
         {tab === "sure" && <TimeAndRulesTab detail={detail} daysLeft={daysLeft} />}
@@ -243,14 +247,22 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-function AssignmentsTab({ detail }: { detail: TeamDetail }) {
+function AssignmentsTab({
+  detail,
+  squadRoles,
+}: {
+  detail: TeamDetail;
+  squadRoles?: Readonly<Record<string, SquadRole>>;
+}) {
   const { period, byRaterType, team, group } = detail;
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<AssignmentStatusFilter>("all");
   const [sort, setSort] = useState<AssignmentSort>("progress-asc");
   const fieldId = useId();
-  const allRows = toAssignmentRows(group?.participants ?? []);
-  const rows = filterAssignmentRows(allRows, { query, status, sort });
+  const [squadRole, setSquadRole] = useState<SquadRole | null>(null);
+  const allRows = toAssignmentRows(group?.participants ?? [], squadRoles);
+  const roleOptions = squadRolesIn(allRows, SQUAD_ROLES);
+  const rows = filterAssignmentRows(allRows, { query, status, sort, squadRole });
 
   return (
     <Card>
@@ -326,6 +338,29 @@ function AssignmentsTab({ detail }: { detail: TeamDetail }) {
                   ))}
                 </select>
               </div>
+              {roleOptions.length > 0 && (
+                <div className="space-y-1.5">
+                  <label htmlFor={`${fieldId}-role`} className="block text-sm font-semibold">
+                    Rol
+                  </label>
+                  <select
+                    id={`${fieldId}-role`}
+                    value={squadRole ?? ""}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setSquadRole(isSquadRole(value) ? value : null);
+                    }}
+                    className={selectClassName}
+                  >
+                    <option value="">Tüm roller</option>
+                    {roleOptions.map((role) => (
+                      <option key={role} value={role}>
+                        {SQUAD_ROLE_LABELS[role]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <fieldset className="space-y-1.5">
                 <legend className="mb-1.5 text-sm font-semibold">Durum</legend>
                 <div className="flex flex-wrap gap-2">
@@ -375,7 +410,10 @@ function AssignmentsTab({ detail }: { detail: TeamDetail }) {
                   {rows.map((row) => (
                     <TableRow key={row.userId}>
                       <TableHead scope="row" className="font-normal whitespace-normal">
-                        <span className="block font-semibold text-[var(--text-primary)]">{row.userName}</span>
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[var(--text-primary)]">{row.userName}</span>
+                          {row.squadRole && <Badge variant="neutral">{SQUAD_ROLE_LABELS[row.squadRole]}</Badge>}
+                        </span>
                         {row.breakdown && (
                           <span className="mt-0.5 block text-xs text-muted-foreground">{row.breakdown}</span>
                         )}

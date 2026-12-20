@@ -3,6 +3,7 @@
 // Pure functions over ParticipantCompletionItem (completion.ts); no new queries.
 
 import type { ParticipantCompletionItem } from "./completion";
+import type { SquadRole } from "./squad-roles";
 
 /** Who the person is, read from their tasks (same rule as the participant count: a self task = participant). */
 export type AssignmentPersonRole = "participant" | "mentor" | "program_team";
@@ -34,6 +35,8 @@ export const ASSIGNMENT_SORT_LABELS: Record<AssignmentSort, string> = {
 export type AssignmentPersonRow = {
   userId: string;
   userName: string;
+  /** Role in the squad (rev41); null when unknown or not in the database. */
+  squadRole: SquadRole | null;
   assigned: number;
   completed: number;
   remaining: number;
@@ -43,13 +46,17 @@ export type AssignmentPersonRow = {
   breakdown: string;
 };
 
-/** Participants only (Efe rev40). */
-export function toAssignmentRows(people: readonly ParticipantCompletionItem[]): AssignmentPersonRow[] {
+/** Participants only (Efe rev40), with their squad role when known (rev41). */
+export function toAssignmentRows(
+  people: readonly ParticipantCompletionItem[],
+  squadRoles: Readonly<Record<string, SquadRole>> = {},
+): AssignmentPersonRow[] {
   return people
     .filter((person) => assignmentPersonRole(person) === "participant")
     .map((person) => ({
       userId: person.userId,
       userName: person.userName,
+      squadRole: squadRoles[person.userId] ?? null,
       assigned: person.total,
       completed: person.completed,
       remaining: Math.max(0, person.total - person.completed),
@@ -58,14 +65,20 @@ export function toAssignmentRows(people: readonly ParticipantCompletionItem[]): 
     }));
 }
 
-/** Search by name (Turkish case, spaces ignored at the ends), status filter, then sort. */
+/** Search by name (Turkish case, spaces ignored at the ends), role and status filters, then sort. */
 export function filterAssignmentRows(
   rows: readonly AssignmentPersonRow[],
-  { query, status, sort }: { query: string; status: AssignmentStatusFilter; sort: AssignmentSort },
+  {
+    query,
+    status,
+    sort,
+    squadRole = null,
+  }: { query: string; status: AssignmentStatusFilter; sort: AssignmentSort; squadRole?: SquadRole | null },
 ): AssignmentPersonRow[] {
   const needle = query.trim().toLocaleLowerCase("tr");
   const filtered = rows.filter((row) => {
     if (needle && !row.userName.toLocaleLowerCase("tr").includes(needle)) return false;
+    if (squadRole && row.squadRole !== squadRole) return false;
     if (status === "done") return row.assigned > 0 && row.remaining === 0;
     if (status === "pending") return row.remaining > 0;
     return true;
@@ -77,4 +90,10 @@ export function filterAssignmentRows(
     const diff = sort === "progress-asc" ? progress(a) - progress(b) : progress(b) - progress(a);
     return diff || byName(a, b);
   });
+}
+
+/** Roles that occur in the rows, in SQUAD_ROLES order; empty when no role is known (filter hidden). */
+export function squadRolesIn(rows: readonly AssignmentPersonRow[], order: readonly SquadRole[]): SquadRole[] {
+  const present = new Set(rows.map((row) => row.squadRole));
+  return order.filter((role) => present.has(role));
 }

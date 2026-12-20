@@ -117,6 +117,19 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(text(html)).toContain("1 katılımcı gösteriliyor");
   });
 
+  it("shows the squad role badge and the role filter only when roles are known (Efe rev41)", () => {
+    const withRole = renderToStaticMarkup(
+      <TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} squadRoles={{ u1: "tech_lead" }} />,
+    );
+    const table = text(withRole.slice(withRole.indexOf("<table"), withRole.indexOf("</table>")));
+    expect(table).toContain("Zeynep Kaya Tech Lead");
+    expect(text(withRole)).toContain("Rol Tüm roller Tech Lead");
+
+    const without = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
+    expect(text(without)).not.toContain("Tüm roller");
+    expect(text(without)).not.toContain("Tech Lead");
+  });
+
   it("shows an empty state in Atamalar when nobody in the team has a task", () => {
     const shown = text(
       renderToStaticMarkup(<TeamDetailView detail={{ ...detail, group: null }} initialTab="atamalar" daysLeft={null} />),

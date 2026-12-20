@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { ParticipantCompletionItem } from "./completion";
-import { assignmentPersonRole, filterAssignmentRows, toAssignmentRows } from "./team-assignments";
+import { SQUAD_ROLES } from "./squad-roles";
+import { assignmentPersonRole, filterAssignmentRows, squadRolesIn, toAssignmentRows } from "./team-assignments";
 
 const PEOPLE: ParticipantCompletionItem[] = [
   {
@@ -86,6 +87,24 @@ describe("team assignments (Efe rev39, rev40)", () => {
       "Zeynep Kaya",
     ]);
     expect(names(filterAssignmentRows(ROWS, { query: " ilkay ", status: "all", sort: "name" }))).toEqual(["İlkay Şen"]);
+  });
+
+  it("adds the squad role when known and filters by it (rev41)", () => {
+    const rows = toAssignmentRows([...PEOPLE, ILKAY], { u1: "tech_lead", u3: "qa", m1: "devops" });
+    expect(rows.map((row) => [row.userName, row.squadRole])).toEqual([
+      ["Zeynep Kaya", "tech_lead"],
+      ["Ali Demir", null],
+      ["İlkay Şen", "qa"],
+    ]);
+    expect(squadRolesIn(rows, SQUAD_ROLES)).toEqual(["tech_lead", "qa"]);
+    expect(
+      filterAssignmentRows(rows, { query: "", status: "all", sort: "name", squadRole: "qa" }).map((row) => row.userName),
+    ).toEqual(["İlkay Şen"]);
+  });
+
+  it("has no roles and no role filter when the column is missing", () => {
+    expect(ROWS.every((row) => row.squadRole === null)).toBe(true);
+    expect(squadRolesIn(ROWS, SQUAD_ROLES)).toEqual([]);
   });
 
   it("sorts by progress either way, ties by name", () => {

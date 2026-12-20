@@ -6,6 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getOverallCompletion } from "@/features/results/get-overall-completion";
 import { SendBulkReminderButton } from "@/features/results/send-bulk-reminder-button";
+import { getSquadRoles } from "@/features/results/squad-roles-data";
+import { assignmentPersonRole } from "@/features/results/team-assignments";
 import { findTeamDetail, parseTeamDetailTab } from "@/features/results/team-detail";
 import { TeamDetailView } from "@/features/results/team-detail-view";
 
@@ -55,6 +57,11 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
   if (!detail) notFound();
 
   const isActive = detail.period.status === "active";
+  // Rev41: participants' squad roles (local data only; empty when the column is missing).
+  const participantIds = (detail.group?.participants ?? [])
+    .filter((person) => assignmentPersonRole(person) === "participant")
+    .map((person) => person.userId);
+  const squadRoles = await getSquadRoles(participantIds);
 
   const actions = isActive ? (
     <>
@@ -75,6 +82,7 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
       initialTab={parseTeamDetailTab(query.sekme)}
       daysLeft={result.data.activity?.daysLeft ?? null}
       actions={actions}
+      squadRoles={squadRoles}
     />
   );
 }
