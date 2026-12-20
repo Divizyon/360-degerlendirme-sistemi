@@ -239,7 +239,7 @@ export async function sendBulkReminders(
       return { ok: false, message: REMINDER_MESSAGES.invalidInput };
     }
 
-    return await remindPendingParticipants(parsed.data, deps, (rows) => rows);
+    return await remindPendingParticipants(parsed.data, deps, (rows) => rows, { skipRemindedToday: true });
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: REMINDER_MESSAGES.sendFailed };
@@ -248,8 +248,8 @@ export async function sendBulkReminders(
 
 /**
  * Reminds only the people of one team who have pending tasks (Efe rev47, team detail page).
- * Same rules as the bulk reminder: active period, participant tasks only, anyone already
- * reminded today is skipped. The people are chosen on the server from the team id.
+ * Same rules as the bulk reminder (active period, participant tasks only), except that people
+ * already reminded today get it again (Efe rev51). The people are chosen on the server from the team id.
  */
 export async function sendTeamReminders(
   input: unknown,
@@ -271,18 +271,26 @@ export async function sendTeamReminders(
     }
     const { periodId, teamId } = parsed.data;
 
-    return await remindPendingParticipants(periodId, deps, (rows) => assignmentsOfTeam(rows, teamId));
+    // Efe rev51: the team reminder goes out again even if someone was reminded today.
+    return await remindPendingParticipants(periodId, deps, (rows) => assignmentsOfTeam(rows, teamId), {
+      skipRemindedToday: false,
+    });
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: REMINDER_MESSAGES.sendFailed };
   }
 }
 
-/** Steps 3+ of the bulk and team reminders; `scope` picks the assignment rows to remind. */
+/**
+ * Steps 3+ of the bulk and team reminders; `scope` picks the assignment rows to remind.
+ * `skipRemindedToday`: the period-wide reminder skips people already reminded today; the team
+ * reminder sends again on the same day (Efe rev51).
+ */
 async function remindPendingParticipants(
   periodId: string,
   deps: SendBulkRemindersDeps,
   scope: (rows: readonly BulkReminderAssignmentRow[]) => readonly BulkReminderAssignmentRow[],
+  { skipRemindedToday }: { skipRemindedToday: boolean },
 ): Promise<ActionResult<SendBulkRemindersResult>> {
   // 3. Verify period exists and is active.
   const period = await deps.getPeriod(periodId);
@@ -298,7 +306,7 @@ async function remindPendingParticipants(
   const sinceIso = startOfIstanbulDayIso(now);
   const [allAssignments, notifications] = await Promise.all([
     deps.listPeriodAssignments(periodId),
-    deps.listPeriodReminderNotifications(periodId, sinceIso),
+    skipRemindedToday ? deps.listPeriodReminderNotifications(periodId, sinceIso) : Promise.resolve([]),
   ]);
   const assignments = scope(allAssignments);
 
@@ -342,7 +350,7 @@ async function remindPendingParticipants(
     a.localeCompare(b),
   );
   for (const [userId, remainingCount] of sortedEntries) {
-    if (remindedToday.has(userId)) {
+    if (skipRemindedToday && remindedToday.has(userId)) {
       skipped += 1;
       continue;
     }

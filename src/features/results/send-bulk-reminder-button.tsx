@@ -111,7 +111,7 @@ export function SendBulkReminderButton({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {team
-                ? `${team.name} ekibinde bekleyen değerlendirmesi olan katılımcılara hatırlatma bildirimi gönderilir. Bugün zaten hatırlatılan kişiler atlanır.`
+                ? `${team.name} ekibinde bekleyen değerlendirmesi olan katılımcıların hepsine hatırlatma bildirimi gönderilir; bugün hatırlatılmış olanlara da yeniden gider.`
                 : "Bekleyen değerlendirmesi olan tüm katılımcılara hatırlatma bildirimi gönderilir. Bugün zaten hatırlatılan kişiler atlanır."}
             </AlertDialogDescription>
           </AlertDialogHeader>

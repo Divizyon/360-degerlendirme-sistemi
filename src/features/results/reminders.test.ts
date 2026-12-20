@@ -571,24 +571,45 @@ describe("team reminders (Efe rev47)", () => {
     expect(invalid.getPeriod).not.toHaveBeenCalled();
   });
 
-  it("reminds only that team's participants with pending tasks and skips those reminded today", async () => {
+  it("reminds only that team's participants with pending tasks, even those reminded today (Efe rev51)", async () => {
+    // USER_TWO was reminded today twice over: a notification and a stamped task.
+    const rows = TEAM_ROWS.map((row) =>
+      row.id === "t7-c" ? { ...row, lastRemindedAt: "2026-12-17T09:00:00.000Z" } : row,
+    );
     const deps = makeBulkDeps({
-      listPeriodAssignments: vi.fn(async () => TEAM_ROWS),
+      listPeriodAssignments: vi.fn(async () => rows),
       listPeriodReminderNotifications: vi.fn(async () => [{ userId: USER_TWO, createdAt: "2026-12-17T08:00:00.000Z" }]),
     });
 
     expect(await sendTeamReminders({ periodId: PERIOD_ID, teamId: "7" }, deps)).toEqual({
       ok: true,
-      data: { sent: 1, skipped: 1 },
+      data: { sent: 2, skipped: 0 },
     });
     expect(deps.insertReminderNotifications).toHaveBeenCalledWith([
       { userId: USER_ID, periodId: PERIOD_ID, remainingCount: 2 },
+      { userId: USER_TWO, periodId: PERIOD_ID, remainingCount: 1 },
     ]);
+    // last_reminded_at is still stamped for everyone reminded.
     expect(deps.markParticipantTasksReminded).toHaveBeenCalledWith({
       periodId: PERIOD_ID,
-      raterIds: [USER_ID],
+      raterIds: [USER_ID, USER_TWO],
       remindedAtIso: "2026-12-17T12:00:00.000Z",
     });
+    // Today's reminders are not needed for the team reminder.
+    expect(deps.listPeriodReminderNotifications).not.toHaveBeenCalled();
+    expect(formatBulkReminderResultMessage({ sent: 2, skipped: 0 })).toBe("2 kişiye hatırlatma gönderildi.");
+  });
+
+  it("the period-wide reminder still skips people reminded today (Efe rev51)", async () => {
+    const deps = makeBulkDeps({
+      listPeriodAssignments: vi.fn(async () => TEAM_ROWS),
+      listPeriodReminderNotifications: vi.fn(async () => [{ userId: USER_TWO, createdAt: "2026-12-17T08:00:00.000Z" }]),
+    });
+
+    const result = await sendBulkReminders(PERIOD_ID, deps);
+    expect(result).toEqual({ ok: true, data: { sent: 3, skipped: 1 } });
+    const inserted = vi.mocked(deps.insertReminderNotifications).mock.calls[0]?.[0] ?? [];
+    expect(inserted.map((row) => row.userId)).not.toContain(USER_TWO);
   });
 
   it("says nobody to remind when the team has no pending participant task, and keeps the period rules", async () => {
