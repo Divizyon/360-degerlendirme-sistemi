@@ -5,6 +5,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
+import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+
 import type { OverallCompletionData } from "./completion";
 import { findTeamDetail } from "./team-detail";
 import { TeamDetailView } from "./team-detail-view";
@@ -105,5 +107,21 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
   it("makes each team card a link to its detail page with the period", () => {
     const html = renderToStaticMarkup(<TeamOverviewView data={DATA} />);
     expect(html).toContain('href="/genel-bakis/7?donem=p1"');
+  });
+  it("shows the program-wide completion as a summary card with four KPIs (Efe rev36)", () => {
+    const shown = text(renderToStaticMarkup(<TeamOverviewView data={DATA} />));
+    expect(shown).toContain("%33 1/3 görev Program geneli Sprint 3 Açık");
+    expect(shown).toContain("Atanan 3");
+    expect(shown).toContain("Tamamlanan 1");
+    expect(shown).toContain("Kalan 2");
+    expect(shown).toContain("Tamamlayan ekip 0/1");
+    expect(shown).not.toContain("Program geneli:");
+  });
+
+  it("shows a dash and the no-assignment message when nothing is assigned", () => {
+    const empty = { assigned: 0, completed: 0, remaining: 0, percent: null };
+    const shown = text(renderToStaticMarkup(<TeamOverviewView data={{ ...DATA, completion: empty }} />));
+    expect(shown).toContain("— 0/0 görev Program geneli");
+    expect(shown).toContain(SYSTEM_MESSAGES.noAssignments);
   });
 });

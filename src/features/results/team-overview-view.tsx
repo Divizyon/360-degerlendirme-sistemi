@@ -1,18 +1,24 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, CircleCheck, Clock, ListChecks, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { selectClassName } from "@/features/period/form-styles";
+import { KpiCard } from "@/features/ui-kit/kpi-card";
 import { PageHeader } from "@/features/ui-kit/page-header";
 import { ProgressRing } from "@/features/ui-kit/progress-ring";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
 
-import { sortTeamCompletionRates, teamFilterKey, type OverallCompletionData } from "./completion";
+import {
+  sortTeamCompletionRates,
+  teamFilterKey,
+  type CompletionRate,
+  type OverallCompletionData,
+} from "./completion";
 import { teamRateBadgeVariant } from "./overall-completion-view";
 import { teamDetailPath } from "./team-detail";
 
@@ -72,13 +78,12 @@ export function TeamOverviewView({ data }: { data: OverallCompletionData }) {
         }
       />
 
-      <p className="text-sm text-muted-foreground">
-        Program geneli:{" "}
-        <span className="font-semibold text-foreground tabular-nums">
-          {completion.percent === null ? "—" : `%${completion.percent}`}
-        </span>{" "}
-        ({completion.completed}/{completion.assigned} görev)
-      </p>
+      <ProgramSummaryCard
+        completion={completion}
+        period={selectedPeriod}
+        teamCount={teams.length}
+        completedTeamCount={teams.filter((team) => (team.completion.percent ?? 0) >= 100).length}
+      />
 
       {teams.length === 0 ? (
         <Card>
@@ -147,5 +152,72 @@ export function TeamOverviewView({ data }: { data: OverallCompletionData }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/**
+ * Efe rev36: program-wide completion as a full-width card over the team cards,
+ * built like the top card of /ilerleme (ProgressRing + inset KpiCards).
+ */
+function ProgramSummaryCard({
+  completion,
+  period,
+  teamCount,
+  completedTeamCount,
+}: {
+  completion: CompletionRate;
+  period: NonNullable<OverallCompletionData["selectedPeriod"]>;
+  teamCount: number;
+  completedTeamCount: number;
+}) {
+  return (
+    <Card>
+      <CardContent className="flex flex-wrap items-center gap-8">
+        <ProgressRing percent={completion.percent ?? 0} size={144} label="Program geneli tamamlama oranı">
+          <div>
+            <p className="font-heading text-3xl font-semibold tabular-nums">
+              {completion.percent === null ? "—" : `%${completion.percent}`}
+            </p>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {completion.completed}/{completion.assigned} görev
+            </p>
+          </div>
+        </ProgressRing>
+
+        <div className="min-w-[260px] flex-1 space-y-5">
+          <div>
+            <CardTitle as="h2" className="text-xl">
+              Program geneli
+            </CardTitle>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <CardDescription>{period.title}</CardDescription>
+              <Badge variant={period.status === "active" ? "info" : "neutral"}>{period.statusLabel}</Badge>
+            </div>
+            {completion.percent === null && (
+              <p className="mt-2 text-sm font-medium text-muted-foreground">{SYSTEM_MESSAGES.noAssignments}</p>
+            )}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiCard variant="inset" label="Atanan" value={completion.assigned} icon={<ListChecks />} tone="accent" />
+            <KpiCard
+              variant="inset"
+              label="Tamamlanan"
+              value={completion.completed}
+              icon={<CircleCheck />}
+              tone="success"
+            />
+            <KpiCard variant="inset" label="Kalan" value={completion.remaining} icon={<Clock />} tone="info" />
+            <KpiCard
+              variant="inset"
+              label="Tamamlayan ekip"
+              value={`${completedTeamCount}/${teamCount}`}
+              icon={<Users />}
+              tone="neutral"
+            />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
