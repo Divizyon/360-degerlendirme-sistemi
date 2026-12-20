@@ -119,7 +119,9 @@ export async function createPeriod(
       source,
       sprint_id: sprintId,
       team_id: teamId,
-      title: null,
+      // Optional for a system period: the sprint wizard names it "Sprint 1 · Divizyon
+      // Günlüğü" (042 EK 8). Left empty (old forms), the name comes from sprint and team.
+      title: source === "system" && parsed.data.title !== "" ? parsed.data.title : null,
       starts_at: toIsoString(startsAt),
       ends_at: toIsoString(endsAt),
       ...assignmentColumns(parsed.data),

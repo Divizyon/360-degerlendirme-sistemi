@@ -177,6 +177,26 @@ describe("createPeriod", () => {
     });
   });
 
+  it("saves the optional title of a system period (sprint wizard, 042 EK 8)", async () => {
+    const deps = fakeDeps();
+
+    const result = await createPeriod({ ...validInput, title: " Sprint 1 · Divizyon Günlüğü " }, deps);
+
+    expect(result).toEqual({ ok: true, data: { id: "new-period-id" } });
+    expect(deps.insertPeriod.mock.calls[0][0].title).toBe("Sprint 1 · Divizyon Günlüğü");
+  });
+
+  it("keeps a system period's title empty without one, and limits its length", async () => {
+    const empty = fakeDeps();
+    await createPeriod({ ...validInput, title: "" }, empty);
+    expect(empty.insertPeriod.mock.calls[0][0].title).toBeNull();
+
+    const long = fakeDeps();
+    const result = await createPeriod({ ...validInput, title: "x".repeat(121) }, long);
+    expect(result).toMatchObject({ ok: false, fieldErrors: { title: [expect.any(String)] } });
+    expect(long.insertPeriod).not.toHaveBeenCalled();
+  });
+
   it.each(["baseline_inventory", "end_inventory"] as const)(
     "saves an inventory period with self assignments only (%s)",
     async (source) => {
