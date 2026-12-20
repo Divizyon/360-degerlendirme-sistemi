@@ -91,12 +91,9 @@ describe("TeamDetailView (Efe rev35)", () => {
   });
 
   it("lists the dates and the anonymity rules under Süre ve kurallar", () => {
-    const shown = text(
-      renderToStaticMarkup(
-        <TeamDetailView detail={detail} initialTab="sure" daysLeft={null} originalEndsAt="2026-12-20T15:00:00Z" />,
-      ),
-    );
-    expect(shown).toContain("İlk planlanan bitiş");
+    const shown = text(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="sure" daysLeft={null} />));
+    expect(shown).toContain("Başlangıç");
+    expect(shown).toContain("Süre 8 gün");
     expect(shown).toContain("Kalan süre Dönem açık değil");
     expect(shown).toContain("Akran Anonim");
     expect(shown).toContain("Öz Anonim değil");

@@ -52,13 +52,11 @@ type TeamDetailViewProps = {
   initialTab: TeamDetailTab;
   /** Whole days left while the period is open; null otherwise. */
   daysLeft: number | null;
-  /** First planned end, when the period was extended. */
-  originalEndsAt?: string;
   /** Period-wide actions (reminder, extend, close), built by the page. */
   actions?: ReactNode;
 };
 
-export function TeamDetailView({ detail, initialTab, daysLeft, originalEndsAt, actions }: TeamDetailViewProps) {
+export function TeamDetailView({ detail, initialTab, daysLeft, actions }: TeamDetailViewProps) {
   const { period, team, teamKey } = detail;
   const [tab, setTab] = useState<TeamDetailTab>(initialTab);
   const baseId = useId();
@@ -130,7 +128,7 @@ export function TeamDetailView({ detail, initialTab, daysLeft, originalEndsAt, a
         {tab === "atamalar" && <AssignmentsTab detail={detail} />}
         {tab === "formlar" && <FormsTab detail={detail} />}
         {tab === "tamamlanma" && <CompletionTab detail={detail} />}
-        {tab === "sure" && <TimeAndRulesTab detail={detail} daysLeft={daysLeft} originalEndsAt={originalEndsAt} />}
+        {tab === "sure" && <TimeAndRulesTab detail={detail} daysLeft={daysLeft} />}
       </div>
     </section>
   );
@@ -326,18 +324,9 @@ function CompletionTab({ detail }: { detail: TeamDetail }) {
   );
 }
 
-function TimeAndRulesTab({
-  detail,
-  daysLeft,
-  originalEndsAt,
-}: {
-  detail: TeamDetail;
-  daysLeft: number | null;
-  originalEndsAt?: string;
-}) {
+function TimeAndRulesTab({ detail, daysLeft }: { detail: TeamDetail; daysLeft: number | null }) {
   const { period } = detail;
   const lengthDays = periodLengthDays(period.startsAt, period.endsAt);
-  const extended = Boolean(originalEndsAt && period.endsAt && originalEndsAt !== period.endsAt);
 
   return (
     <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
@@ -350,9 +339,6 @@ function TimeAndRulesTab({
           <dl className="divide-y divide-[var(--border-default)] text-sm">
             <InfoRow label="Başlangıç" value={formatIstanbulDateTime(period.startsAt)} />
             {period.endsAt && <InfoRow label="Bitiş" value={formatIstanbulDateTime(period.endsAt)} />}
-            {extended && originalEndsAt && (
-              <InfoRow label="İlk planlanan bitiş" value={formatIstanbulDateTime(originalEndsAt)} />
-            )}
             {lengthDays !== null && <InfoRow label="Süre" value={`${lengthDays} gün`} />}
             <InfoRow
               label="Kalan süre"
