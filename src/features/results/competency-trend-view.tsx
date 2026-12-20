@@ -125,7 +125,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
       aria-labelledby="competency-trend-heading"
     >
       <PageHeader
-        title="Dönemsel yetkinlik gelişimi"
+        title="Gelişim karşılaştırması"
         titleId="competency-trend-heading"
         description="Başlangıç envanteri dahil, dönemler arası yetkinlik değişimi."
       />

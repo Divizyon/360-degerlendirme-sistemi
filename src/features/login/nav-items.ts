@@ -127,7 +127,7 @@ const NAV_ITEMS = {
   },
   comparison: {
     href: "/karsilastirma/gelisim",
-    label: "Karşılaştırma",
+    label: "Gelişim karşılaştırması",
     icon: ArrowLeftRight,
     matchPrefixes: ["/karsilastirma"],
   },

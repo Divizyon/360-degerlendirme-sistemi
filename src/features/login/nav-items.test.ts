@@ -257,3 +257,13 @@ describe("Efe (21 Ara): Yetkinlikler and Aktarım in the program team menu", () 
     }
   });
 });
+
+describe("Gelişim karşılaştırması (Efe, 21 Ara)", () => {
+  it("names the /karsilastirma item Gelişim karşılaştırması on desktop, mobile and in the breadcrumb", () => {
+    const desktop = getNavItemsForRole("program_ekibi").find((item) => item.href === "/karsilastirma/gelisim");
+    const mobile = getMobileNavForRole("program_ekibi").moreItems.find((item) => item.href === "/karsilastirma/gelisim");
+    expect(desktop?.label).toBe("Gelişim karşılaştırması");
+    expect(mobile?.mobileLabel ?? mobile?.label).toBe("Gelişim karşılaştırması");
+    expect(getBreadcrumb("/karsilastirma/akran", getNavGroupsForRole("program_ekibi"))?.page).toBe("Gelişim karşılaştırması");
+  });
+});
