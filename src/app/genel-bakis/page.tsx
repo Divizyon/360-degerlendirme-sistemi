@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getOverallCompletion } from "@/features/results/get-overall-completion";
+import { buildTimeline, istanbulToday } from "@/features/results/period-milestones";
+import { getPeriodMilestones } from "@/features/results/period-milestones-data";
 import { TeamOverviewView } from "@/features/results/team-overview-view";
 
 export const metadata: Metadata = {
@@ -48,7 +50,11 @@ async function OverviewContent({ searchParams }: OverviewPageProps) {
     );
   }
 
-  return <TeamOverviewView data={result.data} />;
+  // Efe rev42: the calendar reads a local-only table; without it the list is empty and no card shows.
+  const milestones = await getPeriodMilestones(result.data.selectedPeriod?.id ?? null);
+  const timeline = buildTimeline(milestones, istanbulToday(new Date()));
+
+  return <TeamOverviewView data={result.data} timeline={timeline} />;
 }
 
 function MessageCard({ children }: { children: React.ReactNode }) {

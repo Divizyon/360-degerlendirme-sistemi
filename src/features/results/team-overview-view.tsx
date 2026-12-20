@@ -21,12 +21,21 @@ import {
   type OverallCompletionData,
 } from "./completion";
 import { teamRateBadgeVariant } from "./overall-completion-view";
+import type { TimelineStep } from "./period-milestones";
+import { PeriodTimelineCard } from "./period-timeline-card";
 import { teamDetailPath } from "./team-detail";
 
 const DESCRIPTION = "Seçili dönemde her ekibin değerlendirme görevlerini ne kadar tamamladığı.";
 
 /** Program team overview (Efe rev33): one card per team with its overall completion. */
-export function TeamOverviewView({ data }: { data: OverallCompletionData }) {
+export function TeamOverviewView({
+  data,
+  timeline = [],
+}: {
+  data: OverallCompletionData;
+  /** Efe rev42: the selected period's stages, built on the server; empty → no calendar card. */
+  timeline?: readonly TimelineStep[];
+}) {
   const router = useRouter();
   const { periods, selectedPeriod, completion, teamCompletions, participantsByTeam } = data;
 
@@ -152,6 +161,8 @@ export function TeamOverviewView({ data }: { data: OverallCompletionData }) {
           })}
         </ul>
       )}
+      {/* Efe rev42: the period calendar at the very bottom. */}
+      <PeriodTimelineCard periodTitle={selectedPeriod.title} steps={timeline} />
     </section>
   );
 }
