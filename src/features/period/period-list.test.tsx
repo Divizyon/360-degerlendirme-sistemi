@@ -103,7 +103,7 @@ describe("PeriodList (prototype Dönemler layout)", () => {
     expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin atamaları"');
     expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin diğer işlemleri"');
     // The menu popup is closed, so its links are not in the page yet.
-    expect(html).not.toContain("döneminin soru puanlaması");
+    expect(html).not.toContain("döneminin puanlama ayarları");
   });
 
   it("moves Sil of a draft into the ⋯ menu (no delete button in the row)", () => {

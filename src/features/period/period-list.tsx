@@ -584,11 +584,11 @@ function PeriodActions({
   const menuLinks: PeriodRowMenuLink[] = [];
   // An inventory takes its scores from the iteration's question set and has no weights or levels.
   if (!isInventorySource(period.source)) {
-    menuLinks.push(
-      { href: `${base}/puanlama`, label: "Puanlama", ariaLabel: `${names.genitive} soru puanlaması` },
-      { href: `${base}/agirliklar`, label: "Ağırlıklar", ariaLabel: `${names.genitive} puan ağırlıkları` },
-      { href: `${base}/seviyeler`, label: "Seviyeler", ariaLabel: `${names.genitive} seviyeleri` },
-    );
+    menuLinks.push({
+      href: `${base}/puanlama-ayarlari`,
+      label: "Puanlama ayarları",
+      ariaLabel: `${names.genitive} puanlama ayarları`,
+    });
   }
   if (hasPeriodScope(period)) {
     // CU-z8r3federh: dönem kapsamı yalnızca ekibi olan sistem dönemlerinde vardır; sayfa izni ve dönem durumunu kendisi kontrol eder.
