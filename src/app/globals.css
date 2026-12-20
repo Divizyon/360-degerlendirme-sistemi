@@ -113,6 +113,14 @@
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #888f9c;
   --chart-single: #212121;
+  /* Evaluation type colours (icon tiles of the type rows; 032 EK 2). The colour
+     means the type and always sits next to its name. Light-mode palette. */
+  --type-progress: #257de0;
+  --type-self: #f47230;
+  --type-peer: #00b894;
+  --type-lead: #f2a600;
+  --type-technical: #ee7fac;
+  --type-mentor: #008a17;
   --radius-card: 4px;
   --radius-field: 4px;
   --radius-button: 4px;
@@ -215,6 +223,13 @@
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #a39a8c; /* prototip --muted */
   --chart-single: #f2ede4; /* prototip --ink */
+  /* Evaluation type colours, dark mode (checked categorical palette; 032 EK 2). */
+  --type-progress: #338ced;
+  --type-self: #e76624;
+  --type-peer: #00a888;
+  --type-lead: #d28e05;
+  --type-technical: #e24d8b;
+  --type-mentor: #0aac23;
 }
 
 @layer base {

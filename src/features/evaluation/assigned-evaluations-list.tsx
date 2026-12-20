@@ -24,8 +24,8 @@ import { TONE_ICON_CLASSES, type Tone } from "@/lib/ui-kit/tones";
 import type {
   AssignedEvaluationItem,
   AssignedEvaluationsSummary,
-  DbRaterType,
   EvaluationTaskStatus,
+  TaskRelation,
 } from "./assigned-evaluations";
 import {
   formatShortDateTime,
@@ -69,7 +69,7 @@ const STATUS_BADGE_VARIANTS: Record<
 };
 
 /** İlişki etiketlerinin rengi (prototip RT renkleri, token karşılıkları). */
-const RELATION_TONES: Record<DbRaterType, Tone> = {
+const RELATION_TONES: Record<TaskRelation, Tone> = {
   self: "accent",
   teammate: "success",
   mentor: "info",
@@ -333,7 +333,7 @@ function rateeLabel(item: AssignedEvaluationItem): string {
   return item.relation === "self" ? "Kendin" : item.rateeName;
 }
 
-function RelationTag({ relation }: { relation: DbRaterType }) {
+function RelationTag({ relation }: { relation: TaskRelation }) {
   return (
     <span
       className={cn(

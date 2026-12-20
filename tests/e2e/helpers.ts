@@ -76,7 +76,8 @@ export class PeriodFormPage {
   alert = () => this.page.getByRole("alert").filter({ hasText: /\S/ });
 
   async open() {
-    await this.page.goto("/donemler/yeni");
+    // 042: /donemler/yeni is now the choice screen; the wizard is ?tur=sprint.
+    await this.page.goto("/donemler/yeni?tur=sprint");
     await expect(this.page.getByText("Yeni değerlendirme dönemi").first()).toBeVisible();
   }
 
