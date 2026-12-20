@@ -70,13 +70,17 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
   const actions = isActive ? (
     <>
       <div className="flex flex-wrap items-center justify-end gap-2.5">
+        {/* Rev47: only this team; the server picks the people from the team key. */}
         <SendBulkReminderButton
           periodId={detail.period.id}
           label="Eksiklere hatırlat"
-          ariaLabel="Eksiklere hatırlat: dönemde bekleyen görevi olan herkese (tüm ekipler)"
+          ariaLabel={`Eksiklere hatırlat: ${detail.team.teamName} ekibinde bekleyen görevi olanlara`}
+          team={{ key: detail.teamKey, name: detail.team.teamName }}
         />
       </div>
-      <p className="text-xs text-muted-foreground">Hatırlatma dönemde bekleyen görevi olan herkese gider (bütün ekipler).</p>
+      <p className="text-xs text-muted-foreground">
+        Hatırlatma yalnız {detail.team.teamName} ekibinde bekleyen görevi olanlara gider.
+      </p>
     </>
   ) : null;
 

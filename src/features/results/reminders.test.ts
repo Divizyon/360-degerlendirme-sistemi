@@ -3,12 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 import {
+  assignmentsOfTeam,
   formatBulkReminderResultMessage,
   formatReminderDateTime,
   REMINDER_MESSAGES,
   sendBulkReminders,
   sendManualReminder,
+  sendTeamReminders,
   startOfIstanbulDayIso,
+  teamReminderInputSchema,
   toIstanbulDateKey,
   type SendBulkRemindersDeps,
   type SendManualReminderDeps,
@@ -519,5 +522,87 @@ describe("formatReminderDateTime", () => {
     expect(formatReminderDateTime("2026-12-07T12:15:00.000Z")).toBe(
       "07.12.2026 15:15",
     );
+  });
+});
+
+describe("team reminders (Efe rev47)", () => {
+  const TEAM_ROWS: Awaited<ReturnType<SendBulkRemindersDeps["listPeriodAssignments"]>> = [
+    { id: "t7-a", raterId: USER_ID, raterTeamId: 7, raterType: "self", status: "pending", removedAt: null, lastRemindedAt: null },
+    { id: "t7-b", raterId: USER_ID, raterTeamId: 7, raterType: "teammate", status: "draft", removedAt: null, lastRemindedAt: null },
+    { id: "t7-c", raterId: USER_TWO, raterTeamId: 7, raterType: "teammate", status: "pending", removedAt: null, lastRemindedAt: null },
+    { id: "t7-m", raterId: "mentor-1", raterTeamId: 7, raterType: "mentor", status: "pending", removedAt: null, lastRemindedAt: null },
+    { id: "t8-a", raterId: USER_THREE, raterTeamId: 8, raterType: "self", status: "pending", removedAt: null, lastRemindedAt: null },
+    { id: "no-team", raterId: "lonely", raterTeamId: null, raterType: "self", status: "pending", removedAt: null, lastRemindedAt: null },
+  ];
+
+  it("keeps the rows of one team; null = people without a team", () => {
+    expect(assignmentsOfTeam(TEAM_ROWS, 7).map((row) => row.id)).toEqual(["t7-a", "t7-b", "t7-c", "t7-m"]);
+    expect(assignmentsOfTeam(TEAM_ROWS, null).map((row) => row.id)).toEqual(["no-team"]);
+    expect(assignmentsOfTeam(TEAM_ROWS, 99)).toEqual([]);
+  });
+
+  it("reads the team key: a team id (number or digits) or none", () => {
+    expect(teamReminderInputSchema.parse({ periodId: PERIOD_ID, teamId: "7" })).toEqual({ periodId: PERIOD_ID, teamId: 7 });
+    expect(teamReminderInputSchema.parse({ periodId: PERIOD_ID, teamId: 7 })).toEqual({ periodId: PERIOD_ID, teamId: 7 });
+    expect(teamReminderInputSchema.parse({ periodId: PERIOD_ID, teamId: "none" })).toEqual({ periodId: PERIOD_ID, teamId: null });
+    for (const teamId of ["0", "-1", "7a", "", 1.5, null, undefined]) {
+      expect(teamReminderInputSchema.safeParse({ periodId: PERIOD_ID, teamId }).success).toBe(false);
+    }
+    expect(teamReminderInputSchema.safeParse({ periodId: "bad", teamId: "7" }).success).toBe(false);
+  });
+
+  it("checks authorization first and validates the input before any read", async () => {
+    const denied = makeBulkDeps({
+      authorize: vi.fn(async () => ({ ok: false as const, message: AUTH_MESSAGES.forbidden })),
+    });
+    expect(await sendTeamReminders({ periodId: "x", teamId: "7" }, denied)).toEqual({
+      ok: false,
+      message: AUTH_MESSAGES.forbidden,
+    });
+    expect(denied.authorize).toHaveBeenCalledWith("x");
+    expect(denied.getPeriod).not.toHaveBeenCalled();
+
+    const invalid = makeBulkDeps();
+    expect(await sendTeamReminders({ periodId: PERIOD_ID, teamId: "7; drop" }, invalid)).toEqual({
+      ok: false,
+      message: REMINDER_MESSAGES.invalidInput,
+    });
+    expect(await sendTeamReminders("nope", invalid)).toEqual({ ok: false, message: REMINDER_MESSAGES.invalidInput });
+    expect(invalid.getPeriod).not.toHaveBeenCalled();
+  });
+
+  it("reminds only that team's participants with pending tasks and skips those reminded today", async () => {
+    const deps = makeBulkDeps({
+      listPeriodAssignments: vi.fn(async () => TEAM_ROWS),
+      listPeriodReminderNotifications: vi.fn(async () => [{ userId: USER_TWO, createdAt: "2026-12-17T08:00:00.000Z" }]),
+    });
+
+    expect(await sendTeamReminders({ periodId: PERIOD_ID, teamId: "7" }, deps)).toEqual({
+      ok: true,
+      data: { sent: 1, skipped: 1 },
+    });
+    expect(deps.insertReminderNotifications).toHaveBeenCalledWith([
+      { userId: USER_ID, periodId: PERIOD_ID, remainingCount: 2 },
+    ]);
+    expect(deps.markParticipantTasksReminded).toHaveBeenCalledWith({
+      periodId: PERIOD_ID,
+      raterIds: [USER_ID],
+      remindedAtIso: "2026-12-17T12:00:00.000Z",
+    });
+  });
+
+  it("says nobody to remind when the team has no pending participant task, and keeps the period rules", async () => {
+    const empty = makeBulkDeps({ listPeriodAssignments: vi.fn(async () => TEAM_ROWS) });
+    expect(await sendTeamReminders({ periodId: PERIOD_ID, teamId: 99 }, empty)).toEqual({
+      ok: false,
+      message: REMINDER_MESSAGES.noOneToRemind,
+    });
+    expect(empty.insertReminderNotifications).not.toHaveBeenCalled();
+
+    const closed = makeBulkDeps({ getPeriod: vi.fn(async () => ({ id: PERIOD_ID, status: "closed" as const })) });
+    expect(await sendTeamReminders({ periodId: PERIOD_ID, teamId: "7" }, closed)).toEqual({
+      ok: false,
+      message: REMINDER_MESSAGES.onlyActiveAllowed,
+    });
   });
 });

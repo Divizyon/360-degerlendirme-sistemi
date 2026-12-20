@@ -22,6 +22,7 @@ import { publishResults, type PublishResultsDeps, type PublishSummary } from "./
 import {
   sendBulkReminders,
   sendManualReminder,
+  sendTeamReminders,
   type SendBulkRemindersDeps,
   type SendBulkRemindersResult,
   type SendManualReminderDeps,
@@ -63,6 +64,27 @@ export async function sendBulkRemindersAction(
 ): Promise<ActionResult<SendBulkRemindersResult>> {
   const result = await sendBulkReminders(periodId, sendBulkRemindersDeps());
   if (result.ok && result.data.sent > 0) {
+    revalidatePath("/ilerleme");
+    revalidatePath("/degerlendirmelerim");
+  }
+  return result;
+}
+
+/**
+ * Team detail page "Eksiklere hatırlat" (Efe rev47): only the people of this team with pending
+ * tasks. The team is chosen on the server from `teamId` (a team id or "none"); no id list
+ * comes from the browser.
+ */
+export async function sendTeamRemindersAction(
+  periodId: unknown,
+  teamId: unknown,
+): Promise<ActionResult<SendBulkRemindersResult>> {
+  const result = await sendTeamReminders(
+    { periodId, teamId },
+    sendBulkRemindersDeps({ resource: "send_team_reminder", logName: "sendTeamRemindersAction" }),
+  );
+  if (result.ok && result.data.sent > 0) {
+    revalidatePath("/genel-bakis", "layout");
     revalidatePath("/ilerleme");
     revalidatePath("/degerlendirmelerim");
   }
@@ -303,7 +325,10 @@ function sendManualReminderDeps(): SendManualReminderDeps {
   };
 }
 
-function sendBulkRemindersDeps(): SendBulkRemindersDeps {
+function sendBulkRemindersDeps({
+  resource = "send_bulk_reminder",
+  logName = "sendBulkRemindersAction",
+}: { resource?: string; logName?: string } = {}): SendBulkRemindersDeps {
   const supabase = lazyClient();
   const deg360 = async () => (await supabase()).schema("deg360");
 
@@ -311,7 +336,7 @@ function sendBulkRemindersDeps(): SendBulkRemindersDeps {
     async authorize(periodId) {
       const auth = await requireRole(["program_ekibi"], {
         supabase: await supabase(),
-        audit: { resource: "send_bulk_reminder", periodId },
+        audit: { resource, periodId },
       });
       if (!auth.ok) return { ok: false, message: auth.message };
       return { ok: true, userId: auth.user.id };
@@ -334,7 +359,7 @@ function sendBulkRemindersDeps(): SendBulkRemindersDeps {
         const page = check(
           await db
             .from("assignments")
-            .select("id, rater_id, rater_type, status, removed_at, last_reminded_at")
+            .select("id, rater_id, rater_team_id, rater_type, status, removed_at, last_reminded_at")
             .eq("period_id", periodId)
             .is("removed_at", null)
             .order("id")
@@ -345,6 +370,7 @@ function sendBulkRemindersDeps(): SendBulkRemindersDeps {
       return rows.map((row) => ({
         id: row.id,
         raterId: row.rater_id,
+        raterTeamId: row.rater_team_id,
         raterType: row.rater_type,
         status: row.status,
         removedAt: row.removed_at,
@@ -402,6 +428,6 @@ function sendBulkRemindersDeps(): SendBulkRemindersDeps {
     },
 
     now: () => new Date(),
-    logError: logTo("sendBulkRemindersAction"),
+    logError: logTo(logName),
   };
 }
