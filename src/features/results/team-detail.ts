@@ -4,6 +4,7 @@
 import type { RaterType } from "@/lib/rater-types";
 
 import {
+  countTeamParticipants,
   teamFilterKey,
   type OverallCompletionData,
   type ParticipantTeamGroup,
@@ -70,7 +71,7 @@ export function findTeamDetail(data: OverallCompletionData, teamKey: string): Te
     teamKey,
     team,
     group,
-    participantCount: group?.participants.length ?? 0,
+    participantCount: group ? countTeamParticipants(group) : 0,
     byRaterType: group ? sumCompletionByRaterType([group]) : [],
   };
 }

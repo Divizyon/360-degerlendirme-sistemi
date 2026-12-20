@@ -356,6 +356,17 @@ export function buildParticipantCompletionByTeam(
   return groups;
 }
 
+/**
+ * Participants of a team group (Efe rev38). The group lists everyone with a task
+ * in the team, so mentors and program team members are in it too; a participant
+ * is the one with a self-evaluation task.
+ */
+export function countTeamParticipants(group: Pick<ParticipantTeamGroup, "participants">): number {
+  return group.participants.filter((person) =>
+    person.byRaterType.some((type) => type.raterType === "self"),
+  ).length;
+}
+
 /** True when the person still has at least one unsubmitted task. */
 export function hasUnsubmittedTasks(participant: ParticipantCompletionItem): boolean {
   return participant.completed < participant.total;

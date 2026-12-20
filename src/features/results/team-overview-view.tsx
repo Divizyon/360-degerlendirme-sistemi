@@ -14,6 +14,7 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
 
 import {
+  countTeamParticipants,
   sortTeamCompletionRates,
   teamFilterKey,
   type CompletionRate,
@@ -45,7 +46,7 @@ export function TeamOverviewView({ data }: { data: OverallCompletionData }) {
   }
 
   const participantCounts = new Map(
-    participantsByTeam.map((group) => [teamFilterKey(group.teamId), group.participants.length]),
+    participantsByTeam.map((group) => [teamFilterKey(group.teamId), countTeamParticipants(group)]),
   );
   const teams = sortTeamCompletionRates(teamCompletions, "desc");
 
@@ -110,7 +111,7 @@ export function TeamOverviewView({ data }: { data: OverallCompletionData }) {
                         <CardTitle as="h2" className="truncate">
                           {team.teamName}
                         </CardTitle>
-                        <CardDescription>{participants} kişi</CardDescription>
+                        <CardDescription>{participants} katılımcı</CardDescription>
                       </div>
                       {percent !== null && (
                         <Badge variant={teamRateBadgeVariant(percent)}>

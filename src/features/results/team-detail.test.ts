@@ -72,6 +72,22 @@ describe("findTeamDetail (Efe rev35)", () => {
   });
 });
 
+describe("findTeamDetail participant count (Efe rev38)", () => {
+  it("counts only participants, not the team's mentor or program team", () => {
+    const group = DATA.participantsByTeam[0]!;
+    const mentor = {
+      userId: "m1",
+      userName: "Mentor",
+      completed: 0,
+      total: 1,
+      lastRemindedAt: null,
+      byRaterType: [{ raterType: "mentor" as const, label: "Mentor", completed: 0, total: 1 }],
+    };
+    const data = { ...DATA, participantsByTeam: [{ ...group, participants: [...group.participants, mentor] }] };
+    expect(findTeamDetail(data, "7")?.participantCount).toBe(1);
+  });
+});
+
 describe("team detail helpers", () => {
   it("reads the tab from ?sekme= and falls back to Değerlendirmeler", () => {
     expect(parseTeamDetailTab("atamalar")).toBe("atamalar");
