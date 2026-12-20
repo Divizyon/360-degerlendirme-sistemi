@@ -53,6 +53,15 @@ export type AuditOptions = { resource?: string; periodId?: unknown };
 
 type GuardOptions = Options & { audit?: AuditOptions };
 
+type PermissionOptions = GuardOptions & {
+  /**
+   * The app whose permission is asked (ortak.has_permission p_app). Defaults
+   * to this app (APP_ID). Another app is needed when a table's RLS checks that
+   * app's permission, e.g. ortak.iterations and ortak.sprints use "program".
+   */
+  app?: string;
+};
+
 type Action = "create" | "read" | "update" | "delete";
 
 /**
@@ -106,9 +115,14 @@ async function authenticate(supabase: ServerClient, now?: Date): Promise<Authent
   return { status: "ok", result: { ok: true, user: current.user, supabase } };
 }
 
-async function hasPermission(supabase: ServerClient, resource: string, action: Action): Promise<boolean> {
+async function hasPermission(
+  supabase: ServerClient,
+  resource: string,
+  action: Action,
+  app: string = APP_ID,
+): Promise<boolean> {
   const { data, error } = await supabase.schema("ortak").rpc("has_permission", {
-    p_app: APP_ID,
+    p_app: app,
     p_resource: resource,
     p_action: action,
   });
@@ -163,22 +177,24 @@ export async function requireRole(
  * e.g. ("period_questions", "create"). The database function
  * ortak.has_permission is the same one RLS uses, so both checks agree.
  * A denial is logged once (signed-out is not); the default resource is
- * "<resource>:<action>". To only decide whether to show something, use
+ * "<resource>:<action>" ("<app>.<resource>:<action>" for another app's
+ * permission, see options.app). To only decide whether to show something, use
  * checkPermission, which does not log.
  */
 export async function requirePermission(
   resource: string,
   action: Action,
-  options: GuardOptions = {},
+  options: PermissionOptions = {},
 ): Promise<AuthResult> {
   const supabase = options.supabase ?? (await createClient());
-  const logged = `${resource}:${action}`;
+  const app = options.app ?? APP_ID;
+  const logged = app === APP_ID ? `${resource}:${action}` : `${app}.${resource}:${action}`;
   const auth = await authenticate(supabase, options.now);
   if (auth.status === "denied") {
     if (auth.reason === null) return { ok: false, message: auth.message };
     return deny(supabase, auth.reason, logged, options.audit, auth.message);
   }
-  if (!(await hasPermission(supabase, resource, action))) {
+  if (!(await hasPermission(supabase, resource, action, app))) {
     return deny(supabase, "forbidden", logged, options.audit, AUTH_MESSAGES.forbidden);
   }
   return auth.result;
@@ -192,12 +208,12 @@ export async function requirePermission(
 export async function checkPermission(
   resource: string,
   action: Action,
-  options: Options = {},
+  options: Options & Pick<PermissionOptions, "app"> = {},
 ): Promise<boolean> {
   const supabase = options.supabase ?? (await createClient());
   const current = await getCurrentUser(supabase, options.now);
   if (current.status !== "ok") return false;
-  return hasPermission(supabase, resource, action);
+  return hasPermission(supabase, resource, action, options.app ?? APP_ID);
 }
 
 /**

@@ -190,6 +190,13 @@ describe("requirePermission", () => {
     });
   });
 
+  it("asks about another app's permission when options.app is given", async () => {
+    const { supabase, calls } = fakeClient({ roles: [role("program_ekibi")], permission: true });
+    const auth = await requirePermission("iterations", "create", { supabase, app: "program" });
+    expect(auth.ok).toBe(true);
+    expect(calls.rpc).toEqual({ p_app: "program", p_resource: "iterations", p_action: "create" });
+  });
+
   it("denies when the role lacks the permission", async () => {
     const { supabase } = fakeClient({ roles: [role("mentor")], permission: false });
     expect(await requirePermission("period_questions", "create", { supabase })).toEqual({
@@ -224,6 +231,15 @@ describe("denial log", () => {
     const { supabase, calls } = fakeClient({ roles: [role("mentor")], permission: false });
     await requirePermission("periods", "update", { supabase });
     expect(calls.logged).toEqual([logged("periods:update", "forbidden")]);
+  });
+
+  it("logs another app's missing permission once as <app>.<resource>:<action>", async () => {
+    const { supabase, calls } = fakeClient({ roles: [role("program_ekibi")], permission: false });
+    expect(await requirePermission("sprints", "create", { supabase, app: "program" })).toEqual({
+      ok: false,
+      message: "Bu işlem için yetkiniz yok.",
+    });
+    expect(calls.logged).toEqual([logged("program.sprints:create", "forbidden")]);
   });
 
   it("logs a role that is not listed once as role:<roles>", async () => {
@@ -293,6 +309,13 @@ describe("checkPermission", () => {
     const no = fakeClient({ roles: [role("mentor")], permission: false });
     expect(await checkPermission("periods", "update", { supabase: no.supabase })).toBe(false);
     expect(no.calls.logged).toEqual([]);
+  });
+
+  it("asks another app's permission when app is given (e.g. ortak.sprints uses 'program')", async () => {
+    const { supabase, calls } = fakeClient({ roles: [role("program_ekibi")], permission: true });
+    expect(await checkPermission("sprints", "create", { supabase, app: "program" })).toBe(true);
+    expect(calls.rpc).toEqual({ p_app: "program", p_resource: "sprints", p_action: "create" });
+    expect(calls.logged).toEqual([]);
   });
 
   it("is false without a session or a role, without asking the database or logging", async () => {
