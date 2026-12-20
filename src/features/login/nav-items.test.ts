@@ -26,7 +26,7 @@ describe("getNavGroupsForRole", () => {
     ]);
     expect(groups.map((group) => group.items.map((item) => item.href))).toEqual([
       ["/donemler", "/soru-havuzu", "/aktarim/akran"],
-      ["/ilerleme"],
+      ["/genel-bakis", "/ilerleme"],
       ["/sonuclar/ekipler", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
       ["/geri-bildirimlerim"],
       ["/akran-inceleme-yetkisi", "/akran-degerlendirme-kayitlari"],
@@ -94,7 +94,7 @@ describe("getMobileNavForRole", () => {
     }
   });
 
-  it("gives program team 4 primary tabs plus 6 items under Diğer", () => {
+  it("gives program team 4 primary tabs plus 7 items under Diğer", () => {
     const mobile = getMobileNavForRole("program_ekibi");
     expect(mobile.tabs.map((item) => item.href)).toEqual([
       "/donemler",
@@ -103,6 +103,7 @@ describe("getMobileNavForRole", () => {
       "/aktarim/akran",
     ]);
     expect(mobile.moreItems.map((item) => item.href)).toEqual([
+      "/genel-bakis",
       "/soru-havuzu",
       "/sonuclar/baslangic-envanteri",
       "/karsilastirma/gelisim",

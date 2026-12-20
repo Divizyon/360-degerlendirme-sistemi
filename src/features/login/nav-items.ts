@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileSearch,
+  LayoutDashboard,
   TrendingUp,
   MessageSquare,
   Upload,
@@ -100,6 +101,11 @@ const NAV_ITEMS = {
     icon: Upload,
     matchPrefixes: ["/aktarim"],
   },
+  overview: {
+    href: "/genel-bakis",
+    label: "Genel bakış",
+    icon: LayoutDashboard,
+  },
   progress: {
     href: "/ilerleme",
     label: "Katılım takibi",
@@ -182,7 +188,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "monitoring",
       label: "İzleme",
-      items: [NAV_ITEMS.progress],
+      items: [NAV_ITEMS.overview, NAV_ITEMS.progress],
     },
     {
       id: "results",
@@ -229,6 +235,7 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
   program_ekibi: {
     tabs: [NAV_ITEMS.periods, NAV_ITEMS.progress, NAV_ITEMS.teamResults, NAV_ITEMS.imports],
     moreItems: [
+      NAV_ITEMS.overview,
       NAV_ITEMS.questionBank,
       NAV_ITEMS.inventoryResults,
       NAV_ITEMS.comparison,
