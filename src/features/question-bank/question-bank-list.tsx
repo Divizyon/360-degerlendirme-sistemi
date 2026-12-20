@@ -68,54 +68,52 @@ export function QuestionBankList({
       {questions.length > 0 && (
         // Efe (21 Ara): the "Dikkat · Havuz dengesi önerileri" card was removed; the two cards share the row.
         <div data-bank-summary="" className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {/* Card 1: Competency distribution donut */}
+          {/* Card 1: total questions with the competency donut. Efe (21 Ara, "orantıla"): same header and
+              padding as "Soru türleri", no inner heading, a smaller donut and a compact legend next to it,
+              centred in the remaining height so the card has no empty bottom. Narrow screens: legend below. */}
           <Card>
-            <CardContent className="flex flex-col gap-3 p-5">
-              {/* Efe (21 Ara): "Toplam soru" above the donut card, same heading style as "Soru türleri". */}
+            <CardContent className="flex flex-1 flex-col gap-3 p-5">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">Toplam soru</h2>
                 <p className="text-xs text-[var(--text-secondary)]">Havuzdaki aktif sorular, yetkinliğe göre</p>
               </div>
-              <div className="flex items-center gap-5">
+              <div
+                data-bank-competency-chart=""
+                className="flex flex-1 flex-col items-center justify-center gap-4 sm:flex-row sm:gap-5"
+              >
                 <Donut
                   segments={competencyDist.map((c) => ({
                     label: c.name,
                     value: c.count,
                     color: c.colorVar,
                   }))}
-                  size={132}
-                  strokeWidth={18}
+                  size={120}
+                  strokeWidth={16}
                   label="Yetkinlik dağılımı"
                 >
                   <div>
-                    <div className="font-heading text-2xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+                    <div className="font-heading text-xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
                       {questions.length}
                     </div>
                     <div className="text-xs text-[var(--text-secondary)]">soru</div>
                   </div>
                 </Donut>
-                <div className="min-w-0 flex-1">
-                  <h2 className="mb-2 text-base font-semibold text-[var(--text-primary)]">
-                    Yetkinlik dağılımı
-                  </h2>
-                  <div className="flex flex-col gap-1.5">
-                    {competencyDist.slice(0, 6).map((item) => (
-                      <div key={item.name} className="flex items-center gap-2 text-xs">
-                        <span
-                          aria-hidden="true"
-                          className="size-2.5 shrink-0 rounded-[2px]"
-                          style={{ backgroundColor: item.colorVar }}
-                        />
-                        <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">
-                          {item.name}
-                        </span>
-                        <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                          {item.count}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <ul
+                  aria-label="Yetkinlik dağılımı"
+                  className="flex max-h-36 w-full max-w-64 min-w-0 flex-col gap-1.5 overflow-y-auto"
+                >
+                  {competencyDist.map((item) => (
+                    <li key={item.name} className="flex items-center gap-2 text-xs">
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 shrink-0 rounded-[2px]"
+                        style={{ backgroundColor: item.colorVar }}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">{item.name}</span>
+                      <span className="font-semibold text-[var(--text-primary)] tabular-nums">{item.count}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </CardContent>
           </Card>

@@ -82,6 +82,12 @@ describe("QuestionBankList — Yeni soru", () => {
     // Efe (21 Ara): "Toplam soru" heading above the donut card, before the donut.
     expect(html).toMatch(/<h2 class="text-base font-semibold text-\[var\(--text-primary\)\]">Toplam soru<\/h2>/);
     expect(html.indexOf("Toplam soru")).toBeLessThan(html.indexOf("Yetkinlik dağılımı"));
+    // Efe (21 Ara, "orantıla"): no inner heading bigger than the card title, a 120px donut,
+    // a compact legend column next to it (below on narrow screens), centred in the card.
+    expect(html).not.toMatch(/<h2[^>]*>\s*Yetkinlik dağılımı/);
+    expect(html).toContain('style="width:120px;height:120px"');
+    expect(html).toMatch(/data-bank-competency-chart="" class="flex flex-1 flex-col items-center justify-center gap-4 sm:flex-row/);
+    expect(html).toMatch(/<ul aria-label="Yetkinlik dağılımı" class="[^"]*max-w-64[^"]*overflow-y-auto/);
     expect(html).toMatch(/data-bank-summary="" class="grid grid-cols-1 gap-5 lg:grid-cols-2"/);
   });
 });
