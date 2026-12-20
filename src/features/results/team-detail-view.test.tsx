@@ -101,6 +101,9 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(html).toContain('scope="row"');
     expect(html).toContain("<caption");
     expect(text(html)).toContain("Tümü Bitirenler Bekleyenler");
+    // No name search or sort control (Efe rev46): fixed order, least progress first.
+    expect(html).not.toContain("İsimle ara");
+    expect(text(html)).not.toContain("Sıralama");
   });
 
   it("lists only participants in Atamalar, and the count matches (Efe rev40)", () => {

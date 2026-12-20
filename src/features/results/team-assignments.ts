@@ -24,14 +24,6 @@ export const ASSIGNMENT_STATUS_FILTER_LABELS: Record<AssignmentStatusFilter, str
   pending: "Bekleyenler",
 };
 
-export type AssignmentSort = "progress-asc" | "progress-desc" | "name";
-
-export const ASSIGNMENT_SORT_LABELS: Record<AssignmentSort, string> = {
-  "progress-asc": "İlerleme (azdan çoğa)",
-  "progress-desc": "İlerleme (çoktan aza)",
-  name: "Ada göre",
-};
-
 export type AssignmentPersonRow = {
   userId: string;
   userName: string;
@@ -62,19 +54,15 @@ export function toAssignmentRows(
     }));
 }
 
-/** Search by name (Turkish case, spaces ignored at the ends), role and status filters, then sort. */
+/**
+ * Role and status filters, then a fixed order (Efe rev46): least progress first, ties by name.
+ * People without tasks come first.
+ */
 export function filterAssignmentRows(
   rows: readonly AssignmentPersonRow[],
-  {
-    query,
-    status,
-    sort,
-    squadRole = null,
-  }: { query: string; status: AssignmentStatusFilter; sort: AssignmentSort; squadRole?: SquadRole | null },
+  { status, squadRole = null }: { status: AssignmentStatusFilter; squadRole?: SquadRole | null },
 ): AssignmentPersonRow[] {
-  const needle = query.trim().toLocaleLowerCase("tr");
   const filtered = rows.filter((row) => {
-    if (needle && !row.userName.toLocaleLowerCase("tr").includes(needle)) return false;
     if (squadRole && row.squadRole !== squadRole) return false;
     if (status === "done") return row.assigned > 0 && row.remaining === 0;
     if (status === "pending") return row.remaining > 0;
@@ -82,11 +70,7 @@ export function filterAssignmentRows(
   });
   const byName = (a: AssignmentPersonRow, b: AssignmentPersonRow) => a.userName.localeCompare(b.userName, "tr");
   const progress = (row: AssignmentPersonRow) => row.percent ?? -1;
-  return filtered.toSorted((a, b) => {
-    if (sort === "name") return byName(a, b);
-    const diff = sort === "progress-asc" ? progress(a) - progress(b) : progress(b) - progress(a);
-    return diff || byName(a, b);
-  });
+  return filtered.toSorted((a, b) => progress(a) - progress(b) || byName(a, b));
 }
 
 /** Roles that occur in the rows, in SQUAD_ROLES order; empty when no role is known (filter hidden). */

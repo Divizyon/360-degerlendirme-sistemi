@@ -59,7 +59,7 @@ const ILKAY: ParticipantCompletionItem = {
 
 const ROWS = toAssignmentRows([...PEOPLE, ILKAY]);
 
-describe("team assignments (Efe rev39, rev40)", () => {
+describe("team assignments (Efe rev39, rev40, rev46)", () => {
   it("reads the role from the tasks: self = participant, else mentor or program team", () => {
     expect(PEOPLE.map((person) => [person.userName, assignmentPersonRole(person)])).toEqual([
       ["Zeynep Kaya", "participant"],
@@ -79,14 +79,10 @@ describe("team assignments (Efe rev39, rev40)", () => {
     expect(toAssignmentRows([{ ...PEOPLE[0]!, total: 0, completed: 0, byRaterType: [] }])[0]?.percent).toBeNull();
   });
 
-  it("filters by status and by name (Turkish case)", () => {
+  it("filters by status", () => {
     const names = (rows: ReturnType<typeof filterAssignmentRows>) => rows.map((row) => row.userName);
-    expect(names(filterAssignmentRows(ROWS, { query: "", status: "done", sort: "name" }))).toEqual(["Ali Demir"]);
-    expect(names(filterAssignmentRows(ROWS, { query: "", status: "pending", sort: "name" }))).toEqual([
-      "İlkay Şen",
-      "Zeynep Kaya",
-    ]);
-    expect(names(filterAssignmentRows(ROWS, { query: " ilkay ", status: "all", sort: "name" }))).toEqual(["İlkay Şen"]);
+    expect(names(filterAssignmentRows(ROWS, { status: "done" }))).toEqual(["Ali Demir"]);
+    expect(names(filterAssignmentRows(ROWS, { status: "pending" }))).toEqual(["Zeynep Kaya", "İlkay Şen"]);
   });
 
   it("adds the squad role when known and filters by it (rev41)", () => {
@@ -98,7 +94,7 @@ describe("team assignments (Efe rev39, rev40)", () => {
     ]);
     expect(squadRolesIn(rows, SQUAD_ROLES)).toEqual(["tech_lead", "qa"]);
     expect(
-      filterAssignmentRows(rows, { query: "", status: "all", sort: "name", squadRole: "qa" }).map((row) => row.userName),
+      filterAssignmentRows(rows, { status: "all", squadRole: "qa" }).map((row) => row.userName),
     ).toEqual(["İlkay Şen"]);
   });
 
@@ -107,10 +103,15 @@ describe("team assignments (Efe rev39, rev40)", () => {
     expect(squadRolesIn(ROWS, SQUAD_ROLES)).toEqual([]);
   });
 
-  it("sorts by progress either way, ties by name", () => {
-    const names = (sort: "progress-asc" | "progress-desc") =>
-      filterAssignmentRows(ROWS, { query: "", status: "all", sort }).map((row) => row.userName);
-    expect(names("progress-asc")).toEqual(["Zeynep Kaya", "İlkay Şen", "Ali Demir"]);
-    expect(names("progress-desc")).toEqual(["Ali Demir", "İlkay Şen", "Zeynep Kaya"]);
+  it("always sorts least progress first, ties by name (Efe rev46)", () => {
+    const ayse = { ...ROWS[0]!, userId: "u9", userName: "Ayşe Yılmaz" };
+    const noTasks = { ...ROWS[0]!, userId: "u8", userName: "Zafer Ak", assigned: 0, completed: 0, remaining: 0, percent: null };
+    expect(filterAssignmentRows([...ROWS, ayse, noTasks], { status: "all" }).map((row) => row.userName)).toEqual([
+      "Zafer Ak",
+      "Ayşe Yılmaz",
+      "Zeynep Kaya",
+      "İlkay Şen",
+      "Ali Demir",
+    ]);
   });
 });

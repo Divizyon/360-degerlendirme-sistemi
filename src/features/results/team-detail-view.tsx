@@ -22,7 +22,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -44,12 +43,10 @@ import { cn } from "@/lib/utils";
 
 import { RATER_TYPE_CHART_COLORS } from "./completion-overview";
 import {
-  ASSIGNMENT_SORT_LABELS,
   ASSIGNMENT_STATUS_FILTER_LABELS,
   filterAssignmentRows,
   squadRolesIn,
   toAssignmentRows,
-  type AssignmentSort,
   type AssignmentStatusFilter,
 } from "./team-assignments";
 import { personDetailRelations, type RaterTasksByUser } from "./rater-tasks";
@@ -264,14 +261,12 @@ function AssignmentsTab({
   // One person open at a time (rev43); clicking the open one closes it.
   const [openId, setOpenId] = useState<string | null>(null);
   const people = new Map((group?.participants ?? []).map((person) => [person.userId, person]));
-  const [query, setQuery] = useState("");
   const [status, setStatus] = useState<AssignmentStatusFilter>("all");
-  const [sort, setSort] = useState<AssignmentSort>("progress-asc");
   const fieldId = useId();
   const [squadRole, setSquadRole] = useState<SquadRole | null>(null);
   const allRows = toAssignmentRows(group?.participants ?? [], squadRoles);
   const roleOptions = squadRolesIn(allRows, SQUAD_ROLES);
-  const rows = filterAssignmentRows(allRows, { query, status, sort, squadRole });
+  const rows = filterAssignmentRows(allRows, { status, squadRole });
 
   return (
     <Card>
@@ -301,36 +296,7 @@ function AssignmentsTab({
           />
         ) : (
           <>
-            <div role="search" aria-label="Atama filtreleri" className="flex flex-wrap items-end gap-4">
-              <div className="min-w-56 flex-1 space-y-1.5 sm:max-w-xs">
-                <label htmlFor={`${fieldId}-q`} className="block text-sm font-semibold">
-                  Kişi
-                </label>
-                <Input
-                  id={`${fieldId}-q`}
-                  type="search"
-                  placeholder="İsimle ara"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor={`${fieldId}-sort`} className="block text-sm font-semibold">
-                  Sıralama
-                </label>
-                <select
-                  id={`${fieldId}-sort`}
-                  value={sort}
-                  onChange={(event) => setSort(event.target.value as AssignmentSort)}
-                  className={selectClassName}
-                >
-                  {(Object.keys(ASSIGNMENT_SORT_LABELS) as AssignmentSort[]).map((key) => (
-                    <option key={key} value={key}>
-                      {ASSIGNMENT_SORT_LABELS[key]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div role="group" aria-label="Atama filtreleri" className="flex flex-wrap items-end gap-4">
               {roleOptions.length > 0 && (
                 <div className="space-y-1.5">
                   <label htmlFor={`${fieldId}-role`} className="block text-sm font-semibold">
@@ -375,7 +341,7 @@ function AssignmentsTab({
                 icon={<SearchX />}
                 titleAs="h3"
                 title="Filtreye uyan katılımcı yok"
-                description="Aramayı ya da durum filtresini değiştir."
+                description="Rol ya da durum filtresini değiştir."
               />
             ) : (
               <Table>
