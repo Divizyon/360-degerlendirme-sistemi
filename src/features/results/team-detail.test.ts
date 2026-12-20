@@ -91,10 +91,12 @@ describe("findTeamDetail participant count (Efe rev38)", () => {
 describe("team detail helpers", () => {
   it("reads the tab from ?sekme= and falls back to Değerlendirmeler", () => {
     expect(parseTeamDetailTab("atamalar")).toBe("atamalar");
-    expect(parseTeamDetailTab(["sure", "formlar"])).toBe("sure");
+    expect(parseTeamDetailTab(["sure", "atamalar"])).toBe("sure");
     expect(parseTeamDetailTab("yok")).toBe("degerlendirmeler");
     // The Tamamlanma tab was removed (Efe rev44): old links open the first tab.
     expect(parseTeamDetailTab("tamamlanma")).toBe("degerlendirmeler");
+    // The Formlar tab was removed too (Efe rev49).
+    expect(parseTeamDetailTab("formlar")).toBe("degerlendirmeler");
     expect(parseTeamDetailTab(undefined)).toBe("degerlendirmeler");
   });
 

@@ -17,7 +17,6 @@ import { sumCompletionByRaterType } from "./completion-overview";
 export const TEAM_DETAIL_TABS = [
   "degerlendirmeler",
   "atamalar",
-  "formlar",
   "sure",
 ] as const;
 
@@ -26,7 +25,6 @@ export type TeamDetailTab = (typeof TEAM_DETAIL_TABS)[number];
 export const TEAM_DETAIL_TAB_LABELS: Record<TeamDetailTab, string> = {
   degerlendirmeler: "Değerlendirmeler",
   atamalar: "Atamalar",
-  formlar: "Formlar",
   sure: "Süre ve kurallar",
 };
 

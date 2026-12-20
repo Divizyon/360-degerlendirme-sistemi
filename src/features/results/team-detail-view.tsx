@@ -153,7 +153,6 @@ export function TeamDetailView({ detail, initialTab, daysLeft, actions, squadRol
       <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${tab}`}>
         {tab === "degerlendirmeler" && <EvaluationsTab detail={detail} daysLeft={daysLeft} />}
         {tab === "atamalar" && <AssignmentsTab detail={detail} squadRoles={squadRoles} raterTasks={raterTasks} />}
-        {tab === "formlar" && <FormsTab detail={detail} />}
         {tab === "sure" && <TimeAndRulesTab detail={detail} daysLeft={daysLeft} />}
       </div>
     </section>
@@ -487,42 +486,6 @@ export function PersonDetail({ name, relations }: { name: string; relations: Ret
         ))}
       </ul>
     </section>
-  );
-}
-
-function FormsTab({ detail }: { detail: TeamDetail }) {
-  const { period, byRaterType } = detail;
-  return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div>
-          <CardTitle as="h2">Formlar</CardTitle>
-          <CardDescription>
-            Sorular dönem için bir kez belirlenir; bütün ekipler aynı formu doldurur. Soruları ve hangi
-            ilişkiye sorulduklarını dönemin soru sayfasında gör.
-          </CardDescription>
-        </div>
-        <Link
-          href={`/donemler/${encodeURIComponent(period.id)}/sorular`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <ExternalLink aria-hidden="true" />
-          Dönemin soruları
-        </Link>
-      </CardHeader>
-      {byRaterType.length > 0 && (
-        <CardContent>
-          <p className="mb-2 text-sm font-semibold">Bu ekipte doldurulan formlar</p>
-          <ul className="flex flex-wrap gap-2">
-            {byRaterType.map((item) => (
-              <li key={item.raterType}>
-                <Badge variant="neutral">{RATER_TYPE_LABELS[item.raterType]}</Badge>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      )}
-    </Card>
   );
 }
 

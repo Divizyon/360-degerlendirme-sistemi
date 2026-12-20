@@ -75,17 +75,14 @@ describe("TeamDetailView (Efe rev35)", () => {
   it("marks the open tab and opens the tab from the address", () => {
     const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="sure" daysLeft={null} />);
     expect(html.match(/<button[^>]*aria-selected="true"[^>]*>[^<]*<\/button>/)?.[0]).toContain("Süre ve kurallar");
-    // Four tabs; Tamamlanma was removed (Efe rev44).
+    // Three tabs; Tamamlanma (Efe rev44) and Formlar (Efe rev49) were removed.
     const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]);
-    expect(tabs).toEqual(["Değerlendirmeler", "Atamalar", "Formlar", "Süre ve kurallar"]);
+    expect(tabs).toEqual(["Değerlendirmeler", "Atamalar", "Süre ve kurallar"]);
   });
 
-  it("links Atamalar and Formlar to the period pages", () => {
+  it("links Atamalar to the period page", () => {
     expect(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />)).toContain(
       'href="/donemler/p1/atamalar"',
-    );
-    expect(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="formlar" daysLeft={null} />)).toContain(
-      'href="/donemler/p1/sorular"',
     );
   });
 
