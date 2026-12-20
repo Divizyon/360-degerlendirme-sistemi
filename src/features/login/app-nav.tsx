@@ -146,9 +146,9 @@ export function SidebarToggle({
       aria-label={label}
       title={label}
       data-sidebar-toggle=""
-      className={cn(SIDEBAR_LINK_BASE, SIDEBAR_LINK_IDLE, "h-11 w-full shrink-0 pr-3 pl-[14px] text-sm whitespace-nowrap")}
+      className={cn(SIDEBAR_LINK_BASE, SIDEBAR_LINK_IDLE, "h-10 w-full shrink-0 pr-3 pl-[14px] text-sm whitespace-nowrap")}
     >
-      <span className="flex w-[262px] shrink-0 items-center gap-2.5">
+      <span className="flex w-[222px] shrink-0 items-center gap-2.5">
         <Icon className="size-5 shrink-0 opacity-85" aria-hidden="true" />
         <span
           aria-hidden="true"
@@ -278,7 +278,7 @@ export function AppNav({
       />
       )}
 
-      {/* Desktop sidebar (>=1024px): 72px icon rail, opens smoothly to 312px with the menu button so every label fits on one line */}
+      {/* Desktop sidebar (>=1024px): 72px icon rail, opens smoothly to 272px (Efe rev50: was 312px); a long label wraps instead of being cut */}
       <aside
         ref={asideRef}
         id={DESKTOP_SIDEBAR_ID}
@@ -293,7 +293,7 @@ export function AppNav({
           if (!event.currentTarget.contains(event.relatedTarget)) updatePresence({ type: "focusOut" });
         }}
         className={cn(
-          "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[312px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)] lg:data-[pinned=true]:shadow-none",
+          "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[272px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)] lg:data-[pinned=true]:shadow-none",
           SIDEBAR_MOTION,
         )}
       >
@@ -301,6 +301,8 @@ export function AppNav({
           <Link
             href={homePath}
             onClick={collapseSidebar}
+            // rev50: the "360° Değerlendirme" line under the logo is gone; the name stays for screen readers.
+            aria-label="Divizyon 360° Değerlendirme"
             className="relative flex h-full w-full items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
           >
             <span
@@ -322,7 +324,7 @@ export function AppNav({
             </span>
             <span
               className={cn(
-                "flex w-[312px] shrink-0 -translate-x-1.5 flex-col gap-1.5 pl-[26px] whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
+                "flex w-[272px] shrink-0 -translate-x-1.5 flex-col gap-1.5 pl-[26px] whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                 SIDEBAR_MOTION,
               )}
             >
@@ -335,7 +337,6 @@ export function AppNav({
                 loading="eager"
                 className="h-[22px] w-auto self-start"
               />
-              <small className="text-xs font-semibold text-[var(--sidebar-muted)]">360° Değerlendirme</small>
             </span>
           </Link>
         </div>
@@ -356,7 +357,7 @@ export function AppNav({
                   <div
                     className={cn(
                       "relative flex items-end overflow-hidden",
-                      groupIndex === 0 ? "h-6 pb-1" : "h-8 pb-1",
+                      groupIndex === 0 ? "h-5 pb-1" : "h-7 pb-1",
                     )}
                   >
                     {groupIndex > 0 ? (
@@ -370,7 +371,7 @@ export function AppNav({
                     ) : null}
                     <p
                       className={cn(
-                        "w-[262px] shrink-0 -translate-x-1 pl-[14px] text-[11px] leading-4 font-bold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-muted)] uppercase opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
+                        "w-[222px] shrink-0 -translate-x-1 pl-[14px] text-[11px] leading-4 font-bold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-muted)] uppercase opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                         SIDEBAR_MOTION,
                       )}
                     >
@@ -396,21 +397,22 @@ export function AppNav({
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
                         SIDEBAR_LINK_BASE,
-                        "h-11 w-full shrink-0 pr-3 pl-[14px] text-sm whitespace-nowrap",
+                        // rev50: a little lower; grows for a label that wraps to two lines.
+                        "min-h-10 w-full shrink-0 py-1.5 pr-3 pl-[14px] text-sm",
                         isActive
                           ? cn(SIDEBAR_LINK_ACTIVE, "before:-left-3")
                           : SIDEBAR_LINK_IDLE,
                       )}
                     >
                       <span className="flex min-w-0 flex-1 items-center overflow-hidden">
-                        <span className="flex w-[262px] shrink-0 items-center gap-2.5">
+                        <span className="flex w-[222px] shrink-0 items-center gap-2.5">
                           <Icon
                             className="size-5 shrink-0 opacity-85"
                             aria-hidden="true"
                           />
                           <span
                             className={cn(
-                              "min-w-0 flex-1 -translate-x-1 whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
+                              "min-w-0 flex-1 -translate-x-1 leading-tight [overflow-wrap:anywhere] opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                               SIDEBAR_MOTION,
                             )}
                           >

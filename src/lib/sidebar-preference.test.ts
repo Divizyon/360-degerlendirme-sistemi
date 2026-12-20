@@ -101,6 +101,6 @@ describe("sidebar mode (Efe rev48)", () => {
   it("the pre-paint script widens the content only for the pinned mode", () => {
     expect(SIDEBAR_INIT_SCRIPT).toContain(SIDEBAR_MODE_KEY);
     expect(SIDEBAR_INIT_SCRIPT).toContain('m==="pinned"');
-    expect(SIDEBAR_INIT_SCRIPT).toContain('"--sidebar-rail-width","312px"');
+    expect(SIDEBAR_INIT_SCRIPT).toContain('"--sidebar-rail-width","272px"');
   });
 });

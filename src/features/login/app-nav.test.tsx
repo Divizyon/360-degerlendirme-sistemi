@@ -179,7 +179,11 @@ describe("AppNav desktop shell", () => {
     expect(desktopAside).toContain("ease-[cubic-bezier(0.4,0,0.2,1)]");
     expect(desktopAside).toContain("motion-reduce:transition-none");
     expect(desktopAside).toContain('data-expanded="false"');
-    expect(desktopAside).toContain("lg:data-[expanded=true]:w-[312px]");
+    // Efe rev50: narrower (was 312px); a long label wraps inside its fixed-width row instead of being cut.
+    expect(desktopAside).toContain("lg:data-[expanded=true]:w-[272px]");
+    expect(desktopAside).not.toContain("w-[312px]");
+    expect(desktopAside).toContain("min-h-10 w-full shrink-0 py-1.5");
+    expect(desktopAside).toContain("[overflow-wrap:anywhere]");
     expect(desktopAside).toContain("whitespace-nowrap");
     // No ellipsis truncation on sidebar menu labels
     expect(desktopAside).not.toContain("truncate");
@@ -195,6 +199,14 @@ describe("AppNav desktop shell", () => {
     expect(html).toContain("bg-[var(--sidebar-backdrop)]");
     expect(html).toContain("backdrop-blur-[4px]");
     expect(html).toContain("pointer-events-none opacity-0");
+  });
+
+  it("shows only the Divizyon logo in the menu head, named for screen readers (Efe rev50)", () => {
+    const html = renderToStaticMarkup(<AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />);
+    const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
+    const head = html.slice(asideStart, html.indexOf("</a>", asideStart));
+    expect(head).toContain('aria-label="Divizyon 360° Değerlendirme"');
+    expect(head.replace(/<[^>]+>/g, "")).not.toContain("360° Değerlendirme");
   });
 
   it("opens only with the menu button, not on hover or focus (REV18)", () => {

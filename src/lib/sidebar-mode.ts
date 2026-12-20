@@ -13,7 +13,7 @@ export const DEFAULT_SIDEBAR_MODE: SidebarMode = "button";
 
 /** Width of the desktop rail the page content sits beside; the pinned menu is as wide as the open menu. */
 export const SIDEBAR_RAIL_WIDTH_VAR = "--sidebar-rail-width";
-export const PINNED_SIDEBAR_WIDTH = "312px";
+export const PINNED_SIDEBAR_WIDTH = "272px";
 
 export function isSidebarMode(value: unknown): value is SidebarMode {
   return typeof value === "string" && (SIDEBAR_MODES as readonly string[]).includes(value);
