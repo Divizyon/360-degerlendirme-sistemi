@@ -204,6 +204,9 @@ describe("getBreadcrumb", () => {
     expect(getBreadcrumb("/donemler", groups)).toEqual({ group: "Dönem", page: "Dönemler" });
     expect(getBreadcrumb("/donemler/abc/atamalar", groups)).toEqual({ group: "Dönem", page: "Dönemler" });
     expect(getBreadcrumb("/aktarim/bitis-envanteri", groups)).toEqual({ group: "Dönem", page: "Aktarım" });
+    // Efe rev35: a team's detail page sits under "Genel bakış".
+    expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe(getBreadcrumb("/genel-bakis", groups)?.page);
+    expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe("Genel bakış");
     expect(getBreadcrumb("/akran-degerlendirme-kayitlari", groups)).toEqual({
       group: "Yönetim",
       page: "Akran değerlendirme kayıtları",

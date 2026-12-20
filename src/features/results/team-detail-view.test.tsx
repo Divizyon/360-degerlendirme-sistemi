@@ -1,0 +1,109 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+
+import type { OverallCompletionData } from "./completion";
+import { findTeamDetail } from "./team-detail";
+import { TeamDetailView } from "./team-detail-view";
+import { TeamOverviewView } from "./team-overview-view";
+
+const RATE = { assigned: 3, completed: 1, remaining: 2, percent: 33 };
+
+const DATA: OverallCompletionData = {
+  periods: [],
+  selectedPeriod: {
+    id: "p1",
+    title: "Sprint 3",
+    status: "active",
+    statusLabel: "Açık",
+    startsAt: "2026-12-14T07:00:00Z",
+    endsAt: "2026-12-21T15:00:00Z",
+  },
+  completion: RATE,
+  teamCompletions: [{ teamId: 7, teamName: "Çınar", completion: RATE }],
+  participantsByTeam: [
+    {
+      teamId: 7,
+      teamName: "Çınar",
+      completion: RATE,
+      participants: [
+        {
+          userId: "u1",
+          userName: "Zeynep Kaya",
+          completed: 1,
+          total: 3,
+          lastRemindedAt: null,
+          byRaterType: [
+            { raterType: "self", label: "Öz", completed: 1, total: 1 },
+            { raterType: "teammate", label: "Akran", completed: 0, total: 2 },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+const detail = findTeamDetail(DATA, "7")!;
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+describe("TeamDetailView (Efe rev35)", () => {
+  it("shows the back link with the period, the team and the period line", () => {
+    const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="degerlendirmeler" daysLeft={2} />);
+    expect(html).toContain('href="/genel-bakis?donem=p1"');
+    expect(text(html)).toContain("Çınar");
+    expect(text(html)).toContain("Sprint 3");
+    expect(text(html)).toContain("Açık");
+  });
+
+  it("opens Değerlendirmeler with the team's relations and the sprint info card", () => {
+    const shown = text(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="degerlendirmeler" daysLeft={2} />));
+    expect(shown).toContain("Bu dönemin değerlendirmeleri");
+    expect(shown).toContain("Öz Katılımcı → kendisi");
+    expect(shown).toContain("Akran Katılımcı → ekip arkadaşı");
+    expect(shown).toContain("0/2");
+    expect(shown).toContain("Sprint bilgisi");
+    expect(shown).toContain("Katılımcı 1 kişi");
+    expect(shown).toContain("Kalan süre 2 gün");
+    expect(shown).not.toContain("Teknik liderlik");
+  });
+
+  it("marks the open tab and opens the tab from the address", () => {
+    const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="tamamlanma" daysLeft={null} />);
+    expect(html.match(/<button[^>]*aria-selected="true"[^>]*>[^<]*<\/button>/)?.[0]).toContain("Tamamlanma");
+    expect(text(html)).toContain("Zeynep Kaya");
+    // One team only: no team filter, and the period-wide reminder lives in the header.
+    expect(html).not.toContain('id="filter-team"');
+    expect(text(html)).not.toContain("Hepsine hatırlat");
+  });
+
+  it("links Atamalar and Formlar to the period pages", () => {
+    expect(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />)).toContain(
+      'href="/donemler/p1/atamalar"',
+    );
+    expect(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="formlar" daysLeft={null} />)).toContain(
+      'href="/donemler/p1/sorular"',
+    );
+  });
+
+  it("lists the dates and the anonymity rules under Süre ve kurallar", () => {
+    const shown = text(
+      renderToStaticMarkup(
+        <TeamDetailView detail={detail} initialTab="sure" daysLeft={null} originalEndsAt="2026-12-20T15:00:00Z" />,
+      ),
+    );
+    expect(shown).toContain("İlk planlanan bitiş");
+    expect(shown).toContain("Kalan süre Dönem açık değil");
+    expect(shown).toContain("Akran Anonim");
+    expect(shown).toContain("Öz Anonim değil");
+  });
+});
+
+describe("TeamOverviewView cards (Efe rev35)", () => {
+  it("makes each team card a link to its detail page with the period", () => {
+    const html = renderToStaticMarkup(<TeamOverviewView data={DATA} />);
+    expect(html).toContain('href="/genel-bakis/7?donem=p1"');
+  });
+});

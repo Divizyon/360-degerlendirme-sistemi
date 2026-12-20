@@ -28,12 +28,18 @@ type SendBulkReminderButtonProps = {
   periodId: string;
   onFeedback?: (feedback: BulkReminderFeedback | null) => void;
   initialFeedback?: BulkReminderFeedback | null;
+  /** Button text; the team detail page says "Eksiklere hatırlat" (Efe rev35). */
+  label?: string;
+  /** Accessible name when the visible text needs more context (e.g. that it is period-wide). */
+  ariaLabel?: string;
 };
 
 export function SendBulkReminderButton({
   periodId,
   onFeedback,
   initialFeedback = null,
+  label = "Hepsine hatırlat",
+  ariaLabel,
 }: SendBulkReminderButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -79,8 +85,9 @@ export function SendBulkReminderButton({
         loadingText="Gönderiliyor…"
         disabled={isPending}
         onClick={() => setOpen(true)}
+        aria-label={ariaLabel}
       >
-        Hepsine hatırlat
+        {label}
       </Button>
 
       <AlertDialog
