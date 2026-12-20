@@ -76,7 +76,7 @@ const HREF_BY_KIND: Record<string, string> = {
   period_closed: "/degerlendirmelerim",
   results_published: "/sonuclarim",
   access_requested: "/akran-inceleme-yetkisi",
-  access_decided: "/akran-degerlendirme-kayitlari",
+  access_decided: "/akran-inceleme-yetkisi",
 };
 
 function payloadApproved(payload: unknown): boolean | null {

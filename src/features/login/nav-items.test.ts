@@ -32,7 +32,7 @@ describe("getNavGroupsForRole", () => {
       ["/ilerleme"],
       ["/sonuclar/ekipler", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
       ["/geri-bildirimlerim"],
-      ["/akran-inceleme-yetkisi", "/akran-degerlendirme-kayitlari"],
+      ["/akran-inceleme-yetkisi"],
       ["/aktarim/akran"],
       ["/bildirimler"],
     ]);
@@ -124,7 +124,6 @@ describe("getMobileNavForRole", () => {
       "/karsilastirma/gelisim",
       "/geri-bildirimlerim",
       "/akran-inceleme-yetkisi",
-      "/akran-degerlendirme-kayitlari",
       "/aktarim/akran",
     ]);
   });
@@ -222,10 +221,12 @@ describe("getBreadcrumb", () => {
     // Efe rev35: a team's detail page sits under "Genel bakış".
     expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe(getBreadcrumb("/genel-bakis", groups)?.page);
     expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe("Genel bakış");
-    expect(getBreadcrumb("/akran-degerlendirme-kayitlari", groups)).toEqual({
+    expect(getBreadcrumb("/akran-inceleme-yetkisi", groups)).toEqual({
       group: "Yönetim",
-      page: "Akran değerlendirme kayıtları",
+      page: "Akran inceleme yetkisi",
     });
+    // The peer-review records page was removed (Efe, 21 Ara).
+    expect(getBreadcrumb("/akran-degerlendirme-kayitlari", groups)).toBeNull();
   });
 
   it("resolves standalone pages like /profilim and returns null when unknown", () => {

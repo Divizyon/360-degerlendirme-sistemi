@@ -618,8 +618,8 @@ function RevokeDialog({
             <AlertDialogTitle>Yetki geri alınsın mı?</AlertDialogTitle>
             <AlertDialogDescription>
               {member?.isSelf
-                ? "Akran değerlendirme kayıtlarını ve değerlendirici kimliklerini artık göremeyeceksiniz. Yetkiyi size yalnızca başka bir program ekibi üyesi yeniden verebilir."
-                : `${member ? displayLabel(member) : ""} artık akran değerlendirme kayıtlarını ve değerlendirici kimliklerini göremeyecek.`}
+                ? "Akran değerlendirmelerine ve değerlendirici kimliklerine erişiminiz kalkacak. Yetkiyi size yalnızca başka bir program ekibi üyesi yeniden verebilir."
+                : `${member ? displayLabel(member) : ""} artık akran değerlendirmelerine ve değerlendirici kimliklerine erişemeyecek.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
 

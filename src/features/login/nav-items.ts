@@ -7,7 +7,6 @@ import {
   CalendarRange,
   ClipboardCheck,
   ClipboardList,
-  FileSearch,
   LayoutDashboard,
   TrendingUp,
   MessageSquare,
@@ -28,8 +27,6 @@ export type NavItem = {
   matchPrefixes?: readonly string[];
   showPendingBadge?: boolean;
   showUnreadBadge?: boolean;
-  /** Shows a lock icon when the user has no peer-review access (display only; the page still checks). */
-  lockWithoutPeerReviewAccess?: boolean;
 };
 
 export type NavGroup = {
@@ -139,12 +136,6 @@ const NAV_ITEMS = {
     label: "Akran inceleme yetkisi",
     icon: UserCheck,
   },
-  peerReviewRecords: {
-    href: "/akran-degerlendirme-kayitlari",
-    label: "Akran değerlendirme kayıtları",
-    icon: FileSearch,
-    lockWithoutPeerReviewAccess: true,
-  },
   notifications: {
     href: "/bildirimler",
     label: "Bildirimler",
@@ -212,7 +203,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "admin",
       label: "Yönetim",
-      items: [NAV_ITEMS.peerReviewGrants, NAV_ITEMS.peerReviewRecords],
+      items: [NAV_ITEMS.peerReviewGrants],
     },
     // Efe (21 Ara): "Aktarım" is the last menu item, in its own group without a heading;
     // only Hesap (Bildirimler) stays below it, at the bottom of the sidebar for every role.
@@ -254,7 +245,6 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
       NAV_ITEMS.comparison,
       NAV_ITEMS.myFeedbacks,
       NAV_ITEMS.peerReviewGrants,
-      NAV_ITEMS.peerReviewRecords,
       // Efe (21 Ara): "Aktarım" last under "Diğer" too.
       NAV_ITEMS.imports,
     ],
@@ -286,11 +276,6 @@ export function getNavItemsForRole(role: Role): readonly NavItem[] {
  */
 export function getMobileNavForRole(role: Role): MobileNavConfig {
   return MOBILE_NAV_BY_ROLE[role];
-}
-
-/** Returns whether any menu item for this role shows a lock when peer-review access is missing. */
-export function roleHasPeerReviewLock(role: Role): boolean {
-  return getNavItemsForRole(role).some((item) => item.lockWithoutPeerReviewAccess === true);
 }
 
 /** Returns whether any menu item for this role displays a pending-evaluation count badge. */

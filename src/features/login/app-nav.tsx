@@ -43,7 +43,6 @@ import {
   getNavItemsForRole,
 } from "./nav-items";
 import { PendingCountBadge } from "./pending-badge-view";
-import { PeerReviewLock } from "./peer-review-lock-view";
 import { SignOutButton } from "./sign-out-button";
 import { ThemeToggle } from "./theme-toggle";
 import { Wordmark360 } from "./wordmark-360";
@@ -171,8 +170,6 @@ type AppNavProps = {
   pendingEvaluationCountPromise: Promise<number> | null;
   /** Unread notification count for the sidebar Bildirimler badge; null/undefined shows no badge. */
   unreadNotificationCountPromise?: Promise<number> | null;
-  /** Peer-review access for the menu lock icon; null/undefined shows no lock. */
-  peerReviewAccessPromise?: Promise<boolean> | null;
   /** Top-bar bell with its panel (passed in from the layout); undefined shows the disabled bell. */
   notificationBell?: ReactNode;
   /** Top-bar search box (search feature, passed in from the layout); undefined shows the disabled box. */
@@ -184,7 +181,6 @@ export function AppNav({
   userName,
   pendingEvaluationCountPromise,
   unreadNotificationCountPromise,
-  peerReviewAccessPromise,
   notificationBell,
   searchBox,
 }: AppNavProps) {
@@ -431,16 +427,6 @@ export function AppNav({
                               kind="unread"
                             />
                           ) : null}
-                          {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
-                            <span
-                              className={cn(
-                                "ml-auto shrink-0 opacity-0 transition-opacity group-data-[expanded=true]/side:opacity-100",
-                                SIDEBAR_MOTION,
-                              )}
-                            >
-                              <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="sidebar" />
-                            </span>
-                          ) : null}
                         </span>
                       </span>
                     </Link>
@@ -520,9 +506,6 @@ export function AppNav({
                                 variant="rail"
                                 kind="unread"
                               />
-                            ) : null}
-                            {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
-                              <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="rail" />
                             ) : null}
                           </Link>
                         }
@@ -794,9 +777,6 @@ export function AppNav({
                   >
                     <Icon className="size-4 shrink-0" aria-hidden="true" />
                     <span>{item.label}</span>
-                    {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
-                      <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="mobile-sheet" />
-                    ) : null}
                   </Link>
                 );
               })}
