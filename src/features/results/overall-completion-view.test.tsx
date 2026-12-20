@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { buildParticipantCompletionByTeam, type OverallCompletionData } from "./completion";
-import { OverallCompletionView, teamRateBadgeVariant } from "./overall-completion-view";
+import { OverallCompletionView, teamRateBadgeVariant, teamRateLabel } from "./overall-completion-view";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
 
 const PERIOD_ID = "11111111-1111-4111-8111-111111111111";
@@ -238,5 +238,17 @@ describe("teamRateBadgeVariant", () => {
     expect(teamRateBadgeVariant(59)).toBe("error");
     expect(teamRateBadgeVariant(60)).toBe("warning");
     expect(teamRateBadgeVariant(99)).toBe("warning");
+  });
+});
+
+describe("teamRateLabel", () => {
+  it("names the team rate apart from assignment statuses, same thresholds as the colours", () => {
+    expect(teamRateLabel(100)).toBe("Hepsi tamam");
+    expect(teamRateLabel(99)).toBe("İyi gidiyor");
+    expect(teamRateLabel(60)).toBe("İyi gidiyor");
+    expect(teamRateLabel(59)).toBe("Düşük");
+    for (const percent of [0, 59, 60, 99, 100]) {
+      expect(["Bekliyor", "Devam ediyor", "Tamamlandı", "Süresi geçti", "Geride"]).not.toContain(teamRateLabel(percent));
+    }
   });
 });

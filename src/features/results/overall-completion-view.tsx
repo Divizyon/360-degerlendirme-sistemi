@@ -814,3 +814,13 @@ export function teamRateBadgeVariant(percent: number): "success" | "error" | "wa
   if (percent < 60) return "error";
   return "warning";
 }
+
+/**
+ * Ekip kartı rozetinin adı (360#205): görev durumlarıyla (Bekliyor, Devam ediyor, Tamamlandı, Süresi geçti)
+ * karışmasın diye farklı adlar. Eşikler ve renkler teamRateBadgeVariant ile aynı.
+ */
+export function teamRateLabel(percent: number): "Hepsi tamam" | "İyi gidiyor" | "Düşük" {
+  if (percent >= 100) return "Hepsi tamam";
+  if (percent < 60) return "Düşük";
+  return "İyi gidiyor";
+}

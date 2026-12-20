@@ -20,7 +20,7 @@ import {
   type CompletionRate,
   type OverallCompletionData,
 } from "./completion";
-import { teamRateBadgeVariant } from "./overall-completion-view";
+import { teamRateBadgeVariant, teamRateLabel } from "./overall-completion-view";
 import type { TimelineStep } from "./period-milestones";
 import { PeriodTimelineCard } from "./period-timeline-card";
 import { teamDetailPath } from "./team-detail";
@@ -124,7 +124,7 @@ export function TeamOverviewView({
                       </div>
                       {percent !== null && (
                         <Badge variant={teamRateBadgeVariant(percent)}>
-                          {percent >= 100 ? "Tamamlandı" : percent >= 60 ? "Devam ediyor" : "Geride"}
+                          {teamRateLabel(percent)}
                         </Badge>
                       )}
                     </CardHeader>
