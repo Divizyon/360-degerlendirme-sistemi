@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   TrendingUp,
   MessageSquare,
+  Repeat,
   Upload,
   UserCheck,
   Users,
@@ -89,6 +90,18 @@ const NAV_ITEMS = {
     href: "/donemler",
     label: "Dönemler",
     icon: CalendarRange,
+  },
+  // 050 (user, 20 Ara): sprints are added here; "Yeni dönem" only takes name and dates.
+  sprints: {
+    href: "/sprintler",
+    label: "Sprintler",
+    icon: Repeat,
+  },
+  // 051 (user, 20 Ara): squads and their members, from ortak (Tribe organization chart).
+  participants: {
+    href: "/katilimcilar",
+    label: "Katılımcılar",
+    icon: Users,
   },
   questionBank: {
     href: "/soru-havuzu",
@@ -185,7 +198,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "period",
       label: "Dönem",
-      items: [NAV_ITEMS.periods, NAV_ITEMS.questionBank, NAV_ITEMS.imports],
+      items: [NAV_ITEMS.periods, NAV_ITEMS.sprints, NAV_ITEMS.participants, NAV_ITEMS.questionBank, NAV_ITEMS.imports],
     },
     {
       id: "monitoring",
@@ -238,6 +251,8 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
     tabs: [NAV_ITEMS.periods, NAV_ITEMS.progress, NAV_ITEMS.teamResults, NAV_ITEMS.imports],
     moreItems: [
       NAV_ITEMS.overview,
+      NAV_ITEMS.sprints,
+      NAV_ITEMS.participants,
       NAV_ITEMS.questionBank,
       NAV_ITEMS.inventoryResults,
       NAV_ITEMS.comparison,
