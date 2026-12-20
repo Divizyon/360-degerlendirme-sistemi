@@ -31,7 +31,7 @@ export function competencyBankHref(competencyId: string): string {
 }
 
 export function CompetencyDetail({ detail }: { detail: CompetencyDetailData }) {
-  const { competency, questions, canEdit, canDelete = false } = detail;
+  const { competency, questions, canEdit, canDelete = false, canDeleteQuestions = false } = detail;
 
   return (
     <div className="flex flex-col gap-6">
@@ -53,7 +53,8 @@ export function CompetencyDetail({ detail }: { detail: CompetencyDetailData }) {
               {canDelete && (
                 <DeleteCompetencyButton
                   competency={competency}
-                  linkedRecordCount={competency.linkedRecordCount}
+                  canDeleteQuestions={canDeleteQuestions}
+                  canEdit={canEdit}
                   returnToList
                 />
               )}

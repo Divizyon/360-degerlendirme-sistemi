@@ -8,6 +8,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { checkPermission, requirePermission, requireRole, type ServerClient } from "@/lib/auth/guard";
 
 import {
+  countLinks,
   loadCompetencyDetail,
   loadCompetencyList,
   type Authorize,
@@ -25,6 +26,8 @@ import type { CompetencyFilter } from "./schemas";
 
 /** Permission resource in ortak.role_permissions (degerlendirme app). */
 const RESOURCE = "competencies";
+/** Deleting a competency with "Devam et" also deletes its bank questions. */
+const QUESTION_RESOURCE = "question_bank";
 
 type Action = "read" | "create" | "update" | "delete";
 
@@ -54,27 +57,49 @@ function createSession(action: Action) {
     if (!client) return false;
     return checkPermission(RESOURCE, other, { supabase: client });
   };
+  const canDeleteQuestions = async () => {
+    if (!client) return false;
+    return checkPermission(QUESTION_RESOURCE, "delete", { supabase: client });
+  };
 
-  return { authorize, deg360, can };
+  // Gate (logged), on the same session: bank questions are deleted with the competency.
+  const authorizeQuestionDelete = async (): Promise<{ ok: true } | { ok: false; message: string }> => {
+    if (!client) throw new Error("Question delete check before the permission check");
+    const permission = await requirePermission(QUESTION_RESOURCE, "delete", { supabase: client });
+    return permission.ok ? { ok: true } : { ok: false, message: permission.message };
+  };
+
+  return { authorize, deg360, can, canDeleteQuestions, authorizeQuestionDelete };
 }
 
 type Deg360 = ReturnType<ReturnType<typeof createSession>["deg360"]>;
 
 /**
- * Bank questions (archived marked) and period questions with their competency,
- * for "Bağlı soru" and the delete check. Results (team_results,
- * participant_results) are not read here: the database refuses the delete then (23503).
+ * Bank questions (archived marked), period questions and results (team_results,
+ * participant_results) with their competency, for "Bağlı soru" and the delete dialog.
  */
 async function listLinks(deg360: Deg360, competencyId?: string): Promise<CompetencyLink[]> {
   let bank = deg360.from("question_bank").select("competency_id, archived_at");
   let period = deg360.from("period_questions").select("competency_id");
+  let teamResults = deg360.from("team_results").select("competency_id");
+  let participantResults = deg360.from("participant_results").select("competency_id");
   if (competencyId) {
     bank = bank.eq("competency_id", competencyId);
     period = period.eq("competency_id", competencyId);
+    teamResults = teamResults.eq("competency_id", competencyId);
+    participantResults = participantResults.eq("competency_id", competencyId);
   }
-  const [bankRes, periodRes] = await Promise.all([bank, period]);
+  const [bankRes, periodRes, teamRes, participantRes] = await Promise.all([
+    bank,
+    period,
+    teamResults,
+    participantResults,
+  ]);
   if (bankRes.error) throw new Error(`Could not read question bank: ${bankRes.error.message}`);
   if (periodRes.error) throw new Error(`Could not read period questions: ${periodRes.error.message}`);
+  if (teamRes.error) throw new Error(`Could not read team results: ${teamRes.error.message}`);
+  if (participantRes.error) throw new Error(`Could not read participant results: ${participantRes.error.message}`);
+  const results = [...teamRes.data, ...participantRes.data];
   return [
     ...bankRes.data.map((row): CompetencyLink => ({
       competencyId: row.competency_id,
@@ -82,6 +107,9 @@ async function listLinks(deg360: Deg360, competencyId?: string): Promise<Compete
     })),
     ...periodRes.data.flatMap((row): CompetencyLink[] =>
       row.competency_id === null ? [] : [{ competencyId: row.competency_id, kind: "period_question" }],
+    ),
+    ...results.flatMap((row): CompetencyLink[] =>
+      row.competency_id === null ? [] : [{ competencyId: row.competency_id, kind: "result" }],
     ),
   ];
 }
@@ -104,12 +132,13 @@ async function listCompetencies(deg360: Deg360): Promise<CompetencyRow[]> {
 /** The list and its "Bağlı soru" counts. The caller sits in <Suspense>. */
 export async function getCompetencyList(filter: CompetencyFilter): Promise<ActionResult<CompetencyListPage>> {
   await connection();
-  const { authorize, deg360, can } = createSession("read");
+  const { authorize, deg360, can, canDeleteQuestions } = createSession("read");
   return loadCompetencyList(filter, {
     authorize,
     canCreate: () => can("create"),
     canEdit: () => can("update"),
     canDelete: () => can("delete"),
+    canDeleteQuestions,
     listCompetencies: () => listCompetencies(deg360()),
     listLinks: () => listLinks(deg360()),
     logError: (error) => console.error("[getCompetencyList]", error),
@@ -119,11 +148,12 @@ export async function getCompetencyList(filter: CompetencyFilter): Promise<Actio
 /** One competency and its bank questions. The caller sits in <Suspense>. */
 export async function getCompetencyDetail(id: string): Promise<ActionResult<CompetencyDetail>> {
   await connection();
-  const { authorize, deg360, can } = createSession("read");
+  const { authorize, deg360, can, canDeleteQuestions } = createSession("read");
   return loadCompetencyDetail(id, {
     authorize,
     canEdit: () => can("update"),
     canDelete: () => can("delete"),
+    canDeleteQuestions,
     listCompetencies: () => listCompetencies(deg360()),
     listLinks: (competencyId) => listLinks(deg360(), competencyId),
     async listLinkedQuestions(competencyId): Promise<LinkedQuestionRow[]> {
@@ -187,11 +217,22 @@ export function setCompetencyActiveDeps(): SetCompetencyActiveDeps {
   };
 }
 
-/** Deps of "Sil". */
+/** Deps of "Sil" and "Devam et" (with the bank questions). */
 export function deleteCompetencyDeps(): DeleteCompetencyDeps {
-  const { authorize, deg360 } = createSession("delete");
+  const { authorize, deg360, authorizeQuestionDelete } = createSession("delete");
   return {
     authorize,
+    authorizeQuestionDelete,
+    async countUsage(id) {
+      const { bank, usage } = countLinks(await listLinks(deg360(), id));
+      return { bankQuestions: bank.get(id) ?? 0, periodUsage: usage.get(id) ?? 0 };
+    },
+    async deleteBankQuestions(competencyId) {
+      // One statement: all of the questions or none. period_questions keep their copy (SET NULL).
+      const { data, error } = await deg360().from("question_bank").delete().eq("competency_id", competencyId).select("id");
+      if (error) throw error;
+      return data.length;
+    },
     async deleteCompetency(id) {
       const { data, error } = await deg360().from("competencies").delete().eq("id", id).select("id");
       if (error) throw error;

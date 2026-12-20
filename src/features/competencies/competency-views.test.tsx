@@ -13,7 +13,7 @@ import { BankQuestionForm } from "@/features/question-bank/bank-question-form";
 import type { CompetencyListItem } from "./competencies";
 import { CompetencyDetail, competencyBankHref } from "./competency-detail";
 import { CompetencyForm } from "./competency-form";
-import { DELETE_COMPETENCY_TEXT, deleteConfirmText } from "./competency-actions";
+import { DELETE_COMPETENCY_TEXT, deleteDialog } from "./competency-actions";
 import { COMPETENCY_MESSAGES } from "./schemas";
 import { COMPETENCIES_PAGE_TEXT, CompetencyList } from "./competency-list";
 
@@ -29,7 +29,8 @@ const item: CompetencyListItem = {
   isActive: true,
   createdAt: "2026-12-18T15:00:00Z",
   questionCount: 3,
-  linkedRecordCount: 0,
+  bankQuestionCount: 3,
+  periodUsageCount: 0,
 };
 
 describe("CompetencyList", () => {
@@ -138,8 +139,30 @@ describe("Competency status and delete buttons (Efe, 21 Ara)", () => {
     expect(html).toContain("Sil: İletişim");
   });
 
-  it("says before trying that a linked competency cannot be deleted", () => {
-    expect(deleteConfirmText(0)).toBe(DELETE_COMPETENCY_TEXT);
-    expect(deleteConfirmText(52)).toBe(`${COMPETENCY_MESSAGES.inUse} (52 bağlı soru kaydı)`);
+  it("picks the delete dialog from the counts and the rights (Efe, 21 Ara)", () => {
+    // Nothing linked: plain delete.
+    expect(deleteDialog({ bankQuestionCount: 0, periodUsageCount: 0, canDeleteQuestions: false })).toEqual({
+      mode: "plain",
+      title: "Yetkinlik silinsin mi?",
+      text: DELETE_COMPETENCY_TEXT,
+    });
+    // Only bank questions and question_bank:delete: "Devam et" deletes them too.
+    expect(deleteDialog({ bankQuestionCount: 1, periodUsageCount: 0, canDeleteQuestions: true })).toEqual({
+      mode: "withQuestions",
+      title: "Yetkinlik silinsin mi?",
+      text: "Bu yetkinliğe bağlı 1 soru var. Devam ederseniz bu sorular da soru havuzundan kalıcı olarak silinecek. Dönemlere kopyalanmış sorular etkilenmez.",
+    });
+    // Bank questions without question_bank:delete: no "Devam et".
+    expect(deleteDialog({ bankQuestionCount: 1, periodUsageCount: 0, canDeleteQuestions: false })).toEqual({
+      mode: "blocked",
+      title: "Yetkinlik silinemez",
+      text: COMPETENCY_MESSAGES.questionDeleteForbidden,
+    });
+    // Used in periods or results: never, whatever the rights.
+    expect(deleteDialog({ bankQuestionCount: 4, periodUsageCount: 2, canDeleteQuestions: true })).toEqual({
+      mode: "blocked",
+      title: "Yetkinlik silinemez",
+      text: COMPETENCY_MESSAGES.usedInPeriods,
+    });
   });
 });

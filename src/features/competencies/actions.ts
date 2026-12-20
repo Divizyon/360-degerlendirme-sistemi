@@ -42,6 +42,7 @@ export async function setCompetencyActiveAction(input: unknown): Promise<ActionR
 /** "Sil": session, role and competencies:delete are checked first; a linked competency is refused. */
 export async function deleteCompetencyAction(input: unknown): Promise<ActionResult> {
   const result = await deleteCompetency(input, deleteCompetencyDeps());
-  if (result.ok) revalidateCompetencyPages();
+  // Also on failure: "Devam et" may have deleted the bank questions before the competency failed.
+  revalidateCompetencyPages();
   return result;
 }

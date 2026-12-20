@@ -24,7 +24,11 @@ export const COMPETENCY_MESSAGES = {
   saveFailed: "Yetkinlik kaydedilemedi. Lütfen tekrar deneyin.",
   statusFailed: "Yetkinliğin durumu değiştirilemedi. Lütfen tekrar deneyin.",
   deleteFailed: "Yetkinlik silinemedi. Lütfen tekrar deneyin.",
-  inUse: "Bu yetkinliğe bağlı sorular veya geçmiş değerlendirmeler var; silinemez. Bunun yerine pasif yapabilirsiniz.",
+  usedInPeriods: "Bu yetkinlik geçmiş değerlendirmelerde kullanıldı; silinemez. Bunun yerine pasif yapabilirsiniz.",
+  questionDeleteForbidden:
+    "Bu yetkinliğe bağlı sorular var ve soruları silme yetkiniz yok; silinemez. Bunun yerine pasif yapabilirsiniz.",
+  partialDelete:
+    "Sorular silindi ancak yetkinlik silinemedi. Lütfen tekrar deneyin ya da yetkinliği pasif yapın.",
 } as const;
 
 export const competencyFormSchema = z.object({

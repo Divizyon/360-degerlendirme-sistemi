@@ -21,16 +21,38 @@ import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 
 import { deleteCompetencyAction, setCompetencyActiveAction } from "./actions";
+import { hasQuestionsText } from "./competencies";
 import { COMPETENCIES_PATH } from "./paths";
 import { COMPETENCY_MESSAGES } from "./schemas";
 
 export const DELETE_COMPETENCY_TEXT = "Bu yetkinlik kalıcı olarak silinecek.";
 
-/** Confirmation text: a linked competency cannot be deleted, so the dialog says so before trying. */
-export function deleteConfirmText(linkedRecordCount: number): string {
-  return linkedRecordCount > 0
-    ? `${COMPETENCY_MESSAGES.inUse} (${linkedRecordCount} bağlı soru kaydı)`
-    : DELETE_COMPETENCY_TEXT;
+export type DeleteDialog = {
+  /** plain: "Sil"; withQuestions: "Devam et" also deletes the bank questions; blocked: only "Kapat" (and "Pasif yap"). */
+  mode: "plain" | "withQuestions" | "blocked";
+  title: string;
+  text: string;
+};
+
+/**
+ * What the delete dialog says (Efe, 21 Ara). Period questions or results block
+ * the delete; bank questions alone go with it after "Devam et", if the user may
+ * delete bank questions too. The Server Action checks all of this again.
+ */
+export function deleteDialog(counts: {
+  bankQuestionCount: number;
+  periodUsageCount: number;
+  canDeleteQuestions: boolean;
+}): DeleteDialog {
+  if (counts.periodUsageCount > 0) {
+    return { mode: "blocked", title: "Yetkinlik silinemez", text: COMPETENCY_MESSAGES.usedInPeriods };
+  }
+  if (counts.bankQuestionCount > 0) {
+    return counts.canDeleteQuestions
+      ? { mode: "withQuestions", title: "Yetkinlik silinsin mi?", text: hasQuestionsText(counts.bankQuestionCount) }
+      : { mode: "blocked", title: "Yetkinlik silinemez", text: COMPETENCY_MESSAGES.questionDeleteForbidden };
+  }
+  return { mode: "plain", title: "Yetkinlik silinsin mi?", text: DELETE_COMPETENCY_TEXT };
 }
 
 type CompetencyRef = { id: string; name: string };
@@ -77,36 +99,60 @@ export function ActiveToggleButton({ competency, isActive }: { competency: Compe
 }
 
 type DeleteCompetencyButtonProps = {
-  competency: CompetencyRef;
-  /** Bank and period questions pointing at it; any of them blocks the delete. */
-  linkedRecordCount: number;
+  competency: CompetencyRef & { isActive: boolean; bankQuestionCount: number; periodUsageCount: number };
+  /** question_bank:delete: "Devam et" may delete the linked bank questions. */
+  canDeleteQuestions: boolean;
+  /** competencies:update: the blocked dialog offers "Pasif yap". */
+  canEdit: boolean;
   /** The detail page goes back to the list after a delete. */
   returnToList?: boolean;
 };
 
-export function DeleteCompetencyButton({ competency, linkedRecordCount, returnToList = false }: DeleteCompetencyButtonProps) {
+export function DeleteCompetencyButton({
+  competency,
+  canDeleteQuestions,
+  canEdit,
+  returnToList = false,
+}: DeleteCompetencyButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const blocked = linkedRecordCount > 0;
+  const dialog = deleteDialog({
+    bankQuestionCount: competency.bankQuestionCount,
+    periodUsageCount: competency.periodUsageCount,
+    canDeleteQuestions,
+  });
+  const blocked = dialog.mode === "blocked";
 
-  function handleConfirm() {
+  function run(action: () => Promise<{ ok: true } | { ok: false; message: string }>, failed: string, onDone?: () => void) {
     setError(null);
     startTransition(async () => {
       try {
-        const result = await deleteCompetencyAction({ id: competency.id });
+        const result = await action();
         setOpen(false);
         if (!result.ok) {
           setError(result.message);
           return;
         }
-        if (returnToList) router.push(COMPETENCIES_PATH);
+        onDone?.();
       } catch {
         setOpen(false);
-        setError(COMPETENCY_MESSAGES.deleteFailed);
+        setError(failed);
       }
     });
+  }
+
+  function handleDelete() {
+    run(
+      () => deleteCompetencyAction({ id: competency.id, withQuestions: dialog.mode === "withQuestions" }),
+      COMPETENCY_MESSAGES.deleteFailed,
+      returnToList ? () => router.push(COMPETENCIES_PATH) : undefined,
+    );
+  }
+
+  function handleDeactivate() {
+    run(() => setCompetencyActiveAction({ id: competency.id, isActive: false }), COMPETENCY_MESSAGES.statusFailed);
   }
 
   return (
@@ -132,13 +178,25 @@ export function DeleteCompetencyButton({ competency, linkedRecordCount, returnTo
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{blocked ? "Yetkinlik silinemez" : "Yetkinlik silinsin mi?"}</AlertDialogTitle>
-            <AlertDialogDescription>{deleteConfirmText(linkedRecordCount)}</AlertDialogDescription>
+            <AlertDialogTitle>{dialog.title}</AlertDialogTitle>
+            <AlertDialogDescription>{dialog.text}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel variant="ghost" disabled={isPending}>
               {blocked ? "Kapat" : "Vazgeç"}
             </AlertDialogCancel>
+            {blocked && canEdit && competency.isActive && (
+              <AlertDialogAction
+                type="button"
+                variant="secondary"
+                loading={isPending}
+                loadingText="Kaydediliyor…"
+                disabled={isPending}
+                onClick={handleDeactivate}
+              >
+                Pasif yap
+              </AlertDialogAction>
+            )}
             {!blocked && (
               <AlertDialogAction
                 type="button"
@@ -146,9 +204,9 @@ export function DeleteCompetencyButton({ competency, linkedRecordCount, returnTo
                 loading={isPending}
                 loadingText="Siliniyor…"
                 disabled={isPending}
-                onClick={handleConfirm}
+                onClick={handleDelete}
               >
-                Sil
+                {dialog.mode === "withQuestions" ? "Devam et" : "Sil"}
               </AlertDialogAction>
             )}
           </AlertDialogFooter>

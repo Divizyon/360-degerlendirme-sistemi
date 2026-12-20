@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createCompetency,
   deleteCompetency,
+  hasQuestionsText,
   setCompetencyActive,
   deriveCompetencyCodes,
   filterCompetencies,
@@ -10,6 +11,7 @@ import {
   loadCompetencyList,
   updateCompetency,
   type CompetencyRow,
+  type DeleteCompetencyDeps,
 } from "./competencies";
 import { COMPETENCY_MESSAGES, DEFAULT_COMPETENCY_FILTER } from "./schemas";
 
@@ -67,7 +69,7 @@ describe("loadCompetencyList", () => {
     expect(listCompetencies).not.toHaveBeenCalled();
   });
 
-  it("counts not-archived questions, all linked records and the active total", async () => {
+  it("counts not-archived questions, bank questions, period/result usage and the active total", async () => {
     const result = await loadCompetencyList(
       { query: "", status: "all" },
       {
@@ -81,15 +83,25 @@ describe("loadCompetencyList", () => {
           { competencyId: B, kind: "bank_question" },
           { competencyId: C, kind: "archived_bank_question" },
           { competencyId: C, kind: "period_question" },
+          { competencyId: C, kind: "result" },
+          { competencyId: B, kind: "result" },
         ],
+        canDeleteQuestions: async () => true,
       },
     );
-    expect(result.ok && result.data.items.map((i) => [i.code, i.name, i.questionCount, i.linkedRecordCount])).toEqual([
-      ["YT-01", "İletişim", 2, 2],
-      ["YT-02", "Teknik Derinlik", 1, 1],
-      ["YT-03", "Takım İçi İş Birliği", 0, 2],
+    expect(
+      result.ok &&
+        result.data.items.map((i) => [i.code, i.name, i.questionCount, i.bankQuestionCount, i.periodUsageCount]),
+    ).toEqual([
+      ["YT-01", "İletişim", 2, 2, 0],
+      ["YT-02", "Teknik Derinlik", 1, 1, 1],
+      ["YT-03", "Takım İçi İş Birliği", 0, 1, 2],
     ]);
-    expect(result.ok && [result.data.canEdit, result.data.canDelete]).toEqual([false, true]);
+    expect(result.ok && [result.data.canEdit, result.data.canDelete, result.data.canDeleteQuestions]).toEqual([
+      false,
+      true,
+      true,
+    ]);
     expect(result.ok && result.data.activeCount).toBe(2);
     expect(result.ok && result.data.canCreate).toBe(false);
   });
@@ -232,52 +244,131 @@ describe("setCompetencyActive", () => {
 });
 
 describe("deleteCompetency", () => {
+  /** Fakes for the delete; the counts decide which path runs. */
+  function makeDeps(
+    usage: { bankQuestions: number; periodUsage: number },
+    overrides: Partial<DeleteCompetencyDeps> = {},
+  ) {
+    const steps: string[] = [];
+    const deps = {
+      authorize: allowed,
+      authorizeQuestionDelete: vi.fn(async () => ({ ok: true as const })),
+      countUsage: vi.fn(async () => usage),
+      deleteBankQuestions: vi.fn(async () => {
+        steps.push("questions");
+        return usage.bankQuestions;
+      }),
+      deleteCompetency: vi.fn(async () => {
+        steps.push("competency");
+        return true;
+      }),
+      logError: vi.fn(),
+      ...overrides,
+    };
+    return { deps, steps };
+  }
+
   it("checks access first and deletes an unlinked competency", async () => {
-    const remove = vi.fn(async () => true);
-    expect((await deleteCompetency({ id: A }, { authorize: denied, deleteCompetency: remove })).ok).toBe(false);
-    expect(remove).not.toHaveBeenCalled();
-    expect(await deleteCompetency({ id: A }, { authorize: allowed, deleteCompetency: remove })).toEqual({
-      ok: true,
-      data: undefined,
-    });
-    expect(remove).toHaveBeenCalledWith(A);
+    const { deps: denyDeps } = makeDeps({ bankQuestions: 0, periodUsage: 0 }, { authorize: denied });
+    expect((await deleteCompetency({ id: A }, denyDeps)).ok).toBe(false);
+    expect(denyDeps.countUsage).not.toHaveBeenCalled();
+    expect(denyDeps.deleteCompetency).not.toHaveBeenCalled();
+
+    const { deps, steps } = makeDeps({ bankQuestions: 0, periodUsage: 0 });
+    expect(await deleteCompetency({ id: A }, deps)).toEqual({ ok: true, data: undefined });
+    expect(steps).toEqual(["competency"]);
+    expect(deps.authorizeQuestionDelete).not.toHaveBeenCalled();
   });
 
-  it("turns a foreign key refusal (23503) into the 'make it passive' message", async () => {
-    const logError = vi.fn();
-    const result = await deleteCompetency(
-      { id: A },
+  it("never deletes a competency used in periods or results, even with Devam et", async () => {
+    const { deps, steps } = makeDeps({ bankQuestions: 3, periodUsage: 1 });
+    expect(await deleteCompetency({ id: A, withQuestions: true }, deps)).toEqual({
+      ok: false,
+      message: COMPETENCY_MESSAGES.usedInPeriods,
+    });
+    expect(steps).toEqual([]);
+    expect(COMPETENCY_MESSAGES.usedInPeriods).toBe(
+      "Bu yetkinlik geçmiş değerlendirmelerde kullanıldı; silinemez. Bunun yerine pasif yapabilirsiniz.",
+    );
+  });
+
+  it("asks for Devam et before deleting bank questions", async () => {
+    const { deps, steps } = makeDeps({ bankQuestions: 2, periodUsage: 0 });
+    expect(await deleteCompetency({ id: A }, deps)).toEqual({ ok: false, message: hasQuestionsText(2) });
+    expect(steps).toEqual([]);
+    expect(hasQuestionsText(2)).toBe(
+      "Bu yetkinliğe bağlı 2 soru var. Devam ederseniz bu sorular da soru havuzundan kalıcı olarak silinecek. Dönemlere kopyalanmış sorular etkilenmez.",
+    );
+  });
+
+  it("with Devam et deletes the bank questions first, then the competency", async () => {
+    const { deps, steps } = makeDeps({ bankQuestions: 2, periodUsage: 0 });
+    expect(await deleteCompetency({ id: A, withQuestions: true }, deps)).toEqual({ ok: true, data: undefined });
+    expect(deps.authorizeQuestionDelete).toHaveBeenCalledTimes(1);
+    expect(deps.deleteBankQuestions).toHaveBeenCalledWith(A);
+    expect(steps).toEqual(["questions", "competency"]);
+  });
+
+  it("needs question_bank:delete for the bank questions", async () => {
+    const { deps, steps } = makeDeps(
+      { bankQuestions: 2, periodUsage: 0 },
+      { authorizeQuestionDelete: vi.fn(async () => ({ ok: false as const, message: "Yetkiniz yok." })) },
+    );
+    expect(await deleteCompetency({ id: A, withQuestions: true }, deps)).toEqual({ ok: false, message: "Yetkiniz yok." });
+    expect(steps).toEqual([]);
+  });
+
+  it("says the questions are gone when the competency delete fails afterwards", async () => {
+    for (const deleteCompetencyFake of [
+      async () => {
+        throw { code: "23503" };
+      },
+      async () => {
+        throw new Error("db");
+      },
+      async () => false,
+    ]) {
+      const { deps } = makeDeps({ bankQuestions: 2, periodUsage: 0 }, { deleteCompetency: vi.fn(deleteCompetencyFake) });
+      expect(await deleteCompetency({ id: A, withQuestions: true }, deps)).toEqual({
+        ok: false,
+        message: COMPETENCY_MESSAGES.partialDelete,
+      });
+    }
+    expect(COMPETENCY_MESSAGES.partialDelete).toMatch(/^Sorular silindi ancak yetkinlik silinemedi/);
+  });
+
+  it("keeps the generic message when deleting the questions fails (nothing deleted)", async () => {
+    const { deps } = makeDeps(
+      { bankQuestions: 2, periodUsage: 0 },
       {
-        authorize: allowed,
-        deleteCompetency: async () => {
-          throw { code: "23503" };
-        },
-        logError,
+        deleteBankQuestions: vi.fn(async () => {
+          throw new Error("db");
+        }),
       },
     );
-    expect(result).toEqual({ ok: false, message: COMPETENCY_MESSAGES.inUse });
-    expect(COMPETENCY_MESSAGES.inUse).toBe(
-      "Bu yetkinliğe bağlı sorular veya geçmiş değerlendirmeler var; silinemez. Bunun yerine pasif yapabilirsiniz.",
-    );
-    expect(logError).not.toHaveBeenCalled();
+    expect(await deleteCompetency({ id: A, withQuestions: true }, deps)).toEqual({
+      ok: false,
+      message: COMPETENCY_MESSAGES.deleteFailed,
+    });
+    expect(deps.deleteCompetency).not.toHaveBeenCalled();
   });
 
-  it("is not found for a missing row and generic for other errors", async () => {
-    expect(await deleteCompetency({ id: A }, { authorize: allowed, deleteCompetency: async () => false })).toEqual({
-      ok: false,
-      message: COMPETENCY_MESSAGES.notFound,
+  it("maps a late 23503 (use added after the check), a missing row and other errors", async () => {
+    const late = makeDeps({ bankQuestions: 0, periodUsage: 0 }, {
+      deleteCompetency: vi.fn(async () => {
+        throw { code: "23503" };
+      }),
     });
-    expect(
-      await deleteCompetency(
-        { id: A },
-        {
-          authorize: allowed,
-          deleteCompetency: async () => {
-            throw new Error("db");
-          },
-          logError: vi.fn(),
-        },
-      ),
-    ).toEqual({ ok: false, message: COMPETENCY_MESSAGES.deleteFailed });
+    expect(await deleteCompetency({ id: A }, late.deps)).toEqual({ ok: false, message: COMPETENCY_MESSAGES.usedInPeriods });
+
+    const missing = makeDeps({ bankQuestions: 0, periodUsage: 0 }, { deleteCompetency: vi.fn(async () => false) });
+    expect(await deleteCompetency({ id: A }, missing.deps)).toEqual({ ok: false, message: COMPETENCY_MESSAGES.notFound });
+
+    const broken = makeDeps({ bankQuestions: 0, periodUsage: 0 }, {
+      countUsage: vi.fn(async () => {
+        throw new Error("db");
+      }),
+    });
+    expect(await deleteCompetency({ id: A }, broken.deps)).toEqual({ ok: false, message: COMPETENCY_MESSAGES.deleteFailed });
   });
 });

@@ -52,7 +52,7 @@ export function CompetenciesPageHeader({ canCreate = false }: { canCreate?: bool
 }
 
 export function CompetencyList({ page }: { page: CompetencyListPage }) {
-  const { filter, items, activeCount, canCreate, canEdit = false, canDelete = false } = page;
+  const { filter, items, activeCount, canCreate, canEdit = false, canDelete = false, canDeleteQuestions = false } = page;
   const isFiltered = filter.query !== "" || filter.status !== DEFAULT_COMPETENCY_FILTER.status;
 
   return (
@@ -151,7 +151,11 @@ export function CompetencyList({ page }: { page: CompetencyListPage }) {
                         <div className="flex items-center justify-end gap-1">
                         {canEdit && <ActiveToggleButton competency={item} isActive={item.isActive} />}
                         {canDelete && (
-                          <DeleteCompetencyButton competency={item} linkedRecordCount={item.linkedRecordCount} />
+                          <DeleteCompetencyButton
+                            competency={item}
+                            canDeleteQuestions={canDeleteQuestions}
+                            canEdit={canEdit}
+                          />
                         )}
                         <Link
                           href={competencyDetailPath(item.id)}
