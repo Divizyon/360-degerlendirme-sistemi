@@ -6,7 +6,7 @@ export const RESULT_MESSAGES = {
   periodNotFound: "Dönem bulunamadı.",
   periodNotClosed: "Sonuçlar dönem kapandıktan sonra hesaplanır.",
   notPublished: "Bu dönemin sonuçları henüz yayımlanmadı.",
-  resultsLocked: "Onaylanmış ya da yayımlanmış dönemin sonuçları yeniden hesaplanamaz.",
+  resultsLocked: "Yayımlanmış dönemin sonuçları yeniden hesaplanamaz.",
   noTypeWeights:
     "Dönemin değerlendirme türü ağırlıkları tanımlanmamış. Genel puan için önce ağırlıkları girin.",
   computeFailed: "Sonuçlar hesaplanamadı. Lütfen tekrar deneyin.",
@@ -18,7 +18,7 @@ export const RESULT_MESSAGES = {
   unexpected: "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.",
   // US 3.1.5 AC1: onay yalnızca kapanmış ve henüz onaylanmamış dönemde.
   approveNotAllowed: "Yalnızca kapanmış ve henüz onaylanmamış dönemin sonuçları onaylanabilir.",
-  // Onaydan sonra yeniden hesaplama kapalıdır; hesaplanmamış sonuç onaylanırsa geri dönülmez.
+  // Hesaplanmamış sonuç onaylanamaz; onaylı sonuç yayımlanana kadar yeniden hesaplanabilir (#316).
   resultsNotComputed: "Sonuçlar henüz hesaplanmadı; önce sonuçları hesaplayın.",
   // Envanter dönemi (CU-z8r3fecdtp): hesaplama yok, sonuç cevaplardan gelir.
   inventoryNotClosed: "Envanter sonuçları dönem kapandıktan sonra görünür.",

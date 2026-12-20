@@ -413,7 +413,8 @@ export async function loadResults(
     const computeBlockedReason =
       period.status !== "closed"
         ? RESULT_MESSAGES.periodNotClosed
-        : period.result_status !== "pending"
+        : // Onaylı dönem yayımlanana kadar yeniden hesaplanır, onay korunur (karar #93, #316).
+          period.result_status === "published"
           ? RESULT_MESSAGES.resultsLocked
           : null;
 

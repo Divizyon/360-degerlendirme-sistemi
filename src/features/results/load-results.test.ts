@@ -338,7 +338,7 @@ describe("loadResults", () => {
     expect(data.participants.map((p) => p.name)).toEqual(["Ayşe Kaya", "Burak Demir"]);
   });
 
-  it("lets only a writer compute, and only for a closed, unapproved period", async () => {
+  it("lets only a writer compute, and only for a closed, unpublished period (approved too, #316)", async () => {
     expect((await load()).canCompute).toBe(true);
     expect((await load({ canWriteResults: vi.fn(async () => false) })).canCompute).toBe(false);
 
@@ -351,6 +351,11 @@ describe("loadResults", () => {
       getPeriod: vi.fn(async () => ({ id: PERIOD_ID, title: null, status: "closed", result_status: "published" })),
     });
     expect(published).toMatchObject({ canCompute: false, computeBlockedReason: RESULT_MESSAGES.resultsLocked });
+
+    const approved = await load({
+      getPeriod: vi.fn(async () => ({ id: PERIOD_ID, title: null, status: "closed", result_status: "approved" })),
+    });
+    expect(approved).toMatchObject({ canCompute: true, computeBlockedReason: null });
   });
 
   it("lets only a period updater approve, and only a closed, pending period (US 3.1.5 AC1)", async () => {
@@ -383,7 +388,8 @@ describe("loadResults", () => {
 
     expect(result.data).toMatchObject({
       canApprove: false,
-      canCompute: false,
+      // Onaylı ama yayımlanmamış dönem yeniden hesaplanabilir (#316).
+      canCompute: true,
       approval: { approvedAt: "2026-12-08T09:00:00Z", approverName: "Ece Tan" },
     });
     expect(listUsers.mock.calls[0]).toEqual([expect.arrayContaining(["a1"])]);
