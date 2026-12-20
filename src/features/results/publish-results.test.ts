@@ -15,62 +15,24 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
   return {
     authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: true, userId: "user-1" })),
     publishPeriodResults: vi.fn<Deps["publishPeriodResults"]>(async (periodId) => ({ id: periodId })),
-    listParticipantIds: vi.fn<Deps["listParticipantIds"]>(async () => ["p1", "p2", "p1"]),
-    insertResultsPublishedNotifications: vi.fn<Deps["insertResultsPublishedNotifications"]>(async () => {}),
     logError: vi.fn<Deps["logError"]>(),
     ...overrides,
   };
 }
 
 describe("publishResults", () => {
-  it("publishes an approved period and notifies each participant once (AC3)", async () => {
+  it("publishes an approved period; the notification is left to the database trigger (AC3)", async () => {
     const deps = fakeDeps();
 
     const result = await publishResults(PERIOD_ID, deps);
 
-    expect(result).toEqual({ ok: true, data: { id: PERIOD_ID, notifiedCount: 2, warning: null } });
-    expect(deps.publishPeriodResults).toHaveBeenCalledWith(PERIOD_ID);
-    expect(deps.insertResultsPublishedNotifications).toHaveBeenCalledWith(PERIOD_ID, ["p1", "p2"]);
+    expect(result).toEqual({ ok: true, data: { id: PERIOD_ID } });
+    expect(deps.publishPeriodResults).toHaveBeenCalledExactlyOnceWith(PERIOD_ID);
+    expect(Object.keys(deps).toSorted()).toEqual(["authorize", "logError", "publishPeriodResults"]);
     expect(deps.logError).not.toHaveBeenCalled();
   });
 
-  it("notifies only after publishing", async () => {
-    const order: string[] = [];
-    const deps = fakeDeps({
-      publishPeriodResults: vi.fn<Deps["publishPeriodResults"]>(async (id) => (order.push("publish"), { id })),
-      listParticipantIds: vi.fn<Deps["listParticipantIds"]>(async () => (order.push("list"), ["p1"])),
-      insertResultsPublishedNotifications: vi.fn<Deps["insertResultsPublishedNotifications"]>(async () => {
-        order.push("notify");
-      }),
-    });
-
-    await publishResults(PERIOD_ID, deps);
-
-    expect(order).toEqual(["publish", "list", "notify"]);
-  });
-
-  it("does not insert anything when the period has no participants", async () => {
-    const deps = fakeDeps({ listParticipantIds: vi.fn<Deps["listParticipantIds"]>(async () => []) });
-
-    expect(await publishResults(PERIOD_ID, deps)).toEqual({
-      ok: true,
-      data: { id: PERIOD_ID, notifiedCount: 0, warning: null },
-    });
-    expect(deps.insertResultsPublishedNotifications).not.toHaveBeenCalled();
-  });
-
-  it("notifies every participant again when the period is republished (CU-z8r3fedfq9)", async () => {
-    const deps = fakeDeps();
-
-    await publishResults(PERIOD_ID, deps);
-    const second = await publishResults(PERIOD_ID, deps);
-
-    expect(second).toEqual({ ok: true, data: { id: PERIOD_ID, notifiedCount: 2, warning: null } });
-    expect(deps.insertResultsPublishedNotifications).toHaveBeenCalledTimes(2);
-    expect(deps.insertResultsPublishedNotifications).toHaveBeenLastCalledWith(PERIOD_ID, ["p1", "p2"]);
-  });
-
-  it("notifies once when two publish requests race: only one changes the period", async () => {
+  it("lets only one of two racing publish requests succeed", async () => {
     const publishPeriodResults = vi
       .fn<Deps["publishPeriodResults"]>()
       .mockResolvedValueOnce({ id: PERIOD_ID })
@@ -80,7 +42,6 @@ describe("publishResults", () => {
     const results = await Promise.all([publishResults(PERIOD_ID, deps), publishResults(PERIOD_ID, deps)]);
 
     expect(results.map((result) => result.ok)).toEqual([true, false]);
-    expect(deps.insertResultsPublishedNotifications).toHaveBeenCalledTimes(1);
   });
 
   it.each([AUTH_MESSAGES.notSignedIn, AUTH_MESSAGES.noRole, AUTH_MESSAGES.forbidden])(
@@ -90,7 +51,6 @@ describe("publishResults", () => {
 
       expect(await publishResults(PERIOD_ID, deps)).toEqual({ ok: false, message });
       expect(deps.publishPeriodResults).not.toHaveBeenCalled();
-      expect(deps.insertResultsPublishedNotifications).not.toHaveBeenCalled();
     },
   );
 
@@ -116,8 +76,6 @@ describe("publishResults", () => {
     const deps = fakeDeps({ publishPeriodResults: vi.fn<Deps["publishPeriodResults"]>(async () => null) });
 
     expect(await publishResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.publishNotAllowed });
-    expect(deps.listParticipantIds).not.toHaveBeenCalled();
-    expect(deps.insertResultsPublishedNotifications).not.toHaveBeenCalled();
   });
 
   it("logs an unexpected publish error and shows a plain message", async () => {
@@ -128,22 +86,8 @@ describe("publishResults", () => {
 
     expect(await publishResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.unexpected });
     expect(deps.logError).toHaveBeenCalledWith(error);
-    expect(deps.insertResultsPublishedNotifications).not.toHaveBeenCalled();
   });
 
-  it.each(["listParticipantIds", "insertResultsPublishedNotifications"] as const)(
-    "keeps the publication when notifying fails at %s, logs it and warns",
-    async (failing) => {
-      const error = new Error("notify down");
-      const deps = fakeDeps({ [failing]: vi.fn(async () => Promise.reject(error)) });
-
-      expect(await publishResults(PERIOD_ID, deps)).toEqual({
-        ok: true,
-        data: { id: PERIOD_ID, notifiedCount: null, warning: RESULT_MESSAGES.notificationsFailed },
-      });
-      expect(deps.logError).toHaveBeenCalledWith(error);
-    },
-  );
 });
 
 describe("publishResults access denial (US 3.2.3 AC3)", () => {

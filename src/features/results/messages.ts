@@ -25,8 +25,6 @@ export const RESULT_MESSAGES = {
   noInventoryAnswers: "Bu dönemde tamamlanmış cevap yok; cevabı olmayan dönem onaylanamaz.",
   // US 3.1.6 AC1: yalnızca onaylanmış dönem yayımlanır.
   publishNotAllowed: "Yalnızca onaylanmış dönemin sonuçları yayımlanabilir.",
-  // Yayın geri alınmaz; bildirim hatası ayrı bir uyarıyla bildirilir.
-  notificationsFailed: "Sonuçlar yayımlandı ancak katılımcılara bildirim gönderilemedi.",
   // US 3.1.7 AC1: yalnızca yayımlanmış dönem yayından kaldırılır.
   unpublishNotAllowed: "Yalnızca yayımlanmış dönemin sonuçları yayından kaldırılabilir.",
   // US 3.1.4: düzeltme sonrası güncelleme. Yayımlanmış sonuç önce yayından kaldırılır (veritabanı da böyle ister).

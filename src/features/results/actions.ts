@@ -106,7 +106,7 @@ export async function approveResultsAction(periodId: unknown): Promise<ActionRes
   return result;
 }
 
-// Program ekibi onaylanmış dönem sonuçlarını yayımlar ve katılımcılara bildirir (US 3.1.6).
+// Program ekibi onaylanmış dönem sonuçlarını yayımlar (US 3.1.6). Katılımcı bildirimini veritabanı tetikleyicisi yazar.
 export async function publishResultsAction(periodId: unknown): Promise<ActionResult<PublishSummary>> {
   const result = await publishResults(periodId, publishResultsDeps());
   // Başarıda durum "Yayımlandı" olur; dönem başka biri tarafından değiştirildiyse de ekran yenilenir.
@@ -190,28 +190,6 @@ function publishResultsDeps(): PublishResultsDeps {
           .eq("result_status", "approved")
           .select("id")
           .maybeSingle(),
-      );
-    },
-
-    async listParticipantIds(periodId) {
-      // Değerlendirilen katılımcılar: katılımcıyı değerlendiren ilişkiler (load-results ile aynı).
-      // member_to_* ilişkilerinde değerlendirilen mentor ya da program ekibidir; onlar bildirim almaz.
-      const rows = check(
-        await (await deg360())
-          .from("assignments")
-          .select("ratee_id")
-          .eq("period_id", periodId)
-          .is("removed_at", null)
-          .in("rater_type", ["self", "teammate", "mentor", "program_team"]),
-      );
-      return (rows ?? []).map((row) => row.ratee_id);
-    },
-
-    async insertResultsPublishedNotifications(periodId, userIds) {
-      check(
-        await (await deg360())
-          .from("notifications")
-          .insert(userIds.map((userId) => ({ user_id: userId, period_id: periodId, kind: "results_published" as const }))),
       );
     },
 
