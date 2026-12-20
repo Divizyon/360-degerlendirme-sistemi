@@ -9,6 +9,7 @@ import { AppShell } from "@/features/login/top-nav";
 import { getUnreadNotificationCount } from "@/features/notifications/data";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { SearchBox } from "@/features/search/search-box";
+import { SIDEBAR_INIT_SCRIPT } from "@/lib/sidebar-mode";
 import "./globals.css";
 
 const inter = Inter({
@@ -39,6 +40,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Efe rev48: the pinned menu's width before first paint, so the content does not jump. */}
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
         <a
@@ -56,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               searchBox={<SearchBox />}
             />
           </Suspense>
-          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[72px]">
+          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[var(--sidebar-rail-width,72px)]">
             <main
               id="main"
               tabIndex={-1}

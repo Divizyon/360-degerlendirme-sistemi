@@ -1,16 +1,35 @@
 "use client";
 
-// Efe rev22: "Menü ayarları". Whether the desktop side menu opens on hover/focus.
-// Device preference (localStorage, like the theme); applied at once, no save button.
+// Efe rev22: "Menü ayarları". Efe rev48: one three-way choice for the desktop side menu:
+// open with its button (default), on hover, or always open. Device preference
+// (localStorage, like the theme); applied at once, no save button. Native radio
+// buttons in a fieldset, so arrow keys and screen readers work as expected.
+import { cn } from "@/lib/utils";
 import { SectionCard } from "@/features/ui-kit/section-card";
-import { setSidebarAutoOpen, useSidebarAutoOpen } from "@/lib/sidebar-preference";
+import { type SidebarMode, setSidebarMode, useSidebarMode } from "@/lib/sidebar-preference";
 
-import { Switch } from "./preference-switch";
+const NAME = "menu-mode";
 
-const ID = "menu-auto-open";
+export const MENU_MODE_OPTIONS: readonly { mode: SidebarMode; label: string; description: string }[] = [
+  {
+    mode: "button",
+    label: "Menü düğmesiyle aç",
+    description: "Menü yalnız menü düğmesiyle açılır ve kapanır.",
+  },
+  {
+    mode: "hover",
+    label: "Fareyle üzerine gelince aç",
+    description: "Fare ya da klavye odağı menüye gelince açılır, çıkınca kapanır.",
+  },
+  {
+    mode: "pinned",
+    label: "Her zaman açık",
+    description: "Menü geniş ekranda hep açık durur, içerik yanında yer alır. Dar ekranda düğmeyle açılır.",
+  },
+];
 
 export function MenuSettings() {
-  const autoOpen = useSidebarAutoOpen();
+  const mode = useSidebarMode();
 
   return (
     <SectionCard
@@ -18,23 +37,43 @@ export function MenuSettings() {
       title="Menü ayarları"
       description="Bu ayar bu cihazda saklanır ve hemen uygulanır."
     >
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p id={`${ID}-label`} className="text-sm font-semibold text-[var(--text-primary)]">
-            Yan menüyü fareyle üzerine gelince otomatik aç
-          </p>
-          <p id={`${ID}-desc`} className="text-sm text-[var(--text-secondary)]">
-            Kapalıyken menü yalnız menü düğmesiyle açılır.
-          </p>
-        </div>
-        <Switch
-          id={ID}
-          checked={autoOpen}
-          onChange={(next) => setSidebarAutoOpen(next)}
-          labelledBy={`${ID}-label`}
-          describedBy={`${ID}-desc`}
-        />
-      </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-semibold text-[var(--text-primary)]">Yan menü</legend>
+        {MENU_MODE_OPTIONS.map((option) => {
+          const id = `${NAME}-${option.mode}`;
+          const checked = mode === option.mode;
+          return (
+            <label
+              key={option.mode}
+              htmlFor={id}
+              className={cn(
+                "flex cursor-pointer items-start gap-3 rounded-[var(--radius-field)] border p-3 transition-colors",
+                "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--accent-default)]",
+                checked
+                  ? "border-[var(--accent-default)] bg-[var(--accent-subtle)]"
+                  : "border-[var(--border-default)] hover:bg-[var(--bg-muted)]",
+              )}
+            >
+              <input
+                id={id}
+                type="radio"
+                name={NAME}
+                value={option.mode}
+                checked={checked}
+                onChange={() => setSidebarMode(option.mode)}
+                aria-describedby={`${id}-desc`}
+                className="mt-0.5 size-4 shrink-0 accent-[var(--accent-default)]"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-[var(--text-primary)]">{option.label}</span>
+                <span id={`${id}-desc`} className="block text-sm text-[var(--text-secondary)]">
+                  {option.description}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
     </SectionCard>
   );
 }

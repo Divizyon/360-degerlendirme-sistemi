@@ -28,7 +28,8 @@ import {
 } from "@/components/ui/dialog";
 import type { Tone } from "@/features/ui-kit/tones";
 import type { Role } from "@/lib/auth/roles";
-import { useSidebarAutoOpen } from "@/lib/sidebar-preference";
+import { PINNED_SIDEBAR_WIDTH, SIDEBAR_RAIL_WIDTH_VAR } from "@/lib/sidebar-mode";
+import { useSidebarMode } from "@/lib/sidebar-preference";
 
 import { AppLogo } from "./app-logo";
 import { getHomePath } from "./home-path";
@@ -63,14 +64,17 @@ export const DESKTOP_SIDEBAR_ID = "desktop-sidebar";
  * Whether the desktop menu is open (REV22). Preference off: only the menu button opens it.
  * Preference on: the button is hidden and hover/focus open it. Either way, after a deliberate
  * close (Esc, backdrop, link) it stays closed until the pointer or focus leaves.
+ * Efe rev48: "Her zaman açık" (pinned) keeps it open whatever happens.
  */
 export function sidebarExpanded(state: {
+  pinned?: boolean;
   autoOpen: boolean;
   buttonOpen: boolean;
   hoverOpen: boolean;
   focusOpen: boolean;
   dismissed: boolean;
 }): boolean {
+  if (state.pinned) return true;
   if (state.dismissed) return false;
   if (state.autoOpen) return state.hoverOpen || state.focusOpen;
   return state.buttonOpen;
@@ -191,16 +195,31 @@ export function AppNav({
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   // REV18: the menu button opens and closes the menu. REV22: with "Menü ayarları" on
   // (device preference, default off) hover/focus opens it too, as before REV18.
-  const autoOpen = useSidebarAutoOpen();
+  // Efe rev48: one three-way setting; "pinned" keeps the desktop menu open beside the content.
+  const sidebarMode = useSidebarMode();
+  const autoOpen = sidebarMode === "hover";
+  const pinned = sidebarMode === "pinned";
   const [buttonOpen, setButtonOpen] = useState(false);
   // Pointer/focus inputs; `dismissed`: closed on purpose (Esc, backdrop, link, button) while still inside.
   const [presence, updatePresence] = useReducer(nextSidebarPresence, INITIAL_SIDEBAR_PRESENCE);
-  const isSidebarExpanded = sidebarExpanded({ autoOpen, buttonOpen, ...presence });
+  const isSidebarExpanded = sidebarExpanded({ pinned, autoOpen, buttonOpen, ...presence });
 
+  // Pinned: links, Esc and page changes never close it, so nothing is left "dismissed" either.
   const collapseSidebar = useCallback(() => {
+    if (pinned) return;
     setButtonOpen(false);
     updatePresence({ type: "dismiss" });
-  }, []);
+  }, [pinned]);
+
+  // Pinned: the content sits beside the open menu (layout.tsx reads the width; desktop only).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (pinned) root.style.setProperty(SIDEBAR_RAIL_WIDTH_VAR, PINNED_SIDEBAR_WIDTH);
+    else root.style.removeProperty(SIDEBAR_RAIL_WIDTH_VAR);
+    return () => {
+      root.style.removeProperty(SIDEBAR_RAIL_WIDTH_VAR);
+    };
+  }, [pinned]);
 
   function toggleSidebar() {
     if (isSidebarExpanded) {
@@ -212,7 +231,7 @@ export function AppNav({
   }
 
   useEffect(() => {
-    if (!isSidebarExpanded) return;
+    if (!isSidebarExpanded || pinned) return;
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -224,7 +243,7 @@ export function AppNav({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isSidebarExpanded, collapseSidebar]);
+  }, [isSidebarExpanded, pinned, collapseSidebar]);
 
   const groups = getNavGroupsForRole(role);
   const allItems = getNavItemsForRole(role);
@@ -243,7 +262,9 @@ export function AppNav({
       data-mobile-bottom-nav={hasMobileBottomNav ? "true" : "false"}
       className="contents"
     >
-      {/* Blurred backdrop behind the expanded desktop sidebar; fades in lockstep with sidebar motion */}
+      {/* Blurred backdrop behind the expanded desktop sidebar; fades in lockstep with sidebar motion.
+          Not with the pinned menu: it sits beside the content, nothing to cover or click away (rev48). */}
+      {!pinned && (
       <div
         aria-hidden="true"
         data-sidebar-backdrop=""
@@ -255,6 +276,7 @@ export function AppNav({
           isSidebarExpanded ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
         )}
       />
+      )}
 
       {/* Desktop sidebar (>=1024px): 72px icon rail, opens smoothly to 312px with the menu button so every label fits on one line */}
       <aside
@@ -263,6 +285,7 @@ export function AppNav({
         aria-label="Yan menü"
         data-expanded={isSidebarExpanded ? "true" : "false"}
         data-auto-open={autoOpen ? "true" : "false"}
+        data-pinned={pinned ? "true" : "false"}
         onMouseEnter={() => updatePresence({ type: "pointerEnter" })}
         onMouseLeave={() => updatePresence({ type: "pointerLeave" })}
         onFocus={(event) => updatePresence({ type: "focusIn", keyboard: isKeyboardFocus(event.target) })}
@@ -270,7 +293,7 @@ export function AppNav({
           if (!event.currentTarget.contains(event.relatedTarget)) updatePresence({ type: "focusOut" });
         }}
         className={cn(
-          "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[312px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)]",
+          "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[312px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)] lg:data-[pinned=true]:shadow-none",
           SIDEBAR_MOTION,
         )}
       >
@@ -317,8 +340,9 @@ export function AppNav({
           </Link>
         </div>
 
-        {/* REV22: with auto open on the menu opens on hover/focus only, so the button is hidden. */}
-        {!autoOpen && (
+        {/* REV22: with auto open on the menu opens on hover/focus only, so the button is hidden.
+            rev48: the pinned menu is always open, so no button either. */}
+        {sidebarMode === "button" && (
           <div className="shrink-0 px-3 pt-3">
             <SidebarToggle ref={toggleRef} expanded={isSidebarExpanded} onToggle={toggleSidebar} />
           </div>
@@ -610,7 +634,7 @@ export function AppNav({
       {/* Top bar with brand wordmark and breadcrumb (>=640px) */}
       <header
         data-app-topbar
-        className="relative z-20 hidden w-full sm:block sm:pl-[72px]"
+        className="relative z-20 hidden w-full sm:block sm:pl-[72px] lg:pl-[var(--sidebar-rail-width,72px)]"
       >
         {/* Same box as <main> (layout.tsx): centred 1440px column right of the 72px rail (Efe rev19). */}
         <div

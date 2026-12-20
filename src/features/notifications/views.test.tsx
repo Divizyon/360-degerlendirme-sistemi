@@ -63,20 +63,30 @@ describe("SettingsView", () => {
     const html = renderToStaticMarkup(
       <SettingsView initial={{ notifyReminder: true, notifyPeriod: false, notifyResults: true, notifyAccess: true }} />,
     );
-    // 4 notification types + the menu switch (rev22).
-    expect(html.match(/role="switch"/g)).toHaveLength(5);
+    // 4 notification types; the menu setting is a radio group since rev48.
+    expect(html.match(/role="switch"/g)).toHaveLength(4);
     expect(html).toContain('id="pref-notifyPeriod" type="button" role="switch" aria-checked="false"');
     expect(html).toContain("Değerlendirme hatırlatmaları");
     expect(html).not.toMatch(/koyu|karanlık/i);
   });
 
-  it("has a Menü ayarları section whose auto-open switch is off by default (Efe rev22)", () => {
+  it("has a Menü ayarları section with three menu modes, the button mode chosen by default (Efe rev22, rev48)", () => {
     const html = renderToStaticMarkup(
       <SettingsView initial={{ notifyReminder: true, notifyPeriod: false, notifyResults: true, notifyAccess: true }} />,
     );
     expect(html).toContain("Menü ayarları");
-    expect(html).toContain("Yan menüyü fareyle üzerine gelince otomatik aç");
-    expect(html).toContain("Kapalıyken menü yalnız menü düğmesiyle açılır.");
-    expect(html).toContain('id="menu-auto-open" type="button" role="switch" aria-checked="false" aria-labelledby="menu-auto-open-label"');
+    expect(html).toContain("Bu ayar bu cihazda saklanır ve hemen uygulanır.");
+    const menu = html.slice(html.indexOf("Menü ayarları"));
+    const card = menu.slice(menu.indexOf("<fieldset"), menu.indexOf("</fieldset>"));
+    expect(card).toContain("<legend");
+    expect(card.match(/<input[^>]*type="radio"[^>]*>/g)?.filter((input) => input.includes('name="menu-mode"'))).toHaveLength(3);
+    const text = card.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Menü düğmesiyle aç");
+    expect(text).toContain("Fareyle üzerine gelince aç");
+    expect(text).toContain("Her zaman açık");
+    // Default (server, no saved choice): the button mode.
+    expect(card).toMatch(/<input[^>]*id="menu-mode-button"[^>]*checked=""/);
+    expect(card).not.toMatch(/<input[^>]*id="menu-mode-pinned"[^>]*checked=""/);
+    expect(card).toContain('aria-describedby="menu-mode-pinned-desc"');
   });
 });

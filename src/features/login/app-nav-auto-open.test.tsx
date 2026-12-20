@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/degerlendirmelerim",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
-vi.mock("@/lib/sidebar-preference", () => ({ useSidebarAutoOpen: () => true }));
+vi.mock("@/lib/sidebar-preference", () => ({ useSidebarMode: () => "hover" }));
 
 import { AppNav, DESKTOP_SIDEBAR_ID } from "./app-nav";
 
