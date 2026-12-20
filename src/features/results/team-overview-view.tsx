@@ -93,7 +93,7 @@ export function TeamOverviewView({ data }: { data: OverallCompletionData }) {
           </CardContent>
         </Card>
       ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Ekiplerin tamamlama oranı">
+        <ul className="grid gap-5 sm:grid-cols-2" aria-label="Ekiplerin tamamlama oranı">
           {teams.map((team) => {
             const { percent, completed, assigned, remaining } = team.completion;
             const participants = participantCounts.get(teamFilterKey(team.teamId)) ?? 0;
@@ -119,7 +119,7 @@ export function TeamOverviewView({ data }: { data: OverallCompletionData }) {
                         </Badge>
                       )}
                     </CardHeader>
-                    <CardContent className="flex items-center gap-5">
+                    <CardContent className="flex items-center gap-5 lg:gap-8">
                       <ProgressRing
                         percent={percent ?? 0}
                         size={104}
@@ -130,7 +130,7 @@ export function TeamOverviewView({ data }: { data: OverallCompletionData }) {
                           {percent === null ? "—" : `%${percent}`}
                         </span>
                       </ProgressRing>
-                      <dl className="grid gap-1 text-sm tabular-nums">
+                      <dl className="grid gap-1.5 text-sm tabular-nums lg:text-base">
                         <div className="flex gap-2">
                           <dt className="text-muted-foreground">Tamamlanan</dt>
                           <dd className="font-medium">{completed}/{assigned}</dd>
