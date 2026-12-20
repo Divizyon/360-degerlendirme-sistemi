@@ -1,7 +1,9 @@
 // Mentorun sorumlu olduğu ekibin toplu sonuçlarını yükler (US 6.1.1).
 // Yalnızca saf kurallar; Supabase bağlantısı data.ts'dedir.
+import { toBreakdownWeights } from "@/features/results/weight-rpc-types";
 import type { ActionResult } from "@/lib/action-result";
 
+import { buildMemberRow, type MentorMemberRow } from "./member-rows";
 import {
   buildMentorTeamView,
   type MentorTeamRaterType,
@@ -10,11 +12,15 @@ import {
 } from "./mentor-team-scores";
 import {
   competencyRowsSchema,
+  memberResultRowsSchema,
+  memberScoreRowsSchema,
+  mentorMemberRowsSchema,
   mentorTeamPeriodRowsSchema,
   mentorTeamScoreRowsSchema,
   periodUuidSchema,
   sprintRowsSchema,
   teamRowsSchema,
+  userNameRowsSchema,
 } from "./schemas";
 
 export const MENTOR_TEAM_RESULTS_MESSAGES = {
@@ -36,6 +42,11 @@ export type MentorTeamResultsPageData = {
   selectedPeriod: MentorTeamPeriodOption | null;
   /** Seçili dönemin toplu ekip sonuçları; dönem yoksa null. */
   view: MentorTeamView | null;
+  /**
+   * Seçili dönemin üye satırları (US 7.3.1 okumaları), ada göre. Okunamadıysa ya da okuma
+   * bağlanmadıysa null: sayfa ekip özetiyle açılır, üye tablosu yerine not gösterilir.
+   */
+  members?: MentorMemberRow[] | null;
 };
 
 export type AuthorizeResult = { ok: true } | { ok: false; message: string };
@@ -50,7 +61,89 @@ export interface LoadMentorTeamResultsDeps {
   listTeams(ids: number[]): Promise<unknown>;
   getMentorTeamScores(periodId: string): Promise<unknown>;
   listCompetencies(ids: string[]): Promise<unknown>;
+  /** deg360.get_mentor_members(): mentorun dönemlerindeki üyeler (kendisi hariç). */
+  listMentorMembers?(): Promise<unknown>;
+  /** deg360.get_mentor_member_scores(üye, dönem): genel ve tür puanları, akran gizliliği. */
+  getMemberScores?(participantId: string, periodId: string): Promise<unknown>;
+  /** deg360.get_mentor_member_results(üye, dönem): yetkinlik × ilişki hücreleri. */
+  getMemberResults?(participantId: string, periodId: string): Promise<unknown>;
+  /** ortak.users: üye adları. */
+  listUsers?(ids: string[]): Promise<unknown>;
+  /** deg360.get_mentor_period_weights(dönem): ağırlığı olan türler (REV23). Hata yalnız dökümü gizler. */
+  getPeriodWeights?(periodId: string): Promise<unknown>;
   logError?(error: unknown): void;
+}
+
+/** Dönem ağırlıkları; okuma yoksa, hata olursa ya da satırlar bozuksa null (hata günlüğe yazılır). */
+async function loadPeriodWeights(
+  periodId: string,
+  deps: LoadMentorTeamResultsDeps,
+): Promise<{ typeId: string; weight: number }[] | null> {
+  if (!deps.getPeriodWeights) return null;
+  try {
+    return toBreakdownWeights(await deps.getPeriodWeights(periodId));
+  } catch (error) {
+    deps.logError?.(error);
+    return null;
+  }
+}
+
+/** Seçili dönemin üye satırları; okuma yoksa ya da hata olursa null (hata günlüğe yazılır). */
+async function loadMembers(
+  periodId: string,
+  deps: LoadMentorTeamResultsDeps,
+  competencyNames: Map<string, string>,
+): Promise<MentorMemberRow[] | null> {
+  const { listMentorMembers, getMemberScores, getMemberResults, listUsers } = deps;
+  if (!listMentorMembers || !getMemberScores || !getMemberResults || !listUsers) return null;
+  try {
+    const memberIds = [
+      ...new Set(
+        mentorMemberRowsSchema
+          .parse(await listMentorMembers())
+          .filter((row) => row.period_id === periodId)
+          .map((row) => row.participant_id),
+      ),
+    ];
+    if (memberIds.length === 0) return [];
+
+    const [users, details, periodWeights] = await Promise.all([
+      listUsers(memberIds).then((rows) => userNameRowsSchema.parse(rows)),
+      Promise.all(
+        memberIds.map(async (id) => ({
+          id,
+          scores: memberScoreRowsSchema.parse(await getMemberScores(id, periodId)),
+          results: memberResultRowsSchema.parse(await getMemberResults(id, periodId)),
+        })),
+      ),
+      loadPeriodWeights(periodId, deps),
+    ]);
+
+    const missingNames = [
+      ...new Set(
+        details.flatMap((d) => d.results.map((r) => r.competency_id)).filter(
+          (id): id is string => id !== null && !competencyNames.has(id),
+        ),
+      ),
+    ];
+    if (missingNames.length > 0) {
+      for (const c of competencyRowsSchema.parse(await deps.listCompetencies(missingNames))) {
+        competencyNames.set(c.id, c.name);
+      }
+    }
+
+    const names = new Map(
+      users.map((u) => [u.id, [u.name, u.surname].filter(Boolean).join(" ").trim() || "Üye"]),
+    );
+    return details
+      .map((d) =>
+        buildMemberRow({ id: d.id, name: names.get(d.id) ?? "Üye" }, d.scores, d.results, competencyNames, periodWeights),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+  } catch (error) {
+    deps.logError?.(error);
+    return null;
+  }
 }
 
 /** URL'deki donem parametresini okur; boşsa null döner. */
@@ -169,13 +262,14 @@ export async function loadMentorTeamResults(
       ...new Set(scoreRows.map((row) => row.competency_id).filter((id): id is string => id !== null)),
     ];
 
-    const competencyNames = new Map(
+    const competencyNames = new Map<string, string>(
       competencyIds.length > 0
         ? competencyRowsSchema.parse(await deps.listCompetencies(competencyIds)).map((c) => [c.id, c.name])
         : [],
     );
 
     const view = buildMentorTeamView(scoreRows, competencyNames);
+    const members = await loadMembers(selectedPeriod.id, deps, competencyNames);
 
     return {
       ok: true,
@@ -183,6 +277,7 @@ export async function loadMentorTeamResults(
         periods,
         selectedPeriod,
         view,
+        members,
       },
     };
   } catch (error) {

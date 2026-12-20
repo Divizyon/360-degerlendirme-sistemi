@@ -550,3 +550,16 @@ describe("loadEvaluationForm", () => {
     consoleSpy.mockRestore();
   });
 });
+
+describe("buildQuestions competency tag", () => {
+  it("passes the competency name through only when the reader joined it", () => {
+    const withName = buildQuestions([{ ...questions[0]!, competency_name: "İletişim" }], []);
+    expect(withName[0]?.competencyName).toBe("İletişim");
+
+    const withNull = buildQuestions([{ ...questions[0]!, competency_name: null }], []);
+    expect(withNull[0]?.competencyName).toBeNull();
+
+    const without = buildQuestions([questions[0]!], []);
+    expect(without[0]).not.toHaveProperty("competencyName");
+  });
+});

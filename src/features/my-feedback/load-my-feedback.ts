@@ -1,5 +1,6 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirimleri yükler (US 6.2.1).
 // Yalnızca saf kurallar; Supabase bağlantısı data.ts'dedir.
+import type { CommentKind } from "@/lib/comment-kinds";
 import type { ActionResult } from "@/lib/action-result";
 
 import {
@@ -43,9 +44,11 @@ export type MyFeedbackPageData = {
   overallScore: number | null;
   /** Yetkinlik bazlı puanlar; puansız yetkinlikte score null kalır. */
   competencies: FeedbackCompetencyScore[];
-  /** RPC'den gelen deterministik karışık sırayı koruyan düz yorum listesi. */
-  comments: string[];
+  /** RPC'den gelen deterministik karışık sırayı koruyan yorum listesi; tür sekmeler için (türsüz = unspecified). */
+  comments: FeedbackComment[];
 };
+
+export type FeedbackComment = { text: string; kind: CommentKind; competencyName?: string | null };
 
 export type AuthorizeResult = { ok: true } | { ok: false; message: string };
 
@@ -221,8 +224,15 @@ export async function loadMyFeedback(
 
     // Yorum sırası SQL'den gelen deterministik karışık sırayla korunur; yeniden sıralanmaz.
     const comments = commentRows
-      .map((row) => row.text_answer.trim())
-      .filter((text) => text.length > 0);
+      .map((row) => {
+        const competencyName = row.competency_name?.trim() || null;
+        return {
+          text: row.text_answer.trim(),
+          kind: row.comment_kind,
+          ...(competencyName ? { competencyName } : {}),
+        };
+      })
+      .filter((comment) => comment.text.length > 0);
 
     return {
       ok: true,

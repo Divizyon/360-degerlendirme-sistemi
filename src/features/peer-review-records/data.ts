@@ -9,6 +9,7 @@ import { recordAccessDenied, writeAccessDenied } from "@/lib/auth/access-denied"
 import { requireRole } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
+import { buildGrantors, type Grantor } from "./grantors";
 import { loadPeerReviewRecords, type PeerReviewRecordsPageData } from "./load-peer-review-records";
 import { PEER_REVIEW_RECORDS_RESOURCE } from "./rules";
 
@@ -91,4 +92,40 @@ export async function getPeerReviewRecordsPageData(
     },
     periodParam,
   );
+}
+
+/**
+ * Yetkisiz program ekibi üyesinin göreceği "yetki verebilecek kişiler" listesi.
+ * Rol satırları degerlendirme user_roles:read izniyle (divizyon-veri #167), kişiler ortak.users'tan okunur.
+ * Okunamazsa boş liste döner; ekran yalnız listeyi göstermez.
+ */
+export async function getPeerReviewGrantors(): Promise<Grantor[]> {
+  try {
+    const supabase = await createClient();
+    const auth = await requireRole(["program_ekibi"], { supabase });
+    if (!auth.ok) return [];
+
+    const roles = check(
+      await supabase
+        .schema("ortak")
+        .from("user_roles")
+        .select("user_id, expires_at, roles!inner(app_id, key), users!user_roles_user_id_fkey(is_active)")
+        .eq("roles.app_id", "degerlendirme")
+        .eq("roles.key", "program_ekibi"),
+    );
+    const roleRows = (roles ?? []).map((row) => {
+      const user = Array.isArray(row.users) ? (row.users[0] ?? null) : row.users;
+      return { userId: row.user_id, expiresAt: row.expires_at, isActive: user?.is_active ?? null };
+    });
+    const ids = [...new Set(roleRows.map((row) => row.userId))];
+    if (ids.length === 0) return [];
+
+    const users = check(
+      await supabase.schema("ortak").from("users").select("id, name, surname, email").in("id", ids),
+    );
+    return buildGrantors({ roleRows, users: users ?? [], viewerId: auth.user.id, now: new Date() });
+  } catch (error) {
+    logError(error);
+    return [];
+  }
 }

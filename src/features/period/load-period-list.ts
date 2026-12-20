@@ -62,7 +62,14 @@ export type PeriodList = {
    * Same check as canUpdatePeriods; kept as its own field so each button says what it needs.
    */
   canClosePeriods: boolean;
+  /**
+   * Assigned and completed (not removed) tasks per listed period, for the
+   * "Ortalama katılım" card and the progress bar. Missing when not loaded.
+   */
+  participationByPeriodId?: Record<string, PeriodParticipation>;
 };
+
+export type PeriodParticipation = { assigned: number; completed: number };
 
 /** Shown when a period has no sprint (and no title) or team, or the id is not in the list. */
 export const MISSING_NAME = "—";
@@ -80,6 +87,8 @@ export interface LoadPeriodListDeps {
   listPeriods(filters: PeriodListFilters): Promise<PeriodRow[]>;
   listSprints(): Promise<SprintRow[]>;
   listTeams(): Promise<TeamRow[]>;
+  /** Status of every not-removed task in these periods (optional; for participation numbers). */
+  listAssignmentStatuses?(periodIds: string[]): Promise<{ periodId: string; status: string }[]>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -121,9 +130,12 @@ export async function loadPeriodList(
         status: listStatusOf(row, deps),
       }));
 
+    const participationByPeriodId = await loadParticipation(periods, deps);
+
     return {
       ok: true,
       data: {
+        ...(participationByPeriodId ? { participationByPeriodId } : {}),
         periods,
         appliedFilters,
         sprints: toSprintOptions(sprintRows),
@@ -137,6 +149,37 @@ export async function loadPeriodList(
     deps.logError?.(error);
     return { ok: false, message: LIST_MESSAGES.unexpected };
   }
+}
+
+/**
+ * Participation per period. A failure here only hides the numbers ("—"); the
+ * list itself still shows, so the error is logged and not passed on.
+ */
+async function loadParticipation(
+  periods: readonly PeriodListItem[],
+  deps: LoadPeriodListDeps,
+): Promise<Record<string, PeriodParticipation> | undefined> {
+  if (!deps.listAssignmentStatuses || periods.length === 0) return undefined;
+  try {
+    const rows = await deps.listAssignmentStatuses(periods.map((period) => period.id));
+    return countParticipation(rows);
+  } catch (error) {
+    deps.logError?.(error);
+    return undefined;
+  }
+}
+
+/** Assigned and completed task counts per period id. */
+export function countParticipation(
+  rows: readonly { periodId: string; status: string }[],
+): Record<string, PeriodParticipation> {
+  const result: Record<string, PeriodParticipation> = {};
+  for (const row of rows) {
+    const current = (result[row.periodId] ??= { assigned: 0, completed: 0 });
+    current.assigned += 1;
+    if (row.status === "completed") current.completed += 1;
+  }
+  return result;
 }
 
 async function fetchLists(

@@ -1,0 +1,120 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/soru-havuzu",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock("./actions", () => ({}));
+
+import { BankQuestionForm } from "./bank-question-form";
+import type { BankCompetency, QuestionBankPage } from "./question-bank";
+import { QuestionBankList } from "./question-bank-list";
+import { EMPTY_BANK_FILTER, NEW_BANK_QUESTION_PATH } from "./schemas";
+
+const competencies: BankCompetency[] = [
+  { id: "11111111-1111-4111-8111-111111111111", name: "İletişim", isActive: true },
+];
+
+const page: QuestionBankPage = {
+  filter: EMPTY_BANK_FILTER,
+  competencies,
+  questions: [
+    {
+      id: "22222222-2222-4222-8222-222222222222",
+      body: "Toplantılara hazırlıklı gelir.",
+      competencyName: "İletişim",
+      questionType: "scale",
+      questionTypeLabel: "Ölçek (1–5)",
+      relationLabels: ["Öz"],
+      optionLabels: [],
+      isArchived: false,
+    },
+  ],
+};
+
+describe("QuestionBankList — Yeni soru", () => {
+  it("links to the new question page when the user may create", () => {
+    const html = renderToStaticMarkup(<QuestionBankList page={page} canCreate />);
+    expect(html).toContain(`href="${NEW_BANK_QUESTION_PATH}"`);
+    expect(html).toContain("Yeni soru");
+    expect(html).not.toContain("Yakında");
+  });
+
+  it("hides the button without the create permission", () => {
+    const html = renderToStaticMarkup(<QuestionBankList page={page} />);
+    expect(html).not.toContain(`href="${NEW_BANK_QUESTION_PATH}"`);
+    expect(html).not.toContain("Yakında");
+  });
+
+  it("shows the period usage count from the stats", () => {
+    const html = renderToStaticMarkup(
+      <QuestionBankList
+        page={page}
+        stats={{ activeCount: 1, archivedCount: 0, usageByQuestionId: { [page.questions[0].id]: 3 } }}
+      />,
+    );
+    expect(html).toContain("3 dönemde kullanıldı");
+  });
+
+  it("shows a dash, not a made-up 0, when usage could not be read", () => {
+    for (const stats of [null, { activeCount: 1, archivedCount: 0, usageByQuestionId: null }]) {
+      const html = renderToStaticMarkup(<QuestionBankList page={page} stats={stats} />);
+      expect(html).toContain("Kullanım bilgisi okunamadı");
+      expect(html).not.toContain("dönemde kullanıldı");
+      expect(html).toContain("En çok kullanılan: —");
+    }
+  });
+});
+
+describe("BankQuestionForm — new question", () => {
+  it("starts empty with a new question title and an add button", () => {
+    const html = renderToStaticMarkup(<BankQuestionForm question={null} competencies={competencies} />);
+    expect(html).toContain("Yeni soru");
+    expect(html).toContain("Havuza ekle");
+    expect(html).not.toContain("Soruyu düzenle");
+    expect(html).toContain("İletişim");
+    // No relation is checked in advance.
+    expect(html).not.toMatch(/type="checkbox"[^>]*checked/);
+  });
+
+  it("keeps the edit title and save button for an existing question", () => {
+    const html = renderToStaticMarkup(
+      <BankQuestionForm
+        question={{
+          id: "22222222-2222-4222-8222-222222222222",
+          body: "Toplantılara hazırlıklı gelir.",
+          competencyId: competencies[0].id,
+          questionType: "scale",
+          relations: ["self"],
+          optionLabels: [],
+        }}
+        competencies={competencies}
+      />,
+    );
+    expect(html).toContain("Soruyu düzenle");
+    expect(html).toContain("Kaydet");
+    // A scale question has no comment kind (UI 13).
+    expect(html).not.toContain("Yorum türü");
+  });
+
+  it("offers the comment kind for an open-ended question (UI 13)", () => {
+    const html = renderToStaticMarkup(
+      <BankQuestionForm
+        question={{
+          id: "22222222-2222-4222-8222-222222222222",
+          body: "En güçlü yanı nedir?",
+          competencyId: competencies[0].id,
+          questionType: "open_ended",
+          relations: ["teammate"],
+          optionLabels: [],
+          commentKind: "improvement",
+        }}
+        competencies={competencies}
+      />,
+    );
+    expect(html).toContain("Yorum türü");
+    expect(html).toContain("Güçlü yön");
+    expect(html).toContain("Belirtilmemiş");
+  });
+});

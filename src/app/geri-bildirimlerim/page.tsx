@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getMyFeedbackPageData } from "@/features/my-feedback/data";
+import { previousPeriodId } from "@/features/my-feedback/feedback-deltas";
 import { parsePeriodParam } from "@/features/my-feedback/load-my-feedback";
 import { MyFeedbackView, PERIOD_PARAM } from "@/features/my-feedback/my-feedback-view";
 
@@ -13,8 +14,7 @@ export const metadata: Metadata = {
 
 export default function MyFeedbackPage({ searchParams }: PageProps<"/geri-bildirimlerim">) {
   return (
-    <div className="flex w-full max-w-5xl flex-col gap-6">
-      <h1>Geri bildirimlerim</h1>
+    <div className="flex w-full flex-col gap-6">
       {/* URL, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={
@@ -49,5 +49,20 @@ async function MyFeedbackContent({
     );
   }
 
-  return <MyFeedbackView data={result.data} />;
+  // Önceki yayımlanmış dönem: "önceki döneme göre" farkı için aynı okuyucuyla okunur; okunamazsa fark gösterilmez.
+  const previousId = result.data.selectedPeriod
+    ? previousPeriodId(result.data.periods, result.data.selectedPeriod.id)
+    : null;
+  const previous = previousId ? await getMyFeedbackPageData(previousId) : null;
+
+  return (
+    <MyFeedbackView
+      data={result.data}
+      previous={
+        previous?.ok && previous.data.hasFeedback
+          ? { overallScore: previous.data.overallScore, competencies: previous.data.competencies }
+          : null
+      }
+    />
+  );
 }

@@ -35,6 +35,7 @@ import {
   INCOMPARABLE_LABEL,
   PROGRESS_LABEL,
 } from "./comparison-shared";
+import { HEAT_CHIP_CLASS, heatStyle } from "@/components/ui-kit/heat-cell";
 
 export function BaselineComparisonView({
   data,
@@ -180,7 +181,7 @@ export function BaselineComparisonView({
           />
           <ComparisonTrackCard
             title="Diğer kaynaklardan gelen farklar"
-            description="Akran, mentor ve program yürütücüsü değerlendirmelerinden gelen başlangıç ve güncel farklar."
+            description="Akran, mentor ve program ekibi değerlendirmelerinden gelen başlangıç ve güncel farklar."
             rows={otherRows}
           />
         </div>
@@ -261,7 +262,7 @@ function PointCell({
   }
   return (
     <div className="flex flex-col items-end">
-      <span className="font-semibold tabular-nums">
+      <span className={HEAT_CHIP_CLASS} style={heatStyle(point.score)}>
         {formatScoreValue(point.score)}
       </span>
       <span className="text-xs text-muted-foreground">

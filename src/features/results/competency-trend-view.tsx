@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowDownRight, ArrowUpRight, ChartLine, Minus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -14,8 +17,6 @@ import {
 } from "@/components/ui/card";
 import {
   ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/table";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { selectClassName } from "@/features/period/form-styles";
+import { PageHeader } from "@/components/ui-kit/page-header";
 import { cn } from "@/lib/utils";
 
 import {
@@ -44,6 +46,8 @@ import {
   type CompetencyTrendData,
   type TrendSeriesPoint,
 } from "./competency-trend";
+import { TrendDetailCards, TrendKpis } from "./competency-trend-overview";
+import { pairPoints, trendPairs, type TrendPairId } from "./competency-trend-pairs";
 
 // Design Rules Section 7: fixed source colors from theme tokens.
 const TREND_CHART_CONFIG = {
@@ -60,12 +64,14 @@ const TREND_CHART_CONFIG = {
     color: "var(--chart-mentor)",
   },
   programTeam: {
-    label: "Program yürütücüsü",
+    label: "Program ekibi",
     color: "var(--chart-lead)",
   },
 } satisfies ChartConfig;
 
-const SERIES_ORDER = Object.keys(TREND_CHART_CONFIG);
+type TrendChartKey = keyof typeof TREND_CHART_CONFIG;
+
+const SERIES_ORDER = Object.keys(TREND_CHART_CONFIG) as TrendChartKey[];
 
 export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
   const router = useRouter();
@@ -77,6 +83,20 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
     selectedCompetency,
     points,
   } = data;
+  // Prototype: compared period pair and legend toggles are view state only (no new query).
+  const [pairId, setPairId] = useState<TrendPairId>("first-last");
+  const [hiddenSeries, setHiddenSeries] = useState<ReadonlySet<TrendChartKey>>(new Set());
+  const pairs = trendPairs(points);
+  const pair = pairPoints(points, pairId);
+
+  function toggleSeries(key: TrendChartKey) {
+    setHiddenSeries((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   function navigate(next: { participantId?: string; competencyId?: string }) {
     const params = new URLSearchParams();
@@ -104,17 +124,46 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
       className="space-y-6"
       aria-labelledby="competency-trend-heading"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 id="competency-trend-heading">
-            Dönemsel Yetkinlik Gelişimi
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {selectedParticipant.name} için başlangıç envanteri dahil dönemler arası yetkinlik değişimi.
-          </p>
-        </div>
+      <PageHeader
+        title="Dönemsel yetkinlik gelişimi"
+        titleId="competency-trend-heading"
+        description="Başlangıç envanteri dahil, dönemler arası yetkinlik değişimi."
+      />
 
-        <div className="flex flex-wrap items-end gap-3">
+      <Card>
+        <CardContent className="flex flex-wrap items-end gap-4">
+          <p className="text-sm text-[var(--text-secondary)]">
+            {selectedParticipant.name} · {points.length} dönem
+            {points.length > 0 ? ` · ${points[0].periodTitle} → ${points[points.length - 1].periodTitle}` : ""}
+          </p>
+          {pairs.length > 1 ? (
+            <div
+              role="group"
+              aria-label="Karşılaştırılan dönemler"
+              className="inline-flex gap-0.5 rounded-[var(--radius-card)] bg-[var(--bg-muted)] p-1"
+            >
+              {pairs.map((option) => {
+                const selected = option.id === pairId;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPairId(option.id)}
+                    className={cn(
+                      "cursor-pointer rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+                      selected
+                        ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        <div className="ml-auto flex flex-wrap items-end gap-3">
           {canSelectParticipant && participants.length > 0 && (
             <div className="space-y-1.5">
               <label
@@ -161,27 +210,66 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
             </div>
           )}
         </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {!selectedCompetency || points.length === 0 ? (
         <EmptyState
           icon={<ChartLine />}
-          title="Gelişim verisi bulunamadı"
-          description="Seçilen katılımcı için görüntülenecek yetkinlik sonucu bulunmuyor."
+          title="Henüz gelişim verisi yok"
+          description="Seçilen katılımcı henüz yayımlanmış bir dönemde değerlendirilmedi. İlk sonuçlar yayımlandığında gelişim eğrisi burada oluşacak."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link href="/aktarim/baslangic-envanteri" className={buttonVariants({ variant: "ghost" })}>
+                Envanter aktar
+              </Link>
+              <Link href="/donemler" className={buttonVariants()}>
+                Dönemlere git
+              </Link>
+            </div>
+          }
         />
       ) : (
         <>
+          <TrendKpis points={pair} />
+
           <Card>
             <CardHeader>
               <CardTitle as="h2">{selectedCompetency.name}</CardTitle>
               <CardDescription>
                 Puan ekseni 0–5 aralığındadır. Eksik veya karşılaştırılamayan dönemlerde çizgi kesilir.
+                Kaynakları açıp kapatmak için lejanta tıkla.
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {/* Design Rules Section 7: legend visible at the top of the chart; prototype: click toggles a series. */}
+              <div role="group" aria-label="Grafikteki kaynaklar" className="mb-3 flex flex-wrap justify-center gap-2">
+                {SERIES_ORDER.map((key) => {
+                  const shown = !hiddenSeries.has(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={shown}
+                      onClick={() => toggleSeries(key)}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-default)] px-3 py-1 text-xs font-semibold transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+                        shown ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)] line-through opacity-50",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 rounded-full"
+                        style={{ background: TREND_CHART_CONFIG[key].color }}
+                      />
+                      {TREND_CHART_CONFIG[key].label}
+                    </button>
+                  );
+                })}
+              </div>
               <ChartContainer
                 config={TREND_CHART_CONFIG}
-                className="min-h-[280px] w-full"
+                className="aspect-auto h-[380px] min-h-[280px] w-full"
               >
                 <LineChart
                   data={chartData}
@@ -202,18 +290,12 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                     axisLine={false}
                     width={32}
                   />
-                  {/* Design Rules Section 7: legend visible at the top of the chart. */}
-                  <ChartLegend
-                    verticalAlign="top"
-                    // Same order as the table; recharts sorts by name by default.
-                    itemSorter={(item) => SERIES_ORDER.indexOf(String(item.dataKey))}
-                    content={<ChartLegendContent />}
-                  />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   {/* AC4: connectNulls={false} breaks the line on missing/incomparable periods. */}
                   <Line
                     type="monotone"
                     dataKey="self"
+                    hide={hiddenSeries.has("self")}
                     stroke="var(--color-self)"
                     strokeWidth={2}
                     dot={{ r: 4 }}
@@ -222,6 +304,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                   <Line
                     type="monotone"
                     dataKey="peer"
+                    hide={hiddenSeries.has("peer")}
                     stroke="var(--color-peer)"
                     strokeWidth={2}
                     dot={{ r: 4 }}
@@ -230,6 +313,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                   <Line
                     type="monotone"
                     dataKey="mentor"
+                    hide={hiddenSeries.has("mentor")}
                     stroke="var(--color-mentor)"
                     strokeWidth={2}
                     dot={{ r: 4 }}
@@ -238,6 +322,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                   <Line
                     type="monotone"
                     dataKey="programTeam"
+                    hide={hiddenSeries.has("programTeam")}
                     stroke="var(--color-programTeam)"
                     strokeWidth={2}
                     strokeDasharray="5 4"
@@ -248,6 +333,8 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
               </ChartContainer>
             </CardContent>
           </Card>
+
+          <TrendDetailCards points={points} pair={pair} />
 
           <Card>
             <CardHeader>
@@ -275,7 +362,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
                       Mentor (1–5)
                     </TableHead>
                     <TableHead scope="col" numeric>
-                      Program yürütücüsü (1–5)
+                      Program ekibi (1–5)
                     </TableHead>
                   </TableRow>
                 </TableHeader>

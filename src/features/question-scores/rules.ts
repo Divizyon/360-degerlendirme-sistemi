@@ -1,4 +1,4 @@
-import { checkWeightsEditable, type RuleResult } from "@/features/evaluation-weights/rules";
+import { isDraftPeriod, type RuleResult } from "@/features/evaluation-weights/rules";
 
 import { isScoredQuestionType, type QuestionType } from "./schemas";
 
@@ -7,13 +7,13 @@ export const SCORING_RULE_MESSAGES = {
 } as const;
 
 /**
- * AC5, AC6: scores and question weights change only in a draft period. Uses
- * the same rule as the evaluation type weights (T1.2.3-02), with a message
- * about scores. `periodStatus` is deg360.periods.status. Call it first in the
+ * AC5, AC6: scores and question weights change only in a draft period. The
+ * evaluation type weights stay editable until publishing since rev25; scores
+ * keep the draft rule. `periodStatus` is deg360.periods.status. Call it first in the
  * Server Action that saves scoring.
  */
 export function checkScoringEditable(periodStatus: string): RuleResult {
-  return checkWeightsEditable(periodStatus).ok
+  return isDraftPeriod(periodStatus)
     ? { ok: true }
     : { ok: false, message: SCORING_RULE_MESSAGES.notDraft };
 }

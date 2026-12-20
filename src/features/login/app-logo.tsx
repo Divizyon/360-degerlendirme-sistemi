@@ -44,6 +44,33 @@ export function AppLogo({
 }: AppLogoProps) {
   if (compact) {
     const mark = COMPACT_LOGO_ASSETS[variant];
+    if (variant === "light") {
+      const darkMark = COMPACT_LOGO_ASSETS.dark;
+      return (
+        <span className="inline-flex items-center">
+          <Image
+            src={mark.src}
+            alt=""
+            aria-hidden="true"
+            width={mark.width}
+            height={mark.height}
+            unoptimized
+            loading="eager"
+            className={`${COMPACT_SIZE_CLASSES[compactSize]} shrink-0 object-contain dark:hidden`}
+          />
+          <Image
+            src={darkMark.src}
+            alt=""
+            aria-hidden="true"
+            width={darkMark.width}
+            height={darkMark.height}
+            unoptimized
+            loading="eager"
+            className={`${COMPACT_SIZE_CLASSES[compactSize]} hidden shrink-0 object-contain dark:block`}
+          />
+        </span>
+      );
+    }
     return (
       <span className="inline-flex items-center">
         <Image
@@ -62,19 +89,42 @@ export function AppLogo({
 
   const logo = LOGO_ASSETS[variant];
   const subtitleColor =
-    variant === "dark" ? "text-[var(--text-on-inverse)]/70" : "text-[var(--text-secondary)]";
+    variant === "dark" ? "text-[var(--sidebar-muted)]" : "text-[var(--text-secondary)]";
 
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <Image
-        src={logo.src}
-        alt="Divizyon"
-        width={logo.width}
-        height={logo.height}
-        unoptimized
-        loading="eager"
-        className="h-7 w-auto object-contain"
-      />
+      {variant === "light" ? (
+        <>
+          <Image
+            src={logo.src}
+            alt="Divizyon"
+            width={logo.width}
+            height={logo.height}
+            unoptimized
+            loading="eager"
+            className="h-7 w-auto object-contain dark:hidden"
+          />
+          <Image
+            src={LOGO_ASSETS.dark.src}
+            alt="Divizyon"
+            width={LOGO_ASSETS.dark.width}
+            height={LOGO_ASSETS.dark.height}
+            unoptimized
+            loading="eager"
+            className="hidden h-7 w-auto object-contain dark:block"
+          />
+        </>
+      ) : (
+        <Image
+          src={logo.src}
+          alt="Divizyon"
+          width={logo.width}
+          height={logo.height}
+          unoptimized
+          loading="eager"
+          className="h-7 w-auto object-contain"
+        />
+      )}
       <span className={`text-xs leading-[1.3] font-semibold ${subtitleColor}`}>
         360° Değerlendirme
       </span>

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { getQuestionBank } from "@/features/question-bank/data";
+import { getQuestionBank, getQuestionBankStats } from "@/features/question-bank/data";
 import { QuestionBankList } from "@/features/question-bank/question-bank-list";
 import { parseBankFilter } from "@/features/question-bank/schemas";
-import { getCurrentRole } from "@/lib/auth/guard";
+import { checkPermission, getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
   title: "Soru havuzu",
@@ -35,10 +36,16 @@ async function QuestionBankContent({
 }: {
   searchParams: PageProps<"/soru-havuzu">["searchParams"];
 }) {
-  const [result, current] = await Promise.all([
+  // Per-request data: getCurrentRole/checkPermission read the clock (new Date()) for role expiry,
+  // so wait for a real request first; otherwise cacheComponents prerendering reports it.
+  await connection();
+  const [result, stats, current, canCreate] = await Promise.all([
     getQuestionBank(parseBankFilter(await searchParams)),
+    getQuestionBankStats(),
     // Only decides whether to show the import link; /sorular/yukle checks access itself.
     getCurrentRole(),
+    // Only decides whether to show "+ Yeni soru"; /soru-havuzu/yeni and its action check access themselves.
+    checkPermission("question_bank", "create"),
   ]);
 
   if (!result.ok) {
@@ -54,7 +61,9 @@ async function QuestionBankContent({
   return (
     <QuestionBankList
       page={result.data}
+      stats={stats}
       canImport={current.status === "ok" && current.role === "program_ekibi"}
+      canCreate={canCreate}
     />
   );
 }

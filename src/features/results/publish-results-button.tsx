@@ -2,7 +2,7 @@
 
 // "Sonuçları yayımla" butonu ve onay penceresi (US 3.1.6 AC2). Sunucu dönemin hâlâ onaylı olduğunu
 // yeniden denetler (AC1); başarıda ekran revalidatePath ile yenilenir ve "Yayımlandı" bilgisi görünür (AC3).
-// Yayından sonra buton kaybolur ama bileşen ekranda kalır: sonuç mesajı (ör. bildirim uyarısı) silinmesin diye.
+// Yayından sonra buton kaybolur ama bileşen ekranda kalır: sonuç mesajı silinmesin diye.
 // Sonuçlar yayından kaldırılıp buton yeniden görünürse eski mesaj gösterilmez (US 3.1.7).
 import { useState, useTransition } from "react";
 
@@ -21,12 +21,10 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { publishResultsAction } from "./actions";
 import { RESULT_MESSAGES } from "./messages";
 
-type Outcome = { kind: "success" | "warning"; text: string };
-
 export function PublishResultsButton({ periodId, canPublish }: { periodId: string; canPublish: boolean }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [outcome, setOutcome] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function handleOpenChange(nextOpen: boolean) {
@@ -47,14 +45,8 @@ export function PublishResultsButton({ periodId, canPublish }: { periodId: strin
           return;
         }
         setOpen(false);
-        setOutcome(
-          result.data.warning
-            ? { kind: "warning", text: result.data.warning }
-            : {
-                kind: "success",
-                text: `Sonuçlar yayımlandı; ${result.data.notifiedCount ?? 0} katılımcıya bildirim gönderildi.`,
-              },
-        );
+        // Bildirim yayınla aynı işlemde veritabanında yazılır; yayın başarılıysa bildirim de gitmiştir.
+        setOutcome("Sonuçlar yayımlandı; katılımcılara bildirim gönderildi.");
       } catch {
         setError(RESULT_MESSAGES.unexpected);
       }
@@ -94,11 +86,7 @@ export function PublishResultsButton({ periodId, canPublish }: { periodId: strin
         </Dialog>
       )}
       {outcome && !canPublish && (
-        <StatusMessage
-          variant={outcome.kind === "warning" ? "warning" : "success"}
-        >
-          {outcome.text}
-        </StatusMessage>
+        <StatusMessage variant="success">{outcome}</StatusMessage>
       )}
     </div>
   );

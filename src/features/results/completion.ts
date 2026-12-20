@@ -32,6 +32,8 @@ export type RawPeriodRow = {
   title: string | null;
   status: DbPeriodStatus;
   startsAt: string;
+  /** Period end; optional for callers that do not read it. */
+  endsAt?: string;
 };
 
 export type SelectablePeriod = {
@@ -40,6 +42,7 @@ export type SelectablePeriod = {
   status: VisiblePeriodStatus;
   statusLabel: string;
   startsAt: string;
+  endsAt?: string;
 };
 
 export type OverallCompletionData = {
@@ -48,6 +51,15 @@ export type OverallCompletionData = {
   completion: CompletionRate | null;
   teamCompletions: TeamCompletionSummary[];
   participantsByTeam: ParticipantTeamGroup[];
+  /** Days left and tasks completed per day (prototype dark card); only with the snapshot loader. */
+  activity?: CompletionActivity;
+};
+
+export type CompletionActivity = {
+  /** Whole Turkey calendar days until the end; null when the period is not open or has no end. */
+  daysLeft: number | null;
+  /** Last 7 Turkey days, oldest first: tasks completed that day. */
+  lastSevenDays: { date: string; count: number }[];
 };
 
 export type AssignmentCounts = {
@@ -64,6 +76,8 @@ export type CompletionAssignmentRow = {
   raterType?: RaterType;
   removedAt?: string | null;
   lastRemindedAt?: string | null;
+  /** When the task was submitted (assignments.completed_at). */
+  completedAt?: string | null;
 };
 
 export type TeamCompletionSummary = {
@@ -118,6 +132,8 @@ export type LoadOverallCompletionDeps = {
   fetchPeriodCompletionSnapshot?: (
     periodId: string,
   ) => Promise<PeriodCompletionSnapshot>;
+  /** Current time for the activity card; defaults to the clock. */
+  now?: () => Date;
 };
 
 /**
@@ -340,6 +356,17 @@ export function buildParticipantCompletionByTeam(
   return groups;
 }
 
+/**
+ * Participants of a team group (Efe rev38). The group lists everyone with a task
+ * in the team, so mentors and program team members are in it too; a participant
+ * is the one with a self-evaluation task.
+ */
+export function countTeamParticipants(group: Pick<ParticipantTeamGroup, "participants">): number {
+  return group.participants.filter((person) =>
+    person.byRaterType.some((type) => type.raterType === "self"),
+  ).length;
+}
+
 /** True when the person still has at least one unsubmitted task. */
 export function hasUnsubmittedTasks(participant: ParticipantCompletionItem): boolean {
   return participant.completed < participant.total;
@@ -516,6 +543,7 @@ export function selectVisiblePeriods(
       status: row.status,
       statusLabel: PERIOD_STATUS_LABELS[row.status],
       startsAt: row.startsAt,
+      ...(row.endsAt !== undefined ? { endsAt: row.endsAt } : {}),
     });
   }
 
@@ -610,6 +638,11 @@ export async function loadOverallCompletion(
           completion,
           teamCompletions,
           participantsByTeam,
+          activity: buildCompletionActivity(
+            snapshot.assignments,
+            selectedPeriod,
+            deps.now?.() ?? new Date(),
+          ),
         },
       };
     }
@@ -640,4 +673,49 @@ export async function loadOverallCompletion(
       message: "Tamamlama oranı yüklenemedi. Lütfen tekrar deneyin.",
     };
   }
+}
+
+const TURKEY_OFFSET_MS = 3 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Turkey calendar day number (days since 1970-01-01 in UTC+3); null for invalid dates. */
+function turkeyDayNumber(value: string | Date): number | null {
+  const ms = typeof value === "string" ? Date.parse(value) : value.getTime();
+  if (Number.isNaN(ms)) return null;
+  return Math.floor((ms + TURKEY_OFFSET_MS) / DAY_MS);
+}
+
+/**
+ * Days left until an open period ends and tasks completed on each of the last
+ * seven Turkey days (today included). Only submitted tasks with a
+ * `completedAt` are counted.
+ */
+export function buildCompletionActivity(
+  assignments: readonly CompletionAssignmentRow[],
+  period: Pick<SelectablePeriod, "status" | "endsAt">,
+  now: Date,
+): CompletionActivity {
+  const today = turkeyDayNumber(now) ?? 0;
+  const lastSevenDays = Array.from({ length: 7 }, (_, index) => ({
+    day: today - 6 + index,
+    count: 0,
+  }));
+  for (const row of assignments) {
+    if (row.status !== "completed" || !row.completedAt) continue;
+    const day = turkeyDayNumber(row.completedAt);
+    const bucket = lastSevenDays.find((item) => item.day === day);
+    if (bucket) bucket.count += 1;
+  }
+
+  const endDay = period.endsAt ? turkeyDayNumber(period.endsAt) : null;
+  const daysLeft =
+    period.status === "active" && endDay !== null ? Math.max(0, endDay - today) : null;
+
+  return {
+    daysLeft,
+    lastSevenDays: lastSevenDays.map((item) => ({
+      date: new Date(item.day * DAY_MS).toISOString().slice(0, 10),
+      count: item.count,
+    })),
+  };
 }

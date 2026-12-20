@@ -10,13 +10,16 @@ function makeDeps(overrides: Partial<LoadWeightsDeps> = {}) {
     getUserId: vi.fn(async () => "user-1"),
     canReadWeights: vi.fn(async () => true),
     canEditWeights: vi.fn(async () => true),
-    getPeriod: vi.fn(async (): Promise<unknown> => ({ id: PERIOD_ID, title: "Sprint 3", status: "draft" })),
+    getPeriod: vi.fn(
+      async (): Promise<unknown> => ({ id: PERIOD_ID, title: "Sprint 3", status: "draft", result_status: null }),
+    ),
     listWeights: vi.fn(
       async (): Promise<unknown> => [
         { evaluation_type: "mentor", weight: "50" },
         { evaluation_type: "self", weight: 50 },
       ],
     ),
+    listInventoryPeriods: vi.fn(async (): Promise<unknown> => []),
     logError: vi.fn(),
     ...overrides,
   };
@@ -29,20 +32,38 @@ describe("loadWeights", () => {
       data: {
         period: { id: PERIOD_ID, title: "Sprint 3" },
         saved: [
-          { evaluationType: "self", weight: 50 },
-          { evaluationType: "mentor", weight: 50 },
+          { evaluationType: "self", weight: 50, sourcePeriodId: null },
+          { evaluationType: "mentor", weight: 50, sourcePeriodId: null },
         ],
         editable: true,
+        lockedMessage: null,
+        saveRecalculates: false,
+        inventoryOptions: { baseline_inventory: [], end_inventory: [] },
       },
     });
   });
 
-  it("is read-only once the period is no longer a draft", async () => {
+  it("stays editable in an active period and says saving recalculates the scores", async () => {
     const deps = makeDeps({
-      getPeriod: vi.fn(async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "active" })),
+      getPeriod: vi.fn(
+        async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "active", result_status: "calculated" }),
+      ),
     });
     const result = await loadWeights(PERIOD_ID, deps);
-    expect(result.ok && result.data.editable).toBe(false);
+    expect(result.ok && result.data).toMatchObject({ editable: true, lockedMessage: null, saveRecalculates: true });
+  });
+
+  it("is read-only once the results are published", async () => {
+    const deps = makeDeps({
+      getPeriod: vi.fn(
+        async (): Promise<unknown> => ({ id: PERIOD_ID, title: null, status: "closed", result_status: "published" }),
+      ),
+    });
+    const result = await loadWeights(PERIOD_ID, deps);
+    expect(result.ok && result.data).toMatchObject({
+      editable: false,
+      lockedMessage: "Sonuçlar yayımlandı, ağırlıklar kilitli.",
+    });
   });
 
   it("is read-only without edit permission", async () => {
@@ -70,5 +91,38 @@ describe("loadWeights", () => {
     const deps = makeDeps({ listWeights: vi.fn(async (): Promise<unknown> => [{ evaluation_type: "x" }]) });
     expect(await loadWeights(PERIOD_ID, deps)).toEqual({ ok: false, message: WEIGHT_MESSAGES.loadFailed });
     expect(deps.logError).toHaveBeenCalled();
+  });
+});
+
+describe("loadWeights inventory sources (Efe rev25b, karar #94)", () => {
+  it("lists the team's inventory periods and returns the chosen source", async () => {
+    const listInventoryPeriods = vi.fn(
+      async (): Promise<unknown> => [
+        { id: "inv-b", title: "Başlangıç", source: "baseline_inventory", status: "closed", starts_at: "2026-09-01" },
+        { id: "inv-e", title: "Bitiş", source: "end_inventory", status: "active", starts_at: "2026-12-01" },
+      ],
+    );
+    const result = await loadWeights(
+      PERIOD_ID,
+      makeDeps({
+        getPeriod: vi.fn(async (): Promise<unknown> => ({ id: PERIOD_ID, title: "S", status: "closed", result_status: "pending", team_id: 7 })),
+        listWeights: vi.fn(async (): Promise<unknown> => [
+          { evaluation_type: "baseline_inventory", weight: 100, source_period_id: "inv-b" },
+        ]),
+        listInventoryPeriods,
+      }),
+    );
+    expect(listInventoryPeriods).toHaveBeenCalledWith(7);
+    expect(result.ok && result.data.saved).toEqual([{ evaluationType: "baseline_inventory", weight: 100, sourcePeriodId: "inv-b" }]);
+    expect(result.ok && result.data.inventoryOptions).toEqual({
+      baseline_inventory: [{ id: "inv-b", label: "Başlangıç" }],
+      end_inventory: [{ id: "inv-e", label: "Bitiş (henüz kapanmadı)" }],
+    });
+  });
+
+  it("does not read inventory periods for a period without a team", async () => {
+    const deps = makeDeps();
+    await loadWeights(PERIOD_ID, deps);
+    expect(deps.listInventoryPeriods).not.toHaveBeenCalled();
   });
 });

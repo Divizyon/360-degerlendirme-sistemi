@@ -24,6 +24,7 @@ type PeriodRow = {
   title: string | null;
   status: DbPeriodStatus;
   ends_at: string;
+  starts_at: string | null;
 };
 
 type AssignmentRow = {
@@ -34,6 +35,7 @@ type AssignmentRow = {
   status: DbAssignmentStatus;
   period_id: string;
   removed_at: string | null;
+  completed_at: string | null;
 };
 
 export const getAssignedEvaluations = cache(
@@ -59,7 +61,7 @@ export const getAssignedEvaluations = cache(
         const assignmentsResult = await supabase
           .schema("deg360")
           .from("assignments")
-          .select("id, rater_id, ratee_id, rater_type, status, period_id, removed_at")
+          .select("id, rater_id, ratee_id, rater_type, status, period_id, removed_at, completed_at")
           .eq("rater_id", userId)
           .is("removed_at", null);
 
@@ -77,7 +79,7 @@ export const getAssignedEvaluations = cache(
           supabase
             .schema("deg360")
             .from("periods")
-            .select("id, title, status, ends_at")
+            .select("id, title, status, ends_at, starts_at")
             .in("id", periodIds)
             // Imported periods (inventory, past peer answers) have no form to fill.
             .eq("source", "system")
@@ -124,6 +126,8 @@ export const getAssignedEvaluations = cache(
             periodTitle: period.title,
             periodStatus: period.status,
             periodEndsAt: period.ends_at,
+            periodStartsAt: period.starts_at,
+            completedAt: assignment.completed_at,
           });
         }
 

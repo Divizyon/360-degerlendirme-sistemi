@@ -1,22 +1,23 @@
 "use client";
 
-// Edit form for one bank question (US 1.2.4 AC4, edit part).
+// Form for one bank question: editing (US 1.2.4 AC4) or adding a new one
+// ("+ Yeni soru"). Both use the same schema; only the Server Action differs.
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, X } from "lucide-react";
+import { ArrowLeft, Plus, X } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Textarea } from "@/components/ui/textarea";
 
-import { updateBankQuestionAction } from "./actions";
-import type { BankQuestionEdit } from "./question-bank";
+import { createBankQuestionAction, updateBankQuestionAction } from "./actions";
+import type { BankCompetency, BankQuestionEdit } from "./question-bank";
 import {
   bankQuestionFormSchema,
   CANNOT_EVALUATE_LABEL,
@@ -30,10 +31,29 @@ import {
   type BankQuestionInput,
 } from "./schemas";
 import { selectClassName } from "@/features/period/form-styles";
+import { COMMENT_KIND_LABELS, COMMENT_KINDS } from "@/lib/comment-kinds";
 
-const FORM_FIELDS = ["body", "competencyId", "questionType", "relations", "options"] as const;
+const FORM_FIELDS = ["body", "competencyId", "questionType", "relations", "options", "commentKind"] as const;
 
-export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
+/** Starting values of a new question: empty, so every field is chosen on purpose. */
+const NEW_QUESTION: Omit<BankQuestionEdit["question"], "id"> = {
+  body: "",
+  competencyId: "",
+  questionType: "",
+  relations: [],
+  optionLabels: [],
+  commentKind: "unspecified",
+};
+
+type BankQuestionFormProps = {
+  /** The question to edit; null for a new question. */
+  question: BankQuestionEdit["question"] | null;
+  competencies: BankCompetency[];
+};
+
+export function BankQuestionForm({ question, competencies }: BankQuestionFormProps) {
+  const isNew = question === null;
+  const start = question ?? NEW_QUESTION;
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -47,11 +67,12 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
     resolver: zodResolver(bankQuestionFormSchema),
     mode: "onTouched",
     defaultValues: {
-      body: question.body,
-      competencyId: question.competencyId,
-      relations: question.relations,
-      questionType: question.questionType as BankQuestionFormInput["questionType"],
-      options: startingOptions(question.optionLabels),
+      body: start.body,
+      competencyId: start.competencyId,
+      relations: start.relations,
+      questionType: start.questionType as BankQuestionFormInput["questionType"],
+      options: startingOptions(start.optionLabels),
+      commentKind: start.commentKind ?? "unspecified",
     },
   });
 
@@ -61,11 +82,10 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
   async function onSubmit(values: BankQuestionInput) {
     setFormError(null);
     try {
-      const result = await updateBankQuestionAction({
-        id: question.id,
-        ...values,
-        options: values.options.map((label) => ({ label })),
-      });
+      const payload = { ...values, options: values.options.map((label) => ({ label })) };
+      const result = isNew
+        ? await createBankQuestionAction(payload)
+        : await updateBankQuestionAction({ id: question.id, ...payload });
 
       if (result.ok) {
         router.push(QUESTION_BANK_PATH);
@@ -89,12 +109,26 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
   const optionsError = errors.options?.message ?? errors.options?.root?.message;
 
   return (
-    <Card className="w-full max-w-2xl">
-      <CardHeader>
-        <CardTitle as="h1">Soruyu düzenle</CardTitle>
-      </CardHeader>
-      <form noValidate onSubmit={handleSubmit(onSubmit)}>
-        <CardContent className="flex flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <Link
+          href={QUESTION_BANK_PATH}
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          Soru havuzuna dön
+        </Link>
+        <h1>{isNew ? "Yeni soru" : "Soruyu düzenle"}</h1>
+        {isNew && (
+          <p className="text-sm text-[var(--text-secondary)]">
+            Soru havuza eklenir; dönemlere havuzdan eklenebilir.
+          </p>
+        )}
+      </div>
+
+      <Card className="w-full">
+        <form noValidate onSubmit={handleSubmit(onSubmit)}>
+          <CardContent className="flex flex-col gap-5 pt-6">
           <Field>
             <FieldLabel htmlFor="body">Soru metni</FieldLabel>
             <Textarea
@@ -166,6 +200,30 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
             <FieldError id="relations-error">{errors.relations?.message}</FieldError>
           </fieldset>
 
+          {questionType === "open_ended" && (
+            <Field>
+              <FieldLabel htmlFor="commentKind">Yorum türü</FieldLabel>
+              <FieldDescription>
+                Yanıtlar sonuçlarda bu türün sekmesinde gösterilir; belirtilmemişler yalnız
+                &quot;Tümü&quot;de görünür.
+              </FieldDescription>
+              <select
+                id="commentKind"
+                className={selectClassName}
+                aria-invalid={errors.commentKind ? true : undefined}
+                aria-describedby={errors.commentKind ? "commentKind-error" : undefined}
+                {...register("commentKind")}
+              >
+                {COMMENT_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {COMMENT_KIND_LABELS[kind]}
+                  </option>
+                ))}
+              </select>
+              <FieldError id="commentKind-error">{errors.commentKind?.message}</FieldError>
+            </Field>
+          )}
+
           {questionType === "multiple_choice" && (
             <fieldset className="flex flex-col gap-3">
               <legend className="text-sm font-semibold text-[var(--text-primary)]">
@@ -227,11 +285,12 @@ export function BankQuestionForm({ question, competencies }: BankQuestionEdit) {
             Vazgeç
           </Link>
           <Button type="submit" loading={isSubmitting} loadingText="Kaydediliyor…">
-            Kaydet
+            {isNew ? "Havuza ekle" : "Kaydet"}
           </Button>
         </CardFooter>
-      </form>
-    </Card>
+        </form>
+      </Card>
+    </div>
   );
 }
 

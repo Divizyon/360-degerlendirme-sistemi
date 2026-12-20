@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./overall-trend-chart", () => ({ OverallTrendChart: () => null }));
 
+import { NO_PROGRAM_TEAM_MESSAGE } from "./competency-map";
 import { COMPARISON_REASONS, type MyPeriodComparison } from "./compare-my-periods";
 import type { MyComparisonPageData } from "./my-comparison-data";
 import { COMPARISON_MESSAGES, MyComparisonView } from "./my-comparison-view";
@@ -75,10 +76,19 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "
 describe("MyComparisonView (BUGRA-UI-01)", () => {
   it("shows both overall scores, the signed difference and its direction (AC2–AC4)", () => {
     const shown = text(render(page()));
-    expect(shown).toContain("Sprint 3 genel puanı 3,4 / 5");
-    expect(shown).toContain("Sprint 5 genel puanı 4,0 / 5");
-    expect(shown).toContain("Genel puan farkı +0,6 Artış");
-    expect(shown).toContain("Yayım: 21 Mart 2025");
+    expect(shown).toContain("Genel değişim 3,4 → 4,0 +0,6 Artış");
+    expect(shown).toContain("Sprint 3 yayım: 21 Mart 2025 · Sprint 5 yayım: 30 Mayıs 2025");
+  });
+
+  it("names the largest shown increase as En çok gelişen (no new score)", () => {
+    expect(text(render(page()))).toContain("En çok gelişen Sorumluluk · Akran +0,5");
+    expect(text(render(page({ relation: "self" })))).toContain("En çok gelişen — Artış olan yetkinlik yok");
+  });
+
+  it("uses the prototype title and links to the inventory progress screen", () => {
+    const html = render(page());
+    expect(text(html)).toContain("Karşılaştırma İki dönemi seç");
+    expect(html).toContain('href="/sonuclarim/envanter-gelisimi"');
   });
 
   it("counts only competencies with a difference as common", () => {
@@ -98,33 +108,60 @@ describe("MyComparisonView (BUGRA-UI-01)", () => {
     expect(shown).not.toContain("Program yürütücüsü");
   });
 
-  it("marks the chosen periods and offers only an older Önceki and a newer Sonraki (AC1)", () => {
+  // Dönem seçicileri ortak açılır seçim; seçenekler noscript bağlantılarında da durur.
+  const pickers = (html: string) => html.split("<noscript>").slice(1, 3).map((part) => part.split("</noscript>")[0]!);
+  const option = (picker: string, id: string) =>
+    picker.match(new RegExp(`<(?:a href="[^"]*${id}[^"]*"[^>]*|span aria-disabled="true"[^>]*)>[^<]*`))?.[0] ?? "";
+
+  it("marks the chosen periods; only the other side's period is closed, the usual side comes first (AC1, rev29)", () => {
     const html = render(page());
-    // Önceki group: Sprint 5 is not older than Sonraki, so it is disabled.
-    const [firstForm, secondForm] = html.split("</form>");
-    const chip = (form: string, id: string) =>
-      form.match(new RegExp(`<button[^>]*value="${id}"[^>]*>`))?.[0] ?? "";
-    expect(chip(firstForm, P3)).toContain('aria-pressed="true"');
-    expect(chip(firstForm, P4)).not.toContain('disabled=""');
-    expect(chip(firstForm, P5)).toContain('disabled=""');
-    expect(firstForm).toContain(`name="ikinci" value="${P5}"`);
-    // Sonraki group: Sprint 3 is chosen in Önceki, so only newer periods are offered.
-    expect(chip(secondForm, P5)).toContain('aria-pressed="true"');
-    expect(chip(secondForm, P4)).not.toContain('disabled=""');
-    expect(chip(secondForm, P3)).toContain('disabled=""');
-    expect(secondForm).toContain(`name="ilk" value="${P3}"`);
+    expect(text(html)).toContain("Karşılaştırılan dönem");
+    expect(text(html)).toContain("Dönem");
+    const [first, second] = pickers(html);
+    // ○: Sprint 3 seçili; Sprint 4 seçilebilir; Sprint 5 ● tarafında seçili olduğu için kapalı ve en sonda.
+    expect(first).toMatch(new RegExp(`ilk=${P3}[^"]*" aria-current="page"`));
+    expect(first).toContain(`ilk=${P4}`);
+    expect(first).not.toContain(`ilk=${P5}`);
+    expect(first).toMatch(/aria-disabled="true"[^>]*>Sprint 5/);
+    expect(first.indexOf(`ilk=${P4}`)).toBeLessThan(first.indexOf("Sprint 5<"));
+    // Diğer seçim bağlantıda korunur.
+    expect(first).toContain(`ikinci=${P5}`);
+    // ●: Sprint 5 seçili; Sprint 3 ○ tarafında seçili olduğu için kapalı.
+    expect(second).toMatch(new RegExp(`ikinci=${P5}[^"]*" aria-current="page"`));
+    expect(second).toContain(`ikinci=${P4}`);
+    expect(second).not.toContain(`ikinci=${P3}`);
+    expect(second).toContain(`ilk=${P3}`);
+    expect(option(first, P4)).not.toBe("");
+  });
+
+  it("does not force the order: a newer period can be picked as ○ (the page swaps the pair)", () => {
+    // ○ = Sprint 4, ● = Sprint 3 seçilmiş gibi: Sprint 5 ○ tarafında da seçilebilir.
+    const [first] = pickers(render(page({ firstId: P4, secondId: P3 })));
+    expect(first).toContain(`ilk=${P5}`);
+    expect(first).toMatch(/aria-disabled="true"[^>]*>Sprint 3/);
+  });
+
+  it("names both periods in the type scores legend from the chosen comparison", () => {
+    const html = render(page());
+    const card = text(html.slice(html.indexOf("Değerlendirme türleri")));
+    expect(card).toContain("Sprint 3 Sprint 5");
   });
 
   it("keeps the chosen relation when another period is picked", () => {
-    const [firstForm, secondForm] = render(page({ relation: "teammate" })).split("</form>");
-    expect(firstForm).toContain('name="iliski" value="teammate"');
-    expect(secondForm).toContain('name="iliski" value="teammate"');
+    const [first, second] = pickers(render(page({ relation: "teammate" })));
+    expect(first).toContain("iliski=teammate");
+    expect(second).toContain("iliski=teammate");
   });
 
   it("offers a chip for each relation in the table, with Tümü chosen by default", () => {
-    const relationForm = render(page()).split("</form>")[2];
+    const relationForm = render(page()).split("</form>")[0]!;
+    const relationStart = relationForm.lastIndexOf("<form");
+    expect(relationStart).toBeGreaterThan(-1);
     expect(text(relationForm)).toContain("İlişki Tümü Öz Akran");
     expect(relationForm).not.toContain('value="program_team"');
+    // Efe rev28: Program ekibi is offered too, passive with the reason, since neither period has it.
+    expect(text(relationForm)).toContain(`Program ekibi ${NO_PROGRAM_TEAM_MESSAGE}`);
+    expect(relationForm.match(/<button[^>]*>Program ekibi<\/button>/)?.[0]).toContain('disabled=""');
     expect(relationForm.match(/<button[^>]*value=""[^>]*>/)?.[0]).toContain('aria-pressed="true"');
     // The period choice travels with the relation chips.
     expect(relationForm).toContain(`name="ilk" value="${P3}"`);
@@ -137,6 +174,21 @@ describe("MyComparisonView (BUGRA-UI-01)", () => {
     expect(table).toContain("Sorumluluk 3,6 4,1 +0,5 Artış");
     expect(table).not.toContain("İlişki");
     expect(table).not.toContain("Problem çözme");
+  });
+
+  it("keeps the relation chips as a GET form that still works without JavaScript (rev29)", () => {
+    const html = render(page({ relation: "teammate" }));
+    const relationForm = html.slice(html.lastIndexOf("<form", html.indexOf("İlişki</legend>")));
+    expect(relationForm.slice(0, relationForm.indexOf(">"))).toMatch(/method="get"/);
+    expect(relationForm.slice(0, relationForm.indexOf(">"))).toContain('action="/sonuclarim/karsilastir"');
+    expect(relationForm.match(/<button[^>]*value="teammate"[^>]*>/)?.[0]).toContain('aria-pressed="true"');
+  });
+
+  it("shows the type scores as numbers and badges only, without the 0–5 dot track (rev29)", () => {
+    const html = render(page());
+    const card = html.slice(html.indexOf("Değerlendirme türleri"), html.indexOf("Yetkinlik karşılaştırması"));
+    expect(card).not.toContain("left:");
+    expect(text(card)).not.toMatch(/0 1 2 3 4 5/);
   });
 
   it("lists every competency as a card for narrow screens", () => {
@@ -164,8 +216,7 @@ describe("MyComparisonView (BUGRA-UI-01)", () => {
         }),
       ),
     );
-    expect(shown).toContain(`Sprint 3 genel puanı — ${COMPARISON_MESSAGES.overallHidden}`);
-    expect(shown).toContain(`Fark hesaplanmadı: ${COMPARISON_REASONS.insufficientResponses}`);
+    expect(shown).toContain(`Genel değişim — → 4,0 Fark hesaplanmadı: ${COMPARISON_REASONS.insufficientResponses}`);
   });
 
   it("says so when no competency is scored in both periods", () => {

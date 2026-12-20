@@ -35,7 +35,7 @@ export function MyResultsSummaryCard({
   return (
     <section
       aria-labelledby="my-summary-heading"
-      className={`grid gap-8 rounded-[var(--radius-card)] bg-[var(--bg-inverse)] p-5 text-[var(--text-on-inverse)] sm:p-8 ${hasChart ? "lg:grid-cols-[1fr_1.5fr]" : ""}`}
+      className={`grid gap-8 rounded-[var(--radius-card)] bg-[var(--bg-dark-card)] p-5 text-[var(--text-on-dark-card)] sm:p-8 ${hasChart ? "lg:grid-cols-[1fr_1.5fr]" : ""}`}
     >
       <div className="flex flex-col justify-between gap-6">
         <div className="flex flex-col gap-3">
@@ -50,20 +50,20 @@ export function MyResultsSummaryCard({
                 <span className="font-heading text-[length:calc(var(--font-size-display)*2)] leading-none font-semibold tabular-nums">
                   {formatScore(summary.latest)}
                 </span>
-                <span className="text-[var(--text-on-inverse)]/70">/ 5</span>
+                <span className="text-[var(--text-on-dark-card)]/70">/ 5</span>
               </p>
               {summary.change !== null && <Change value={summary.change} />}
             </>
           )}
         </div>
         {summary.scoredCount >= 2 && (
-          <p className="text-sm text-[var(--text-on-inverse)]/70">
+          <p className="text-sm text-[var(--text-on-dark-card)]/70">
             Puanı gösterilen {summary.scoredCount} dönemin ortalaması{" "}
-            <span className="font-semibold text-[var(--text-on-inverse)] tabular-nums">
+            <span className="font-semibold text-[var(--text-on-dark-card)] tabular-nums">
               {formatScore(summary.average)}
             </span>
             , en yükseği{" "}
-            <span className="font-semibold text-[var(--text-on-inverse)] tabular-nums">
+            <span className="font-semibold text-[var(--text-on-dark-card)] tabular-nums">
               {formatScore(summary.highest)}
             </span>
           </p>
@@ -111,10 +111,10 @@ function GrowthLine({ points }: { points: readonly GrowthPoint[] }) {
           {GRID_SCORES.map((score) => (
             <div
               key={score}
-              className="absolute inset-x-0 border-t border-[var(--text-on-inverse)]/15"
+              className="absolute inset-x-0 border-t border-[var(--text-on-dark-card)]/15"
               style={{ top: `${fromTop(score)}%` }}
             >
-              <span className="absolute -top-2.5 -left-6 text-xs leading-5 text-[var(--text-on-inverse)]/70 tabular-nums">
+              <span className="absolute -top-2.5 -left-6 text-xs leading-5 text-[var(--text-on-dark-card)]/70 tabular-nums">
                 {score}
               </span>
             </div>
@@ -138,7 +138,7 @@ function GrowthLine({ points }: { points: readonly GrowthPoint[] }) {
               <Link
                 href={`/sonuclarim/${point.periodId}`}
                 title={point.title}
-                className="relative block h-full rounded-[var(--radius-button)] outline-none hover:bg-[var(--text-on-inverse)]/10 focus-visible:outline-2 focus-visible:outline-[var(--accent-on-inverse)]"
+                className="relative block h-full rounded-[var(--radius-button)] outline-none hover:bg-[var(--text-on-dark-card)]/10 focus-visible:outline-2 focus-visible:outline-[var(--accent-on-inverse)]"
               >
                 <span className="absolute inset-x-0 top-8 bottom-8">
                   {point.score === null ? (
@@ -150,7 +150,7 @@ function GrowthLine({ points }: { points: readonly GrowthPoint[] }) {
                       </span>
                       <span
                         aria-hidden="true"
-                        className="absolute left-1/2 size-3.5 -translate-1/2 rounded-full border-[3px] border-[var(--accent-on-inverse)] bg-[var(--bg-inverse)]"
+                        className="absolute left-1/2 size-3.5 -translate-1/2 rounded-full border-[3px] border-[var(--accent-on-inverse)] bg-[var(--bg-dark-card)]"
                       />
                     </span>
                   )}

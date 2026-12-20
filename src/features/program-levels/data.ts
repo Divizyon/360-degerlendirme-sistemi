@@ -46,7 +46,7 @@ export async function getProgramLevelsPageData(): Promise<ActionResult<ProgramLe
         await (await supabase())
           .schema("deg360")
           .from("program_levels")
-          .select("period_id, level_id"),
+          .select("period_id, level_id, entered_by, updated_at"),
       );
     },
 
@@ -66,6 +66,10 @@ export async function getProgramLevelsPageData(): Promise<ActionResult<ProgramLe
           .from("squads")
           .select("id, name"),
       );
+    },
+
+    async listUsersByIds(ids) {
+      return check(await (await supabase()).schema("ortak").from("users").select("id, name, surname").in("id", ids));
     },
 
     logError: logTo("getProgramLevelsPageData"),

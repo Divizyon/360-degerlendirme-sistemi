@@ -134,7 +134,7 @@ describe("loadTeamResults", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.data.sprints).toEqual([
+    expect(result.data.sprints).toMatchObject([
       { id: 2, name: "Sprint 2" },
       { id: 1, name: "Sprint 1" },
     ]);
@@ -147,7 +147,7 @@ describe("loadTeamResults", () => {
     const result = await loadTeamResults(null, deps);
 
     if (!result.ok) throw new Error(result.message);
-    expect(result.data.selectedSprint).toEqual({ id: 2, name: "Sprint 2" });
+    expect(result.data.selectedSprint).toMatchObject({ id: 2, name: "Sprint 2" });
     expect(deps.listPeriodResults).toHaveBeenCalledWith(["p-new-a", "p-new-b"]);
     expect(result.data.teams.map((t) => [t.teamName, t.overall])).toEqual([
       ["Squad Alfa", 3.8],
@@ -166,7 +166,7 @@ describe("loadTeamResults", () => {
     const result = await loadTeamResults(1, deps);
 
     if (!result.ok) throw new Error(result.message);
-    expect(result.data.selectedSprint).toEqual({ id: 1, name: "Sprint 1" });
+    expect(result.data.selectedSprint).toMatchObject({ id: 1, name: "Sprint 1" });
     expect(deps.listParticipantResults).toHaveBeenCalledWith(["p-old-a"]);
   });
 
@@ -269,12 +269,43 @@ describe("loadTeamResults", () => {
 
     const result = await loadTeamResults(2, deps);
 
-    expect(deps.listPeriodTotals).not.toHaveBeenCalled();
+    // Program Geneli bu sprintin yayımlanmamış dönemini okumaz (sprint trendi yalnız yayımlanmış dönemleri okur).
+    expect(deps.listPeriodTotals).not.toHaveBeenCalledWith(expect.arrayContaining(["p-new-c"]));
     expect(result.ok && result.data.programOverview).toEqual({
       teamCount: 1,
       publishedTeamCount: 0,
       overall: { average: null, count: 0 },
       competencies: [],
+    });
+  });
+
+  it("seçili sprint dönemlerinin görevlerinden ekip katılımını türetir", async () => {
+    const listPeriodAssignments = vi.fn(async (): Promise<unknown> => [
+      { period_id: "p-new-a", rater_id: "u1", status: "completed", removed_at: null },
+      { period_id: "p-new-a", rater_id: "u2", status: "pending", removed_at: null },
+    ]);
+    const result = await loadTeamResults(2, makeDeps({ listPeriodAssignments }));
+
+    expect(listPeriodAssignments).toHaveBeenCalledWith(["p-new-a", "p-new-b"]);
+    expect(result.ok && result.data.participationByPeriod).toEqual({ "p-new-a": { raterCount: 1, percent: 50 } });
+  });
+
+  it("görev okuyucusu verilmezse katılım alanını eklemez", async () => {
+    const result = await loadTeamResults(2, makeDeps());
+    expect(result.ok && "participationByPeriod" in result.data).toBe(false);
+  });
+
+  it("direktörde görevler boşken get_team_participation RPC verisinden katılım yüzdesini üretir", async () => {
+    const listPeriodAssignments = vi.fn(async (): Promise<unknown> => []);
+    const listTeamParticipation = vi.fn(async (): Promise<unknown> => [
+      { period_id: "p-new-a", team_id: 10, assigned_count: 20, completed_count: 12, participation_rate: 60 },
+      { period_id: "p-other", team_id: 99, assigned_count: 10, completed_count: 10, participation_rate: 100 },
+    ]);
+    const result = await loadTeamResults(2, makeDeps({ listPeriodAssignments, listTeamParticipation }));
+
+    expect(listTeamParticipation).toHaveBeenCalledTimes(1);
+    expect(result.ok && result.data.participationByPeriod).toEqual({
+      "p-new-a": { raterCount: null, percent: 60 },
     });
   });
 });

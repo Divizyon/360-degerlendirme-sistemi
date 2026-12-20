@@ -4,7 +4,12 @@ import { Suspense } from "react";
 
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { AppShellFallback } from "@/features/login/app-shell-fallback";
+import { THEME_INIT_SCRIPT } from "@/features/login/theme";
 import { AppShell } from "@/features/login/top-nav";
+import { getUnreadNotificationCount } from "@/features/notifications/data";
+import { NotificationBell } from "@/features/notifications/notification-bell";
+import { SearchBox } from "@/features/search/search-box";
+import { SIDEBAR_INIT_SCRIPT } from "@/lib/sidebar-mode";
 import "./globals.css";
 
 const inter = Inter({
@@ -17,7 +22,7 @@ const inter = Inter({
 const manrope = Manrope({
   variable: "--font-manrope",
   subsets: ["latin", "latin-ext"],
-  weight: ["600"],
+  weight: ["600", "700", "800"],
   display: "swap",
 });
 
@@ -30,8 +35,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="tr"
+      suppressHydrationWarning
       className={`${inter.variable} ${manrope.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Efe rev48: the pinned menu's width before first paint, so the content does not jump. */}
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <a
           href="#main"
@@ -41,13 +52,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <div className="group/shell flex min-h-screen flex-1 flex-col">
           <Suspense fallback={<AppShellFallback />}>
-            <AppShell loadAssignedEvaluations={getAssignedEvaluations} />
+            <AppShell
+              loadAssignedEvaluations={getAssignedEvaluations}
+              loadUnreadNotificationCount={getUnreadNotificationCount}
+              notificationBell={<NotificationBell />}
+              searchBox={<SearchBox />}
+            />
           </Suspense>
-          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[236px]">
+          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[var(--sidebar-rail-width,72px)]">
             <main
               id="main"
               tabIndex={-1}
-              className="flex w-full max-w-[1200px] flex-1 flex-col px-4 py-4 outline-none sm:px-6 sm:py-6 lg:px-8 lg:py-8 group-has-[[data-app-nav=signed-out]]/shell:mx-auto group-has-[[data-mobile-bottom-nav=true]]/shell:pb-[calc(5rem+env(safe-area-inset-bottom))] group-has-[[data-mobile-bottom-nav=true]]/shell:sm:pb-6 group-has-[[data-mobile-bottom-nav=true]]/shell:lg:pb-8"
+              className="flex w-full max-w-[1440px] flex-1 flex-col px-4 py-4 outline-none sm:px-6 sm:pt-8 sm:pb-12 lg:px-10 lg:pb-16 mx-auto group-has-[[data-mobile-bottom-nav=true]]/shell:pb-[calc(5rem+env(safe-area-inset-bottom))] group-has-[[data-mobile-bottom-nav=true]]/shell:sm:pb-6 group-has-[[data-mobile-bottom-nav=true]]/shell:lg:pb-8"
             >
               {children}
             </main>

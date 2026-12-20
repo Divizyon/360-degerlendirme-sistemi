@@ -16,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 
-import { sendBulkRemindersAction } from "./actions";
+import { sendBulkRemindersAction, sendTeamRemindersAction } from "./actions";
 import { formatBulkReminderResultMessage, REMINDER_MESSAGES } from "./reminders";
 
 export type BulkReminderFeedback = {
@@ -28,12 +28,24 @@ type SendBulkReminderButtonProps = {
   periodId: string;
   onFeedback?: (feedback: BulkReminderFeedback | null) => void;
   initialFeedback?: BulkReminderFeedback | null;
+  /** Button text; the team detail page says "Eksiklere hatırlat" (Efe rev35). */
+  label?: string;
+  /** Accessible name when the visible text needs more context (e.g. that it is period-wide). */
+  ariaLabel?: string;
+  /**
+   * Remind only this team (Efe rev47, team detail page): `key` is the team key (`teamFilterKey`,
+   * a team id or "none"). The server picks the people; without it the whole period is reminded.
+   */
+  team?: { key: string; name: string };
 };
 
 export function SendBulkReminderButton({
   periodId,
   onFeedback,
   initialFeedback = null,
+  label = "Hepsine hatırlat",
+  ariaLabel,
+  team,
 }: SendBulkReminderButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -49,7 +61,9 @@ export function SendBulkReminderButton({
     updateFeedback(null);
     startTransition(async () => {
       try {
-        const result = await sendBulkRemindersAction(periodId);
+        const result = team
+          ? await sendTeamRemindersAction(periodId, team.key)
+          : await sendBulkRemindersAction(periodId);
         setOpen(false);
         if (!result.ok) {
           updateFeedback({ kind: "error", message: result.message });
@@ -79,8 +93,9 @@ export function SendBulkReminderButton({
         loadingText="Gönderiliyor…"
         disabled={isPending}
         onClick={() => setOpen(true)}
+        aria-label={ariaLabel}
       >
-        Hepsine hatırlat
+        {label}
       </Button>
 
       <AlertDialog
@@ -91,10 +106,13 @@ export function SendBulkReminderButton({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hepsine hatırlatma gönderilsin mi?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {team ? `${team.name} ekibine hatırlatma gönderilsin mi?` : "Hepsine hatırlatma gönderilsin mi?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Bekleyen değerlendirmesi olan tüm katılımcılara hatırlatma bildirimi
-              gönderilir. Bugün zaten hatırlatılan kişiler atlanır.
+              {team
+                ? `${team.name} ekibinde bekleyen değerlendirmesi olan katılımcıların hepsine hatırlatma bildirimi gönderilir; bugün hatırlatılmış olanlara da yeniden gider.`
+                : "Bekleyen değerlendirmesi olan tüm katılımcılara hatırlatma bildirimi gönderilir. Bugün zaten hatırlatılan kişiler atlanır."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

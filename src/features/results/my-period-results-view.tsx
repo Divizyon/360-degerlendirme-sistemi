@@ -1,10 +1,11 @@
 // Server Component for a participant's published period results ("/sonuclarim/[periodId]", US 3.2.2).
 // Pure presentation: all threshold masking, identity stripping, and comment shuffling happen on the server
 // inside load-my-results.ts and rater-identity.ts.
-import { SearchX } from "lucide-react";
+import { ChartColumn, ChevronDown, SearchX } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
@@ -16,22 +17,30 @@ import {
 } from "@/components/ui/table";
 import { PERIOD_STATUS_META } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { cn } from "@/lib/utils";
 
 import { formatScore, RELATIONS } from "./calculate-results";
 import type {
+  MyCommentGroup,
   MyCompetencyResultView,
   MyPeriodResultView,
   MyRelationCell,
 } from "./load-my-results";
 import { RELATION_LABELS } from "./load-results";
+import { RadarLegend, type RadarSeries } from "@/components/ui-kit/radar";
+import { RadarOrBars } from "@/components/ui-kit/radar-or-bars";
+
+import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
-import { SELF_GAP_LABELS } from "./self-gap";
+import { SELF_GAP_ALIGNED_LABEL, SELF_GAP_LABELS } from "./self-gap";
 
 function formatUpdatedAt(value: string): string {
-  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(
-    new Date(value),
-  );
+  return new Intl.DateTimeFormat("tr-TR", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "Europe/Istanbul",
+  }).format(new Date(value));
 }
 
 export function MyPeriodResultsView({
@@ -58,7 +67,10 @@ export function MyPeriodResultsView({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1>{data.period.title} · Sonuçlarım</h1>
-          <Badge variant={publishedBadge.variant} className={publishedBadge.className}>
+          <Badge
+            variant={publishedBadge.variant}
+            className={publishedBadge.className}
+          >
             {publishedBadge.label}
           </Badge>
         </div>
@@ -70,17 +82,100 @@ export function MyPeriodResultsView({
           </p>
         )}
 
-        {/* design-rules.md Section 1.5 & Section 6: anonymity rule must remain visible. */}
-        <p className="rounded-[var(--radius-card)] border-l-[3px] border-[var(--accent-default)] bg-[var(--accent-subtle)] px-4 py-3 text-sm text-[var(--text-primary)]">
-          <span className="font-semibold text-[var(--status-info-fg)]" aria-hidden="true">
-            ⓘ{" "}
-          </span>
-          Akran değerlendirmeleri kimlik gizlenerek tek ortalama olarak paylaşılır; en az 3
-          değerlendirici olmadan akran puanı ve yorumları gösterilmez.
-        </p>
       </div>
 
-      {summary}
+      <MyPeriodResultsBody data={data} summary={summary} />
+    </div>
+  );
+}
+
+/**
+ * Body of a published period's results: overall score (summary), raters radar
+ * with self-gap labels, competency × relation table and comments. Shared by
+ * "/sonuclarim" (selected period) and "/sonuclarim/[periodId]".
+ */
+export function MyPeriodResultsBody({
+  data,
+  summary,
+}: {
+  data: MyPeriodResultView;
+  summary?: React.ReactNode;
+}) {
+  return (
+    <div className="flex w-full flex-col gap-6">
+        {/* design-rules.md Section 1.5 & Section 6: anonymity rule must remain visible. */}
+        <p className="rounded-[var(--radius-card)] border-l-[3px] border-[var(--accent-default)] bg-[var(--accent-subtle)] px-4 py-3 text-sm text-[var(--text-primary)]">
+          <span
+            className="font-semibold text-[var(--status-info-fg)]"
+            aria-hidden="true"
+          >
+            ⓘ{" "}
+          </span>
+          Akran değerlendirmeleri kimlik gizlenerek tek ortalama olarak
+          paylaşılır; en az 3 değerlendirici olmadan akran puanı ve yorumları
+          gösterilmez.
+        </p>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="flex flex-col gap-5">{summary}</div>
+        {data.competencies.length > 0 && (
+          <section
+            aria-labelledby="raters-radar-heading"
+            className="flex flex-col rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)] lg:col-span-2"
+          >
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="raters-radar-heading" className="text-h3">
+                  Sen ve değerlendirenler
+                </h2>
+                <p className="text-sm text-[var(--text-secondary)]">İlişki türüne göre yetkinlik puanların</p>
+              </div>
+              <RadarLegend series={radarSeries(data)} />
+            </div>
+            {/* REV6: the radar takes the larger column and the card's free height; the notes sit centred beside it. */}
+            <div className="grid flex-1 items-center gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              {/* KAT 4: with fewer than 3 competencies the radar falls back to bars. */}
+              <RadarOrBars
+                axes={data.competencies.map((c) => c.name)}
+                series={radarSeries(data)}
+                size={460}
+                label="İlişki türüne göre yetkinlik puanları; değerler aşağıdaki tabloda"
+              />
+              <ul className="grid content-center gap-2.5">
+                {data.competencies
+                  .filter((c) => c.selfGapLabel)
+                  .map((c) => (
+                    <li
+                      key={c.id}
+                      className={
+                        c.selfGapLabel === "blindSpot"
+                          ? "flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--accent-subtle)] px-3 py-2.5"
+                          : "flex items-center gap-3 rounded-[var(--radius-card)] bg-[color-mix(in_srgb,var(--status-success-fg)_10%,var(--bg-surface))] px-3 py-2.5"
+                      }
+                    >
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold">{c.name}</p>
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          {c.selfGapLabel === "blindSpot"
+                            ? "Kendini akran ve mentordan yüksek görüyorsun"
+                            : "Akran ve mentor seni daha güçlü görüyor"}
+                        </p>
+                      </div>
+                      <Badge variant={c.selfGapLabel === "blindSpot" ? "warning" : "info"}>
+                        {SELF_GAP_LABELS[c.selfGapLabel!]}
+                      </Badge>
+                    </li>
+                  ))}
+                {data.competencies.every((c) => !c.selfGapLabel) && (
+                  <li className="rounded-[var(--radius-card)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--text-secondary)]">
+                    Öz değerlendirmen diğerleriyle uyumlu.
+                  </li>
+                )}
+              </ul>
+            </div>
+          </section>
+        )}
+      </div>
 
       {data.competencies.length === 0 ? (
         <EmptyState
@@ -90,44 +185,68 @@ export function MyPeriodResultsView({
         />
       ) : (
         <>
-          <section aria-labelledby="competency-scores-heading" className="flex flex-col gap-3">
-            <h2 id="competency-scores-heading">
-              Yetkinlik puanları
-            </h2>
+          <section
+            aria-labelledby="competency-scores-heading"
+            className="flex flex-col gap-3"
+          >
+            <h2 id="competency-scores-heading">Yetkinlik puanları</h2>
             {/* US 3.3.1 AC1: the same scores as a chart, above the table. */}
-            <MyCompetencyChart rows={buildCompetencyChartData(data)} />
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Yetkinlik</TableHead>
-                  {RELATIONS.map((relation) => (
-                    <TableHead key={relation}>{RELATION_LABELS[relation]} (1–5)</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.competencies.map((competency) => (
-                  <TableRow key={competency.id} className="h-auto align-top">
-                    <TableCell className="font-medium">
-                      {/* US 3.1.3 AC4: yalnızca etiket; fark, sıralama ya da seviye gösterilmez. */}
-                      <div className="flex flex-col items-start gap-1">
-                        <span>{competency.name}</span>
-                        {competency.selfGapLabel && (
+            <details className="group text-sm">
+              {/* Looks like a button (Efe); <details> keeps it working without JS. */}
+              <summary
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "w-fit cursor-pointer list-none gap-2 [&::-webkit-details-marker]:hidden",
+                )}
+              >
+                <ChartColumn aria-hidden="true" className="size-4" />
+                <span className="group-open:hidden">Çubuk grafik olarak gör</span>
+                <span className="hidden group-open:inline">Grafiği gizle</span>
+                <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
+              </summary>
+              <MyCompetencyChart rows={buildCompetencyChartData(data)} />
+            </details>
+            {/* Prototype .tblwrap: bordered card around the table. */}
+            <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Yetkinlik</TableHead>
+                    {RELATIONS.map((relation) => (
+                      <TableHead key={relation}>
+                        {RELATION_LABELS[relation]} (1–5)
+                      </TableHead>
+                    ))}
+                    <TableHead>Öz farkı</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.competencies.map((competency) => (
+                    <TableRow key={competency.id} className="h-auto align-top">
+                      <TableCell className="font-semibold">{competency.name}</TableCell>
+                      {competency.relations.map((cell) => (
+                        <TableCell key={cell.relation}>
+                          <MyRelationScoreCell cell={cell} />
+                        </TableCell>
+                      ))}
+                      <TableCell>
+                        {/* US 3.1.3 AC4: yalnızca etiket; fark değeri, sıralama ya da seviye gösterilmez.
+                            Hesaplanıp eşik altında kalırsa "Uyumlu"; hesaplanamadıysa (akran < 3 ya da dış puan yok) "—". */}
+                        {competency.selfGapLabel ? (
                           <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
                             {SELF_GAP_LABELS[competency.selfGapLabel]}
                           </Badge>
+                        ) : competency.selfGapAligned ? (
+                          <Badge variant="success">{SELF_GAP_ALIGNED_LABEL}</Badge>
+                        ) : (
+                          <span className="text-sm text-[var(--text-secondary)]">—</span>
                         )}
-                      </div>
-                    </TableCell>
-                    {competency.relations.map((cell) => (
-                      <TableCell key={cell.relation}>
-                        <MyRelationScoreCell cell={cell} />
                       </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </section>
 
           <MyCommentsSection competencies={data.competencies} />
@@ -157,7 +276,16 @@ function MyRelationScoreCell({ cell }: { cell: MyRelationCell }) {
   return (
     <div className="flex flex-col items-start gap-1 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold tabular-nums">{formatScore(cell.score)}</span>
+        <span
+          className="rounded bg-[color-mix(in_srgb,var(--accent-default)_calc(var(--score-pct)*0.6),var(--bg-page))] px-2 py-0.5 font-semibold tabular-nums"
+          style={
+            {
+              "--score-pct": `${Math.round((cell.score / 5) * 100)}%`,
+            } as React.CSSProperties
+          }
+        >
+          {formatScore(cell.score)}
+        </span>
       </div>
       {cell.raterCount !== null ? (
         <span className="text-xs text-[var(--text-secondary)] tabular-nums">
@@ -168,7 +296,8 @@ function MyRelationScoreCell({ cell }: { cell: MyRelationCell }) {
         <ul className="text-xs text-[var(--text-primary)]">
           {cell.raters.map((rater, index) => (
             <li key={`${rater.raterName}-${index}`} className="tabular-nums">
-              {rater.raterName}: {rater.score === null ? "—" : formatScore(rater.score)}
+              {rater.raterName}:{" "}
+              {rater.score === null ? "—" : formatScore(rater.score)}
             </li>
           ))}
         </ul>
@@ -186,31 +315,64 @@ function MyCommentsSection({
   if (withComments.length === 0) return null;
 
   return (
-    <section aria-labelledby="my-comments-heading" className="flex flex-col gap-4">
-      <h2 id="my-comments-heading">
-        Açık uçlu cevaplar ve yorumlar
-      </h2>
-      {withComments.map((competency) => (
-        <div key={competency.id} className="flex flex-col gap-2">
-          <h3>{competency.name}</h3>
-          {competency.comments.map((group, groupIndex) => (
-            <div
-              key={`${group.relation}-${group.raterName ?? ""}-${groupIndex}`}
-              className="flex flex-col gap-1 text-sm"
-            >
-              <p className="font-medium text-[var(--text-secondary)]">
-                {RELATION_LABELS[group.relation]}
-                {group.raterName ? ` · ${group.raterName}` : null}
-              </p>
-              <ul className="list-disc space-y-1 pl-5 text-base text-[var(--text-primary)]">
-                {group.texts.map((text, textIndex) => (
-                  <li key={textIndex}>{text}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ))}
+    <section
+      aria-labelledby="my-comments-heading"
+      className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)]"
+    >
+      <div>
+        <h2 id="my-comments-heading" className="text-h3">
+          Yorumlar
+        </h2>
+        <p className="text-sm text-[var(--text-secondary)]">
+          Akran yorumları anonimdir; mentor ve program ekibi yorumları adıyla gösterilir.
+        </p>
+      </div>
+      <MyCommentTabs items={commentItems(withComments)} />
     </section>
   );
+}
+
+/** Flat, serialisable comment cards for the tabs (sources are already masked on the server). */
+function commentItems(competencies: readonly MyCompetencyResultView[]): MyCommentItem[] {
+  return competencies.flatMap((competency) =>
+    competency.comments.flatMap((group, groupIndex) =>
+      group.texts.map((text, textIndex) => ({
+        key: `${competency.id}-${group.relation}-${groupIndex}-${textIndex}`,
+        text,
+        kind: group.kind,
+        source: commentSource(group),
+        competencyName: competency.name,
+        borderColor: RADAR_COLORS[group.relation] ?? "var(--accent-default)",
+      })),
+    ),
+  );
+}
+
+/** Who wrote a comment: peer and self have no name (anonymity, AGENTS.md §6); mentor and program team do. */
+export function commentSource(group: Pick<MyCommentGroup, "relation" | "raterName">): string {
+  if (group.relation === "teammate") return "Akran · anonim";
+  const label = RELATION_LABELS[group.relation];
+  return group.raterName ? `${label} · ${group.raterName}` : label;
+}
+
+const RADAR_COLORS: Record<string, string> = {
+  self: "var(--accent-default)",
+  teammate: "var(--status-success-fg)",
+  mentor: "var(--status-info-fg)",
+  // REV6: --status-warning-fg equals --accent-default in the dark theme, so "Öz" and
+  // "Program yürütücüsü" looked the same; the chart token for the program team is used instead.
+  program_team: "var(--chart-lead)",
+};
+
+/** Radar serileri: her ilişki için yetkinlik puanları; gizli/eksik puan null. */
+function radarSeries(data: MyPeriodResultView): RadarSeries[] {
+  return RELATIONS.map((relation) => ({
+    name: RELATION_LABELS[relation],
+    color: RADAR_COLORS[relation],
+    dashed: relation === "self",
+    values: data.competencies.map((c) => {
+      const cell = c.relations.find((r) => r.relation === relation);
+      return cell && cell.status === "scored" ? cell.score : null;
+    }),
+  }));
 }

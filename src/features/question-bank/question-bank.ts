@@ -6,11 +6,13 @@
 // A period keeps its own copy of a question (period_questions), so editing a
 // bank question never changes past periods. Archiving only sets
 // question_bank.archived_at; nothing is deleted.
+import { COMMENT_KIND_LABELS, type CommentKind, type StoredCommentKind } from "@/lib/comment-kinds";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 
 import {
+  bankQuestionFormSchema,
   buildStoredOptions,
   isEditableQuestionType,
   normalizeLabel,
@@ -41,6 +43,8 @@ export type BankQuestionRow = {
   options: unknown;
   /** When the question was archived; null while it is active. */
   archivedAt: string | null;
+  /** UI 13: kind of an open-ended question; null = belirtilmemiş. */
+  commentKind?: StoredCommentKind | null;
 };
 
 /** One line of the bank list. */
@@ -53,6 +57,8 @@ export type BankQuestionView = {
   relationLabels: string[];
   optionLabels: string[];
   isArchived: boolean;
+  /** "Güçlü yön" / "Gelişim önerisi" for a typed open-ended question; null otherwise. */
+  commentKindLabel?: string | null;
 };
 
 export type QuestionBankPage = {
@@ -71,6 +77,7 @@ export type BankQuestionEdit = {
     questionType: EditableQuestionType | "";
     relations: Relation[];
     optionLabels: string[];
+    commentKind?: CommentKind;
   };
   /** Active competencies, plus the question's own one if it is inactive. */
   competencies: BankCompetency[];
@@ -91,6 +98,7 @@ export const QUESTION_BANK_MESSAGES = {
   saveToBankFailed: "Soru havuza kaydedilemedi. Lütfen tekrar deneyin.",
   alreadyArchived: "Bu soru havuzda arşivlenmiş. Arşivden çıkararak tekrar kullanabilirsiniz.",
   archiveFailed: "Sorunun arşiv durumu değiştirilemedi. Lütfen tekrar deneyin.",
+  createFailed: "Soru havuza eklenemedi. Lütfen tekrar deneyin.",
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -145,6 +153,7 @@ export function toBankQuestionView(row: BankQuestionRow, competencyName: string)
     relationLabels: readRelations(row.raterTypes).map((relation) => RELATION_LABELS[relation]),
     optionLabels: optionLabels(row),
     isArchived: row.archivedAt !== null,
+    commentKindLabel: row.commentKind ? COMMENT_KIND_LABELS[row.commentKind] : null,
   };
 }
 
@@ -198,6 +207,7 @@ export async function loadBankQuestionForEdit(
           questionType: isEditableQuestionType(row.questionType) ? row.questionType : "",
           relations: readRelations(row.raterTypes),
           optionLabels: optionLabels(row),
+          commentKind: row.commentKind ?? "unspecified",
         },
         competencies: competencies
           .filter((competency) => competency.isActive || competency.id === row.competencyId)
@@ -217,6 +227,8 @@ export type BankQuestionUpdate = {
   question_type: EditableQuestionType;
   rater_types: Relation[];
   options: StoredOption[];
+  /** UI 13: null = belirtilmemiş (always null for non open-ended questions). */
+  comment_kind: StoredCommentKind | null;
 };
 
 export interface UpdateBankQuestionDeps extends BankQuestionEditDeps {
@@ -272,6 +284,7 @@ export async function updateBankQuestion(
         values.options,
         parseStoredOptions(row.options),
       ),
+      comment_kind: values.commentKind,
     });
     if (!changed) return { ok: false, message: QUESTION_BANK_MESSAGES.notFound };
 
@@ -304,6 +317,8 @@ export type BankQuestionInsert = {
   rater_types: Relation[];
   options: StoredOption[];
   created_by: string;
+  /** UI 13: left out when saving a period question to the bank (stays empty). */
+  comment_kind?: StoredCommentKind | null;
 };
 
 export interface SaveToBankDeps {
@@ -379,6 +394,105 @@ export async function saveQuestionToBank(
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: QUESTION_BANK_MESSAGES.saveToBankFailed };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// New question ("+ Yeni soru" on the bank list). Writes the same table and
+// needs the same permission (question_bank create) as "Havuza kaydet" (AC1),
+// and checks the form with the same schema as the edit form.
+
+/** Data for the new question page: active competencies only. */
+export type NewBankQuestion = { competencies: BankCompetency[] };
+
+export interface NewBankQuestionDeps {
+  /** Session and create permission on the bank. */
+  authorize: Authorize;
+  listCompetencies(): Promise<BankCompetency[]>;
+  logError?(error: unknown): void;
+}
+
+export async function loadNewBankQuestion(
+  deps: NewBankQuestionDeps,
+): Promise<ActionResult<NewBankQuestion>> {
+  try {
+    const auth = await deps.authorize();
+    if (!auth.ok) return auth;
+
+    const competencies = await deps.listCompetencies();
+    return {
+      ok: true,
+      data: { competencies: competencies.filter((competency) => competency.isActive).sort(byName) },
+    };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: QUESTION_BANK_MESSAGES.loadFailed };
+  }
+}
+
+export interface CreateBankQuestionDeps
+  extends NewBankQuestionDeps,
+    Pick<SaveToBankDeps, "listSimilarBankQuestions" | "insertBankQuestion" | "newId"> {}
+
+export async function createBankQuestion(
+  input: unknown,
+  deps: CreateBankQuestionDeps,
+): Promise<ActionResult<{ bankQuestionId: string }>> {
+  try {
+    // 1. Session and permission, before anything else.
+    const auth = await deps.authorize();
+    if (!auth.ok) return auth;
+
+    // 2. The same schema as the form (and the edit form).
+    const parsed = bankQuestionFormSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: QUESTION_BANK_MESSAGES.invalidForm,
+        fieldErrors: z.flattenError(parsed.error).fieldErrors,
+      };
+    }
+    const values = parsed.data;
+
+    // 3. A new question may only use an active competency.
+    const competencies = await deps.listCompetencies();
+    const competency = competencies.find((item) => item.id === values.competencyId);
+    if (!competency || !competency.isActive) {
+      return {
+        ok: false,
+        message: QUESTION_BANK_MESSAGES.competencyInactive,
+        fieldErrors: { competencyId: [QUESTION_BANK_MESSAGES.competencyInactive] },
+      };
+    }
+
+    // 4. Same duplicate rule as "Havuza kaydet": same text (case and spaces
+    // ignored) with the same competency and type, archived copies included.
+    const similar = await deps.listSimilarBankQuestions(values.competencyId, values.questionType);
+    const key = normalizeLabel(values.body);
+    const duplicates = similar.filter((question) => normalizeLabel(question.body) === key);
+    if (duplicates.length > 0) {
+      const isActive = duplicates.some((question) => question.archivedAt === null);
+      const message = isActive ? QUESTION_BANK_MESSAGES.alreadyInBank : QUESTION_BANK_MESSAGES.alreadyArchived;
+      return { ok: false, message, fieldErrors: { body: [message] } };
+    }
+
+    // 5. Save. A new multiple choice option has no score yet (T1.2.3).
+    const bankQuestionId = deps.newId();
+    await deps.insertBankQuestion({
+      id: bankQuestionId,
+      body: values.body,
+      competency_id: values.competencyId,
+      question_type: values.questionType,
+      rater_types: values.relations,
+      options: buildStoredOptions(values.questionType, values.options, []),
+      created_by: auth.userId,
+      comment_kind: values.commentKind,
+    });
+
+    return { ok: true, data: { bankQuestionId } };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: QUESTION_BANK_MESSAGES.createFailed };
   }
 }
 

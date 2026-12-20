@@ -39,7 +39,7 @@ export function MemberAvatar({ initials, size = "md" }: { initials: string; size
     <span
       aria-hidden="true"
       className={cn(
-        "grid shrink-0 place-items-center rounded-full bg-[var(--bg-inverse)] font-semibold text-[var(--text-on-inverse)]",
+        "grid shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-katilimci)] font-bold text-[var(--avatar-text)]",
         size === "lg" ? "size-14 text-lg" : "size-10 text-sm",
       )}
     >

@@ -26,11 +26,13 @@ export async function withDraftProgress(
   supabase: SupabaseClient,
   rows: RawAssignmentRow[],
 ): Promise<RawAssignmentRow[]> {
-  const drafts = rows.filter((row) => row.status === "draft");
-  if (drafts.length === 0) return rows;
+  // Soru sayısı her görev için gerekir (görev kartı "N soru" ve ilerleme çubuğu);
+  // yanıtlar yalnız yarım kalmış görevlerde okunur.
+  const drafts = rows.filter((row) => row.status === "draft" || row.status === "not_completed");
+  if (rows.length === 0) return rows;
 
   try {
-    const periodIds = [...new Set(drafts.map((row) => row.periodId))];
+    const periodIds = [...new Set(rows.map((row) => row.periodId))];
     const questionsResult = await supabase
       .schema("deg360")
       .from("period_questions")
@@ -69,13 +71,15 @@ export async function withDraftProgress(
     );
 
     return rows.map((row) => {
-      if (row.status !== "draft") return row;
       const progress = computeAssignmentProgress(
         row.raterType,
         questionRows.filter((question) => question.period_id === row.periodId),
         optionRows,
         responsesByAssignment.get(row.id) ?? [],
       );
+      // Gönderilmiş görevde tüm gösterilen sorular yanıtlanmıştır.
+      if (row.status === "completed") return { ...row, progress: { answered: progress.total, total: progress.total } };
+      if (row.status === "pending") return { ...row, progress: { answered: 0, total: progress.total } };
       return { ...row, progress };
     });
   } catch (error) {

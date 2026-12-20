@@ -27,14 +27,28 @@ type DeletePeriodButtonProps = {
   periodName: string;
   /** The same as an object, e.g. "Sprint 3 – Ekip A dönemini"; used in the button's accessible name. */
   periodNameAccusative: string;
+  /**
+   * Controlled mode (the row's "⋯" menu opens the dialog): no trigger button is
+   * rendered; the parent owns the open state.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 export function DeletePeriodButton({
   periodId,
   periodName,
   periodNameAccusative,
+  open: controlledOpen,
+  onOpenChange,
 }: DeletePeriodButtonProps) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -65,12 +79,14 @@ export function DeletePeriodButton({
     // A confirmation, so a click outside does not close it (only Vazgeç or
     // Escape do), like an alert dialog. Design Rules, section 5 "Onay penceresi".
     <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
-      <DialogTrigger
-        className={buttonVariants({ variant: "destructive", size: "sm" })}
-        aria-label={`${periodNameAccusative} sil`}
-      >
-        Sil
-      </DialogTrigger>
+      {isControlled ? null : (
+        <DialogTrigger
+          className={buttonVariants({ variant: "destructive", size: "sm" })}
+          aria-label={`${periodNameAccusative} sil`}
+        >
+          Sil
+        </DialogTrigger>
+      )}
       {/* No close icon: Vazgeç is the first button, so focus starts on the safe choice. */}
       <DialogPopup role="alertdialog" showCloseButton={false}>
         <DialogHeader className="pr-0">

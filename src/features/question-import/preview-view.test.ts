@@ -42,7 +42,7 @@ describe("toQuestionPreviewView", () => {
         body: "Soru 2",
         questionType: "Çoktan seçmeli",
         competency: "İletişim",
-        raterTypes: ["Öz", "Üye → Program yürütücüsü"],
+        raterTypes: ["Öz", "Üye → Program ekibi"],
         options: ["Her zaman (5)", "Bazen (3)"],
       },
     ]);

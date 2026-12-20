@@ -127,6 +127,19 @@ export async function getInventoryResultsPage(query: InventoryQuery): Promise<Ac
       );
     },
 
+    // "Son 360 puanı": the participant's overall score (evaluation_type null) of published sprint periods.
+    async listLatestOverallScores(participantId) {
+      return check(
+        await (await deg360())
+          .from("participant_type_scores")
+          .select("score, period:periods!participant_type_scores_period_id_fkey!inner(title, published_at)")
+          .eq("participant_id", participantId)
+          .is("evaluation_type", null)
+          .eq("period.source", "system")
+          .eq("period.result_status", "published"),
+      );
+    },
+
     logError: logTo("getInventoryResultsPage"),
   });
 }

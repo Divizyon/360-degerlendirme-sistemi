@@ -22,7 +22,7 @@ import { RESULT_MESSAGES } from "./messages";
 
 export function ApproveResultsButton({
   periodId,
-  description = "Dönemin sonuçları onaylanacak. Onaydan sonra sonuçlar yeniden hesaplanamaz.",
+  description = "Dönemin sonuçları onaylanacak. Sonuçlar yayımlanana kadar yeniden hesaplanabilir; onay korunur.",
 }: {
   periodId: string;
   description?: string;

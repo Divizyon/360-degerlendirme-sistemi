@@ -27,6 +27,20 @@ export const sendReminderInputSchema = z.object({
 
 const periodIdSchema = z.uuid({ error: REMINDER_MESSAGES.invalidInput });
 
+/**
+ * Team reminder input (Efe rev47): the period and the team key of the team detail page,
+ * a team id or "none" (people without a team; `teamFilterKey`). Gives `teamId: null` for "none".
+ */
+export const teamReminderInputSchema = z
+  .object({
+    periodId: z.uuid({ error: REMINDER_MESSAGES.invalidInput }),
+    teamId: z.union([z.literal("none"), z.number().int().positive(), z.string().regex(/^[1-9][0-9]*$/)]),
+  })
+  .transform(({ periodId, teamId }) => ({
+    periodId,
+    teamId: teamId === "none" ? null : Number(teamId),
+  }));
+
 export type ReminderAuthorization =
   | { ok: true; userId: string }
   | { ok: false; message: string };
@@ -70,6 +84,8 @@ export interface SendManualReminderDeps {
 export type BulkReminderAssignmentRow = {
   id: string;
   raterId: string | null;
+  /** The rater's team in the period (`assignments.rater_team_id`); used by the team reminder. */
+  raterTeamId?: number | null;
   raterType: string;
   status: DbAssignmentStatus;
   removedAt: string | null;
@@ -200,6 +216,14 @@ export async function sendManualReminder(
   }
 }
 
+/** Assignment rows of one team (by the rater's team); `teamId: null` = people without a team. */
+export function assignmentsOfTeam<T extends { raterTeamId?: number | null }>(
+  rows: readonly T[],
+  teamId: number | null,
+): T[] {
+  return rows.filter((row) => (row.raterTeamId ?? null) === teamId);
+}
+
 export async function sendBulkReminders(
   periodId: unknown,
   deps: SendBulkRemindersDeps,
@@ -215,94 +239,144 @@ export async function sendBulkReminders(
       return { ok: false, message: REMINDER_MESSAGES.invalidInput };
     }
 
-    // 3. Verify period exists and is active.
-    const period = await deps.getPeriod(parsed.data);
-    if (!period) {
-      return { ok: false, message: REMINDER_MESSAGES.periodNotFound };
-    }
-    if (period.status !== "active") {
-      return { ok: false, message: REMINDER_MESSAGES.onlyActiveAllowed };
-    }
-
-    // 4. Read period assignments and today's reminder notifications.
-    const now = deps.now();
-    const sinceIso = startOfIstanbulDayIso(now);
-    const [assignments, notifications] = await Promise.all([
-      deps.listPeriodAssignments(parsed.data),
-      deps.listPeriodReminderNotifications(parsed.data, sinceIso),
-    ]);
-
-    const todayKey = toIstanbulDateKey(now);
-    const remindedToday = new Set<string>();
-    const pendingCountByUser = new Map<string, number>();
-
-    for (const row of assignments) {
-      if (row.removedAt !== null || row.raterId === null) continue;
-
-      if (
-        row.lastRemindedAt &&
-        todayKey !== null &&
-        toIstanbulDateKey(row.lastRemindedAt) === todayKey
-      ) {
-        remindedToday.add(row.raterId);
-      }
-
-      if (isPendingParticipantTask(row)) {
-        pendingCountByUser.set(
-          row.raterId,
-          (pendingCountByUser.get(row.raterId) ?? 0) + 1,
-        );
-      }
-    }
-
-    for (const notification of notifications) {
-      if (todayKey !== null && toIstanbulDateKey(notification.createdAt) === todayKey) {
-        remindedToday.add(notification.userId);
-      }
-    }
-
-    if (pendingCountByUser.size === 0) {
-      return { ok: false, message: REMINDER_MESSAGES.noOneToRemind };
-    }
-
-    const toInsert: { userId: string; periodId: string; remainingCount: number }[] = [];
-    let skipped = 0;
-
-    const sortedEntries = [...pendingCountByUser.entries()].sort(([a], [b]) =>
-      a.localeCompare(b),
-    );
-    for (const [userId, remainingCount] of sortedEntries) {
-      if (remindedToday.has(userId)) {
-        skipped += 1;
-        continue;
-      }
-      toInsert.push({
-        userId,
-        periodId: parsed.data,
-        remainingCount,
-      });
-    }
-
-    if (toInsert.length > 0) {
-      await deps.insertReminderNotifications(toInsert);
-      // supabase-js cannot wrap insert + update in one transaction; notifications
-      // are already sent, so log a stamp failure without reporting send failure.
-      try {
-        await deps.markParticipantTasksReminded({
-          periodId: parsed.data,
-          raterIds: toInsert.map((row) => row.userId),
-          remindedAtIso: now.toISOString(),
-        });
-      } catch (error) {
-        deps.logError?.(error);
-      }
-    }
-
-    return { ok: true, data: { sent: toInsert.length, skipped } };
+    return await remindPendingParticipants(parsed.data, deps, (rows) => rows, { skipRemindedToday: true });
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: REMINDER_MESSAGES.sendFailed };
   }
+}
+
+/**
+ * Reminds only the people of one team who have pending tasks (Efe rev47, team detail page).
+ * Same rules as the bulk reminder (active period, participant tasks only), except that people
+ * already reminded today get it again (Efe rev51). The people are chosen on the server from the team id.
+ */
+export async function sendTeamReminders(
+  input: unknown,
+  deps: SendBulkRemindersDeps,
+): Promise<ActionResult<SendBulkRemindersResult>> {
+  try {
+    // 1. Session and role check first (ADR-0005, ADR-0013).
+    const rawPeriodId =
+      typeof input === "object" && input !== null && "periodId" in input
+        ? (input as { periodId?: unknown }).periodId
+        : undefined;
+    const auth = await deps.authorize(rawPeriodId);
+    if (!auth.ok) return { ok: false, message: auth.message };
+
+    // 2. Validate periodId and teamId.
+    const parsed = teamReminderInputSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, message: REMINDER_MESSAGES.invalidInput };
+    }
+    const { periodId, teamId } = parsed.data;
+
+    // Efe rev51: the team reminder goes out again even if someone was reminded today.
+    return await remindPendingParticipants(periodId, deps, (rows) => assignmentsOfTeam(rows, teamId), {
+      skipRemindedToday: false,
+    });
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: REMINDER_MESSAGES.sendFailed };
+  }
+}
+
+/**
+ * Steps 3+ of the bulk and team reminders; `scope` picks the assignment rows to remind.
+ * `skipRemindedToday`: the period-wide reminder skips people already reminded today; the team
+ * reminder sends again on the same day (Efe rev51).
+ */
+async function remindPendingParticipants(
+  periodId: string,
+  deps: SendBulkRemindersDeps,
+  scope: (rows: readonly BulkReminderAssignmentRow[]) => readonly BulkReminderAssignmentRow[],
+  { skipRemindedToday }: { skipRemindedToday: boolean },
+): Promise<ActionResult<SendBulkRemindersResult>> {
+  // 3. Verify period exists and is active.
+  const period = await deps.getPeriod(periodId);
+  if (!period) {
+    return { ok: false, message: REMINDER_MESSAGES.periodNotFound };
+  }
+  if (period.status !== "active") {
+    return { ok: false, message: REMINDER_MESSAGES.onlyActiveAllowed };
+  }
+
+  // 4. Read period assignments and today's reminder notifications.
+  const now = deps.now();
+  const sinceIso = startOfIstanbulDayIso(now);
+  const [allAssignments, notifications] = await Promise.all([
+    deps.listPeriodAssignments(periodId),
+    skipRemindedToday ? deps.listPeriodReminderNotifications(periodId, sinceIso) : Promise.resolve([]),
+  ]);
+  const assignments = scope(allAssignments);
+
+  const todayKey = toIstanbulDateKey(now);
+  const remindedToday = new Set<string>();
+  const pendingCountByUser = new Map<string, number>();
+
+  for (const row of assignments) {
+    if (row.removedAt !== null || row.raterId === null) continue;
+
+    if (
+      row.lastRemindedAt &&
+      todayKey !== null &&
+      toIstanbulDateKey(row.lastRemindedAt) === todayKey
+    ) {
+      remindedToday.add(row.raterId);
+    }
+
+    if (isPendingParticipantTask(row)) {
+      pendingCountByUser.set(
+        row.raterId,
+        (pendingCountByUser.get(row.raterId) ?? 0) + 1,
+      );
+    }
+  }
+
+  for (const notification of notifications) {
+    if (todayKey !== null && toIstanbulDateKey(notification.createdAt) === todayKey) {
+      remindedToday.add(notification.userId);
+    }
+  }
+
+  if (pendingCountByUser.size === 0) {
+    return { ok: false, message: REMINDER_MESSAGES.noOneToRemind };
+  }
+
+  const toInsert: { userId: string; periodId: string; remainingCount: number }[] = [];
+  let skipped = 0;
+
+  const sortedEntries = [...pendingCountByUser.entries()].sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
+  for (const [userId, remainingCount] of sortedEntries) {
+    if (skipRemindedToday && remindedToday.has(userId)) {
+      skipped += 1;
+      continue;
+    }
+    toInsert.push({
+      userId,
+      periodId,
+      remainingCount,
+    });
+  }
+
+  if (toInsert.length > 0) {
+    await deps.insertReminderNotifications(toInsert);
+    // supabase-js cannot wrap insert + update in one transaction; notifications
+    // are already sent, so log a stamp failure without reporting send failure.
+    try {
+      await deps.markParticipantTasksReminded({
+        periodId,
+        raterIds: toInsert.map((row) => row.userId),
+        remindedAtIso: now.toISOString(),
+      });
+    } catch (error) {
+      deps.logError?.(error);
+    }
+  }
+
+  return { ok: true, data: { sent: toInsert.length, skipped } };
 }
 
 export function formatBulkReminderResultMessage({

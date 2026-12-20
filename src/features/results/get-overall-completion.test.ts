@@ -241,7 +241,7 @@ describe("getOverallCompletion", () => {
     expect(assignmentQuery?.calls).toContainEqual(["is", "removed_at", null]);
     expect(assignmentQuery?.calls).toContainEqual([
       "select",
-      "rater_id, rater_team_id, status, rater_type, removed_at, last_reminded_at",
+      "rater_id, rater_team_id, status, rater_type, removed_at, last_reminded_at, completed_at",
     ]);
   });
 });

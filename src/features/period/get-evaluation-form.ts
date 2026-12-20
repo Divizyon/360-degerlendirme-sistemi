@@ -63,11 +63,15 @@ export function createEvaluationReadDeps(
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("period_questions")
-        .select("id, body, position, question_type, rater_types")
+        .select("id, body, position, question_type, rater_types, competencies(name)")
         .eq("period_id", periodId)
         .order("position", { ascending: true });
       if (error) throw new DatabaseError(error);
-      return data ?? [];
+      // Yetkinlik adı yalnız formdaki etiket için (competencies: oturum açan okur).
+      return (data ?? []).map(({ competencies, ...row }) => {
+        const competency = Array.isArray(competencies) ? competencies[0] : competencies;
+        return { ...row, competency_name: competency?.name ?? null };
+      });
     },
 
     async fetchOptions(questionIds): Promise<FormOptionRow[]> {
