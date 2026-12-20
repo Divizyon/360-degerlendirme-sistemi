@@ -22,6 +22,9 @@ export const COMPETENCY_MESSAGES = {
   duplicateName: "Bu adda bir yetkinlik zaten var.",
   forbidden: "Bu işlem için yetkiniz yok.",
   saveFailed: "Yetkinlik kaydedilemedi. Lütfen tekrar deneyin.",
+  statusFailed: "Yetkinliğin durumu değiştirilemedi. Lütfen tekrar deneyin.",
+  deleteFailed: "Yetkinlik silinemedi. Lütfen tekrar deneyin.",
+  inUse: "Bu yetkinliğe bağlı sorular veya geçmiş değerlendirmeler var; silinemez. Bunun yerine pasif yapabilirsiniz.",
 } as const;
 
 export const competencyFormSchema = z.object({

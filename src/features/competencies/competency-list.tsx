@@ -16,6 +16,7 @@ import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 import { selectClassName } from "@/features/period/form-styles";
 
 import type { CompetencyListPage } from "./competencies";
+import { ActiveToggleButton, DeleteCompetencyButton } from "./competency-actions";
 import { competencyDetailPath, COMPETENCIES_PATH, NEW_COMPETENCY_PATH } from "./paths";
 import {
   COMPETENCY_FILTER_PARAMS,
@@ -51,7 +52,7 @@ export function CompetenciesPageHeader({ canCreate = false }: { canCreate?: bool
 }
 
 export function CompetencyList({ page }: { page: CompetencyListPage }) {
-  const { filter, items, activeCount, canCreate } = page;
+  const { filter, items, activeCount, canCreate, canEdit = false, canDelete = false } = page;
   const isFiltered = filter.query !== "" || filter.status !== DEFAULT_COMPETENCY_FILTER.status;
 
   return (
@@ -147,6 +148,11 @@ export function CompetencyList({ page }: { page: CompetencyListPage }) {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                        {canEdit && <ActiveToggleButton competency={item} isActive={item.isActive} />}
+                        {canDelete && (
+                          <DeleteCompetencyButton competency={item} linkedRecordCount={item.linkedRecordCount} />
+                        )}
                         <Link
                           href={competencyDetailPath(item.id)}
                           className="inline-flex items-center gap-1 text-sm font-semibold whitespace-nowrap"
@@ -155,6 +161,7 @@ export function CompetencyList({ page }: { page: CompetencyListPage }) {
                           Detay
                           <ArrowRight aria-hidden="true" className="size-4" />
                         </Link>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

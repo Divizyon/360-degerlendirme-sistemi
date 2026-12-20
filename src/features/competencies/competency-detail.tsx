@@ -17,6 +17,7 @@ import {
 } from "@/features/question-bank/schemas";
 
 import type { CompetencyDetail as CompetencyDetailData } from "./competencies";
+import { ActiveToggleButton, DeleteCompetencyButton } from "./competency-actions";
 import { competencyEditPath, COMPETENCIES_PATH } from "./paths";
 import { COMPETENCY_TYPE_LABELS } from "./schemas";
 
@@ -30,7 +31,7 @@ export function competencyBankHref(competencyId: string): string {
 }
 
 export function CompetencyDetail({ detail }: { detail: CompetencyDetailData }) {
-  const { competency, questions, canEdit } = detail;
+  const { competency, questions, canEdit, canDelete = false } = detail;
 
   return (
     <div className="flex flex-col gap-6">
@@ -46,11 +47,23 @@ export function CompetencyDetail({ detail }: { detail: CompetencyDetailData }) {
         title={competency.name}
         description={competency.description || undefined}
         actions={
-          canEdit ? (
-            <Link href={competencyEditPath(competency.id)} className={buttonVariants({ variant: "outline" })}>
-              <Pencil aria-hidden="true" />
-              Düzenle
-            </Link>
+          canEdit || canDelete ? (
+            <>
+              {canEdit && <ActiveToggleButton competency={competency} isActive={competency.isActive} />}
+              {canDelete && (
+                <DeleteCompetencyButton
+                  competency={competency}
+                  linkedRecordCount={competency.linkedRecordCount}
+                  returnToList
+                />
+              )}
+              {canEdit && (
+                <Link href={competencyEditPath(competency.id)} className={buttonVariants({ variant: "outline" })}>
+                  <Pencil aria-hidden="true" />
+                  Düzenle
+                </Link>
+              )}
+            </>
           ) : undefined
         }
       />

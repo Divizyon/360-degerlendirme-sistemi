@@ -12,6 +12,9 @@ import {
   loadCompetencyList,
   type Authorize,
   type CompetencyDetail,
+  type CompetencyLink,
+  type DeleteCompetencyDeps,
+  type SetCompetencyActiveDeps,
   type CompetencyListPage,
   type CompetencyRow,
   type CompetencyWrite,
@@ -23,7 +26,7 @@ import type { CompetencyFilter } from "./schemas";
 /** Permission resource in ortak.role_permissions (degerlendirme app). */
 const RESOURCE = "competencies";
 
-type Action = "read" | "create" | "update";
+type Action = "read" | "create" | "update" | "delete";
 
 /**
  * Program team role first, then the competencies permission. The check keeps
@@ -47,7 +50,7 @@ function createSession(action: Action) {
   };
 
   // Display only (not logged): runs after authorize, on the same session.
-  const can = async (other: "create" | "update") => {
+  const can = async (other: "create" | "update" | "delete") => {
     if (!client) return false;
     return checkPermission(RESOURCE, other, { supabase: client });
   };
@@ -56,6 +59,32 @@ function createSession(action: Action) {
 }
 
 type Deg360 = ReturnType<ReturnType<typeof createSession>["deg360"]>;
+
+/**
+ * Bank questions (archived marked) and period questions with their competency,
+ * for "Bağlı soru" and the delete check. Results (team_results,
+ * participant_results) are not read here: the database refuses the delete then (23503).
+ */
+async function listLinks(deg360: Deg360, competencyId?: string): Promise<CompetencyLink[]> {
+  let bank = deg360.from("question_bank").select("competency_id, archived_at");
+  let period = deg360.from("period_questions").select("competency_id");
+  if (competencyId) {
+    bank = bank.eq("competency_id", competencyId);
+    period = period.eq("competency_id", competencyId);
+  }
+  const [bankRes, periodRes] = await Promise.all([bank, period]);
+  if (bankRes.error) throw new Error(`Could not read question bank: ${bankRes.error.message}`);
+  if (periodRes.error) throw new Error(`Could not read period questions: ${periodRes.error.message}`);
+  return [
+    ...bankRes.data.map((row): CompetencyLink => ({
+      competencyId: row.competency_id,
+      kind: row.archived_at === null ? "bank_question" : "archived_bank_question",
+    })),
+    ...periodRes.data.flatMap((row): CompetencyLink[] =>
+      row.competency_id === null ? [] : [{ competencyId: row.competency_id, kind: "period_question" }],
+    ),
+  ];
+}
 
 async function listCompetencies(deg360: Deg360): Promise<CompetencyRow[]> {
   const { data, error } = await deg360
@@ -79,12 +108,10 @@ export async function getCompetencyList(filter: CompetencyFilter): Promise<Actio
   return loadCompetencyList(filter, {
     authorize,
     canCreate: () => can("create"),
+    canEdit: () => can("update"),
+    canDelete: () => can("delete"),
     listCompetencies: () => listCompetencies(deg360()),
-    async listQuestionCompetencyIds() {
-      const { data, error } = await deg360().from("question_bank").select("competency_id").is("archived_at", null);
-      if (error) throw new Error(`Could not read question bank: ${error.message}`);
-      return data.map((row) => row.competency_id);
-    },
+    listLinks: () => listLinks(deg360()),
     logError: (error) => console.error("[getCompetencyList]", error),
   });
 }
@@ -96,7 +123,9 @@ export async function getCompetencyDetail(id: string): Promise<ActionResult<Comp
   return loadCompetencyDetail(id, {
     authorize,
     canEdit: () => can("update"),
+    canDelete: () => can("delete"),
     listCompetencies: () => listCompetencies(deg360()),
+    listLinks: (competencyId) => listLinks(deg360(), competencyId),
     async listLinkedQuestions(competencyId): Promise<LinkedQuestionRow[]> {
       const { data, error } = await deg360()
         .from("question_bank")
@@ -141,5 +170,33 @@ export function saveCompetencyDeps(action: "create" | "update"): SaveCompetencyD
       return data.length > 0;
     },
     logError: (error) => console.error(`[${action}CompetencyAction]`, error),
+  };
+}
+
+/** Deps of "Pasif yap / Aktif yap". */
+export function setCompetencyActiveDeps(): SetCompetencyActiveDeps {
+  const { authorize, deg360 } = createSession("update");
+  return {
+    authorize,
+    async setActive(id, isActive) {
+      const { data, error } = await deg360().from("competencies").update({ is_active: isActive }).eq("id", id).select("id");
+      if (error) throw error;
+      return data.length > 0;
+    },
+    logError: (error) => console.error("[setCompetencyActiveAction]", error),
+  };
+}
+
+/** Deps of "Sil". */
+export function deleteCompetencyDeps(): DeleteCompetencyDeps {
+  const { authorize, deg360 } = createSession("delete");
+  return {
+    authorize,
+    async deleteCompetency(id) {
+      const { data, error } = await deg360().from("competencies").delete().eq("id", id).select("id");
+      if (error) throw error;
+      return data.length > 0;
+    },
+    logError: (error) => console.error("[deleteCompetencyAction]", error),
   };
 }

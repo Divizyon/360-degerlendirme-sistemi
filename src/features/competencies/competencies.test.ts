@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   createCompetency,
+  deleteCompetency,
+  setCompetencyActive,
   deriveCompetencyCodes,
   filterCompetencies,
   loadCompetencyDetail,
@@ -59,27 +61,35 @@ describe("loadCompetencyList", () => {
       authorize: denied,
       canCreate: async () => true,
       listCompetencies,
-      listQuestionCompetencyIds: async () => [],
+      listLinks: async () => [],
     });
     expect(result).toEqual({ ok: false, message: "Yetkiniz yok." });
     expect(listCompetencies).not.toHaveBeenCalled();
   });
 
-  it("counts linked questions per competency and the active total", async () => {
+  it("counts not-archived questions, all linked records and the active total", async () => {
     const result = await loadCompetencyList(
       { query: "", status: "all" },
       {
         authorize: allowed,
         canCreate: async () => false,
+        canDelete: async () => true,
         listCompetencies: async () => rows,
-        listQuestionCompetencyIds: async () => [A, A, B],
+        listLinks: async () => [
+          { competencyId: A, kind: "bank_question" },
+          { competencyId: A, kind: "bank_question" },
+          { competencyId: B, kind: "bank_question" },
+          { competencyId: C, kind: "archived_bank_question" },
+          { competencyId: C, kind: "period_question" },
+        ],
       },
     );
-    expect(result.ok && result.data.items.map((i) => [i.code, i.name, i.questionCount])).toEqual([
-      ["YT-01", "İletişim", 2],
-      ["YT-02", "Teknik Derinlik", 1],
-      ["YT-03", "Takım İçi İş Birliği", 0],
+    expect(result.ok && result.data.items.map((i) => [i.code, i.name, i.questionCount, i.linkedRecordCount])).toEqual([
+      ["YT-01", "İletişim", 2, 2],
+      ["YT-02", "Teknik Derinlik", 1, 1],
+      ["YT-03", "Takım İçi İş Birliği", 0, 2],
     ]);
+    expect(result.ok && [result.data.canEdit, result.data.canDelete]).toEqual([false, true]);
     expect(result.ok && result.data.activeCount).toBe(2);
     expect(result.ok && result.data.canCreate).toBe(false);
   });
@@ -92,7 +102,7 @@ describe("loadCompetencyList", () => {
       listCompetencies: async () => {
         throw new Error("db");
       },
-      listQuestionCompetencyIds: async () => [],
+      listLinks: async () => [],
       logError,
     });
     expect(result).toEqual({ ok: false, message: COMPETENCY_MESSAGES.loadFailed });
@@ -180,5 +190,94 @@ describe("createCompetency / updateCompetency", () => {
       ok: false,
       message: COMPETENCY_MESSAGES.notFound,
     });
+  });
+});
+
+describe("setCompetencyActive", () => {
+  it("checks access first, then switches the status", async () => {
+    const setActive = vi.fn(async () => true);
+    expect(await setCompetencyActive({ id: A, isActive: false }, { authorize: denied, setActive })).toEqual({
+      ok: false,
+      message: "Yetkiniz yok.",
+    });
+    expect(setActive).not.toHaveBeenCalled();
+    expect(await setCompetencyActive({ id: A, isActive: false }, { authorize: allowed, setActive })).toEqual({
+      ok: true,
+      data: undefined,
+    });
+    expect(setActive).toHaveBeenCalledWith(A, false);
+  });
+
+  it("is not found for a bad id or a missing row; maps an RLS denial", async () => {
+    expect(await setCompetencyActive({ id: "x", isActive: true }, { authorize: allowed, setActive: vi.fn() })).toEqual({
+      ok: false,
+      message: COMPETENCY_MESSAGES.notFound,
+    });
+    expect(await setCompetencyActive({ id: A, isActive: true }, { authorize: allowed, setActive: async () => false })).toEqual({
+      ok: false,
+      message: COMPETENCY_MESSAGES.notFound,
+    });
+    const denial = await setCompetencyActive(
+      { id: A, isActive: true },
+      {
+        authorize: allowed,
+        setActive: async () => {
+          throw { code: "42501" };
+        },
+        logError: vi.fn(),
+      },
+    );
+    expect(denial).toEqual({ ok: false, message: COMPETENCY_MESSAGES.forbidden });
+  });
+});
+
+describe("deleteCompetency", () => {
+  it("checks access first and deletes an unlinked competency", async () => {
+    const remove = vi.fn(async () => true);
+    expect((await deleteCompetency({ id: A }, { authorize: denied, deleteCompetency: remove })).ok).toBe(false);
+    expect(remove).not.toHaveBeenCalled();
+    expect(await deleteCompetency({ id: A }, { authorize: allowed, deleteCompetency: remove })).toEqual({
+      ok: true,
+      data: undefined,
+    });
+    expect(remove).toHaveBeenCalledWith(A);
+  });
+
+  it("turns a foreign key refusal (23503) into the 'make it passive' message", async () => {
+    const logError = vi.fn();
+    const result = await deleteCompetency(
+      { id: A },
+      {
+        authorize: allowed,
+        deleteCompetency: async () => {
+          throw { code: "23503" };
+        },
+        logError,
+      },
+    );
+    expect(result).toEqual({ ok: false, message: COMPETENCY_MESSAGES.inUse });
+    expect(COMPETENCY_MESSAGES.inUse).toBe(
+      "Bu yetkinliğe bağlı sorular veya geçmiş değerlendirmeler var; silinemez. Bunun yerine pasif yapabilirsiniz.",
+    );
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it("is not found for a missing row and generic for other errors", async () => {
+    expect(await deleteCompetency({ id: A }, { authorize: allowed, deleteCompetency: async () => false })).toEqual({
+      ok: false,
+      message: COMPETENCY_MESSAGES.notFound,
+    });
+    expect(
+      await deleteCompetency(
+        { id: A },
+        {
+          authorize: allowed,
+          deleteCompetency: async () => {
+            throw new Error("db");
+          },
+          logError: vi.fn(),
+        },
+      ),
+    ).toEqual({ ok: false, message: COMPETENCY_MESSAGES.deleteFailed });
   });
 });

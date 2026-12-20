@@ -15,6 +15,7 @@ import {
 /** Postgres error codes the rules react to. */
 export const UNIQUE_VIOLATION = "23505";
 export const INSUFFICIENT_PRIVILEGE = "42501";
+export const FOREIGN_KEY_VIOLATION = "23503";
 
 export type Authorize = () => Promise<{ ok: true; userId: string } | { ok: false; message: string }>;
 
@@ -40,7 +41,16 @@ export type CompetencyListItem = CompetencyRow & {
   code: string;
   /** Not-archived bank questions of this competency. */
   questionCount: number;
+  /**
+   * Bank questions (archived too) and period questions that point at this
+   * competency. Any of them blocks a delete (foreign keys, ON DELETE NO ACTION);
+   * results can block it too, which only the database knows (23503).
+   */
+  linkedRecordCount: number;
 };
+
+/** A row that points at a competency, for the "Bağlı soru" count and the delete check. */
+export type CompetencyLink = { competencyId: string; kind: "bank_question" | "archived_bank_question" | "period_question" };
 
 export type CompetencyListPage = {
   filter: CompetencyFilter;
@@ -49,13 +59,19 @@ export type CompetencyListPage = {
   activeCount: number;
   /** Shows "+ Yeni yetkinlik" (the action checks again). */
   canCreate: boolean;
+  /** Shows "Pasif yap / Aktif yap" (the action checks again). Missing = false. */
+  canEdit?: boolean;
+  /** Shows "Sil" (the action checks again). Missing = false. */
+  canDelete?: boolean;
 };
 
 export type CompetencyDetail = {
   competency: CompetencyListItem;
   questions: LinkedQuestionRow[];
-  /** Shows "Düzenle" (the action checks again). */
+  /** Shows "Düzenle" and "Pasif yap / Aktif yap" (the actions check again). */
   canEdit: boolean;
+  /** Shows "Sil" (the action checks again). Missing = false. */
+  canDelete?: boolean;
 };
 
 const CODE_PREFIX = "YT-";
@@ -73,11 +89,18 @@ export function deriveCompetencyCodes(rows: readonly CompetencyRow[]): Map<strin
   );
 }
 
-/** Bank question competency ids → count per competency. */
-export function countQuestionsByCompetency(competencyIds: readonly string[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const id of competencyIds) counts.set(id, (counts.get(id) ?? 0) + 1);
-  return counts;
+/** Links → not-archived bank questions and all linked records per competency. */
+export function countLinks(links: readonly CompetencyLink[]): {
+  questions: Map<string, number>;
+  linked: Map<string, number>;
+} {
+  const questions = new Map<string, number>();
+  const linked = new Map<string, number>();
+  for (const link of links) {
+    linked.set(link.competencyId, (linked.get(link.competencyId) ?? 0) + 1);
+    if (link.kind === "bank_question") questions.set(link.competencyId, (questions.get(link.competencyId) ?? 0) + 1);
+  }
+  return { questions, linked };
 }
 
 function normalize(text: string): string {
@@ -98,13 +121,14 @@ export function filterCompetencies<T extends Pick<CompetencyListItem, "name" | "
   });
 }
 
-function toItems(rows: readonly CompetencyRow[], questionCompetencyIds: readonly string[]): CompetencyListItem[] {
+function toItems(rows: readonly CompetencyRow[], links: readonly CompetencyLink[]): CompetencyListItem[] {
   const codes = deriveCompetencyCodes(rows);
-  const counts = countQuestionsByCompetency(questionCompetencyIds);
+  const { questions, linked } = countLinks(links);
   return [...rows].sort(byCreation).map((row) => ({
     ...row,
     code: codes.get(row.id) ?? "",
-    questionCount: counts.get(row.id) ?? 0,
+    questionCount: questions.get(row.id) ?? 0,
+    linkedRecordCount: linked.get(row.id) ?? 0,
   }));
 }
 
@@ -113,11 +137,13 @@ function toItems(rows: readonly CompetencyRow[], questionCompetencyIds: readonly
 export interface LoadCompetencyListDeps {
   /** Session, program team role and competencies:read. */
   authorize: Authorize;
-  /** Only decides whether "+ Yeni yetkinlik" is shown; not a gate. */
+  /** Only decide which buttons are shown; not gates. */
   canCreate(): Promise<boolean>;
+  canEdit?(): Promise<boolean>;
+  canDelete?(): Promise<boolean>;
   listCompetencies(): Promise<CompetencyRow[]>;
-  /** competency_id of every not-archived bank question. */
-  listQuestionCompetencyIds(): Promise<string[]>;
+  /** Bank questions (archived marked) and period questions with their competency. */
+  listLinks(): Promise<CompetencyLink[]>;
   logError?(error: unknown): void;
 }
 
@@ -129,12 +155,14 @@ export async function loadCompetencyList(
     const auth = await deps.authorize();
     if (!auth.ok) return { ok: false, message: auth.message };
 
-    const [rows, questionCompetencyIds, canCreate] = await Promise.all([
+    const [rows, links, canCreate, canEdit, canDelete] = await Promise.all([
       deps.listCompetencies(),
-      deps.listQuestionCompetencyIds(),
+      deps.listLinks(),
       deps.canCreate(),
+      deps.canEdit?.() ?? false,
+      deps.canDelete?.() ?? false,
     ]);
-    const all = toItems(rows, questionCompetencyIds);
+    const all = toItems(rows, links);
     return {
       ok: true,
       data: {
@@ -142,6 +170,8 @@ export async function loadCompetencyList(
         items: filterCompetencies(all, filter),
         activeCount: all.filter((item) => item.isActive).length,
         canCreate,
+        canEdit,
+        canDelete,
       },
     };
   } catch (error) {
@@ -154,12 +184,15 @@ export async function loadCompetencyList(
 
 export interface LoadCompetencyDetailDeps {
   authorize: Authorize;
-  /** Only decides whether "Düzenle" is shown; not a gate. */
+  /** Only decide which buttons are shown; not gates. */
   canEdit(): Promise<boolean>;
+  canDelete?(): Promise<boolean>;
   /** Every competency: the code needs the whole order. */
   listCompetencies(): Promise<CompetencyRow[]>;
   /** Not-archived bank questions of this competency, newest first. */
   listLinkedQuestions(competencyId: string): Promise<LinkedQuestionRow[]>;
+  /** Links of this competency (the delete check). Missing = none counted. */
+  listLinks?(competencyId: string): Promise<CompetencyLink[]>;
   logError?(error: unknown): void;
 }
 
@@ -176,10 +209,18 @@ export async function loadCompetencyDetail(
     const row = rows.find((item) => item.id === id);
     if (!row) return { ok: false, message: COMPETENCY_MESSAGES.notFound };
 
-    const [questions, canEdit] = await Promise.all([deps.listLinkedQuestions(id), deps.canEdit()]);
-    const competency = toItems(rows, questions.map(() => id)).find((item) => item.id === id);
+    const [questions, links, canEdit, canDelete] = await Promise.all([
+      deps.listLinkedQuestions(id),
+      deps.listLinks?.(id) ?? [],
+      deps.canEdit(),
+      deps.canDelete?.() ?? false,
+    ]);
+    // The shown count is the listed questions; the other links only decide the delete check.
+    const otherLinks = links.filter((link) => link.kind !== "bank_question");
+    const questionLinks = questions.map((): CompetencyLink => ({ competencyId: id, kind: "bank_question" }));
+    const competency = toItems(rows, [...questionLinks, ...otherLinks]).find((item) => item.id === id);
     if (!competency) return { ok: false, message: COMPETENCY_MESSAGES.notFound };
-    return { ok: true, data: { competency, questions, canEdit } };
+    return { ok: true, data: { competency, questions, canEdit, canDelete } };
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: COMPETENCY_MESSAGES.loadFailed };
@@ -268,6 +309,79 @@ async function save(
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: COMPETENCY_MESSAGES.saveFailed };
+  }
+}
+
+// ------------------------------------------------------ active / delete
+
+const idSchema = z.object({ id: z.guid() });
+const activeSchema = z.object({ id: z.guid(), isActive: z.boolean() });
+
+export interface SetCompetencyActiveDeps {
+  /** Session, program team role and competencies:update. */
+  authorize: Authorize;
+  /** Returns false when no row has this id. Throws with `code` on failure. */
+  setActive(id: string, isActive: boolean): Promise<boolean>;
+  logError?(error: unknown): void;
+}
+
+/** "Pasif yap" / "Aktif yap": one click, no confirmation (the edit form has the same box). */
+export async function setCompetencyActive(input: unknown, deps: SetCompetencyActiveDeps): Promise<ActionResult> {
+  try {
+    const auth = await deps.authorize();
+    if (!auth.ok) return { ok: false, message: auth.message };
+    const parsed = activeSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, message: COMPETENCY_MESSAGES.notFound };
+    try {
+      const changed = await deps.setActive(parsed.data.id, parsed.data.isActive);
+      return changed ? { ok: true, data: undefined } : { ok: false, message: COMPETENCY_MESSAGES.notFound };
+    } catch (error) {
+      if (errorCode(error) === INSUFFICIENT_PRIVILEGE) {
+        deps.logError?.(error);
+        return { ok: false, message: COMPETENCY_MESSAGES.forbidden };
+      }
+      throw error;
+    }
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: COMPETENCY_MESSAGES.statusFailed };
+  }
+}
+
+export interface DeleteCompetencyDeps {
+  /** Session, program team role and competencies:delete. */
+  authorize: Authorize;
+  /** Returns false when no row was deleted. Throws with `code` (e.g. "23503") on failure. */
+  deleteCompetency(id: string): Promise<boolean>;
+  logError?(error: unknown): void;
+}
+
+/**
+ * Deletes a competency for good. A competency with linked questions or past
+ * evaluations cannot be deleted: the database refuses it (23503), and the
+ * message suggests making it passive instead.
+ */
+export async function deleteCompetency(input: unknown, deps: DeleteCompetencyDeps): Promise<ActionResult> {
+  try {
+    const auth = await deps.authorize();
+    if (!auth.ok) return { ok: false, message: auth.message };
+    const parsed = idSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, message: COMPETENCY_MESSAGES.notFound };
+    try {
+      const deleted = await deps.deleteCompetency(parsed.data.id);
+      return deleted ? { ok: true, data: undefined } : { ok: false, message: COMPETENCY_MESSAGES.notFound };
+    } catch (error) {
+      const code = errorCode(error);
+      if (code === FOREIGN_KEY_VIOLATION) return { ok: false, message: COMPETENCY_MESSAGES.inUse };
+      if (code === INSUFFICIENT_PRIVILEGE) {
+        deps.logError?.(error);
+        return { ok: false, message: COMPETENCY_MESSAGES.forbidden };
+      }
+      throw error;
+    }
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: COMPETENCY_MESSAGES.deleteFailed };
   }
 }
 

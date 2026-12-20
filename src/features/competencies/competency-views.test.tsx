@@ -13,6 +13,8 @@ import { BankQuestionForm } from "@/features/question-bank/bank-question-form";
 import type { CompetencyListItem } from "./competencies";
 import { CompetencyDetail, competencyBankHref } from "./competency-detail";
 import { CompetencyForm } from "./competency-form";
+import { DELETE_COMPETENCY_TEXT, deleteConfirmText } from "./competency-actions";
+import { COMPETENCY_MESSAGES } from "./schemas";
 import { COMPETENCIES_PAGE_TEXT, CompetencyList } from "./competency-list";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -27,6 +29,7 @@ const item: CompetencyListItem = {
   isActive: true,
   createdAt: "2026-12-18T15:00:00Z",
   questionCount: 3,
+  linkedRecordCount: 0,
 };
 
 describe("CompetencyList", () => {
@@ -110,5 +113,33 @@ describe("Bank question form with competencies from this page", () => {
     );
     expect(html).toContain(`<option value="${PASSIVE_ID}">Eski yetkinlik (kullanılmıyor)</option>`);
     expect(html).toContain(`<option value="${ID}">İletişim</option>`);
+  });
+});
+
+describe("Competency status and delete buttons (Efe, 21 Ara)", () => {
+  const page = { filter: { query: "", status: "all" as const }, items: [item, { ...item, id: PASSIVE_ID, code: "YT-02", isActive: false }], activeCount: 1, canCreate: false };
+
+  it("shows Pasif yap / Aktif yap and Sil only with the permissions", () => {
+    const withRights = renderToStaticMarkup(<CompetencyList page={{ ...page, canEdit: true, canDelete: true }} />);
+    expect(withRights).toContain("Pasif yap: İletişim");
+    expect(withRights).toContain("Aktif yap: İletişim");
+    expect(withRights).toContain("Sil: İletişim");
+
+    const without = renderToStaticMarkup(<CompetencyList page={page} />);
+    expect(without).not.toContain("Pasif yap");
+    expect(without).not.toContain("Sil:");
+  });
+
+  it("offers the buttons on the detail page too", () => {
+    const html = renderToStaticMarkup(
+      <CompetencyDetail detail={{ competency: item, questions: [], canEdit: true, canDelete: true }} />,
+    );
+    expect(html).toContain("Pasif yap: İletişim");
+    expect(html).toContain("Sil: İletişim");
+  });
+
+  it("says before trying that a linked competency cannot be deleted", () => {
+    expect(deleteConfirmText(0)).toBe(DELETE_COMPETENCY_TEXT);
+    expect(deleteConfirmText(52)).toBe(`${COMPETENCY_MESSAGES.inUse} (52 bağlı soru kaydı)`);
   });
 });

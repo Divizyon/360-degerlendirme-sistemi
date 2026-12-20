@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/action-result";
 
-import { createCompetency, updateCompetency } from "./competencies";
-import { saveCompetencyDeps } from "./data";
+import { createCompetency, deleteCompetency, setCompetencyActive, updateCompetency } from "./competencies";
+import { deleteCompetencyDeps, saveCompetencyDeps, setCompetencyActiveDeps } from "./data";
 import { COMPETENCIES_PATH } from "./paths";
 
 /**
@@ -28,6 +28,20 @@ export async function createCompetencyAction(input: unknown): Promise<ActionResu
 /** "Düzenle": session, role and competencies:update are checked first. */
 export async function updateCompetencyAction(id: unknown, input: unknown): Promise<ActionResult<{ id: string }>> {
   const result = await updateCompetency(id, input, saveCompetencyDeps("update"));
+  if (result.ok) revalidateCompetencyPages();
+  return result;
+}
+
+/** "Pasif yap" / "Aktif yap": session, role and competencies:update are checked first. */
+export async function setCompetencyActiveAction(input: unknown): Promise<ActionResult> {
+  const result = await setCompetencyActive(input, setCompetencyActiveDeps());
+  if (result.ok) revalidateCompetencyPages();
+  return result;
+}
+
+/** "Sil": session, role and competencies:delete are checked first; a linked competency is refused. */
+export async function deleteCompetencyAction(input: unknown): Promise<ActionResult> {
+  const result = await deleteCompetency(input, deleteCompetencyDeps());
   if (result.ok) revalidateCompetencyPages();
   return result;
 }
