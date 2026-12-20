@@ -73,12 +73,11 @@ describe("TeamDetailView (Efe rev35)", () => {
   });
 
   it("marks the open tab and opens the tab from the address", () => {
-    const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="tamamlanma" daysLeft={null} />);
-    expect(html.match(/<button[^>]*aria-selected="true"[^>]*>[^<]*<\/button>/)?.[0]).toContain("Tamamlanma");
-    expect(text(html)).toContain("Zeynep Kaya");
-    // One team only: no team filter, and the period-wide reminder lives in the header.
-    expect(html).not.toContain('id="filter-team"');
-    expect(text(html)).not.toContain("Hepsine hatırlat");
+    const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="sure" daysLeft={null} />);
+    expect(html.match(/<button[^>]*aria-selected="true"[^>]*>[^<]*<\/button>/)?.[0]).toContain("Süre ve kurallar");
+    // Four tabs; Tamamlanma was removed (Efe rev44).
+    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]);
+    expect(tabs).toEqual(["Değerlendirmeler", "Atamalar", "Formlar", "Süre ve kurallar"]);
   });
 
   it("links Atamalar and Formlar to the period pages", () => {

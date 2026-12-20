@@ -18,7 +18,6 @@ export const TEAM_DETAIL_TABS = [
   "degerlendirmeler",
   "atamalar",
   "formlar",
-  "tamamlanma",
   "sure",
 ] as const;
 
@@ -28,7 +27,6 @@ export const TEAM_DETAIL_TAB_LABELS: Record<TeamDetailTab, string> = {
   degerlendirmeler: "Değerlendirmeler",
   atamalar: "Atamalar",
   formlar: "Formlar",
-  tamamlanma: "Tamamlanma",
   sure: "Süre ve kurallar",
 };
 

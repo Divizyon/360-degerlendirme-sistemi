@@ -93,12 +93,14 @@ describe("team detail helpers", () => {
     expect(parseTeamDetailTab("atamalar")).toBe("atamalar");
     expect(parseTeamDetailTab(["sure", "formlar"])).toBe("sure");
     expect(parseTeamDetailTab("yok")).toBe("degerlendirmeler");
+    // The Tamamlanma tab was removed (Efe rev44): old links open the first tab.
+    expect(parseTeamDetailTab("tamamlanma")).toBe("degerlendirmeler");
     expect(parseTeamDetailTab(undefined)).toBe("degerlendirmeler");
   });
 
   it("builds the detail address with the period, and the tab only when it is not the first", () => {
     expect(teamDetailPath("7", "p 1")).toBe("/genel-bakis/7?donem=p+1");
-    expect(teamDetailPath("none", "p1", "tamamlanma")).toBe("/genel-bakis/none?donem=p1&sekme=tamamlanma");
+    expect(teamDetailPath("none", "p1", "atamalar")).toBe("/genel-bakis/none?donem=p1&sekme=atamalar");
     expect(teamDetailPath("7", "p1", "degerlendirmeler")).toBe("/genel-bakis/7?donem=p1");
   });
 

@@ -43,7 +43,6 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
 
 import { RATER_TYPE_CHART_COLORS } from "./completion-overview";
-import { ParticipantCompletionSection } from "./overall-completion-view";
 import {
   ASSIGNMENT_SORT_LABELS,
   ASSIGNMENT_STATUS_FILTER_LABELS,
@@ -158,7 +157,6 @@ export function TeamDetailView({ detail, initialTab, daysLeft, actions, squadRol
         {tab === "degerlendirmeler" && <EvaluationsTab detail={detail} daysLeft={daysLeft} />}
         {tab === "atamalar" && <AssignmentsTab detail={detail} squadRoles={squadRoles} raterTasks={raterTasks} />}
         {tab === "formlar" && <FormsTab detail={detail} />}
-        {tab === "tamamlanma" && <CompletionTab detail={detail} />}
         {tab === "sure" && <TimeAndRulesTab detail={detail} daysLeft={daysLeft} />}
       </div>
     </section>
@@ -559,29 +557,6 @@ function FormsTab({ detail }: { detail: TeamDetail }) {
         </CardContent>
       )}
     </Card>
-  );
-}
-
-function CompletionTab({ detail }: { detail: TeamDetail }) {
-  const { period, group } = detail;
-  if (!group || group.participants.length === 0) {
-    return (
-      <EmptyState
-        icon={<UsersRound />}
-        titleAs="h2"
-        title="Listelenecek katılımcı yok"
-        description="Bu ekipte değerlendirme görevi atanmış katılımcı bulunmuyor."
-      />
-    );
-  }
-  return (
-    <ParticipantCompletionSection
-      periodId={period.id}
-      canSendReminder={period.status === "active"}
-      groups={[group]}
-      showTeamFilter={false}
-      showBulkReminder={false}
-    />
   );
 }
 

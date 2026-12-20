@@ -549,21 +549,14 @@ function TeamCompletionSection({
 
 const STATUS_FILTERS: readonly CompletionStatusFilter[] = ["all", "completed", "not_completed"];
 
-/** Also used on a team's detail page (Efe rev35), with one group and without the team filter. */
-export function ParticipantCompletionSection({
+function ParticipantCompletionSection({
   periodId,
   canSendReminder,
   groups,
-  showTeamFilter = true,
-  showBulkReminder = true,
 }: {
   periodId: string;
   canSendReminder: boolean;
   groups: readonly ParticipantTeamGroup[];
-  /** Off when only one team is listed. */
-  showTeamFilter?: boolean;
-  /** Off when the page already has a period-wide reminder button. */
-  showBulkReminder?: boolean;
 }) {
   const [filters, setFilters] = useState<ParticipantCompletionFilters>(EMPTY_PARTICIPANT_FILTERS);
   const [bulkFeedback, setBulkFeedback] = useState<
@@ -597,7 +590,7 @@ export function ParticipantCompletionSection({
               bazında listelenir. Aynı türde birden fazla görev varsa sayısı parantez içinde yazılır.
             </p>
           </div>
-          {showBulkReminder && canSendReminder && hasEligibleParticipant && (
+          {canSendReminder && hasEligibleParticipant && (
             <SendBulkReminderButton
               periodId={periodId}
               onFeedback={(next) =>
@@ -628,26 +621,24 @@ export function ParticipantCompletionSection({
             aria-label="Katılımcı filtreleri"
             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {showTeamFilter && (
-              <div className="space-y-1.5">
-                <label htmlFor="filter-team" className="block text-sm font-semibold">
-                  Ekip
-                </label>
-                <select
-                  id="filter-team"
-                  value={filters.teamKey ?? ""}
-                  onChange={(event) => updateFilters({ teamKey: event.target.value || null })}
-                  className={selectClassName}
-                >
-                  <option value="">Tüm ekipler</option>
-                  {groups.map((group) => (
-                    <option key={teamFilterKey(group.teamId)} value={teamFilterKey(group.teamId)}>
-                      {group.teamName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <div className="space-y-1.5">
+              <label htmlFor="filter-team" className="block text-sm font-semibold">
+                Ekip
+              </label>
+              <select
+                id="filter-team"
+                value={filters.teamKey ?? ""}
+                onChange={(event) => updateFilters({ teamKey: event.target.value || null })}
+                className={selectClassName}
+              >
+                <option value="">Tüm ekipler</option>
+                {groups.map((group) => (
+                  <option key={teamFilterKey(group.teamId)} value={teamFilterKey(group.teamId)}>
+                    {group.teamName}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div className="space-y-1.5">
               <label htmlFor="filter-person" className="block text-sm font-semibold">
