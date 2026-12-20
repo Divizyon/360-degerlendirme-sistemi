@@ -11,7 +11,6 @@ import {
   QUESTION_TYPES,
   RELATION_LABELS,
   RELATIONS,
-  type QuestionType,
   type Relation,
 } from "@/features/period-question/schemas";
 
@@ -34,10 +33,24 @@ export const QUESTION_TYPE_LABELS: Record<BankQuestionType, string> = {
   true_false: "Doğru / yanlış",
 };
 
-/** Types offered in the edit form: the same three as US 1.2.1 AC1. */
-export const EDITABLE_QUESTION_TYPES = QUESTION_TYPES;
+/**
+ * Types offered in the bank form: the three of US 1.2.1 AC1 plus "Doğru / yanlış"
+ * (Efe, 21 Ara). The period question form still offers only the three.
+ */
+export const EDITABLE_QUESTION_TYPES = BANK_QUESTION_TYPES;
 
-export type EditableQuestionType = QuestionType;
+export type EditableQuestionType = BankQuestionType;
+
+/**
+ * The fixed options of a "Doğru / yanlış" question; the user does not type them.
+ * deg360.assert_true_false_scored refuses to start a period while an option of
+ * such a question has no score, so both carry one, on the 1–5 scale of a scale
+ * question (assumption, recorded in the PR: Doğru = 5, Yanlış = 1).
+ */
+export const TRUE_FALSE_OPTIONS: readonly StoredOption[] = [
+  { label: "Doğru", score: 5 },
+  { label: "Yanlış", score: 1 },
+];
 
 export function isEditableQuestionType(value: string): value is EditableQuestionType {
   return (EDITABLE_QUESTION_TYPES as readonly string[]).includes(value);
@@ -274,8 +287,8 @@ export function readBehaviorLevels(value: unknown): BehaviorLevel[] | null {
  * and spaces) keeps its score; a new option has none yet.
  *
  * A scale question keeps its behavior definitions (US 1.2.5 AC2): the form
- * cannot show or edit them, so saving it must not erase them. Other types
- * save no options.
+ * cannot show or edit them, so saving it must not erase them. A "Doğru / yanlış"
+ * question always saves TRUE_FALSE_OPTIONS. Other types save no options.
  */
 export function buildStoredOptions(
   questionType: EditableQuestionType,
@@ -283,6 +296,7 @@ export function buildStoredOptions(
   previous: readonly StoredOption[],
 ): StoredOption[] {
   if (questionType === "scale") return readBehaviorLevels(previous) ?? [];
+  if (questionType === "true_false") return TRUE_FALSE_OPTIONS.map((option) => ({ ...option }));
   if (questionType !== "multiple_choice") return [];
 
   const scores = new Map(previous.map((option) => [normalizeLabel(option.label), option.score]));

@@ -104,6 +104,35 @@ describe("addBankQuestionsToPeriod", () => {
     expect(options?.some((option) => option.period_question_id === "copy-3")).toBe(false);
   });
 
+  it("copies a Doğru / yanlış question with its scored options (Efe, 21 Ara)", async () => {
+    const TF_ID = "77777777-7777-4777-8777-777777777777";
+    const stored = { ...mcRow, id: TF_ID, questionType: "true_false" as const, options: [
+      { label: "Doğru", score: 5 },
+      { label: "Yanlış", score: 1 },
+    ] };
+    const legacy = { ...stored, id: "88888888-8888-4888-8888-888888888888", body: "Eski kayıt", options: [] };
+    const insertOptions = vi.fn(async (rows: CopiedOptionRow[]) => {
+      void rows;
+    });
+    const deps = makeDeps({ getBankQuestions: vi.fn(async () => [stored, legacy]), insertOptions });
+    const result = await addBankQuestionsToPeriod(
+      { periodId: PERIOD_ID, bankQuestionIds: [stored.id, legacy.id] },
+      deps,
+    );
+    expect(result).toEqual({ ok: true, data: { addedCount: 2 } });
+    expect(deps.insertQuestions).toHaveBeenCalledWith([
+      expect.objectContaining({ id: "copy-1", question_type: "true_false" }),
+      expect.objectContaining({ id: "copy-2", question_type: "true_false" }),
+    ]);
+    // A row saved before the form offered the type has no options: the fixed ones are used.
+    for (const id of ["copy-1", "copy-2"]) {
+      expect(insertOptions.mock.calls[0]?.[0].filter((option) => option.period_question_id === id)).toEqual([
+        { period_question_id: id, label: "Doğru", position: 1, score: 5 },
+        { period_question_id: id, label: "Yanlış", position: 2, score: 1 },
+      ]);
+    }
+  });
+
   it("never writes behavior definitions into the labels of a scale question (DB decision 7 Dec)", async () => {
     const behaviors = [1, 2, 3, 4, 5].map((score) => ({ label: `Davranış ${score}`, score }));
     const insertOptions = vi.fn(async (rows: CopiedOptionRow[]) => {

@@ -22,6 +22,7 @@ import {
 import {
   parseStoredOptions,
   readRelations,
+  TRUE_FALSE_OPTIONS,
   type BankQuestionType,
   type Relation,
 } from "./schemas";
@@ -198,6 +199,17 @@ function optionRows(questionId: string, row: BankQuestionRow): CopiedOptionRow[]
   // Multiple choice: the bank's options with their scores.
   if (row.questionType === "multiple_choice") {
     return parseStoredOptions(row.options).map((option, index) => ({
+      period_question_id: questionId,
+      label: option.label,
+      position: index + 1,
+      score: option.score,
+    }));
+  }
+  // Doğru / yanlış: the bank's two options with their scores. A row saved before the
+  // form offered the type may have none: the fixed ones are used, so the copy can start.
+  if (row.questionType === "true_false") {
+    const stored = parseStoredOptions(row.options);
+    return (stored.length > 0 ? stored : TRUE_FALSE_OPTIONS).map((option, index) => ({
       period_question_id: questionId,
       label: option.label,
       position: index + 1,

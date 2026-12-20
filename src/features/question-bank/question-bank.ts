@@ -75,7 +75,7 @@ export type BankQuestionEdit = {
     id: string;
     body: string;
     competencyId: string;
-    /** "" when the saved type is not offered in the form (true_false). */
+    /** "" when the saved type is not offered in the form (a type added to the enum later). */
     questionType: EditableQuestionType | "";
     relations: Relation[];
     optionLabels: string[];
@@ -340,7 +340,7 @@ export interface SaveToBankDeps {
 
 /**
  * Copies a period question into the bank: text, type, competency, relations
- * and (multiple choice only) options with their scores. "Değerlendiremiyorum"
+ * and (multiple choice and Doğru / yanlış only) options with their scores. "Değerlendiremiyorum"
  * and the fixed 1–5 scale options are not stored; they come with the type.
  * The period question itself is not changed.
  */
@@ -387,7 +387,7 @@ export async function saveQuestionToBank(
       question_type: source.questionType,
       rater_types: relations,
       options:
-        source.questionType === "multiple_choice"
+        source.questionType === "multiple_choice" || source.questionType === "true_false"
           ? source.options.map((option) => ({ label: option.label, score: option.score }))
           : [],
       created_by: auth.userId,

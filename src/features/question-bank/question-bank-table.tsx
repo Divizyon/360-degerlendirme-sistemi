@@ -34,6 +34,7 @@ import {
   QUESTION_TYPE_LABELS,
   RELATION_LABELS,
   RELATIONS,
+  TRUE_FALSE_OPTIONS,
   type BankFilter,
 } from "./schemas";
 import { TYPE_COLORS } from "./summary";
@@ -428,7 +429,7 @@ export function QuestionBankTable({
                   </div>
                 ) : selected.questionType === "true_false" ? (
                   <div className="flex flex-col gap-2">
-                    {["Evet", "Hayır"].map((option) => (
+                    {TRUE_FALSE_OPTIONS.map(({ label: option }) => (
                       <div
                         key={option}
                         className="flex items-center gap-2.5 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm"
