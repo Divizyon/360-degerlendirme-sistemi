@@ -4,10 +4,6 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { ClosePeriodButton } from "@/features/period/close-period-button";
-import { ExtendPeriodButton } from "@/features/period/extend-period-button";
-import { periodNames } from "@/features/period/period-list";
-import { getPeriodList } from "@/features/period/period-list-data";
 import { getOverallCompletion } from "@/features/results/get-overall-completion";
 import { SendBulkReminderButton } from "@/features/results/send-bulk-reminder-button";
 import { findTeamDetail, parseTeamDetailTab } from "@/features/results/team-detail";
@@ -58,14 +54,7 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
   const detail = findTeamDetail(result.data, teamId);
   if (!detail) notFound();
 
-  // Extend/close need the period's first end, source and the update permission: read from the
-  // period list (periods:read + periods:update checks inside). Without it the buttons are left out.
-  const periodList = await getPeriodList({});
-  const periodItem = periodList.ok
-    ? periodList.data.periods.find((item) => item.id === detail.period.id)
-    : undefined;
   const isActive = detail.period.status === "active";
-  const names = periodItem ? periodNames(periodItem) : null;
 
   const actions = isActive ? (
     <>
@@ -75,25 +64,8 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
           label="Eksiklere hatırlat"
           ariaLabel="Eksiklere hatırlat: dönemde bekleyen görevi olan herkese (tüm ekipler)"
         />
-        {periodItem && names && periodList.ok && periodList.data.canUpdatePeriods && periodItem.status === "active" && (
-          <ExtendPeriodButton
-            periodId={periodItem.id}
-            periodName={names.nominative}
-            periodNameGenitive={names.genitive}
-            currentEndsAt={periodItem.endsAt}
-            originalEndsAt={periodItem.originalEndsAt}
-          />
-        )}
-        {periodItem && names && periodList.ok && periodList.data.canClosePeriods && (
-          <ClosePeriodButton
-            periodId={periodItem.id}
-            periodNameAccusative={names.accusative}
-            isClosable={periodItem.status === "active"}
-            source={periodItem.source}
-          />
-        )}
       </div>
-      <p className="text-xs text-muted-foreground">Bu işlemler tüm dönem için geçerlidir (bütün ekipler).</p>
+      <p className="text-xs text-muted-foreground">Hatırlatma dönemde bekleyen görevi olan herkese gider (bütün ekipler).</p>
     </>
   ) : null;
 
@@ -102,7 +74,6 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
       detail={detail}
       initialTab={parseTeamDetailTab(query.sekme)}
       daysLeft={result.data.activity?.daysLeft ?? null}
-      originalEndsAt={periodItem?.originalEndsAt}
       actions={actions}
     />
   );

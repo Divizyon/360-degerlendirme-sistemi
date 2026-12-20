@@ -675,7 +675,7 @@ function PeriodActions({
  * have no names ("—"); then the start date tells the rows apart:
  * "05.12.2026 başlangıçlı dönem" (with the one known name in front, if any).
  */
-export function periodNames(period: PeriodListItem): {
+function periodNames(period: PeriodListItem): {
   nominative: string;
   accusative: string;
   genitive: string;
