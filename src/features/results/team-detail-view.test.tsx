@@ -90,6 +90,23 @@ describe("TeamDetailView (Efe rev35)", () => {
     );
   });
 
+  it("shows Atamalar per person: assigned, completed, remaining, progress and the relation split (Efe rev39)", () => {
+    const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
+    const table = text(html.slice(html.indexOf("<table"), html.indexOf("</table>")));
+    expect(table).toContain("Kişi Atanan Tamamlanan Kalan İlerleme");
+    expect(table).toContain("Zeynep Kaya Öz 1/1 · Akran 0/2 3 1 2 %33");
+    expect(html).toContain('scope="row"');
+    expect(html).toContain("<caption");
+    expect(text(html)).toContain("Tümü Bitirenler Bekleyenler");
+  });
+
+  it("shows an empty state in Atamalar when nobody in the team has a task", () => {
+    const shown = text(
+      renderToStaticMarkup(<TeamDetailView detail={{ ...detail, group: null }} initialTab="atamalar" daysLeft={null} />),
+    );
+    expect(shown).toContain("Atanmış görev yok");
+  });
+
   it("lists the dates and the anonymity rules under Süre ve kurallar", () => {
     const shown = text(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="sure" daysLeft={null} />));
     expect(shown).toContain("Başlangıç");

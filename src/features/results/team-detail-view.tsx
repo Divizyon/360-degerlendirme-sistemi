@@ -9,6 +9,7 @@ import {
   GraduationCap,
   MessageSquareQuote,
   MessagesSquare,
+  SearchX,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -18,9 +19,21 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ANONYMOUS_RATER_TYPES, ANONYMITY_NOTICES } from "@/features/period/anonymity-notice";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
+import { selectClassName } from "@/features/period/form-styles";
 import { MeterBar } from "@/features/ui-kit/meter-bar";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
 import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
@@ -28,6 +41,15 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import { RATER_TYPE_CHART_COLORS } from "./completion-overview";
 import { ParticipantCompletionSection } from "./overall-completion-view";
+import {
+  ASSIGNMENT_ROLE_LABELS,
+  ASSIGNMENT_SORT_LABELS,
+  ASSIGNMENT_STATUS_FILTER_LABELS,
+  filterAssignmentRows,
+  toAssignmentRows,
+  type AssignmentSort,
+  type AssignmentStatusFilter,
+} from "./team-assignments";
 import {
   periodLengthDays,
   RATER_TYPE_DESCRIPTIONS,
@@ -223,15 +245,22 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 function AssignmentsTab({ detail }: { detail: TeamDetail }) {
-  const { period, byRaterType, team } = detail;
+  const { period, byRaterType, team, group } = detail;
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<AssignmentStatusFilter>("all");
+  const [sort, setSort] = useState<AssignmentSort>("progress-asc");
+  const fieldId = useId();
+  const allRows = toAssignmentRows(group?.participants ?? []);
+  const rows = filterAssignmentRows(allRows, { query, status, sort });
+
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
         <div>
           <CardTitle as="h2">Atamalar</CardTitle>
           <CardDescription>
-            {team.teamName} ekibindeki görev sayıları. Görevleri tek tek görmek, eklemek ya da kaldırmak için
-            dönemin atama sayfasını aç (tüm dönem).
+            {team.teamName} ekibinde değerlendirme yapan herkesin görevleri: kaç görev atandı, kaçı bitti.
+            Görev eklemek ya da kaldırmak için dönemin atama sayfasını aç (tüm dönem).
           </CardDescription>
         </div>
         <Link
@@ -242,23 +271,143 @@ function AssignmentsTab({ detail }: { detail: TeamDetail }) {
           Dönemin atamaları
         </Link>
       </CardHeader>
-      <CardContent>
-        {byRaterType.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{SYSTEM_MESSAGES.noAssignments}</p>
-        ) : (
-          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <CardContent className="space-y-5">
+        {byRaterType.length > 0 && (
+          <ul aria-label="İlişki türüne göre görevler" className="flex flex-wrap gap-2">
             {byRaterType.map((item) => (
-              <div
+              <li
                 key={item.raterType}
-                className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4"
+                className="rounded-[var(--radius-button)] border border-[var(--border-card)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm"
               >
-                <dt className="text-sm text-muted-foreground">{RATER_TYPE_LABELS[item.raterType]}</dt>
-                <dd className="mt-1 font-heading text-xl font-semibold tabular-nums">
-                  {item.total} <span className="text-sm font-medium text-muted-foreground">görev</span>
-                </dd>
-              </div>
+                <span className="text-muted-foreground">{RATER_TYPE_LABELS[item.raterType]}</span>{" "}
+                <span className="font-semibold tabular-nums">
+                  {item.completed}/{item.total}
+                </span>
+              </li>
             ))}
-          </dl>
+          </ul>
+        )}
+
+        {allRows.length === 0 ? (
+          <EmptyState
+            icon={<UsersRound />}
+            titleAs="h3"
+            title="Atanmış görev yok"
+            description="Bu ekipte bu dönem için değerlendirme görevi atanmış kimse bulunmuyor."
+          />
+        ) : (
+          <>
+            <div role="search" aria-label="Atama filtreleri" className="flex flex-wrap items-end gap-4">
+              <div className="min-w-56 flex-1 space-y-1.5 sm:max-w-xs">
+                <label htmlFor={`${fieldId}-q`} className="block text-sm font-semibold">
+                  Kişi
+                </label>
+                <Input
+                  id={`${fieldId}-q`}
+                  type="search"
+                  placeholder="İsimle ara"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor={`${fieldId}-sort`} className="block text-sm font-semibold">
+                  Sıralama
+                </label>
+                <select
+                  id={`${fieldId}-sort`}
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as AssignmentSort)}
+                  className={selectClassName}
+                >
+                  {(Object.keys(ASSIGNMENT_SORT_LABELS) as AssignmentSort[]).map((key) => (
+                    <option key={key} value={key}>
+                      {ASSIGNMENT_SORT_LABELS[key]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <fieldset className="space-y-1.5">
+                <legend className="mb-1.5 text-sm font-semibold">Durum</legend>
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(ASSIGNMENT_STATUS_FILTER_LABELS) as AssignmentStatusFilter[]).map((key) => (
+                    <Chip key={key} selected={status === key} onClick={() => setStatus(key)}>
+                      {ASSIGNMENT_STATUS_FILTER_LABELS[key]}
+                    </Chip>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+
+            <p role="status" className="text-sm text-muted-foreground tabular-nums">
+              {rows.length} kişi gösteriliyor
+            </p>
+
+            {rows.length === 0 ? (
+              <EmptyState
+                icon={<SearchX />}
+                titleAs="h3"
+                title="Filtreye uyan kişi yok"
+                description="Aramayı ya da durum filtresini değiştir."
+              />
+            ) : (
+              <Table>
+                <TableCaption className="sr-only">
+                  {team.teamName} ekibinde kişi bazında atanan ve tamamlanan görevler
+                </TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Kişi</TableHead>
+                    <TableHead scope="col" numeric>
+                      Atanan
+                    </TableHead>
+                    <TableHead scope="col" numeric>
+                      Tamamlanan
+                    </TableHead>
+                    <TableHead scope="col" numeric>
+                      Kalan
+                    </TableHead>
+                    <TableHead scope="col" className="min-w-44">
+                      İlerleme
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow key={row.userId}>
+                      <TableHead scope="row" className="font-normal whitespace-normal">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[var(--text-primary)]">{row.userName}</span>
+                          {row.role !== "participant" && (
+                            <Badge variant="neutral">{ASSIGNMENT_ROLE_LABELS[row.role]}</Badge>
+                          )}
+                        </span>
+                        {row.breakdown && (
+                          <span className="mt-0.5 block text-xs text-muted-foreground">{row.breakdown}</span>
+                        )}
+                      </TableHead>
+                      <TableCell numeric>{row.assigned}</TableCell>
+                      <TableCell numeric>{row.completed}</TableCell>
+                      <TableCell numeric>{row.remaining}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <MeterBar
+                            size="sm"
+                            className="flex-1"
+                            percent={row.percent ?? 0}
+                            label={`${row.userName} ilerleme`}
+                          />
+                          <span className="w-11 text-right text-sm font-semibold tabular-nums">
+                            {row.percent === null ? "—" : `%${row.percent}`}
+                          </span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </>
         )}
       </CardContent>
     </Card>
