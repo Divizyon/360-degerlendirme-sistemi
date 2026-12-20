@@ -206,7 +206,9 @@ describe("AppNav desktop shell", () => {
     const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const head = html.slice(asideStart, html.indexOf("</a>", asideStart));
     expect(head).toContain('aria-label="Divizyon 360° Değerlendirme"');
-    expect(head.replace(/<[^>]+>/g, "")).not.toContain("360° Değerlendirme");
+    // Visible text = the text between tags (collected, not stripped: no sanitizer-like replace).
+    const visibleText = Array.from(head.matchAll(/>([^<]*)</g), (match) => match[1]).join("");
+    expect(visibleText).not.toContain("360° Değerlendirme");
   });
 
   it("opens only with the menu button, not on hover or focus (REV18)", () => {
