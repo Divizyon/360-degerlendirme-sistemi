@@ -4,9 +4,9 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Donut } from "@/features/ui-kit/donut";
-import { MeterBar } from "@/features/ui-kit/meter-bar";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { Donut } from "@/components/ui-kit/donut";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 import { QuestionBankTable } from "./question-bank-table";
 import type { QuestionBankPage } from "./question-bank";

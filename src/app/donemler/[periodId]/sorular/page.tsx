@@ -20,7 +20,7 @@ import { getBankPicker } from "@/features/question-bank/data";
 import { QuestionOrderEditor } from "@/features/question-order/question-order-editor";
 import { QuestionPreview } from "@/features/question-order/question-preview";
 import { findStartProblems } from "@/features/question-order/start-readiness";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Dönem soruları",

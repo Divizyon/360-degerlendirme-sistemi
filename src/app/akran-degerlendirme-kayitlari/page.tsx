@@ -13,7 +13,7 @@ import { getPeerReviewGrantors, getPeerReviewRecordsPageData } from "@/features/
 import type { Grantor } from "@/features/peer-review-records/grantors";
 import { PeerReviewRecordsView } from "@/features/peer-review-records/peer-review-records-view";
 import { PEER_REVIEW_RECORDS_MESSAGES } from "@/features/peer-review-records/rules";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Akran değerlendirme kayıtları",

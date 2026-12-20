@@ -1,6 +1,6 @@
 import { cn } from "cn";
 
-import { clampPercent } from "./geometry";
+import { clampPercent } from "@/lib/ui-kit/geometry";
 
 type MeterBarProps = {
   percent: number;

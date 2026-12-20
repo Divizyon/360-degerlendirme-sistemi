@@ -16,10 +16,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
-import { KpiCard } from "@/features/ui-kit/kpi-card";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
-import { SlideOverDrawer } from "@/features/ui-kit/slide-over-drawer";
-import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
+import { KpiCard } from "@/components/ui-kit/kpi-card";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
+import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
+import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { ArchiveButton } from "./archive-button";
 import type { BankCompetency, BankQuestionView } from "./question-bank";

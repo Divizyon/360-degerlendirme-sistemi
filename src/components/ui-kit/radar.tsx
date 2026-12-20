@@ -1,6 +1,6 @@
 import { cn } from "cn";
 
-import { pointsAttr, radarPoint, radarPolygon, wrapAxisLabel } from "./radar-geometry";
+import { pointsAttr, radarPoint, radarPolygon, wrapAxisLabel } from "@/lib/ui-kit/radar-geometry";
 
 export type RadarSeries = {
   name: string;

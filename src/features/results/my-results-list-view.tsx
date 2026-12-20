@@ -5,9 +5,9 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatEvaluationDeadline } from "@/features/evaluation/assigned-evaluations";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { PeriodSelect } from "@/features/ui-kit/period-select";
-import { ProgressRing } from "@/features/ui-kit/progress-ring";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
+import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import { formatScore } from "./calculate-results";

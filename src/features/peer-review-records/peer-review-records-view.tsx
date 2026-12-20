@@ -21,9 +21,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
-import { HeatCell } from "@/features/ui-kit/heat-cell";
-import { SlideOverDrawer } from "@/features/ui-kit/slide-over-drawer";
-import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
+import { HeatCell } from "@/components/ui-kit/heat-cell";
+import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
+import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import type { PeriodOption, RateeView } from "./load-peer-review-records";
 import {

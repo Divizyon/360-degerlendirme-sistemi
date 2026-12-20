@@ -26,7 +26,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { Tone } from "@/features/ui-kit/tones";
+import type { Tone } from "@/lib/ui-kit/tones";
 import type { Role } from "@/lib/auth/roles";
 import { PINNED_SIDEBAR_WIDTH, SIDEBAR_RAIL_WIDTH_VAR } from "@/lib/sidebar-mode";
 import { useSidebarMode } from "@/lib/sidebar-preference";

@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/table";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { selectClassName } from "@/features/period/form-styles";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 import { cn } from "@/lib/utils";
 
 import {

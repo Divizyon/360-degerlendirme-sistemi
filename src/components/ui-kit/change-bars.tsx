@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { cn } from "cn";
 
-import { clampPercent } from "./geometry";
+import { clampPercent } from "@/lib/ui-kit/geometry";
 
 export type ChangeBarItem = { label: string; difference: number | null };
 

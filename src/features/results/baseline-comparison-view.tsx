@@ -35,7 +35,7 @@ import {
   INCOMPARABLE_LABEL,
   PROGRESS_LABEL,
 } from "./comparison-shared";
-import { HEAT_CHIP_CLASS, heatStyle } from "@/features/ui-kit/heat-cell";
+import { HEAT_CHIP_CLASS, heatStyle } from "@/components/ui-kit/heat-cell";
 
 export function BaselineComparisonView({
   data,

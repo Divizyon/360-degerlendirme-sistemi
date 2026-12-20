@@ -37,8 +37,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { Stepper } from "@/features/ui-kit/stepper";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { Stepper } from "@/components/ui-kit/stepper";
 
 import {
   previewQuestionImportAction,

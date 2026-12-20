@@ -6,7 +6,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { deleteProgramLevelAction, saveProgramLevelAction } from "@/features/program-levels/actions";
 import { getProgramLevelsPageData } from "@/features/program-levels/data";
 import { ProgramLevelsCardsView } from "@/features/program-levels/program-levels-cards-view";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Program seviyesi",

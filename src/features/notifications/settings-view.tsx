@@ -7,8 +7,8 @@ import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { SectionCard } from "@/features/ui-kit/section-card";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { SectionCard } from "@/components/ui-kit/section-card";
 
 import { savePreferencesAction } from "./actions";
 import { MenuSettings } from "./menu-settings";

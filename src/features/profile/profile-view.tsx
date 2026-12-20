@@ -3,8 +3,8 @@ import { Info } from "lucide-react";
 import type * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { SectionCard } from "@/features/ui-kit/section-card";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { SectionCard } from "@/components/ui-kit/section-card";
 
 import type { ProfilePageData } from "./load-profile";
 

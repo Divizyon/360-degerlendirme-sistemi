@@ -32,8 +32,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { MeterBar } from "@/features/ui-kit/meter-bar";
-import { pillClass } from "@/features/ui-kit/segmented";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { pillClass } from "@/lib/ui-kit/segmented";
 import type { ActionResult } from "@/lib/action-result";
 
 import type { PeerReviewGrantsPageData, PeerReviewMemberRow } from "./load-peer-review-grants";

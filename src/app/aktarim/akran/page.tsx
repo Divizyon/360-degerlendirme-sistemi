@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { loadPeerPeriods, loadRecentPeerImports } from "@/features/peer-import/load-context";
 import { PeerImportUploadForm } from "@/features/peer-import/upload-form";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 import { requireRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {

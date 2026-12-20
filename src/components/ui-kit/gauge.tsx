@@ -1,6 +1,6 @@
 import { cn } from "cn";
 
-import { gaugeFraction, gaugeNeedleAngle, gaugePoint } from "./geometry";
+import { gaugeFraction, gaugeNeedleAngle, gaugePoint } from "@/lib/ui-kit/geometry";
 
 type GaugeProps = {
   value: number;

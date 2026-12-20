@@ -25,9 +25,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { Donut } from "@/features/ui-kit/donut";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { Stepper } from "@/features/ui-kit/stepper";
+import { Donut } from "@/components/ui-kit/donut";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { Stepper } from "@/components/ui-kit/stepper";
 import { IMPORT_BUCKET, importUploadSchema } from "@/lib/import/schemas";
 import { createClient } from "@/lib/supabase/browser";
 

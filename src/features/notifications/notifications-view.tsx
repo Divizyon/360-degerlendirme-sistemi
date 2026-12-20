@@ -10,7 +10,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 import { cn } from "@/lib/utils";
 
 import { markAllNotificationsReadAction, markNotificationReadAction } from "./actions";

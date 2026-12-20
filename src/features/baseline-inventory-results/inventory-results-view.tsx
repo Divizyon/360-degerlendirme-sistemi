@@ -20,9 +20,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { selectClassName } from "@/features/period/form-styles";
 import { formatScore } from "@/features/results/calculate-results";
 import { rankStrengths } from "@/features/results/result-visuals-math";
-import { Radar } from "@/features/ui-kit/radar";
+import { Radar } from "@/components/ui-kit/radar";
 import { cn } from "@/lib/utils";
-import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
+import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import {
   ANSWER_STATUS_LABELS,

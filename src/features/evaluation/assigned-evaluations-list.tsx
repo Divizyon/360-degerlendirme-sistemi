@@ -13,13 +13,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { KpiCard } from "@/features/ui-kit/kpi-card";
-import { MeterBar } from "@/features/ui-kit/meter-bar";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { PeriodSelect } from "@/features/ui-kit/period-select";
-import { ProgressRing } from "@/features/ui-kit/progress-ring";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
-import { TONE_ICON_CLASSES, type Tone } from "@/features/ui-kit/tones";
+import { KpiCard } from "@/components/ui-kit/kpi-card";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
+import { ProgressRing } from "@/components/ui-kit/progress-ring";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
+import { TONE_ICON_CLASSES, type Tone } from "@/lib/ui-kit/tones";
 
 import type {
   AssignedEvaluationItem,

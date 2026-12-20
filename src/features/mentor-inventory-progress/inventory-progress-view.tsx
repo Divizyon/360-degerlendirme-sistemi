@@ -11,8 +11,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { PeriodSelect } from "@/features/ui-kit/period-select";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { cn } from "@/lib/utils";
 
 import {

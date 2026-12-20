@@ -10,9 +10,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
 import { formatSelfGap, SELF_GAP_LABELS } from "@/features/results/self-gap";
-import { KpiCard } from "@/features/ui-kit/kpi-card";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { PeriodSelect } from "@/features/ui-kit/period-select";
+import { KpiCard } from "@/components/ui-kit/kpi-card";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 
 import { MENTOR_TEAM_RESULTS_MESSAGES, type MentorTeamResultsPageData } from "./load-mentor-team-results";
 import { MENTOR_TEAM_RATER_TYPES, type MentorTeamCell, type MentorTeamRaterType } from "./mentor-team-scores";

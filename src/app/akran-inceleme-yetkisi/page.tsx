@@ -9,7 +9,7 @@ import { getAccessRequestsSectionData } from "@/features/access-requests/data";
 import { grantPeerReviewAction, revokePeerReviewAction } from "@/features/peer-review-grants/actions";
 import { getPeerReviewGrantsPageData } from "@/features/peer-review-grants/data";
 import { PeerReviewGrantsView } from "@/features/peer-review-grants/peer-review-grants-view";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Akran inceleme yetkisi",

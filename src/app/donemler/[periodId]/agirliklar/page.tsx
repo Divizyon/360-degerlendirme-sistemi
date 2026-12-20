@@ -6,7 +6,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 
 import { getWeightsPageData } from "@/features/evaluation-weights/data";
 import { WeightsForm } from "@/features/evaluation-weights/weights-form";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 import { saveWeightsAction } from "./actions";
 

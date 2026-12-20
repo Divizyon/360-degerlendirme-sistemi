@@ -20,7 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
-import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
+import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { formatScore, RELATIONS } from "./calculate-results";
 import { RELATION_LABELS } from "./load-results";

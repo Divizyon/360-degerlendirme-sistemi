@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 import { getInventoryResultsPage } from "@/features/baseline-inventory-results/data";
 import { InventoryResultsView } from "@/features/baseline-inventory-results/inventory-results-view";
 import { parseAnswerFilter, parseInventoryQuery } from "@/features/baseline-inventory-results/params";

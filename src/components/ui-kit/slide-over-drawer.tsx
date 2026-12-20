@@ -33,7 +33,7 @@ export function SlideOverDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/35 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex justify-end bg-[var(--sidebar-backdrop)] backdrop-blur-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

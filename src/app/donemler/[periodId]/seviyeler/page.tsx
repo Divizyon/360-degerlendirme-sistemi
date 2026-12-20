@@ -7,7 +7,7 @@ import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav
 import { saveLevelSettingsAction } from "@/features/score-levels/level-settings-actions";
 import { getLevelSettingsPageData } from "@/features/score-levels/level-settings-data";
 import { LevelSettingsForm } from "@/features/score-levels/level-settings-form";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Puan seviyeleri",

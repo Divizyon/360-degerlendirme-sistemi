@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { cn } from "cn";
 
-import { donutArcs, ringRadius } from "./geometry";
+import { donutArcs, ringRadius } from "@/lib/ui-kit/geometry";
 
 export type DonutSegment = {
   label: string;

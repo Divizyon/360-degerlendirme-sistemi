@@ -9,7 +9,7 @@ import { getImportCorrectionData } from "@/features/import-correction/data";
 import { fixImportRowAction } from "@/features/import-row-fix/actions";
 import { getFixableRowsData } from "@/features/import-row-fix/data";
 import { FixableRows } from "@/features/import-row-fix/fixable-rows";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Aktarım detayı",

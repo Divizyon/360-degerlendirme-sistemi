@@ -7,11 +7,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatScore } from "@/features/results/calculate-results";
-import { Delta } from "@/features/ui-kit/change-bars";
-import { Gauge } from "@/features/ui-kit/gauge";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { PeriodSelect } from "@/features/ui-kit/period-select";
-import { ScoreBar } from "@/features/ui-kit/score-bar";
+import { Delta } from "@/components/ui-kit/change-bars";
+import { Gauge } from "@/components/ui-kit/gauge";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
+import { ScoreBar } from "@/components/ui-kit/score-bar";
 
 import { MENTOR_RESULTS_PERIOD_PARAM, type MentorResultsData } from "./load-mentor-results";
 

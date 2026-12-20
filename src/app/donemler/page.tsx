@@ -11,7 +11,7 @@ import {
   parsePeriodListFilters,
   type SearchParams,
 } from "@/features/period/period-list-filters";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Değerlendirme dönemleri",

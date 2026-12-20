@@ -4,7 +4,7 @@
 // No level label (Tech Lead, 2026-12-08).
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { Gauge } from "@/features/ui-kit/gauge";
+import { Gauge } from "@/components/ui-kit/gauge";
 
 import { formatScore } from "./calculate-results";
 import { MY_PERIOD_SCORE_MESSAGES, type MyOverallScore as MyOverallScoreValue } from "./my-period-scores";

@@ -5,7 +5,7 @@
 // (localStorage, like the theme); applied at once, no save button. Native radio
 // buttons in a fieldset, so arrow keys and screen readers work as expected.
 import { cn } from "@/lib/utils";
-import { SectionCard } from "@/features/ui-kit/section-card";
+import { SectionCard } from "@/components/ui-kit/section-card";
 import { type SidebarMode, setSidebarMode, useSidebarMode } from "@/lib/sidebar-preference";
 
 const NAME = "menu-mode";

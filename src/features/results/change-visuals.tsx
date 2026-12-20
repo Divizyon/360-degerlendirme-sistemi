@@ -1,10 +1,10 @@
 // Dönem arası değişim görünümleri (prototip PAGES.kkars / gelisim): özet KPI'ları ve fark çubukları.
-// Ortak görseller src/features/ui-kit'tedir; burada yalnız sonuç verisine bağlama var.
+// Ortak görseller src/components/ui-kit'tedir; burada yalnız sonuç verisine bağlama var.
 import { Sprout, Target, TrendingUp } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChangeBars as ChangeBarRows, Delta } from "@/features/ui-kit/change-bars";
-import { KpiCard } from "@/features/ui-kit/kpi-card";
+import { ChangeBars as ChangeBarRows, Delta } from "@/components/ui-kit/change-bars";
+import { KpiCard } from "@/components/ui-kit/kpi-card";
 
 import { summarizeChanges, type ChangeItem } from "./change-summary";
 

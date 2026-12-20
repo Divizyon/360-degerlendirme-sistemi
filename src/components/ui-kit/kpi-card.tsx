@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { cn } from "cn";
 
-import { TONE_ICON_CLASSES, type Tone } from "./tones";
+import { TONE_ICON_CLASSES, type Tone } from "@/lib/ui-kit/tones";
 
 type KpiCardProps = {
   label: string;

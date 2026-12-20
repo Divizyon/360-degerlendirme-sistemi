@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { cn } from "cn";
 
-import { clampPercent, ringDash, ringRadius } from "./geometry";
+import { clampPercent, ringDash, ringRadius } from "@/lib/ui-kit/geometry";
 
 type ProgressRingProps = {
   /** 0–100; values outside are clamped. */

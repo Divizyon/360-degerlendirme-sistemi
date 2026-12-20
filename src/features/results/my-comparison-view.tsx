@@ -11,10 +11,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 
-import { KpiCard } from "@/features/ui-kit/kpi-card";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { PeriodSelect } from "@/features/ui-kit/period-select";
-import { Radar, RadarLegend } from "@/features/ui-kit/radar";
+import { KpiCard } from "@/components/ui-kit/kpi-card";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
+import { Radar, RadarLegend } from "@/components/ui-kit/radar";
 
 import { formatScore, type Relation } from "./calculate-results";
 import {

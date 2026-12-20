@@ -4,10 +4,10 @@
 import { Sprout, Target, TrendingUp } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChangeBars, Delta } from "@/features/ui-kit/change-bars";
-import { Heatmap, scoreTint } from "@/features/ui-kit/heatmap";
-import { KpiCard } from "@/features/ui-kit/kpi-card";
-import { Radar, RadarLegend } from "@/features/ui-kit/radar";
+import { ChangeBars, Delta } from "@/components/ui-kit/change-bars";
+import { Heatmap, scoreTint } from "@/components/ui-kit/heatmap";
+import { KpiCard } from "@/components/ui-kit/kpi-card";
+import { Radar, RadarLegend } from "@/components/ui-kit/radar";
 
 import { summarizeChanges } from "./change-summary";
 import type { CompetencyTrendData } from "./competency-trend";

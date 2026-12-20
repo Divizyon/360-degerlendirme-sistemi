@@ -1,9 +1,9 @@
 // Prototip PAGES.menv üst bölümü: ekip ortalaması farkı, bitiş envanterini dolduranlar, üye × bölüm ısı haritası.
-// Yalnız gösterim; sayılar TeamProgress'ten gelir. Ortak görseller src/features/ui-kit'tedir.
+// Yalnız gösterim; sayılar TeamProgress'ten gelir. Ortak görseller src/components/ui-kit'tedir.
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChangeBars } from "@/features/ui-kit/change-bars";
-import { changeTint, Heatmap } from "@/features/ui-kit/heatmap";
-import { MeterBar } from "@/features/ui-kit/meter-bar";
+import { ChangeBars } from "@/components/ui-kit/change-bars";
+import { changeTint, Heatmap } from "@/components/ui-kit/heatmap";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
 
 import { endInventorySummary } from "./end-inventory";
 import { formatGap, type TeamProgress } from "./inventory-progress";

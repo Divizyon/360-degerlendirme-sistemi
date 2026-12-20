@@ -34,8 +34,8 @@ import {
 import { ANONYMOUS_RATER_TYPES, ANONYMITY_NOTICES } from "@/features/period/anonymity-notice";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
 import { selectClassName } from "@/features/period/form-styles";
-import { MeterBar } from "@/features/ui-kit/meter-bar";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";

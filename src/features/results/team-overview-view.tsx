@@ -7,9 +7,9 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { selectClassName } from "@/features/period/form-styles";
-import { KpiCard } from "@/features/ui-kit/kpi-card";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { ProgressRing } from "@/features/ui-kit/progress-ring";
+import { KpiCard } from "@/components/ui-kit/kpi-card";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
 

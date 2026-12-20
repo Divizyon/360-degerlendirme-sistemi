@@ -10,8 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatScore } from "@/features/results/calculate-results";
 import { formatSelfGap, SELF_GAP_LABELS } from "@/features/results/self-gap";
 import { WeightBreakdown } from "@/features/results/weight-breakdown";
-import { Radar, RadarLegend, type RadarSeries } from "@/features/ui-kit/radar";
-import { SlideOverDrawer } from "@/features/ui-kit/slide-over-drawer";
+import { Radar, RadarLegend, type RadarSeries } from "@/components/ui-kit/radar";
+import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
 
 import type { MentorMemberRow, MemberPeer } from "./member-rows";
 

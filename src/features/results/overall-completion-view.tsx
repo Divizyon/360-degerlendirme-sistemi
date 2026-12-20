@@ -28,12 +28,12 @@ import {
 } from "@/components/ui/table";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
 import { selectClassName } from "@/features/period/form-styles";
-import { Donut } from "@/features/ui-kit/donut";
-import { KpiCard } from "@/features/ui-kit/kpi-card";
-import { MeterBar } from "@/features/ui-kit/meter-bar";
-import { PageHeader } from "@/features/ui-kit/page-header";
-import { ProgressRing } from "@/features/ui-kit/progress-ring";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
+import { Donut } from "@/components/ui-kit/donut";
+import { KpiCard } from "@/components/ui-kit/kpi-card";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { ProgressRing } from "@/components/ui-kit/progress-ring";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { isRaterType, RATER_TYPE_LABELS, RATER_TYPES } from "@/lib/rater-types";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";

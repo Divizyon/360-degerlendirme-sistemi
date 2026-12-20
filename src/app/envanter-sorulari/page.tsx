@@ -10,7 +10,7 @@ import { IterationPicker } from "@/features/inventory-questions/iteration-picker
 import { QUESTION_SET_MESSAGES } from "@/features/inventory-questions/question-set";
 import { QuestionSetForm } from "@/features/inventory-questions/question-set-form";
 import { QuestionSetView } from "@/features/inventory-questions/question-set-view";
-import { PageHeader } from "@/features/ui-kit/page-header";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Envanter soruları",

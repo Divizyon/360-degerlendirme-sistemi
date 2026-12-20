@@ -19,15 +19,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { hasPeriodScope } from "@/features/period-scope/rules";
-import { KpiCard } from "@/features/ui-kit/kpi-card";
-import { MeterBar } from "@/features/ui-kit/meter-bar";
-import { TONE_ICON_CLASSES, type Tone } from "@/features/ui-kit/tones";
+import { KpiCard } from "@/components/ui-kit/kpi-card";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { TONE_ICON_CLASSES, type Tone } from "@/lib/ui-kit/tones";
 import {
   getPeriodStatusMeta,
   PERIOD_DISPLAY_STATUSES,
   type PeriodDisplayStatus,
 } from "@/lib/status-labels";
-import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
+import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { formatIstanbulDateTime } from "./date-time";
 import { isClosablePeriod } from "./close-period";

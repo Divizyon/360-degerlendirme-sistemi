@@ -27,9 +27,9 @@ import type {
   MemberSectionCell,
 } from "@/features/mentor-inventory-progress/inventory-progress";
 import { formatGap, gapDirection } from "@/features/mentor-inventory-progress/inventory-progress";
-import { changeTint } from "@/features/ui-kit/heatmap";
+import { changeTint } from "@/components/ui-kit/heatmap";
 import { selectClassName } from "@/features/period/form-styles";
-import { SoftGetForm } from "@/features/ui-kit/soft-get-form";
+import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { formatScore } from "./calculate-results";
 import {

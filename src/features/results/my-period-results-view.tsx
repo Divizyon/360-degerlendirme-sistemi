@@ -27,8 +27,8 @@ import type {
   MyRelationCell,
 } from "./load-my-results";
 import { RELATION_LABELS } from "./load-results";
-import { RadarLegend, type RadarSeries } from "@/features/ui-kit/radar";
-import { RadarOrBars } from "@/features/ui-kit/radar-or-bars";
+import { RadarLegend, type RadarSeries } from "@/components/ui-kit/radar";
+import { RadarOrBars } from "@/components/ui-kit/radar-or-bars";
 
 import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { MyCompetencyChart } from "./my-competency-chart";
