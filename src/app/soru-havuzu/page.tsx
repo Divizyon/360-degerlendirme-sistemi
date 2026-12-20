@@ -40,7 +40,8 @@ async function QuestionBankContent({
   // so wait for a real request first; otherwise cacheComponents prerendering reports it.
   await connection();
   const [result, stats, current, canCreate] = await Promise.all([
-    getQuestionBank(parseBankFilter(await searchParams)),
+    // Efe (21 Ara): the page lists only active questions; ?durum=arsiv is ignored.
+    getQuestionBank({ ...parseBankFilter(await searchParams), status: "active" }),
     getQuestionBankStats(),
     // Only decides whether to show the import link; /sorular/yukle checks access itself.
     getCurrentRole(),

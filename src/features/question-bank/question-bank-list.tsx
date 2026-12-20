@@ -1,4 +1,4 @@
-// The bank list with its filters (US 1.2.4 AC2) and the archive view (AC4).
+// The bank list with its filters (US 1.2.4 AC2). Only active questions (Efe, 21 Ara: no archive view).
 import { AlertCircle, CheckCircle2, Eye, Plus, Upload } from "lucide-react";
 import Link from "next/link";
 
@@ -34,17 +34,14 @@ export function QuestionBankList({
 }) {
   const { filter, competencies, questions } = page;
   const isFiltered = hasFilter(filter);
-  const isArchiveView = filter.status === "archived";
 
   // null: usage could not be read, so it is shown as "—" (not 0).
   const usageByQuestionId = stats?.usageByQuestionId ?? null;
-  const activeCount = stats?.activeCount ?? (isArchiveView ? null : questions.length);
-  const archivedCount = stats?.archivedCount ?? (isArchiveView ? questions.length : null);
 
   const competencyColors = buildCompetencyColorMap(competencies, questions);
   const competencyDist = buildCompetencyDistribution(questions, competencyColors);
   const typeDist = buildQuestionTypeDistribution(questions);
-  const lowCompetencies = !isArchiveView && !isFiltered ? findLowCompetencies(competencies, questions) : [];
+  const lowCompetencies = !isFiltered ? findLowCompetencies(competencies, questions) : [];
   const mostUsed = usageByQuestionId ? findMostUsedQuestion(questions, usageByQuestionId) : null;
 
   return (
@@ -70,7 +67,7 @@ export function QuestionBankList({
         }
       />
 
-      {questions.length > 0 && !isArchiveView && (
+      {questions.length > 0 && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {/* Card 1: Competency distribution donut */}
           <Card>
@@ -198,8 +195,6 @@ export function QuestionBankList({
         questions={questions}
         competencyColors={competencyColors}
         usageByQuestionId={usageByQuestionId}
-        activeCount={activeCount}
-        archivedCount={archivedCount}
       />
     </div>
   );

@@ -67,6 +67,20 @@ describe("QuestionBankList — Yeni soru", () => {
   });
 });
 
+describe("QuestionBankList — toolbar (Efe, 21 Ara)", () => {
+  it("has no Aktif/Arşiv tabs and no search box, but keeps the type and relation filters", () => {
+    const html = renderToStaticMarkup(
+      <QuestionBankList page={page} stats={{ activeCount: 1, archivedCount: 4, usageByQuestionId: null }} />,
+    );
+    expect(html).not.toContain("Soru durumu");
+    expect(html).not.toContain("Arşiv ·");
+    expect(html).not.toContain("Soru metninde ara");
+    expect(html).not.toContain("durum=arsiv");
+    expect(html).toContain("Tür ve ilişki filtresi");
+    expect(html).toContain("Toplantılara hazırlıklı gelir.");
+  });
+});
+
 describe("BankQuestionForm — new question", () => {
   it("starts empty with a new question title and an add button", () => {
     const html = renderToStaticMarkup(<BankQuestionForm question={null} competencies={competencies} />);

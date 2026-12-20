@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { cn } from "cn";
 import Link from "next/link";
-import { Archive, Calendar, CircleHelp, Pencil, Search, SearchX, X } from "lucide-react";
+import { Calendar, CircleHelp, Pencil, SearchX, X } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,14 +17,12 @@ import {
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { ArchiveButton } from "./archive-button";
 import type { BankCompetency, BankQuestionView } from "./question-bank";
 import {
-  ARCHIVED_STATUS_PARAM,
   BANK_QUESTION_TYPES,
   bankFilterQuery,
   bankQuestionEditPath,
@@ -46,8 +44,6 @@ type QuestionBankTableProps = {
   competencyColors: Record<string, string>;
   /** Period usage per question; null when it could not be read ("—"). */
   usageByQuestionId: Record<string, number> | null;
-  activeCount: number | null;
-  archivedCount: number | null;
 };
 
 const RELATION_TONES = [
@@ -71,72 +67,16 @@ export function QuestionBankTable({
   questions,
   competencyColors,
   usageByQuestionId,
-  activeCount,
-  archivedCount,
 }: QuestionBankTableProps) {
-  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<BankQuestionView | null>(null);
   const [previewScale, setPreviewScale] = useState(4);
 
   const isFiltered = hasFilter(filter);
-  const isArchiveView = filter.status === "archived";
-
-  const normalizedQuery = query.trim().toLocaleLowerCase("tr");
-  const visibleQuestions = normalizedQuery
-    ? questions.filter(
-        (q) =>
-          q.body.toLocaleLowerCase("tr").includes(normalizedQuery) ||
-          q.competencyName.toLocaleLowerCase("tr").includes(normalizedQuery),
-      )
-    : questions;
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Prototype .fbar: Aktif/Arşiv segmented tabs + search input + compact filters */}
+      {/* Prototype .fbar: compact filters (Efe, 21 Ara: the Aktif/Arşiv tabs and the search box were removed) */}
       <div className="flex flex-wrap items-center gap-3">
-        <nav
-          aria-label="Soru durumu"
-          className={SEGMENTED_RAIL_CLASS}
-        >
-          <Link
-            scroll={false}
-            href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, status: "active" })}`}
-            aria-current={isArchiveView ? undefined : "page"}
-            className={segmentedButtonClass(!isArchiveView)}
-          >
-            Aktif
-            {activeCount !== null && (
-              <span className="text-xs text-[var(--text-secondary)] tabular-nums">· {activeCount}</span>
-            )}
-          </Link>
-          <Link
-            scroll={false}
-            href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, status: "archived" })}`}
-            aria-current={isArchiveView ? "page" : undefined}
-            className={segmentedButtonClass(isArchiveView)}
-          >
-            Arşiv
-            {archivedCount !== null && (
-              <span className="text-xs text-[var(--text-secondary)] tabular-nums">· {archivedCount}</span>
-            )}
-          </Link>
-        </nav>
-
-        <div className="relative w-full sm:w-[300px]">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--text-secondary)]"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Soru metninde ara…"
-            aria-label="Soru metninde ara"
-            className="h-[42px] w-full rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-surface)] pr-3 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-default)] focus:outline-none"
-          />
-        </div>
-
         {/* Compact GET filter form for type & relation (keeps URL filtering intact) */}
         <SoftGetForm
           key={bankFilterQuery(filter)}
@@ -145,9 +85,6 @@ export function QuestionBankTable({
           aria-label="Tür ve ilişki filtresi"
           className="ml-auto flex flex-wrap items-center gap-2"
         >
-          {isArchiveView && (
-            <input type="hidden" name={FILTER_PARAMS.status} value={ARCHIVED_STATUS_PARAM} />
-          )}
           {filter.competencyId && (
             <input type="hidden" name={FILTER_PARAMS.competency} value={filter.competencyId} />
           )}
@@ -232,37 +169,13 @@ export function QuestionBankTable({
       {/* Table or EmptyState */}
       {questions.length === 0 ? (
         <EmptyState
-          icon={isFiltered ? <SearchX /> : isArchiveView ? <Archive /> : <CircleHelp />}
-          title={
-            isFiltered
-              ? "Bu filtreye uyan soru yok"
-              : isArchiveView
-                ? `${archivedCount ?? 0} arşivlenmiş soru`
-                : "Havuzda henüz soru yok"
-          }
+          icon={isFiltered ? <SearchX /> : <CircleHelp />}
+          title={isFiltered ? "Bu filtreye uyan soru yok" : "Havuzda henüz soru yok"}
           description={
             isFiltered
               ? "Başka bir yetkinlik, soru türü ya da ilişki seçin."
-              : isArchiveView
-                ? "Arşivdeki sorular yeni dönemlere eklenmez ama geçmiş sonuçlarda görünmeye devam eder."
-                : "Döneme eklenen sorular havuza kaydedildikçe burada listelenir."
+              : "Döneme eklenen sorular havuza kaydedildikçe burada listelenir."
           }
-          action={
-            isArchiveView && !isFiltered ? (
-              <Link
-                href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...EMPTY_BANK_FILTER, status: "active" })}`}
-                className={buttonVariants({ variant: "secondary" })}
-              >
-                Aktif sorulara dön
-              </Link>
-            ) : undefined
-          }
-        />
-      ) : visibleQuestions.length === 0 ? (
-        <EmptyState
-          icon={<SearchX />}
-          title="Aramayla eşleşen soru yok"
-          description="Arama metnini değiştirin ya da temizleyin."
         />
       ) : (
         <>
@@ -281,7 +194,7 @@ export function QuestionBankTable({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visibleQuestions.map((question) => {
+                {questions.map((question) => {
                   const shownRelations = question.relationLabels.slice(0, 3);
                   const extraRelations = question.relationLabels.length - shownRelations.length;
                   const usage = usageByQuestionId ? (usageByQuestionId[question.id] ?? 0) : null;
@@ -435,16 +348,6 @@ export function QuestionBankTable({
               </TableBody>
             </Table>
           </div>
-          {isArchiveView && (
-            <div className="flex justify-end">
-              <Link
-                href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...EMPTY_BANK_FILTER, status: "active" })}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                Aktif sorulara dön
-              </Link>
-            </div>
-          )}
         </>
       )}
 
