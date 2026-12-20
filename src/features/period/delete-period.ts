@@ -1,4 +1,7 @@
-// Deleting a draft period (US 1.1.3 AC2).
+// Deleting a period (US 1.1.3 AC2).
+// LOCAL PROTOTYPE ONLY (task 048 EK 1, user 20 Dec): a period in any status can
+// be deleted, not only a draft. This departs from US 1.1.3 AC4 and needs a PO /
+// Tech Lead decision before it can go into a real PR.
 // Business rules only, no database access: Supabase comes in through `deps`
 // (built in actions.ts), so the rules can be unit tested with fakes.
 // The period's questions, assignments and results are removed by the
@@ -14,11 +17,10 @@ export interface DeletePeriodDeps {
   /** Session and `periods.delete` permission (lib/auth requirePermission). */
   authorize(): Promise<PeriodAuthorization>;
   /**
-   * Deletes the period only if it is still a draft, in one query
-   * (`id = periodId and status = 'draft'`). Returns false when no row was
-   * deleted: the period does not exist, is not visible, or is no longer a draft.
+   * Deletes the period whatever its status (`id = periodId`). Returns false
+   * when no row was deleted: the period does not exist or is not visible.
    */
-  deleteDraftPeriod(periodId: string): Promise<boolean>;
+  deletePeriodById(periodId: string): Promise<boolean>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -36,9 +38,9 @@ export async function deletePeriod(
     const id = periodIdSchema.safeParse(periodId);
     if (!id.success) return { ok: false, message: DELETE_MESSAGES.notFound };
 
-    // 3. Delete, only while the period is a draft (AC4).
-    if (!(await deps.deleteDraftPeriod(id.data))) {
-      return { ok: false, message: DELETE_MESSAGES.notFoundOrNotDraft };
+    // 3. Delete, in any status (prototype; see the note at the top).
+    if (!(await deps.deletePeriodById(id.data))) {
+      return { ok: false, message: DELETE_MESSAGES.notFound };
     }
 
     // 4. Success.

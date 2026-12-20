@@ -135,7 +135,7 @@ function createNextDeps(): FindNextEvaluationDeps {
       const { data: assignments, error } = await client
         .schema("deg360")
         .from("assignments")
-        .select("id, status, removed_at, period_id")
+        .select("id, status, removed_at, period_id, rater_type")
         .eq("rater_id", userId)
         .is("removed_at", null)
         .in("status", ["pending", "draft"]);
@@ -161,6 +161,7 @@ function createNextDeps(): FindNextEvaluationDeps {
             removedAt: row.removed_at,
             periodStatus: period.status,
             periodEndsAt: period.ends_at,
+            raterType: row.rater_type,
           },
         ];
       });

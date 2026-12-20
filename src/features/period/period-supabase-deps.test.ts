@@ -399,7 +399,8 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/duzenle`);
   });
 
-  it("deletePeriodAction filters delete by eq(id) and eq(status, 'draft')", async () => {
+  // Task 048 EK 1 (local prototype, departs from US 1.1.3 AC4): any status is deleted, by id only.
+  it("deletePeriodAction filters delete by eq(id) only", async () => {
     const schemas: string[] = [];
     const tables: string[] = [];
     const deleteEq: [string, unknown][] = [];
@@ -438,10 +439,7 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.createClient).toHaveBeenCalledTimes(1);
     expect(schemas).toEqual(["deg360"]);
     expect(tables).toEqual(["periods"]);
-    expect(deleteEq).toEqual([
-      ["id", PERIOD_ID],
-      ["status", "draft"],
-    ]);
+    expect(deleteEq).toEqual([["id", PERIOD_ID]]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
   });
 

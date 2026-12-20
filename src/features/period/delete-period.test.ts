@@ -10,11 +10,11 @@ const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
 type Deps = Required<DeletePeriodDeps>;
 type FakeDeps = { [K in keyof Deps]: Mock<Deps[K]> };
 
-/** Fake deps for an allowed user and a draft period. */
+/** Fake deps for an allowed user and a period that exists. */
 function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
   return {
     authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: true, userId: "user-1" })),
-    deleteDraftPeriod: vi.fn<Deps["deleteDraftPeriod"]>(async () => true),
+    deletePeriodById: vi.fn<Deps["deletePeriodById"]>(async () => true),
     logError: vi.fn<Deps["logError"]>(),
     ...overrides,
   };
@@ -37,7 +37,7 @@ describe("deletePeriod", () => {
       const result = await deletePeriod(PERIOD_ID, deps);
 
       expect(result).toEqual({ ok: false, message });
-      expect(deps.deleteDraftPeriod).not.toHaveBeenCalled();
+      expect(deps.deletePeriodById).not.toHaveBeenCalled();
       expect(deps.logError).not.toHaveBeenCalled();
     },
   );
@@ -48,7 +48,7 @@ describe("deletePeriod", () => {
     const result = await deletePeriod("not-a-uuid", deps);
 
     expect(result).toEqual({ ok: false, message: AUTH_MESSAGES.forbidden });
-    expect(deps.deleteDraftPeriod).not.toHaveBeenCalled();
+    expect(deps.deletePeriodById).not.toHaveBeenCalled();
   });
 
   it.each([["not-a-uuid"], [""], [42], [null]])(
@@ -59,37 +59,36 @@ describe("deletePeriod", () => {
       const result = await deletePeriod(periodId, deps);
 
       expect(result).toEqual({ ok: false, message: DELETE_MESSAGES.notFound });
-      expect(deps.deleteDraftPeriod).not.toHaveBeenCalled();
+      expect(deps.deletePeriodById).not.toHaveBeenCalled();
     },
   );
 
-  it("deletes a draft period", async () => {
+  // Task 048 EK 1 (local prototype): the status is not checked any more, so a
+  // draft, an open and a closed period are all deleted by id.
+  it.each(["draft", "active", "closed"])("deletes a %s period by id", async () => {
     const deps = fakeDeps();
 
     const result = await deletePeriod(PERIOD_ID, deps);
 
     expect(result).toEqual({ ok: true, data: undefined });
-    expect(deps.deleteDraftPeriod).toHaveBeenCalledWith(PERIOD_ID);
+    expect(deps.deletePeriodById).toHaveBeenCalledWith(PERIOD_ID);
   });
 
-  it("answers 'not found or no longer a draft' when no draft row was deleted", async () => {
+  it("answers 'not found' when no row was deleted", async () => {
     const deps = fakeDeps({
-      deleteDraftPeriod: vi.fn<Deps["deleteDraftPeriod"]>(async () => false),
+      deletePeriodById: vi.fn<Deps["deletePeriodById"]>(async () => false),
     });
 
     const result = await deletePeriod(PERIOD_ID, deps);
 
-    expect(result).toEqual({
-      ok: false,
-      message: "Dönem bulunamadı ya da artık taslak değil.",
-    });
+    expect(result).toEqual({ ok: false, message: "Dönem bulunamadı." });
     expect(deps.logError).not.toHaveBeenCalled();
   });
 
   it("hides unexpected delete errors behind a generic message and logs them", async () => {
     const error = new Error("connection refused");
     const deps = fakeDeps({
-      deleteDraftPeriod: vi.fn<Deps["deleteDraftPeriod"]>(async () => {
+      deletePeriodById: vi.fn<Deps["deletePeriodById"]>(async () => {
         throw error;
       }),
     });
@@ -112,6 +111,6 @@ describe("deletePeriod", () => {
 
     expect(result).toEqual({ ok: false, message: DELETE_MESSAGES.unexpected });
     expect(deps.logError).toHaveBeenCalledWith(error);
-    expect(deps.deleteDraftPeriod).not.toHaveBeenCalled();
+    expect(deps.deletePeriodById).not.toHaveBeenCalled();
   });
 });

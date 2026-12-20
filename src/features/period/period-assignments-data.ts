@@ -11,6 +11,7 @@ import { requireRole } from "@/lib/auth/guard";
 import {
   loadPeriodAssignments,
   type LoadPeriodAssignmentsDeps,
+  type LoadPeriodAssignmentsOptions,
   type PeriodAssignmentsPageData,
   toRawPeriodAssignmentRow,
 } from "./load-period-assignments";
@@ -24,10 +25,11 @@ import {
 export async function getPeriodAssignmentsData(
   periodId: string,
   relationFilter: unknown,
+  options?: LoadPeriodAssignmentsOptions,
 ): Promise<ActionResult<PeriodAssignmentsPageData>> {
   // Per-user data: wait for a real request (see period-form-options.ts).
   await connection();
-  return loadPeriodAssignments(periodId, relationFilter, createSupabaseDeps());
+  return loadPeriodAssignments(periodId, relationFilter, createSupabaseDeps(), options);
 }
 
 function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
@@ -84,7 +86,7 @@ function createSupabaseDeps(): LoadPeriodAssignmentsDeps {
         .is("removed_at", null);
       if (error) throw new DatabaseError(error);
 
-      return data.map(toRawPeriodAssignmentRow);
+      return data.flatMap((row) => toRawPeriodAssignmentRow(row) ?? []);
     },
 
     async listUsersByIds(userIds) {

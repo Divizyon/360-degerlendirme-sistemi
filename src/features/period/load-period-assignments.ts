@@ -2,7 +2,14 @@
 // Pure business rules only: everything touching Supabase comes through `deps`.
 
 import type { ActionResult } from "@/lib/action-result";
-import { isRaterType, RATER_TYPES, type RaterType } from "@/lib/rater-types";
+import {
+  ALL_RATER_TYPES,
+  isAnyRaterType,
+  isRaterType,
+  RATER_TYPES,
+  type AllRaterType,
+  type RaterType,
+} from "@/lib/rater-types";
 import {
   derivePeriodDisplayStatus,
   visibleAssignmentStatus,
@@ -56,7 +63,8 @@ export type RawPeriodAssignmentRow = {
   id: string;
   raterId: string | null;
   rateeId: string;
-  raterType: RaterType;
+  /** Any `deg360.rater_type`, prototype relations included (task 031). */
+  raterType: AllRaterType;
   status: DbAssignmentStatus;
   removedAt: string | null;
   /** When the rater first opened the form (assignments.first_opened_at). */
@@ -78,13 +86,23 @@ export type PeriodAssignmentDbRow = Pick<
   | "completed_at"
 >;
 
-/** Maps an assignments row to the list's raw row (used by period-assignments-data.ts). */
-export function toRawPeriodAssignmentRow(row: PeriodAssignmentDbRow): RawPeriodAssignmentRow {
+/**
+ * Maps an assignments row to the list's raw row (used by period-assignments-data.ts).
+ * Prototype relations (progress survey, lead, technical lead; local database
+ * only) are kept: the period page and the type page count and show them
+ * (task 031). Only a value unknown to the code gives null; the caller drops it.
+ * Pages with actions leave the prototype rows out with `includePrototypeRelations: false`.
+ */
+export function toRawPeriodAssignmentRow(
+  row: PeriodAssignmentDbRow,
+): RawPeriodAssignmentRow | null {
+  const raterType = row.rater_type;
+  if (!isAnyRaterType(raterType)) return null;
   return {
     id: row.id,
     raterId: row.rater_id,
     rateeId: row.ratee_id,
-    raterType: row.rater_type,
+    raterType,
     status: row.status,
     removedAt: row.removed_at,
     firstOpenedAt: row.first_opened_at,
@@ -104,7 +122,8 @@ export type PeriodAssignmentItem = {
   raterName: string;
   rateeId: string;
   rateeName: string;
-  raterType: RaterType;
+  /** Any `deg360.rater_type`; prototype relations only when the loader includes them. */
+  raterType: AllRaterType;
   status: DbAssignmentStatus;
   /**
    * The status shown in the table: an unfinished task past the period's end
@@ -170,9 +189,18 @@ export interface LoadPeriodAssignmentsDeps {
 
 export const MISSING_USER_NAME = "Bilinmeyen kişi";
 
-const RATER_TYPE_ORDER = new Map<RaterType, number>(
-  RATER_TYPES.map((type, index) => [type, index]),
+const RATER_TYPE_ORDER = new Map<AllRaterType, number>(
+  ALL_RATER_TYPES.map((type, index) => [type, index]),
 );
+
+export type LoadPeriodAssignmentsOptions = {
+  /**
+   * Keep the prototype relations (progress survey, lead, technical lead).
+   * Default true: viewing and counting pages show them. The assignment
+   * management page passes false: those tasks have no form and no actions.
+   */
+  includePrototypeRelations?: boolean;
+};
 
 /** Reads the `iliski` query parameter into a valid database `RaterType` or null. */
 export function parseRelationFilter(value: unknown): RaterType | null {
@@ -187,7 +215,9 @@ export async function loadPeriodAssignments(
   periodId: unknown,
   relationFilter: unknown,
   deps: LoadPeriodAssignmentsDeps,
+  options: LoadPeriodAssignmentsOptions = {},
 ): Promise<ActionResult<PeriodAssignmentsPageData>> {
+  const includePrototypeRelations = options.includePrototypeRelations ?? true;
   try {
     // 1. Session and role check first (ADR-0005, ADR-0013).
     const auth = await deps.authorize();
@@ -207,12 +237,15 @@ export async function loadPeriodAssignments(
 
     // 4. Load assignments and exclude soft-removed rows (defense in depth).
     const rawAssignments = await deps.listAssignments(period.id);
-    const activeAssignments = rawAssignments.filter((row) => row.removedAt === null);
+    const activeAssignments = rawAssignments.filter(
+      (row) => row.removedAt === null && (includePrototypeRelations || isRaterType(row.raterType)),
+    );
 
     // 5. Count active assignments per relation before applying the filter.
     const countsByRelation = createEmptyCounts();
     for (const row of activeAssignments) {
-      countsByRelation[row.raterType] += 1;
+      // The relation filter and its counts know the six database relations only.
+      if (isRaterType(row.raterType)) countsByRelation[row.raterType] += 1;
     }
 
     const selectedRelation = parseRelationFilter(relationFilter);

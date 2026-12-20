@@ -294,15 +294,14 @@ function createDeleteDeps(): DeletePeriodDeps {
       );
     },
 
-    async deleteDraftPeriod(periodId) {
-      // One query, same reason as updateDraftPeriod. Questions, assignments
-      // and results of the period go with it (on delete cascade).
+    async deletePeriodById(periodId) {
+      // Any status (task 048 EK 1, local prototype only). Questions,
+      // assignments, responses and results go with it (on delete cascade).
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
         .delete()
         .eq("id", periodId)
-        .eq("status", EDITABLE_DB_STATUS)
         .select("id");
       if (error) throw new DatabaseError(error);
       if (!Array.isArray(data)) throw new Error("Unexpected result: not a list");

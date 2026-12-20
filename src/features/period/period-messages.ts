@@ -36,9 +36,8 @@ export const EDIT_MESSAGES = {
 } as const;
 
 export const DELETE_MESSAGES = {
+  /** Deleting removed no row: the period is missing or not visible (task 048: any status may be deleted). */
   notFound: "Dönem bulunamadı.",
-  /** Deleting removed no row: missing or no longer a draft (one query cannot tell which). */
-  notFoundOrNotDraft: "Dönem bulunamadı ya da artık taslak değil.",
   unexpected: "Dönem silinemedi. Lütfen tekrar deneyin.",
 } as const;
 

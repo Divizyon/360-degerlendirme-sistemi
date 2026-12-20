@@ -2,9 +2,11 @@
 
 // Delete button with a confirmation dialog for a draft period (US 1.1.3 AC2).
 // The server checks again that the period is still a draft (AC4); on success
-// the list refreshes through revalidatePath in deletePeriodAction.
+// the list refreshes through revalidatePath in deletePeriodAction. Other pages
+// (period page, sprint page; task 048) use DeletePeriodNavigateButton, which
+// passes `onDeleted` to move on or refresh.
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -18,10 +20,15 @@ import {
 } from "@/components/ui/dialog";
 import { StatusMessage } from "@/components/ui/status-message";
 
-import { deletePeriodAction } from "./actions";
-import { DELETE_MESSAGES } from "./period-messages";
+import { cn } from "cn";
 
-type DeletePeriodButtonProps = {
+import { deletePeriodAction } from "./actions";
+import type { ButtonTrigger } from "./button-trigger";
+import { isDeleteBlocked } from "./delete-period-impact";
+import { DELETE_MESSAGES } from "./period-messages";
+import { StrongDeleteConfirmation, type StrongDeleteConfirm } from "./strong-delete-confirmation";
+
+export type DeletePeriodButtonProps = {
   periodId: string;
   /** The period as a subject, e.g. "Sprint 3 – Ekip A dönemi" (periodNames in period-list.tsx). */
   periodName: string;
@@ -33,6 +40,17 @@ type DeletePeriodButtonProps = {
    */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Other text, icon or variant for the trigger; the dialog stays the same. */
+  trigger?: ButtonTrigger;
+  /** Extra classes for the trigger (e.g. a 44px touch target on a card). */
+  triggerClassName?: string;
+  /** Called after a successful delete, once the dialog is closed. */
+  onDeleted?: () => void;
+  /**
+   * A period that has started (task 048 EK 1, local prototype): warning with
+   * the counts, and the name must be typed before deleting. Omit for a draft.
+   */
+  strongConfirm?: StrongDeleteConfirm;
 };
 
 export function DeletePeriodButton({
@@ -41,6 +59,10 @@ export function DeletePeriodButton({
   periodNameAccusative,
   open: controlledOpen,
   onOpenChange,
+  trigger,
+  triggerClassName,
+  onDeleted,
+  strongConfirm,
 }: DeletePeriodButtonProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isControlled = controlledOpen !== undefined;
@@ -51,21 +73,30 @@ export function DeletePeriodButton({
   };
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [typedName, setTypedName] = useState("");
+  const confirmInputId = useId();
+  const confirmMissing = isDeleteBlocked(strongConfirm, typedName);
 
   function handleOpenChange(nextOpen: boolean) {
     // Keep the dialog open (Escape, Vazgeç) while the delete is running.
     if (isPending) return;
     setOpen(nextOpen);
-    if (!nextOpen) setError(null);
+    if (!nextOpen) {
+      setError(null);
+      setTypedName("");
+    }
   }
 
   function handleDelete() {
+    if (confirmMissing) return;
     setError(null);
     startTransition(async () => {
       try {
         const result = await deletePeriodAction(periodId);
         if (result.ok) {
           setOpen(false);
+          setTypedName("");
+          onDeleted?.();
           return;
         }
         setError(result.message);
@@ -81,21 +112,30 @@ export function DeletePeriodButton({
     <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
       {isControlled ? null : (
         <DialogTrigger
-          className={buttonVariants({ variant: "destructive", size: "sm" })}
+          className={cn(buttonVariants({ variant: trigger?.variant ?? "destructive", size: "sm" }), triggerClassName)}
           aria-label={`${periodNameAccusative} sil`}
         >
-          Sil
+          {trigger?.icon}
+          {trigger?.label ?? "Sil"}
         </DialogTrigger>
       )}
       {/* No close icon: Vazgeç is the first button, so focus starts on the safe choice. */}
       <DialogPopup role="alertdialog" showCloseButton={false}>
         <DialogHeader className="pr-0">
-          <DialogTitle>Dönemi sil</DialogTitle>
+          <DialogTitle>{periodName} silinsin mi?</DialogTitle>
           <DialogDescription>
-            {periodName} silinecek. Döneme eklenmiş sorular ve atamalar da
-            silinir. Bu işlem geri alınamaz.
+            Soruları ve atamalarıyla birlikte kalıcı olarak silinir.
           </DialogDescription>
         </DialogHeader>
+        {strongConfirm && (
+          <StrongDeleteConfirmation
+            confirm={strongConfirm}
+            typed={typedName}
+            onTypedChange={setTypedName}
+            inputId={confirmInputId}
+            disabled={isPending}
+          />
+        )}
         {error && (
           <StatusMessage variant="error" className="mt-3">
             {error}
@@ -116,10 +156,11 @@ export function DeletePeriodButton({
             type="button"
             variant="destructive"
             onClick={handleDelete}
+            disabled={confirmMissing}
             loading={isPending}
             loadingText="Siliniyor…"
           >
-            Dönemi sil
+            {strongConfirm ? "Kalıcı olarak sil" : "Dönemi sil"}
           </Button>
         </DialogFooter>
       </DialogPopup>

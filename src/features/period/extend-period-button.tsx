@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 
 import { extendPeriodAction } from "./actions";
+import type { ButtonTrigger } from "./button-trigger";
 import {
   formatIstanbulDateTime,
   nextIstanbulMinuteLocal,
@@ -54,6 +55,8 @@ type ExtendPeriodButtonProps = {
   currentEndsAt: string;
   /** Initial `periods.original_ends_at` ISO timestamp. */
   originalEndsAt: string;
+  /** Other text, icon or variant for the trigger (period page prototype); the dialog stays the same. */
+  trigger?: ButtonTrigger;
 };
 
 export function ExtendPeriodButton({
@@ -62,6 +65,7 @@ export function ExtendPeriodButton({
   periodNameGenitive,
   currentEndsAt,
   originalEndsAt,
+  trigger,
 }: ExtendPeriodButtonProps) {
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -179,10 +183,11 @@ export function ExtendPeriodButton({
       {/* Confirmation dialog: outside click does not close it, only Vazgeç or Esc (Design Rules, section 5). */}
       <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
         <DialogTrigger
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={buttonVariants({ variant: trigger?.variant ?? "outline", size: "sm" })}
           aria-label={`${periodNameGenitive} süresini uzat`}
         >
-          Süreyi uzat
+          {trigger?.icon}
+          {trigger?.label ?? "Süreyi uzat"}
         </DialogTrigger>
         {/* No close icon: Vazgeç is the first focusable button in the footer. */}
         <DialogPopup role="alertdialog" showCloseButton={false}>

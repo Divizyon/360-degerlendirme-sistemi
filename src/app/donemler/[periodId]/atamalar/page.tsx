@@ -47,9 +47,12 @@ async function PeriodAssignmentsContent({
     params,
     searchParams,
   ]);
+  // Prototype relations (progress survey, lead, technical lead) have no form
+  // and no actions here; this page keeps showing the six database relations.
   const result = await getPeriodAssignmentsData(
     periodId,
     resolvedSearchParams.iliski,
+    { includePrototypeRelations: false },
   );
 
   if (!result.ok) {
