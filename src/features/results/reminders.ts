@@ -379,6 +379,30 @@ async function remindPendingParticipants(
   return { ok: true, data: { sent: toInsert.length, skipped } };
 }
 
+/**
+ * 049: bulk reminders sent to several periods one by one, as one result. Counts
+ * are added up (a person with tasks in two periods counts twice). An error only
+ * when no period accepted it; then the first error is returned.
+ */
+export function combineBulkReminderResults(
+  results: readonly ActionResult<SendBulkRemindersResult>[],
+): ActionResult<SendBulkRemindersResult> {
+  const succeeded = results.filter(
+    (result): result is { ok: true; data: SendBulkRemindersResult } => result.ok,
+  );
+  if (succeeded.length === 0) {
+    const failed = results.find((result) => !result.ok);
+    return failed ?? { ok: true, data: { sent: 0, skipped: 0 } };
+  }
+  return {
+    ok: true,
+    data: {
+      sent: succeeded.reduce((sum, result) => sum + result.data.sent, 0),
+      skipped: succeeded.reduce((sum, result) => sum + result.data.skipped, 0),
+    },
+  };
+}
+
 export function formatBulkReminderResultMessage({
   sent,
   skipped,

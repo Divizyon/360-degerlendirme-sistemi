@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { selectClassName } from "@/features/period/form-styles";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -20,6 +21,7 @@ import {
   type CompletionRate,
   type OverallCompletionData,
 } from "./completion";
+import { EMPTY_ITERATION_DESCRIPTION, EMPTY_ITERATION_MESSAGE } from "./iteration-completion";
 import { teamRateBadgeVariant, teamRateLabel } from "./overall-completion-view";
 import type { TimelineStep } from "./period-milestones";
 import { PeriodTimelineCard } from "./period-timeline-card";
@@ -36,8 +38,30 @@ export function TeamOverviewView({
   /** Efe rev42: the selected period's stages, built on the server; empty → no calendar card. */
   timeline?: readonly TimelineStep[];
 }) {
-  const router = useRouter();
   const { periods, selectedPeriod, completion, teamCompletions, participantsByTeam } = data;
+  const description = data.scope
+    ? "Seçili program dönemindeki bütün değerlendirmelerde her ekibin görevlerini ne kadar tamamladığı."
+    : DESCRIPTION;
+
+  // 049 (EK 1): a program period without evaluations is listed; it shows an empty state.
+  if (selectedPeriod && !completion && data.scope) {
+    return (
+      <section className="space-y-6" aria-labelledby="team-overview-heading">
+        <PageHeader
+          title="Genel bakış"
+          titleId="team-overview-heading"
+          description={description}
+          actions={<OverviewPeriodSelect periods={periods} selectedId={selectedPeriod.id} />}
+        />
+        <EmptyState
+          icon={<ListChecks />}
+          titleAs="h2"
+          title={EMPTY_ITERATION_MESSAGE}
+          description={EMPTY_ITERATION_DESCRIPTION}
+        />
+      </section>
+    );
+  }
 
   if (!selectedPeriod || !completion) {
     return (
@@ -64,28 +88,8 @@ export function TeamOverviewView({
       <PageHeader
         title="Genel bakış"
         titleId="team-overview-heading"
-        description={DESCRIPTION}
-        actions={
-          <div className="space-y-1.5">
-            <label htmlFor="overview-period-select" className="block text-sm font-medium">
-              Dönem
-            </label>
-            <select
-              id="overview-period-select"
-              value={selectedPeriod.id}
-              onChange={(event) =>
-                router.push(`/genel-bakis?donem=${encodeURIComponent(event.target.value)}`)
-              }
-              className={cn(selectClassName, "min-w-56")}
-            >
-              {periods.map((period) => (
-                <option key={period.id} value={period.id}>
-                  {period.title} ({period.statusLabel})
-                </option>
-              ))}
-            </select>
-          </div>
-        }
+        description={description}
+        actions={<OverviewPeriodSelect periods={periods} selectedId={selectedPeriod.id} />}
       />
 
       <ProgramSummaryCard
@@ -164,6 +168,36 @@ export function TeamOverviewView({
       {/* Efe rev42: the period calendar at the very bottom. */}
       <PeriodTimelineCard periodTitle={selectedPeriod.title} steps={timeline} />
     </section>
+  );
+}
+
+/** "Dönem" select; 049 (EK 1): program periods, e.g. "Güz 2026 Dönemi (Açık)". */
+function OverviewPeriodSelect({
+  periods,
+  selectedId,
+}: {
+  periods: OverallCompletionData["periods"];
+  selectedId: string;
+}) {
+  const router = useRouter();
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor="overview-period-select" className="block text-sm font-medium">
+        Dönem
+      </label>
+      <select
+        id="overview-period-select"
+        value={selectedId}
+        onChange={(event) => router.push(`/genel-bakis?donem=${encodeURIComponent(event.target.value)}`)}
+        className={cn(selectClassName, "min-w-56")}
+      >
+        {periods.map((period) => (
+          <option key={period.id} value={period.id}>
+            {period.title} ({period.statusLabel})
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { getOverallCompletion } from "@/features/results/get-overall-completion";
+import { getIterationCompletion } from "@/features/results/get-overall-completion";
 import { buildTimeline, istanbulToday } from "@/features/results/period-milestones";
 import { getPeriodMilestones } from "@/features/results/period-milestones-data";
 import { TeamOverviewView } from "@/features/results/team-overview-view";
@@ -39,8 +39,9 @@ async function OverviewContent({ searchParams }: OverviewPageProps) {
   const params = await searchParams;
   const requestedPeriodId = Array.isArray(params.donem) ? params.donem[0] : params.donem;
 
-  // Same program-team-only loader as /ilerleme (role check + audit inside).
-  const result = await getOverallCompletion(requestedPeriodId);
+  // Same program-team-only loader as /ilerleme (role check + audit inside). 049 (EK 1):
+  // `?donem=` is a program period (iteration); its evaluations are summed.
+  const result = await getIterationCompletion(requestedPeriodId);
 
   if (!result.ok) {
     return (
@@ -51,7 +52,8 @@ async function OverviewContent({ searchParams }: OverviewPageProps) {
   }
 
   // Efe rev42: the calendar reads a local-only table; without it the list is empty and no card shows.
-  const milestones = await getPeriodMilestones(result.data.selectedPeriod?.id ?? null);
+  // 049: the calendar is one evaluation's (the open one ending first, else the latest).
+  const milestones = await getPeriodMilestones(result.data.scope?.primaryPeriodId ?? null);
   const timeline = buildTimeline(milestones, istanbulToday(new Date()));
 
   return <TeamOverviewView data={result.data} timeline={timeline} />;

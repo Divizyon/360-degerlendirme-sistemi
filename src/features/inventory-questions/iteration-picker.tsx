@@ -54,7 +54,7 @@ export function IterationPicker({
   return (
     <>
       <Field className="w-full max-w-xs">
-        <FieldLabel htmlFor="iterasyon">İterasyon</FieldLabel>
+        <FieldLabel htmlFor="iterasyon">Dönemler</FieldLabel>
         <select
           id="iterasyon"
           value={selectedId ?? ""}
@@ -85,7 +85,7 @@ export function IterationPicker({
           <AlertDialogHeader>
             <AlertDialogTitle>Kaydedilmemiş değişiklikler var</AlertDialogTitle>
             <AlertDialogDescription>
-              Başka bir iterasyona geçerseniz bu iterasyonda yaptığınız değişiklikler kaybolur.
+              Başka bir döneme geçerseniz bu dönemde yaptığınız değişiklikler kaybolur.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -60,6 +60,12 @@ import {
   RATER_TYPE_CHART_COLORS,
   sumCompletionByRaterType,
 } from "./completion-overview";
+import {
+  bulkReminderPeriodIds,
+  EMPTY_ITERATION_DESCRIPTION,
+  EMPTY_ITERATION_MESSAGE,
+  personReminderPeriodIds,
+} from "./iteration-completion";
 import { formatReminderDateTime } from "./reminders";
 import {
   SendBulkReminderButton,
@@ -82,8 +88,33 @@ export function OverallCompletionView({
     activity,
   } = data;
 
-  const description =
-    "Seçili dönemdeki değerlendirme görevlerinin anlık tamamlanma durumu.";
+  const description = data.scope
+    ? "Seçili program dönemindeki bütün değerlendirme görevlerinin anlık tamamlanma durumu."
+    : "Seçili dönemdeki değerlendirme görevlerinin anlık tamamlanma durumu.";
+
+  function goToPeriod(nextPeriodId: string) {
+    router.push(`/ilerleme?donem=${encodeURIComponent(nextPeriodId)}`);
+  }
+
+  // 049 (EK 1): a program period without evaluations is listed; it shows an empty state.
+  if (selectedPeriod && !completion && data.scope) {
+    return (
+      <section className="space-y-6" aria-labelledby="overall-completion-heading">
+        <PageHeader
+          title="Katılım takibi"
+          titleId="overall-completion-heading"
+          description={description}
+          actions={<PeriodPicker periods={periods} selectedId={selectedPeriod.id} onSelect={goToPeriod} />}
+        />
+        <EmptyState
+          icon={<ListChecks />}
+          titleAs="h2"
+          title={EMPTY_ITERATION_MESSAGE}
+          description={EMPTY_ITERATION_DESCRIPTION}
+        />
+      </section>
+    );
+  }
 
   if (!selectedPeriod || !completion) {
     return (
@@ -105,13 +136,12 @@ export function OverallCompletionView({
     );
   }
 
-  function goToPeriod(nextPeriodId: string) {
-    router.push(`/ilerleme?donem=${encodeURIComponent(nextPeriodId)}`);
-  }
-
   const byRaterType = sumCompletionByRaterType(participantsByTeam);
   const pendingPeople = listPendingPeople(participantsByTeam);
-  const canSendReminder = selectedPeriod.status === "active";
+  // 049: reminders go to the open evaluations (one period, or those of the program period).
+  const reminderPeriodIds = bulkReminderPeriodIds(data);
+  const canSendReminder = reminderPeriodIds.length > 0;
+  const reminderTargetsOf = (person: { userId: string }) => personReminderPeriodIds(person, data);
   const doneByRelation = byRaterType.reduce((sum, item) => sum + item.completed, 0);
 
   return (
@@ -121,54 +151,7 @@ export function OverallCompletionView({
         titleId="overall-completion-heading"
         description={description}
         actions={
-          periods.length <= 4 ? (
-            <div
-              role="group"
-              aria-label="Dönem"
-              className={SEGMENTED_RAIL_CLASS}
-            >
-              {periods.map((period) => {
-                const selected = period.id === selectedPeriod.id;
-                return (
-                  <button
-                    key={period.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => goToPeriod(period.id)}
-                    className={cn(
-                      "cursor-pointer rounded-[var(--radius-button)] px-3.5 py-1.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-                      selected
-                        ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
-                        : "text-[var(--text-secondary)] hover:bg-[color-mix(in_srgb,var(--accent-default)_18%,transparent)] hover:text-[var(--text-primary)]",
-                    )}
-                  >
-                    {period.title}
-                    <small className="block text-[11px] font-medium text-[var(--text-secondary)]">
-                      {period.statusLabel}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              <label htmlFor="period-select" className="block text-sm font-medium">
-                Dönem
-              </label>
-              <select
-                id="period-select"
-                value={selectedPeriod.id}
-                onChange={(event) => goToPeriod(event.target.value)}
-                className={cn(selectClassName, "min-w-56")}
-              >
-                {periods.map((period) => (
-                  <option key={period.id} value={period.id}>
-                    {period.title} ({period.statusLabel})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )
+          <PeriodPicker periods={periods} selectedId={selectedPeriod.id} onSelect={goToPeriod} />
         }
       />
 
@@ -227,7 +210,7 @@ export function OverallCompletionView({
 
         <PeriodClockCard
           isActive={selectedPeriod.status === "active"}
-          endsAt={selectedPeriod.endsAt}
+          endsAt={data.scope ? (data.scope.primaryEndsAt ?? undefined) : selectedPeriod.endsAt}
           remaining={completion.remaining}
           activity={activity}
         />
@@ -320,9 +303,9 @@ export function OverallCompletionView({
                           {person.teamName} · {person.remaining} görev bekliyor
                         </p>
                       </div>
-                      {canSendReminder && person.canRemind && (
+                      {canSendReminder && person.canRemind && reminderTargetsOf(person).length > 0 && (
                         <SendReminderButton
-                          periodId={selectedPeriod.id}
+                          periodId={reminderTargetsOf(person)}
                           userId={person.userId}
                           userName={person.userName}
                         />
@@ -338,12 +321,73 @@ export function OverallCompletionView({
 
       {completion.assigned > 0 && (
         <ParticipantCompletionSection
-          periodId={selectedPeriod.id}
+          periodId={reminderPeriodIds}
+          reminderTargetsOf={reminderTargetsOf}
           canSendReminder={canSendReminder}
           groups={participantsByTeam}
         />
       )}
     </section>
+  );
+}
+
+/** Period choice in the header: buttons for up to four, a select for more. */
+function PeriodPicker({
+  periods,
+  selectedId,
+  onSelect,
+}: {
+  periods: OverallCompletionData["periods"];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  return periods.length <= 4 ? (
+    <div
+      role="group"
+      aria-label="Dönem"
+      className={SEGMENTED_RAIL_CLASS}
+    >
+      {periods.map((period) => {
+        const selected = period.id === selectedId;
+        return (
+          <button
+            key={period.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onSelect(period.id)}
+            className={cn(
+              "cursor-pointer rounded-[var(--radius-button)] px-3.5 py-1.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+              selected
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
+                : "text-[var(--text-secondary)] hover:bg-[color-mix(in_srgb,var(--accent-default)_18%,transparent)] hover:text-[var(--text-primary)]",
+            )}
+          >
+            {period.title}
+            <small className="block text-[11px] font-medium text-[var(--text-secondary)]">
+              {period.statusLabel}
+            </small>
+          </button>
+        );
+      })}
+    </div>
+  ) : (
+    <div className="space-y-1.5">
+      <label htmlFor="period-select" className="block text-sm font-medium">
+        Dönem
+      </label>
+      <select
+        id="period-select"
+        value={selectedId}
+        onChange={(event) => onSelect(event.target.value)}
+        className={cn(selectClassName, "min-w-56")}
+      >
+        {periods.map((period) => (
+          <option key={period.id} value={period.id}>
+            {period.title} ({period.statusLabel})
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 
@@ -551,18 +595,23 @@ const STATUS_FILTERS: readonly CompletionStatusFilter[] = ["all", "completed", "
 
 function ParticipantCompletionSection({
   periodId,
+  reminderTargetsOf,
   canSendReminder,
   groups,
 }: {
-  periodId: string;
+  /** Open periods the bulk reminder goes to (049: several in a program period). */
+  periodId: readonly string[];
+  /** Open periods one person's reminder goes to. */
+  reminderTargetsOf: (person: { userId: string }) => string[];
   canSendReminder: boolean;
   groups: readonly ParticipantTeamGroup[];
 }) {
   const [filters, setFilters] = useState<ParticipantCompletionFilters>(EMPTY_PARTICIPANT_FILTERS);
+  const feedbackKey = periodId.join(",");
   const [bulkFeedback, setBulkFeedback] = useState<
     (BulkReminderFeedback & { periodId: string }) | null
   >(null);
-  const activeBulkFeedback = bulkFeedback?.periodId === periodId ? bulkFeedback : null;
+  const activeBulkFeedback = bulkFeedback?.periodId === feedbackKey ? bulkFeedback : null;
   const filteredGroups = filterParticipantCompletion(groups, filters);
   const shownCount = filteredGroups.reduce((sum, group) => sum + group.participants.length, 0);
   const filtersActive = hasActiveParticipantFilters(filters);
@@ -594,7 +643,7 @@ function ParticipantCompletionSection({
             <SendBulkReminderButton
               periodId={periodId}
               onFeedback={(next) =>
-                setBulkFeedback(next ? { ...next, periodId } : null)
+                setBulkFeedback(next ? { ...next, periodId: feedbackKey } : null)
               }
             />
           )}
@@ -769,9 +818,10 @@ function ParticipantCompletionSection({
                               </TableCell>
                               {canSendReminder && (
                                 <TableCell numeric className="w-px whitespace-nowrap">
-                                  {participant.hasPendingParticipantTasks ? (
+                                  {participant.hasPendingParticipantTasks &&
+                                  reminderTargetsOf(participant).length > 0 ? (
                                     <SendReminderButton
-                                      periodId={periodId}
+                                      periodId={reminderTargetsOf(participant)}
                                       userId={participant.userId}
                                       userName={participant.userName}
                                     />

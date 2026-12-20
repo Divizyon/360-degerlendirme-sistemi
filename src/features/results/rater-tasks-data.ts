@@ -10,13 +10,18 @@ import { requireRole } from "@/lib/auth/guard";
 
 import { groupRaterTasks, type RaterTasksByUser } from "./rater-tasks";
 
-export async function getRaterTasks(periodId: string, raterIds: readonly string[]): Promise<RaterTasksByUser> {
+/** `periodId` may be several periods (049: every evaluation of a program period). */
+export async function getRaterTasks(
+  periodId: string | readonly string[],
+  raterIds: readonly string[],
+): Promise<RaterTasksByUser> {
   await connection();
-  if (raterIds.length === 0) return {};
+  const periodIds = typeof periodId === "string" ? [periodId] : [...periodId];
+  if (raterIds.length === 0 || periodIds.length === 0) return {};
 
   try {
     const auth = await requireRole(["program_ekibi"], {
-      audit: { resource: "completion_page", periodId },
+      audit: { resource: "completion_page", periodId: periodIds[0] },
     });
     if (!auth.ok) return {};
     const { supabase } = auth;
@@ -26,7 +31,7 @@ export async function getRaterTasks(periodId: string, raterIds: readonly string[
         .schema("deg360")
         .from("assignments")
         .select("rater_id, ratee_id, rater_type, status")
-        .eq("period_id", periodId)
+        .in("period_id", periodIds)
         .in("rater_id", [...raterIds])
         .is("removed_at", null)
         .order("id")

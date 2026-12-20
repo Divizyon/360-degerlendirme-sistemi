@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { getOverallCompletion } from "@/features/results/get-overall-completion";
+import { getIterationCompletion } from "@/features/results/get-overall-completion";
 import { SendBulkReminderButton } from "@/features/results/send-bulk-reminder-button";
 import { getRaterTasks } from "@/features/results/rater-tasks-data";
 import { getSquadRoles } from "@/features/results/squad-roles-data";
@@ -45,7 +45,8 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
   const requestedPeriodId = Array.isArray(query.donem) ? query.donem[0] : query.donem;
 
   // Same program-team-only loader as /genel-bakis and /ilerleme (role check + audit inside).
-  const result = await getOverallCompletion(requestedPeriodId);
+  // 049 (EK 1): `?donem=` is a program period (iteration); its evaluations are summed.
+  const result = await getIterationCompletion(requestedPeriodId);
   if (!result.ok) {
     return (
       <MessageCard>
@@ -57,13 +58,15 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
   const detail = findTeamDetail(result.data, teamId);
   if (!detail) notFound();
 
-  const isActive = detail.period.status === "active";
+  // 049: reminders go to the open evaluations of the program period.
+  const activePeriodIds = result.data.scope?.activePeriodIds ?? [];
+  const isActive = activePeriodIds.length > 0;
   // Rev41: participants' squad roles (local data only; empty when the column is missing).
   const participantIds = (detail.group?.participants ?? [])
     .filter((person) => assignmentPersonRole(person) === "participant")
     .map((person) => person.userId);
   // Rev43: whom each participant evaluates (task status only), for the person detail.
-  const raterTasks = await getRaterTasks(detail.period.id, participantIds);
+  const raterTasks = await getRaterTasks(result.data.scope?.periodIds ?? [], participantIds);
   const rateeIds = Object.values(raterTasks).flatMap((tasks) => tasks.map((task) => task.rateeId));
   const squadRoles = await getSquadRoles([...new Set([...participantIds, ...rateeIds])]);
 
@@ -72,7 +75,7 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
       <div className="flex flex-wrap items-center justify-end gap-2.5">
         {/* Rev47: only this team; the server picks the people from the team key. */}
         <SendBulkReminderButton
-          periodId={detail.period.id}
+          periodId={activePeriodIds}
           label="Eksiklere hatırlat"
           ariaLabel={`Eksiklere hatırlat: ${detail.team.teamName} ekibinde bekleyen görevi olanlara`}
           team={{ key: detail.teamKey, name: detail.team.teamName }}

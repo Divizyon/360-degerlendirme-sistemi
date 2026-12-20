@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { getOverallCompletion } from "@/features/results/get-overall-completion";
+import { getIterationCompletion } from "@/features/results/get-overall-completion";
 import { OverallCompletionView } from "@/features/results/overall-completion-view";
 
 export const metadata: Metadata = {
@@ -39,7 +39,8 @@ async function ProgressContent({ searchParams }: ProgressPageProps) {
     ? params.donem[0]
     : params.donem;
 
-  const result = await getOverallCompletion(requestedPeriodId);
+  // 049 (EK 1): `?donem=` is a program period (iteration); its evaluations are summed.
+  const result = await getIterationCompletion(requestedPeriodId);
 
   if (!result.ok) {
     return (

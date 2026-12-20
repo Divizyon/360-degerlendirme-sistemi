@@ -29,7 +29,7 @@ export default function InventoryQuestionsPage({ searchParams }: PageProps<"/env
         </Link>
         <PageHeader
           title="Envanter soruları"
-          description="Sorular iterasyon için bir kez tanımlanır; başlangıç ve bitiş envanteri dönemleri aynı soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır."
+          description="Sorular her dönem için bir kez tanımlanır; başlangıç ve bitiş envanteri aynı soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır."
         />
       </div>
       {/* Address, session and database are read per request, so they stream in behind Suspense. */}
@@ -65,8 +65,8 @@ async function InventoryQuestionsContent({
     return (
       <EmptyState
         icon={<CalendarX />}
-        title="İterasyon yok"
-        description="Envanter soruları iterasyona bağlıdır. Önce iterasyon tanımlanmalı."
+        title="Dönem yok"
+        description="Envanter soruları döneme bağlıdır. Önce dönem tanımlanmalı."
       />
     );
   }
@@ -77,8 +77,8 @@ async function InventoryQuestionsContent({
         <IterationPicker iterations={iterations} selectedId={null} />
         <EmptyState
           icon={<ListChecksIcon />}
-          title="İterasyon seçilmedi"
-          description="Soruları görmek ya da tanımlamak için iterasyonu seçin."
+          title="Dönem seçilmedi"
+          description="Soruları görmek ya da tanımlamak için dönemi seçin."
         />
       </>
     );

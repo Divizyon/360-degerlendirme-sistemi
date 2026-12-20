@@ -53,6 +53,11 @@ export type TeamDetail = {
   participantCount: number;
   /** Completed / assigned per relation for this team, in RATER_TYPES order. */
   byRaterType: RaterTypeCompletion[];
+  /**
+   * "Atamalar" tab link: the period's assignments page; 049: for a program period
+   * (several evaluations) the evaluation list of that program period.
+   */
+  assignmentsLink: { href: string; label: string };
 };
 
 /** The team behind `teamKey` (`teamFilterKey`) in the selected period; null when it is not there. */
@@ -69,6 +74,9 @@ export function findTeamDetail(data: OverallCompletionData, teamKey: string): Te
     group,
     participantCount: group ? countTeamParticipants(group) : 0,
     byRaterType: group ? sumCompletionByRaterType([group]) : [],
+    assignmentsLink: data.scope
+      ? { href: `/donemler?donem=${data.scope.iterationId}`, label: "Program döneminin değerlendirmeleri" }
+      : { href: `/donemler/${encodeURIComponent(period.id)}/atamalar`, label: "Dönemin atamaları" },
   };
 }
 
