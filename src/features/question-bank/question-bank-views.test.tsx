@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("./actions", () => ({}));
 
-import { BankQuestionForm } from "./bank-question-form";
+import { BankQuestionForm, isFieldShown } from "./bank-question-form";
 import { DELETE_CONFIRM_TEXT, DeleteButton } from "./delete-button";
 import type { BankCompetency, QuestionBankPage } from "./question-bank";
 import { QuestionBankList } from "./question-bank-list";
@@ -157,5 +157,15 @@ describe("BankQuestionForm — new question", () => {
     expect(html).toContain("Yorum türü");
     expect(html).toContain("Güçlü yön");
     expect(html).toContain("Belirtilmemiş");
+  });
+});
+
+describe("BankQuestionForm — server errors on hidden fields (regression)", () => {
+  it("knows which fields are not on screen, so their errors also show as the form message", () => {
+    expect(isFieldShown("commentKind", "scale")).toBe(false);
+    expect(isFieldShown("commentKind", "open_ended")).toBe(true);
+    expect(isFieldShown("options", "open_ended")).toBe(false);
+    expect(isFieldShown("options", "multiple_choice")).toBe(true);
+    expect(isFieldShown("body", "scale")).toBe(true);
   });
 });

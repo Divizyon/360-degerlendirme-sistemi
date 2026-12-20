@@ -93,14 +93,17 @@ export function BankQuestionForm({ question, competencies }: BankQuestionFormPro
       }
 
       let hasFieldError = false;
+      let hasHiddenFieldError = false;
       for (const field of FORM_FIELDS) {
         const messages = result.fieldErrors?.[field];
         if (messages && messages.length > 0) {
           setError(field, { type: "server", message: messages.join(" ") }, { shouldFocus: !hasFieldError });
           hasFieldError = true;
+          if (!isFieldShown(field, values.questionType)) hasHiddenFieldError = true;
         }
       }
-      if (!hasFieldError) setFormError(result.message);
+      // An error on a field that is not on screen would otherwise go unseen.
+      if (!hasFieldError || hasHiddenFieldError) setFormError(result.message);
     } catch {
       setFormError("Soru kaydedilemedi. Lütfen tekrar deneyin.");
     }
@@ -292,6 +295,13 @@ export function BankQuestionForm({ question, competencies }: BankQuestionFormPro
       </Card>
     </div>
   );
+}
+
+/** Options show only for multiple choice, the comment kind only for open-ended questions. */
+export function isFieldShown(field: (typeof FORM_FIELDS)[number], questionType: string): boolean {
+  if (field === "options") return questionType === "multiple_choice";
+  if (field === "commentKind") return questionType === "open_ended";
+  return true;
 }
 
 /** A multiple choice question starts with its options; others get two empty rows if switched. */

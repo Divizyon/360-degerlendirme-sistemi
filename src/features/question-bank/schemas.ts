@@ -174,7 +174,9 @@ export const bankQuestionFormSchema = z
     options: z.array(optionField).default([]),
 
     // UI 13: kind of an open-ended question (Güçlü yön / Gelişim önerisi / Belirtilmemiş).
-    commentKind: z.enum(COMMENT_KINDS).default("unspecified"),
+    // null and a missing value mean "unspecified": the form sends this schema's own
+    // output (null when no kind is stored), and the Server Action parses it again.
+    commentKind: z.enum(COMMENT_KINDS).nullish().transform((value) => value ?? "unspecified"),
   })
   .superRefine((values, ctx) => {
     if (values.questionType === "multiple_choice") checkOptions(values.options, ctx);

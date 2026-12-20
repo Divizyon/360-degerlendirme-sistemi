@@ -19,7 +19,7 @@ import {
   type SetArchivedDeps,
   type UpdateBankQuestionDeps,
 } from "./question-bank";
-import { BANK_MESSAGES, EMPTY_BANK_FILTER } from "./schemas";
+import { BANK_MESSAGES, bankQuestionFormSchema, EMPTY_BANK_FILTER } from "./schemas";
 
 const ACTIVE_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_ID = "33333333-3333-4333-8333-333333333333";
@@ -683,5 +683,74 @@ describe("deleteBankQuestion", () => {
       message: QUESTION_BANK_MESSAGES.deleteFailed,
     });
     expect(deps.logError).toHaveBeenCalledOnce();
+  });
+});
+
+// Efe (21 Ara) "Havuza ekle does nothing": the form sends the schema's own output
+// (commentKind null unless an open-ended kind is chosen) and the Server Action
+// parses it again. A null kind was refused there, on a field not on screen.
+describe("bank question form payload (regression)", () => {
+  /** What BankQuestionForm sends: the resolver output, options back as { label }. */
+  function formPayload(values: Record<string, unknown>) {
+    const output = bankQuestionFormSchema.parse(values);
+    return { ...output, options: output.options.map((label) => ({ label })) };
+  }
+
+  const base = {
+    body: "deneme",
+    competencyId: ACTIVE_ID,
+    relations: ["self"],
+    options: [{ label: "" }, { label: "" }],
+    commentKind: "unspecified",
+  };
+
+  it.each([
+    ["scale", "unspecified", null],
+    ["multiple_choice", "unspecified", null],
+    ["open_ended", "unspecified", null],
+    ["open_ended", "strength", "strength"],
+  ] as const)("creates a %s question (kind %s) from the form payload", async (questionType, kind, stored) => {
+    const values = {
+      ...base,
+      questionType,
+      commentKind: kind,
+      options: questionType === "multiple_choice" ? [{ label: "Evet" }, { label: "Hayır" }] : base.options,
+    };
+    const payload = formPayload(values);
+    const insertBankQuestion = vi.fn(async () => {});
+    const result = await createBankQuestion(payload, {
+      authorize: allow,
+      listCompetencies: async () => competencies,
+      listSimilarBankQuestions: async () => [],
+      insertBankQuestion,
+      newId: () => "99999999-9999-4999-8999-999999999999",
+      logError: vi.fn(),
+    });
+    expect(result.ok).toBe(true);
+    expect(insertBankQuestion).toHaveBeenCalledWith(expect.objectContaining({ question_type: questionType, comment_kind: stored }));
+  });
+
+  it("updates a question from the form payload", async () => {
+    const payload = formPayload({ ...base, questionType: "scale" });
+    expect(payload.commentKind).toBeNull();
+    const updateFn = vi.fn(async () => true);
+    const result = await updateBankQuestion(
+      { id: QUESTION_ID, ...payload },
+      {
+        authorize: allow,
+        getBankQuestion: async () => multipleChoiceRow,
+        listCompetencies: async () => competencies,
+        updateBankQuestion: updateFn,
+        logError: vi.fn(),
+      },
+    );
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(updateFn).toHaveBeenCalledWith(QUESTION_ID, expect.objectContaining({ comment_kind: null }));
+  });
+
+  it("parses its own output again (null or missing kind = unspecified)", () => {
+    for (const commentKind of [null, undefined]) {
+      expect(bankQuestionFormSchema.safeParse({ ...base, questionType: "scale", commentKind }).success).toBe(true);
+    }
   });
 });
