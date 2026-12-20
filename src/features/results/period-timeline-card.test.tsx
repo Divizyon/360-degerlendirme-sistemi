@@ -66,17 +66,3 @@ describe("PeriodTimelineCard (Efe rev42)", () => {
     expect(text(without)).toContain("Çınar");
   });
 });
-
-describe("PeriodTimelineCard team labels (Efe, 21 Ara)", () => {
-  it("shows the teams under a stage only some evaluations have", () => {
-    const steps = buildTimeline(
-      [
-        { title: "Showcase", subtitle: null, startsOn: "2026-12-19", endsOn: null, scopeLabel: null },
-        { title: "Showcase", subtitle: null, startsOn: "2026-12-20", endsOn: null, scopeLabel: "Marketplace" },
-      ],
-      "2026-12-01",
-    );
-    const html = renderToStaticMarkup(<PeriodTimelineCard periodTitle="2026 Güz Dönemi" steps={steps} />);
-    expect(html.match(/>Marketplace</g)).toHaveLength(1);
-  });
-});

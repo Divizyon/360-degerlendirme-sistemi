@@ -1,9 +1,9 @@
 // The period calendar on the overview page (Efe rev42): the stages of a period
 // (inventory, iterations, showcase, evaluations…) as a strip, with the current
-// one marked. Read from `deg360.period_milestones`, which exists only in the
-// local database for now: it is not in the shared database nor in
-// `src/types/database.ts` (never edited by hand), so the rows are checked with
-// the local schema below. Without the table there are no stages and no card.
+// one marked. Since Efe (21 Ara) the stages are computed from the real records
+// (iteration-calendar.ts). `toPeriodMilestones` still checks rows of the local-only
+// `deg360.period_milestones` (not in the shared database nor in src/types/database.ts),
+// which the page no longer reads; removing that table is a separate decision.
 // Pure: no React or database imports.
 import { z } from "zod";
 
@@ -29,13 +29,8 @@ export type PeriodMilestone = {
   /** "YYYY-MM-DD", a calendar day in Turkey. */
   startsOn: string | null;
   endsOn: string | null;
-  /** `sort_order` of the row; orders stages merged from several evaluations. */
+  /** Position in the strip (`sort_order` of a stored row, or the computed stage order). */
   sortOrder?: number | null;
-  /**
-   * Efe (21 Ara): with several evaluations in the program period, the teams a stage
-   * belongs to when not all of them have it ("Marketplace, Program İzleme"); else null.
-   */
-  scopeLabel?: string | null;
 };
 
 export type MilestoneState = "past" | "current" | "future";
@@ -63,47 +58,6 @@ export function toPeriodMilestones(data: unknown): PeriodMilestone[] {
       startsOn: row.starts_on ?? null,
       endsOn: row.ends_on ?? null,
       sortOrder: row.sort_order ?? null,
-    }));
-}
-
-/** The stages of one evaluation and the label of whom it is for (its team). */
-export type MilestoneGroup = { label: string; milestones: readonly PeriodMilestone[] };
-
-function milestoneKey(milestone: PeriodMilestone): string {
-  return [milestone.title, milestone.subtitle ?? "", milestone.startsOn ?? "", milestone.endsOn ?? ""].join("\u0000");
-}
-
-/**
- * Efe (21 Ara): one calendar for all evaluations of a program period. Identical
- * stages (title, subtitle and dates) become one; a stage only some evaluations
- * have keeps the labels of those (scopeLabel). Order: sort_order, then start
- * date, then first seen. Groups without stages are ignored.
- */
-export function mergeMilestoneGroups(groups: readonly MilestoneGroup[]): PeriodMilestone[] {
-  const withStages = groups.filter((group) => group.milestones.length > 0);
-  const merged = new Map<string, { milestone: PeriodMilestone; labels: string[]; seen: number }>();
-  for (const group of withStages) {
-    for (const milestone of group.milestones) {
-      const key = milestoneKey(milestone);
-      const entry = merged.get(key);
-      if (entry) {
-        if (!entry.labels.includes(group.label)) entry.labels.push(group.label);
-      } else {
-        merged.set(key, { milestone, labels: [group.label], seen: merged.size });
-      }
-    }
-  }
-  const total = new Set(withStages.map((group) => group.label)).size;
-  return [...merged.values()]
-    .sort(
-      (a, b) =>
-        (a.milestone.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.milestone.sortOrder ?? Number.MAX_SAFE_INTEGER) ||
-        (a.milestone.startsOn ?? "").localeCompare(b.milestone.startsOn ?? "") ||
-        a.seen - b.seen,
-    )
-    .map(({ milestone, labels }) => ({
-      ...milestone,
-      scopeLabel: labels.length < total ? [...labels].sort((x, y) => x.localeCompare(y, "tr")).join(", ") : null,
     }));
 }
 

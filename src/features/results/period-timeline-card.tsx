@@ -54,8 +54,6 @@ export function PeriodTimelineCard({ periodTitle, steps }: { periodTitle: string
                 {step.dateLabel && (
                   <p className="text-sm text-[var(--text-secondary)] tabular-nums">{step.dateLabel}</p>
                 )}
-                {/* Efe (21 Ara): a stage only some teams' evaluations have. */}
-                {step.scopeLabel && <p className="text-sm text-[var(--text-secondary)]">{step.scopeLabel}</p>}
               </div>
             </li>
           ))}

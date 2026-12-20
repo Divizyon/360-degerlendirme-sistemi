@@ -1,62 +1,64 @@
-// Reads the stages of a program period's evaluations for the overview calendar (Efe rev42).
-// See period-milestones.ts: the table exists only in the local database, so any error
-// (e.g. the table is missing) returns no stages and the page carries on without the card.
+// Reads what the overview calendar is computed from (Efe, 21 Ara): the program period
+// (ortak.iterations), its sprints (ortak.sprints) and its non-draft evaluations
+// (deg360.periods). User session (RLS applies; these rows are readable by every
+// signed-in user), program team only. Any error gives no stages: the page carries on
+// without the calendar card.
 import "server-only";
 
 import { connection } from "next/server";
 
 import { requireRole } from "@/lib/auth/guard";
 
-import { mergeMilestoneGroups, toPeriodMilestones, type PeriodMilestone } from "./period-milestones";
-
-type QueryResponse = { data: unknown; error: { message: string; code?: string } | null };
-
-/** `deg360.period_milestones`, which the generated types do not have yet. */
-type UntypedMilestonesTable = {
-  select(columns: string): {
-    in(column: string, values: string[]): { order(column: string): PromiseLike<QueryResponse> };
-  };
-};
-type UntypedSchema = { from(table: string): UntypedMilestonesTable };
+import { computeIterationMilestones } from "./iteration-calendar";
+import type { PeriodMilestone } from "./period-milestones";
 
 /**
- * Efe (21 Ara): the stages of every given (non-draft) evaluation, merged into one
- * calendar: identical stages once, the others with the team they belong to
- * (`labelOfTeam`; a period without a team gets "Program geneli").
+ * Stages of the program period `iterationId`, from its sprints and the given
+ * (non-draft) evaluations. With `teamId`, only that team's evaluations and the
+ * sprints they belong to (team detail).
  */
-export async function getScopeMilestones(
+export async function getIterationMilestones(
+  iterationId: number | null,
   periodIds: readonly string[],
-  labelOfTeam: (teamId: number) => string,
+  teamId?: number | null,
 ): Promise<PeriodMilestone[]> {
   await connection();
-  if (periodIds.length === 0) return [];
+  if (iterationId === null) return [];
 
   try {
     const auth = await requireRole(["program_ekibi"]);
     if (!auth.ok) return [];
 
-    const ids = [...periodIds];
-    const schema = auth.supabase.schema("deg360") as unknown as UntypedSchema;
-    const [milestones, periods] = await Promise.all([
-      schema.from("period_milestones").select("period_id, title, subtitle, starts_on, ends_on, sort_order").in("period_id", ids).order("sort_order"),
-      auth.supabase.schema("deg360").from("periods").select("id, team_id").in("id", ids),
+    const ortak = auth.supabase.schema("ortak");
+    const [iteration, sprints, periods] = await Promise.all([
+      ortak.from("iterations").select("starts_on, ends_on").eq("id", iterationId).maybeSingle(),
+      ortak.from("sprints").select("id, starts_on, ends_on").eq("iteration_id", iterationId),
+      periodIds.length === 0
+        ? Promise.resolve({ data: [], error: null })
+        : auth.supabase
+            .schema("deg360")
+            .from("periods")
+            .select("id, sprint_id, team_id, starts_at, ends_at")
+            .in("id", [...periodIds]),
     ]);
-    if (milestones.error) {
-      // Expected outside the local database (no such table): no stages, no error page.
-      console.warn("[getScopeMilestones] stages not read:", milestones.error.code ?? milestones.error.message);
-      return [];
-    }
+    if (iteration.error) throw new Error(`Could not read iteration: ${iteration.error.message}`);
+    if (sprints.error) throw new Error(`Could not read sprints: ${sprints.error.message}`);
     if (periods.error) throw new Error(`Could not read periods: ${periods.error.message}`);
+    if (!iteration.data) return [];
 
-    const rows = Array.isArray(milestones.data) ? (milestones.data as { period_id?: unknown }[]) : [];
-    return mergeMilestoneGroups(
-      periods.data.map((period) => ({
-        label: period.team_id === null ? "Program geneli" : labelOfTeam(period.team_id),
-        milestones: toPeriodMilestones(rows.filter((row) => row.period_id === period.id)),
-      })),
-    );
+    const teamPeriods =
+      teamId === undefined ? periods.data : periods.data.filter((period) => period.team_id === teamId);
+    const teamSprintIds = new Set(teamPeriods.map((period) => period.sprint_id));
+    const teamSprints =
+      teamId === undefined ? sprints.data : sprints.data.filter((sprint) => teamSprintIds.has(sprint.id));
+
+    return computeIterationMilestones({
+      iteration: { startsOn: iteration.data.starts_on, endsOn: iteration.data.ends_on },
+      sprints: teamSprints.map((sprint) => ({ startsOn: sprint.starts_on, endsOn: sprint.ends_on })),
+      periods: teamPeriods.map((period) => ({ startsAt: period.starts_at, endsAt: period.ends_at })),
+    });
   } catch (error) {
-    console.error("[getScopeMilestones]", error);
+    console.error("[getIterationMilestones]", error);
     return [];
   }
 }

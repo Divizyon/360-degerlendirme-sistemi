@@ -12,36 +12,28 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/lib/auth/guard", () => ({ requireRole: mocks.requireRole }));
 
-import { getScopeMilestones } from "./period-milestones-data";
+import { getIterationMilestones } from "./period-milestones-data";
 
-type Response = { data: unknown; error: { message: string; code?: string } | null };
+type Response = { data: unknown; error: { message: string } | null };
 
-/** deg360.period_milestones answers `milestones`, deg360.periods answers `periods`; records the calls. */
-function fakeClient(milestones: Response, periods: Response = { data: [], error: null }) {
-  const calls: Record<string, { columns?: string; in?: [string, string[]]; order?: string }> = {};
+/** Answers per "schema.table"; records the filters. A thenable query that also has the filter methods. */
+function fakeClient(responses: Record<string, Response>) {
+  const calls: Record<string, string[]> = {};
   const client = {
-    schema(name: string) {
-      if (name !== "deg360") throw new Error(name);
+    schema(schema: string) {
       return {
         from(table: string) {
-          const call = (calls[table] = {} as (typeof calls)[string]);
-          return {
-            select(columns: string) {
-              call.columns = columns;
-              return {
-                in(column: string, values: string[]) {
-                  call.in = [column, values];
-                  const response = table === "period_milestones" ? milestones : periods;
-                  return Object.assign(Promise.resolve(response), {
-                    order(order: string) {
-                      call.order = order;
-                      return Promise.resolve(response);
-                    },
-                  });
-                },
-              };
-            },
+          const key = `${schema}.${table}`;
+          const log = (calls[key] = [] as string[]);
+          const response = responses[key] ?? { data: [], error: null };
+          const query = {
+            select: (columns: string) => (log.push(`select ${columns}`), query),
+            eq: (column: string, value: unknown) => (log.push(`eq ${column} ${String(value)}`), query),
+            in: (column: string, values: unknown[]) => (log.push(`in ${column} ${values.join(",")}`), query),
+            maybeSingle: () => Promise.resolve(response),
+            then: (resolve: (value: Response) => unknown) => Promise.resolve(response).then(resolve),
           };
+          return query;
         },
       };
     },
@@ -53,68 +45,78 @@ function signedIn(client: ServerClient) {
   mocks.requireRole.mockResolvedValue({ ok: true, user: { id: "pe", role: "program_ekibi" }, supabase: client });
 }
 
-const label = (teamId: number) => ({ 1: "Divizyon Günlüğü", 2: "Marketplace" })[teamId] ?? `Ekip ${teamId}`;
+const RESPONSES: Record<string, Response> = {
+  "ortak.iterations": { data: { starts_on: "2026-12-01", ends_on: "2027-01-10" }, error: null },
+  "ortak.sprints": {
+    data: [
+      { id: 1, starts_on: "2026-12-03", ends_on: "2026-12-17" },
+      { id: 2, starts_on: "2026-12-05", ends_on: "2026-12-24" },
+    ],
+    error: null,
+  },
+  "deg360.periods": {
+    data: [
+      { id: "p1", sprint_id: 1, team_id: 10, starts_at: "2026-11-30T21:00:00+00:00", ends_at: "2026-12-20T20:59:00+00:00" },
+      { id: "p2", sprint_id: 2, team_id: 20, starts_at: "2026-12-04T21:00:00+00:00", ends_at: "2027-01-10T20:59:00+00:00" },
+    ],
+    error: null,
+  },
+};
 
-describe("getScopeMilestones (Efe, 21 Ara)", () => {
+describe("getIterationMilestones (Efe, 21 Ara)", () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
   });
 
-  it("reads the stages of every evaluation and merges identical ones", async () => {
-    const shared = { title: "Showcase", subtitle: null, starts_on: "2026-12-19", ends_on: null, sort_order: 4 };
-    const { client, calls } = fakeClient(
-      {
-        data: [
-          { period_id: "p1", ...shared },
-          { period_id: "p2", ...shared },
-          { period_id: "p1", title: "Ana Envanter", subtitle: "Program başı", starts_on: "2026-11-19", ends_on: null, sort_order: 1 },
-          { period_id: "p2", title: "Ana Envanter", subtitle: "Program başı", starts_on: "2026-11-19", ends_on: null, sort_order: 1 },
-          { period_id: "p2", title: "Ek sunum", subtitle: null, starts_on: "2026-12-22", ends_on: null, sort_order: 5 },
-        ],
-        error: null,
-      },
-      { data: [{ id: "p1", team_id: 1 }, { id: "p2", team_id: 2 }], error: null },
-    );
+  it("computes the stages from the program period, its sprints and the given evaluations", async () => {
+    const { client, calls } = fakeClient(RESPONSES);
     signedIn(client);
 
-    const stages = await getScopeMilestones(["p1", "p2"], label);
-    expect(stages.map((stage) => [stage.title, stage.scopeLabel])).toEqual([
-      ["Ana Envanter", null],
-      ["Showcase", null],
-      ["Ek sunum", "Marketplace"],
+    const stages = await getIterationMilestones(97, ["p1", "p2"]);
+    expect(stages.map((stage) => [stage.title, stage.startsOn, stage.endsOn])).toEqual([
+      ["Ana Envanter", "2026-12-01", null],
+      ["1. iterasyon", "2026-12-01", "2026-12-03"],
+      ["Sprint geliştirme", "2026-12-03", "2026-12-24"],
+      ["Showcase", "2026-12-25", null],
+      ["Değerlendirmeler", "2026-12-01", "2027-01-10"],
+      ["Ana Envanter", "2027-01-10", null],
     ]);
-    expect(calls.period_milestones).toEqual({
-      columns: "period_id, title, subtitle, starts_on, ends_on, sort_order",
-      in: ["period_id", ["p1", "p2"]],
-      order: "sort_order",
-    });
-    expect(calls.periods?.in).toEqual(["id", ["p1", "p2"]]);
+    expect(calls["ortak.iterations"]).toContain("eq id 97");
+    expect(calls["ortak.sprints"]).toContain("eq iteration_id 97");
+    expect(calls["deg360.periods"]).toContain("in id p1,p2");
     expect(mocks.requireRole).toHaveBeenCalledWith(["program_ekibi"]);
   });
 
-  it("does not break when the table does not exist (shared/dev database): no stages, no error", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { client } = fakeClient({
-      data: null,
-      error: { code: "42P01", message: 'relation "deg360.period_milestones" does not exist' },
-    });
+  it("uses only the team's evaluations and their sprints for one team", async () => {
+    const { client } = fakeClient(RESPONSES);
     signedIn(client);
 
-    await expect(getScopeMilestones(["p1"], label)).resolves.toEqual([]);
+    const stages = await getIterationMilestones(97, ["p1", "p2"], 10);
+    expect(stages.find((stage) => stage.title === "Sprint geliştirme")).toMatchObject({
+      startsOn: "2026-12-03",
+      endsOn: "2026-12-17",
+    });
+    expect(stages.find((stage) => stage.title === "Değerlendirmeler")).toMatchObject({
+      startsOn: "2026-12-01",
+      endsOn: "2026-12-20",
+    });
   });
 
-  it("returns no stages when the query throws or the user is not program team", async () => {
+  it("returns no stages on a read error, without the program period or for another role", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.requireRole.mockRejectedValueOnce(new Error("network"));
-    await expect(getScopeMilestones(["p1"], label)).resolves.toEqual([]);
+    signedIn(fakeClient({ ...RESPONSES, "ortak.sprints": { data: null, error: { message: "boom" } } }).client);
+    await expect(getIterationMilestones(97, ["p1"])).resolves.toEqual([]);
+
+    signedIn(fakeClient({ ...RESPONSES, "ortak.iterations": { data: null, error: null } }).client);
+    await expect(getIterationMilestones(97, ["p1"])).resolves.toEqual([]);
 
     mocks.requireRole.mockResolvedValueOnce({ ok: false, message: "Yetkiniz yok" } as AuthResult);
-    await expect(getScopeMilestones(["p1"], label)).resolves.toEqual([]);
+    await expect(getIterationMilestones(97, ["p1"])).resolves.toEqual([]);
   });
 
-  it("does not query without evaluations", async () => {
-    await expect(getScopeMilestones([], label)).resolves.toEqual([]);
+  it("does not query without a program period", async () => {
+    await expect(getIterationMilestones(null, [])).resolves.toEqual([]);
     expect(mocks.requireRole).not.toHaveBeenCalled();
   });
 });

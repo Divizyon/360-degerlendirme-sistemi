@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getIterationCompletion } from "@/features/results/get-overall-completion";
 import { buildTimeline, istanbulToday } from "@/features/results/period-milestones";
-import { getScopeMilestones } from "@/features/results/period-milestones-data";
+import { getIterationMilestones } from "@/features/results/period-milestones-data";
 import { getQuestionSetLabel } from "@/features/results/question-set-data";
 import { TeamOverviewView } from "@/features/results/team-overview-view";
 
@@ -52,12 +52,11 @@ async function OverviewContent({ searchParams }: OverviewPageProps) {
     );
   }
 
-  // Efe rev42: the calendar reads a local-only table; without it the list is empty and no card shows.
-  // Efe (21 Ara): the stages of all evaluations of the program period, identical ones merged.
+  // Efe (21 Ara): the calendar is computed from the program period, its sprints and
+  // its non-draft evaluations, so it follows date changes.
   const periodIds = result.data.scope?.periodIds ?? [];
-  const teamNames = new Map(result.data.teamCompletions.map((team) => [team.teamId, team.teamName]));
   const [milestones, questionSet] = await Promise.all([
-    getScopeMilestones(periodIds, (teamId) => teamNames.get(teamId) ?? `Ekip ${teamId}`),
+    getIterationMilestones(result.data.scope?.iterationId ?? null, periodIds),
     getQuestionSetLabel(periodIds),
   ]);
   const timeline = buildTimeline(milestones, istanbulToday(new Date()));
