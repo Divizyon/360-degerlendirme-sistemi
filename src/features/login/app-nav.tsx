@@ -30,7 +30,7 @@ import type { Role } from "@/lib/auth/roles";
 import { PINNED_SIDEBAR_WIDTH, SIDEBAR_RAIL_WIDTH_VAR } from "@/lib/sidebar-mode";
 import { useSidebarMode } from "@/lib/sidebar-preference";
 
-import { AppLogo } from "./app-logo";
+import { AppLogo, SidebarLogo } from "./app-logo";
 import { getHomePath } from "./home-path";
 import {
   ROLE_DISPLAY_LABELS,
@@ -320,15 +320,8 @@ export function AppNav({
                 SIDEBAR_MOTION,
               )}
             >
-              <Image
-                src="/brand/divizyon-logo-light.svg"
-                alt="Divizyon"
-                width={1000}
-                height={249}
-                unoptimized
-                loading="eager"
-                className="h-[22px] w-auto self-start"
-              />
+              {/* Efe (21 Ara): a bit larger, with the 360° wordmark's lava inside the letters. */}
+              <SidebarLogo />
             </span>
           </Link>
         </div>
