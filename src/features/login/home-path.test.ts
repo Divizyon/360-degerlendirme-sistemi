@@ -6,8 +6,9 @@ import { getHomePath } from "./home-path";
 import { getNavItemsForRole } from "./nav-items";
 
 describe("getHomePath", () => {
-  it("sends program team to periods", () => {
-    expect(getHomePath({ status: "ok", role: "program_ekibi" })).toBe("/donemler");
+  it("sends program team to the overview", () => {
+    // Efe (21 Ara): the program team opens on "Genel bakış".
+    expect(getHomePath({ status: "ok", role: "program_ekibi" })).toBe("/genel-bakis");
   });
 
   it("sends director to team results", () => {

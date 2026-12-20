@@ -38,7 +38,7 @@ describe("role switcher options (034)", () => {
       ["Değerlendiren", "mentor"],
     ]);
     expect(ROLE_SWITCHER_TARGETS).toEqual({
-      program_ekibi: "/donemler",
+      program_ekibi: "/genel-bakis",
       katilimci: "/degerlendirmelerim",
       mentor: "/degerlendirmelerim",
     });

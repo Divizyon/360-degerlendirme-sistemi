@@ -3,8 +3,9 @@ import type { Role } from "@/lib/auth/roles";
 const LOGIN_PATH = "/giris";
 
 // Each target is a page in that role's own menu (nav-items.ts).
+// Efe (21 Ara): the program team opens on "Genel bakış" (was /donemler).
 const HOME_PATH_BY_ROLE: Record<Role, string> = {
-  program_ekibi: "/donemler",
+  program_ekibi: "/genel-bakis",
   direktor: "/sonuclar/ekipler",
   mentor: "/degerlendirmelerim",
   katilimci: "/degerlendirmelerim",
