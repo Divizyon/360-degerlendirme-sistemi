@@ -71,8 +71,10 @@ export function QuestionBankList({
           {/* Card 1: total questions with the competency donut. Efe (21 Ara, "orantıla"): same header and
               padding as "Soru türleri", no inner heading; "büyült": a large donut that fills the card height,
               a narrow legend next to it (count close to the name). Narrow screens: donut on top, legend below. */}
+          {/* Efe (21 Ara, "yazıyı yukarı taşı"): Card already pads the top (--card-spacing), so the content
+              adds none on top (pt-0); both summary cards use the same, so their titles stay aligned. */}
           <Card>
-            <CardContent className="flex flex-1 flex-col gap-3 p-5">
+            <CardContent data-bank-summary-card="" className="flex flex-1 flex-col gap-2 px-5 pt-0 pb-5">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">Toplam soru</h2>
                 <p className="text-xs text-[var(--text-secondary)]">Havuzdaki aktif sorular, yetkinliğe göre</p>
@@ -120,7 +122,7 @@ export function QuestionBankList({
 
           {/* Card 2: Question types (always 3 core bars) */}
           <Card>
-            <CardContent className="flex flex-col gap-3 p-5">
+            <CardContent data-bank-summary-card="" className="flex flex-col gap-3 px-5 pt-0 pb-5">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">Soru türleri</h2>
                 <p className="text-xs text-[var(--text-secondary)]">Havuzdaki aktif soruların türü</p>
