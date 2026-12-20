@@ -12,7 +12,6 @@ import {
   readBehaviorLevels,
   readRelations,
   setArchivedSchema,
-  TRUE_FALSE_OPTIONS,
   updateBankQuestionSchema,
 } from "./schemas";
 
@@ -125,18 +124,8 @@ describe("bankQuestionFormSchema", () => {
     ]);
   });
 
-  it("offers Doğru / yanlış in the form and needs no typed options (Efe, 21 Ara)", () => {
-    expect(issues({ ...valid, questionType: "true_false", options: [] })).toEqual([]);
-    const result = bankQuestionFormSchema.parse({
-      ...valid,
-      questionType: "true_false",
-      options: [{ label: "Elle yazılan" }],
-    });
-    expect(result).toMatchObject({ questionType: "true_false", options: [], commentKind: null });
-  });
-
-  it("refuses an unknown type", () => {
-    expect(issues({ ...valid, questionType: "ranking" })).toEqual([
+  it("does not offer true_false in the form", () => {
+    expect(issues({ ...valid, questionType: "true_false" })).toEqual([
       { path: "questionType", message: BANK_MESSAGES.typeRequired },
     ]);
   });
@@ -257,17 +246,6 @@ describe("buildStoredOptions", () => {
       { label: "her  zaman", score: 5 },
       { label: "Hiç", score: null },
     ]);
-  });
-
-  it("always saves the fixed scored options of a Doğru / yanlış question", () => {
-    const expected = [
-      { label: "Doğru", score: 5 },
-      { label: "Yanlış", score: 1 },
-    ];
-    expect(buildStoredOptions("true_false", ["a", "b"], previous)).toEqual(expected);
-    expect(buildStoredOptions("true_false", [], [])).toEqual(expected);
-    // Every option carries a score: deg360.assert_true_false_scored refuses to start otherwise.
-    expect(TRUE_FALSE_OPTIONS.every((option) => option.score !== null)).toBe(true);
   });
 
   it("saves no options for other types", () => {

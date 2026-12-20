@@ -27,7 +27,6 @@ import {
   QUESTION_TYPE_LABELS,
   RELATION_LABELS,
   RELATIONS,
-  TRUE_FALSE_OPTIONS,
   type BankQuestionFormInput,
   type BankQuestionInput,
 } from "./schemas";
@@ -226,17 +225,6 @@ export function BankQuestionForm({ question, competencies }: BankQuestionFormPro
               </select>
               <FieldError id="commentKind-error">{errors.commentKind?.message}</FieldError>
             </Field>
-          )}
-
-          {questionType === "true_false" && (
-            <div data-true-false-options="" className="flex flex-col gap-1.5">
-              <p className="text-sm font-semibold text-[var(--text-primary)]">Seçenekler</p>
-              <FieldDescription>
-                Seçenekler sabittir:{" "}
-                {TRUE_FALSE_OPTIONS.map((option) => `${option.label} (${option.score} puan)`).join(", ")}.
-                &quot;{CANNOT_EVALUATE_LABEL}&quot; seçeneğini sistem ekler.
-              </FieldDescription>
-            </div>
           )}
 
           {questionType === "multiple_choice" && (

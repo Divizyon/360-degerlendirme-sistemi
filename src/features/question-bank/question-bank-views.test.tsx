@@ -188,36 +188,6 @@ describe("BankQuestionForm — new question", () => {
   });
 });
 
-describe("BankQuestionForm — Doğru / yanlış (Efe, 21 Ara)", () => {
-  it("offers the type and shows the fixed scored options instead of option inputs", () => {
-    const html = renderToStaticMarkup(
-      <BankQuestionForm
-        question={{
-          id: "22222222-2222-4222-8222-222222222222",
-          body: "Toplantıya zamanında gelir.",
-          competencyId: competencies[0].id,
-          questionType: "true_false",
-          relations: ["self"],
-          optionLabels: [],
-        }}
-        competencies={competencies}
-      />,
-    );
-    // react-hook-form sets the select value on the client; the fixed options box shows the loaded type.
-    expect(html).toContain('<option value="true_false">Doğru / yanlış</option>');
-    expect(html).toContain("data-true-false-options");
-    expect(html).toContain("Doğru (5 puan), Yanlış (1 puan)");
-    expect(html).not.toContain("Seçenek ekle");
-    expect(html).not.toContain("Yorum türü");
-  });
-
-  it("lists Doğru / yanlış among the types of a new question", () => {
-    const html = renderToStaticMarkup(<BankQuestionForm question={null} competencies={competencies} />);
-    expect(html).toContain('<option value="true_false">Doğru / yanlış</option>');
-    expect(html).not.toContain("data-true-false-options");
-  });
-});
-
 describe("BankQuestionForm — server errors on hidden fields (regression)", () => {
   it("knows which fields are not on screen, so their errors also show as the form message", () => {
     expect(isFieldShown("commentKind", "scale")).toBe(false);

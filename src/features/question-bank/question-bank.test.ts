@@ -167,12 +167,12 @@ describe("loadBankQuestionForEdit", () => {
     ]);
   });
 
-  it("loads a Doğru / yanlış question with its type (Efe, 21 Ara)", async () => {
+  it("leaves the type empty when the form does not offer it", async () => {
     const result = await loadBankQuestionForEdit(QUESTION_ID, {
       ...deps,
       getBankQuestion: async () => ({ ...multipleChoiceRow, questionType: "true_false" }),
     });
-    expect(result.ok && result.data.question).toMatchObject({ questionType: "true_false", optionLabels: [] });
+    expect(result.ok && result.data.question).toMatchObject({ questionType: "", optionLabels: [] });
   });
 
   it("says not found for an unknown or broken id", async () => {
@@ -224,22 +224,6 @@ describe("updateBankQuestion", () => {
       ],
       comment_kind: null,
     });
-  });
-
-  it("saves the fixed scored options when the type becomes Doğru / yanlış (Efe, 21 Ara)", async () => {
-    const deps = makeDeps();
-    const result = await updateBankQuestion({ ...input, questionType: "true_false" }, deps);
-    expect(result).toEqual({ ok: true, data: undefined });
-    expect(deps.updateBankQuestion).toHaveBeenCalledWith(
-      QUESTION_ID,
-      expect.objectContaining({
-        question_type: "true_false",
-        options: [
-        { label: "Doğru", score: 5 },
-        { label: "Yanlış", score: 1 },
-      ],
-      }),
-    );
   });
 
   it("checks permission before reading the input", async () => {
@@ -347,29 +331,6 @@ describe("saveQuestionToBank", () => {
       ],
       created_by: USER_ID,
     });
-  });
-
-  it("keeps the options and scores of a Doğru / yanlış period question", async () => {
-    const deps = makeDeps({
-      getPeriodQuestion: vi.fn(async () => ({
-        ...source,
-        questionType: "true_false" as const,
-        options: [
-          { label: "Doğru", score: 5 },
-          { label: "Yanlış", score: 1 },
-        ],
-      })),
-    });
-    expect((await saveQuestionToBank(PERIOD_QUESTION_ID, deps)).ok).toBe(true);
-    expect(deps.insertBankQuestion).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question_type: "true_false",
-        options: [
-        { label: "Doğru", score: 5 },
-        { label: "Yanlış", score: 1 },
-      ],
-      }),
-    );
   });
 
   it("does not store options for a scale question", async () => {
@@ -593,23 +554,6 @@ describe("createBankQuestion", () => {
       created_by: USER_ID,
       comment_kind: null,
     });
-  });
-
-  it("stores the fixed Doğru / Yanlış options with their scores; typed options are ignored", async () => {
-    const deps = makeDeps();
-    const result = await createBankQuestion({ ...validInput, questionType: "true_false" }, deps);
-    expect(result).toEqual({ ok: true, data: { bankQuestionId: NEW_ID } });
-    expect(deps.listSimilarBankQuestions).toHaveBeenCalledWith(ACTIVE_ID, "true_false");
-    expect(deps.insertBankQuestion).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question_type: "true_false",
-        options: [
-        { label: "Doğru", score: 5 },
-        { label: "Yanlış", score: 1 },
-      ],
-        comment_kind: null,
-      }),
-    );
   });
 
   it("stores no options for a scale question", async () => {
