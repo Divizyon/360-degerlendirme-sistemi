@@ -27,7 +27,7 @@ describe("getNavGroupsForRole", () => {
     ]);
     expect(groups.map((group) => group.items.map((item) => item.href))).toEqual([
       ["/genel-bakis"],
-      ["/donemler", "/sprintler", "/katilimcilar", "/soru-havuzu", "/aktarim/akran"],
+      ["/donemler", "/soru-havuzu", "/aktarim/akran"],
       ["/ilerleme"],
       ["/sonuclar/ekipler", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
       ["/geri-bildirimlerim"],
@@ -39,14 +39,15 @@ describe("getNavGroupsForRole", () => {
     expect(flatHrefs).not.toContain("/program-seviyesi");
   });
 
-  it("shows Sprintler (right under Dönemler) only to the program team, like Dönemler", () => {
+  it("has no Sprintler or Katılımcılar item: people and sprints come from the shared tables", () => {
     for (const role of ROLES) {
-      const hrefs = getNavItemsForRole(role).map((item) => item.href);
-      expect(hrefs.includes("/sprintler")).toBe(hrefs.includes("/donemler"));
+      const hrefs = [
+        ...getNavItemsForRole(role).map((item) => item.href),
+        ...getMobileNavForRole(role).moreItems.map((item) => item.href),
+      ];
+      expect(hrefs).not.toContain("/sprintler");
+      expect(hrefs).not.toContain("/katilimcilar");
     }
-    const programHrefs = getNavItemsForRole("program_ekibi").map((item) => item.href);
-    expect(programHrefs.indexOf("/sprintler")).toBe(programHrefs.indexOf("/donemler") + 1);
-    expect(getNavItemsForRole("program_ekibi").find((item) => item.href === "/sprintler")?.label).toBe("Sprintler");
   });
 
   it("organizes participant and mentor groups per design-rules v4 with Bildirimler at the bottom", () => {
@@ -106,7 +107,7 @@ describe("getMobileNavForRole", () => {
     }
   });
 
-  it("gives program team 4 primary tabs plus 9 items under Diğer", () => {
+  it("gives program team 4 primary tabs plus 7 items under Diğer", () => {
     const mobile = getMobileNavForRole("program_ekibi");
     expect(mobile.tabs.map((item) => item.href)).toEqual([
       "/donemler",
@@ -116,8 +117,6 @@ describe("getMobileNavForRole", () => {
     ]);
     expect(mobile.moreItems.map((item) => item.href)).toEqual([
       "/genel-bakis",
-      "/sprintler",
-      "/katilimcilar",
       "/soru-havuzu",
       "/sonuclar/baslangic-envanteri",
       "/karsilastirma/gelisim",
@@ -214,8 +213,6 @@ describe("getBreadcrumb", () => {
   it("returns the menu group and item of the current page, also for sub-pages", () => {
     const groups = getNavGroupsForRole("program_ekibi");
     expect(getBreadcrumb("/donemler", groups)).toEqual({ group: "Dönem", page: "Dönemler" });
-    expect(getBreadcrumb("/sprintler", groups)).toEqual({ group: "Dönem", page: "Sprintler" });
-    expect(getBreadcrumb("/sprintler/yeni", groups)).toEqual({ group: "Dönem", page: "Sprintler" });
     expect(getBreadcrumb("/donemler/abc/atamalar", groups)).toEqual({ group: "Dönem", page: "Dönemler" });
     expect(getBreadcrumb("/aktarim/bitis-envanteri", groups)).toEqual({ group: "Dönem", page: "Aktarım" });
     // Efe rev35: a team's detail page sits under "Genel bakış".
@@ -231,20 +228,5 @@ describe("getBreadcrumb", () => {
     const groups = getNavGroupsForRole("katilimci");
     expect(getBreadcrumb("/profilim", groups)).toEqual({ group: "Hesap", page: "Profilim" });
     expect(getBreadcrumb("/bilinmeyen", groups)).toBeNull();
-  });
-});
-
-describe("Katılımcılar menu item (051)", () => {
-  it("is shown only to the program team, right under Sprintler in the Dönem group", () => {
-    const groups = getNavGroupsForRole("program_ekibi");
-    const periodGroup = groups.find((group) => group.id === "period");
-    const hrefs = periodGroup?.items.map((item) => item.href) ?? [];
-    expect(hrefs.indexOf("/katilimcilar")).toBe(hrefs.indexOf("/sprintler") + 1);
-    expect(periodGroup?.items.find((item) => item.href === "/katilimcilar")?.label).toBe("Katılımcılar");
-    expect(getBreadcrumb("/katilimcilar", groups)).toEqual({ group: "Dönem", page: "Katılımcılar" });
-
-    for (const role of ["katilimci", "mentor", "direktor"] as const) {
-      expect(getNavItemsForRole(role).map((item) => item.href)).not.toContain("/katilimcilar");
-    }
   });
 });

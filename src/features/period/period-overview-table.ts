@@ -281,7 +281,7 @@ export function buildOverviewRows(
     });
   }
 
-  // 050 EK 1: a sprint created on /sprintler has no evaluation yet; it still gets
+  // 050 EK 1: a sprint of the program period (from ortak.sprints) without an evaluation yet; it still gets
   // a row (draft, no tasks) so it shows on the timeline and opens its sprint page.
   for (const sprint of iterationSprints) {
     if (bySprint.has(sprint.id)) continue;

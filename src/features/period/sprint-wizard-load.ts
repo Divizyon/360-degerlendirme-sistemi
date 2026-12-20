@@ -143,7 +143,7 @@ export function buildWizardSprints(input: {
     const periodByTeam = new Map(periods.map((period) => [period.teamId, period]));
     const baseTeamIds = periods.length > 0 ? unique(periods.map((period) => period.teamId)) : fallbackTeamIds;
     // 050 EK 1: the sprint's participants are the squad named like the sprint
-    // (managed on /sprintler/<id>/katilimcilar); include it even when it has no
+    // (from ortak.squads and squad_members); include it even when it has no
     // period yet, so ownSquads() finds it.
     const sprintKey = sprint.name.trim().toLocaleLowerCase("tr");
     const ownSquadIds = input.squads
