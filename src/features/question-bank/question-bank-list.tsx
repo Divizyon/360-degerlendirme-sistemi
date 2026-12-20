@@ -69,8 +69,8 @@ export function QuestionBankList({
         // Efe (21 Ara): the "Dikkat · Havuz dengesi önerileri" card was removed; the two cards share the row.
         <div data-bank-summary="" className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {/* Card 1: total questions with the competency donut. Efe (21 Ara, "orantıla"): same header and
-              padding as "Soru türleri", no inner heading, a smaller donut and a compact legend next to it,
-              centred in the remaining height so the card has no empty bottom. Narrow screens: legend below. */}
+              padding as "Soru türleri", no inner heading; "büyült": a large donut that fills the card height,
+              a narrow legend next to it (count close to the name). Narrow screens: donut on top, legend below. */}
           <Card>
             <CardContent className="flex flex-1 flex-col gap-3 p-5">
               <div>
@@ -79,7 +79,7 @@ export function QuestionBankList({
               </div>
               <div
                 data-bank-competency-chart=""
-                className="flex flex-1 flex-col items-center justify-center gap-4 sm:flex-row sm:gap-5"
+                className="flex flex-1 flex-col items-center justify-center gap-5 sm:flex-row sm:gap-6"
               >
                 <Donut
                   segments={competencyDist.map((c) => ({
@@ -87,20 +87,20 @@ export function QuestionBankList({
                     value: c.count,
                     color: c.colorVar,
                   }))}
-                  size={120}
-                  strokeWidth={16}
+                  size={200}
+                  strokeWidth={24}
                   label="Yetkinlik dağılımı"
                 >
                   <div>
-                    <div className="font-heading text-xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+                    <div className="font-heading text-4xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
                       {questions.length}
                     </div>
-                    <div className="text-xs text-[var(--text-secondary)]">soru</div>
+                    <div className="mt-1 text-sm text-[var(--text-secondary)]">soru</div>
                   </div>
                 </Donut>
                 <ul
                   aria-label="Yetkinlik dağılımı"
-                  className="flex max-h-36 w-full max-w-64 min-w-0 flex-col gap-1.5 overflow-y-auto"
+                  className="flex max-h-52 w-full max-w-48 min-w-0 flex-col gap-2 overflow-y-auto"
                 >
                   {competencyDist.map((item) => (
                     <li key={item.name} className="flex items-center gap-2 text-xs">
