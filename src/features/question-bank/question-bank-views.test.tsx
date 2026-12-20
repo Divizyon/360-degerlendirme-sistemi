@@ -63,8 +63,26 @@ describe("QuestionBankList — Yeni soru", () => {
       const html = renderToStaticMarkup(<QuestionBankList page={page} stats={stats} />);
       expect(html).toContain("Kullanım bilgisi okunamadı");
       expect(html).not.toContain("dönemde kullanıldı");
-      expect(html).toContain("En çok kullanılan: —");
+      expect(html).not.toContain("En çok kullanılan");
     }
+  });
+
+  it("has no Dikkat / Havuz dengesi card; the two summary cards share the row (Efe, 21 Ara)", () => {
+    const html = renderToStaticMarkup(
+      <QuestionBankList page={page} stats={{ activeCount: 1, archivedCount: 0, usageByQuestionId: { [page.questions[0].id]: 3 } }} />,
+    );
+    expect(html).not.toContain("Dikkat");
+    expect(html).not.toContain("Havuz dengesi önerileri");
+    expect(html).not.toContain("henüz soru yok.");
+    expect(html).not.toContain("En çok kullanılan");
+    expect(html).toContain("Yetkinlik dağılımı");
+    expect(html).toContain("Soru türleri");
+    // Efe (21 Ara): every type, zeros included.
+    for (const label of ["Ölçek (1–5)", "Çoktan seçmeli", "Açık uçlu", "Doğru / yanlış"]) expect(html).toContain(label);
+    // Efe (21 Ara): "Toplam soru" heading above the donut card, before the donut.
+    expect(html).toMatch(/<h2 class="text-base font-semibold text-\[var\(--text-primary\)\]">Toplam soru<\/h2>/);
+    expect(html.indexOf("Toplam soru")).toBeLessThan(html.indexOf("Yetkinlik dağılımı"));
+    expect(html).toMatch(/data-bank-summary="" class="grid grid-cols-1 gap-5 lg:grid-cols-2"/);
   });
 });
 

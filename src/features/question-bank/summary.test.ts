@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { BankCompetency, BankQuestionView } from "./question-bank";
+import type { BankQuestionView } from "./question-bank";
+import { BANK_QUESTION_TYPES, QUESTION_TYPE_LABELS } from "./schemas";
 import {
   buildCompetencyColorMap,
   buildCompetencyDistribution,
   buildQuestionTypeDistribution,
   countUsagePerQuestion,
-  findLowCompetencies,
-  findMostUsedQuestion,
 } from "./summary";
 
 function makeQuestion(overrides: Partial<BankQuestionView> = {}): BankQuestionView {
@@ -33,17 +32,6 @@ describe("countUsagePerQuestion", () => {
       { bankQuestionId: "q2", periodId: "p1" },
     ]);
     expect(counts).toEqual({ q1: 2, q2: 1 });
-  });
-});
-
-describe("findMostUsedQuestion", () => {
-  it("returns the highest-usage question when usage > 0", () => {
-    const questions = [
-      makeQuestion({ id: "q1", body: "Soru 1" }),
-      makeQuestion({ id: "q2", body: "Soru 2" }),
-    ];
-    expect(findMostUsedQuestion(questions, { q1: 2, q2: 5 })).toEqual({ body: "Soru 2", count: 5 });
-    expect(findMostUsedQuestion(questions, {})).toBeNull();
   });
 });
 
@@ -78,7 +66,7 @@ describe("buildCompetencyColorMap", () => {
 });
 
 describe("buildQuestionTypeDistribution", () => {
-  it("always returns the 3 core question types with counts and percentages", () => {
+  it("returns every bank question type, zeros included, with counts and percentages", () => {
     const questions = [
       makeQuestion({ id: "1", questionType: "scale" }),
       makeQuestion({ id: "2", questionType: "scale" }),
@@ -89,22 +77,17 @@ describe("buildQuestionTypeDistribution", () => {
       ["scale", 2, 67],
       ["multiple_choice", 0, 0],
       ["open_ended", 1, 33],
+      ["true_false", 0, 0],
     ]);
   });
-});
 
-describe("findLowCompetencies", () => {
-  it("returns only active competencies with <= 1 question", () => {
-    const competencies: BankCompetency[] = [
-      { id: "c1", name: "İletişim", isActive: true },
-      { id: "c2", name: "Geri bildirim", isActive: true },
-      { id: "c3", name: "Eski yetkinlik", isActive: false },
-    ];
-    const questions = [
-      makeQuestion({ id: "1", competencyName: "İletişim" }),
-      makeQuestion({ id: "2", competencyName: "İletişim" }),
-      makeQuestion({ id: "3", competencyName: "Geri bildirim" }),
-    ];
-    expect(findLowCompetencies(competencies, questions)).toEqual([{ name: "Geri bildirim", count: 1 }]);
+  it("follows BANK_QUESTION_TYPES and its labels", () => {
+    const dist = buildQuestionTypeDistribution([makeQuestion({ questionType: "true_false" })]);
+    expect(dist.map((d) => d.type)).toEqual([...BANK_QUESTION_TYPES]);
+    expect(dist.find((d) => d.type === "true_false")).toMatchObject({
+      label: QUESTION_TYPE_LABELS.true_false,
+      count: 1,
+      percent: 100,
+    });
   });
 });
