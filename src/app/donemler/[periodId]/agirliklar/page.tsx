@@ -3,10 +3,12 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { saveWeightsAction } from "@/features/evaluation-weights/actions";
+
 import { getWeightsPageData } from "@/features/evaluation-weights/data";
 import { WeightsForm } from "@/features/evaluation-weights/weights-form";
 import { PageHeader } from "@/features/ui-kit/page-header";
+
+import { saveWeightsAction } from "./actions";
 
 export const metadata: Metadata = {
   title: "Puan ağırlıkları",

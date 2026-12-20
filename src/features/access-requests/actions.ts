@@ -6,9 +6,9 @@ import "server-only";
 
 import { revalidatePath } from "next/cache";
 
-import { check, lazyClient, logTo } from "@/features/peer-review-grants/supabase-deps";
 import type { ActionResult } from "@/lib/action-result";
 import { requirePermission, requireRole } from "@/lib/auth/guard";
+import { check, lazyClient, logTo } from "@/lib/supabase/server-deps";
 
 import { cancelAccessRequest, decideAccessRequest, requestAccess, type AuthorizeResult } from "./access-requests";
 import { callDeg360Rpc, type AccessRequestRow } from "./rpc-types";

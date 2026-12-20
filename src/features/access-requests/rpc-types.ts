@@ -2,7 +2,7 @@
 // Fonksiyonlar divizyon-veri'de lokal dalda (sema/deg360-yetki-talepleri, 20261218205000); veri reposu birleşip
 // `src/types/database.ts` yeniden üretilene kadar tipler burada durur. database.ts elle değiştirilmez.
 // Not: tipler üretilince bu dosya silinir ve `untypedDeg360Rpc` yerine normal `.schema("deg360").rpc(...)` kullanılır.
-import type { SupabaseServerClient } from "@/features/peer-review-grants/supabase-deps";
+import type { SupabaseServerClient } from "@/lib/supabase/server-deps";
 
 export type AccessRequestStatus = "pending" | "approved" | "rejected" | "cancelled";
 

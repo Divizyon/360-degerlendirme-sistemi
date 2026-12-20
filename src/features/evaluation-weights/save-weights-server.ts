@@ -1,20 +1,23 @@
-"use server";
-
-// Ağırlık Server Action'ı (US 1.2.3, T1.2.3-02). İnce tutulur: kurallar save-weights.ts'de.
+// Ağırlık kaydetmenin sunucu bağlantıları (US 1.2.3, T1.2.3-02). İnce tutulur: kurallar save-weights.ts'de.
+// Server Action değildir: Server Action app/donemler/[periodId]/agirliklar/actions.ts'te. Sonuç yeniden hesabı
+// (results özelliği) oradan `recalculate` olarak verilir; bu özellik başka özelliğin veritabanı kodunu import etmez.
 import "server-only";
 
 import { revalidatePath } from "next/cache";
 
-import { recomputeAfterWeightChange } from "@/features/results/compute-results";
-import { computeResultsDeps } from "@/features/results/compute-results-deps";
 import type { ActionResult } from "@/lib/action-result";
 import { requirePermission } from "@/lib/auth/guard";
 
-import { saveWeights, type WeightsSaveSummary } from "./save-weights";
+import { saveWeights, type SaveWeightsDeps, type WeightsSaveSummary } from "./save-weights";
 import { type InventoryOptions, inventoryPeriodRowsSchema, toInventoryOptions } from "./inventory-sources";
 import { check, lazyClient, listInventoryPeriods, logTo, sessionDeps, type UntypedWeights } from "./supabase-deps";
 
-export async function saveWeightsAction(periodId: string, input: unknown): Promise<ActionResult<WeightsSaveSummary>> {
+/** Ağırlıkları kaydeder; `recalculate` kapalı ve hesaplanmış dönemde sonuçları yeniden hesaplar. */
+export async function saveWeightsWithRecalculation(
+  periodId: string,
+  input: unknown,
+  recalculate: NonNullable<SaveWeightsDeps["recalculate"]>,
+): Promise<ActionResult<WeightsSaveSummary>> {
   const supabase = lazyClient();
   const session = sessionDeps(supabase);
   const deg360 = async () => (await supabase()).schema("deg360");
@@ -60,7 +63,7 @@ export async function saveWeightsAction(periodId: string, input: unknown): Promi
 
     // rev25b: the results computation itself (US 3.1.2); it checks its own permission, the period
     // and the lock. Approved stays approved, published never changes (karar #93).
-    recalculate: (id) => recomputeAfterWeightChange(id, computeResultsDeps(id)),
+    recalculate,
 
     logError: logTo("saveWeightsAction"),
   });

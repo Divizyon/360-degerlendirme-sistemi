@@ -1,9 +1,9 @@
 // Yetki talebi ekranlarının verisi (CU-z8r3fedk9n). Normal sunucu client'ı; RLS ve fonksiyon kontrolleri geçerlidir.
 import "server-only";
 
-import { authorizePeerReview, check, lazyClient, logTo } from "@/features/peer-review-grants/supabase-deps";
-import { getCurrentRole } from "@/lib/auth/guard";
+import { getCurrentRole, requirePermission } from "@/lib/auth/guard";
 import { readUserId } from "@/lib/auth/claims";
+import { check, lazyClient, logTo } from "@/lib/supabase/server-deps";
 
 import { latestOwnAccessRequest, pendingAccessRequests } from "./rules";
 import { callDeg360Rpc, type AccessRequestRow } from "./rpc-types";
@@ -38,14 +38,15 @@ export type AccessRequestsSectionData =
 export async function getAccessRequestsSectionData(): Promise<AccessRequestsSectionData> {
   const supabase = lazyClient();
   try {
-    const auth = await authorizePeerReview(await supabase(), "read");
-    if (!auth.ok) return auth;
+    // Yetki vermeyle aynı izin; ret lib/auth'ta bir kez kaydedilir.
+    const auth = await requirePermission("peer_review_grants", "read", { supabase: await supabase() });
+    if (!auth.ok) return { ok: false, message: auth.message };
     const rows = (check(await callDeg360Rpc(await supabase(), "list_access_requests")) ?? []) as AccessRequestRow[];
     return {
       ok: true,
       pending: pendingAccessRequests(rows),
       decided: rows.filter((row) => row.status === "approved" || row.status === "rejected").slice(0, 10),
-      currentUserId: auth.userId,
+      currentUserId: auth.user.id,
     };
   } catch (error) {
     logTo("getAccessRequestsSectionData")(error);
