@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { StatusMessage } from "@/components/ui/status-message";
@@ -36,6 +37,8 @@ export default function ParticipantsPage({ searchParams }: PageProps<"/katilimci
 }
 
 async function ParticipantsContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  // Request time before the session: createClient reads the Supabase env first, which is not set at build.
+  await connection();
   // Hiding the menu item is not access control; the page checks the role before any data.
   // Program team only: other people's 360 roles (the "Tür" column) are readable
   // under RLS only with 'user_roles:read', which directors do not have.

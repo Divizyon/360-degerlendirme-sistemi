@@ -6,6 +6,12 @@ vi.mock("./actions", () => ({ createPeriodAction: vi.fn() }));
 import { buildInventoryCreateData, type InventoryCreateState } from "./inventory-create";
 import { InventoryCreateScreen } from "./inventory-create-view";
 
+// Text between tags (collected, not stripped: no sanitizer-like replace; CodeQL
+// js/incomplete-multi-character-sanitization). Same result for markup that starts and ends with a tag.
+function textOf(markup: string): string {
+  return Array.from(markup.matchAll(/>([^<]*)</g), (match) => match[1]).join("");
+}
+
 const NOW = new Date("2026-12-20T10:00:00+03:00");
 
 function data(sources: string[] = []) {
@@ -81,7 +87,7 @@ describe("InventoryCreateScreen", () => {
     expect(endRadio).toContain('disabled=""');
     expect(html.match(/<input[^>]*value="baseline_inventory"[^>]*>/)?.[0]).not.toContain('disabled=""');
     expect(html).toContain("zaten var");
-    const labels = buttons(html).map((button) => button.replace(/<[^>]+>/g, "").trim());
+    const labels = buttons(html).map((button) => textOf(button).trim());
     expect(labels).toEqual(["Tümünü kaldır", "Geri", "İleri"]);
   });
 

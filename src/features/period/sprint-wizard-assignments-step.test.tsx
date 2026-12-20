@@ -9,6 +9,12 @@ import {
   type SprintWizardAssignmentsStepProps,
 } from "./sprint-wizard-assignments-step";
 
+// Text between tags (collected, not stripped: no sanitizer-like replace; CodeQL
+// js/incomplete-multi-character-sanitization). Same result for markup that starts and ends with a tag.
+function textOf(markup: string): string {
+  return Array.from(markup.matchAll(/>([^<]*)</g), (match) => match[1]).join("");
+}
+
 const ALL_TYPES = EVALUATION_TYPES.map((type) => type.key);
 
 const SPRINTS: SprintWizardSprint[] = [
@@ -51,7 +57,7 @@ describe("SprintWizardAssignmentsStep", () => {
     const html = render({ peerCount: 3 });
     expect(html).toContain('role="group" aria-label="Kişi başına ekip arkadaşı sayısı"');
     const buttons = html.match(/<button[^>]*>\d<\/button>/g) ?? [];
-    expect(buttons.map((button) => button.replace(/<[^>]*>/g, ""))).toEqual(["2", "3", "4"]);
+    expect(buttons.map((button) => textOf(button))).toEqual(["2", "3", "4"]);
     expect(buttons[1]).toContain('aria-pressed="true"');
     expect(buttons[0]).toContain('aria-pressed="false"');
   });
@@ -67,12 +73,12 @@ describe("SprintWizardAssignmentsStep", () => {
   it("shows the summary table: one row per sprint, selected type columns, total", () => {
     const html = render({ types: ["self", "teammate", "mentor"], peerCount: 2 });
     const headers = (html.match(/<th[^>]*scope="col"[^>]*>[^<]*<\/th>/g) ?? []).map((cell) =>
-      cell.replace(/<[^>]*>/g, ""),
+      textOf(cell),
     );
     expect(headers).toEqual(["Sprint", "Öz", "Akran", "Mentor", "Toplam"]);
 
     const rows = (html.match(/<tbody[^>]*>.*<\/tbody>/)?.[0].match(/<tr[^>]*>.*?<\/tr>/g) ?? []).map((row) =>
-      (row.match(/<t[hd][^>]*>[^<]*<\/t[hd]>/g) ?? []).map((cell) => cell.replace(/<[^>]*>/g, "")),
+      (row.match(/<t[hd][^>]*>[^<]*<\/t[hd]>/g) ?? []).map((cell) => textOf(cell)),
     );
     // Divizyon Günlüğü: 13 + 13×2 + 2×13×2 = 91; 360°: 10 + 10×2 + 2×10×1 = 50.
     expect(rows).toEqual([

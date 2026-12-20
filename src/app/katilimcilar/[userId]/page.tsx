@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { StatusMessage } from "@/components/ui/status-message";
@@ -39,6 +40,8 @@ async function PersonContent({
   params: Promise<{ userId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // Request time before the session: createClient reads the Supabase env first, which is not set at build.
+  await connection();
   // Role before any data (program team; the list's "Tür" needs user_roles:read).
   const auth = await requireRole(["program_ekibi"]);
   if (!auth.ok) return <StatusMessage variant="error">{auth.message}</StatusMessage>;

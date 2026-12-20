@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { StatusMessage } from "@/components/ui/status-message";
@@ -32,6 +33,8 @@ export default function EditPersonPage({ params }: PageProps<"/katilimcilar/[use
 }
 
 async function EditPersonContent({ params }: { params: Promise<{ userId: string }> }) {
+  // Request time before the session: createClient reads the Supabase env first, which is not set at build.
+  await connection();
   // The action checks session and role again when the form is sent.
   const auth = await requireRole(["program_ekibi"]);
   if (!auth.ok) return <StatusMessage variant="error">{auth.message}</StatusMessage>;
