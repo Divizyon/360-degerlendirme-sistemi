@@ -42,7 +42,6 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { RATER_TYPE_CHART_COLORS } from "./completion-overview";
 import { ParticipantCompletionSection } from "./overall-completion-view";
 import {
-  ASSIGNMENT_ROLE_LABELS,
   ASSIGNMENT_SORT_LABELS,
   ASSIGNMENT_STATUS_FILTER_LABELS,
   filterAssignmentRows,
@@ -259,7 +258,7 @@ function AssignmentsTab({ detail }: { detail: TeamDetail }) {
         <div>
           <CardTitle as="h2">Atamalar</CardTitle>
           <CardDescription>
-            {team.teamName} ekibinde değerlendirme yapan herkesin görevleri: kaç görev atandı, kaçı bitti.
+            {team.teamName} ekibindeki katılımcıların görevleri: kaç görev atandı, kaçı bitti.
             Görev eklemek ya da kaldırmak için dönemin atama sayfasını aç (tüm dönem).
           </CardDescription>
         </div>
@@ -293,7 +292,7 @@ function AssignmentsTab({ detail }: { detail: TeamDetail }) {
             icon={<UsersRound />}
             titleAs="h3"
             title="Atanmış görev yok"
-            description="Bu ekipte bu dönem için değerlendirme görevi atanmış kimse bulunmuyor."
+            description="Bu ekipte bu dönem için değerlendirme görevi atanmış katılımcı bulunmuyor."
           />
         ) : (
           <>
@@ -340,20 +339,20 @@ function AssignmentsTab({ detail }: { detail: TeamDetail }) {
             </div>
 
             <p role="status" className="text-sm text-muted-foreground tabular-nums">
-              {rows.length} kişi gösteriliyor
+              {rows.length} katılımcı gösteriliyor
             </p>
 
             {rows.length === 0 ? (
               <EmptyState
                 icon={<SearchX />}
                 titleAs="h3"
-                title="Filtreye uyan kişi yok"
+                title="Filtreye uyan katılımcı yok"
                 description="Aramayı ya da durum filtresini değiştir."
               />
             ) : (
               <Table>
                 <TableCaption className="sr-only">
-                  {team.teamName} ekibinde kişi bazında atanan ve tamamlanan görevler
+                  {team.teamName} ekibinde katılımcı bazında atanan ve tamamlanan görevler
                 </TableCaption>
                 <TableHeader>
                   <TableRow>
@@ -376,12 +375,7 @@ function AssignmentsTab({ detail }: { detail: TeamDetail }) {
                   {rows.map((row) => (
                     <TableRow key={row.userId}>
                       <TableHead scope="row" className="font-normal whitespace-normal">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[var(--text-primary)]">{row.userName}</span>
-                          {row.role !== "participant" && (
-                            <Badge variant="neutral">{ASSIGNMENT_ROLE_LABELS[row.role]}</Badge>
-                          )}
-                        </span>
+                        <span className="block font-semibold text-[var(--text-primary)]">{row.userName}</span>
                         {row.breakdown && (
                           <span className="mt-0.5 block text-xs text-muted-foreground">{row.breakdown}</span>
                         )}

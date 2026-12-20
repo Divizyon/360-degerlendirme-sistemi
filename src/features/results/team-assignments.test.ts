@@ -44,17 +44,33 @@ const PEOPLE: ParticipantCompletionItem[] = [
   },
 ];
 
-const ROWS = toAssignmentRows(PEOPLE);
+const ILKAY: ParticipantCompletionItem = {
+  userId: "u3",
+  userName: "İlkay Şen",
+  completed: 1,
+  total: 2,
+  lastRemindedAt: null,
+  byRaterType: [
+    { raterType: "self", label: "Öz", completed: 1, total: 1 },
+    { raterType: "member_to_mentor", label: "Üye → Mentor", completed: 0, total: 1 },
+  ],
+};
 
-describe("team assignments (Efe rev39)", () => {
+const ROWS = toAssignmentRows([...PEOPLE, ILKAY]);
+
+describe("team assignments (Efe rev39, rev40)", () => {
   it("reads the role from the tasks: self = participant, else mentor or program team", () => {
-    expect(ROWS.map((row) => [row.userName, row.role])).toEqual([
+    expect(PEOPLE.map((person) => [person.userName, assignmentPersonRole(person)])).toEqual([
       ["Zeynep Kaya", "participant"],
       ["Ali Demir", "participant"],
       ["İpek Mentor", "mentor"],
       ["Cem Program", "program_team"],
     ]);
     expect(assignmentPersonRole({ byRaterType: [] })).toBe("participant");
+  });
+
+  it("lists only participants: mentor and program team rows are left out (rev40)", () => {
+    expect(ROWS.map((row) => row.userName)).toEqual(["Zeynep Kaya", "Ali Demir", "İlkay Şen"]);
   });
 
   it("counts assigned, completed, remaining, percent and the per-relation breakdown", () => {
@@ -66,17 +82,16 @@ describe("team assignments (Efe rev39)", () => {
     const names = (rows: ReturnType<typeof filterAssignmentRows>) => rows.map((row) => row.userName);
     expect(names(filterAssignmentRows(ROWS, { query: "", status: "done", sort: "name" }))).toEqual(["Ali Demir"]);
     expect(names(filterAssignmentRows(ROWS, { query: "", status: "pending", sort: "name" }))).toEqual([
-      "Cem Program",
-      "İpek Mentor",
+      "İlkay Şen",
       "Zeynep Kaya",
     ]);
-    expect(names(filterAssignmentRows(ROWS, { query: " ipek ", status: "all", sort: "name" }))).toEqual(["İpek Mentor"]);
+    expect(names(filterAssignmentRows(ROWS, { query: " ilkay ", status: "all", sort: "name" }))).toEqual(["İlkay Şen"]);
   });
 
   it("sorts by progress either way, ties by name", () => {
     const names = (sort: "progress-asc" | "progress-desc") =>
       filterAssignmentRows(ROWS, { query: "", status: "all", sort }).map((row) => row.userName);
-    expect(names("progress-asc")).toEqual(["Cem Program", "İpek Mentor", "Zeynep Kaya", "Ali Demir"]);
-    expect(names("progress-desc")).toEqual(["Ali Demir", "Zeynep Kaya", "İpek Mentor", "Cem Program"]);
+    expect(names("progress-asc")).toEqual(["Zeynep Kaya", "İlkay Şen", "Ali Demir"]);
+    expect(names("progress-desc")).toEqual(["Ali Demir", "İlkay Şen", "Zeynep Kaya"]);
   });
 });

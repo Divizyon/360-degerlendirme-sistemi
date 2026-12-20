@@ -100,6 +100,23 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(text(html)).toContain("Tümü Bitirenler Bekleyenler");
   });
 
+  it("lists only participants in Atamalar, and the count matches (Efe rev40)", () => {
+    const group = detail.group!;
+    const mentor = {
+      userId: "m1",
+      userName: "Burak Mentor",
+      completed: 1,
+      total: 4,
+      lastRemindedAt: null,
+      byRaterType: [{ raterType: "mentor" as const, label: "Mentor → Üye", completed: 1, total: 4 }],
+    };
+    const withMentor = { ...detail, group: { ...group, participants: [...group.participants, mentor] } };
+    const html = renderToStaticMarkup(<TeamDetailView detail={withMentor} initialTab="atamalar" daysLeft={null} />);
+    const table = text(html.slice(html.indexOf("<table"), html.indexOf("</table>")));
+    expect(table).not.toContain("Burak Mentor");
+    expect(text(html)).toContain("1 katılımcı gösteriliyor");
+  });
+
   it("shows an empty state in Atamalar when nobody in the team has a task", () => {
     const shown = text(
       renderToStaticMarkup(<TeamDetailView detail={{ ...detail, group: null }} initialTab="atamalar" daysLeft={null} />),
