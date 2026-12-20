@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getOverallCompletion } from "@/features/results/get-overall-completion";
 import { SendBulkReminderButton } from "@/features/results/send-bulk-reminder-button";
+import { getRaterTasks } from "@/features/results/rater-tasks-data";
 import { getSquadRoles } from "@/features/results/squad-roles-data";
 import { assignmentPersonRole } from "@/features/results/team-assignments";
 import { findTeamDetail, parseTeamDetailTab } from "@/features/results/team-detail";
@@ -61,7 +62,10 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
   const participantIds = (detail.group?.participants ?? [])
     .filter((person) => assignmentPersonRole(person) === "participant")
     .map((person) => person.userId);
-  const squadRoles = await getSquadRoles(participantIds);
+  // Rev43: whom each participant evaluates (task status only), for the person detail.
+  const raterTasks = await getRaterTasks(detail.period.id, participantIds);
+  const rateeIds = Object.values(raterTasks).flatMap((tasks) => tasks.map((task) => task.rateeId));
+  const squadRoles = await getSquadRoles([...new Set([...participantIds, ...rateeIds])]);
 
   const actions = isActive ? (
     <>
@@ -83,6 +87,7 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
       daysLeft={result.data.activity?.daysLeft ?? null}
       actions={actions}
       squadRoles={squadRoles}
+      raterTasks={raterTasks}
     />
   );
 }

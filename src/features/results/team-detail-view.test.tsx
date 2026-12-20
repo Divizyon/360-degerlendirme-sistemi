@@ -9,7 +9,7 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import type { OverallCompletionData } from "./completion";
 import { findTeamDetail } from "./team-detail";
-import { TeamDetailView } from "./team-detail-view";
+import { PersonDetail, TeamDetailView } from "./team-detail-view";
 import { TeamOverviewView } from "./team-overview-view";
 
 const RATE = { assigned: 3, completed: 1, remaining: 2, percent: 33 };
@@ -90,11 +90,15 @@ describe("TeamDetailView (Efe rev35)", () => {
     );
   });
 
-  it("shows Atamalar per person: assigned, completed, remaining, progress and the relation split (Efe rev39)", () => {
+  it("shows Atamalar per person: assigned, completed, remaining, progress; no relation chips or split line (Efe rev39, rev43)", () => {
     const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
     const table = text(html.slice(html.indexOf("<table"), html.indexOf("</table>")));
     expect(table).toContain("Kişi Atanan Tamamlanan Kalan İlerleme");
-    expect(table).toContain("Zeynep Kaya Öz 1/1 · Akran 0/2 3 1 2 %33");
+    expect(table).toContain("Zeynep Kaya , detayı aç 3 1 2 %33");
+    expect(table).not.toContain("Öz 1/1");
+    expect(html).not.toContain("İlişki türüne göre görevler");
+    // The name is a button that opens the person detail; closed at first.
+    expect(html).toMatch(/<button type="button" aria-expanded="false" aria-controls="[^"]+-person-u1"/);
     expect(html).toContain('scope="row"');
     expect(html).toContain("<caption");
     expect(text(html)).toContain("Tümü Bitirenler Bekleyenler");
@@ -122,12 +126,42 @@ describe("TeamDetailView (Efe rev35)", () => {
       <TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} squadRoles={{ u1: "tech_lead" }} />,
     );
     const table = text(withRole.slice(withRole.indexOf("<table"), withRole.indexOf("</table>")));
-    expect(table).toContain("Zeynep Kaya Tech Lead");
+    expect(table).toContain("Zeynep Kaya , detayı aç Tech Lead");
     expect(text(withRole)).toContain("Rol Tüm roller Tech Lead");
 
     const without = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
     expect(text(without)).not.toContain("Tüm roller");
     expect(text(without)).not.toContain("Tech Lead");
+  });
+
+  it("person detail: per relation assigned/completed/remaining, a meter and whom they evaluate with status only (Efe rev43)", () => {
+    const html = renderToStaticMarkup(
+      <PersonDetail
+        name="Zeynep Kaya"
+        relations={[
+          { raterType: "self", label: "Öz", assigned: 1, completed: 1, remaining: 0, percent: 100, ratees: [] },
+          {
+            raterType: "teammate",
+            label: "Akran",
+            assigned: 2,
+            completed: 0,
+            remaining: 2,
+            percent: 0,
+            ratees: [
+              { rateeId: "u2", rateeName: "Ali Demir", squadRole: "qa", status: "pending" },
+              { rateeId: "u3", rateeName: "İlkay Şen", squadRole: null, status: "draft" },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(text(html)).toContain("Öz Atanan 1 · Tamamlanan 1 · Kalan 0");
+    expect(text(html)).toContain("Akran Atanan 2 · Tamamlanan 0 · Kalan 2");
+    expect(text(html)).toContain("Ali Demir QA Bekliyor");
+    expect(text(html)).toContain("İlkay Şen Devam ediyor");
+    expect(html).toContain('aria-label="Akran: değerlendirilen kişiler"');
+    expect(html).toContain('aria-label="Zeynep Kaya, Akran ilerleme"');
+    expect(renderToStaticMarkup(<PersonDetail name="Ali" relations={[]} />)).toContain("bu dönem atanmış görev yok");
   });
 
   it("shows an empty state in Atamalar when nobody in the team has a task", () => {

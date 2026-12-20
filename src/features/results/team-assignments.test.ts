@@ -74,8 +74,8 @@ describe("team assignments (Efe rev39, rev40)", () => {
     expect(ROWS.map((row) => row.userName)).toEqual(["Zeynep Kaya", "Ali Demir", "İlkay Şen"]);
   });
 
-  it("counts assigned, completed, remaining, percent and the per-relation breakdown", () => {
-    expect(ROWS[0]).toMatchObject({ assigned: 3, completed: 1, remaining: 2, percent: 33, breakdown: "Öz 1/1 · Akran 0/2" });
+  it("counts assigned, completed, remaining and percent", () => {
+    expect(ROWS[0]).toMatchObject({ assigned: 3, completed: 1, remaining: 2, percent: 33 });
     expect(toAssignmentRows([{ ...PEOPLE[0]!, total: 0, completed: 0, byRaterType: [] }])[0]?.percent).toBeNull();
   });
 

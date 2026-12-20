@@ -42,8 +42,6 @@ export type AssignmentPersonRow = {
   remaining: number;
   /** Whole percent; null without tasks. */
   percent: number | null;
-  /** "Akran 3/4 · Öz 1/1", in the order the tasks come (RATER_TYPES order). */
-  breakdown: string;
 };
 
 /** Participants only (Efe rev40), with their squad role when known (rev41). */
@@ -61,7 +59,6 @@ export function toAssignmentRows(
       completed: person.completed,
       remaining: Math.max(0, person.total - person.completed),
       percent: person.total > 0 ? Math.round((person.completed / person.total) * 100) : null,
-      breakdown: person.byRaterType.map((item) => `${item.label} ${item.completed}/${item.total}`).join(" · "),
     }));
 }
 

@@ -4,6 +4,7 @@
 // The tabs change the address (?sekme=) without reloading the page.
 import {
   ArrowLeft,
+  ChevronDown,
   ClipboardCheck,
   ExternalLink,
   GraduationCap,
@@ -14,7 +15,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import Link from "next/link";
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -37,7 +38,9 @@ import { selectClassName } from "@/features/period/form-styles";
 import { MeterBar } from "@/features/ui-kit/meter-bar";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/features/ui-kit/segmented";
 import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
+import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { cn } from "@/lib/utils";
 
 import { RATER_TYPE_CHART_COLORS } from "./completion-overview";
 import { ParticipantCompletionSection } from "./overall-completion-view";
@@ -50,6 +53,7 @@ import {
   type AssignmentSort,
   type AssignmentStatusFilter,
 } from "./team-assignments";
+import { personDetailRelations, type RaterTasksByUser } from "./rater-tasks";
 import { isSquadRole, SQUAD_ROLE_LABELS, SQUAD_ROLES, type SquadRole } from "./squad-roles";
 import {
   periodLengthDays,
@@ -79,9 +83,11 @@ type TeamDetailViewProps = {
   actions?: ReactNode;
   /** Participant id → squad role (rev41); empty when the column is not in the database. */
   squadRoles?: Readonly<Record<string, SquadRole>>;
+  /** Participant id → whom they evaluate, with task status (rev43); empty when not read. */
+  raterTasks?: RaterTasksByUser;
 };
 
-export function TeamDetailView({ detail, initialTab, daysLeft, actions, squadRoles }: TeamDetailViewProps) {
+export function TeamDetailView({ detail, initialTab, daysLeft, actions, squadRoles, raterTasks }: TeamDetailViewProps) {
   const { period, team, teamKey } = detail;
   const [tab, setTab] = useState<TeamDetailTab>(initialTab);
   const baseId = useId();
@@ -150,7 +156,7 @@ export function TeamDetailView({ detail, initialTab, daysLeft, actions, squadRol
 
       <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${tab}`}>
         {tab === "degerlendirmeler" && <EvaluationsTab detail={detail} daysLeft={daysLeft} />}
-        {tab === "atamalar" && <AssignmentsTab detail={detail} squadRoles={squadRoles} />}
+        {tab === "atamalar" && <AssignmentsTab detail={detail} squadRoles={squadRoles} raterTasks={raterTasks} />}
         {tab === "formlar" && <FormsTab detail={detail} />}
         {tab === "tamamlanma" && <CompletionTab detail={detail} />}
         {tab === "sure" && <TimeAndRulesTab detail={detail} daysLeft={daysLeft} />}
@@ -249,12 +255,17 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
 
 function AssignmentsTab({
   detail,
-  squadRoles,
+  squadRoles = {},
+  raterTasks = {},
 }: {
   detail: TeamDetail;
   squadRoles?: Readonly<Record<string, SquadRole>>;
+  raterTasks?: RaterTasksByUser;
 }) {
-  const { period, byRaterType, team, group } = detail;
+  const { period, team, group } = detail;
+  // One person open at a time (rev43); clicking the open one closes it.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const people = new Map((group?.participants ?? []).map((person) => [person.userId, person]));
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<AssignmentStatusFilter>("all");
   const [sort, setSort] = useState<AssignmentSort>("progress-asc");
@@ -283,22 +294,6 @@ function AssignmentsTab({
         </Link>
       </CardHeader>
       <CardContent className="space-y-5">
-        {byRaterType.length > 0 && (
-          <ul aria-label="İlişki türüne göre görevler" className="flex flex-wrap gap-2">
-            {byRaterType.map((item) => (
-              <li
-                key={item.raterType}
-                className="rounded-[var(--radius-button)] border border-[var(--border-card)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm"
-              >
-                <span className="text-muted-foreground">{RATER_TYPE_LABELS[item.raterType]}</span>{" "}
-                <span className="font-semibold tabular-nums">
-                  {item.completed}/{item.total}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-
         {allRows.length === 0 ? (
           <EmptyState
             icon={<UsersRound />}
@@ -407,35 +402,67 @@ function AssignmentsTab({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rows.map((row) => (
-                    <TableRow key={row.userId}>
-                      <TableHead scope="row" className="font-normal whitespace-normal">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[var(--text-primary)]">{row.userName}</span>
-                          {row.squadRole && <Badge variant="neutral">{SQUAD_ROLE_LABELS[row.squadRole]}</Badge>}
-                        </span>
-                        {row.breakdown && (
-                          <span className="mt-0.5 block text-xs text-muted-foreground">{row.breakdown}</span>
+                  {rows.map((row) => {
+                    const isOpen = openId === row.userId;
+                    const panelId = `${fieldId}-person-${row.userId}`;
+                    const person = people.get(row.userId);
+                    return (
+                      <Fragment key={row.userId}>
+                        <TableRow data-state={isOpen ? "open" : undefined}>
+                          <TableHead scope="row" className="font-normal whitespace-normal">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                aria-expanded={isOpen}
+                                aria-controls={panelId}
+                                onClick={() => setOpenId(isOpen ? null : row.userId)}
+                                className="inline-flex items-center gap-1.5 rounded-sm font-semibold text-[var(--text-primary)] hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                              >
+                                <ChevronDown
+                                  aria-hidden="true"
+                                  className={cn("size-4 shrink-0 transition-transform motion-reduce:transition-none", isOpen && "rotate-180")}
+                                />
+                                {row.userName}
+                                <span className="sr-only">{isOpen ? ", detayı kapat" : ", detayı aç"}</span>
+                              </button>
+                              {row.squadRole && <Badge variant="neutral">{SQUAD_ROLE_LABELS[row.squadRole]}</Badge>}
+                            </span>
+                          </TableHead>
+                          <TableCell numeric>{row.assigned}</TableCell>
+                          <TableCell numeric>{row.completed}</TableCell>
+                          <TableCell numeric>{row.remaining}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-3">
+                              <MeterBar
+                                size="sm"
+                                className="flex-1"
+                                percent={row.percent ?? 0}
+                                label={`${row.userName} ilerleme`}
+                              />
+                              <span className="w-11 text-right text-sm font-semibold tabular-nums">
+                                {row.percent === null ? "—" : `%${row.percent}`}
+                              </span>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                        {isOpen && person && (
+                          <TableRow className="bg-[var(--bg-surface)] hover:bg-[var(--bg-surface)]">
+                            <TableCell colSpan={5} id={panelId} className="whitespace-normal">
+                              <PersonDetail
+                                name={row.userName}
+                                relations={personDetailRelations(
+                                  person,
+                                  raterTasks[row.userId] ?? [],
+                                  squadRoles,
+                                  period,
+                                )}
+                              />
+                            </TableCell>
+                          </TableRow>
                         )}
-                      </TableHead>
-                      <TableCell numeric>{row.assigned}</TableCell>
-                      <TableCell numeric>{row.completed}</TableCell>
-                      <TableCell numeric>{row.remaining}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <MeterBar
-                            size="sm"
-                            className="flex-1"
-                            percent={row.percent ?? 0}
-                            label={`${row.userName} ilerleme`}
-                          />
-                          <span className="w-11 text-right text-sm font-semibold tabular-nums">
-                            {row.percent === null ? "—" : `%${row.percent}`}
-                          </span>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                      </Fragment>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
@@ -443,6 +470,59 @@ function AssignmentsTab({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** What one participant evaluates, per relation (rev43). Task status only, no scores or answers. */
+export function PersonDetail({ name, relations }: { name: string; relations: ReturnType<typeof personDetailRelations> }) {
+  if (relations.length === 0) {
+    return <p className="py-2 text-sm text-muted-foreground">{name} için bu dönem atanmış görev yok.</p>;
+  }
+  return (
+    <section aria-label={`${name}: değerlendirdikleri`} className="space-y-4 py-2">
+      <ul className="grid items-start gap-3 md:grid-cols-2">
+        {relations.map((relation) => (
+          <li
+            key={relation.raterType}
+            className="space-y-2.5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-card)] p-4"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-sm font-semibold">{relation.label}</h4>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Atanan {relation.assigned} · Tamamlanan {relation.completed} · Kalan {relation.remaining}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <MeterBar
+                size="sm"
+                className="flex-1"
+                percent={relation.percent ?? 0}
+                label={`${name}, ${relation.label} ilerleme`}
+              />
+              <span className="w-11 text-right text-sm font-semibold tabular-nums">%{relation.percent ?? 0}</span>
+            </div>
+            {relation.ratees.length > 0 && (
+              <ul aria-label={`${relation.label}: değerlendirilen kişiler`} className="divide-y divide-[var(--border-card)]">
+                {relation.ratees.map((ratee, index) => {
+                  const meta = ASSIGNMENT_STATUS_META[ratee.status];
+                  return (
+                    <li key={`${ratee.rateeId}-${index}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
+                      <span className="flex flex-wrap items-center gap-2">
+                        {ratee.rateeName}
+                        {ratee.squadRole && <Badge variant="neutral">{SQUAD_ROLE_LABELS[ratee.squadRole]}</Badge>}
+                      </span>
+                      <Badge variant={meta.variant} className={meta.className}>
+                        {meta.label}
+                      </Badge>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
