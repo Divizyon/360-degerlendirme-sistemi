@@ -323,7 +323,6 @@ const STANDALONE_BREADCRUMBS: Record<string, Breadcrumb> = {
   "/profilim": { group: "Hesap", page: "Profilim" },
   "/ayarlar": { group: "Hesap", page: "Ayarlar" },
   "/bildirimler": { group: "Hesap", page: "Bildirimler" },
-  "/arama": { group: "Hesap", page: "Arama" },
 };
 
 function findStandaloneBreadcrumb(pathname: string): Breadcrumb | null {

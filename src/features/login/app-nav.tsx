@@ -14,7 +14,6 @@ import {
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
   SlidersHorizontal,
   User,
   UserRound,
@@ -172,8 +171,6 @@ type AppNavProps = {
   unreadNotificationCountPromise?: Promise<number> | null;
   /** Top-bar bell with its panel (passed in from the layout); undefined shows the disabled bell. */
   notificationBell?: ReactNode;
-  /** Top-bar search box (search feature, passed in from the layout); undefined shows the disabled box. */
-  searchBox?: ReactNode;
 };
 
 export function AppNav({
@@ -182,7 +179,6 @@ export function AppNav({
   pendingEvaluationCountPromise,
   unreadNotificationCountPromise,
   notificationBell,
-  searchBox,
 }: AppNavProps) {
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
@@ -648,26 +644,9 @@ export function AppNav({
         >
           <Wordmark360 />
         </Link>
-        {/* Search box and bell come from the layout; without them the disabled prototype tools show. */}
+        {/* The bell comes from the layout; without it the disabled prototype bell shows.
+            Efe (21 Ara): the top-bar search box was removed. */}
         <div className="ml-auto flex items-center gap-1.5">
-          {searchBox ?? (
-            <label
-              title="Yakında"
-              className="hidden w-[260px] items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-secondary)] md:flex"
-            >
-              <Search className="size-[15px] shrink-0" aria-hidden="true" />
-              <input
-                type="search"
-                disabled
-                aria-label="Ara (yakında)"
-                placeholder="Kişi, ekip ya da soru ara…"
-                className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none placeholder:text-[var(--text-secondary)]"
-              />
-              <span aria-hidden="true" className="hidden rounded-[var(--radius-button)] border border-[var(--border-card)] px-1.5 py-px text-[11px] text-[var(--text-secondary)] lg:inline">
-                Ctrl K
-              </span>
-            </label>
-          )}
           <ThemeToggle />
           {notificationBell ?? (
             <button

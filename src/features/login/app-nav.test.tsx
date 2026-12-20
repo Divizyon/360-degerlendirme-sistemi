@@ -297,17 +297,13 @@ describe("AppNav notification bell", () => {
   });
 });
 
-describe("AppNav search box", () => {
-  it("renders the search box from the layout instead of the disabled one", () => {
-    const html = renderToStaticMarkup(
-      <AppNav
-        role="katilimci"
-        pendingEvaluationCountPromise={null}
-        searchBox={<input type="search" data-testid="search" />}
-      />,
-    );
-    expect(html).toContain('data-testid="search"');
-    expect(html).not.toContain("Ara (yakında)");
+describe("AppNav top bar without search (Efe, 21 Ara)", () => {
+  it("has no search box and no Ctrl K hint", () => {
+    const html = renderToStaticMarkup(<AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />);
+    expect(html).not.toContain('type="search"');
+    expect(html).not.toContain("Kişi, ekip ya da soru ara");
+    expect(html).not.toContain("Ctrl K");
+    expect(html).not.toContain('href="/arama');
   });
 });
 

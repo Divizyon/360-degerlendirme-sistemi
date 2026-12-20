@@ -24,15 +24,12 @@ type AppShellProps = {
   loadUnreadNotificationCount?: () => Promise<ActionResult<number>>;
   /** Top-bar bell (notifications feature), rendered only for a signed-in user with a role. */
   notificationBell?: ReactNode;
-  /** Top-bar search box (search feature), rendered only for a signed-in user with a role. */
-  searchBox?: ReactNode;
 };
 
 export async function AppShell({
   loadAssignedEvaluations,
   loadUnreadNotificationCount,
   notificationBell,
-  searchBox,
 }: AppShellProps) {
   // Per-request session read: stop build prerender here under cacheComponents.
   await connection();
@@ -79,7 +76,6 @@ export async function AppShell({
         pendingEvaluationCountPromise={pendingEvaluationCountPromise}
         unreadNotificationCountPromise={unreadNotificationCountPromise}
         notificationBell={notificationBell}
-        searchBox={searchBox}
       />
     );
   }
