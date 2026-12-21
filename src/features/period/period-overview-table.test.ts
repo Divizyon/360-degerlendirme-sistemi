@@ -228,6 +228,15 @@ describe("buildOverviewRows", () => {
     expect(rows[3]?.scopeText).toBe("3 katılımcı");
   });
 
+  it("shows a draft inventory's audience with no tasks (inceleme K-3, 035 EK 2)", () => {
+    // A draft is not sent yet: its own tasks are not counted, so the row shows who it
+    // will go to (the program period's participants) and 0 tasks, as an unsent inventory.
+    const withDraftInventory = periods.map((item) => (item.id === "inv-end" ? { ...item, status: "draft" as const } : item));
+    const draftParticipation = { ...participation, "inv-end": { assigned: 3, completed: 1, participantIds: ["u9"] } };
+    const row = buildOverviewRows(withDraftInventory, sprints, 7, draftParticipation).find((item) => item.key === "inv-end");
+    expect(row).toMatchObject({ status: "draft", scopeText: "3 katılımcı", assigned: 0, completed: 0 });
+  });
+
   it("says Katılımcı yok when nobody is found", () => {
     const onlyInventory = periods.filter((item) => item.id === "inv-end");
     const rows = buildOverviewRows(onlyInventory, sprints, 7, {});

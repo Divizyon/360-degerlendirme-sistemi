@@ -238,6 +238,8 @@ export function buildOverviewRows(
     }
     // Only inventories without a sprint (as in "Sprintten bağımsız değerlendirmeler"); imports are left out.
     if (!isStandalonePeriod(period)) continue;
+    // A draft inventory has no counted tasks yet, so it also shows its audience
+    // (inceleme K-3: "N katılımcı" with 0 tasks is intended, pinned by a test).
     const own = distinctParticipants(countedIds([period]), participation);
     const participants =
       own === 0
