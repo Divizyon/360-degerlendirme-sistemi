@@ -14,6 +14,13 @@ export function periodRound(period: { round?: number | null }): number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : 1;
 }
 
+/** Reads round from a database row whose generated type does not have the column yet. */
+export function readRound(row: unknown): number {
+  if (typeof row !== "object" || row === null || !("round" in row)) return 1;
+  const value = (row as { round: unknown }).round;
+  return periodRound({ round: typeof value === "number" ? value : null });
+}
+
 /**
  * Label of a period inside its sprint. `roundCount` is how many evaluations the same sprint + squad has.
  * With one evaluation (or an unknown count) only the base label is shown.

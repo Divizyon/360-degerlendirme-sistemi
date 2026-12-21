@@ -3,6 +3,7 @@ import {
   countRounds,
   labelPeriodRounds,
   periodRound,
+  readRound,
   periodRoundLabel,
   roundGroupKey,
   roundText,
@@ -32,6 +33,15 @@ describe("periodRound", () => {
     expect(periodRound({ round: null })).toBe(1);
     expect(periodRound({ round: 0 })).toBe(1);
     expect(periodRound({ round: 1.5 })).toBe(1);
+  });
+});
+
+describe("readRound", () => {
+  it("reads round from an untyped row", () => {
+    expect(readRound({ round: 3 })).toBe(3);
+    expect(readRound({ id: "x" })).toBe(1);
+    expect(readRound({ round: "2" })).toBe(1);
+    expect(readRound(null)).toBe(1);
   });
 });
 
