@@ -1,17 +1,12 @@
-// Sprint wizard, step 4 "Formlar" (042 EK 2, task 044): the form choices of
-// each evaluation type. Pure: the rows come from sprint-wizard-forms-data.ts.
+// Sprint wizard, step 4 "Formlar" (042 EK 2, task 044) and the questions each type asks.
+// Pure: the bank rows come from sprint-wizard-forms-data.ts.
 //
-// Sources, in this order (nothing is made up):
-// 1. Questions of earlier sprint periods of an iteration (deg360.period_questions
-//    of `source = system` periods): one option per iteration, "Güz 2026 · Akran".
-//    Preview: the questions of that iteration's newest such period.
-// 2. Active question bank questions of the type (deg360.question_bank):
-//    "Soru havuzu · Akran", preview: those bank questions.
-// 3. Nothing found: one option "Varsayılan form", without a preview.
-//
-// "Önizle" (Efe, 21 Ara) opens the participant's form in the wizard. Its questions
-// are loaded only when clicked (loadSprintWizardFormPreview), so the page does not
-// carry every period's question texts; the options keep only where to read them.
+// Efe (21 Ara): no form select any more. A type asks
+// 1. the bank questions picked for it ("Soru seç", or edited on the Kontrol step), or
+// 2. without a pick, the active question bank questions of the type (oldest first,
+//    the order the bank lists them). A type with none asks nothing.
+// What the Kontrol preview shows is exactly what is copied into every new period
+// (questionIdsToCopy), in that order: the copy appends, so the order is the position.
 
 import { z } from "zod";
 
@@ -19,15 +14,6 @@ import type { ActionResult } from "@/lib/action-result";
 
 import type { EvaluationQuestion } from "./evaluation-form-types";
 import { EVALUATION_TYPES, evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
-import { shortIterationName } from "./period-detail";
-
-export type SprintWizardFormSource = "iteration" | "bank" | "default" | "selected";
-
-/** Where "Önizle" reads the option's questions; null when there is nothing to preview. */
-export type SprintWizardFormPreview =
-  | { source: "period"; periodId: string }
-  | { source: "bank" }
-  | { source: "selected"; questionIds: readonly string[] };
 
 /**
  * One question of a form for the in-wizard preview: the shape the participant's
@@ -37,182 +23,102 @@ export type SprintWizardPreviewQuestion = EvaluationQuestion & {
   raterTypes: readonly string[];
 };
 
-export type SprintWizardFormOption = {
-  /** Stable key of the choice: "iteration:<id>", "bank" or "default". */
-  value: string;
-  label: string;
-  source: SprintWizardFormSource;
-  preview: SprintWizardFormPreview | null;
-};
+/** An active bank question, as the wizard needs it to know which types ask it. */
+export type SprintWizardBankQuestion = { id: string; raterTypes: readonly string[] };
 
-export type SprintWizardFormOptions = Readonly<Record<EvaluationTypeKey, readonly SprintWizardFormOption[]>>;
+/** Active bank questions in the bank's order (created_at, id); read with the page. */
+export type SprintWizardQuestionPool = readonly SprintWizardBankQuestion[];
 
-/** The chosen option value per type. */
-export type SprintWizardFormChoices = Partial<Record<EvaluationTypeKey, string>>;
-
-/** One question of a sprint period (inventory questions are left out by the reader). */
-export type SprintWizardPeriodQuestionRow = {
-  periodId: string;
-  iterationId: number | null;
-  /** ISO time the period was created; the newest period is the preview. */
-  periodCreatedAt: string;
-  raterTypes: readonly string[];
-};
-
-export type SprintWizardFormSourceRows = {
-  /** Iterations in the order the options should appear (newest first). */
-  iterations: readonly { id: number; name: string }[];
-  periodQuestions: readonly SprintWizardPeriodQuestionRow[];
-  /** rater_types of every active (not archived) bank question. */
-  bankQuestions: readonly { raterTypes: readonly string[] }[];
-};
-
-export const DEFAULT_FORM_OPTION_VALUE = "default";
-export const DEFAULT_FORM_LABEL = "Varsayılan form";
-/** "Soru seç" (Efe, 21 Ara): the bank questions picked for a type are its form. */
-export const SELECTED_FORM_OPTION_VALUE = "selected";
 export const MAX_SELECTED_QUESTIONS = 500;
 
-export function selectedFormLabel(count: number): string {
-  return `Seçilen sorular (${count})`;
-}
-
-/** Bank question ids picked per type ("Soru seç"). */
+/**
+ * Bank question ids a type asks when they differ from its default ("Soru seç" or
+ * the Kontrol step's edits). An empty list is kept: every question was taken out.
+ */
 export type SprintWizardSelectedQuestions = Partial<Record<EvaluationTypeKey, readonly string[]>>;
 
 export function coversRaterTypes(rowTypes: readonly string[], typeRaterTypes: readonly string[]): boolean {
   return rowTypes.some((value) => typeRaterTypes.includes(value));
 }
 
-/** Options of every type (each has at least one). */
-export function buildSprintWizardFormOptions(rows: SprintWizardFormSourceRows): SprintWizardFormOptions {
-  const entries = EVALUATION_TYPES.map((type) => {
-    const raterTypes = type.raterTypes as readonly string[];
-    const options: SprintWizardFormOption[] = [];
-
-    for (const iteration of rows.iterations) {
-      let newest: SprintWizardPeriodQuestionRow | null = null;
-      for (const row of rows.periodQuestions) {
-        if (row.iterationId !== iteration.id || !coversRaterTypes(row.raterTypes, raterTypes)) continue;
-        if (newest === null || row.periodCreatedAt > newest.periodCreatedAt) newest = row;
-      }
-      if (newest === null) continue;
-      options.push({
-        value: `iteration:${iteration.id}`,
-        label: `${shortIterationName(iteration.name)} · ${type.label}`,
-        source: "iteration",
-        preview: { source: "period", periodId: newest.periodId },
-      });
-    }
-
-    if (rows.bankQuestions.some((question) => coversRaterTypes(question.raterTypes, raterTypes))) {
-      options.push({
-        value: "bank",
-        label: `Soru havuzu · ${type.label}`,
-        source: "bank",
-        preview: { source: "bank" },
-      });
-    }
-
-    if (options.length === 0) {
-      options.push({
-        value: DEFAULT_FORM_OPTION_VALUE,
-        label: DEFAULT_FORM_LABEL,
-        source: "default",
-        preview: null,
-      });
-    }
-    return [type.key, options] as const;
-  });
-
-  return Object.fromEntries(entries) as Record<EvaluationTypeKey, SprintWizardFormOption[]>;
+/** The active bank questions of a type, in the bank's order: the type's default questions. */
+export function defaultQuestionIds(pool: SprintWizardQuestionPool, key: EvaluationTypeKey): string[] {
+  const raterTypes = evaluationTypeOf(key).raterTypes as readonly string[];
+  return pool.filter((question) => coversRaterTypes(question.raterTypes, raterTypes)).map((question) => question.id);
 }
 
-/** Options when the sources could not be read: "Varsayılan form" for every type. */
-export function defaultSprintWizardFormOptions(): SprintWizardFormOptions {
-  return buildSprintWizardFormOptions({ iterations: [], periodQuestions: [], bankQuestions: [] });
+/** True when the type's questions were picked or edited (not the bank default). */
+export function hasOwnQuestions(selected: SprintWizardSelectedQuestions, key: EvaluationTypeKey): boolean {
+  return selected[key] !== undefined;
 }
 
-/** First option of each type: the wizard's starting choices. */
-export function initialSprintWizardFormChoices(options: SprintWizardFormOptions): SprintWizardFormChoices {
-  return Object.fromEntries(
-    EVALUATION_TYPES.map((type) => [type.key, options[type.key][0]?.value ?? DEFAULT_FORM_OPTION_VALUE]),
-  );
-}
-
-/** The chosen option of a type; falls back to the first one for an unknown value. */
-export function chosenFormOption(
-  options: SprintWizardFormOptions,
-  choices: SprintWizardFormChoices,
+/** The questions a type asks: its own list, or the bank default. */
+export function typeQuestionIds(
+  pool: SprintWizardQuestionPool,
+  selected: SprintWizardSelectedQuestions,
   key: EvaluationTypeKey,
-): SprintWizardFormOption | null {
-  const list = options[key];
-  return list.find((option) => option.value === choices[key]) ?? list[0] ?? null;
+): string[] {
+  const own = selected[key];
+  return own !== undefined ? [...own] : defaultQuestionIds(pool, key);
+}
+
+/** "12 soru · Soru havuzu" / "3 soru · Seçilen sorular" / "Soru yok · Soru havuzu". */
+export function typeQuestionsSummary(
+  pool: SprintWizardQuestionPool,
+  selected: SprintWizardSelectedQuestions,
+  key: EvaluationTypeKey,
+): string {
+  const count = typeQuestionIds(pool, selected, key).length;
+  const source = hasOwnQuestions(selected, key) ? "Seçilen sorular" : "Soru havuzu";
+  return `${count > 0 ? `${count} soru` : "Soru yok"} · ${source}`;
+}
+
+/**
+ * The bank questions to copy into every new period: each selected type's questions
+ * in type order, once each (where it first appears). The copy appends, so this order
+ * is the questions' position in the period.
+ */
+export function questionIdsToCopy(
+  types: readonly EvaluationTypeKey[],
+  pool: SprintWizardQuestionPool,
+  selected: SprintWizardSelectedQuestions,
+): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const type of EVALUATION_TYPES) {
+    if (!types.includes(type.key)) continue;
+    for (const id of typeQuestionIds(pool, selected, type.key)) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return ids;
 }
 
 export const SPRINT_WIZARD_FORMS_MESSAGES = {
-  unexpected: "Form seçenekleri yüklenemedi. Sayfayı yenileyip tekrar deneyin.",
+  unexpected: "Soru havuzu yüklenemedi. Sayfayı yenileyip tekrar deneyin.",
 } as const;
 
-export type LoadSprintWizardFormOptionsDeps = {
+export type LoadSprintWizardQuestionPoolDeps = {
   /** Session and permission; same check as the wizard's other lists. */
   authorize: () => Promise<{ ok: true } | { ok: false; message: string }>;
-  readSources: () => Promise<SprintWizardFormSourceRows>;
+  readPool: () => Promise<SprintWizardQuestionPool>;
   logError?: (error: unknown) => void;
 };
 
-/** Permission first, then the sources; a read error is a Turkish message, never details. */
-export async function loadSprintWizardFormOptions(
-  deps: LoadSprintWizardFormOptionsDeps,
-): Promise<{ ok: true; data: SprintWizardFormOptions } | { ok: false; message: string }> {
+/** Permission first, then the bank; a read error is a Turkish message, never details. */
+export async function loadSprintWizardQuestionPool(
+  deps: LoadSprintWizardQuestionPoolDeps,
+): Promise<ActionResult<SprintWizardQuestionPool>> {
   try {
     const auth = await deps.authorize();
     if (!auth.ok) return { ok: false, message: auth.message };
-    return { ok: true, data: buildSprintWizardFormOptions(await deps.readSources()) };
+    return { ok: true, data: await deps.readPool() };
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: SPRINT_WIZARD_FORMS_MESSAGES.unexpected };
   }
-}
-
-/**
- * The options with "Seçilen sorular (N)" first for every type that has picked
- * questions. The page's options stay as they are.
- */
-export function withSelectedQuestions(
-  options: SprintWizardFormOptions,
-  selected: SprintWizardSelectedQuestions,
-): SprintWizardFormOptions {
-  const entries = EVALUATION_TYPES.map((type) => {
-    const ids = selected[type.key] ?? [];
-    const own = options[type.key].filter((option) => option.value !== SELECTED_FORM_OPTION_VALUE);
-    if (ids.length === 0) return [type.key, own] as const;
-    const picked: SprintWizardFormOption = {
-      value: SELECTED_FORM_OPTION_VALUE,
-      label: selectedFormLabel(ids.length),
-      source: "selected",
-      preview: { source: "selected", questionIds: ids },
-    };
-    return [type.key, [picked, ...own]] as const;
-  });
-  return Object.fromEntries(entries) as Record<EvaluationTypeKey, SprintWizardFormOption[]>;
-}
-
-/**
- * The bank questions to copy into every new period: those picked for the selected
- * types whose form is "Seçilen sorular", once each, in the order picked.
- */
-export function questionIdsToCopy(
-  types: readonly EvaluationTypeKey[],
-  choices: SprintWizardFormChoices,
-  selected: SprintWizardSelectedQuestions,
-): string[] {
-  const ids: string[] = [];
-  for (const type of EVALUATION_TYPES) {
-    if (!types.includes(type.key) || choices[type.key] !== SELECTED_FORM_OPTION_VALUE) continue;
-    for (const id of selected[type.key] ?? []) if (!ids.includes(id)) ids.push(id);
-  }
-  return ids;
 }
 
 /**
@@ -260,16 +166,11 @@ export function previewQuestionsFor(
 
 const TYPE_KEYS = EVALUATION_TYPES.map((type) => type.key) as [EvaluationTypeKey, ...EvaluationTypeKey[]];
 
-/** What "Önizle" asks the server for: the type and where its option's questions are. */
-export const sprintWizardFormPreviewInputSchema = z.discriminatedUnion("source", [
-  z.object({ source: z.literal("period"), typeKey: z.enum(TYPE_KEYS), periodId: z.uuid() }),
-  z.object({ source: z.literal("bank"), typeKey: z.enum(TYPE_KEYS) }),
-  z.object({
-    source: z.literal("selected"),
-    typeKey: z.enum(TYPE_KEYS),
-    questionIds: z.array(z.uuid()).min(1).max(MAX_SELECTED_QUESTIONS),
-  }),
-]);
+/** What the preview asks the server for: a type and the bank questions it asks, in order. */
+export const sprintWizardFormPreviewInputSchema = z.object({
+  typeKey: z.enum(TYPE_KEYS),
+  questionIds: z.array(z.uuid()).min(1).max(MAX_SELECTED_QUESTIONS),
+});
 
 export type SprintWizardFormPreviewInput = z.infer<typeof sprintWizardFormPreviewInputSchema>;
 
@@ -281,11 +182,8 @@ export const SPRINT_WIZARD_FORM_PREVIEW_MESSAGES = {
 export type LoadSprintWizardFormPreviewDeps = {
   /** Session and permission (periods:create), before anything is read. */
   authorize: () => Promise<{ ok: true } | { ok: false; message: string }>;
-  /** Questions of the period (sprint questions only) or the active bank questions of these relations. */
-  readQuestions: (
-    input: SprintWizardFormPreviewInput,
-    raterTypes: readonly string[],
-  ) => Promise<SprintWizardPreviewQuestion[]>;
+  /** The active bank questions among the ids, in the ids' order. */
+  readQuestions: (input: SprintWizardFormPreviewInput) => Promise<SprintWizardPreviewQuestion[]>;
   logError?: (error: unknown) => void;
 };
 
@@ -300,7 +198,7 @@ export async function loadSprintWizardFormPreview(
     const parsed = sprintWizardFormPreviewInputSchema.safeParse(input);
     if (!parsed.success) return { ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.invalid };
     const raterTypes = evaluationTypeOf(parsed.data.typeKey).raterTypes as readonly string[];
-    const questions = await deps.readQuestions(parsed.data, raterTypes);
+    const questions = await deps.readQuestions(parsed.data);
     // Only what the type answers: a copied question keeps its bank relations, so a
     // picked question outside the type is not asked in it (the preview shows the same).
     return { ok: true, data: questions.filter((question) => coversRaterTypes(question.raterTypes, raterTypes)) };

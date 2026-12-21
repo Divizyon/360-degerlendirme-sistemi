@@ -10,7 +10,6 @@ import type { OpenedDraft } from "./evaluation-drafts";
 import { buildInventoryCreateData } from "./inventory-create";
 import { buildStandaloneCreateData, INITIAL_STANDALONE_STATE, INVENTORY_FORM_ID } from "./standalone-create";
 import { restoreSprintWizardDraft, sprintWizardDraftSnapshot } from "./sprint-wizard-draft";
-import { buildSprintWizardFormOptions } from "./sprint-wizard-forms";
 
 const ID = "6b1d2f3a-4c5e-4f60-8a71-92b3c4d5e6f7";
 
@@ -100,11 +99,6 @@ describe("inventory draft", () => {
 });
 
 describe("sprint wizard draft", () => {
-  const formOptions = buildSprintWizardFormOptions({
-    iterations: [{ id: 8, name: "Güz 2026 Dönemi" }],
-    periodQuestions: [],
-    bankQuestions: [{ raterTypes: ["teammate"] }],
-  });
   const sprints = [
     { id: 12, displayName: "Sprint 3 · Marketplace" },
     { id: 13, displayName: "Sprint 4 · Program İzleme" },
@@ -113,8 +107,7 @@ describe("sprint wizard draft", () => {
     stepIndex: 3,
     sprintIds: [12, 13],
     types: ["self" as const, "teammate" as const],
-    peerCount: 3 as const,
-    formChoices: { teammate: "bank" },
+    peerCount: 3,
     schedule: { startsOn: "2026-12-22", endsOn: "2026-12-29", autoSend: true, sendReminders: false },
     scheduleTouched: true,
     selectedQuestions: {},
@@ -123,35 +116,45 @@ describe("sprint wizard draft", () => {
   it("round trips the wizard with its title and iteration", () => {
     const snapshot = sprintWizardDraftSnapshot(state, { sprints, iterationId: 8 });
     expect(snapshot).toMatchObject({ step: 3, title: "Sprint 3 · Marketplace, Sprint 4 · Program İzleme", iterationId: 8 });
-    const restored = restoreSprintWizardDraft(opened("sprint", 3, snapshot.payload as never), { sprints, formOptions });
-    expect(restored).toMatchObject({ ...state, formChoices: expect.objectContaining({ teammate: "bank" }) });
+    const restored = restoreSprintWizardDraft(opened("sprint", 3, snapshot.payload as never), { sprints });
+    expect(restored).toEqual(state);
+    // Efe (21 Ara): no form choice is saved any more.
+    expect(snapshot.payload).not.toHaveProperty("formChoices");
   });
 
-  it("keeps the picked questions and their \"Seçilen sorular\" choice; without them the choice falls back", () => {
-    const picked = { ...state, formChoices: { teammate: "selected" }, selectedQuestions: { teammate: ["q1", "q2"] } };
+  it("keeps each type's own questions in order, an emptied type too; without them the bank default", () => {
+    const picked = { ...state, selectedQuestions: { teammate: ["q2", "q1"], self: [] } };
     const snapshot = sprintWizardDraftSnapshot(picked, { sprints, iterationId: 8 });
-    expect(snapshot.payload).toMatchObject({ selectedQuestionIds: { teammate: ["q1", "q2"] } });
-    const restored = restoreSprintWizardDraft(opened("sprint", 3, snapshot.payload as never), { sprints, formOptions });
-    expect(restored.selectedQuestions).toEqual({ teammate: ["q1", "q2"] });
-    expect(restored.formChoices.teammate).toBe("selected");
+    expect(snapshot.payload).toMatchObject({ selectedQuestionIds: { teammate: ["q2", "q1"], self: [] } });
+    const restored = restoreSprintWizardDraft(opened("sprint", 3, snapshot.payload as never), { sprints });
+    expect(restored.selectedQuestions).toEqual({ teammate: ["q2", "q1"], self: [] });
     const without = restoreSprintWizardDraft(
       opened("sprint", 3, { ...(snapshot.payload as object), selectedQuestionIds: undefined } as never),
-      { sprints, formOptions },
+      { sprints },
     );
-    expect(without.formChoices.teammate).toBe("bank");
+    expect(without.selectedQuestions).toEqual({});
   });
 
-  it("drops sprints, types and form choices that are gone, and never skips an empty step", () => {
+  it("opens an older draft with form choices: picked questions count only under \"Seçilen sorular\"", () => {
+    const payload = {
+      ...(sprintWizardDraftSnapshot(state, { sprints, iterationId: 8 }).payload as object),
+      formChoices: { teammate: "selected", self: "iteration:8", mentor: "selected" },
+      selectedQuestionIds: { teammate: ["q1"], self: ["q9"] },
+    };
+    const restored = restoreSprintWizardDraft(opened("sprint", 3, payload as never), { sprints });
+    // Akran keeps its picks; Öz had another form chosen, so it asks the bank default again.
+    expect(restored.selectedQuestions).toEqual({ teammate: ["q1"] });
+  });
+
+  it("drops sprints and types that are gone, and never skips an empty step", () => {
     const payload = {
       ...(sprintWizardDraftSnapshot(state, { sprints, iterationId: 8 }).payload as object),
       sprintIds: [99],
-      formChoices: { teammate: "iteration:404" },
       peerCount: 25,
     };
-    const restored = restoreSprintWizardDraft(opened("sprint", 4, payload as never), { sprints, formOptions });
+    const restored = restoreSprintWizardDraft(opened("sprint", 4, payload as never), { sprints });
     expect(restored.sprintIds).toEqual([]);
     expect(restored.stepIndex).toBe(0);
-    expect(restored.formChoices.teammate).toBe("bank");
     // Outside 1..20 (the database limit) falls back to the default.
     expect(restored.peerCount).toBe(4);
   });
@@ -160,7 +163,7 @@ describe("sprint wizard draft", () => {
   it("restores any peer count from 1 to 20", () => {
     for (const peerCount of [1, 9, 20]) {
       const payload = { ...(sprintWizardDraftSnapshot(state, { sprints, iterationId: 8 }).payload as object), peerCount };
-      expect(restoreSprintWizardDraft(opened("sprint", 4, payload as never), { sprints, formOptions }).peerCount).toBe(
+      expect(restoreSprintWizardDraft(opened("sprint", 4, payload as never), { sprints }).peerCount).toBe(
         peerCount,
       );
     }

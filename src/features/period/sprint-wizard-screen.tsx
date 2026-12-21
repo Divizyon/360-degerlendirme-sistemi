@@ -49,13 +49,10 @@ import {
 } from "./sprint-wizard-assignments";
 import { SprintWizardAssignmentsStep } from "./sprint-wizard-assignments-step";
 import {
-  initialSprintWizardFormChoices,
   questionIdsToCopy,
-  SELECTED_FORM_OPTION_VALUE,
   TYPE_PICKER_RELATION,
-  withSelectedQuestions,
-  type SprintWizardFormChoices,
-  type SprintWizardFormOptions,
+  typeQuestionIds,
+  type SprintWizardQuestionPool,
   type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
 import { SprintWizardFormsStep } from "./sprint-wizard-forms-step";
@@ -79,8 +76,10 @@ import { useDraftAutosave } from "./use-draft-autosave";
 export type SprintWizardScreenProps = {
   iteration: { id: number; name: string } | null;
   sprints: WizardSprint[];
-  /** From getSprintWizardFormOptions; "Varsayılan form" options when it failed. */
-  formOptions: SprintWizardFormOptions;
+  /** Active bank questions (getSprintWizardQuestionPool): each type's default questions. */
+  questionPool: SprintWizardQuestionPool;
+  /** Set when the bank could not be read (the pool is then empty). */
+  questionPoolError?: string | null;
   /** Step shown first; set by render tests. */
   initialStepIndex?: number;
   /** Preselected sprints; set by render tests. */
@@ -92,35 +91,31 @@ export type SprintWizardScreenProps = {
 export function SprintWizardScreen({
   iteration,
   sprints,
-  formOptions,
+  questionPool,
+  questionPoolError = null,
   initialStepIndex = 0,
   initialSprintIds = [],
   draft = null,
 }: SprintWizardScreenProps) {
   // A draft gives the starting state (what no longer exists is dropped).
-  const [restored] = useState(() => (draft ? restoreSprintWizardDraft(draft, { sprints, formOptions }) : null));
+  const [restored] = useState(() => (draft ? restoreSprintWizardDraft(draft, { sprints }) : null));
   const [stepIndex, setStepIndex] = useState(restored?.stepIndex ?? clampStepIndex(initialStepIndex));
   const [sprintIds, setSprintIds] = useState<number[]>(restored?.sprintIds ?? initialSprintIds);
   const [types, setTypes] = useState<EvaluationTypeKey[]>(restored?.types ?? [...ALL_EVALUATION_TYPE_KEYS]);
   // "Akran" (Efe, 21 Ara): typed freely; peerCount keeps the last valid count (estimate, draft).
   const [peerCount, setPeerCount] = useState<number>(restored?.peerCount ?? DEFAULT_SPRINT_WIZARD_PEER_COUNT);
   const [peerCountText, setPeerCountText] = useState(() => String(peerCount));
-  const [formChoices, setFormChoices] = useState<SprintWizardFormChoices>(
-    () => restored?.formChoices ?? initialSprintWizardFormChoices(formOptions),
-  );
   const [schedule, setSchedule] = useState<SprintWizardSchedule>(
     () =>
       restored?.schedule ??
       defaultScheduleForSprints(sprints.filter((sprint) => initialSprintIds.includes(sprint.id))),
   );
-  // Efe (21 Ara): the "Formlar" preview opens in the step; the wizard keeps everything entered.
-  const [formPreview, setFormPreview] = useState<EvaluationTypeKey | null>(null);
-  // "Soru seç" (Efe, 21 Ara): bank questions picked per type, and whose picker is open.
+  // "Soru seç" (Efe, 21 Ara): a type's own questions (picked or edited), and whose picker is open.
+  // A type without its own list asks its active bank questions (questionPool).
   const [selectedQuestions, setSelectedQuestions] = useState<SprintWizardSelectedQuestions>(
     restored?.selectedQuestions ?? {},
   );
   const [pickerKey, setPickerKey] = useState<EvaluationTypeKey | null>(null);
-  const shownFormOptions = withSelectedQuestions(formOptions, selectedQuestions);
   const [scheduleTouched, setScheduleTouched] = useState(restored?.scheduleTouched ?? false);
   const [showScheduleErrors, setShowScheduleErrors] = useState(false);
   const [saving, setSaving] = useState<SaveMode | null>(null);
@@ -149,14 +144,13 @@ export function SprintWizardScreen({
     kind: "sprint",
     draft,
     snapshot: sprintWizardDraftSnapshot(
-      { stepIndex, sprintIds, types, peerCount, formChoices, schedule, scheduleTouched, selectedQuestions },
+      { stepIndex, sprintIds, types, peerCount, schedule, scheduleTouched, selectedQuestions },
       { sprints, iterationId: iteration?.id ?? null },
     ),
   });
 
   function goTo(index: number) {
     movedRef.current = true;
-    setFormPreview(null);
     setStepIndex(clampStepIndex(index));
   }
 
@@ -171,28 +165,18 @@ export function SprintWizardScreen({
     goTo(next);
   }
 
-  /** Drops a type's picked questions; its form goes back to the first offered one. */
+  /** Drops a type's own questions: it asks its bank questions again. */
   function clearQuestions(key: EvaluationTypeKey) {
     setSelectedQuestions((current) => {
       const next = { ...current };
       delete next[key];
       return next;
     });
-    setFormChoices((current) =>
-      current[key] === SELECTED_FORM_OPTION_VALUE
-        ? { ...current, [key]: initialSprintWizardFormChoices(formOptions)[key] }
-        : current,
-    );
   }
 
-  /** "Ekle" in the picker: the full list; it becomes the type's form ("Seçilen sorular"). */
+  /** "Ekle" in the picker: the full list, in the order picked, becomes the type's questions. */
   function applyPickedQuestions(key: EvaluationTypeKey, ids: string[]) {
-    if (ids.length === 0) {
-      clearQuestions(key);
-      return;
-    }
     setSelectedQuestions((current) => ({ ...current, [key]: ids }));
-    setFormChoices((current) => ({ ...current, [key]: SELECTED_FORM_OPTION_VALUE }));
   }
 
   async function save(mode: SaveMode) {
@@ -206,7 +190,7 @@ export function SprintWizardScreen({
           peerCount,
           schedule,
           mode,
-          questionIds: questionIdsToCopy(types, formChoices, selectedQuestions),
+          questionIds: questionIdsToCopy(types, questionPool, selectedQuestions),
         },
         {
           createPeriod: createPeriodAction,
@@ -313,16 +297,11 @@ export function SprintWizardScreen({
             {step.id === "forms" && (
               <SprintWizardFormsStep
                 types={types}
-                options={shownFormOptions}
-                choices={formChoices}
-                onChange={(key, value) => setFormChoices((current) => ({ ...current, [key]: value }))}
-                previewKey={formPreview}
-                onPreviewChange={setFormPreview}
+                pool={questionPool}
+                poolError={questionPoolError}
                 selectedQuestions={selectedQuestions}
                 onPickQuestions={setPickerKey}
                 onClearQuestions={clearQuestions}
-                // Until edited, the dates follow the selected sprints (as goNext sets them).
-                previewEndsOn={(scheduleTouched ? schedule : defaultScheduleForSprints(selectedSprints)).endsOn}
               />
             )}
             {step.id === "schedule" && (
@@ -397,7 +376,8 @@ export function SprintWizardScreen({
                 if (!open) setPickerKey(null);
               }}
               raterType={TYPE_PICKER_RELATION[pickerKey]}
-              selectedIds={selectedQuestions[pickerKey] ?? []}
+              // The type's current questions (the bank default too) start selected.
+              selectedIds={typeQuestionIds(questionPool, selectedQuestions, pickerKey)}
               onConfirm={(ids) => applyPickedQuestions(pickerKey, ids)}
               title={`Soru seç · ${evaluationTypeOf(pickerKey).label}`}
             />

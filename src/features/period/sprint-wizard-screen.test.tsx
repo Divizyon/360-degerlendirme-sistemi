@@ -2,7 +2,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { WizardSprint } from "./sprint-wizard";
-import { buildSprintWizardFormOptions, defaultSprintWizardFormOptions } from "./sprint-wizard-forms";
 import { SprintWizardScreen } from "./sprint-wizard-screen";
 
 // Server Actions are not called while rendering.
@@ -37,7 +36,7 @@ const ITERATION = { id: 8, name: "Güz 2026 Dönemi" };
 
 function render(props: Partial<Parameters<typeof SprintWizardScreen>[0]> = {}) {
   return renderToStaticMarkup(
-    <SprintWizardScreen iteration={ITERATION} sprints={SPRINTS} formOptions={defaultSprintWizardFormOptions()} {...props} />,
+    <SprintWizardScreen iteration={ITERATION} sprints={SPRINTS} questionPool={[]} {...props} />,
   );
 }
 
@@ -134,17 +133,17 @@ describe("SprintWizardScreen", () => {
   });
 });
 
-describe("SprintWizardScreen form preview (Efe, 21 Ara)", () => {
-  it("the Formlar step previews in the wizard: no new tab and no link that leaves the wizard", () => {
-    const formOptions = buildSprintWizardFormOptions({
-      iterations: [],
-      periodQuestions: [],
-      bankQuestions: [{ raterTypes: ["teammate"] }],
-    });
-    const html = render({ initialStepIndex: 3, initialSprintIds: [12], formOptions });
+// Efe (21 Ara): the Formlar step has no form select and no "Önizle"; types ask the bank by default.
+describe("SprintWizardScreen Formlar step", () => {
+  it("shows each type's bank questions and 'Soru seç', without a select, a preview or a link away", () => {
+    const questionPool = [{ id: "t1", raterTypes: ["teammate"] }];
+    const html = render({ initialStepIndex: 3, initialSprintIds: [12], questionPool });
     expect(html).toMatch(/<h2[^>]*>Formlar<\/h2>/);
+    expect(html).toContain(">1 soru · Soru havuzu<");
+    expect(html).toContain(">Soru seç<span class=\"sr-only\">: Akran</span>");
+    expect(html).not.toContain("<select");
+    expect(html).not.toContain("Önizle");
     expect(html).not.toContain("target=\"_blank\"");
     expect(html).not.toContain("/soru-havuzu");
-    expect(html).toMatch(/<button type="button"[^>]*>.*?Önizle<span class="sr-only">: Soru havuzu · Akran<\/span>/);
   });
 });

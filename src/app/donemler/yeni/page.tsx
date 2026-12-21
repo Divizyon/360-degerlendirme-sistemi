@@ -21,8 +21,7 @@ import {
 } from "@/features/period/standalone-create-content";
 import { getPeriodFormOptions } from "@/features/period/period-form-options";
 import { getSprintWizardData } from "@/features/period/sprint-wizard-data";
-import { defaultSprintWizardFormOptions } from "@/features/period/sprint-wizard-forms";
-import { getSprintWizardFormOptions } from "@/features/period/sprint-wizard-forms-data";
+import { getSprintWizardQuestionPool } from "@/features/period/sprint-wizard-forms-data";
 import { SprintWizardScreen } from "@/features/period/sprint-wizard-screen";
 
 import { InventoryCreateContent } from "./inventory-create-content";
@@ -93,9 +92,9 @@ async function ChoiceContent({ requestedId }: { requestedId: number | undefined 
 async function SprintWizardContent({ params }: { params: SearchParams }) {
   // Every reader checks the permission (periods:create) before reading any data.
   // A draft link (?taslak=<id>) carries its iteration as ?donem=.
-  const [result, forms, opened] = await Promise.all([
+  const [result, pool, opened] = await Promise.all([
     getSprintWizardData(requestedIterationId(params)),
-    getSprintWizardFormOptions(),
+    getSprintWizardQuestionPool(),
     getDraftFromParams(params, "sprint"),
   ]);
   if (!opened.ok) return <DraftOpenError message={opened.message} />;
@@ -110,8 +109,9 @@ async function SprintWizardContent({ params }: { params: SearchParams }) {
     <SprintWizardScreen
       iteration={result.data.iteration}
       sprints={result.data.sprints}
-      // Form choices are optional: without them every type offers "Varsayılan form".
-      formOptions={forms.ok ? forms.data : defaultSprintWizardFormOptions()}
+      // Without the bank, types ask only questions picked with "Soru seç"; the Formlar step says so.
+      questionPool={pool.ok ? pool.data : []}
+      questionPoolError={pool.ok ? null : pool.message}
       draft={opened.draft}
     />
   );
