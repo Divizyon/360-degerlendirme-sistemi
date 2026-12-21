@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Upload,
   UserCheck,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -113,6 +114,11 @@ const NAV_ITEMS = {
     label: "Ekip sonuçları",
     icon: Users,
   },
+  participants: {
+    href: "/katilimcilar",
+    label: "Katılımcılar",
+    icon: UserRound,
+  },
   inventoryResults: {
     href: "/sonuclar/baslangic-envanteri",
     label: "Envanter sonuçları",
@@ -186,7 +192,12 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "results",
       label: "Sonuçlar",
-      items: [NAV_ITEMS.teamResults, NAV_ITEMS.inventoryResults, NAV_ITEMS.comparison],
+      items: [
+        NAV_ITEMS.teamResults,
+        NAV_ITEMS.participants,
+        NAV_ITEMS.inventoryResults,
+        NAV_ITEMS.comparison,
+      ],
     },
     {
       id: "mine",
@@ -208,7 +219,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "results",
       label: "Sonuçlar",
-      items: [NAV_ITEMS.teamResults],
+      items: [NAV_ITEMS.teamResults, NAV_ITEMS.participants],
     },
     ACCOUNT_NAV_GROUP,
   ],
@@ -233,6 +244,7 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
     moreItems: [
       NAV_ITEMS.overview,
       NAV_ITEMS.questionBank,
+      NAV_ITEMS.participants,
       NAV_ITEMS.inventoryResults,
       NAV_ITEMS.comparison,
       NAV_ITEMS.myFeedbacks,

@@ -30,7 +30,7 @@ describe("getNavGroupsForRole", () => {
       ["/genel-bakis"],
       ["/donemler", "/soru-havuzu"],
       ["/ilerleme"],
-      ["/sonuclar/ekipler", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
+      ["/sonuclar/ekipler", "/katilimcilar", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
       ["/geri-bildirimlerim"],
       ["/akran-inceleme-yetkisi"],
       ["/aktarim/akran"],
@@ -41,14 +41,18 @@ describe("getNavGroupsForRole", () => {
     expect(flatHrefs).not.toContain("/program-seviyesi");
   });
 
-  it("has no Sprintler or Katılımcılar item: people and sprints come from the shared tables", () => {
+  it("has no Sprintler item, and shows Katılımcılar only to program_ekibi and direktor", () => {
     for (const role of ROLES) {
       const hrefs = [
         ...getNavItemsForRole(role).map((item) => item.href),
         ...getMobileNavForRole(role).moreItems.map((item) => item.href),
       ];
       expect(hrefs).not.toContain("/sprintler");
-      expect(hrefs).not.toContain("/katilimcilar");
+      if (role === "program_ekibi" || role === "direktor") {
+        expect(hrefs).toContain("/katilimcilar");
+      } else {
+        expect(hrefs).not.toContain("/katilimcilar");
+      }
     }
   });
 
@@ -69,11 +73,14 @@ describe("getNavGroupsForRole", () => {
     ]);
   });
 
-  it("gives direktor only the aggregate team results link plus bottom Bildirimler, without program-seviyesi", () => {
+  it("gives direktor team results and Katılımcılar plus bottom Bildirimler, without program-seviyesi", () => {
     const groups = getNavGroupsForRole("direktor");
     expect(groups.map((group) => group.label)).toEqual(["Sonuçlar", "Hesap"]);
     expect(groups.map((group) => group.items.map((item) => ({ href: item.href, label: item.label })))).toEqual([
-      [{ href: "/sonuclar/ekipler", label: "Ekip sonuçları" }],
+      [
+        { href: "/sonuclar/ekipler", label: "Ekip sonuçları" },
+        { href: "/katilimcilar", label: "Katılımcılar" },
+      ],
       [{ href: "/bildirimler", label: "Bildirimler" }],
     ]);
   });
@@ -119,6 +126,7 @@ describe("getMobileNavForRole", () => {
     expect(mobile.moreItems.map((item) => item.href)).toEqual([
       "/genel-bakis",
       "/soru-havuzu",
+      "/katilimcilar",
       "/sonuclar/baslangic-envanteri",
       "/karsilastirma/gelisim",
       "/geri-bildirimlerim",
@@ -173,6 +181,9 @@ describe("findActiveNavHref", () => {
     expect(findActiveNavHref("/donemler/123", programItems)).toBe("/donemler");
     expect(findActiveNavHref("/donemler/123/seviyeler", programItems)).toBe("/donemler");
     expect(findActiveNavHref("/soru-havuzu/q-1/duzenle", programItems)).toBe("/soru-havuzu");
+    expect(findActiveNavHref("/katilimcilar", programItems)).toBe("/katilimcilar");
+    expect(findActiveNavHref("/katilimcilar/abc-123", programItems)).toBe("/katilimcilar");
+    expect(findActiveNavHref("/katilimcilar/abc-123", getNavItemsForRole("direktor"))).toBe("/katilimcilar");
     expect(findActiveNavHref("/degerlendirmeler/abc", participantItems)).toBe(
       "/degerlendirmelerim",
     );
