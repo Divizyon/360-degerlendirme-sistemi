@@ -45,26 +45,53 @@ export const INVENTORY_GROUP_PARAM = "grup";
 
 const EMPTY_CELL = "—";
 
-export function MyInventoryProgressView({ data }: { data: MyInventoryPageData }) {
+export function MyInventoryProgressView({
+  data,
+  embedded = false,
+  groupActionPath = INVENTORY_PROGRESS_PATH,
+  hiddenParams,
+  emptyTitle = MY_INVENTORY_MESSAGES.noResults,
+  emptyDescription = "Başlangıç ve bitiş envanterinizin sonucu yayımlandığında gelişiminizi burada görebilirsiniz.",
+}: {
+  data: MyInventoryPageData;
+  embedded?: boolean;
+  groupActionPath?: string;
+  hiddenParams?: Readonly<Record<string, string>>;
+  emptyTitle?: string;
+  emptyDescription?: string;
+}) {
   const progress = data.progress;
   return (
-    <section className="flex w-full flex-col gap-6" aria-labelledby="inventory-progress-heading">
-      <div className="flex flex-col gap-3">
-        <div>
-          <Link
-            href="/sonuclarim"
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            ← Sonuçlarıma dön
-          </Link>
+    <section
+      className="flex w-full flex-col gap-6"
+      aria-labelledby={embedded ? undefined : "inventory-progress-heading"}
+      aria-label={embedded ? "Envanter sonuçları" : undefined}
+    >
+      {embedded ? null : (
+        <div className="flex flex-col gap-3">
+          <div>
+            <Link
+              href="/sonuclarim"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              ← Sonuçlarıma dön
+            </Link>
+          </div>
+          <h1 id="inventory-progress-heading">Envanter gelişimi</h1>
+          {progress ? (
+            <p className="text-sm text-[var(--text-secondary)]">{progress.group.label}</p>
+          ) : null}
         </div>
-        <h1 id="inventory-progress-heading">Envanter gelişimi</h1>
-        {progress ? (
-          <p className="text-sm text-[var(--text-secondary)]">{progress.group.label}</p>
-        ) : null}
-      </div>
+      )}
 
-      {data.groups.length > 1 && progress ? <GroupForm data={data} selectedKey={progress.group.key} /> : null}
+      {data.groups.length > 1 && progress ? (
+        <GroupForm
+          data={data}
+          selectedKey={progress.group.key}
+          actionPath={groupActionPath}
+          hiddenParams={hiddenParams}
+        />
+      ) : null}
 
       {/* AC5: inventory scores are separate from the sprint score. */}
       <StatusMessage variant="info">{MY_INVENTORY_MESSAGES.scoreNote}</StatusMessage>
@@ -72,8 +99,8 @@ export function MyInventoryProgressView({ data }: { data: MyInventoryPageData })
       {progress === null ? (
         <EmptyState
           icon={<ClipboardList />}
-          title={MY_INVENTORY_MESSAGES.noResults}
-          description="Başlangıç ve bitiş envanterinizin sonucu yayımlandığında gelişiminizi burada görebilirsiniz."
+          title={emptyTitle}
+          description={emptyDescription}
         />
       ) : (
         <ProgressContent progress={progress} />
@@ -82,12 +109,27 @@ export function MyInventoryProgressView({ data }: { data: MyInventoryPageData })
   );
 }
 
-function GroupForm({ data, selectedKey }: { data: MyInventoryPageData; selectedKey: string }) {
+function GroupForm({
+  data,
+  selectedKey,
+  actionPath,
+  hiddenParams,
+}: {
+  data: MyInventoryPageData;
+  selectedKey: string;
+  actionPath: string;
+  hiddenParams?: Readonly<Record<string, string>>;
+}) {
   return (
     <SoftGetForm
-      action={INVENTORY_PROGRESS_PATH}
+      action={actionPath}
       className="flex flex-col gap-3 sm:flex-row sm:items-end"
     >
+      {hiddenParams
+        ? Object.entries(hiddenParams).map(([key, value]) => (
+            <input key={key} type="hidden" name={key} value={value} />
+          ))
+        : null}
       <Field className="sm:max-w-xs sm:flex-1">
         <FieldLabel htmlFor="inventory-group">İterasyon</FieldLabel>
         {/* key: a new selection from the server resets the uncontrolled select. */}

@@ -41,36 +41,70 @@ export async function getMyInventoryProgressData(
     // Session and role first (ADR-0005); the participant id comes from the session only.
     const auth = await requireRole(MY_RESULTS_ROLES, { supabase: await supabase() });
     if (!auth.ok) return { ok: false, message: auth.message };
-    const participantId = auth.user.id;
-
-    const client = await supabase();
-    const args = { p_participant_id: participantId };
-    const [sectionData, answerData] = await Promise.all([
-      client.schema("deg360").rpc("get_inventory_section_progress", args).then(check),
-      client.schema("deg360").rpc("get_inventory_answer_changes", args).then(check),
-    ]);
-    const sectionRows = sectionProgressRowsSchema.parse(sectionData ?? []);
-    const answerRows = myAnswerChangeRowsSchema.parse(answerData ?? []);
-
-    const groups = listMyInventoryGroups(
-      sectionRows.filter((row) => row.participant_id === participantId),
-      await loadGroupNames(client, sectionRows),
-    );
-    const selected = selectMyInventoryGroup(groups, groupParam);
-    if (!selected) return { ok: true, data: { groups: [], progress: null } };
-
-    return {
-      ok: true,
-      data: {
-        groups,
-        progress: buildMyInventoryProgress(participantId, selected, sectionRows, answerRows),
-      },
-    };
+    return await loadInventoryProgressForParticipant(await supabase(), auth.user.id, groupParam);
   } catch (error) {
     // Technical details go to the server log only.
     logError(error);
     return { ok: false, message: RESULT_MESSAGES.loadFailed };
   }
+}
+
+const participantIdSchema = z.guid();
+
+/**
+ * Program team / director view of one participant's inventory progress on
+ * /katilimcilar/[participantId]?gorunum=bagimsiz. Same RPCs and anonymity rules.
+ */
+export async function getParticipantInventoryProgressData(
+  participantId: string,
+  groupParam: unknown,
+): Promise<ActionResult<MyInventoryPageData>> {
+  await connection();
+  const supabase = lazyClient();
+
+  try {
+    const auth = await requireRole(["program_ekibi", "direktor"], {
+      supabase: await supabase(),
+      audit: { resource: "participant_inventory_page" },
+    });
+    if (!auth.ok) return { ok: false, message: auth.message };
+    if (!participantIdSchema.safeParse(participantId).success) {
+      return { ok: true, data: { groups: [], progress: null } };
+    }
+    return await loadInventoryProgressForParticipant(await supabase(), participantId, groupParam);
+  } catch (error) {
+    logError(error);
+    return { ok: false, message: RESULT_MESSAGES.loadFailed };
+  }
+}
+
+async function loadInventoryProgressForParticipant(
+  client: Client,
+  participantId: string,
+  groupParam: unknown,
+): Promise<ActionResult<MyInventoryPageData>> {
+  const args = { p_participant_id: participantId };
+  const [sectionData, answerData] = await Promise.all([
+    client.schema("deg360").rpc("get_inventory_section_progress", args).then(check),
+    client.schema("deg360").rpc("get_inventory_answer_changes", args).then(check),
+  ]);
+  const sectionRows = sectionProgressRowsSchema.parse(sectionData ?? []);
+  const answerRows = myAnswerChangeRowsSchema.parse(answerData ?? []);
+
+  const groups = listMyInventoryGroups(
+    sectionRows.filter((row) => row.participant_id === participantId),
+    await loadGroupNames(client, sectionRows),
+  );
+  const selected = selectMyInventoryGroup(groups, groupParam);
+  if (!selected) return { ok: true, data: { groups: [], progress: null } };
+
+  return {
+    ok: true,
+    data: {
+      groups,
+      progress: buildMyInventoryProgress(participantId, selected, sectionRows, answerRows),
+    },
+  };
 }
 
 type Client = Awaited<ReturnType<ReturnType<typeof lazyClient>>>;

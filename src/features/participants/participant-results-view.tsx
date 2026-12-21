@@ -1,0 +1,518 @@
+// Server Component for /katilimcilar/[participantId] results page.
+import { ArrowLeft, ClipboardList, Lock } from "lucide-react";
+import Link from "next/link";
+
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
+import { selectClassName } from "@/features/period/form-styles";
+import { formatScore } from "@/features/results/calculate-results";
+import type { MyInventoryPageData } from "@/features/results/my-inventory-progress";
+import { MyInventoryProgressView } from "@/features/results/my-inventory-progress-view";
+import { MyQuestionDetails } from "@/features/results/my-question-details";
+import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import {
+  SEGMENTED_RAIL_CLASS,
+  segmentedButtonClass,
+} from "@/lib/ui-kit/segmented";
+import { cn } from "@/lib/utils";
+
+import { buildDirectoryHref } from "./directory";
+import {
+  buildParticipantPageHref,
+  levelBandMarkerPercent,
+  type ParticipantDetailParams,
+  type ParticipantLevelBandItem,
+  type ParticipantRelationCard,
+  type ParticipantSprintResultsData,
+} from "./participant-results";
+
+const RELATION_BAR_COLORS: Record<ParticipantRelationCard["relation"], string> = {
+  self: "var(--chart-self)",
+  teammate: "var(--chart-team)",
+  mentor: "var(--chart-mentor)",
+  program_team: "var(--chart-admin)",
+};
+
+export function ParticipantResultsView({
+  data,
+  params,
+  inventoryData,
+  inventoryError,
+}: {
+  data: ParticipantSprintResultsData;
+  params: ParticipantDetailParams;
+  inventoryData?: MyInventoryPageData | null;
+  inventoryError?: string | null;
+}) {
+  const backHref = buildDirectoryHref(params.directoryFilters);
+  const sprintTabHref = buildParticipantPageHref(data.participant.id, {
+    directoryFilters: params.directoryFilters,
+    viewTab: "sprint",
+    periodId: data.selectedPeriod?.id ?? null,
+    subTab: params.subTab,
+  });
+  const standaloneTabHref = buildParticipantPageHref(data.participant.id, {
+    directoryFilters: params.directoryFilters,
+    viewTab: "bagimsiz",
+    inventoryGroup: params.inventoryGroup,
+  });
+
+  const hiddenInventoryParams: Record<string, string> = {
+    gorunum: "bagimsiz",
+  };
+  if (params.directoryFilters.iterationId) {
+    hiddenInventoryParams.donem = params.directoryFilters.iterationId;
+  }
+  if (params.directoryFilters.sprintId) {
+    hiddenInventoryParams.sprint = params.directoryFilters.sprintId;
+  }
+  if (params.directoryFilters.query) {
+    hiddenInventoryParams.ara = params.directoryFilters.query;
+  }
+
+  return (
+    <section className="space-y-6" aria-labelledby="participant-results-heading">
+      <div className="space-y-3">
+        <nav aria-label="Sayfa yolu" className="text-sm text-[var(--text-secondary)]">
+          <Link href={backHref} className="hover:text-[var(--text-primary)] hover:underline">
+            Katılımcılar
+          </Link>
+          <span className="mx-2" aria-hidden="true">
+            /
+          </span>
+          <span className="text-[var(--text-primary)]">{data.participant.fullName}</span>
+        </nav>
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <span
+              aria-hidden="true"
+              className="grid size-12 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-base font-semibold text-[var(--text-primary)]"
+            >
+              {data.participant.initials}
+            </span>
+            <h1 id="participant-results-heading" className="truncate">
+              {data.participant.fullName}
+            </h1>
+          </div>
+
+          <Link
+            href={backHref}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "inline-flex items-center gap-1.5",
+            )}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Katılımcı listesine dön
+          </Link>
+        </div>
+      </div>
+
+      <nav aria-label="Sonuç görünümü" className={SEGMENTED_RAIL_CLASS}>
+        <Link
+          href={sprintTabHref}
+          scroll={false}
+          aria-current={params.viewTab === "sprint" ? "page" : undefined}
+          className={segmentedButtonClass(params.viewTab === "sprint")}
+        >
+          Sprint sonuçları
+        </Link>
+        <Link
+          href={standaloneTabHref}
+          scroll={false}
+          aria-current={params.viewTab === "bagimsiz" ? "page" : undefined}
+          className={segmentedButtonClass(params.viewTab === "bagimsiz")}
+        >
+          Sprintten bağımsız
+        </Link>
+      </nav>
+
+      {params.viewTab === "bagimsiz" ? (
+        inventoryError ? (
+          <Card>
+            <CardContent className="py-6 text-sm text-[var(--status-error-fg)]">
+              {inventoryError}
+            </CardContent>
+          </Card>
+        ) : (
+          <MyInventoryProgressView
+            data={inventoryData ?? { groups: [], progress: null }}
+            embedded
+            groupActionPath={`/katilimcilar/${encodeURIComponent(data.participant.id)}`}
+            hiddenParams={hiddenInventoryParams}
+            emptyTitle="Bu katılımcı için envanter sonucu bulunmuyor"
+            emptyDescription="Başlangıç veya bitiş envanteri yayımlandığında sonuçlar burada görünür."
+          />
+        )
+      ) : (
+        <SprintResultsSection data={data} params={params} />
+      )}
+    </section>
+  );
+}
+
+function SprintResultsSection({
+  data,
+  params,
+}: {
+  data: ParticipantSprintResultsData;
+  params: ParticipantDetailParams;
+}) {
+  if (data.periods.length === 0 || !data.selectedPeriod) {
+    return (
+      <EmptyState
+        icon={<ClipboardList />}
+        titleAs="h2"
+        title="Sprint sonucu bulunmuyor"
+        description="Bu katılımcının dahil olduğu bir sprint değerlendirme dönemi yok."
+      />
+    );
+  }
+
+  const period = data.selectedPeriod;
+  const summaryHref = buildParticipantPageHref(data.participant.id, {
+    directoryFilters: params.directoryFilters,
+    viewTab: "sprint",
+    periodId: period.id,
+    subTab: "ozet",
+  });
+  const detailHref = buildParticipantPageHref(data.participant.id, {
+    directoryFilters: params.directoryFilters,
+    viewTab: "sprint",
+    periodId: period.id,
+    subTab: "ayrinti",
+  });
+
+  const periodLabel = period.sprintName ?? period.title;
+
+  return (
+    <div className="space-y-6">
+      <SoftGetForm
+        action={`/katilimcilar/${encodeURIComponent(data.participant.id)}`}
+        className="flex flex-wrap items-end gap-3"
+      >
+        {params.directoryFilters.iterationId ? (
+          <input
+            type="hidden"
+            name="donem"
+            value={params.directoryFilters.iterationId}
+          />
+        ) : null}
+        {params.directoryFilters.sprintId ? (
+          <input
+            type="hidden"
+            name="sprint"
+            value={params.directoryFilters.sprintId}
+          />
+        ) : null}
+        {params.directoryFilters.query ? (
+          <input type="hidden" name="ara" value={params.directoryFilters.query} />
+        ) : null}
+        {params.subTab === "ayrinti" ? (
+          <input type="hidden" name="sekme" value="ayrinti" />
+        ) : null}
+
+        <div className="min-w-60 space-y-1.5">
+          <label htmlFor="participant-period-select" className="block text-sm font-semibold">
+            Değerlendirme dönemi
+          </label>
+          <select
+            key={period.id}
+            id="participant-period-select"
+            name="period"
+            defaultValue={period.id}
+            className={selectClassName}
+          >
+            {data.periods.map((item) => (
+              <option key={item.id} value={item.id}>
+                {(item.sprintName ?? item.title)}
+                {item.resultStatus === "published" ? " (Yayımlandı)" : " (Yayımlanmadı)"}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <Button type="submit" variant="secondary">
+          Göster
+        </Button>
+      </SoftGetForm>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <InfoCard label="Dönemdeki squad" value={period.teamName ?? "—"} />
+        <InfoCard label="Değerlendirme dönemi" value={periodLabel} />
+        <InfoCard
+          label="Sonuç durumu"
+          value={
+            <Badge variant={data.isPublished ? "success" : "warning"}>
+              {data.isPublished ? "Yayımlandı" : "Yayımlanmadı"}
+            </Badge>
+          }
+        />
+        <Card className="border-[var(--accent-default)] bg-[var(--accent-subtle)]">
+          <CardContent className="space-y-1">
+            <p className="text-xs font-semibold text-[var(--accent-text)]">
+              Kişisel seviye
+            </p>
+            {data.isPublished && data.level ? (
+              <>
+                <p className="font-heading text-h3 font-semibold text-[var(--text-primary)]">
+                  {data.level.ordinal !== null
+                    ? `Seviye ${data.level.ordinal}`
+                    : data.level.label}
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                  {data.level.ordinal !== null
+                    ? `${data.level.label} · ${data.level.rangeLabel}`
+                    : data.level.rangeLabel}
+                </p>
+              </>
+            ) : (
+              <p className="font-heading text-h3 font-semibold text-[var(--text-secondary)]">
+                —
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {!data.isPublished ? (
+        <EmptyState
+          icon={<Lock />}
+          titleAs="h2"
+          title="Bu dönemin sonucu henüz yayımlanmadı."
+          description="Sonuçlar yayımlandığında puan özeti, seviye bandı ve soru ayrıntısı burada görünür."
+        />
+      ) : (
+        <>
+          <nav aria-label="Sprint sonuç bölümü" className={SEGMENTED_RAIL_CLASS}>
+            <Link
+              href={summaryHref}
+              scroll={false}
+              aria-current={params.subTab === "ozet" ? "page" : undefined}
+              className={segmentedButtonClass(params.subTab === "ozet")}
+            >
+              Sonuç özeti
+            </Link>
+            <Link
+              href={detailHref}
+              scroll={false}
+              aria-current={params.subTab === "ayrinti" ? "page" : undefined}
+              className={segmentedButtonClass(params.subTab === "ayrinti")}
+            >
+              Puan ayrıntısı
+            </Link>
+          </nav>
+
+          {params.subTab === "ayrinti" ? (
+            <MyQuestionDetails
+              details={data.questionDetails}
+              competencies={data.competencies.map((item) => ({
+                id: item.competencyId,
+                name: item.competencyName,
+              }))}
+            />
+          ) : (
+            <div className="space-y-6">
+              <OverallScoreCard
+                overall={data.overall}
+                levelBand={data.levelBand}
+              />
+
+              <section aria-labelledby="relation-cards-heading" className="space-y-3">
+                <h2 id="relation-cards-heading">Değerlendirme türü puanları</h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {data.relationCards.map((card) => (
+                    <Card key={card.relation}>
+                      <CardContent className="space-y-3">
+                        <div>
+                          <p className="font-heading text-h3 font-semibold text-[var(--text-primary)]">
+                            {card.label}
+                          </p>
+                          <p className="text-xs text-[var(--text-secondary)]">
+                            {card.subtitle}
+                          </p>
+                        </div>
+                        {card.status === "scored" && card.score !== null ? (
+                          <div className="space-y-2">
+                            <p className="font-heading text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
+                              {formatScore(card.score)}
+                              <span className="ml-1 text-sm font-normal text-[var(--text-secondary)]">
+                                / 5
+                              </span>
+                            </p>
+                            <MeterBar
+                              size="sm"
+                              percent={(card.score / 5) * 100}
+                              color={RELATION_BAR_COLORS[card.relation]}
+                            />
+                          </div>
+                        ) : (
+                          <p className="text-sm text-[var(--text-secondary)]">
+                            {card.status === "hidden"
+                              ? SYSTEM_MESSAGES.insufficientResponses
+                              : SYSTEM_MESSAGES.noEvaluation}
+                          </p>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </section>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle as="h2">Yetkinlik puanları</CardTitle>
+                  <CardDescription>
+                    Tür ağırlıkları uygulanmış kişisel yetkinlik sonuçları
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {data.competencies.length === 0 ? (
+                    <p className="text-sm text-[var(--text-secondary)]">
+                      {SYSTEM_MESSAGES.noEvaluation}
+                    </p>
+                  ) : (
+                    <ul className="space-y-4">
+                      {data.competencies.map((item) => (
+                        <li key={item.competencyId} className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="font-medium text-[var(--text-primary)]">
+                              {item.competencyName}
+                            </span>
+                            {item.hidden ? (
+                              <span className="text-sm text-[var(--text-secondary)]">
+                                {SYSTEM_MESSAGES.insufficientResponses}
+                              </span>
+                            ) : item.score !== null ? (
+                              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                                {formatScore(item.score)} / 5
+                              </span>
+                            ) : (
+                              <span className="text-sm text-[var(--text-secondary)]">—</span>
+                            )}
+                          </div>
+                          {!item.hidden && item.score !== null ? (
+                            <MeterBar size="md" percent={(item.score / 5) * 100} />
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function InfoCard({
+  label,
+  value,
+}: {
+  label: string;
+  value: React.ReactNode;
+}) {
+  return (
+    <Card>
+      <CardContent className="space-y-1">
+        <p className="text-xs font-semibold text-[var(--text-secondary)]">{label}</p>
+        <div className="font-heading text-h3 font-semibold text-[var(--text-primary)]">
+          {value}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function OverallScoreCard({
+  overall,
+  levelBand,
+}: {
+  overall: ParticipantSprintResultsData["overall"];
+  levelBand: readonly ParticipantLevelBandItem[];
+}) {
+  const markerLeft =
+    overall.status === "scored"
+      ? levelBandMarkerPercent(overall.score, levelBand)
+      : null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle as="h2">Genel 360° puanı</CardTitle>
+        <CardDescription>
+          Dönem türü ağırlıklarıyla hesaplanan kişisel değerlendirme özeti.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {overall.status === "scored" ? (
+          <p className="font-heading text-display font-semibold text-[var(--text-primary)] tabular-nums">
+            {formatScore(overall.score)}
+            <span className="ml-1.5 text-base font-normal text-[var(--text-secondary)]">
+              / 5
+            </span>
+          </p>
+        ) : (
+          <p className="text-sm text-[var(--text-secondary)]">
+            {overall.status === "hidden"
+              ? SYSTEM_MESSAGES.insufficientResponses
+              : SYSTEM_MESSAGES.noEvaluation}
+          </p>
+        )}
+
+        {levelBand.length > 0 ? (
+          <div className="space-y-2">
+            <div className="relative pt-3">
+              <div
+                className="grid gap-1"
+                style={{
+                  gridTemplateColumns: `repeat(${levelBand.length}, minmax(0, 1fr))`,
+                }}
+              >
+                {levelBand.map((item) => (
+                  <div
+                    key={item.id}
+                    className={cn(
+                      "rounded-[var(--radius-card)] border px-2 py-2 text-center text-xs transition-colors",
+                      item.isCurrent
+                        ? "border-[var(--accent-default)] bg-[var(--accent-subtle)] font-semibold text-[var(--text-primary)]"
+                        : "border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)]",
+                    )}
+                  >
+                    <span className="block font-semibold">{item.shortCode}</span>
+                    <span className="block truncate">{item.label}</span>
+                  </div>
+                ))}
+              </div>
+              {markerLeft !== null ? (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 size-3 -translate-x-1/2 rounded-full border-2 border-[var(--bg-surface)] bg-[var(--accent-default)]"
+                  style={{ left: `${markerLeft}%` }}
+                />
+              ) : null}
+            </div>
+            <div className="flex justify-between text-xs text-[var(--text-secondary)] tabular-nums">
+              <span>{formatScore(levelBand[0].minScore)}</span>
+              <span>{formatScore(levelBand[levelBand.length - 1].maxScore)}</span>
+            </div>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
