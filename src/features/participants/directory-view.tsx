@@ -25,9 +25,12 @@ export function ParticipantDirectoryView({
   const filters = {
     iterationId: data.selectedIterationId,
     sprintId: data.selectedSprintId,
+    teamId: data.selectedTeamId,
     query: data.searchQuery,
   };
-  const hasActiveFilter = Boolean(data.searchQuery || data.selectedSprintId);
+  const hasActiveFilter = Boolean(
+    data.searchQuery || data.selectedSprintId || data.selectedTeamId,
+  );
 
   return (
     <section className="space-y-6" aria-labelledby="participants-heading">
@@ -85,6 +88,26 @@ export function ParticipantDirectoryView({
           </select>
         </div>
 
+        <div className="min-w-52 space-y-1.5">
+          <label htmlFor="participants-team" className="block text-sm font-semibold">
+            Ekip
+          </label>
+          <select
+            key={data.selectedTeamId ?? "all"}
+            id="participants-team"
+            name="ekip"
+            defaultValue={data.selectedTeamId ?? ""}
+            className={selectClassName}
+          >
+            <option value="">Bütün ekipler</option>
+            {data.teams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <Button type="submit" variant="secondary">
           Filtrele
         </Button>
@@ -113,43 +136,81 @@ export function ParticipantDirectoryView({
           title="Eşleşen katılımcı yok"
           description="Arama metnini veya sprint filtresini değiştirip tekrar deneyin."
         />
+      ) : data.selectedTeamId ? (
+        <ParticipantCardGrid participants={data.participants} filters={filters} />
       ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {data.participants.map((person) => (
-            <li key={person.id}>
-              <Link
-                href={buildParticipantDetailHref(person.id, filters)}
-                className="block rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+        <div className="space-y-6">
+          {data.groups.map((group) => (
+            <section
+              key={group.teamId ?? "unassigned"}
+              className="space-y-3"
+              aria-labelledby={`team-group-${group.teamId ?? "unassigned"}`}
+            >
+              <h2
+                id={`team-group-${group.teamId ?? "unassigned"}`}
+                className="text-sm font-semibold text-[var(--text-secondary)]"
               >
-                <Card
-                  className={cn(
-                    "transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-subtle)]",
-                  )}
-                >
-                  <CardContent className="flex items-center gap-4">
-                    <span
-                      aria-hidden="true"
-                      className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-sm font-semibold text-[var(--text-primary)]"
-                    >
-                      {person.initials}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-[var(--text-primary)]">
-                        {person.fullName}
-                      </p>
-                      {person.teamName ? (
-                        <p className="truncate text-sm text-[var(--text-secondary)]">
-                          {person.teamName}
-                        </p>
-                      ) : null}
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            </li>
+                {group.teamName} · {group.participants.length} kişi
+              </h2>
+              <ParticipantCardGrid
+                participants={group.participants}
+                filters={filters}
+              />
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </section>
+  );
+}
+
+function ParticipantCardGrid({
+  participants,
+  filters,
+}: {
+  participants: ParticipantDirectoryData["participants"];
+  filters: {
+    iterationId: string | null;
+    sprintId: string | null;
+    teamId: string | null;
+    query: string;
+  };
+}) {
+  return (
+    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {participants.map((person) => (
+        <li key={person.id}>
+          <Link
+            href={buildParticipantDetailHref(person.id, filters)}
+            className="block rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+          >
+            <Card
+              className={cn(
+                "transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-subtle)]",
+              )}
+            >
+              <CardContent className="flex items-center gap-4">
+                <span
+                  aria-hidden="true"
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-sm font-semibold text-[var(--text-primary)]"
+                >
+                  {person.initials}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-[var(--text-primary)]">
+                    {person.fullName}
+                  </p>
+                  {person.teamName ? (
+                    <p className="truncate text-sm text-[var(--text-secondary)]">
+                      {person.teamName}
+                    </p>
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

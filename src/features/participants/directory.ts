@@ -46,12 +46,14 @@ export type RawDirectorySquadMember = {
 export type DirectorySearchParams = {
   donem?: string | string[];
   sprint?: string | string[];
+  ekip?: string | string[];
   ara?: string | string[];
 };
 
 export type DirectoryFilters = {
   iterationId: string | null;
   sprintId: string | null;
+  teamId: string | null;
   query: string;
 };
 
@@ -60,11 +62,23 @@ export type SprintOption = {
   name: string;
 };
 
+export type TeamOption = {
+  id: string;
+  name: string;
+};
+
 export type ParticipantDirectoryItem = {
   id: string;
   fullName: string;
   initials: string;
+  teamId: string | null;
   teamName: string | null;
+};
+
+export type ParticipantTeamGroup = {
+  teamId: string | null;
+  teamName: string;
+  participants: ParticipantDirectoryItem[];
 };
 
 export type ParticipantDirectoryData = {
@@ -72,9 +86,12 @@ export type ParticipantDirectoryData = {
   selectedIterationName: string | null;
   sprints: SprintOption[];
   selectedSprintId: string | null;
+  teams: TeamOption[];
+  selectedTeamId: string | null;
   searchQuery: string;
   participants: ParticipantDirectoryItem[];
-  /** Number of eligible participants in the selected iteration/sprint before search. */
+  groups: ParticipantTeamGroup[];
+  /** Number of eligible participants in the selected iteration/sprint before search/team filter. */
   totalInScope: number;
 };
 
@@ -109,13 +126,15 @@ function firstParam(raw?: string | string[]): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/** Reads `?donem=`, `?sprint=`, and `?ara=` from URL search params. */
+/** Reads `?donem=`, `?sprint=`, `?ekip=`, and `?ara=` from URL search params. */
 export function parseDirectoryParams(params: DirectorySearchParams): DirectoryFilters {
   const iterationId = firstParam(params.donem) || null;
   const sprintRaw = firstParam(params.sprint);
   const sprintId = sprintRaw && sprintRaw !== "all" ? sprintRaw : null;
+  const teamRaw = firstParam(params.ekip);
+  const teamId = teamRaw && teamRaw !== "all" ? teamRaw : null;
   const query = firstParam(params.ara);
-  return { iterationId, sprintId, query };
+  return { iterationId, sprintId, teamId, query };
 }
 
 /** Builds query string preserving active directory filters. */
@@ -123,6 +142,7 @@ function buildFilterQuery(filters: Partial<DirectoryFilters>): string {
   const qs = new URLSearchParams();
   if (filters.iterationId) qs.set("donem", filters.iterationId);
   if (filters.sprintId) qs.set("sprint", filters.sprintId);
+  if (filters.teamId) qs.set("ekip", filters.teamId);
   if (filters.query) qs.set("ara", filters.query);
   const serialized = qs.toString();
   return serialized ? `?${serialized}` : "";
@@ -148,44 +168,91 @@ export function initialsOf(fullName: string): string {
   return `${first}${last}`.toLocaleUpperCase("tr");
 }
 
+export function groupParticipantsByTeam(
+  participants: readonly ParticipantDirectoryItem[],
+): ParticipantTeamGroup[] {
+  const byTeam = new Map<string, ParticipantTeamGroup>();
+  for (const person of participants) {
+    const key = person.teamId ?? "__unassigned__";
+    const existing = byTeam.get(key);
+    if (existing) {
+      existing.participants.push(person);
+    } else {
+      byTeam.set(key, {
+        teamId: person.teamId,
+        teamName: person.teamName ?? "Ekipsiz",
+        participants: [person],
+      });
+    }
+  }
+  return [...byTeam.values()].sort((a, b) => {
+    if (a.teamId === null && b.teamId !== null) return 1;
+    if (a.teamId !== null && b.teamId === null) return -1;
+    return a.teamName.localeCompare(b.teamName, "tr");
+  });
+}
+
 /**
  * Deduplicates participants, drops excluded roles (mentors/program team/director),
- * applies Turkish case-insensitive search, and sorts alphabetically by full name.
+ * applies team and Turkish case-insensitive search filters, and sorts alphabetically by full name.
  */
 export function filterAndSortParticipants(input: {
   participantIds: readonly string[];
   usersById: ReadonlyMap<string, RawDirectoryUserRow>;
-  teamNameByUserId: ReadonlyMap<string, string>;
+  teamByUserId?: ReadonlyMap<string, { id: string; name: string }>;
+  teamNameByUserId?: ReadonlyMap<string, string>;
   excludedUserIds: ReadonlySet<string>;
+  teamId?: string | null;
   searchQuery: string;
-}): { participants: ParticipantDirectoryItem[]; totalInScope: number } {
+}): {
+  participants: ParticipantDirectoryItem[];
+  teams: TeamOption[];
+  totalInScope: number;
+} {
   const uniqueIds = new Set(input.participantIds);
   const eligible: ParticipantDirectoryItem[] = [];
+  const teamOptionsMap = new Map<string, string>();
 
   for (const id of uniqueIds) {
     if (input.excludedUserIds.has(id)) continue;
     const user = input.usersById.get(id);
     if (!user) continue;
     const fullName = `${user.name} ${user.surname}`.trim() || "Katılımcı";
+    const teamInfo = input.teamByUserId?.get(id);
+    const teamName = teamInfo?.name ?? input.teamNameByUserId?.get(id) ?? null;
+    const teamId = teamInfo?.id ?? null;
+    if (teamId && teamName) {
+      teamOptionsMap.set(teamId, teamName);
+    }
     eligible.push({
       id,
       fullName,
       initials: initialsOf(fullName),
-      teamName: input.teamNameByUserId.get(id) ?? null,
+      teamId,
+      teamName,
     });
   }
 
   eligible.sort((a, b) => a.fullName.localeCompare(b.fullName, "tr"));
 
+  const teams: TeamOption[] = [...teamOptionsMap.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+
+  const byTeam = input.teamId
+    ? eligible.filter((item) => item.teamId === input.teamId)
+    : eligible;
+
   const normalizedQuery = input.searchQuery.trim().toLocaleLowerCase("tr");
   const filtered = normalizedQuery
-    ? eligible.filter((item) =>
+    ? byTeam.filter((item) =>
         item.fullName.toLocaleLowerCase("tr").includes(normalizedQuery),
       )
-    : eligible;
+    : byTeam;
 
   return {
     participants: filtered,
+    teams,
     totalInScope: eligible.length,
   };
 }
@@ -218,8 +285,11 @@ export async function loadParticipantDirectory(
       selectedIterationName: selectedIteration?.name ?? null,
       sprints: [],
       selectedSprintId: null,
+      teams: [],
+      selectedTeamId: null,
       searchQuery: filters.query,
       participants: [],
+      groups: [],
       totalInScope: 0,
     };
 
@@ -307,24 +377,38 @@ export async function loadParticipantDirectory(
         ...fallbackTeamIdByUserId.values(),
       ]),
     ];
-    const teams = teamIds.length > 0 ? await deps.fetchTeams(teamIds) : [];
-    const teamNameById = new Map(teams.map((team) => [team.id, team.name]));
+    const rawTeams = teamIds.length > 0 ? await deps.fetchTeams(teamIds) : [];
+    const teamNameById = new Map(rawTeams.map((team) => [team.id, team.name]));
 
-    const teamNameByUserId = new Map<string, string>();
+    const teamByUserId = new Map<string, { id: string; name: string }>();
     for (const id of participantIds) {
       const teamId = squadTeamIdByUserId.get(id) ?? fallbackTeamIdByUserId.get(id);
       if (teamId !== undefined) {
         const name = teamNameById.get(teamId);
-        if (name) teamNameByUserId.set(id, name);
+        if (name) teamByUserId.set(id, { id: String(teamId), name });
       }
     }
 
     const usersById = new Map(users.map((user) => [user.id, user]));
-    const { participants, totalInScope } = filterAndSortParticipants({
+    const preliminary = filterAndSortParticipants({
       participantIds,
       usersById,
-      teamNameByUserId,
+      teamByUserId,
       excludedUserIds,
+      teamId: null,
+      searchQuery: "",
+    });
+    const matchedTeam =
+      filters.teamId && preliminary.teams.some((team) => team.id === filters.teamId)
+        ? filters.teamId
+        : null;
+
+    const { participants, teams, totalInScope } = filterAndSortParticipants({
+      participantIds,
+      usersById,
+      teamByUserId,
+      excludedUserIds,
+      teamId: matchedTeam,
       searchQuery: filters.query,
     });
 
@@ -335,8 +419,11 @@ export async function loadParticipantDirectory(
         selectedIterationName: selectedIteration?.name ?? null,
         sprints,
         selectedSprintId: matchedSprint,
+        teams,
+        selectedTeamId: matchedTeam,
         searchQuery: filters.query,
         participants,
+        groups: matchedTeam ? [] : groupParticipantsByTeam(participants),
         totalInScope,
       },
     };

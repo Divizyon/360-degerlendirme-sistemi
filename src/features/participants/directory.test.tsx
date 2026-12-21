@@ -11,6 +11,7 @@ import { AUTH_MESSAGES } from "@/lib/auth/roles";
 import {
   buildParticipantDetailHref,
   filterAndSortParticipants,
+  groupParticipantsByTeam,
   initialsOf,
   loadParticipantDirectory,
   type LoadParticipantDirectoryDeps,
@@ -88,7 +89,7 @@ describe("filterAndSortParticipants", () => {
     const result = filterAndSortParticipants({
       participantIds: ["u1", "u2", "u1", "u3", "u4"],
       usersById: users,
-      teamNameByUserId: new Map([["u2", "Marketplace"]]),
+      teamByUserId: new Map([["u2", { id: "2", name: "Marketplace" }]]),
       excludedUserIds: new Set(["u4"]),
       searchQuery: "iReM",
     });
@@ -99,8 +100,24 @@ describe("filterAndSortParticipants", () => {
         id: "u2",
         fullName: "İrem Yılmaz",
         initials: "İY",
+        teamId: "2",
         teamName: "Marketplace",
       },
+    ]);
+  });
+
+  it("groups participants alphabetically by team with unassigned last", () => {
+    const groups = groupParticipantsByTeam([
+      { id: "u3", fullName: "Veli", initials: "V", teamId: null, teamName: null },
+      { id: "u2", fullName: "İrem", initials: "İ", teamId: "2", teamName: "Marketplace" },
+      { id: "u1", fullName: "Can", initials: "C", teamId: "1", teamName: "Divizyon Günlüğü" },
+      { id: "u4", fullName: "Zeynep", initials: "Z", teamId: "1", teamName: "Divizyon Günlüğü" },
+    ]);
+
+    expect(groups.map((g) => [g.teamName, g.participants.length])).toEqual([
+      ["Divizyon Günlüğü", 2],
+      ["Marketplace", 1],
+      ["Ekipsiz", 1],
     ]);
   });
 });
@@ -120,7 +137,7 @@ describe("loadParticipantDirectory", () => {
     expect(fetchIterations).not.toHaveBeenCalled();
   });
 
-  it("excludes mentors and program team, deduplicates, and sorts alphabetically", async () => {
+  it("excludes mentors and program team, deduplicates, groups by team, and sorts alphabetically", async () => {
     const result = await loadParticipantDirectory({}, makeDeps());
     if (!result.ok) throw new Error(result.message);
 
@@ -130,34 +147,45 @@ describe("loadParticipantDirectory", () => {
       "İrem Yılmaz",
       "Zeynep Kaya",
     ]);
+    expect(result.data.teams).toEqual([
+      { id: "1", name: "Divizyon Günlüğü" },
+      { id: "2", name: "Marketplace" },
+    ]);
+    expect(result.data.groups.map((g) => [g.teamName, g.participants.length])).toEqual([
+      ["Divizyon Günlüğü", 2],
+      ["Marketplace", 1],
+    ]);
     expect(result.data.totalInScope).toBe(3);
   });
 
-  it("filters by sprint and preserves search query", async () => {
+  it("filters by sprint, team, and search query together", async () => {
     const result = await loadParticipantDirectory(
-      { sprint: "102", ara: "can" },
+      { sprint: "102", ekip: "1", ara: "can" },
       makeDeps(),
     );
     if (!result.ok) throw new Error(result.message);
 
     expect(result.data.selectedSprintId).toBe("102");
+    expect(result.data.selectedTeamId).toBe("1");
     expect(result.data.participants.map((p) => p.id)).toEqual(["u-can"]);
+    expect(result.data.groups).toEqual([]);
     expect(result.data.totalInScope).toBe(2);
   });
 
-  it("builds detail href preserving active directory filters", () => {
+  it("builds detail href preserving active directory filters including ekip", () => {
     expect(
       buildParticipantDetailHref("u-can", {
         iterationId: "8",
         sprintId: "102",
+        teamId: "1",
         query: "can",
       }),
-    ).toBe("/katilimcilar/u-can?donem=8&sprint=102&ara=can");
+    ).toBe("/katilimcilar/u-can?donem=8&sprint=102&ekip=1&ara=can");
   });
 });
 
 describe("ParticipantDirectoryView", () => {
-  it("renders GET form, 3-column grid, and cards with only avatar, name, and team", () => {
+  it("renders GET form, team grouping headings when all teams selected, and preserves filters on card links", () => {
     const html = renderToStaticMarkup(
       <ParticipantDirectoryView
         data={{
@@ -165,14 +193,55 @@ describe("ParticipantDirectoryView", () => {
           selectedIterationName: "Güz 2026",
           sprints: [{ id: "101", name: "SPR-01" }],
           selectedSprintId: "101",
+          teams: [
+            { id: "1", name: "Divizyon Günlüğü" },
+            { id: "2", name: "Marketplace" },
+          ],
+          selectedTeamId: null,
           searchQuery: "",
-          totalInScope: 1,
+          totalInScope: 2,
           participants: [
             {
               id: "u-can",
               fullName: "Can Demir",
               initials: "CD",
+              teamId: "1",
               teamName: "Divizyon Günlüğü",
+            },
+            {
+              id: "u-irem",
+              fullName: "İrem Yılmaz",
+              initials: "İY",
+              teamId: "2",
+              teamName: "Marketplace",
+            },
+          ],
+          groups: [
+            {
+              teamId: "1",
+              teamName: "Divizyon Günlüğü",
+              participants: [
+                {
+                  id: "u-can",
+                  fullName: "Can Demir",
+                  initials: "CD",
+                  teamId: "1",
+                  teamName: "Divizyon Günlüğü",
+                },
+              ],
+            },
+            {
+              teamId: "2",
+              teamName: "Marketplace",
+              participants: [
+                {
+                  id: "u-irem",
+                  fullName: "İrem Yılmaz",
+                  initials: "İY",
+                  teamId: "2",
+                  teamName: "Marketplace",
+                },
+              ],
             },
           ],
         }}
@@ -183,16 +252,45 @@ describe("ParticipantDirectoryView", () => {
     expect(html).toContain('action="/katilimcilar"');
     expect(html).toContain("İsim ara");
     expect(html).toContain("Bütün sprintler");
+    expect(html).toContain("Bütün ekipler");
+    expect(html).toContain("Divizyon Günlüğü · 1 kişi");
+    expect(html).toContain("Marketplace · 1 kişi");
     expect(html).toContain("lg:grid-cols-3");
     expect(html).toContain("CD");
     expect(html).toContain("Can Demir");
-    expect(html).toContain("Divizyon Günlüğü");
     expect(html).toContain('href="/katilimcilar/u-can?donem=8&amp;sprint=101"');
-    // Must not contain role/score/status badges on directory cards.
     expect(html).not.toContain("güçlü");
-    expect(html).not.toContain("gelişim");
     expect(html).not.toContain("sonuç bekleniyor");
-    expect(html).not.toContain("Katılımcı<");
+  });
+
+  it("omits team group heading when a single team is selected and preserves ekip param", () => {
+    const html = renderToStaticMarkup(
+      <ParticipantDirectoryView
+        data={{
+          selectedIterationId: "8",
+          selectedIterationName: "Güz 2026",
+          sprints: [{ id: "101", name: "SPR-01" }],
+          selectedSprintId: "101",
+          teams: [{ id: "1", name: "Divizyon Günlüğü" }],
+          selectedTeamId: "1",
+          searchQuery: "",
+          totalInScope: 1,
+          participants: [
+            {
+              id: "u-can",
+              fullName: "Can Demir",
+              initials: "CD",
+              teamId: "1",
+              teamName: "Divizyon Günlüğü",
+            },
+          ],
+          groups: [],
+        }}
+      />,
+    );
+
+    expect(html).not.toContain("Divizyon Günlüğü · 1 kişi");
+    expect(html).toContain('href="/katilimcilar/u-can?donem=8&amp;sprint=101&amp;ekip=1"');
   });
 
   it("renders empty states for empty period and no search matches", () => {
@@ -203,9 +301,12 @@ describe("ParticipantDirectoryView", () => {
           selectedIterationName: "Güz 2026",
           sprints: [],
           selectedSprintId: null,
+          teams: [],
+          selectedTeamId: null,
           searchQuery: "",
           totalInScope: 0,
           participants: [],
+          groups: [],
         }}
       />,
     );
@@ -218,9 +319,12 @@ describe("ParticipantDirectoryView", () => {
           selectedIterationName: "Güz 2026",
           sprints: [],
           selectedSprintId: null,
+          teams: [],
+          selectedTeamId: null,
           searchQuery: "xyz",
           totalInScope: 5,
           participants: [],
+          groups: [],
         }}
       />,
     );

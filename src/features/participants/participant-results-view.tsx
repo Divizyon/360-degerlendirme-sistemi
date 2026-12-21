@@ -86,6 +86,9 @@ export function ParticipantResultsView({
   if (params.directoryFilters.sprintId) {
     hiddenInventoryParams.sprint = params.directoryFilters.sprintId;
   }
+  if (params.directoryFilters.teamId) {
+    hiddenInventoryParams.ekip = params.directoryFilters.teamId;
+  }
   if (params.directoryFilters.query) {
     hiddenInventoryParams.ara = params.directoryFilters.query;
   }
@@ -224,6 +227,13 @@ function SprintResultsSection({
             type="hidden"
             name="sprint"
             value={params.directoryFilters.sprintId}
+          />
+        ) : null}
+        {params.directoryFilters.teamId ? (
+          <input
+            type="hidden"
+            name="ekip"
+            value={params.directoryFilters.teamId}
           />
         ) : null}
         {params.directoryFilters.query ? (

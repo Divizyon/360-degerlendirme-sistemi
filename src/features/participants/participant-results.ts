@@ -192,6 +192,8 @@ export function parseParticipantDetailParams(
   const iterationId = firstParam(params.donem) || null;
   const sprintRaw = firstParam(params.sprint);
   const sprintId = sprintRaw && sprintRaw !== "all" ? sprintRaw : null;
+  const teamRaw = firstParam(params.ekip);
+  const teamId = teamRaw && teamRaw !== "all" ? teamRaw : null;
   const query = firstParam(params.ara);
   const requestedRaw = firstParam(params.degerlendirme) || firstParam(params.period);
   // Only accept valid UUIDs for the selected sprint evaluation; invalid values fall back to default.
@@ -204,7 +206,7 @@ export function parseParticipantDetailParams(
   const inventoryGroup = firstParam(params.grup) || null;
 
   return {
-    directoryFilters: { iterationId, sprintId, query },
+    directoryFilters: { iterationId, sprintId, teamId, query },
     requestedPeriodId,
     viewTab,
     subTab,
@@ -229,6 +231,9 @@ export function buildParticipantPageHref(
   }
   if (opts.directoryFilters.sprintId) {
     qs.set("sprint", opts.directoryFilters.sprintId);
+  }
+  if (opts.directoryFilters.teamId) {
+    qs.set("ekip", opts.directoryFilters.teamId);
   }
   if (opts.directoryFilters.query) {
     qs.set("ara", opts.directoryFilters.query);

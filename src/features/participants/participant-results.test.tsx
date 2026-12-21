@@ -110,16 +110,16 @@ describe("parseParticipantDetailParams", () => {
     expect(legacy.requestedPeriodId).toBe(PERIOD_DRAFT_ID);
   });
 
-  it("emits degerlendirme instead of period in page hrefs while keeping donem", () => {
+  it("emits degerlendirme instead of period in page hrefs while keeping donem and ekip", () => {
     expect(
       buildParticipantPageHref(PARTICIPANT_ID, {
-        directoryFilters: { iterationId: "8", sprintId: "101", query: "deniz" },
+        directoryFilters: { iterationId: "8", sprintId: "101", teamId: "1", query: "deniz" },
         viewTab: "sprint",
         periodId: PERIOD_PUB_ID,
         subTab: "ayrinti",
       }),
     ).toBe(
-      `/katilimcilar/${PARTICIPANT_ID}?donem=8&sprint=101&ara=deniz&degerlendirme=${PERIOD_PUB_ID}&sekme=ayrinti`,
+      `/katilimcilar/${PARTICIPANT_ID}?donem=8&sprint=101&ekip=1&ara=deniz&degerlendirme=${PERIOD_PUB_ID}&sekme=ayrinti`,
     );
   });
 });
@@ -258,6 +258,7 @@ describe("ParticipantResultsView", () => {
     const params = parseParticipantDetailParams({
       donem: "8",
       sprint: "101",
+      ekip: "1",
       ara: "deniz",
     });
     const result = await loadParticipantSprintResults(PARTICIPANT_ID, params, makeDeps());
@@ -268,7 +269,7 @@ describe("ParticipantResultsView", () => {
     );
 
     expect(html).toContain("Katılımcı listesine dön");
-    expect(html).toContain('href="/katilimcilar?donem=8&amp;sprint=101&amp;ara=deniz"');
+    expect(html).toContain('href="/katilimcilar?donem=8&amp;sprint=101&amp;ekip=1&amp;ara=deniz"');
     expect(html).toContain('name="degerlendirme"');
     expect(html).toContain("Sprint sonuçları");
     expect(html).toContain("Sprintten bağımsız");
