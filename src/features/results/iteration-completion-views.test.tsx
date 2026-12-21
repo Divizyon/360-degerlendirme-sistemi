@@ -62,11 +62,12 @@ describe("program period select (049 EK 1)", () => {
     expect(html).toContain('id="overview-period-select"');
   });
 
-  it("İlerleme: buttons for the program periods; reminders only to the open evaluation", async () => {
+  it("İlerleme: buttons for the program periods; the period-wide reminder", async () => {
     const html = renderToStaticMarkup(<OverallCompletionView data={await load("8")} />);
     expect(html).toContain("Güz 2026 Dönemi");
     expect(html).toContain("Bahar 2027 Dönemi");
-    expect(html).toContain('aria-label="Ayşe Yılmaz için hatırlatma gönder"');
+    // Efe (21 Ara): no per-person reminder list (the Bekleyenler card left).
+    expect(html).not.toContain("için hatırlatma gönder");
     expect(html).toContain("Hepsine hatırlat");
   });
 

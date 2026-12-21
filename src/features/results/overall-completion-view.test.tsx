@@ -63,7 +63,7 @@ function buildViewData(
 }
 
 describe("OverallCompletionView reminder buttons (US 8.2.1 AC1)", () => {
-  it("shows single and bulk reminder buttons only for pending participant tasks in an active period", () => {
+  it("shows the bulk reminder for pending participant tasks in an active period, no per-person buttons", () => {
     const data = buildViewData("active", [
       { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
       { raterId: "u-mentor", raterTeamId: 1, raterType: "mentor", status: "pending" },
@@ -74,10 +74,8 @@ describe("OverallCompletionView reminder buttons (US 8.2.1 AC1)", () => {
     const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
 
     expect(html).toContain("Hepsine hatırlat");
-    expect(html).toContain('aria-label="Ada Katılımcı için hatırlatma gönder"');
-    expect(html).not.toContain('aria-label="Can Mentor için hatırlatma gönder"');
-    expect(html).not.toContain('aria-label="Ece Ekip için hatırlatma gönder"');
-    expect(html).not.toContain('aria-label="Bora Tamam için hatırlatma gönder"');
+    // Efe (21 Ara): the Bekleyenler card with its per-person reminders left the page.
+    expect(html).not.toContain("için hatırlatma gönder");
   });
 
   it("hides both single and bulk reminder buttons when only mentor/program_team tasks are pending", () => {
@@ -157,20 +155,19 @@ describe("OverallCompletionView prototype summary (Değerlendirme takibi)", () =
     expect(html).toContain("İlişki türüne göre tamamlanan görevler: Öz 0, Akran 1, Mentor → Üye 0, Program ekibi → Üye 0");
   });
 
-  it("lists people with open tasks without adding reminder buttons there", () => {
+  it("has no Bekleyenler card (Efe, 21 Ara)", () => {
     const html = renderToStaticMarkup(
-      <OverallCompletionView data={buildViewData("closed", [...assignments])} />,
+      <OverallCompletionView data={buildViewData("active", [...assignments])} />,
     );
 
-    expect(html).toContain(">Bekleyenler</h2>");
-    expect(html).toContain("Squad Alfa · 1 görev bekliyor");
-    expect(html).not.toContain("Bora Tamam</p>");
-    expect(html).not.toContain("için hatırlatma gönder");
+    expect(html).not.toContain("Bekleyenler");
+    expect(html).not.toContain("Squad Alfa · 1 görev bekliyor");
+    expect(html).toContain(">İlişki türüne göre</h2>");
   });
 });
 
-describe("OverallCompletionView dark card and pending reminders (tur 2)", () => {
-  it("shows days left, last 7 days and reminder buttons in the pending card", () => {
+describe("OverallCompletionView dark card (tur 2)", () => {
+  it("shows days left and the last 7 days", () => {
     const data = buildViewData("active", [
       { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
       { raterId: "u-done", raterTeamId: 1, raterType: "teammate", status: "completed" },
@@ -194,8 +191,6 @@ describe("OverallCompletionView dark card and pending reminders (tur 2)", () => 
     expect(html).toContain("Dönemin bitmesine");
     expect(html).toContain(">3 gün</p>");
     expect(html).toContain("Cum: 2 görev");
-    const pending = html.slice(html.indexOf(">Bekleyenler</h2>"));
-    expect(pending).toContain('aria-label="Ada Katılımcı için hatırlatma gönder"');
   });
 
   it("shows a dash when activity is not loaded", () => {

@@ -44,7 +44,6 @@ import {
   type TeamSortDirection,
 } from "./completion";
 import {
-  listPendingPeople,
   RATER_TYPE_CHART_COLORS,
   sumCompletionByRaterType,
 } from "./completion-overview";
@@ -52,10 +51,8 @@ import {
   bulkReminderPeriodIds,
   EMPTY_ITERATION_DESCRIPTION,
   EMPTY_ITERATION_MESSAGE,
-  personReminderPeriodIds,
 } from "./iteration-completion";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
-import { SendReminderButton } from "./send-reminder-button";
 import { teamDetailPath } from "./team-detail";
 
 export function OverallCompletionView({
@@ -127,11 +124,9 @@ export function OverallCompletionView({
   }
 
   const byRaterType = sumCompletionByRaterType(participantsByTeam);
-  const pendingPeople = listPendingPeople(participantsByTeam);
   // 049: reminders go to the open evaluations (one period, or those of the program period).
   const reminderPeriodIds = bulkReminderPeriodIds(data);
   const canSendReminder = reminderPeriodIds.length > 0;
-  const reminderTargetsOf = (person: { userId: string }) => personReminderPeriodIds(person, data);
   const doneByRelation = byRaterType.reduce((sum, item) => sum + item.completed, 0);
   const hasEligibleParticipant = participantsByTeam.some((group) =>
     group.participants.some(hasUnsubmittedParticipantTasks),
@@ -274,44 +269,6 @@ export function OverallCompletionView({
                     ))}
                   </ul>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle as="h2">Bekleyenler</CardTitle>
-              <CardDescription>Henüz tamamlanmamış görevi olanlar</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {pendingPeople.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Bekleyen görev yok.</p>
-              ) : (
-                <ul className="divide-y divide-[var(--border-default)]">
-                  {pendingPeople.map((person) => (
-                    <li key={person.userId} className="flex items-center gap-3 py-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-xs font-semibold"
-                      >
-                        {initialsOf(person.userName)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold">{person.userName}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {person.teamName} · {person.remaining} görev bekliyor
-                        </p>
-                      </div>
-                      {canSendReminder && person.canRemind && reminderTargetsOf(person).length > 0 && (
-                        <SendReminderButton
-                          periodId={reminderTargetsOf(person)}
-                          userId={person.userId}
-                          userName={person.userName}
-                        />
-                      )}
-                    </li>
-                  ))}
-                </ul>
               )}
             </CardContent>
           </Card>
