@@ -30,9 +30,14 @@ export type RawIterationRow = {
 export type RawScopedPeriodRow = {
   id: string;
   iterationId: number | null;
+  sprintId?: number | null;
   status: DbPeriodStatus;
   startsAt: string;
   endsAt: string;
+};
+
+export type LoadIterationCompletionOptions = {
+  onlySprintPeriods?: boolean;
 };
 
 export type LoadIterationCompletionDeps = {
@@ -154,6 +159,7 @@ export function mergePeriodSnapshots(
 export async function loadIterationCompletion(
   requestedIterationId: string | undefined,
   deps: LoadIterationCompletionDeps,
+  loadOptions?: LoadIterationCompletionOptions,
 ): Promise<ActionResult<OverallCompletionData>> {
   try {
     const auth = await deps.authorize();
@@ -161,7 +167,10 @@ export async function loadIterationCompletion(
 
     const now = deps.now?.() ?? new Date();
     const today = istanbulDay(now);
-    const [iterations, periods] = await Promise.all([deps.fetchIterations(), deps.fetchPeriods()]);
+    const [iterations, rawPeriods] = await Promise.all([deps.fetchIterations(), deps.fetchPeriods()]);
+    const periods = loadOptions?.onlySprintPeriods
+      ? rawPeriods.filter((row) => row.sprintId != null)
+      : rawPeriods;
     const options = buildSelectableIterations(iterations, periods, today);
     const selected = resolveSelectedIteration(iterations, requestedIterationId, today);
     const selectedPeriod = selected ? (options.find((option) => option.id === String(selected.id)) ?? null) : null;

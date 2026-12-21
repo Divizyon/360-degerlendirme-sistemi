@@ -43,7 +43,7 @@ async function TeamProgressContent({ params, searchParams }: TeamProgressPagePro
 
   // Same program-team-only loader as /ilerleme (role check + audit inside).
   // 049 (EK 1): `?donem=` is a program period (iteration); its evaluations are summed.
-  const result = await getIterationCompletion(requestedPeriodId);
+  const result = await getIterationCompletion(requestedPeriodId, { onlySprintPeriods: true });
   if (!result.ok) {
     return (
       <MessageCard>
