@@ -13,6 +13,12 @@ import {
 import { getGivenFeedbackData } from "@/features/feedback-hub/given-feedback-data";
 import { GivenFeedbackView } from "@/features/feedback-hub/given-feedback-view";
 import {
+  parseReceivedEvaluationsParams,
+  type ReceivedEvaluationsSearchParams,
+} from "@/features/feedback-hub/received-evaluations";
+import { getReceivedEvaluationsData } from "@/features/feedback-hub/received-evaluations-data";
+import { ReceivedEvaluationsView } from "@/features/feedback-hub/received-evaluations-view";
+import {
   SEGMENTED_RAIL_CLASS,
   segmentedButtonClass,
 } from "@/lib/ui-kit/segmented";
@@ -22,7 +28,7 @@ export const metadata: Metadata = {
 };
 
 type FeedbackHubPageProps = {
-  searchParams: Promise<GivenFeedbackSearchParams>;
+  searchParams: Promise<GivenFeedbackSearchParams & ReceivedEvaluationsSearchParams>;
 };
 
 export default function FeedbackHubPage({ searchParams }: FeedbackHubPageProps) {
@@ -78,14 +84,24 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
   );
 
   if (activeTab === "degerlendirmelerim") {
+    const receivedParams = parseReceivedEvaluationsParams(rawParams);
+    const result = await getReceivedEvaluationsData(receivedParams);
+
+    if (!result.ok) {
+      return (
+        <section className="space-y-6" aria-labelledby="feedback-hub-heading">
+          {header}
+          <MessageCard>
+            <StatusMessage variant="error">{result.message}</StatusMessage>
+          </MessageCard>
+        </section>
+      );
+    }
+
     return (
       <section className="space-y-6" aria-labelledby="feedback-hub-heading">
         {header}
-        <Card>
-          <CardContent className="py-6 text-sm text-[var(--text-secondary)]">
-            Hakkımda yayımlanan değerlendirmeler hazırlanıyor.
-          </CardContent>
-        </Card>
+        <ReceivedEvaluationsView data={result.data} />
       </section>
     );
   }
