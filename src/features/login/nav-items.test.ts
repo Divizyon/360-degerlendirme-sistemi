@@ -73,7 +73,7 @@ describe("getNavGroupsForRole", () => {
     const groups = getNavGroupsForRole("direktor");
     expect(groups.map((group) => group.label)).toEqual(["Sonuçlar", "Hesap"]);
     expect(groups.map((group) => group.items.map((item) => ({ href: item.href, label: item.label })))).toEqual([
-      [{ href: "/sonuclar/ekipler", label: "Ekip sonuçları" }],
+      [{ href: "/sonuclar/ekipler", label: "Program ve ekip sonuçları" }],
       [{ href: "/bildirimler", label: "Bildirimler" }],
     ]);
   });
@@ -133,7 +133,7 @@ describe("getMobileNavForRole", () => {
     expect(mobile.moreItems).toEqual([]);
   });
 
-  it("defines non-empty mobileLabel only for myEvaluations, myResults, and myFeedbacks", () => {
+  it("defines non-empty mobileLabel only for myEvaluations, myResults, myFeedbacks and teamResults", () => {
     const uniqueItems = new Map(
       ROLES.flatMap((role) => getNavItemsForRole(role)).map((item) => [item.href, item]),
     );
@@ -141,6 +141,7 @@ describe("getMobileNavForRole", () => {
       ["/degerlendirmelerim", "Görevler"],
       ["/sonuclarim", "Sonuçlar"],
       ["/geri-bildirimlerim", "Geri bildirim"],
+      ["/sonuclar/ekipler", "Ekip sonuçları"],
     ]);
 
     for (const [href, item] of uniqueItems) {

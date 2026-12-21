@@ -106,7 +106,10 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).toContain("break-words");
     expect(mobileNav).not.toContain("truncate");
     expect(mobileNav).toContain(">Ekip sonuçları</span>");
+    expect(mobileNav).toContain('aria-label="Program ve ekip sonuçları"');
     expect(mobileNav).toContain(">Diğer</span>");
+    // Desktop sidebar keeps the full name; the mentor item keeps its own name.
+    expect(html).toContain(">Program ve ekip sonuçları</span>");
   });
 
   it("omits mobile bottom bar for direktor", () => {

@@ -20,7 +20,7 @@ import {
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: "Ekip sonuçları",
+  title: "Program ve ekip sonuçları",
 };
 
 export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/ekipler">) {
