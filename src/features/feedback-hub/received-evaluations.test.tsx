@@ -90,7 +90,7 @@ function makeDeps(
 }
 
 describe("anonymity rules", () => {
-  it("hides peer score, peer comments, overall score, and competency score when hidden_by_threshold is true", () => {
+  it("hides peer score, ALL comments, overall score, and competency score when hidden_by_threshold is true", () => {
     const content = buildReceivedPeriodContent({
       periodId: PERIOD_PUB,
       results: [
@@ -124,8 +124,70 @@ describe("anonymity rules", () => {
       hidden: true,
       score: null,
     });
-    expect(content.comments.map((c) => c.text)).toEqual(["Açık mentor yorumu"]);
-    expect(content.comments[0]?.sourceLabel).toBe("Mentor");
+    expect(content.comments).toEqual([]);
+  });
+
+  it("hides CommentsCard and comments in rendered view when peer threshold is not met", async () => {
+    const result = await loadReceivedEvaluations(
+      parseReceivedEvaluationsParams({}),
+      makeDeps({
+        fetchMyResults: async () => [
+          { periodId: PERIOD_PUB, competencyId: "c1", raterType: "teammate", avgScore: 2.5, raterCount: 2, hiddenByThreshold: true },
+          { periodId: PERIOD_PUB, competencyId: "c1", raterType: "mentor", avgScore: 4.2, raterCount: 1, hiddenByThreshold: false },
+        ],
+        fetchMyScores: async () => [
+          { evaluationType: null, score: 3.6, hidden: false },
+          { evaluationType: "teammate", score: 2.5, hidden: true },
+          { evaluationType: "mentor", score: 4.2, hidden: false },
+        ],
+        fetchMyComments: async () => [
+          { competencyId: "c1", competencyName: "İletişim", raterType: "teammate", texts: ["Gizli akran yorumu"] },
+          { competencyId: "c1", competencyName: "İletişim", raterType: "mentor", texts: ["Gizli kalması gereken mentor yorumu"] },
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+
+    const html = renderToStaticMarkup(<ReceivedEvaluationsView data={result.data} />);
+    expect(html).toContain(RECEIVED_MESSAGES.peerHidden);
+    expect(html).not.toContain("Aldığım açık uçlu yorumlar");
+    expect(html).not.toContain("Gizli akran yorumu");
+    expect(html).not.toContain("Gizli kalması gereken mentor yorumu");
+  });
+
+  it("returns hasResults=false and hides all comments when participant_results is empty", async () => {
+    const content = buildReceivedPeriodContent({
+      periodId: PERIOD_PUB,
+      results: [],
+      scores: [{ evaluationType: null, score: 4.0, hidden: false }],
+      comments: [
+        { competencyId: "c1", competencyName: "İletişim", raterType: "mentor", texts: ["Görünmemesi gereken yorum"] },
+      ],
+      weights: [],
+      scoreLevels: LEVELS,
+      competencies: [{ id: "c1", name: "İletişim" }],
+      typeFilter: "all",
+    });
+
+    expect(content.hasResults).toBe(false);
+    expect(content.comments).toEqual([]);
+
+    const result = await loadReceivedEvaluations(
+      parseReceivedEvaluationsParams({}),
+      makeDeps({
+        fetchMyResults: async () => [],
+        fetchMyScores: async () => [],
+        fetchMyComments: async () => [
+          { competencyId: "c1", competencyName: "İletişim", raterType: "mentor", texts: ["Görünmemesi gereken yorum"] },
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+
+    const html = renderToStaticMarkup(<ReceivedEvaluationsView data={result.data} />);
+    expect(html).toContain(RECEIVED_MESSAGES.noEvaluation);
+    expect(html).not.toContain("Görünmemesi gereken yorum");
+    expect(html).not.toContain("Aldığım açık uçlu yorumlar");
   });
 
   it("never fetches scores/results/comments for an unpublished period and keeps open self task", async () => {

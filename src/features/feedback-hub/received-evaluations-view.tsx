@@ -331,7 +331,7 @@ export function ReceivedEvaluationsView({
                 </>
               ) : null}
 
-              {showComments ? <CommentsCard comments={comments} /> : null}
+              {showComments && !peerHidden ? <CommentsCard comments={comments} /> : null}
             </>
           ) : (
             <>
@@ -372,7 +372,7 @@ export function ReceivedEvaluationsView({
                 </div>
               ) : null}
 
-              {showComments ? <CommentsCard comments={comments} /> : null}
+              {showComments && !peerHidden ? <CommentsCard comments={comments} /> : null}
             </>
           )}
         </div>

@@ -540,12 +540,11 @@ export function buildReceivedPeriodContent(input: {
     }
   }
 
-  const comments: ReceivedCommentItem[] = [...peerCommentsRaw, ...otherComments];
-
-  const hasResults =
-    input.results.length > 0 ||
-    input.scores.length > 0 ||
-    comments.length > 0;
+  const hasResults = input.results.length > 0;
+  // STRICT ANONYMITY: Hide ALL comments when there are no participant_results rows
+  // or when the peer threshold is not met.
+  const comments: ReceivedCommentItem[] =
+    !hasResults || peerHidden ? [] : [...peerCommentsRaw, ...otherComments];
 
   return {
     hasResults,

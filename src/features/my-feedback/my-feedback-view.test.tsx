@@ -165,3 +165,41 @@ describe("MyFeedbackView önceki dönem farkı", () => {
     expect(without).not.toContain("önceki döneme göre");
   });
 });
+
+describe("MyFeedbackView embedded modu", () => {
+  it("h1 yerine h2 başlığı çizer ve PeriodSelect bağlantılarında extraQueryParams korur", () => {
+    const html = renderToStaticMarkup(
+      <MyFeedbackView
+        data={fullData}
+        embedded
+        extraQueryParams={{ gorunum: "degerlendirmelerim" }}
+      />,
+    );
+
+    expect(html).not.toContain("<h1");
+    expect(html).toContain("<h2");
+    expect(html).toContain("Gelen geri bildirimler");
+    expect(html).toContain("gorunum=degerlendirmelerim&amp;donem=p2");
+    expect(html).toContain("gorunum=degerlendirmelerim&amp;donem=p1");
+  });
+
+  it("dönem yokken embedded modda h1 yerine h2 gösterir", () => {
+    const html = renderToStaticMarkup(
+      <MyFeedbackView
+        data={{
+          periods: [],
+          selectedPeriod: null,
+          hasFeedback: false,
+          overallScore: null,
+          competencies: [],
+          comments: [],
+        }}
+        embedded
+      />,
+    );
+
+    expect(html).not.toContain("<h1");
+    expect(html).toContain("Gelen geri bildirimler");
+    expect(html).toContain(MY_FEEDBACK_MESSAGES.noFeedback);
+  });
+});

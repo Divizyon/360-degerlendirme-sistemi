@@ -26,11 +26,30 @@ const DESCRIPTION = "Seninle ilgili yayımlanmış değerlendirme sonuçları ve
 /** Önceki yayımlanmış dönemin puanları (fark için); yoksa null. */
 export type PreviousFeedback = { overallScore: number | null; competencies: readonly ScoreLike[] } | null;
 
-export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPageData; previous?: PreviousFeedback }) {
+export function MyFeedbackView({
+  data,
+  previous = null,
+  embedded = false,
+  extraQueryParams,
+}: {
+  data: MyFeedbackPageData;
+  previous?: PreviousFeedback;
+  embedded?: boolean;
+  extraQueryParams?: Readonly<Record<string, string>>;
+}) {
   if (data.selectedPeriod === null) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Geri bildirimlerim" description={DESCRIPTION} />
+        {embedded ? (
+          <div className="space-y-1">
+            <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
+              Gelen geri bildirimler
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">{DESCRIPTION}</p>
+          </div>
+        ) : (
+          <PageHeader title="Geri bildirimlerim" description={DESCRIPTION} />
+        )}
         <EmptyState
           icon={<MessageSquare />}
           role="status"
@@ -44,26 +63,43 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
   const selectedId = data.selectedPeriod.id;
   const overallDelta = scoreDelta(data.overallScore, previous?.overallScore);
   const deltas = competencyDeltas(data.competencies, previous ? previous.competencies : null);
+  const buildPeriodHref = (periodId: string) =>
+    `?${new URLSearchParams({ ...(extraQueryParams ?? {}), [PERIOD_PARAM]: periodId })}`;
+  const periodSelect = (
+    <PeriodSelect
+      label="Değerlendirme dönemi"
+      hideLabel
+      selectedId={selectedId}
+      options={data.periods.map((period) => ({
+        id: period.id,
+        label: period.label,
+        description: "Yayımlandı",
+        href: buildPeriodHref(period.id),
+      }))}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Geri bildirimlerim"
-        description={`${DESCRIPTION} · ${data.selectedPeriod.label}`}
-        actions={
-          <PeriodSelect
-            label="Değerlendirme dönemi"
-            hideLabel
-            selectedId={selectedId}
-            options={data.periods.map((period) => ({
-              id: period.id,
-              label: period.label,
-              description: "Yayımlandı",
-              href: `?${new URLSearchParams({ [PERIOD_PARAM]: period.id })}`,
-            }))}
-          />
-        }
-      />
+      {embedded ? (
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
+              Gelen geri bildirimler
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {`${DESCRIPTION} · ${data.selectedPeriod.label}`}
+            </p>
+          </div>
+          {periodSelect}
+        </div>
+      ) : (
+        <PageHeader
+          title="Geri bildirimlerim"
+          description={`${DESCRIPTION} · ${data.selectedPeriod.label}`}
+          actions={periodSelect}
+        />
+      )}
 
       <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
         <VenetianMask className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" aria-hidden="true" />
