@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, computeIterationMilestones, istanbulDay } from "./iteration-calendar";
+import { addDays, computeIterationMilestones, istanbulDay, istanbulEndDay } from "./iteration-calendar";
 import { buildTimeline } from "./period-milestones";
 
 /** The local 2026 Güz program period: 1 Ara – 10 Oca, four squad sprints 3–17 Ara. */
@@ -32,6 +32,22 @@ describe("computeIterationMilestones (Efe, 21 Ara)", () => {
     expect(istanbulDay("2027-01-10T20:59:00+00:00")).toBe("2027-01-10");
     expect(istanbulDay("2027-01-10T21:00:00+00:00")).toBe("2027-01-11");
     expect(istanbulDay("bozuk")).toBeNull();
+  });
+
+  it("reads an end at exactly 00:00 Turkey time as the end of the day before (inceleme K-6)", () => {
+    expect(istanbulEndDay("2027-01-10T21:00:00+00:00")).toBe("2027-01-10"); // 11.01 00:00
+    expect(istanbulEndDay("2027-01-10T20:59:00+00:00")).toBe("2027-01-10"); // 10.01 23:59
+    expect(istanbulEndDay("2027-01-11T06:00:00+00:00")).toBe("2027-01-11"); // 11.01 09:00
+    expect(istanbulEndDay("2026-12-31T21:00:00+00:00")).toBe("2026-12-31"); // 01.01 00:00
+    expect(istanbulEndDay("bozuk")).toBeNull();
+
+    const midnightEnd = { ...GUZ, periods: [{ startsAt: "2026-11-30T21:00:00+00:00", endsAt: "2027-01-10T21:00:00+00:00" }] };
+    expect(brief(midnightEnd).find(([title]) => title === "Değerlendirmeler")).toEqual([
+      "Değerlendirmeler",
+      null,
+      "2026-12-01",
+      "2027-01-10",
+    ]);
   });
 
   it("adds calendar days across months and years", () => {

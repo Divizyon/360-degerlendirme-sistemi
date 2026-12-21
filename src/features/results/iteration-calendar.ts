@@ -36,6 +36,19 @@ export function istanbulDay(timestamp: string): string | null {
   return Number.isNaN(date.getTime()) ? null : toIstanbulDateTimeLocal(date).slice(0, 10);
 }
 
+/**
+ * The last Turkey calendar day an end time covers. An end at exactly 00:00 is the
+ * end of the day before ("22.12 00:00" = the end of 21.12), so it is not shown a
+ * day late (inceleme K-6); any other time is its own day. Null when invalid.
+ */
+export function istanbulEndDay(timestamp: string): string | null {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+  const local = toIstanbulDateTimeLocal(date); // "YYYY-MM-DDTHH:mm"
+  const dayPart = local.slice(0, 10);
+  return local.slice(11, 16) === "00:00" ? addDays(dayPart, -1) : dayPart;
+}
+
 /** "YYYY-MM-DD" plus `days` calendar days. */
 export function addDays(value: string, days: number): string {
   const [year, month, dayOfMonth] = value.split("-").map(Number);
@@ -67,7 +80,7 @@ export function computeIterationMilestones(source: CalendarSource): PeriodMilest
   // A sprint without an end counts as one day.
   const sprintEnd = latest(source.sprints.map((sprint) => day(sprint.endsOn) ?? day(sprint.startsOn)));
   const evaluationStart = earliest(source.periods.map((period) => istanbulDay(period.startsAt)));
-  const evaluationEnd = latest(source.periods.map((period) => istanbulDay(period.endsAt)));
+  const evaluationEnd = latest(source.periods.map((period) => istanbulEndDay(period.endsAt)));
 
   const stages: PeriodMilestone[] = [];
   const push = (title: string, startsOn: string | null, endsOn: string | null, subtitle: string | null = null) => {
