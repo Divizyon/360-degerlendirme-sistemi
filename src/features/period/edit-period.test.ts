@@ -26,6 +26,8 @@ type Deps = Required<UpdatePeriodDeps>;
 type FakeDeps = {
   authorize: Mock<Deps["authorize"]>;
   findOpenPeriod: Mock<Deps["findOpenPeriod"]>;
+  getPeriodScope: Mock<Deps["getPeriodScope"]>;
+  nextRound: Mock<Deps["nextRound"]>;
   updateDraftPeriod: Mock<Deps["updateDraftPeriod"]>;
   now: Deps["now"];
   logError: Mock<Deps["logError"]>;
@@ -36,6 +38,9 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
   return {
     authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: true, userId: "user-1" })),
     findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => null),
+    // The period is already in sprint 12, squad 34 (validInput): it keeps its round.
+    getPeriodScope: vi.fn<Deps["getPeriodScope"]>(async () => ({ sprintId: 12, teamId: 34 })),
+    nextRound: vi.fn<Deps["nextRound"]>(async () => 2),
     updateDraftPeriod: vi.fn<Deps["updateDraftPeriod"]>(async (id) => ({ id })),
     now: () => NOW,
     logError: vi.fn<Deps["logError"]>(),
@@ -125,25 +130,57 @@ describe("updatePeriod", () => {
     });
   });
 
-  it("leaves the period itself out of the open period check", async () => {
-    const deps = fakeDeps();
-
-    await updatePeriod(PERIOD_ID, validInput, deps);
-
-    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, "system", PERIOD_ID);
-  });
-
-  it("rejects when another period of the sprint and team is draft or active", async () => {
+  it("a system period has no open-period check (several evaluations per sprint, Efe 21 Ara)", async () => {
     const deps = fakeDeps({
       findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => ({ id: OTHER_PERIOD_ID })),
     });
 
     const result = await updatePeriod(PERIOD_ID, validInput, deps);
 
-    expect(result).toEqual({
+    expect(result).toEqual({ ok: true, data: { id: PERIOD_ID } });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    // Same sprint and squad: the round stays, none is asked for.
+    expect(deps.nextRound).not.toHaveBeenCalled();
+    expect(deps.updateDraftPeriod.mock.calls[0][2]).not.toHaveProperty("round");
+  });
+
+  it("moved to another sprint or squad, it takes the next round there", async () => {
+    const deps = fakeDeps({ getPeriodScope: vi.fn<Deps["getPeriodScope"]>(async () => ({ sprintId: 12, teamId: 99 })) });
+
+    await updatePeriod(PERIOD_ID, validInput, deps);
+
+    expect(deps.nextRound).toHaveBeenCalledWith(12, 34, "system");
+    expect(deps.updateDraftPeriod.mock.calls[0][2]).toMatchObject({ team_id: 34, round: 2 });
+  });
+
+  it("moved, a parallel save with the same round gets one retry, then a try-again message", async () => {
+    const moved = { getPeriodScope: vi.fn<Deps["getPeriodScope"]>(async () => ({ sprintId: 1, teamId: 2 })) };
+    const once = fakeDeps({
+      ...moved,
+      nextRound: vi.fn<Deps["nextRound"]>().mockResolvedValueOnce(2).mockResolvedValueOnce(3),
+      updateDraftPeriod: vi
+        .fn<Deps["updateDraftPeriod"]>()
+        .mockRejectedValueOnce(uniqueViolation())
+        .mockResolvedValueOnce({ id: PERIOD_ID }),
+    });
+    expect(await updatePeriod(PERIOD_ID, validInput, once)).toEqual({ ok: true, data: { id: PERIOD_ID } });
+    expect(once.updateDraftPeriod.mock.calls.map((call) => call[2].round)).toEqual([2, 3]);
+
+    const always = fakeDeps({
+      ...moved,
+      updateDraftPeriod: vi.fn<Deps["updateDraftPeriod"]>(async () => {
+        throw uniqueViolation();
+      }),
+    });
+    expect(await updatePeriod(PERIOD_ID, validInput, always)).toEqual({ ok: false, message: MESSAGES.roundConflict });
+    expect(always.updateDraftPeriod).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers 'not found or no longer a draft' when the period is not visible", async () => {
+    const deps = fakeDeps({ getPeriodScope: vi.fn<Deps["getPeriodScope"]>(async () => null) });
+    expect(await updatePeriod(PERIOD_ID, validInput, deps)).toEqual({
       ok: false,
-      message: MESSAGES.conflict,
-      existingPeriodId: OTHER_PERIOD_ID,
+      message: EDIT_MESSAGES.notFoundOrNotDraft,
     });
     expect(deps.updateDraftPeriod).not.toHaveBeenCalled();
   });
@@ -208,7 +245,7 @@ describe("updatePeriod", () => {
     expect(deps.logError).not.toHaveBeenCalled();
   });
 
-  it("returns the conflict message when a parallel change wins (23505)", async () => {
+  it("inventory: returns the conflict message when a parallel change wins (23505)", async () => {
     const findOpenPeriod = vi
       .fn<Deps["findOpenPeriod"]>()
       .mockResolvedValueOnce(null)
@@ -220,14 +257,14 @@ describe("updatePeriod", () => {
       }),
     });
 
-    const result = await updatePeriod(PERIOD_ID, validInput, deps);
+    const result = await updatePeriod(PERIOD_ID, { ...validInput, source: "end_inventory", relationGroups: [], peerCount: "" }, deps);
 
     expect(result).toEqual({
       ok: false,
-      message: MESSAGES.conflict,
+      message: MESSAGES.inventoryConflict,
       existingPeriodId: OTHER_PERIOD_ID,
     });
-    expect(findOpenPeriod).toHaveBeenNthCalledWith(2, 12, 34, "system", PERIOD_ID);
+    expect(findOpenPeriod).toHaveBeenNthCalledWith(2, 12, 34, "end_inventory", PERIOD_ID);
     expect(deps.logError).not.toHaveBeenCalled();
   });
 
@@ -266,7 +303,7 @@ describe("updatePeriod", () => {
     });
   });
 
-  it("still returns the conflict message if the id cannot be looked up after 23505", async () => {
+  it("inventory: still returns the conflict message if the id cannot be looked up after 23505", async () => {
     const findOpenPeriod = vi
       .fn<Deps["findOpenPeriod"]>()
       .mockResolvedValueOnce(null)
@@ -278,9 +315,9 @@ describe("updatePeriod", () => {
       }),
     });
 
-    const result = await updatePeriod(PERIOD_ID, validInput, deps);
+    const result = await updatePeriod(PERIOD_ID, { ...validInput, source: "end_inventory", relationGroups: [], peerCount: "" }, deps);
 
-    expect(result).toEqual({ ok: false, message: MESSAGES.conflict });
+    expect(result).toEqual({ ok: false, message: MESSAGES.inventoryConflict });
   });
 
   it("hides unexpected update errors behind a generic message and logs them", async () => {

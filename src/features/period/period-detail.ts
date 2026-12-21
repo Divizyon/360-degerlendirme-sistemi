@@ -5,6 +5,7 @@
 import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 
 import { toIstanbulDateTimeLocal } from "./date-time";
+import { periodRound, periodRoundLabel } from "./period-round-label";
 import { squadCode } from "./evaluation-types";
 import type { PeriodAssignmentItem } from "./load-period-assignments";
 import { formatShortTurkishDateRange } from "./period-groups";
@@ -153,6 +154,9 @@ export function shortIterationName(name: string): string {
 }
 
 type HeaderPeriod = {
+  /** deg360.periods.round and the number of evaluations of the same sprint + squad; missing = single. */
+  round?: number;
+  roundCount?: number;
   sprintId: number | null;
   sprintName: string | null;
   teamName: string | null;
@@ -163,9 +167,18 @@ type HeaderPeriod = {
   iteration: { id: number; name: string } | null;
 };
 
-/** Page heading: the squad (team) name; without a team, the period's title. */
-export function periodDetailHeading(period: Pick<HeaderPeriod, "sprintName" | "teamName" | "title">): string {
-  return period.teamName?.trim() || periodDetailTitle(period);
+/**
+ * Page heading: the squad (team) name; without a team, the period's title. With more than one
+ * evaluation in the sprint: "Squad A · 2. değerlendirme".
+ */
+export function periodDetailHeading(
+  period: Pick<HeaderPeriod, "sprintName" | "teamName" | "title" | "round" | "roundCount">,
+): string {
+  return periodRoundLabel(
+    period.teamName?.trim() || periodDetailTitle(period),
+    periodRound(period),
+    period.roundCount ?? 1,
+  );
 }
 
 /**
@@ -183,7 +196,9 @@ export function periodDetailSubtitle(period: HeaderPeriod): string {
 }
 
 /** "Sprint" line of the info card: "SPR-01 · Divizyon Günlüğü". */
-export function periodSprintLabel(period: Pick<HeaderPeriod, "teamId" | "teamName" | "sprintName" | "title">): string {
+export function periodSprintLabel(
+  period: Pick<HeaderPeriod, "teamId" | "teamName" | "sprintName" | "title" | "round" | "roundCount">,
+): string {
   return [squadCode(period.teamId), periodDetailHeading(period)]
     .filter((part): part is string => Boolean(part))
     .join(" · ");

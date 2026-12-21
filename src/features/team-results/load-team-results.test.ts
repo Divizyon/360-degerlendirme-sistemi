@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  keepLatestPeriodPerTeam,
+  findSelectedTeam,
   loadTeamResults,
   type LoadTeamResultsDeps,
   parseSprintParam,
   TEAM_RESULTS_MESSAGES,
+  teamRoundParam,
 } from "./load-team-results";
 
 function makeDeps(overrides: Partial<LoadTeamResultsDeps> = {}): LoadTeamResultsDeps {
@@ -92,28 +93,24 @@ describe("parseSprintParam", () => {
   });
 });
 
-describe("keepLatestPeriodPerTeam", () => {
-  const period = (id: string, sprintId: number, teamId: number, publishedAt: string | null) => ({
-    id,
-    sprintId,
-    teamId,
-    published_at: publishedAt,
+describe("findSelectedTeam ve teamRoundParam (birden çok değerlendirme)", () => {
+  const teams = [
+    { periodId: "a1", teamId: 10, round: 1 },
+    { periodId: "a2", teamId: 10, round: 2 },
+    { periodId: "b1", teamId: 20, round: 1 },
+  ];
+
+  it("ekip ve sıra eşleşen satırı seçer; sıra yoksa ekibin ilkini, ekip yoksa listenin ilkini", () => {
+    expect(findSelectedTeam(teams, 10, 2)?.periodId).toBe("a2");
+    expect(findSelectedTeam(teams, 10, null)?.periodId).toBe("a1");
+    expect(findSelectedTeam(teams, 10, 9)?.periodId).toBe("a1");
+    expect(findSelectedTeam(teams, 99, 2)?.periodId).toBe("a1");
+    expect(findSelectedTeam([], 10, 1)).toBeUndefined();
   });
 
-  it("her sprint-ekip ikilisinden published_at'i en yeni olanı bırakır, sırayı korur", () => {
-    const result = keepLatestPeriodPerTeam([
-      period("a-new", 1, 10, "2026-12-10T09:00:00Z"),
-      period("b", 1, 20, "2026-12-01T09:00:00Z"),
-      period("a-old", 1, 10, "2026-12-01T09:00:00Z"),
-      period("a-other-sprint", 2, 10, "2026-11-01T09:00:00Z"),
-    ]);
-
-    expect(result.map((p) => p.id)).toEqual(["a-new", "b", "a-other-sprint"]);
-  });
-
-  it("published_at boşsa en eski sayar, eşitlikte kimliği büyük olanı seçer", () => {
-    expect(keepLatestPeriodPerTeam([period("x", 1, 10, null), period("y", 1, 10, "2026-12-01T09:00:00Z")]).map((p) => p.id)).toEqual(["y"]);
-    expect(keepLatestPeriodPerTeam([period("b", 1, 10, null), period("a", 1, 10, null)]).map((p) => p.id)).toEqual(["b"]);
+  it("bağlantıda sırayı yalnız ekibin birden çok değerlendirmesi varsa taşır", () => {
+    expect(teamRoundParam(teams[1]!, teams)).toBe(2);
+    expect(teamRoundParam(teams[2]!, teams)).toBeUndefined();
   });
 });
 
@@ -185,11 +182,11 @@ describe("loadTeamResults", () => {
     expect(result.data.teams.map((t) => t.periodId)).toEqual(["p-sys"]);
   });
 
-  it("aynı ekip sprintte iki kez yayımlandıysa yalnızca en son yayımlananı gösterir", async () => {
+  it("aynı ekip sprintte iki kez değerlendirildiyse ikisini de sırasıyla ayrı gösterir (Efe, 21 Ara)", async () => {
     const deps = makeDeps({
       listPublishedPeriods: vi.fn(async (): Promise<unknown> => [
-        { id: "p-a2", published_at: "2026-12-10T09:00:00Z", source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
-        { id: "p-a1", published_at: "2026-12-01T09:00:00Z", source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+        { id: "p-a2", published_at: "2026-12-10T09:00:00Z", source: "system", sprint_id: 2, team_id: 10, result_status: "published", round: 2 },
+        { id: "p-a1", published_at: "2026-12-01T09:00:00Z", source: "system", sprint_id: 2, team_id: 10, result_status: "published", round: 1 },
         { id: "p-b", published_at: "2026-12-02T09:00:00Z", source: "system", sprint_id: 2, team_id: 20, result_status: "published" },
       ]),
     });
@@ -197,9 +194,13 @@ describe("loadTeamResults", () => {
     const result = await loadTeamResults(null, deps);
 
     if (!result.ok) throw new Error(result.message);
-    expect(result.data.teams.map((t) => t.periodId)).toEqual(["p-a2", "p-b"]);
-    expect(deps.listPeriodResults).toHaveBeenCalledWith(["p-a2", "p-b"]);
-    expect(deps.listParticipantResults).toHaveBeenCalledWith(["p-a2", "p-b"]);
+    expect(result.data.teams.map((t) => [t.periodId, t.teamName, t.round])).toEqual([
+      ["p-a1", "Squad Alfa · 1. değerlendirme", 1],
+      ["p-a2", "Squad Alfa · 2. değerlendirme", 2],
+      ["p-b", "Squad Beta", 1],
+    ]);
+    expect(deps.listPeriodResults).toHaveBeenCalledWith(["p-a2", "p-a1", "p-b"]);
+    expect(deps.listParticipantResults).toHaveBeenCalledWith(["p-a2", "p-a1", "p-b"]);
   });
 
   it("yayımlanmış sonucu olmayan sprint seçilirse en yeni sprinte döner", async () => {

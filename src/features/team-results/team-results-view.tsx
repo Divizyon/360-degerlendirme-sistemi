@@ -23,12 +23,19 @@ import { SectionCard } from "@/components/ui-kit/section-card";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 import { cn } from "@/lib/utils";
 
-import { TEAM_RESULTS_MESSAGES, type TeamResultsPageData } from "./load-team-results";
+import {
+  findSelectedTeam,
+  TEAM_RESULTS_MESSAGES,
+  teamRoundParam,
+  type TeamResultsPageData,
+} from "./load-team-results";
 import { participationLabel, type TeamParticipation } from "./team-participation";
 import type { TeamScore } from "./team-scores";
 
 export const SPRINT_PARAM = "sprint";
 export const TEAM_PARAM = "ekip";
+/** Aynı sprintte birden çok değerlendirmesi olan ekipte hangi değerlendirme: ?sira=2. */
+export const ROUND_PARAM = "sira";
 
 const NOT_CALCULATED = "Hesaplanamadı";
 const SCALE = "(1–5)";
@@ -46,9 +53,10 @@ function signed(value: number): string {
   return `${value >= 0 ? "+" : "−"}${formatScore(Math.abs(value))}`;
 }
 
-function hrefFor(sprintId: number, teamId?: number): string {
+function hrefFor(sprintId: number, teamId?: number, round?: number): string {
   const params = new URLSearchParams({ [SPRINT_PARAM]: String(sprintId) });
   if (teamId !== undefined) params.set(TEAM_PARAM, String(teamId));
+  if (teamId !== undefined && round !== undefined) params.set(ROUND_PARAM, String(round));
   return `?${params.toString()}`;
 }
 
@@ -301,7 +309,7 @@ function TeamDetail({
             <Link
               scroll={false}
               key={item.periodId}
-              href={hrefFor(sprintId, item.teamId)}
+              href={hrefFor(sprintId, item.teamId, teamRoundParam(item, teams))}
               aria-current={item.periodId === team.periodId ? "page" : undefined}
               className={cn(
                 "inline-flex min-h-9 items-center rounded-[var(--radius-button)] border px-3.5 text-[13px] font-medium transition-colors",
@@ -487,12 +495,15 @@ export function TeamResultsView({
   data,
   audience = "program",
   teamParam = null,
+  roundParam = null,
   programLevel,
   programLevelLink,
 }: {
   data: TeamResultsPageData;
   audience?: TeamResultsAudience;
   teamParam?: number | null;
+  /** ?sira= of a team with more than one evaluation in the sprint. */
+  roundParam?: number | null;
   /** Seçili dönem için yeniden kullanılabilir ProgramLevelCard (izin kontrolü sayfada). */
   programLevel?: React.ReactNode;
   /** Program ekibi üst çubuğunda /program-seviyesi bağlantısı. */
@@ -584,7 +595,7 @@ export function TeamResultsView({
     );
   }
 
-  const selectedTeam = data.teams.find((team) => team.teamId === teamParam) ?? data.teams[0];
+  const selectedTeam = findSelectedTeam(data.teams, teamParam, roundParam);
   return (
     <div className="flex flex-col gap-5">
       {header}

@@ -8,9 +8,10 @@ const SPRINTS = [
   { id: 13, name: "Yeni Sprint", startsOn: "2027-01-11", endsOn: "2027-01-22" },
 ];
 const PERIODS = [
-  { id: "p-11-1", sprintId: 11, teamId: 1, status: "active", resultStatus: "pending" },
-  { id: "p-11-2", sprintId: 11, teamId: 2, status: "closed", resultStatus: "pending" },
-  { id: "p-12-1", sprintId: 12, teamId: 1, status: "draft", resultStatus: "pending" },
+  { id: "p-11-0", sprintId: 11, teamId: 1, status: "closed", resultStatus: "published", round: 1 },
+  { id: "p-11-1", sprintId: 11, teamId: 1, status: "active", resultStatus: "pending", round: 2 },
+  { id: "p-11-2", sprintId: 11, teamId: 2, status: "closed", resultStatus: "pending", round: 1 },
+  { id: "p-12-1", sprintId: 12, teamId: 1, status: "draft", resultStatus: "pending", round: 1 },
 ];
 const SQUADS = [
   { id: 1, name: "Divizyon Günlüğü" },
@@ -73,7 +74,10 @@ describe("buildWizardSprints", () => {
         participantCount: 3,
         leadCount: 1,
         mentorNames: ["Demo Hesap"],
-        existingPeriodId: "p-11-1",
+        // Two evaluations (one still active): the new one is the 3rd, leads from the latest.
+        existingCount: 2,
+        openCount: 1,
+        nextRound: 3,
       },
       {
         teamId: 2,
@@ -81,16 +85,18 @@ describe("buildWizardSprints", () => {
         participantCount: 1,
         leadCount: 0,
         mentorNames: ["Ayşe Kaya"],
-        existingPeriodId: "p-11-2",
+        existingCount: 1,
+        openCount: 0,
+        nextRound: 2,
       },
     ]);
   });
 
   it("uses the program period's squads for a sprint without periods", () => {
     const fresh = sprints[2];
-    expect(fresh.squads.map((s) => [s.teamId, s.existingPeriodId])).toEqual([
-      [1, null],
-      [2, null],
+    expect(fresh.squads.map((s) => [s.teamId, s.existingCount, s.nextRound])).toEqual([
+      [1, 0, 1],
+      [2, 0, 1],
     ]);
   });
 

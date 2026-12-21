@@ -3,10 +3,12 @@
 //
 // Değerlendirme dönemi sprinttir: bir sprintte her ekibin ayrı bir 360 dönemi vardır. Ekranda sprint
 // seçilir, o sprintin sonucu yayımlanmış ekip dönemleri gösterilir (AC1, AC2). Bir ekibin aynı sprintte
-// birden çok yayımlanmış dönemi varsa yalnızca en son yayımlanan gösterilir (Tech Lead, 13 Aralık).
+// birden çok değerlendirmesi varsa hepsi ayrı satırdır: "Çınar · 2. değerlendirme" (Efe, 21 Ara; önceki
+// "yalnız en son yayımlanan" kuralının yerine). Program Geneli'nin ekip sayısı ekip başına son dönemi sayar.
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { countRounds, periodRound, periodRoundLabel, roundGroupKey } from "@/features/period/period-round-label";
 
 import { buildProgramOverview, type ProgramOverview } from "./program-overview";
 import {
@@ -102,33 +104,33 @@ const periodRowsSchema = z.array(
     team_id: z.number().nullable(),
     result_status: z.string(),
     published_at: z.string().nullable(),
+    // deg360.periods.round (divizyon-veri 20261221170000); tiplerde henüz yok, yoksa 1.
+    round: z.number().nullable().optional(),
   }),
 );
 
 /** Envanter dönemleri sprint değerlendirmesi değildir; ekip sonuçlarına girmez. */
 const NON_SPRINT_SOURCES: ReadonlySet<string> = new Set(["baseline_inventory", "end_inventory"]);
 
-type SprintTeamPeriod = { id: string; sprintId: number; teamId: number; published_at: string | null };
-
 /**
- * Her sprint-ekip ikilisinden en son yayımlanan dönemi bırakır. Sıra published_at'e göredir;
- * published_at boşsa en eski sayılır, eşitlikte kimliği büyük olan seçilir (sonuç her seferinde aynı olsun).
+ * Ekip detayında seçili satır: ?ekip=<teamId>&sira=<n>. Sıra yoksa ya da eşleşmezse ekibin ilk satırı,
+ * ekip de yoksa listenin ilki. Ekibin tek değerlendirmesi varsa sıra gerekmez.
  */
-export function keepLatestPeriodPerTeam<T extends SprintTeamPeriod>(periods: readonly T[]): T[] {
-  const latest = new Map<string, T>();
-  for (const period of periods) {
-    const key = `${period.sprintId}:${period.teamId}`;
-    const current = latest.get(key);
-    if (!current || isNewer(period, current)) latest.set(key, period);
-  }
-  return periods.filter((p) => latest.get(`${p.sprintId}:${p.teamId}`) === p);
+export function findSelectedTeam<T extends { teamId: number; round?: number }>(
+  teams: readonly T[],
+  teamParam: number | null,
+  roundParam: number | null,
+): T | undefined {
+  const ofTeam = teams.filter((team) => team.teamId === teamParam);
+  return ofTeam.find((team) => (team.round ?? 1) === roundParam) ?? ofTeam[0] ?? teams[0];
 }
 
-function isNewer(a: SprintTeamPeriod, b: SprintTeamPeriod): boolean {
-  const aTime = a.published_at === null ? Number.NEGATIVE_INFINITY : Date.parse(a.published_at);
-  const bTime = b.published_at === null ? Number.NEGATIVE_INFINITY : Date.parse(b.published_at);
-  if (aTime !== bTime) return aTime > bTime;
-  return a.id > b.id;
+/** Aynı sprintte birden çok değerlendirmesi olan ekibin bağlantısı sırayı da taşır. */
+export function teamRoundParam<T extends { teamId: number; round?: number }>(
+  team: T,
+  teams: readonly T[],
+): number | undefined {
+  return teams.filter((item) => item.teamId === team.teamId).length > 1 ? (team.round ?? 1) : undefined;
 }
 
 const sprintRowsSchema = z.array(
@@ -186,12 +188,11 @@ export async function loadTeamResults(
     if (!auth.ok) return auth;
 
     // Sorgu da süzüyor; yine de yalnızca yayımlanmış, sprinti ve ekibi olan sprint dönemleri alınır (AC1).
-    const periods = keepLatestPeriodPerTeam(
-      periodRowsSchema
-        .parse(await deps.listPublishedPeriods())
-        .filter((p) => p.result_status === "published" && !NON_SPRINT_SOURCES.has(p.source))
-        .flatMap((p) => (p.sprint_id !== null && p.team_id !== null ? [{ ...p, sprintId: p.sprint_id, teamId: p.team_id }] : [])),
-    );
+    // Aynı ekibin aynı sprintteki her değerlendirmesi ayrı kalır (Efe, 21 Ara).
+    const periods = periodRowsSchema
+      .parse(await deps.listPublishedPeriods())
+      .filter((p) => p.result_status === "published" && !NON_SPRINT_SOURCES.has(p.source))
+      .flatMap((p) => (p.sprint_id !== null && p.team_id !== null ? [{ ...p, sprintId: p.sprint_id, teamId: p.team_id }] : []));
 
     if (periods.length === 0) {
       return { ok: true, data: { sprints: [], selectedSprint: null, teams: [], programOverview: null } };
@@ -230,11 +231,17 @@ export async function loadTeamResults(
     const competencies =
       competencyIds.length === 0 ? [] : competencyRowsSchema.parse(await deps.listCompetencies(competencyIds));
 
-    const teams = buildTeamScores({
+    const roundCounts = countRounds(selectedPeriods);
+    const roundByPeriod = new Map(selectedPeriods.map((p) => [p.id, periodRound(p)]));
+    const scores = buildTeamScores({
       teams: selectedPeriods.map((p) => ({
         periodId: p.id,
         teamId: p.teamId,
-        teamName: teamNameById.get(p.teamId) ?? `Ekip ${p.teamId}`,
+        teamName: periodRoundLabel(
+          teamNameById.get(p.teamId) ?? `Ekip ${p.teamId}`,
+          periodRound(p),
+          roundCounts.get(roundGroupKey(p)) ?? 1,
+        ),
       })),
       periodAverages: periodResults.map((r) => ({ periodId: r.period_id, averageScore: r.average_score })),
       participantResults: participantResults.map((r) => ({
@@ -249,6 +256,7 @@ export async function loadTeamResults(
       })),
       competencies,
     });
+    const teams = scores.map((team) => ({ ...team, round: roundByPeriod.get(team.periodId) ?? 1 }));
 
     const { overview: programOverview, unpublishedTeamIds, competencyAverages } = await loadProgramOverview(
       selectedSprint.id,

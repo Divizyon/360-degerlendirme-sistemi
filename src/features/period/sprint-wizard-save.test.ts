@@ -12,9 +12,8 @@ const SPRINT: WizardSprint = {
   endsOn: "2026-12-25",
   status: "none",
   squads: [
-    { teamId: 1, teamName: "A", participantCount: 5, leadCount: 0, mentorNames: [], existingPeriodId: null },
-    { teamId: 2, teamName: "B", participantCount: 5, leadCount: 0, mentorNames: [], existingPeriodId: "old" },
-    { teamId: 3, teamName: "C", participantCount: 5, leadCount: 0, mentorNames: [], existingPeriodId: null },
+    { teamId: 1, teamName: "A", participantCount: 5, leadCount: 0, mentorNames: [], existingCount: 0, openCount: 0, nextRound: 1 },
+    { teamId: 3, teamName: "C", participantCount: 5, leadCount: 0, mentorNames: [], existingCount: 1, openCount: 1, nextRound: 2 },
   ],
 };
 const INPUT = {
@@ -35,7 +34,7 @@ function deps(overrides: Partial<SprintWizardSaveDeps> = {}): SprintWizardSaveDe
 }
 
 describe("saveSprintWizard", () => {
-  it("draft: creates the squads without a period, nothing else", async () => {
+  it("draft: creates every squad, also one with an open evaluation (its next round), nothing else", async () => {
     const d = deps();
     const outcome = await saveSprintWizard({ ...INPUT, mode: "draft" }, d);
     expect(d.createPeriod).toHaveBeenCalledTimes(2);

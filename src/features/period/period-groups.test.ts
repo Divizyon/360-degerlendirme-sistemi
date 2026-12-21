@@ -185,3 +185,23 @@ describe("squadCode and buildSquadCards (026)", () => {
     expect(buildSquadCards([item({ sprintId: 3 })], 3, undefined)[0].summary).toBeNull();
   });
 });
+
+describe("buildSquadCards with more than one evaluation (Efe, 21 Ara)", () => {
+  it("gives each evaluation its own card, labelled with its round, ordered by round", () => {
+    const periods = [
+      item({ id: "a2", sprintId: 3, teamId: 1, teamName: "Çınar", round: 2, status: "active" }),
+      item({ id: "a1", sprintId: 3, teamId: 1, teamName: "Çınar", round: 1 }),
+      item({ id: "b1", sprintId: 3, teamId: 2, teamName: "Meşe", round: 1 }),
+    ];
+    const cards = buildSquadCards(periods, 3, undefined);
+    expect(cards.map((card) => [card.periodId, card.name])).toEqual([
+      ["a1", "Çınar · 1. değerlendirme"],
+      ["a2", "Çınar · 2. değerlendirme"],
+      ["b1", "Meşe"],
+    ]);
+  });
+
+  it("keeps the plain squad name when the round is missing (single evaluation)", () => {
+    expect(buildSquadCards([item({ id: "x", sprintId: 3 })], 3, undefined)[0]?.name).toBe("Çınar");
+  });
+});

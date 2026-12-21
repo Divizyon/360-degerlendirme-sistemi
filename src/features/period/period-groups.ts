@@ -10,6 +10,7 @@ import {
   type PeriodListItem,
   type PeriodParticipation,
 } from "./load-period-list";
+import { countRounds, periodRound, periodRoundLabel, roundGroupKey } from "./period-round-label";
 import type { PeriodListStatus } from "./period-status";
 import { isInventorySource, PERIOD_SOURCE_LABELS } from "./schemas";
 
@@ -269,6 +270,7 @@ export type SquadCard = {
   periodId: string;
   /** "SPR-01" .. "SPR-04"; null for a period without a squad. */
   code: string | null;
+  /** "Squad A"; "Squad A · 2. değerlendirme" when the squad has more than one evaluation in the sprint. */
   name: string;
   status: PeriodListStatus;
   dateRange: string;
@@ -278,30 +280,37 @@ export type SquadCard = {
 
 /**
  * One card per squad period of the selected sprint (squads without a period
- * have no card), ordered by squad id, then name. Inventories without a sprint
- * never reach here (they have no sprint id).
+ * have no card), ordered by squad id, then name, then evaluation number. A squad
+ * with more than one evaluation gets one card per evaluation, "Squad A · 2.
+ * değerlendirme" (Efe, 21 Ara). Inventories without a sprint never reach here.
  */
 export function buildSquadCards(
   periods: readonly Pick<
     PeriodListItem,
-    "id" | "sprintId" | "teamId" | "teamName" | "source" | "status" | "startsAt" | "endsAt"
+    "id" | "sprintId" | "teamId" | "teamName" | "source" | "status" | "startsAt" | "endsAt" | "round"
   >[],
   sprintId: number | null,
   participation: Record<string, PeriodParticipation> | undefined,
 ): SquadCard[] {
   if (sprintId === null) return [];
-  return periods
-    .filter((period) => period.sprintId === sprintId)
+  const inSprint = periods.filter((period) => period.sprintId === sprintId);
+  const rounds = countRounds(inSprint);
+  return inSprint
     .sort(
       (a, b) =>
         (a.teamId ?? Number.MAX_SAFE_INTEGER) - (b.teamId ?? Number.MAX_SAFE_INTEGER) ||
         a.teamName.localeCompare(b.teamName, "tr") ||
+        periodRound(a) - periodRound(b) ||
         a.id.localeCompare(b.id),
     )
     .map((period) => ({
       periodId: period.id,
       code: squadCode(period.teamId),
-      name: period.teamName === MISSING_NAME ? PERIOD_SOURCE_LABELS[period.source] : period.teamName,
+      name: periodRoundLabel(
+        period.teamName === MISSING_NAME ? PERIOD_SOURCE_LABELS[period.source] : period.teamName,
+        periodRound(period),
+        period.teamId === null ? 1 : (rounds.get(roundGroupKey(period)) ?? 1),
+      ),
       status: period.status,
       dateRange: formatShortTurkishDateRange(period.startsAt, period.endsAt),
       summary: summarizeSquadCard([period], participation),

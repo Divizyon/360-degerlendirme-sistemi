@@ -187,3 +187,19 @@ describe("periodDurationLabel", () => {
     expect(periodDurationLabel("x", "y")).toBe("");
   });
 });
+
+describe("periodDetailHeading with rounds (Efe, 21 Ara)", () => {
+  const base = { sprintName: "Sprint 3", teamName: "Divizyon Günlüğü", title: null, teamId: 1 };
+
+  it("adds the round only when the sprint + squad has more than one evaluation", () => {
+    expect(periodDetailHeading({ ...base, round: 2, roundCount: 2 })).toBe("Divizyon Günlüğü · 2. değerlendirme");
+    expect(periodDetailHeading({ ...base, round: 1, roundCount: 1 })).toBe("Divizyon Günlüğü");
+    expect(periodDetailHeading(base)).toBe("Divizyon Günlüğü");
+  });
+
+  it("carries the round into the sprint line of the info card", () => {
+    expect(periodSprintLabel({ ...base, round: 1, roundCount: 2 })).toBe(
+      `${squadCode(1)} · Divizyon Günlüğü · 1. değerlendirme`,
+    );
+  });
+});
