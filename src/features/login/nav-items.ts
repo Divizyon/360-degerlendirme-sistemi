@@ -110,9 +110,8 @@ const NAV_ITEMS = {
   },
   teamResults: {
     href: "/sonuclar/ekipler",
-    // Efe (21 Ara): the page shows the program-wide results too.
-    label: "Program ve ekip sonuçları",
-    mobileLabel: "Ekip sonuçları",
+    // Efe (21 Ara): the page shows the program-wide results too, so just "Sonuçlar".
+    label: "Sonuçlar",
     icon: Users,
   },
   inventoryResults: {

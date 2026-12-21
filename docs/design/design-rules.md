@@ -201,8 +201,8 @@ Bu temada hap/yuvarlak biçim yoktur; yukarıdaki üç istisna dışında her yu
 |---|---|---|
 | Katılımcı | BENİM: Değerlendirmelerim, Sonuçlarım, Karşılaştırma (BUGRA-UI-01, 18 Aralık) | Değerlendirmelerim · Sonuçlarım · Karşılaştırma |
 | Mentor | DEĞERLENDİRME: Değerlendirmelerim · SONUÇLAR: Sonuçlarım, Ekip sonuçları, Geri bildirimlerim | Değerlendirmelerim · Sonuçlarım · Ekip sonuçları · Geri bildirimlerim |
-| Program ekibi | DÖNEM: Dönemler, Soru havuzu, Aktarım · İZLEME: İlerleme · SONUÇLAR: Program ve ekip sonuçları, Envanter sonuçları, Karşılaştırma · BENİM: Geri bildirimlerim | Dönemler · İlerleme · Ekip sonuçları · Aktarım · Diğer |
-| Direktör | Grup başlığı yok: Program ve ekip sonuçları | Alt menü yok; üst çubukta logo ve sayfa adı |
+| Program ekibi | DÖNEM: Dönemler, Soru havuzu, Aktarım · İZLEME: İlerleme · SONUÇLAR: Sonuçlar, Envanter sonuçları, Karşılaştırma · BENİM: Geri bildirimlerim | Dönemler · İlerleme · Sonuçlar · Aktarım · Diğer |
+| Direktör | Grup başlığı yok: Sonuçlar | Alt menü yok; üst çubukta logo ve sayfa adı |
 
 - **"Diğer" sekmesi:** Yeni bir sayfa değildir. Alt menüye sığmayan öğeleri (Soru havuzu, Envanter sonuçları, Karşılaştırma, Geri bildirimlerim) aşağıdan açılan bir panelde listeler.
 - **Menü rozeti:** Bekleyen değerlendirme sayısını gösterir, "Değerlendirmelerim" öğesinde durur (örn. Değerlendirmelerim 3). Zemin `--bg-muted`, yazı `--text-primary`.
