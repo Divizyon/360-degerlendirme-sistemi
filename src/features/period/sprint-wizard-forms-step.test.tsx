@@ -171,6 +171,23 @@ describe("PreviewForm: the participant's own form, nothing saved (Efe, 21 Ara)",
     expect(html).not.toContain("sprint-wizard-form-preview-relation-self");
   });
 
+  it("puts the given tools in each question box, with the ids shown in the relation (Kontrol edits)", () => {
+    const html = renderToStaticMarkup(
+      <PreviewForm
+        typeKey="mentor"
+        title="Sprint 3"
+        endsOn=""
+        questions={QUESTIONS}
+        renderQuestionTools={(id, shown) => <span data-tool={`${id}|${shown.join(",")}`} />}
+      />,
+    );
+    // Mentor → Üye is shown first: only m1, so the tool sees only m1.
+    expect(html).toContain('data-tool="m1|m1"');
+    expect(html).not.toContain('data-tool="m2');
+    // The tool sits inside the question's box.
+    expect(html).toMatch(/id="question-block-m1"[^>]*><span data-tool="m1\|m1"><\/span>/);
+  });
+
   it("says so when the loaded form has no question for the type", () => {
     expect(renderForm("teammate", "", [])).toContain(PREVIEW_EMPTY_LABEL);
   });

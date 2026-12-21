@@ -7,7 +7,7 @@ import {
   REMOVE_NOTE,
   REVIEW_EMPTY_LABEL,
   REVIEW_LOADING_LABEL,
-  ReviewQuestionList,
+  QuestionTools,
   shownQuestions,
   SprintWizardReviewQuestions,
   type SprintWizardReviewQuestionsProps,
@@ -97,37 +97,43 @@ describe("shownQuestions", () => {
   });
 });
 
-describe("ReviewQuestionList", () => {
-  const questions = [question("a", "Birinci soru", ["teammate"]), question("b", "İkinci soru", ["teammate"])];
+describe("QuestionTools", () => {
+  const tools = (first: boolean, last: boolean, onMove = vi.fn(), onRemove = vi.fn()) => ({
+    element: <QuestionTools body="Birinci soru" first={first} last={last} onMove={onMove} onRemove={onRemove} />,
+    onMove,
+    onRemove,
+  });
 
-  it("numbers the questions in order with their competency", () => {
-    const html = renderToStaticMarkup(<ReviewQuestionList questions={questions} onMove={() => {}} onRemove={() => {}} />);
-    expect(html.match(/data-slot="review-question"/g)).toHaveLength(2);
-    expect(html.indexOf("Birinci soru")).toBeLessThan(html.indexOf("İkinci soru"));
-    expect(html).toContain(">1.</span>");
-    expect(html).toContain("İletişim");
+  it("puts 'Yukarı', 'Aşağı' and 'Çıkar' on the question box, named after the question", () => {
+    const html = renderToStaticMarkup(tools(false, false).element);
+    expect(html).toContain('data-slot="question-tools"');
+    expect(html).toContain('aria-label="Yukarı taşı: Birinci soru"');
+    expect(html).toContain('aria-label="Aşağı taşı: Birinci soru"');
+    expect(html).toContain('aria-label="Çıkar: Birinci soru"');
+    expect(html).not.toContain('disabled=""');
   });
 
   it("disables 'Yukarı' on the first and 'Aşağı' on the last question", () => {
-    const html = renderToStaticMarkup(<ReviewQuestionList questions={questions} onMove={() => {}} onRemove={() => {}} />);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Yukarı taşı: Birinci soru"/);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Aşağı taşı: İkinci soru"/);
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="Aşağı taşı: Birinci soru"/);
+    expect(renderToStaticMarkup(tools(true, false).element)).toMatch(
+      /<button[^>]*disabled=""[^>]*aria-label="Yukarı taşı: Birinci soru"/,
+    );
+    expect(renderToStaticMarkup(tools(false, true).element)).toMatch(
+      /<button[^>]*disabled=""[^>]*aria-label="Aşağı taşı: Birinci soru"/,
+    );
   });
 
-  it("reports moves and removals with the question id", () => {
-    const onMove = vi.fn();
-    const onRemove = vi.fn();
+  it("reports moves and the removal", () => {
+    const { onMove, onRemove } = tools(false, false);
     const byLabel = new Map(
-      clickables(ReviewQuestionList({ questions, onMove, onRemove })).map((button) => [button.props["aria-label"], button]),
+      clickables(QuestionTools({ body: "Birinci soru", first: false, last: false, onMove, onRemove })).map((button) => [
+        button.props["aria-label"],
+        button,
+      ]),
     );
+    byLabel.get("Yukarı taşı: Birinci soru")?.props.onClick?.();
     byLabel.get("Aşağı taşı: Birinci soru")?.props.onClick?.();
-    byLabel.get("Yukarı taşı: İkinci soru")?.props.onClick?.();
-    byLabel.get("Çıkar: İkinci soru")?.props.onClick?.();
-    expect(onMove.mock.calls).toEqual([
-      ["a", 1],
-      ["b", -1],
-    ]);
-    expect(onRemove).toHaveBeenCalledWith("b");
+    byLabel.get("Çıkar: Birinci soru")?.props.onClick?.();
+    expect(onMove.mock.calls).toEqual([[-1], [1]]);
+    expect(onRemove).toHaveBeenCalledOnce();
   });
 });

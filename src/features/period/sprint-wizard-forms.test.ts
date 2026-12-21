@@ -5,7 +5,7 @@ import {
   hasOwnQuestions,
   loadSprintWizardFormPreview,
   loadSprintWizardQuestionPool,
-  moveTypeQuestion,
+  moveShownQuestion,
   previewQuestionsFor,
   previewRelations,
   questionIdsToCopy,
@@ -73,15 +73,25 @@ describe("questions of a type", () => {
 // Kontrol step edits (Efe, 21 Ara).
 describe("editing a type's questions", () => {
   it("moves a question up or down; the type's default becomes its own list", () => {
-    expect(moveTypeQuestion(POOL, {}, "teammate", "s1", -1)).toEqual({ teammate: ["s1", "t1", "t2"] });
-    expect(moveTypeQuestion(POOL, { teammate: ["t2", "t1"] }, "teammate", "t2", 1)).toEqual({ teammate: ["t1", "t2"] });
+    const shown = ["t1", "s1", "t2"];
+    expect(moveShownQuestion(POOL, {}, "teammate", shown, "s1", -1)).toEqual({ teammate: ["s1", "t1", "t2"] });
+    expect(moveShownQuestion(POOL, { teammate: ["t2", "t1"] }, "teammate", ["t2", "t1"], "t2", 1)).toEqual({
+      teammate: ["t1", "t2"],
+    });
   });
 
-  it("does nothing at an end or for a question the type does not ask", () => {
+  it("swaps with the shown neighbour, skipping questions of the other relation", () => {
+    // Mentor: m1 is Üye → Mentor; f1 and f2 are Mentor → Üye. Shown: the Mentor → Üye ones.
+    const selected = { mentor: ["f1", "m1", "f2"] };
+    expect(moveShownQuestion(POOL, selected, "mentor", ["f1", "f2"], "f2", -1)).toEqual({ mentor: ["f2", "m1", "f1"] });
+  });
+
+  it("does nothing at an end or for a question that is not shown", () => {
     const selected = { teammate: ["t1", "t2"] };
-    expect(moveTypeQuestion(POOL, selected, "teammate", "t1", -1)).toBe(selected);
-    expect(moveTypeQuestion(POOL, selected, "teammate", "t2", 1)).toBe(selected);
-    expect(moveTypeQuestion(POOL, selected, "teammate", "m1", 1)).toBe(selected);
+    const shown = ["t1", "t2"];
+    expect(moveShownQuestion(POOL, selected, "teammate", shown, "t1", -1)).toBe(selected);
+    expect(moveShownQuestion(POOL, selected, "teammate", shown, "t2", 1)).toBe(selected);
+    expect(moveShownQuestion(POOL, selected, "teammate", shown, "m1", 1)).toBe(selected);
   });
 
   it("takes a question out of every type that asks it; other types keep their default", () => {

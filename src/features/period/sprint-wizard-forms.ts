@@ -98,18 +98,26 @@ export function questionIdsToCopy(
 
 // Kontrol step edits (Efe, 21 Ara): they turn the edited type's questions into its own list.
 
-/** Moves a question one place up (-1) or down (1) in the type's questions; at an end nothing changes. */
-export function moveTypeQuestion(
+/**
+ * Moves a question one place up (-1) or down (1) among the questions shown (one relation
+ * of the type): it swaps places with its shown neighbour in the type's list. At an end, or
+ * for a question that is not shown, nothing changes.
+ */
+export function moveShownQuestion(
   pool: SprintWizardQuestionPool,
   selected: SprintWizardSelectedQuestions,
   key: EvaluationTypeKey,
+  shownIds: readonly string[],
   id: string,
   direction: -1 | 1,
 ): SprintWizardSelectedQuestions {
+  const shownIndex = shownIds.indexOf(id);
+  const neighbour = shownIndex < 0 ? undefined : shownIds[shownIndex + direction];
+  if (neighbour === undefined) return selected;
   const ids = typeQuestionIds(pool, selected, key);
   const from = ids.indexOf(id);
-  const to = from + direction;
-  if (from < 0 || to < 0 || to >= ids.length) return selected;
+  const to = ids.indexOf(neighbour);
+  if (from < 0 || to < 0) return selected;
   [ids[from], ids[to]] = [ids[to], ids[from]];
   return { ...selected, [key]: ids };
 }

@@ -1,7 +1,7 @@
 // Sprint wizard, Kontrol step: every selected type's questions, editable (Efe, 21 Ara).
-// One type at a time (a tab per type): its questions in order with "Yukarı", "Aşağı"
-// and "Çıkar", "Soru seç" to add, and below the participant's own form in preview
-// mode (PreviewForm). What is shown here is what every new period gets, in this
+// One type at a time (a tab per type), shown as one view: the participant's own form in
+// preview mode (PreviewForm), each question box with "Yukarı", "Aşağı" and "Çıkar";
+// "Soru seç" adds questions. What is shown here is what every new period gets, in this
 // order (questionIdsToCopy). Edits are wizard state (and so in the draft); "Çıkar"
 // takes the question out of this evaluation only, never out of the bank.
 // The question texts are loaded per type when its tab is shown (Server Action, read
@@ -20,7 +20,7 @@ import { orderSelectedTypes } from "./sprint-wizard-assignments";
 import {
   coversRaterTypes,
   MAX_SELECTED_QUESTIONS,
-  moveTypeQuestion,
+  moveShownQuestion,
   removeQuestionFromEvaluation,
   typeQuestionIds,
   type SprintWizardFormPreviewInput,
@@ -188,78 +188,61 @@ export function SprintWizardReviewQuestions({
         ) : questions.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)]">{REVIEW_EMPTY_LABEL}</p>
         ) : (
-          <>
-            <ReviewQuestionList
-              questions={questions}
-              onMove={(id, direction) => onChange(moveTypeQuestion(pool, selectedQuestions, activeType, id, direction))}
-              onRemove={(id) => onChange(removeQuestionFromEvaluation(pool, selectedQuestions, id))}
-            />
-            <h3 className="font-semibold text-[var(--text-primary)]">Katılımcının göreceği form</h3>
-            {/* A new type is a new form: its relation and clicked answers start again. */}
-            <PreviewForm key={activeType} typeKey={activeType} title={title} endsOn={endsOn} questions={questions} />
-          </>
+          // One view (Efe, 21 Ara): the participant's form, each question box with its edits.
+          <PreviewForm
+            key={activeType}
+            typeKey={activeType}
+            title={title}
+            endsOn={endsOn}
+            questions={questions}
+            renderQuestionTools={(id, shownIds) => {
+              const index = shownIds.indexOf(id);
+              const body = questions.find((question) => question.id === id)?.body ?? "";
+              return (
+                <QuestionTools
+                  body={body}
+                  first={index <= 0}
+                  last={index === shownIds.length - 1}
+                  onMove={(direction) =>
+                    onChange(moveShownQuestion(pool, selectedQuestions, activeType, shownIds, id, direction))
+                  }
+                  onRemove={() => onChange(removeQuestionFromEvaluation(pool, selectedQuestions, id))}
+                />
+              );
+            }}
+          />
         )}
       </section>
     </SectionCard>
   );
 }
 
-/** A type's questions in order, each with "Yukarı", "Aşağı" and "Çıkar". No hooks. */
-export function ReviewQuestionList({
-  questions,
+/** "Yukarı", "Aşağı" and "Çıkar" on top of a question box in the preview. No hooks. */
+export function QuestionTools({
+  body,
+  first,
+  last,
   onMove,
   onRemove,
 }: {
-  questions: readonly SprintWizardPreviewQuestion[];
-  onMove: (id: string, direction: -1 | 1) => void;
-  onRemove: (id: string) => void;
+  /** The question text, for the buttons' accessible names. */
+  body: string;
+  first: boolean;
+  last: boolean;
+  onMove: (direction: -1 | 1) => void;
+  onRemove: () => void;
 }) {
   return (
-    <ol className="flex flex-col divide-y divide-[var(--border-default)] border-y border-[var(--border-default)]">
-      {questions.map((question, index) => (
-        <li key={question.id} data-slot="review-question" className="flex items-start gap-3 py-2.5">
-          <span className="w-6 shrink-0 pt-1.5 text-sm text-[var(--text-secondary)] tabular-nums">
-            {index + 1}.
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
-            <span className="text-sm text-[var(--text-primary)]">{question.body}</span>
-            {question.competencyName ? (
-              <span className="text-xs text-[var(--text-secondary)]">{question.competencyName}</span>
-            ) : null}
-          </span>
-          <span className="flex shrink-0 items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={index === 0}
-              aria-label={`Yukarı taşı: ${question.body}`}
-              onClick={() => onMove(question.id, -1)}
-            >
-              <ArrowUp aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={index === questions.length - 1}
-              aria-label={`Aşağı taşı: ${question.body}`}
-              onClick={() => onMove(question.id, 1)}
-            >
-              <ArrowDown aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Çıkar: ${question.body}`}
-              onClick={() => onRemove(question.id)}
-            >
-              <X aria-hidden="true" />
-            </Button>
-          </span>
-        </li>
-      ))}
-    </ol>
+    <div data-slot="question-tools" className="-mt-1 mb-2 flex flex-wrap items-center justify-end gap-1">
+      <Button type="button" variant="ghost" size="icon-sm" disabled={first} aria-label={`Yukarı taşı: ${body}`} onClick={() => onMove(-1)}>
+        <ArrowUp aria-hidden="true" />
+      </Button>
+      <Button type="button" variant="ghost" size="icon-sm" disabled={last} aria-label={`Aşağı taşı: ${body}`} onClick={() => onMove(1)}>
+        <ArrowDown aria-hidden="true" />
+      </Button>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Çıkar: ${body}`} onClick={onRemove}>
+        <X aria-hidden="true" />
+      </Button>
+    </div>
   );
 }

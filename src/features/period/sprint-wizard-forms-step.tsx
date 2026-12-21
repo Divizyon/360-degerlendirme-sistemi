@@ -4,7 +4,7 @@
 // questions of every type are previewed and edited on the Kontrol step (PreviewForm
 // below, the participant's own form in preview mode). The Back / Continue row is the
 // wizard's. No hooks: the wizard (a Client Component) owns the picked questions.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ListPlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -142,12 +142,18 @@ export function PreviewForm({
   title,
   endsOn,
   questions: loaded,
+  renderQuestionTools,
 }: {
   typeKey: EvaluationTypeKey;
   /** Shown as the form's period title (the participant sees the period name there). */
   title: string;
   endsOn: string;
   questions: readonly SprintWizardPreviewQuestion[];
+  /**
+   * Controls on each question box (Kontrol step edits). Gets the question id and the ids
+   * shown in the current relation, in order, so a move swaps with the visible neighbour.
+   */
+  renderQuestionTools?: (questionId: string, shownIds: readonly string[]) => ReactNode;
 }) {
   const relations = previewRelations(typeKey, loaded);
   const [chosenRelation, setChosenRelation] = useState<string | null>(null);
@@ -191,6 +197,15 @@ export function PreviewForm({
         questions={questions}
         onAutosave={notSaved}
         onSubmit={notSaved}
+        renderQuestionTools={
+          renderQuestionTools
+            ? (question) =>
+                renderQuestionTools(
+                  question.id,
+                  questions.map((item) => item.id),
+                )
+            : undefined
+        }
         renderSummary={(counts) =>
           isRaterType(relation) ? (
             <>
