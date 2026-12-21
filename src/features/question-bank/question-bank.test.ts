@@ -114,6 +114,26 @@ describe("loadQuestionBank", () => {
     });
   });
 
+  it("ignores a competency id that is not in the list (inceleme K-10)", async () => {
+    const filter = {
+      ...EMPTY_BANK_FILTER,
+      competencyId: "9b2f3c1e-0000-4000-8000-00000000dead",
+      relation: "self" as const,
+    };
+    const listBankQuestions = vi.fn(async () => [multipleChoiceRow]);
+
+    const result = await loadQuestionBank(filter, {
+      authorize: allow,
+      listCompetencies: async () => competencies,
+      listBankQuestions,
+    });
+
+    // The other filters stay; the unknown competency is dropped from the query and the page.
+    expect(listBankQuestions).toHaveBeenCalledWith({ ...filter, competencyId: null });
+    expect(result.ok && result.data.filter).toEqual({ ...filter, competencyId: null });
+    expect(result.ok && result.data.questions).toHaveLength(1);
+  });
+
   it("logs unexpected errors and shows a generic message", async () => {
     const logError = vi.fn();
     const result = await loadQuestionBank(EMPTY_BANK_FILTER, {

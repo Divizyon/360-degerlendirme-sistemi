@@ -124,17 +124,22 @@ export async function loadQuestionBank(
     const auth = await deps.authorize();
     if (!auth.ok) return auth;
 
-    const [competencies, rows] = await Promise.all([
-      deps.listCompetencies(),
-      deps.listBankQuestions(filter),
-    ]);
+    // Competencies first (inceleme K-10): a ?yetkinlik= id that is not in the list
+    // (deleted, or not readable) is ignored, so the select ("Tüm yetkinlikler") and
+    // the list agree instead of a hidden filter staying active.
+    const competencies = await deps.listCompetencies();
+    const effective =
+      filter.competencyId !== null && !competencies.some((competency) => competency.id === filter.competencyId)
+        ? { ...filter, competencyId: null }
+        : filter;
+    const rows = await deps.listBankQuestions(effective);
 
     const names = new Map(competencies.map((competency) => [competency.id, competency.name]));
 
     return {
       ok: true,
       data: {
-        filter,
+        filter: effective,
         competencies: [...competencies].sort(byName),
         questions: rows.map((row) => toBankQuestionView(row, names.get(row.competencyId) ?? "—")),
       },
