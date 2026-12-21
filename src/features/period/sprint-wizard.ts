@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { joinLabelParts } from "./label-parts";
 import { roundText } from "./period-round-label";
 import { EVALUATION_TYPES, type EvaluationTypeKey } from "./evaluation-types";
 import { commonStatus } from "./period-overview-table";
@@ -281,7 +282,10 @@ export function evaluationCountText(count: number): string {
 export type PlannedPeriod = {
   sprintId: number;
   sprintName: string;
-  /** Title of the new period: "Sprint 1 · Divizyon Günlüğü". */
+  /**
+   * Title of the new period: the sprint and the squad, "Sprint 1 · Marketplace · Çınar", so the
+   * squads of one sprint differ (PR #209 review 5); a squad named like the sprint is written once.
+   */
   periodTitle: string;
   teamId: number;
   teamName: string;
@@ -313,6 +317,12 @@ export function openEvaluationWarning(open: readonly Pick<PlannedPeriod, "sprint
   return `Açık (taslak ya da devam eden) bir değerlendirmesi olan squad var: ${names}. Yeni değerlendirme onunla aynı anda açık olacak.`;
 }
 
+/** "Sprint 2 · Marketplace · Çınar"; the sprint's own squad (same name as the sprint) is not repeated. */
+export function sprintSquadTitle(sprint: Pick<WizardSprint, "name" | "displayName">, teamName: string): string {
+  const same = sprint.name.trim().toLocaleLowerCase("tr") === teamName.trim().toLocaleLowerCase("tr");
+  return joinLabelParts([sprint.displayName, same ? null : teamName]);
+}
+
 export function buildSavePlan(sprints: readonly WizardSprint[]): SavePlan {
   const plan: SavePlan = { create: [], repeats: [], open: [] };
   for (const sprint of sprints) {
@@ -320,7 +330,7 @@ export function buildSavePlan(sprints: readonly WizardSprint[]): SavePlan {
       const pair: PlannedPeriod = {
         sprintId: sprint.id,
         sprintName: sprint.name,
-        periodTitle: sprint.displayName,
+        periodTitle: sprintSquadTitle(sprint, squad.teamName),
         teamId: squad.teamId,
         teamName: squad.teamName,
         round: squad.nextRound,
