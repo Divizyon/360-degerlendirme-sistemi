@@ -240,7 +240,8 @@ describe("period Supabase/auth wiring", () => {
     expect(schema).not.toHaveBeenCalled();
   });
 
-  it("createPeriodAction inserts with created_by from authorize and revalidates /donemler", async () => {
+  it("createPeriodAction inserts with created_by from authorize (the database numbers the round) and revalidates /donemler", async () => {
+    const rpcCalls: [string, unknown][] = [];
     const schemas: string[] = [];
     const tables: string[] = [];
     const openPeriodEq: [string, unknown][] = [];
@@ -259,6 +260,10 @@ describe("period Supabase/auth wiring", () => {
     const schema = vi.fn((name: string) => {
       schemas.push(name);
       return {
+        rpc: async (fn: string, args: unknown) => {
+          rpcCalls.push([fn, args]);
+          return { data: 2, error: null };
+        },
         from: (table: string) => {
           tables.push(table);
           return {
@@ -288,13 +293,11 @@ describe("period Supabase/auth wiring", () => {
 
     expect(result).toEqual({ ok: true, data: { id: PERIOD_ID } });
     expect(mocks.createClient).toHaveBeenCalledTimes(1);
-    expect(schemas).toEqual(["deg360", "deg360"]);
-    expect(tables).toEqual(["periods", "periods"]);
-    expect(openPeriodEq).toEqual([
-      ["sprint_id", 12],
-      ["team_id", 34],
-      ["source", "system"],
-    ]);
+    // A system period has no open-period check any more (several evaluations per sprint).
+    expect(schemas).toEqual(["deg360"]);
+    expect(tables).toEqual(["periods"]);
+    expect(openPeriodEq).toEqual([]);
+    expect(rpcCalls).toEqual([]);
     expect(insertedRows).toStrictEqual([
       {
         source: "system",
@@ -311,7 +314,7 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
   });
 
-  it("updatePeriodAction checks open period filters, sends update payload, and enforces eq(status, 'draft')", async () => {
+  it("updatePeriodAction reads the period's sprint and squad, sends update payload, and enforces eq(status, 'draft')", async () => {
     const schemas: string[] = [];
     const tables: string[] = [];
     const openPeriodEq: [string, unknown][] = [];
@@ -330,7 +333,8 @@ describe("period Supabase/auth wiring", () => {
         return selectChain;
       },
       limit: () => selectChain,
-      maybeSingle: async () => ({ data: null, error: null }),
+      // The period stays in sprint 12, squad 34: it keeps its round.
+      maybeSingle: async () => ({ data: { sprint_id: 12, team_id: 34 }, error: null }),
     };
 
     const updateChain = {
@@ -373,12 +377,8 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.createClient).toHaveBeenCalledTimes(1);
     expect(schemas).toEqual(["deg360", "deg360"]);
     expect(tables).toEqual(["periods", "periods"]);
-    expect(openPeriodEq).toEqual([
-      ["sprint_id", 12],
-      ["team_id", 34],
-      ["source", "system"],
-    ]);
-    expect(openPeriodNeq).toEqual([["id", PERIOD_ID]]);
+    expect(openPeriodEq).toEqual([["id", PERIOD_ID]]);
+    expect(openPeriodNeq).toEqual([]);
     expect(updatePayloads).toStrictEqual([
       {
         sprint_id: 12,

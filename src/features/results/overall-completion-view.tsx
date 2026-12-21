@@ -86,7 +86,7 @@ export function OverallCompletionView({
     return (
       <section className="space-y-6" aria-labelledby="overall-completion-heading">
         <PageHeader
-          title="Katılım takibi"
+          title="Değerlendirme takibi"
           titleId="overall-completion-heading"
           description={description}
           actions={<PeriodPicker periods={periods} selectedId={selectedPeriod.id} onSelect={goToPeriod} />}
@@ -105,7 +105,7 @@ export function OverallCompletionView({
     return (
       <section className="space-y-6" aria-labelledby="overall-completion-heading">
         <PageHeader
-          title="Katılım takibi"
+          title="Değerlendirme takibi"
           titleId="overall-completion-heading"
           description={description}
         />
@@ -135,7 +135,7 @@ export function OverallCompletionView({
   return (
     <section className="space-y-6" aria-labelledby="overall-completion-heading">
       <PageHeader
-        title="Katılım takibi"
+        title="Değerlendirme takibi"
         titleId="overall-completion-heading"
         description={description}
         actions={

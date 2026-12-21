@@ -8,6 +8,7 @@ import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
 export const MESSAGES = {
   invalidForm: "Formdaki hataları düzeltin.",
   conflict: "Bu sprint ve ekip için zaten taslak veya açık bir dönem var.",
+  roundConflict: "Aynı anda bu sprint ve ekip için başka bir değerlendirme oluşturuldu. Lütfen tekrar deneyin.",
   /** One inventory of each kind per sprint and team, even when it is closed (CU-z8r3fece71 AC5). */
   inventoryConflict: "Bu sprint ve ekip için aynı türde bir envanter dönemi zaten var.",
   unexpected: "Dönem oluşturulamadı. Lütfen tekrar deneyin.",

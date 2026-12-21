@@ -18,6 +18,8 @@ import {
   type SavePlan,
   type SprintCardStatus,
   type WizardSprint,
+  openEvaluationWarning,
+  repeatNote,
 } from "./sprint-wizard";
 
 // ---------------------------------------------------------------- step bar
@@ -261,6 +263,7 @@ export function ReviewStepBody({
   plan: SavePlan;
   blockers: readonly string[];
 }) {
+  const openWarning = openEvaluationWarning(plan.open);
   return (
     <div className="flex flex-col gap-5">
       <dl className="flex flex-col">
@@ -276,6 +279,15 @@ export function ReviewStepBody({
       </dl>
 
       <div className="flex flex-col gap-2">
+        {openWarning && (
+          <p
+            data-slot="open-evaluation-warning"
+            className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-strong)] p-4 text-sm text-[var(--text-primary)]"
+          >
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {openWarning}
+          </p>
+        )}
         {showMentorWarning && (
           <p
             data-slot="mentor-warning"
@@ -291,21 +303,15 @@ export function ReviewStepBody({
           ))}
           <li>
             Oluşturulacak taslak dönem: {plan.create.length}
-            {plan.existing.length > 0 && ` · Zaten var, atlanacak: ${plan.existing.length}`}
+            {plan.repeats.length > 0 && ` · Yeni değerlendirme olarak: ${plan.repeats.length}`}
           </li>
+          {/* Several evaluations per sprint (Efe, 21 Ara): a squad with one gets the next round. */}
+          {plan.repeats.map((item) => (
+            <li key={`${item.sprintId}:${item.teamId}`} data-slot="repeat-note">
+              {item.sprintName} · {item.teamName}: {repeatNote(item)}
+            </li>
+          ))}
         </ul>
-        {plan.existing.length > 0 && (
-          <details className="text-xs text-[var(--text-secondary)]">
-            <summary className="min-h-11 cursor-pointer content-center">Dönemi zaten olan squad&apos;lar</summary>
-            <ul className="flex flex-col gap-0.5 pl-4">
-              {plan.existing.map((item) => (
-                <li key={item.periodId}>
-                  {item.sprintName} · {item.teamName}: zaten var
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
       </div>
 
       {blockers.length > 0 && (

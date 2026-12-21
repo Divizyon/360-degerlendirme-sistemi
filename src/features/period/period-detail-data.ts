@@ -7,11 +7,13 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
+import type { Database } from "@/types/database";
 import { checkPermission } from "@/lib/auth/guard";
 
 import type { PeriodAssignmentItem } from "./load-period-assignments";
 import { getPeriodAssignmentsData } from "./period-assignments-data";
 import { PERIOD_DETAIL_MESSAGES } from "./period-detail";
+import { readRound } from "./period-round-label";
 import { ASSIGNMENT_MESSAGES } from "./period-messages";
 import { toPeriodListStatus, type PeriodListStatus } from "./period-status";
 import { createLazyClient, DatabaseError } from "./supabase-deps";
@@ -31,6 +33,10 @@ export type PeriodDetailData = {
     originalEndsAt: string;
     source: string;
     status: PeriodListStatus;
+    /** "2. değerlendirme" inside the sprint + squad + type (deg360.periods.round). Missing = 1. */
+    round?: number;
+    /** How many evaluations the same sprint + squad + type has; the round is shown only above 1. */
+    roundCount?: number;
   };
   /** Active (not removed) tasks of the period, with names and visible status. */
   assignments: PeriodAssignmentItem[];
@@ -58,7 +64,9 @@ export async function getPeriodDetailData(
       client
         .schema("deg360")
         .from("periods")
-        .select("id, title, sprint_id, team_id, iteration_id, starts_at, ends_at, original_ends_at, source, status, result_status")
+        .select(
+          "id, title, sprint_id, team_id, iteration_id, starts_at, ends_at, original_ends_at, source, status, result_status, round",
+        )
         .eq("id", loadedPeriod.id)
         .maybeSingle(),
       // Only decides whether buttons are shown; the actions check on their own.
@@ -68,10 +76,13 @@ export async function getPeriodDetailData(
     if (error) throw new DatabaseError(error);
     if (!data) return { ok: false, message: ASSIGNMENT_MESSAGES.periodNotFound };
 
-    const [sprintName, teamName, iterationName] = await Promise.all([
+    const [sprintName, teamName, iterationName, roundCount] = await Promise.all([
       data.sprint_id === null ? null : queryName(client, "sprints", data.sprint_id),
       data.team_id === null ? null : queryName(client, "squads", data.team_id),
       data.iteration_id === null ? null : queryName(client, "iterations", data.iteration_id),
+      data.sprint_id === null || data.team_id === null
+        ? 1
+        : countRounds(client, data.sprint_id, data.team_id, data.source),
     ]);
 
     return {
@@ -93,6 +104,8 @@ export async function getPeriodDetailData(
           originalEndsAt: data.original_ends_at,
           source: data.source,
           status: toPeriodListStatus(data.status, data.result_status),
+          round: readRound(data),
+          roundCount,
         },
         assignments,
         canUpdatePeriods,
@@ -104,6 +117,24 @@ export async function getPeriodDetailData(
     console.error("[getPeriodDetailData]", error);
     return { ok: false, message: PERIOD_DETAIL_MESSAGES.loadFailed };
   }
+}
+
+/** Evaluations of the same sprint + squad + type (RLS applies; the page is for program_ekibi, who sees them all). */
+async function countRounds(
+  client: Awaited<ReturnType<ReturnType<typeof createLazyClient>>>,
+  sprintId: number,
+  teamId: number,
+  source: Database["deg360"]["Enums"]["period_source"],
+): Promise<number> {
+  const { count, error } = await client
+    .schema("deg360")
+    .from("periods")
+    .select("id", { count: "exact", head: true })
+    .eq("sprint_id", sprintId)
+    .eq("team_id", teamId)
+    .eq("source", source);
+  if (error) throw new DatabaseError(error);
+  return count ?? 1;
 }
 
 async function queryName(

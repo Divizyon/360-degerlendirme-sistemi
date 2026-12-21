@@ -178,3 +178,29 @@ describe("TeamResultsView", () => {
     expect(progHtml).toContain('href="/program-seviyesi"');
   });
 });
+
+describe("TeamResultsView birden çok değerlendirme (Efe, 21 Ara)", () => {
+  const twoRounds: TeamResultsPageData = {
+    ...data,
+    teams: [
+      { periodId: "a1", teamId: 10, round: 1, teamName: "Squad Alfa · 1. değerlendirme", overall: 3.2, competencies: [] },
+      { periodId: "a2", teamId: 10, round: 2, teamName: "Squad Alfa · 2. değerlendirme", overall: 4.1, competencies: [] },
+      { periodId: "b1", teamId: 20, round: 1, teamName: "Squad Beta", overall: null, competencies: [] },
+    ],
+  };
+
+  it("her değerlendirme ayrı satır; ekip seçimi bağlantısı sırayı taşır", () => {
+    const html = renderToStaticMarkup(<TeamResultsView data={twoRounds} />);
+
+    expect(html).toContain("Squad Alfa · 1. değerlendirme");
+    expect(html).toContain("Squad Alfa · 2. değerlendirme");
+    expect(html).toContain('href="?sprint=2&amp;ekip=10&amp;sira=2"');
+    expect(html).toContain('href="?sprint=2&amp;ekip=20"');
+  });
+
+  it("?sira= ile ekibin o değerlendirmesi seçilir", () => {
+    const html = renderToStaticMarkup(<TeamResultsView data={twoRounds} teamParam={10} roundParam={2} />);
+
+    expect(html).toMatch(/aria-current="page"[^>]*href="\?sprint=2&amp;ekip=10&amp;sira=2"/);
+  });
+});
