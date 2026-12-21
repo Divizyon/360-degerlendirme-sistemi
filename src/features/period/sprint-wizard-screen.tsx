@@ -59,7 +59,7 @@ import {
   TypesStepBody,
   WizardFooter,
 } from "./sprint-wizard-parts";
-import { saveOutcomeSummary, saveSprintWizard, type SaveMode, type SaveOutcome } from "./sprint-wizard-save";
+import { allPairsCreated, pairKey, saveOutcomeSummary, saveSprintWizard, type SaveMode, type SaveOutcome } from "./sprint-wizard-save";
 import {
   defaultScheduleForSprints,
   validateSchedule,
@@ -102,6 +102,8 @@ export function SprintWizardScreen({
   const [saving, setSaving] = useState<SaveMode | null>(null);
   const [outcome, setOutcome] = useState<{ mode: SaveMode; result: SaveOutcome } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // PR #209 review 3: pairs already created (also by a try that failed half way), skipped on a retry.
+  const [createdKeys, setCreatedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const stepRef = useRef<HTMLDivElement>(null);
   const movedRef = useRef(false);
 
@@ -116,6 +118,8 @@ export function SprintWizardScreen({
   const step = SPRINT_WIZARD_STEPS[stepIndex];
   const plan = buildSavePlan(selectedSprints);
   const blockers = saveBlockers({ sprints: selectedSprints, types, peerCount, schedule });
+  // Every planned pair exists: saving again would only repeat them, so the buttons close.
+  const allCreated = allPairsCreated(selectedSprints, createdKeys);
   // Sprint and Türler keep "Devam et" disabled; Takvim shows its date errors instead.
   const nextDisabled = step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule }) !== null;
   const listHref = periodListHref({ iterationId: iteration?.id });
@@ -148,12 +152,13 @@ export function SprintWizardScreen({
         return;
       }
       const result = await saveSprintWizard(
-        { sprints: selectedSprints, types, peerCount, schedule, mode, questionIds: questionIds.data },
+        { sprints: selectedSprints, types, peerCount, schedule, mode, questionIds: questionIds.data, done: createdKeys },
         {
           createPeriod: createPeriodAction,
           generateAssignments: generatePeriodAssignmentsAction,
           startPeriod: startPeriodAction,
           addQuestions: addBankQuestionsToPeriodAction,
+          onCreated: (pair) => setCreatedKeys((keys) => new Set(keys).add(pairKey(pair))),
         },
       );
       setOutcome({ mode, result });
@@ -285,7 +290,7 @@ export function SprintWizardScreen({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={blockers.length > 0 || saving !== null}
+                  disabled={blockers.length > 0 || saving !== null || allCreated}
                   loading={saving === "draft"}
                   loadingText="Kaydediliyor…"
                   onClick={() => void save("draft")}
@@ -294,7 +299,7 @@ export function SprintWizardScreen({
                 </Button>
                 <Button
                   type="button"
-                  disabled={blockers.length > 0 || saving !== null}
+                  disabled={blockers.length > 0 || saving !== null || allCreated}
                   loading={saving === "send"}
                   loadingText="Gönderiliyor…"
                   onClick={() => void save("send")}

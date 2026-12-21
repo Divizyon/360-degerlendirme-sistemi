@@ -7,6 +7,9 @@
 // - Questions (PR #209 review 2): the selected types' bank questions are copied into
 //   each new period right after it is made (still a draft), before assignments and
 //   start. A failed copy leaves the period a draft, not started, and is listed.
+// - Retry (PR #209 review 3): pairs created by an earlier try are passed back in
+//   `done` and skipped, so a retry after a partial failure creates no duplicate round.
+//   onCreated reports each pair as soon as it is made, also when a later call throws.
 
 import type { ActionResult } from "@/lib/action-result";
 
@@ -29,6 +32,13 @@ export interface SprintWizardSaveDeps {
   startPeriod(periodId: string): Promise<ActionResult<unknown>>;
   /** Copies bank questions into a draft period (at most MAX_QUESTIONS_PER_COPY per call). */
   addQuestions?(input: { periodId: string; bankQuestionIds: string[] }): Promise<ActionResult<unknown>>;
+  /** Called right after a pair's period is created (the wizard keeps it for a retry). */
+  onCreated?(pair: PlannedPeriod & { periodId: string }): void;
+}
+
+/** Key of one sprint × squad pair: the wizard's record of what is already created. */
+export function pairKey(pair: Pick<PlannedPeriod, "sprintId" | "teamId">): string {
+  return `${pair.sprintId}:${pair.teamId}`;
 }
 
 /** The bank copy takes at most 50 questions per call (question-bank/add-to-period.ts). */
@@ -56,6 +66,8 @@ export async function saveSprintWizard(
     mode: SaveMode;
     /** Bank questions to copy into every new period (bankQuestionIdsToCopy). */
     questionIds?: readonly string[];
+    /** pairKey of the pairs an earlier try already created: skipped. */
+    done?: ReadonlySet<string>;
   },
   deps: SprintWizardSaveDeps,
 ): Promise<SaveOutcome> {
@@ -63,6 +75,7 @@ export async function saveSprintWizard(
 
   // One by one: each period is its own Server Action call with its own checks.
   for (const pair of buildSavePlan(input.sprints).create) {
+    if (input.done?.has(pairKey(pair))) continue;
     const result = await deps.createPeriod(periodInputFor(pair, input.types, input.peerCount, input.schedule));
     if (!result.ok) {
       if ("existingPeriodId" in result && result.existingPeriodId) outcome.conflicts.push(pair);
@@ -71,6 +84,7 @@ export async function saveSprintWizard(
     }
     const created = { ...pair, periodId: result.data.id };
     outcome.created.push(created);
+    deps.onCreated?.(created);
 
     const copied = await copyQuestions(created.periodId, input.questionIds ?? [], deps);
     if (!copied.ok) {
@@ -103,6 +117,12 @@ async function copyQuestions(
     if (!result.ok) return { ok: false, message: result.message };
   }
   return { ok: true };
+}
+
+/** True when every planned pair is already created: the save buttons close (PR #209 review 3). */
+export function allPairsCreated(sprints: readonly WizardSprint[], done: ReadonlySet<string>): boolean {
+  const pairs = buildSavePlan(sprints).create;
+  return pairs.length > 0 && pairs.every((pair) => done.has(pairKey(pair)));
 }
 
 /** Headline of the result box. */

@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { WizardSprint } from "./sprint-wizard";
-import { saveOutcomeSummary, saveSprintWizard, type SprintWizardSaveDeps } from "./sprint-wizard-save";
+import {
+  allPairsCreated,
+  pairKey,
+  saveOutcomeSummary,
+  saveSprintWizard,
+  type SprintWizardSaveDeps,
+} from "./sprint-wizard-save";
 
 const SPRINT: WizardSprint = {
   id: 11,
@@ -126,5 +132,37 @@ describe("saveSprintWizard · questions (PR #209 review 2)", () => {
     await saveSprintWizard({ ...INPUT, mode: "draft", questionIds: ["q1", "q2"] }, d);
     expect(d.addQuestions).toHaveBeenCalledWith({ periodId: "new-1", bankQuestionIds: ["q1", "q2"] });
     expect(d.generateAssignments).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveSprintWizard · retry after a partial failure (PR #209 review 3)", () => {
+  it("reports each created pair at once, also when a later call throws", async () => {
+    const created: string[] = [];
+    let call = 0;
+    const d = deps({
+      createPeriod: vi.fn(async () => {
+        call += 1;
+        if (call === 2) throw new Error("network");
+        return { ok: true as const, data: { id: `new-${call}` } };
+      }),
+      onCreated: (pair) => created.push(pairKey(pair)),
+    });
+    await expect(saveSprintWizard({ ...INPUT, mode: "draft" }, d)).rejects.toThrow("network");
+    expect(created).toEqual(["11:1"]);
+  });
+
+  it("skips the pairs an earlier try created: no second round for them", async () => {
+    const d = deps();
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "draft", done: new Set(["11:1"]) }, d);
+    expect(d.createPeriod).toHaveBeenCalledTimes(1);
+    expect(d.createPeriod).toHaveBeenCalledWith(expect.objectContaining({ teamId: "3" }));
+    expect(outcome.created.map((item) => item.teamId)).toEqual([3]);
+  });
+
+  it("closes the save buttons once every planned pair exists", () => {
+    expect(allPairsCreated([SPRINT], new Set())).toBe(false);
+    expect(allPairsCreated([SPRINT], new Set(["11:1"]))).toBe(false);
+    expect(allPairsCreated([SPRINT], new Set(["11:1", "11:3"]))).toBe(true);
+    expect(allPairsCreated([], new Set())).toBe(false);
   });
 });
