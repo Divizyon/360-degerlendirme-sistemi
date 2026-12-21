@@ -54,6 +54,7 @@ import {
 import { toPeriodAuthorization } from "./period-access";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { CLOSE_MESSAGES } from "./period-messages";
+import { readNextRound, readPeriodScope } from "./period-round-data";
 import { EDITABLE_DB_STATUS } from "./period-status";
 import { isInventorySource, type PeriodFormSource } from "./schemas";
 import {
@@ -257,6 +258,14 @@ function createUpdateDeps(): UpdatePeriodDeps {
         .maybeSingle();
       if (error) throw new DatabaseError(error);
       return data === null ? null : { id: readId(data) };
+    },
+
+    async getPeriodScope(periodId) {
+      return readPeriodScope(await supabase(), periodId);
+    },
+
+    async nextRound(sprintId, teamId, source) {
+      return readNextRound(await supabase(), sprintId, teamId, source);
     },
 
     async updateDraftPeriod(periodId, source, changes) {

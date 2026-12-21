@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { roundText } from "./period-round-label";
 import { EVALUATION_TYPES, type EvaluationTypeKey } from "./evaluation-types";
 import { commonStatus } from "./period-overview-table";
 import type { PeriodListStatus } from "./period-status";
@@ -94,8 +95,15 @@ export type WizardSquad = {
   /** Squad leads (from the sprint's existing period; 0 without one). */
   leadCount: number;
   mentorNames: string[];
-  /** The squad's system period in this sprint, if any: it is not created again. */
-  existingPeriodId: string | null;
+  /**
+   * System periods of the squad in this sprint, in any status. Several evaluations per
+   * sprint (Efe, 21 Ara): the squad is never skipped; the new period is the next round.
+   */
+  existingCount: number;
+  /** Of those, the draft or active ones: the new one opens next to them (warned). */
+  openCount: number;
+  /** Round the new period gets: the highest existing round + 1 (1 without any). */
+  nextRound: number;
 };
 
 export type WizardSprint = {
@@ -277,28 +285,51 @@ export type PlannedPeriod = {
   periodTitle: string;
   teamId: number;
   teamName: string;
+  /** Round the new period gets ("2. değerlendirme"); the database sets the final one. */
+  round: number;
+  /** Evaluations the squad already has in this sprint, and how many are still open. */
+  existingCount: number;
+  openCount: number;
 };
 
 export type SavePlan = {
-  /** Sprint × own squad pairs without a period: one draft each. */
+  /** Every sprint × own squad pair: one new draft each, also next to earlier evaluations. */
   create: PlannedPeriod[];
-  /** Pairs that already have a period: skipped, listed on the review step. */
-  existing: (PlannedPeriod & { periodId: string })[];
+  /** Pairs that already have an evaluation: the new one is its next round (review step). */
+  repeats: PlannedPeriod[];
+  /** Pairs with an evaluation still open: the new one opens next to it (warned). */
+  open: PlannedPeriod[];
 };
 
+/** Review line of a pair that already has evaluations: "1 değerlendirme var, 2. değerlendirme oluşturulacak". */
+export function repeatNote(pair: Pick<PlannedPeriod, "existingCount" | "round">): string {
+  return `${pair.existingCount} değerlendirme var, ${roundText(pair.round)} oluşturulacak`;
+}
+
+/** Warning when an evaluation is still open in some of the pairs; null when none is. */
+export function openEvaluationWarning(open: readonly Pick<PlannedPeriod, "sprintName" | "teamName">[]): string | null {
+  if (open.length === 0) return null;
+  const names = open.map((pair) => `${pair.sprintName} · ${pair.teamName}`).join(", ");
+  return `Açık (taslak ya da devam eden) bir değerlendirmesi olan squad var: ${names}. Yeni değerlendirme onunla aynı anda açık olacak.`;
+}
+
 export function buildSavePlan(sprints: readonly WizardSprint[]): SavePlan {
-  const plan: SavePlan = { create: [], existing: [] };
+  const plan: SavePlan = { create: [], repeats: [], open: [] };
   for (const sprint of sprints) {
     for (const squad of ownSquads(sprint)) {
-      const pair = {
+      const pair: PlannedPeriod = {
         sprintId: sprint.id,
         sprintName: sprint.name,
         periodTitle: sprint.displayName,
         teamId: squad.teamId,
         teamName: squad.teamName,
+        round: squad.nextRound,
+        existingCount: squad.existingCount,
+        openCount: squad.openCount,
       };
-      if (squad.existingPeriodId === null) plan.create.push(pair);
-      else plan.existing.push({ ...pair, periodId: squad.existingPeriodId });
+      plan.create.push(pair);
+      if (pair.existingCount > 0) plan.repeats.push(pair);
+      if (pair.openCount > 0) plan.open.push(pair);
     }
   }
   return plan;
@@ -308,7 +339,7 @@ export const SAVE_BLOCKER_MESSAGES = {
   noSprint: "En az bir sprint seçin.",
   noRealType:
     "Seçili türlerin hiçbiri bu sürümde kaydedilemiyor. Öz, Akran ya da Mentor türünden en az birini seçin.",
-  nothingToCreate: "Seçili sprintlerin dönemi zaten var; oluşturulacak yeni dönem yok.",
+  nothingToCreate: "Seçili sprintlerde değerlendirilecek squad yok.",
   peerTooLow: `Akran sayısı kayıtta en az ${MIN_PEER_COUNT} olabilir (mevcut kural). Atamalar adımında ${MIN_PEER_COUNT} ya da 4 seçin.`,
 } as const;
 

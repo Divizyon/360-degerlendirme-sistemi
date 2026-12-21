@@ -13,9 +13,11 @@ import {
   estimateEvaluationCount,
   evaluationCountText,
   nextStepIndex,
+  openEvaluationWarning,
   periodInputFor,
   previewOnlyTypes,
   relationGroupsOfTypes,
+  repeatNote,
   reviewNotes,
   reviewRows,
   SAVE_BLOCKER_MESSAGES,
@@ -47,7 +49,9 @@ function squad(overrides: Partial<WizardSquad> = {}): WizardSquad {
     participantCount: 13,
     leadCount: 2,
     mentorNames: ["Demo Hesap", "Seed Mentor 21"],
-    existingPeriodId: null,
+    existingCount: 0,
+    openCount: 0,
+    nextRound: 1,
     ...overrides,
   };
 }
@@ -212,35 +216,31 @@ describe("save plan", () => {
   const withExisting = sprint({
     squads: [
       squad(),
-      squad({
-        teamId: 2,
-        teamName: "360° Değerlendirme",
-        existingPeriodId: "p-2",
-      }),
+      squad({ teamId: 2, teamName: "360° Değerlendirme", existingCount: 1, openCount: 1, nextRound: 2 }),
     ],
   });
 
-  it("creates the squads without a period and lists the others", () => {
+  it("creates every squad, a squad with an evaluation as its next round (Efe, 21 Ara)", () => {
     const plan = buildSavePlan([withExisting]);
+    const base = { sprintId: 11, sprintName: "Marketplace", periodTitle: "Sprint 3 · Marketplace" };
     expect(plan.create).toEqual([
-      {
-        sprintId: 11,
-        sprintName: "Marketplace",
-        periodTitle: "Sprint 3 · Marketplace",
-        teamId: 1,
-        teamName: "Divizyon Günlüğü",
-      },
+      { ...base, teamId: 1, teamName: "Divizyon Günlüğü", round: 1, existingCount: 0, openCount: 0 },
+      { ...base, teamId: 2, teamName: "360° Değerlendirme", round: 2, existingCount: 1, openCount: 1 },
     ]);
-    expect(plan.existing).toEqual([
-      {
-        sprintId: 11,
-        sprintName: "Marketplace",
-        periodTitle: "Sprint 3 · Marketplace",
-        teamId: 2,
-        teamName: "360° Değerlendirme",
-        periodId: "p-2",
-      },
-    ]);
+    expect(plan.repeats.map((item) => item.teamId)).toEqual([2]);
+    expect(plan.open.map((item) => item.teamId)).toEqual([2]);
+    expect(repeatNote(plan.repeats[0])).toBe("1 değerlendirme var, 2. değerlendirme oluşturulacak");
+  });
+
+  it("warns only when an evaluation is still open", () => {
+    expect(openEvaluationWarning([])).toBeNull();
+    expect(openEvaluationWarning([{ sprintName: "Marketplace", teamName: "A" }])).toBe(
+      "Açık (taslak ya da devam eden) bir değerlendirmesi olan squad var: Marketplace · A. Yeni değerlendirme onunla aynı anda açık olacak.",
+    );
+    // A closed earlier evaluation: a repeat, but no warning.
+    const closed = buildSavePlan([sprint({ squads: [squad({ existingCount: 1, nextRound: 2 })] })]);
+    expect(closed.repeats).toHaveLength(1);
+    expect(closed.open).toEqual([]);
   });
 
   it("builds the createPeriodAction input with the real relations only", () => {
@@ -284,11 +284,13 @@ describe("save plan", () => {
     expect(saveBlockers({ ...base, types: ["self"], sprints: [] })).toEqual([
       SAVE_BLOCKER_MESSAGES.noSprint,
     ]);
+    // A squad with an evaluation is no longer a blocker: it gets the next round.
     const allExisting = sprint({
-      squads: [squad({ existingPeriodId: "p-1" })],
+      squads: [squad({ existingCount: 1, nextRound: 2 })],
     });
+    expect(saveBlockers({ ...base, types: ["self"], sprints: [allExisting] })).toEqual([]);
     expect(
-      saveBlockers({ ...base, types: ["self"], sprints: [allExisting] }),
+      saveBlockers({ ...base, types: ["self"], sprints: [sprint({ squads: [] })] }),
     ).toEqual([SAVE_BLOCKER_MESSAGES.nothingToCreate]);
     expect(
       saveBlockers({ ...base, types: ["self"], schedule: EMPTY_DATES }),
@@ -357,7 +359,9 @@ describe("sprintOwnParticipantCount (user, 20 Ara)", () => {
     participantCount,
     leadCount: 0,
     mentorNames: [],
-    existingPeriodId: null,
+    existingCount: 0,
+    openCount: 0,
+    nextRound: 1,
   });
   it("counts the squad named like the sprint", () => {
     expect(
@@ -383,7 +387,7 @@ describe("042 EK 8: a sprint is its own squad", () => {
     displayName: "Sprint 1 · Divizyon Günlüğü",
     squads: [
       squad({ teamId: 1, teamName: "Divizyon Günlüğü", participantCount: 13 }),
-      squad({ teamId: 2, teamName: "Marketplace", participantCount: 10, existingPeriodId: "p-2" }),
+      squad({ teamId: 2, teamName: "Marketplace", participantCount: 10, existingCount: 1, nextRound: 2 }),
       squad({ teamId: 3, teamName: "Program İzleme", participantCount: 14 }),
     ],
   });
@@ -412,23 +416,27 @@ describe("042 EK 8: a sprint is its own squad", () => {
           periodTitle: "Sprint 1 · Divizyon Günlüğü",
           teamId: 1,
           teamName: "Divizyon Günlüğü",
+          round: 1,
+          existingCount: 0,
+          openCount: 0,
         },
       ],
-      existing: [],
+      repeats: [],
+      open: [],
     });
     expect(periodInputFor(buildSavePlan([ownSprint]).create[0], ["self"], 4, SCHEDULE).title).toBe(
       "Sprint 1 · Divizyon Günlüğü",
     );
   });
 
-  it("does not create the own squad again when its period exists", () => {
+  it("creates the own squad's next evaluation when its period exists", () => {
     const done = sprint({
       name: "Marketplace",
-      squads: [squad({ teamId: 3, teamName: "Marketplace", existingPeriodId: "p-3" }), squad({ teamId: 1 })],
+      squads: [squad({ teamId: 3, teamName: "Marketplace", existingCount: 1, nextRound: 2 }), squad({ teamId: 1 })],
     });
     const plan = buildSavePlan([done]);
-    expect(plan.create).toEqual([]);
-    expect(plan.existing.map((item) => item.teamId)).toEqual([3]);
+    expect(plan.create.map((item) => [item.teamId, item.round])).toEqual([[3, 2]]);
+    expect(plan.repeats.map((item) => item.teamId)).toEqual([3]);
   });
 });
 
