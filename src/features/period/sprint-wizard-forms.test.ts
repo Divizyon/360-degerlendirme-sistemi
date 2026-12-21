@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { EVALUATION_TYPES } from "./evaluation-types";
 import {
+  bankQuestionIdsToCopy,
   buildSprintWizardFormOptions,
   chosenFormOption,
   defaultSprintWizardFormOptions,
@@ -172,5 +173,24 @@ describe("form preview (Efe, 21 Ara)", () => {
       }),
     ).toEqual({ ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.unexpected });
     expect(logError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("bankQuestionIdsToCopy (PR #209 review 2)", () => {
+  const BANK = [
+    { id: "b1", raterTypes: ["self"] },
+    { id: "b2", raterTypes: ["teammate"] },
+    { id: "b3", raterTypes: ["self", "teammate"] },
+    { id: "b4", raterTypes: ["lead"] },
+  ];
+
+  it("takes each selected type's active bank questions in type order, once each", () => {
+    expect(bankQuestionIdsToCopy(BANK, ["self"])).toEqual(["b1", "b3"]);
+    expect(bankQuestionIdsToCopy(BANK, ["self", "teammate"])).toEqual(["b1", "b3", "b2"]);
+  });
+
+  it("is empty when no selected type has a bank question", () => {
+    expect(bankQuestionIdsToCopy(BANK, [])).toEqual([]);
+    expect(bankQuestionIdsToCopy([], ["self"])).toEqual([]);
   });
 });

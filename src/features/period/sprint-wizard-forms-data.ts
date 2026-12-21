@@ -18,8 +18,11 @@ import { createClient } from "@/lib/supabase/server";
 
 import type { EvaluationOption, QuestionType } from "./evaluation-form-types";
 import { toPeriodAuthorization } from "./period-access";
+import type { EvaluationTypeKey } from "./evaluation-types";
 import {
+  bankQuestionIdsToCopy,
   loadSprintWizardFormOptions,
+  SPRINT_WIZARD_FORMS_MESSAGES,
   loadSprintWizardFormPreview,
   type SprintWizardFormOptions,
   type SprintWizardFormPreviewInput,
@@ -47,6 +50,36 @@ export async function getSprintWizardFormOptions(): Promise<ActionResult<SprintW
       console.error("[getSprintWizardFormOptions]", error);
     },
   });
+}
+
+/**
+ * Bank question ids to copy into the wizard's new periods (PR #209 review 2): the active
+ * bank questions of the selected types (bankQuestionIdsToCopy). Permission first.
+ */
+export async function getSprintWizardQuestionIdsToCopy(types: unknown): Promise<ActionResult<string[]>> {
+  try {
+    const supabase = await createClient();
+    const auth = toPeriodAuthorization(await requirePermission("periods", "create", { supabase }));
+    if (!auth.ok) return { ok: false, message: auth.message };
+    const keys = (Array.isArray(types) ? types : []).filter((key): key is EvaluationTypeKey => typeof key === "string");
+    const rows = await fetchAllPages(async (from, to) => {
+      const { data, error } = await supabase
+        .schema("deg360")
+        .from("question_bank")
+        .select("id, rater_types")
+        .is("archived_at", null)
+        .order("created_at")
+        .order("id")
+        .range(from, to);
+      if (error) throw new Error(error.message);
+      return data;
+    });
+    const bank = rows.map((row) => ({ id: row.id, raterTypes: row.rater_types ?? [] }));
+    return { ok: true, data: bankQuestionIdsToCopy(bank, keys) };
+  } catch (error) {
+    console.error("[getSprintWizardQuestionIdsToCopy]", error);
+    return { ok: false, message: SPRINT_WIZARD_FORMS_MESSAGES.questionsUnexpected };
+  }
 }
 
 /** The questions "Önizle" shows for one option (called by the wizard's Server Action). */

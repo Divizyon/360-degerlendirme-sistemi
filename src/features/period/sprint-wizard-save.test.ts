@@ -79,3 +79,52 @@ describe("saveSprintWizard", () => {
     expect(saveOutcomeSummary(outcome, "draft")).toBe("0 taslak dönem oluşturuldu. 1 squad'ın dönemi zaten açık, atlandı.");
   });
 });
+
+describe("saveSprintWizard · questions (PR #209 review 2)", () => {
+  it("send: copies the questions into each new period before assignments and start", async () => {
+    const calls: string[] = [];
+    const ids = Array.from({ length: 60 }, (_, index) => `q${index + 1}`);
+    const d = deps({
+      addQuestions: vi.fn(async ({ periodId, bankQuestionIds }: { periodId: string; bankQuestionIds: string[] }) => {
+        calls.push(`copy ${periodId} ${bankQuestionIds.length}`);
+        return { ok: true as const, data: {} };
+      }),
+      generateAssignments: vi.fn(async (id: string) => {
+        calls.push(`generate ${id}`);
+        return { ok: true as const, data: {} };
+      }),
+      startPeriod: vi.fn(async (id: string) => {
+        calls.push(`start ${id}`);
+        return { ok: true as const, data: {} };
+      }),
+    });
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "send", questionIds: ids }, d);
+    // 60 questions: two calls (50 + 10) per period, then assignments, then start.
+    expect(calls).toEqual([
+      "copy new-1 50", "copy new-1 10", "generate new-1", "start new-1",
+      "copy new-2 50", "copy new-2 10", "generate new-2", "start new-2",
+    ]);
+    expect(outcome.started.map((item) => item.periodId)).toEqual(["new-1", "new-2"]);
+  });
+
+  it("a failed copy leaves that squad a draft: no assignments, no start, listed as a problem", async () => {
+    const d = deps({
+      addQuestions: vi.fn(async ({ periodId }: { periodId: string }) =>
+        periodId === "new-1" ? { ok: false as const, message: "Soru eklenemedi." } : { ok: true as const, data: {} },
+      ),
+    });
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "send", questionIds: ["q1"] }, d);
+    expect(d.generateAssignments).not.toHaveBeenCalledWith("new-1");
+    expect(d.startPeriod).not.toHaveBeenCalledWith("new-1");
+    expect(outcome.created.map((item) => item.periodId)).toEqual(["new-1", "new-2"]);
+    expect(outcome.started.map((item) => item.periodId)).toEqual(["new-2"]);
+    expect(outcome.problems).toEqual(["Marketplace · A: Soru eklenemedi."]);
+  });
+
+  it("draft: copies the questions too, so the saved draft can be started later", async () => {
+    const d = deps({ addQuestions: vi.fn(async () => ({ ok: true as const, data: {} })) });
+    await saveSprintWizard({ ...INPUT, mode: "draft", questionIds: ["q1", "q2"] }, d);
+    expect(d.addQuestions).toHaveBeenCalledWith({ periodId: "new-1", bankQuestionIds: ["q1", "q2"] });
+    expect(d.generateAssignments).not.toHaveBeenCalled();
+  });
+});

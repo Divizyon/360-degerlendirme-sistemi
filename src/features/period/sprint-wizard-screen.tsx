@@ -14,6 +14,8 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
 
+import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
+
 import { createPeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
 import { WizardBackLink } from "./create-choice-view";
 import type { EvaluationTypeKey } from "./evaluation-types";
@@ -48,6 +50,7 @@ import {
   type SprintWizardFormChoices,
   type SprintWizardFormOptions,
 } from "./sprint-wizard-forms";
+import { sprintWizardQuestionIdsToCopyAction } from "./sprint-wizard-forms-actions";
 import { SprintWizardFormsStep } from "./sprint-wizard-forms-step";
 import {
   ReviewStepBody,
@@ -138,12 +141,19 @@ export function SprintWizardScreen({
     setSaving(mode);
     setSaveError(null);
     try {
+      // The questions are read before any period is made: without them nothing is created.
+      const questionIds = await sprintWizardQuestionIdsToCopyAction(types);
+      if (!questionIds.ok) {
+        setSaveError(questionIds.message);
+        return;
+      }
       const result = await saveSprintWizard(
-        { sprints: selectedSprints, types, peerCount, schedule, mode },
+        { sprints: selectedSprints, types, peerCount, schedule, mode, questionIds: questionIds.data },
         {
           createPeriod: createPeriodAction,
           generateAssignments: generatePeriodAssignmentsAction,
           startPeriod: startPeriodAction,
+          addQuestions: addBankQuestionsToPeriodAction,
         },
       );
       setOutcome({ mode, result });

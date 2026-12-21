@@ -137,8 +137,32 @@ export function chosenFormOption(
   return list.find((option) => option.value === choices[key]) ?? list[0] ?? null;
 }
 
+/** One active bank question: id and the relations it is asked in (the bank's order: created_at, id). */
+export type SprintWizardBankQuestion = { id: string; raterTypes: readonly string[] };
+
+/**
+ * Bank questions copied into every new period on save (PR #209 review 2): each selected
+ * type's active bank questions, in type order then the bank's order, once each. Same rule
+ * as the later wizard (#212 f14a631: a type without its own pick asks the bank's questions).
+ */
+export function bankQuestionIdsToCopy(
+  bank: readonly SprintWizardBankQuestion[],
+  types: readonly EvaluationTypeKey[],
+): string[] {
+  const ids: string[] = [];
+  for (const type of EVALUATION_TYPES) {
+    if (!types.includes(type.key)) continue;
+    const raterTypes = type.raterTypes as readonly string[];
+    for (const question of bank) {
+      if (coversRaterTypes(question.raterTypes, raterTypes) && !ids.includes(question.id)) ids.push(question.id);
+    }
+  }
+  return ids;
+}
+
 export const SPRINT_WIZARD_FORMS_MESSAGES = {
   unexpected: "Form seçenekleri yüklenemedi. Sayfayı yenileyip tekrar deneyin.",
+  questionsUnexpected: "Formların soruları okunamadı; hiçbir dönem oluşturulmadı. Lütfen tekrar deneyin.",
 } as const;
 
 export type LoadSprintWizardFormOptionsDeps = {
