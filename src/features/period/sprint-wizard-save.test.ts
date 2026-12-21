@@ -114,18 +114,46 @@ describe("saveSprintWizard · questions (PR #209 review 2)", () => {
     expect(outcome.started.map((item) => item.periodId)).toEqual(["new-1", "new-2"]);
   });
 
-  it("a failed copy leaves that squad a draft: no assignments, no start, listed as a problem", async () => {
+  it("a failed copy (K-2: also half way) deletes that new draft: not created, not started, listed", async () => {
+    const deletePeriod = vi.fn(async () => ({ ok: true as const, data: undefined }));
+    const onCreated = vi.fn();
+    let calls = 0;
     const d = deps({
-      addQuestions: vi.fn(async ({ periodId }: { periodId: string }) =>
-        periodId === "new-1" ? { ok: false as const, message: "Soru eklenemedi." } : { ok: true as const, data: {} },
-      ),
+      // new-1: the first part is copied, the second fails.
+      addQuestions: vi.fn(async ({ periodId }: { periodId: string }) => {
+        if (periodId === "new-1" && ++calls === 2) return { ok: false as const, message: "Soru eklenemedi." };
+        return { ok: true as const, data: {} };
+      }),
+      deletePeriod,
+      onCreated,
     });
-    const outcome = await saveSprintWizard({ ...INPUT, mode: "send", questionIds: ["q1"] }, d);
+    const ids = Array.from({ length: 60 }, (_, index) => `q${index + 1}`);
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "send", questionIds: ids }, d);
+    expect(deletePeriod).toHaveBeenCalledWith("new-1");
     expect(d.generateAssignments).not.toHaveBeenCalledWith("new-1");
     expect(d.startPeriod).not.toHaveBeenCalledWith("new-1");
-    expect(outcome.created.map((item) => item.periodId)).toEqual(["new-1", "new-2"]);
+    expect(outcome.created.map((item) => item.periodId)).toEqual(["new-2"]);
     expect(outcome.started.map((item) => item.periodId)).toEqual(["new-2"]);
-    expect(outcome.problems).toEqual(["Marketplace · A: Soru eklenemedi."]);
+    expect(outcome.problems).toEqual([
+      "Marketplace · A: sorular kopyalanamadı, değerlendirme oluşturulmadı (Soru eklenemedi.)",
+    ]);
+    // The deleted pair is not kept as done: a retry creates it again.
+    expect(onCreated.mock.calls.map(([pair]) => pair.periodId)).toEqual(["new-2"]);
+  });
+
+  it("says so when the undo fails too, and keeps that draft as done (no second round)", async () => {
+    const onCreated = vi.fn();
+    const d = deps({
+      addQuestions: vi.fn(async () => ({ ok: false as const, message: "Soru eklenemedi." })),
+      deletePeriod: vi.fn(async () => ({ ok: false as const, message: "Silinemedi." })),
+      onCreated,
+    });
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "draft", questionIds: ["q1"] }, d);
+    expect(outcome.created).toEqual([]);
+    expect(outcome.problems[0]).toBe(
+      "Marketplace · A: sorular kopyalanamadı (Soru eklenemedi.); taslak dönem silinemedi, Değerlendirme dönemleri sayfasından silin.",
+    );
+    expect(onCreated).toHaveBeenCalledTimes(2);
   });
 
   it("draft: copies the questions too, so the saved draft can be started later", async () => {

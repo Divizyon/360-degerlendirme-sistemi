@@ -16,7 +16,7 @@ import { SectionCard } from "@/components/ui-kit/section-card";
 
 import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
 
-import { createPeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
+import { createPeriodAction, deletePeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
 import { WizardBackLink } from "./create-choice-view";
 import type { EvaluationTypeKey } from "./evaluation-types";
 import { periodListHref } from "./period-list-filters";
@@ -164,6 +164,7 @@ export function SprintWizardScreen({
           generateAssignments: generatePeriodAssignmentsAction,
           startPeriod: startPeriodAction,
           addQuestions: addBankQuestionsToPeriodAction,
+          deletePeriod: deletePeriodAction,
           onCreated: (pair) => setCreatedKeys((keys) => new Set(keys).add(pairKey(pair))),
         },
       );

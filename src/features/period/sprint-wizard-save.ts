@@ -6,7 +6,8 @@
 //   own checks (questions ready, assignments present); a refusal is listed.
 // - Questions (PR #209 review 2): the selected types' bank questions are copied into
 //   each new period right after it is made (still a draft), before assignments and
-//   start. A failed copy leaves the period a draft, not started, and is listed.
+//   start. A failed copy (also half way) deletes that new draft again (K-2): the
+//   squad counts as failed, "sorular kopyalanamadı, değerlendirme oluşturulmadı".
 // - Retry (PR #209 review 3): pairs created by an earlier try are passed back in
 //   `done` and skipped, so a retry after a partial failure creates no duplicate round.
 //   onCreated reports each pair as soon as it is made, also when a later call throws.
@@ -32,6 +33,8 @@ export interface SprintWizardSaveDeps {
   startPeriod(periodId: string): Promise<ActionResult<unknown>>;
   /** Copies bank questions into a draft period (at most MAX_QUESTIONS_PER_COPY per call). */
   addQuestions?(input: { periodId: string; bankQuestionIds: string[] }): Promise<ActionResult<unknown>>;
+  /** Deletes a draft period (deletePeriodAction): undoes a period whose questions failed (K-2). */
+  deletePeriod?(periodId: string): Promise<ActionResult<unknown>>;
   /** Called right after a pair's period is created (the wizard keeps it for a retry). */
   onCreated?(pair: PlannedPeriod & { periodId: string }): void;
 }
@@ -43,6 +46,16 @@ export function pairKey(pair: Pick<PlannedPeriod, "sprintId" | "teamId">): strin
 
 export const NO_QUESTIONS_TO_COPY_MESSAGE =
   "Kopyalanacak soru yok: soru havuzunda seçilen türlerin aktif sorusu bulunmuyor. Değerlendirme oluşturulmadı.";
+
+/** K-2: the squad's new draft was deleted again because its questions could not be copied. */
+export function copyFailedText(reason: string): string {
+  return `sorular kopyalanamadı, değerlendirme oluşturulmadı (${reason})`;
+}
+
+/** K-2: the undo failed too; the draft without (all) questions is still there. */
+export function copyFailedNotDeletedText(reason: string): string {
+  return `sorular kopyalanamadı (${reason}); taslak dönem silinemedi, Değerlendirme dönemleri sayfasından silin.`;
+}
 
 /** The bank copy takes at most 50 questions per call (question-bank/add-to-period.ts). */
 export const MAX_QUESTIONS_PER_COPY = 50;
@@ -91,15 +104,19 @@ export async function saveSprintWizard(
       continue;
     }
     const created = { ...pair, periodId: result.data.id };
-    outcome.created.push(created);
-    deps.onCreated?.(created);
 
     const copied = await copyQuestions(created.periodId, input.questionIds ?? [], deps);
     if (!copied.ok) {
-      // The period stays a draft without its questions; it is not started.
-      outcome.problems.push(`${pairName(pair)}: ${copied.message}`);
+      // K-2: a draft with part of its questions is undone; the squad failed and can be tried again.
+      const removed = deps.deletePeriod ? await deps.deletePeriod(created.periodId) : null;
+      outcome.problems.push(
+        `${pairName(pair)}: ${removed?.ok ? copyFailedText(copied.message) : copyFailedNotDeletedText(copied.message)}`,
+      );
+      if (!removed?.ok) deps.onCreated?.(created);
       continue;
     }
+    outcome.created.push(created);
+    deps.onCreated?.(created);
     if (input.mode === "draft") continue;
 
     const generated = await deps.generateAssignments(created.periodId);
