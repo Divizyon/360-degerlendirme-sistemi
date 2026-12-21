@@ -6,10 +6,6 @@ import {
   RELATIONS,
   type Relation,
 } from "@/features/results/calculate-results";
-import type {
-  MyCompetencyQuestionDetails,
-  MyQuestionCell,
-} from "@/features/results/my-period-scores";
 import {
   findScoreLevelId,
   type ScoreLevel,
@@ -25,7 +21,10 @@ export type ParticipantSprintSubTab = "ozet" | "ayrinti";
 export type ParticipantDetailSearchParams = {
   donem?: string | string[];
   sprint?: string | string[];
+  ekip?: string | string[];
   ara?: string | string[];
+  degerlendirme?: string | string[];
+  /** Legacy fallback alias for `degerlendirme`. */
   period?: string | string[];
   gorunum?: string | string[];
   sekme?: string | string[];
@@ -73,25 +72,6 @@ export type RawCompetencyRow = {
   name: string;
 };
 
-export type RawParticipantAssignmentRow = {
-  id: string;
-  raterType: RaterType;
-};
-
-export type RawParticipantResponseRow = {
-  assignmentId: string;
-  periodQuestionId: string;
-  score: number | null;
-  cannotEvaluate: boolean;
-};
-
-export type RawParticipantQuestionRow = {
-  id: string;
-  competencyId: string | null;
-  body: string;
-  position: number;
-};
-
 export type ParticipantRelationCard = {
   relation: Relation;
   label: string;
@@ -104,6 +84,19 @@ export type ParticipantCompetencyBar = {
   competencyId: string;
   competencyName: string;
   score: number | null;
+  hidden: boolean;
+};
+
+export type ParticipantCompetencyRelationCell =
+  | { relation: Relation; status: "scored"; score: number }
+  | { relation: Relation; status: "hidden" }
+  | { relation: Relation; status: "empty" };
+
+export type ParticipantCompetencyDetailRow = {
+  competencyId: string;
+  competencyName: string;
+  cells: ParticipantCompetencyRelationCell[];
+  weightedScore: number | null;
   hidden: boolean;
 };
 
@@ -143,7 +136,7 @@ export type ParticipantSprintResultsData = {
   levelBand: ParticipantLevelBandItem[];
   relationCards: ParticipantRelationCard[];
   competencies: ParticipantCompetencyBar[];
-  questionDetails: MyCompetencyQuestionDetails[];
+  competencyDetails: ParticipantCompetencyDetailRow[];
 };
 
 export type ParticipantResultsLoadResult =
@@ -173,15 +166,6 @@ export type LoadParticipantSprintResultsDeps = {
   fetchScoreLevels: (periodId: string) => Promise<ScoreLevel[]>;
   fetchCompetencies: (ids: readonly string[]) => Promise<RawCompetencyRow[]>;
   fetchTypeWeights: (periodId: string) => Promise<RawPeriodTypeWeightRow[]>;
-  fetchQuestionScoreSources: (
-    periodId: string,
-    participantId: string,
-    role: "program_ekibi" | "direktor",
-  ) => Promise<{
-    assignments: RawParticipantAssignmentRow[];
-    responses: RawParticipantResponseRow[];
-    questions: RawParticipantQuestionRow[];
-  }>;
 };
 
 const UUID_PATTERN =
@@ -197,8 +181,6 @@ export const RELATION_CARD_META: Record<
   program_team: { label: "Yürütücü", subtitle: "Program yürütücüsü" },
 };
 
-const PEER_MIN_RATERS = 3;
-
 function firstParam(raw?: string | string[]): string {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return typeof value === "string" ? value.trim() : "";
@@ -211,7 +193,10 @@ export function parseParticipantDetailParams(
   const sprintRaw = firstParam(params.sprint);
   const sprintId = sprintRaw && sprintRaw !== "all" ? sprintRaw : null;
   const query = firstParam(params.ara);
-  const requestedPeriodId = firstParam(params.period) || null;
+  const requestedRaw = firstParam(params.degerlendirme) || firstParam(params.period);
+  // Only accept valid UUIDs for the selected sprint evaluation; invalid values fall back to default.
+  const requestedPeriodId =
+    requestedRaw && UUID_PATTERN.test(requestedRaw) ? requestedRaw : null;
   const viewTab: ParticipantDetailTab =
     firstParam(params.gorunum) === "bagimsiz" ? "bagimsiz" : "sprint";
   const subTab: ParticipantSprintSubTab =
@@ -252,7 +237,7 @@ export function buildParticipantPageHref(
     qs.set("gorunum", "bagimsiz");
     if (opts.inventoryGroup) qs.set("grup", opts.inventoryGroup);
   } else {
-    if (opts.periodId) qs.set("period", opts.periodId);
+    if (opts.periodId) qs.set("degerlendirme", opts.periodId);
     if (opts.subTab === "ayrinti") qs.set("sekme", "ayrinti");
   }
   const serialized = qs.toString();
@@ -267,7 +252,9 @@ export function selectDefaultSprintPeriod(
 ): ParticipantSprintPeriodOption | null {
   if (periods.length === 0) return null;
   if (requestedPeriodId) {
-    const match = periods.find((period) => period.id === requestedPeriodId);
+    const match = periods.find(
+      (period) => period.id.toLowerCase() === requestedPeriodId.toLowerCase(),
+    );
     if (match) return match;
   }
 
@@ -420,14 +407,17 @@ export function buildRelationCards(
 }
 
 /**
- * Computes weighted personal competency scores from participant_results and
- * period_type_weights. Never leaks hidden peer scores.
+ * Computes weighted personal competency scores and relation breakdown rows from
+ * participant_results and period_type_weights. Never leaks hidden peer scores.
  */
-export function buildCompetencyBars(
+export function buildCompetencyDetailsAndBars(
   results: readonly RawParticipantResultRow[],
   competencies: readonly RawCompetencyRow[],
   weights: readonly RawPeriodTypeWeightRow[],
-): ParticipantCompetencyBar[] {
+): {
+  bars: ParticipantCompetencyBar[];
+  details: ParticipantCompetencyDetailRow[];
+} {
   const nameById = new Map(competencies.map((item) => [item.id, item.name]));
   const weightByType = new Map<string, number>();
   for (const row of weights) {
@@ -459,50 +449,66 @@ export function buildCompetencyBars(
     byCompetency.set(row.competencyId, entry);
   }
 
-  const bars: ParticipantCompetencyBar[] = [];
+  const details: ParticipantCompetencyDetailRow[] = [];
   for (const [competencyId, entry] of byCompetency) {
-    // If peer is hidden for this competency, we cannot safely expose a combined
-    // weighted number that lets a viewer infer the peer score.
-    if (entry.peerHidden) {
-      bars.push({
-        competencyId,
-        competencyName: nameById.get(competencyId) ?? "Yetkinlik",
-        score: null,
-        hidden: true,
-      });
-      continue;
-    }
-
+    const competencyName = nameById.get(competencyId) ?? "Yetkinlik";
     let weightedSum = 0;
     let weightTotal = 0;
     const fallbackValues: number[] = [];
 
-    for (const [relation, values] of entry.byRelation) {
-      const relationAvg = mean(values);
-      if (relationAvg === null) continue;
+    const cells: ParticipantCompetencyRelationCell[] = RELATIONS.map((relation) => {
+      if (relation === "teammate" && entry.peerHidden) {
+        return { relation, status: "hidden" };
+      }
+      const relationAvg = mean(entry.byRelation.get(relation) ?? []);
+      if (relationAvg === null) {
+        return { relation, status: "empty" };
+      }
       fallbackValues.push(relationAvg);
       const w = weightByType.get(relation);
       if (w !== undefined && w > 0) {
         weightedSum += relationAvg * w;
         weightTotal += w;
       }
-    }
+      return { relation, status: "scored", score: relationAvg };
+    });
 
-    const score =
-      weightTotal > 0
+    // If peer is hidden for this competency, mask the combined weighted score too
+    // so the hidden peer value cannot be inferred from the weighted average.
+    const weightedScore = entry.peerHidden
+      ? null
+      : weightTotal > 0
         ? Math.round((weightedSum / weightTotal) * 100) / 100
         : mean(fallbackValues);
 
-    bars.push({
+    details.push({
       competencyId,
-      competencyName: nameById.get(competencyId) ?? "Yetkinlik",
-      score,
-      hidden: false,
+      competencyName,
+      cells,
+      weightedScore,
+      hidden: entry.peerHidden,
     });
   }
 
-  bars.sort((a, b) => a.competencyName.localeCompare(b.competencyName, "tr"));
-  return bars;
+  details.sort((a, b) => a.competencyName.localeCompare(b.competencyName, "tr"));
+
+  const bars: ParticipantCompetencyBar[] = details.map((item) => ({
+    competencyId: item.competencyId,
+    competencyName: item.competencyName,
+    score: item.weightedScore,
+    hidden: item.hidden,
+  }));
+
+  return { bars, details };
+}
+
+/** Convenience wrapper used by unit tests. */
+export function buildCompetencyBars(
+  results: readonly RawParticipantResultRow[],
+  competencies: readonly RawCompetencyRow[],
+  weights: readonly RawPeriodTypeWeightRow[],
+): ParticipantCompetencyBar[] {
+  return buildCompetencyDetailsAndBars(results, competencies, weights).bars;
 }
 
 /**
@@ -564,104 +570,6 @@ export function buildParticipantOverallScore(
   return fallback !== null ? { status: "scored", score: fallback } : { status: "empty" };
 }
 
-/**
- * Pure equivalent of deg360.get_my_question_scores for authorized viewers.
- * Enforces the 3-distinct-assignment anonymity rule for teammate and strips all
- * rater IDs/names from the output.
- */
-export function buildQuestionDetailsFromResponses(input: {
-  assignments: readonly RawParticipantAssignmentRow[];
-  responses: readonly RawParticipantResponseRow[];
-  questions: readonly RawParticipantQuestionRow[];
-  hiddenCompetencyIds: ReadonlySet<string>;
-}): MyCompetencyQuestionDetails[] {
-  const assignmentRelation = new Map<string, Relation>();
-  for (const a of input.assignments) {
-    if (isRelation(a.raterType)) {
-      assignmentRelation.set(a.id, a.raterType);
-    }
-  }
-
-  const questionById = new Map(input.questions.map((q) => [q.id, q]));
-  type CellAcc = { scores: number[]; assignmentIds: Set<string> };
-  const grouped = new Map<string, Map<string, Map<Relation, CellAcc>>>();
-
-  for (const response of input.responses) {
-    if (
-      response.cannotEvaluate ||
-      typeof response.score !== "number" ||
-      !Number.isFinite(response.score)
-    ) {
-      continue;
-    }
-    const relation = assignmentRelation.get(response.assignmentId);
-    const question = questionById.get(response.periodQuestionId);
-    if (!relation || !question || !question.competencyId) continue;
-
-    let compMap = grouped.get(question.competencyId);
-    if (!compMap) {
-      compMap = new Map();
-      grouped.set(question.competencyId, compMap);
-    }
-    let qMap = compMap.get(question.id);
-    if (!qMap) {
-      qMap = new Map();
-      compMap.set(question.id, qMap);
-    }
-    const acc = qMap.get(relation) ?? {
-      scores: [],
-      assignmentIds: new Set<string>(),
-    };
-    acc.scores.push(response.score);
-    acc.assignmentIds.add(response.assignmentId);
-    qMap.set(relation, acc);
-  }
-
-  const hiddenCompetencies = new Set<string>(input.hiddenCompetencyIds);
-  for (const [competencyId, compMap] of grouped) {
-    for (const qMap of compMap.values()) {
-      const peerAcc = qMap.get("teammate");
-      if (peerAcc && peerAcc.assignmentIds.size < PEER_MIN_RATERS) {
-        hiddenCompetencies.add(competencyId);
-      }
-    }
-  }
-
-  return [...grouped.entries()].map(([competencyId, compMap]) => ({
-    competencyId,
-    questions: [...compMap.entries()]
-      .map(([questionId, qMap]) => {
-        const meta = questionById.get(questionId)!;
-        const cells: MyQuestionCell[] = RELATIONS.map((relation) => {
-          const acc = qMap.get(relation);
-          if (!acc || acc.scores.length === 0) {
-            return { relation, status: "no_evaluation" };
-          }
-          if (
-            relation === "teammate" &&
-            (hiddenCompetencies.has(competencyId) ||
-              acc.assignmentIds.size < PEER_MIN_RATERS)
-          ) {
-            return { relation, status: "hidden" };
-          }
-          const avg = mean(acc.scores);
-          return avg !== null
-            ? { relation, status: "scored", score: avg }
-            : { relation, status: "no_evaluation" };
-        });
-        return {
-          questionId,
-          position: meta.position,
-          text: meta.body,
-          cells,
-        };
-      })
-      .toSorted(
-        (a, b) => a.position - b.position || a.questionId.localeCompare(b.questionId),
-      ),
-  }));
-}
-
 /** Loads one participant's sprint results (or unpublished state) with strict anonymity. */
 export async function loadParticipantSprintResults(
   participantId: string,
@@ -710,33 +618,24 @@ export async function loadParticipantSprintResults(
           levelBand: [],
           relationCards: [],
           competencies: [],
-          questionDetails: [],
+          competencyDetails: [],
         },
       };
     }
 
-    const [results, typeScores, scoreLevels, weights, questionSources] =
-      await Promise.all([
-        deps.fetchParticipantResults(selectedPeriod.id, participantId),
-        deps.fetchParticipantTypeScores(selectedPeriod.id, participantId),
-        deps.fetchScoreLevels(selectedPeriod.id),
-        deps.fetchTypeWeights(selectedPeriod.id),
-        deps.fetchQuestionScoreSources(
-          selectedPeriod.id,
-          participantId,
-          auth.role,
-        ),
-      ]);
+    const [results, typeScores, scoreLevels, weights] = await Promise.all([
+      deps.fetchParticipantResults(selectedPeriod.id, participantId),
+      deps.fetchParticipantTypeScores(selectedPeriod.id, participantId),
+      deps.fetchScoreLevels(selectedPeriod.id),
+      deps.fetchTypeWeights(selectedPeriod.id),
+    ]);
 
     const competencyIds = [
-      ...new Set([
-        ...results
+      ...new Set(
+        results
           .map((row) => row.competencyId)
           .filter((id): id is string => id !== null),
-        ...questionSources.questions
-          .map((q) => q.competencyId)
-          .filter((id): id is string => id !== null),
-      ]),
+      ),
     ];
     const competenciesRaw =
       competencyIds.length > 0
@@ -745,16 +644,6 @@ export async function loadParticipantSprintResults(
 
     const peerHidden = results.some(
       (row) => row.raterType === "teammate" && row.hiddenByThreshold,
-    );
-    const hiddenCompetencyIds = new Set(
-      results
-        .filter(
-          (row) =>
-            row.raterType === "teammate" &&
-            row.hiddenByThreshold &&
-            row.competencyId !== null,
-        )
-        .map((row) => row.competencyId as string),
     );
 
     const overall = buildParticipantOverallScore(
@@ -765,13 +654,8 @@ export async function loadParticipantSprintResults(
     );
     const { level, levelBand } = buildLevelBandAndInfo(overall, scoreLevels);
     const relationCards = buildRelationCards(results, typeScores, peerHidden);
-    const competencies = buildCompetencyBars(results, competenciesRaw, weights);
-    const questionDetails = buildQuestionDetailsFromResponses({
-      assignments: questionSources.assignments,
-      responses: questionSources.responses,
-      questions: questionSources.questions,
-      hiddenCompetencyIds,
-    });
+    const { bars: competencies, details: competencyDetails } =
+      buildCompetencyDetailsAndBars(results, competenciesRaw, weights);
 
     return {
       ok: true,
@@ -785,7 +669,7 @@ export async function loadParticipantSprintResults(
         levelBand,
         relationCards,
         competencies,
-        questionDetails,
+        competencyDetails,
       },
     };
   } catch (error) {

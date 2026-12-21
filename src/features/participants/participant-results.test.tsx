@@ -11,8 +11,9 @@ import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 import {
   buildCompetencyBars,
+  buildCompetencyDetailsAndBars,
   buildLevelBandAndInfo,
-  buildQuestionDetailsFromResponses,
+  buildParticipantPageHref,
   buildRelationCards,
   levelBandMarkerPercent,
   loadParticipantSprintResults,
@@ -22,6 +23,8 @@ import {
 import { ParticipantResultsView } from "./participant-results-view";
 
 const PARTICIPANT_ID = "11111111-1111-4111-8111-111111111111";
+const PERIOD_PUB_ID = "22222222-2222-4222-8222-222222222222";
+const PERIOD_DRAFT_ID = "33333333-3333-4333-8333-333333333333";
 
 const LEVELS: ScoreLevel[] = [
   { id: "l1", label: "Gelişime açık", minScore: 1, maxScore: 2.49, raterType: null },
@@ -42,7 +45,7 @@ function makeDeps(
     }),
     fetchSprintPeriodsForParticipant: async () => [
       {
-        id: "p-draft",
+        id: PERIOD_DRAFT_ID,
         title: "SPR-05 · Divizyon Günlüğü",
         sprintName: "SPR-05",
         teamName: "Divizyon Günlüğü",
@@ -51,7 +54,7 @@ function makeDeps(
         publishedAt: null,
       },
       {
-        id: "p-pub",
+        id: PERIOD_PUB_ID,
         title: "SPR-04 · Divizyon Günlüğü",
         sprintName: "SPR-04",
         teamName: "Divizyon Günlüğü",
@@ -80,26 +83,46 @@ function makeDeps(
       { evaluationType: "mentor", weight: 30 },
       { evaluationType: "program_team", weight: 20 },
     ],
-    fetchQuestionScoreSources: async () => ({
-      assignments: [
-        { id: "a1", raterType: "self" },
-        { id: "a2", raterType: "teammate" },
-        { id: "a3", raterType: "teammate" },
-        { id: "a4", raterType: "teammate" },
-      ],
-      responses: [
-        { assignmentId: "a1", periodQuestionId: "q1", score: 4, cannotEvaluate: false },
-        { assignmentId: "a2", periodQuestionId: "q1", score: 3, cannotEvaluate: false },
-        { assignmentId: "a3", periodQuestionId: "q1", score: 4, cannotEvaluate: false },
-        { assignmentId: "a4", periodQuestionId: "q1", score: 5, cannotEvaluate: false },
-      ],
-      questions: [
-        { id: "q1", competencyId: "c1", body: "Açık iletişim kurar", position: 1 },
-      ],
-    }),
     ...overrides,
   };
 }
+
+describe("parseParticipantDetailParams", () => {
+  it("keeps ?donem= as iteration filter and ignores invalid/non-UUID ?degerlendirme=", () => {
+    const parsed = parseParticipantDetailParams({
+      donem: "8",
+      degerlendirme: "not-a-uuid",
+    });
+    expect(parsed.directoryFilters.iterationId).toBe("8");
+    expect(parsed.requestedPeriodId).toBeNull();
+
+    const valid = parseParticipantDetailParams({
+      donem: "8",
+      degerlendirme: PERIOD_PUB_ID,
+    });
+    expect(valid.directoryFilters.iterationId).toBe("8");
+    expect(valid.requestedPeriodId).toBe(PERIOD_PUB_ID);
+
+    const legacy = parseParticipantDetailParams({
+      donem: "8",
+      period: PERIOD_DRAFT_ID,
+    });
+    expect(legacy.requestedPeriodId).toBe(PERIOD_DRAFT_ID);
+  });
+
+  it("emits degerlendirme instead of period in page hrefs while keeping donem", () => {
+    expect(
+      buildParticipantPageHref(PARTICIPANT_ID, {
+        directoryFilters: { iterationId: "8", sprintId: "101", query: "deniz" },
+        viewTab: "sprint",
+        periodId: PERIOD_PUB_ID,
+        subTab: "ayrinti",
+      }),
+    ).toBe(
+      `/katilimcilar/${PARTICIPANT_ID}?donem=8&sprint=101&ara=deniz&degerlendirme=${PERIOD_PUB_ID}&sekme=ayrinti`,
+    );
+  });
+});
 
 describe("buildLevelBandAndInfo", () => {
   it("highlights the matching level band and formats range label", () => {
@@ -126,7 +149,7 @@ describe("buildLevelBandAndInfo", () => {
 });
 
 describe("anonymity and threshold masking", () => {
-  it("hides peer relation card and overall score when hidden_by_threshold is true", () => {
+  it("hides peer relation card when hidden_by_threshold is true", () => {
     const cards = buildRelationCards(
       [
         { competencyId: "c1", raterType: "teammate", avgScore: 3.5, hiddenByThreshold: true, levelId: null },
@@ -149,7 +172,7 @@ describe("anonymity and threshold masking", () => {
     expect(cards.find((c) => c.relation === "program_team")?.label).toBe("Yürütücü");
   });
 
-  it("hides competency score when peer score is hidden by threshold", () => {
+  it("hides competency score and detail weighted score when peer score is hidden by threshold", () => {
     const bars = buildCompetencyBars(
       [
         { competencyId: "c1", raterType: "teammate", avgScore: 3.2, hiddenByThreshold: true, levelId: null },
@@ -158,32 +181,24 @@ describe("anonymity and threshold masking", () => {
       [{ id: "c1", name: "İşbirliği" }],
       [{ evaluationType: "self", weight: 50 }, { evaluationType: "teammate", weight: 50 }],
     );
-
     expect(bars).toEqual([
       { competencyId: "c1", competencyName: "İşbirliği", score: null, hidden: true },
     ]);
-  });
 
-  it("hides teammate question scores when fewer than 3 distinct raters answered", () => {
-    const details = buildQuestionDetailsFromResponses({
-      assignments: [
-        { id: "a1", raterType: "teammate" },
-        { id: "a2", raterType: "teammate" },
-        { id: "a3", raterType: "self" },
+    const { details } = buildCompetencyDetailsAndBars(
+      [
+        { competencyId: "c1", raterType: "teammate", avgScore: 3.2, hiddenByThreshold: true, levelId: null },
+        { competencyId: "c1", raterType: "self", avgScore: 4.0, hiddenByThreshold: false, levelId: null },
       ],
-      responses: [
-        { assignmentId: "a1", periodQuestionId: "q1", score: 3, cannotEvaluate: false },
-        { assignmentId: "a2", periodQuestionId: "q1", score: 5, cannotEvaluate: false },
-        { assignmentId: "a3", periodQuestionId: "q1", score: 4, cannotEvaluate: false },
-      ],
-      questions: [{ id: "q1", competencyId: "c1", body: "Soru 1", position: 1 }],
-      hiddenCompetencyIds: new Set(),
+      [{ id: "c1", name: "İşbirliği" }],
+      [{ evaluationType: "self", weight: 50 }, { evaluationType: "teammate", weight: 50 }],
+    );
+    expect(details[0]?.cells.find((c) => c.relation === "teammate")).toEqual({
+      relation: "teammate",
+      status: "hidden",
     });
-
-    const peerCell = details[0]?.questions[0]?.cells.find((c) => c.relation === "teammate");
-    const selfCell = details[0]?.questions[0]?.cells.find((c) => c.relation === "self");
-    expect(peerCell).toEqual({ relation: "teammate", status: "hidden" });
-    expect(selfCell).toEqual({ relation: "self", status: "scored", score: 4 });
+    expect(details[0]?.weightedScore).toBeNull();
+    expect(details[0]?.hidden).toBe(true);
   });
 });
 
@@ -203,15 +218,15 @@ describe("loadParticipantSprintResults", () => {
     expect(fetchUser).not.toHaveBeenCalled();
   });
 
-  it("defaults to newest published period and loads scores without leaking rater identities", async () => {
+  it("defaults to newest published period when ?donem=8 is an iteration id or ?degerlendirme= is invalid", async () => {
     const result = await loadParticipantSprintResults(
       PARTICIPANT_ID,
-      parseParticipantDetailParams({}),
+      parseParticipantDetailParams({ donem: "8", degerlendirme: "invalid" }),
       makeDeps(),
     );
     if (!result.ok) throw new Error(result.message);
 
-    expect(result.data.selectedPeriod?.id).toBe("p-pub");
+    expect(result.data.selectedPeriod?.id).toBe(PERIOD_PUB_ID);
     expect(result.data.isPublished).toBe(true);
     expect(result.data.overall).toEqual({ status: "scored", score: 4 });
     expect(result.data.level?.ordinal).toBe(3);
@@ -227,12 +242,12 @@ describe("loadParticipantSprintResults", () => {
     const fetchParticipantResults = vi.fn();
     const result = await loadParticipantSprintResults(
       PARTICIPANT_ID,
-      parseParticipantDetailParams({ period: "p-draft" }),
+      parseParticipantDetailParams({ degerlendirme: PERIOD_DRAFT_ID }),
       makeDeps({ fetchParticipantResults }),
     );
     if (!result.ok) throw new Error(result.message);
 
-    expect(result.data.selectedPeriod?.id).toBe("p-draft");
+    expect(result.data.selectedPeriod?.id).toBe(PERIOD_DRAFT_ID);
     expect(result.data.isPublished).toBe(false);
     expect(fetchParticipantResults).not.toHaveBeenCalled();
   });
@@ -254,6 +269,7 @@ describe("ParticipantResultsView", () => {
 
     expect(html).toContain("Katılımcı listesine dön");
     expect(html).toContain('href="/katilimcilar?donem=8&amp;sprint=101&amp;ara=deniz"');
+    expect(html).toContain('name="degerlendirme"');
     expect(html).toContain("Sprint sonuçları");
     expect(html).toContain("Sprintten bağımsız");
     expect(html).toContain("Dönemdeki squad");
@@ -274,7 +290,7 @@ describe("ParticipantResultsView", () => {
   });
 
   it("renders unpublished message without any score values", async () => {
-    const params = parseParticipantDetailParams({ period: "p-draft" });
+    const params = parseParticipantDetailParams({ degerlendirme: PERIOD_DRAFT_ID });
     const result = await loadParticipantSprintResults(PARTICIPANT_ID, params, makeDeps());
     if (!result.ok) throw new Error(result.message);
 
@@ -286,7 +302,7 @@ describe("ParticipantResultsView", () => {
     expect(html).not.toContain("Genel 360° puanı");
   });
 
-  it("renders question details sub-tab and standalone inventory tab", async () => {
+  it("renders competency detail table and standalone inventory tab", async () => {
     const detailParams = parseParticipantDetailParams({ sekme: "ayrinti" });
     const result = await loadParticipantSprintResults(PARTICIPANT_ID, detailParams, makeDeps());
     if (!result.ok) throw new Error(result.message);
@@ -294,8 +310,9 @@ describe("ParticipantResultsView", () => {
     const detailHtml = renderToStaticMarkup(
       <ParticipantResultsView data={result.data} params={detailParams} />,
     );
-    expect(detailHtml).toContain("Ölçüt detayı");
-    expect(detailHtml).toContain("Açık iletişim kurar");
+    expect(detailHtml).toContain("Puan ayrıntısı");
+    expect(detailHtml).toContain("İletişim");
+    expect(detailHtml).toContain("Ağırlıklı");
 
     const invParams = parseParticipantDetailParams({ gorunum: "bagimsiz" });
     const invHtml = renderToStaticMarkup(

@@ -1,10 +1,10 @@
 // Server-only Supabase adapter for /katilimcilar/[participantId].
-// Bulk queries only; no N+1. Never selects rater_id for display.
+// Bulk queries only; no N+1. Never queries raw deg360.responses (revoked for authenticated)
+// and never selects rater_id for display.
 import "server-only";
 
 import { connection } from "next/server";
 
-import { fetchAllPages } from "@/features/team-results/fetch-all-pages";
 import { requireRole } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
@@ -216,75 +216,6 @@ export async function getParticipantSprintResultsData(
         evaluationType: row.evaluation_type,
         weight: row.weight,
       }));
-    },
-
-    async fetchQuestionScoreSources(periodId, id, role) {
-      // Director does not have responses/period_questions read permission under RLS.
-      if (role === "direktor") {
-        return { assignments: [], responses: [], questions: [] };
-      }
-
-      const supabase = await getSupabase();
-      const deg360 = supabase.schema("deg360");
-
-      const { data: assignmentsData, error: assignmentsError } = await deg360
-        .from("assignments")
-        .select("id, rater_type")
-        .eq("period_id", periodId)
-        .eq("ratee_id", id)
-        .eq("status", "completed")
-        .is("removed_at", null)
-        .in("rater_type", ["self", "teammate", "mentor", "program_team"]);
-      if (assignmentsError) {
-        throw new Error(`Could not read assignments: ${assignmentsError.message}`);
-      }
-
-      const assignments = (assignmentsData ?? []).map((row) => ({
-        id: row.id,
-        raterType: row.rater_type,
-      }));
-      if (assignments.length === 0) {
-        return { assignments: [], responses: [], questions: [] };
-      }
-
-      const assignmentIds = assignments.map((row) => row.id);
-      const [responsesRows, questionsResult] = await Promise.all([
-        fetchAllPages(async (from, to) => {
-          const { data, error } = await deg360
-            .from("responses")
-            .select("assignment_id, period_question_id, score, cannot_evaluate")
-            .in("assignment_id", assignmentIds)
-            .order("id")
-            .range(from, to);
-          if (error) throw new Error(`Could not read responses: ${error.message}`);
-          return data ?? [];
-        }),
-        deg360
-          .from("period_questions")
-          .select("id, competency_id, body, position")
-          .eq("period_id", periodId)
-          .order("position"),
-      ]);
-
-      if (questionsResult.error) {
-        throw new Error(`Could not read questions: ${questionsResult.error.message}`);
-      }
-
-      return {
-        assignments,
-        responses: responsesRows.map((row) => ({
-          assignmentId: row.assignment_id,
-          periodQuestionId: row.period_question_id,
-          score: row.score,
-          cannotEvaluate: row.cannot_evaluate,
-        })),
-        questions: (questionsResult.data ?? []).map((row) => ({
-          id: row.id,
-          competencyId: row.competency_id,
-          body: row.body,
-          position: row.position,
-        })),
-      };
     },
   });
 }

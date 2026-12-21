@@ -14,11 +14,19 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
-import { formatScore } from "@/features/results/calculate-results";
+import { formatScore, RELATIONS } from "@/features/results/calculate-results";
 import type { MyInventoryPageData } from "@/features/results/my-inventory-progress";
 import { MyInventoryProgressView } from "@/features/results/my-inventory-progress-view";
-import { MyQuestionDetails } from "@/features/results/my-question-details";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import {
   SEGMENTED_RAIL_CLASS,
@@ -30,6 +38,8 @@ import { buildDirectoryHref } from "./directory";
 import {
   buildParticipantPageHref,
   levelBandMarkerPercent,
+  RELATION_CARD_META,
+  type ParticipantCompetencyDetailRow,
   type ParticipantDetailParams,
   type ParticipantLevelBandItem,
   type ParticipantRelationCard,
@@ -230,7 +240,7 @@ function SprintResultsSection({
           <select
             key={period.id}
             id="participant-period-select"
-            name="period"
+            name="degerlendirme"
             defaultValue={period.id}
             className={selectClassName}
           >
@@ -315,13 +325,7 @@ function SprintResultsSection({
           </nav>
 
           {params.subTab === "ayrinti" ? (
-            <MyQuestionDetails
-              details={data.questionDetails}
-              competencies={data.competencies.map((item) => ({
-                id: item.competencyId,
-                name: item.competencyName,
-              }))}
-            />
+            <CompetencyDetailsTable rows={data.competencyDetails} />
           ) : (
             <div className="space-y-6">
               <OverallScoreCard
@@ -416,6 +420,83 @@ function SprintResultsSection({
         </>
       )}
     </div>
+  );
+}
+
+function CompetencyDetailsTable({
+  rows,
+}: {
+  rows: readonly ParticipantCompetencyDetailRow[];
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle as="h2">Puan ayrıntısı</CardTitle>
+        <CardDescription>
+          Yetkinlik ve değerlendirme türü bazında puanlar. Akran eşiğinin altındaki
+          satırlar anonimlik gereği gizlenir.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {rows.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            {SYSTEM_MESSAGES.noEvaluation}
+          </p>
+        ) : (
+          <Table>
+            <TableCaption className="sr-only">
+              Yetkinlik ve değerlendirme türü bazında puan ayrıntısı
+            </TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Yetkinlik</TableHead>
+                {RELATIONS.map((relation) => (
+                  <TableHead key={relation} scope="col" numeric>
+                    {RELATION_CARD_META[relation].label}
+                  </TableHead>
+                ))}
+                <TableHead scope="col" numeric>
+                  Ağırlıklı
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.competencyId}>
+                  <TableHead scope="row" className="font-medium">
+                    {row.competencyName}
+                  </TableHead>
+                  {row.cells.map((cell) => (
+                    <TableCell key={cell.relation} numeric className="tabular-nums">
+                      {cell.status === "scored" ? (
+                        formatScore(cell.score)
+                      ) : (
+                        <span className="text-sm text-[var(--text-secondary)]">
+                          {cell.status === "hidden"
+                            ? SYSTEM_MESSAGES.insufficientResponses
+                            : "—"}
+                        </span>
+                      )}
+                    </TableCell>
+                  ))}
+                  <TableCell numeric className="font-semibold tabular-nums">
+                    {row.hidden ? (
+                      <span className="text-sm font-normal text-[var(--text-secondary)]">
+                        {SYSTEM_MESSAGES.insufficientResponses}
+                      </span>
+                    ) : row.weightedScore !== null ? (
+                      formatScore(row.weightedScore)
+                    ) : (
+                      "—"
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
