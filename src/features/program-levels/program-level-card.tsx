@@ -59,7 +59,7 @@ export function ProgramLevelCard({
   const [feedback, setFeedback] = useState<string | null>(null);
   const selected = row.levels.find((level) => level.id === selectedId) ?? null;
   const total = row.levels.length;
-  const subtitle = [row.sprintName, row.teamName].filter((part) => part && part !== "—").join(" · ");
+  const subtitle = [row.sprintName, row.teamName, row.roundLabel].filter((part) => part && part !== "—").join(" · ");
 
   return (
     <section
@@ -212,7 +212,7 @@ function LevelPickerDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Program seviyesini seç</AlertDialogTitle>
           <AlertDialogDescription>
-            {[row.sprintName, row.teamName].filter((part) => part !== "—").join(" · ")} için genel seviye listesinden bir
+            {[row.sprintName, row.teamName, row.roundLabel].filter((part) => part && part !== "—").join(" · ")} için genel seviye listesinden bir
             seviye seç. Sonuçlar yayımlanınca seviye kilitlenir.
           </AlertDialogDescription>
         </AlertDialogHeader>

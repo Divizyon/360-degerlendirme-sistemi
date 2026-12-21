@@ -27,6 +27,7 @@ import {
 } from "./comparison-shared";
 import type { PeriodScoreRow, QuestionWeights } from "./period-scores";
 import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
+import { labelPeriodRounds } from "@/features/period/period-round-label";
 
 export const INCOMPARABLE_BELOW_THRESHOLD_LABEL =
   "Karşılaştırılamaz (eşik altı)";
@@ -268,6 +269,12 @@ export function buildCompetencyTrend(input: {
   });
 
   const points: CompetencyTrendPeriodPoint[] = [];
+  // Two evaluations of one sprint and squad are two points: "… · 2. değerlendirme".
+  const titles = labelPeriodRounds(
+    chronologicalPeriods.map((period) => ({ ...period, sprintId: period.sprintId ?? null, teamId: period.teamId ?? null })),
+    (period) => period.title?.trim() || PERIOD_SOURCE_LABELS[period.source],
+  );
+  const titleById = new Map([...titles].map(([period, title]) => [period.id, title]));
 
   for (const period of chronologicalPeriods) {
     const periodRows = input.results.filter(
@@ -305,7 +312,7 @@ export function buildCompetencyTrend(input: {
     const dateIso = periodDateIso(period);
     points.push({
       periodId: period.id,
-      periodTitle: period.title?.trim() || PERIOD_SOURCE_LABELS[period.source],
+      periodTitle: titleById.get(period.id) ?? (period.title?.trim() || PERIOD_SOURCE_LABELS[period.source]),
       source: period.source,
       sourceLabel: PERIOD_SOURCE_LABELS[period.source],
       dateIso,
