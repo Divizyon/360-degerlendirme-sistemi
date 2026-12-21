@@ -23,6 +23,7 @@ import {
   type Authorize,
   type BankQuestionInsert,
   type CreateBankQuestionDeps,
+  type DeleteBankQuestionDeps,
   type NewBankQuestion,
   type BankCompetency,
   type BankQuestionEdit,
@@ -43,7 +44,7 @@ import { countUsagePerQuestion, type QuestionBankStats } from "./summary";
  */
 const BANK_RESOURCE = "question_bank";
 
-type Action = "read" | "create" | "update";
+type Action = "read" | "create" | "update" | "delete";
 
 /** Adding to a period writes period_questions, so it needs that permission (as US 1.2.1). */
 const PERIOD_QUESTIONS_RESOURCE = "period_questions";
@@ -336,6 +337,24 @@ export function createSetArchivedDeps(): SetArchivedDeps {
     now: () => new Date().toISOString(),
 
     logError: (error) => console.error("[setBankQuestionArchivedAction]", error),
+  };
+}
+
+/** Deps for "Sil" on a bank question. */
+export function createDeleteDeps(): DeleteBankQuestionDeps {
+  const { authorize, deg360 } = createSession("delete");
+
+  return {
+    authorize,
+
+    async deleteQuestion(id) {
+      // .select() returns the deleted rows: none means the row is gone or RLS hid it.
+      const { data, error } = await deg360().from("question_bank").delete().eq("id", id).select("id");
+      if (error) throw new Error(`Could not delete bank question: ${error.message}`);
+      return Array.isArray(data) && data.length > 0;
+    },
+
+    logError: (error) => console.error("[deleteBankQuestionAction]", error),
   };
 }
 

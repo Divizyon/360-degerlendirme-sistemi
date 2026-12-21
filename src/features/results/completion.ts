@@ -53,6 +53,25 @@ export type OverallCompletionData = {
   participantsByTeam: ParticipantTeamGroup[];
   /** Days left and tasks completed per day (prototype dark card); only with the snapshot loader. */
   activity?: CompletionActivity;
+  /**
+   * 049: set when the list is of program periods (iterations). `periods` and
+   * `selectedPeriod` then describe iterations (id = iteration id as text) and the
+   * numbers are the sum of every evaluation inside the selected one.
+   */
+  scope?: CompletionScope;
+};
+
+/** The evaluation periods summed for the selected program period (049). */
+export type CompletionScope = {
+  iterationId: number;
+  /** Non-draft periods of the iteration (sprint evaluations and inventories). */
+  periodIds: string[];
+  /** Open ones among them: reminders go only to these. */
+  activePeriodIds: string[];
+  /** The period whose calendar is shown: the open one ending first, else the latest. */
+  primaryPeriodId: string | null;
+  /** End of that period: the "days left" card counts to it. */
+  primaryEndsAt: string | null;
 };
 
 export type CompletionActivity = {
@@ -78,6 +97,8 @@ export type CompletionAssignmentRow = {
   lastRemindedAt?: string | null;
   /** When the task was submitted (assignments.completed_at). */
   completedAt?: string | null;
+  /** Period of the task; set when several periods are summed (049, program period view). */
+  periodId?: string;
 };
 
 export type TeamCompletionSummary = {
@@ -104,6 +125,11 @@ export type ParticipantCompletionItem = {
   /** Relations the person has tasks in, in `RATER_TYPES` order. */
   byRaterType: RaterTypeCompletion[];
   lastRemindedAt: string | null;
+  /**
+   * 049: periods where the person still has an unsubmitted participant task, so a
+   * reminder goes to the right period. Only when the rows carry `periodId`.
+   */
+  remindablePeriodIds?: string[];
 };
 
 export type ParticipantTeamGroup = {
@@ -277,7 +303,9 @@ export function buildParticipantCompletionByTeam(
     total: number;
     byRaterType: Map<RaterType, { completed: number; total: number }>;
     lastRemindedAt: string | null;
+    remindablePeriodIds: Set<string>;
   };
+  const tracksPeriods = rows.some((row) => row.periodId !== undefined);
   const byTeamAndUser = new Map<number | null, Map<string, Counts>>();
 
   for (const row of rows) {
@@ -289,12 +317,21 @@ export function buildParticipantCompletionByTeam(
     }
     let current = userMap.get(row.raterId);
     if (!current) {
-      current = { completed: 0, total: 0, byRaterType: new Map(), lastRemindedAt: null };
+      current = {
+        completed: 0,
+        total: 0,
+        byRaterType: new Map(),
+        lastRemindedAt: null,
+        remindablePeriodIds: new Set(),
+      };
       userMap.set(row.raterId, current);
     }
     const isCompleted = row.status === "completed";
     current.total += 1;
     if (isCompleted) current.completed += 1;
+    if (!isCompleted && row.periodId && row.raterType && isParticipantRaterType(row.raterType)) {
+      current.remindablePeriodIds.add(row.periodId);
+    }
     if (row.raterType) {
       const typeCounts = current.byRaterType.get(row.raterType) ?? { completed: 0, total: 0 };
       typeCounts.total += 1;
@@ -336,6 +373,7 @@ export function buildParticipantCompletionByTeam(
           counts.lastRemindedAt,
           lastRemindedByUserId?.get(userId) ?? null,
         ),
+        ...(tracksPeriods ? { remindablePeriodIds: [...counts.remindablePeriodIds] } : {}),
       });
     }
 

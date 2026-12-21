@@ -1,5 +1,5 @@
 import type { BankCompetency, BankQuestionView } from "./question-bank";
-import { QUESTION_TYPE_LABELS, type BankQuestionType } from "./schemas";
+import { EDITABLE_QUESTION_TYPES, QUESTION_TYPE_LABELS, type BankQuestionType } from "./schemas";
 
 export type CompetencyCount = {
   name: string;
@@ -87,21 +87,6 @@ export function countUsagePerQuestion(links: readonly PeriodQuestionLink[]): Rec
   return counts;
 }
 
-/** Finds the most-used question among the given list (usage > 0). */
-export function findMostUsedQuestion(
-  questions: readonly BankQuestionView[],
-  usageByQuestionId: Record<string, number>,
-): { body: string; count: number } | null {
-  let best: { body: string; count: number } | null = null;
-  for (const q of questions) {
-    const count = usageByQuestionId[q.id] ?? 0;
-    if (count > 0 && (best === null || count > best.count)) {
-      best = { body: q.body, count };
-    }
-  }
-  return best;
-}
-
 /** Computes competency counts sorted descending for the donut chart and legend. */
 export function buildCompetencyDistribution(
   questions: readonly BankQuestionView[],
@@ -120,17 +105,18 @@ export function buildCompetencyDistribution(
     }));
 }
 
-/** Computes question type counts and percentages for the 3 core bars (+ true_false if present). */
+/**
+ * Counts and percentages for every type the bank form offers, in EDITABLE_QUESTION_TYPES order,
+ * zeros included (Efe, 21 Ara: "tüm soru türleri"; Doğru / yanlış was dropped, so it is not shown).
+ * A type added to the form shows up here by itself.
+ */
 export function buildQuestionTypeDistribution(questions: readonly BankQuestionView[]): QuestionTypeCount[] {
   const total = questions.length;
   const counts = new Map<BankQuestionType, number>();
   for (const q of questions) {
     counts.set(q.questionType, (counts.get(q.questionType) ?? 0) + 1);
   }
-  const core: BankQuestionType[] = ["scale", "multiple_choice", "open_ended"];
-  const types: BankQuestionType[] =
-    (counts.get("true_false") ?? 0) > 0 ? [...core, "true_false"] : core;
-  return types.map((type) => {
+  return EDITABLE_QUESTION_TYPES.map((type) => {
     const count = counts.get(type) ?? 0;
     return {
       type,
@@ -140,20 +126,4 @@ export function buildQuestionTypeDistribution(questions: readonly BankQuestionVi
       colorVar: TYPE_COLORS[type],
     };
   });
-}
-
-/** Finds active competencies that have 0 or 1 question in the given list. */
-export function findLowCompetencies(
-  competencies: readonly BankCompetency[],
-  questions: readonly BankQuestionView[],
-): { name: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const q of questions) {
-    counts.set(q.competencyName, (counts.get(q.competencyName) ?? 0) + 1);
-  }
-  return competencies
-    .filter((c) => c.isActive)
-    .map((c) => ({ name: c.name, count: counts.get(c.name) ?? 0 }))
-    .filter((c) => c.count <= 1)
-    .sort((a, b) => a.count - b.count);
 }

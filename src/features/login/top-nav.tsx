@@ -14,7 +14,6 @@ import {
   createPendingEvaluationCountPromise,
   type AssignedEvaluationsForBadge,
 } from "./pending-badge";
-import { createPeerReviewAccessPromise } from "./peer-review-lock";
 import { SignOutButton } from "./sign-out-button";
 import { LoginBackdrop } from "./login-backdrop";
 import { ThemeToggle } from "./theme-toggle";
@@ -25,15 +24,12 @@ type AppShellProps = {
   loadUnreadNotificationCount?: () => Promise<ActionResult<number>>;
   /** Top-bar bell (notifications feature), rendered only for a signed-in user with a role. */
   notificationBell?: ReactNode;
-  /** Top-bar search box (search feature), rendered only for a signed-in user with a role. */
-  searchBox?: ReactNode;
 };
 
 export async function AppShell({
   loadAssignedEvaluations,
   loadUnreadNotificationCount,
   notificationBell,
-  searchBox,
 }: AppShellProps) {
   // Per-request session read: stop build prerender here under cacheComponents.
   await connection();
@@ -72,13 +68,6 @@ export async function AppShell({
             return 0;
           })
       : null;
-    // Menu lock only (prototype): the records page still does the real access check.
-    const peerReviewAccessPromise = createPeerReviewAccessPromise(current.role, async () => {
-      const supabase = await createClient();
-      const { data, error } = await supabase.schema("deg360").rpc("has_peer_review_access");
-      if (error) throw new Error(error.message);
-      return data === true;
-    });
 
     return (
       <AppNav
@@ -86,9 +75,7 @@ export async function AppShell({
         userName={current.userName}
         pendingEvaluationCountPromise={pendingEvaluationCountPromise}
         unreadNotificationCountPromise={unreadNotificationCountPromise}
-        peerReviewAccessPromise={peerReviewAccessPromise}
         notificationBell={notificationBell}
-        searchBox={searchBox}
       />
     );
   }

@@ -2,15 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Kaydırma çubuğunu gizler; tekerlek/dokunmatik ile kaydırma çalışmaya devam eder. */
-@utility scrollbar-none {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
 /* Dark theme toggled via .dark class on <html> (decision #86, prototype palette). */
 @custom-variant dark (&:is(.dark *));
 
@@ -122,6 +113,14 @@
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #888f9c;
   --chart-single: #212121;
+  /* Evaluation type colours (icon tiles of the type rows; 032 EK 2). The colour
+     means the type and always sits next to its name. Light-mode palette. */
+  --type-progress: #257de0;
+  --type-self: #f47230;
+  --type-peer: #00b894;
+  --type-lead: #f2a600;
+  --type-technical: #ee7fac;
+  --type-mentor: #008a17;
   --radius-card: 4px;
   --radius-field: 4px;
   --radius-button: 4px;
@@ -224,6 +223,13 @@
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #a39a8c; /* prototip --muted */
   --chart-single: #f2ede4; /* prototip --ink */
+  /* Evaluation type colours, dark mode (checked categorical palette; 032 EK 2). */
+  --type-progress: #338ced;
+  --type-self: #e76624;
+  --type-peer: #00a888;
+  --type-lead: #d28e05;
+  --type-technical: #e24d8b;
+  --type-mentor: #0aac23;
 }
 
 @layer base {
@@ -564,22 +570,36 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
   100% { --wm-b4x: 96%; --wm-b4y: 15%; }
 }
 
-.wordmark-lava {
-  background-color: var(--text-primary);
+/*
+ * Efe (21 Ara): the sidebar "Divizyon" logo gets the same lava. The logo is an SVG, so the blobs sit on
+ * a layer over it, masked by the logo file (like .login-lava); blob sizes, colours and timings are the
+ * wordmark's own (one shared rule). The logo underneath keeps its colours (white letters, amber dot).
+ */
+.wordmark-lava,
+.sidebar-logo-lava {
   background-image:
     radial-gradient(circle 0.95em at var(--wm-b1x) var(--wm-b1y), var(--accent-default) 0 38%, transparent 100%),
     radial-gradient(circle 0.8em at var(--wm-b2x) var(--wm-b2y), var(--accent-default) 0 38%, transparent 100%),
     radial-gradient(circle 1.05em at var(--wm-b3x) var(--wm-b3y), var(--accent-default) 0 36%, transparent 100%),
     radial-gradient(circle 0.7em at var(--wm-b4x) var(--wm-b4y), var(--accent-default) 0 40%, transparent 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
   animation:
     wordmark-lava-1 7s ease-in-out infinite alternate,
     wordmark-lava-2 11s ease-in-out infinite alternate,
     wordmark-lava-3 13s ease-in-out infinite alternate,
     wordmark-lava-4 17s ease-in-out infinite alternate;
+}
+
+.wordmark-lava {
+  background-color: var(--text-primary);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.sidebar-logo-lava {
+  -webkit-mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
+  mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
 }
 
 /*
@@ -612,6 +632,7 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
 
 @media (prefers-reduced-motion: reduce) {
   .wordmark-lava,
+  .sidebar-logo-lava,
   .login-lava,
   .wordmark-zero-slice,
   .wordmark-accent-pulse {

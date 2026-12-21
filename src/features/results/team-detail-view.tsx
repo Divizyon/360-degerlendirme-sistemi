@@ -278,11 +278,11 @@ function AssignmentsTab({
           </CardDescription>
         </div>
         <Link
-          href={`/donemler/${encodeURIComponent(period.id)}/atamalar`}
+          href={detail.assignmentsLink.href}
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           <ExternalLink aria-hidden="true" />
-          Dönemin atamaları
+          {detail.assignmentsLink.label}
         </Link>
       </CardHeader>
       <CardContent className="space-y-5">

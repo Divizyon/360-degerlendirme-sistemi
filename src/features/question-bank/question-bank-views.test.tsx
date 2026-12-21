@@ -7,7 +7,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("./actions", () => ({}));
 
-import { BankQuestionForm } from "./bank-question-form";
+import { BankQuestionForm, isFieldShown } from "./bank-question-form";
+import { DELETE_CONFIRM_TEXT, DeleteButton } from "./delete-button";
 import type { BankCompetency, QuestionBankPage } from "./question-bank";
 import { QuestionBankList } from "./question-bank-list";
 import { EMPTY_BANK_FILTER, NEW_BANK_QUESTION_PATH } from "./schemas";
@@ -47,14 +48,6 @@ describe("QuestionBankList — Yeni soru", () => {
     expect(html).not.toContain("Yakında");
   });
 
-  it("renders extraActions in the header actions area", () => {
-    const html = renderToStaticMarkup(
-      <QuestionBankList page={page} canCreate extraActions={<button type="button">Yetkinlikler</button>} />,
-    );
-    expect(html).toContain("Yetkinlikler");
-    expect(html.indexOf("Yetkinlikler")).toBeLessThan(html.indexOf("Yeni soru"));
-  });
-
   it("shows the period usage count from the stats", () => {
     const html = renderToStaticMarkup(
       <QuestionBankList
@@ -70,8 +63,104 @@ describe("QuestionBankList — Yeni soru", () => {
       const html = renderToStaticMarkup(<QuestionBankList page={page} stats={stats} />);
       expect(html).toContain("Kullanım bilgisi okunamadı");
       expect(html).not.toContain("dönemde kullanıldı");
-      expect(html).toContain("En çok kullanılan: —");
+      expect(html).not.toContain("En çok kullanılan");
     }
+  });
+
+  it("has no Dikkat / Havuz dengesi card; the two summary cards share the row (Efe, 21 Ara)", () => {
+    const html = renderToStaticMarkup(
+      <QuestionBankList page={page} stats={{ activeCount: 1, archivedCount: 0, usageByQuestionId: { [page.questions[0].id]: 3 } }} />,
+    );
+    expect(html).not.toContain("Dikkat");
+    expect(html).not.toContain("Havuz dengesi önerileri");
+    expect(html).not.toContain("henüz soru yok.");
+    expect(html).not.toContain("En çok kullanılan");
+    expect(html).toContain("Yetkinlik dağılımı");
+    expect(html).toContain("Soru türleri");
+    // Efe (21 Ara): every type, zeros included.
+    for (const label of ["Ölçek (1–5)", "Çoktan seçmeli", "Açık uçlu"]) expect(html).toContain(label);
+    // Efe (21 Ara): Doğru / yanlış was dropped; the type card does not list it.
+    expect(html).not.toContain("Doğru / yanlış");
+    // Efe (21 Ara): "Toplam soru" heading above the donut card, before the donut.
+    expect(html).toMatch(/<h2 class="text-base font-semibold text-\[var\(--text-primary\)\]">Toplam soru<\/h2>/);
+    expect(html.indexOf("Toplam soru")).toBeLessThan(html.indexOf("Yetkinlik dağılımı"));
+    // Efe (21 Ara, "orantıla"): no inner heading bigger than the card title; "büyült": a 200px donut,
+    // a narrow legend column next to it (below on narrow screens), centred in the card.
+    expect(html).not.toMatch(/<h2[^>]*>\s*Yetkinlik dağılımı/);
+    expect(html).toContain('style="width:200px;height:200px"');
+    // "yazıyı yukarı taşı": no doubled top padding; both summary cards share it.
+    const cards = html.match(/<div[^>]*data-bank-summary-card=""[^>]*>/g) ?? [];
+    expect(cards).toHaveLength(2);
+    for (const card of cards) expect(card).toMatch(/ pt-0 /);
+    expect(html).toMatch(/data-bank-competency-chart="" class="flex flex-1 flex-col items-center justify-center gap-5 sm:flex-row/);
+    expect(html).toMatch(/<ul aria-label="Yetkinlik dağılımı" class="[^"]*max-w-48[^"]*overflow-y-auto/);
+    expect(html).toMatch(/data-bank-summary="" class="grid grid-cols-1 gap-5 lg:grid-cols-2"/);
+  });
+});
+
+describe("QuestionBankList — toolbar (Efe, 21 Ara)", () => {
+  it("has no Aktif/Arşiv tabs and no search box, but keeps the type and relation filters", () => {
+    const html = renderToStaticMarkup(
+      <QuestionBankList page={page} stats={{ activeCount: 1, archivedCount: 4, usageByQuestionId: null }} />,
+    );
+    expect(html).not.toContain("Soru durumu");
+    expect(html).not.toContain("Arşiv ·");
+    expect(html).not.toContain("Soru metninde ara");
+    expect(html).not.toContain("durum=arsiv");
+    expect(html).toContain("Yetkinlik, tür ve ilişki filtresi");
+    expect(html).toContain("Toplantılara hazırlıklı gelir.");
+  });
+
+  it("filters competencies with a select like type and relation; the chip row is gone (Efe, 21 Ara)", () => {
+    const inactive = { id: "33333333-3333-4333-8333-333333333333", name: "Eski yetkinlik", isActive: false };
+    const html = renderToStaticMarkup(
+      <QuestionBankList page={{ ...page, competencies: [...competencies, inactive] }} />,
+    );
+    expect(html).not.toContain('aria-label="Yetkinlik filtresi"');
+    expect(html).not.toContain('href="/soru-havuzu?yetkinlik=');
+    const form = html.match(/<form[^>]*aria-label="Yetkinlik, tür ve ilişki filtresi"[\s\S]*?<\/form>/)?.[0] ?? "";
+    const selects = form.match(/<select[^>]*aria-label="([^"]+)"[^>]*name="([^"]+)"/g) ?? [];
+    expect(selects.map((tag) => tag.match(/name="([^"]+)"/)?.[1])).toEqual(["yetkinlik", "tur", "iliski"]);
+    expect(form).toContain('<option value="" selected="">Tüm yetkinlikler</option>');
+    expect(form).toContain(`<option value="${competencies[0].id}">İletişim</option>`);
+    expect(form).toContain(`<option value="${inactive.id}">Eski yetkinlik (kullanılmıyor)</option>`);
+    // The same look as the other two selects.
+    const classes = form.match(/<select[^>]*class="([^"]+)"/g)?.map((tag) => tag.match(/class="([^"]+)"/)?.[1]);
+    expect(new Set(classes).size).toBe(1);
+  });
+
+  it("keeps the chosen competency selected and lets Temizle clear it", () => {
+    const filter = { ...EMPTY_BANK_FILTER, competencyId: competencies[0].id };
+    const html = renderToStaticMarkup(<QuestionBankList page={{ ...page, filter }} />);
+    expect(html).toContain(`<option value="${competencies[0].id}" selected="">İletişim</option>`);
+    expect(html).not.toContain('type="hidden" name="yetkinlik"');
+    expect(html).toMatch(/<a [^>]*href="\/soru-havuzu"[^>]*>Temizle<\/a>/);
+  });
+});
+
+describe("QuestionBankList — Sil (Efe, 21 Ara)", () => {
+  it("shows Sil next to Arşivle when the user may delete", () => {
+    const html = renderToStaticMarkup(<QuestionBankList page={page} canDelete />);
+    expect(html).toContain('aria-label="Sil: Toplantılara hazırlıklı gelir."');
+    expect(html).toContain('aria-label="Arşivle: Toplantılara hazırlıklı gelir."');
+  });
+
+  it("hides Sil without the delete permission, archiving stays", () => {
+    const html = renderToStaticMarkup(<QuestionBankList page={page} />);
+    expect(html).not.toContain("Sil:");
+    expect(html).toContain('aria-label="Arşivle: Toplantılara hazırlıklı gelir."');
+  });
+
+  it("only opens the confirmation at first; the text says period copies stay", () => {
+    const html = renderToStaticMarkup(
+      <DeleteButton questionId={page.questions[0].id} questionBody={page.questions[0].body} />,
+    );
+    expect(html).toContain("Sil");
+    // Closed dialog: nothing is deleted until "Sil" in the dialog is pressed.
+    expect(html).not.toContain(DELETE_CONFIRM_TEXT);
+    expect(DELETE_CONFIRM_TEXT).toBe(
+      "Bu soru kalıcı olarak silinecek. Dönemlere kopyalanmış sorular etkilenmez.",
+    );
   });
 });
 
@@ -124,5 +213,15 @@ describe("BankQuestionForm — new question", () => {
     expect(html).toContain("Yorum türü");
     expect(html).toContain("Güçlü yön");
     expect(html).toContain("Belirtilmemiş");
+  });
+});
+
+describe("BankQuestionForm — server errors on hidden fields (regression)", () => {
+  it("knows which fields are not on screen, so their errors also show as the form message", () => {
+    expect(isFieldShown("commentKind", "scale")).toBe(false);
+    expect(isFieldShown("commentKind", "open_ended")).toBe(true);
+    expect(isFieldShown("options", "open_ended")).toBe(false);
+    expect(isFieldShown("options", "multiple_choice")).toBe(true);
+    expect(isFieldShown("body", "scale")).toBe(true);
   });
 });

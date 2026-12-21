@@ -13,10 +13,17 @@ import {
   createAddToPeriodDeps,
   createEditDeps,
   createNewBankQuestionDeps,
+  createDeleteDeps,
   createSaveToBankDeps,
   createSetArchivedDeps,
 } from "./data";
-import { createBankQuestion, saveQuestionToBank, setBankQuestionArchived, updateBankQuestion } from "./question-bank";
+import {
+  createBankQuestion,
+  deleteBankQuestion,
+  saveQuestionToBank,
+  setBankQuestionArchived,
+  updateBankQuestion,
+} from "./question-bank";
 import { QUESTION_BANK_PATH } from "./schemas";
 
 export async function updateBankQuestionAction(input: unknown): Promise<ActionResult> {
@@ -46,6 +53,13 @@ export async function saveQuestionToBankAction(
 /** "Arşivle" / "Arşivden çıkar" on a bank question (AC4). */
 export async function setBankQuestionArchivedAction(input: unknown): Promise<ActionResult> {
   const result = await setBankQuestionArchived(input, createSetArchivedDeps());
+  if (result.ok) revalidatePath(QUESTION_BANK_PATH);
+  return result;
+}
+
+/** "Sil" on a bank question; the list is refreshed so the row disappears. */
+export async function deleteBankQuestionAction(input: unknown): Promise<ActionResult> {
+  const result = await deleteBankQuestion(input, createDeleteDeps());
   if (result.ok) revalidatePath(QUESTION_BANK_PATH);
   return result;
 }

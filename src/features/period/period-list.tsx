@@ -4,10 +4,28 @@
 // The sprint/team filter form is a plain GET form, so it works without JavaScript.
 
 import Link from "next/link";
-import { Flag, PencilLine, Search, Users, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Flag,
+  Hexagon,
+  LayoutGrid,
+  LockOpen,
+  Pencil,
+  PencilLine,
+  Plus,
+  Search,
+  Table2,
+  Trash2,
+  Users,
+  Zap,
+} from "lucide-react";
 import { cn } from "cn";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
@@ -21,6 +39,7 @@ import {
 import { hasPeriodScope } from "@/features/period-scope/rules";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { TONE_ICON_CLASSES, type Tone } from "@/lib/ui-kit/tones";
 import {
   getPeriodStatusMeta,
@@ -31,13 +50,10 @@ import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { formatIstanbulDateTime } from "./date-time";
 import { isClosablePeriod } from "./close-period";
+import { ClosePeriodButton } from "./close-period-button";
+import { DeletePeriodNavigateButton } from "./delete-period-navigate-button";
 import { ExtendPeriodButton } from "./extend-period-button";
 import { selectClassName } from "./form-styles";
-import {
-  groupPeriodsBySprint,
-  type SprintPeriodGroup,
-  type SprintStatusCount,
-} from "./group-periods";
 import { inventoryAnswersHref } from "./inventory-answers";
 import type { SelectOption } from "./load-period-form-options";
 import {
@@ -46,11 +62,22 @@ import {
   type PeriodListItem,
   type PeriodParticipation,
 } from "./load-period-list";
+import { EvaluationTypeList } from "./evaluation-type-row";
+import { evaluationTypeHref } from "./evaluation-types";
+import { periodDetailPath } from "./period-detail";
 import {
+  selectStandalonePeriods,
+  type SquadCard,
+  type StandalonePeriodRow,
+} from "./period-groups";
+import {
+  DEFAULT_PERIOD_LIST_VIEW,
   hasPeriodListFilters,
+  NEW_PERIOD_PATH,
   PERIOD_LIST_PATH,
   periodListHref,
   type PeriodListFilters,
+  type PeriodListView,
 } from "./period-list-filters";
 import {
   buildPeriodTimeline,
@@ -58,9 +85,9 @@ import {
   countPeriodsEndingThisMonth,
   formatDayRange,
   formatMonthYear,
-  istanbulDay,
   periodDurationDays,
 } from "./period-overview";
+import { PeriodOverviewTable } from "./period-overview-table-view";
 import { PeriodRowMenu, type PeriodRowMenuLink } from "./period-row-menu";
 import {
   getPeriodListStatusMeta,
@@ -78,8 +105,12 @@ type PeriodListProps = PeriodListData & {
   statusFilter?: PeriodDisplayStatus;
   /** "Sprint ya da ekip ara…" text (address bar `q`); matched in the view. */
   query?: string;
+  /** View mode from address bar (`gorunum=kart|tablo`), defaults to `"kart"`. */
+  view?: PeriodListView;
   /** Current time, for "this month" and the timeline (read once per request). */
   now: Date;
+  /** `?secim=`: the selected card of the summary timeline (038 EK 5). */
+  overviewSelection?: string;
 };
 
 export function PeriodList({
@@ -90,78 +121,132 @@ export function PeriodList({
   canUpdatePeriods,
   canClosePeriods,
   participationByPeriodId,
+  selectedIterationId,
+  iterationSprints,
+  iterations,
   statusFilter,
   query = "",
+  view = DEFAULT_PERIOD_LIST_VIEW,
   now,
+  overviewSelection,
 }: PeriodListProps) {
   const filters: PeriodListFilters = statusFilter
     ? { ...appliedFilters, status: statusFilter }
     : appliedFilters;
   const filtered = hasPeriodListFilters(filters) || query.trim() !== "";
 
-  // AC4: no periods at all -> a message instead of an empty table.
-  if (periods.length === 0 && !filtered) {
+  // 038: the summary card leads the page; its "Program dönemi" filter is the
+  // only iteration picker (`?donem=`), so it stays even when the list is empty.
+  const overview = (
+    <PeriodOverviewTable periods={periods} iterations={iterations} selectedIterationId={selectedIterationId} iterationSprints={iterationSprints} participationByPeriodId={participationByPeriodId} sprintId={appliedFilters.sprintId} status={statusFilter} teamId={appliedFilters.teamId} query={query} view={view} now={now} selection={overviewSelection} />
+  );
+
+  // AC4: no periods at all (and, for the cards, no sprint to pick) -> plain message.
+  if (periods.length === 0 && !filtered && (iterationSprints.length === 0 || view === "tablo")) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Henüz değerlendirme dönemi yok
-      </p>
+      <div className="flex flex-col gap-6">
+        {overview}
+        <p className="text-sm text-muted-foreground">
+          Henüz değerlendirme dönemi yok
+        </p>
+      </div>
     );
   }
 
-  const counts = countPeriodsByStatus(periods);
-  const shown = searchPeriods(
+  // The sprint filter is applied here, not in the database (026): the cards need
+  // every sprint for the picker and the inventories without a sprint (024).
+  // The table keeps its old meaning: KPI cards and pills cover the chosen sprint.
+  const tablePeriods =
+    filters.sprintId !== undefined ? periods.filter((period) => period.sprintId === filters.sprintId) : periods;
+  const counts = countPeriodsByStatus(tablePeriods);
+  const matching = searchPeriods(
     statusFilter ? periods.filter((period) => period.status === statusFilter) : periods,
     query,
   );
-  const { sprintGroups, standalonePeriods, standaloneStatusCounts } = groupPeriodsBySprint(
-    shown,
-    participationByPeriodId,
-  );
+  const shown =
+    filters.sprintId !== undefined ? matching.filter((period) => period.sprintId === filters.sprintId) : matching;
+
+  // 038 EK 2: the squad cards ("Sprint değerlendirmeleri") moved to the sprint
+  // page (/donemler/sprint/[sprintId], the "Detay" of a sprint row). The card view
+  // keeps the summary card and the inventories without a sprint (024).
+  const standalone = view === "kart" ? selectStandalonePeriods(matching, participationByPeriodId) : [];
 
   return (
     <div className="flex flex-col gap-6">
-      <PeriodKpis periods={periods} counts={counts} now={now} participation={participationByPeriodId} />
-      <PeriodTimeline periods={shown} now={now} />
+      {overview}
+      {view === "tablo" && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-h2 font-semibold text-[var(--text-primary)]">
+            Sprint değerlendirmeleri
+          </h2>
+          {/* The table is reached with ?gorunum=tablo and offers the way back. */}
+          <ViewSwitcher filters={filters} query={query} view={view} />
+        </div>
+      )}
 
-      <div className="flex flex-col gap-4">
-        <StatusPills filters={filters} counts={counts} total={periods.length} />
-        <PeriodListFilterForm filters={filters} query={query} sprints={sprints} teams={teams} />
-      </div>
-
-      {shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Bu filtrelere uygun dönem yok.{" "}
-          <ClearFiltersLink />
-        </p>
+      {view === "kart" ? (
+        <StandaloneEvaluations rows={standalone} />
       ) : (
-        <div className="flex flex-col gap-6">
-          {sprintGroups.length > 0 && (
-            <div className="flex flex-col gap-4">
-              <h2 className="text-h3">Sprint değerlendirmeleri</h2>
-              {sprintGroups.map((group) => (
-                <SprintPeriodCard
-                  key={group.sprintId}
-                  group={group}
-                  canUpdatePeriods={canUpdatePeriods}
-                  canClosePeriods={canClosePeriods}
-                  participation={participationByPeriodId}
-                />
-              ))}
-            </div>
-          )}
+        <>
+          <PeriodKpis
+            periods={tablePeriods}
+            counts={counts}
+            now={now}
+            participation={participationByPeriodId}
+          />
+          <PeriodTimeline periods={shown} now={now} />
 
-          {standalonePeriods.length > 0 && (
-            <StandalonePeriodCard
-              periods={standalonePeriods}
-              statusCounts={standaloneStatusCounts}
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <StatusPills
+                filters={filters}
+                query={query}
+                view={view}
+                counts={counts}
+                total={tablePeriods.length}
+              />
+            </div>
+            <PeriodListFilterForm
+              filters={filters}
+              query={query}
+              view={view}
+              selectedIterationId={selectedIterationId}
+              sprints={sprints}
+              teams={teams}
+            />
+          </div>
+
+          {shown.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Bu filtrelere uygun dönem yok.{" "}
+              <ClearFiltersLink filters={filters} view={view} />
+            </p>
+          ) : (
+            <PeriodTable
+              periods={shown}
               canUpdatePeriods={canUpdatePeriods}
               canClosePeriods={canClosePeriods}
               participation={participationByPeriodId}
             />
           )}
-        </div>
+        </>
       )}
     </div>
+  );
+}
+
+/**
+ * Top-right header action (038): [+ Değerlendirme oluştur]. Efe (21 Ara): program
+ * periods (ortak.iterations) come from Program İzleme, so "Dönem oluştur" was removed.
+ */
+export function PeriodListHeaderActions() {
+  return (
+    <>
+      <Link href={NEW_PERIOD_PATH} className={buttonVariants()}>
+        <Plus aria-hidden="true" />
+        Değerlendirme oluştur
+      </Link>
+    </>
   );
 }
 
@@ -349,13 +434,17 @@ function PeriodTimeline({ periods, now }: { periods: PeriodListItem[]; now: Date
 const PILL_BASE =
   "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 
-/** Status pills (prototype): links that keep the sprint/team filters. */
+/** Status pills (prototype): links that keep the sprint/team filters, query, and view. */
 function StatusPills({
   filters,
+  query,
+  view,
   counts,
   total,
 }: {
   filters: PeriodListFilters;
+  query: string;
+  view: PeriodListView;
   counts: Record<PeriodListStatus, number>;
   total: number;
 }) {
@@ -377,7 +466,14 @@ function StatusPills({
             <li key={pill.label}>
               <Link
                 scroll={false}
-                href={periodListHref({ sprintId: filters.sprintId, teamId: filters.teamId, status: pill.status })}
+                href={periodListHref({
+                  iterationId: filters.iterationId,
+                  sprintId: filters.sprintId,
+                  teamId: filters.teamId,
+                  status: pill.status,
+                  query,
+                  view,
+                })}
                 aria-current={selected ? "page" : undefined}
                 className={cn(
                   PILL_BASE,
@@ -397,9 +493,59 @@ function StatusPills({
   );
 }
 
+function ViewSwitcher({
+  filters,
+  query,
+  view,
+}: {
+  filters: PeriodListFilters;
+  query: string;
+  view: PeriodListView;
+}) {
+  const isCard = view === "kart";
+  return (
+    <nav aria-label="Görünüm seçici" className={SEGMENTED_RAIL_CLASS}>
+      <Link
+        scroll={false}
+        href={periodListHref({
+          iterationId: filters.iterationId,
+          sprintId: filters.sprintId,
+          teamId: filters.teamId,
+          status: filters.status,
+          query,
+          view: "kart",
+        })}
+        aria-current={isCard ? "page" : undefined}
+        className={segmentedButtonClass(isCard)}
+      >
+        <LayoutGrid className="size-4" aria-hidden="true" />
+        Kartlar
+      </Link>
+      <Link
+        scroll={false}
+        href={periodListHref({
+          iterationId: filters.iterationId,
+          sprintId: filters.sprintId,
+          teamId: filters.teamId,
+          status: filters.status,
+          query,
+          view: "tablo",
+        })}
+        aria-current={!isCard ? "page" : undefined}
+        className={segmentedButtonClass(!isCard)}
+      >
+        <Table2 className="size-4" aria-hidden="true" />
+        Tablo
+      </Link>
+    </nav>
+  );
+}
+
 type PeriodListFilterFormProps = {
   filters: PeriodListFilters;
   query: string;
+  view: PeriodListView;
+  selectedIterationId: number | null;
   sprints: SelectOption[];
   teams: SelectOption[];
 };
@@ -407,6 +553,8 @@ type PeriodListFilterFormProps = {
 function PeriodListFilterForm({
   filters,
   query,
+  view,
+  selectedIterationId,
   sprints,
   teams,
 }: PeriodListFilterFormProps) {
@@ -445,13 +593,19 @@ function PeriodListFilterForm({
         defaultValue={filters.teamId?.toString() ?? ""}
         options={teams}
       />
-      {/* The status comes from the pills above; keep it when the form is sent. */}
+      {/* Iteration, status and view come from the controls above; keep them when the form is sent. */}
+      {filters.iterationId !== undefined && selectedIterationId !== null && (
+        <input type="hidden" name="donem" value={selectedIterationId} />
+      )}
       {filters.status && <input type="hidden" name="status" value={filters.status} />}
+      {view !== DEFAULT_PERIOD_LIST_VIEW && <input type="hidden" name="gorunum" value={view} />}
       {/* Design Rules, section 5: "Hayalet" for filters. */}
       <Button type="submit" variant="ghost">
         Filtrele
       </Button>
-      {(hasPeriodListFilters(filters) || query.trim() !== "") && <ClearFiltersLink />}
+      {(hasPeriodListFilters(filters) || query.trim() !== "") && (
+        <ClearFiltersLink filters={filters} view={view} />
+      )}
     </SoftGetForm>
   );
 }
@@ -487,203 +641,325 @@ function FilterSelect({ id, name, label, defaultValue, options }: FilterSelectPr
   );
 }
 
-function ClearFiltersLink() {
+function ClearFiltersLink({
+  filters,
+  view,
+}: {
+  filters: PeriodListFilters;
+  view: PeriodListView;
+}) {
   return (
-    <Link href={PERIOD_LIST_PATH} className="text-sm font-medium underline">
+    <Link
+      href={periodListHref({ iterationId: filters.iterationId, view })}
+      className="text-sm font-medium underline"
+    >
       Temizle
     </Link>
   );
 }
 
-function SprintPeriodCard({
-  group,
-  canUpdatePeriods,
-  canClosePeriods,
-  participation,
-}: {
-  group: SprintPeriodGroup;
-  canUpdatePeriods: boolean;
-  canClosePeriods: boolean;
-  participation?: Record<string, PeriodParticipation>;
-}) {
-  const headingId = `sprint-group-${group.sprintId}`;
-  const startDay = istanbulDay(group.earliestStartsAt);
-  const endDay = istanbulDay(group.latestEndsAt);
-  const dateSpan = startDay && endDay ? formatDayRange(startDay, endDay) : null;
-  const metaParts = [
-    `${group.periods.length} dönem`,
-    ...(dateSpan ? [dateSpan] : []),
-    ...(group.completionPercent !== null ? [`%${group.completionPercent} tamamlandı`] : []),
-  ];
+const SPRINT_STATUS_ICONS: Record<PeriodListStatus, typeof Clock> = {
+  draft: Pencil,
+  active: LockOpen,
+  closed: Clock,
+  approved: Clock,
+  published: Check,
+  unknown: Clock,
+};
 
+function SprintStatusPill({ status }: { status: PeriodListStatus }) {
+  const { label, variant, className } = getPeriodListStatusMeta(status);
+  const Icon = SPRINT_STATUS_ICONS[status];
   return (
-    <section
-      aria-labelledby={headingId}
-      className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-default)] px-5 py-4">
-        <div className="min-w-0">
-          <h3 id={headingId} className="text-h3">
-            {group.sprintName}
-          </h3>
-          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            {metaParts.join(" · ")}
-          </p>
-        </div>
-        <StatusSummaryBadges statusCounts={group.statusCounts} />
-      </div>
-      <PeriodTable
-        caption={`${group.sprintName} değerlendirme dönemleri`}
-        primaryColumn="team"
-        periods={group.periods}
-        canUpdatePeriods={canUpdatePeriods}
-        canClosePeriods={canClosePeriods}
-        participation={participation}
-      />
-    </section>
+    <span className={cn(badgeVariants({ variant }), "rounded-full px-2.5", className)}>
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+    </span>
   );
 }
 
-function StandalonePeriodCard({
-  periods,
-  statusCounts,
-  canUpdatePeriods,
-  canClosePeriods,
-  participation,
-}: {
-  periods: PeriodListItem[];
-  statusCounts: SprintStatusCount[];
-  canUpdatePeriods: boolean;
-  canClosePeriods: boolean;
-  participation?: Record<string, PeriodParticipation>;
-}) {
-  const headingId = "standalone-periods-heading";
+function EmptySprintState() {
   return (
-    <section
-      aria-labelledby={headingId}
-      className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-default)] px-5 py-4">
-        <div className="min-w-0">
-          <h2 id={headingId} className="text-h3">
-            Sprintten bağımsız değerlendirmeler
-          </h2>
-          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            {periods.length} dönem · Sprinte bağlı olmadan açılan veya aktarılan değerlendirmeler
-          </p>
-        </div>
-        <StatusSummaryBadges statusCounts={statusCounts} />
-      </div>
-      <PeriodTable
-        caption="Sprintten bağımsız değerlendirmeler"
-        primaryColumn="period"
-        periods={periods}
-        canUpdatePeriods={canUpdatePeriods}
-        canClosePeriods={canClosePeriods}
-        participation={participation}
-      />
-    </section>
-  );
-}
-
-function StatusSummaryBadges({ statusCounts }: { statusCounts: readonly SprintStatusCount[] }) {
-  if (statusCounts.length === 0) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {statusCounts.map(({ status, count }) => {
-        const meta = getPeriodListStatusMeta(status);
-        return (
-          <Badge key={status} variant={meta.variant} className={meta.className}>
-            <span className="tabular-nums">{count}</span> {meta.label.toLocaleLowerCase("tr")}
-          </Badge>
-        );
-      })}
+    <div className="flex flex-col items-start gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border-card)] bg-[var(--bg-surface)] p-5">
+      <p className="text-sm text-[var(--text-secondary)]">Bu sprintte henüz değerlendirme oluşturulmadı.</p>
+      <Link href={NEW_PERIOD_PATH} className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <Plus aria-hidden="true" />
+        Değerlendirme oluştur
+      </Link>
     </div>
   );
 }
 
+/**
+ * Squad cards of one sprint (prototype "Sprint değerlendirmeleri", 026): moved
+ * to the sprint page in 038 EK 2. An empty sprint offers "Değerlendirme oluştur".
+ */
+type CardDeleteProps = {
+  /** periods:delete: "Sil" on every card (task 048 + EK 1, sprint page). */
+  canDelete?: boolean;
+};
+
+export function SprintSquadCards({
+  cards,
+  canManage,
+  canDelete = false,
+}: { cards: readonly SquadCard[]; canManage: boolean } & CardDeleteProps) {
+  return cards.length === 0 ? (
+    <EmptySprintState />
+  ) : (
+    <SquadCardGrid
+      cards={cards}
+      canManage={canManage}
+      canDelete={canDelete}
+    />
+  );
+}
+
+function SquadCardGrid({
+  cards,
+  canManage,
+  canDelete,
+}: { cards: readonly SquadCard[]; canManage: boolean } & CardDeleteProps) {
+  return (
+    <div className="grid items-stretch gap-5 md:grid-cols-2">
+      {cards.map((card) => (
+        <SquadPeriodCard
+          key={card.periodId}
+          card={card}
+          canManage={canManage}
+          canDelete={canDelete}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** One squad's period in the shown sprint (prototype card; type rows are the shared component). */
+function SquadPeriodCard({
+  card,
+  canManage,
+  canDelete = false,
+}: {
+  card: SquadCard;
+  canManage: boolean;
+  canDelete?: boolean;
+}) {
+  // Only a draft can be deleted (US 1.1.3 AC4; the server checks it too, PR #209 review).
+  const showDelete = canDelete && isEditablePeriodStatus(card.status);
+  const headingId = `squad-card-${card.periodId}`;
+  const subtitle = [
+    card.summary && card.summary.participantCount !== null ? `${card.summary.participantCount} katılımcı` : null,
+    card.dateRange || null,
+    card.summary ? `${card.summary.completed} / ${card.summary.assigned} tamamlandı` : null,
+  ].filter((part): part is string => part !== null);
+
+  return (
+    <article
+      aria-labelledby={headingId}
+      className="flex h-full flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--text-secondary)] tabular-nums">
+          {card.code ?? "Dönem"}
+        </span>
+        <SprintStatusPill status={card.status} />
+      </div>
+      <div>
+        <h3 id={headingId} className="text-h3 font-semibold text-[var(--text-primary)]">
+          <Link
+            href={periodDetailPath(card.periodId)}
+            className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+          >
+            {card.name}
+          </Link>
+        </h3>
+        {subtitle.length > 0 && (
+          <p className="mt-1 text-sm text-[var(--text-secondary)] tabular-nums">{subtitle.join(" · ")}</p>
+        )}
+      </div>
+      {card.summary && card.summary.rows.length > 0 ? (
+        <EvaluationTypeList
+          rows={card.summary.rows}
+          hrefFor={(key) => evaluationTypeHref(card.periodId, key)}
+        />
+      ) : card.summary ? (
+        <p className="rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+          Henüz atama yok.
+        </p>
+      ) : null}
+      {/* 033: explicit way into the period page (its default tab: Değerlendirmeler).
+          Program team only, like the other management buttons of the page. */}
+      {(canManage || showDelete) && (
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+          {canManage && (
+            <Link
+              href={periodDetailPath(card.periodId)}
+              aria-label={`Sprinti yönet: ${card.name}`}
+              className={cn(buttonVariants({ variant: "outline" }), "min-h-11 px-4 font-medium")}
+            >
+              <Hexagon aria-hidden="true" />
+              Sprinti yönet
+            </Link>
+          )}
+          {/* 048: a draft only (PR #209 review); the page refreshes after. */}
+          {showDelete && (
+            <DeletePeriodNavigateButton
+              periodId={card.periodId}
+              periodName={`${card.name} dönemi`}
+              periodNameAccusative={`${card.name} dönemini`}
+              trigger={{ label: "Sil", icon: <Trash2 aria-hidden="true" />, variant: "outline" }}
+              triggerClassName="min-h-11 px-4 text-sm font-medium"
+              afterDelete="refresh"
+            />
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+/**
+ * "Sprintten bağımsız değerlendirmeler" (prototype, 024): one card with a row per
+ * inventory period of the iteration that has no sprint. Each row opens the
+ * period's page, which supports inventory periods.
+ */
+function StandaloneEvaluations({ rows }: { rows: readonly StandalonePeriodRow[] }) {
+  return (
+    <section aria-labelledby="standalone-heading" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="standalone-heading" className="text-h2 font-semibold text-[var(--text-primary)]">
+          Sprintten bağımsız değerlendirmeler
+        </h2>
+        {/* User (20 Ara): "Envanter soruları" and "Sprintten bağımsız form gönder" were removed here. */}
+      </div>
+      <div className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+        {rows.length === 0 ? (
+          <p className="px-5 py-4 text-sm text-[var(--text-secondary)]">
+            Bu dönemde sprintten bağımsız değerlendirme yok.
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-[var(--border-default)]">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <Link
+                  href={periodDetailPath(row.id)}
+                  className="group flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)] sm:flex-nowrap"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "grid size-9 shrink-0 place-items-center rounded-[var(--radius-card)] [&_svg]:size-4",
+                      TONE_ICON_CLASSES.accent,
+                    )}
+                  >
+                    <ClipboardList />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{row.title}</div>
+                    <div className="text-xs text-[var(--text-secondary)] tabular-nums">
+                      Kaynak: {PERIOD_SOURCE_LABELS[row.source]}
+                      {row.dateRange ? ` · ${row.dateRange}` : ""}
+                    </div>
+                  </div>
+                  <div className="flex w-28 shrink-0 flex-col items-end gap-1">
+                    {row.progress ? (
+                      <>
+                        <MeterBar
+                          size="sm"
+                          percent={row.progress.percent}
+                          label={`${row.title} tamamlanma oranı`}
+                        />
+                        <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                          {row.progress.completed} / {row.progress.assigned} kişi
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-xs text-[var(--text-secondary)]">Henüz atama yok</span>
+                    )}
+                  </div>
+                  <SprintStatusPill status={row.status} />
+                  <ChevronRight
+                    className="size-4 shrink-0 text-[var(--text-secondary)] transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function PeriodTable({
-  caption,
-  primaryColumn,
   periods,
   canUpdatePeriods,
   canClosePeriods,
   participation,
 }: {
-  caption: string;
-  primaryColumn: "team" | "period";
   periods: PeriodListItem[];
   canUpdatePeriods: boolean;
   canClosePeriods: boolean;
   participation?: Record<string, PeriodParticipation>;
 }) {
   return (
-    <Table>
-      <TableCaption className="sr-only">{caption}</TableCaption>
-      <TableHeader>
-        <TableRow>
-          <TableHead scope="col">{primaryColumn === "team" ? "Ekip" : "Değerlendirme"}</TableHead>
-          <TableHead scope="col">Tür</TableHead>
-          <TableHead scope="col">Tarih aralığı (Türkiye saati)</TableHead>
-          <TableHead scope="col">Durum</TableHead>
-          <TableHead scope="col" className="w-96 min-w-96 text-right">
-            İşlemler
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {periods.map((period) => (
-          <TableRow key={period.id}>
-            <TableCell className="min-w-40">
-              {primaryColumn === "team" ? (
-                <div className="font-semibold">{period.teamName}</div>
-              ) : (
-                <>
-                  <div className="font-semibold">{period.sprintName}</div>
-                  {period.teamName !== MISSING_NAME && (
-                    <span className="mt-1 inline-flex rounded-[var(--radius-button)] bg-[var(--bg-card)] px-2 py-0.5 text-xs font-medium">
-                      {period.teamName}
-                    </span>
-                  )}
-                </>
-              )}
-            </TableCell>
-            <TableCell className="whitespace-nowrap text-[var(--text-secondary)]">
-              {PERIOD_SOURCE_LABELS[period.source]}
-            </TableCell>
-            <TableCell className="min-w-52">
-              <PeriodDateRange period={period} />
-              {period.status === "active" && participation?.[period.id] && (
-                <MeterBar
-                  size="sm"
-                  className="mt-1.5"
-                  label={
-                    period.teamName !== MISSING_NAME
-                      ? `${period.sprintName} – ${period.teamName} katılım oranı`
-                      : `${period.sprintName} katılım oranı`
-                  }
-                  percent={
-                    participation[period.id].assigned === 0
-                      ? 0
-                      : (participation[period.id].completed / participation[period.id].assigned) * 100
-                  }
-                />
-              )}
-            </TableCell>
-            <TableCell className="whitespace-nowrap">
-              <PeriodStatusBadge status={period.status} />
-            </TableCell>
-            <TableCell className="w-96 min-w-96">
-              <PeriodActions
-                period={period}
-                canUpdatePeriods={canUpdatePeriods}
-                canClosePeriods={canClosePeriods}
-              />
-            </TableCell>
+    <div className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)]">
+      <Table>
+        <TableCaption className="sr-only">Değerlendirme dönemleri</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Sprint</TableHead>
+            <TableHead scope="col">Tür</TableHead>
+            <TableHead scope="col">Tarih aralığı (Türkiye saati)</TableHead>
+            <TableHead scope="col">Durum</TableHead>
+            <TableHead scope="col" className="text-right">
+              İşlemler
+            </TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {periods.map((period) => (
+            <TableRow key={period.id}>
+              <TableCell>
+                <div className="font-semibold">{period.sprintName}</div>
+                <span className="mt-1 inline-flex rounded-[var(--radius-button)] bg-[var(--bg-card)] px-2 py-0.5 text-xs font-medium">
+                  {period.teamName}
+                </span>
+              </TableCell>
+              <TableCell className="text-[var(--text-secondary)]">
+                {PERIOD_SOURCE_LABELS[period.source]}
+              </TableCell>
+              <TableCell className="min-w-52">
+                <PeriodDateRange period={period} />
+                {period.status === "active" && participation?.[period.id] && (
+                  <MeterBar
+                    size="sm"
+                    className="mt-1.5"
+                    label={`${period.sprintName} katılım oranı`}
+                    percent={
+                      participation[period.id].assigned === 0
+                        ? 0
+                        : (participation[period.id].completed / participation[period.id].assigned) * 100
+                    }
+                  />
+                )}
+              </TableCell>
+              <TableCell>
+                <PeriodStatusBadge status={period.status} />
+              </TableCell>
+              <TableCell>
+                <PeriodActions
+                  period={period}
+                  canUpdatePeriods={canUpdatePeriods}
+                  canClosePeriods={canClosePeriods}
+                />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -698,7 +974,7 @@ function PeriodDateRange({ period }: { period: PeriodListItem }) {
         {startDate} <span aria-hidden="true">→</span>
         <span className="sr-only">ile</span> {endDate}
       </div>
-      <div className="text-xs whitespace-nowrap text-[var(--text-secondary)]">
+      <div className="text-xs text-[var(--text-secondary)]">
         {startTime ?? ""} – {endTime ?? ""}
         {days !== null ? ` · ${days} gün` : ""}
       </div>
@@ -714,62 +990,73 @@ const RESULT_STATUSES: ReadonlySet<PeriodListItem["status"]> = new Set(["closed"
  * for all but inventories (US 1.2.1, US 1.2.3 and US 1.3.1 pages; non-draft
  * periods open in read-only mode). Edit
  * and delete for drafts only (US 1.1.3 AC4; the server checks too).
- * Prototype layout: the frequent links and "Süreyi uzat" stay visible on one
- * line; the other links, "Dönemi kapat" and "Sil" sit in the "⋯" menu.
+ * Prototype layout: the frequent links and every dialog button stay visible,
+ * the other links sit in the "⋯" menu.
  */
+function buildPeriodRowMenuProps(period: PeriodListItem) {
+  const names = periodNames(period);
+  const base = periodDetailPath(period.id);
+  const links: PeriodRowMenuLink[] = [];
+  // An inventory takes its scores from the iteration's question set and has no weights or levels.
+  if (!isInventorySource(period.source)) {
+    links.push(
+      { href: `${base}/puanlama`, label: "Puanlama", ariaLabel: `${names.genitive} soru puanlaması` },
+      { href: `${base}/agirliklar`, label: "Ağırlıklar", ariaLabel: `${names.genitive} puan ağırlıkları` },
+      { href: `${base}/seviyeler`, label: "Seviyeler", ariaLabel: `${names.genitive} seviyeleri` },
+    );
+  }
+  if (hasPeriodScope(period)) {
+    // CU-z8r3federh: dönem kapsamı yalnızca ekibi olan sistem dönemlerinde vardır; sayfa izni ve dönem durumunu kendisi kontrol eder.
+    links.push({ href: `${base}/kapsam`, label: "Kapsam", ariaLabel: `${names.genitive} kapsamı` });
+  }
+  if (isEditablePeriodStatus(period.status) && period.source !== "peer_import") {
+    links.push({ href: `${base}/duzenle`, label: "Düzenle", ariaLabel: `${names.accusative} düzenle` });
+  }
+
+  return {
+    links,
+    triggerLabel: `${names.genitive} diğer işlemleri`,
+    deletePeriod: isEditablePeriodStatus(period.status)
+      ? { periodId: period.id, periodName: names.nominative, periodNameAccusative: names.accusative }
+      : null,
+  };
+}
+
 function PeriodActions({
   period,
   canUpdatePeriods,
   canClosePeriods,
+  align = "end",
 }: {
   period: PeriodListItem;
   canUpdatePeriods: boolean;
   canClosePeriods: boolean;
+  align?: "start" | "end";
 }) {
   // Each row has the same visible texts, so the accessible names say which period.
   const names = periodNames(period);
-  const base = `${PERIOD_LIST_PATH}/${period.id}`;
-  const linkClass = cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0 whitespace-nowrap");
-  const ghostLinkClass = cn(buttonVariants({ variant: "ghost", size: "sm" }), "shrink-0 whitespace-nowrap");
-
-  const menuLinks: PeriodRowMenuLink[] = [];
-  // An inventory takes its scores from the iteration's question set and has no weights or levels.
-  if (!isInventorySource(period.source)) {
-    menuLinks.push({
-      href: `${base}/puanlama-ayarlari`,
-      label: "Puanlama ayarları",
-      ariaLabel: `${names.genitive} puanlama ayarları`,
-    });
-  }
-  if (hasPeriodScope(period)) {
-    // CU-z8r3federh: dönem kapsamı yalnızca ekibi olan sistem dönemlerinde vardır; sayfa izni ve dönem durumunu kendisi kontrol eder.
-    menuLinks.push({ href: `${base}/kapsam`, label: "Kapsam", ariaLabel: `${names.genitive} kapsamı` });
-  }
-  if (isEditablePeriodStatus(period.status) && period.source !== "peer_import") {
-    menuLinks.push({ href: `${base}/duzenle`, label: "Düzenle", ariaLabel: `${names.accusative} düzenle` });
-  }
+  const base = periodDetailPath(period.id);
+  const linkClass = buttonVariants({ variant: "outline", size: "sm" });
+  const menuProps = buildPeriodRowMenuProps(period);
 
   return (
-    <PeriodRowMenu
-      links={menuLinks}
-      triggerLabel={`${names.genitive} diğer işlemleri`}
-      closePeriod={
-        // US 1.4.3: close an active period (or draft import) from the menu; stays mounted so the outcome stays visible.
-        canClosePeriods
-          ? {
-              periodId: period.id,
-              periodNameAccusative: names.accusative,
-              isClosable: isClosablePeriod(period),
-              source: period.source,
-            }
-          : null
-      }
-      deletePeriod={
-        isEditablePeriodStatus(period.status)
-          ? { periodId: period.id, periodName: names.nominative, periodNameAccusative: names.accusative }
-          : null
-      }
+    <div
+      className={cn(
+        "flex flex-wrap items-start gap-2",
+        align === "start" ? "justify-start" : "justify-end",
+      )}
     >
+      <Link
+        href={base}
+        className={cn(
+          buttonVariants({ variant: "secondary", size: "sm" }),
+          "relative after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2",
+        )}
+      >
+        Sprinti yönet
+        <span className="sr-only"> ({names.nominative})</span>
+        <ArrowRight aria-hidden="true" />
+      </Link>
       <Link href={`${base}/sorular`} className={linkClass} aria-label={`${names.genitive} soruları`}>
         Sorular
       </Link>
@@ -791,7 +1078,7 @@ function PeriodActions({
         // Prototype "Yayımla": the period is opened from its questions page (StartPeriodButton checks blockers there).
         <Link
           href={`${base}/sorular`}
-          className={ghostLinkClass}
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
           aria-label={`${names.accusative} yayımla (sorular sayfasında)`}
         >
           Yayımla
@@ -801,7 +1088,7 @@ function PeriodActions({
         // US 3.1.2: sonuçlar dönem kapandıktan sonra hesaplanır ve görülür.
         <Link
           href={`${base}/sonuclar`}
-          className={ghostLinkClass}
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
           aria-label={`${names.genitive} sonuçları`}
         >
           Sonuçlar
@@ -816,7 +1103,18 @@ function PeriodActions({
           originalEndsAt={period.originalEndsAt}
         />
       )}
-    </PeriodRowMenu>
+      {/* US 1.4.3: close an active period by hand (periods:update only; the server checks too).
+          Kept in the row after the close so the result message stays. */}
+      {canClosePeriods && (
+        <ClosePeriodButton
+          periodId={period.id}
+          periodNameAccusative={names.accusative}
+          isClosable={isClosablePeriod(period)}
+          source={period.source}
+        />
+      )}
+      <PeriodRowMenu {...menuProps} />
+    </div>
   );
 }
 

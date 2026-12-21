@@ -59,7 +59,7 @@ import { RATER_TYPES } from "@/lib/rater-types";
 import { EXTEND_PERIOD_MESSAGES } from "./extend-period";
 import { getPeriodForEdit } from "./period-edit-data";
 import { getPeriodFormOptions } from "./period-form-options";
-import { getPeriodList } from "./period-list-data";
+import { getPeriodList, iterationOrSprintlessFilter } from "./period-list-data";
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
@@ -240,7 +240,8 @@ describe("period Supabase/auth wiring", () => {
     expect(schema).not.toHaveBeenCalled();
   });
 
-  it("createPeriodAction inserts with created_by from authorize and revalidates /donemler", async () => {
+  it("createPeriodAction inserts with created_by from authorize (the database numbers the round) and revalidates /donemler", async () => {
+    const rpcCalls: [string, unknown][] = [];
     const schemas: string[] = [];
     const tables: string[] = [];
     const openPeriodEq: [string, unknown][] = [];
@@ -259,6 +260,10 @@ describe("period Supabase/auth wiring", () => {
     const schema = vi.fn((name: string) => {
       schemas.push(name);
       return {
+        rpc: async (fn: string, args: unknown) => {
+          rpcCalls.push([fn, args]);
+          return { data: 2, error: null };
+        },
         from: (table: string) => {
           tables.push(table);
           return {
@@ -288,13 +293,11 @@ describe("period Supabase/auth wiring", () => {
 
     expect(result).toEqual({ ok: true, data: { id: PERIOD_ID } });
     expect(mocks.createClient).toHaveBeenCalledTimes(1);
-    expect(schemas).toEqual(["deg360", "deg360"]);
-    expect(tables).toEqual(["periods", "periods"]);
-    expect(openPeriodEq).toEqual([
-      ["sprint_id", 12],
-      ["team_id", 34],
-      ["source", "system"],
-    ]);
+    // A system period has no open-period check any more (several evaluations per sprint).
+    expect(schemas).toEqual(["deg360"]);
+    expect(tables).toEqual(["periods"]);
+    expect(openPeriodEq).toEqual([]);
+    expect(rpcCalls).toEqual([]);
     expect(insertedRows).toStrictEqual([
       {
         source: "system",
@@ -311,7 +314,7 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
   });
 
-  it("updatePeriodAction checks open period filters, sends update payload, and enforces eq(status, 'draft')", async () => {
+  it("updatePeriodAction reads the period's sprint and squad, sends update payload, and enforces eq(status, 'draft')", async () => {
     const schemas: string[] = [];
     const tables: string[] = [];
     const openPeriodEq: [string, unknown][] = [];
@@ -330,7 +333,8 @@ describe("period Supabase/auth wiring", () => {
         return selectChain;
       },
       limit: () => selectChain,
-      maybeSingle: async () => ({ data: null, error: null }),
+      // The period stays in sprint 12, squad 34: it keeps its round.
+      maybeSingle: async () => ({ data: { sprint_id: 12, team_id: 34 }, error: null }),
     };
 
     const updateChain = {
@@ -373,12 +377,8 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.createClient).toHaveBeenCalledTimes(1);
     expect(schemas).toEqual(["deg360", "deg360"]);
     expect(tables).toEqual(["periods", "periods"]);
-    expect(openPeriodEq).toEqual([
-      ["sprint_id", 12],
-      ["team_id", 34],
-      ["source", "system"],
-    ]);
-    expect(openPeriodNeq).toEqual([["id", PERIOD_ID]]);
+    expect(openPeriodEq).toEqual([["id", PERIOD_ID]]);
+    expect(openPeriodNeq).toEqual([]);
     expect(updatePayloads).toStrictEqual([
       {
         sprint_id: 12,
@@ -399,14 +399,20 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/duzenle`);
   });
 
-  it("deletePeriodAction filters delete by eq(id) and eq(status, 'draft')", async () => {
+  // US 1.1.3 AC4 (PR #209 review): only a draft whose results are not published is deleted.
+  it("deletePeriodAction deletes only a draft, never a published period", async () => {
     const schemas: string[] = [];
     const tables: string[] = [];
     const deleteEq: [string, unknown][] = [];
+    const deleteNeq: [string, unknown][] = [];
 
     const deleteChain = {
       eq: (col: string, val: unknown) => {
         deleteEq.push([col, val]);
+        return deleteChain;
+      },
+      neq: (col: string, val: unknown) => {
+        deleteNeq.push([col, val]);
         return deleteChain;
       },
       select: async () => ({ data: [{ id: PERIOD_ID }], error: null }),
@@ -442,6 +448,7 @@ describe("period Supabase/auth wiring", () => {
       ["id", PERIOD_ID],
       ["status", "draft"],
     ]);
+    expect(deleteNeq).toEqual([["result_status", "published"]]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
   });
 
@@ -1071,5 +1078,11 @@ describe("period Supabase/auth wiring", () => {
     expect(tables).toEqual(["periods", "periods"]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/degerlendirmelerim");
+  });
+});
+
+describe("iterationOrSprintlessFilter (PR #209 review 4)", () => {
+  it("keeps the iteration's periods and those without an iteration", () => {
+    expect(iterationOrSprintlessFilter(7)).toBe("iteration_id.eq.7,iteration_id.is.null");
   });
 });

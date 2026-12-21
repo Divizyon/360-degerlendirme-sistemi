@@ -8,7 +8,6 @@ import { THEME_INIT_SCRIPT } from "@/features/login/theme";
 import { AppShell } from "@/features/login/top-nav";
 import { getUnreadNotificationCount } from "@/features/notifications/data";
 import { NotificationBell } from "@/features/notifications/notification-bell";
-import { SearchBox } from "@/features/search/search-box";
 import { SIDEBAR_INIT_SCRIPT } from "@/lib/sidebar-mode";
 import "./globals.css";
 
@@ -56,10 +55,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               loadAssignedEvaluations={getAssignedEvaluations}
               loadUnreadNotificationCount={getUnreadNotificationCount}
               notificationBell={<NotificationBell />}
-              searchBox={<SearchBox />}
             />
           </Suspense>
-          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[var(--sidebar-rail-width,72px)] lg:transition-[padding-left] duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none">
+          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[var(--sidebar-rail-width,72px)]">
             <main
               id="main"
               tabIndex={-1}

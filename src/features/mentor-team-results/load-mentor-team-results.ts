@@ -22,6 +22,7 @@ import {
   teamRowsSchema,
   userNameRowsSchema,
 } from "./schemas";
+import { parseRoundSiblings, withRound } from "@/features/period/period-round-siblings";
 
 export const MENTOR_TEAM_RESULTS_MESSAGES = {
   forbidden: "Erişim yetkiniz yok",
@@ -59,6 +60,11 @@ export interface LoadMentorTeamResultsDeps {
   listMentorTeamPeriods(): Promise<unknown>;
   listSprints(ids: number[]): Promise<unknown>;
   listTeams(ids: number[]): Promise<unknown>;
+  /**
+   * Visible periods of these sprints with their round (several evaluations per sprint,
+   * Efe 21 Ara). Optional: without it the labels have no round.
+   */
+  listRoundSiblings?(sprintIds: number[]): Promise<unknown>;
   getMentorTeamScores(periodId: string): Promise<unknown>;
   listCompetencies(ids: string[]): Promise<unknown>;
   /** deg360.get_mentor_members(): mentorun dönemlerindeki üyeler (kendisi hariç). */
@@ -211,10 +217,12 @@ export async function loadMentorTeamResults(
     const sprintIds = [...new Set(uniquePeriods.map((p) => p.sprint_id).filter((id): id is number => id !== null))];
     const teamIds = [...new Set(uniquePeriods.map((p) => p.team_id).filter((id): id is number => id !== null))];
 
-    const [rawSprints, rawTeams] = await Promise.all([
+    const [rawSprints, rawTeams, rawSiblings] = await Promise.all([
       sprintIds.length > 0 ? deps.listSprints(sprintIds) : Promise.resolve([]),
       teamIds.length > 0 ? deps.listTeams(teamIds) : Promise.resolve([]),
+      sprintIds.length > 0 && deps.listRoundSiblings ? deps.listRoundSiblings(sprintIds) : Promise.resolve([]),
     ]);
+    const siblings = parseRoundSiblings(rawSiblings);
 
     const sprintsById = new Map(sprintRowsSchema.parse(rawSprints).map((s) => [s.id, s]));
     const teamsById = new Map(teamRowsSchema.parse(rawTeams).map((t) => [t.id, t]));
@@ -225,7 +233,7 @@ export async function loadMentorTeamResults(
         const team = row.team_id !== null ? teamsById.get(row.team_id) : undefined;
         return {
           id: row.period_id,
-          label: buildPeriodLabel(sprint?.name, team?.name),
+          label: withRound(buildPeriodLabel(sprint?.name, team?.name), row.period_id, siblings),
           publishedMs: parseTimestamp(row.published_at),
           sprintStartMs: parseTimestamp(sprint?.starts_on),
         };

@@ -78,7 +78,7 @@ describe("ThemeToggle", () => {
     expect(html).toContain("<svg");
   });
 
-  it("is placed in the desktop top bar between search and notification bell", () => {
+  it("is placed in the desktop top bar before the notification bell (no search box, Efe 21 Ara)", () => {
     const html = renderToStaticMarkup(
       <AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />,
     );
@@ -86,12 +86,11 @@ describe("ThemeToggle", () => {
     const topbarEnd = html.indexOf("</header>", topbarStart);
     const topbar = html.slice(topbarStart, topbarEnd);
 
-    const searchIndex = topbar.indexOf("Kişi, ekip ya da soru ara");
     const toggleIndex = topbar.indexOf('data-slot="theme-toggle"');
     const bellIndex = topbar.indexOf("Bildirimler");
 
-    expect(searchIndex).toBeGreaterThan(-1);
-    expect(toggleIndex).toBeGreaterThan(searchIndex);
+    expect(topbar).not.toContain("Kişi, ekip ya da soru ara");
+    expect(toggleIndex).toBeGreaterThan(-1);
     expect(bellIndex).toBeGreaterThan(toggleIndex);
   });
 });

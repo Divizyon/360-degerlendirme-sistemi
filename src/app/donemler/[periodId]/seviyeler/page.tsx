@@ -8,7 +8,6 @@ import { saveLevelSettingsAction } from "@/features/score-levels/level-settings-
 import { getLevelSettingsPageData } from "@/features/score-levels/level-settings-data";
 import { LevelSettingsForm } from "@/features/score-levels/level-settings-form";
 import { PageHeader } from "@/components/ui-kit/page-header";
-import { ScoringSettingsBackLink } from "@/features/scoring-settings/scoring-settings-back-link";
 
 export const metadata: Metadata = {
   title: "Puan seviyeleri",
@@ -51,7 +50,6 @@ async function PeriodScoreLevelsContent({ params }: { params: Promise<{ periodId
 
   return (
     <>
-      <ScoringSettingsBackLink periodId={period.id} />
       <PageHeader
         title={`${period.title ?? "Değerlendirme dönemi"} · Seviyeler`}
         actions={

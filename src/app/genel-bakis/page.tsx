@@ -3,9 +3,10 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { getOverallCompletion } from "@/features/results/get-overall-completion";
+import { getIterationCompletion } from "@/features/results/get-overall-completion";
 import { buildTimeline, istanbulToday } from "@/features/results/period-milestones";
-import { getPeriodMilestones } from "@/features/results/period-milestones-data";
+import { getIterationMilestones } from "@/features/results/period-milestones-data";
+import { getQuestionSetLabel } from "@/features/results/question-set-data";
 import { TeamOverviewView } from "@/features/results/team-overview-view";
 
 export const metadata: Metadata = {
@@ -39,8 +40,9 @@ async function OverviewContent({ searchParams }: OverviewPageProps) {
   const params = await searchParams;
   const requestedPeriodId = Array.isArray(params.donem) ? params.donem[0] : params.donem;
 
-  // Same program-team-only loader as /ilerleme (role check + audit inside).
-  const result = await getOverallCompletion(requestedPeriodId);
+  // Same program-team-only loader as /ilerleme (role check + audit inside). 049 (EK 1):
+  // `?donem=` is a program period (iteration); its evaluations are summed.
+  const result = await getIterationCompletion(requestedPeriodId);
 
   if (!result.ok) {
     return (
@@ -50,11 +52,16 @@ async function OverviewContent({ searchParams }: OverviewPageProps) {
     );
   }
 
-  // Efe rev42: the calendar reads a local-only table; without it the list is empty and no card shows.
-  const milestones = await getPeriodMilestones(result.data.selectedPeriod?.id ?? null);
+  // Efe (21 Ara): the calendar is computed from the program period, its sprints and
+  // its non-draft evaluations, so it follows date changes.
+  const periodIds = result.data.scope?.periodIds ?? [];
+  const [milestones, questionSet] = await Promise.all([
+    getIterationMilestones(result.data.scope?.iterationId ?? null, periodIds),
+    getQuestionSetLabel(periodIds),
+  ]);
   const timeline = buildTimeline(milestones, istanbulToday(new Date()));
 
-  return <TeamOverviewView data={result.data} timeline={timeline} />;
+  return <TeamOverviewView data={result.data} timeline={timeline} questionSetLabel={questionSet} />;
 }
 
 function MessageCard({ children }: { children: React.ReactNode }) {

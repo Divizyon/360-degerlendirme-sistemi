@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { selectClassName } from "@/features/period/form-styles";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -20,6 +21,7 @@ import {
   type CompletionRate,
   type OverallCompletionData,
 } from "./completion";
+import { EMPTY_ITERATION_DESCRIPTION, EMPTY_ITERATION_MESSAGE } from "./iteration-completion";
 import { teamRateBadgeVariant, teamRateLabel } from "./overall-completion-view";
 import type { TimelineStep } from "./period-milestones";
 import { PeriodTimelineCard } from "./period-timeline-card";
@@ -31,13 +33,38 @@ const DESCRIPTION = "Seçili dönemde her ekibin değerlendirme görevlerini ne 
 export function TeamOverviewView({
   data,
   timeline = [],
+  questionSetLabel = null,
 }: {
   data: OverallCompletionData;
+  /** Efe (21 Ara): "13 soru" / "13–15 soru" of the evaluations; null → not shown. */
+  questionSetLabel?: string | null;
   /** Efe rev42: the selected period's stages, built on the server; empty → no calendar card. */
   timeline?: readonly TimelineStep[];
 }) {
-  const router = useRouter();
   const { periods, selectedPeriod, completion, teamCompletions, participantsByTeam } = data;
+  const description = data.scope
+    ? "Seçili program dönemindeki bütün değerlendirmelerde her ekibin görevlerini ne kadar tamamladığı."
+    : DESCRIPTION;
+
+  // 049 (EK 1): a program period without evaluations is listed; it shows an empty state.
+  if (selectedPeriod && !completion && data.scope) {
+    return (
+      <section className="space-y-6" aria-labelledby="team-overview-heading">
+        <PageHeader
+          title="Genel bakış"
+          titleId="team-overview-heading"
+          description={description}
+          actions={<OverviewPeriodSelect periods={periods} selectedId={selectedPeriod.id} />}
+        />
+        <EmptyState
+          icon={<ListChecks />}
+          titleAs="h2"
+          title={EMPTY_ITERATION_MESSAGE}
+          description={EMPTY_ITERATION_DESCRIPTION}
+        />
+      </section>
+    );
+  }
 
   if (!selectedPeriod || !completion) {
     return (
@@ -64,33 +91,14 @@ export function TeamOverviewView({
       <PageHeader
         title="Genel bakış"
         titleId="team-overview-heading"
-        description={DESCRIPTION}
-        actions={
-          <div className="space-y-1.5">
-            <label htmlFor="overview-period-select" className="block text-sm font-medium">
-              Dönem
-            </label>
-            <select
-              id="overview-period-select"
-              value={selectedPeriod.id}
-              onChange={(event) =>
-                router.push(`/genel-bakis?donem=${encodeURIComponent(event.target.value)}`)
-              }
-              className={cn(selectClassName, "min-w-56")}
-            >
-              {periods.map((period) => (
-                <option key={period.id} value={period.id}>
-                  {period.title} ({period.statusLabel})
-                </option>
-              ))}
-            </select>
-          </div>
-        }
+        description={description}
+        actions={<OverviewPeriodSelect periods={periods} selectedId={selectedPeriod.id} />}
       />
 
       <ProgramSummaryCard
         completion={completion}
         period={selectedPeriod}
+        questionSetLabel={questionSetLabel}
         teamCount={teams.length}
         completedTeamCount={teams.filter((team) => (team.completion.percent ?? 0) >= 100).length}
       />
@@ -167,6 +175,36 @@ export function TeamOverviewView({
   );
 }
 
+/** "Dönem" select; 049 (EK 1): program periods, e.g. "Güz 2026 Dönemi (Açık)". */
+function OverviewPeriodSelect({
+  periods,
+  selectedId,
+}: {
+  periods: OverallCompletionData["periods"];
+  selectedId: string;
+}) {
+  const router = useRouter();
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor="overview-period-select" className="block text-sm font-medium">
+        Dönem
+      </label>
+      <select
+        id="overview-period-select"
+        value={selectedId}
+        onChange={(event) => router.push(`/genel-bakis?donem=${encodeURIComponent(event.target.value)}`)}
+        className={cn(selectClassName, "min-w-56")}
+      >
+        {periods.map((period) => (
+          <option key={period.id} value={period.id}>
+            {period.title} ({period.statusLabel})
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /**
  * Efe rev36: program-wide completion as a full-width card over the team cards,
  * built like the top card of /ilerleme (ProgressRing + inset KpiCards).
@@ -174,11 +212,13 @@ export function TeamOverviewView({
 function ProgramSummaryCard({
   completion,
   period,
+  questionSetLabel,
   teamCount,
   completedTeamCount,
 }: {
   completion: CompletionRate;
   period: NonNullable<OverallCompletionData["selectedPeriod"]>;
+  questionSetLabel: string | null;
   teamCount: number;
   completedTeamCount: number;
 }) {
@@ -202,7 +242,10 @@ function ProgramSummaryCard({
               Program geneli
             </CardTitle>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <CardDescription>{period.title}</CardDescription>
+              <CardDescription>
+                {period.title}
+                {questionSetLabel ? ` · ${questionSetLabel}` : ""}
+              </CardDescription>
               <Badge variant={period.status === "active" ? "info" : "neutral"}>{period.statusLabel}</Badge>
             </div>
             {completion.percent === null && (
@@ -211,15 +254,15 @@ function ProgramSummaryCard({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <KpiCard variant="inset" label="Atanan" value={completion.assigned} icon={<ListChecks />} tone="accent" />
+            <KpiCard variant="inset" label="Atanan görev" value={completion.assigned} icon={<ListChecks />} tone="accent" />
             <KpiCard
               variant="inset"
-              label="Tamamlanan"
+              label="Tamamlanan görev"
               value={completion.completed}
               icon={<CircleCheck />}
               tone="success"
             />
-            <KpiCard variant="inset" label="Kalan" value={completion.remaining} icon={<Clock />} tone="info" />
+            <KpiCard variant="inset" label="Kalan görev" value={completion.remaining} icon={<Clock />} tone="info" />
             <KpiCard
               variant="inset"
               label="Tamamlayan ekip"

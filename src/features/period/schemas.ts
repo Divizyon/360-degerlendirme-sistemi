@@ -215,6 +215,8 @@ export function createPeriodFormSchema(now: () => Date = () => new Date()) {
       }
       checkField(ctx, sprintIdField, values.sprintId, "sprintId");
       checkField(ctx, teamIdField, values.teamId, "teamId");
+      // An optional title (sprint wizard, 042 EK 8) still has the length limit.
+      if (values.title !== "") checkField(ctx, titleField, values.title, "title");
       // An inventory's answers come from a file: no relations or peers to choose.
       if (values.source === "system") {
         if (values.relationGroups.length === 0) {

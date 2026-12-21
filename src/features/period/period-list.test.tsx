@@ -7,22 +7,15 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("./actions", () => ({}));
 
-import { Dialog } from "@/components/ui/dialog";
-
-import {
-  ClosePeriodButton,
-  ClosePeriodDialogContent,
-  ClosePeriodOutcome,
-} from "./close-period-button";
 import type { PeriodList as PeriodListData, PeriodListItem } from "./load-period-list";
-import { averageParticipationPercent, PeriodList, searchPeriods } from "./period-list";
-import { CLOSE_MESSAGES } from "./period-messages";
+import { buildSquadCards } from "./period-groups";
 import {
-  INITIAL_ROW_MENU_STATE,
-  nextRowMenuState,
-  PeriodRowMenu,
-  PeriodRowMenuContent,
-} from "./period-row-menu";
+  averageParticipationPercent,
+  PeriodList,
+  PeriodListHeaderActions,
+  searchPeriods,
+  SprintSquadCards,
+} from "./period-list";
 
 // 18 Dec 2026, 10:00 in Turkey.
 const NOW = new Date("2026-12-18T07:00:00Z");
@@ -51,6 +44,9 @@ function data(periods: PeriodListItem[], overrides: Partial<PeriodListData> = {}
     teams: [{ id: "11", name: "Çınar" }],
     canUpdatePeriods: false,
     canClosePeriods: false,
+    iterations: [],
+    selectedIterationId: null,
+    iterationSprints: [],
     ...overrides,
   };
 }
@@ -75,11 +71,14 @@ describe("averageParticipationPercent", () => {
   });
 });
 
-describe("PeriodList (prototype Dönemler layout)", () => {
+describe("PeriodList table view (KPI, timeline, pills, search: EK 5)", () => {
   it("shows KPI cards counted over every status", () => {
-    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} now={NOW} />);
+    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} view="tablo" now={NOW} />);
 
     expect(html).toContain('aria-label="Dönem özeti"');
+    // 038: the program period summary card leads the table view too.
+    expect(html).toContain('aria-label="Program dönemi özeti"');
+    expect(html.indexOf('aria-label="Program dönemi özeti"')).toBeLessThan(html.indexOf('aria-label="Dönem özeti"'));
     expect(html).toMatch(/>Aktif dönem<\/dt><dd[^>]*>1<\/dd>/);
     expect(html).toMatch(/>Taslak<\/dt><dd[^>]*>1<\/dd>/);
     // active ends 21 Dec, closed ends 8 Dec; the draft does not count.
@@ -90,20 +89,20 @@ describe("PeriodList (prototype Dönemler layout)", () => {
 
   it("filters the table by the status pill but keeps all counts on the pills", () => {
     const html = renderToStaticMarkup(
-      <PeriodList {...data(PERIODS, { appliedFilters: { teamId: 11 } })} statusFilter="draft" now={NOW} />,
+      <PeriodList {...data(PERIODS, { appliedFilters: { teamId: 11 } })} statusFilter="draft" view="tablo" now={NOW} />,
     );
 
     expect(html).toContain("Sprint 4");
     expect(html).not.toContain("Sprint 2 döneminin");
-    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/donemler\?team=11&amp;status=draft"/);
-    expect(html).toContain('href="/donemler?team=11"');
+    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/donemler\?team=11&amp;status=draft&amp;gorunum=tablo"/);
+    expect(html).toContain('href="/donemler?team=11&amp;gorunum=tablo"');
     expect(html).toContain('<input type="hidden" name="status" value="draft"/>');
     // The KPI cards still count the active period.
     expect(html).toMatch(/>Aktif dönem<\/dt><dd[^>]*>1<\/dd>/);
   });
 
   it("draws the two-week timeline with periods that overlap it", () => {
-    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} now={NOW} />);
+    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} view="tablo" now={NOW} />);
 
     expect(html).toContain("12 – 25 Aralık 2026");
     expect(html).toContain("grid-column:4 / 12"); // active: 14–21 Dec
@@ -112,18 +111,18 @@ describe("PeriodList (prototype Dönemler layout)", () => {
   });
 
   it("keeps frequent links in the row and moves the others to the ⋯ menu", () => {
-    const html = renderToStaticMarkup(<PeriodList {...data([item({ id: "a" })])} now={NOW} />);
+    const html = renderToStaticMarkup(<PeriodList {...data([item({ id: "a" })])} view="tablo" now={NOW} />);
 
     expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin soruları"');
     expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin atamaları"');
     expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin diğer işlemleri"');
     // The menu popup is closed, so its links are not in the page yet.
-    expect(html).not.toContain("döneminin puanlama ayarları");
+    expect(html).not.toContain("döneminin soru puanlaması");
   });
 
   it("moves Sil of a draft into the ⋯ menu (no delete button in the row)", () => {
     const html = renderToStaticMarkup(
-      <PeriodList {...data([item({ id: "d", status: "draft" })])} now={NOW} />,
+      <PeriodList {...data([item({ id: "d", status: "draft" })])} view="tablo" now={NOW} />,
     );
 
     expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin diğer işlemleri"');
@@ -132,15 +131,23 @@ describe("PeriodList (prototype Dönemler layout)", () => {
     expect(html).not.toContain(">Sil<");
   });
 
-  it("still shows the empty message when there are no periods at all", () => {
+  it("still shows the empty message when there are no periods at all, under the summary card (038)", () => {
     const html = renderToStaticMarkup(<PeriodList {...data([])} now={NOW} />);
     expect(html).toContain("Henüz değerlendirme dönemi yok");
-    expect(html).not.toContain("Dönem özeti");
+    // The card's "Program dönemi" filter is the only iteration picker, so it stays.
+    expect(html).toContain('aria-label="Program dönemi özeti"');
+    expect(html).toContain('name="donem"');
+    expect(html).not.toContain('aria-label="Dönem özeti"');
+  });
+
+  it("has no Envanter soruları link (user, 20 Ara)", () => {
+    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} view="tablo" now={NOW} />);
+    expect(html).not.toContain('href="/envanter-sorulari"');
   });
 
   it("shows the no-match message when the status pill leaves nothing", () => {
     const html = renderToStaticMarkup(
-      <PeriodList {...data([item({ id: "a" })])} statusFilter="published" now={NOW} />,
+      <PeriodList {...data([item({ id: "a" })])} statusFilter="published" view="tablo" now={NOW} />,
     );
     expect(html).toContain("Bu filtrelere uygun dönem yok.");
   });
@@ -154,7 +161,7 @@ describe("search and Yayımla (tur 3)", () => {
   });
 
   it("filters the table by q and offers Yayımla on drafts", () => {
-    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} query="sprint 4" now={NOW} />);
+    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} query="sprint 4" view="tablo" now={NOW} />);
     expect(html).toContain('placeholder="Sprint ya da ekip ara…"');
     expect(html).toContain('value="sprint 4"');
     expect(html).toContain(">Yayımla</a>");
@@ -162,305 +169,250 @@ describe("search and Yayımla (tur 3)", () => {
   });
 });
 
-describe("Dönemi kapat inside ⋯ menu and single-line actions", () => {
-  const menuLinks = [
-    { href: "/donemler/a/puanlama-ayarlari", label: "Puanlama ayarları", ariaLabel: "Sprint 3 – Çınar döneminin puanlama ayarları" },
-    { href: "/donemler/a/duzenle", label: "Düzenle", ariaLabel: "Sprint 3 – Çınar dönemini düzenle" },
-  ];
+const FALL_SPRINTS = [
+  { id: 1, name: "Sprint 1", startsOn: "2026-11-23", endsOn: "2026-11-27" },
+  { id: 2, name: "Sprint 2", startsOn: "2026-12-07", endsOn: "2026-12-11" },
+  { id: 3, name: "Sprint 3", startsOn: "2026-12-14", endsOn: "2026-12-25" },
+  { id: 4, name: "Sprint 4", startsOn: "2027-01-04", endsOn: "2027-01-15" },
+];
 
-  it("removes Dönemi kapat from the row and keeps the other action buttons on a single line", () => {
+const SQUAD_PERIODS = [
+  item({ id: "s3-pi", sprintId: 3, teamId: 4, teamName: "Program İzleme", status: "draft" }),
+  item({ id: "s3-gunluk", sprintId: 3, teamId: 1, teamName: "Divizyon Günlüğü", status: "active", startsAt: "2026-12-18T07:00:00Z", endsAt: "2026-12-24T15:00:00Z" }),
+  item({ id: "s3-360", sprintId: 3, teamId: 2, teamName: "360° Değerlendirme", status: "active" }),
+  item({ id: "s3-market", sprintId: 3, teamId: 3, teamName: "Marketplace", status: "active" }),
+  item({ id: "s2-gunluk", sprintId: 2, teamId: 1, teamName: "Divizyon Günlüğü", status: "closed", startsAt: "2026-12-07T07:00:00Z", endsAt: "2026-12-11T15:00:00Z" }),
+];
+
+/** Squad cards of one sprint, as the sprint page draws them (038 EK 2). */
+function sprintCardsHtml(
+  periods: readonly PeriodListItem[],
+  sprintId: number,
+  participation?: PeriodListData["participationByPeriodId"],
+  canManage = true,
+): string {
+  return renderToStaticMarkup(
+    <SprintSquadCards cards={buildSquadCards(periods, sprintId, participation)} canManage={canManage} />,
+  );
+}
+
+describe("card view of /donemler (038 EK 2: squad cards moved to the sprint page)", () => {
+  it("shows the summary card, then the standalone section, and no squad cards", () => {
     const html = renderToStaticMarkup(
-      <PeriodList
-        {...data([item({ id: "a", status: "active" })], {
-          canUpdatePeriods: true,
-          canClosePeriods: true,
-        })}
-        now={NOW}
-      />,
+      <PeriodList {...data(SQUAD_PERIODS, { selectedIterationId: 2, iterationSprints: FALL_SPRINTS })} now={NOW} />,
     );
-
-    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin soruları"');
-    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin atamaları"');
-    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin süresini uzat"');
-    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin diğer işlemleri"');
-    expect(html).not.toContain("Dönemi kapat");
-    expect(html).not.toContain("dönemini kapat");
-
-    expect(html).toContain("overflow-hidden rounded-[var(--radius-card)]");
-    expect(html).toContain("flex-nowrap items-center justify-end gap-2");
-    expect(html).not.toContain("flex-wrap items-start justify-end gap-2");
-    expect(html).toContain("w-96 min-w-96 text-right");
-    expect(html).toContain("whitespace-nowrap text-[var(--text-secondary)]");
-  });
-
-  it("shows Dönemi kapat in the menu after links (with divider) and before Sil", () => {
-    const html = renderToStaticMarkup(
-      <PeriodRowMenuContent
-        links={menuLinks}
-        triggerLabel="Sprint 3 – Çınar döneminin diğer işlemleri"
-        closePeriod={{
-          periodId: "a",
-          periodNameAccusative: "Sprint 3 – Çınar dönemini",
-          isClosable: true,
-          source: "peer_import",
-        }}
-        deletePeriod={{
-          periodId: "a",
-          periodName: "Sprint 3 – Çınar dönemi",
-          periodNameAccusative: "Sprint 3 – Çınar dönemini",
-        }}
-      />,
-    );
-
-    expect(html).toContain('aria-label="Sprint 3 – Çınar dönemini kapat"');
-    expect(html).toContain("<hr ");
-    const editIdx = html.indexOf("Düzenle");
-    const hrIdx = html.indexOf("<hr ");
-    const closeIdx = html.indexOf("Dönemi kapat");
-    const deleteIdx = html.indexOf('aria-label="Sprint 3 – Çınar dönemini sil"');
-    expect(editIdx).toBeGreaterThan(-1);
-    expect(hrIdx).toBeGreaterThan(editIdx);
-    expect(closeIdx).toBeGreaterThan(hrIdx);
-    expect(deleteIdx).toBeGreaterThan(closeIdx);
-  });
-
-  it("keeps the close confirmation dialog open when the menu closes", () => {
-    const opened = nextRowMenuState(INITIAL_ROW_MENU_STATE, { type: "setMenuOpen", open: true });
-    expect(opened).toEqual({ menuOpen: true, closeOpen: false, deleteOpen: false });
-
-    const selected = nextRowMenuState(opened, { type: "selectClose" });
-    expect(selected).toEqual({ menuOpen: false, closeOpen: true, deleteOpen: false });
-
-    // Closing the popover again must not dismiss the confirmation dialog.
-    const menuClosedAgain = nextRowMenuState(selected, { type: "setMenuOpen", open: false });
-    expect(menuClosedAgain).toEqual({ menuOpen: false, closeOpen: true, deleteOpen: false });
-
-    const dialogClosed = nextRowMenuState(menuClosedAgain, { type: "setCloseOpen", open: false });
-    expect(dialogClosed).toEqual({ menuOpen: false, closeOpen: false, deleteOpen: false });
-
-    // In controlled mode ClosePeriodButton does not render a trigger button.
-    const triggerHtml = renderToStaticMarkup(
-      <ClosePeriodButton
-        periodId="a"
-        periodNameAccusative="Sprint 3 – Çınar dönemini"
-        isClosable
-        source="system"
-        open={false}
-        onOpenChange={vi.fn()}
-      />,
-    );
-    expect(triggerHtml).toBe("");
-
-    // Dialog content keeps confirm text, Vazgeç before Kapat, and error message.
-    const dialogHtml = renderToStaticMarkup(
-      <Dialog open>
-        <ClosePeriodDialogContent
-          source="system"
-          isImport={false}
-          summary={{ total: 2, byRaterType: [{ raterType: "teammate", count: 2 }] }}
-          isLoadingSummary={false}
-          error="Kapatma hatası"
-          isClosing={false}
-          onCancel={vi.fn()}
-          onConfirm={vi.fn()}
-        />
-      </Dialog>,
-    );
-    expect(dialogHtml).toContain("Dönemi kapat");
-    expect(dialogHtml).toContain(CLOSE_MESSAGES.confirm);
-    expect(dialogHtml).toContain("Kapatma hatası");
-    expect(dialogHtml.indexOf("Vazgeç")).toBeLessThan(dialogHtml.indexOf(">Kapat<"));
-  });
-
-  it("renders success and warning outcome messages for closed periods", () => {
-    const successHtml = renderToStaticMarkup(
-      <ClosePeriodOutcome outcome={{ kind: "success", text: "Dönem kapatıldı. Sonuçlar hesaplandı.", steps: [] }} />,
-    );
-    expect(successHtml).toContain('role="status"');
-    expect(successHtml).toContain('data-variant="success"');
-    expect(successHtml).toContain("Dönem kapatıldı. Sonuçlar hesaplandı.");
-
-    const warningHtml = renderToStaticMarkup(
-      <ClosePeriodOutcome
-        outcome={{ kind: "warning", text: CLOSE_MESSAGES.stepsLeft, steps: ["Sonuçlar hesaplanamadı."] }}
-      />,
-    );
-    expect(warningHtml).toContain('data-variant="warning"');
-    expect(warningHtml).toContain(CLOSE_MESSAGES.stepsLeft);
-    expect(warningHtml).toContain("<li>Sonuçlar hesaplanamadı.</li>");
-  });
-
-  it("hides Dönemi kapat for non-closable periods and unauthorized users, and hides ⋯ when menu is empty", () => {
-    const unauthorizedHtml = renderToStaticMarkup(
-      <PeriodRowMenuContent
-        links={menuLinks}
-        triggerLabel="İşlemler"
-        closePeriod={null}
-      />,
-    );
-    expect(unauthorizedHtml).not.toContain("Dönemi kapat");
-    expect(unauthorizedHtml).not.toContain("<hr ");
-
-    const nonClosableHtml = renderToStaticMarkup(
-      <PeriodRowMenuContent
-        links={menuLinks}
-        triggerLabel="İşlemler"
-        closePeriod={{
-          periodId: "c",
-          periodNameAccusative: "Sprint 2 – Çınar dönemini",
-          isClosable: false,
-          source: "system",
-        }}
-      />,
-    );
-    expect(nonClosableHtml).not.toContain("Dönemi kapat");
-    expect(nonClosableHtml).not.toContain("<hr ");
-
-    // Active inventory period has no Puanlama ayarları/Kapsam/Düzenle/Sil links:
-    // the menu trigger shows only when Dönemi kapat is available.
-    const activeInventory = item({ id: "inv-a", status: "active", source: "baseline_inventory" });
-    const withPermission = renderToStaticMarkup(
-      <PeriodList {...data([activeInventory], { canClosePeriods: true })} now={NOW} />,
-    );
-    expect(withPermission).toContain("diğer işlemleri");
-
-    const withoutPermission = renderToStaticMarkup(
-      <PeriodList {...data([activeInventory], { canClosePeriods: false })} now={NOW} />,
-    );
-    expect(withoutPermission).not.toContain("diğer işlemleri");
-
-    const closedInventory = item({ id: "inv-c", status: "closed", source: "baseline_inventory" });
-    const closedInventoryHtml = renderToStaticMarkup(
-      <PeriodList {...data([closedInventory], { canClosePeriods: true })} now={NOW} />,
-    );
-    expect(closedInventoryHtml).not.toContain("diğer işlemleri");
-
-    // Standalone PeriodRowMenu with no visible menu items and non-closable closePeriod emits no trigger.
-    const emptyMenuHtml = renderToStaticMarkup(
-      <PeriodRowMenu
-        links={[]}
-        triggerLabel="Boş menü"
-        closePeriod={{
-          periodId: "inv-c",
-          periodNameAccusative: "Envanter dönemini",
-          isClosable: false,
-          source: "baseline_inventory",
-        }}
-      />,
-    );
-    expect(emptyMenuHtml).toBe("");
+    expect(html).not.toContain("Sprint değerlendirmeleri");
+    expect(html).not.toContain("SPR-01");
+    expect(html).not.toContain("Sprinti yönet");
+    // 038 EK 3: the summary is a timeline, not a table.
+    expect(html).not.toContain("<table");
+    const overviewAt = html.indexOf('aria-label="Program dönemi özeti"');
+    expect(overviewAt).toBeGreaterThan(-1);
+    expect(overviewAt).toBeLessThan(html.indexOf("Sprintten bağımsız değerlendirmeler"));
+    // A sprint row's link opens the sprint page with the program period.
+    expect(html).toContain('href="/donemler/sprint/3?donem=2"');
+    expect(html).not.toContain('aria-label="Sprint seçici"');
+    expect(html).not.toContain('aria-label="Görünüm seçici"');
+    expect(html).not.toContain('aria-label="Dönem özeti"');
+    expect(html).not.toContain('name="q"');
   });
 });
 
-describe("Sprint cards and standalone section (Revize 17)", () => {
-  it("renders sprint cards with accessible headings, captions, completion %, and status summary badges", () => {
-    const periods = [
-      item({
-        id: "s1-a",
-        sprintId: 1,
-        sprintName: "Demo · Sprint 1",
-        teamName: "Demo · Ekip A",
-        teamId: 10,
-        status: "published",
-        startsAt: "2026-12-07T06:00:00Z",
-        endsAt: "2026-12-11T15:00:00Z",
-      }),
-      item({
-        id: "s1-b",
-        sprintId: 1,
-        sprintName: "Demo · Sprint 1",
-        teamName: "Demo · Ekip B",
-        teamId: 11,
-        status: "active",
-        startsAt: "2026-12-07T06:00:00Z",
-        endsAt: "2026-12-11T15:00:00Z",
-      }),
-      item({
-        id: "s2-a",
-        sprintId: 2,
-        sprintName: "Demo · Sprint 2",
-        teamName: "Demo · Ekip A",
-        teamId: 10,
-        status: "draft",
-        startsAt: "2026-12-14T06:00:00Z",
-        endsAt: "2026-12-18T15:00:00Z",
-      }),
-    ];
+describe("squad cards of a sprint (026 EK 1, on the sprint page since 038 EK 2)", () => {
+  it("shows the squad periods of the sprint as SPR-01..04 cards with shared type rows", () => {
+    const html = sprintCardsHtml(SQUAD_PERIODS, 3, {
+            "s3-gunluk": {
+              assigned: 47,
+              completed: 27,
+              participantIds: Array.from({ length: 14 }, (_, index) => `u${index}`),
+              byRaterType: {
+                self: { assigned: 14, completed: 8 },
+                teammate: { assigned: 10, completed: 3 },
+                mentor: { assigned: 4, completed: 1 },
+                member_to_mentor: { assigned: 2, completed: 0 },
+                progress_survey: { assigned: 14, completed: 14 },
+                lead: { assigned: 2, completed: 1 },
+                program_team: { assigned: 1, completed: 0 },
+              },
+            },
+    });
 
+    expect(html).not.toContain("<table");
+    expect(html).not.toContain("Ekipler:");
+    expect(html).toContain("md:grid-cols-2");
+
+    // Sprint 3: its four squads, in squad order; Sprint 2's period is not shown.
+    const order = ["Divizyon Günlüğü", "360° Değerlendirme", "Marketplace", "Program İzleme"].map((name) =>
+      html.indexOf(`>${name}</a></h3>`),
+    );
+    expect(order.every((index) => index > -1)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+    expect(html).not.toContain("s2-gunluk");
+    for (const code of ["SPR-01", "SPR-02", "SPR-03", "SPR-04"]) expect(html).toContain(code);
+
+    // Card title links to the period page; subtitle says "katılımcı".
+    expect(html).toMatch(/href="\/donemler\/s3-gunluk"[^>]*>Divizyon Günlüğü<\/a>/);
+    expect(html).toContain("14 katılımcı · 18–24 Ara · 27 / 47 tamamlandı");
+    // The cards say "katılımcı", not "kişi".
+    expect(html).not.toContain("14 kişi");
+
+    // Type rows: shared component and list (evaluation-types.ts), prototype order,
+    // each opening the type page of the period; no Program ekibi row (026 EK 2).
+    for (const key of ["progress_survey", "self", "teammate", "lead", "mentor"]) {
+      expect(html).toContain(`href="/donemler/s3-gunluk/tur/${key}"`);
+    }
+    expect(html).toContain("Katılımcı → sprint süreci");
+    expect(html).toContain("8 / 14");
+    // Mentor row holds both directions: 1 / 4 + 0 / 2.
+    expect(html).toContain("1 / 6");
+    const rowOrder = ["İlerleme anketi", "Katılımcı → kendisi", "Katılımcı ↔ katılımcı", "Squad lead ↔ katılımcı", "Mentor ↔ katılımcı"].map(
+      (text) => html.indexOf(text),
+    );
+    expect(rowOrder.every((index) => index > -1)).toBe(true);
+    expect([...rowOrder].sort((x, y) => x - y)).toEqual(rowOrder);
+    expect(html).not.toContain("Program ekibi");
+    expect(html).not.toContain("/tur/technical");
+    // Squads without tasks say so.
+    expect(html).toContain("Henüz atama yok.");
+  });
+
+  it("ends every squad card with Sprinti yönet to its period page, for the program team only (033)", () => {
+    const html = sprintCardsHtml(SQUAD_PERIODS, 3);
+
+    const links = [...html.matchAll(/<a [^>]*aria-label="Sprinti yönet: ([^"]+)"[^>]*>/g)].map((match) => [
+      match[0].match(/href="([^"]+)"/)?.[1],
+      match[1],
+    ]);
+    expect(html.match(/>Sprinti yönet<\/a>/g)).toHaveLength(4);
+    expect(links).toEqual([
+      ["/donemler/s3-gunluk", "Divizyon Günlüğü"],
+      ["/donemler/s3-360", "360° Değerlendirme"],
+      ["/donemler/s3-market", "Marketplace"],
+      ["/donemler/s3-pi", "Program İzleme"],
+    ]);
+    // At the bottom of the card, after its type rows / empty note.
+    const firstCard = html.slice(html.indexOf("SPR-01"), html.indexOf("SPR-02"));
+    expect(firstCard.indexOf("Sprinti yönet")).toBeGreaterThan(firstCard.indexOf("Henüz atama yok."));
+    expect(html).toContain("min-h-11");
+
+    const denied = sprintCardsHtml(SQUAD_PERIODS, 3, undefined, false);
+    expect(denied).not.toContain("Sprinti yönet");
+  });
+
+  it("shows only the chosen sprint's squads", () => {
+    const html = sprintCardsHtml(SQUAD_PERIODS, 2);
+    expect(html).toContain('href="/donemler/s2-gunluk"');
+    expect(html).not.toContain("s3-pi");
+  });
+
+  it("invites to create an evaluation when the sprint has no squad periods yet", () => {
+    const html = sprintCardsHtml([], 3);
+    expect(html).toContain("Bu sprintte henüz değerlendirme oluşturulmadı.");
+    expect(html).toContain('href="/donemler/yeni"');
+  });
+
+  it("renders table view when view=tablo, preserves gorunum=tablo in filters, and includes Sprinti yönet", () => {
     const html = renderToStaticMarkup(
       <PeriodList
-        {...data(periods, {
-          participationByPeriodId: {
-            "s1-a": { assigned: 10, completed: 10 },
-            "s1-b": { assigned: 10, completed: 5 },
-          },
-        })}
+        {...data(PERIODS, { appliedFilters: { teamId: 11 } })}
+        statusFilter="draft"
+        query="sprint"
+        view="tablo"
         now={NOW}
       />,
     );
 
-    expect(html).toContain("Sprint değerlendirmeleri");
-    expect(html).toContain('aria-labelledby="sprint-group-2"');
-    expect(html).toContain('aria-labelledby="sprint-group-1"');
-    // Sprint 2 is newer than Sprint 1, so its card appears first.
-    expect(html.indexOf('id="sprint-group-2"')).toBeLessThan(html.indexOf('id="sprint-group-1"'));
-    // Sprint 1 caption and metadata.
-    expect(html).toContain(">Demo · Sprint 1 değerlendirme dönemleri</caption>");
-    expect(html).toContain("2 dönem · 7 – 11 Aralık 2026 · %75 tamamlandı");
-    expect(html).toContain("1</span> yayımlandı");
-    expect(html).toContain("1</span> açık");
-    // Draft-only Sprint 2 omits percentage.
-    expect(html).toContain("1 dönem · 14 – 18 Aralık 2026</p>");
-    expect(html).not.toContain("1 dönem · 14 – 18 Aralık 2026 · %");
-    // Team column replaces repeated sprint column; row actions stay inside the card.
-    expect(html).toContain(">Ekip</th>");
-    expect(html).toContain('aria-label="Demo · Sprint 1 – Demo · Ekip A döneminin soruları"');
-    expect(html).not.toContain("Sprintten bağımsız değerlendirmeler");
+    expect(html).toContain("<table");
+    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/donemler\?team=11&amp;status=draft&amp;q=sprint&amp;gorunum=tablo"[^>]*>.*Tablo<\/a>/);
+    expect(html).toContain('<input type="hidden" name="gorunum" value="tablo"/>');
+    expect(html).toContain('href="/donemler/draft-1"');
+    expect(html).toContain("Sprinti yönet");
   });
 
-  it("renders standalone periods in their own section and hides empty sprint groups after filtering", () => {
-    const periods = [
-      item({ id: "s1", sprintId: 1, sprintName: "Sprint 1", teamName: "Ekip A", status: "published" }),
-      item({
-        id: "inv-base",
-        sprintId: null,
-        teamId: null,
-        teamName: "—",
-        sprintName: "Demo · Başlangıç envanteri",
-        source: "baseline_inventory",
-        status: "published",
-        startsAt: "2026-11-30T06:00:00Z",
-        endsAt: "2026-12-01T15:00:00Z",
-      }),
-      item({
-        id: "inv-end",
-        sprintId: null,
-        teamId: null,
-        teamName: "—",
-        sprintName: "Demo · Bitiş envanteri",
-        source: "end_inventory",
-        status: "active",
-        startsAt: "2026-12-20T06:00:00Z",
-        endsAt: "2026-12-22T20:59:00Z",
-      }),
-    ];
+  it("renders only Değerlendirme oluştur: program periods come from Program İzleme (Efe, 21 Ara)", () => {
+    const html = renderToStaticMarkup(<PeriodListHeaderActions />);
+    expect(html).toContain('href="/donemler/yeni"');
+    expect(html).toContain("Değerlendirme oluştur");
+    expect(html).not.toContain("/donemler/yeni-donem");
+    expect(html).not.toContain("Dönem oluştur");
+  });
 
-    const allHtml = renderToStaticMarkup(<PeriodList {...data(periods)} now={NOW} />);
-    expect(allHtml).toContain('aria-labelledby="standalone-periods-heading"');
-    expect(allHtml).toContain("Sprintten bağımsız değerlendirmeler");
-    expect(allHtml).toContain(">Sprintten bağımsız değerlendirmeler</caption>");
-    expect(allHtml).toContain(">Değerlendirme</th>");
-    expect(allHtml).toContain("Demo · Başlangıç envanteri");
-    expect(allHtml).toContain("Demo · Bitiş envanteri");
-
-    // Filtering to active hides Sprint 1 card completely (no empty card).
-    const activeOnly = renderToStaticMarkup(
-      <PeriodList {...data(periods)} statusFilter="active" now={NOW} />,
+  it("lists inventories without a sprint below the summary card (024, 038 EK 2)", () => {
+    const html = renderToStaticMarkup(
+      <PeriodList
+        {...data(
+          [
+            item({ id: "s3", sprintId: 3 }),
+            item({
+              id: "inv-end",
+              sprintId: null,
+              sprintName: "Ana Envanter · dönem sonu",
+              teamId: null,
+              teamName: "—",
+              source: "end_inventory",
+              status: "draft",
+              startsAt: "2027-01-10T07:00:00Z",
+              endsAt: "2027-01-20T15:00:00Z",
+            }),
+            item({
+              id: "inv-base",
+              sprintId: null,
+              sprintName: "Ana Envanter · dönem başı",
+              teamId: null,
+              teamName: "—",
+              source: "baseline_inventory",
+              status: "closed",
+              startsAt: "2026-09-14T07:00:00Z",
+              endsAt: "2026-09-21T15:00:00Z",
+            }),
+            item({ id: "import", sprintId: null, sprintName: "2025 akran", teamName: "—", teamId: null, source: "peer_import" }),
+          ],
+          {
+            iterationSprints: [{ id: 3, name: "Sprint 3", startsOn: "2026-12-14", endsOn: "2026-12-21" }],
+            participationByPeriodId: { "inv-base": { assigned: 12, completed: 9 } },
+          },
+        )}
+        now={NOW}
+      />,
     );
-    expect(activeOnly).not.toContain('aria-labelledby="sprint-group-1"');
-    expect(activeOnly).not.toContain(">Sprint değerlendirmeleri</h2>");
-    expect(activeOnly).toContain('aria-labelledby="standalone-periods-heading"');
-    expect(activeOnly).toContain("Demo · Bitiş envanteri");
-    expect(activeOnly).not.toContain("Demo · Başlangıç envanteri");
+
+    const section = html.slice(html.indexOf("Sprintten bağımsız değerlendirmeler"));
+    expect(html.indexOf('aria-label="Program dönemi özeti"')).toBeLessThan(
+      html.indexOf("Sprintten bağımsız değerlendirmeler"),
+    );
+    expect(section).not.toContain('href="/envanter-sorulari"');
+    // Oldest first, linked to the period page, with source, short dates and progress.
+    expect(section.indexOf("Ana Envanter · dönem başı")).toBeLessThan(section.indexOf("Ana Envanter · dönem sonu"));
+    expect(section).toContain('href="/donemler/inv-base"');
+    expect(section).toContain("Kaynak: Başlangıç envanteri · 14–21 Eyl");
+    expect(section).toContain("9 / 12 kişi");
+    expect(section).toContain("Henüz atama yok");
+    // Peer imports without a sprint are listed here too (PR #209 review 4); inventories are not squad cards.
+    expect(section).toContain("2025 akran");
+    expect(section).toContain('href="/donemler/import"');
+    expect(html).not.toContain("Ana Envanter · dönem başı</a></h3>");
+  });
+
+  it("has no Sprintten bağımsız form gönder button (user, 20 Ara)", () => {
+    const props = data([item({ id: "s3", sprintId: 3 })], { iterationSprints: [{ id: 3, name: "Sprint 3", startsOn: "2026-12-14", endsOn: "2026-12-21" }] });
+    const html = renderToStaticMarkup(<PeriodList {...props} canUpdatePeriods now={NOW} />);
+    expect(html).not.toContain("Sprintten bağımsız form gönder");
+  });
+
+  it("says so when the iteration has no standalone evaluation", () => {
+    const html = renderToStaticMarkup(
+      <PeriodList
+        {...data([item({ id: "s3", sprintId: 3 })], {
+          iterationSprints: [{ id: 3, name: "Sprint 3", startsOn: "2026-12-14", endsOn: "2026-12-21" }],
+        })}
+        now={NOW}
+      />,
+    );
+    expect(html).toContain("Bu dönemde sprintten bağımsız değerlendirme yok.");
+  });
+
+  it("does not show the standalone section in the table view", () => {
+    const html = renderToStaticMarkup(<PeriodList {...data(PERIODS)} view="tablo" now={NOW} />);
+    expect(html).not.toContain("Sprintten bağımsız değerlendirmeler");
   });
 });

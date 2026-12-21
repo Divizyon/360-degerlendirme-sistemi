@@ -37,7 +37,7 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
         check(
           await db
             .from("periods")
-            .select("id, source, sprint_id, team_id, result_status, published_at")
+            .select("id, source, sprint_id, team_id, result_status, published_at, round")
             .eq("result_status", "published")
             .not("source", "in", "(baseline_inventory,end_inventory)")
             .not("sprint_id", "is", null)
@@ -135,7 +135,7 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
     },
 
     async listPeriodAssignments(periodIds) {
-      // Katılım takibiyle aynı kaynak (results/get-overall-completion.ts); kaldırılan görev sayılmaz.
+      // Değerlendirme takibiyle aynı kaynak (results/get-overall-completion.ts); kaldırılan görev sayılmaz.
       if (periodIds.length === 0) return [];
       const db = await deg360();
       return fetchAllPages(async (from, to) =>

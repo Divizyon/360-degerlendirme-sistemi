@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import type * as React from "react";
 import { useState, useTransition } from "react";
 
 import {
@@ -13,11 +14,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 
 import { sendBulkRemindersAction, sendTeamRemindersAction } from "./actions";
-import { formatBulkReminderResultMessage, REMINDER_MESSAGES } from "./reminders";
+import { combineBulkReminderResults, formatBulkReminderResultMessage, REMINDER_MESSAGES } from "./reminders";
 
 export type BulkReminderFeedback = {
   kind: "success" | "info" | "error";
@@ -25,7 +26,8 @@ export type BulkReminderFeedback = {
 };
 
 type SendBulkReminderButtonProps = {
-  periodId: string;
+  /** One period, or several (049: the open evaluations of a program period, reminded one by one). */
+  periodId: string | readonly string[];
   onFeedback?: (feedback: BulkReminderFeedback | null) => void;
   initialFeedback?: BulkReminderFeedback | null;
   /** Button text; the team detail page says "Eksiklere hatırlat" (Efe rev35). */
@@ -37,6 +39,15 @@ type SendBulkReminderButtonProps = {
    * a team id or "none"). The server picks the people; without it the whole period is reminded.
    */
   team?: { key: string; name: string };
+  /**
+   * Icon, variant or size for the trigger (period page prototype); the text
+   * comes from `label`, the dialog and the action stay the same.
+   */
+  trigger?: {
+    icon?: React.ReactNode;
+    variant?: ButtonProps["variant"];
+    size?: ButtonProps["size"];
+  };
 };
 
 export function SendBulkReminderButton({
@@ -46,6 +57,7 @@ export function SendBulkReminderButton({
   label = "Hepsine hatırlat",
   ariaLabel,
   team,
+  trigger,
 }: SendBulkReminderButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -61,9 +73,12 @@ export function SendBulkReminderButton({
     updateFeedback(null);
     startTransition(async () => {
       try {
-        const result = team
-          ? await sendTeamRemindersAction(periodId, team.key)
-          : await sendBulkRemindersAction(periodId);
+        const periodIds = typeof periodId === "string" ? [periodId] : periodId;
+        const results = [];
+        for (const id of periodIds) {
+          results.push(team ? await sendTeamRemindersAction(id, team.key) : await sendBulkRemindersAction(id));
+        }
+        const result = combineBulkReminderResults(results);
         setOpen(false);
         if (!result.ok) {
           updateFeedback({ kind: "error", message: result.message });
@@ -87,7 +102,8 @@ export function SendBulkReminderButton({
     <div className={onFeedback ? "shrink-0" : "flex flex-col items-start gap-2 sm:items-end"}>
       <Button
         type="button"
-        variant="secondary"
+        variant={trigger?.variant ?? "secondary"}
+        size={trigger?.size}
         className="shrink-0 whitespace-nowrap"
         loading={isPending}
         loadingText="Gönderiliyor…"
@@ -95,6 +111,7 @@ export function SendBulkReminderButton({
         onClick={() => setOpen(true)}
         aria-label={ariaLabel}
       >
+        {trigger?.icon}
         {label}
       </Button>
 

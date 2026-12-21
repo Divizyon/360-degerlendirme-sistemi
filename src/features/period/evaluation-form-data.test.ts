@@ -420,6 +420,26 @@ describe("loadEvaluationForm", () => {
     expect(removedAssignment).toEqual(missing);
   });
 
+  it("treats a prototype relation (no form) as not found and does not open it", async () => {
+    for (const raterType of ["progress_survey", "lead", "member_to_technical_lead"] as const) {
+      const openAssignment = vi.fn(async () => {});
+      const result = await loadEvaluationForm(
+        assignmentId,
+        makeDeps({
+          fetchAssignment: async () => ({ ...assignment, rater_type: raterType }),
+          openAssignment,
+        }),
+        now,
+      );
+      expect(result).toEqual({
+        ok: false,
+        message: EVALUATION_FORM_MESSAGES.notFound,
+        notFound: true,
+      });
+      expect(openAssignment).not.toHaveBeenCalled();
+    }
+  });
+
   it("returns sorted form data, initial answers, and editable state for an open task", async () => {
     const fetchOptions = vi.fn(async () => options);
     const fetchResponses = vi.fn(async () => [

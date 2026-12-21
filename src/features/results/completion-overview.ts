@@ -1,4 +1,4 @@
-// Extra summaries for the progress page in the prototype layout ("Katılım takibi"):
+// Extra summaries for the progress page in the prototype layout ("Değerlendirme takibi"):
 // completion per relation (donut) and the people who still have open tasks.
 // Pure functions over data the page already loads (completion.ts); no new queries.
 

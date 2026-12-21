@@ -1,69 +1,99 @@
+// Competencies page (Efe, 21 Ara): the form schema, filters and messages.
+// The same schema runs in the form and in the Server Action (AGENTS.md §5).
 import { z } from "zod";
 
-export const COMPETENCY_TYPES = ["common", "domain_specific"] as const;
-export type CompetencyType = (typeof COMPETENCY_TYPES)[number];
+import { COMPETENCY_TYPE_LABELS, type CompetencyType } from "@/features/competency-framework/framework";
 
-export const COMPETENCY_TYPE_LABELS: Record<CompetencyType, string> = {
-  common: "Ortak",
-  domain_specific: "Alana özgü",
-};
+export { COMPETENCY_TYPE_LABELS, type CompetencyType };
 
-export const COMPETENCY_STATUS_LABELS = {
-  active: "Aktif",
-  inactive: "Pasif",
+export const COMPETENCY_TYPES = ["common", "domain_specific"] as const satisfies readonly CompetencyType[];
+
+export const COMPETENCY_NAME_MAX = 120;
+export const COMPETENCY_DESCRIPTION_MAX = 1000;
+
+export const COMPETENCY_MESSAGES = {
+  loadFailed: "Yetkinlikler yüklenemedi. Lütfen sayfayı yenileyin.",
+  notFound: "Yetkinlik bulunamadı.",
+  invalidForm: "Formda düzeltilmesi gereken alanlar var.",
+  nameRequired: "Yetkinlik adını yazın.",
+  nameTooLong: `Yetkinlik adı en fazla ${COMPETENCY_NAME_MAX} karakter olabilir.`,
+  typeRequired: "Yetkinlik türünü seçin.",
+  descriptionTooLong: `Açıklama en fazla ${COMPETENCY_DESCRIPTION_MAX} karakter olabilir.`,
+  duplicateName: "Bu adda bir yetkinlik zaten var.",
+  forbidden: "Bu işlem için yetkiniz yok.",
+  saveFailed: "Yetkinlik kaydedilemedi. Lütfen tekrar deneyin.",
+  statusFailed: "Yetkinliğin durumu değiştirilemedi. Lütfen tekrar deneyin.",
+  deleteFailed: "Yetkinlik silinemedi. Lütfen tekrar deneyin.",
+  usedInPeriods: "Bu yetkinlik geçmiş değerlendirmelerde kullanıldı; silinemez. Bunun yerine pasif yapabilirsiniz.",
+  questionDeleteForbidden:
+    "Bu yetkinliğe bağlı sorular var ve soruları silme yetkiniz yok; silinemez. Bunun yerine pasif yapabilirsiniz.",
+  partialDelete:
+    "Sorular silindi ancak yetkinlik silinemedi. Lütfen tekrar deneyin ya da yetkinliği pasif yapın.",
 } as const;
-
-export const COMPETENCY_NAME_MAX_LENGTH = 120;
-export const COMPETENCY_DESCRIPTION_MAX_LENGTH = 500;
-
-export type CompetencyItem = {
-  id: string;
-  name: string;
-  type: CompetencyType;
-  description: string | null;
-  isActive: boolean;
-};
-
-/** Normalizes a competency name for case-insensitive Turkish uniqueness checks. */
-export function normalizeCompetencyName(name: string): string {
-  return name.trim().replace(/\s+/g, " ").toLocaleLowerCase("tr-TR");
-}
 
 export const competencyFormSchema = z.object({
   name: z
     .string()
-    .transform((value) => value.trim().replace(/\s+/g, " "))
-    .pipe(
-      z
-        .string()
-        .min(1, "Yetkinlik adı zorunludur.")
-        .max(
-          COMPETENCY_NAME_MAX_LENGTH,
-          `Yetkinlik adı en fazla ${COMPETENCY_NAME_MAX_LENGTH} karakter olabilir.`,
-        ),
-    ),
-  type: z.enum(COMPETENCY_TYPES, { message: "Yetkinlik türü seçin." }),
-  description: z
-    .string()
-    .transform((value) => value.trim())
-    .pipe(
-      z
-        .string()
-        .max(
-          COMPETENCY_DESCRIPTION_MAX_LENGTH,
-          `Açıklama en fazla ${COMPETENCY_DESCRIPTION_MAX_LENGTH} karakter olabilir.`,
-        ),
-    ),
+    .trim()
+    .min(1, COMPETENCY_MESSAGES.nameRequired)
+    .max(COMPETENCY_NAME_MAX, COMPETENCY_MESSAGES.nameTooLong),
+  type: z.enum(COMPETENCY_TYPES, { error: COMPETENCY_MESSAGES.typeRequired }),
+  description: z.string().trim().max(COMPETENCY_DESCRIPTION_MAX, COMPETENCY_MESSAGES.descriptionTooLong),
+  isActive: z.boolean(),
 });
 
 export type CompetencyFormInput = z.input<typeof competencyFormSchema>;
-export type CompetencyFormOutput = z.output<typeof competencyFormSchema>;
+export type CompetencyInput = z.output<typeof competencyFormSchema>;
 
-export const updateCompetencySchema = competencyFormSchema.extend({
-  id: z.string().uuid("Geçersiz yetkinlik kimliği."),
-});
+// ------------------------------------------------------------------ filters
 
-export const setCompetencyActiveSchema = z.object({
-  id: z.string().uuid("Geçersiz yetkinlik kimliği."),
-  isActive: z.boolean(),
-});
+export const COMPETENCY_STATUS_FILTERS = ["active", "inactive", "all"] as const;
+export type CompetencyStatusFilter = (typeof COMPETENCY_STATUS_FILTERS)[number];
+
+export const COMPETENCY_STATUS_FILTER_LABELS: Record<CompetencyStatusFilter, string> = {
+  active: "Aktif",
+  inactive: "Pasif",
+  all: "Tümü",
+};
+
+/** URL parameters (Turkish, the URL is visible). */
+export const COMPETENCY_FILTER_PARAMS = { query: "q", status: "durum" } as const;
+
+/** Status values in the URL; "active" is the default and is not written. */
+const STATUS_PARAM_VALUES: Record<CompetencyStatusFilter, string> = {
+  active: "aktif",
+  inactive: "pasif",
+  all: "tumu",
+};
+
+export type CompetencyFilter = { query: string; status: CompetencyStatusFilter };
+
+export const DEFAULT_COMPETENCY_FILTER: CompetencyFilter = { query: "", status: "active" };
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+function single(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+/** Address bar → filter; an unknown value falls back to the default. */
+export function parseCompetencyFilter(params: SearchParams): CompetencyFilter {
+  const query = (single(params[COMPETENCY_FILTER_PARAMS.query]) ?? "").trim().slice(0, 100);
+  const statusParam = single(params[COMPETENCY_FILTER_PARAMS.status]);
+  const status =
+    COMPETENCY_STATUS_FILTERS.find((value) => STATUS_PARAM_VALUES[value] === statusParam) ?? "active";
+  return { query, status };
+}
+
+/** Filter → "?q=...&durum=..." (empty for the default). */
+export function competencyFilterQuery(filter: CompetencyFilter): string {
+  const params = new URLSearchParams();
+  if (filter.query) params.set(COMPETENCY_FILTER_PARAMS.query, filter.query);
+  if (filter.status !== "active") params.set(COMPETENCY_FILTER_PARAMS.status, STATUS_PARAM_VALUES[filter.status]);
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export function statusParamValue(status: CompetencyStatusFilter): string {
+  return STATUS_PARAM_VALUES[status];
+}

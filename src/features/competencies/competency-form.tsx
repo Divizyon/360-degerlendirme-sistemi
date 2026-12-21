@@ -1,147 +1,177 @@
 "use client";
 
+// "Yeni yetkinlik" and "Yetkinliği düzenle" (Efe, 21 Ara): name, type,
+// description and active/passive. The same schema runs in the Server Action.
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft } from "lucide-react";
 import { useForm } from "react-hook-form";
 
-import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Textarea } from "@/components/ui/textarea";
 import { selectClassName } from "@/features/period/form-styles";
 
 import { createCompetencyAction, updateCompetencyAction } from "./actions";
+import { competencyDetailPath, COMPETENCIES_PATH } from "./paths";
 import {
-  COMPETENCY_DESCRIPTION_MAX_LENGTH,
-  COMPETENCY_NAME_MAX_LENGTH,
   COMPETENCY_TYPE_LABELS,
   COMPETENCY_TYPES,
   competencyFormSchema,
   type CompetencyFormInput,
-  type CompetencyFormOutput,
-  type CompetencyItem,
+  type CompetencyInput,
+  type CompetencyType,
 } from "./schemas";
 
-const FORM_FIELDS = ["name", "type", "description"] as const;
+const FORM_FIELDS = ["name", "type", "description", "isActive"] as const;
 
-type CompetencyFormProps = {
-  competency: CompetencyItem | null;
-  onSaved: (item: CompetencyItem) => void;
-  onCancel: () => void;
+export type CompetencyFormValues = {
+  id: string;
+  name: string;
+  type: CompetencyType;
+  description: string | null;
+  isActive: boolean;
 };
 
-export function CompetencyForm({ competency, onSaved, onCancel }: CompetencyFormProps) {
+export function CompetencyForm({ competency }: { competency: CompetencyFormValues | null }) {
   const isNew = competency === null;
+  const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
+  const backHref = isNew ? COMPETENCIES_PATH : competencyDetailPath(competency.id);
 
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<CompetencyFormInput, unknown, CompetencyFormOutput>({
+  } = useForm<CompetencyFormInput, unknown, CompetencyInput>({
     resolver: zodResolver(competencyFormSchema),
     mode: "onTouched",
     defaultValues: {
       name: competency?.name ?? "",
-      type: competency?.type ?? "common",
+      type: (competency?.type ?? "") as CompetencyFormInput["type"],
       description: competency?.description ?? "",
+      isActive: competency?.isActive ?? true,
     },
   });
 
-  async function onSubmit(values: CompetencyFormOutput) {
+  async function onSubmit(values: CompetencyInput) {
     setFormError(null);
     try {
       const result = isNew
         ? await createCompetencyAction(values)
-        : await updateCompetencyAction({ id: competency.id, ...values });
-
+        : await updateCompetencyAction(competency.id, values);
       if (result.ok) {
-        onSaved(result.data);
+        router.push(competencyDetailPath(result.data.id));
         return;
       }
-
       let hasFieldError = false;
-      if (result.fieldErrors) {
-        for (const field of FORM_FIELDS) {
-          const message = result.fieldErrors[field]?.[0];
-          if (message) {
-            setError(field, { message });
-            hasFieldError = true;
-          }
+      for (const field of FORM_FIELDS) {
+        const messages = result.fieldErrors?.[field];
+        if (messages && messages.length > 0) {
+          setError(field, { type: "server", message: messages.join(" ") }, { shouldFocus: !hasFieldError });
+          hasFieldError = true;
         }
       }
-      if (!hasFieldError) {
-        setFormError(result.message);
-      }
+      if (!hasFieldError) setFormError(result.message);
     } catch {
-      setFormError(
-        isNew
-          ? "Yetkinlik eklenemedi. Lütfen tekrar deneyin."
-          : "Yetkinlik güncellenemedi. Lütfen tekrar deneyin.",
-      );
+      setFormError("Yetkinlik kaydedilemedi. Lütfen tekrar deneyin.");
     }
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
-      {formError && (
-        <StatusMessage variant="error" appearance="box">
-          {formError}
-        </StatusMessage>
-      )}
-
-      <Field>
-        <FieldLabel htmlFor="competency-name">Yetkinlik adı</FieldLabel>
-        <Input
-          id="competency-name"
-          maxLength={COMPETENCY_NAME_MAX_LENGTH}
-          placeholder="Örn. İletişim"
-          aria-invalid={Boolean(errors.name) || undefined}
-          {...register("name")}
-        />
-        <FieldError>{errors.name?.message}</FieldError>
-      </Field>
-
-      <Field>
-        <FieldLabel htmlFor="competency-type">Tür</FieldLabel>
-        <select
-          id="competency-type"
-          className={selectClassName}
-          aria-invalid={Boolean(errors.type) || undefined}
-          {...register("type")}
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <Link
+          href={backHref}
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
-          {COMPETENCY_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {COMPETENCY_TYPE_LABELS[type]}
-            </option>
-          ))}
-        </select>
-        <FieldError>{errors.type?.message}</FieldError>
-      </Field>
-
-      <Field>
-        <FieldLabel htmlFor="competency-description">Açıklama</FieldLabel>
-        <Textarea
-          id="competency-description"
-          rows={3}
-          maxLength={COMPETENCY_DESCRIPTION_MAX_LENGTH}
-          placeholder="İsteğe bağlı kısa açıklama"
-          aria-invalid={Boolean(errors.description) || undefined}
-          {...register("description")}
-        />
-        <FieldError>{errors.description?.message}</FieldError>
-      </Field>
-
-      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={isSubmitting}>
-          Vazgeç
-        </Button>
-        <Button type="submit" loading={isSubmitting} loadingText="Kaydediliyor…">
-          {isNew ? "Yetkinlik ekle" : "Kaydet"}
-        </Button>
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          {isNew ? "Yetkinliklere dön" : "Yetkinliğe dön"}
+        </Link>
+        <h1>{isNew ? "Yeni yetkinlik" : "Yetkinliği düzenle"}</h1>
       </div>
-    </form>
+
+      <Card className="w-full">
+        <form noValidate onSubmit={handleSubmit(onSubmit)}>
+          <CardContent className="flex flex-col gap-5 pt-6">
+            <Field>
+              <FieldLabel htmlFor="name">Yetkinlik adı</FieldLabel>
+              <Input
+                id="name"
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? "name-error" : undefined}
+                {...register("name")}
+              />
+              <FieldError id="name-error">{errors.name?.message}</FieldError>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="type">Tür</FieldLabel>
+              <select
+                id="type"
+                className={selectClassName}
+                aria-invalid={errors.type ? true : undefined}
+                aria-describedby={errors.type ? "type-error" : undefined}
+                {...register("type")}
+              >
+                <option value="">Seçin</option>
+                {COMPETENCY_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {COMPETENCY_TYPE_LABELS[type]}
+                  </option>
+                ))}
+              </select>
+              <FieldError id="type-error">{errors.type?.message}</FieldError>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="description">Açıklama</FieldLabel>
+              <Textarea
+                id="description"
+                aria-invalid={errors.description ? true : undefined}
+                aria-describedby={errors.description ? "description-error" : undefined}
+                {...register("description")}
+              />
+              <FieldError id="description-error">{errors.description?.message}</FieldError>
+            </Field>
+
+            <Field>
+              <div className="flex items-center gap-2">
+                <input
+                  id="isActive"
+                  type="checkbox"
+                  className="size-4 accent-[var(--accent-default)]"
+                  {...register("isActive")}
+                />
+                <FieldLabel htmlFor="isActive">Aktif</FieldLabel>
+              </div>
+              <FieldDescription>
+                Pasif yetkinlik yeni sorularda seçilemez; ona bağlı mevcut sorular ve geçmiş sonuçlar değişmez.
+              </FieldDescription>
+            </Field>
+          </CardContent>
+
+          <CardFooter className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            {formError && (
+              <StatusMessage variant="error" className="sm:mr-auto">
+                {formError}
+              </StatusMessage>
+            )}
+            <Link href={backHref} className={buttonVariants({ variant: "ghost" })}>
+              Vazgeç
+            </Link>
+            <Button type="submit" loading={isSubmitting} loadingText="Kaydediliyor…">
+              {isNew ? "Yetkinliği ekle" : "Kaydet"}
+            </Button>
+          </CardFooter>
+        </form>
+      </Card>
+    </div>
   );
 }

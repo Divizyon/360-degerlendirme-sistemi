@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { FormAssignmentRow, FormPeriodRow } from "./evaluation-form-data";
+import type { FormPeriodRow, RaterAssignment } from "./evaluation-form-data";
 import {
   failedBecausePeriodClosed,
   isPeriodClosedDbError,
@@ -15,7 +15,7 @@ const periodId = "00000000-0000-4000-8000-000000000002";
 const userId = "00000000-0000-4000-8000-000000000003";
 const now = new Date("2026-12-06T12:00:00.000Z");
 
-const assignment: FormAssignmentRow = {
+const assignment: RaterAssignment["assignment"] = {
   id: assignmentId,
   rater_id: userId,
   ratee_id: "00000000-0000-4000-8000-000000000004",

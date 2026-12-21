@@ -14,7 +14,6 @@ import {
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
   SlidersHorizontal,
   User,
   UserRound,
@@ -31,7 +30,7 @@ import type { Role } from "@/lib/auth/roles";
 import { PINNED_SIDEBAR_WIDTH, SIDEBAR_RAIL_WIDTH_VAR } from "@/lib/sidebar-mode";
 import { useSidebarMode } from "@/lib/sidebar-preference";
 
-import { AppLogo } from "./app-logo";
+import { AppLogo, SidebarLogo } from "./app-logo";
 import { getHomePath } from "./home-path";
 import {
   ROLE_DISPLAY_LABELS,
@@ -43,7 +42,6 @@ import {
   getNavItemsForRole,
 } from "./nav-items";
 import { PendingCountBadge } from "./pending-badge-view";
-import { PeerReviewLock } from "./peer-review-lock-view";
 import { SignOutButton } from "./sign-out-button";
 import { ThemeToggle } from "./theme-toggle";
 import { Wordmark360 } from "./wordmark-360";
@@ -171,12 +169,8 @@ type AppNavProps = {
   pendingEvaluationCountPromise: Promise<number> | null;
   /** Unread notification count for the sidebar Bildirimler badge; null/undefined shows no badge. */
   unreadNotificationCountPromise?: Promise<number> | null;
-  /** Peer-review access for the menu lock icon; null/undefined shows no lock. */
-  peerReviewAccessPromise?: Promise<boolean> | null;
   /** Top-bar bell with its panel (passed in from the layout); undefined shows the disabled bell. */
   notificationBell?: ReactNode;
-  /** Top-bar search box (search feature, passed in from the layout); undefined shows the disabled box. */
-  searchBox?: ReactNode;
 };
 
 export function AppNav({
@@ -184,9 +178,7 @@ export function AppNav({
   userName,
   pendingEvaluationCountPromise,
   unreadNotificationCountPromise,
-  peerReviewAccessPromise,
   notificationBell,
-  searchBox,
 }: AppNavProps) {
   const pathname = usePathname() ?? "/";
   const [moreOpen, setMoreOpen] = useState(false);
@@ -328,15 +320,8 @@ export function AppNav({
                 SIDEBAR_MOTION,
               )}
             >
-              <Image
-                src="/brand/divizyon-logo-light.svg"
-                alt="Divizyon"
-                width={1000}
-                height={249}
-                unoptimized
-                loading="eager"
-                className="h-[22px] w-auto self-start"
-              />
+              {/* Efe (21 Ara): a bit larger, with the 360° wordmark's lava inside the letters. */}
+              <SidebarLogo />
             </span>
           </Link>
         </div>
@@ -349,7 +334,7 @@ export function AppNav({
           </div>
         )}
 
-        <nav aria-label="Ana menü" className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto scrollbar-none px-3 py-3">
+        <nav aria-label="Ana menü" className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 py-3">
           <div className="flex flex-col">
             {groups.map((group, groupIndex) => (
               <div key={group.id} className="flex flex-col gap-0.5">
@@ -431,16 +416,6 @@ export function AppNav({
                               kind="unread"
                             />
                           ) : null}
-                          {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
-                            <span
-                              className={cn(
-                                "ml-auto shrink-0 opacity-0 transition-opacity group-data-[expanded=true]/side:opacity-100",
-                                SIDEBAR_MOTION,
-                              )}
-                            >
-                              <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="sidebar" />
-                            </span>
-                          ) : null}
                         </span>
                       </span>
                     </Link>
@@ -471,7 +446,7 @@ export function AppNav({
 
           <nav
             aria-label="Ana menü"
-            className="flex flex-1 flex-col items-center gap-2 overflow-y-auto scrollbar-none px-2 py-2"
+            className="flex flex-1 flex-col items-center gap-2 overflow-y-auto px-2 py-2"
           >
             {groups.map((group, groupIndex) => (
               <div
@@ -520,9 +495,6 @@ export function AppNav({
                                 variant="rail"
                                 kind="unread"
                               />
-                            ) : null}
-                            {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
-                              <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="rail" />
                             ) : null}
                           </Link>
                         }
@@ -636,10 +608,7 @@ export function AppNav({
       {/* Top bar with brand wordmark and breadcrumb (>=640px) */}
       <header
         data-app-topbar
-        className={cn(
-          "relative z-20 hidden w-full sm:block sm:pl-[72px] lg:pl-[var(--sidebar-rail-width,72px)] lg:transition-[padding-left]",
-          SIDEBAR_MOTION,
-        )}
+        className="relative z-20 hidden w-full sm:block sm:pl-[72px] lg:pl-[var(--sidebar-rail-width,72px)]"
       >
         {/* Same box as <main> (layout.tsx): centred 1440px column right of the 72px rail (Efe rev19). */}
         <div
@@ -668,26 +637,9 @@ export function AppNav({
         >
           <Wordmark360 />
         </Link>
-        {/* Search box and bell come from the layout; without them the disabled prototype tools show. */}
+        {/* The bell comes from the layout; without it the disabled prototype bell shows.
+            Efe (21 Ara): the top-bar search box was removed. */}
         <div className="ml-auto flex items-center gap-1.5">
-          {searchBox ?? (
-            <label
-              title="Yakında"
-              className="hidden w-[260px] items-center gap-2 rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-secondary)] md:flex"
-            >
-              <Search className="size-[15px] shrink-0" aria-hidden="true" />
-              <input
-                type="search"
-                disabled
-                aria-label="Ara (yakında)"
-                placeholder="Kişi, ekip ya da soru ara…"
-                className="min-w-0 flex-1 cursor-not-allowed bg-transparent outline-none placeholder:text-[var(--text-secondary)]"
-              />
-              <span aria-hidden="true" className="hidden rounded-[var(--radius-button)] border border-[var(--border-card)] px-1.5 py-px text-[11px] text-[var(--text-secondary)] lg:inline">
-                Ctrl K
-              </span>
-            </label>
-          )}
           <ThemeToggle />
           {notificationBell ?? (
             <button
@@ -797,9 +749,6 @@ export function AppNav({
                   >
                     <Icon className="size-4 shrink-0" aria-hidden="true" />
                     <span>{item.label}</span>
-                    {item.lockWithoutPeerReviewAccess && peerReviewAccessPromise ? (
-                      <PeerReviewLock accessPromise={peerReviewAccessPromise} variant="mobile-sheet" />
-                    ) : null}
                   </Link>
                 );
               })}

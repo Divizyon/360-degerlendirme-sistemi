@@ -188,11 +188,20 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
   it("shows the program-wide completion as a summary card with four KPIs (Efe rev36)", () => {
     const shown = text(renderToStaticMarkup(<TeamOverviewView data={DATA} />));
     expect(shown).toContain("%33 1/3 görev Program geneli Sprint 3 Açık");
-    expect(shown).toContain("Atanan 3");
-    expect(shown).toContain("Tamamlanan 1");
-    expect(shown).toContain("Kalan 2");
+    // Efe (21 Ara): the counts say they are tasks.
+    expect(shown).toContain("Atanan görev 3");
+    expect(shown).toContain("Tamamlanan görev 1");
+    expect(shown).toContain("Kalan görev 2");
     expect(shown).toContain("Tamamlayan ekip 0/1");
     expect(shown).not.toContain("Program geneli:");
+    expect(shown).not.toContain(" soru");
+  });
+
+  it("shows the question set size of the evaluations next to the period (Efe, 21 Ara)", () => {
+    const one = text(renderToStaticMarkup(<TeamOverviewView data={DATA} questionSetLabel="13 soru" />));
+    expect(one).toContain("Program geneli Sprint 3 · 13 soru Açık");
+    const range = text(renderToStaticMarkup(<TeamOverviewView data={DATA} questionSetLabel="13–15 soru" />));
+    expect(range).toContain("Sprint 3 · 13–15 soru");
   });
 
   it("shows a dash and the no-assignment message when nothing is assigned", () => {

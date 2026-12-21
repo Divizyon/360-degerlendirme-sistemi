@@ -7,10 +7,10 @@ import {
   CalendarRange,
   ClipboardCheck,
   ClipboardList,
-  FileSearch,
   LayoutDashboard,
   TrendingUp,
   MessageSquare,
+  Target,
   Upload,
   UserCheck,
   Users,
@@ -27,8 +27,6 @@ export type NavItem = {
   matchPrefixes?: readonly string[];
   showPendingBadge?: boolean;
   showUnreadBadge?: boolean;
-  /** Shows a lock icon when the user has no peer-review access (display only; the page still checks). */
-  lockWithoutPeerReviewAccess?: boolean;
 };
 
 export type NavGroup = {
@@ -95,6 +93,12 @@ const NAV_ITEMS = {
     label: "Soru havuzu",
     icon: BookOpen,
   },
+  // Efe (21 Ara): the competencies the questions measure, defined once.
+  competencies: {
+    href: "/yetkinlikler",
+    label: "Yetkinlikler",
+    icon: Target,
+  },
   imports: {
     href: "/aktarim/akran",
     label: "Aktarım",
@@ -108,7 +112,7 @@ const NAV_ITEMS = {
   },
   progress: {
     href: "/ilerleme",
-    label: "Katılım takibi",
+    label: "Değerlendirme takibi",
     icon: Activity,
   },
   teamResults: {
@@ -123,7 +127,7 @@ const NAV_ITEMS = {
   },
   comparison: {
     href: "/karsilastirma/gelisim",
-    label: "Karşılaştırma",
+    label: "Gelişim karşılaştırması",
     icon: ArrowLeftRight,
     matchPrefixes: ["/karsilastirma"],
   },
@@ -131,12 +135,6 @@ const NAV_ITEMS = {
     href: "/akran-inceleme-yetkisi",
     label: "Akran inceleme yetkisi",
     icon: UserCheck,
-  },
-  peerReviewRecords: {
-    href: "/akran-degerlendirme-kayitlari",
-    label: "Akran değerlendirme kayıtları",
-    icon: FileSearch,
-    lockWithoutPeerReviewAccess: true,
   },
   notifications: {
     href: "/bildirimler",
@@ -185,7 +183,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "period",
       label: "Dönem",
-      items: [NAV_ITEMS.periods, NAV_ITEMS.questionBank, NAV_ITEMS.imports],
+      items: [NAV_ITEMS.periods, NAV_ITEMS.questionBank, NAV_ITEMS.competencies],
     },
     {
       id: "monitoring",
@@ -205,8 +203,11 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "admin",
       label: "Yönetim",
-      items: [NAV_ITEMS.peerReviewGrants, NAV_ITEMS.peerReviewRecords],
+      items: [NAV_ITEMS.peerReviewGrants],
     },
+    // Efe (21 Ara): "Aktarım" is the last menu item, in its own group without a heading;
+    // only Hesap (Bildirimler) stays below it, at the bottom of the sidebar for every role.
+    { id: "imports", label: null, items: [NAV_ITEMS.imports] },
     ACCOUNT_NAV_GROUP,
   ],
   // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
@@ -235,15 +236,17 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
     moreItems: [NAV_ITEMS.mentorInventoryProgress],
   },
   program_ekibi: {
-    tabs: [NAV_ITEMS.periods, NAV_ITEMS.progress, NAV_ITEMS.teamResults, NAV_ITEMS.imports],
+    tabs: [NAV_ITEMS.periods, NAV_ITEMS.progress, NAV_ITEMS.teamResults],
     moreItems: [
       NAV_ITEMS.overview,
       NAV_ITEMS.questionBank,
+      NAV_ITEMS.competencies,
       NAV_ITEMS.inventoryResults,
       NAV_ITEMS.comparison,
       NAV_ITEMS.myFeedbacks,
       NAV_ITEMS.peerReviewGrants,
-      NAV_ITEMS.peerReviewRecords,
+      // Efe (21 Ara): "Aktarım" last under "Diğer" too.
+      NAV_ITEMS.imports,
     ],
   },
   direktor: {
@@ -273,11 +276,6 @@ export function getNavItemsForRole(role: Role): readonly NavItem[] {
  */
 export function getMobileNavForRole(role: Role): MobileNavConfig {
   return MOBILE_NAV_BY_ROLE[role];
-}
-
-/** Returns whether any menu item for this role shows a lock when peer-review access is missing. */
-export function roleHasPeerReviewLock(role: Role): boolean {
-  return getNavItemsForRole(role).some((item) => item.lockWithoutPeerReviewAccess === true);
 }
 
 /** Returns whether any menu item for this role displays a pending-evaluation count badge. */
@@ -325,7 +323,6 @@ const STANDALONE_BREADCRUMBS: Record<string, Breadcrumb> = {
   "/profilim": { group: "Hesap", page: "Profilim" },
   "/ayarlar": { group: "Hesap", page: "Ayarlar" },
   "/bildirimler": { group: "Hesap", page: "Bildirimler" },
-  "/arama": { group: "Hesap", page: "Arama" },
 };
 
 function findStandaloneBreadcrumb(pathname: string): Breadcrumb | null {

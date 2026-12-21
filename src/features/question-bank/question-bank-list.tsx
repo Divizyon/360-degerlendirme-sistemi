@@ -1,5 +1,5 @@
-// The bank list with its filters (US 1.2.4 AC2) and the archive view (AC4).
-import { AlertCircle, CheckCircle2, Eye, Plus, Upload } from "lucide-react";
+// The bank list with its filters (US 1.2.4 AC2). Only active questions (Efe, 21 Ara: no archive view).
+import { Plus, Upload } from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -10,13 +10,11 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 
 import { QuestionBankTable } from "./question-bank-table";
 import type { QuestionBankPage } from "./question-bank";
-import { isFiltered as hasFilter, NEW_BANK_QUESTION_PATH } from "./schemas";
+import { NEW_BANK_QUESTION_PATH } from "./schemas";
 import {
   buildCompetencyColorMap,
   buildCompetencyDistribution,
   buildQuestionTypeDistribution,
-  findLowCompetencies,
-  findMostUsedQuestion,
   type QuestionBankStats,
 } from "./summary";
 
@@ -25,30 +23,24 @@ export function QuestionBankList({
   stats = null,
   canImport = false,
   canCreate = false,
-  extraActions,
+  canDelete = false,
 }: {
   page: QuestionBankPage;
   stats?: QuestionBankStats | null;
   canImport?: boolean;
   /** Shows "+ Yeni soru"; the new question page and its action check access themselves. */
   canCreate?: boolean;
-  /** Optional extra buttons rendered in the header actions before import/create. */
-  extraActions?: React.ReactNode;
+  /** Shows "Sil" on the questions; the delete action checks access itself. */
+  canDelete?: boolean;
 }) {
   const { filter, competencies, questions } = page;
-  const isFiltered = hasFilter(filter);
-  const isArchiveView = filter.status === "archived";
 
   // null: usage could not be read, so it is shown as "—" (not 0).
   const usageByQuestionId = stats?.usageByQuestionId ?? null;
-  const activeCount = stats?.activeCount ?? (isArchiveView ? null : questions.length);
-  const archivedCount = stats?.archivedCount ?? (isArchiveView ? questions.length : null);
 
   const competencyColors = buildCompetencyColorMap(competencies, questions);
   const competencyDist = buildCompetencyDistribution(questions, competencyColors);
   const typeDist = buildQuestionTypeDistribution(questions);
-  const lowCompetencies = !isArchiveView && !isFiltered ? findLowCompetencies(competencies, questions) : [];
-  const mostUsed = usageByQuestionId ? findMostUsedQuestion(questions, usageByQuestionId) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -57,7 +49,6 @@ export function QuestionBankList({
         description="Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek geçmiş dönemleri değiştirmez."
         actions={
           <>
-            {extraActions}
             {canImport && (
               <Link href="/sorular/yukle" className={buttonVariants({ variant: "outline" })}>
                 <Upload aria-hidden="true" className="size-4" />
@@ -74,56 +65,64 @@ export function QuestionBankList({
         }
       />
 
-      {questions.length > 0 && !isArchiveView && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-          {/* Card 1: Competency distribution donut */}
+      {questions.length > 0 && (
+        // Efe (21 Ara): the "Dikkat · Havuz dengesi önerileri" card was removed; the two cards share the row.
+        <div data-bank-summary="" className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {/* Card 1: total questions with the competency donut. Efe (21 Ara, "orantıla"): same header and
+              padding as "Soru türleri", no inner heading; "büyült": a large donut that fills the card height,
+              a narrow legend next to it (count close to the name). Narrow screens: donut on top, legend below. */}
+          {/* Efe (21 Ara, "yazıyı yukarı taşı"): Card already pads the top (--card-spacing), so the content
+              adds none on top (pt-0); both summary cards use the same, so their titles stay aligned. */}
           <Card>
-            <CardContent className="flex items-center gap-5 p-5">
-              <Donut
-                segments={competencyDist.map((c) => ({
-                  label: c.name,
-                  value: c.count,
-                  color: c.colorVar,
-                }))}
-                size={132}
-                strokeWidth={18}
-                label="Yetkinlik dağılımı"
+            <CardContent data-bank-summary-card="" className="flex flex-1 flex-col gap-2 px-5 pt-0 pb-5">
+              <div>
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">Toplam soru</h2>
+                <p className="text-xs text-[var(--text-secondary)]">Havuzdaki aktif sorular, yetkinliğe göre</p>
+              </div>
+              <div
+                data-bank-competency-chart=""
+                className="flex flex-1 flex-col items-center justify-center gap-5 sm:flex-row sm:gap-6"
               >
-                <div>
-                  <div className="font-heading text-2xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
-                    {questions.length}
+                <Donut
+                  segments={competencyDist.map((c) => ({
+                    label: c.name,
+                    value: c.count,
+                    color: c.colorVar,
+                  }))}
+                  size={200}
+                  strokeWidth={24}
+                  label="Yetkinlik dağılımı"
+                >
+                  <div>
+                    <div className="font-heading text-4xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+                      {questions.length}
+                    </div>
+                    <div className="mt-1 text-sm text-[var(--text-secondary)]">soru</div>
                   </div>
-                  <div className="text-xs text-[var(--text-secondary)]">soru</div>
-                </div>
-              </Donut>
-              <div className="min-w-0 flex-1">
-                <h2 className="mb-2 text-base font-semibold text-[var(--text-primary)]">
-                  Yetkinlik dağılımı
-                </h2>
-                <div className="flex flex-col gap-1.5">
-                  {competencyDist.slice(0, 6).map((item) => (
-                    <div key={item.name} className="flex items-center gap-2 text-xs">
+                </Donut>
+                <ul
+                  aria-label="Yetkinlik dağılımı"
+                  className="flex max-h-52 w-full max-w-48 min-w-0 flex-col gap-2 overflow-y-auto"
+                >
+                  {competencyDist.map((item) => (
+                    <li key={item.name} className="flex items-center gap-2 text-xs">
                       <span
                         aria-hidden="true"
                         className="size-2.5 shrink-0 rounded-[2px]"
                         style={{ backgroundColor: item.colorVar }}
                       />
-                      <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">
-                        {item.name}
-                      </span>
-                      <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                        {item.count}
-                      </span>
-                    </div>
+                      <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">{item.name}</span>
+                      <span className="font-semibold text-[var(--text-primary)] tabular-nums">{item.count}</span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             </CardContent>
           </Card>
 
           {/* Card 2: Question types (always 3 core bars) */}
           <Card>
-            <CardContent className="flex flex-col gap-3 p-5">
+            <CardContent data-bank-summary-card="" className="flex flex-col gap-3 px-5 pt-0 pb-5">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">Soru türleri</h2>
                 <p className="text-xs text-[var(--text-secondary)]">Havuzdaki aktif soruların türü</p>
@@ -143,56 +142,6 @@ export function QuestionBankList({
               </div>
             </CardContent>
           </Card>
-
-          {/* Card 3: Attention / Pool balance */}
-          <Card>
-            <CardContent className="flex flex-col gap-2.5 p-5">
-              <div>
-                <h2 className="text-base font-semibold text-[var(--text-primary)]">Dikkat</h2>
-                <p className="text-xs text-[var(--text-secondary)]">Havuz dengesi önerileri</p>
-              </div>
-              {lowCompetencies.length > 0 ? (
-                <div className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--accent-subtle)] p-3 text-xs text-[var(--text-primary)]">
-                  <AlertCircle
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0 text-[var(--status-warning-fg)]"
-                  />
-                  <div>
-                    <span className="font-semibold">{lowCompetencies[0].name}</span> yetkinliğinde{" "}
-                    {lowCompetencies[0].count === 0 ? "henüz soru yok" : "yalnızca 1 soru var"}. En az 2–3
-                    soru önerilir.
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] p-3 text-xs text-[var(--text-primary)]">
-                  <CheckCircle2
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0 text-[var(--status-success-fg)]"
-                  />
-                  <div>
-                    <span className="font-semibold">{competencyDist.length} yetkinlikte</span> toplam{" "}
-                    <span className="font-semibold tabular-nums">{questions.length}</span> aktif soru var.
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,transparent)] p-3 text-xs text-[var(--text-primary)]">
-                <Eye aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />
-                <div>
-                  {usageByQuestionId === null ? (
-                    <span>En çok kullanılan: —</span>
-                  ) : mostUsed ? (
-                    <>
-                      En çok kullanılan: <span className="font-semibold">“{mostUsed.body}”</span> ·{" "}
-                      <span className="tabular-nums">{mostUsed.count}</span> dönem
-                    </>
-                  ) : (
-                    <span>En çok kullanılan: henüz dönemlerde kullanılan soru yok.</span>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
         </div>
       )}
 
@@ -202,8 +151,7 @@ export function QuestionBankList({
         questions={questions}
         competencyColors={competencyColors}
         usageByQuestionId={usageByQuestionId}
-        activeCount={activeCount}
-        archivedCount={archivedCount}
+        canDelete={canDelete}
       />
     </div>
   );

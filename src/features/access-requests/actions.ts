@@ -13,7 +13,6 @@ import { check, lazyClient, logTo } from "@/lib/supabase/server-deps";
 import { cancelAccessRequest, decideAccessRequest, requestAccess, type AuthorizeResult } from "./access-requests";
 import { callDeg360Rpc, type AccessRequestRow } from "./rpc-types";
 
-const RECORDS_PATH = "/akran-degerlendirme-kayitlari";
 const GRANTS_PATH = "/akran-inceleme-yetkisi";
 
 async function asAuthorize(result: ReturnType<typeof requireRole>): Promise<AuthorizeResult> {
@@ -33,7 +32,6 @@ export async function requestAccessAction(input: unknown): Promise<ActionResult<
     logError: logTo("requestAccessAction"),
   });
   if (result.ok) {
-    revalidatePath(RECORDS_PATH);
     revalidatePath(GRANTS_PATH);
   }
   return result;
@@ -49,7 +47,6 @@ export async function cancelAccessRequestAction(input: unknown): Promise<ActionR
     logError: logTo("cancelAccessRequestAction"),
   });
   if (result.ok) {
-    revalidatePath(RECORDS_PATH);
     revalidatePath(GRANTS_PATH);
   }
   return result;
@@ -77,7 +74,6 @@ export async function decideAccessRequestAction(input: unknown): Promise<ActionR
   });
   if (result.ok) {
     revalidatePath(GRANTS_PATH);
-    revalidatePath(RECORDS_PATH);
   }
   return result;
 }

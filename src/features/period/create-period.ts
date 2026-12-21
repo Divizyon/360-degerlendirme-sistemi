@@ -1,4 +1,8 @@
 // Creating a draft period (US 1.1.1).
+// Several evaluations per sprint and squad (Efe, 21 Ara): a system period no longer
+// waits for the open one to close. The database gives it the next round (1., 2.
+// değerlendirme…; trigger periods_set_round, with a lock against parallel saves),
+// so nothing here sends a round. Inventories keep the old rule (one per sprint and squad).
 // This file holds the business rules only. It does not talk to the database
 // itself: everything that needs Supabase comes in through `deps`, so the rules
 // can be unit tested with fakes. The real `deps` are built in `actions.ts`.
@@ -25,6 +29,9 @@ export { MESSAGES };
 
 /** Postgres error code for a unique constraint violation. */
 export const UNIQUE_VIOLATION = "23505";
+
+/** Moving a draft to another sprint or squad takes the next round there; one retry on a clash. */
+export const ROUND_ATTEMPTS = 2;
 
 /**
  * The row sent to `deg360.periods`. `status` is left out: the database sets it to 'draft'.
@@ -110,16 +117,21 @@ export async function createPeriod(
     const sprintId = toId(parsed.data.sprintId);
     const teamId = toId(parsed.data.teamId);
 
-    // 3. Only one draft or active period per sprint, team and source (inventory: only one at all).
-    const openPeriod = await deps.findOpenPeriod(sprintId, teamId, source);
-    if (openPeriod) return periodConflict(source, openPeriod.id);
+    // 3. Inventory: only one per sprint and squad. A system period never waits: it
+    // takes the next round, even while another evaluation is open.
+    if (isInventorySource(source)) {
+      const openPeriod = await deps.findOpenPeriod(sprintId, teamId, source);
+      if (openPeriod) return periodConflict(source, openPeriod.id);
+    }
 
     // 4. Save. Form values are Turkey time; the database gets UTC ISO text.
     const row: NewPeriodRow = {
       source,
       sprint_id: sprintId,
       team_id: teamId,
-      title: null,
+      // Optional for a system period: the sprint wizard names it "Sprint 1 · Divizyon
+      // Günlüğü" (042 EK 8). Left empty (old forms), the name comes from sprint and team.
+      title: source === "system" && parsed.data.title !== "" ? parsed.data.title : null,
       starts_at: toIsoString(startsAt),
       ends_at: toIsoString(endsAt),
       ...assignmentColumns(parsed.data),
@@ -131,7 +143,7 @@ export async function createPeriod(
       // 5. Success.
       return { ok: true, data: { id } };
     } catch (error) {
-      // 6. Someone else opened a period for the same sprint and team between
+      // 6. Someone else opened an inventory for the same sprint and team between
       // step 3 and the insert; a unique index of the database stopped it.
       if (!isUniqueViolation(error)) throw error;
       return periodConflict(source, await findOpenPeriodId(sprintId, teamId, source, deps));

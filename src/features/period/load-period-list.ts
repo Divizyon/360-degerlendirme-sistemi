@@ -3,7 +3,9 @@
 // (see period-list-data.ts), so the rules can be unit tested with fakes.
 
 import type { ActionResult } from "@/lib/action-result";
+import { isAnyRaterType, type AllRaterType } from "@/lib/rater-types";
 
+import { toIstanbulDateTimeLocal } from "./date-time";
 import type { PeriodFormSource } from "./schemas";
 
 import {
@@ -16,6 +18,28 @@ import {
 import type { PeriodAuthorization } from "./period-access";
 import type { PeriodListFilters } from "./period-list-filters";
 import { toPeriodListStatus, UNKNOWN_PERIOD_STATUS, type PeriodListStatus } from "./period-status";
+
+/** A row of `ortak.iterations`. `startsOn` and `endsOn` are "YYYY-MM-DD". */
+export type IterationRow = {
+  id: number;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+};
+
+export type IterationOption = {
+  id: string;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+};
+
+export type IterationSprint = {
+  id: number;
+  name: string;
+  startsOn: string | null;
+  endsOn: string | null;
+};
 
 /** A row of `deg360.periods` as read from the database. */
 export type PeriodRow = {
@@ -30,12 +54,13 @@ export type PeriodRow = {
   source: PeriodFormSource;
   status: string;
   resultStatus: string;
+  /** Evaluation number inside the sprint + squad + type (deg360.periods.round); 1 when missing. */
+  round?: number;
 };
 
 /** One line of the list, ready to show. */
 export type PeriodListItem = {
   id: string;
-  /** Null for periods not tied to a sprint (inventories, imported peer reviews). */
   sprintId: number | null;
   sprintName: string;
   teamName: string;
@@ -48,6 +73,8 @@ export type PeriodListItem = {
   source: PeriodFormSource;
   /** "unknown" for database values that are not a valid combination (logged). */
   status: PeriodListStatus;
+  /** "2. değerlendirme" of the same sprint + squad + type (deg360.periods.round). Missing = 1. */
+  round?: number;
 };
 
 export type PeriodList = {
@@ -69,9 +96,37 @@ export type PeriodList = {
    * "Ortalama katılım" card and the progress bar. Missing when not loaded.
    */
   participationByPeriodId?: Record<string, PeriodParticipation>;
+  /** Available iterations from `ortak.iterations`, newest first. */
+  iterations: IterationOption[];
+  /** Selected iteration id (null when no iterations exist). */
+  selectedIterationId: number | null;
+  /** Sprints of the selected iteration, oldest first. */
+  iterationSprints: IterationSprint[];
 };
 
-export type PeriodParticipation = { assigned: number; completed: number };
+export type RelationParticipation = { assigned: number; completed: number };
+
+export type PeriodParticipation = {
+  assigned: number;
+  completed: number;
+  /**
+   * Counts per `rater_type`, populated when assignment rows include `raterType`:
+   * the database relations and the prototype types (progress_survey, lead,
+   * member_to_lead, technical_lead, member_to_technical_lead; 026 EK 2). A value
+   * outside `AllRaterType` still counts in `assigned`/`completed`.
+   */
+  byRaterType?: Partial<Record<AllRaterType, RelationParticipation>>;
+  /** Distinct participant ids in this period, populated when `raterId`/`rateeId` are loaded. */
+  participantIds?: string[];
+};
+
+export type AssignmentStatusRow = {
+  periodId: string;
+  status: string;
+  raterType?: string;
+  raterId?: string | null;
+  rateeId?: string | null;
+};
 
 /** Shown when a period has no sprint (and no title) or team, or the id is not in the list. */
 export const MISSING_NAME = "—";
@@ -87,10 +142,12 @@ export interface LoadPeriodListDeps {
   canUpdatePeriods(): Promise<boolean>;
   /** Periods matching the filters; the filters are applied in the database. */
   listPeriods(filters: PeriodListFilters): Promise<PeriodRow[]>;
+  /** Semesters (`ortak.iterations`); the list shows one at a time (`?donem=`). */
+  listIterations(): Promise<IterationRow[]>;
   listSprints(): Promise<SprintRow[]>;
   listTeams(): Promise<TeamRow[]>;
   /** Status of every not-removed task in these periods (optional; for participation numbers). */
-  listAssignmentStatuses?(periodIds: string[]): Promise<{ periodId: string; status: string }[]>;
+  listAssignmentStatuses?(periodIds: string[]): Promise<AssignmentStatusRow[]>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -98,13 +155,14 @@ export interface LoadPeriodListDeps {
 export async function loadPeriodList(
   filters: PeriodListFilters,
   deps: LoadPeriodListDeps,
+  now: Date = new Date(),
 ): Promise<ActionResult<PeriodList>> {
   try {
     // 1. Session, role and permission check before reading anything.
     const auth = await deps.authorize();
     if (!auth.ok) return { ok: false, message: auth.message };
 
-    // 2. Read periods, option lists and update permission in parallel.
+    // 2. Read the lists and the update permission in parallel.
     // periods:update allows both extending (US 1.4.2) and closing (US 1.4.3) an active period.
     const [
       {
@@ -114,9 +172,12 @@ export async function loadPeriodList(
         sprintNames,
         teamNames,
         appliedFilters,
+        iterations,
+        selectedIterationId,
+        iterationSprints,
       },
       canUpdatePeriods,
-    ] = await Promise.all([fetchLists(filters, deps), deps.canUpdatePeriods()]);
+    ] = await Promise.all([fetchLists(filters, deps, now), deps.canUpdatePeriods()]);
 
     const periods = [...periodRows]
       .sort(byStartsAtNewestFirst)
@@ -131,6 +192,7 @@ export async function loadPeriodList(
         originalEndsAt: row.originalEndsAt,
         source: row.source,
         status: listStatusOf(row, deps),
+        round: row.round ?? 1,
       }));
 
     const participationByPeriodId = await loadParticipation(periods, deps);
@@ -139,6 +201,9 @@ export async function loadPeriodList(
       ok: true,
       data: {
         ...(participationByPeriodId ? { participationByPeriodId } : {}),
+        iterations,
+        selectedIterationId,
+        iterationSprints,
         periods,
         appliedFilters,
         sprints: toSprintOptions(sprintRows),
@@ -172,55 +237,143 @@ async function loadParticipation(
   }
 }
 
-/** Assigned and completed task counts per period id. */
+/** Member-to-X relations (member_to_mentor, member_to_lead, ...): the participant is the rater. */
+function participantIdOfAssignment(row: AssignmentStatusRow): string | null {
+  if (row.raterType?.startsWith("member_to_")) {
+    return row.raterId ?? null;
+  }
+  return row.rateeId ?? null;
+}
+
+/** Assigned, completed, per-relation counts and distinct participant ids per period id. */
 export function countParticipation(
-  rows: readonly { periodId: string; status: string }[],
+  rows: readonly AssignmentStatusRow[],
 ): Record<string, PeriodParticipation> {
   const result: Record<string, PeriodParticipation> = {};
+  const participantSets = new Map<string, Set<string>>();
+
   for (const row of rows) {
     const current = (result[row.periodId] ??= { assigned: 0, completed: 0 });
     current.assigned += 1;
-    if (row.status === "completed") current.completed += 1;
+    const isCompleted = row.status === "completed";
+    if (isCompleted) current.completed += 1;
+
+    if (row.raterType && isAnyRaterType(row.raterType)) {
+      const byType = (current.byRaterType ??= {});
+      const typeCounts = (byType[row.raterType] ??= { assigned: 0, completed: 0 });
+      typeCounts.assigned += 1;
+      if (isCompleted) typeCounts.completed += 1;
+    }
+
+    const participantId = participantIdOfAssignment(row);
+    if (participantId) {
+      let set = participantSets.get(row.periodId);
+      if (!set) {
+        set = new Set<string>();
+        participantSets.set(row.periodId, set);
+      }
+      set.add(participantId);
+    }
   }
+
+  for (const [periodId, set] of participantSets) {
+    const entry = result[periodId];
+    if (entry && set.size > 0) {
+      entry.participantIds = [...set];
+    }
+  }
+
   return result;
+}
+
+/** Sorts an iteration's sprints oldest `startsOn` first (the sprint picker's order). */
+export function toIterationSprints(rows: readonly SprintRow[]): IterationSprint[] {
+  const sorted = [...rows].sort((a, b) => {
+    if (a.startsOn !== b.startsOn) {
+      if (a.startsOn === null) return 1;
+      if (b.startsOn === null) return -1;
+      return a.startsOn < b.startsOn ? -1 : 1;
+    }
+    return a.id - b.id;
+  });
+  return sorted.map((row) => ({
+    id: row.id,
+    name: row.name,
+    startsOn: row.startsOn,
+    endsOn: row.endsOn ?? null,
+  }));
+}
+
+/**
+ * Picks the active iteration: matching `requestedId` if valid; otherwise the
+ * iteration covering today (Turkey calendar day); otherwise the most recently
+ * started iteration.
+ */
+export function pickSelectedIteration(
+  iterations: readonly IterationRow[],
+  requestedId: number | undefined,
+  now: Date = new Date(),
+): IterationRow | null {
+  if (iterations.length === 0) return null;
+  if (requestedId !== undefined) {
+    const requested = iterations.find((iteration) => iteration.id === requestedId);
+    if (requested) return requested;
+  }
+
+  const byNewestStart = [...iterations].sort((a, b) =>
+    b.startsOn !== a.startsOn ? (b.startsOn < a.startsOn ? -1 : 1) : b.id - a.id,
+  );
+  const today = toIstanbulDateTimeLocal(now).slice(0, 10);
+  const coveringToday = byNewestStart.find(
+    (iteration) => iteration.startsOn <= today && today <= iteration.endsOn,
+  );
+  return coveringToday ?? byNewestStart[0] ?? null;
+}
+
+function toIterationOptions(iterations: readonly IterationRow[]): IterationOption[] {
+  return [...iterations]
+    .sort((a, b) => (b.startsOn !== a.startsOn ? (b.startsOn < a.startsOn ? -1 : 1) : b.id - a.id))
+    .map((iteration) => ({
+      id: String(iteration.id),
+      name: iteration.name,
+      startsOn: iteration.startsOn,
+      endsOn: iteration.endsOn,
+    }));
 }
 
 async function fetchLists(
   filters: PeriodListFilters,
   deps: LoadPeriodListDeps,
+  now: Date,
 ) {
-  if (filters.sprintId === undefined && filters.teamId === undefined) {
-    // No sprint/team filter to validate: read all three in parallel to avoid
-    // waiting an extra database round-trip on every default/status-only view.
-    const appliedFilters: PeriodListFilters =
-      filters.status !== undefined ? { status: filters.status } : {};
-    const [periodRows, sprintRows, teamRows] = await Promise.all([
-      deps.listPeriods(appliedFilters),
-      deps.listSprints(),
-      deps.listTeams(),
-    ]);
-
-    return {
-      periodRows,
-      sprintRows,
-      teamRows,
-      // Names are matched here instead of a cross-schema PostgREST embed.
-      sprintNames: toNameMap(sprintRows),
-      teamNames: toNameMap(teamRows),
-      appliedFilters,
-    };
-  }
-
-  // Read option lists first so unknown sprint/team filter ids are ignored
-  // instead of returning an empty table while the filter select shows "Tümü".
-  const [sprintRows, teamRows] = await Promise.all([
+  // Iterations and option lists come first: the periods query needs the selected
+  // iteration (EK 2), and unknown sprint/team filter ids are ignored instead of
+  // returning an empty table while the filter select shows "Tümü".
+  const [iterationRows, allSprintRows, teamRows] = await Promise.all([
+    deps.listIterations(),
     deps.listSprints(),
     deps.listTeams(),
   ]);
-  const sprintNames = toNameMap(sprintRows);
+
+  const selectedIteration = pickSelectedIteration(iterationRows, filters.iterationId, now);
+  // Filter options and cards show only the selected iteration's sprints.
+  const sprintRows = selectedIteration
+    ? allSprintRows.filter((row) => row.iterationId === selectedIteration.id)
+    : allSprintRows;
+
+  // Period rows are named from every sprint (names are matched here instead of a
+  // cross-schema PostgREST embed).
+  const sprintNames = toNameMap(allSprintRows);
   const teamNames = toNameMap(teamRows);
-  const appliedFilters = cleanFilters(filters, sprintNames, teamNames);
-  const periodRows = await deps.listPeriods(appliedFilters);
+  const appliedFilters = cleanFilters(filters, toNameMap(sprintRows), teamNames, selectedIteration?.id ?? null);
+  // The sprint filter stays in appliedFilters but is applied by the view (026): the
+  // cards need every sprint of the iteration for the picker and the inventories
+  // without a sprint. Team and iteration are filtered in the database.
+  const dbFilters: PeriodListFilters = { ...appliedFilters };
+  delete dbFilters.sprintId;
+  const periodRows = await deps.listPeriods(
+    selectedIteration ? { ...dbFilters, iterationId: selectedIteration.id } : dbFilters,
+  );
 
   return {
     periodRows,
@@ -229,6 +382,9 @@ async function fetchLists(
     sprintNames,
     teamNames,
     appliedFilters,
+    iterations: toIterationOptions(iterationRows),
+    selectedIterationId: selectedIteration?.id ?? null,
+    iterationSprints: toIterationSprints(sprintRows),
   };
 }
 
@@ -242,8 +398,16 @@ function cleanFilters(
   filters: PeriodListFilters,
   sprintNames: ReadonlyMap<number, string>,
   teamNames: ReadonlyMap<number, string>,
+  selectedIterationId: number | null,
 ): PeriodListFilters {
   const cleaned: PeriodListFilters = {};
+  if (
+    filters.iterationId !== undefined &&
+    selectedIterationId !== null &&
+    filters.iterationId === selectedIterationId
+  ) {
+    cleaned.iterationId = filters.iterationId;
+  }
   if (filters.sprintId !== undefined && sprintNames.has(filters.sprintId)) {
     cleaned.sprintId = filters.sprintId;
   }

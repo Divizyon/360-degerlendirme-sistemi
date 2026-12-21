@@ -803,3 +803,21 @@ describe("loadMyResultPeriods (US 3.2.2)", () => {
     expect(html).toContain(SYSTEM_MESSAGES.resultsVisibleWhenPublished);
   });
 });
+
+describe("loadMyResultPeriods: several evaluations of one sprint (Efe, 21 Ara)", () => {
+  it("titles two evaluations of the same sprint and squad with their round (also the notification title)", async () => {
+    const row = { title: null, sprint_id: 1, team_id: 2, status: "closed", result_status: "published" };
+    const deps = makeListDeps({
+      listPublishedPeriods: vi.fn(async () => [
+        { ...row, id: PERIOD_ID, ends_at: "2026-11-15T20:59:00Z", published_at: "2026-11-18T10:00:00Z", round: 1 },
+        { ...row, id: PERIOD_2_ID, ends_at: "2026-12-01T20:59:00Z", published_at: "2026-12-03T10:00:00Z", round: 2 },
+      ]),
+    });
+    const result = await loadMyResultPeriods(deps);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.map((item) => item.title)).toEqual([
+      "Sprint 4 – Alfa Ekibi · 2. değerlendirme",
+      "Sprint 4 – Alfa Ekibi · 1. değerlendirme",
+    ]);
+  });
+});

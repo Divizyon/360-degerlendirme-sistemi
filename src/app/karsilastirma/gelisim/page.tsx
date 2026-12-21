@@ -7,7 +7,7 @@ import { getCompetencyTrendData } from "@/features/results/competency-trend-data
 import { CompetencyTrendView } from "@/features/results/competency-trend-view";
 
 export const metadata: Metadata = {
-  title: "Dönemsel Yetkinlik Gelişimi",
+  title: "Gelişim karşılaştırması",
 };
 
 type CompetencyTrendPageProps = {

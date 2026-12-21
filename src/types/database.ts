@@ -2344,6 +2344,11 @@ export type Database = {
         | "program_team"
         | "member_to_mentor"
         | "member_to_program_team"
+        | "progress_survey"
+        | "lead"
+        | "member_to_lead"
+        | "technical_lead"
+        | "member_to_technical_lead"
       result_status: "pending" | "approved" | "published"
     }
     CompositeTypes: {
@@ -2917,6 +2922,11 @@ export const Constants = {
         "program_team",
         "member_to_mentor",
         "member_to_program_team",
+        "progress_survey",
+        "lead",
+        "member_to_lead",
+        "technical_lead",
+        "member_to_technical_lead",
       ],
       result_status: ["pending", "approved", "published"],
     },

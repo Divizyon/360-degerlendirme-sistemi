@@ -52,7 +52,7 @@ async function EditPeriodContent({ params }: { params: Promise<{ periodId: strin
     return (
       <MessageCard>
         <p className="text-sm text-muted-foreground">
-          Dönemi düzenlemek için önce sprint ve ekip tanımlanmalı.
+          Dönemi düzenlemek için önce Program İzleme’de sprint ve ekip tanımlanmalı.
         </p>
         <BackToListLink />
       </MessageCard>

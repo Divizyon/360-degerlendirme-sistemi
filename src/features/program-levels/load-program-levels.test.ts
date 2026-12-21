@@ -219,3 +219,22 @@ describe("selectProgramLevelRow", () => {
     expect(selectProgramLevelRow(rows, [])).toBeNull();
   });
 });
+
+describe("several evaluations of one sprint and squad (Efe, 21 Ara)", () => {
+  it("labels the rounds only where a sprint and squad has more than one evaluation", async () => {
+    const base = { title: null, source: "system", team_id: 10, status: "closed", result_status: "published" };
+    const deps = makeDeps({
+      listPeriods: vi.fn(async (): Promise<unknown> => [
+        { ...base, id: "r1", sprint_id: 2, starts_at: "2026-11-15T00:00:00Z", round: 1 },
+        { ...base, id: "r2", sprint_id: 2, starts_at: "2026-11-20T00:00:00Z", round: 2 },
+        { ...base, id: "solo", sprint_id: 1, starts_at: "2026-11-01T00:00:00Z", round: 1 },
+      ]),
+    });
+    const result = await loadProgramLevels(deps);
+    if (!result.ok) throw new Error(result.message);
+    const labels = new Map(result.data.periods.map((row) => [row.periodId, row.roundLabel]));
+    expect(labels.get("r1")).toBe("1. değerlendirme");
+    expect(labels.get("r2")).toBe("2. değerlendirme");
+    expect(labels.get("solo")).toBeNull();
+  });
+});

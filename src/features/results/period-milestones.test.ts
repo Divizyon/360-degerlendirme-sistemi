@@ -5,7 +5,6 @@ import {
   currentMilestoneIndex,
   istanbulToday,
   milestoneDateLabel,
-  toPeriodMilestones,
   type PeriodMilestone,
 } from "./period-milestones";
 
@@ -21,25 +20,6 @@ const STAGES = [
   stage("Değerlendirmeler", "2026-12-14", "2026-12-25"),
   stage("Ana Envanter", "2027-01-10", null, "Program sonu"),
 ];
-
-describe("toPeriodMilestones (Efe rev42)", () => {
-  it("orders rows by sort_order and keeps the subtitle", () => {
-    const rows = [
-      { title: "B", subtitle: null, starts_on: "2026-12-19", ends_on: "2026-12-19", sort_order: 2 },
-      { title: "A", subtitle: " Program başı ", starts_on: null, ends_on: null, sort_order: 1 },
-    ];
-    expect(toPeriodMilestones(rows)).toEqual([
-      { title: "A", subtitle: "Program başı", startsOn: null, endsOn: null },
-      { title: "B", subtitle: null, startsOn: "2026-12-19", endsOn: "2026-12-19" },
-    ]);
-  });
-
-  it("gives no stages for missing or malformed data, so the card stays hidden", () => {
-    expect(toPeriodMilestones(null)).toEqual([]);
-    expect(toPeriodMilestones([{ title: "", starts_on: "19 Ara" }])).toEqual([]);
-    expect(toPeriodMilestones({ message: "relation does not exist" })).toEqual([]);
-  });
-});
 
 describe("milestoneDateLabel", () => {
   it("writes one day, a range in one month and a range across months", () => {

@@ -73,8 +73,9 @@ function createPeriodListDeps(): LoadMyResultPeriodsDeps {
       return check(
         await (await deg360())
           .from("periods")
+          // GEÇİCİ: round is not in src/types/database.ts yet; read with readRound.
           .select(
-            "id, title, sprint_id, team_id, ends_at, published_at, status, result_status",
+            "id, title, sprint_id, team_id, ends_at, published_at, status, result_status, round" as "id, title, sprint_id, team_id, ends_at, published_at, status, result_status",
           )
           .in("id", periodIds)
           .eq("result_status", "published"),

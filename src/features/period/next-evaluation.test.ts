@@ -65,6 +65,15 @@ describe("pickNextEvaluation", () => {
     ];
     expect(pickNextEvaluation(rows, CURRENT, NOW)).toBe("d1");
   });
+
+  it("skips prototype relations, which have no form", () => {
+    const rows = [
+      candidate({ id: "d1", raterType: "progress_survey", periodEndsAt: "2026-12-16T20:59:00Z" }),
+      candidate({ id: "d2", raterType: "member_to_lead", periodEndsAt: "2026-12-16T20:59:00Z" }),
+      candidate({ id: "d3", raterType: "teammate", periodEndsAt: "2026-12-22T20:59:00Z" }),
+    ];
+    expect(pickNextEvaluation(rows, CURRENT, NOW)).toBe("d3");
+  });
 });
 
 describe("findNextEvaluation", () => {

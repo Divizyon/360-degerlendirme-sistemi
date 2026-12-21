@@ -6,12 +6,19 @@ import {
   countParticipation,
   LIST_MESSAGES,
   loadPeriodList,
+  pickSelectedIteration,
+  toIterationSprints,
+  type IterationRow,
   type LoadPeriodListDeps,
   type PeriodRow,
 } from "./load-period-list";
 
 type Deps = Required<LoadPeriodListDeps>;
-type FakeDeps = { [K in Exclude<keyof Deps, "listAssignmentStatuses">]-?: Mock<NonNullable<Deps[K]>> };
+type FakeDeps = {
+  [K in Exclude<keyof Deps, "listAssignmentStatuses">]-?: Mock<
+    NonNullable<Deps[K]>
+  >;
+};
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -37,6 +44,11 @@ function periodRow(overrides: Partial<PeriodRow> = {}): PeriodRow {
   };
 }
 
+const ITERATIONS: IterationRow[] = [
+  { id: 1, name: "Bahar 2026 Dönemi", startsOn: "2026-03-01", endsOn: "2026-06-30" },
+  { id: 2, name: "Güz 2026 Dönemi", startsOn: "2026-09-01", endsOn: "2026-12-31" },
+];
+
 /** Fake deps for a signed-in user who may read periods. */
 function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
   return {
@@ -45,6 +57,8 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
       userId: "sample-user",
     })),
     canUpdatePeriods: vi.fn<Deps["canUpdatePeriods"]>(async () => true),
+    // No semesters: the list is not scoped to one (the iteration tests below add some).
+    listIterations: vi.fn<Deps["listIterations"]>(async () => []),
     listPeriods: vi.fn<Deps["listPeriods"]>(async () => [
       periodRow({ id: "old", sprintId: 1, teamId: 10, startsAt: "2026-10-05T06:00:00+00:00", status: "closed", resultStatus: "published" }),
       periodRow({ id: "new", sprintId: 2, teamId: 11, startsAt: "2026-12-07T06:00:00+00:00", status: "active" }),
@@ -104,13 +118,14 @@ describe("loadPeriodList", () => {
     expect(deps.logError).toHaveBeenCalledWith(error);
   });
 
-  it("passes known filters to the database query and returns appliedFilters", async () => {
+  it("passes known team and status filters to the database; the sprint filter is kept for the view (026)", async () => {
     const deps = fakeDeps();
     const filters = { sprintId: 2, teamId: 11, status: "active" as const };
 
     const result = await loadPeriodList(filters, deps);
 
-    expect(deps.listPeriods).toHaveBeenCalledWith(filters);
+    // The cards need every sprint of the iteration, so the sprint is filtered in the view.
+    expect(deps.listPeriods).toHaveBeenCalledWith({ teamId: 11, status: "active" });
     expect(result).toMatchObject({ ok: true, data: { appliedFilters: filters } });
   });
 
@@ -138,55 +153,29 @@ describe("loadPeriodList", () => {
     });
   });
 
-  it.each([{}, { status: "active" as const }])(
-    "reads periods, sprints and teams in parallel when no sprint or team filter is set: %j",
-    async (filters) => {
-      const periods = deferred<PeriodRow[]>();
-      const sprints = deferred<Awaited<ReturnType<Deps["listSprints"]>>>();
-      const teams = deferred<Awaited<ReturnType<Deps["listTeams"]>>>();
-      const firstQueryStarted = deferred<void>();
-      const deps = fakeDeps({
-        listPeriods: vi.fn<Deps["listPeriods"]>(() => {
-          firstQueryStarted.resolve();
-          return periods.promise;
-        }),
-        listSprints: vi.fn<Deps["listSprints"]>(() => {
-          firstQueryStarted.resolve();
-          return sprints.promise;
-        }),
-        listTeams: vi.fn<Deps["listTeams"]>(() => {
-          firstQueryStarted.resolve();
-          return teams.promise;
-        }),
-      });
+  it("reads iterations, sprints and teams in parallel, then the periods of the selected iteration", async () => {
+    const iterations = deferred<IterationRow[]>();
+    const listsStarted = deferred<void>();
+    const deps = fakeDeps({
+      listIterations: vi.fn<Deps["listIterations"]>(() => {
+        listsStarted.resolve();
+        return iterations.promise;
+      }),
+    });
 
-      const pending = loadPeriodList(filters, deps);
-      await firstQueryStarted.promise;
+    const pending = loadPeriodList({ status: "active" }, deps, new Date("2026-12-15T10:00:00Z"));
+    await listsStarted.promise;
 
-      // All three queries are in flight at once before any of them resolves.
-      expect(deps.listPeriods).toHaveBeenCalledWith(filters);
-      expect(deps.listSprints).toHaveBeenCalledTimes(1);
-      expect(deps.listTeams).toHaveBeenCalledTimes(1);
-      expect(deps.listPeriods.mock.invocationCallOrder[0]).toBeLessThanOrEqual(
-        deps.listSprints.mock.invocationCallOrder[0]!,
-      );
+    // The three option lists are in flight together; periods wait for the iteration.
+    expect(deps.listSprints).toHaveBeenCalledTimes(1);
+    expect(deps.listTeams).toHaveBeenCalledTimes(1);
+    expect(deps.listPeriods).not.toHaveBeenCalled();
 
-      periods.resolve([
-        periodRow({ id: "new", sprintId: 2, teamId: 11, status: "active" }),
-      ]);
-      sprints.resolve([{ id: 2, name: "Sprint 2", startsOn: "2026-12-07" }]);
-      teams.resolve([{ id: 11, name: "Çınar" }]);
-
-      const result = await pending;
-      expect(result).toMatchObject({
-        ok: true,
-        data: {
-          appliedFilters: filters,
-          periods: [{ id: "new", sprintName: "Sprint 2", teamName: "Çınar" }],
-        },
-      });
-    },
-  );
+    iterations.resolve(ITERATIONS);
+    const result = await pending;
+    expect(deps.listPeriods).toHaveBeenCalledWith({ status: "active", iterationId: 2 });
+    expect(result.ok).toBe(true);
+  });
 
   it.each([
     {
@@ -249,6 +238,7 @@ describe("loadPeriodList", () => {
         originalEndsAt: "2026-12-10T20:59:00+00:00",
         source: "system",
         status: "active",
+        round: 1,
       },
       {
         id: "unknown-ids",
@@ -261,6 +251,7 @@ describe("loadPeriodList", () => {
         originalEndsAt: "2026-12-10T20:59:00+00:00",
         source: "system",
         status: "closed",
+        round: 1,
       },
       {
         id: "old",
@@ -273,6 +264,7 @@ describe("loadPeriodList", () => {
         originalEndsAt: "2026-12-10T20:59:00+00:00",
         source: "system",
         status: "published",
+        round: 1,
       },
       {
         id: "imported",
@@ -285,6 +277,7 @@ describe("loadPeriodList", () => {
         originalEndsAt: "2026-12-10T20:59:00+00:00",
         source: "system",
         status: "approved",
+        round: 1,
       },
     ]);
   });
@@ -512,5 +505,93 @@ describe("countParticipation", () => {
         { periodId: "b", status: "draft" },
       ]),
     ).toEqual({ a: { assigned: 2, completed: 1 }, b: { assigned: 1, completed: 0 } });
+  });
+
+  it("counts per raterType and tracks distinct participant ids when loaded", () => {
+    const result = countParticipation([
+      { periodId: "a", status: "completed", raterType: "self", raterId: "u1", rateeId: "u1" },
+      { periodId: "a", status: "pending", raterType: "teammate", raterId: "u2", rateeId: "u1" },
+      { periodId: "a", status: "completed", raterType: "mentor", raterId: "m1", rateeId: "u2" },
+      { periodId: "a", status: "pending", raterType: "member_to_mentor", raterId: "u3", rateeId: "m1" },
+      { periodId: "a", status: "completed", raterType: "program_team", raterId: "pt1", rateeId: "u1" },
+    ]);
+
+    expect(result.a?.assigned).toBe(5);
+    expect(result.a?.completed).toBe(3);
+    expect(result.a?.byRaterType).toEqual({
+      self: { assigned: 1, completed: 1 },
+      teammate: { assigned: 1, completed: 0 },
+      mentor: { assigned: 1, completed: 1 },
+      member_to_mentor: { assigned: 1, completed: 0 },
+      program_team: { assigned: 1, completed: 1 },
+    });
+    expect(result.a?.participantIds?.sort()).toEqual(["u1", "u2", "u3"]);
+  });
+
+  it("counts the prototype types too, and member_to_* raters as participants (026 EK 2)", () => {
+    const result = countParticipation([
+      { periodId: "a", status: "completed", raterType: "progress_survey", raterId: "u1", rateeId: "u1" },
+      { periodId: "a", status: "pending", raterType: "lead", raterId: "l1", rateeId: "u2" },
+      { periodId: "a", status: "completed", raterType: "member_to_lead", raterId: "u3", rateeId: "l1" },
+      { periodId: "a", status: "pending", raterType: "member_to_technical_lead", raterId: "u4", rateeId: "t1" },
+    ]);
+
+    expect(result.a?.byRaterType).toEqual({
+      progress_survey: { assigned: 1, completed: 1 },
+      lead: { assigned: 1, completed: 0 },
+      member_to_lead: { assigned: 1, completed: 1 },
+      member_to_technical_lead: { assigned: 1, completed: 0 },
+    });
+    expect(result.a?.participantIds?.sort()).toEqual(["u1", "u2", "u3", "u4"]);
+  });
+});
+
+describe("pickSelectedIteration & toIterationSprints (EK 2 & EK 3)", () => {
+  it("picks requested iteration when valid, otherwise the iteration covering today, otherwise latest started", () => {
+    const insideFall = new Date("2026-12-15T10:00:00Z");
+    const afterAll = new Date("2027-02-01T10:00:00Z");
+
+    expect(pickSelectedIteration(ITERATIONS, 1, insideFall)?.id).toBe(1);
+    expect(pickSelectedIteration(ITERATIONS, 999, insideFall)?.id).toBe(2);
+    expect(pickSelectedIteration(ITERATIONS, undefined, insideFall)?.id).toBe(2);
+    expect(pickSelectedIteration(ITERATIONS, undefined, afterAll)?.id).toBe(2);
+    expect(pickSelectedIteration([], undefined, insideFall)).toBeNull();
+  });
+
+  it("sorts iteration sprints oldest-first (sprint picker order)", () => {
+    const sprints = toIterationSprints([
+      { id: 30, name: "Sprint 3", startsOn: "2026-11-01", endsOn: "2026-11-14" },
+      { id: 10, name: "Sprint 1", startsOn: "2026-09-01", endsOn: "2026-09-14" },
+      { id: 20, name: "Sprint 2", startsOn: "2026-10-01", endsOn: "2026-10-14" },
+    ]);
+
+    expect(sprints.map((s) => s.name)).toEqual(["Sprint 1", "Sprint 2", "Sprint 3"]);
+  });
+
+  it("scopes sprints and listPeriods to the selected iteration", async () => {
+    const listPeriods = vi.fn<Deps["listPeriods"]>(async () => []);
+    const result = await loadPeriodList(
+      {},
+      fakeDeps({
+        listPeriods,
+        listSprints: vi.fn<Deps["listSprints"]>(async () => [
+          { id: 1, name: "Bahar Sprint 1", startsOn: "2026-03-01", iterationId: 1 },
+          { id: 2, name: "Güz Sprint 1", startsOn: "2026-09-01", iterationId: 2 },
+          { id: 3, name: "Program İzleme", startsOn: "2026-10-01", iterationId: 2 },
+        ]),
+        listIterations: vi.fn<Deps["listIterations"]>(async () => ITERATIONS),
+      }),
+      new Date("2026-12-15T10:00:00Z"),
+    );
+
+    expect(listPeriods).toHaveBeenCalledWith({ iterationId: 2 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.selectedIterationId).toBe(2);
+    expect(result.data.iterations?.map((i) => i.name)).toEqual([
+      "Güz 2026 Dönemi",
+      "Bahar 2026 Dönemi",
+    ]);
+    expect(result.data.iterationSprints.map((s) => s.name)).toEqual(["Güz Sprint 1", "Program İzleme"]);
   });
 });

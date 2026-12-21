@@ -19,6 +19,7 @@ import {
 } from "./rater-identity";
 import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
 import { participantSelfGapStatus, type SelfGapLabel } from "./self-gap";
+import { labelPeriodRounds, readRound } from "@/features/period/period-round-label";
 
 export type MyResultsAuthorization =
   | { ok: true; userId: string }
@@ -290,9 +291,16 @@ export async function loadMyResultPeriods(
       return { ok: true, data: [] };
     }
 
+    const rawPublished = await deps.listPublishedPeriods(periodIds);
     const publishedPeriods = publishedPeriodRowsSchema
-      .parse(await deps.listPublishedPeriods(periodIds))
+      .parse(rawPublished)
       .filter((period) => period.result_status === "published");
+    // Several evaluations per sprint and squad (Efe, 21 Ara): round from the raw rows.
+    const roundById = new Map(
+      (Array.isArray(rawPublished) ? (rawPublished as unknown[]) : []).flatMap((row) =>
+        typeof row === "object" && row !== null && "id" in row && typeof row.id === "string" ? [[row.id, readRound(row)] as const] : [],
+      ),
+    );
 
     if (publishedPeriods.length === 0) {
       return { ok: true, data: [] };
@@ -321,17 +329,29 @@ export async function loadMyResultPeriods(
       namedIdRowsSchema.parse(rawTeams).map((t) => [t.id, t.name]),
     );
 
+    const titles = labelPeriodRounds(
+      publishedPeriods.map((period) => ({
+        ...period,
+        sprintId: period.sprint_id,
+        teamId: period.team_id,
+        round: roundById.get(period.id) ?? 1,
+      })),
+      (period) =>
+        formatPeriodTitle(
+          period.title,
+          period.sprint_id !== null ? sprintNames.get(period.sprint_id) : undefined,
+          period.team_id !== null ? teamNames.get(period.team_id) : undefined,
+        ),
+    );
+    const titleById = new Map([...titles].map(([period, title]) => [period.id, title]));
+
     const items: MyResultPeriodListItem[] = publishedPeriods
       .toSorted((a, b) =>
         (b.published_at ?? b.ends_at).localeCompare(a.published_at ?? a.ends_at),
       )
       .map((period) => ({
         id: period.id,
-        title: formatPeriodTitle(
-          period.title,
-          period.sprint_id !== null ? sprintNames.get(period.sprint_id) : undefined,
-          period.team_id !== null ? teamNames.get(period.team_id) : undefined,
-        ),
+        title: titleById.get(period.id) ?? DEFAULT_PERIOD_TITLE,
         publishedAt: period.published_at ?? null,
       }));
 

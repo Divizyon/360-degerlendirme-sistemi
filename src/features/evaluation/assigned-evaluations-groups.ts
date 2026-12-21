@@ -1,6 +1,6 @@
 // Değerlendirmelerim ekranı için saf gruplama ve biçimleme: açık dönem görevleri, geçmiş dönemler, sayaçlar.
 
-import type { AssignedEvaluationItem, DbRaterType, EvaluationTaskStatus } from "./assigned-evaluations";
+import type { AssignedEvaluationItem, EvaluationTaskStatus, TaskRelation } from "./assigned-evaluations";
 
 export type AssignedEvaluationGroups = {
   current: AssignedEvaluationItem[];
@@ -26,13 +26,13 @@ export function groupAssignedEvaluations(items: AssignedEvaluationItem[]): Assig
 }
 
 /** Değerlendirilen kişinin yanıtı adıyla göremediği ilişkiler (AGENTS.md §6 Anonimlik). */
-const ANONYMOUS_RELATIONS: ReadonlySet<DbRaterType> = new Set([
+const ANONYMOUS_RELATIONS: ReadonlySet<TaskRelation> = new Set<TaskRelation>([
   "teammate",
   "member_to_mentor",
   "member_to_program_team",
 ]);
 
-export function isAnonymousRelation(relation: DbRaterType): boolean {
+export function isAnonymousRelation(relation: TaskRelation): boolean {
   return ANONYMOUS_RELATIONS.has(relation);
 }
 
@@ -79,7 +79,7 @@ export function initials(name: string): string {
 }
 
 /** Prototipteki kısa ilişki adları (görev kartı, geçmiş tablo, form üstü). */
-export const RELATION_SHORT_LABELS: Record<DbRaterType, string> = {
+export const RELATION_SHORT_LABELS: Record<TaskRelation, string> = {
   self: "Öz değerlendirme",
   teammate: "Akran",
   mentor: "Mentor → üye",

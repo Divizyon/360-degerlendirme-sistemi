@@ -10,7 +10,8 @@ import { sendReminderAction } from "./actions";
 import { REMINDER_MESSAGES } from "./reminders";
 
 type SendReminderButtonProps = {
-  periodId: string;
+  /** One period, or several (049: the person's open evaluations in a program period). */
+  periodId: string | readonly string[];
   userId: string;
   userName: string;
 };
@@ -30,9 +31,13 @@ export function SendReminderButton({
     setFeedback(null);
     startTransition(async () => {
       try {
-        const result = await sendReminderAction(periodId, userId);
-        if (!result.ok) {
-          setFeedback({ kind: "error", message: result.message });
+        const periodIds = typeof periodId === "string" ? [periodId] : periodId;
+        const results = [];
+        for (const id of periodIds) results.push(await sendReminderAction(id, userId));
+        // Sent when at least one period accepted it; otherwise the first error.
+        const failed = results.find((result) => !result.ok);
+        if (results.length === 0 || (failed && !results.some((result) => result.ok))) {
+          setFeedback({ kind: "error", message: failed && !failed.ok ? failed.message : REMINDER_MESSAGES.sendFailed });
           return;
         }
         setFeedback({ kind: "success", message: REMINDER_MESSAGES.sent });

@@ -209,6 +209,11 @@ describe("AppNav desktop shell", () => {
     // Visible text = the text between tags (collected, not stripped: no sanitizer-like replace).
     const visibleText = Array.from(head.matchAll(/>([^<]*)</g), (match) => match[1]).join("");
     expect(visibleText).not.toContain("360° Değerlendirme");
+    // Efe (21 Ara): the larger logo with the lava layer (SidebarLogo).
+    expect(head).toContain("data-sidebar-logo");
+    expect(head).toContain("sidebar-logo-lava");
+    expect(head).toContain('alt="Divizyon"');
+    expect(head).toContain("h-[26px]");
   });
 
   it("opens only with the menu button, not on hover or focus (REV18)", () => {
@@ -297,17 +302,13 @@ describe("AppNav notification bell", () => {
   });
 });
 
-describe("AppNav search box", () => {
-  it("renders the search box from the layout instead of the disabled one", () => {
-    const html = renderToStaticMarkup(
-      <AppNav
-        role="katilimci"
-        pendingEvaluationCountPromise={null}
-        searchBox={<input type="search" data-testid="search" />}
-      />,
-    );
-    expect(html).toContain('data-testid="search"');
-    expect(html).not.toContain("Ara (yakında)");
+describe("AppNav top bar without search (Efe, 21 Ara)", () => {
+  it("has no search box and no Ctrl K hint", () => {
+    const html = renderToStaticMarkup(<AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />);
+    expect(html).not.toContain('type="search"');
+    expect(html).not.toContain("Kişi, ekip ya da soru ara");
+    expect(html).not.toContain("Ctrl K");
+    expect(html).not.toContain('href="/arama');
   });
 });
 

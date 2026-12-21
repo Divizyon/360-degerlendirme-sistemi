@@ -30,6 +30,7 @@ export type SprintRow = {
   name: string;
   startsOn: string | null;
   endsOn?: string | null;
+  iterationId?: number | null;
 };
 
 /** A row of `ortak.squads`. */
