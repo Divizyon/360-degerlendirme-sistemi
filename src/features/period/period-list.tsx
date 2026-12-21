@@ -31,9 +31,13 @@ import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { formatIstanbulDateTime } from "./date-time";
 import { isClosablePeriod } from "./close-period";
-import { ClosePeriodButton } from "./close-period-button";
 import { ExtendPeriodButton } from "./extend-period-button";
 import { selectClassName } from "./form-styles";
+import {
+  groupPeriodsBySprint,
+  type SprintPeriodGroup,
+  type SprintStatusCount,
+} from "./group-periods";
 import { inventoryAnswersHref } from "./inventory-answers";
 import type { SelectOption } from "./load-period-form-options";
 import {
@@ -54,6 +58,7 @@ import {
   countPeriodsEndingThisMonth,
   formatDayRange,
   formatMonthYear,
+  istanbulDay,
   periodDurationDays,
 } from "./period-overview";
 import { PeriodRowMenu, type PeriodRowMenuLink } from "./period-row-menu";
@@ -108,6 +113,10 @@ export function PeriodList({
     statusFilter ? periods.filter((period) => period.status === statusFilter) : periods,
     query,
   );
+  const { sprintGroups, standalonePeriods, standaloneStatusCounts } = groupPeriodsBySprint(
+    shown,
+    participationByPeriodId,
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -125,12 +134,32 @@ export function PeriodList({
           <ClearFiltersLink />
         </p>
       ) : (
-        <PeriodTable
-          periods={shown}
-          canUpdatePeriods={canUpdatePeriods}
-          canClosePeriods={canClosePeriods}
-          participation={participationByPeriodId}
-        />
+        <div className="flex flex-col gap-6">
+          {sprintGroups.length > 0 && (
+            <div className="flex flex-col gap-4">
+              <h2 className="text-h3">Sprint değerlendirmeleri</h2>
+              {sprintGroups.map((group) => (
+                <SprintPeriodCard
+                  key={group.sprintId}
+                  group={group}
+                  canUpdatePeriods={canUpdatePeriods}
+                  canClosePeriods={canClosePeriods}
+                  participation={participationByPeriodId}
+                />
+              ))}
+            </div>
+          )}
+
+          {standalonePeriods.length > 0 && (
+            <StandalonePeriodCard
+              periods={standalonePeriods}
+              statusCounts={standaloneStatusCounts}
+              canUpdatePeriods={canUpdatePeriods}
+              canClosePeriods={canClosePeriods}
+              participation={participationByPeriodId}
+            />
+          )}
+        </div>
       )}
     </div>
   );
@@ -466,74 +495,195 @@ function ClearFiltersLink() {
   );
 }
 
+function SprintPeriodCard({
+  group,
+  canUpdatePeriods,
+  canClosePeriods,
+  participation,
+}: {
+  group: SprintPeriodGroup;
+  canUpdatePeriods: boolean;
+  canClosePeriods: boolean;
+  participation?: Record<string, PeriodParticipation>;
+}) {
+  const headingId = `sprint-group-${group.sprintId}`;
+  const startDay = istanbulDay(group.earliestStartsAt);
+  const endDay = istanbulDay(group.latestEndsAt);
+  const dateSpan = startDay && endDay ? formatDayRange(startDay, endDay) : null;
+  const metaParts = [
+    `${group.periods.length} dönem`,
+    ...(dateSpan ? [dateSpan] : []),
+    ...(group.completionPercent !== null ? [`%${group.completionPercent} tamamlandı`] : []),
+  ];
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-default)] px-5 py-4">
+        <div className="min-w-0">
+          <h3 id={headingId} className="text-h3">
+            {group.sprintName}
+          </h3>
+          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+            {metaParts.join(" · ")}
+          </p>
+        </div>
+        <StatusSummaryBadges statusCounts={group.statusCounts} />
+      </div>
+      <PeriodTable
+        caption={`${group.sprintName} değerlendirme dönemleri`}
+        primaryColumn="team"
+        periods={group.periods}
+        canUpdatePeriods={canUpdatePeriods}
+        canClosePeriods={canClosePeriods}
+        participation={participation}
+      />
+    </section>
+  );
+}
+
+function StandalonePeriodCard({
+  periods,
+  statusCounts,
+  canUpdatePeriods,
+  canClosePeriods,
+  participation,
+}: {
+  periods: PeriodListItem[];
+  statusCounts: SprintStatusCount[];
+  canUpdatePeriods: boolean;
+  canClosePeriods: boolean;
+  participation?: Record<string, PeriodParticipation>;
+}) {
+  const headingId = "standalone-periods-heading";
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-default)] px-5 py-4">
+        <div className="min-w-0">
+          <h2 id={headingId} className="text-h3">
+            Sprintten bağımsız değerlendirmeler
+          </h2>
+          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+            {periods.length} dönem · Sprinte bağlı olmadan açılan veya aktarılan değerlendirmeler
+          </p>
+        </div>
+        <StatusSummaryBadges statusCounts={statusCounts} />
+      </div>
+      <PeriodTable
+        caption="Sprintten bağımsız değerlendirmeler"
+        primaryColumn="period"
+        periods={periods}
+        canUpdatePeriods={canUpdatePeriods}
+        canClosePeriods={canClosePeriods}
+        participation={participation}
+      />
+    </section>
+  );
+}
+
+function StatusSummaryBadges({ statusCounts }: { statusCounts: readonly SprintStatusCount[] }) {
+  if (statusCounts.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {statusCounts.map(({ status, count }) => {
+        const meta = getPeriodListStatusMeta(status);
+        return (
+          <Badge key={status} variant={meta.variant} className={meta.className}>
+            <span className="tabular-nums">{count}</span> {meta.label.toLocaleLowerCase("tr")}
+          </Badge>
+        );
+      })}
+    </div>
+  );
+}
+
 function PeriodTable({
+  caption,
+  primaryColumn,
   periods,
   canUpdatePeriods,
   canClosePeriods,
   participation,
 }: {
+  caption: string;
+  primaryColumn: "team" | "period";
   periods: PeriodListItem[];
   canUpdatePeriods: boolean;
   canClosePeriods: boolean;
   participation?: Record<string, PeriodParticipation>;
 }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)]">
-      <Table>
-        <TableCaption className="sr-only">Değerlendirme dönemleri</TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Sprint</TableHead>
-            <TableHead scope="col">Tür</TableHead>
-            <TableHead scope="col">Tarih aralığı (Türkiye saati)</TableHead>
-            <TableHead scope="col">Durum</TableHead>
-            <TableHead scope="col" className="text-right">
-              İşlemler
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {periods.map((period) => (
-            <TableRow key={period.id}>
-              <TableCell>
-                <div className="font-semibold">{period.sprintName}</div>
-                <span className="mt-1 inline-flex rounded-[var(--radius-button)] bg-[var(--bg-card)] px-2 py-0.5 text-xs font-medium">
-                  {period.teamName}
-                </span>
-              </TableCell>
-              <TableCell className="text-[var(--text-secondary)]">
-                {PERIOD_SOURCE_LABELS[period.source]}
-              </TableCell>
-              <TableCell className="min-w-52">
-                <PeriodDateRange period={period} />
-                {period.status === "active" && participation?.[period.id] && (
-                  <MeterBar
-                    size="sm"
-                    className="mt-1.5"
-                    label={`${period.sprintName} katılım oranı`}
-                    percent={
-                      participation[period.id].assigned === 0
-                        ? 0
-                        : (participation[period.id].completed / participation[period.id].assigned) * 100
-                    }
-                  />
-                )}
-              </TableCell>
-              <TableCell>
-                <PeriodStatusBadge status={period.status} />
-              </TableCell>
-              <TableCell>
-                <PeriodActions
-                  period={period}
-                  canUpdatePeriods={canUpdatePeriods}
-                  canClosePeriods={canClosePeriods}
+    <Table>
+      <TableCaption className="sr-only">{caption}</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">{primaryColumn === "team" ? "Ekip" : "Değerlendirme"}</TableHead>
+          <TableHead scope="col">Tür</TableHead>
+          <TableHead scope="col">Tarih aralığı (Türkiye saati)</TableHead>
+          <TableHead scope="col">Durum</TableHead>
+          <TableHead scope="col" className="w-96 min-w-96 text-right">
+            İşlemler
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {periods.map((period) => (
+          <TableRow key={period.id}>
+            <TableCell className="min-w-40">
+              {primaryColumn === "team" ? (
+                <div className="font-semibold">{period.teamName}</div>
+              ) : (
+                <>
+                  <div className="font-semibold">{period.sprintName}</div>
+                  {period.teamName !== MISSING_NAME && (
+                    <span className="mt-1 inline-flex rounded-[var(--radius-button)] bg-[var(--bg-card)] px-2 py-0.5 text-xs font-medium">
+                      {period.teamName}
+                    </span>
+                  )}
+                </>
+              )}
+            </TableCell>
+            <TableCell className="whitespace-nowrap text-[var(--text-secondary)]">
+              {PERIOD_SOURCE_LABELS[period.source]}
+            </TableCell>
+            <TableCell className="min-w-52">
+              <PeriodDateRange period={period} />
+              {period.status === "active" && participation?.[period.id] && (
+                <MeterBar
+                  size="sm"
+                  className="mt-1.5"
+                  label={
+                    period.teamName !== MISSING_NAME
+                      ? `${period.sprintName} – ${period.teamName} katılım oranı`
+                      : `${period.sprintName} katılım oranı`
+                  }
+                  percent={
+                    participation[period.id].assigned === 0
+                      ? 0
+                      : (participation[period.id].completed / participation[period.id].assigned) * 100
+                  }
                 />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+              )}
+            </TableCell>
+            <TableCell className="whitespace-nowrap">
+              <PeriodStatusBadge status={period.status} />
+            </TableCell>
+            <TableCell className="w-96 min-w-96">
+              <PeriodActions
+                period={period}
+                canUpdatePeriods={canUpdatePeriods}
+                canClosePeriods={canClosePeriods}
+              />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -548,7 +698,7 @@ function PeriodDateRange({ period }: { period: PeriodListItem }) {
         {startDate} <span aria-hidden="true">→</span>
         <span className="sr-only">ile</span> {endDate}
       </div>
-      <div className="text-xs text-[var(--text-secondary)]">
+      <div className="text-xs whitespace-nowrap text-[var(--text-secondary)]">
         {startTime ?? ""} – {endTime ?? ""}
         {days !== null ? ` · ${days} gün` : ""}
       </div>
@@ -564,8 +714,8 @@ const RESULT_STATUSES: ReadonlySet<PeriodListItem["status"]> = new Set(["closed"
  * for all but inventories (US 1.2.1, US 1.2.3 and US 1.3.1 pages; non-draft
  * periods open in read-only mode). Edit
  * and delete for drafts only (US 1.1.3 AC4; the server checks too).
- * Prototype layout: the frequent links and every dialog button stay visible,
- * the other links sit in the "⋯" menu.
+ * Prototype layout: the frequent links and "Süreyi uzat" stay visible on one
+ * line; the other links, "Dönemi kapat" and "Sil" sit in the "⋯" menu.
  */
 function PeriodActions({
   period,
@@ -579,16 +729,17 @@ function PeriodActions({
   // Each row has the same visible texts, so the accessible names say which period.
   const names = periodNames(period);
   const base = `${PERIOD_LIST_PATH}/${period.id}`;
-  const linkClass = buttonVariants({ variant: "outline", size: "sm" });
+  const linkClass = cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0 whitespace-nowrap");
+  const ghostLinkClass = cn(buttonVariants({ variant: "ghost", size: "sm" }), "shrink-0 whitespace-nowrap");
 
   const menuLinks: PeriodRowMenuLink[] = [];
   // An inventory takes its scores from the iteration's question set and has no weights or levels.
   if (!isInventorySource(period.source)) {
-    menuLinks.push(
-      { href: `${base}/puanlama`, label: "Puanlama", ariaLabel: `${names.genitive} soru puanlaması` },
-      { href: `${base}/agirliklar`, label: "Ağırlıklar", ariaLabel: `${names.genitive} puan ağırlıkları` },
-      { href: `${base}/seviyeler`, label: "Seviyeler", ariaLabel: `${names.genitive} seviyeleri` },
-    );
+    menuLinks.push({
+      href: `${base}/puanlama-ayarlari`,
+      label: "Puanlama ayarları",
+      ariaLabel: `${names.genitive} puanlama ayarları`,
+    });
   }
   if (hasPeriodScope(period)) {
     // CU-z8r3federh: dönem kapsamı yalnızca ekibi olan sistem dönemlerinde vardır; sayfa izni ve dönem durumunu kendisi kontrol eder.
@@ -599,7 +750,26 @@ function PeriodActions({
   }
 
   return (
-    <div className="flex flex-wrap items-start justify-end gap-2">
+    <PeriodRowMenu
+      links={menuLinks}
+      triggerLabel={`${names.genitive} diğer işlemleri`}
+      closePeriod={
+        // US 1.4.3: close an active period (or draft import) from the menu; stays mounted so the outcome stays visible.
+        canClosePeriods
+          ? {
+              periodId: period.id,
+              periodNameAccusative: names.accusative,
+              isClosable: isClosablePeriod(period),
+              source: period.source,
+            }
+          : null
+      }
+      deletePeriod={
+        isEditablePeriodStatus(period.status)
+          ? { periodId: period.id, periodName: names.nominative, periodNameAccusative: names.accusative }
+          : null
+      }
+    >
       <Link href={`${base}/sorular`} className={linkClass} aria-label={`${names.genitive} soruları`}>
         Sorular
       </Link>
@@ -621,7 +791,7 @@ function PeriodActions({
         // Prototype "Yayımla": the period is opened from its questions page (StartPeriodButton checks blockers there).
         <Link
           href={`${base}/sorular`}
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
+          className={ghostLinkClass}
           aria-label={`${names.accusative} yayımla (sorular sayfasında)`}
         >
           Yayımla
@@ -631,7 +801,7 @@ function PeriodActions({
         // US 3.1.2: sonuçlar dönem kapandıktan sonra hesaplanır ve görülür.
         <Link
           href={`${base}/sonuclar`}
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
+          className={ghostLinkClass}
           aria-label={`${names.genitive} sonuçları`}
         >
           Sonuçlar
@@ -646,26 +816,7 @@ function PeriodActions({
           originalEndsAt={period.originalEndsAt}
         />
       )}
-      {/* US 1.4.3: close an active period by hand (periods:update only; the server checks too).
-          Kept in the row after the close so the result message stays. */}
-      {canClosePeriods && (
-        <ClosePeriodButton
-          periodId={period.id}
-          periodNameAccusative={names.accusative}
-          isClosable={isClosablePeriod(period)}
-          source={period.source}
-        />
-      )}
-      <PeriodRowMenu
-        links={menuLinks}
-        triggerLabel={`${names.genitive} diğer işlemleri`}
-        deletePeriod={
-          isEditablePeriodStatus(period.status)
-            ? { periodId: period.id, periodName: names.nominative, periodNameAccusative: names.accusative }
-            : null
-        }
-      />
-    </div>
+    </PeriodRowMenu>
   );
 }
 

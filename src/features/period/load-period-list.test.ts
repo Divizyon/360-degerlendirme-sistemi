@@ -240,6 +240,7 @@ describe("loadPeriodList", () => {
     expect(result.data.periods).toEqual([
       {
         id: "new",
+        sprintId: 2,
         sprintName: "Sprint 2",
         teamName: "Çınar",
         teamId: 11,
@@ -251,6 +252,7 @@ describe("loadPeriodList", () => {
       },
       {
         id: "unknown-ids",
+        sprintId: 99,
         sprintName: "—",
         teamName: "—",
         teamId: 98,
@@ -262,6 +264,7 @@ describe("loadPeriodList", () => {
       },
       {
         id: "old",
+        sprintId: 1,
         sprintName: "Sprint 1",
         teamName: "Ceviz",
         teamId: 10,
@@ -273,6 +276,7 @@ describe("loadPeriodList", () => {
       },
       {
         id: "imported",
+        sprintId: null,
         sprintName: "2025 envanteri",
         teamName: "—",
         teamId: null,

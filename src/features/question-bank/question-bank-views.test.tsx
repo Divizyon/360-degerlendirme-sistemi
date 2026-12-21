@@ -47,6 +47,14 @@ describe("QuestionBankList — Yeni soru", () => {
     expect(html).not.toContain("Yakında");
   });
 
+  it("renders extraActions in the header actions area", () => {
+    const html = renderToStaticMarkup(
+      <QuestionBankList page={page} canCreate extraActions={<button type="button">Yetkinlikler</button>} />,
+    );
+    expect(html).toContain("Yetkinlikler");
+    expect(html.indexOf("Yetkinlikler")).toBeLessThan(html.indexOf("Yeni soru"));
+  });
+
   it("shows the period usage count from the stats", () => {
     const html = renderToStaticMarkup(
       <QuestionBankList
