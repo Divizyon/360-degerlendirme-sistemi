@@ -81,17 +81,29 @@ export function QuestionBankTable({
     <div className="flex flex-col gap-4">
       {/* Prototype .fbar: compact filters (Efe, 21 Ara: the Aktif/Arşiv tabs and the search box were removed) */}
       <div className="flex flex-wrap items-center gap-3">
-        {/* Compact GET filter form for type & relation (keeps URL filtering intact) */}
+        {/* Compact GET filter form for competency, type & relation (keeps URL filtering intact).
+            Efe (21 Ara): the competency chips became the first select; "Temizle" clears it too. */}
         <SoftGetForm
           key={bankFilterQuery(filter)}
           action={QUESTION_BANK_PATH}
           role="search"
-          aria-label="Tür ve ilişki filtresi"
+          aria-label="Yetkinlik, tür ve ilişki filtresi"
           className="ml-auto flex flex-wrap items-center gap-2"
         >
-          {filter.competencyId && (
-            <input type="hidden" name={FILTER_PARAMS.competency} value={filter.competencyId} />
-          )}
+          <select
+            aria-label="Yetkinlik"
+            name={FILTER_PARAMS.competency}
+            defaultValue={filter.competencyId ?? ""}
+            className={cn(selectClassName, "h-10 w-auto text-sm")}
+          >
+            <option value="">Tüm yetkinlikler</option>
+            {/* Every competency, as the chips listed them; an inactive one is marked. */}
+            {competencies.map((competency) => (
+              <option key={competency.id} value={competency.id}>
+                {competency.isActive ? competency.name : `${competency.name} (kullanılmıyor)`}
+              </option>
+            ))}
+          </select>
           <select
             aria-label="Soru türü"
             name={FILTER_PARAMS.questionType}
@@ -132,44 +144,6 @@ export function QuestionBankTable({
           )}
         </SoftGetForm>
       </div>
-
-      {/* Prototype .pills: Competency chips with colored dots */}
-      {competencies.length > 0 && (
-        <div className="flex flex-wrap gap-2" role="navigation" aria-label="Yetkinlik filtresi">
-          <Link
-            href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, competencyId: null })}`}
-            className={`inline-flex items-center rounded-[var(--radius-button)] border px-3.5 py-[7px] text-[13px] font-medium shadow-[var(--shadow-rest)] transition-colors ${
-              !filter.competencyId
-                ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
-                : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--accent-subtle)]"
-            }`}
-          >
-            Tümü
-          </Link>
-          {competencies.map((competency) => {
-            const active = filter.competencyId === competency.id;
-            const dotColor = competencyColors[competency.name] ?? "var(--accent-default)";
-            return (
-              <Link
-                key={competency.id}
-                href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, competencyId: competency.id })}`}
-                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-button)] border px-3.5 py-[7px] text-[13px] font-medium shadow-[var(--shadow-rest)] transition-colors ${
-                  active
-                    ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
-                    : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--accent-subtle)]"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: dotColor }}
-                />
-                {competency.isActive ? competency.name : `${competency.name} (kullanılmıyor)`}
-              </Link>
-            );
-          })}
-        </div>
-      )}
 
       {/* Table or EmptyState */}
       {questions.length === 0 ? (

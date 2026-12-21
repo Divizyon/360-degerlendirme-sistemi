@@ -107,8 +107,34 @@ describe("QuestionBankList — toolbar (Efe, 21 Ara)", () => {
     expect(html).not.toContain("Arşiv ·");
     expect(html).not.toContain("Soru metninde ara");
     expect(html).not.toContain("durum=arsiv");
-    expect(html).toContain("Tür ve ilişki filtresi");
+    expect(html).toContain("Yetkinlik, tür ve ilişki filtresi");
     expect(html).toContain("Toplantılara hazırlıklı gelir.");
+  });
+
+  it("filters competencies with a select like type and relation; the chip row is gone (Efe, 21 Ara)", () => {
+    const inactive = { id: "33333333-3333-4333-8333-333333333333", name: "Eski yetkinlik", isActive: false };
+    const html = renderToStaticMarkup(
+      <QuestionBankList page={{ ...page, competencies: [...competencies, inactive] }} />,
+    );
+    expect(html).not.toContain('aria-label="Yetkinlik filtresi"');
+    expect(html).not.toContain('href="/soru-havuzu?yetkinlik=');
+    const form = html.match(/<form[^>]*aria-label="Yetkinlik, tür ve ilişki filtresi"[\s\S]*?<\/form>/)?.[0] ?? "";
+    const selects = form.match(/<select[^>]*aria-label="([^"]+)"[^>]*name="([^"]+)"/g) ?? [];
+    expect(selects.map((tag) => tag.match(/name="([^"]+)"/)?.[1])).toEqual(["yetkinlik", "tur", "iliski"]);
+    expect(form).toContain('<option value="" selected="">Tüm yetkinlikler</option>');
+    expect(form).toContain(`<option value="${competencies[0].id}">İletişim</option>`);
+    expect(form).toContain(`<option value="${inactive.id}">Eski yetkinlik (kullanılmıyor)</option>`);
+    // The same look as the other two selects.
+    const classes = form.match(/<select[^>]*class="([^"]+)"/g)?.map((tag) => tag.match(/class="([^"]+)"/)?.[1]);
+    expect(new Set(classes).size).toBe(1);
+  });
+
+  it("keeps the chosen competency selected and lets Temizle clear it", () => {
+    const filter = { ...EMPTY_BANK_FILTER, competencyId: competencies[0].id };
+    const html = renderToStaticMarkup(<QuestionBankList page={{ ...page, filter }} />);
+    expect(html).toContain(`<option value="${competencies[0].id}" selected="">İletişim</option>`);
+    expect(html).not.toContain('type="hidden" name="yetkinlik"');
+    expect(html).toMatch(/<a [^>]*href="\/soru-havuzu"[^>]*>Temizle<\/a>/);
   });
 });
 
