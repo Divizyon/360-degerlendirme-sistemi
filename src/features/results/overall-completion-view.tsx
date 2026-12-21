@@ -60,10 +60,8 @@ import { participationTeamPath } from "./team-progress";
 
 export function OverallCompletionView({
   data,
-  viewTabs,
 }: {
   data: OverallCompletionData;
-  viewTabs?: React.ReactNode;
 }) {
   const router = useRouter();
   const {
@@ -112,8 +110,6 @@ export function OverallCompletionView({
           description={description}
         />
 
-        {viewTabs}
-
         <Card>
           <CardContent className="py-8 text-center">
             <p className="text-sm text-muted-foreground">
@@ -150,8 +146,6 @@ export function OverallCompletionView({
           </>
         }
       />
-
-      {viewTabs}
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">

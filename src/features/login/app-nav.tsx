@@ -334,7 +334,7 @@ export function AppNav({
           </div>
         )}
 
-        <nav aria-label="Ana menü" className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto scrollbar-none px-3 py-3">
+        <nav aria-label="Ana menü" className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 py-3">
           <div className="flex flex-col">
             {groups.map((group, groupIndex) => (
               <div key={group.id} className="flex flex-col gap-0.5">
@@ -446,7 +446,7 @@ export function AppNav({
 
           <nav
             aria-label="Ana menü"
-            className="flex flex-1 flex-col items-center gap-2 overflow-y-auto scrollbar-none px-2 py-2"
+            className="flex flex-1 flex-col items-center gap-2 overflow-y-auto px-2 py-2"
           >
             {groups.map((group, groupIndex) => (
               <div
@@ -608,10 +608,7 @@ export function AppNav({
       {/* Top bar with brand wordmark and breadcrumb (>=640px) */}
       <header
         data-app-topbar
-        className={cn(
-          "relative z-20 hidden w-full sm:block sm:pl-[72px] lg:pl-[var(--sidebar-rail-width,72px)] lg:transition-[padding-left]",
-          SIDEBAR_MOTION,
-        )}
+        className="relative z-20 hidden w-full sm:block sm:pl-[72px] lg:pl-[var(--sidebar-rail-width,72px)]"
       >
         {/* Same box as <main> (layout.tsx): centred 1440px column right of the 72px rail (Efe rev19). */}
         <div

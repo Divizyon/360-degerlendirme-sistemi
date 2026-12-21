@@ -3,24 +3,15 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import {
-  CompletionViewTabs,
-  parseCompletionViewMode,
-} from "@/features/results/completion-view-tabs";
 import { getIterationCompletion } from "@/features/results/get-overall-completion";
-import { getStandaloneCompletion } from "@/features/results/get-standalone-completion";
 import { OverallCompletionView } from "@/features/results/overall-completion-view";
-import { StandaloneCompletionView } from "@/features/results/standalone-completion-view";
 
 export const metadata: Metadata = {
   title: "Değerlendirme İlerlemesi",
 };
 
 type ProgressPageProps = {
-  searchParams: Promise<{
-    donem?: string | string[];
-    gorunum?: string | string[];
-  }>;
+  searchParams: Promise<{ donem?: string | string[] }>;
 };
 
 export default function ProgressPage({ searchParams }: ProgressPageProps) {
@@ -44,27 +35,9 @@ export default function ProgressPage({ searchParams }: ProgressPageProps) {
 
 async function ProgressContent({ searchParams }: ProgressPageProps) {
   const params = await searchParams;
-  const viewMode = parseCompletionViewMode(params.gorunum);
-  const viewTabs = <CompletionViewTabs activeView={viewMode} />;
   const requestedPeriodId = Array.isArray(params.donem)
     ? params.donem[0]
     : params.donem;
-
-  if (viewMode === "bagimsiz") {
-    const result = await getStandaloneCompletion(requestedPeriodId);
-
-    if (!result.ok) {
-      return (
-        <MessageCard>
-          <StatusMessage variant="error">
-            {result.message}
-          </StatusMessage>
-        </MessageCard>
-      );
-    }
-
-    return <StandaloneCompletionView data={result.data} viewTabs={viewTabs} />;
-  }
 
   // 049 (EK 1): `?donem=` is a program period (iteration); its evaluations are summed.
   const result = await getIterationCompletion(requestedPeriodId);
@@ -79,7 +52,7 @@ async function ProgressContent({ searchParams }: ProgressPageProps) {
     );
   }
 
-  return <OverallCompletionView data={result.data} viewTabs={viewTabs} />;
+  return <OverallCompletionView data={result.data} />;
 }
 
 function MessageCard({ children }: { children: React.ReactNode }) {
