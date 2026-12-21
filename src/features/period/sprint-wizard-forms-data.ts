@@ -39,7 +39,7 @@ export async function getSprintWizardFormOptions(): Promise<ActionResult<SprintW
 }
 
 async function readSources(supabase: SupabaseServerClient): Promise<SprintWizardFormSourceRows> {
-  const [iterationsRes, periodsRes, bankRes] = await Promise.all([
+  const [iterationsRes, periodsRes, bankRes, competenciesRes] = await Promise.all([
     supabase.schema("ortak").from("iterations").select("id, name").order("starts_on", { ascending: false }),
     supabase
       .schema("deg360")
@@ -47,24 +47,47 @@ async function readSources(supabase: SupabaseServerClient): Promise<SprintWizard
       .select("id, iteration_id, created_at")
       .eq("source", "system")
       .not("iteration_id", "is", null),
-    supabase.schema("deg360").from("question_bank").select("rater_types").is("archived_at", null),
+    supabase
+      .schema("deg360")
+      .from("question_bank")
+      .select("id, body, question_type, competency_id, rater_types")
+      .is("archived_at", null)
+      .order("created_at"),
+    // Names for the in-wizard preview (Efe, 21 Ara).
+    supabase.schema("deg360").from("competencies").select("id, name"),
   ]);
   if (iterationsRes.error) throw new Error(iterationsRes.error.message);
   if (periodsRes.error) throw new Error(periodsRes.error.message);
   if (bankRes.error) throw new Error(bankRes.error.message);
+  if (competenciesRes.error) throw new Error(competenciesRes.error.message);
+  const competencyNames = new Map(competenciesRes.data.map((row) => [row.id, row.name]));
+  const toQuestion = (row: { id: string; body: string; question_type: string; competency_id: string | null }) => ({
+    id: row.id,
+    body: row.body,
+    questionType: row.question_type,
+    competencyName: row.competency_id === null ? null : (competencyNames.get(row.competency_id) ?? null),
+  });
 
   const periods = new Map(periodsRes.data.map((row) => [row.id, row]));
   const periodIds = [...periods.keys()];
 
-  let questionRows: { period_id: string; rater_types: string[] }[] = [];
+  let questionRows: {
+    id: string;
+    period_id: string;
+    rater_types: string[];
+    body: string;
+    question_type: string;
+    competency_id: string | null;
+  }[] = [];
   if (periodIds.length > 0) {
     // Inventory questions are not sprint forms.
     const questionsRes = await supabase
       .schema("deg360")
       .from("period_questions")
-      .select("period_id, rater_types")
+      .select("id, period_id, rater_types, body, question_type, competency_id")
       .is("inventory_question_id", null)
-      .in("period_id", periodIds);
+      .in("period_id", periodIds)
+      .order("position");
     if (questionsRes.error) throw new Error(questionsRes.error.message);
     questionRows = questionsRes.data;
   }
@@ -80,9 +103,10 @@ async function readSources(supabase: SupabaseServerClient): Promise<SprintWizard
           iterationId: period.iteration_id,
           periodCreatedAt: period.created_at,
           raterTypes: row.rater_types,
+          question: toQuestion(row),
         },
       ];
     }),
-    bankQuestions: bankRes.data.map((row) => ({ raterTypes: row.rater_types })),
+    bankQuestions: bankRes.data.map((row) => ({ raterTypes: row.rater_types, question: toQuestion(row) })),
   };
 }

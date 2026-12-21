@@ -18,13 +18,26 @@ import { PERIOD_LIST_PATH } from "./period-list-filters";
 
 export type SprintWizardFormSource = "iteration" | "bank" | "default";
 
+/** One question of a form, as the in-wizard preview lists it (Efe, 21 Ara). */
+export type SprintWizardPreviewQuestion = {
+  id: string;
+  body: string;
+  questionType: string;
+  competencyName: string | null;
+};
+
 export type SprintWizardFormOption = {
   /** Stable key of the choice: "iteration:<id>", "bank" or "default". */
   value: string;
   label: string;
   source: SprintWizardFormSource;
-  /** Where "Önizle" goes; null when there is nothing to preview. */
+  /** The page of the form (period questions or the filtered bank); null when there is none. */
   previewHref: string | null;
+  /**
+   * Questions "Önizle" shows inside the wizard, without leaving the page (Efe, 21 Ara);
+   * empty when there is nothing to preview ("Varsayılan form").
+   */
+  previewQuestions: readonly SprintWizardPreviewQuestion[];
 };
 
 export type SprintWizardFormOptions = Readonly<Record<EvaluationTypeKey, readonly SprintWizardFormOption[]>>;
@@ -39,14 +52,16 @@ export type SprintWizardPeriodQuestionRow = {
   /** ISO time the period was created; the newest period is the preview. */
   periodCreatedAt: string;
   raterTypes: readonly string[];
+  /** The question itself, for the preview. */
+  question?: SprintWizardPreviewQuestion;
 };
 
 export type SprintWizardFormSourceRows = {
   /** Iterations in the order the options should appear (newest first). */
   iterations: readonly { id: number; name: string }[];
   periodQuestions: readonly SprintWizardPeriodQuestionRow[];
-  /** rater_types of every active (not archived) bank question. */
-  bankQuestions: readonly { raterTypes: readonly string[] }[];
+  /** rater_types of every active (not archived) bank question, and the question for the preview. */
+  bankQuestions: readonly { raterTypes: readonly string[]; question?: SprintWizardPreviewQuestion }[];
 };
 
 export const DEFAULT_FORM_OPTION_VALUE = "default";
@@ -75,11 +90,15 @@ export function buildSprintWizardFormOptions(rows: SprintWizardFormSourceRows): 
         if (newest === null || row.periodCreatedAt > newest.periodCreatedAt) newest = row;
       }
       if (newest === null) continue;
+      const newestPeriodId = newest.periodId;
       options.push({
         value: `iteration:${iteration.id}`,
         label: `${shortIterationName(iteration.name)} · ${type.label}`,
         source: "iteration",
-        previewHref: `${PERIOD_LIST_PATH}/${newest.periodId}/sorular`,
+        previewHref: `${PERIOD_LIST_PATH}/${newestPeriodId}/sorular`,
+        previewQuestions: rows.periodQuestions.flatMap((row) =>
+          row.periodId === newestPeriodId && row.question && covers(row.raterTypes, raterTypes) ? [row.question] : [],
+        ),
       });
     }
 
@@ -89,11 +108,20 @@ export function buildSprintWizardFormOptions(rows: SprintWizardFormSourceRows): 
         label: `Soru havuzu · ${type.label}`,
         source: "bank",
         previewHref: bankPreviewHref(raterTypes),
+        previewQuestions: rows.bankQuestions.flatMap((row) =>
+          row.question && covers(row.raterTypes, raterTypes) ? [row.question] : [],
+        ),
       });
     }
 
     if (options.length === 0) {
-      options.push({ value: DEFAULT_FORM_OPTION_VALUE, label: DEFAULT_FORM_LABEL, source: "default", previewHref: null });
+      options.push({
+        value: DEFAULT_FORM_OPTION_VALUE,
+        label: DEFAULT_FORM_LABEL,
+        source: "default",
+        previewHref: null,
+        previewQuestions: [],
+      });
     }
     return [type.key, options] as const;
   });

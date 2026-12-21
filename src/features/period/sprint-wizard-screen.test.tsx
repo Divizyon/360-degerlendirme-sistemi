@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { WizardSprint } from "./sprint-wizard";
-import { defaultSprintWizardFormOptions } from "./sprint-wizard-forms";
+import { buildSprintWizardFormOptions, defaultSprintWizardFormOptions } from "./sprint-wizard-forms";
 import { SprintWizardScreen } from "./sprint-wizard-screen";
 
 // Server Actions are not called while rendering.
@@ -119,5 +119,20 @@ describe("SprintWizardScreen", () => {
     expect(render({ initialSprintIds: [9, 10] })).toContain(">Tümünü seç<");
     expect(render({ initialSprintIds: [9, 10, 11, 12] })).toContain(">Seçimi kaldır<");
     expect(render({ initialStepIndex: 1, initialSprintIds: [9] })).not.toContain("select-all-sprints");
+  });
+});
+
+describe("SprintWizardScreen form preview (Efe, 21 Ara)", () => {
+  it("the Formlar step previews in the wizard: no new tab and no link that leaves the wizard", () => {
+    const formOptions = buildSprintWizardFormOptions({
+      iterations: [],
+      periodQuestions: [],
+      bankQuestions: [{ raterTypes: ["teammate"], question: { id: "b1", body: "Havuzdaki soru", questionType: "scale", competencyName: null } }],
+    });
+    const html = render({ initialStepIndex: 3, initialSprintIds: [12], formOptions });
+    expect(html).toMatch(/<h2[^>]*>Formlar<\/h2>/);
+    expect(html).not.toContain("target=\"_blank\"");
+    expect(html).not.toContain("/soru-havuzu");
+    expect(html).toMatch(/<button type="button"[^>]*>.*?Önizle<span class="sr-only">: Soru havuzu · Akran<\/span>/);
   });
 });

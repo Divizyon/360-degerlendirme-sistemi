@@ -92,6 +92,8 @@ export function SprintWizardScreen({
   const [schedule, setSchedule] = useState<SprintWizardSchedule>(() =>
     defaultScheduleForSprints(sprints.filter((sprint) => initialSprintIds.includes(sprint.id))),
   );
+  // Efe (21 Ara): the "Formlar" preview opens in the step; the wizard keeps everything entered.
+  const [formPreview, setFormPreview] = useState<EvaluationTypeKey | null>(null);
   const [scheduleTouched, setScheduleTouched] = useState(false);
   const [showScheduleErrors, setShowScheduleErrors] = useState(false);
   const [saving, setSaving] = useState<SaveMode | null>(null);
@@ -117,6 +119,7 @@ export function SprintWizardScreen({
 
   function goTo(index: number) {
     movedRef.current = true;
+    setFormPreview(null);
     setStepIndex(clampStepIndex(index));
   }
 
@@ -226,6 +229,8 @@ export function SprintWizardScreen({
                 options={formOptions}
                 choices={formChoices}
                 onChange={(key, value) => setFormChoices((current) => ({ ...current, [key]: value }))}
+                previewKey={formPreview}
+                onPreviewChange={setFormPreview}
               />
             )}
             {step.id === "schedule" && (
