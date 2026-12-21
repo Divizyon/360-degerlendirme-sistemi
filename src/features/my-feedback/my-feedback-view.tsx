@@ -10,11 +10,10 @@ import { Delta } from "@/components/ui-kit/change-bars";
 import { Gauge } from "@/components/ui-kit/gauge";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
-import { ScoreBar } from "@/components/ui-kit/score-bar";
 
 import { FeedbackComments } from "./feedback-comments";
 import { topWords } from "./word-cloud";
-import { competencyDeltas, scoreDelta, type ScoreLike } from "./feedback-deltas";
+import { scoreDelta, type ScoreLike } from "./feedback-deltas";
 import { MY_FEEDBACK_MESSAGES, type MyFeedbackPageData } from "./load-my-feedback";
 
 export const PERIOD_PARAM = "donem";
@@ -62,7 +61,6 @@ export function MyFeedbackView({
 
   const selectedId = data.selectedPeriod.id;
   const overallDelta = scoreDelta(data.overallScore, previous?.overallScore);
-  const deltas = competencyDeltas(data.competencies, previous ? previous.competencies : null);
   const buildPeriodHref = (periodId: string) =>
     `?${new URLSearchParams({ ...(extraQueryParams ?? {}), [PERIOD_PARAM]: periodId })}`;
   const periodSelect = (
@@ -148,41 +146,10 @@ export function MyFeedbackView({
               </div>
             </Card>
 
-            <Card className="p-[22px] lg:col-span-2">
-              <div>
-                <CardTitle>Yetkinlik bazında</CardTitle>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  {previous ? "Önceki dönemle karşılaştırma" : "Puanlar 1–5 ölçeğinde"}
-                </p>
-              </div>
-              {data.competencies.length === 0 ? (
-                <p className="text-sm text-[var(--text-secondary)]">Bu dönem için puanlı yetkinlik sonucu yok.</p>
-              ) : (
-                <div className="flex flex-col gap-3.5">
-                  {data.competencies.map((competency) => {
-                    const delta = deltas.get(competency.competencyId) ?? null;
-                    return (
-                      <ScoreBar
-                        key={competency.competencyId}
-                        label={competency.name}
-                        score={competency.score}
-                        trailing={
-                          <span className="w-16 shrink-0 text-center">
-                            {delta !== null ? <Delta value={delta} /> : null}
-                          </span>
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
+            <WordCloudCard comments={data.comments.map((comment) => comment.text)} />
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-3">
           <FeedbackComments comments={data.comments} />
-          <WordCloudCard comments={data.comments.map((comment) => comment.text)} />
-          </div>
         </>
       )}
     </div>
@@ -191,33 +158,30 @@ export function MyFeedbackView({
 
 function WordCloudCard({ comments }: { comments: readonly string[] }) {
   const words = topWords(comments);
+  if (words.length === 0) return null;
   const max = Math.max(1, ...words.map((word) => word.count));
   return (
-    <Card className="p-[22px]">
+    <Card className="p-[22px] lg:col-span-2">
       <div>
         <CardTitle as="h2">Seni anlatan kelimeler</CardTitle>
         <p className="text-sm text-[var(--text-secondary)]">Yorumlarda en sık geçenler</p>
       </div>
-      {words.length === 0 ? (
-        <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok.</p>
-      ) : (
-        <ul className="flex min-h-[200px] flex-wrap content-center items-center justify-center gap-x-3 gap-y-1">
-          {words.map((word, index) => (
-            <li
-              key={word.word}
-              title={`${word.count} kez`}
-              className="font-heading font-semibold"
-              style={{
-                fontSize: `${13 + (word.count / max) * 20}px`,
-                color: CLOUD_COLORS[index % CLOUD_COLORS.length],
-                opacity: 0.65 + (word.count / max) * 0.35,
-              }}
-            >
-              {word.word}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="flex min-h-[200px] flex-wrap content-center items-center justify-center gap-x-3 gap-y-1">
+        {words.map((word, index) => (
+          <li
+            key={word.word}
+            title={`${word.count} kez`}
+            className="font-heading font-semibold"
+            style={{
+              fontSize: `${13 + (word.count / max) * 20}px`,
+              color: CLOUD_COLORS[index % CLOUD_COLORS.length],
+              opacity: 0.65 + (word.count / max) * 0.35,
+            }}
+          >
+            {word.word}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

@@ -212,5 +212,44 @@ describe("GivenFeedbackView", () => {
     expect(html).toContain("Gönderdiğimi gör →");
     expect(html).not.toContain("Deniz Aydın");
     expect(html).not.toContain("Gizli Kişi");
+    expect(html).not.toContain('id="given-type-filter"');
+    expect(html).toContain('aria-label="Değerlendirme türüne göre filtrele"');
+    expect(html).toContain("Tüm türler");
+    expect(html).toContain("Akran");
+    expect(html).toContain("Mentor");
+    expect(html).toContain("Yürütücü");
+  });
+
+  it("preserves search/status params in header type filter and updates tab counts by selected type", () => {
+    const data = buildGivenFeedbackData(
+      SAMPLE_ROWS,
+      "u-me",
+      parseGivenFeedbackParams({ tur: "teammate", durum: "draft", ara: "irem" }),
+      NOW,
+    );
+    const html = renderToStaticMarkup(<GivenFeedbackView data={data} />);
+
+    expect(html).toContain('aria-label="Değerlendirme türüne göre filtrele"');
+    expect(html).toMatch(/<option value="teammate" selected="">Akran<\/option>/);
+    expect(html).toContain('<input type="hidden" name="durum" value="draft"/>');
+    expect(html).toContain('<input type="hidden" name="ara" value="irem"/>');
+    expect(html).toContain('<input type="hidden" name="tur" value="teammate"/>');
+    expect(html).toContain("Tümü (1)");
+    expect(html).toContain("Taslak (1)");
+    expect(html).toContain("Bekliyor (0)");
+  });
+
+  it("keeps column-header type filter visible when filtered results are empty", () => {
+    const data = buildGivenFeedbackData(
+      SAMPLE_ROWS,
+      "u-me",
+      parseGivenFeedbackParams({ tur: "program_team" }),
+      NOW,
+    );
+    const html = renderToStaticMarkup(<GivenFeedbackView data={data} />);
+
+    expect(html).toContain("Eşleşen görev yok");
+    expect(html).toContain('aria-label="Değerlendirme türüne göre filtrele"');
+    expect(html).toMatch(/<option value="program_team" selected="">Yürütücü<\/option>/);
   });
 });

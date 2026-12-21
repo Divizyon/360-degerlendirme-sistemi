@@ -24,19 +24,22 @@ const fullData: MyFeedbackPageData = {
 };
 
 describe("MyFeedbackView", () => {
-  it("dönem çiplerini, genel puanı, yetkinlik tablosunu, düz yorum listesini ve anonimlik notunu gösterir", () => {
+  it("dönem çiplerini, genel puanı, kelime bulutunu, düz yorum listesini ve anonimlik notunu gösterir; yetkinlik kartını kaldırmıştır", () => {
     const html = renderToStaticMarkup(<MyFeedbackView data={fullData} />);
 
     expect(html).toContain("Sprint 2 · Squad Alfa");
     expect(html).toContain("Genel puan");
     expect(html).toContain("4,3");
-    expect(html).toContain("Geri bildirim");
-    expect(html).toContain("4,5");
-    expect(html).toContain("İletişim");
-    // Puansız yetkinlik sıfır yerine "—" ile gösterilir.
-    expect(html).toContain("—");
-    expect(html).not.toMatch(/>0,0</);
+    expect(html).not.toContain("Yetkinlik bazında");
     expect(html).toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
+
+    // Kelime bulutu tek yerde ve açık uçlu yorumların üstünde yer alır.
+    const cloudMatches = html.match(/Seni anlatan kelimeler/g) ?? [];
+    expect(cloudMatches).toHaveLength(1);
+    const cloudIdx = html.indexOf("Seni anlatan kelimeler");
+    const commentsIdx = html.indexOf("Açık uçlu geri bildirimler");
+    expect(cloudIdx).toBeGreaterThan(-1);
+    expect(commentsIdx).toBeGreaterThan(cloudIdx);
 
     // Dönem seçimi ortak açılır seçimle; seçili dönem işaretli, diğeri ?donem= bağlantısı.
     expect(html).toContain('aria-haspopup="listbox"');
@@ -107,8 +110,22 @@ describe("MyFeedbackView", () => {
       />,
     );
 
-    expect(html.match(/—/g)).toHaveLength(2);
+    expect(html.match(/—/g)).toHaveLength(1);
     expect(html).toContain("Sadece yazılı yorum");
+  });
+
+  it("yorumlar boşsa kelime bulutu kartını göstermez", () => {
+    const html = renderToStaticMarkup(
+      <MyFeedbackView
+        data={{
+          ...fullData,
+          comments: [],
+        }}
+      />,
+    );
+
+    expect(html).not.toContain("Seni anlatan kelimeler");
+    expect(html).not.toContain("Henüz veri yok.");
   });
 });
 
@@ -157,7 +174,8 @@ describe("MyFeedbackView önceki dönem farkı", () => {
     );
     expect(withPrevious).toContain("+0,4");
     expect(withPrevious).toContain("önceki döneme göre");
-    expect(withPrevious).toContain("−0,1");
+    expect(withPrevious).not.toContain("Yetkinlik bazında");
+    expect(withPrevious).not.toContain("−0,1");
     // Pasif "Yakında" sekme ve "Faydalı" düğmesi kalktı (UI 13, karar #83 S6).
     expect(withPrevious).not.toContain("Yakında");
 

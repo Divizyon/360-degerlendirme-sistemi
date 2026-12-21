@@ -32,11 +32,11 @@ import {
 
 import {
   buildGivenFeedbackHref,
-  GIVEN_TYPE_LABELS,
   type GivenFeedbackData,
   type GivenFeedbackTaskItem,
   type GivenStatusFilter,
 } from "./given-feedback";
+import { TypeHeaderFilter } from "./type-header-filter";
 
 function statusBadgeVariant(
   status: GivenFeedbackTaskItem["status"],
@@ -147,27 +147,12 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
             className="flex flex-wrap items-end gap-3"
           >
             <input type="hidden" name="degerlendirme" value={selectedPeriod.id} />
+            {params.typeFilter !== "all" ? (
+              <input type="hidden" name="tur" value={params.typeFilter} />
+            ) : null}
             {params.statusFilter !== "all" ? (
               <input type="hidden" name="durum" value={params.statusFilter} />
             ) : null}
-
-            <div className="min-w-44 space-y-1.5">
-              <label htmlFor="given-type-filter" className="block text-sm font-semibold">
-                Değerlendirme türü
-              </label>
-              <select
-                key={params.typeFilter}
-                id="given-type-filter"
-                name="tur"
-                defaultValue={params.typeFilter}
-                className={selectClassName}
-              >
-                <option value="all">Tüm türler</option>
-                <option value="teammate">{GIVEN_TYPE_LABELS.teammate}</option>
-                <option value="mentor">{GIVEN_TYPE_LABELS.mentor}</option>
-                <option value="program_team">{GIVEN_TYPE_LABELS.program_team}</option>
-              </select>
-            </div>
 
             <div className="min-w-52 flex-1 space-y-1.5 sm:max-w-xs">
               <label htmlFor="given-search" className="block text-sm font-semibold">
@@ -218,31 +203,42 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
             })}
           </nav>
 
-          {items.length === 0 ? (
-            <EmptyState
-              icon={<SearchX />}
-              titleAs="h3"
-              title="Eşleşen görev yok"
-              description="Filtreleri değiştirip tekrar deneyin."
-            />
-          ) : (
-            <Table>
-              <TableCaption className="sr-only">
-                Başkalarına yaptığım değerlendirmeler
-              </TableCaption>
-              <TableHeader>
+          <Table>
+            <TableCaption className="sr-only">
+              Başkalarına yaptığım değerlendirmeler
+            </TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Değerlendirilen</TableHead>
+                <TableHead scope="col">Dönemdeki ekip</TableHead>
+                <TableHead scope="col">
+                  <TypeHeaderFilter
+                    periodId={selectedPeriod.id}
+                    typeFilter={params.typeFilter}
+                    statusFilter={params.statusFilter}
+                    searchQuery={params.searchQuery}
+                  />
+                </TableHead>
+                <TableHead scope="col">Durum</TableHead>
+                <TableHead scope="col" numeric className="w-px whitespace-nowrap">
+                  İşlem
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.length === 0 ? (
                 <TableRow>
-                  <TableHead scope="col">Değerlendirilen</TableHead>
-                  <TableHead scope="col">Dönemdeki ekip</TableHead>
-                  <TableHead scope="col">Tür</TableHead>
-                  <TableHead scope="col">Durum</TableHead>
-                  <TableHead scope="col" numeric className="w-px whitespace-nowrap">
-                    İşlem
-                  </TableHead>
+                  <TableCell colSpan={5} className="py-8">
+                    <EmptyState
+                      icon={<SearchX />}
+                      titleAs="h3"
+                      title="Eşleşen görev yok"
+                      description="Filtreleri değiştirip tekrar deneyin."
+                    />
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => (
+              ) : (
+                items.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -284,10 +280,10 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
                       )}
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+                ))
+              )}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
     </div>
