@@ -138,7 +138,7 @@ describe("saveSprintWizard · questions (PR #209 review 2)", () => {
       "Marketplace · A: sorular kopyalanamadı, değerlendirme oluşturulmadı (Soru eklenemedi.)",
     ]);
     // The deleted pair is not kept as done: a retry creates it again.
-    expect(onCreated.mock.calls.map(([pair]) => pair.periodId)).toEqual(["new-2"]);
+    expect(onCreated.mock.calls.map(([pair]) => pair.periodId)).not.toContain("new-1");
   });
 
   it("says so when the undo fails too, and keeps that draft as done (no second round)", async () => {
@@ -203,5 +203,43 @@ describe("saveSprintWizard · no questions (PR #209 review K-7)", () => {
     expect(d.createPeriod).not.toHaveBeenCalled();
     expect(outcome.created).toEqual([]);
     expect(outcome.problems).toEqual([NO_QUESTIONS_TO_COPY_MESSAGE]);
+  });
+});
+
+describe("saveSprintWizard · only full successes are done (PR #209 review K-5)", () => {
+  it("a pair that did not start is not done; the retry goes on with its period, no new one", async () => {
+    const reports: [string, boolean][] = [];
+    const first = deps({
+      startPeriod: vi.fn(async (id: string) =>
+        id === "new-1" ? { ok: false as const, message: "Başlatılamadı." } : { ok: true as const, data: {} },
+      ),
+      onCreated: (pair, done) => reports.push([pair.periodId, done]),
+    });
+    await saveSprintWizard({ ...INPUT, mode: "send", questionIds: ["q1"] }, first);
+    expect(reports).toEqual([
+      ["new-1", false],
+      ["new-2", false],
+      ["new-2", true],
+    ]);
+
+    const retry = deps({ onCreated: (pair, done) => reports.push([pair.periodId, done]) });
+    const outcome = await saveSprintWizard(
+      { ...INPUT, mode: "send", questionIds: ["q1"], done: new Set(["11:3"]), resume: new Map([["11:1", "new-1"]]) },
+      retry,
+    );
+    expect(retry.createPeriod).not.toHaveBeenCalled();
+    expect(retry.generateAssignments).toHaveBeenCalledWith("new-1");
+    expect(retry.startPeriod).toHaveBeenCalledWith("new-1");
+    expect(outcome.started.map((item) => item.periodId)).toEqual(["new-1"]);
+    expect(reports.at(-1)).toEqual(["new-1", true]);
+  });
+
+  it("draft: a pair made with its questions is done", async () => {
+    const reports: boolean[] = [];
+    await saveSprintWizard(
+      { ...INPUT, mode: "draft", questionIds: ["q1"] },
+      deps({ onCreated: (_pair, done) => reports.push(done) }),
+    );
+    expect(reports).toEqual([true, true]);
   });
 });

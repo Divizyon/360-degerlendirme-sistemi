@@ -106,6 +106,8 @@ export function SprintWizardScreen({
   const [saveError, setSaveError] = useState<string | null>(null);
   // PR #209 review 3: pairs already created (also by a try that failed half way), skipped on a retry.
   const [createdKeys, setCreatedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  // K-5: pairs whose period exists with its questions but did not start: a retry goes on with it.
+  const [resumeIds, setResumeIds] = useState<ReadonlyMap<string, string>>(() => new Map());
   const stepRef = useRef<HTMLDivElement>(null);
   const movedRef = useRef(false);
 
@@ -158,14 +160,23 @@ export function SprintWizardScreen({
         return;
       }
       const result = await saveSprintWizard(
-        { sprints: selectedSprints, types, peerCount, schedule, mode, questionIds: questionIds.data, done: createdKeys },
+        { sprints: selectedSprints, types, peerCount, schedule, mode, questionIds: questionIds.data, done: createdKeys, resume: resumeIds },
         {
           createPeriod: createPeriodAction,
           generateAssignments: generatePeriodAssignmentsAction,
           startPeriod: startPeriodAction,
           addQuestions: addBankQuestionsToPeriodAction,
           deletePeriod: deletePeriodAction,
-          onCreated: (pair) => setCreatedKeys((keys) => new Set(keys).add(pairKey(pair))),
+          onCreated: (pair, done) => {
+            const key = pairKey(pair);
+            if (done) setCreatedKeys((keys) => new Set(keys).add(key));
+            setResumeIds((ids) => {
+              const next = new Map(ids);
+              if (done) next.delete(key);
+              else next.set(key, pair.periodId);
+              return next;
+            });
+          },
         },
       );
       setOutcome({ mode, result });
@@ -194,9 +205,17 @@ export function SprintWizardScreen({
               ))}
             </ul>
           )}
-          <Link href={listHref} className={buttonVariants({ className: "w-fit" })}>
-            Değerlendirme dönemlerine dön
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            {/* K-5: failed pairs can be tried again; done ones are skipped. */}
+            {outcome.result.problems.length > 0 && !allCreated && (
+              <Button type="button" variant="outline" onClick={() => setOutcome(null)}>
+                Hatalı olanları tekrar dene
+              </Button>
+            )}
+            <Link href={listHref} className={buttonVariants({ className: "w-fit" })}>
+              Değerlendirme dönemlerine dön
+            </Link>
+          </div>
         </div>
       ) : (
         <>
