@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -38,6 +40,46 @@ describe("AppNav with the menu always open (Efe rev48)", () => {
   it("keeps the narrow-screen rail as it was (button-free icon rail, lg:hidden)", () => {
     const html = render();
     expect(html).toContain("lg:hidden");
+  });
+
+  it("hides scrollbars on both sidebar menus and defines scrollbar-none in globals.css", () => {
+    const html = render();
+    const navMatches = Array.from(
+      html.matchAll(/<nav[^>]*aria-label="Ana menü"[^>]*>/g),
+      (match) => match[0],
+    );
+    expect(navMatches).toHaveLength(2);
+    for (const navTag of navMatches) {
+      expect(navTag).toContain("overflow-y-auto");
+      expect(navTag).toContain("scrollbar-none");
+    }
+
+    const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
+    expect(css).toContain("@utility scrollbar-none");
+  });
+
+  it("smoothly transitions padding-left on both the top bar and layout content wrapper", () => {
+    const html = render();
+    const start = html.indexOf("data-app-topbar");
+    const header = html.slice(start, html.indexOf(">", start));
+    const motionClasses = [
+      "lg:transition-[padding-left]",
+      "duration-[420ms]",
+      "ease-[cubic-bezier(0.4,0,0.2,1)]",
+      "motion-reduce:transition-none",
+    ];
+    for (const cls of motionClasses) {
+      expect(header).toContain(cls);
+    }
+
+    const layout = readFileSync(resolve(process.cwd(), "src/app/layout.tsx"), "utf8");
+    const wrapperLine = layout
+      .split(/\r?\n/)
+      .find((line) => line.includes("lg:pl-[var(--sidebar-rail-width,72px)]"));
+    expect(wrapperLine).toBeDefined();
+    for (const cls of motionClasses) {
+      expect(wrapperLine).toContain(cls);
+    }
   });
 });
 

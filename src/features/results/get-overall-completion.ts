@@ -48,7 +48,7 @@ export async function getOverallCompletion(
         const { data: page, error } = await supabase
           .schema("deg360")
           .from("periods")
-          .select("id, title, status, starts_at, ends_at")
+          .select("id, title, status, starts_at, ends_at, sprint_id")
           .neq("status", "draft")
           .order("starts_at", { ascending: false })
           .order("id")
@@ -59,13 +59,15 @@ export async function getOverallCompletion(
         return page ?? [];
       });
 
-      return data.map((row) => ({
-        id: row.id,
-        title: row.title,
-        status: row.status as DbPeriodStatus,
-        startsAt: row.starts_at,
-        endsAt: row.ends_at,
-      }));
+      return data
+        .filter((row) => row.sprint_id !== null)
+        .map((row) => ({
+          id: row.id,
+          title: row.title,
+          status: row.status as DbPeriodStatus,
+          startsAt: row.starts_at,
+          endsAt: row.ends_at,
+        }));
     },
 
     fetchPeriodCompletionSnapshot: async (periodId) =>

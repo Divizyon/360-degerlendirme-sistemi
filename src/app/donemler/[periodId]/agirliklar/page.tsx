@@ -7,6 +7,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { getWeightsPageData } from "@/features/evaluation-weights/data";
 import { WeightsForm } from "@/features/evaluation-weights/weights-form";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ScoringSettingsBackLink } from "@/features/scoring-settings/scoring-settings-back-link";
 
 import { saveWeightsAction } from "./actions";
 
@@ -52,6 +53,7 @@ async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: st
 
   return (
     <>
+      <ScoringSettingsBackLink periodId={period.id} />
       <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Puan ağırlıkları`} />
       {/* The bound action still checks session, permission and the publishing lock on the server. */}
       <WeightsForm
