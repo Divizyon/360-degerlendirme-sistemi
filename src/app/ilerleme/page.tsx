@@ -7,7 +7,7 @@ import { getIterationCompletion } from "@/features/results/get-overall-completio
 import { OverallCompletionView } from "@/features/results/overall-completion-view";
 
 export const metadata: Metadata = {
-  title: "Değerlendirme İlerlemesi",
+  title: "Değerlendirme takibi",
 };
 
 type ProgressPageProps = {

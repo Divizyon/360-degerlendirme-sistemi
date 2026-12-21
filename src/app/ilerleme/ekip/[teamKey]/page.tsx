@@ -9,7 +9,7 @@ import { findParticipationTeam } from "@/features/results/team-progress";
 import { TeamProgressView } from "@/features/results/team-progress-view";
 
 export const metadata: Metadata = {
-  title: "Katılım takibi: ekip",
+  title: "Değerlendirme takibi: ekip",
 };
 
 type TeamProgressPageProps = {

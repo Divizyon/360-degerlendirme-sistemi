@@ -163,7 +163,7 @@ describe("OverallCompletionView reminder buttons (US 8.2.1 AC1)", () => {
   });
 });
 
-describe("OverallCompletionView prototype summary (Katılım takibi)", () => {
+describe("OverallCompletionView prototype summary (Değerlendirme takibi)", () => {
   const assignments = [
     { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
     { raterId: "u-mentor", raterTeamId: 1, raterType: "mentor", status: "pending" },
@@ -217,7 +217,7 @@ describe("OverallCompletionView dark card and pending reminders (tur 2)", () => 
 
     const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
 
-    expect(html).toContain(">Katılım takibi</h1>");
+    expect(html).toContain(">Değerlendirme takibi</h1>");
     expect(html).toContain("Dönemin bitmesine");
     expect(html).toContain(">3 gün</p>");
     expect(html).toContain("Cum: 2 görev");
@@ -258,7 +258,7 @@ describe("teamRateLabel", () => {
 
 // Efe (21 Ara) "sayfa çok uzun": the per-team participant tables left /ilerleme; each team row
 // opens /ilerleme/ekip/<teamKey>?donem=<id> with that team's table, filters and reminder.
-describe("Katılım takibi team page", () => {
+describe("Değerlendirme takibi team page", () => {
   const assignments = [
     { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
     { raterId: "u-done", raterTeamId: 1, raterType: "teammate", status: "completed" },
@@ -287,7 +287,7 @@ describe("Katılım takibi team page", () => {
     );
 
     expect(html).toContain(`href="/ilerleme?donem=${PERIOD_ID}"`);
-    expect(html).toContain("Katılım takibi");
+    expect(html).toContain("Değerlendirme takibi");
     expect(html).toContain(">Squad Alfa</h1>");
     expect(html).toContain("%25 (1/2)");
     expect(html).toContain('id="filter-person"');

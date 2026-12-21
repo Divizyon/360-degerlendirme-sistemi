@@ -1,6 +1,6 @@
 "use client";
 
-// Katılım takibi team page (Efe, 21 Ara): the "Katılımcı bazında tamamlanma" table of one
+// Değerlendirme takibi team page (Efe, 21 Ara): the "Katılımcı bazında tamamlanma" table of one
 // team, moved here from the /ilerleme page (which got too long). Same data and loader as
 // /ilerleme; the team is picked from `participantsByTeam` by its key (teamFilterKey).
 
@@ -64,7 +64,7 @@ export function TeamProgressView({ data, teamKey }: { data: OverallCompletionDat
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
-          Katılım takibi
+          Değerlendirme takibi
         </Link>
         <div className="flex flex-wrap items-center gap-3">
           <h1 id="team-progress-heading">{team.teamName}</h1>

@@ -188,7 +188,7 @@ function distinctParticipants(
 
 /**
  * Ids whose tasks are counted: draft periods are left out, the same definition as
- * Genel bakış and Katılım takibi (getIterationCompletion reads non-draft periods only).
+ * Genel bakış and Değerlendirme takibi (getIterationCompletion reads non-draft periods only).
  */
 function countedIds(periods: readonly OverviewPeriod[]): string[] {
   return periods.filter((period) => period.status !== "draft").map((period) => period.id);
