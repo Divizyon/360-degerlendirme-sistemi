@@ -1,23 +1,15 @@
 // "Program geneli" card on Genel bakış (Efe, 21 Ara): how many questions the
 // evaluations of the selected program period ask. Pure: no database imports.
 
-/** "13 soru" when every evaluation has the same set size, "13–15 soru" otherwise; null without periods. */
+/**
+ * "13 soru" when every evaluation has the same set size, "13–15 soru" otherwise;
+ * null without periods. A period with no questions yet (its form is not set up)
+ * is left out, so the label does not read "0–13 soru" (inceleme K-2).
+ */
 export function questionSetLabel(countsByPeriod: readonly number[]): string | null {
-  if (countsByPeriod.length === 0) return null;
-  const min = Math.min(...countsByPeriod);
-  const max = Math.max(...countsByPeriod);
+  const counts = countsByPeriod.filter((count) => count > 0);
+  if (counts.length === 0) return null;
+  const min = Math.min(...counts);
+  const max = Math.max(...counts);
   return min === max ? `${min} soru` : `${min}–${max} soru`;
-}
-
-/** Question count per period id (rows of period_questions), zero for periods without questions. */
-export function countQuestionsByPeriod(
-  periodIds: readonly string[],
-  rows: readonly { period_id: string }[],
-): number[] {
-  const counts = new Map(periodIds.map((id) => [id, 0]));
-  for (const row of rows) {
-    const current = counts.get(row.period_id);
-    if (current !== undefined) counts.set(row.period_id, current + 1);
-  }
-  return [...counts.values()];
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countQuestionsByPeriod, questionSetLabel } from "./question-set";
+import { questionSetLabel } from "./question-set";
 
 describe("question set size on Genel bakış (Efe, 21 Ara)", () => {
   it("says one number when every evaluation has the same set, a range otherwise", () => {
@@ -9,8 +9,9 @@ describe("question set size on Genel bakış (Efe, 21 Ara)", () => {
     expect(questionSetLabel([])).toBeNull();
   });
 
-  it("counts questions per given period, zero for a period without questions, ignoring others", () => {
-    const rows = [{ period_id: "a" }, { period_id: "a" }, { period_id: "b" }, { period_id: "x" }];
-    expect(countQuestionsByPeriod(["a", "b", "c"], rows)).toEqual([2, 1, 0]);
+  it("leaves out periods without questions (inceleme K-2)", () => {
+    expect(questionSetLabel([0, 13, 15])).toBe("13–15 soru");
+    expect(questionSetLabel([13, 0])).toBe("13 soru");
+    expect(questionSetLabel([0, 0])).toBeNull();
   });
 });
