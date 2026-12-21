@@ -1,13 +1,10 @@
 // Sprint wizard, step 4 "Formlar" (042 EK 2, task 044): the form choices of
 // each evaluation type. Pure: the rows come from sprint-wizard-forms-data.ts.
 //
-// Sources, in this order (nothing is made up):
-// 1. Questions of earlier sprint periods of an iteration (deg360.period_questions
-//    of `source = system` periods): one option per iteration, "Güz 2026 · Akran".
-//    Preview: the questions of that iteration's newest such period.
-// 2. Active question bank questions of the type (deg360.question_bank):
-//    "Soru havuzu · Akran", preview: those bank questions.
-// 3. Nothing found: one option "Varsayılan form", without a preview.
+// Only what the save copies is offered (PR #209 review K-1): the active question bank
+// questions of the type (deg360.question_bank), "Soru havuzu · Akran", preview: those
+// bank questions. Earlier sprint forms and "Varsayılan form" were listed before but the
+// save never used them, so they are gone; a type without bank questions has no option.
 //
 // "Önizle" (Efe, 21 Ara) opens the participant's form in the wizard. Its questions
 // are loaded only when clicked (loadSprintWizardFormPreview), so the page does not
@@ -19,9 +16,8 @@ import type { ActionResult } from "@/lib/action-result";
 
 import type { EvaluationQuestion } from "./evaluation-form-types";
 import { EVALUATION_TYPES, evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
-import { shortIterationName } from "./period-detail";
 
-export type SprintWizardFormSource = "iteration" | "bank" | "default";
+export type SprintWizardFormSource = "bank";
 
 /** Where "Önizle" reads the option's questions; null when there is nothing to preview. */
 export type SprintWizardFormPreview = { source: "period"; periodId: string } | { source: "bank" };
@@ -35,7 +31,7 @@ export type SprintWizardPreviewQuestion = EvaluationQuestion & {
 };
 
 export type SprintWizardFormOption = {
-  /** Stable key of the choice: "iteration:<id>", "bank" or "default". */
+  /** Stable key of the choice: "bank". */
   value: string;
   label: string;
   source: SprintWizardFormSource;
@@ -47,83 +43,54 @@ export type SprintWizardFormOptions = Readonly<Record<EvaluationTypeKey, readonl
 /** The chosen option value per type. */
 export type SprintWizardFormChoices = Partial<Record<EvaluationTypeKey, string>>;
 
-/** One question of a sprint period (inventory questions are left out by the reader). */
-export type SprintWizardPeriodQuestionRow = {
-  periodId: string;
-  iterationId: number | null;
-  /** ISO time the period was created; the newest period is the preview. */
-  periodCreatedAt: string;
-  raterTypes: readonly string[];
-};
-
 export type SprintWizardFormSourceRows = {
-  /** Iterations in the order the options should appear (newest first). */
-  iterations: readonly { id: number; name: string }[];
-  periodQuestions: readonly SprintWizardPeriodQuestionRow[];
   /** rater_types of every active (not archived) bank question. */
   bankQuestions: readonly { raterTypes: readonly string[] }[];
 };
-
-export const DEFAULT_FORM_OPTION_VALUE = "default";
-export const DEFAULT_FORM_LABEL = "Varsayılan form";
 
 export function coversRaterTypes(rowTypes: readonly string[], typeRaterTypes: readonly string[]): boolean {
   return rowTypes.some((value) => typeRaterTypes.includes(value));
 }
 
-/** Options of every type (each has at least one). */
+/**
+ * Options of every type: only what the save copies (PR #209 review K-1), the type's
+ * active bank questions ("Soru havuzu · Akran"). A type without one has no option;
+ * the Kontrol step then blocks the save (K-7).
+ */
 export function buildSprintWizardFormOptions(rows: SprintWizardFormSourceRows): SprintWizardFormOptions {
   const entries = EVALUATION_TYPES.map((type) => {
     const raterTypes = type.raterTypes as readonly string[];
-    const options: SprintWizardFormOption[] = [];
-
-    for (const iteration of rows.iterations) {
-      let newest: SprintWizardPeriodQuestionRow | null = null;
-      for (const row of rows.periodQuestions) {
-        if (row.iterationId !== iteration.id || !coversRaterTypes(row.raterTypes, raterTypes)) continue;
-        if (newest === null || row.periodCreatedAt > newest.periodCreatedAt) newest = row;
-      }
-      if (newest === null) continue;
-      options.push({
-        value: `iteration:${iteration.id}`,
-        label: `${shortIterationName(iteration.name)} · ${type.label}`,
-        source: "iteration",
-        preview: { source: "period", periodId: newest.periodId },
-      });
-    }
-
-    if (rows.bankQuestions.some((question) => coversRaterTypes(question.raterTypes, raterTypes))) {
-      options.push({
-        value: "bank",
-        label: `Soru havuzu · ${type.label}`,
-        source: "bank",
-        preview: { source: "bank" },
-      });
-    }
-
-    if (options.length === 0) {
-      options.push({
-        value: DEFAULT_FORM_OPTION_VALUE,
-        label: DEFAULT_FORM_LABEL,
-        source: "default",
-        preview: null,
-      });
-    }
+    const options: SprintWizardFormOption[] = rows.bankQuestions.some((question) =>
+      coversRaterTypes(question.raterTypes, raterTypes),
+    )
+      ? [{ value: "bank", label: `Soru havuzu · ${type.label}`, source: "bank", preview: { source: "bank" } }]
+      : [];
     return [type.key, options] as const;
   });
 
   return Object.fromEntries(entries) as Record<EvaluationTypeKey, SprintWizardFormOption[]>;
 }
 
-/** Options when the sources could not be read: "Varsayılan form" for every type. */
-export function defaultSprintWizardFormOptions(): SprintWizardFormOptions {
-  return buildSprintWizardFormOptions({ iterations: [], periodQuestions: [], bankQuestions: [] });
+/** Selected types that have no bank question to copy (K-7): the save is blocked for them. */
+export function typesWithoutQuestions(
+  options: SprintWizardFormOptions,
+  types: readonly EvaluationTypeKey[],
+): EvaluationTypeKey[] {
+  return types.filter((key) => options[key].length === 0);
 }
 
-/** First option of each type: the wizard's starting choices. */
+/** Options when the sources could not be read: none (the save stays blocked). */
+export function defaultSprintWizardFormOptions(): SprintWizardFormOptions {
+  return buildSprintWizardFormOptions({ bankQuestions: [] });
+}
+
+/** First option of each type: the wizard's starting choices (none for a type without options). */
 export function initialSprintWizardFormChoices(options: SprintWizardFormOptions): SprintWizardFormChoices {
   return Object.fromEntries(
-    EVALUATION_TYPES.map((type) => [type.key, options[type.key][0]?.value ?? DEFAULT_FORM_OPTION_VALUE]),
+    EVALUATION_TYPES.flatMap((type) => {
+      const first = options[type.key][0];
+      return first ? [[type.key, first.value]] : [];
+    }),
   );
 }
 

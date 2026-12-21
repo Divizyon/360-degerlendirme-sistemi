@@ -7,6 +7,7 @@ import { PREVIEW_NOT_SENT_LABEL } from "./evaluation-form";
 import type { EvaluationOption, QuestionType } from "./evaluation-form-types";
 import { buildSprintWizardFormOptions, type SprintWizardPreviewQuestion } from "./sprint-wizard-forms";
 import {
+  NO_BANK_QUESTIONS_TEXT,
   PREVIEW_EMPTY_LABEL,
   PREVIEW_LOADING_LABEL,
   PREVIEW_RATEE_NAME,
@@ -20,13 +21,7 @@ import {
 const PERIOD_ID = "0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90";
 
 const OPTIONS = buildSprintWizardFormOptions({
-  iterations: [{ id: 8, name: "Güz 2026 Dönemi" }],
-  periodQuestions: [
-    { periodId: PERIOD_ID, iterationId: 8, periodCreatedAt: "2026-12-01", raterTypes: ["teammate", "self"] },
-    { periodId: PERIOD_ID, iterationId: 8, periodCreatedAt: "2026-12-01", raterTypes: ["mentor"] },
-    { periodId: PERIOD_ID, iterationId: 8, periodCreatedAt: "2026-12-01", raterTypes: ["member_to_mentor"] },
-  ],
-  bankQuestions: [{ raterTypes: ["teammate"] }],
+  bankQuestions: [{ raterTypes: ["teammate", "self"] }, { raterTypes: ["mentor"] }, { raterTypes: ["member_to_mentor"] }],
 });
 
 const option = (id: string, label: string, position: number): EvaluationOption => ({
@@ -127,7 +122,8 @@ describe("SprintWizardFormsStep", () => {
     expect(html.indexOf(">Öz<")).toBeLessThan(html.indexOf(">Akran<"));
     expect(html).toContain('for="sprint-wizard-form-teammate"');
     expect(html).toMatch(/<select[^>]*id="sprint-wizard-form-teammate"/);
-    expect(html).toContain("Güz 2026 · Akran");
+    // K-1: only what the save copies is offered (no earlier sprint forms).
+    expect(html).not.toContain("Güz 2026 · Akran");
     expect(html).toContain("Soru havuzu · Akran");
     expect(html).not.toContain("Devam et");
   });
@@ -155,10 +151,7 @@ describe("SprintWizardFormsStep", () => {
     expect(html).not.toContain('data-slot="form-choice"');
     // The options carry only where to read the questions, never the questions.
     expect(JSON.stringify(OPTIONS)).not.toContain("Toplantılara");
-    expect(OPTIONS.teammate.map((item) => item.preview)).toEqual([
-      { source: "period", periodId: PERIOD_ID },
-      { source: "bank" },
-    ]);
+    expect(OPTIONS.teammate.map((item) => item.preview)).toEqual([{ source: "bank" }]);
   });
 
   it("previewInput: the type and the option's source", () => {
@@ -182,10 +175,11 @@ describe("SprintWizardFormsStep", () => {
     expect(back).toMatch(/<option value="bank" selected="">Soru havuzu · Akran<\/option>/);
   });
 
-  it("disables 'Önizle' for the default form and says why", () => {
+  it("a type without bank questions has no choice and says so (K-7)", () => {
     const html = render({ types: ["technical"] });
-    expect(html).toContain("Varsayılan form");
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*Önizle.*bu form için önizleme yok/);
+    expect(html).not.toContain("Varsayılan form");
+    expect(html).not.toContain("<select");
+    expect(html).toContain(NO_BANK_QUESTIONS_TEXT);
   });
 
   it("reports the chosen value", () => {
@@ -199,7 +193,7 @@ describe("SprintWizardFormsStep", () => {
 describe("PreviewForm: the participant's own form, nothing saved (Efe, 21 Ara)", () => {
   it("renders EvaluationForm with the participant header, fields and a disabled send", () => {
     const html = renderForm("teammate", "2026-12-17");
-    expect(html).toContain("Güz 2026 · Akran · 2 soru.");
+    expect(html).toContain("Soru havuzu · Akran · 2 soru.");
     // Header: relation, "Anonim", a neutral ratee, live count, deadline; the anonymity note.
     expect(html).toContain(">Akran</span>");
     expect(html).toContain("Anonim");

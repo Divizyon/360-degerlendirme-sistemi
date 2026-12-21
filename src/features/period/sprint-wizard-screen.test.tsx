@@ -137,8 +137,6 @@ describe("SprintWizardScreen", () => {
 describe("SprintWizardScreen form preview (Efe, 21 Ara)", () => {
   it("the Formlar step previews in the wizard: no new tab and no link that leaves the wizard", () => {
     const formOptions = buildSprintWizardFormOptions({
-      iterations: [],
-      periodQuestions: [],
       bankQuestions: [{ raterTypes: ["teammate"] }],
     });
     const html = render({ initialStepIndex: 3, initialSprintIds: [12], formOptions });

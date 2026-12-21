@@ -127,6 +127,10 @@ export function SprintWizardFormsStep({
                     <span className="sr-only"> formu</span>
                   </label>
                 </span>
+                {options[key].length === 0 ? (
+                  // K-7: nothing to copy for this type; the Kontrol step blocks the save.
+                  <span className="text-sm text-[var(--text-secondary)]">{NO_BANK_QUESTIONS_TEXT}</span>
+                ) : (
                 <span className="flex w-full items-center gap-2 sm:w-auto">
                   <select
                     id={selectId}
@@ -154,6 +158,7 @@ export function SprintWizardFormsStep({
                     </Button>
                   )}
                 </span>
+                )}
               </li>
             );
           })}
@@ -162,6 +167,9 @@ export function SprintWizardFormsStep({
     </SectionCard>
   );
 }
+
+/** Shown in place of the form choice when the type has no active bank question (K-7). */
+export const NO_BANK_QUESTIONS_TEXT = "Soru havuzunda bu türün aktif sorusu yok.";
 
 /** Shown in place of the ratee's name: the preview never shows a real person. */
 export const PREVIEW_RATEE_NAME = "Değerlendirilen kişi";
