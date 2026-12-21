@@ -50,7 +50,6 @@ import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { formatIstanbulDateTime } from "./date-time";
 import { isClosablePeriod } from "./close-period";
-import { ClosePeriodButton } from "./close-period-button";
 import { needsStrongDeleteConfirmation, type DeletionImpact } from "./delete-period-impact";
 import { DeletePeriodNavigateButton } from "./delete-period-navigate-button";
 import { ExtendPeriodButton } from "./extend-period-button";
@@ -1009,7 +1008,7 @@ const RESULT_STATUSES: ReadonlySet<PeriodListItem["status"]> = new Set(["closed"
  * Prototype layout: the frequent links and every dialog button stay visible,
  * the other links sit in the "⋯" menu.
  */
-function buildPeriodRowMenuProps(period: PeriodListItem) {
+function buildPeriodRowMenuProps(period: PeriodListItem, canClosePeriods: boolean) {
   const names = periodNames(period);
   const base = periodDetailPath(period.id);
   const links: PeriodRowMenuLink[] = [];
@@ -1032,6 +1031,14 @@ function buildPeriodRowMenuProps(period: PeriodListItem) {
   return {
     links,
     triggerLabel: `${names.genitive} diğer işlemleri`,
+    closePeriod:
+      canClosePeriods && isClosablePeriod(period)
+        ? {
+            periodId: period.id,
+            periodNameAccusative: names.accusative,
+            source: period.source,
+          }
+        : null,
     deletePeriod: isEditablePeriodStatus(period.status)
       ? { periodId: period.id, periodName: names.nominative, periodNameAccusative: names.accusative }
       : null,
@@ -1053,12 +1060,12 @@ function PeriodActions({
   const names = periodNames(period);
   const base = periodDetailPath(period.id);
   const linkClass = buttonVariants({ variant: "outline", size: "sm" });
-  const menuProps = buildPeriodRowMenuProps(period);
+  const menuProps = buildPeriodRowMenuProps(period, canClosePeriods);
 
   return (
     <div
       className={cn(
-        "flex flex-wrap items-start gap-2",
+        "flex flex-nowrap items-center gap-2 whitespace-nowrap",
         align === "start" ? "justify-start" : "justify-end",
       )}
     >
@@ -1117,16 +1124,6 @@ function PeriodActions({
           periodNameGenitive={names.genitive}
           currentEndsAt={period.endsAt}
           originalEndsAt={period.originalEndsAt}
-        />
-      )}
-      {/* US 1.4.3: close an active period by hand (periods:update only; the server checks too).
-          Kept in the row after the close so the result message stays. */}
-      {canClosePeriods && (
-        <ClosePeriodButton
-          periodId={period.id}
-          periodNameAccusative={names.accusative}
-          isClosable={isClosablePeriod(period)}
-          source={period.source}
         />
       )}
       <PeriodRowMenu {...menuProps} />
