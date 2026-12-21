@@ -12,9 +12,14 @@ import { requireRole } from "@/lib/auth/guard";
 import { computeIterationMilestones } from "./iteration-calendar";
 import type { PeriodMilestone } from "./period-milestones";
 
+/** deg360.period_source of a sprint evaluation. */
+const SPRINT_EVALUATION_SOURCE = "system";
+
 /**
  * Stages of the program period `iterationId`, from its sprints and the given
- * (non-draft) evaluations. With `teamId`, only that team's evaluations and the
+ * (non-draft) evaluations. Only sprint evaluations (source 'system') count for
+ * "Değerlendirmeler": inventories and imports of the same program period carry its
+ * iteration_id too and would stretch the stage over "Ana Envanter" (review O-1). With `teamId`, only that team's evaluations and the
  * sprints they belong to (team detail).
  */
 export async function getIterationMilestones(
@@ -38,16 +43,20 @@ export async function getIterationMilestones(
         : auth.supabase
             .schema("deg360")
             .from("periods")
-            .select("id, sprint_id, team_id, starts_at, ends_at")
-            .in("id", [...periodIds]),
+            .select("id, sprint_id, team_id, source, starts_at, ends_at")
+            .in("id", [...periodIds])
+            // Same rule as the sprint wizard: sprint evaluations only.
+            .eq("source", SPRINT_EVALUATION_SOURCE),
     ]);
     if (iteration.error) throw new Error(`Could not read iteration: ${iteration.error.message}`);
     if (sprints.error) throw new Error(`Could not read sprints: ${sprints.error.message}`);
     if (periods.error) throw new Error(`Could not read periods: ${periods.error.message}`);
     if (!iteration.data) return [];
 
+    // Checked here as well, so a row of another source never reaches the calendar.
+    const sprintPeriods = periods.data.filter((period) => period.source === SPRINT_EVALUATION_SOURCE);
     const teamPeriods =
-      teamId === undefined ? periods.data : periods.data.filter((period) => period.team_id === teamId);
+      teamId === undefined ? sprintPeriods : sprintPeriods.filter((period) => period.team_id === teamId);
     const teamSprintIds = new Set(teamPeriods.map((period) => period.sprint_id));
     const teamSprints =
       teamId === undefined ? sprints.data : sprints.data.filter((sprint) => teamSprintIds.has(sprint.id));

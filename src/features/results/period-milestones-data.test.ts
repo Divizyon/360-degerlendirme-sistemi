@@ -56,8 +56,8 @@ const RESPONSES: Record<string, Response> = {
   },
   "deg360.periods": {
     data: [
-      { id: "p1", sprint_id: 1, team_id: 10, starts_at: "2026-11-30T21:00:00+00:00", ends_at: "2026-12-20T20:59:00+00:00" },
-      { id: "p2", sprint_id: 2, team_id: 20, starts_at: "2026-12-04T21:00:00+00:00", ends_at: "2027-01-10T20:59:00+00:00" },
+      { id: "p1", sprint_id: 1, team_id: 10, source: "system", starts_at: "2026-11-30T21:00:00+00:00", ends_at: "2026-12-20T20:59:00+00:00" },
+      { id: "p2", sprint_id: 2, team_id: 20, source: "system", starts_at: "2026-12-04T21:00:00+00:00", ends_at: "2027-01-10T20:59:00+00:00" },
     ],
     error: null,
   },
@@ -85,7 +85,35 @@ describe("getIterationMilestones (Efe, 21 Ara)", () => {
     expect(calls["ortak.iterations"]).toContain("eq id 97");
     expect(calls["ortak.sprints"]).toContain("eq iteration_id 97");
     expect(calls["deg360.periods"]).toContain("in id p1,p2");
+    expect(calls["deg360.periods"]).toContain("eq source system");
+    expect(calls["deg360.periods"]?.[0]).toContain("source");
     expect(mocks.requireRole).toHaveBeenCalledWith(["program_ekibi"]);
+  });
+
+  it("does not stretch Değerlendirmeler over inventories or imports of the same program period (O-1)", async () => {
+    const withOthers: Record<string, Response> = {
+      ...RESPONSES,
+      "deg360.periods": {
+        data: [
+          ...(RESPONSES["deg360.periods"]!.data as unknown[]),
+          // Start-of-term inventory before the program period, end-of-term inventory and an import after it.
+          { id: "inv1", sprint_id: null, team_id: null, source: "baseline_inventory", starts_at: "2026-11-18T21:00:00+00:00", ends_at: "2026-11-25T20:59:00+00:00" },
+          { id: "inv2", sprint_id: null, team_id: null, source: "end_inventory", starts_at: "2027-01-10T21:00:00+00:00", ends_at: "2027-01-20T20:59:00+00:00" },
+          { id: "imp1", sprint_id: 2, team_id: 20, source: "peer_import", starts_at: "2026-11-01T21:00:00+00:00", ends_at: "2027-02-01T20:59:00+00:00" },
+        ],
+        error: null,
+      },
+    };
+    const { client } = fakeClient(withOthers);
+    signedIn(client);
+
+    const stages = await getIterationMilestones(97, ["p1", "p2", "inv1", "inv2", "imp1"]);
+    expect(stages.find((stage) => stage.title === "Değerlendirmeler")).toMatchObject({
+      startsOn: "2026-12-01",
+      endsOn: "2027-01-10",
+    });
+    // The program-start stage stays the only stage on its day: nothing begins before it.
+    expect(stages.every((stage) => (stage.startsOn ?? "9999") >= "2026-12-01")).toBe(true);
   });
 
   it("uses only the team's evaluations and their sprints for one team", async () => {
