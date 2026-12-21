@@ -105,3 +105,19 @@ describe("RoleSwitcher (034)", () => {
     expect(html).not.toContain('aria-pressed="true"');
   });
 });
+
+describe("RoleSwitcher after a switch (mentor ↔ katılımcı lock)", () => {
+  it("is keyed by the session's role, so a new role remounts the buttons unlocked", async () => {
+    mocks.role = { status: "ok", role: "mentor" };
+    const asMentor = await RoleSwitcher();
+    mocks.role = { status: "ok", role: "katilimci" };
+    const asParticipant = await RoleSwitcher();
+    expect(asMentor?.key).toBeTruthy();
+    expect(asParticipant?.key).toBeTruthy();
+    // Same page for both roles, different key: React builds a new instance, so
+    // the pending lock of the old one is gone.
+    expect(asMentor?.key).not.toBe(asParticipant?.key);
+    mocks.role = { status: "unauthenticated" };
+    expect((await RoleSwitcher())?.key).toBe("none");
+  });
+});

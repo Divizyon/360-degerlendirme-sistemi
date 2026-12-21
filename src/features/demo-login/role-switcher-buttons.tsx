@@ -54,7 +54,8 @@ export function RoleSwitcherButtons({
         router.refresh();
       },
     });
-    // On success the segments stay locked while the new page loads.
+    // On success the segments stay locked while the new page loads; RoleSwitcher
+    // keys this component by role, so the new role's render starts unlocked.
     if (message === null) return;
     setError(message);
     setPendingRole(null);
