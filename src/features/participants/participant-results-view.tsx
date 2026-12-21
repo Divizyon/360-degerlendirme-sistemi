@@ -322,7 +322,11 @@ function ResultsPeriodSection({
               />
             )
           ) : params.subTab === "ayrinti" ? (
-            <CompetencyDetailsTable rows={data.competencyDetails} />
+            <CompetencyDetailsTable
+              rows={data.competencyDetails}
+              relationCards={data.relationCards}
+              overall={data.overall}
+            />
           ) : (
             <div className="space-y-6">
               <OverallScoreCard
@@ -537,10 +541,17 @@ function InventoryDetailsTable({
                   </TableCell>
                 </TableRow>
               ))}
+              <TableRow className="border-t-2 border-[var(--border-card)] bg-[var(--bg-card)] font-semibold">
+                <TableHead scope="row" className="font-semibold">
+                  Toplam
+                </TableHead>
+                <TableCell numeric className="font-semibold tabular-nums">
+                  {overall.status === "scored" ? formatScore(overall.score) : "—"}
+                </TableCell>
+              </TableRow>
             </TableBody>
           </Table>
         )}
-        {overall.status === "empty" ? null : null}
       </CardContent>
     </Card>
   );
@@ -548,9 +559,15 @@ function InventoryDetailsTable({
 
 function CompetencyDetailsTable({
   rows,
+  relationCards,
+  overall,
 }: {
   rows: readonly ParticipantCompetencyDetailRow[];
+  relationCards: readonly ParticipantRelationCard[];
+  overall: ParticipantSprintResultsData["overall"];
 }) {
+  const cardByRelation = new Map(relationCards.map((card) => [card.relation, card]));
+
   return (
     <Card>
       <CardHeader>
@@ -615,6 +632,30 @@ function CompetencyDetailsTable({
                   </TableCell>
                 </TableRow>
               ))}
+              <TableRow className="border-t-2 border-[var(--border-card)] bg-[var(--bg-card)] font-semibold">
+                <TableHead scope="row" className="font-semibold">
+                  Toplam
+                </TableHead>
+                {RELATIONS.map((relation) => {
+                  const card = cardByRelation.get(relation);
+                  const value =
+                    card && card.status === "scored" && card.score !== null
+                      ? formatScore(card.score)
+                      : "—";
+                  return (
+                    <TableCell
+                      key={relation}
+                      numeric
+                      className="font-semibold tabular-nums"
+                    >
+                      {value}
+                    </TableCell>
+                  );
+                })}
+                <TableCell numeric className="font-semibold tabular-nums">
+                  {overall.status === "scored" ? formatScore(overall.score) : "—"}
+                </TableCell>
+              </TableRow>
             </TableBody>
           </Table>
         )}

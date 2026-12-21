@@ -427,12 +427,23 @@ describe("ParticipantResultsView", () => {
     expect(invHtml).toContain("Puan ayrıntısı");
     expect(invHtml).toContain("Teknik Beceriler");
     expect(invHtml).toContain("3,2");
+    expect(invHtml).toContain("Toplam");
+    expect(invHtml).toMatch(/Toplam[\s\S]*3,6/);
 
     const sprintParams = parseParticipantDetailParams({ sekme: "ayrinti" });
     const sprintResult = await loadParticipantSprintResults(
       PARTICIPANT_ID,
       sprintParams,
-      makeDeps(),
+      makeDeps({
+        // Deliberately differ from competency row average (4.0) to prove Toplam uses
+        // participant_type_scores (3.1, 4.4, 3.9, 4.2) and overall score, not row mean.
+        fetchParticipantTypeScores: async () => [
+          { evaluationType: "self", score: 3.1 },
+          { evaluationType: "teammate", score: 4.4 },
+          { evaluationType: "mentor", score: 3.9 },
+          { evaluationType: "program_team", score: 4.2 },
+        ],
+      }),
     );
     if (!sprintResult.ok) throw new Error(sprintResult.message);
     const sprintHtml = renderToStaticMarkup(
@@ -441,6 +452,34 @@ describe("ParticipantResultsView", () => {
     expect(sprintHtml).toContain("Puan ayrıntısı");
     expect(sprintHtml).toContain("İletişim");
     expect(sprintHtml).toContain("Ağırlıklı");
+    const totalRowMatch = sprintHtml.match(/Toplam[\s\S]*?<\/tr>/);
+    expect(totalRowMatch?.[0]).toContain("3,1");
+    expect(totalRowMatch?.[0]).toContain("4,4");
+    expect(totalRowMatch?.[0]).toContain("3,9");
+    expect(totalRowMatch?.[0]).toContain("4,2");
+    expect(totalRowMatch?.[0]).toContain("4,0");
+  });
+
+  it("renders dash in Toplam row when peer relation is hidden by threshold", async () => {
+    const sprintParams = parseParticipantDetailParams({ sekme: "ayrinti" });
+    const sprintResult = await loadParticipantSprintResults(
+      PARTICIPANT_ID,
+      sprintParams,
+      makeDeps({
+        fetchParticipantResults: async () => [
+          { competencyId: "c1", raterType: "self", avgScore: 4.0, hiddenByThreshold: false, levelId: "l3" },
+          { competencyId: "c1", raterType: "teammate", avgScore: 3.5, hiddenByThreshold: true, levelId: null },
+        ],
+      }),
+    );
+    if (!sprintResult.ok) throw new Error(sprintResult.message);
+    const html = renderToStaticMarkup(
+      <ParticipantResultsView data={sprintResult.data} params={sprintParams} />,
+    );
+    const totalRow = html.match(/Toplam[\s\S]*?<\/tr>/)?.[0] ?? "";
+    expect(totalRow).toContain("4,0");
+    expect(totalRow).not.toContain("3,8");
+    expect(totalRow).toContain("—");
   });
 
   it("renders unpublished message without any score values", async () => {
