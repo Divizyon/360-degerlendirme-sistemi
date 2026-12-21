@@ -9,6 +9,7 @@ import {
   previewQuestionsFor,
   previewRelations,
   questionIdsToCopy,
+  mergeOrders,
   removeQuestionFromEvaluation,
   SPRINT_WIZARD_FORM_PREVIEW_MESSAGES,
   SPRINT_WIZARD_FORMS_MESSAGES,
@@ -27,6 +28,18 @@ const POOL: SprintWizardQuestionPool = [
 ];
 
 // Efe (21 Ara): no form select; a type asks its picked questions or its bank questions.
+describe("mergeOrders", () => {
+  it("keeps every list's order; a question only one type asks stays in its place", () => {
+    // Akran moved its open ended o1 between s1 and s2 (E1: it used to go to the end).
+    expect(mergeOrders([["s1", "s2", "s3"], ["s1", "o1", "s2", "s3", "o2"]])).toEqual(["s1", "o1", "s2", "s3", "o2"]);
+  });
+
+  it("settles lists that disagree by the first seen, and keeps every question once", () => {
+    expect(mergeOrders([["a", "b"], ["b", "a", "c"]])).toEqual(["a", "b", "c"]);
+    expect(mergeOrders([[], ["x"], ["x", "y"]])).toEqual(["x", "y"]);
+  });
+});
+
 describe("questions of a type", () => {
   it("defaults to the type's active bank questions in the bank's order (either direction counts)", () => {
     expect(defaultQuestionIds(POOL, "teammate")).toEqual(["t1", "s1", "t2"]);
@@ -49,9 +62,9 @@ describe("questions of a type", () => {
     expect(typeQuestionsSummary(POOL, {}, "technical")).toBe("Soru yok · Soru havuzu");
   });
 
-  it("copies every selected type's questions in type order, once each, defaults included", () => {
-    // Öz (s1) comes before Akran in the type order; s1 is copied once.
-    expect(questionIdsToCopy(["teammate", "self"], POOL, {})).toEqual(["s1", "t1", "t2"]);
+  it("copies every selected type's questions once each, keeping every type's order, defaults included", () => {
+    // Akran asks t1, s1, t2; Öz only s1: s1 is copied once, in its place in Akran.
+    expect(questionIdsToCopy(["teammate", "self"], POOL, {})).toEqual(["t1", "s1", "t2"]);
     // An own list keeps its order; a type that is not selected is not copied.
     expect(questionIdsToCopy(["teammate"], POOL, { teammate: ["t2", "t1"], mentor: ["m1"] })).toEqual(["t2", "t1"]);
     // Every question taken out: nothing for that type.
@@ -84,6 +97,18 @@ describe("editing a type's questions", () => {
     // Mentor: m1 is Üye → Mentor; f1 and f2 are Mentor → Üye. Shown: the Mentor → Üye ones.
     const selected = { mentor: ["f1", "m1", "f2"] };
     expect(moveShownQuestion(POOL, selected, "mentor", ["f1", "f2"], "f2", -1)).toEqual({ mentor: ["f2", "m1", "f1"] });
+  });
+
+  it("swaps a shared question in every type that asks both (one position per period)", () => {
+    const shared: SprintWizardQuestionPool = [
+      { id: "a", raterTypes: ["self", "teammate"] },
+      { id: "b", raterTypes: ["self", "teammate"] },
+      { id: "o", raterTypes: ["teammate"] },
+    ];
+    // Moved in Akran: Öz follows, and the copy keeps the new order (E1, test 21 Ara).
+    const moved = moveShownQuestion(shared, {}, "teammate", ["a", "b", "o"], "a", 1);
+    expect(moved).toEqual({ self: ["b", "a"], teammate: ["b", "a", "o"] });
+    expect(questionIdsToCopy(["self", "teammate"], shared, moved)).toEqual(["b", "a", "o"]);
   });
 
   it("does nothing at an end or for a question that is not shown", () => {

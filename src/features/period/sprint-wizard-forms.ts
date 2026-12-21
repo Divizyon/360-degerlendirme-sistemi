@@ -91,25 +91,60 @@ export function questionIdsToCopy(
   pool: SprintWizardQuestionPool,
   selected: SprintWizardSelectedQuestions,
 ): string[] {
-  const ids: string[] = [];
-  const seen = new Set<string>();
-  for (const type of EVALUATION_TYPES) {
-    if (!types.includes(type.key)) continue;
-    for (const id of typeQuestionIds(pool, selected, type.key)) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      ids.push(id);
+  const lists = EVALUATION_TYPES.filter((type) => types.includes(type.key)).map((type) =>
+    typeQuestionIds(pool, selected, type.key),
+  );
+  return mergeOrders(lists);
+}
+
+/**
+ * One order that keeps every list's own order where they agree (a period has one position
+ * per question, shared by all types). Each list's neighbours give "comes before" rules;
+ * among the questions free to go next, the one seen first (type order, then list order)
+ * goes. Lists that disagree (a loop) are settled the same way: the first seen goes.
+ */
+export function mergeOrders(lists: readonly (readonly string[])[]): string[] {
+  const rank = new Map<string, number>();
+  for (const list of lists) for (const id of list) if (!rank.has(id)) rank.set(id, rank.size);
+  const after = new Map<string, Set<string>>();
+  const before = new Map<string, number>();
+  for (const id of rank.keys()) {
+    after.set(id, new Set());
+    before.set(id, 0);
+  }
+  for (const list of lists) {
+    for (let index = 1; index < list.length; index++) {
+      const [from, to] = [list[index - 1], list[index]];
+      if (from === to || after.get(from)?.has(to)) continue;
+      after.get(from)?.add(to);
+      before.set(to, (before.get(to) ?? 0) + 1);
     }
   }
-  return ids;
+  const left = new Set(rank.keys());
+  const order: string[] = [];
+  while (left.size > 0) {
+    let next: string | undefined;
+    for (const id of left) {
+      if ((before.get(id) ?? 0) > 0) continue;
+      if (next === undefined || (rank.get(id) ?? 0) < (rank.get(next) ?? 0)) next = id;
+    }
+    // A loop: the first seen goes anyway.
+    if (next === undefined) next = [...left].sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0))[0];
+    left.delete(next);
+    order.push(next);
+    for (const to of after.get(next) ?? []) before.set(to, (before.get(to) ?? 0) - 1);
+  }
+  return order;
 }
 
 // Kontrol step edits (Efe, 21 Ara): they turn the edited type's questions into its own list.
 
 /**
  * Moves a question one place up (-1) or down (1) among the questions shown (one relation
- * of the type): it swaps places with its shown neighbour in the type's list. At an end, or
- * for a question that is not shown, nothing changes.
+ * of the type): it swaps places with its shown neighbour. A period has one position per
+ * question, so the swap is made in every type that asks both (like "Çıkar", which takes
+ * a question out of every type); other types' order is kept. At an end, or for a question
+ * that is not shown, nothing changes.
  */
 export function moveShownQuestion(
   pool: SprintWizardQuestionPool,
@@ -122,12 +157,18 @@ export function moveShownQuestion(
   const shownIndex = shownIds.indexOf(id);
   const neighbour = shownIndex < 0 ? undefined : shownIds[shownIndex + direction];
   if (neighbour === undefined) return selected;
-  const ids = typeQuestionIds(pool, selected, key);
-  const from = ids.indexOf(id);
-  const to = ids.indexOf(neighbour);
-  if (from < 0 || to < 0) return selected;
-  [ids[from], ids[to]] = [ids[to], ids[from]];
-  return { ...selected, [key]: ids };
+  const own = typeQuestionIds(pool, selected, key);
+  if (!own.includes(id) || !own.includes(neighbour)) return selected;
+  const next: Record<string, readonly string[]> = { ...selected };
+  for (const type of EVALUATION_TYPES) {
+    const ids = typeQuestionIds(pool, selected, type.key);
+    const from = ids.indexOf(id);
+    const to = ids.indexOf(neighbour);
+    if (from < 0 || to < 0) continue;
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    next[type.key] = ids;
+  }
+  return next as SprintWizardSelectedQuestions;
 }
 
 /**
