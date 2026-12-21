@@ -6,11 +6,7 @@ import type { DraftSnapshot } from "./draft-saver";
 import { sprintDraftTitle, type OpenedDraft, type SprintDraftPayload } from "./evaluation-drafts";
 import type { EvaluationTypeKey } from "./evaluation-types";
 import { ALL_EVALUATION_TYPE_KEYS, clampStepIndex, type WizardSprint } from "./sprint-wizard";
-import {
-  DEFAULT_SPRINT_WIZARD_PEER_COUNT,
-  SPRINT_WIZARD_PEER_COUNTS,
-  type SprintWizardPeerCount,
-} from "./sprint-wizard-assignments";
+import { DEFAULT_SPRINT_WIZARD_PEER_COUNT, isSprintWizardPeerCount } from "./sprint-wizard-assignments";
 import {
   initialSprintWizardFormChoices,
   SELECTED_FORM_OPTION_VALUE,
@@ -24,7 +20,8 @@ export type SprintWizardDraftState = {
   stepIndex: number;
   sprintIds: number[];
   types: EvaluationTypeKey[];
-  peerCount: SprintWizardPeerCount;
+  /** Last valid "Akran" count (MIN..MAX_PEER_COUNT). */
+  peerCount: number;
   formChoices: SprintWizardFormChoices;
   schedule: SprintWizardSchedule;
   scheduleTouched: boolean;
@@ -42,8 +39,8 @@ export function restoreSprintWizardDraft(
   const known = new Set(context.sprints.map((sprint) => sprint.id));
   const sprintIds = payload.sprintIds.filter((id) => known.has(id));
   const types = ALL_EVALUATION_TYPE_KEYS.filter((key) => payload.types.includes(key));
-  const peerCount = (SPRINT_WIZARD_PEER_COUNTS as readonly number[]).includes(payload.peerCount)
-    ? (payload.peerCount as SprintWizardPeerCount)
+  const peerCount = isSprintWizardPeerCount(payload.peerCount)
+    ? payload.peerCount
     : DEFAULT_SPRINT_WIZARD_PEER_COUNT;
 
   const selectedQuestions: SprintWizardSelectedQuestions = {};

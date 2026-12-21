@@ -146,12 +146,23 @@ describe("sprint wizard draft", () => {
       ...(sprintWizardDraftSnapshot(state, { sprints, iterationId: 8 }).payload as object),
       sprintIds: [99],
       formChoices: { teammate: "iteration:404" },
-      peerCount: 9,
+      peerCount: 25,
     };
     const restored = restoreSprintWizardDraft(opened("sprint", 4, payload as never), { sprints, formOptions });
     expect(restored.sprintIds).toEqual([]);
     expect(restored.stepIndex).toBe(0);
     expect(restored.formChoices.teammate).toBe("bank");
+    // Outside 1..20 (the database limit) falls back to the default.
     expect(restored.peerCount).toBe(4);
+  });
+
+  // Efe (21 Ara): the count is typed freely, so any 1..20 count comes back as saved.
+  it("restores any peer count from 1 to 20", () => {
+    for (const peerCount of [1, 9, 20]) {
+      const payload = { ...(sprintWizardDraftSnapshot(state, { sprints, iterationId: 8 }).payload as object), peerCount };
+      expect(restoreSprintWizardDraft(opened("sprint", 4, payload as never), { sprints, formOptions }).peerCount).toBe(
+        peerCount,
+      );
+    }
   });
 });

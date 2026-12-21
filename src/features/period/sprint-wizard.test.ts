@@ -163,7 +163,8 @@ describe("estimate (task 043 rules, squad by squad)", () => {
       participantCount: 10,
       leadCount: 1,
       mentorCount: 1,
-      squads: [{ participantCount: 10, leadCount: 1, mentorCount: 1 }],
+      // The squad name feeds the peer count warning (Efe, 21 Ara).
+      squads: [{ name: "Divizyon Günlüğü", participantCount: 10, leadCount: 1, mentorCount: 1 }],
     });
     expect(estimateEvaluationCount(two, ["self"], 4)).toBe(23);
     expect(estimateEvaluationCount([], ["self"], 4)).toBe(0);
@@ -275,12 +276,15 @@ describe("save plan", () => {
     expect(saveBlockers({ ...base, types: ["lead", "technical"] })).toContain(
       SAVE_BLOCKER_MESSAGES.noRealType,
     );
-    expect(
-      saveBlockers({ ...base, types: ["teammate"], peerCount: 2 }),
-    ).toContain(SAVE_BLOCKER_MESSAGES.peerTooLow);
-    expect(saveBlockers({ ...base, types: ["self"], peerCount: 2 })).toEqual(
-      [],
+    // Efe (21 Ara): any count 1..20 saves; only the typed field's error blocks, and only with Akran.
+    expect(saveBlockers({ ...base, types: ["teammate"], peerCount: 1, peerCountText: "1" })).toEqual([]);
+    expect(saveBlockers({ ...base, types: ["teammate"], peerCountText: "21" })).toContain(
+      "Akran sayısı en fazla 20 olabilir.",
     );
+    expect(saveBlockers({ ...base, types: ["teammate"], peerCountText: "" })).toContain(
+      "Akran sayısı zorunludur.",
+    );
+    expect(saveBlockers({ ...base, types: ["self"], peerCountText: "21" })).toEqual([]);
     expect(saveBlockers({ ...base, types: ["self"], sprints: [] })).toEqual([
       SAVE_BLOCKER_MESSAGES.noSprint,
     ]);
@@ -406,7 +410,9 @@ describe("042 EK 8: a sprint is its own squad", () => {
 
   it("estimates, reviews and saves the own squad only, with the sprint title", () => {
     expect(estimateEvaluationCount([ownSprint], ["self"], 4)).toBe(13);
-    expect(toAssignmentSprints([ownSprint])[0].squads).toEqual([{ participantCount: 13, leadCount: 2, mentorCount: 2 }]);
+    expect(toAssignmentSprints([ownSprint])[0].squads).toEqual([
+      { name: "Divizyon Günlüğü", participantCount: 13, leadCount: 2, mentorCount: 2 },
+    ]);
     expect(distinctParticipantCount([ownSprint])).toBe(13);
     expect(buildSavePlan([ownSprint])).toEqual({
       create: [

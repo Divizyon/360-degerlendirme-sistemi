@@ -58,19 +58,21 @@ export const ASSIGNMENT_MESSAGES = {
   added: "Atama eklendi.",
   addFailed: "Atama eklenemedi. Lütfen tekrar deneyin.",
   removeFailed: "Atama kaldırılamadı. Lütfen tekrar deneyin.",
-  peerCountTooLow:
-    "Bu dönemin akran sayısı 3'ten az. Atamaları oluşturmadan önce dönem ayarlarından akran sayısını güncelleyin.",
   noProgramTeamUsers:
     "Aktif program ekibi üyesi bulunamadığı için program ekibi atamaları oluşturulmadı.",
   generateFailed: "Atamalar oluşturulamadı. Lütfen tekrar deneyin.",
   loadFailed: "Atamalar yüklenemedi. Lütfen sayfayı yenileyin.",
 } as const;
 
-export function formatSmallTeamPeerWarning(activeMemberCount: number): string {
+/** Shown when the peer count does not fit the team (needsSmallTeamPeerWarning); not a blocker. */
+export function formatSmallTeamPeerWarning(activeMemberCount: number, peerCount: number): string {
   if (activeMemberCount <= 0) {
-    return "Bu ekipte aktif üye yok; 3 akran şartı sağlanamaz.";
+    return "Bu ekipte aktif üye yok; akran değerlendirmesi oluşmaz.";
   }
-  return `Bu ekipte ${activeMemberCount} aktif üye var; 3 akran şartı sağlanamaz.`;
+  if (activeMemberCount === 1) {
+    return "Bu ekipte 1 aktif üye var; akran değerlendirmesi oluşmaz.";
+  }
+  return `Bu ekipte ${activeMemberCount} aktif üye var; kişi başına ${peerCount} ekip arkadaşı sağlanamaz. Bu ekipte herkes herkesi değerlendirir.`;
 }
 
 // Closing an active period by hand (US 1.4.3, T1.4.3-01). Session, role and

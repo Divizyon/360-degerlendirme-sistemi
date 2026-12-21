@@ -546,7 +546,8 @@ describe("loadPeriodAssignments", () => {
     }
   });
 
-  it("shows smallTeamPeerWarning only when peer is open and active team size <= 3", async () => {
+  // Efe (21 Ara): warn when the period's peer count (default 4) is larger than the other members.
+  it("shows smallTeamPeerWarning only when peer is open and the peer count does not fit the team", async () => {
     const smallDeps = createDeps({
       countTeamMembers: vi.fn(async () => 3),
     });
@@ -554,12 +555,12 @@ describe("loadPeriodAssignments", () => {
     expect(smallResult.ok).toBe(true);
     if (smallResult.ok) {
       expect(smallResult.data.smallTeamPeerWarning).toBe(
-        "Bu ekipte 3 aktif üye var; 3 akran şartı sağlanamaz.",
+        "Bu ekipte 3 aktif üye var; kişi başına 4 ekip arkadaşı sağlanamaz. Bu ekipte herkes herkesi değerlendirir.",
       );
     }
 
     const largeDeps = createDeps({
-      countTeamMembers: vi.fn(async () => 4),
+      countTeamMembers: vi.fn(async () => 5),
     });
     const largeResult = await loadPeriodAssignments(PERIOD_ID, undefined, largeDeps);
     expect(largeResult.ok).toBe(true);

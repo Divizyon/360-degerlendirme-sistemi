@@ -45,7 +45,7 @@ import {
 } from "./sprint-wizard";
 import {
   DEFAULT_SPRINT_WIZARD_PEER_COUNT,
-  type SprintWizardPeerCount,
+  parseSprintWizardPeerCount,
 } from "./sprint-wizard-assignments";
 import { SprintWizardAssignmentsStep } from "./sprint-wizard-assignments-step";
 import {
@@ -102,9 +102,9 @@ export function SprintWizardScreen({
   const [stepIndex, setStepIndex] = useState(restored?.stepIndex ?? clampStepIndex(initialStepIndex));
   const [sprintIds, setSprintIds] = useState<number[]>(restored?.sprintIds ?? initialSprintIds);
   const [types, setTypes] = useState<EvaluationTypeKey[]>(restored?.types ?? [...ALL_EVALUATION_TYPE_KEYS]);
-  const [peerCount, setPeerCount] = useState<SprintWizardPeerCount>(
-    restored?.peerCount ?? DEFAULT_SPRINT_WIZARD_PEER_COUNT,
-  );
+  // "Akran" (Efe, 21 Ara): typed freely; peerCount keeps the last valid count (estimate, draft).
+  const [peerCount, setPeerCount] = useState<number>(restored?.peerCount ?? DEFAULT_SPRINT_WIZARD_PEER_COUNT);
+  const [peerCountText, setPeerCountText] = useState(() => String(peerCount));
   const [formChoices, setFormChoices] = useState<SprintWizardFormChoices>(
     () => restored?.formChoices ?? initialSprintWizardFormChoices(formOptions),
   );
@@ -139,9 +139,10 @@ export function SprintWizardScreen({
   const count = estimateEvaluationCount(selectedSprints, types, peerCount);
   const step = SPRINT_WIZARD_STEPS[stepIndex];
   const plan = buildSavePlan(selectedSprints);
-  const blockers = saveBlockers({ sprints: selectedSprints, types, peerCount, schedule });
-  // Sprint and Türler keep "Devam et" disabled; Takvim shows its date errors instead.
-  const nextDisabled = step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule }) !== null;
+  const blockers = saveBlockers({ sprints: selectedSprints, types, peerCount, peerCountText, schedule });
+  // Sprint, Türler and Atamalar keep "Devam et" disabled; Takvim shows its date errors instead.
+  const nextDisabled =
+    step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule, peerCountText }) !== null;
   const listHref = periodListHref({ iterationId: iteration?.id });
   // Taslak değerlendirmeler (Efe, 21 Ara): kept as a draft while it is half finished.
   const drafts = useDraftAutosave({
@@ -162,7 +163,7 @@ export function SprintWizardScreen({
   function goNext() {
     // Until the dates are edited they follow the selected sprints (044's default).
     if (step.id === "forms" && !scheduleTouched) setSchedule(defaultScheduleForSprints(selectedSprints));
-    const next = nextStepIndex(stepIndex, { sprintIds, types, schedule });
+    const next = nextStepIndex(stepIndex, { sprintIds, types, schedule, peerCountText });
     if (next === stepIndex) {
       setShowScheduleErrors(true);
       return;
@@ -301,7 +302,12 @@ export function SprintWizardScreen({
                 sprints={toAssignmentSprints(selectedSprints)}
                 types={types}
                 peerCount={peerCount}
-                onPeerCountChange={setPeerCount}
+                peerCountText={peerCountText}
+                onPeerCountTextChange={(text) => {
+                  setPeerCountText(text);
+                  const valid = parseSprintWizardPeerCount(text);
+                  if (valid !== null) setPeerCount(valid);
+                }}
               />
             )}
             {step.id === "forms" && (

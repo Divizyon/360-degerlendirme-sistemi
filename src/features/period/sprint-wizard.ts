@@ -24,8 +24,12 @@ import { EVALUATION_TYPES, type EvaluationTypeKey } from "./evaluation-types";
 import { commonStatus } from "./period-overview-table";
 import type { PeriodListStatus } from "./period-status";
 import { shortIterationName } from "./period-detail";
-import { MIN_PEER_COUNT, type PeriodFormValues, type PeriodRelationGroup } from "./schemas";
-import { estimateSprintAssignments, type SprintWizardSprint } from "./sprint-wizard-assignments";
+import type { PeriodFormValues, PeriodRelationGroup } from "./schemas";
+import {
+  estimateSprintAssignments,
+  sprintWizardPeerCountError,
+  type SprintWizardSprint,
+} from "./sprint-wizard-assignments";
 import {
   formatScheduleRange,
   scheduleToPeriodDateTimes,
@@ -64,8 +68,16 @@ type StepInput = {
   sprintIds: readonly number[];
   types: readonly string[];
   schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">;
+  /** The typed "Akran" count (Atamalar); checked only while Akran is selected. */
+  peerCountText?: string;
   now?: Date;
 };
+
+/** Error of the typed peer count while Akran is selected, or null. */
+function peerCountBlocker(types: readonly string[], peerCountText: string | undefined): string | null {
+  if (peerCountText === undefined || !types.includes("teammate")) return null;
+  return sprintWizardPeerCountError(peerCountText);
+}
 
 /**
  * Why "Devam et" cannot move on from this step, or null. Sprint and Türler
@@ -74,6 +86,7 @@ type StepInput = {
 export function continueBlocker(stepId: SprintWizardStepId, input: StepInput): string | null {
   if (stepId === "sprints" && input.sprintIds.length === 0) return CONTINUE_MESSAGES.noSprint;
   if (stepId === "types" && input.types.length === 0) return CONTINUE_MESSAGES.noType;
+  if (stepId === "assignments") return peerCountBlocker(input.types, input.peerCountText);
   if (stepId === "schedule") return Object.values(validateSchedule(input.schedule, input.now))[0] ?? null;
   return null;
 }
@@ -247,6 +260,7 @@ export function evaluationTypeLabels(types: readonly EvaluationTypeKey[]): strin
 export function toAssignmentSprints(sprints: readonly WizardSprint[]): SprintWizardSprint[] {
   return sprints.map((sprint) => {
     const squads = ownSquads(sprint).map((squad) => ({
+      name: squad.teamName,
       participantCount: squad.participantCount,
       leadCount: squad.leadCount,
       mentorCount: squad.mentorNames.length,
@@ -340,7 +354,6 @@ export const SAVE_BLOCKER_MESSAGES = {
   noRealType:
     "Seçili türlerin hiçbiri bu sürümde kaydedilemiyor. Öz, Akran ya da Mentor türünden en az birini seçin.",
   nothingToCreate: "Seçili sprintlerde değerlendirilecek squad yok.",
-  peerTooLow: `Akran sayısı kayıtta en az ${MIN_PEER_COUNT} olabilir (mevcut kural). Atamalar adımında ${MIN_PEER_COUNT} ya da 4 seçin.`,
 } as const;
 
 /** Why the draft cannot be saved yet; empty when it can. */
@@ -348,6 +361,8 @@ export function saveBlockers(input: {
   sprints: readonly WizardSprint[];
   types: readonly EvaluationTypeKey[];
   peerCount: number;
+  /** The typed "Akran" count; its field error blocks saving while Akran is selected. */
+  peerCountText?: string;
   schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">;
   now?: Date;
 }): string[] {
@@ -358,7 +373,8 @@ export function saveBlockers(input: {
   if (input.sprints.length > 0 && buildSavePlan(input.sprints).create.length === 0) {
     blockers.push(SAVE_BLOCKER_MESSAGES.nothingToCreate);
   }
-  if (groups.includes("peer") && input.peerCount < MIN_PEER_COUNT) blockers.push(SAVE_BLOCKER_MESSAGES.peerTooLow);
+  const peerError = peerCountBlocker(input.types, input.peerCountText);
+  if (peerError) blockers.push(peerError);
   blockers.push(...Object.values(validateSchedule(input.schedule, input.now)));
   return blockers;
 }
