@@ -211,7 +211,9 @@ function taskTotals(
  * Rows by start time (the start-of-term inventory first, the end-of-term one
  * after the sprints). A sprint row joins its squad periods: earliest start,
  * latest end, distinct squads and participants, tasks, shared status. Periods
- * without a sprint that are not inventories (old imports) get no row.
+ * without a sprint that are not inventories (old imports) get no row. A squad
+ * with more than one evaluation in the sprint (round 2, 3…; Efe, 21 Ara) still
+ * counts as one squad; the tasks and people of all its evaluations are summed.
  *
  * Participants of an inventory row (035 EK 2): its own tasks when it has any;
  * otherwise (a program-wide inventory not sent or imported yet) the program

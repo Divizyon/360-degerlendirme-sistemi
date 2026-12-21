@@ -365,3 +365,32 @@ describe("sprint titles (038 EK 6)", () => {
     ]);
   });
 });
+
+describe("buildOverviewRows with more than one evaluation in a sprint (Efe, 21 Ara)", () => {
+  it("keeps one sprint row; the squad counts once, tasks and people of both evaluations are summed", () => {
+    const rows = buildOverviewRows(
+      [
+        period({ id: "r1", teamId: 1, round: 1, status: "closed", startsAt: "2026-12-21T06:00:00Z" }),
+        period({ id: "r2", teamId: 1, round: 2, status: "active", endsAt: "2026-12-28T20:59:00Z" }),
+        period({ id: "b1", teamId: 2, round: 1, status: "closed" }),
+      ],
+      [],
+      7,
+      {
+        r1: { assigned: 4, completed: 4, participantIds: ["u1", "u2"] },
+        r2: { assigned: 4, completed: 1, participantIds: ["u1", "u2"] },
+        b1: { assigned: 2, completed: 2, participantIds: ["u3"] },
+      },
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: "sprint",
+      scopeText: "2 squad · 3 kişi",
+      assigned: 10,
+      completed: 7,
+      status: "active",
+      endsAt: "2026-12-28T20:59:00Z",
+    });
+  });
+});
