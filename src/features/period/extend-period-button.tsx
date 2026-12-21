@@ -175,11 +175,11 @@ export function ExtendPeriodButton({
   }
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex shrink-0 flex-col items-end gap-1">
       {/* Confirmation dialog: outside click does not close it, only Vazgeç or Esc (Design Rules, section 5). */}
       <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
         <DialogTrigger
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={`${buttonVariants({ variant: "outline", size: "sm" })} whitespace-nowrap`}
           aria-label={`${periodNameGenitive} süresini uzat`}
         >
           Süreyi uzat

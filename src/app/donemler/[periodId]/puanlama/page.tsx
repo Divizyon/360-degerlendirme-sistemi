@@ -8,6 +8,7 @@ import { saveScoringAction } from "@/features/question-scores/actions";
 import { getScoringPageData } from "@/features/question-scores/data";
 import { QuestionScoringForm } from "@/features/question-scores/question-scoring-form";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ScoringSettingsBackLink } from "@/features/scoring-settings/scoring-settings-back-link";
 
 export const metadata: Metadata = {
   title: "Soru puanlaması",
@@ -51,6 +52,7 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
 
   return (
     <>
+      <ScoringSettingsBackLink periodId={period.id} />
       <PageHeader
         title={`${period.title ?? "Değerlendirme dönemi"} · Soru puanlaması`}
         description={

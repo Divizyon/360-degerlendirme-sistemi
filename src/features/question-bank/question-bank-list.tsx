@@ -25,12 +25,15 @@ export function QuestionBankList({
   stats = null,
   canImport = false,
   canCreate = false,
+  extraActions,
 }: {
   page: QuestionBankPage;
   stats?: QuestionBankStats | null;
   canImport?: boolean;
   /** Shows "+ Yeni soru"; the new question page and its action check access themselves. */
   canCreate?: boolean;
+  /** Optional extra buttons rendered in the header actions before import/create. */
+  extraActions?: React.ReactNode;
 }) {
   const { filter, competencies, questions } = page;
   const isFiltered = hasFilter(filter);
@@ -54,6 +57,7 @@ export function QuestionBankList({
         description="Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek geçmiş dönemleri değiştirmez."
         actions={
           <>
+            {extraActions}
             {canImport && (
               <Link href="/sorular/yukle" className={buttonVariants({ variant: "outline" })}>
                 <Upload aria-hidden="true" className="size-4" />

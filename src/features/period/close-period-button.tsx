@@ -7,7 +7,7 @@
 //   steps that did not finish are listed in the result message.
 // After a close the period is no longer active and the button goes away, but the
 // component stays in the row (period list) so the result message is not lost.
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -37,6 +37,12 @@ type ClosePeriodButtonProps = {
   isClosable: boolean;
   /** deg360.period_source. Import periods have no tasks to send; the dialog warns about missing answers instead. */
   source: string;
+  /**
+   * Controlled mode (the row's "⋯" menu opens the dialog): no trigger button is
+   * rendered; the parent owns the open state.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 export function ClosePeriodButton({
@@ -44,44 +50,67 @@ export function ClosePeriodButton({
   periodNameAccusative,
   isClosable,
   source,
+  open: controlledOpen,
+  onOpenChange,
 }: ClosePeriodButtonProps) {
   const isImport = source !== "system";
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const [summary, setSummary] = useState<OpenAssignmentSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [isLoadingSummary, startLoadingSummary] = useTransition();
   const [isClosing, startClosing] = useTransition();
 
-  function loadSummary() {
-    setSummary(null);
-    setError(null);
+  // AC2: counted whenever the dialog opens (also in controlled mode, where Base UI
+  // does not fire onOpenChange(true) for external open transitions).
+  useEffect(() => {
+    if (!open || !isClosable) return;
+    let active = true;
     startLoadingSummary(async () => {
       try {
         const result = await getCloseSummaryAction(periodId);
-        if (result.ok) setSummary(result.data);
-        else setError(result.message);
+        if (!active) return;
+        if (result.ok) {
+          setSummary(result.data);
+          setError(null);
+        } else {
+          setSummary(null);
+          setError(result.message);
+        }
       } catch {
+        if (!active) return;
+        setSummary(null);
         setError(CLOSE_MESSAGES.summaryFailed);
       }
     });
-  }
+    return () => {
+      active = false;
+    };
+  }, [open, isClosable, periodId]);
 
   function handleOpenChange(nextOpen: boolean) {
     // The dialog stays open while the close is running (Esc, Vazgeç).
     if (isClosing) return;
     setOpen(nextOpen);
     if (nextOpen) {
-      // AC2: counted when the dialog opens, not when the page was loaded.
       setOutcome(null);
-      loadSummary();
+      setSummary(null);
+      setError(null);
     } else {
+      setSummary(null);
       setError(null);
     }
   }
 
   function handleClose() {
     setError(null);
+    setOutcome(null);
     startClosing(async () => {
       try {
         const result = await closePeriodAction(periodId);
@@ -89,6 +118,7 @@ export function ClosePeriodButton({
           setError(result.message);
           return;
         }
+        setSummary(null);
         setOpen(false);
         setOutcome(closeOutcome(result.data));
       } catch {
@@ -99,73 +129,132 @@ export function ClosePeriodButton({
 
   if (!isClosable && !outcome) return null;
 
+  const dialog = isClosable ? (
+    // Confirmation dialog: clicking outside does not close it, only Vazgeç or Esc (Design Rules, section 5).
+    <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
+      {isControlled ? null : (
+        <DialogTrigger
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          aria-label={`${periodNameAccusative} kapat`}
+        >
+          Dönemi kapat
+        </DialogTrigger>
+      )}
+      {/* No close icon: the first button is Vazgeç, focus starts on the safe choice. */}
+      <DialogPopup role="alertdialog" showCloseButton={false}>
+        <ClosePeriodDialogContent
+          source={source}
+          isImport={isImport}
+          summary={summary}
+          isLoadingSummary={isLoadingSummary}
+          error={error}
+          isClosing={isClosing}
+          onCancel={() => handleOpenChange(false)}
+          onConfirm={handleClose}
+        />
+      </DialogPopup>
+    </Dialog>
+  ) : null;
+
+  if (isControlled) {
+    return (
+      <>
+        {dialog}
+        {outcome && (
+          <ClosePeriodOutcome outcome={outcome} className="max-w-sm text-left whitespace-normal" />
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-col items-start gap-2">
-      {isClosable && (
-        // Confirmation dialog: clicking outside does not close it, only Vazgeç or Esc (Design Rules, section 5).
-        <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
-          <DialogTrigger
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-            aria-label={`${periodNameAccusative} kapat`}
-          >
-            Dönemi kapat
-          </DialogTrigger>
-          {/* No close icon: the first button is Vazgeç, focus starts on the safe choice. */}
-          <DialogPopup role="alertdialog" showCloseButton={false}>
-            <DialogHeader className="pr-0">
-              <DialogTitle>Dönemi kapat</DialogTitle>
-              <DialogDescription>
-                {isInventorySource(source)
-                  ? CLOSE_MESSAGES.confirmInventory
-                  : isImport
-                    ? CLOSE_MESSAGES.confirmImport
-                    : CLOSE_MESSAGES.confirm}
-              </DialogDescription>
-            </DialogHeader>
-            {!isImport && <OpenAssignments summary={summary} loading={isLoadingSummary} />}
-            {error && (
-              <StatusMessage variant="error" className="mt-3">
-                {error}
-              </StatusMessage>
-            )}
-            {/* Primary action on the right (on top on mobile). */}
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)} disabled={isClosing}>
-                Vazgeç
-              </Button>
-              {/* Enabled only after the current count is shown (AC1, AC2). */}
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleClose}
-                disabled={summary === null}
-                loading={isClosing}
-                loadingText="Kapatılıyor…"
-              >
-                Kapat
-              </Button>
-            </DialogFooter>
-          </DialogPopup>
-        </Dialog>
-      )}
-      {outcome && (
-        <StatusMessage
-          as="div"
-          variant={outcome.kind === "warning" ? "warning" : "success"}
-        >
-          <p>
-            {outcome.text}
-          </p>
-          {outcome.steps.length > 0 && (
-            <ul className="list-disc pl-5">
-              {outcome.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ul>
-          )}
+      {dialog}
+      {outcome && <ClosePeriodOutcome outcome={outcome} />}
+    </div>
+  );
+}
+
+export function ClosePeriodDialogContent({
+  source,
+  isImport,
+  summary,
+  isLoadingSummary,
+  error,
+  isClosing,
+  onCancel,
+  onConfirm,
+}: {
+  source: string;
+  isImport: boolean;
+  summary: OpenAssignmentSummary | null;
+  isLoadingSummary: boolean;
+  error: string | null;
+  isClosing: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <>
+      <DialogHeader className="pr-0">
+        <DialogTitle>Dönemi kapat</DialogTitle>
+        <DialogDescription>
+          {isInventorySource(source)
+            ? CLOSE_MESSAGES.confirmInventory
+            : isImport
+              ? CLOSE_MESSAGES.confirmImport
+              : CLOSE_MESSAGES.confirm}
+        </DialogDescription>
+      </DialogHeader>
+      {!isImport && <OpenAssignments summary={summary} loading={isLoadingSummary} />}
+      {error && (
+        <StatusMessage variant="error" className="mt-3">
+          {error}
         </StatusMessage>
       )}
-    </div>
+      {/* Primary action on the right (on top on mobile). */}
+      <DialogFooter>
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={isClosing}>
+          Vazgeç
+        </Button>
+        {/* Enabled only after the current count is shown (AC1, AC2). */}
+        <Button
+          type="button"
+          variant="destructive"
+          onClick={onConfirm}
+          disabled={summary === null}
+          loading={isClosing}
+          loadingText="Kapatılıyor…"
+        >
+          Kapat
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+export function ClosePeriodOutcome({
+  outcome,
+  className,
+}: {
+  outcome: CloseOutcome;
+  className?: string;
+}) {
+  return (
+    <StatusMessage
+      as="div"
+      variant={outcome.kind === "warning" ? "warning" : "success"}
+      className={className}
+    >
+      <p>{outcome.text}</p>
+      {outcome.steps.length > 0 && (
+        <ul className="list-disc pl-5">
+          {outcome.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ul>
+      )}
+    </StatusMessage>
   );
 }
 
