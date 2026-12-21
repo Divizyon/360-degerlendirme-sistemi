@@ -381,6 +381,11 @@ export interface DeleteCompetencyDeps {
   countUsage(id: string): Promise<{ bankQuestions: number; periodUsage: number }>;
   /** Deletes every bank question of the competency; returns how many. Throws on failure. */
   deleteBankQuestions(competencyId: string): Promise<number>;
+  /**
+   * True when the competency row is still there and this user sees it (RLS). Asked before
+   * any bank question is deleted, so a missing row cannot leave the questions gone (PR #209 review 6).
+   */
+  competencyExists?(id: string): Promise<boolean>;
   /** Returns false when no row was deleted. Throws with `code` (e.g. "23503") on failure. */
   deleteCompetency(id: string): Promise<boolean>;
   logError?(error: unknown): void;
@@ -394,7 +399,9 @@ export interface DeleteCompetencyDeps {
  *   so copies in periods stay.
  * The two deletes are separate requests, not one transaction: when the second
  * one fails the questions are already gone, and the message says so
- * (permanent fix: one RPC, see the proposal in the team reports).
+ * (permanent fix: one RPC, see the proposal in the team reports). Until then the competency
+ * is checked first (still there, no period use) and the questions are deleted after that
+ * (PR #209 review 6); only a change between the check and the delete can still split them.
  */
 export async function deleteCompetency(input: unknown, deps: DeleteCompetencyDeps): Promise<ActionResult> {
   let questionsDeleted = false;
@@ -411,6 +418,9 @@ export async function deleteCompetency(input: unknown, deps: DeleteCompetencyDep
       if (!withQuestions) return { ok: false, message: hasQuestionsText(usage.bankQuestions) };
       const questionAuth = await deps.authorizeQuestionDelete();
       if (!questionAuth.ok) return { ok: false, message: questionAuth.message };
+      if (deps.competencyExists && !(await deps.competencyExists(id))) {
+        return { ok: false, message: COMPETENCY_MESSAGES.notFound };
+      }
       questionsDeleted = (await deps.deleteBankQuestions(id)) > 0;
     }
 

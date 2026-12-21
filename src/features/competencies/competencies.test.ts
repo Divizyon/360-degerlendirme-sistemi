@@ -372,3 +372,41 @@ describe("deleteCompetency", () => {
     expect(await deleteCompetency({ id: A }, broken.deps)).toEqual({ ok: false, message: COMPETENCY_MESSAGES.deleteFailed });
   });
 });
+
+describe("deleteCompetency · check before the questions go (PR #209 review 6)", () => {
+  it("deletes no bank question when the competency is already gone", async () => {
+    const deleteBankQuestions = vi.fn(async () => 2);
+    const deleteCompetencyFake = vi.fn(async () => true);
+    const result = await deleteCompetency(
+      { id: A, withQuestions: true },
+      {
+        authorize: allowed,
+        authorizeQuestionDelete: vi.fn(async () => ({ ok: true as const })),
+        countUsage: vi.fn(async () => ({ bankQuestions: 2, periodUsage: 0 })),
+        competencyExists: vi.fn(async () => false),
+        deleteBankQuestions,
+        deleteCompetency: deleteCompetencyFake,
+      },
+    );
+    expect(result).toEqual({ ok: false, message: COMPETENCY_MESSAGES.notFound });
+    expect(deleteBankQuestions).not.toHaveBeenCalled();
+    expect(deleteCompetencyFake).not.toHaveBeenCalled();
+  });
+
+  it("checks the row, then deletes the questions, then the competency", async () => {
+    const steps: string[] = [];
+    const result = await deleteCompetency(
+      { id: A, withQuestions: true },
+      {
+        authorize: allowed,
+        authorizeQuestionDelete: vi.fn(async () => ({ ok: true as const })),
+        countUsage: vi.fn(async () => ({ bankQuestions: 1, periodUsage: 0 })),
+        competencyExists: vi.fn(async () => (steps.push("check"), true)),
+        deleteBankQuestions: vi.fn(async () => (steps.push("questions"), 1)),
+        deleteCompetency: vi.fn(async () => (steps.push("competency"), true)),
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(steps).toEqual(["check", "questions", "competency"]);
+  });
+});
