@@ -224,8 +224,12 @@ export function deleteCompetencyDeps(): DeleteCompetencyDeps {
     authorize,
     authorizeQuestionDelete,
     async countUsage(id) {
-      const { bank, usage } = countLinks(await listLinks(deg360(), id));
-      return { bankQuestions: bank.get(id) ?? 0, periodUsage: usage.get(id) ?? 0 };
+      const { bank, periodQuestions, usage } = countLinks(await listLinks(deg360(), id));
+      return {
+        bankQuestions: bank.get(id) ?? 0,
+        periodQuestions: periodQuestions.get(id) ?? 0,
+        periodUsage: usage.get(id) ?? 0,
+      };
     },
     async deleteBankQuestions(competencyId) {
       // One statement: all of the questions or none. period_questions keep their copy (SET NULL).

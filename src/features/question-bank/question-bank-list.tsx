@@ -24,6 +24,7 @@ export function QuestionBankList({
   canImport = false,
   canCreate = false,
   canDelete = false,
+  competenciesAction = null,
 }: {
   page: QuestionBankPage;
   stats?: QuestionBankStats | null;
@@ -32,6 +33,8 @@ export function QuestionBankList({
   canCreate?: boolean;
   /** Shows "Sil" on the questions; the delete action checks access itself. */
   canDelete?: boolean;
+  /** "Yetkinlikler" dialog button rendered at the top-right next to import/create. */
+  competenciesAction?: React.ReactNode;
 }) {
   const { filter, competencies, questions } = page;
 
@@ -49,6 +52,7 @@ export function QuestionBankList({
         description="Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek geçmiş dönemleri değiştirmez."
         actions={
           <>
+            {competenciesAction}
             {canImport && (
               <Link href="/sorular/yukle" className={buttonVariants({ variant: "outline" })}>
                 <Upload aria-hidden="true" className="size-4" />

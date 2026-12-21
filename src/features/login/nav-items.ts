@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   TrendingUp,
   MessageSquare,
-  Target,
   Upload,
   UserCheck,
   Users,
@@ -92,12 +91,6 @@ const NAV_ITEMS = {
     href: "/soru-havuzu",
     label: "Soru havuzu",
     icon: BookOpen,
-  },
-  // Efe (21 Ara): the competencies the questions measure, defined once.
-  competencies: {
-    href: "/yetkinlikler",
-    label: "Yetkinlikler",
-    icon: Target,
   },
   imports: {
     href: "/aktarim/akran",
@@ -183,7 +176,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "period",
       label: "Dönem",
-      items: [NAV_ITEMS.periods, NAV_ITEMS.questionBank, NAV_ITEMS.competencies],
+      items: [NAV_ITEMS.periods, NAV_ITEMS.questionBank],
     },
     {
       id: "monitoring",
@@ -240,7 +233,6 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
     moreItems: [
       NAV_ITEMS.overview,
       NAV_ITEMS.questionBank,
-      NAV_ITEMS.competencies,
       NAV_ITEMS.inventoryResults,
       NAV_ITEMS.comparison,
       NAV_ITEMS.myFeedbacks,
