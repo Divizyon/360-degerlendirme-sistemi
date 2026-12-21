@@ -231,6 +231,8 @@ export function SprintWizardScreen({
                 onChange={(key, value) => setFormChoices((current) => ({ ...current, [key]: value }))}
                 previewKey={formPreview}
                 onPreviewChange={setFormPreview}
+                // Until edited, the dates follow the selected sprints (as goNext sets them).
+                previewEndsOn={(scheduleTouched ? schedule : defaultScheduleForSprints(selectedSprints)).endsOn}
               />
             )}
             {step.id === "schedule" && (

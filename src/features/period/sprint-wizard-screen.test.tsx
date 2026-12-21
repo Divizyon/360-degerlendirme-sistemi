@@ -127,7 +127,7 @@ describe("SprintWizardScreen form preview (Efe, 21 Ara)", () => {
     const formOptions = buildSprintWizardFormOptions({
       iterations: [],
       periodQuestions: [],
-      bankQuestions: [{ raterTypes: ["teammate"], question: { id: "b1", body: "Havuzdaki soru", questionType: "scale", competencyName: null } }],
+      bankQuestions: [{ raterTypes: ["teammate"] }],
     });
     const html = render({ initialStepIndex: 3, initialSprintIds: [12], formOptions });
     expect(html).toMatch(/<h2[^>]*>Formlar<\/h2>/);

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { EvaluationForm } from "./evaluation-form";
+import { EvaluationForm, PREVIEW_NOT_SENT_LABEL } from "./evaluation-form";
 import type { EvaluationQuestion } from "./evaluation-form-types";
 
 const questions: EvaluationQuestion[] = [
@@ -47,5 +47,31 @@ describe("EvaluationForm (prototype layout)", () => {
     );
     expect(html).toContain("Yanıtlanan:");
     expect(html).not.toContain("Taslak olarak kaydet");
+  });
+
+  it("preview: answers look fillable, nothing is saved or sent (sprint wizard, Efe 21 Ara)", () => {
+    const onAutosave = vi.fn();
+    const onSubmit = vi.fn();
+    const html = renderToStaticMarkup(
+      <EvaluationForm
+        questions={questions}
+        onAutosave={onAutosave}
+        onSubmit={onSubmit}
+        onDraftSaved={vi.fn()}
+        renderSummary={({ answered, total }) => <p data-summary>{`${answered}/${total}`}</p>}
+        preview
+      />,
+    );
+    // Same fields as the participant's form, not disabled.
+    expect(html).toContain("Hiç katılmıyorum");
+    expect(html).toContain('placeholder="Düşüncelerini yaz…"');
+    expect(html).not.toMatch(/<textarea[^>]* disabled=""/);
+    // Bar: the preview note in place of the autosave status, no draft, "Gönder" disabled.
+    expect(html).toContain(PREVIEW_NOT_SENT_LABEL);
+    expect(html).not.toContain("Taslak olarak kaydet");
+    expect(html).toMatch(/<button type="submit"[^>]* disabled=""[^>]*>.*?Gönder<\/button>/);
+    expect(html).not.toContain("Formun ilk açılış ve gönderim zamanı kaydedilir.");
+    expect(onAutosave).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

@@ -4,26 +4,34 @@
 // Sources, in this order (nothing is made up):
 // 1. Questions of earlier sprint periods of an iteration (deg360.period_questions
 //    of `source = system` periods): one option per iteration, "Güz 2026 · Akran".
-//    Preview: the "Form önizleme" of that iteration's newest such period
-//    (/donemler/<id>/sorular).
+//    Preview: the questions of that iteration's newest such period.
 // 2. Active question bank questions of the type (deg360.question_bank):
-//    "Soru havuzu · Akran", preview: the bank filtered by the relation.
+//    "Soru havuzu · Akran", preview: those bank questions.
 // 3. Nothing found: one option "Varsayılan form", without a preview.
+//
+// "Önizle" (Efe, 21 Ara) opens the participant's form in the wizard. Its questions
+// are loaded only when clicked (loadSprintWizardFormPreview), so the page does not
+// carry every period's question texts; the options keep only where to read them.
 
-import { RATER_TYPES } from "@/lib/rater-types";
+import { z } from "zod";
 
-import { EVALUATION_TYPES, type EvaluationTypeKey } from "./evaluation-types";
+import type { ActionResult } from "@/lib/action-result";
+
+import type { EvaluationQuestion } from "./evaluation-form-types";
+import { EVALUATION_TYPES, evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
 import { shortIterationName } from "./period-detail";
-import { PERIOD_LIST_PATH } from "./period-list-filters";
 
 export type SprintWizardFormSource = "iteration" | "bank" | "default";
 
-/** One question of a form, as the in-wizard preview lists it (Efe, 21 Ara). */
-export type SprintWizardPreviewQuestion = {
-  id: string;
-  body: string;
-  questionType: string;
-  competencyName: string | null;
+/** Where "Önizle" reads the option's questions; null when there is nothing to preview. */
+export type SprintWizardFormPreview = { source: "period"; periodId: string } | { source: "bank" };
+
+/**
+ * One question of a form for the in-wizard preview: the shape the participant's
+ * form (EvaluationForm) renders, plus the relations that answer it.
+ */
+export type SprintWizardPreviewQuestion = EvaluationQuestion & {
+  raterTypes: readonly string[];
 };
 
 export type SprintWizardFormOption = {
@@ -31,13 +39,7 @@ export type SprintWizardFormOption = {
   value: string;
   label: string;
   source: SprintWizardFormSource;
-  /** The page of the form (period questions or the filtered bank); null when there is none. */
-  previewHref: string | null;
-  /**
-   * Questions "Önizle" shows inside the wizard, without leaving the page (Efe, 21 Ara);
-   * empty when there is nothing to preview ("Varsayılan form").
-   */
-  previewQuestions: readonly SprintWizardPreviewQuestion[];
+  preview: SprintWizardFormPreview | null;
 };
 
 export type SprintWizardFormOptions = Readonly<Record<EvaluationTypeKey, readonly SprintWizardFormOption[]>>;
@@ -52,29 +54,21 @@ export type SprintWizardPeriodQuestionRow = {
   /** ISO time the period was created; the newest period is the preview. */
   periodCreatedAt: string;
   raterTypes: readonly string[];
-  /** The question itself, for the preview. */
-  question?: SprintWizardPreviewQuestion;
 };
 
 export type SprintWizardFormSourceRows = {
   /** Iterations in the order the options should appear (newest first). */
   iterations: readonly { id: number; name: string }[];
   periodQuestions: readonly SprintWizardPeriodQuestionRow[];
-  /** rater_types of every active (not archived) bank question, and the question for the preview. */
-  bankQuestions: readonly { raterTypes: readonly string[]; question?: SprintWizardPreviewQuestion }[];
+  /** rater_types of every active (not archived) bank question. */
+  bankQuestions: readonly { raterTypes: readonly string[] }[];
 };
 
 export const DEFAULT_FORM_OPTION_VALUE = "default";
 export const DEFAULT_FORM_LABEL = "Varsayılan form";
-const BANK_PATH = "/soru-havuzu";
 
-function covers(rowTypes: readonly string[], typeRaterTypes: readonly string[]): boolean {
+export function coversRaterTypes(rowTypes: readonly string[], typeRaterTypes: readonly string[]): boolean {
   return rowTypes.some((value) => typeRaterTypes.includes(value));
-}
-
-function bankPreviewHref(typeRaterTypes: readonly string[]): string {
-  const relation = typeRaterTypes.find((value) => (RATER_TYPES as readonly string[]).includes(value));
-  return relation ? `${BANK_PATH}?iliski=${relation}` : BANK_PATH;
 }
 
 /** Options of every type (each has at least one). */
@@ -86,31 +80,24 @@ export function buildSprintWizardFormOptions(rows: SprintWizardFormSourceRows): 
     for (const iteration of rows.iterations) {
       let newest: SprintWizardPeriodQuestionRow | null = null;
       for (const row of rows.periodQuestions) {
-        if (row.iterationId !== iteration.id || !covers(row.raterTypes, raterTypes)) continue;
+        if (row.iterationId !== iteration.id || !coversRaterTypes(row.raterTypes, raterTypes)) continue;
         if (newest === null || row.periodCreatedAt > newest.periodCreatedAt) newest = row;
       }
       if (newest === null) continue;
-      const newestPeriodId = newest.periodId;
       options.push({
         value: `iteration:${iteration.id}`,
         label: `${shortIterationName(iteration.name)} · ${type.label}`,
         source: "iteration",
-        previewHref: `${PERIOD_LIST_PATH}/${newestPeriodId}/sorular`,
-        previewQuestions: rows.periodQuestions.flatMap((row) =>
-          row.periodId === newestPeriodId && row.question && covers(row.raterTypes, raterTypes) ? [row.question] : [],
-        ),
+        preview: { source: "period", periodId: newest.periodId },
       });
     }
 
-    if (rows.bankQuestions.some((question) => covers(question.raterTypes, raterTypes))) {
+    if (rows.bankQuestions.some((question) => coversRaterTypes(question.raterTypes, raterTypes))) {
       options.push({
         value: "bank",
         label: `Soru havuzu · ${type.label}`,
         source: "bank",
-        previewHref: bankPreviewHref(raterTypes),
-        previewQuestions: rows.bankQuestions.flatMap((row) =>
-          row.question && covers(row.raterTypes, raterTypes) ? [row.question] : [],
-        ),
+        preview: { source: "bank" },
       });
     }
 
@@ -119,8 +106,7 @@ export function buildSprintWizardFormOptions(rows: SprintWizardFormSourceRows): 
         value: DEFAULT_FORM_OPTION_VALUE,
         label: DEFAULT_FORM_LABEL,
         source: "default",
-        previewHref: null,
-        previewQuestions: [],
+        preview: null,
       });
     }
     return [type.key, options] as const;
@@ -173,5 +159,80 @@ export async function loadSprintWizardFormOptions(
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: SPRINT_WIZARD_FORMS_MESSAGES.unexpected };
+  }
+}
+
+/**
+ * Relations of a type the preview can show, in the type's order (forward first):
+ * only those that have at least one question.
+ */
+export function previewRelations(
+  key: EvaluationTypeKey,
+  questions: readonly SprintWizardPreviewQuestion[],
+): string[] {
+  return (evaluationTypeOf(key).raterTypes as readonly string[]).filter((raterType) =>
+    questions.some((question) => question.raterTypes.includes(raterType)),
+  );
+}
+
+/** The questions one relation answers, as EvaluationForm takes them (numbered again in order). */
+export function previewQuestionsFor(
+  questions: readonly SprintWizardPreviewQuestion[],
+  raterType: string,
+): EvaluationQuestion[] {
+  return questions
+    .filter((question) => question.raterTypes.includes(raterType))
+    .map((question, index) => ({
+      id: question.id,
+      body: question.body,
+      question_type: question.question_type,
+      competencyName: question.competencyName ?? null,
+      options: question.options,
+      position: index + 1,
+    }));
+}
+
+const TYPE_KEYS = EVALUATION_TYPES.map((type) => type.key) as [EvaluationTypeKey, ...EvaluationTypeKey[]];
+
+/** What "Önizle" asks the server for: the type and where its option's questions are. */
+export const sprintWizardFormPreviewInputSchema = z.discriminatedUnion("source", [
+  z.object({ source: z.literal("period"), typeKey: z.enum(TYPE_KEYS), periodId: z.uuid() }),
+  z.object({ source: z.literal("bank"), typeKey: z.enum(TYPE_KEYS) }),
+]);
+
+export type SprintWizardFormPreviewInput = z.infer<typeof sprintWizardFormPreviewInputSchema>;
+
+export const SPRINT_WIZARD_FORM_PREVIEW_MESSAGES = {
+  invalid: "Bu formun önizlemesi açılamadı.",
+  unexpected: "Önizleme yüklenemedi. Lütfen tekrar deneyin.",
+} as const;
+
+export type LoadSprintWizardFormPreviewDeps = {
+  /** Session and permission (periods:create), before anything is read. */
+  authorize: () => Promise<{ ok: true } | { ok: false; message: string }>;
+  /** Questions of the period (sprint questions only) or the active bank questions of these relations. */
+  readQuestions: (
+    input: SprintWizardFormPreviewInput,
+    raterTypes: readonly string[],
+  ) => Promise<SprintWizardPreviewQuestion[]>;
+  logError?: (error: unknown) => void;
+};
+
+/** Permission first, then the input, then the questions the type answers. */
+export async function loadSprintWizardFormPreview(
+  input: unknown,
+  deps: LoadSprintWizardFormPreviewDeps,
+): Promise<ActionResult<SprintWizardPreviewQuestion[]>> {
+  try {
+    const auth = await deps.authorize();
+    if (!auth.ok) return { ok: false, message: auth.message };
+    const parsed = sprintWizardFormPreviewInputSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.invalid };
+    const raterTypes = evaluationTypeOf(parsed.data.typeKey).raterTypes as readonly string[];
+    const questions = await deps.readQuestions(parsed.data, raterTypes);
+    return { ok: true, data: questions.filter((question) => coversRaterTypes(question.raterTypes, raterTypes)) };
+  } catch (error) {
+    deps.logError?.(error);
+    return { ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.unexpected };
   }
 }

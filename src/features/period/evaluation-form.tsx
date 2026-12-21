@@ -79,7 +79,16 @@ type EvaluationFormProps = {
    * autosave, then this is called (e.g. go back to the task list). No button when absent.
    */
   onDraftSaved?: () => void;
+  /**
+   * Preview of the form for the program team (sprint wizard, Efe 21 Ara): answers
+   * can be clicked, but nothing is saved or sent. No autosave, no timer, no draft
+   * button, "Gönder" is disabled and the bar says so. onAutosave / onSubmit are never called.
+   */
+  preview?: boolean;
 };
+
+/** Text in the bottom bar of a preview, in place of the autosave status. */
+export const PREVIEW_NOT_SENT_LABEL = "Önizleme — gönderilmez";
 
 /** Id of the box around one question; the target when moving to a missing question. */
 function questionBlockId(questionId: string): string {
@@ -131,6 +140,7 @@ export function EvaluationForm({
   readOnly = false,
   renderSummary,
   onDraftSaved,
+  preview = false,
 }: EvaluationFormProps) {
   const sortedQuestions = useMemo(
     () => [...questions].sort((a, b) => a.position - b.position),
@@ -182,7 +192,8 @@ export function EvaluationForm({
   // active one (focused or clicked) and the tab is visible.
   const timerRef = useRef<QuestionTimer | null>(null);
   useEffect(() => {
-    if (readOnly) return;
+    // Preview: no autosaver and no timer, so an answer change saves nothing.
+    if (readOnly || preview) return;
     const timer = createQuestionTimer();
     timerRef.current = timer;
 
@@ -223,7 +234,7 @@ export function EvaluationForm({
       autosaverRef.current = null;
       timerRef.current = null;
     };
-  }, [readOnly]);
+  }, [readOnly, preview]);
 
   /** Starts counting again after a failed submit, if the tab is visible. */
   function resumeTimerAfterFailedSubmit() {
@@ -245,7 +256,7 @@ export function EvaluationForm({
   const focusAfterDialogRef = useRef<string | null>(null);
 
   function openConfirmDialog(answers: FormAnswers) {
-    if (readOnly) return;
+    if (readOnly || preview) return;
     setSubmitError(null);
     // Answers of skipped questions are not sent (AC4).
     setPendingAnswers(shownAnswers(sortedQuestions, answers));
@@ -379,7 +390,7 @@ export function EvaluationForm({
     <form
       noValidate
       onSubmit={(event) => {
-        if (locked) {
+        if (locked || preview) {
           event.preventDefault();
           return;
         }
@@ -389,7 +400,7 @@ export function EvaluationForm({
     >
       {renderSummary?.({ answered: answeredCount, total: shownQuestions.length })}
 
-      {!readOnly && (
+      {!readOnly && !preview && (
         <p className="rounded-sm border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
           Formun ilk açılış ve gönderim zamanı kaydedilir.
         </p>
@@ -447,7 +458,10 @@ export function EvaluationForm({
                 </b>
               </p>
             )}
-            {/* Duyuru bölgesi sabit kalır ki durum değişince ekran okuyucu okusun (§8). */}
+            {preview ? (
+              <p className="text-sm text-[var(--text-secondary)]">{PREVIEW_NOT_SENT_LABEL}</p>
+            ) : (
+            /* Duyuru bölgesi sabit kalır ki durum değişince ekran okuyucu okusun (§8). */
             <p
               role="status"
               aria-live="polite"
@@ -467,7 +481,8 @@ export function EvaluationForm({
               )}
               {periodClosed ? "" : AUTOSAVE_STATUS_LABELS[autosaveStatus]}
             </p>
-            {onDraftSaved && (
+            )}
+            {onDraftSaved && !preview && (
               <Button
                 type="button"
                 variant="outline"
@@ -479,13 +494,14 @@ export function EvaluationForm({
             )}
             <Button
               type="submit"
-              disabled={submitting || isSavingDraft || periodClosed}
-              aria-disabled={submitting || periodClosed || undefined}
+              disabled={submitting || isSavingDraft || periodClosed || preview}
+              aria-disabled={submitting || periodClosed || preview || undefined}
             >
               <Send className="size-4" aria-hidden="true" />
               {submitting ? "Gönderiliyor…" : "Gönder"}
             </Button>
           </div>
+          {!preview && (
           <EvaluationSubmitDialog
             open={confirmOpen}
             onOpenChange={setConfirmOpen}
@@ -497,6 +513,7 @@ export function EvaluationForm({
               return questionId ? questionFocusTarget(questionId) : null;
             }}
           />
+          )}
         </>
       )}
     </form>

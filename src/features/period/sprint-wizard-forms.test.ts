@@ -9,6 +9,10 @@ import {
   loadSprintWizardFormOptions,
   SPRINT_WIZARD_FORMS_MESSAGES,
   type SprintWizardFormSourceRows,
+  loadSprintWizardFormPreview,
+  previewQuestionsFor,
+  previewRelations,
+  SPRINT_WIZARD_FORM_PREVIEW_MESSAGES,
 } from "./sprint-wizard-forms";
 
 const ROWS: SprintWizardFormSourceRows = {
@@ -30,8 +34,8 @@ describe("buildSprintWizardFormOptions", () => {
 
   it("lists iterations with questions first, then the bank, previewing the newest period", () => {
     expect(options.teammate).toEqual([
-      { value: "iteration:8", label: "Güz 2026 · Akran", source: "iteration", previewHref: "/donemler/new/sorular", previewQuestions: [] },
-      { value: "bank", label: "Soru havuzu · Akran", source: "bank", previewHref: "/soru-havuzu?iliski=teammate", previewQuestions: [] },
+      { value: "iteration:8", label: "Güz 2026 · Akran", source: "iteration", preview: { source: "period", periodId: "new" } },
+      { value: "bank", label: "Soru havuzu · Akran", source: "bank", preview: { source: "bank" } },
     ]);
   });
 
@@ -45,15 +49,15 @@ describe("buildSprintWizardFormOptions", () => {
 
   it("falls back to 'Varsayılan form' without a source", () => {
     expect(options.technical).toEqual([
-      { value: "default", label: "Varsayılan form", source: "default", previewHref: null, previewQuestions: [] },
+      { value: "default", label: "Varsayılan form", source: "default", preview: null },
     ]);
     expect(Object.keys(defaultSprintWizardFormOptions())).toEqual(EVALUATION_TYPES.map((type) => type.key));
   });
 
-  it("links the bank without a filter for a prototype type", () => {
+  it("offers the bank for a prototype type too", () => {
     const own = buildSprintWizardFormOptions({ ...ROWS, bankQuestions: [{ raterTypes: ["progress_survey"] }] });
     expect(own.progress_survey).toEqual([
-      { value: "bank", label: "Soru havuzu · İlerleme anketi", source: "bank", previewHref: "/soru-havuzu", previewQuestions: [] },
+      { value: "bank", label: "Soru havuzu · İlerleme anketi", source: "bank", preview: { source: "bank" } },
     ]);
   });
 });
@@ -103,27 +107,70 @@ describe("loadSprintWizardFormOptions", () => {
   });
 });
 
-describe("form preview questions (Efe, 21 Ara)", () => {
-  const q = (id: string) => ({ id, body: `Soru ${id}`, questionType: "scale", competencyName: null });
+describe("form preview (Efe, 21 Ara)", () => {
+  const PERIOD_ID = "0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90";
+  const q = (id: string, raterTypes: string[] = ["teammate"]) => ({
+    id,
+    body: `Soru ${id}`,
+    position: 1,
+    question_type: "scale" as const,
+    competencyName: null,
+    options: [],
+    raterTypes,
+  });
 
-  it("previews the newest period's questions of the type and the bank questions of the type", () => {
-    const options = buildSprintWizardFormOptions({
-      iterations: [{ id: 8, name: "Güz 2026 Dönemi" }],
-      periodQuestions: [
-        { periodId: "old", iterationId: 8, periodCreatedAt: "2026-11-01", raterTypes: ["teammate"], question: q("o1") },
-        { periodId: "new", iterationId: 8, periodCreatedAt: "2026-12-01", raterTypes: ["teammate"], question: q("n1") },
-        { periodId: "new", iterationId: 8, periodCreatedAt: "2026-12-01", raterTypes: ["mentor"], question: q("n2") },
-        { periodId: "new", iterationId: 8, periodCreatedAt: "2026-12-01", raterTypes: ["teammate", "self"], question: q("n3") },
-      ],
-      bankQuestions: [
-        { raterTypes: ["teammate"], question: q("b1") },
-        { raterTypes: ["mentor"], question: q("b2") },
-      ],
-    });
-    expect(options.teammate.map((option) => option.previewQuestions.map((item) => item.id))).toEqual([
-      ["n1", "n3"],
-      ["b1"],
+  it("previewRelations / previewQuestionsFor: one relation's questions, numbered again", () => {
+    const questions = [q("r1", ["member_to_mentor"]), q("f1", ["mentor"]), q("f2", ["mentor"])];
+    // The type's order: forward (mentor → üye) first.
+    expect(previewRelations("mentor", questions)).toEqual(["mentor", "member_to_mentor"]);
+    const forward = previewQuestionsFor(questions, "mentor");
+    expect(forward.map((item) => [item.id, item.position])).toEqual([
+      ["f1", 1],
+      ["f2", 2],
     ]);
-    expect(options.technical[0]?.previewQuestions).toEqual([]);
+    expect(forward[0]).not.toHaveProperty("raterTypes");
+    expect(previewQuestionsFor(questions, "member_to_mentor").map((item) => item.id)).toEqual(["r1"]);
+    expect(previewRelations("technical", questions)).toEqual([]);
+  });
+
+  it("loadSprintWizardFormPreview: permission first, then the input, then only the type's questions", async () => {
+    const readQuestions = vi.fn(async () => [q("t1"), q("m1", ["mentor"]), q("s1", ["self", "teammate"])]);
+    const ok = await loadSprintWizardFormPreview(
+      { source: "period", typeKey: "teammate", periodId: PERIOD_ID },
+      { authorize: async () => ({ ok: true }), readQuestions },
+    );
+    expect(readQuestions).toHaveBeenCalledWith({ source: "period", typeKey: "teammate", periodId: PERIOD_ID }, ["teammate"]);
+    expect(ok.ok && ok.data.map((item) => item.id)).toEqual(["t1", "s1"]);
+
+    // Denied: nothing is read, the guard's message is returned.
+    const denied = vi.fn();
+    expect(
+      await loadSprintWizardFormPreview({ source: "bank", typeKey: "mentor" }, {
+        authorize: async () => ({ ok: false, message: "Yetkiniz yok." }),
+        readQuestions: denied,
+      }),
+    ).toEqual({ ok: false, message: "Yetkiniz yok." });
+    expect(denied).not.toHaveBeenCalled();
+
+    // Bad input (unknown type, period id not a uuid): a message, nothing read.
+    for (const input of [{ source: "bank", typeKey: "nope" }, { source: "period", typeKey: "self", periodId: "x" }]) {
+      expect(
+        await loadSprintWizardFormPreview(input, { authorize: async () => ({ ok: true }), readQuestions: denied }),
+      ).toEqual({ ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.invalid });
+    }
+    expect(denied).not.toHaveBeenCalled();
+
+    // A read error is logged and becomes a Turkish message without details.
+    const logError = vi.fn();
+    expect(
+      await loadSprintWizardFormPreview({ source: "bank", typeKey: "self" }, {
+        authorize: async () => ({ ok: true }),
+        readQuestions: async () => {
+          throw new Error("db");
+        },
+        logError,
+      }),
+    ).toEqual({ ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.unexpected });
+    expect(logError).toHaveBeenCalledOnce();
   });
 });
