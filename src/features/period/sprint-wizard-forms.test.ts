@@ -12,6 +12,9 @@ import {
   loadSprintWizardFormPreview,
   previewQuestionsFor,
   previewRelations,
+  questionIdsToCopy,
+  TYPE_PICKER_RELATION,
+  withSelectedQuestions,
   SPRINT_WIZARD_FORM_PREVIEW_MESSAGES,
 } from "./sprint-wizard-forms";
 
@@ -172,5 +175,52 @@ describe("form preview (Efe, 21 Ara)", () => {
       }),
     ).toEqual({ ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.unexpected });
     expect(logError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Soru seç: picked questions as a form (Efe, 21 Ara)", () => {
+  const options = buildSprintWizardFormOptions({
+    iterations: [],
+    periodQuestions: [],
+    bankQuestions: [{ raterTypes: ["teammate"] }],
+  });
+
+  it("adds 'Seçilen sorular (N)' first for a type with picked questions", () => {
+    const shown = withSelectedQuestions(options, { teammate: ["a", "b"] });
+    expect(shown.teammate[0]).toEqual({
+      value: "selected",
+      label: "Seçilen sorular (2)",
+      source: "selected",
+      preview: { source: "selected", questionIds: ["a", "b"] },
+    });
+    expect(shown.teammate[1]?.value).toBe("bank");
+    expect(shown.self).toEqual(options.self);
+    expect(withSelectedQuestions(shown, {}).teammate).toEqual(options.teammate);
+  });
+
+  it("copies the picked questions of the selected types whose form is 'Seçilen sorular', once each", () => {
+    const selected = { teammate: ["a", "b"], self: ["b", "c"], mentor: ["d"] };
+    expect(questionIdsToCopy(["self", "teammate"], { teammate: "selected", self: "selected", mentor: "selected" }, selected)).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
+    // Another form chosen, or the type not selected: not copied.
+    expect(questionIdsToCopy(["teammate"], { teammate: "bank" }, selected)).toEqual([]);
+    expect(questionIdsToCopy(["self"], { mentor: "selected" }, selected)).toEqual([]);
+  });
+
+  it("the picker starts on the type's relation; types without a bank relation get null", () => {
+    expect(TYPE_PICKER_RELATION).toMatchObject({ self: "self", teammate: "teammate", mentor: "mentor", lead: null, technical: null, progress_survey: null });
+  });
+
+  it("previews picked questions by id", async () => {
+    const id = "0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90";
+    const readQuestions = vi.fn(async () => []);
+    await loadSprintWizardFormPreview(
+      { source: "selected", typeKey: "teammate", questionIds: [id] },
+      { authorize: async () => ({ ok: true }), readQuestions },
+    );
+    expect(readQuestions).toHaveBeenCalledWith({ source: "selected", typeKey: "teammate", questionIds: [id] }, ["teammate"]);
   });
 });

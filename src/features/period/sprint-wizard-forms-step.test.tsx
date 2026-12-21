@@ -256,3 +256,23 @@ describe("PreviewForm: the participant's own form, nothing saved (Efe, 21 Ara)",
     expect(previewDeadline("")).toEqual({ label: "takvim adımında seçilir", iso: "" });
   });
 });
+
+describe("Soru seç buttons (Efe, 21 Ara)", () => {
+  it("each row has 'Soru seç'; with picked questions 'Soruları değiştir' and 'Temizle'", () => {
+    const onPickQuestions = vi.fn();
+    const html = render({ onPickQuestions, onClearQuestions: () => {}, selectedQuestions: { teammate: ["a"] } });
+    expect(html.match(/>Soru seç<span class="sr-only">/g)).toHaveLength(2);
+    expect(html).toContain("Soruları değiştir<span class=\"sr-only\">: Akran</span>");
+    expect(html.match(/Temizle<span/g)).toHaveLength(1);
+    // Without the callbacks there is no picker button.
+    expect(render()).not.toContain("Soru seç");
+  });
+
+  it("'Seçilen sorular' previews the picked ids", () => {
+    expect(previewInput("teammate", { source: "selected", questionIds: ["a"] })).toEqual({
+      source: "selected",
+      typeKey: "teammate",
+      questionIds: ["a"],
+    });
+  });
+});

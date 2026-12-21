@@ -14,11 +14,14 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
 
+import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
+import { QuestionBankPicker } from "@/features/question-bank/question-bank-picker";
+
 import { createPeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
 import { WizardBackLink } from "./create-choice-view";
 import { DraftConflictNotice, DraftSaveStatusText } from "./draft-save-status";
 import type { OpenedDraft } from "./evaluation-drafts";
-import type { EvaluationTypeKey } from "./evaluation-types";
+import { evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
 import { periodListHref } from "./period-list-filters";
 import {
   ALL_EVALUATION_TYPE_KEYS,
@@ -47,8 +50,13 @@ import {
 import { SprintWizardAssignmentsStep } from "./sprint-wizard-assignments-step";
 import {
   initialSprintWizardFormChoices,
+  questionIdsToCopy,
+  SELECTED_FORM_OPTION_VALUE,
+  TYPE_PICKER_RELATION,
+  withSelectedQuestions,
   type SprintWizardFormChoices,
   type SprintWizardFormOptions,
+  type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
 import { SprintWizardFormsStep } from "./sprint-wizard-forms-step";
 import {
@@ -107,6 +115,12 @@ export function SprintWizardScreen({
   );
   // Efe (21 Ara): the "Formlar" preview opens in the step; the wizard keeps everything entered.
   const [formPreview, setFormPreview] = useState<EvaluationTypeKey | null>(null);
+  // "Soru seç" (Efe, 21 Ara): bank questions picked per type, and whose picker is open.
+  const [selectedQuestions, setSelectedQuestions] = useState<SprintWizardSelectedQuestions>(
+    restored?.selectedQuestions ?? {},
+  );
+  const [pickerKey, setPickerKey] = useState<EvaluationTypeKey | null>(null);
+  const shownFormOptions = withSelectedQuestions(formOptions, selectedQuestions);
   const [scheduleTouched, setScheduleTouched] = useState(restored?.scheduleTouched ?? false);
   const [showScheduleErrors, setShowScheduleErrors] = useState(false);
   const [saving, setSaving] = useState<SaveMode | null>(null);
@@ -134,7 +148,7 @@ export function SprintWizardScreen({
     kind: "sprint",
     draft,
     snapshot: sprintWizardDraftSnapshot(
-      { stepIndex, sprintIds, types, peerCount, formChoices, schedule, scheduleTouched },
+      { stepIndex, sprintIds, types, peerCount, formChoices, schedule, scheduleTouched, selectedQuestions },
       { sprints, iterationId: iteration?.id ?? null },
     ),
   });
@@ -156,16 +170,48 @@ export function SprintWizardScreen({
     goTo(next);
   }
 
+  /** Drops a type's picked questions; its form goes back to the first offered one. */
+  function clearQuestions(key: EvaluationTypeKey) {
+    setSelectedQuestions((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    setFormChoices((current) =>
+      current[key] === SELECTED_FORM_OPTION_VALUE
+        ? { ...current, [key]: initialSprintWizardFormChoices(formOptions)[key] }
+        : current,
+    );
+  }
+
+  /** "Ekle" in the picker: the full list; it becomes the type's form ("Seçilen sorular"). */
+  function applyPickedQuestions(key: EvaluationTypeKey, ids: string[]) {
+    if (ids.length === 0) {
+      clearQuestions(key);
+      return;
+    }
+    setSelectedQuestions((current) => ({ ...current, [key]: ids }));
+    setFormChoices((current) => ({ ...current, [key]: SELECTED_FORM_OPTION_VALUE }));
+  }
+
   async function save(mode: SaveMode) {
     setSaving(mode);
     setSaveError(null);
     try {
       const result = await saveSprintWizard(
-        { sprints: selectedSprints, types, peerCount, schedule, mode },
+        {
+          sprints: selectedSprints,
+          types,
+          peerCount,
+          schedule,
+          mode,
+          questionIds: questionIdsToCopy(types, formChoices, selectedQuestions),
+        },
         {
           createPeriod: createPeriodAction,
           generateAssignments: generatePeriodAssignmentsAction,
           startPeriod: startPeriodAction,
+          addQuestions: addBankQuestionsToPeriodAction,
         },
       );
       setOutcome({ mode, result });
@@ -261,11 +307,14 @@ export function SprintWizardScreen({
             {step.id === "forms" && (
               <SprintWizardFormsStep
                 types={types}
-                options={formOptions}
+                options={shownFormOptions}
                 choices={formChoices}
                 onChange={(key, value) => setFormChoices((current) => ({ ...current, [key]: value }))}
                 previewKey={formPreview}
                 onPreviewChange={setFormPreview}
+                selectedQuestions={selectedQuestions}
+                onPickQuestions={setPickerKey}
+                onClearQuestions={clearQuestions}
                 // Until edited, the dates follow the selected sprints (as goNext sets them).
                 previewEndsOn={(scheduleTouched ? schedule : defaultScheduleForSprints(selectedSprints)).endsOn}
               />
@@ -335,6 +384,18 @@ export function SprintWizardScreen({
             )}
           </WizardFooter>
           {saveError && <StatusMessage variant="error">{saveError}</StatusMessage>}
+          {pickerKey !== null && (
+            <QuestionBankPicker
+              open
+              onOpenChange={(open) => {
+                if (!open) setPickerKey(null);
+              }}
+              raterType={TYPE_PICKER_RELATION[pickerKey]}
+              selectedIds={selectedQuestions[pickerKey] ?? []}
+              onConfirm={(ids) => applyPickedQuestions(pickerKey, ids)}
+              title={`Soru seç · ${evaluationTypeOf(pickerKey).label}`}
+            />
+          )}
         </>
       )}
     </div>

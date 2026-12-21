@@ -11,7 +11,13 @@ import {
   SPRINT_WIZARD_PEER_COUNTS,
   type SprintWizardPeerCount,
 } from "./sprint-wizard-assignments";
-import { initialSprintWizardFormChoices, type SprintWizardFormChoices, type SprintWizardFormOptions } from "./sprint-wizard-forms";
+import {
+  initialSprintWizardFormChoices,
+  SELECTED_FORM_OPTION_VALUE,
+  type SprintWizardFormChoices,
+  type SprintWizardFormOptions,
+  type SprintWizardSelectedQuestions,
+} from "./sprint-wizard-forms";
 import type { SprintWizardSchedule } from "./sprint-wizard-schedule";
 
 export type SprintWizardDraftState = {
@@ -22,6 +28,8 @@ export type SprintWizardDraftState = {
   formChoices: SprintWizardFormChoices;
   schedule: SprintWizardSchedule;
   scheduleTouched: boolean;
+  /** "Soru seç": bank question ids picked per type. */
+  selectedQuestions: SprintWizardSelectedQuestions;
 };
 
 const TYPES_STEP = 1;
@@ -38,13 +46,22 @@ export function restoreSprintWizardDraft(
     ? (payload.peerCount as SprintWizardPeerCount)
     : DEFAULT_SPRINT_WIZARD_PEER_COUNT;
 
-  // A saved choice is kept only if that form is still offered.
+  const selectedQuestions: SprintWizardSelectedQuestions = {};
+  for (const key of ALL_EVALUATION_TYPE_KEYS) {
+    const ids = payload.selectedQuestionIds?.[key];
+    if (ids && ids.length > 0) selectedQuestions[key] = ids;
+  }
+
+  // A saved choice is kept only if that form is still offered ("Seçilen sorular"
+  // while the type still has picked questions).
   const formChoices: SprintWizardFormChoices = { ...initialSprintWizardFormChoices(context.formOptions) };
   for (const key of ALL_EVALUATION_TYPE_KEYS) {
     const saved = payload.formChoices[key];
-    if (saved !== undefined && context.formOptions[key].some((option) => option.value === saved)) {
-      formChoices[key] = saved;
-    }
+    const offered =
+      saved === SELECTED_FORM_OPTION_VALUE
+        ? selectedQuestions[key] !== undefined
+        : saved !== undefined && context.formOptions[key].some((option) => option.value === saved);
+    if (saved !== undefined && offered) formChoices[key] = saved;
   }
 
   let stepIndex = clampStepIndex(draft.step);
@@ -59,6 +76,7 @@ export function restoreSprintWizardDraft(
     formChoices,
     schedule: payload.schedule,
     scheduleTouched: payload.scheduleTouched,
+    selectedQuestions,
   };
 }
 
@@ -74,6 +92,9 @@ export function sprintWizardDraftSnapshot(
     formChoices: state.formChoices as Record<string, string>,
     schedule: state.schedule,
     scheduleTouched: state.scheduleTouched,
+    selectedQuestionIds: Object.fromEntries(
+      Object.entries(state.selectedQuestions).filter(([, ids]) => ids && ids.length > 0),
+    ) as Record<string, string[]>,
   };
   const labels = context.sprints.filter((sprint) => state.sprintIds.includes(sprint.id)).map((sprint) => sprint.displayName);
   return { step: state.stepIndex, title: sprintDraftTitle(labels), iterationId: context.iterationId, payload };

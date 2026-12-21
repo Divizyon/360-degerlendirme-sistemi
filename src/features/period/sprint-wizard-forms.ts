@@ -21,10 +21,13 @@ import type { EvaluationQuestion } from "./evaluation-form-types";
 import { EVALUATION_TYPES, evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
 import { shortIterationName } from "./period-detail";
 
-export type SprintWizardFormSource = "iteration" | "bank" | "default";
+export type SprintWizardFormSource = "iteration" | "bank" | "default" | "selected";
 
 /** Where "Önizle" reads the option's questions; null when there is nothing to preview. */
-export type SprintWizardFormPreview = { source: "period"; periodId: string } | { source: "bank" };
+export type SprintWizardFormPreview =
+  | { source: "period"; periodId: string }
+  | { source: "bank" }
+  | { source: "selected"; questionIds: readonly string[] };
 
 /**
  * One question of a form for the in-wizard preview: the shape the participant's
@@ -66,6 +69,16 @@ export type SprintWizardFormSourceRows = {
 
 export const DEFAULT_FORM_OPTION_VALUE = "default";
 export const DEFAULT_FORM_LABEL = "Varsayılan form";
+/** "Soru seç" (Efe, 21 Ara): the bank questions picked for a type are its form. */
+export const SELECTED_FORM_OPTION_VALUE = "selected";
+export const MAX_SELECTED_QUESTIONS = 500;
+
+export function selectedFormLabel(count: number): string {
+  return `Seçilen sorular (${count})`;
+}
+
+/** Bank question ids picked per type ("Soru seç"). */
+export type SprintWizardSelectedQuestions = Partial<Record<EvaluationTypeKey, readonly string[]>>;
 
 export function coversRaterTypes(rowTypes: readonly string[], typeRaterTypes: readonly string[]): boolean {
   return rowTypes.some((value) => typeRaterTypes.includes(value));
@@ -163,6 +176,59 @@ export async function loadSprintWizardFormOptions(
 }
 
 /**
+ * The options with "Seçilen sorular (N)" first for every type that has picked
+ * questions. The page's options stay as they are.
+ */
+export function withSelectedQuestions(
+  options: SprintWizardFormOptions,
+  selected: SprintWizardSelectedQuestions,
+): SprintWizardFormOptions {
+  const entries = EVALUATION_TYPES.map((type) => {
+    const ids = selected[type.key] ?? [];
+    const own = options[type.key].filter((option) => option.value !== SELECTED_FORM_OPTION_VALUE);
+    if (ids.length === 0) return [type.key, own] as const;
+    const picked: SprintWizardFormOption = {
+      value: SELECTED_FORM_OPTION_VALUE,
+      label: selectedFormLabel(ids.length),
+      source: "selected",
+      preview: { source: "selected", questionIds: ids },
+    };
+    return [type.key, [picked, ...own]] as const;
+  });
+  return Object.fromEntries(entries) as Record<EvaluationTypeKey, SprintWizardFormOption[]>;
+}
+
+/**
+ * The bank questions to copy into every new period: those picked for the selected
+ * types whose form is "Seçilen sorular", once each, in the order picked.
+ */
+export function questionIdsToCopy(
+  types: readonly EvaluationTypeKey[],
+  choices: SprintWizardFormChoices,
+  selected: SprintWizardSelectedQuestions,
+): string[] {
+  const ids: string[] = [];
+  for (const type of EVALUATION_TYPES) {
+    if (!types.includes(type.key) || choices[type.key] !== SELECTED_FORM_OPTION_VALUE) continue;
+    for (const id of selected[type.key] ?? []) if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * Relation the picker starts on for a type. Only these three have a bank relation;
+ * İlerleme anketi, Lead and Teknik have none (null: every relation).
+ */
+export const TYPE_PICKER_RELATION: Readonly<Record<EvaluationTypeKey, "self" | "teammate" | "mentor" | null>> = {
+  progress_survey: null,
+  self: "self",
+  teammate: "teammate",
+  lead: null,
+  technical: null,
+  mentor: "mentor",
+};
+
+/**
  * Relations of a type the preview can show, in the type's order (forward first):
  * only those that have at least one question.
  */
@@ -198,6 +264,11 @@ const TYPE_KEYS = EVALUATION_TYPES.map((type) => type.key) as [EvaluationTypeKey
 export const sprintWizardFormPreviewInputSchema = z.discriminatedUnion("source", [
   z.object({ source: z.literal("period"), typeKey: z.enum(TYPE_KEYS), periodId: z.uuid() }),
   z.object({ source: z.literal("bank"), typeKey: z.enum(TYPE_KEYS) }),
+  z.object({
+    source: z.literal("selected"),
+    typeKey: z.enum(TYPE_KEYS),
+    questionIds: z.array(z.uuid()).min(1).max(MAX_SELECTED_QUESTIONS),
+  }),
 ]);
 
 export type SprintWizardFormPreviewInput = z.infer<typeof sprintWizardFormPreviewInputSchema>;
@@ -230,6 +301,8 @@ export async function loadSprintWizardFormPreview(
     if (!parsed.success) return { ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.invalid };
     const raterTypes = evaluationTypeOf(parsed.data.typeKey).raterTypes as readonly string[];
     const questions = await deps.readQuestions(parsed.data, raterTypes);
+    // Only what the type answers: a copied question keeps its bank relations, so a
+    // picked question outside the type is not asked in it (the preview shows the same).
     return { ok: true, data: questions.filter((question) => coversRaterTypes(question.raterTypes, raterTypes)) };
   } catch (error) {
     deps.logError?.(error);

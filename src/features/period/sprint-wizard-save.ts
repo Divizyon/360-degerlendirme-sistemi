@@ -4,6 +4,8 @@
 // - "Formları gönder": the same, then generatePeriodAssignmentsAction and
 //   startPeriodAction (draft → active) for each new period. The start keeps its
 //   own checks (questions ready, assignments present); a refusal is listed.
+// - "Soru seç" (Efe, 21 Ara): the picked bank questions are copied into each new
+//   period right after it is made (still a draft), before assignments and start.
 
 import type { ActionResult } from "@/lib/action-result";
 
@@ -24,7 +26,12 @@ export interface SprintWizardSaveDeps {
   createPeriod(input: PeriodFormValues): Promise<CreatePeriodResult>;
   generateAssignments(periodId: string): Promise<ActionResult<unknown>>;
   startPeriod(periodId: string): Promise<ActionResult<unknown>>;
+  /** Copies bank questions into a draft period (at most MAX_QUESTIONS_PER_COPY per call). */
+  addQuestions?(input: { periodId: string; bankQuestionIds: string[] }): Promise<ActionResult<unknown>>;
 }
+
+/** The bank copy takes at most 50 questions per call (question-bank/add-to-period.ts). */
+export const MAX_QUESTIONS_PER_COPY = 50;
 
 export type SaveOutcome = {
   created: (PlannedPeriod & { periodId: string })[];
@@ -46,6 +53,8 @@ export async function saveSprintWizard(
     peerCount: number;
     schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">;
     mode: SaveMode;
+    /** Bank questions to copy into every new period ("Seçilen sorular"). */
+    questionIds?: readonly string[];
   },
   deps: SprintWizardSaveDeps,
 ): Promise<SaveOutcome> {
@@ -61,6 +70,13 @@ export async function saveSprintWizard(
     }
     const created = { ...pair, periodId: result.data.id };
     outcome.created.push(created);
+
+    const copied = await copyQuestions(created.periodId, input.questionIds ?? [], deps);
+    if (!copied.ok) {
+      // The period stays a draft without the picked questions; it is not started.
+      outcome.problems.push(`${pairName(pair)}: ${copied.message}`);
+      continue;
+    }
     if (input.mode === "draft") continue;
 
     const generated = await deps.generateAssignments(created.periodId);
@@ -73,6 +89,19 @@ export async function saveSprintWizard(
     else outcome.problems.push(`${pairName(pair)}: ${started.message}`);
   }
   return outcome;
+}
+
+async function copyQuestions(
+  periodId: string,
+  ids: readonly string[],
+  deps: SprintWizardSaveDeps,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (ids.length === 0 || !deps.addQuestions) return { ok: true };
+  for (let start = 0; start < ids.length; start += MAX_QUESTIONS_PER_COPY) {
+    const result = await deps.addQuestions({ periodId, bankQuestionIds: ids.slice(start, start + MAX_QUESTIONS_PER_COPY) });
+    if (!result.ok) return { ok: false, message: result.message };
+  }
+  return { ok: true };
 }
 
 /** Headline of the result box. */

@@ -80,3 +80,32 @@ describe("saveSprintWizard", () => {
     expect(saveOutcomeSummary(outcome, "draft")).toBe("0 taslak dönem oluşturuldu. 1 squad'ın dönemi zaten açık, atlandı.");
   });
 });
+
+describe("saveSprintWizard with picked questions (Soru seç)", () => {
+  const ids = Array.from({ length: 60 }, (_, index) => `q${index}`);
+
+  it("copies them into every new period, 50 per call, before assignments and start", async () => {
+    const addQuestions = vi.fn(async () => ({ ok: true as const, data: { addedCount: 1 } }));
+    const d = deps({ addQuestions });
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "send", questionIds: ids }, d);
+    expect(addQuestions).toHaveBeenCalledTimes(4);
+    expect(addQuestions).toHaveBeenNthCalledWith(1, { periodId: "new-1", bankQuestionIds: ids.slice(0, 50) });
+    expect(addQuestions).toHaveBeenNthCalledWith(2, { periodId: "new-1", bankQuestionIds: ids.slice(50) });
+    expect(outcome.started).toHaveLength(2);
+  });
+
+  it("a failed copy keeps the period a draft, lists the problem and does not start it", async () => {
+    const d = deps({ addQuestions: vi.fn(async () => ({ ok: false as const, message: "Sorular döneme eklenemedi." })) });
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "send", questionIds: ["q1"] }, d);
+    expect(outcome.created).toHaveLength(2);
+    expect(outcome.started).toHaveLength(0);
+    expect(d.generateAssignments).not.toHaveBeenCalled();
+    expect(outcome.problems[0]).toBe("Marketplace · A: Sorular döneme eklenemedi.");
+  });
+
+  it("without picked questions nothing is copied", async () => {
+    const addQuestions = vi.fn();
+    await saveSprintWizard({ ...INPUT, mode: "draft" }, deps({ addQuestions }));
+    expect(addQuestions).not.toHaveBeenCalled();
+  });
+});

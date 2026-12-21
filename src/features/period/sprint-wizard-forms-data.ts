@@ -182,6 +182,26 @@ async function readPreviewQuestions(
     );
   }
 
+  if (input.source === "selected") {
+    // The picked bank questions, in the order picked; archived ones are left out.
+    const picked: (QuestionBase & { options: unknown })[] = [];
+    for (let start = 0; start < input.questionIds.length; start += 100) {
+      const { data, error } = await supabase
+        .schema("deg360")
+        .from("question_bank")
+        .select("id, body, question_type, competency_id, rater_types, options")
+        .is("archived_at", null)
+        .in("id", input.questionIds.slice(start, start + 100));
+      if (error) throw new Error(error.message);
+      picked.push(...data);
+    }
+    const byId = new Map(picked.map((row) => [row.id, row]));
+    return input.questionIds.flatMap((id, index) => {
+      const row = byId.get(id);
+      return row ? [toQuestion(row, index + 1, bankOptions(row.id, row.options))] : [];
+    });
+  }
+
   const rows = await fetchAllPages(async (from, to) => {
     const { data, error } = await supabase
       .schema("deg360")

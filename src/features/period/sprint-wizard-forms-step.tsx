@@ -9,7 +9,7 @@
 // with the page. The wizard (a Client Component) owns the choices and which preview
 // is open; the preview keeps only its loaded questions and which relation it shows.
 import { useEffect, useState } from "react";
-import { ArrowLeft, Eye } from "lucide-react";
+import { ArrowLeft, Eye, ListPlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -38,6 +38,7 @@ import {
   type SprintWizardFormPreview,
   type SprintWizardFormPreviewInput,
   type SprintWizardPreviewQuestion,
+  type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
 import { loadSprintWizardFormPreviewAction } from "./sprint-wizard-forms-actions";
 import { SCHEDULE_CLOSE_TIME } from "./sprint-wizard-schedule";
@@ -58,6 +59,12 @@ export type SprintWizardFormsStepProps = {
   onPreviewChange?: (key: EvaluationTypeKey | null) => void;
   /** Closing day of the evaluations ("YYYY-MM-DD", the Takvim step); shown as the form's deadline. */
   previewEndsOn?: string;
+  /** Bank question ids picked per type ("Soru seç"); shown as the "Seçilen sorular" option. */
+  selectedQuestions?: SprintWizardSelectedQuestions;
+  /** Opens the question picker for a type; without it there is no "Soru seç". */
+  onPickQuestions?: (key: EvaluationTypeKey) => void;
+  /** Drops a type's picked questions. */
+  onClearQuestions?: (key: EvaluationTypeKey) => void;
   /** Reads the previewed form's questions; the Server Action unless a test passes its own. */
   loadPreview?: PreviewLoader;
 };
@@ -75,6 +82,9 @@ export function SprintWizardFormsStep({
   onPreviewChange,
   previewEndsOn = "",
   loadPreview = loadSprintWizardFormPreviewAction,
+  selectedQuestions = {},
+  onPickQuestions,
+  onClearQuestions,
 }: SprintWizardFormsStepProps) {
   const selected = orderSelectedTypes(types);
   const previewed = previewKey !== null && selected.includes(previewKey) ? previewKey : null;
@@ -127,7 +137,7 @@ export function SprintWizardFormsStep({
                     <span className="sr-only"> formu</span>
                   </label>
                 </span>
-                <span className="flex w-full items-center gap-2 sm:w-auto">
+                <span className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                   <select
                     id={selectId}
                     className={cn(selectClassName, "sm:w-64")}
@@ -151,6 +161,19 @@ export function SprintWizardFormsStep({
                       <Eye aria-hidden="true" />
                       Önizle
                       <span className="sr-only">: bu form için önizleme yok</span>
+                    </Button>
+                  )}
+                  {onPickQuestions && (
+                    <Button type="button" variant="outline" onClick={() => onPickQuestions(key)}>
+                      <ListPlus aria-hidden="true" />
+                      {(selectedQuestions[key]?.length ?? 0) > 0 ? "Soruları değiştir" : "Soru seç"}
+                      <span className="sr-only">: {type.label}</span>
+                    </Button>
+                  )}
+                  {onClearQuestions && (selectedQuestions[key]?.length ?? 0) > 0 && (
+                    <Button type="button" variant="ghost" onClick={() => onClearQuestions(key)}>
+                      Temizle
+                      <span className="sr-only">: {type.label} için seçilen sorular</span>
                     </Button>
                   )}
                 </span>
@@ -178,9 +201,9 @@ export function previewDeadline(endsOn: string): { label: string; iso: string } 
 
 /** What the preview asks the server for: the type and where its option's questions are. */
 export function previewInput(typeKey: EvaluationTypeKey, preview: SprintWizardFormPreview): SprintWizardFormPreviewInput {
-  return preview.source === "period"
-    ? { source: "period", typeKey, periodId: preview.periodId }
-    : { source: "bank", typeKey };
+  if (preview.source === "period") return { source: "period", typeKey, periodId: preview.periodId };
+  if (preview.source === "selected") return { source: "selected", typeKey, questionIds: [...preview.questionIds] };
+  return { source: "bank", typeKey };
 }
 
 type PreviewState =
@@ -214,11 +237,12 @@ function FormPreview({
   const [state, setState] = useState<PreviewState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const headingId = `sprint-wizard-form-preview-${typeKey}`;
-  const periodId = preview.source === "period" ? preview.periodId : null;
+  // The request as text: a new list of picked questions loads again.
+  const inputKey = JSON.stringify(previewInput(typeKey, preview));
 
   useEffect(() => {
     let current = true;
-    const input = previewInput(typeKey, periodId === null ? { source: "bank" } : { source: "period", periodId });
+    const input = JSON.parse(inputKey) as SprintWizardFormPreviewInput;
     load(input).then(
       (result) => {
         if (!current) return;
@@ -231,7 +255,7 @@ function FormPreview({
     return () => {
       current = false;
     };
-  }, [load, typeKey, periodId, attempt]);
+  }, [load, inputKey, attempt]);
 
   return (
     <section data-slot="form-preview" aria-labelledby={headingId} className="flex flex-col gap-4">

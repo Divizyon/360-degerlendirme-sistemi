@@ -117,6 +117,7 @@ describe("sprint wizard draft", () => {
     formChoices: { teammate: "bank" },
     schedule: { startsOn: "2026-12-22", endsOn: "2026-12-29", autoSend: true, sendReminders: false },
     scheduleTouched: true,
+    selectedQuestions: {},
   };
 
   it("round trips the wizard with its title and iteration", () => {
@@ -124,6 +125,20 @@ describe("sprint wizard draft", () => {
     expect(snapshot).toMatchObject({ step: 3, title: "Sprint 3 · Marketplace, Sprint 4 · Program İzleme", iterationId: 8 });
     const restored = restoreSprintWizardDraft(opened("sprint", 3, snapshot.payload as never), { sprints, formOptions });
     expect(restored).toMatchObject({ ...state, formChoices: expect.objectContaining({ teammate: "bank" }) });
+  });
+
+  it("keeps the picked questions and their \"Seçilen sorular\" choice; without them the choice falls back", () => {
+    const picked = { ...state, formChoices: { teammate: "selected" }, selectedQuestions: { teammate: ["q1", "q2"] } };
+    const snapshot = sprintWizardDraftSnapshot(picked, { sprints, iterationId: 8 });
+    expect(snapshot.payload).toMatchObject({ selectedQuestionIds: { teammate: ["q1", "q2"] } });
+    const restored = restoreSprintWizardDraft(opened("sprint", 3, snapshot.payload as never), { sprints, formOptions });
+    expect(restored.selectedQuestions).toEqual({ teammate: ["q1", "q2"] });
+    expect(restored.formChoices.teammate).toBe("selected");
+    const without = restoreSprintWizardDraft(
+      opened("sprint", 3, { ...(snapshot.payload as object), selectedQuestionIds: undefined } as never),
+      { sprints, formOptions },
+    );
+    expect(without.formChoices.teammate).toBe("bank");
   });
 
   it("drops sprints, types and form choices that are gone, and never skips an empty step", () => {
