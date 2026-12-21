@@ -89,11 +89,11 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).toContain('title="Değerlendirmelerim"');
     expect(mobileNav).toContain('aria-label="Sonuçlarım"');
     expect(mobileNav).toContain('title="Sonuçlarım"');
-    expect(mobileNav).toContain('aria-label="Geri bildirimlerim"');
-    expect(mobileNav).toContain('title="Geri bildirimlerim"');
+    expect(mobileNav).toContain('aria-label="Geri bildirimler"');
+    expect(mobileNav).toContain('title="Geri bildirimler"');
     // Desktop sidebar keeps full labels
     expect(html).toContain(">Değerlendirmelerim</span>");
-    expect(html).toContain(">Geri bildirimlerim</span>");
+    expect(html).toContain(">Geri bildirimler</span>");
   });
 
   it("allows 5-tab program_ekibi labels to shrink and wrap without truncate", () => {
