@@ -5,9 +5,11 @@ import {
   hasOwnQuestions,
   loadSprintWizardFormPreview,
   loadSprintWizardQuestionPool,
+  moveTypeQuestion,
   previewQuestionsFor,
   previewRelations,
   questionIdsToCopy,
+  removeQuestionFromEvaluation,
   SPRINT_WIZARD_FORM_PREVIEW_MESSAGES,
   SPRINT_WIZARD_FORMS_MESSAGES,
   type SprintWizardQuestionPool,
@@ -65,6 +67,33 @@ describe("questions of a type", () => {
       technical: null,
       progress_survey: null,
     });
+  });
+});
+
+// Kontrol step edits (Efe, 21 Ara).
+describe("editing a type's questions", () => {
+  it("moves a question up or down; the type's default becomes its own list", () => {
+    expect(moveTypeQuestion(POOL, {}, "teammate", "s1", -1)).toEqual({ teammate: ["s1", "t1", "t2"] });
+    expect(moveTypeQuestion(POOL, { teammate: ["t2", "t1"] }, "teammate", "t2", 1)).toEqual({ teammate: ["t1", "t2"] });
+  });
+
+  it("does nothing at an end or for a question the type does not ask", () => {
+    const selected = { teammate: ["t1", "t2"] };
+    expect(moveTypeQuestion(POOL, selected, "teammate", "t1", -1)).toBe(selected);
+    expect(moveTypeQuestion(POOL, selected, "teammate", "t2", 1)).toBe(selected);
+    expect(moveTypeQuestion(POOL, selected, "teammate", "m1", 1)).toBe(selected);
+  });
+
+  it("takes a question out of every type that asks it; other types keep their default", () => {
+    // s1 is asked by Öz and Akran (both by default): both get their own list without it.
+    expect(removeQuestionFromEvaluation(POOL, {}, "s1")).toEqual({ self: [], teammate: ["t1", "t2"] });
+    // An own list loses it too; Mentor never asked it and stays on the default.
+    expect(removeQuestionFromEvaluation(POOL, { teammate: ["s1", "t2"] }, "s1")).toEqual({ self: [], teammate: ["t2"] });
+    expect(questionIdsToCopy(["self", "teammate", "mentor"], POOL, removeQuestionFromEvaluation(POOL, {}, "s1"))).toEqual([
+      "t1",
+      "t2",
+      "m1",
+    ]);
   });
 });
 

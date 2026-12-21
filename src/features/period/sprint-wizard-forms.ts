@@ -96,6 +96,41 @@ export function questionIdsToCopy(
   return ids;
 }
 
+// Kontrol step edits (Efe, 21 Ara): they turn the edited type's questions into its own list.
+
+/** Moves a question one place up (-1) or down (1) in the type's questions; at an end nothing changes. */
+export function moveTypeQuestion(
+  pool: SprintWizardQuestionPool,
+  selected: SprintWizardSelectedQuestions,
+  key: EvaluationTypeKey,
+  id: string,
+  direction: -1 | 1,
+): SprintWizardSelectedQuestions {
+  const ids = typeQuestionIds(pool, selected, key);
+  const from = ids.indexOf(id);
+  const to = from + direction;
+  if (from < 0 || to < 0 || to >= ids.length) return selected;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  return { ...selected, [key]: ids };
+}
+
+/**
+ * Takes a question out of this evaluation: out of every type that asks it (a period
+ * has one copy of a question, answered by all its relations). The bank keeps it.
+ */
+export function removeQuestionFromEvaluation(
+  pool: SprintWizardQuestionPool,
+  selected: SprintWizardSelectedQuestions,
+  id: string,
+): SprintWizardSelectedQuestions {
+  const next: SprintWizardSelectedQuestions = { ...selected };
+  for (const type of EVALUATION_TYPES) {
+    const ids = typeQuestionIds(pool, selected, type.key);
+    if (ids.includes(id)) next[type.key] = ids.filter((value) => value !== id);
+  }
+  return next;
+}
+
 export const SPRINT_WIZARD_FORMS_MESSAGES = {
   unexpected: "Soru havuzu yüklenemedi. Sayfayı yenileyip tekrar deneyin.",
 } as const;

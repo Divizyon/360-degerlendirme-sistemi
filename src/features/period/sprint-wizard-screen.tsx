@@ -56,6 +56,7 @@ import {
   type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
 import { SprintWizardFormsStep } from "./sprint-wizard-forms-step";
+import { SprintWizardReviewQuestions } from "./sprint-wizard-review-questions";
 import {
   ReviewStepBody,
   SprintsStepBody,
@@ -331,6 +332,18 @@ export function SprintWizardScreen({
                   blockers={blockers}
                 />
               </SectionCard>
+            )}
+            {step.id === "review" && (
+              // Efe (21 Ara): every type's questions as the participant sees them, editable.
+              <SprintWizardReviewQuestions
+                types={types}
+                pool={questionPool}
+                selectedQuestions={selectedQuestions}
+                onChange={setSelectedQuestions}
+                onPickQuestions={setPickerKey}
+                title={selectedSprints[0]?.displayName ?? "Sprint değerlendirmesi"}
+                endsOn={schedule.endsOn}
+              />
             )}
           </div>
 
