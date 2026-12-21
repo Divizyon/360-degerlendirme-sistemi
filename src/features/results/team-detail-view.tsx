@@ -56,8 +56,10 @@ import {
   RATER_TYPE_DESCRIPTIONS,
   TEAM_DETAIL_TAB_LABELS,
   TEAM_DETAIL_TABS,
+  teamDetailBackLink,
   teamDetailPath,
   type TeamDetail,
+  type TeamDetailSection,
   type TeamDetailTab,
 } from "./team-detail";
 
@@ -81,17 +83,28 @@ type TeamDetailViewProps = {
   squadRoles?: Readonly<Record<string, SquadRole>>;
   /** Participant id → whom they evaluate, with task status (rev43); empty when not read. */
   raterTasks?: RaterTasksByUser;
+  /** Where the page lives (address and back link); the content is the same. */
+  section?: TeamDetailSection;
 };
 
-export function TeamDetailView({ detail, initialTab, daysLeft, actions, squadRoles, raterTasks }: TeamDetailViewProps) {
+export function TeamDetailView({
+  detail,
+  initialTab,
+  daysLeft,
+  actions,
+  squadRoles,
+  raterTasks,
+  section = "genel-bakis",
+}: TeamDetailViewProps) {
   const { period, team, teamKey } = detail;
+  const backLink = teamDetailBackLink(period.id, section);
   const [tab, setTab] = useState<TeamDetailTab>(initialTab);
   const baseId = useId();
 
   function selectTab(next: TeamDetailTab) {
     setTab(next);
     // Address only: the data is already on the page, so nothing is fetched again.
-    window.history.replaceState(null, "", teamDetailPath(teamKey, period.id, next));
+    window.history.replaceState(null, "", teamDetailPath(teamKey, period.id, next, section));
   }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -108,11 +121,11 @@ export function TeamDetailView({ detail, initialTab, daysLeft, actions, squadRol
     <section className="space-y-6" aria-labelledby={`${baseId}-title`}>
       <div className="space-y-3">
         <Link
-          href={`/genel-bakis?donem=${encodeURIComponent(period.id)}`}
+          href={backLink.href}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
-          Genel bakış
+          {backLink.label}
         </Link>
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0">

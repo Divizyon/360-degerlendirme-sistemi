@@ -2,6 +2,7 @@
 
 import { ArrowDown, ArrowUp, CircleCheck, Clock, ListChecks } from "lucide-react";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,7 @@ import {
   hasUnsubmittedParticipantTasks,
   isBelowFullCompletion,
   sortTeamCompletionRates,
+  teamFilterKey,
   type OverallCompletionData,
   type TeamCompletionSummary,
   type TeamSortDirection,
@@ -54,6 +56,7 @@ import {
 } from "./iteration-completion";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
 import { SendReminderButton } from "./send-reminder-button";
+import { teamDetailPath } from "./team-detail";
 
 export function OverallCompletionView({
   data,
@@ -215,7 +218,7 @@ export function OverallCompletionView({
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           {teamCompletions.length > 0 ? (
-            <TeamCompletionSection teams={teamCompletions} />
+            <TeamCompletionSection teams={teamCompletions} periodId={selectedPeriod.id} />
           ) : (
             <Card>
               <CardHeader>
@@ -463,9 +466,13 @@ function initialsOf(name: string): string {
 
 function TeamCompletionSection({
   teams,
+  periodId,
 }: {
   teams: readonly TeamCompletionSummary[];
+  /** Selected (program) period, carried to the team detail page. */
+  periodId: string;
 }) {
+  const router = useRouter();
   const [sortDirection, setSortDirection] = useState<TeamSortDirection>("asc");
   const sortedTeams = sortTeamCompletionRates(teams, sortDirection);
 
@@ -529,11 +536,21 @@ function TeamCompletionSection({
               {sortedTeams.map((team) => {
                 const { percent, completed, assigned } = team.completion;
                 const belowFull = isBelowFullCompletion(team.completion);
+                const href = teamDetailPath(teamFilterKey(team.teamId), periodId, undefined, "ilerleme");
                 return (
-                  // Efe (21 Ara): team rows open nothing for now (the team page was removed).
-                  <TableRow key={team.teamId ?? "unassigned"}>
+                  // Efe (21 Ara): the whole row opens the team detail (Genel bakış content, /ilerleme/ekip); the name link is the
+                  // keyboard / screen reader target, the row click is a mouse shortcut.
+                  <TableRow
+                    key={team.teamId ?? "unassigned"}
+                    className="cursor-pointer"
+                    onClick={() => router.push(href)}
+                  >
                     <TableCell className="font-semibold whitespace-nowrap">
-                      <span className="flex items-center gap-2.5">
+                      <Link
+                        href={href}
+                        onClick={(event) => event.stopPropagation()}
+                        className="flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+                      >
                         <span
                           aria-hidden="true"
                           className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-[10.5px] font-semibold"
@@ -541,7 +558,7 @@ function TeamCompletionSection({
                           {initialsOf(team.teamName)}
                         </span>
                         {team.teamName}
-                      </span>
+                      </Link>
                     </TableCell>
                     <TableCell>
                       {percent === null ? (

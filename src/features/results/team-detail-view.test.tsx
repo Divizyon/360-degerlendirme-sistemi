@@ -60,6 +60,16 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(text(html)).toContain("Açık");
   });
 
+  it("goes back to Değerlendirme takibi when opened from its team rows (Efe, 21 Ara)", () => {
+    const html = renderToStaticMarkup(
+      <TeamDetailView detail={detail} initialTab="degerlendirmeler" daysLeft={2} section="ilerleme" />,
+    );
+    expect(html).toContain('href="/ilerleme?donem=p1"');
+    expect(text(html)).toContain("Değerlendirme takibi");
+    expect(html).not.toContain("/genel-bakis");
+    expect(text(html)).toContain("Çınar");
+  });
+
   it("opens Değerlendirmeler with the team's relations and the sprint info card", () => {
     const shown = text(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="degerlendirmeler" daysLeft={2} />));
     expect(shown).toContain("Bu dönemin değerlendirmeleri");

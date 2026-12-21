@@ -6,6 +6,7 @@ import {
   parseTeamDetailTab,
   periodLengthDays,
   RATER_TYPE_DESCRIPTIONS,
+  teamDetailBackLink,
   teamDetailPath,
 } from "./team-detail";
 
@@ -104,6 +105,13 @@ describe("team detail helpers", () => {
     expect(teamDetailPath("7", "p 1")).toBe("/genel-bakis/7?donem=p+1");
     expect(teamDetailPath("none", "p1", "atamalar")).toBe("/genel-bakis/none?donem=p1&sekme=atamalar");
     expect(teamDetailPath("7", "p1", "degerlendirmeler")).toBe("/genel-bakis/7?donem=p1");
+  });
+
+  it("keeps the address and the back link under Değerlendirme takibi for its team rows (Efe, 21 Ara)", () => {
+    expect(teamDetailPath("7", "p 1", undefined, "ilerleme")).toBe("/ilerleme/ekip/7?donem=p+1");
+    expect(teamDetailPath("7", "p1", "atamalar", "ilerleme")).toBe("/ilerleme/ekip/7?donem=p1&sekme=atamalar");
+    expect(teamDetailBackLink("p 1", "ilerleme")).toEqual({ href: "/ilerleme?donem=p%201", label: "Değerlendirme takibi" });
+    expect(teamDetailBackLink("p1")).toEqual({ href: "/genel-bakis?donem=p1", label: "Genel bakış" });
   });
 
   it("counts the period length in whole days, rounded up", () => {

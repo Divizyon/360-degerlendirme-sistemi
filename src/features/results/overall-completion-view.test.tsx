@@ -229,19 +229,20 @@ describe("teamRateLabel", () => {
   });
 });
 
-// Efe (21 Ara): the team page left; team rows open nothing until Efe decides what they open.
+// Efe (21 Ara): team rows open the Genel bakış team detail under /ilerleme/ekip (same period).
 describe("Değerlendirme takibi team rows", () => {
   const assignments = [
     { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
     { raterId: "u-done", raterTeamId: 1, raterType: "teammate", status: "completed" },
   ] as const;
 
-  it("lists teams without participant tables or row links", () => {
+  it("lists teams without participant tables and links each row to its team detail", () => {
     const html = renderToStaticMarkup(<OverallCompletionView data={buildViewData("active", [...assignments])} />);
 
     expect(html).toContain("Squad Alfa");
     expect(html).not.toContain("Katılımcı bazında tamamlanma");
-    expect(html).not.toContain("/ilerleme/ekip/");
+    expect(html).toContain(`href="/ilerleme/ekip/1?donem=${PERIOD_ID}"`);
+    expect(html).not.toContain("/genel-bakis/");
     // The period-wide reminder stays on the summary page.
     expect(html).toContain(">Hepsine hatırlat</button>");
   });
