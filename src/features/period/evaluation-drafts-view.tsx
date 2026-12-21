@@ -94,10 +94,8 @@ export function EvaluationDraftsView({ drafts }: { drafts: readonly EvaluationDr
                     <h2 className="min-w-0 truncate text-base font-semibold text-[var(--text-primary)]">{name}</h2>
                   </div>
                   <p className="text-sm text-[var(--text-secondary)]">
-                    {draft.stepLabel}
-                    <span aria-hidden="true"> · </span>
-                    <span className="sr-only">. Son düzenleyen: </span>
-                    <span className="tabular-nums">{draftLastEditText(draft)}</span>
+                    {/* One plain text (test, 21 Ara: a hidden ". Son düzenleyen:" read as a stray piece). */}
+                    {`${draft.stepLabel} · ${draftLastEditText(draft)}`}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-start gap-2 sm:items-center">

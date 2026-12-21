@@ -50,14 +50,16 @@ describe("EvaluationDraftsView (Efe, 21 Ara)", () => {
     expect(rows[0]).toContain("Sprint değerlendirmesi");
     expect(rows[0]).toContain("Sprint 3 · 4 squad");
     expect(rows[0]).toContain("Formlar adımında");
-    expect(rows[0]).toContain("Deneme K. · 21.12.2026 14:32");
+    // The step line is one plain text, with no hidden piece in it.
+    expect(rows[0]).toContain(">Formlar adımında · Deneme K. · 21.12.2026 14:32</p>");
+    expect(rows[0]).not.toContain("sr-only\">.");
     expect(rows[0]).toContain(`href="${sprintDraft.href.replaceAll("&", "&amp;")}"`);
     expect(rows[0]).toContain('aria-label="Devam et: Sprint 3 · 4 squad"');
     expect(rows[0]).toMatch(/Sil<span class="sr-only">: Sprint 3 · 4 squad<\/span>/);
 
     // Nobody recorded: only the time.
     expect(rows[1]).toContain("Envanter testi");
-    expect(rows[1]).toContain(">21.12.2026 14:32<");
+    expect(rows[1]).toContain(">Hedef adımında · 21.12.2026 14:32</p>");
     expect(rows[1]).not.toContain(" K. ·");
     // The confirmation lives in a closed dialog until "Sil" is pressed.
     expect(html).not.toContain(DRAFT_DELETE_CONFIRM_TEXT);
