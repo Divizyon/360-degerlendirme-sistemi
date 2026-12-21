@@ -1,4 +1,5 @@
 // Pure calculation, anonymity masking, and loading logic for /katilimcilar/[participantId].
+// Handles both "Sprint sonuçları" and "Sprintten bağımsız" tabs with a single unified layout.
 // No Supabase or Next.js imports.
 
 import {
@@ -36,12 +37,18 @@ export type ParticipantDetailParams = {
   requestedPeriodId: string | null;
   viewTab: ParticipantDetailTab;
   subTab: ParticipantSprintSubTab;
-  inventoryGroup: string | null;
 };
+
+export type ParticipantPeriodSource =
+  | "system"
+  | "peer_import"
+  | "baseline_inventory"
+  | "end_inventory";
 
 export type ParticipantSprintPeriodOption = {
   id: string;
   title: string;
+  source: ParticipantPeriodSource;
   sprintName: string | null;
   teamName: string | null;
   resultStatus: "pending" | "approved" | "published";
@@ -72,6 +79,15 @@ export type RawCompetencyRow = {
   name: string;
 };
 
+export type RawInventorySectionRow = {
+  section: string;
+  sectionPosition: number;
+  baselinePeriodId: string | null;
+  endPeriodId: string | null;
+  baselineScore: number | null;
+  endScore: number | null;
+};
+
 export type ParticipantRelationCard = {
   relation: Relation;
   label: string;
@@ -98,6 +114,11 @@ export type ParticipantCompetencyDetailRow = {
   cells: ParticipantCompetencyRelationCell[];
   weightedScore: number | null;
   hidden: boolean;
+};
+
+export type ParticipantInventorySectionItem = {
+  section: string;
+  score: number | null;
 };
 
 export type ParticipantOverallScore =
@@ -128,6 +149,9 @@ export type ParticipantSprintResultsData = {
     fullName: string;
     initials: string;
   };
+  viewTab: ParticipantDetailTab;
+  /** Whether the selected evaluation is an inventory period without 360 relation scores. */
+  isInventory: boolean;
   periods: ParticipantSprintPeriodOption[];
   selectedPeriod: ParticipantSprintPeriodOption | null;
   isPublished: boolean;
@@ -137,6 +161,7 @@ export type ParticipantSprintResultsData = {
   relationCards: ParticipantRelationCard[];
   competencies: ParticipantCompetencyBar[];
   competencyDetails: ParticipantCompetencyDetailRow[];
+  inventorySections: ParticipantInventorySectionItem[];
 };
 
 export type ParticipantResultsLoadResult =
@@ -151,9 +176,10 @@ export type LoadParticipantSprintResultsDeps = {
   fetchUser: (
     participantId: string,
   ) => Promise<{ id: string; name: string; surname: string } | null>;
-  fetchSprintPeriodsForParticipant: (
+  fetchPeriodsForParticipant: (
     participantId: string,
     role: "program_ekibi" | "direktor",
+    scope: ParticipantDetailTab,
   ) => Promise<ParticipantSprintPeriodOption[]>;
   fetchParticipantResults: (
     periodId: string,
@@ -166,6 +192,7 @@ export type LoadParticipantSprintResultsDeps = {
   fetchScoreLevels: (periodId: string) => Promise<ScoreLevel[]>;
   fetchCompetencies: (ids: readonly string[]) => Promise<RawCompetencyRow[]>;
   fetchTypeWeights: (periodId: string) => Promise<RawPeriodTypeWeightRow[]>;
+  fetchInventorySections?: (participantId: string) => Promise<RawInventorySectionRow[]>;
 };
 
 const UUID_PATTERN =
@@ -180,6 +207,10 @@ export const RELATION_CARD_META: Record<
   mentor: { label: "Mentor", subtitle: "Ekip mentoru" },
   program_team: { label: "Yürütücü", subtitle: "Program yürütücüsü" },
 };
+
+export function isInventorySource(source: ParticipantPeriodSource): boolean {
+  return source === "baseline_inventory" || source === "end_inventory";
+}
 
 function firstParam(raw?: string | string[]): string {
   const value = Array.isArray(raw) ? raw[0] : raw;
@@ -196,21 +227,19 @@ export function parseParticipantDetailParams(
   const teamId = teamRaw && teamRaw !== "all" ? teamRaw : null;
   const query = firstParam(params.ara);
   const requestedRaw = firstParam(params.degerlendirme) || firstParam(params.period);
-  // Only accept valid UUIDs for the selected sprint evaluation; invalid values fall back to default.
+  // Only accept valid UUIDs for the selected evaluation; invalid values fall back to default.
   const requestedPeriodId =
     requestedRaw && UUID_PATTERN.test(requestedRaw) ? requestedRaw : null;
   const viewTab: ParticipantDetailTab =
     firstParam(params.gorunum) === "bagimsiz" ? "bagimsiz" : "sprint";
   const subTab: ParticipantSprintSubTab =
     firstParam(params.sekme) === "ayrinti" ? "ayrinti" : "ozet";
-  const inventoryGroup = firstParam(params.grup) || null;
 
   return {
     directoryFilters: { iterationId, sprintId, teamId, query },
     requestedPeriodId,
     viewTab,
     subTab,
-    inventoryGroup,
   };
 }
 
@@ -222,7 +251,6 @@ export function buildParticipantPageHref(
     viewTab?: ParticipantDetailTab;
     periodId?: string | null;
     subTab?: ParticipantSprintSubTab;
-    inventoryGroup?: string | null;
   },
 ): string {
   const qs = new URLSearchParams();
@@ -240,10 +268,12 @@ export function buildParticipantPageHref(
   }
   if (opts.viewTab === "bagimsiz") {
     qs.set("gorunum", "bagimsiz");
-    if (opts.inventoryGroup) qs.set("grup", opts.inventoryGroup);
-  } else {
-    if (opts.periodId) qs.set("degerlendirme", opts.periodId);
-    if (opts.subTab === "ayrinti") qs.set("sekme", "ayrinti");
+  }
+  if (opts.periodId) {
+    qs.set("degerlendirme", opts.periodId);
+  }
+  if (opts.subTab === "ayrinti") {
+    qs.set("sekme", "ayrinti");
   }
   const serialized = qs.toString();
   const base = `/katilimcilar/${encodeURIComponent(participantId)}`;
@@ -517,6 +547,63 @@ export function buildCompetencyBars(
 }
 
 /**
+ * Extracts ordered inventory sections and overall score for one baseline or end
+ * inventory period from `get_inventory_section_progress` rows.
+ */
+export function buildInventoryPeriodView(
+  period: ParticipantSprintPeriodOption,
+  rows: readonly RawInventorySectionRow[],
+  typeScores: readonly RawParticipantTypeScoreRow[],
+): {
+  sections: ParticipantInventorySectionItem[];
+  overall: ParticipantOverallScore;
+} {
+  const isBaseline = period.source === "baseline_inventory";
+  const matched = rows
+    .filter((row) =>
+      isBaseline
+        ? row.baselinePeriodId === period.id
+        : row.endPeriodId === period.id,
+    )
+    .toSorted(
+      (a, b) =>
+        a.sectionPosition - b.sectionPosition ||
+        a.section.localeCompare(b.section, "tr"),
+    );
+
+  const sections: ParticipantInventorySectionItem[] = matched.map((row) => ({
+    section: row.section,
+    score: isBaseline ? row.baselineScore : row.endScore,
+  }));
+
+  const stored = typeScores.find(
+    (row) =>
+      row.evaluationType === period.source &&
+      typeof row.score === "number" &&
+      Number.isFinite(row.score),
+  );
+  if (stored && stored.score !== null) {
+    return {
+      sections,
+      overall: { status: "scored", score: Math.round(stored.score * 100) / 100 },
+    };
+  }
+
+  const sectionAvg = mean(
+    sections
+      .map((item) => item.score)
+      .filter((score): score is number => typeof score === "number" && Number.isFinite(score)),
+  );
+  return {
+    sections,
+    overall:
+      sectionAvg !== null
+        ? { status: "scored", score: sectionAvg }
+        : { status: "empty" },
+  };
+}
+
+/**
  * Computes overall 360° score using period type weights (or stored combined row),
  * hiding the score whenever peer results are masked by hidden_by_threshold.
  */
@@ -575,7 +662,7 @@ export function buildParticipantOverallScore(
   return fallback !== null ? { status: "scored", score: fallback } : { status: "empty" };
 }
 
-/** Loads one participant's sprint results (or unpublished state) with strict anonymity. */
+/** Loads one participant's sprint or standalone results with strict anonymity. */
 export async function loadParticipantSprintResults(
   participantId: string,
   params: ParticipantDetailParams,
@@ -591,7 +678,7 @@ export async function loadParticipantSprintResults(
 
     const [user, periods] = await Promise.all([
       deps.fetchUser(participantId),
-      deps.fetchSprintPeriodsForParticipant(participantId, auth.role),
+      deps.fetchPeriodsForParticipant(participantId, auth.role, params.viewTab),
     ]);
 
     if (!user) {
@@ -615,6 +702,8 @@ export async function loadParticipantSprintResults(
         ok: true,
         data: {
           participant,
+          viewTab: params.viewTab,
+          isInventory: selectedPeriod ? isInventorySource(selectedPeriod.source) : false,
           periods,
           selectedPeriod,
           isPublished: false,
@@ -624,6 +713,42 @@ export async function loadParticipantSprintResults(
           relationCards: [],
           competencies: [],
           competencyDetails: [],
+          inventorySections: [],
+        },
+      };
+    }
+
+    const selectedIsInventory = isInventorySource(selectedPeriod.source);
+
+    if (selectedIsInventory) {
+      const [typeScores, sectionRows] = await Promise.all([
+        deps.fetchParticipantTypeScores(selectedPeriod.id, participantId),
+        deps.fetchInventorySections
+          ? deps.fetchInventorySections(participantId)
+          : Promise.resolve<RawInventorySectionRow[]>([]),
+      ]);
+      const { sections, overall } = buildInventoryPeriodView(
+        selectedPeriod,
+        sectionRows,
+        typeScores,
+      );
+
+      return {
+        ok: true,
+        data: {
+          participant,
+          viewTab: params.viewTab,
+          isInventory: true,
+          periods,
+          selectedPeriod,
+          isPublished: true,
+          overall,
+          level: null,
+          levelBand: [],
+          relationCards: [],
+          competencies: [],
+          competencyDetails: [],
+          inventorySections: sections,
         },
       };
     }
@@ -666,6 +791,8 @@ export async function loadParticipantSprintResults(
       ok: true,
       data: {
         participant,
+        viewTab: params.viewTab,
+        isInventory: false,
         periods,
         selectedPeriod,
         isPublished: true,
@@ -675,10 +802,11 @@ export async function loadParticipantSprintResults(
         relationCards,
         competencies,
         competencyDetails,
+        inventorySections: [],
       },
     };
   } catch (error) {
-    console.error("Failed to load participant sprint results", error);
+    console.error("Failed to load participant results", error);
     return {
       ok: false,
       message: "Katılımcı sonuçları yüklenemedi. Lütfen tekrar deneyin.",

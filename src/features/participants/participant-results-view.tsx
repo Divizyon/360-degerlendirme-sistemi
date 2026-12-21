@@ -1,4 +1,5 @@
 // Server Component for /katilimcilar/[participantId] results page.
+// Uses the same layout for both "Sprint sonuçları" and "Sprintten bağımsız" tabs.
 import { ArrowLeft, ClipboardList, Lock } from "lucide-react";
 import Link from "next/link";
 
@@ -25,8 +26,6 @@ import {
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
 import { formatScore, RELATIONS } from "@/features/results/calculate-results";
-import type { MyInventoryPageData } from "@/features/results/my-inventory-progress";
-import { MyInventoryProgressView } from "@/features/results/my-inventory-progress-view";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import {
   SEGMENTED_RAIL_CLASS,
@@ -41,6 +40,7 @@ import {
   RELATION_CARD_META,
   type ParticipantCompetencyDetailRow,
   type ParticipantDetailParams,
+  type ParticipantInventorySectionItem,
   type ParticipantLevelBandItem,
   type ParticipantRelationCard,
   type ParticipantSprintResultsData,
@@ -56,42 +56,19 @@ const RELATION_BAR_COLORS: Record<ParticipantRelationCard["relation"], string> =
 export function ParticipantResultsView({
   data,
   params,
-  inventoryData,
-  inventoryError,
 }: {
   data: ParticipantSprintResultsData;
   params: ParticipantDetailParams;
-  inventoryData?: MyInventoryPageData | null;
-  inventoryError?: string | null;
 }) {
   const backHref = buildDirectoryHref(params.directoryFilters);
   const sprintTabHref = buildParticipantPageHref(data.participant.id, {
     directoryFilters: params.directoryFilters,
     viewTab: "sprint",
-    periodId: data.selectedPeriod?.id ?? null,
-    subTab: params.subTab,
   });
   const standaloneTabHref = buildParticipantPageHref(data.participant.id, {
     directoryFilters: params.directoryFilters,
     viewTab: "bagimsiz",
-    inventoryGroup: params.inventoryGroup,
   });
-
-  const hiddenInventoryParams: Record<string, string> = {
-    gorunum: "bagimsiz",
-  };
-  if (params.directoryFilters.iterationId) {
-    hiddenInventoryParams.donem = params.directoryFilters.iterationId;
-  }
-  if (params.directoryFilters.sprintId) {
-    hiddenInventoryParams.sprint = params.directoryFilters.sprintId;
-  }
-  if (params.directoryFilters.teamId) {
-    hiddenInventoryParams.ekip = params.directoryFilters.teamId;
-  }
-  if (params.directoryFilters.query) {
-    hiddenInventoryParams.ara = params.directoryFilters.query;
-  }
 
   return (
     <section className="space-y-6" aria-labelledby="participant-results-heading">
@@ -151,31 +128,12 @@ export function ParticipantResultsView({
         </Link>
       </nav>
 
-      {params.viewTab === "bagimsiz" ? (
-        inventoryError ? (
-          <Card>
-            <CardContent className="py-6 text-sm text-[var(--status-error-fg)]">
-              {inventoryError}
-            </CardContent>
-          </Card>
-        ) : (
-          <MyInventoryProgressView
-            data={inventoryData ?? { groups: [], progress: null }}
-            embedded
-            groupActionPath={`/katilimcilar/${encodeURIComponent(data.participant.id)}`}
-            hiddenParams={hiddenInventoryParams}
-            emptyTitle="Bu katılımcı için envanter sonucu bulunmuyor"
-            emptyDescription="Başlangıç veya bitiş envanteri yayımlandığında sonuçlar burada görünür."
-          />
-        )
-      ) : (
-        <SprintResultsSection data={data} params={params} />
-      )}
+      <ResultsPeriodSection data={data} params={params} />
     </section>
   );
 }
 
-function SprintResultsSection({
+function ResultsPeriodSection({
   data,
   params,
 }: {
@@ -187,27 +145,38 @@ function SprintResultsSection({
       <EmptyState
         icon={<ClipboardList />}
         titleAs="h2"
-        title="Sprint sonucu bulunmuyor"
-        description="Bu katılımcının dahil olduğu bir sprint değerlendirme dönemi yok."
+        title={
+          params.viewTab === "bagimsiz"
+            ? "Sprintten bağımsız sonuç bulunmuyor"
+            : "Sprint sonucu bulunmuyor"
+        }
+        description={
+          params.viewTab === "bagimsiz"
+            ? "Bu katılımcının dahil olduğu sprintten bağımsız bir değerlendirme dönemi yok."
+            : "Bu katılımcının dahil olduğu bir sprint değerlendirme dönemi yok."
+        }
       />
     );
   }
 
   const period = data.selectedPeriod;
+  const isStandalone = params.viewTab === "bagimsiz";
+  const periodLabel = isStandalone
+    ? period.title
+    : (period.sprintName ?? period.title);
+
   const summaryHref = buildParticipantPageHref(data.participant.id, {
     directoryFilters: params.directoryFilters,
-    viewTab: "sprint",
+    viewTab: params.viewTab,
     periodId: period.id,
     subTab: "ozet",
   });
   const detailHref = buildParticipantPageHref(data.participant.id, {
     directoryFilters: params.directoryFilters,
-    viewTab: "sprint",
+    viewTab: params.viewTab,
     periodId: period.id,
     subTab: "ayrinti",
   });
-
-  const periodLabel = period.sprintName ?? period.title;
 
   return (
     <div className="space-y-6">
@@ -215,6 +184,9 @@ function SprintResultsSection({
         action={`/katilimcilar/${encodeURIComponent(data.participant.id)}`}
         className="flex flex-wrap items-end gap-3"
       >
+        {isStandalone ? (
+          <input type="hidden" name="gorunum" value="bagimsiz" />
+        ) : null}
         {params.directoryFilters.iterationId ? (
           <input
             type="hidden"
@@ -248,7 +220,7 @@ function SprintResultsSection({
             Değerlendirme dönemi
           </label>
           <select
-            key={period.id}
+            key={`${params.viewTab}-${period.id}`}
             id="participant-period-select"
             name="degerlendirme"
             defaultValue={period.id}
@@ -256,7 +228,7 @@ function SprintResultsSection({
           >
             {data.periods.map((item) => (
               <option key={item.id} value={item.id}>
-                {(item.sprintName ?? item.title)}
+                {isStandalone ? item.title : (item.sprintName ?? item.title)}
                 {item.resultStatus === "published" ? " (Yayımlandı)" : " (Yayımlanmadı)"}
               </option>
             ))}
@@ -311,11 +283,14 @@ function SprintResultsSection({
           icon={<Lock />}
           titleAs="h2"
           title="Bu dönemin sonucu henüz yayımlanmadı."
-          description="Sonuçlar yayımlandığında puan özeti, seviye bandı ve soru ayrıntısı burada görünür."
+          description="Sonuçlar yayımlandığında puan özeti ve ayrıntılar burada görünür."
         />
       ) : (
         <>
-          <nav aria-label="Sprint sonuç bölümü" className={SEGMENTED_RAIL_CLASS}>
+          <nav
+            aria-label={isStandalone ? "Bağımsız sonuç bölümü" : "Sprint sonuç bölümü"}
+            className={SEGMENTED_RAIL_CLASS}
+          >
             <Link
               href={summaryHref}
               scroll={false}
@@ -334,7 +309,19 @@ function SprintResultsSection({
             </Link>
           </nav>
 
-          {params.subTab === "ayrinti" ? (
+          {data.isInventory ? (
+            params.subTab === "ayrinti" ? (
+              <InventoryDetailsTable
+                sections={data.inventorySections}
+                overall={data.overall}
+              />
+            ) : (
+              <InventorySummaryContent
+                overall={data.overall}
+                sections={data.inventorySections}
+              />
+            )
+          ) : params.subTab === "ayrinti" ? (
             <CompetencyDetailsTable rows={data.competencyDetails} />
           ) : (
             <div className="space-y-6">
@@ -430,6 +417,132 @@ function SprintResultsSection({
         </>
       )}
     </div>
+  );
+}
+
+function InventorySummaryContent({
+  overall,
+  sections,
+}: {
+  overall: ParticipantSprintResultsData["overall"];
+  sections: readonly ParticipantInventorySectionItem[];
+}) {
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">Envanter genel puanı</CardTitle>
+          <CardDescription>
+            Bu envanter dönemine ait kişisel genel puan.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {overall.status === "scored" ? (
+            <p className="font-heading text-display font-semibold text-[var(--text-primary)] tabular-nums">
+              {formatScore(overall.score)}
+              <span className="ml-1.5 text-base font-normal text-[var(--text-secondary)]">
+                / 5
+              </span>
+            </p>
+          ) : (
+            <p className="text-sm text-[var(--text-secondary)]">
+              {SYSTEM_MESSAGES.noEvaluation}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">Bölüm puanları</CardTitle>
+          <CardDescription>
+            Envanter bölümleri bazında kişisel puanlar
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {sections.length === 0 ? (
+            <p className="text-sm text-[var(--text-secondary)]">
+              {SYSTEM_MESSAGES.noEvaluation}
+            </p>
+          ) : (
+            <ul className="space-y-4">
+              {sections.map((item) => (
+                <li key={item.section} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {item.section}
+                    </span>
+                    {item.score !== null ? (
+                      <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                        {formatScore(item.score)} / 5
+                      </span>
+                    ) : (
+                      <span className="text-sm text-[var(--text-secondary)]">—</span>
+                    )}
+                  </div>
+                  {item.score !== null ? (
+                    <MeterBar size="md" percent={(item.score / 5) * 100} />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function InventoryDetailsTable({
+  sections,
+  overall,
+}: {
+  sections: readonly ParticipantInventorySectionItem[];
+  overall: ParticipantSprintResultsData["overall"];
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle as="h2">Puan ayrıntısı</CardTitle>
+        <CardDescription>
+          Envanter bölümleri bazında puanlar.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {sections.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            {SYSTEM_MESSAGES.noEvaluation}
+          </p>
+        ) : (
+          <Table>
+            <TableCaption className="sr-only">
+              Envanter bölüm bazında puan ayrıntısı
+            </TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Bölüm</TableHead>
+                <TableHead scope="col" numeric>
+                  Puan (1–5)
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sections.map((item) => (
+                <TableRow key={item.section}>
+                  <TableHead scope="row" className="font-medium">
+                    {item.section}
+                  </TableHead>
+                  <TableCell numeric className="tabular-nums">
+                    {item.score !== null ? formatScore(item.score) : "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {overall.status === "empty" ? null : null}
+      </CardContent>
+    </Card>
   );
 }
 

@@ -12,6 +12,7 @@ import { AUTH_MESSAGES } from "@/lib/auth/roles";
 import {
   buildCompetencyBars,
   buildCompetencyDetailsAndBars,
+  buildInventoryPeriodView,
   buildLevelBandAndInfo,
   buildParticipantPageHref,
   buildRelationCards,
@@ -25,6 +26,8 @@ import { ParticipantResultsView } from "./participant-results-view";
 const PARTICIPANT_ID = "11111111-1111-4111-8111-111111111111";
 const PERIOD_PUB_ID = "22222222-2222-4222-8222-222222222222";
 const PERIOD_DRAFT_ID = "33333333-3333-4333-8333-333333333333";
+const PERIOD_INV_ID = "44444444-4444-4444-8444-444444444444";
+const PERIOD_PEER_STANDALONE_ID = "55555555-5555-4555-8555-555555555555";
 
 const LEVELS: ScoreLevel[] = [
   { id: "l1", label: "Gelişime açık", minScore: 1, maxScore: 2.49, raterType: null },
@@ -43,38 +46,67 @@ function makeDeps(
       name: "Deniz",
       surname: "Aydın",
     }),
-    fetchSprintPeriodsForParticipant: async () => [
-      {
-        id: PERIOD_DRAFT_ID,
-        title: "SPR-05 · Divizyon Günlüğü",
-        sprintName: "SPR-05",
-        teamName: "Divizyon Günlüğü",
-        resultStatus: "pending",
-        startsAt: "2026-12-20T09:00:00Z",
-        publishedAt: null,
-      },
-      {
-        id: PERIOD_PUB_ID,
-        title: "SPR-04 · Divizyon Günlüğü",
-        sprintName: "SPR-04",
-        teamName: "Divizyon Günlüğü",
-        resultStatus: "published",
-        startsAt: "2026-12-10T09:00:00Z",
-        publishedAt: "2026-12-15T12:00:00Z",
-      },
-    ],
+    fetchPeriodsForParticipant: async (_id, _role, scope) =>
+      scope === "bagimsiz"
+        ? [
+            {
+              id: PERIOD_INV_ID,
+              title: "Ana Envanter · program başı",
+              source: "baseline_inventory",
+              sprintName: null,
+              teamName: "Divizyon Günlüğü",
+              resultStatus: "published",
+              startsAt: "2026-11-16T09:00:00Z",
+              publishedAt: "2026-11-20T12:00:00Z",
+            },
+            {
+              id: PERIOD_PEER_STANDALONE_ID,
+              title: "Ek Akran Değerlendirmesi",
+              source: "peer_import",
+              sprintName: null,
+              teamName: "Divizyon Günlüğü",
+              resultStatus: "published",
+              startsAt: "2026-10-10T09:00:00Z",
+              publishedAt: "2026-10-15T12:00:00Z",
+            },
+          ]
+        : [
+            {
+              id: PERIOD_DRAFT_ID,
+              title: "SPR-05 · Divizyon Günlüğü",
+              source: "system",
+              sprintName: "SPR-05",
+              teamName: "Divizyon Günlüğü",
+              resultStatus: "pending",
+              startsAt: "2026-12-20T09:00:00Z",
+              publishedAt: null,
+            },
+            {
+              id: PERIOD_PUB_ID,
+              title: "SPR-04 · Divizyon Günlüğü",
+              source: "system",
+              sprintName: "SPR-04",
+              teamName: "Divizyon Günlüğü",
+              resultStatus: "published",
+              startsAt: "2026-12-10T09:00:00Z",
+              publishedAt: "2026-12-15T12:00:00Z",
+            },
+          ],
     fetchParticipantResults: async () => [
       { competencyId: "c1", raterType: "self", avgScore: 4.0, hiddenByThreshold: false, levelId: "l3" },
       { competencyId: "c1", raterType: "teammate", avgScore: 3.8, hiddenByThreshold: false, levelId: "l3" },
       { competencyId: "c1", raterType: "mentor", avgScore: 4.2, hiddenByThreshold: false, levelId: "l3" },
       { competencyId: "c1", raterType: "program_team", avgScore: 4.0, hiddenByThreshold: false, levelId: "l3" },
     ],
-    fetchParticipantTypeScores: async () => [
-      { evaluationType: "self", score: 4.0 },
-      { evaluationType: "teammate", score: 3.8 },
-      { evaluationType: "mentor", score: 4.2 },
-      { evaluationType: "program_team", score: 4.0 },
-    ],
+    fetchParticipantTypeScores: async (periodId) =>
+      periodId === PERIOD_INV_ID
+        ? [{ evaluationType: "baseline_inventory", score: 3.6 }]
+        : [
+            { evaluationType: "self", score: 4.0 },
+            { evaluationType: "teammate", score: 3.8 },
+            { evaluationType: "mentor", score: 4.2 },
+            { evaluationType: "program_team", score: 4.0 },
+          ],
     fetchScoreLevels: async () => LEVELS,
     fetchCompetencies: async () => [{ id: "c1", name: "İletişim" }],
     fetchTypeWeights: async () => [
@@ -82,6 +114,24 @@ function makeDeps(
       { evaluationType: "teammate", weight: 30 },
       { evaluationType: "mentor", weight: 30 },
       { evaluationType: "program_team", weight: 20 },
+    ],
+    fetchInventorySections: async () => [
+      {
+        section: "Teknik Beceriler",
+        sectionPosition: 1,
+        baselinePeriodId: PERIOD_INV_ID,
+        endPeriodId: null,
+        baselineScore: 3.2,
+        endScore: null,
+      },
+      {
+        section: "İş Birliği",
+        sectionPosition: 2,
+        baselinePeriodId: PERIOD_INV_ID,
+        endPeriodId: null,
+        baselineScore: 4.0,
+        endScore: null,
+      },
     ],
     ...overrides,
   };
@@ -110,16 +160,16 @@ describe("parseParticipantDetailParams", () => {
     expect(legacy.requestedPeriodId).toBe(PERIOD_DRAFT_ID);
   });
 
-  it("emits degerlendirme instead of period in page hrefs while keeping donem and ekip", () => {
+  it("emits degerlendirme instead of period in page hrefs while keeping donem, ekip, gorunum", () => {
     expect(
       buildParticipantPageHref(PARTICIPANT_ID, {
         directoryFilters: { iterationId: "8", sprintId: "101", teamId: "1", query: "deniz" },
-        viewTab: "sprint",
-        periodId: PERIOD_PUB_ID,
+        viewTab: "bagimsiz",
+        periodId: PERIOD_INV_ID,
         subTab: "ayrinti",
       }),
     ).toBe(
-      `/katilimcilar/${PARTICIPANT_ID}?donem=8&sprint=101&ekip=1&ara=deniz&degerlendirme=${PERIOD_PUB_ID}&sekme=ayrinti`,
+      `/katilimcilar/${PARTICIPANT_ID}?donem=8&sprint=101&ekip=1&ara=deniz&gorunum=bagimsiz&degerlendirme=${PERIOD_INV_ID}&sekme=ayrinti`,
     );
   });
 });
@@ -202,6 +252,31 @@ describe("anonymity and threshold masking", () => {
   });
 });
 
+describe("buildInventoryPeriodView", () => {
+  it("extracts ordered sections and uses stored type score when present", () => {
+    const result = buildInventoryPeriodView(
+      {
+        id: PERIOD_INV_ID,
+        title: "Ana Envanter",
+        source: "baseline_inventory",
+        sprintName: null,
+        teamName: "Divizyon Günlüğü",
+        resultStatus: "published",
+        startsAt: "2026-11-16T09:00:00Z",
+        publishedAt: null,
+      },
+      [
+        { section: "Bölüm 2", sectionPosition: 2, baselinePeriodId: PERIOD_INV_ID, endPeriodId: null, baselineScore: 4.0, endScore: null },
+        { section: "Bölüm 1", sectionPosition: 1, baselinePeriodId: PERIOD_INV_ID, endPeriodId: null, baselineScore: 3.0, endScore: null },
+      ],
+      [{ evaluationType: "baseline_inventory", score: 3.7 }],
+    );
+
+    expect(result.sections.map((s) => s.section)).toEqual(["Bölüm 1", "Bölüm 2"]);
+    expect(result.overall).toEqual({ status: "scored", score: 3.7 });
+  });
+});
+
 describe("loadParticipantSprintResults", () => {
   it("rejects unauthorized roles before fetching user or results", async () => {
     const fetchUser = vi.fn();
@@ -228,14 +303,42 @@ describe("loadParticipantSprintResults", () => {
 
     expect(result.data.selectedPeriod?.id).toBe(PERIOD_PUB_ID);
     expect(result.data.isPublished).toBe(true);
+    expect(result.data.isInventory).toBe(false);
     expect(result.data.overall).toEqual({ status: "scored", score: 4 });
     expect(result.data.level?.ordinal).toBe(3);
-    expect(result.data.relationCards.map((c) => c.label)).toEqual([
-      "Öz",
-      "Akran",
-      "Mentor",
-      "Yürütücü",
-    ]);
+  });
+
+  it("loads standalone inventory period in the same framework without relation cards or level band", async () => {
+    const result = await loadParticipantSprintResults(
+      PARTICIPANT_ID,
+      parseParticipantDetailParams({ gorunum: "bagimsiz", degerlendirme: "bozuk" }),
+      makeDeps(),
+    );
+    if (!result.ok) throw new Error(result.message);
+
+    expect(result.data.isInventory).toBe(true);
+    expect(result.data.selectedPeriod?.id).toBe(PERIOD_INV_ID);
+    expect(result.data.overall).toEqual({ status: "scored", score: 3.6 });
+    expect(result.data.level).toBeNull();
+    expect(result.data.relationCards).toEqual([]);
+    expect(result.data.inventorySections).toHaveLength(2);
+  });
+
+  it("loads standalone 360 period identically to sprint results", async () => {
+    const result = await loadParticipantSprintResults(
+      PARTICIPANT_ID,
+      parseParticipantDetailParams({
+        gorunum: "bagimsiz",
+        degerlendirme: PERIOD_PEER_STANDALONE_ID,
+      }),
+      makeDeps(),
+    );
+    if (!result.ok) throw new Error(result.message);
+
+    expect(result.data.isInventory).toBe(false);
+    expect(result.data.selectedPeriod?.id).toBe(PERIOD_PEER_STANDALONE_ID);
+    expect(result.data.overall).toEqual({ status: "scored", score: 4 });
+    expect(result.data.relationCards).toHaveLength(4);
   });
 
   it("skips loading scores for unpublished period", async () => {
@@ -254,7 +357,7 @@ describe("loadParticipantSprintResults", () => {
 });
 
 describe("ParticipantResultsView", () => {
-  it("renders summary view with 4 info cards, level band, 4 relation cards, and competency bars", async () => {
+  it("renders sprint summary view with 4 info cards, level band, 4 relation cards, and competency bars", async () => {
     const params = parseParticipantDetailParams({
       donem: "8",
       sprint: "101",
@@ -280,14 +383,64 @@ describe("ParticipantResultsView", () => {
     expect(html).toContain("Seviye 3");
     expect(html).toContain("Genel 360° puanı");
     expect(html).toContain("4,0");
-    expect(html).toContain("S1");
-    expect(html).toContain("S4");
     expect(html).toContain("Öz");
     expect(html).toContain("Akran");
     expect(html).toContain("Mentor");
     expect(html).toContain("Yürütücü");
     expect(html).toContain("Tür ağırlıkları uygulanmış kişisel yetkinlik sonuçları");
-    expect(html).toContain("İletişim");
+  });
+
+  it("renders standalone inventory period with section bars and without relation cards or level band", async () => {
+    const params = parseParticipantDetailParams({ gorunum: "bagimsiz" });
+    const result = await loadParticipantSprintResults(PARTICIPANT_ID, params, makeDeps());
+    if (!result.ok) throw new Error(result.message);
+
+    const html = renderToStaticMarkup(
+      <ParticipantResultsView data={result.data} params={params} />,
+    );
+
+    expect(html).toContain("Ana Envanter · program başı");
+    expect(html).toContain("Envanter genel puanı");
+    expect(html).toContain("3,6");
+    expect(html).toContain("Bölüm puanları");
+    expect(html).toContain("Teknik Beceriler");
+    expect(html).toContain("İş Birliği");
+    expect(html).not.toContain("Değerlendirme türü puanları");
+    expect(html).not.toContain("Sonuçlarıma dön");
+    expect(html).not.toContain("S1");
+  });
+
+  it("renders standalone inventory detail table and sprint detail table", async () => {
+    const invParams = parseParticipantDetailParams({
+      gorunum: "bagimsiz",
+      sekme: "ayrinti",
+    });
+    const invResult = await loadParticipantSprintResults(
+      PARTICIPANT_ID,
+      invParams,
+      makeDeps(),
+    );
+    if (!invResult.ok) throw new Error(invResult.message);
+    const invHtml = renderToStaticMarkup(
+      <ParticipantResultsView data={invResult.data} params={invParams} />,
+    );
+    expect(invHtml).toContain("Puan ayrıntısı");
+    expect(invHtml).toContain("Teknik Beceriler");
+    expect(invHtml).toContain("3,2");
+
+    const sprintParams = parseParticipantDetailParams({ sekme: "ayrinti" });
+    const sprintResult = await loadParticipantSprintResults(
+      PARTICIPANT_ID,
+      sprintParams,
+      makeDeps(),
+    );
+    if (!sprintResult.ok) throw new Error(sprintResult.message);
+    const sprintHtml = renderToStaticMarkup(
+      <ParticipantResultsView data={sprintResult.data} params={sprintParams} />,
+    );
+    expect(sprintHtml).toContain("Puan ayrıntısı");
+    expect(sprintHtml).toContain("İletişim");
+    expect(sprintHtml).toContain("Ağırlıklı");
   });
 
   it("renders unpublished message without any score values", async () => {
@@ -301,29 +454,5 @@ describe("ParticipantResultsView", () => {
 
     expect(html).toContain("Bu dönemin sonucu henüz yayımlanmadı.");
     expect(html).not.toContain("Genel 360° puanı");
-  });
-
-  it("renders competency detail table and standalone inventory tab", async () => {
-    const detailParams = parseParticipantDetailParams({ sekme: "ayrinti" });
-    const result = await loadParticipantSprintResults(PARTICIPANT_ID, detailParams, makeDeps());
-    if (!result.ok) throw new Error(result.message);
-
-    const detailHtml = renderToStaticMarkup(
-      <ParticipantResultsView data={result.data} params={detailParams} />,
-    );
-    expect(detailHtml).toContain("Puan ayrıntısı");
-    expect(detailHtml).toContain("İletişim");
-    expect(detailHtml).toContain("Ağırlıklı");
-
-    const invParams = parseParticipantDetailParams({ gorunum: "bagimsiz" });
-    const invHtml = renderToStaticMarkup(
-      <ParticipantResultsView
-        data={result.data}
-        params={invParams}
-        inventoryData={{ groups: [], progress: null }}
-      />,
-    );
-    expect(invHtml).toContain("Bu katılımcı için envanter sonucu bulunmuyor");
-    expect(invHtml).not.toContain("Sonuçlarıma dön");
   });
 });

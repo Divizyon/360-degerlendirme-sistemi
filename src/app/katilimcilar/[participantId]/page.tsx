@@ -10,7 +10,6 @@ import {
 } from "@/features/participants/participant-results";
 import { getParticipantSprintResultsData } from "@/features/participants/participant-results-data";
 import { ParticipantResultsView } from "@/features/participants/participant-results-view";
-import { getParticipantInventoryProgressData } from "@/features/results/my-inventory-progress-data";
 
 export const metadata: Metadata = {
   title: "Katılımcı sonuçları",
@@ -49,31 +48,18 @@ async function ParticipantDetailContent({
 }: ParticipantDetailPageProps) {
   const [{ participantId }, rawQuery] = await Promise.all([params, searchParams]);
   const parsedParams = parseParticipantDetailParams(rawQuery);
+  const result = await getParticipantSprintResultsData(participantId, parsedParams);
 
-  const [sprintResult, inventoryResult] = await Promise.all([
-    getParticipantSprintResultsData(participantId, parsedParams),
-    parsedParams.viewTab === "bagimsiz"
-      ? getParticipantInventoryProgressData(participantId, parsedParams.inventoryGroup)
-      : Promise.resolve(null),
-  ]);
-
-  if (!sprintResult.ok) {
-    if (sprintResult.notFound) notFound();
+  if (!result.ok) {
+    if (result.notFound) notFound();
     return (
       <MessageCard>
-        <StatusMessage variant="error">{sprintResult.message}</StatusMessage>
+        <StatusMessage variant="error">{result.message}</StatusMessage>
       </MessageCard>
     );
   }
 
-  return (
-    <ParticipantResultsView
-      data={sprintResult.data}
-      params={parsedParams}
-      inventoryData={inventoryResult && inventoryResult.ok ? inventoryResult.data : null}
-      inventoryError={inventoryResult && !inventoryResult.ok ? inventoryResult.message : null}
-    />
-  );
+  return <ParticipantResultsView data={result.data} params={parsedParams} />;
 }
 
 function MessageCard({ children }: { children: React.ReactNode }) {

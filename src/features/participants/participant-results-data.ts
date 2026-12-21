@@ -5,12 +5,26 @@ import "server-only";
 
 import { connection } from "next/server";
 
+import { z } from "zod";
+
 import { requireRole } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
+const inventorySectionRowSchema = z.object({
+  participant_id: z.string(),
+  section: z.string(),
+  section_position: z.number(),
+  baseline_period_id: z.string().nullable(),
+  end_period_id: z.string().nullable(),
+  baseline_score: z.number().nullable(),
+  end_score: z.number().nullable(),
+});
+
 import {
+  isInventorySource,
   loadParticipantSprintResults,
   type ParticipantDetailParams,
+  type ParticipantPeriodSource,
   type ParticipantResultsLoadResult,
   type ParticipantSprintPeriodOption,
 } from "./participant-results";
@@ -51,7 +65,11 @@ export async function getParticipantSprintResultsData(
       return data;
     },
 
-    async fetchSprintPeriodsForParticipant(id, role): Promise<ParticipantSprintPeriodOption[]> {
+    async fetchPeriodsForParticipant(
+      id,
+      role,
+      scope,
+    ): Promise<ParticipantSprintPeriodOption[]> {
       const supabase = await getSupabase();
       const deg360 = supabase.schema("deg360");
       const ortak = supabase.schema("ortak");
@@ -77,14 +95,20 @@ export async function getParticipantSprintResultsData(
       ];
       if (periodIds.length === 0) return [];
 
-      const { data: periodRows, error: periodError } = await deg360
+      let periodQuery = deg360
         .from("periods")
-        .select("id, title, sprint_id, team_id, result_status, starts_at, published_at")
+        .select("id, title, source, sprint_id, team_id, result_status, starts_at, published_at")
         .in("id", periodIds)
-        .not("sprint_id", "is", null)
         .order("starts_at", { ascending: false });
+
+      periodQuery =
+        scope === "bagimsiz"
+          ? periodQuery.is("sprint_id", null)
+          : periodQuery.not("sprint_id", "is", null);
+
+      const { data: periodRows, error: periodError } = await periodQuery;
       if (periodError) {
-        throw new Error(`Could not read sprint periods: ${periodError.message}`);
+        throw new Error(`Could not read periods: ${periodError.message}`);
       }
 
       const sprintIds = [
@@ -102,13 +126,26 @@ export async function getParticipantSprintResultsData(
         ),
       ];
 
-      const [sprintsResult, teamsResult] = await Promise.all([
+      const hasInventory = (periodRows ?? []).some((row) =>
+        isInventorySource(row.source as ParticipantPeriodSource),
+      );
+
+      const [sprintsResult, teamsResult, memberSquadResult] = await Promise.all([
         sprintIds.length > 0
           ? ortak.from("sprints").select("id, name").in("id", sprintIds)
           : Promise.resolve({ data: [] as { id: number; name: string }[], error: null }),
         teamIds.length > 0
           ? ortak.from("squads").select("id, name").in("id", teamIds)
           : Promise.resolve({ data: [] as { id: number; name: string }[], error: null }),
+        hasInventory
+          ? ortak
+              .from("squad_members")
+              .select("squad_id")
+              .eq("user_id", id)
+              .eq("member_role", "uye")
+              .is("left_on", null)
+              .limit(1)
+          : Promise.resolve({ data: [] as { squad_id: number }[], error: null }),
       ]);
 
       if (sprintsResult.error) {
@@ -118,22 +155,49 @@ export async function getParticipantSprintResultsData(
         throw new Error(`Could not read squads: ${teamsResult.error.message}`);
       }
 
-      const sprintNameById = new Map(
-        (sprintsResult.data ?? []).map((row) => [row.id, row.name]),
-      );
       const teamNameById = new Map(
         (teamsResult.data ?? []).map((row) => [row.id, row.name]),
       );
 
-      return (periodRows ?? []).map((row) => ({
-        id: row.id,
-        title: row.title?.trim() || "Sprint değerlendirmesi",
-        sprintName: row.sprint_id !== null ? (sprintNameById.get(row.sprint_id) ?? null) : null,
-        teamName: row.team_id !== null ? (teamNameById.get(row.team_id) ?? null) : null,
-        resultStatus: row.result_status,
-        startsAt: row.starts_at,
-        publishedAt: row.published_at,
-      }));
+      let participantSquadName: string | null = null;
+      const memberSquadId = memberSquadResult.data?.[0]?.squad_id;
+      if (memberSquadId !== undefined) {
+        const known = teamNameById.get(memberSquadId);
+        if (known) {
+          participantSquadName = known;
+        } else {
+          const { data: sq } = await ortak
+            .from("squads")
+            .select("name")
+            .eq("id", memberSquadId)
+            .maybeSingle();
+          participantSquadName = sq?.name ?? null;
+        }
+      }
+
+      const sprintNameById = new Map(
+        (sprintsResult.data ?? []).map((row) => [row.id, row.name]),
+      );
+
+      return (periodRows ?? []).map((row) => {
+        const source = row.source as ParticipantPeriodSource;
+        const periodTeamName =
+          row.team_id !== null ? (teamNameById.get(row.team_id) ?? null) : null;
+        return {
+          id: row.id,
+          title: row.title?.trim() || "Değerlendirme dönemi",
+          source,
+          sprintName:
+            row.sprint_id !== null ? (sprintNameById.get(row.sprint_id) ?? null) : null,
+          // Shared inventory periods store a single period.team_id; show the member's own squad.
+          teamName: isInventorySource(source)
+            ? (participantSquadName ?? periodTeamName)
+            : periodTeamName,
+          resultStatus: row.result_status,
+          startsAt: row.starts_at,
+          publishedAt: row.published_at,
+        };
+      });
     },
 
     async fetchParticipantResults(periodId, id) {
@@ -216,6 +280,27 @@ export async function getParticipantSprintResultsData(
         evaluationType: row.evaluation_type,
         weight: row.weight,
       }));
+    },
+
+    async fetchInventorySections(id) {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .schema("deg360")
+        .rpc("get_inventory_section_progress", { p_participant_id: id });
+      if (error) {
+        throw new Error(`Could not read inventory section progress: ${error.message}`);
+      }
+      const parsed = z.array(inventorySectionRowSchema).parse(data ?? []);
+      return parsed
+        .filter((row) => row.participant_id === id)
+        .map((row) => ({
+          section: row.section,
+          sectionPosition: row.section_position,
+          baselinePeriodId: row.baseline_period_id,
+          endPeriodId: row.end_period_id,
+          baselineScore: row.baseline_score,
+          endScore: row.end_score,
+        }));
     },
   });
 }
