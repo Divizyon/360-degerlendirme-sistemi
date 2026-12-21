@@ -17,6 +17,10 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
 
 import { createPeriodAction } from "./actions";
+import { inventoryDraftSnapshot, restoreInventoryDraft } from "./create-flow-drafts";
+import { DraftConflictNotice, DraftSaveStatusText } from "./draft-save-status";
+import type { OpenedDraft } from "./evaluation-drafts";
+import { useDraftAutosave } from "./use-draft-autosave";
 import {
   advanceBlocker,
   allParticipantIds,
@@ -60,6 +64,8 @@ export type InventoryCreateScreenProps = {
   /** Tests only. */
   initialState?: InventoryCreateState;
   now?: Date;
+  /** A half finished wizard opened from "Taslak değerlendirmeler" (?taslak=<id>). */
+  draft?: OpenedDraft<"inventory"> | null;
 };
 
 export function InventoryCreateScreen({
@@ -69,8 +75,13 @@ export function InventoryCreateScreen({
   editQuestionsHref,
   initialState,
   now,
+  draft = null,
 }: InventoryCreateScreenProps) {
-  const [state, setState] = useState<InventoryCreateState>(() => initialState ?? initialInventoryState(data));
+  const [state, setState] = useState<InventoryCreateState>(
+    () => (draft ? restoreInventoryDraft(draft, data) : null) ?? initialState ?? initialInventoryState(data),
+  );
+  // Taslak değerlendirmeler (Efe, 21 Ara): kept as a draft while it is half finished.
+  const drafts = useDraftAutosave({ kind: "inventory", draft, snapshot: inventoryDraftSnapshot(state, data) });
   const [saving, setSaving] = useState(false);
   const [outcome, setOutcome] = useState<InventorySaveOutcome | null>(null);
   const [failed, setFailed] = useState(false);
@@ -110,7 +121,10 @@ export function InventoryCreateScreen({
     setOutcome(null);
     setFailed(false);
     try {
-      setOutcome(await saveInventoryDrafts(plan, createPeriodAction));
+      const result = await saveInventoryDrafts(plan, createPeriodAction);
+      setOutcome(result);
+      // Periods were made: the half finished draft is done (best effort).
+      if (result.created.length > 0) void drafts.complete().catch(() => {});
     } catch {
       setFailed(true);
     } finally {
@@ -124,8 +138,17 @@ export function InventoryCreateScreen({
         <ArrowLeft aria-hidden="true" className="size-4" />
         {back.label}
       </Link>
-      <PageHeader title={INVENTORY_CREATE_TITLE} description={data.iteration?.name.trim() || null} />
+      <PageHeader
+        title={INVENTORY_CREATE_TITLE}
+        description={data.iteration?.name.trim() || null}
+        actions={<DraftSaveStatusText status={drafts.status} />}
+      />
       <InventoryStepBar currentIndex={stepIndex} />
+      <DraftConflictNotice
+        status={drafts.status}
+        onReload={drafts.reload}
+        onSaveAsNew={() => void drafts.saveAsNew()}
+      />
 
       {/* Focus target after a step change: the card's heading is read first. */}
       <div ref={stepRef} tabIndex={-1} data-step={step.id} className="flex flex-col gap-5 outline-none">

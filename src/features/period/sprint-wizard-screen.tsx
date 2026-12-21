@@ -16,6 +16,8 @@ import { SectionCard } from "@/components/ui-kit/section-card";
 
 import { createPeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
 import { WizardBackLink } from "./create-choice-view";
+import { DraftConflictNotice, DraftSaveStatusText } from "./draft-save-status";
+import type { OpenedDraft } from "./evaluation-drafts";
 import type { EvaluationTypeKey } from "./evaluation-types";
 import { periodListHref } from "./period-list-filters";
 import {
@@ -63,6 +65,8 @@ import {
   type SprintWizardSchedule,
 } from "./sprint-wizard-schedule";
 import { SprintWizardScheduleStep } from "./sprint-wizard-schedule-step";
+import { restoreSprintWizardDraft, sprintWizardDraftSnapshot } from "./sprint-wizard-draft";
+import { useDraftAutosave } from "./use-draft-autosave";
 
 export type SprintWizardScreenProps = {
   iteration: { id: number; name: string } | null;
@@ -73,6 +77,8 @@ export type SprintWizardScreenProps = {
   initialStepIndex?: number;
   /** Preselected sprints; set by render tests. */
   initialSprintIds?: number[];
+  /** A half finished wizard opened from "Taslak değerlendirmeler" (?taslak=<id>). */
+  draft?: OpenedDraft<"sprint"> | null;
 };
 
 export function SprintWizardScreen({
@@ -81,20 +87,27 @@ export function SprintWizardScreen({
   formOptions,
   initialStepIndex = 0,
   initialSprintIds = [],
+  draft = null,
 }: SprintWizardScreenProps) {
-  const [stepIndex, setStepIndex] = useState(clampStepIndex(initialStepIndex));
-  const [sprintIds, setSprintIds] = useState<number[]>(initialSprintIds);
-  const [types, setTypes] = useState<EvaluationTypeKey[]>([...ALL_EVALUATION_TYPE_KEYS]);
-  const [peerCount, setPeerCount] = useState<SprintWizardPeerCount>(DEFAULT_SPRINT_WIZARD_PEER_COUNT);
-  const [formChoices, setFormChoices] = useState<SprintWizardFormChoices>(() =>
-    initialSprintWizardFormChoices(formOptions),
+  // A draft gives the starting state (what no longer exists is dropped).
+  const [restored] = useState(() => (draft ? restoreSprintWizardDraft(draft, { sprints, formOptions }) : null));
+  const [stepIndex, setStepIndex] = useState(restored?.stepIndex ?? clampStepIndex(initialStepIndex));
+  const [sprintIds, setSprintIds] = useState<number[]>(restored?.sprintIds ?? initialSprintIds);
+  const [types, setTypes] = useState<EvaluationTypeKey[]>(restored?.types ?? [...ALL_EVALUATION_TYPE_KEYS]);
+  const [peerCount, setPeerCount] = useState<SprintWizardPeerCount>(
+    restored?.peerCount ?? DEFAULT_SPRINT_WIZARD_PEER_COUNT,
   );
-  const [schedule, setSchedule] = useState<SprintWizardSchedule>(() =>
-    defaultScheduleForSprints(sprints.filter((sprint) => initialSprintIds.includes(sprint.id))),
+  const [formChoices, setFormChoices] = useState<SprintWizardFormChoices>(
+    () => restored?.formChoices ?? initialSprintWizardFormChoices(formOptions),
+  );
+  const [schedule, setSchedule] = useState<SprintWizardSchedule>(
+    () =>
+      restored?.schedule ??
+      defaultScheduleForSprints(sprints.filter((sprint) => initialSprintIds.includes(sprint.id))),
   );
   // Efe (21 Ara): the "Formlar" preview opens in the step; the wizard keeps everything entered.
   const [formPreview, setFormPreview] = useState<EvaluationTypeKey | null>(null);
-  const [scheduleTouched, setScheduleTouched] = useState(false);
+  const [scheduleTouched, setScheduleTouched] = useState(restored?.scheduleTouched ?? false);
   const [showScheduleErrors, setShowScheduleErrors] = useState(false);
   const [saving, setSaving] = useState<SaveMode | null>(null);
   const [outcome, setOutcome] = useState<{ mode: SaveMode; result: SaveOutcome } | null>(null);
@@ -116,6 +129,15 @@ export function SprintWizardScreen({
   // Sprint and Türler keep "Devam et" disabled; Takvim shows its date errors instead.
   const nextDisabled = step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule }) !== null;
   const listHref = periodListHref({ iterationId: iteration?.id });
+  // Taslak değerlendirmeler (Efe, 21 Ara): kept as a draft while it is half finished.
+  const drafts = useDraftAutosave({
+    kind: "sprint",
+    draft,
+    snapshot: sprintWizardDraftSnapshot(
+      { stepIndex, sprintIds, types, peerCount, formChoices, schedule, scheduleTouched },
+      { sprints, iterationId: iteration?.id ?? null },
+    ),
+  });
 
   function goTo(index: number) {
     movedRef.current = true;
@@ -147,6 +169,8 @@ export function SprintWizardScreen({
         },
       );
       setOutcome({ mode, result });
+      // Periods were made: the half finished draft is done (best effort).
+      if (result.created.length > 0) void drafts.complete().catch(() => {});
     } catch {
       setSaveError("Kaydedilemedi. Lütfen tekrar deneyin.");
     } finally {
@@ -157,8 +181,19 @@ export function SprintWizardScreen({
   return (
     <div className="flex flex-col gap-6">
       <WizardBackLink />
-      <PageHeader title={SPRINT_WIZARD_TITLE} description={iteration?.name ?? null} />
+      <PageHeader
+        title={SPRINT_WIZARD_TITLE}
+        description={iteration?.name ?? null}
+        actions={outcome ? undefined : <DraftSaveStatusText status={drafts.status} />}
+      />
       <SprintWizardStepBar currentIndex={stepIndex} />
+      {!outcome && (
+        <DraftConflictNotice
+          status={drafts.status}
+          onReload={drafts.reload}
+          onSaveAsNew={() => void drafts.saveAsNew()}
+        />
+      )}
 
       {outcome ? (
         <div className="flex flex-col gap-3">

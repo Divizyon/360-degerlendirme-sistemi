@@ -62,6 +62,13 @@ export function draftResumeHref(draft: { id: string; kind: DraftKind; iterationI
   return `/donemler/yeni?${query.toString()}`;
 }
 
+/** `?taslak=<id>` of /donemler/yeni; null when absent. */
+export function draftIdFromParams(params: Record<string, string | string[] | undefined>): string | null {
+  const value = params.taslak;
+  const id = Array.isArray(value) ? value[0] : value;
+  return id && id.trim() ? id.trim() : null;
+}
+
 // ── Payloads ──────────────────────────────────────────────────────────────
 // What each flow keeps. Read back with these schemas; ids that no longer exist
 // are dropped by the flow when it starts (see the restore helpers there).
@@ -83,6 +90,8 @@ export const sprintDraftPayloadSchema = z.object({
     sendReminders: z.boolean(),
   }),
   scheduleTouched: z.boolean(),
+  /** Bank questions picked per type ("Soru seç", coming next); absent in older drafts. */
+  selectedQuestionIds: z.record(z.string().max(40), ids(500)).optional(),
 });
 
 export const standaloneDraftPayloadSchema = z.object({

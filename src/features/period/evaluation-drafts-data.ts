@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import {
   DRAFT_MESSAGES,
+  draftIdFromParams,
   toDraftSummary,
   toOpenedDraft,
   type DraftKind,
@@ -70,4 +71,18 @@ export async function getOpenedDraft<K extends DraftKind>(
     console.error("[getOpenedDraft]", error);
     return { ok: false, message: DRAFT_MESSAGES.openFailed };
   }
+}
+
+/**
+ * The draft of `?taslak=<id>` for a flow: null without the parameter, an error
+ * message when it cannot be opened.
+ */
+export async function getDraftFromParams<K extends DraftKind>(
+  params: Record<string, string | string[] | undefined>,
+  kind: K,
+): Promise<{ ok: true; draft: OpenedDraft<K> | null } | { ok: false; message: string }> {
+  const id = draftIdFromParams(params);
+  if (id === null) return { ok: true, draft: null };
+  const result = await getOpenedDraft(id, kind);
+  return result.ok ? { ok: true, draft: result.data } : { ok: false, message: result.message };
 }

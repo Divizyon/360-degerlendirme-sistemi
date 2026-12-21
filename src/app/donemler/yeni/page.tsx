@@ -11,6 +11,9 @@ import {
 } from "@/features/period/create-choice";
 import { getCreateChoice } from "@/features/period/create-choice-data";
 import { CreateChoiceView, WizardBackLink } from "@/features/period/create-choice-view";
+import { DraftOpenError } from "@/features/period/draft-save-status";
+import { getDraftFromParams } from "@/features/period/evaluation-drafts-data";
+import type { SearchParams } from "@/features/period/period-list-filters";
 import { PeriodCreateWizard } from "@/features/period/period-create-wizard";
 import {
   isStandaloneCreateRequest,
@@ -63,7 +66,7 @@ async function NewPeriodContent({
   // 047: `?tur=envanter` opens the three step inventory wizard (Claude Y8).
   if (choice === "inventory") return <InventoryCreateContent params={params} />;
   // 042 EK 1: `?tur=sprint` opens the sprint wizard (several sprints × squads at once).
-  if (choice === "sprint") return <SprintWizardContent requestedId={requestedIterationId(params)} />;
+  if (choice === "sprint") return <SprintWizardContent params={params} />;
 
   // The older `?kaynak=bagimsiz` links still open the old wizard on the inventory source.
   return (
@@ -87,9 +90,15 @@ async function ChoiceContent({ requestedId }: { requestedId: number | undefined 
   return <CreateChoiceView iteration={result.data.iteration} />;
 }
 
-async function SprintWizardContent({ requestedId }: { requestedId: number | undefined }) {
-  // Both readers check the permission (periods:create) before reading any data.
-  const [result, forms] = await Promise.all([getSprintWizardData(requestedId), getSprintWizardFormOptions()]);
+async function SprintWizardContent({ params }: { params: SearchParams }) {
+  // Every reader checks the permission (periods:create) before reading any data.
+  // A draft link (?taslak=<id>) carries its iteration as ?donem=.
+  const [result, forms, opened] = await Promise.all([
+    getSprintWizardData(requestedIterationId(params)),
+    getSprintWizardFormOptions(),
+    getDraftFromParams(params, "sprint"),
+  ]);
+  if (!opened.ok) return <DraftOpenError message={opened.message} />;
   if (!result.ok) {
     return (
       <MessageCard>
@@ -103,6 +112,7 @@ async function SprintWizardContent({ requestedId }: { requestedId: number | unde
       sprints={result.data.sprints}
       // Form choices are optional: without them every type offers "Varsayılan form".
       formOptions={forms.ok ? forms.data : defaultSprintWizardFormOptions()}
+      draft={opened.draft}
     />
   );
 }
