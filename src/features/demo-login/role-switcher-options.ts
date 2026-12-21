@@ -16,12 +16,14 @@ export const ROLE_SWITCHER_OPTIONS = [
 
 export type RoleSwitcherRole = (typeof ROLE_SWITCHER_OPTIONS)[number]["role"];
 
-/** Page opened after switching: program team and participant → their home page, mentor → /degerlendirmelerim. */
+/**
+ * Page opened after switching: each role's home page, the same one as after
+ * signing in, so the two cannot drift apart (Efe, 21 Ara; inceleme K-8).
+ */
 export const ROLE_SWITCHER_TARGETS: Record<RoleSwitcherRole, string> = {
-  // Efe (21 Ara): the same home page as after signing in (/genel-bakis), so the two cannot drift apart.
   program_ekibi: getHomePath({ status: "ok", role: "program_ekibi" }),
   katilimci: getHomePath({ status: "ok", role: "katilimci" }),
-  mentor: "/degerlendirmelerim",
+  mentor: getHomePath({ status: "ok", role: "mentor" }),
 };
 
 /** The segment of the signed-in role; null for a role without a segment (e.g. direktör) or no session. */
