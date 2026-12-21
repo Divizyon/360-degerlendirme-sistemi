@@ -78,18 +78,18 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
         <Link
           href="/geri-bildirimler"
           scroll={false}
-          aria-current={activeTab === "geri-bildirimlerim" ? "page" : undefined}
-          className={segmentedButtonClass(activeTab === "geri-bildirimlerim")}
-        >
-          Geri bildirimlerim
-        </Link>
-        <Link
-          href="/geri-bildirimler?gorunum=degerlendirmelerim"
-          scroll={false}
           aria-current={activeTab === "degerlendirmelerim" ? "page" : undefined}
           className={segmentedButtonClass(activeTab === "degerlendirmelerim")}
         >
           Değerlendirmelerim
+        </Link>
+        <Link
+          href="/geri-bildirimler?gorunum=geri-bildirimlerim"
+          scroll={false}
+          aria-current={activeTab === "geri-bildirimlerim" ? "page" : undefined}
+          className={segmentedButtonClass(activeTab === "geri-bildirimlerim")}
+        >
+          Geri bildirimlerim
         </Link>
       </nav>
     </div>
@@ -145,7 +145,6 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
             data={feedbackResult.data}
             previous={previous}
             embedded
-            extraQueryParams={{ gorunum: "degerlendirmelerim" }}
           />
         </section>
       );

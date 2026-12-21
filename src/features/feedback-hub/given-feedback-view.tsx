@@ -102,6 +102,7 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
 
           {periods.length > 1 ? (
             <SoftGetForm action="/geri-bildirimler" className="flex items-end gap-2">
+              <input type="hidden" name="gorunum" value="geri-bildirimlerim" />
               <div className="min-w-52 space-y-1">
                 <label
                   htmlFor="given-period-select"
@@ -146,6 +147,7 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
             aria-label="Görev filtreleri"
             className="flex flex-wrap items-end gap-3"
           >
+            <input type="hidden" name="gorunum" value="geri-bildirimlerim" />
             <input type="hidden" name="degerlendirme" value={selectedPeriod.id} />
             {params.typeFilter !== "all" ? (
               <input type="hidden" name="tur" value={params.typeFilter} />

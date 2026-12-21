@@ -116,9 +116,9 @@ function firstParam(raw?: string | string[]): string {
 }
 
 export function parseFeedbackHubTab(raw?: string | string[]): FeedbackHubTab {
-  return firstParam(raw) === "degerlendirmelerim"
-    ? "degerlendirmelerim"
-    : "geri-bildirimlerim";
+  return firstParam(raw) === "geri-bildirimlerim"
+    ? "geri-bildirimlerim"
+    : "degerlendirmelerim";
 }
 
 export function parseGivenFeedbackParams(
@@ -148,15 +148,14 @@ export function parseGivenFeedbackParams(
 }
 
 export function buildGivenFeedbackHref(params: Partial<GivenFeedbackParams>): string {
-  const qs = new URLSearchParams();
+  const qs = new URLSearchParams({ gorunum: "geri-bildirimlerim" });
   if (params.periodId) qs.set("degerlendirme", params.periodId);
   if (params.typeFilter && params.typeFilter !== "all") qs.set("tur", params.typeFilter);
   if (params.statusFilter && params.statusFilter !== "all") {
     qs.set("durum", params.statusFilter);
   }
   if (params.searchQuery) qs.set("ara", params.searchQuery);
-  const serialized = qs.toString();
-  return serialized ? `/geri-bildirimler?${serialized}` : "/geri-bildirimler";
+  return `/geri-bildirimler?${qs.toString()}`;
 }
 
 function mapTypeCategory(

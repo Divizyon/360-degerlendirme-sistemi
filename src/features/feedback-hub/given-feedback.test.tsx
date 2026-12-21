@@ -118,10 +118,11 @@ const SAMPLE_ROWS: RawGivenAssignmentRow[] = [
 ];
 
 describe("parseFeedbackHubTab", () => {
-  it("switches between geri-bildirimlerim and degerlendirmelerim", () => {
-    expect(parseFeedbackHubTab(undefined)).toBe("geri-bildirimlerim");
+  it("defaults to degerlendirmelerim and switches to geri-bildirimlerim when requested", () => {
+    expect(parseFeedbackHubTab(undefined)).toBe("degerlendirmelerim");
     expect(parseFeedbackHubTab("degerlendirmelerim")).toBe("degerlendirmelerim");
-    expect(parseFeedbackHubTab("other")).toBe("geri-bildirimlerim");
+    expect(parseFeedbackHubTab("geri-bildirimlerim")).toBe("geri-bildirimlerim");
+    expect(parseFeedbackHubTab("other")).toBe("degerlendirmelerim");
   });
 });
 
@@ -231,6 +232,8 @@ describe("GivenFeedbackView", () => {
 
     expect(html).toContain('aria-label="Değerlendirme türüne göre filtrele"');
     expect(html).toMatch(/<option value="teammate" selected="">Akran<\/option>/);
+    expect(html).toContain('<input type="hidden" name="gorunum" value="geri-bildirimlerim"/>');
+    expect(html).toContain("gorunum=geri-bildirimlerim");
     expect(html).toContain('<input type="hidden" name="durum" value="draft"/>');
     expect(html).toContain('<input type="hidden" name="ara" value="irem"/>');
     expect(html).toContain('<input type="hidden" name="tur" value="teammate"/>');

@@ -69,8 +69,6 @@ export function ReceivedEvaluationsView({
         action="/geri-bildirimler"
         className="flex flex-wrap items-end gap-3"
       >
-        <input type="hidden" name="gorunum" value="degerlendirmelerim" />
-
         {iterations.length > 0 ? (
           <div className="min-w-48 space-y-1.5">
             <label htmlFor="received-iteration" className="block text-sm font-semibold">

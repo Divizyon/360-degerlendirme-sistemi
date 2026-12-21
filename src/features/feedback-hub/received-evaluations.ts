@@ -237,14 +237,15 @@ export function parseReceivedEvaluationsParams(
 export function buildReceivedEvaluationsHref(
   params: Partial<ReceivedEvaluationsParams>,
 ): string {
-  const qs = new URLSearchParams({ gorunum: "degerlendirmelerim" });
+  const qs = new URLSearchParams();
   if (params.iterationId) qs.set("donem", params.iterationId);
   if (params.periodId) qs.set("degerlendirme", params.periodId);
   if (params.typeFilter && params.typeFilter !== "all") qs.set("tur", params.typeFilter);
   if (params.contentFilter && params.contentFilter !== "all") {
     qs.set("icerik", params.contentFilter);
   }
-  return `/geri-bildirimler?${qs.toString()}`;
+  const serialized = qs.toString();
+  return serialized ? `/geri-bildirimler?${serialized}` : "/geri-bildirimler";
 }
 
 function selfTaskLabel(status: DbAssignmentStatus): string {
