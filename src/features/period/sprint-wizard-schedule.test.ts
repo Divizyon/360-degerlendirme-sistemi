@@ -14,7 +14,7 @@ const NOW = new Date("2026-12-20T12:00:00+03:00");
 describe("defaultScheduleForSprints", () => {
   it("opens on the sprint's last day and ends 3 days later (existing wizard rule), options on", () => {
     // Local Sprint 3 (Marketplace) ends on 2026-12-25.
-    expect(defaultScheduleForSprints([{ endsOn: "2026-12-25" }])).toEqual({
+    expect(defaultScheduleForSprints([{ endsOn: "2026-12-25" }], NOW)).toEqual({
       startsOn: "2026-12-25",
       endsOn: "2026-12-28",
       autoSend: true,
@@ -28,9 +28,17 @@ describe("defaultScheduleForSprints", () => {
       { endsOn: "2027-01-08" },
       { endsOn: null },
       { endsOn: "2026-02-30" },
-    ]);
+    ], NOW);
     expect(schedule.startsOn).toBe("2027-01-08");
     expect(schedule.endsOn).toBe("2027-01-11");
+  });
+
+  it("opens today when the sprint already ended, so the end is never in the past (test 21 Ara)", () => {
+    const schedule = defaultScheduleForSprints([{ endsOn: "2026-12-17" }], NOW);
+    expect(schedule).toMatchObject({ startsOn: "2026-12-20", endsOn: "2026-12-23" });
+    expect(isScheduleValid(validateSchedule(schedule, NOW))).toBe(true);
+    // Turkey time decides "today": 21:30 UTC is already 00:30 on the next day there.
+    expect(defaultScheduleForSprints([{ endsOn: "2026-12-17" }], new Date("2026-12-20T21:30:00Z")).startsOn).toBe("2026-12-21");
   });
 
   it("leaves the dates empty without a sprint end", () => {
