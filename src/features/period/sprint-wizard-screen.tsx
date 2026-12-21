@@ -17,7 +17,7 @@ import { SectionCard } from "@/components/ui-kit/section-card";
 import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
 import { QuestionBankPicker } from "@/features/question-bank/question-bank-picker";
 
-import { createPeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
+import { createPeriodAction, deletePeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
 import { WizardBackLink } from "./create-choice-view";
 import { DraftConflictNotice, DraftSaveStatusText } from "./draft-save-status";
 import type { OpenedDraft } from "./evaluation-drafts";
@@ -50,14 +50,17 @@ import {
 import { SprintWizardAssignmentsStep } from "./sprint-wizard-assignments-step";
 import {
   initialSprintWizardFormChoices,
-  questionIdsToCopy,
+  noQuestionsBlocker,
+  pickedQuestionsFor,
   SELECTED_FORM_OPTION_VALUE,
   TYPE_PICKER_RELATION,
+  typesWithoutQuestions,
   withSelectedQuestions,
   type SprintWizardFormChoices,
   type SprintWizardFormOptions,
   type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
+import { sprintWizardQuestionIdsToCopyAction } from "./sprint-wizard-forms-actions";
 import { SprintWizardFormsStep } from "./sprint-wizard-forms-step";
 import {
   ReviewStepBody,
@@ -66,7 +69,7 @@ import {
   TypesStepBody,
   WizardFooter,
 } from "./sprint-wizard-parts";
-import { saveOutcomeSummary, saveSprintWizard, type SaveMode, type SaveOutcome } from "./sprint-wizard-save";
+import { allPairsCreated, pairKey, saveOutcomeSummary, saveSprintWizard, type SaveMode, type SaveOutcome } from "./sprint-wizard-save";
 import {
   defaultScheduleForSprints,
   validateSchedule,
@@ -126,6 +129,10 @@ export function SprintWizardScreen({
   const [saving, setSaving] = useState<SaveMode | null>(null);
   const [outcome, setOutcome] = useState<{ mode: SaveMode; result: SaveOutcome } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // PR #209 review 3: pairs already created (also by a try that failed half way), skipped on a retry.
+  const [createdKeys, setCreatedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  // K-5: pairs whose period exists with its questions but did not start: a retry goes on with it.
+  const [resumeIds, setResumeIds] = useState<ReadonlyMap<string, string>>(() => new Map());
   const stepRef = useRef<HTMLDivElement>(null);
   const movedRef = useRef(false);
 
@@ -139,7 +146,13 @@ export function SprintWizardScreen({
   const count = estimateEvaluationCount(selectedSprints, types, peerCount);
   const step = SPRINT_WIZARD_STEPS[stepIndex];
   const plan = buildSavePlan(selectedSprints);
-  const blockers = saveBlockers({ sprints: selectedSprints, types, peerCount, schedule });
+  const questionBlocker = noQuestionsBlocker(typesWithoutQuestions(shownFormOptions, types));
+  const blockers = [
+    ...saveBlockers({ sprints: selectedSprints, types, peerCount, schedule }),
+    ...(questionBlocker ? [questionBlocker] : []),
+  ];
+  // Every planned pair exists: saving again would only repeat them, so the buttons close.
+  const allCreated = allPairsCreated(selectedSprints, createdKeys);
   // Sprint and Türler keep "Devam et" disabled; Takvim shows its date errors instead.
   const nextDisabled = step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule }) !== null;
   const listHref = periodListHref({ iterationId: iteration?.id });
@@ -198,6 +211,15 @@ export function SprintWizardScreen({
     setSaving(mode);
     setSaveError(null);
     try {
+      // The questions are read before any period is made: without them nothing is created.
+      const questionIds = await sprintWizardQuestionIdsToCopyAction({
+        types,
+        picked: pickedQuestionsFor(types, formChoices, selectedQuestions),
+      });
+      if (!questionIds.ok) {
+        setSaveError(questionIds.message);
+        return;
+      }
       const result = await saveSprintWizard(
         {
           sprints: selectedSprints,
@@ -205,13 +227,26 @@ export function SprintWizardScreen({
           peerCount,
           schedule,
           mode,
-          questionIds: questionIdsToCopy(types, formChoices, selectedQuestions),
+          questionIds: questionIds.data,
+          done: createdKeys,
+          resume: resumeIds,
         },
         {
           createPeriod: createPeriodAction,
           generateAssignments: generatePeriodAssignmentsAction,
           startPeriod: startPeriodAction,
           addQuestions: addBankQuestionsToPeriodAction,
+          deletePeriod: deletePeriodAction,
+          onCreated: (pair, done) => {
+            const key = pairKey(pair);
+            if (done) setCreatedKeys((keys) => new Set(keys).add(key));
+            setResumeIds((ids) => {
+              const next = new Map(ids);
+              if (done) next.delete(key);
+              else next.set(key, pair.periodId);
+              return next;
+            });
+          },
         },
       );
       setOutcome({ mode, result });
@@ -253,9 +288,17 @@ export function SprintWizardScreen({
               ))}
             </ul>
           )}
-          <Link href={listHref} className={buttonVariants({ className: "w-fit" })}>
-            Değerlendirme dönemlerine dön
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            {/* K-5: failed pairs can be tried again; done ones are skipped. */}
+            {outcome.result.problems.length > 0 && !allCreated && (
+              <Button type="button" variant="outline" onClick={() => setOutcome(null)}>
+                Hatalı olanları tekrar dene
+              </Button>
+            )}
+            <Link href={listHref} className={buttonVariants({ className: "w-fit" })}>
+              Değerlendirme dönemlerine dön
+            </Link>
+          </div>
         </div>
       ) : (
         <>
@@ -359,7 +402,7 @@ export function SprintWizardScreen({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={blockers.length > 0 || saving !== null}
+                  disabled={blockers.length > 0 || saving !== null || allCreated}
                   loading={saving === "draft"}
                   loadingText="Kaydediliyor…"
                   onClick={() => void save("draft")}
@@ -368,7 +411,7 @@ export function SprintWizardScreen({
                 </Button>
                 <Button
                   type="button"
-                  disabled={blockers.length > 0 || saving !== null}
+                  disabled={blockers.length > 0 || saving !== null || allCreated}
                   loading={saving === "send"}
                   loadingText="Gönderiliyor…"
                   onClick={() => void save("send")}

@@ -1,7 +1,7 @@
-// Deleting a period (US 1.1.3 AC2).
-// LOCAL PROTOTYPE ONLY (task 048 EK 1, user 20 Dec): a period in any status can
-// be deleted, not only a draft. This departs from US 1.1.3 AC4 and needs a PO /
-// Tech Lead decision before it can go into a real PR.
+// Deleting a draft period (US 1.1.3 AC2, AC4).
+// Only a draft can be deleted, checked on the server (PR #209 review): a started,
+// closed or published period keeps its answers and results. Deleting other statuses
+// waits for a PO / Tech Lead decision (task 048 EK 1).
 // Business rules only, no database access: Supabase comes in through `deps`
 // (built in actions.ts), so the rules can be unit tested with fakes.
 // The period's questions, assignments and results are removed by the
@@ -17,10 +17,11 @@ export interface DeletePeriodDeps {
   /** Session and `periods.delete` permission (lib/auth requirePermission). */
   authorize(): Promise<PeriodAuthorization>;
   /**
-   * Deletes the period whatever its status (`id = periodId`). Returns false
-   * when no row was deleted: the period does not exist or is not visible.
+   * Deletes the period only while it is a draft whose results are not published, in one
+   * query (`id = periodId and status = 'draft' and result_status <> 'published'`). Returns
+   * false when no row was deleted: missing, not visible, or no longer a draft.
    */
-  deletePeriodById(periodId: string): Promise<boolean>;
+  deleteDraftPeriod(periodId: string): Promise<boolean>;
   /** Writes technical details to the server log. Never shown to the user. */
   logError?(error: unknown): void;
 }
@@ -38,9 +39,9 @@ export async function deletePeriod(
     const id = periodIdSchema.safeParse(periodId);
     if (!id.success) return { ok: false, message: DELETE_MESSAGES.notFound };
 
-    // 3. Delete, in any status (prototype; see the note at the top).
-    if (!(await deps.deletePeriodById(id.data))) {
-      return { ok: false, message: DELETE_MESSAGES.notFound };
+    // 3. Delete, only while the period is a draft (AC4).
+    if (!(await deps.deleteDraftPeriod(id.data))) {
+      return { ok: false, message: DELETE_MESSAGES.notFoundOrNotDraft };
     }
 
     // 4. Success.

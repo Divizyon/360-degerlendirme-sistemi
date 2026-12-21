@@ -13,6 +13,8 @@ import { formatScore, RELATIONS } from "./calculate-results";
 import { HEAT_CHIP_CLASS, heatStyle } from "@/components/ui-kit/heat-cell";
 import { ComputeResultsButton } from "./compute-results-button";
 import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
+import { focusParticipants } from "./participant-focus";
+import { ParticipantFocusBar } from "./participant-focus-bar";
 import { PublishResultsButton } from "./publish-results-button";
 import { formatSelfGap, type SelfGap, SELF_GAP_LABELS } from "./self-gap";
 import { UnpublishResultsButton } from "./unpublish-results-button";
@@ -34,8 +36,39 @@ function formatDateTime(value: string): string {
   );
 }
 
-export function ResultsView({ data }: { data: ResultsPageData }) {
+export function ResultsView({
+  data,
+  focusParticipantId = null,
+  returnPath = null,
+}: {
+  data: ResultsPageData;
+  /** `?kisi=`: only this participant is shown (no team summary, no period actions). */
+  focusParticipantId?: string | null;
+  /** `?geri=`: page the single-participant view links back to. */
+  returnPath?: string | null;
+}) {
   const hasResults = data.computedAt !== null;
+  const { participants, focused } = focusParticipants(data.participants, focusParticipantId);
+
+  if (focused) {
+    return (
+      <>
+        <div className="flex flex-col gap-3">
+          <ParticipantFocusBar periodId={data.period.id} name={focused.name} returnPath={returnPath} />
+          <h1>{data.period.title ?? "Değerlendirme dönemi"} · Sonuçlar</h1>
+          {hasResults && (
+            <p className="text-sm text-[var(--text-secondary)]">Son hesaplama: {formatDateTime(data.computedAt!)}</p>
+          )}
+          {data.publishedAt && (
+            <StatusMessage variant="success">Yayımlandı — {formatDate(data.publishedAt)}</StatusMessage>
+          )}
+        </div>
+        {participants.map((participant) => (
+          <ParticipantSection key={participant.id} participant={participant} />
+        ))}
+      </>
+    );
+  }
 
   return (
     <>

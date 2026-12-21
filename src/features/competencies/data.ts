@@ -233,6 +233,11 @@ export function deleteCompetencyDeps(): DeleteCompetencyDeps {
       if (error) throw error;
       return data.length;
     },
+    async competencyExists(id) {
+      const { data, error } = await deg360().from("competencies").select("id").eq("id", id).maybeSingle();
+      if (error) throw error;
+      return data !== null;
+    },
     async deleteCompetency(id) {
       const { data, error } = await deg360().from("competencies").delete().eq("id", id).select("id");
       if (error) throw error;

@@ -1,13 +1,10 @@
 // Sprint wizard, step 4 "Formlar" (042 EK 2, task 044): the form choices of
 // each evaluation type. Pure: the rows come from sprint-wizard-forms-data.ts.
 //
-// Sources, in this order (nothing is made up):
-// 1. Questions of earlier sprint periods of an iteration (deg360.period_questions
-//    of `source = system` periods): one option per iteration, "Güz 2026 · Akran".
-//    Preview: the questions of that iteration's newest such period.
-// 2. Active question bank questions of the type (deg360.question_bank):
-//    "Soru havuzu · Akran", preview: those bank questions.
-// 3. Nothing found: one option "Varsayılan form", without a preview.
+// Only what the save copies is offered (PR #209 review K-1): the active question bank
+// questions of the type (deg360.question_bank), "Soru havuzu · Akran", preview: those
+// bank questions. Earlier sprint forms and "Varsayılan form" were listed before but the
+// save never used them, so they are gone; a type without bank questions has no option.
 //
 // "Önizle" (Efe, 21 Ara) opens the participant's form in the wizard. Its questions
 // are loaded only when clicked (loadSprintWizardFormPreview), so the page does not
@@ -19,9 +16,8 @@ import type { ActionResult } from "@/lib/action-result";
 
 import type { EvaluationQuestion } from "./evaluation-form-types";
 import { EVALUATION_TYPES, evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
-import { shortIterationName } from "./period-detail";
 
-export type SprintWizardFormSource = "iteration" | "bank" | "default" | "selected";
+export type SprintWizardFormSource = "bank" | "selected";
 
 /** Where "Önizle" reads the option's questions; null when there is nothing to preview. */
 export type SprintWizardFormPreview =
@@ -38,7 +34,7 @@ export type SprintWizardPreviewQuestion = EvaluationQuestion & {
 };
 
 export type SprintWizardFormOption = {
-  /** Stable key of the choice: "iteration:<id>", "bank" or "default". */
+  /** Stable key of the choice: "bank" or "selected" ("Soru seç"). */
   value: string;
   label: string;
   source: SprintWizardFormSource;
@@ -50,25 +46,11 @@ export type SprintWizardFormOptions = Readonly<Record<EvaluationTypeKey, readonl
 /** The chosen option value per type. */
 export type SprintWizardFormChoices = Partial<Record<EvaluationTypeKey, string>>;
 
-/** One question of a sprint period (inventory questions are left out by the reader). */
-export type SprintWizardPeriodQuestionRow = {
-  periodId: string;
-  iterationId: number | null;
-  /** ISO time the period was created; the newest period is the preview. */
-  periodCreatedAt: string;
-  raterTypes: readonly string[];
-};
-
 export type SprintWizardFormSourceRows = {
-  /** Iterations in the order the options should appear (newest first). */
-  iterations: readonly { id: number; name: string }[];
-  periodQuestions: readonly SprintWizardPeriodQuestionRow[];
   /** rater_types of every active (not archived) bank question. */
   bankQuestions: readonly { raterTypes: readonly string[] }[];
 };
 
-export const DEFAULT_FORM_OPTION_VALUE = "default";
-export const DEFAULT_FORM_LABEL = "Varsayılan form";
 /** "Soru seç" (Efe, 21 Ara): the bank questions picked for a type are its form. */
 export const SELECTED_FORM_OPTION_VALUE = "selected";
 export const MAX_SELECTED_QUESTIONS = 500;
@@ -84,59 +66,52 @@ export function coversRaterTypes(rowTypes: readonly string[], typeRaterTypes: re
   return rowTypes.some((value) => typeRaterTypes.includes(value));
 }
 
-/** Options of every type (each has at least one). */
+/**
+ * Options of every type: only what the save copies (PR #209 review K-1), the type's
+ * active bank questions ("Soru havuzu · Akran"). A type without one has no option;
+ * the Kontrol step then blocks the save (K-7).
+ */
 export function buildSprintWizardFormOptions(rows: SprintWizardFormSourceRows): SprintWizardFormOptions {
   const entries = EVALUATION_TYPES.map((type) => {
     const raterTypes = type.raterTypes as readonly string[];
-    const options: SprintWizardFormOption[] = [];
-
-    for (const iteration of rows.iterations) {
-      let newest: SprintWizardPeriodQuestionRow | null = null;
-      for (const row of rows.periodQuestions) {
-        if (row.iterationId !== iteration.id || !coversRaterTypes(row.raterTypes, raterTypes)) continue;
-        if (newest === null || row.periodCreatedAt > newest.periodCreatedAt) newest = row;
-      }
-      if (newest === null) continue;
-      options.push({
-        value: `iteration:${iteration.id}`,
-        label: `${shortIterationName(iteration.name)} · ${type.label}`,
-        source: "iteration",
-        preview: { source: "period", periodId: newest.periodId },
-      });
-    }
-
-    if (rows.bankQuestions.some((question) => coversRaterTypes(question.raterTypes, raterTypes))) {
-      options.push({
-        value: "bank",
-        label: `Soru havuzu · ${type.label}`,
-        source: "bank",
-        preview: { source: "bank" },
-      });
-    }
-
-    if (options.length === 0) {
-      options.push({
-        value: DEFAULT_FORM_OPTION_VALUE,
-        label: DEFAULT_FORM_LABEL,
-        source: "default",
-        preview: null,
-      });
-    }
+    const options: SprintWizardFormOption[] = rows.bankQuestions.some((question) =>
+      coversRaterTypes(question.raterTypes, raterTypes),
+    )
+      ? [{ value: "bank", label: `Soru havuzu · ${type.label}`, source: "bank", preview: { source: "bank" } }]
+      : [];
     return [type.key, options] as const;
   });
 
   return Object.fromEntries(entries) as Record<EvaluationTypeKey, SprintWizardFormOption[]>;
 }
 
-/** Options when the sources could not be read: "Varsayılan form" for every type. */
-export function defaultSprintWizardFormOptions(): SprintWizardFormOptions {
-  return buildSprintWizardFormOptions({ iterations: [], periodQuestions: [], bankQuestions: [] });
+/** Kontrol blocker (K-7): "Soru havuzunda aktif sorusu olmayan tür: Teknik." */
+export function noQuestionsBlocker(types: readonly EvaluationTypeKey[]): string | null {
+  if (types.length === 0) return null;
+  const names = types.map((key) => evaluationTypeOf(key).label).join(", ");
+  return `Soru havuzunda aktif sorusu olmayan tür: ${names}. Bu türlerin sorusu olmadan değerlendirme oluşturulmaz.`;
 }
 
-/** First option of each type: the wizard's starting choices. */
+/** Selected types that have no bank question to copy (K-7): the save is blocked for them. */
+export function typesWithoutQuestions(
+  options: SprintWizardFormOptions,
+  types: readonly EvaluationTypeKey[],
+): EvaluationTypeKey[] {
+  return types.filter((key) => options[key].length === 0);
+}
+
+/** Options when the sources could not be read: none (the save stays blocked). */
+export function defaultSprintWizardFormOptions(): SprintWizardFormOptions {
+  return buildSprintWizardFormOptions({ bankQuestions: [] });
+}
+
+/** First option of each type: the wizard's starting choices (none for a type without options). */
 export function initialSprintWizardFormChoices(options: SprintWizardFormOptions): SprintWizardFormChoices {
   return Object.fromEntries(
-    EVALUATION_TYPES.map((type) => [type.key, options[type.key][0]?.value ?? DEFAULT_FORM_OPTION_VALUE]),
+    EVALUATION_TYPES.flatMap((type) => {
+      const first = options[type.key][0];
+      return first ? [[type.key, first.value]] : [];
+    }),
   );
 }
 
@@ -150,8 +125,51 @@ export function chosenFormOption(
   return list.find((option) => option.value === choices[key]) ?? list[0] ?? null;
 }
 
+/** One active bank question: id and the relations it is asked in (the bank's order: created_at, id). */
+export type SprintWizardBankQuestion = { id: string; raterTypes: readonly string[] };
+
+/**
+ * Bank questions copied into every new period on save (PR #209 review 2): for each selected
+ * type, in type order, its picked questions ("Seçilen sorular", pickedQuestionsFor) or else
+ * its active bank questions in the bank's order; once each. Same rule as the later wizard
+ * (#212 f14a631: a type without its own pick asks the bank's questions).
+ */
+export function bankQuestionIdsToCopy(
+  bank: readonly SprintWizardBankQuestion[],
+  types: readonly EvaluationTypeKey[],
+  picked: SprintWizardSelectedQuestions = {},
+): string[] {
+  const ids: string[] = [];
+  for (const type of EVALUATION_TYPES) {
+    if (!types.includes(type.key)) continue;
+    for (const id of typeQuestionIdsToCopy(bank, type.key, picked)) if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/** One type's questions to copy: its picked ones, else its active bank questions. */
+export function typeQuestionIdsToCopy(
+  bank: readonly SprintWizardBankQuestion[],
+  key: EvaluationTypeKey,
+  picked: SprintWizardSelectedQuestions = {},
+): string[] {
+  const own = picked[key];
+  if (own && own.length > 0) return [...own];
+  const raterTypes = evaluationTypeOf(key).raterTypes as readonly string[];
+  return bank.filter((question) => coversRaterTypes(question.raterTypes, raterTypes)).map((question) => question.id);
+}
+
+const COPY_TYPE_KEYS = EVALUATION_TYPES.map((type) => type.key) as [EvaluationTypeKey, ...EvaluationTypeKey[]];
+
+/** What the save asks the server for: the selected types and the picked questions. */
+export const sprintWizardCopyInputSchema = z.object({
+  types: z.array(z.enum(COPY_TYPE_KEYS)).max(COPY_TYPE_KEYS.length),
+  picked: z.partialRecord(z.enum(COPY_TYPE_KEYS), z.array(z.uuid()).max(MAX_SELECTED_QUESTIONS)).default({}),
+});
+
 export const SPRINT_WIZARD_FORMS_MESSAGES = {
   unexpected: "Form seçenekleri yüklenemedi. Sayfayı yenileyip tekrar deneyin.",
+  questionsUnexpected: "Formların soruları okunamadı; hiçbir dönem oluşturulmadı. Lütfen tekrar deneyin.",
 } as const;
 
 export type LoadSprintWizardFormOptionsDeps = {
@@ -199,20 +217,22 @@ export function withSelectedQuestions(
 }
 
 /**
- * The bank questions to copy into every new period: those picked for the selected
- * types whose form is "Seçilen sorular", once each, in the order picked.
+ * The picked questions of the selected types whose form is "Seçilen sorular" (the
+ * save sends them; the other types take the bank, bankQuestionIdsToCopy).
  */
-export function questionIdsToCopy(
+export function pickedQuestionsFor(
   types: readonly EvaluationTypeKey[],
   choices: SprintWizardFormChoices,
   selected: SprintWizardSelectedQuestions,
-): string[] {
-  const ids: string[] = [];
+): SprintWizardSelectedQuestions {
+  const picked: Partial<Record<EvaluationTypeKey, readonly string[]>> = {};
   for (const type of EVALUATION_TYPES) {
-    if (!types.includes(type.key) || choices[type.key] !== SELECTED_FORM_OPTION_VALUE) continue;
-    for (const id of selected[type.key] ?? []) if (!ids.includes(id)) ids.push(id);
+    const ids = selected[type.key] ?? [];
+    if (types.includes(type.key) && choices[type.key] === SELECTED_FORM_OPTION_VALUE && ids.length > 0) {
+      picked[type.key] = ids;
+    }
   }
-  return ids;
+  return picked;
 }
 
 /**

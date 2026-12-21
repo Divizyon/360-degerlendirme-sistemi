@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { EVALUATION_TYPES } from "./evaluation-types";
 import {
+  bankQuestionIdsToCopy,
   buildSprintWizardFormOptions,
   chosenFormOption,
   defaultSprintWizardFormOptions,
@@ -10,55 +11,43 @@ import {
   SPRINT_WIZARD_FORMS_MESSAGES,
   type SprintWizardFormSourceRows,
   loadSprintWizardFormPreview,
+  noQuestionsBlocker,
   previewQuestionsFor,
   previewRelations,
-  questionIdsToCopy,
+  pickedQuestionsFor,
   TYPE_PICKER_RELATION,
   withSelectedQuestions,
   SPRINT_WIZARD_FORM_PREVIEW_MESSAGES,
+  typesWithoutQuestions,
 } from "./sprint-wizard-forms";
 
 const ROWS: SprintWizardFormSourceRows = {
-  iterations: [
-    { id: 8, name: "Güz 2026 Dönemi" },
-    { id: 7, name: "Yaz 2026 Dönemi" },
-  ],
-  periodQuestions: [
-    { periodId: "old", iterationId: 8, periodCreatedAt: "2026-11-01T00:00:00Z", raterTypes: ["teammate"] },
-    { periodId: "new", iterationId: 8, periodCreatedAt: "2026-12-01T00:00:00Z", raterTypes: ["teammate", "self"] },
-    { periodId: "y1", iterationId: 7, periodCreatedAt: "2026-07-01T00:00:00Z", raterTypes: ["member_to_lead"] },
-    { periodId: "x", iterationId: null, periodCreatedAt: "2026-12-05T00:00:00Z", raterTypes: ["mentor"] },
-  ],
-  bankQuestions: [{ raterTypes: ["teammate", "mentor"] }],
+  bankQuestions: [{ raterTypes: ["teammate", "mentor"] }, { raterTypes: ["member_to_lead"] }],
 };
 
-describe("buildSprintWizardFormOptions", () => {
+describe("buildSprintWizardFormOptions (PR #209 review K-1: only what the save copies)", () => {
   const options = buildSprintWizardFormOptions(ROWS);
 
-  it("lists iterations with questions first, then the bank, previewing the newest period", () => {
+  it("offers the bank of each type that has active bank questions", () => {
     expect(options.teammate).toEqual([
-      { value: "iteration:8", label: "Güz 2026 · Akran", source: "iteration", preview: { source: "period", periodId: "new" } },
       { value: "bank", label: "Soru havuzu · Akran", source: "bank", preview: { source: "bank" } },
     ]);
-  });
-
-  it("matches either direction of a two-way type", () => {
-    expect(options.lead.map((option) => option.label)).toEqual(["Yaz 2026 · Lead"]);
-  });
-
-  it("skips periods without an iteration", () => {
     expect(options.mentor.map((option) => option.value)).toEqual(["bank"]);
   });
 
-  it("falls back to 'Varsayılan form' without a source", () => {
-    expect(options.technical).toEqual([
-      { value: "default", label: "Varsayılan form", source: "default", preview: null },
-    ]);
+  it("matches either direction of a two-way type", () => {
+    expect(options.lead.map((option) => option.label)).toEqual(["Soru havuzu · Lead"]);
+  });
+
+  it("gives a type without bank questions no option, and no default form (K-7)", () => {
+    expect(options.technical).toEqual([]);
+    expect(JSON.stringify(options)).not.toContain("Varsayılan form");
     expect(Object.keys(defaultSprintWizardFormOptions())).toEqual(EVALUATION_TYPES.map((type) => type.key));
+    expect(typesWithoutQuestions(options, ["teammate", "technical", "self"])).toEqual(["technical", "self"]);
   });
 
   it("offers the bank for a prototype type too", () => {
-    const own = buildSprintWizardFormOptions({ ...ROWS, bankQuestions: [{ raterTypes: ["progress_survey"] }] });
+    const own = buildSprintWizardFormOptions({ bankQuestions: [{ raterTypes: ["progress_survey"] }] });
     expect(own.progress_survey).toEqual([
       { value: "bank", label: "Soru havuzu · İlerleme anketi", source: "bank", preview: { source: "bank" } },
     ]);
@@ -68,15 +57,16 @@ describe("buildSprintWizardFormOptions", () => {
 describe("choices", () => {
   const options = buildSprintWizardFormOptions(ROWS);
 
-  it("starts with the first option of each type", () => {
+  it("starts with the first option of each type, none for a type without options", () => {
     const choices = initialSprintWizardFormChoices(options);
-    expect(choices.teammate).toBe("iteration:8");
-    expect(choices.technical).toBe("default");
+    expect(choices.teammate).toBe("bank");
+    expect(choices.technical).toBeUndefined();
   });
 
   it("finds the chosen option, falling back to the first", () => {
     expect(chosenFormOption(options, { teammate: "bank" }, "teammate")?.label).toBe("Soru havuzu · Akran");
-    expect(chosenFormOption(options, { teammate: "gone" }, "teammate")?.value).toBe("iteration:8");
+    expect(chosenFormOption(options, { teammate: "gone" }, "teammate")?.value).toBe("bank");
+    expect(chosenFormOption(options, {}, "technical")).toBeNull();
   });
 });
 
@@ -93,7 +83,7 @@ describe("loadSprintWizardFormOptions", () => {
 
   it("builds the options", async () => {
     const result = await loadSprintWizardFormOptions({ authorize: async () => ({ ok: true }), readSources: async () => ROWS });
-    expect(result.ok && result.data.teammate[0].label).toBe("Güz 2026 · Akran");
+    expect(result.ok && result.data.teammate[0].label).toBe("Soru havuzu · Akran");
   });
 
   it("hides read errors behind a Turkish message", async () => {
@@ -179,11 +169,7 @@ describe("form preview (Efe, 21 Ara)", () => {
 });
 
 describe("Soru seç: picked questions as a form (Efe, 21 Ara)", () => {
-  const options = buildSprintWizardFormOptions({
-    iterations: [],
-    periodQuestions: [],
-    bankQuestions: [{ raterTypes: ["teammate"] }],
-  });
+  const options = buildSprintWizardFormOptions({ bankQuestions: [{ raterTypes: ["teammate"] }] });
 
   it("adds 'Seçilen sorular (N)' first for a type with picked questions", () => {
     const shown = withSelectedQuestions(options, { teammate: ["a", "b"] });
@@ -198,16 +184,14 @@ describe("Soru seç: picked questions as a form (Efe, 21 Ara)", () => {
     expect(withSelectedQuestions(shown, {}).teammate).toEqual(options.teammate);
   });
 
-  it("copies the picked questions of the selected types whose form is 'Seçilen sorular', once each", () => {
+  it("sends the picked questions of the selected types whose form is 'Seçilen sorular'", () => {
     const selected = { teammate: ["a", "b"], self: ["b", "c"], mentor: ["d"] };
-    expect(questionIdsToCopy(["self", "teammate"], { teammate: "selected", self: "selected", mentor: "selected" }, selected)).toEqual([
-      "b",
-      "c",
-      "a",
-    ]);
-    // Another form chosen, or the type not selected: not copied.
-    expect(questionIdsToCopy(["teammate"], { teammate: "bank" }, selected)).toEqual([]);
-    expect(questionIdsToCopy(["self"], { mentor: "selected" }, selected)).toEqual([]);
+    expect(
+      pickedQuestionsFor(["self", "teammate"], { teammate: "selected", self: "selected", mentor: "selected" }, selected),
+    ).toEqual({ self: ["b", "c"], teammate: ["a", "b"] });
+    // Another form chosen, or the type not selected: not sent (the type takes the bank).
+    expect(pickedQuestionsFor(["teammate"], { teammate: "bank" }, selected)).toEqual({});
+    expect(pickedQuestionsFor(["self"], { mentor: "selected" }, selected)).toEqual({});
   });
 
   it("the picker starts on the type's relation; types without a bank relation get null", () => {
@@ -222,5 +206,35 @@ describe("Soru seç: picked questions as a form (Efe, 21 Ara)", () => {
       { authorize: async () => ({ ok: true }), readQuestions },
     );
     expect(readQuestions).toHaveBeenCalledWith({ source: "selected", typeKey: "teammate", questionIds: [id] }, ["teammate"]);
+  });
+});
+
+describe("bankQuestionIdsToCopy (PR #209 review 2)", () => {
+  const BANK = [
+    { id: "b1", raterTypes: ["self"] },
+    { id: "b2", raterTypes: ["teammate"] },
+    { id: "b3", raterTypes: ["self", "teammate"] },
+    { id: "b4", raterTypes: ["lead"] },
+  ];
+
+  it("takes each selected type's active bank questions in type order, once each", () => {
+    expect(bankQuestionIdsToCopy(BANK, ["self"])).toEqual(["b1", "b3"]);
+    expect(bankQuestionIdsToCopy(BANK, ["self", "teammate"])).toEqual(["b1", "b3", "b2"]);
+  });
+
+  it("takes a type's picked questions instead of its bank ones, in type order, once each", () => {
+    expect(bankQuestionIdsToCopy(BANK, ["self", "teammate"], { self: ["p1", "b2"] })).toEqual(["p1", "b2", "b3"]);
+  });
+
+  it("is empty when no selected type has a bank question", () => {
+    expect(bankQuestionIdsToCopy(BANK, [])).toEqual([]);
+    expect(bankQuestionIdsToCopy([], ["self"])).toEqual([]);
+  });
+});
+
+describe("noQuestionsBlocker (PR #209 review K-7)", () => {
+  it("names the selected types without bank questions", () => {
+    expect(noQuestionsBlocker([])).toBeNull();
+    expect(noQuestionsBlocker(["technical"])).toContain("Soru havuzunda aktif sorusu olmayan tür: Teknik");
   });
 });

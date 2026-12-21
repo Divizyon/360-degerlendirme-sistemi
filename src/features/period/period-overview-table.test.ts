@@ -269,12 +269,12 @@ describe("buildOverviewRows", () => {
     expect(rows.filter((row) => row.sprintId === 11)).toHaveLength(1);
   });
 
-  it("leaves out imports without a sprint", () => {
+  it("lists imports without a sprint as their own row (PR #209 review 4)", () => {
     const withImport = [
       ...periods,
       period({ id: "import", sprintId: null, sprintName: "2025 akran", teamId: null, source: "peer_import" }),
     ];
-    expect(buildOverviewRows(withImport, sprints, 7, participation).map((row) => row.key)).not.toContain("import");
+    expect(buildOverviewRows(withImport, sprints, 7, participation).map((row) => row.key)).toContain("import");
   });
 
   it("leaves people out without loaded participation", () => {

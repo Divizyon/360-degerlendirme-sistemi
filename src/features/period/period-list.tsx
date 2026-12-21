@@ -51,7 +51,6 @@ import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 import { formatIstanbulDateTime } from "./date-time";
 import { isClosablePeriod } from "./close-period";
 import { ClosePeriodButton } from "./close-period-button";
-import { needsStrongDeleteConfirmation, type DeletionImpact } from "./delete-period-impact";
 import { DeletePeriodNavigateButton } from "./delete-period-navigate-button";
 import { ExtendPeriodButton } from "./extend-period-button";
 import { selectClassName } from "./form-styles";
@@ -698,15 +697,12 @@ function EmptySprintState() {
 type CardDeleteProps = {
   /** periods:delete: "Sil" on every card (task 048 + EK 1, sprint page). */
   canDelete?: boolean;
-  /** Counts for the strong confirmation of started periods, by period id. */
-  deleteImpactByPeriodId?: Readonly<Record<string, DeletionImpact>>;
 };
 
 export function SprintSquadCards({
   cards,
   canManage,
   canDelete = false,
-  deleteImpactByPeriodId = {},
 }: { cards: readonly SquadCard[]; canManage: boolean } & CardDeleteProps) {
   return cards.length === 0 ? (
     <EmptySprintState />
@@ -715,7 +711,6 @@ export function SprintSquadCards({
       cards={cards}
       canManage={canManage}
       canDelete={canDelete}
-      deleteImpactByPeriodId={deleteImpactByPeriodId}
     />
   );
 }
@@ -724,7 +719,6 @@ function SquadCardGrid({
   cards,
   canManage,
   canDelete,
-  deleteImpactByPeriodId,
 }: { cards: readonly SquadCard[]; canManage: boolean } & CardDeleteProps) {
   return (
     <div className="grid items-stretch gap-5 md:grid-cols-2">
@@ -734,7 +728,6 @@ function SquadCardGrid({
           card={card}
           canManage={canManage}
           canDelete={canDelete}
-          deleteImpact={deleteImpactByPeriodId?.[card.periodId]}
         />
       ))}
     </div>
@@ -746,21 +739,13 @@ function SquadPeriodCard({
   card,
   canManage,
   canDelete = false,
-  deleteImpact,
 }: {
   card: SquadCard;
   canManage: boolean;
   canDelete?: boolean;
-  deleteImpact?: DeletionImpact;
 }) {
-  const showDelete = canDelete;
-  // A started period: strong confirmation with the counts (the card's own totals if not loaded).
-  const strongConfirm = needsStrongDeleteConfirmation(card.status)
-    ? {
-        name: card.name,
-        impact: deleteImpact ?? { assignmentCount: card.summary?.assigned ?? 0, answeredCount: card.summary?.completed ?? 0 },
-      }
-    : undefined;
+  // Only a draft can be deleted (US 1.1.3 AC4; the server checks it too, PR #209 review).
+  const showDelete = canDelete && isEditablePeriodStatus(card.status);
   const headingId = `squad-card-${card.periodId}`;
   const subtitle = [
     card.summary && card.summary.participantCount !== null ? `${card.summary.participantCount} katılımcı` : null,
@@ -816,7 +801,7 @@ function SquadPeriodCard({
               Sprinti yönet
             </Link>
           )}
-          {/* 048 (+ EK 1, local prototype): delete in any status; the page refreshes after. */}
+          {/* 048: a draft only (PR #209 review); the page refreshes after. */}
           {showDelete && (
             <DeletePeriodNavigateButton
               periodId={card.periodId}
@@ -825,7 +810,6 @@ function SquadPeriodCard({
               trigger={{ label: "Sil", icon: <Trash2 aria-hidden="true" />, variant: "outline" }}
               triggerClassName="min-h-11 px-4 text-sm font-medium"
               afterDelete="refresh"
-              strongConfirm={strongConfirm}
             />
           )}
         </div>

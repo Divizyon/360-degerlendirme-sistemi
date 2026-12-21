@@ -12,7 +12,7 @@ import {
 } from "./load-period-list";
 import { countRounds, periodRound, periodRoundLabel, roundGroupKey } from "./period-round-label";
 import type { PeriodListStatus } from "./period-status";
-import { isInventorySource, PERIOD_SOURCE_LABELS } from "./schemas";
+import { PERIOD_SOURCE_LABELS } from "./schemas";
 
 const TURKISH_SHORT_MONTHS = [
   "Oca",
@@ -164,9 +164,13 @@ export function summarizeSquadCard(
   return { assigned, completed, participantCount, rows: buildCardRows(totalsByRaterType) };
 }
 
-/** An inventory period with no sprint: shown under "Sprintten bağımsız değerlendirmeler", never as a sprint card. */
+/**
+ * A period with no sprint (an inventory or a peer import): shown under "Sprintten bağımsız
+ * değerlendirmeler", never as a sprint card. Peer imports are included so they can be opened
+ * from the list (PR #209 review 4). A system period always has a sprint.
+ */
 export function isStandalonePeriod(period: Pick<PeriodListItem, "sprintId" | "source">): boolean {
-  return period.sprintId === null && isInventorySource(period.source);
+  return period.sprintId === null && period.source !== "system";
 }
 
 export type StandalonePeriodRow = {
@@ -182,9 +186,8 @@ export type StandalonePeriodRow = {
 };
 
 /**
- * "Sprintten bağımsız değerlendirmeler" (024): inventory periods of the selected
- * iteration that belong to no sprint. Imports (`peer_import`) and system periods
- * are left out. Oldest start first (so "dönem başı" comes before "dönem sonu"),
+ * "Sprintten bağımsız değerlendirmeler" (024): periods of the selected iteration that
+ * belong to no sprint (inventories and peer imports; PR #209 review 4). Oldest start first (so "dönem başı" comes before "dönem sonu"),
  * then by title.
  */
 export function selectStandalonePeriods(

@@ -1,5 +1,5 @@
-// Reads the form choices of the sprint wizard's "Formlar" step (task 044):
-// earlier sprint period questions per iteration and the active question bank.
+// Reads the form choices of the sprint wizard's "Formlar" step (task 044): the
+// active question bank (PR #209 review K-1: only what the save copies).
 // The user's session client is used, so RLS applies (no admin client).
 //
 // The choices need only rater_types; the questions of a form (texts, options)
@@ -18,9 +18,15 @@ import { createClient } from "@/lib/supabase/server";
 
 import type { EvaluationOption, QuestionType } from "./evaluation-form-types";
 import { toPeriodAuthorization } from "./period-access";
+import type { EvaluationTypeKey } from "./evaluation-types";
 import {
+  bankQuestionIdsToCopy,
   loadSprintWizardFormOptions,
+  SPRINT_WIZARD_FORMS_MESSAGES,
   loadSprintWizardFormPreview,
+  noQuestionsBlocker,
+  sprintWizardCopyInputSchema,
+  typeQuestionIdsToCopy,
   type SprintWizardFormOptions,
   type SprintWizardFormPreviewInput,
   type SprintWizardFormSourceRows,
@@ -49,6 +55,43 @@ export async function getSprintWizardFormOptions(): Promise<ActionResult<SprintW
   });
 }
 
+/**
+ * Bank question ids to copy into the wizard's new periods (PR #209 review 2): the active
+ * bank questions of the selected types (bankQuestionIdsToCopy). Permission first.
+ */
+export async function getSprintWizardQuestionIdsToCopy(input: unknown): Promise<ActionResult<string[]>> {
+  try {
+    const supabase = await createClient();
+    const auth = toPeriodAuthorization(await requirePermission("periods", "create", { supabase }));
+    if (!auth.ok) return { ok: false, message: auth.message };
+    const parsed = sprintWizardCopyInputSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, message: SPRINT_WIZARD_FORMS_MESSAGES.questionsUnexpected };
+    const keys: EvaluationTypeKey[] = parsed.data.types;
+    const picked = parsed.data.picked;
+    const rows = await fetchAllPages(async (from, to) => {
+      const { data, error } = await supabase
+        .schema("deg360")
+        .from("question_bank")
+        .select("id, rater_types")
+        .is("archived_at", null)
+        .order("created_at")
+        .order("id")
+        .range(from, to);
+      if (error) throw new Error(error.message);
+      return data;
+    });
+    const bank = rows.map((row) => ({ id: row.id, raterTypes: row.rater_types ?? [] }));
+    // K-7: a type without questions would make periods that can never start.
+    const empty = keys.filter((key) => typeQuestionIdsToCopy(bank, key, picked).length === 0);
+    const blocker = noQuestionsBlocker(empty);
+    if (blocker) return { ok: false, message: blocker };
+    return { ok: true, data: bankQuestionIdsToCopy(bank, keys, picked) };
+  } catch (error) {
+    console.error("[getSprintWizardQuestionIdsToCopy]", error);
+    return { ok: false, message: SPRINT_WIZARD_FORMS_MESSAGES.questionsUnexpected };
+  }
+}
+
 /** The questions "Önizle" shows for one option (called by the wizard's Server Action). */
 export async function getSprintWizardFormPreview(
   input: unknown,
@@ -68,70 +111,19 @@ export async function getSprintWizardFormPreview(
 }
 
 async function readSources(supabase: SupabaseServerClient): Promise<SprintWizardFormSourceRows> {
-  const [iterationsRes, periodRows, bankRows] = await Promise.all([
-    supabase.schema("ortak").from("iterations").select("id, name").order("starts_on", { ascending: false }),
-    fetchAllPages(async (from, to) => {
-      const { data, error } = await supabase
-        .schema("deg360")
-        .from("periods")
-        .select("id, iteration_id, created_at")
-        .eq("source", "system")
-        .not("iteration_id", "is", null)
-        .order("id")
-        .range(from, to);
-      if (error) throw new Error(error.message);
-      return data;
-    }),
-    fetchAllPages(async (from, to) => {
-      const { data, error } = await supabase
-        .schema("deg360")
-        .from("question_bank")
-        .select("rater_types")
-        .is("archived_at", null)
-        .order("id")
-        .range(from, to);
-      if (error) throw new Error(error.message);
-      return data;
-    }),
-  ]);
-  if (iterationsRes.error) throw new Error(iterationsRes.error.message);
-
-  const periods = new Map(periodRows.map((row) => [row.id, row]));
-  const periodIds = [...periods.keys()];
-
-  // Inventory questions are not sprint forms. Only the relations are read here.
-  const questionRows =
-    periodIds.length === 0
-      ? []
-      : await fetchAllPages(async (from, to) => {
-          const { data, error } = await supabase
-            .schema("deg360")
-            .from("period_questions")
-            .select("period_id, rater_types")
-            .is("inventory_question_id", null)
-            .in("period_id", periodIds)
-            .order("id")
-            .range(from, to);
-          if (error) throw new Error(error.message);
-          return data;
-        });
-
-  return {
-    iterations: iterationsRes.data.map((row) => ({ id: row.id, name: row.name })),
-    periodQuestions: questionRows.flatMap((row) => {
-      const period = periods.get(row.period_id);
-      if (!period) return [];
-      return [
-        {
-          periodId: row.period_id,
-          iterationId: period.iteration_id,
-          periodCreatedAt: period.created_at,
-          raterTypes: row.rater_types,
-        },
-      ];
-    }),
-    bankQuestions: bankRows.map((row) => ({ raterTypes: row.rater_types })),
-  };
+  // Only the bank (PR #209 review K-1): earlier sprint forms are no longer offered.
+  const bankRows = await fetchAllPages(async (from, to) => {
+    const { data, error } = await supabase
+      .schema("deg360")
+      .from("question_bank")
+      .select("rater_types")
+      .is("archived_at", null)
+      .order("id")
+      .range(from, to);
+    if (error) throw new Error(error.message);
+    return data;
+  });
+  return { bankQuestions: bankRows.map((row) => ({ raterTypes: row.rater_types })) };
 }
 
 type QuestionBase = {

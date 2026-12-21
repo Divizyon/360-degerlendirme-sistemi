@@ -6,7 +6,7 @@
 // (period page, sprint page; task 048) use DeletePeriodNavigateButton, which
 // passes `onDeleted` to move on or refresh.
 
-import { useId, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -24,9 +24,7 @@ import { cn } from "cn";
 
 import { deletePeriodAction } from "./actions";
 import type { ButtonTrigger } from "./button-trigger";
-import { isDeleteBlocked } from "./delete-period-impact";
 import { DELETE_MESSAGES } from "./period-messages";
-import { StrongDeleteConfirmation, type StrongDeleteConfirm } from "./strong-delete-confirmation";
 
 export type DeletePeriodButtonProps = {
   periodId: string;
@@ -46,11 +44,6 @@ export type DeletePeriodButtonProps = {
   triggerClassName?: string;
   /** Called after a successful delete, once the dialog is closed. */
   onDeleted?: () => void;
-  /**
-   * A period that has started (task 048 EK 1, local prototype): warning with
-   * the counts, and the name must be typed before deleting. Omit for a draft.
-   */
-  strongConfirm?: StrongDeleteConfirm;
 };
 
 export function DeletePeriodButton({
@@ -62,7 +55,6 @@ export function DeletePeriodButton({
   trigger,
   triggerClassName,
   onDeleted,
-  strongConfirm,
 }: DeletePeriodButtonProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isControlled = controlledOpen !== undefined;
@@ -73,29 +65,21 @@ export function DeletePeriodButton({
   };
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const [typedName, setTypedName] = useState("");
-  const confirmInputId = useId();
-  const confirmMissing = isDeleteBlocked(strongConfirm, typedName);
 
   function handleOpenChange(nextOpen: boolean) {
     // Keep the dialog open (Escape, Vazgeç) while the delete is running.
     if (isPending) return;
     setOpen(nextOpen);
-    if (!nextOpen) {
-      setError(null);
-      setTypedName("");
-    }
+    if (!nextOpen) setError(null);
   }
 
   function handleDelete() {
-    if (confirmMissing) return;
     setError(null);
     startTransition(async () => {
       try {
         const result = await deletePeriodAction(periodId);
         if (result.ok) {
           setOpen(false);
-          setTypedName("");
           onDeleted?.();
           return;
         }
@@ -127,15 +111,6 @@ export function DeletePeriodButton({
             Soruları ve atamalarıyla birlikte kalıcı olarak silinir.
           </DialogDescription>
         </DialogHeader>
-        {strongConfirm && (
-          <StrongDeleteConfirmation
-            confirm={strongConfirm}
-            typed={typedName}
-            onTypedChange={setTypedName}
-            inputId={confirmInputId}
-            disabled={isPending}
-          />
-        )}
         {error && (
           <StatusMessage variant="error" className="mt-3">
             {error}
@@ -156,11 +131,10 @@ export function DeletePeriodButton({
             type="button"
             variant="destructive"
             onClick={handleDelete}
-            disabled={confirmMissing}
             loading={isPending}
             loadingText="Siliniyor…"
           >
-            {strongConfirm ? "Kalıcı olarak sil" : "Dönemi sil"}
+            Dönemi sil
           </Button>
         </DialogFooter>
       </DialogPopup>

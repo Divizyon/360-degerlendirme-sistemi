@@ -138,6 +138,11 @@ export function SprintWizardFormsStep({
                   </label>
                 </span>
                 <span className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                  {options[key].length === 0 ? (
+                    // K-7: no bank question for this type; "Soru seç" still works, the Kontrol step blocks the save.
+                    <span className="text-sm text-[var(--text-secondary)]">{NO_BANK_QUESTIONS_TEXT}</span>
+                  ) : (
+                  <>
                   <select
                     id={selectId}
                     className={cn(selectClassName, "sm:w-64")}
@@ -163,6 +168,8 @@ export function SprintWizardFormsStep({
                       <span className="sr-only">: bu form için önizleme yok</span>
                     </Button>
                   )}
+                  </>
+                  )}
                   {onPickQuestions && (
                     <Button type="button" variant="outline" onClick={() => onPickQuestions(key)}>
                       <ListPlus aria-hidden="true" />
@@ -185,6 +192,9 @@ export function SprintWizardFormsStep({
     </SectionCard>
   );
 }
+
+/** Shown in place of the form choice when the type has no active bank question (K-7). */
+export const NO_BANK_QUESTIONS_TEXT = "Soru havuzunda bu türün aktif sorusu yok.";
 
 /** Shown in place of the ratee's name: the preview never shows a real person. */
 export const PREVIEW_RATEE_NAME = "Değerlendirilen kişi";

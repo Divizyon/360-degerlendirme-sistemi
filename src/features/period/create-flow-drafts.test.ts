@@ -100,11 +100,7 @@ describe("inventory draft", () => {
 });
 
 describe("sprint wizard draft", () => {
-  const formOptions = buildSprintWizardFormOptions({
-    iterations: [{ id: 8, name: "Güz 2026 Dönemi" }],
-    periodQuestions: [],
-    bankQuestions: [{ raterTypes: ["teammate"] }],
-  });
+  const formOptions = buildSprintWizardFormOptions({ bankQuestions: [{ raterTypes: ["teammate"] }] });
   const sprints = [
     { id: 12, displayName: "Sprint 3 · Marketplace" },
     { id: 13, displayName: "Sprint 4 · Program İzleme" },
