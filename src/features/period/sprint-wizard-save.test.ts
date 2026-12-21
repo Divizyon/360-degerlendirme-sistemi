@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { WizardSprint } from "./sprint-wizard";
 import {
   allPairsCreated,
+  NO_QUESTIONS_TO_COPY_MESSAGE,
   pairKey,
   saveOutcomeSummary,
   saveSprintWizard,
@@ -164,5 +165,15 @@ describe("saveSprintWizard · retry after a partial failure (PR #209 review 3)",
     expect(allPairsCreated([SPRINT], new Set(["11:1"]))).toBe(false);
     expect(allPairsCreated([SPRINT], new Set(["11:1", "11:3"]))).toBe(true);
     expect(allPairsCreated([], new Set())).toBe(false);
+  });
+});
+
+describe("saveSprintWizard · no questions (PR #209 review K-7)", () => {
+  it("creates nothing when there is no question to copy", async () => {
+    const d = deps({ addQuestions: vi.fn(async () => ({ ok: true as const, data: {} })) });
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "send", questionIds: [] }, d);
+    expect(d.createPeriod).not.toHaveBeenCalled();
+    expect(outcome.created).toEqual([]);
+    expect(outcome.problems).toEqual([NO_QUESTIONS_TO_COPY_MESSAGE]);
   });
 });

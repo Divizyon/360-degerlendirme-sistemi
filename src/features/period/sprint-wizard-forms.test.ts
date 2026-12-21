@@ -11,6 +11,7 @@ import {
   SPRINT_WIZARD_FORMS_MESSAGES,
   type SprintWizardFormSourceRows,
   loadSprintWizardFormPreview,
+  noQuestionsBlocker,
   previewQuestionsFor,
   previewRelations,
   SPRINT_WIZARD_FORM_PREVIEW_MESSAGES,
@@ -180,5 +181,12 @@ describe("bankQuestionIdsToCopy (PR #209 review 2)", () => {
   it("is empty when no selected type has a bank question", () => {
     expect(bankQuestionIdsToCopy(BANK, [])).toEqual([]);
     expect(bankQuestionIdsToCopy([], ["self"])).toEqual([]);
+  });
+});
+
+describe("noQuestionsBlocker (PR #209 review K-7)", () => {
+  it("names the selected types without bank questions", () => {
+    expect(noQuestionsBlocker([])).toBeNull();
+    expect(noQuestionsBlocker(["technical"])).toContain("Soru havuzunda aktif sorusu olmayan tür: Teknik");
   });
 });

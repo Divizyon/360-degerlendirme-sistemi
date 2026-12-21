@@ -24,6 +24,7 @@ import {
   loadSprintWizardFormOptions,
   SPRINT_WIZARD_FORMS_MESSAGES,
   loadSprintWizardFormPreview,
+  noQuestionsBlocker,
   type SprintWizardFormOptions,
   type SprintWizardFormPreviewInput,
   type SprintWizardFormSourceRows,
@@ -75,6 +76,10 @@ export async function getSprintWizardQuestionIdsToCopy(types: unknown): Promise<
       return data;
     });
     const bank = rows.map((row) => ({ id: row.id, raterTypes: row.rater_types ?? [] }));
+    // K-7: a type without questions would make periods that can never start.
+    const empty = keys.filter((key) => bankQuestionIdsToCopy(bank, [key]).length === 0);
+    const blocker = noQuestionsBlocker(empty);
+    if (blocker) return { ok: false, message: blocker };
     return { ok: true, data: bankQuestionIdsToCopy(bank, keys) };
   } catch (error) {
     console.error("[getSprintWizardQuestionIdsToCopy]", error);

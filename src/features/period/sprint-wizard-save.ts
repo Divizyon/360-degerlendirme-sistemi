@@ -41,6 +41,9 @@ export function pairKey(pair: Pick<PlannedPeriod, "sprintId" | "teamId">): strin
   return `${pair.sprintId}:${pair.teamId}`;
 }
 
+export const NO_QUESTIONS_TO_COPY_MESSAGE =
+  "Kopyalanacak soru yok: soru havuzunda seçilen türlerin aktif sorusu bulunmuyor. Değerlendirme oluşturulmadı.";
+
 /** The bank copy takes at most 50 questions per call (question-bank/add-to-period.ts). */
 export const MAX_QUESTIONS_PER_COPY = 50;
 
@@ -72,6 +75,11 @@ export async function saveSprintWizard(
   deps: SprintWizardSaveDeps,
 ): Promise<SaveOutcome> {
   const outcome: SaveOutcome = { created: [], started: [], conflicts: [], problems: [] };
+  // K-7: without questions a period can never start, so none is created.
+  if (input.questionIds !== undefined && input.questionIds.length === 0) {
+    outcome.problems.push(NO_QUESTIONS_TO_COPY_MESSAGE);
+    return outcome;
+  }
 
   // One by one: each period is its own Server Action call with its own checks.
   for (const pair of buildSavePlan(input.sprints).create) {

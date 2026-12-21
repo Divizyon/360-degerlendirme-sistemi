@@ -71,6 +71,13 @@ export function buildSprintWizardFormOptions(rows: SprintWizardFormSourceRows): 
   return Object.fromEntries(entries) as Record<EvaluationTypeKey, SprintWizardFormOption[]>;
 }
 
+/** Kontrol blocker (K-7): "Soru havuzunda aktif sorusu olmayan tür: Teknik." */
+export function noQuestionsBlocker(types: readonly EvaluationTypeKey[]): string | null {
+  if (types.length === 0) return null;
+  const names = types.map((key) => evaluationTypeOf(key).label).join(", ");
+  return `Soru havuzunda aktif sorusu olmayan tür: ${names}. Bu türlerin sorusu olmadan değerlendirme oluşturulmaz.`;
+}
+
 /** Selected types that have no bank question to copy (K-7): the save is blocked for them. */
 export function typesWithoutQuestions(
   options: SprintWizardFormOptions,

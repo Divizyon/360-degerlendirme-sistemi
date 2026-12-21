@@ -1,9 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { EVALUATION_TYPES } from "./evaluation-types";
 import type { WizardSprint } from "./sprint-wizard";
 import { buildSprintWizardFormOptions, defaultSprintWizardFormOptions } from "./sprint-wizard-forms";
 import { SprintWizardScreen } from "./sprint-wizard-screen";
+
+// Every type has bank questions, so the Kontrol step has no question blocker (K-7).
+const ALL_BANK_OPTIONS = buildSprintWizardFormOptions({
+  bankQuestions: EVALUATION_TYPES.map((type) => ({ raterTypes: [...type.raterTypes] })),
+});
 
 // Server Actions are not called while rendering.
 vi.mock("./actions", () => ({
@@ -37,7 +43,7 @@ const ITERATION = { id: 8, name: "Güz 2026 Dönemi" };
 
 function render(props: Partial<Parameters<typeof SprintWizardScreen>[0]> = {}) {
   return renderToStaticMarkup(
-    <SprintWizardScreen iteration={ITERATION} sprints={SPRINTS} formOptions={defaultSprintWizardFormOptions()} {...props} />,
+    <SprintWizardScreen iteration={ITERATION} sprints={SPRINTS} formOptions={ALL_BANK_OPTIONS} {...props} />,
   );
 }
 
@@ -144,5 +150,13 @@ describe("SprintWizardScreen form preview (Efe, 21 Ara)", () => {
     expect(html).not.toContain("target=\"_blank\"");
     expect(html).not.toContain("/soru-havuzu");
     expect(html).toMatch(/<button type="button"[^>]*>.*?Önizle<span class="sr-only">: Soru havuzu · Akran<\/span>/);
+  });
+});
+
+describe("SprintWizardScreen · types without bank questions (PR #209 review K-7)", () => {
+  it("Kontrol names them and keeps both save buttons closed", () => {
+    const html = render({ initialStepIndex: 5, initialSprintIds: [11], formOptions: defaultSprintWizardFormOptions() });
+    expect(html).toContain("Soru havuzunda aktif sorusu olmayan tür:");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet/);
   });
 });

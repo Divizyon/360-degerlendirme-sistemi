@@ -47,8 +47,10 @@ import {
 import { SprintWizardAssignmentsStep } from "./sprint-wizard-assignments-step";
 import {
   initialSprintWizardFormChoices,
+  noQuestionsBlocker,
   type SprintWizardFormChoices,
   type SprintWizardFormOptions,
+  typesWithoutQuestions,
 } from "./sprint-wizard-forms";
 import { sprintWizardQuestionIdsToCopyAction } from "./sprint-wizard-forms-actions";
 import { SprintWizardFormsStep } from "./sprint-wizard-forms-step";
@@ -117,7 +119,11 @@ export function SprintWizardScreen({
   const count = estimateEvaluationCount(selectedSprints, types, peerCount);
   const step = SPRINT_WIZARD_STEPS[stepIndex];
   const plan = buildSavePlan(selectedSprints);
-  const blockers = saveBlockers({ sprints: selectedSprints, types, peerCount, schedule });
+  const questionBlocker = noQuestionsBlocker(typesWithoutQuestions(formOptions, types));
+  const blockers = [
+    ...saveBlockers({ sprints: selectedSprints, types, peerCount, schedule }),
+    ...(questionBlocker ? [questionBlocker] : []),
+  ];
   // Every planned pair exists: saving again would only repeat them, so the buttons close.
   const allCreated = allPairsCreated(selectedSprints, createdKeys);
   // Sprint and Türler keep "Devam et" disabled; Takvim shows its date errors instead.
