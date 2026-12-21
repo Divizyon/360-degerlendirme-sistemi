@@ -1,0 +1,216 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/geri-bildirimler",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+
+import {
+  buildGivenFeedbackData,
+  parseFeedbackHubTab,
+  parseGivenFeedbackParams,
+  type RawGivenAssignmentRow,
+} from "./given-feedback";
+import { GivenFeedbackView } from "./given-feedback-view";
+
+const NOW = new Date("2026-12-21T12:00:00.000Z");
+const PERIOD_OPEN = "11111111-1111-4111-8111-111111111111";
+const PERIOD_CLOSED = "22222222-2222-4222-8222-222222222222";
+
+const SAMPLE_ROWS: RawGivenAssignmentRow[] = [
+  {
+    id: "a-self",
+    raterId: "u-me",
+    rateeId: "u-me",
+    rateeName: "Deniz Aydın",
+    teamName: "Divizyon Günlüğü",
+    raterType: "self",
+    status: "pending",
+    removedAt: null,
+    periodId: PERIOD_OPEN,
+    periodTitle: "SPR-01 · Divizyon Günlüğü",
+    sprintName: "SPR-01",
+    periodStatus: "active",
+    periodStartsAt: "2026-12-20T06:00:00Z",
+    periodEndsAt: "2026-12-22T20:59:00Z",
+  },
+  {
+    id: "a-peer-pending",
+    raterId: "u-me",
+    rateeId: "u-1",
+    rateeName: "Can Demir",
+    teamName: "Divizyon Günlüğü",
+    raterType: "teammate",
+    status: "pending",
+    removedAt: null,
+    periodId: PERIOD_OPEN,
+    periodTitle: "SPR-01 · Divizyon Günlüğü",
+    sprintName: "SPR-01",
+    periodStatus: "active",
+    periodStartsAt: "2026-12-20T06:00:00Z",
+    periodEndsAt: "2026-12-22T20:59:00Z",
+  },
+  {
+    id: "a-peer-draft",
+    raterId: "u-me",
+    rateeId: "u-2",
+    rateeName: "İrem Kaya",
+    teamName: "Divizyon Günlüğü",
+    raterType: "teammate",
+    status: "draft",
+    removedAt: null,
+    periodId: PERIOD_OPEN,
+    periodTitle: "SPR-01 · Divizyon Günlüğü",
+    sprintName: "SPR-01",
+    periodStatus: "active",
+    periodStartsAt: "2026-12-20T06:00:00Z",
+    periodEndsAt: "2026-12-22T20:59:00Z",
+  },
+  {
+    id: "a-mentor-done",
+    raterId: "u-me",
+    rateeId: "u-3",
+    rateeName: "Mert Mentor",
+    teamName: "Divizyon Günlüğü",
+    raterType: "member_to_mentor",
+    status: "completed",
+    removedAt: null,
+    periodId: PERIOD_OPEN,
+    periodTitle: "SPR-01 · Divizyon Günlüğü",
+    sprintName: "SPR-01",
+    periodStatus: "active",
+    periodStartsAt: "2026-12-20T06:00:00Z",
+    periodEndsAt: "2026-12-22T20:59:00Z",
+  },
+  {
+    id: "a-other-user",
+    raterId: "u-someone-else",
+    rateeId: "u-3",
+    rateeName: "Gizli Kişi",
+    teamName: "Marketplace",
+    raterType: "teammate",
+    status: "pending",
+    removedAt: null,
+    periodId: PERIOD_OPEN,
+    periodTitle: "SPR-01 · Divizyon Günlüğü",
+    sprintName: "SPR-01",
+    periodStatus: "active",
+    periodStartsAt: "2026-12-20T06:00:00Z",
+    periodEndsAt: "2026-12-22T20:59:00Z",
+  },
+  {
+    id: "a-closed",
+    raterId: "u-me",
+    rateeId: "u-4",
+    rateeName: "Ayşe Yılmaz",
+    teamName: "Divizyon Günlüğü",
+    raterType: "teammate",
+    status: "pending",
+    removedAt: null,
+    periodId: PERIOD_CLOSED,
+    periodTitle: "SPR-03 · Divizyon Günlüğü",
+    sprintName: "SPR-03",
+    periodStatus: "closed",
+    periodStartsAt: "2026-12-10T06:00:00Z",
+    periodEndsAt: "2026-12-15T15:00:00Z",
+  },
+];
+
+describe("parseFeedbackHubTab", () => {
+  it("switches between geri-bildirimlerim and degerlendirmelerim", () => {
+    expect(parseFeedbackHubTab(undefined)).toBe("geri-bildirimlerim");
+    expect(parseFeedbackHubTab("degerlendirmelerim")).toBe("degerlendirmelerim");
+    expect(parseFeedbackHubTab("other")).toBe("geri-bildirimlerim");
+  });
+});
+
+describe("buildGivenFeedbackData", () => {
+  it("excludes self evaluations and other users' tasks, computing accurate status counts", () => {
+    const data = buildGivenFeedbackData(
+      SAMPLE_ROWS,
+      "u-me",
+      parseGivenFeedbackParams({}),
+      NOW,
+    );
+
+    expect(data.selectedPeriod?.id).toBe(PERIOD_OPEN);
+    expect(data.counts).toEqual({
+      total: 3,
+      pending: 1,
+      draft: 1,
+      completed: 1,
+    });
+    expect(data.items.map((item) => item.id)).toEqual([
+      "a-peer-pending",
+      "a-peer-draft",
+      "a-mentor-done",
+    ]);
+    expect(data.items.find((item) => item.id === "a-peer-pending")?.actionLabel).toBe(
+      "Değerlendir →",
+    );
+    expect(data.items.find((item) => item.id === "a-peer-draft")?.actionLabel).toBe(
+      "Devam et →",
+    );
+    expect(data.items.find((item) => item.id === "a-mentor-done")?.actionLabel).toBe(
+      "Gönderdiğimi gör →",
+    );
+  });
+
+  it("filters by type, search query, and status while keeping tab counts pre-status-filter", () => {
+    const data = buildGivenFeedbackData(
+      SAMPLE_ROWS,
+      "u-me",
+      parseGivenFeedbackParams({ tur: "teammate", durum: "draft", ara: "irem" }),
+      NOW,
+    );
+
+    expect(data.counts).toEqual({
+      total: 1,
+      pending: 0,
+      draft: 1,
+      completed: 0,
+    });
+    expect(data.items.map((item) => item.rateeName)).toEqual(["İrem Kaya"]);
+  });
+
+  it("marks pending tasks in closed periods as Süresi geçti with no action link", () => {
+    const data = buildGivenFeedbackData(
+      SAMPLE_ROWS,
+      "u-me",
+      parseGivenFeedbackParams({ degerlendirme: PERIOD_CLOSED }),
+      NOW,
+    );
+
+    expect(data.items[0]).toMatchObject({
+      status: "not_completed",
+      actionKind: "expired",
+      actionLabel: "Süresi geçti",
+      href: null,
+    });
+  });
+});
+
+describe("GivenFeedbackView", () => {
+  it("renders summary line, status tabs with counts, filters, and action labels", () => {
+    const data = buildGivenFeedbackData(
+      SAMPLE_ROWS,
+      "u-me",
+      parseGivenFeedbackParams({}),
+      NOW,
+    );
+    const html = renderToStaticMarkup(<GivenFeedbackView data={data} />);
+
+    expect(html).toContain("Başkalarına yaptığım değerlendirmeler");
+    expect(html).toContain("3 atanan görev • 1 bekliyor • 1 taslak • 1 gönderildi");
+    expect(html).toContain("Tümü (3)");
+    expect(html).toContain("Bekliyor (1)");
+    expect(html).toContain("Taslak (1)");
+    expect(html).toContain("Gönderildi (1)");
+    expect(html).toContain("Değerlendir →");
+    expect(html).toContain("Devam et →");
+    expect(html).toContain("Gönderdiğimi gör →");
+    expect(html).not.toContain("Deniz Aydın");
+    expect(html).not.toContain("Gizli Kişi");
+  });
+});
