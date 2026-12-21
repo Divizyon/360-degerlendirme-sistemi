@@ -257,3 +257,32 @@ describe("loadMyFeedback", () => {
     expect(logError).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("several evaluations of one sprint and squad (Efe, 21 Ara)", () => {
+  const siblings = [
+    { id: PERIOD_1, sprint_id: 1, team_id: 10, source: "system", round: 1 },
+    { id: PERIOD_2, sprint_id: 1, team_id: 10, source: "system", round: 2 },
+  ];
+
+  it("adds the round to the label when the sprint and squad has two evaluations", async () => {
+    const deps = makeDeps({
+      listPeriodMeta: vi.fn(async () => [
+        { id: PERIOD_1, sprint_id: 1, team_id: 10, published_at: "2026-12-01T10:00:00Z" },
+        { id: PERIOD_2, sprint_id: 1, team_id: 10, published_at: "2026-12-10T10:00:00Z" },
+      ]),
+      listRoundSiblings: vi.fn(async () => siblings),
+    });
+    const result = await loadMyFeedback(null, deps);
+    if (!result.ok) throw new Error(result.message);
+    const labels = new Map(result.data.periods.map((p) => [p.id, p.label]));
+    expect(labels.get(PERIOD_1)).toMatch(/ · 1\. değerlendirme$/);
+    expect(labels.get(PERIOD_2)).toMatch(/ · 2\. değerlendirme$/);
+    expect(deps.listRoundSiblings).toHaveBeenCalledWith([1]);
+  });
+
+  it("one evaluation per sprint (the default fixture): no round in the labels", async () => {
+    const result = await loadMyFeedback(null, makeDeps({ listRoundSiblings: vi.fn(async () => [siblings[0]]) }));
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.periods.every((p) => !p.label.includes("değerlendirme"))).toBe(true);
+  });
+});

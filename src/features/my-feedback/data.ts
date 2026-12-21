@@ -12,6 +12,7 @@ import { callCommentRpc } from "@/lib/comment-rpc";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadMyFeedback, type MyFeedbackPageData } from "./load-my-feedback";
+import { readRoundSiblings } from "@/features/period/period-round-data";
 
 /** Wraps Supabase errors so their `code` is preserved in the server log. */
 export class MyFeedbackDatabaseError extends Error {
@@ -66,6 +67,10 @@ export async function getMyFeedbackPageData(periodParam: string | null): Promise
 
     async listSprints(ids) {
       return check(await (await supabase()).schema("ortak").from("sprints").select("id, name, starts_on").in("id", ids));
+    },
+
+    async listRoundSiblings(ids) {
+      return readRoundSiblings(await supabase(), ids);
     },
 
     async listTeams(ids) {

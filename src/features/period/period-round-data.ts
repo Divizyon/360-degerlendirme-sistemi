@@ -55,3 +55,19 @@ export async function readPeriodScope(
   if (error) throw new DatabaseError(error);
   return data === null ? null : { sprintId: data.sprint_id, teamId: data.team_id };
 }
+
+/**
+ * Periods of these sprints the user can see (RLS), with their round: the siblings
+ * withRound() counts. A participant or mentor sees only the periods they are in.
+ */
+export async function readRoundSiblings(client: Client, sprintIds: readonly number[]): Promise<unknown[]> {
+  if (sprintIds.length === 0) return [];
+  // GEÇİCİ: round is not in src/types/database.ts yet (see the note at the top).
+  const { data, error } = await client
+    .schema("deg360")
+    .from("periods")
+    .select("id, sprint_id, team_id, source, round" as "id, sprint_id, team_id, source")
+    .in("sprint_id", [...sprintIds]);
+  if (error) throw new DatabaseError(error);
+  return data ?? [];
+}

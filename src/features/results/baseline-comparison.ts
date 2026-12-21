@@ -44,6 +44,10 @@ export type BaselineComparisonPeriodRow = {
   createdAt?: string;
   /** Explicit scale identifier when known (e.g. "1-5"); null means incomparable. */
   scaleKey?: string | null;
+  /** Sprint, squad and round: tells apart several evaluations of one sprint (Efe, 21 Ara). */
+  sprintId?: number | null;
+  teamId?: number | null;
+  round?: number | null;
 };
 
 export type BaselineComparisonResultRow = {

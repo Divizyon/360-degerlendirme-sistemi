@@ -23,6 +23,7 @@ import {
   loadCompetencyTrend,
   type CompetencyTrendData,
 } from "./competency-trend";
+import { readRound } from "@/features/period/period-round-label";
 
 export async function getCompetencyTrendData(request: {
   participantId?: string;
@@ -67,8 +68,9 @@ export async function getCompetencyTrendData(request: {
       const { data, error } = await supabase
         .schema("deg360")
         .from("periods")
+        // GEÇİCİ: round is not in src/types/database.ts yet; read with readRound.
         .select(
-          "id, title, source, status, result_status, starts_at, ends_at, published_at, created_at",
+          "id, title, source, status, result_status, starts_at, ends_at, published_at, created_at, sprint_id, team_id, round" as "id, title, source, status, result_status, starts_at, ends_at, published_at, created_at, sprint_id, team_id",
         )
         .order("starts_at", { ascending: true });
       if (error) throw new Error(`Could not list periods: ${error.message}`);
@@ -82,6 +84,9 @@ export async function getCompetencyTrendData(request: {
         endsAt: row.ends_at,
         publishedAt: row.published_at,
         createdAt: row.created_at,
+        sprintId: row.sprint_id,
+        teamId: row.team_id,
+        round: readRound(row),
       }));
     },
 
