@@ -7,8 +7,22 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("./actions", () => ({}));
 
+import { Dialog } from "@/components/ui/dialog";
+
+import {
+  ClosePeriodButton,
+  ClosePeriodDialogContent,
+  ClosePeriodOutcome,
+} from "./close-period-button";
 import type { PeriodList as PeriodListData, PeriodListItem } from "./load-period-list";
 import { averageParticipationPercent, PeriodList, searchPeriods } from "./period-list";
+import { CLOSE_MESSAGES } from "./period-messages";
+import {
+  INITIAL_ROW_MENU_STATE,
+  nextRowMenuState,
+  PeriodRowMenu,
+  PeriodRowMenuContent,
+} from "./period-row-menu";
 
 // 18 Dec 2026, 10:00 in Turkey.
 const NOW = new Date("2026-12-18T07:00:00Z");
@@ -144,5 +158,195 @@ describe("search and Yayımla (tur 3)", () => {
     expect(html).toContain('value="sprint 4"');
     expect(html).toContain(">Yayımla</a>");
     expect(html).not.toContain("Sprint 3 – Çınar döneminin soruları");
+  });
+});
+
+describe("Dönemi kapat inside ⋯ menu and single-line actions", () => {
+  const menuLinks = [
+    { href: "/donemler/a/puanlama-ayarlari", label: "Puanlama ayarları", ariaLabel: "Sprint 3 – Çınar döneminin puanlama ayarları" },
+    { href: "/donemler/a/duzenle", label: "Düzenle", ariaLabel: "Sprint 3 – Çınar dönemini düzenle" },
+  ];
+
+  it("removes Dönemi kapat from the row and keeps the other action buttons on a single line", () => {
+    const html = renderToStaticMarkup(
+      <PeriodList
+        {...data([item({ id: "a", status: "active" })], {
+          canUpdatePeriods: true,
+          canClosePeriods: true,
+        })}
+        now={NOW}
+      />,
+    );
+
+    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin soruları"');
+    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin atamaları"');
+    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin süresini uzat"');
+    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin diğer işlemleri"');
+    expect(html).not.toContain("Dönemi kapat");
+    expect(html).not.toContain("dönemini kapat");
+
+    expect(html).toContain("overflow-hidden rounded-[var(--radius-card)]");
+    expect(html).toContain("flex-nowrap items-center justify-end gap-2");
+    expect(html).not.toContain("flex-wrap items-start justify-end gap-2");
+    expect(html).toContain("w-96 min-w-96 text-right");
+    expect(html).toContain("whitespace-nowrap text-[var(--text-secondary)]");
+  });
+
+  it("shows Dönemi kapat in the menu after links (with divider) and before Sil", () => {
+    const html = renderToStaticMarkup(
+      <PeriodRowMenuContent
+        links={menuLinks}
+        triggerLabel="Sprint 3 – Çınar döneminin diğer işlemleri"
+        closePeriod={{
+          periodId: "a",
+          periodNameAccusative: "Sprint 3 – Çınar dönemini",
+          isClosable: true,
+          source: "peer_import",
+        }}
+        deletePeriod={{
+          periodId: "a",
+          periodName: "Sprint 3 – Çınar dönemi",
+          periodNameAccusative: "Sprint 3 – Çınar dönemini",
+        }}
+      />,
+    );
+
+    expect(html).toContain('aria-label="Sprint 3 – Çınar dönemini kapat"');
+    expect(html).toContain("<hr ");
+    const editIdx = html.indexOf("Düzenle");
+    const hrIdx = html.indexOf("<hr ");
+    const closeIdx = html.indexOf("Dönemi kapat");
+    const deleteIdx = html.indexOf('aria-label="Sprint 3 – Çınar dönemini sil"');
+    expect(editIdx).toBeGreaterThan(-1);
+    expect(hrIdx).toBeGreaterThan(editIdx);
+    expect(closeIdx).toBeGreaterThan(hrIdx);
+    expect(deleteIdx).toBeGreaterThan(closeIdx);
+  });
+
+  it("keeps the close confirmation dialog open when the menu closes", () => {
+    const opened = nextRowMenuState(INITIAL_ROW_MENU_STATE, { type: "setMenuOpen", open: true });
+    expect(opened).toEqual({ menuOpen: true, closeOpen: false, deleteOpen: false });
+
+    const selected = nextRowMenuState(opened, { type: "selectClose" });
+    expect(selected).toEqual({ menuOpen: false, closeOpen: true, deleteOpen: false });
+
+    // Closing the popover again must not dismiss the confirmation dialog.
+    const menuClosedAgain = nextRowMenuState(selected, { type: "setMenuOpen", open: false });
+    expect(menuClosedAgain).toEqual({ menuOpen: false, closeOpen: true, deleteOpen: false });
+
+    const dialogClosed = nextRowMenuState(menuClosedAgain, { type: "setCloseOpen", open: false });
+    expect(dialogClosed).toEqual({ menuOpen: false, closeOpen: false, deleteOpen: false });
+
+    // In controlled mode ClosePeriodButton does not render a trigger button.
+    const triggerHtml = renderToStaticMarkup(
+      <ClosePeriodButton
+        periodId="a"
+        periodNameAccusative="Sprint 3 – Çınar dönemini"
+        isClosable
+        source="system"
+        open={false}
+        onOpenChange={vi.fn()}
+      />,
+    );
+    expect(triggerHtml).toBe("");
+
+    // Dialog content keeps confirm text, Vazgeç before Kapat, and error message.
+    const dialogHtml = renderToStaticMarkup(
+      <Dialog open>
+        <ClosePeriodDialogContent
+          source="system"
+          isImport={false}
+          summary={{ total: 2, byRaterType: [{ raterType: "teammate", count: 2 }] }}
+          isLoadingSummary={false}
+          error="Kapatma hatası"
+          isClosing={false}
+          onCancel={vi.fn()}
+          onConfirm={vi.fn()}
+        />
+      </Dialog>,
+    );
+    expect(dialogHtml).toContain("Dönemi kapat");
+    expect(dialogHtml).toContain(CLOSE_MESSAGES.confirm);
+    expect(dialogHtml).toContain("Kapatma hatası");
+    expect(dialogHtml.indexOf("Vazgeç")).toBeLessThan(dialogHtml.indexOf(">Kapat<"));
+  });
+
+  it("renders success and warning outcome messages for closed periods", () => {
+    const successHtml = renderToStaticMarkup(
+      <ClosePeriodOutcome outcome={{ kind: "success", text: "Dönem kapatıldı. Sonuçlar hesaplandı.", steps: [] }} />,
+    );
+    expect(successHtml).toContain('role="status"');
+    expect(successHtml).toContain('data-variant="success"');
+    expect(successHtml).toContain("Dönem kapatıldı. Sonuçlar hesaplandı.");
+
+    const warningHtml = renderToStaticMarkup(
+      <ClosePeriodOutcome
+        outcome={{ kind: "warning", text: CLOSE_MESSAGES.stepsLeft, steps: ["Sonuçlar hesaplanamadı."] }}
+      />,
+    );
+    expect(warningHtml).toContain('data-variant="warning"');
+    expect(warningHtml).toContain(CLOSE_MESSAGES.stepsLeft);
+    expect(warningHtml).toContain("<li>Sonuçlar hesaplanamadı.</li>");
+  });
+
+  it("hides Dönemi kapat for non-closable periods and unauthorized users, and hides ⋯ when menu is empty", () => {
+    const unauthorizedHtml = renderToStaticMarkup(
+      <PeriodRowMenuContent
+        links={menuLinks}
+        triggerLabel="İşlemler"
+        closePeriod={null}
+      />,
+    );
+    expect(unauthorizedHtml).not.toContain("Dönemi kapat");
+    expect(unauthorizedHtml).not.toContain("<hr ");
+
+    const nonClosableHtml = renderToStaticMarkup(
+      <PeriodRowMenuContent
+        links={menuLinks}
+        triggerLabel="İşlemler"
+        closePeriod={{
+          periodId: "c",
+          periodNameAccusative: "Sprint 2 – Çınar dönemini",
+          isClosable: false,
+          source: "system",
+        }}
+      />,
+    );
+    expect(nonClosableHtml).not.toContain("Dönemi kapat");
+    expect(nonClosableHtml).not.toContain("<hr ");
+
+    // Active inventory period has no Puanlama ayarları/Kapsam/Düzenle/Sil links:
+    // the menu trigger shows only when Dönemi kapat is available.
+    const activeInventory = item({ id: "inv-a", status: "active", source: "baseline_inventory" });
+    const withPermission = renderToStaticMarkup(
+      <PeriodList {...data([activeInventory], { canClosePeriods: true })} now={NOW} />,
+    );
+    expect(withPermission).toContain("diğer işlemleri");
+
+    const withoutPermission = renderToStaticMarkup(
+      <PeriodList {...data([activeInventory], { canClosePeriods: false })} now={NOW} />,
+    );
+    expect(withoutPermission).not.toContain("diğer işlemleri");
+
+    const closedInventory = item({ id: "inv-c", status: "closed", source: "baseline_inventory" });
+    const closedInventoryHtml = renderToStaticMarkup(
+      <PeriodList {...data([closedInventory], { canClosePeriods: true })} now={NOW} />,
+    );
+    expect(closedInventoryHtml).not.toContain("diğer işlemleri");
+
+    // Standalone PeriodRowMenu with no visible menu items and non-closable closePeriod emits no trigger.
+    const emptyMenuHtml = renderToStaticMarkup(
+      <PeriodRowMenu
+        links={[]}
+        triggerLabel="Boş menü"
+        closePeriod={{
+          periodId: "inv-c",
+          periodNameAccusative: "Envanter dönemini",
+          isClosable: false,
+          source: "baseline_inventory",
+        }}
+      />,
+    );
+    expect(emptyMenuHtml).toBe("");
   });
 });

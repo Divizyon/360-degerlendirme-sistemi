@@ -31,7 +31,6 @@ import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { formatIstanbulDateTime } from "./date-time";
 import { isClosablePeriod } from "./close-period";
-import { ClosePeriodButton } from "./close-period-button";
 import { ExtendPeriodButton } from "./extend-period-button";
 import { selectClassName } from "./form-styles";
 import { inventoryAnswersHref } from "./inventory-answers";
@@ -478,7 +477,7 @@ function PeriodTable({
   participation?: Record<string, PeriodParticipation>;
 }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)]">
+    <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)]">
       <Table>
         <TableCaption className="sr-only">Değerlendirme dönemleri</TableCaption>
         <TableHeader>
@@ -487,7 +486,7 @@ function PeriodTable({
             <TableHead scope="col">Tür</TableHead>
             <TableHead scope="col">Tarih aralığı (Türkiye saati)</TableHead>
             <TableHead scope="col">Durum</TableHead>
-            <TableHead scope="col" className="text-right">
+            <TableHead scope="col" className="w-96 min-w-96 text-right">
               İşlemler
             </TableHead>
           </TableRow>
@@ -495,13 +494,13 @@ function PeriodTable({
         <TableBody>
           {periods.map((period) => (
             <TableRow key={period.id}>
-              <TableCell>
+              <TableCell className="min-w-40">
                 <div className="font-semibold">{period.sprintName}</div>
                 <span className="mt-1 inline-flex rounded-[var(--radius-button)] bg-[var(--bg-card)] px-2 py-0.5 text-xs font-medium">
                   {period.teamName}
                 </span>
               </TableCell>
-              <TableCell className="text-[var(--text-secondary)]">
+              <TableCell className="whitespace-nowrap text-[var(--text-secondary)]">
                 {PERIOD_SOURCE_LABELS[period.source]}
               </TableCell>
               <TableCell className="min-w-52">
@@ -519,10 +518,10 @@ function PeriodTable({
                   />
                 )}
               </TableCell>
-              <TableCell>
+              <TableCell className="whitespace-nowrap">
                 <PeriodStatusBadge status={period.status} />
               </TableCell>
-              <TableCell>
+              <TableCell className="w-96 min-w-96">
                 <PeriodActions
                   period={period}
                   canUpdatePeriods={canUpdatePeriods}
@@ -548,7 +547,7 @@ function PeriodDateRange({ period }: { period: PeriodListItem }) {
         {startDate} <span aria-hidden="true">→</span>
         <span className="sr-only">ile</span> {endDate}
       </div>
-      <div className="text-xs text-[var(--text-secondary)]">
+      <div className="text-xs whitespace-nowrap text-[var(--text-secondary)]">
         {startTime ?? ""} – {endTime ?? ""}
         {days !== null ? ` · ${days} gün` : ""}
       </div>
@@ -564,8 +563,8 @@ const RESULT_STATUSES: ReadonlySet<PeriodListItem["status"]> = new Set(["closed"
  * for all but inventories (US 1.2.1, US 1.2.3 and US 1.3.1 pages; non-draft
  * periods open in read-only mode). Edit
  * and delete for drafts only (US 1.1.3 AC4; the server checks too).
- * Prototype layout: the frequent links and every dialog button stay visible,
- * the other links sit in the "⋯" menu.
+ * Prototype layout: the frequent links and "Süreyi uzat" stay visible on one
+ * line; the other links, "Dönemi kapat" and "Sil" sit in the "⋯" menu.
  */
 function PeriodActions({
   period,
@@ -579,7 +578,8 @@ function PeriodActions({
   // Each row has the same visible texts, so the accessible names say which period.
   const names = periodNames(period);
   const base = `${PERIOD_LIST_PATH}/${period.id}`;
-  const linkClass = buttonVariants({ variant: "outline", size: "sm" });
+  const linkClass = cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0 whitespace-nowrap");
+  const ghostLinkClass = cn(buttonVariants({ variant: "ghost", size: "sm" }), "shrink-0 whitespace-nowrap");
 
   const menuLinks: PeriodRowMenuLink[] = [];
   // An inventory takes its scores from the iteration's question set and has no weights or levels.
@@ -599,7 +599,26 @@ function PeriodActions({
   }
 
   return (
-    <div className="flex flex-wrap items-start justify-end gap-2">
+    <PeriodRowMenu
+      links={menuLinks}
+      triggerLabel={`${names.genitive} diğer işlemleri`}
+      closePeriod={
+        // US 1.4.3: close an active period (or draft import) from the menu; stays mounted so the outcome stays visible.
+        canClosePeriods
+          ? {
+              periodId: period.id,
+              periodNameAccusative: names.accusative,
+              isClosable: isClosablePeriod(period),
+              source: period.source,
+            }
+          : null
+      }
+      deletePeriod={
+        isEditablePeriodStatus(period.status)
+          ? { periodId: period.id, periodName: names.nominative, periodNameAccusative: names.accusative }
+          : null
+      }
+    >
       <Link href={`${base}/sorular`} className={linkClass} aria-label={`${names.genitive} soruları`}>
         Sorular
       </Link>
@@ -621,7 +640,7 @@ function PeriodActions({
         // Prototype "Yayımla": the period is opened from its questions page (StartPeriodButton checks blockers there).
         <Link
           href={`${base}/sorular`}
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
+          className={ghostLinkClass}
           aria-label={`${names.accusative} yayımla (sorular sayfasında)`}
         >
           Yayımla
@@ -631,7 +650,7 @@ function PeriodActions({
         // US 3.1.2: sonuçlar dönem kapandıktan sonra hesaplanır ve görülür.
         <Link
           href={`${base}/sonuclar`}
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
+          className={ghostLinkClass}
           aria-label={`${names.genitive} sonuçları`}
         >
           Sonuçlar
@@ -646,26 +665,7 @@ function PeriodActions({
           originalEndsAt={period.originalEndsAt}
         />
       )}
-      {/* US 1.4.3: close an active period by hand (periods:update only; the server checks too).
-          Kept in the row after the close so the result message stays. */}
-      {canClosePeriods && (
-        <ClosePeriodButton
-          periodId={period.id}
-          periodNameAccusative={names.accusative}
-          isClosable={isClosablePeriod(period)}
-          source={period.source}
-        />
-      )}
-      <PeriodRowMenu
-        links={menuLinks}
-        triggerLabel={`${names.genitive} diğer işlemleri`}
-        deletePeriod={
-          isEditablePeriodStatus(period.status)
-            ? { periodId: period.id, periodName: names.nominative, periodNameAccusative: names.accusative }
-            : null
-        }
-      />
-    </div>
+    </PeriodRowMenu>
   );
 }
 
