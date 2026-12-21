@@ -26,9 +26,18 @@ describe("CreateChoiceView", () => {
     expect(html).toContain("Envanter testi");
     expect(html).toContain("Başlangıç ya da bitiş envanterini program geneline gönderir. Yetkinliklere genel bakış.");
     expect(html).toContain("lucide-clipboard-list");
-    expect(html).not.toContain("aria-disabled");
+    // No card is disabled (the attribute; button classes may name the aria-disabled: variant).
+    expect(html).not.toMatch(/ aria-disabled="/);
     // Card icons are decorative: the title says what the card is.
     expect(html.match(/aria-hidden="true"/g)?.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("links to the drafts page from the top right (Efe, 21 Ara)", () => {
+    const html = renderToStaticMarkup(<CreateChoiceView iteration={{ id: 8, name: "Güz 2026 Dönemi" }} />);
+    expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni\/taslaklar"[^>]*>.*Taslak değerlendirmeler<\/a>/);
+    // In the page header's action area, after the title, not among the three choice cards.
+    expect(html.indexOf("Taslak değerlendirmeler")).toBeGreaterThan(html.indexOf("Değerlendirme oluştur</h1>"));
+    expect(html.match(/data-slot="create-choice-card"/g)).toHaveLength(3);
   });
 
   it("falls back to the period list without an iteration", () => {

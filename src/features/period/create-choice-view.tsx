@@ -2,8 +2,9 @@
 // heading, then three large link cards: sprint, standalone and "Envanter
 // testi" (042 EK 7). Server component.
 import Link from "next/link";
-import { ArrowLeft, ClipboardList, RefreshCw, TextCursorInput, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ClipboardList, History, RefreshCw, TextCursorInput, type LucideIcon } from "lucide-react";
 
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 import {
@@ -13,6 +14,7 @@ import {
   WIZARD_BACK_LINK,
   type CreateChoice,
 } from "./create-choice";
+import { DRAFTS_BUTTON_LABEL, DRAFTS_PATH } from "./evaluation-drafts";
 import type { IterationRow } from "./load-period-list";
 
 const BACK_LINK_CLASS =
@@ -42,7 +44,17 @@ export function CreateChoiceView({ iteration }: CreateChoiceViewProps) {
         {back.label}
       </Link>
 
-      <PageHeader title={CREATE_CHOICE_TITLE} description={iterationName} />
+      <PageHeader
+        title={CREATE_CHOICE_TITLE}
+        description={iterationName}
+        // Efe (21 Ara): the half-finished flows of the program team, top right.
+        actions={
+          <Link href={DRAFTS_PATH} className={buttonVariants({ variant: "outline" })}>
+            <History aria-hidden="true" className="size-4" />
+            {DRAFTS_BUTTON_LABEL}
+          </Link>
+        }
+      />
 
       <ul className="grid gap-5 md:grid-cols-3">
         {CREATE_CHOICE_CARDS.map((card) => {
