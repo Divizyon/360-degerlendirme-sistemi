@@ -13,6 +13,12 @@ import {
   type SprintWizardReviewQuestionsProps,
 } from "./sprint-wizard-review-questions";
 
+// Text between tags (collected, not stripped: no sanitizer-like replace; CodeQL
+// js/incomplete-multi-character-sanitization). Same result for markup that starts and ends with a tag.
+function textOf(markup: string): string {
+  return Array.from(markup.matchAll(/>([^<]*)</g), (match) => match[1]).join("");
+}
+
 const POOL: SprintWizardQuestionPool = [
   { id: "t1", raterTypes: ["teammate"] },
   { id: "s1", raterTypes: ["self", "teammate"] },
@@ -59,7 +65,7 @@ describe("SprintWizardReviewQuestions", () => {
     expect(html).toMatch(/<h2[^>]*>Sorular<\/h2>/);
     expect(html).toContain('role="group" aria-label="Soruları gösterilen tür"');
     const tabs = html.match(/<button type="button" aria-pressed="(true|false)"[^>]*>.*?<\/button>/g) ?? [];
-    expect(tabs.map((tab) => tab.replace(/<[^>]+>/g, ""))).toEqual(["Öz(1)", "Akran(2)", "Teknik(0)"]);
+    expect(tabs.map((tab) => textOf(tab))).toEqual(["Öz(1)", "Akran(2)", "Teknik(0)"]);
     expect(tabs[0]).toContain('aria-pressed="true"');
     expect(html).toContain('aria-label="Öz soruları"');
   });
