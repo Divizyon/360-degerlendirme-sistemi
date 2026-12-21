@@ -16,15 +16,30 @@ import type {
   InventorySectionView,
 } from "./inventory-results";
 import { RESULT_MESSAGES } from "./messages";
+import { focusParticipants } from "./participant-focus";
+import { ParticipantFocusBar } from "./participant-focus-bar";
 import { PublishResultsButton } from "./publish-results-button";
 import { ApprovalNote, formatDate } from "./results-view";
 import { formatSelfGap } from "./self-gap";
 import { UnpublishResultsButton } from "./unpublish-results-button";
 
-export function InventoryResultsView({ data }: { data: InventoryResultsData }) {
+export function InventoryResultsView({
+  data,
+  focusParticipantId = null,
+  returnPath = null,
+}: {
+  data: InventoryResultsData;
+  /** `?kisi=`: only this participant is shown (and the period actions are hidden). */
+  focusParticipantId?: string | null;
+  /** `?geri=`: page the single-participant view links back to. */
+  returnPath?: string | null;
+}) {
+  const { participants, focused } = focusParticipants(data.participants, focusParticipantId);
+
   return (
     <>
       <div className="flex flex-col gap-3">
+        {focused && <ParticipantFocusBar periodId={data.period.id} name={focused.name} returnPath={returnPath} />}
         <h1 className="text-xl font-semibold">{data.period.title ?? "Envanter dönemi"} · Sonuçlar</h1>
         <p className="max-w-[65ch] text-sm text-[var(--text-secondary)]">
           Puanlar envanter formunun bölümlerine göre, cevaplardan hesaplanır. Fark, yalnızca iki envanterde de puanlanan
@@ -34,27 +49,28 @@ export function InventoryResultsView({ data }: { data: InventoryResultsData }) {
         {data.publishedAt && (
           <StatusMessage variant="success">Yayımlandı — {formatDate(data.publishedAt)}</StatusMessage>
         )}
-        {data.canApprove && (
+        {/* Onay ve yayın bütün ekibin işidir: tek kişi gösterilirken butonlar yoktur. */}
+        {!focused && data.canApprove && (
           <ApproveResultsButton
             periodId={data.period.id}
             description="Dönemin envanter sonuçları onaylanacak. Onaydan sonra yayımlayabilirsiniz."
           />
         )}
         {/* Yayından sonra da yerinde kalır: bildirim sonucu mesajı kaybolmasın (results-view.tsx ile aynı). */}
-        {(data.canPublish || data.publishedAt) && (
+        {!focused && (data.canPublish || data.publishedAt) && (
           <PublishResultsButton periodId={data.period.id} canPublish={data.canPublish} />
         )}
-        <UnpublishResultsButton periodId={data.period.id} canUnpublish={data.canUnpublish} />
+        {!focused && <UnpublishResultsButton periodId={data.period.id} canUnpublish={data.canUnpublish} />}
       </div>
 
-      {data.participants.length === 0 ? (
+      {participants.length === 0 ? (
         <EmptyState
           icon={<ClipboardList />}
           title="Sonuç yok"
           description={data.isClosed ? RESULT_MESSAGES.noInventoryAnswers : RESULT_MESSAGES.inventoryNotClosed}
         />
       ) : (
-        data.participants.map((participant) => <ParticipantSection key={participant.id} participant={participant} />)
+        participants.map((participant) => <ParticipantSection key={participant.id} participant={participant} />)
       )}
     </>
   );
