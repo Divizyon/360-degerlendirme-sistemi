@@ -399,15 +399,20 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/duzenle`);
   });
 
-  // Task 048 EK 1 (local prototype, departs from US 1.1.3 AC4): any status is deleted, by id only.
-  it("deletePeriodAction filters delete by eq(id) only", async () => {
+  // US 1.1.3 AC4 (PR #209 review): only a draft whose results are not published is deleted.
+  it("deletePeriodAction deletes only a draft, never a published period", async () => {
     const schemas: string[] = [];
     const tables: string[] = [];
     const deleteEq: [string, unknown][] = [];
+    const deleteNeq: [string, unknown][] = [];
 
     const deleteChain = {
       eq: (col: string, val: unknown) => {
         deleteEq.push([col, val]);
+        return deleteChain;
+      },
+      neq: (col: string, val: unknown) => {
+        deleteNeq.push([col, val]);
         return deleteChain;
       },
       select: async () => ({ data: [{ id: PERIOD_ID }], error: null }),
@@ -439,7 +444,11 @@ describe("period Supabase/auth wiring", () => {
     expect(mocks.createClient).toHaveBeenCalledTimes(1);
     expect(schemas).toEqual(["deg360"]);
     expect(tables).toEqual(["periods"]);
-    expect(deleteEq).toEqual([["id", PERIOD_ID]]);
+    expect(deleteEq).toEqual([
+      ["id", PERIOD_ID],
+      ["status", "draft"],
+    ]);
+    expect(deleteNeq).toEqual([["result_status", "published"]]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
   });
 

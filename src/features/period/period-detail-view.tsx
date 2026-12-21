@@ -154,9 +154,8 @@ function PeriodDetailActions({
 
   return (
     <>
-      {/* 048 (+ EK 1, local prototype): delete a wrongly created period in any
-          status; one that has started needs the strong confirmation. */}
-      {canDeletePeriods && (
+      {/* Only a draft can be deleted (US 1.1.3 AC4; the server checks it too, PR #209 review). */}
+      {canDeletePeriods && period.status === "draft" && (
         <DeletePeriodNavigateButton
           periodId={period.id}
           periodName={`${title} dönemi`}

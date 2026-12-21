@@ -83,12 +83,9 @@ describe("PeriodDetailView · Sil", () => {
   });
 
   it.each(["active", "closed", "published"] as const)(
-    "shows Sil on a %s period with the strong confirmation and real counts",
+    "shows no Sil on a %s period: only a draft can be deleted (US 1.1.3 AC4, PR #209 review)",
     (status) => {
-      const buttons = deleteButtons(renderDetail(detail(status, true)));
-      expect(buttons).toHaveLength(1);
-      // Name to type = page heading; 3 tasks, 2 with answers (completed + draft).
-      expect(buttons[0]).toContain('data-strong="Mobil|3|2"');
+      expect(deleteButtons(renderDetail(detail(status, true)))).toHaveLength(0);
     },
   );
 
@@ -134,14 +131,12 @@ function renderSprint(canDeletePeriods?: boolean) {
 }
 
 describe("SprintPageView · Sil", () => {
-  it("shows Sil on every card; the page refreshes after; a started one needs the strong confirmation", () => {
+  it("shows Sil only on the draft card; the page refreshes after", () => {
     const buttons = deleteButtons(renderSprint(true));
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0]).toContain('data-name="Divizyon Günlüğü dönemi"');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toContain('data-name="Program İzleme dönemi"');
     expect(buttons[0]).toContain('data-after="refresh"');
-    expect(buttons[0]).toContain('data-strong="Divizyon Günlüğü|200|120"');
-    expect(buttons[1]).toContain('data-name="Program İzleme dönemi"');
-    expect(buttons[1]).toContain('data-strong="none"');
+    expect(buttons[0]).toContain('data-strong="none"');
   });
 
   it("shows no Sil without the delete permission", () => {

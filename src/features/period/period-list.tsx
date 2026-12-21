@@ -753,7 +753,8 @@ function SquadPeriodCard({
   canDelete?: boolean;
   deleteImpact?: DeletionImpact;
 }) {
-  const showDelete = canDelete;
+  // Only a draft can be deleted (US 1.1.3 AC4; the server checks it too, PR #209 review).
+  const showDelete = canDelete && isEditablePeriodStatus(card.status);
   // A started period: strong confirmation with the counts (the card's own totals if not loaded).
   const strongConfirm = needsStrongDeleteConfirmation(card.status)
     ? {
