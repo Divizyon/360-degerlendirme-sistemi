@@ -16,20 +16,14 @@ vi.mock("./close-period-button", () => ({ ClosePeriodButton: () => null }));
 type StubProps = {
   periodName: string;
   afterDelete: { href: string } | "refresh";
-  strongConfirm?: { name: string; impact: { assignmentCount: number; answeredCount: number } };
 };
 vi.mock("./delete-period-navigate-button", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  DeletePeriodNavigateButton: ({ periodName, afterDelete, strongConfirm }: StubProps) => (
+  DeletePeriodNavigateButton: ({ periodName, afterDelete }: StubProps) => (
     <button
       data-testid="delete"
       data-name={periodName}
       data-after={afterDelete === "refresh" ? "refresh" : afterDelete.href}
-      data-strong={
-        strongConfirm
-          ? `${strongConfirm.name}|${strongConfirm.impact.assignmentCount}|${strongConfirm.impact.answeredCount}`
-          : "none"
-      }
     >
       Sil
     </button>
@@ -79,7 +73,6 @@ describe("PeriodDetailView · Sil", () => {
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toContain('data-name="Sprint 3 · Mobil dönemi"');
     expect(buttons[0]).toContain('data-after="/donemler?donem=5"');
-    expect(buttons[0]).toContain('data-strong="none"');
   });
 
   it.each(["active", "closed", "published"] as const)(
@@ -125,7 +118,6 @@ function renderSprint(canDeletePeriods?: boolean) {
       cards={buildSquadCards(PERIODS, 3, undefined)}
       canManage
       canDeletePeriods={canDeletePeriods}
-      deleteImpactByPeriodId={{ "s3-gunluk": { assignmentCount: 200, answeredCount: 120 } }}
     />,
   );
 }
@@ -136,7 +128,6 @@ describe("SprintPageView · Sil", () => {
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toContain('data-name="Program İzleme dönemi"');
     expect(buttons[0]).toContain('data-after="refresh"');
-    expect(buttons[0]).toContain('data-strong="none"');
   });
 
   it("shows no Sil without the delete permission", () => {
