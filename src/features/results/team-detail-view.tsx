@@ -1,6 +1,6 @@
 "use client";
 
-// Team detail page under "Genel bakış" (Efe rev35): one team of the selected period, in tabs.
+// Team detail page under "Değerlendirme takibi" (Efe rev35, 21 Ara): one team of the selected period, in tabs.
 // The tabs change the address (?sekme=) without reloading the page.
 import {
   ArrowLeft,
@@ -59,7 +59,6 @@ import {
   teamDetailBackLink,
   teamDetailPath,
   type TeamDetail,
-  type TeamDetailSection,
   type TeamDetailTab,
 } from "./team-detail";
 
@@ -83,8 +82,6 @@ type TeamDetailViewProps = {
   squadRoles?: Readonly<Record<string, SquadRole>>;
   /** Participant id → whom they evaluate, with task status (rev43); empty when not read. */
   raterTasks?: RaterTasksByUser;
-  /** Where the page lives (address and back link); the content is the same. */
-  section?: TeamDetailSection;
 };
 
 export function TeamDetailView({
@@ -94,17 +91,16 @@ export function TeamDetailView({
   actions,
   squadRoles,
   raterTasks,
-  section = "genel-bakis",
 }: TeamDetailViewProps) {
   const { period, team, teamKey } = detail;
-  const backLink = teamDetailBackLink(period.id, section);
+  const backLink = teamDetailBackLink(period.id);
   const [tab, setTab] = useState<TeamDetailTab>(initialTab);
   const baseId = useId();
 
   function selectTab(next: TeamDetailTab) {
     setTab(next);
     // Address only: the data is already on the page, so nothing is fetched again.
-    window.history.replaceState(null, "", teamDetailPath(teamKey, period.id, next, section));
+    window.history.replaceState(null, "", teamDetailPath(teamKey, period.id, next));
   }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {

@@ -1,4 +1,4 @@
-// Server side of the team detail page (/genel-bakis/<ekip> and /ilerleme/ekip/<ekip>).
+// Server side of the team detail page (/ilerleme/ekip/<ekip>).
 import "server-only";
 
 import { notFound } from "next/navigation";
@@ -12,22 +12,19 @@ import { getRaterTasks } from "./rater-tasks-data";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
 import { getSquadRoles } from "./squad-roles-data";
 import { assignmentPersonRole } from "./team-assignments";
-import { findTeamDetail, parseTeamDetailTab, type TeamDetailSection } from "./team-detail";
+import { findTeamDetail, parseTeamDetailTab } from "./team-detail";
 import { TeamDetailView } from "./team-detail-view";
 
 type TeamDetailPageProps = {
   params: Promise<{ teamId: string }>;
   searchParams: Promise<{ donem?: string | string[]; sekme?: string | string[] }>;
-  section: TeamDetailSection;
 };
 
 /**
- * Team detail content, shared by /genel-bakis/<ekip> (team cards) and /ilerleme/ekip/<ekip>
- * (Değerlendirme takibi team rows, Efe 21 Ara). Only the address, the back link and which
- * evaluations are counted differ: Değerlendirme takibi counts sprint evaluations only, like its
- * team rows.
+ * One team's detail (Efe, 21 Ara: one page, opened from the Genel bakış team cards and the
+ * Değerlendirme takibi team rows). Sprint evaluations only, like the Değerlendirme takibi rows.
  */
-export function TeamDetailPage({ params, searchParams, section }: TeamDetailPageProps) {
+export function TeamDetailPage({ params, searchParams }: TeamDetailPageProps) {
   return (
     <div className="w-full">
       {/* Per-request data (session + database) streams inside Suspense under cacheComponents. */}
@@ -40,22 +37,19 @@ export function TeamDetailPage({ params, searchParams, section }: TeamDetailPage
           </MessageCard>
         }
       >
-        <TeamDetailContent params={params} searchParams={searchParams} section={section} />
+        <TeamDetailContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function TeamDetailContent({ params, searchParams, section }: TeamDetailPageProps) {
+async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) {
   const [{ teamId }, query] = await Promise.all([params, searchParams]);
   const requestedPeriodId = Array.isArray(query.donem) ? query.donem[0] : query.donem;
 
-  // Same program-team-only loader as /genel-bakis and /ilerleme (role check + audit inside).
+  // Same program-team-only loader as /ilerleme (role check + audit inside).
   // 049 (EK 1): `?donem=` is a program period (iteration); its evaluations are summed.
-  const result = await getIterationCompletion(
-    requestedPeriodId,
-    section === "ilerleme" ? { onlySprintPeriods: true } : undefined,
-  );
+  const result = await getIterationCompletion(requestedPeriodId, { onlySprintPeriods: true });
   if (!result.ok) {
     return (
       <MessageCard>
@@ -104,7 +98,6 @@ async function TeamDetailContent({ params, searchParams, section }: TeamDetailPa
       actions={actions}
       squadRoles={squadRoles}
       raterTasks={raterTasks}
-      section={section}
     />
   );
 }

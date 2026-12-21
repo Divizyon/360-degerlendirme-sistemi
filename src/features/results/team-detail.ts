@@ -1,4 +1,4 @@
-// Team detail page under "Genel bakış" (Efe rev35): one team of the selected period.
+// Team detail page (Efe rev35; under Değerlendirme takibi since 21 Ara): one team of the selected period.
 // Pure functions over the data the overview already loads (completion.ts); no new queries.
 
 import type { RaterType } from "@/lib/rater-types";
@@ -81,35 +81,18 @@ export function findTeamDetail(data: OverallCompletionData, teamKey: string): Te
 }
 
 /**
- * Where the team detail page is opened from: the Genel bakış team cards (/genel-bakis/<ekip>)
- * or the Değerlendirme takibi team rows (/ilerleme/ekip/<ekip>, Efe 21 Ara). Same content.
+ * Address of a team's detail page, keeping the selected period. One page (Efe, 21 Ara): the
+ * Genel bakış team cards and the Değerlendirme takibi team rows both open it.
  */
-export type TeamDetailSection = "genel-bakis" | "ilerleme";
-
-const TEAM_DETAIL_SECTIONS: Record<TeamDetailSection, { teamBase: string; back: string; backLabel: string }> = {
-  "genel-bakis": { teamBase: "/genel-bakis", back: "/genel-bakis", backLabel: "Genel bakış" },
-  ilerleme: { teamBase: "/ilerleme/ekip", back: "/ilerleme", backLabel: "Değerlendirme takibi" },
-};
-
-/** Address of a team's detail page, keeping the selected period. */
-export function teamDetailPath(
-  teamKey: string,
-  periodId: string,
-  tab?: TeamDetailTab,
-  section: TeamDetailSection = "genel-bakis",
-): string {
+export function teamDetailPath(teamKey: string, periodId: string, tab?: TeamDetailTab): string {
   const params = new URLSearchParams({ donem: periodId });
   if (tab && tab !== "degerlendirmeler") params.set("sekme", tab);
-  return `${TEAM_DETAIL_SECTIONS[section].teamBase}/${encodeURIComponent(teamKey)}?${params.toString()}`;
+  return `/ilerleme/ekip/${encodeURIComponent(teamKey)}?${params.toString()}`;
 }
 
-/** The detail page's back link: the page the team was opened from, same period. */
-export function teamDetailBackLink(
-  periodId: string,
-  section: TeamDetailSection = "genel-bakis",
-): { href: string; label: string } {
-  const { back, backLabel } = TEAM_DETAIL_SECTIONS[section];
-  return { href: `${back}?donem=${encodeURIComponent(periodId)}`, label: backLabel };
+/** The detail page's back link: Değerlendirme takibi, same period. */
+export function teamDetailBackLink(periodId: string): { href: string; label: string } {
+  return { href: `/ilerleme?donem=${encodeURIComponent(periodId)}`, label: "Değerlendirme takibi" };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

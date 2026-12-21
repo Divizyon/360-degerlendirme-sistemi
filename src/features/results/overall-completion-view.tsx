@@ -536,9 +536,9 @@ function TeamCompletionSection({
               {sortedTeams.map((team) => {
                 const { percent, completed, assigned } = team.completion;
                 const belowFull = isBelowFullCompletion(team.completion);
-                const href = teamDetailPath(teamFilterKey(team.teamId), periodId, undefined, "ilerleme");
+                const href = teamDetailPath(teamFilterKey(team.teamId), periodId);
                 return (
-                  // Efe (21 Ara): the whole row opens the team detail (Genel bakış content, /ilerleme/ekip); the name link is the
+                  // Efe (21 Ara): the whole row opens the team detail (/ilerleme/ekip); the name link is the
                   // keyboard / screen reader target, the row click is a mouse shortcut.
                   <TableRow
                     key={team.teamId ?? "unassigned"}

@@ -52,7 +52,7 @@ describe("program period select (049 EK 1)", () => {
     expect(html).not.toContain("Sprint 3");
     // 3 tasks from two evaluations; the team card keeps the program period in its link.
     expect(html).toContain("2/3 görev");
-    expect(html).toContain('href="/genel-bakis/1?donem=8"');
+    expect(html).toContain('href="/ilerleme/ekip/1?donem=8"');
     expect(html).toContain("2 katılımcı");
   });
 
@@ -82,6 +82,6 @@ describe("program period select (049 EK 1)", () => {
       href: "/donemler?donem=8",
       label: "Program döneminin değerlendirmeleri",
     });
-    expect(teamDetailPath("1", "8")).toBe("/genel-bakis/1?donem=8");
+    expect(teamDetailPath("1", "8")).toBe("/ilerleme/ekip/1?donem=8");
   });
 });
