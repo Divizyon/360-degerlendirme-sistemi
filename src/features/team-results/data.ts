@@ -37,7 +37,7 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
         check(
           await db
             .from("periods")
-            .select("id, source, sprint_id, team_id, result_status, published_at")
+            .select("id, source, sprint_id, team_id, result_status, published_at, round")
             .eq("result_status", "published")
             .not("source", "in", "(baseline_inventory,end_inventory)")
             .not("sprint_id", "is", null)
