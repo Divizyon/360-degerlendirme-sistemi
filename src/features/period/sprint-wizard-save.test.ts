@@ -107,4 +107,31 @@ describe("saveSprintWizard with picked questions (Soru seç)", () => {
     await saveSprintWizard({ ...INPUT, mode: "draft" }, deps({ addQuestions }));
     expect(addQuestions).not.toHaveBeenCalled();
   });
+
+  describe("weights (Efe, 21 Ara)", () => {
+    const WEIGHTS = { typeWeights: [{ evaluationType: "self" as const, weight: 100 }], questionWeights: [] };
+
+    it("writes the weights into every new period after its questions, before assignments", async () => {
+      const calls: string[] = [];
+      const d = deps({
+        addQuestions: vi.fn(async ({ periodId }) => (calls.push(`copy ${periodId}`), { ok: true as const, data: {} })),
+        saveWeights: vi.fn(async (periodId) => (calls.push(`weights ${periodId}`), { ok: true as const, data: undefined })),
+        generateAssignments: vi.fn(async (periodId) => (calls.push(`assign ${periodId}`), { ok: true as const, data: {} })),
+      });
+      await saveSprintWizard({ ...INPUT, mode: "send", questionIds: ["q1"], weights: WEIGHTS }, d);
+      expect(d.saveWeights).toHaveBeenCalledWith("new-1", WEIGHTS);
+      expect(calls).toEqual(["copy new-1", "weights new-1", "assign new-1", "copy new-2", "weights new-2", "assign new-2"]);
+    });
+
+    it("keeps the period a draft and lists the problem when the weights fail", async () => {
+      const d = deps({
+        saveWeights: vi.fn(async () => ({ ok: false as const, message: "Puan ağırlıkları kaydedilemedi." })),
+      });
+      const outcome = await saveSprintWizard({ ...INPUT, mode: "send", weights: WEIGHTS }, d);
+      expect(outcome.created).toHaveLength(2);
+      expect(outcome.started).toHaveLength(0);
+      expect(d.generateAssignments).not.toHaveBeenCalled();
+      expect(outcome.problems[0]).toBe("Marketplace · A: Puan ağırlıkları kaydedilemedi.");
+    });
+  });
 });

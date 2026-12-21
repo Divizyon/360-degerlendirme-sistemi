@@ -24,7 +24,15 @@ export type SprintWizardPreviewQuestion = EvaluationQuestion & {
 };
 
 /** An active bank question, as the wizard needs it to know which types ask it. */
-export type SprintWizardBankQuestion = { id: string; raterTypes: readonly string[] };
+export type SprintWizardBankQuestion = {
+  id: string;
+  raterTypes: readonly string[];
+  /** For the scoring weights (Kontrol step): what counts and how it is grouped. */
+  questionType?: string;
+  competencyName?: string | null;
+  /** Named in a weight problem about a shared question. */
+  body?: string;
+};
 
 /** Active bank questions in the bank's order (created_at, id); read with the page. */
 export type SprintWizardQuestionPool = readonly SprintWizardBankQuestion[];

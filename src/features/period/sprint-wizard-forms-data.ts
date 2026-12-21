@@ -63,13 +63,13 @@ export async function getSprintWizardFormPreview(
   });
 }
 
-/** Active bank questions in the bank's order (created_at, id), as the bank preview lists them. */
+/** Active bank questions in the bank's order (created_at, id), as the bank preview lists them, with what the weights need. */
 async function readQuestionPool(supabase: SupabaseServerClient): Promise<SprintWizardQuestionPool> {
   const rows = await fetchAllPages(async (from, to) => {
     const { data, error } = await supabase
       .schema("deg360")
       .from("question_bank")
-      .select("id, rater_types")
+      .select("id, rater_types, question_type, competency_id, body")
       .is("archived_at", null)
       .order("created_at")
       .order("id")
@@ -77,7 +77,16 @@ async function readQuestionPool(supabase: SupabaseServerClient): Promise<SprintW
     if (error) throw new Error(error.message);
     return data;
   });
-  return rows.map((row) => ({ id: row.id, raterTypes: row.rater_types }));
+  const competenciesRes = await supabase.schema("deg360").from("competencies").select("id, name");
+  if (competenciesRes.error) throw new Error(competenciesRes.error.message);
+  const competencyNames = new Map(competenciesRes.data.map((row) => [row.id, row.name]));
+  return rows.map((row) => ({
+    id: row.id,
+    raterTypes: row.rater_types,
+    questionType: row.question_type,
+    competencyName: row.competency_id === null ? null : (competencyNames.get(row.competency_id) ?? null),
+    body: row.body,
+  }));
 }
 
 type QuestionBase = {

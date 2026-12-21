@@ -9,7 +9,9 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ListPlus, X } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
@@ -30,6 +32,12 @@ import {
 } from "./sprint-wizard-forms";
 import { loadSprintWizardFormPreviewAction } from "./sprint-wizard-forms-actions";
 import { PreviewForm } from "./sprint-wizard-forms-step";
+import {
+  isScoredQuestionType,
+  isWeightedTypeKey,
+  parseWeightText,
+  type WeightProblem,
+} from "./sprint-wizard-weights";
 
 export const REVIEW_QUESTIONS_TITLE = "Sorular";
 export const REVIEW_QUESTIONS_DESCRIPTION =
@@ -39,6 +47,10 @@ export const REMOVE_NOTE =
 export const REVIEW_LOADING_LABEL = "Sorular yükleniyor…";
 export const REVIEW_EMPTY_LABEL = "Bu tür için soru yok. Soru seç ile ekleyebilirsin.";
 const REVIEW_FAILED_MESSAGE = "Sorular yüklenemedi. Lütfen tekrar deneyin.";
+export const INCLUDED_LABEL = "Puanlamaya dahil";
+export const EXCLUDED_LABEL = "Puanlama dışı";
+export const WEIGHT_NOTE =
+  "Ağırlık, sorunun yetkinliği içindeki payıdır; her türün her yetkinliğinde toplam %100 olmalıdır. Birden çok türün sorduğu bir sorunun ağırlığı her yerde aynıdır. Açık uçlu sorular puanlamaya girmez.";
 
 export type PreviewLoader = (
   input: SprintWizardFormPreviewInput,
@@ -58,6 +70,11 @@ export type SprintWizardReviewQuestionsProps = {
   endsOn: string;
   /** Reads question texts; the Server Action unless a test passes its own. */
   load?: PreviewLoader;
+  /** Weight shown for each scored question (bank id → text); without it no weight input. */
+  questionWeights?: Readonly<Record<string, string>>;
+  onQuestionWeightChange?: (questionId: string, value: string) => void;
+  /** Weight problems; the active type's are shown above its form. */
+  weightProblems?: readonly WeightProblem[];
 };
 
 /** The type's questions that are loaded and asked in it, in the type's order. */
@@ -85,6 +102,9 @@ export function SprintWizardReviewQuestions({
   title,
   endsOn,
   load = loadSprintWizardFormPreviewAction,
+  questionWeights,
+  onQuestionWeightChange,
+  weightProblems = [],
 }: SprintWizardReviewQuestionsProps) {
   const selected = orderSelectedTypes(types);
   const [chosenType, setChosenType] = useState<EvaluationTypeKey | null>(null);
@@ -137,6 +157,7 @@ export function SprintWizardReviewQuestions({
   const type = evaluationTypeOf(activeType);
   const questions = shownQuestions(activeType, ids, loaded);
   const stillLoading = missing.length > 0 && loadState.status !== "error";
+  const typeProblems = weightProblems.filter((problem) => problem.typeKey === activeType);
 
   return (
     <SectionCard as="h2" title={REVIEW_QUESTIONS_TITLE} description={REVIEW_QUESTIONS_DESCRIPTION}>
@@ -170,6 +191,19 @@ export function SprintWizardReviewQuestions({
           )}
         </div>
 
+        {isWeightedTypeKey(activeType) && questionWeights && (
+          <p className="text-sm text-[var(--text-secondary)]">{WEIGHT_NOTE}</p>
+        )}
+        {typeProblems.length > 0 && (
+          <div role="alert" data-slot="question-weight-problems" className="flex flex-col gap-1">
+            {typeProblems.map((problem) => (
+              <StatusMessage key={problem.message} variant="error">
+                {problem.message}
+              </StatusMessage>
+            ))}
+          </div>
+        )}
+
         {loadState.status === "error" && (
           <div className="flex flex-wrap items-center gap-3">
             <StatusMessage variant="error">{loadState.message}</StatusMessage>
@@ -195,12 +229,22 @@ export function SprintWizardReviewQuestions({
             title={title}
             endsOn={endsOn}
             questions={questions}
-            renderQuestionTools={(id, shownIds) => {
+            renderQuestionTools={(id, shownIds, relation) => {
               const index = shownIds.indexOf(id);
-              const body = questions.find((question) => question.id === id)?.body ?? "";
+              const question = questions.find((item) => item.id === id);
+              const body = question?.body ?? "";
+              // Counts in the participant's score only in the type's own relation (Mentor → Üye, …).
+              const included = relation === activeType && isWeightedTypeKey(activeType) && isScoredQuestionType(question?.question_type);
+              const weightText = questionWeights?.[id];
               return (
                 <QuestionTools
                   body={body}
+                  scoring={questionWeights ? (included ? "included" : "excluded") : undefined}
+                  weight={
+                    included && weightText !== undefined && onQuestionWeightChange
+                      ? { value: weightText, onChange: (value) => onQuestionWeightChange(id, value) }
+                      : undefined
+                  }
                   first={index <= 0}
                   last={index === shownIds.length - 1}
                   onMove={(direction) =>
@@ -217,23 +261,58 @@ export function SprintWizardReviewQuestions({
   );
 }
 
-/** "Yukarı", "Aşağı" and "Çıkar" on top of a question box in the preview. No hooks. */
+/**
+ * On top of a question box in the preview: Dahil/Hariç (read only), the question's weight
+ * and "Yukarı", "Aşağı", "Çıkar". No hooks.
+ */
 export function QuestionTools({
   body,
   first,
   last,
   onMove,
   onRemove,
+  scoring,
+  weight,
 }: {
-  /** The question text, for the buttons' accessible names. */
+  /** The question text, for the accessible names. */
   body: string;
   first: boolean;
   last: boolean;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
+  /** Whether the question counts in the score here; no badge when absent. */
+  scoring?: "included" | "excluded";
+  /** The weight input of a scored question. */
+  weight?: { value: string; onChange: (value: string) => void };
 }) {
+  const parsed = weight ? parseWeightText(weight.value) : null;
+  const invalid = weight !== undefined && (parsed === null || parsed <= 0 || parsed > 100);
   return (
-    <div data-slot="question-tools" className="-mt-1 mb-2 flex flex-wrap items-center justify-end gap-1">
+    <div data-slot="question-tools" className="-mt-1 mb-2 flex flex-wrap items-center justify-end gap-2">
+      {scoring && (
+        <Badge variant={scoring === "included" ? "success" : "neutral"}>
+          {scoring === "included" ? INCLUDED_LABEL : EXCLUDED_LABEL}
+        </Badge>
+      )}
+      {weight && (
+        <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+          Ağırlık
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={0.01}
+            max={100}
+            step="any"
+            className="h-8 w-20 text-right text-sm tabular-nums"
+            value={weight.value}
+            aria-label={`Ağırlık (%): ${body}`}
+            aria-invalid={invalid || undefined}
+            onChange={(event) => weight.onChange(event.target.value)}
+          />
+          <span aria-hidden="true">%</span>
+        </label>
+      )}
+      <span className="flex-1" aria-hidden="true" />
       <Button type="button" variant="ghost" size="icon-sm" disabled={first} aria-label={`Yukarı taşı: ${body}`} onClick={() => onMove(-1)}>
         <ArrowUp aria-hidden="true" />
       </Button>

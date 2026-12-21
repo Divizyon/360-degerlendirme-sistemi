@@ -6,6 +6,8 @@
 //   own checks (questions ready, assignments present); a refusal is listed.
 // - "Soru seç" (Efe, 21 Ara): the picked bank questions are copied into each new
 //   period right after it is made (still a draft), before assignments and start.
+// - Puan ağırlıkları (Efe, 21 Ara): then the type and question weights are written
+//   into the same draft period.
 
 import type { ActionResult } from "@/lib/action-result";
 
@@ -19,6 +21,7 @@ import {
 } from "./sprint-wizard";
 import type { SprintWizardSchedule } from "./sprint-wizard-schedule";
 import type { PeriodFormValues } from "./schemas";
+import type { SprintWizardWeightsInput } from "./sprint-wizard-weights";
 
 export type SaveMode = "draft" | "send";
 
@@ -28,6 +31,8 @@ export interface SprintWizardSaveDeps {
   startPeriod(periodId: string): Promise<ActionResult<unknown>>;
   /** Copies bank questions into a draft period (at most MAX_QUESTIONS_PER_COPY per call). */
   addQuestions?(input: { periodId: string; bankQuestionIds: string[] }): Promise<ActionResult<unknown>>;
+  /** Writes the scoring weights into a draft period after its questions are copied. */
+  saveWeights?(periodId: string, input: SprintWizardWeightsInput): Promise<ActionResult<unknown>>;
 }
 
 /** The bank copy takes at most 50 questions per call (question-bank/add-to-period.ts). */
@@ -55,6 +60,8 @@ export async function saveSprintWizard(
     mode: SaveMode;
     /** Bank questions to copy into every new period ("Seçilen sorular"). */
     questionIds?: readonly string[];
+    /** Type and question weights for every new period (Kontrol step). */
+    weights?: SprintWizardWeightsInput;
   },
   deps: SprintWizardSaveDeps,
 ): Promise<SaveOutcome> {
@@ -76,6 +83,14 @@ export async function saveSprintWizard(
       // The period stays a draft without the picked questions; it is not started.
       outcome.problems.push(`${pairName(pair)}: ${copied.message}`);
       continue;
+    }
+    if (input.weights && deps.saveWeights) {
+      const weighted = await deps.saveWeights(created.periodId, input.weights);
+      if (!weighted.ok) {
+        // Same as a failed copy: the period stays a draft and is not started.
+        outcome.problems.push(`${pairName(pair)}: ${weighted.message}`);
+        continue;
+      }
     }
     if (input.mode === "draft") continue;
 

@@ -93,6 +93,12 @@ export const sprintDraftPayloadSchema = z.object({
   scheduleTouched: z.boolean(),
   /** Bank questions per type that differ from the bank default; absent in older drafts. */
   selectedQuestionIds: z.record(z.string().max(40), ids(500)).optional(),
+  /** Typed scoring weights (Kontrol step); absent in older drafts, missing values show defaults. */
+  typeWeights: z.record(z.string().max(40), z.string().max(12)).optional(),
+  questionWeights: z
+    .record(z.string().max(64), z.string().max(12))
+    .refine((value) => Object.keys(value).length <= 500)
+    .optional(),
 });
 
 export const standaloneDraftPayloadSchema = z.object({

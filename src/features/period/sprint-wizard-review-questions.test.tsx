@@ -122,6 +122,34 @@ describe("QuestionTools", () => {
     );
   });
 
+  it("shows Dahil with the weight input, or Hariç without it", () => {
+    const included = renderToStaticMarkup(
+      <QuestionTools
+        body="Birinci soru"
+        first
+        last
+        onMove={vi.fn()}
+        onRemove={vi.fn()}
+        scoring="included"
+        weight={{ value: "33.33", onChange: vi.fn() }}
+      />,
+    );
+    expect(included).toContain("Puanlamaya dahil");
+    expect(included).toMatch(/value="33.33"[^>]*aria-label="Ağırlık \(%\): Birinci soru"|aria-label="Ağırlık \(%\): Birinci soru"[^>]*value="33.33"/);
+    expect(included).not.toContain('aria-invalid="true"');
+
+    const wrong = renderToStaticMarkup(
+      <QuestionTools body="B" first last onMove={vi.fn()} onRemove={vi.fn()} scoring="included" weight={{ value: "0", onChange: vi.fn() }} />,
+    );
+    expect(wrong).toContain('aria-invalid="true"');
+
+    const excluded = renderToStaticMarkup(
+      <QuestionTools body="B" first last onMove={vi.fn()} onRemove={vi.fn()} scoring="excluded" />,
+    );
+    expect(excluded).toContain("Puanlama dışı");
+    expect(excluded).not.toContain("<input");
+  });
+
   it("reports moves and the removal", () => {
     const { onMove, onRemove } = tools(false, false);
     const byLabel = new Map(

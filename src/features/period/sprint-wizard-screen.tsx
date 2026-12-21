@@ -70,6 +70,17 @@ import {
 import { SprintWizardScheduleStep } from "./sprint-wizard-schedule-step";
 import { restoreSprintWizardDraft, sprintWizardDraftSnapshot } from "./sprint-wizard-draft";
 import { useDraftAutosave } from "./use-draft-autosave";
+import { SprintWizardTypeWeights } from "./sprint-wizard-weights-card";
+import { saveSprintWizardWeightsAction } from "./sprint-wizard-weights-actions";
+import {
+  effectiveQuestionWeights,
+  questionWeightProblems,
+  scoringGroups,
+  typeWeightsError,
+  weightsToSave,
+  type SprintWizardQuestionWeights,
+  type SprintWizardTypeWeights as TypeWeightValues,
+} from "./sprint-wizard-weights";
 
 export type SprintWizardScreenProps = {
   iteration: { id: number; name: string } | null;
@@ -114,6 +125,9 @@ export function SprintWizardScreen({
     restored?.selectedQuestions ?? {},
   );
   const [pickerKey, setPickerKey] = useState<EvaluationTypeKey | null>(null);
+  // Puan ağırlıkları (Efe, 21 Ara): only typed values are kept; the rest show defaults.
+  const [typeWeights, setTypeWeights] = useState<TypeWeightValues>(restored?.typeWeights ?? {});
+  const [questionWeights, setQuestionWeights] = useState<SprintWizardQuestionWeights>(restored?.questionWeights ?? {});
   const [scheduleTouched, setScheduleTouched] = useState(restored?.scheduleTouched ?? false);
   const [showScheduleErrors, setShowScheduleErrors] = useState(false);
   const [saving, setSaving] = useState<SaveMode | null>(null);
@@ -131,7 +145,14 @@ export function SprintWizardScreen({
   const selectedSprints = sprints.filter((sprint) => sprintIds.includes(sprint.id));
   const count = estimateEvaluationCount(selectedSprints, types, peerCount);
   const step = SPRINT_WIZARD_STEPS[stepIndex];
-  const blockers = saveBlockers({ sprints: selectedSprints, types, peerCount, peerCountText, schedule });
+  const groups = scoringGroups(types, questionPool, selectedQuestions);
+  const weightProblems = questionWeightProblems(groups, questionWeights, questionPool);
+  const typeWeightError = typeWeightsError(types, typeWeights);
+  const blockers = [
+    ...saveBlockers({ sprints: selectedSprints, types, peerCount, peerCountText, schedule }),
+    ...(typeWeightError ? [typeWeightError] : []),
+    ...weightProblems.map((problem) => problem.message),
+  ];
   // Sprint, Türler and Atamalar keep "Devam et" disabled; Takvim shows its date errors instead.
   const nextDisabled =
     step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule, peerCountText }) !== null;
@@ -141,7 +162,17 @@ export function SprintWizardScreen({
     kind: "sprint",
     draft,
     snapshot: sprintWizardDraftSnapshot(
-      { stepIndex, sprintIds, types, peerCount, schedule, scheduleTouched, selectedQuestions },
+      {
+        stepIndex,
+        sprintIds,
+        types,
+        peerCount,
+        schedule,
+        scheduleTouched,
+        selectedQuestions,
+        typeWeights,
+        questionWeights,
+      },
       { sprints, iterationId: iteration?.id ?? null },
     ),
   });
@@ -188,12 +219,14 @@ export function SprintWizardScreen({
           schedule,
           mode,
           questionIds: questionIdsToCopy(types, questionPool, selectedQuestions),
+          weights: weightsToSave(types, typeWeights, groups, questionWeights),
         },
         {
           createPeriod: createPeriodAction,
           generateAssignments: generatePeriodAssignmentsAction,
           startPeriod: startPeriodAction,
           addQuestions: addBankQuestionsToPeriodAction,
+          saveWeights: saveSprintWizardWeightsAction,
         },
       );
       setOutcome({ mode, result });
@@ -326,6 +359,13 @@ export function SprintWizardScreen({
               </SectionCard>
             )}
             {step.id === "review" && (
+              <SprintWizardTypeWeights
+                types={types}
+                weights={typeWeights}
+                onChange={(key, value) => setTypeWeights((current) => ({ ...current, [key]: value }))}
+              />
+            )}
+            {step.id === "review" && (
               // Efe (21 Ara): every type's questions as the participant sees them, editable.
               <SprintWizardReviewQuestions
                 types={types}
@@ -335,6 +375,9 @@ export function SprintWizardScreen({
                 onPickQuestions={setPickerKey}
                 title={selectedSprints[0]?.displayName ?? "Sprint değerlendirmesi"}
                 endsOn={schedule.endsOn}
+                questionWeights={effectiveQuestionWeights(groups, questionWeights)}
+                onQuestionWeightChange={(id, value) => setQuestionWeights((current) => ({ ...current, [id]: value }))}
+                weightProblems={weightProblems}
               />
             )}
           </div>

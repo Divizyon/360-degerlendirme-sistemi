@@ -9,6 +9,7 @@ import { ALL_EVALUATION_TYPE_KEYS, clampStepIndex, type WizardSprint } from "./s
 import { DEFAULT_SPRINT_WIZARD_PEER_COUNT, isSprintWizardPeerCount } from "./sprint-wizard-assignments";
 import type { SprintWizardSelectedQuestions } from "./sprint-wizard-forms";
 import type { SprintWizardSchedule } from "./sprint-wizard-schedule";
+import { isWeightedTypeKey, type SprintWizardQuestionWeights, type SprintWizardTypeWeights } from "./sprint-wizard-weights";
 
 export type SprintWizardDraftState = {
   stepIndex: number;
@@ -20,6 +21,9 @@ export type SprintWizardDraftState = {
   scheduleTouched: boolean;
   /** Bank question ids per type that differ from the bank default ("Soru seç", Kontrol edits). */
   selectedQuestions: SprintWizardSelectedQuestions;
+  /** Typed scoring weights only; a missing value shows its default. */
+  typeWeights: SprintWizardTypeWeights;
+  questionWeights: SprintWizardQuestionWeights;
 };
 
 const TYPES_STEP = 1;
@@ -52,6 +56,11 @@ export function restoreSprintWizardDraft(
     selectedQuestions[key] = ids;
   }
 
+  const typeWeights: SprintWizardTypeWeights = {};
+  for (const [key, value] of Object.entries(payload.typeWeights ?? {})) {
+    if (isWeightedTypeKey(key)) typeWeights[key] = value;
+  }
+
   let stepIndex = clampStepIndex(draft.step);
   if (sprintIds.length === 0) stepIndex = 0;
   else if (types.length === 0) stepIndex = Math.min(stepIndex, TYPES_STEP);
@@ -64,6 +73,8 @@ export function restoreSprintWizardDraft(
     schedule: payload.schedule,
     scheduleTouched: payload.scheduleTouched,
     selectedQuestions,
+    typeWeights,
+    questionWeights: { ...(payload.questionWeights ?? {}) },
   };
 }
 
@@ -82,6 +93,8 @@ export function sprintWizardDraftSnapshot(
     selectedQuestionIds: Object.fromEntries(
       Object.entries(state.selectedQuestions).filter(([, ids]) => ids !== undefined),
     ) as Record<string, string[]>,
+    typeWeights: { ...state.typeWeights },
+    questionWeights: { ...state.questionWeights },
   };
   const labels = context.sprints.filter((sprint) => state.sprintIds.includes(sprint.id)).map((sprint) => sprint.displayName);
   return { step: state.stepIndex, title: sprintDraftTitle(labels), iterationId: context.iterationId, payload };

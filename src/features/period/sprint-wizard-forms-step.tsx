@@ -153,7 +153,7 @@ export function PreviewForm({
    * Controls on each question box (Kontrol step edits). Gets the question id and the ids
    * shown in the current relation, in order, so a move swaps with the visible neighbour.
    */
-  renderQuestionTools?: (questionId: string, shownIds: readonly string[]) => ReactNode;
+  renderQuestionTools?: (questionId: string, shownIds: readonly string[], relation: string) => ReactNode;
 }) {
   const relations = previewRelations(typeKey, loaded);
   const [chosenRelation, setChosenRelation] = useState<string | null>(null);
@@ -203,6 +203,7 @@ export function PreviewForm({
                 renderQuestionTools(
                   question.id,
                   questions.map((item) => item.id),
+                  relation,
                 )
             : undefined
         }
