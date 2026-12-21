@@ -30,6 +30,7 @@ const NOW = new Date("2026-12-18T07:00:00Z");
 function item(overrides: Partial<PeriodListItem>): PeriodListItem {
   return {
     id: "p",
+    sprintId: 3,
     sprintName: "Sprint 3",
     teamName: "Çınar",
     teamId: 11,
@@ -55,9 +56,9 @@ function data(periods: PeriodListItem[], overrides: Partial<PeriodListData> = {}
 }
 
 const PERIODS = [
-  item({ id: "active-1" }),
-  item({ id: "draft-1", status: "draft", sprintName: "Sprint 4", startsAt: "2026-12-22T07:00:00Z", endsAt: "2026-12-29T15:00:00Z" }),
-  item({ id: "closed-1", status: "closed", sprintName: "Sprint 2", startsAt: "2026-12-01T07:00:00Z", endsAt: "2026-12-08T15:00:00Z" }),
+  item({ id: "active-1", sprintId: 3 }),
+  item({ id: "draft-1", status: "draft", sprintId: 4, sprintName: "Sprint 4", startsAt: "2026-12-22T07:00:00Z", endsAt: "2026-12-29T15:00:00Z" }),
+  item({ id: "closed-1", status: "closed", sprintId: 2, sprintName: "Sprint 2", startsAt: "2026-12-01T07:00:00Z", endsAt: "2026-12-08T15:00:00Z" }),
 ];
 
 describe("averageParticipationPercent", () => {
@@ -348,5 +349,118 @@ describe("Dönemi kapat inside ⋯ menu and single-line actions", () => {
       />,
     );
     expect(emptyMenuHtml).toBe("");
+  });
+});
+
+describe("Sprint cards and standalone section (Revize 17)", () => {
+  it("renders sprint cards with accessible headings, captions, completion %, and status summary badges", () => {
+    const periods = [
+      item({
+        id: "s1-a",
+        sprintId: 1,
+        sprintName: "Demo · Sprint 1",
+        teamName: "Demo · Ekip A",
+        teamId: 10,
+        status: "published",
+        startsAt: "2026-12-07T06:00:00Z",
+        endsAt: "2026-12-11T15:00:00Z",
+      }),
+      item({
+        id: "s1-b",
+        sprintId: 1,
+        sprintName: "Demo · Sprint 1",
+        teamName: "Demo · Ekip B",
+        teamId: 11,
+        status: "active",
+        startsAt: "2026-12-07T06:00:00Z",
+        endsAt: "2026-12-11T15:00:00Z",
+      }),
+      item({
+        id: "s2-a",
+        sprintId: 2,
+        sprintName: "Demo · Sprint 2",
+        teamName: "Demo · Ekip A",
+        teamId: 10,
+        status: "draft",
+        startsAt: "2026-12-14T06:00:00Z",
+        endsAt: "2026-12-18T15:00:00Z",
+      }),
+    ];
+
+    const html = renderToStaticMarkup(
+      <PeriodList
+        {...data(periods, {
+          participationByPeriodId: {
+            "s1-a": { assigned: 10, completed: 10 },
+            "s1-b": { assigned: 10, completed: 5 },
+          },
+        })}
+        now={NOW}
+      />,
+    );
+
+    expect(html).toContain("Sprint değerlendirmeleri");
+    expect(html).toContain('aria-labelledby="sprint-group-2"');
+    expect(html).toContain('aria-labelledby="sprint-group-1"');
+    // Sprint 2 is newer than Sprint 1, so its card appears first.
+    expect(html.indexOf('id="sprint-group-2"')).toBeLessThan(html.indexOf('id="sprint-group-1"'));
+    // Sprint 1 caption and metadata.
+    expect(html).toContain(">Demo · Sprint 1 değerlendirme dönemleri</caption>");
+    expect(html).toContain("2 dönem · 7 – 11 Aralık 2026 · %75 tamamlandı");
+    expect(html).toContain("1</span> yayımlandı");
+    expect(html).toContain("1</span> açık");
+    // Draft-only Sprint 2 omits percentage.
+    expect(html).toContain("1 dönem · 14 – 18 Aralık 2026</p>");
+    expect(html).not.toContain("1 dönem · 14 – 18 Aralık 2026 · %");
+    // Team column replaces repeated sprint column; row actions stay inside the card.
+    expect(html).toContain(">Ekip</th>");
+    expect(html).toContain('aria-label="Demo · Sprint 1 – Demo · Ekip A döneminin soruları"');
+    expect(html).not.toContain("Sprintten bağımsız değerlendirmeler");
+  });
+
+  it("renders standalone periods in their own section and hides empty sprint groups after filtering", () => {
+    const periods = [
+      item({ id: "s1", sprintId: 1, sprintName: "Sprint 1", teamName: "Ekip A", status: "published" }),
+      item({
+        id: "inv-base",
+        sprintId: null,
+        teamId: null,
+        teamName: "—",
+        sprintName: "Demo · Başlangıç envanteri",
+        source: "baseline_inventory",
+        status: "published",
+        startsAt: "2026-11-30T06:00:00Z",
+        endsAt: "2026-12-01T15:00:00Z",
+      }),
+      item({
+        id: "inv-end",
+        sprintId: null,
+        teamId: null,
+        teamName: "—",
+        sprintName: "Demo · Bitiş envanteri",
+        source: "end_inventory",
+        status: "active",
+        startsAt: "2026-12-20T06:00:00Z",
+        endsAt: "2026-12-22T20:59:00Z",
+      }),
+    ];
+
+    const allHtml = renderToStaticMarkup(<PeriodList {...data(periods)} now={NOW} />);
+    expect(allHtml).toContain('aria-labelledby="standalone-periods-heading"');
+    expect(allHtml).toContain("Sprintten bağımsız değerlendirmeler");
+    expect(allHtml).toContain(">Sprintten bağımsız değerlendirmeler</caption>");
+    expect(allHtml).toContain(">Değerlendirme</th>");
+    expect(allHtml).toContain("Demo · Başlangıç envanteri");
+    expect(allHtml).toContain("Demo · Bitiş envanteri");
+
+    // Filtering to active hides Sprint 1 card completely (no empty card).
+    const activeOnly = renderToStaticMarkup(
+      <PeriodList {...data(periods)} statusFilter="active" now={NOW} />,
+    );
+    expect(activeOnly).not.toContain('aria-labelledby="sprint-group-1"');
+    expect(activeOnly).not.toContain(">Sprint değerlendirmeleri</h2>");
+    expect(activeOnly).toContain('aria-labelledby="standalone-periods-heading"');
+    expect(activeOnly).toContain("Demo · Bitiş envanteri");
+    expect(activeOnly).not.toContain("Demo · Başlangıç envanteri");
   });
 });

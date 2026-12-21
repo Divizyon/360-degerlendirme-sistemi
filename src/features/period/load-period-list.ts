@@ -35,6 +35,8 @@ export type PeriodRow = {
 /** One line of the list, ready to show. */
 export type PeriodListItem = {
   id: string;
+  /** Null for periods not tied to a sprint (inventories, imported peer reviews). */
+  sprintId: number | null;
   sprintName: string;
   teamName: string;
   /** Null for periods without a team (e.g. imported ones); decides whether the period has a scope page. */
@@ -120,6 +122,7 @@ export async function loadPeriodList(
       .sort(byStartsAtNewestFirst)
       .map((row): PeriodListItem => ({
         id: row.id,
+        sprintId: row.sprintId,
         sprintName: sprintNameOf(sprintNames, row),
         teamName: nameOf(teamNames, row.teamId),
         teamId: row.teamId,

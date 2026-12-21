@@ -25,6 +25,7 @@ const NOW = new Date("2026-12-18T07:00:00Z");
 function item(overrides: Partial<PeriodListItem>): PeriodListItem {
   return {
     id: "p-1",
+    sprintId: 3,
     sprintName: "Sprint 3",
     teamName: "Çınar",
     teamId: 11,
