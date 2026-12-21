@@ -238,7 +238,7 @@ export function buildOverviewRows(
       bySprint.set(period.sprintId, list);
       continue;
     }
-    // Only inventories without a sprint (as in "Sprintten bağımsız değerlendirmeler"); imports are left out.
+    // Periods without a sprint (as in "Sprintten bağımsız değerlendirmeler"): inventories and peer imports.
     if (!isStandalonePeriod(period)) continue;
     // A draft inventory has no counted tasks yet, so it also shows its audience
     // (inceleme K-3: "N katılımcı" with 0 tasks is intended, pinned by a test).

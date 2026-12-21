@@ -45,6 +45,14 @@ class DatabaseError extends Error {
   }
 }
 
+/**
+ * PostgREST `or` filter of the list's iteration: its periods and those without an iteration
+ * (sprintless peer imports, PR #209 review 4). The id is a number, so it is safe in the filter.
+ */
+export function iterationOrSprintlessFilter(iterationId: number): string {
+  return `iteration_id.eq.${Math.trunc(iterationId)},iteration_id.is.null`;
+}
+
 export async function getPeriodList(
   filters: PeriodListFilters,
 ): Promise<ActionResult<PeriodList>> {
@@ -87,7 +95,10 @@ function createSupabaseDeps(): LoadPeriodListDeps {
         );
 
       if (filters.iterationId !== undefined) {
-        query = query.eq("iteration_id", filters.iterationId);
+        // A period without a sprint has no iteration (set_period_iteration fills it only from
+        // the sprint): peer imports would match no iteration and vanish (PR #209 review 4), so
+        // they are listed under every iteration.
+        query = query.or(iterationOrSprintlessFilter(filters.iterationId));
       }
       if (filters.sprintId !== undefined) {
         query = query.eq("sprint_id", filters.sprintId);

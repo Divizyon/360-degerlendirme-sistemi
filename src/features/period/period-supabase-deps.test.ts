@@ -59,7 +59,7 @@ import { RATER_TYPES } from "@/lib/rater-types";
 import { EXTEND_PERIOD_MESSAGES } from "./extend-period";
 import { getPeriodForEdit } from "./period-edit-data";
 import { getPeriodFormOptions } from "./period-form-options";
-import { getPeriodList } from "./period-list-data";
+import { getPeriodList, iterationOrSprintlessFilter } from "./period-list-data";
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
@@ -1078,5 +1078,11 @@ describe("period Supabase/auth wiring", () => {
     expect(tables).toEqual(["periods", "periods"]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/degerlendirmelerim");
+  });
+});
+
+describe("iterationOrSprintlessFilter (PR #209 review 4)", () => {
+  it("keeps the iteration's periods and those without an iteration", () => {
+    expect(iterationOrSprintlessFilter(7)).toBe("iteration_id.eq.7,iteration_id.is.null");
   });
 });
