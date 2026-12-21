@@ -1,27 +1,12 @@
 // The period calendar on the overview page (Efe rev42): the stages of a period
 // (inventory, iterations, showcase, evaluations…) as a strip, with the current
 // one marked. Since Efe (21 Ara) the stages are computed from the real records
-// (iteration-calendar.ts). `toPeriodMilestones` still checks rows of the local-only
-// `deg360.period_milestones` (not in the shared database nor in src/types/database.ts),
-// which the page no longer reads; removing that table is a separate decision.
+// (iteration-calendar.ts); the local-only `deg360.period_milestones` rows are no
+// longer read, so their reader was removed (inceleme K-7).
 // Pure: no React or database imports.
-import { z } from "zod";
-
 import { toIstanbulDateTimeLocal } from "@/features/period/date-time";
 
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
-
-/** Rows of `select title, subtitle, starts_on, ends_on, sort_order` on `deg360.period_milestones`. */
-export const periodMilestoneRowsSchema = z.array(
-  z.object({
-    title: z.string().trim().min(1),
-    subtitle: z.string().nullable().optional(),
-    starts_on: z.string().regex(DATE_ONLY).nullable().optional(),
-    ends_on: z.string().regex(DATE_ONLY).nullable().optional(),
-    sort_order: z.number().nullable().optional(),
-  }),
-);
 
 export type PeriodMilestone = {
   title: string;
@@ -29,7 +14,7 @@ export type PeriodMilestone = {
   /** "YYYY-MM-DD", a calendar day in Turkey. */
   startsOn: string | null;
   endsOn: string | null;
-  /** Position in the strip (`sort_order` of a stored row, or the computed stage order). */
+  /** Position in the strip (the computed stage order). */
   sortOrder?: number | null;
 };
 
@@ -40,26 +25,6 @@ export type TimelineStep = PeriodMilestone & {
   dateLabel: string | null;
   state: MilestoneState;
 };
-
-/** Stages in `sort_order` (then as read). Malformed data gives no stages, so no card. */
-export function toPeriodMilestones(data: unknown): PeriodMilestone[] {
-  const parsed = periodMilestoneRowsSchema.safeParse(data ?? []);
-  if (!parsed.success) return [];
-  return parsed.data
-    .map((row, index) => ({ row, index }))
-    .sort(
-      (a, b) =>
-        (a.row.sort_order ?? Number.MAX_SAFE_INTEGER) - (b.row.sort_order ?? Number.MAX_SAFE_INTEGER) ||
-        a.index - b.index,
-    )
-    .map(({ row }) => ({
-      title: row.title,
-      subtitle: row.subtitle?.trim() || null,
-      startsOn: row.starts_on ?? null,
-      endsOn: row.ends_on ?? null,
-      sortOrder: row.sort_order ?? null,
-    }));
-}
 
 /** Today's calendar day in Turkey, "YYYY-MM-DD". */
 export function istanbulToday(now: Date): string {

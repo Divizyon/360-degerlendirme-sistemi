@@ -19,13 +19,11 @@ const SPRINT_EVALUATION_SOURCE = "system";
  * Stages of the program period `iterationId`, from its sprints and the given
  * (non-draft) evaluations. Only sprint evaluations (source 'system') count for
  * "Değerlendirmeler": inventories and imports of the same program period carry its
- * iteration_id too and would stretch the stage over "Ana Envanter" (review O-1). With `teamId`, only that team's evaluations and the
- * sprints they belong to (team detail).
+ * iteration_id too and would stretch the stage over "Ana Envanter" (review O-1).
  */
 export async function getIterationMilestones(
   iterationId: number | null,
   periodIds: readonly string[],
-  teamId?: number | null,
 ): Promise<PeriodMilestone[]> {
   await connection();
   if (iterationId === null) return [];
@@ -37,13 +35,13 @@ export async function getIterationMilestones(
     const ortak = auth.supabase.schema("ortak");
     const [iteration, sprints, periods] = await Promise.all([
       ortak.from("iterations").select("starts_on, ends_on").eq("id", iterationId).maybeSingle(),
-      ortak.from("sprints").select("id, starts_on, ends_on").eq("iteration_id", iterationId),
+      ortak.from("sprints").select("starts_on, ends_on").eq("iteration_id", iterationId),
       periodIds.length === 0
         ? Promise.resolve({ data: [], error: null })
         : auth.supabase
             .schema("deg360")
             .from("periods")
-            .select("id, sprint_id, team_id, source, starts_at, ends_at")
+            .select("id, source, starts_at, ends_at")
             .in("id", [...periodIds])
             // Same rule as the sprint wizard: sprint evaluations only.
             .eq("source", SPRINT_EVALUATION_SOURCE),
@@ -55,16 +53,11 @@ export async function getIterationMilestones(
 
     // Checked here as well, so a row of another source never reaches the calendar.
     const sprintPeriods = periods.data.filter((period) => period.source === SPRINT_EVALUATION_SOURCE);
-    const teamPeriods =
-      teamId === undefined ? sprintPeriods : sprintPeriods.filter((period) => period.team_id === teamId);
-    const teamSprintIds = new Set(teamPeriods.map((period) => period.sprint_id));
-    const teamSprints =
-      teamId === undefined ? sprints.data : sprints.data.filter((sprint) => teamSprintIds.has(sprint.id));
 
     return computeIterationMilestones({
       iteration: { startsOn: iteration.data.starts_on, endsOn: iteration.data.ends_on },
-      sprints: teamSprints.map((sprint) => ({ startsOn: sprint.starts_on, endsOn: sprint.ends_on })),
-      periods: teamPeriods.map((period) => ({ startsAt: period.starts_at, endsAt: period.ends_at })),
+      sprints: sprints.data.map((sprint) => ({ startsOn: sprint.starts_on, endsOn: sprint.ends_on })),
+      periods: sprintPeriods.map((period) => ({ startsAt: period.starts_at, endsAt: period.ends_at })),
     });
   } catch (error) {
     console.error("[getIterationMilestones]", error);

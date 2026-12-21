@@ -116,21 +116,6 @@ describe("getIterationMilestones (Efe, 21 Ara)", () => {
     expect(stages.every((stage) => (stage.startsOn ?? "9999") >= "2026-12-01")).toBe(true);
   });
 
-  it("uses only the team's evaluations and their sprints for one team", async () => {
-    const { client } = fakeClient(RESPONSES);
-    signedIn(client);
-
-    const stages = await getIterationMilestones(97, ["p1", "p2"], 10);
-    expect(stages.find((stage) => stage.title === "Sprint geliştirme")).toMatchObject({
-      startsOn: "2026-12-03",
-      endsOn: "2026-12-17",
-    });
-    expect(stages.find((stage) => stage.title === "Değerlendirmeler")).toMatchObject({
-      startsOn: "2026-12-01",
-      endsOn: "2026-12-20",
-    });
-  });
-
   it("returns no stages on a read error, without the program period or for another role", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     signedIn(fakeClient({ ...RESPONSES, "ortak.sprints": { data: null, error: { message: "boom" } } }).client);
