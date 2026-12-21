@@ -16,20 +16,14 @@ vi.mock("./close-period-button", () => ({ ClosePeriodButton: () => null }));
 type StubProps = {
   periodName: string;
   afterDelete: { href: string } | "refresh";
-  strongConfirm?: { name: string; impact: { assignmentCount: number; answeredCount: number } };
 };
 vi.mock("./delete-period-navigate-button", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  DeletePeriodNavigateButton: ({ periodName, afterDelete, strongConfirm }: StubProps) => (
+  DeletePeriodNavigateButton: ({ periodName, afterDelete }: StubProps) => (
     <button
       data-testid="delete"
       data-name={periodName}
       data-after={afterDelete === "refresh" ? "refresh" : afterDelete.href}
-      data-strong={
-        strongConfirm
-          ? `${strongConfirm.name}|${strongConfirm.impact.assignmentCount}|${strongConfirm.impact.answeredCount}`
-          : "none"
-      }
     >
       Sil
     </button>
@@ -79,16 +73,12 @@ describe("PeriodDetailView · Sil", () => {
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toContain('data-name="Sprint 3 · Mobil dönemi"');
     expect(buttons[0]).toContain('data-after="/donemler?donem=5"');
-    expect(buttons[0]).toContain('data-strong="none"');
   });
 
   it.each(["active", "closed", "published"] as const)(
-    "shows Sil on a %s period with the strong confirmation and real counts",
+    "shows no Sil on a %s period: only a draft can be deleted (US 1.1.3 AC4, PR #209 review)",
     (status) => {
-      const buttons = deleteButtons(renderDetail(detail(status, true)));
-      expect(buttons).toHaveLength(1);
-      // Name to type = page heading; 3 tasks, 2 with answers (completed + draft).
-      expect(buttons[0]).toContain('data-strong="Mobil|3|2"');
+      expect(deleteButtons(renderDetail(detail(status, true)))).toHaveLength(0);
     },
   );
 
@@ -128,20 +118,16 @@ function renderSprint(canDeletePeriods?: boolean) {
       cards={buildSquadCards(PERIODS, 3, undefined)}
       canManage
       canDeletePeriods={canDeletePeriods}
-      deleteImpactByPeriodId={{ "s3-gunluk": { assignmentCount: 200, answeredCount: 120 } }}
     />,
   );
 }
 
 describe("SprintPageView · Sil", () => {
-  it("shows Sil on every card; the page refreshes after; a started one needs the strong confirmation", () => {
+  it("shows Sil only on the draft card; the page refreshes after", () => {
     const buttons = deleteButtons(renderSprint(true));
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0]).toContain('data-name="Divizyon Günlüğü dönemi"');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toContain('data-name="Program İzleme dönemi"');
     expect(buttons[0]).toContain('data-after="refresh"');
-    expect(buttons[0]).toContain('data-strong="Divizyon Günlüğü|200|120"');
-    expect(buttons[1]).toContain('data-name="Program İzleme dönemi"');
-    expect(buttons[1]).toContain('data-strong="none"');
   });
 
   it("shows no Sil without the delete permission", () => {

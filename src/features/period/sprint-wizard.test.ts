@@ -216,10 +216,10 @@ describe("save plan", () => {
 
   it("creates every squad, a squad with an evaluation as its next round (Efe, 21 Ara)", () => {
     const plan = buildSavePlan([withExisting]);
-    const base = { sprintId: 11, sprintName: "Marketplace", periodTitle: "Sprint 3 · Marketplace" };
+    const base = { sprintId: 11, sprintName: "Marketplace" };
     expect(plan.create).toEqual([
-      { ...base, teamId: 1, teamName: "Divizyon Günlüğü", round: 1 },
-      { ...base, teamId: 2, teamName: "360° Değerlendirme", round: 2 },
+      { ...base, periodTitle: "Sprint 3 · Marketplace · Divizyon Günlüğü", teamId: 1, teamName: "Divizyon Günlüğü", round: 1 },
+      { ...base, periodTitle: "Sprint 3 · Marketplace · 360° Değerlendirme", teamId: 2, teamName: "360° Değerlendirme", round: 2 },
     ]);
   });
 
@@ -421,5 +421,34 @@ describe("042 EK 9: select all sprints", () => {
     expect(isAllSelected([], [])).toBe(false);
     expect(selectAllLabel(false)).toBe("Tümünü seç");
     expect(selectAllLabel(true)).toBe("Seçimi kaldır");
+  });
+});
+
+describe("buildSavePlan titles (PR #209 review 5)", () => {
+  const squad = { participantCount: 5, leadCount: 0, mentorNames: [], existingCount: 0, openCount: 0, nextRound: 1 };
+  const sprint = {
+    id: 21,
+    name: "Marketplace",
+    code: "SPR-02",
+    displayName: "Sprint 2 · Marketplace",
+    startsOn: "2026-12-14",
+    endsOn: "2026-12-25",
+    status: "none" as const,
+    squads: [
+      { ...squad, teamId: 1, teamName: "Çınar" },
+      { ...squad, teamId: 2, teamName: "Meşe" },
+    ],
+  };
+
+  it("adds the squad's name, so the squads of one sprint get different titles", () => {
+    expect(buildSavePlan([sprint]).create.map((pair) => pair.periodTitle)).toEqual([
+      "Sprint 2 · Marketplace · Çınar",
+      "Sprint 2 · Marketplace · Meşe",
+    ]);
+  });
+
+  it("writes a squad named like the sprint once", () => {
+    const own = { ...sprint, squads: [{ ...squad, teamId: 3, teamName: "marketplace" }] };
+    expect(buildSavePlan([own]).create[0].periodTitle).toBe("Sprint 2 · Marketplace");
   });
 });

@@ -49,7 +49,7 @@ describe("selectStandalonePeriods (024)", () => {
     endsAt: "2026-09-21T15:00:00Z",
   });
 
-  it("keeps only inventories without a sprint: no peer imports, no sprint periods", () => {
+  it("keeps the periods without a sprint, peer imports too (PR #209 review 4); no sprint periods", () => {
     const rows = selectStandalonePeriods(
       [
         END,
@@ -60,9 +60,10 @@ describe("selectStandalonePeriods (024)", () => {
       ],
       undefined,
     );
-    expect(rows.map((row) => row.id)).toEqual(["base", "end"]);
+    expect(rows.map((row) => row.id)).toEqual(["base", "import", "end"]);
     expect(isStandalonePeriod(BASELINE)).toBe(true);
-    expect(isStandalonePeriod(item({ sprintId: null, source: "peer_import" }))).toBe(false);
+    expect(isStandalonePeriod(item({ sprintId: null, source: "peer_import" }))).toBe(true);
+    expect(isStandalonePeriod(item({ sprintId: 1, source: "peer_import" }))).toBe(false);
   });
 
   it("sorts oldest first and gives title, source, short date and progress", () => {

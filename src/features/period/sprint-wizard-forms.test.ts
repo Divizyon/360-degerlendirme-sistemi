@@ -17,6 +17,8 @@ import {
   TYPE_PICKER_RELATION,
   typeQuestionIds,
   typeQuestionsSummary,
+  noQuestionsBlocker,
+  typesWithoutQuestions,
 } from "./sprint-wizard-forms";
 
 // The bank in its own order (created_at, id).
@@ -231,5 +233,16 @@ describe("form preview (Efe, 21 Ara)", () => {
       }),
     ).toEqual({ ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.unexpected });
     expect(logError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("typesWithoutQuestions / noQuestionsBlocker (PR #209 review K-7)", () => {
+  it("names the selected types that would ask no question", () => {
+    const pool = [{ id: "t1", raterTypes: ["teammate"] }];
+    expect(typesWithoutQuestions(pool, {}, ["teammate", "technical"])).toEqual(["technical"]);
+    // Every question taken out of a type: it asks none.
+    expect(typesWithoutQuestions(pool, { teammate: [] }, ["teammate"])).toEqual(["teammate"]);
+    expect(noQuestionsBlocker([])).toBeNull();
+    expect(noQuestionsBlocker(["technical"])).toContain("Soru havuzunda aktif sorusu olmayan tür: Teknik");
   });
 });

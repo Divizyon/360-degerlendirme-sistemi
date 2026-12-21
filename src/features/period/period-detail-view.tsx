@@ -15,7 +15,6 @@ import { cn } from "cn";
 
 import { isClosablePeriod } from "./close-period";
 import { ClosePeriodButton } from "./close-period-button";
-import { countDeletionImpact, needsStrongDeleteConfirmation } from "./delete-period-impact";
 import { DeletePeriodNavigateButton } from "./delete-period-navigate-button";
 import { DetailTabs } from "./detail-tabs";
 import { EvaluationTypeList } from "./evaluation-type-row";
@@ -93,7 +92,6 @@ export function PeriodDetailView({
             canUpdatePeriods={canUpdatePeriods}
             canDeletePeriods={canDeletePeriods}
             backHref={back.href}
-            assignments={assignments}
             reminderButton={reminderButton}
           />
         }
@@ -136,7 +134,6 @@ function PeriodDetailActions({
   canUpdatePeriods,
   canDeletePeriods,
   backHref,
-  assignments,
   reminderButton,
 }: {
   period: PeriodDetailData["period"];
@@ -145,8 +142,6 @@ function PeriodDetailActions({
   canDeletePeriods: boolean;
   /** The iteration's period list: where to go after "Sil". */
   backHref: string;
-  /** For the counts of the strong delete confirmation. */
-  assignments: PeriodDetailData["assignments"];
   reminderButton?: React.ReactNode;
 }) {
   const base = periodDetailPath(period.id);
@@ -154,9 +149,8 @@ function PeriodDetailActions({
 
   return (
     <>
-      {/* 048 (+ EK 1, local prototype): delete a wrongly created period in any
-          status; one that has started needs the strong confirmation. */}
-      {canDeletePeriods && (
+      {/* Only a draft can be deleted (US 1.1.3 AC4; the server checks it too, PR #209 review). */}
+      {canDeletePeriods && period.status === "draft" && (
         <DeletePeriodNavigateButton
           periodId={period.id}
           periodName={`${title} dönemi`}
@@ -164,11 +158,6 @@ function PeriodDetailActions({
           trigger={{ label: "Sil", icon: <Trash2 aria-hidden="true" />, variant: "outline" }}
           triggerClassName="h-[var(--button-height)] px-5 text-base"
           afterDelete={{ href: backHref }}
-          strongConfirm={
-            needsStrongDeleteConfirmation(period.status)
-              ? { name: periodDetailHeading(period), impact: countDeletionImpact(assignments) }
-              : undefined
-          }
         />
       )}
       {period.status === "draft" && period.source !== "peer_import" && (

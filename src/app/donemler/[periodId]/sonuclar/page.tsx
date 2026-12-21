@@ -4,15 +4,22 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getResultsPageData } from "@/features/results/data";
+import type { SearchParams } from "@/features/period/period-list-filters";
 import { getInventoryResultsPageData } from "@/features/results/inventory-results-data";
 import { InventoryResultsView } from "@/features/results/inventory-results-view";
+import { readFocusParticipantId, readReturnPath } from "@/features/results/participant-focus";
 import { ResultsView } from "@/features/results/results-view";
 
 export const metadata: Metadata = {
   title: "Dönem sonuçları",
 };
 
-export default function PeriodResultsPage({ params }: { params: Promise<{ periodId: string }> }) {
+type PeriodResultsPageProps = {
+  params: Promise<{ periodId: string }>;
+  searchParams: Promise<SearchParams>;
+};
+
+export default function PeriodResultsPage({ params, searchParams }: PeriodResultsPageProps) {
   return (
     <div className="flex w-full max-w-5xl flex-col gap-6">
       {/* Params, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
@@ -23,17 +30,22 @@ export default function PeriodResultsPage({ params }: { params: Promise<{ period
           </p>
         }
       >
-        <PeriodResultsContent params={params} />
+        <PeriodResultsContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function PeriodResultsContent({ params }: { params: Promise<{ periodId: string }> }) {
-  const { periodId } = await params;
+async function PeriodResultsContent({ params, searchParams }: PeriodResultsPageProps) {
+  const [{ periodId }, query] = await Promise.all([params, searchParams]);
+  // `?kisi=<katılımcı id>`: yalnız o kişinin sonucu gösterilir.
+  const focusParticipantId = readFocusParticipantId(query);
+  const returnPath = readReturnPath(query);
   // Soruları setten gelen envanter dönemi ayrı gösterilir (CU-z8r3fecdtp); diğer dönemlerde data null döner.
   const inventory = await getInventoryResultsPageData(periodId);
-  if (inventory.ok && inventory.data) return <InventoryResultsView data={inventory.data} />;
+  if (inventory.ok && inventory.data) {
+    return <InventoryResultsView data={inventory.data} focusParticipantId={focusParticipantId} returnPath={returnPath} />;
+  }
   const result = inventory.ok ? await getResultsPageData(periodId) : inventory;
 
   if (!result.ok) {
@@ -48,5 +60,5 @@ async function PeriodResultsContent({ params }: { params: Promise<{ periodId: st
     );
   }
 
-  return <ResultsView data={result.data} />;
+  return <ResultsView data={result.data} focusParticipantId={focusParticipantId} returnPath={returnPath} />;
 }

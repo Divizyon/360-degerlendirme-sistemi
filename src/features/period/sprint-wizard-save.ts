@@ -4,10 +4,18 @@
 // - "Formları gönder": the same, then generatePeriodAssignmentsAction and
 //   startPeriodAction (draft → active) for each new period. The start keeps its
 //   own checks (questions ready, assignments present); a refusal is listed.
-// - "Soru seç" (Efe, 21 Ara): the picked bank questions are copied into each new
-//   period right after it is made (still a draft), before assignments and start.
+// - Questions (PR #209 review 2): the selected types' bank questions are copied into
+//   each new period right after it is made (still a draft), before assignments and
+//   start. A failed copy (also half way) deletes that new draft again (K-2): the
+//   squad counts as failed, "sorular kopyalanamadı, değerlendirme oluşturulmadı".
 // - Puan ağırlıkları (Efe, 21 Ara): then the type and question weights are written
-//   into the same draft period.
+//   into the same draft period; a failure there is undone the same way.
+// - Retry (PR #209 review 3, K-5): a retry after a partial failure creates no duplicate
+//   round and tries the failed pairs again. onCreated reports each pair as soon as its
+//   period exists, also when a later call throws, with `done`: true only when the pair
+//   fully succeeded (draft: created with its questions; send: also started). Done pairs
+//   come back in `done` and are skipped; a pair whose period exists but did not start
+//   comes back in `resume` and goes on from assignments with that period (no new one).
 
 import type { ActionResult } from "@/lib/action-result";
 
@@ -33,6 +41,38 @@ export interface SprintWizardSaveDeps {
   addQuestions?(input: { periodId: string; bankQuestionIds: string[] }): Promise<ActionResult<unknown>>;
   /** Writes the scoring weights into a draft period after its questions are copied. */
   saveWeights?(periodId: string, input: SprintWizardWeightsInput): Promise<ActionResult<unknown>>;
+  /** Deletes a draft period (deletePeriodAction): undoes a period whose questions failed (K-2). */
+  deletePeriod?(periodId: string): Promise<ActionResult<unknown>>;
+  /** A pair's period exists (the wizard keeps it for a retry); `done` when nothing is left to do. */
+  onCreated?(pair: PlannedPeriod & { periodId: string }, done: boolean): void;
+}
+
+/** Key of one sprint × squad pair: the wizard's record of what is already created. */
+export function pairKey(pair: Pick<PlannedPeriod, "sprintId" | "teamId">): string {
+  return `${pair.sprintId}:${pair.teamId}`;
+}
+
+export const NO_QUESTIONS_TO_COPY_MESSAGE =
+  "Kopyalanacak soru yok: soru havuzunda seçilen türlerin aktif sorusu bulunmuyor. Değerlendirme oluşturulmadı.";
+
+/** K-2: the squad's new draft was deleted again because its questions could not be copied. */
+export function copyFailedText(reason: string): string {
+  return `sorular kopyalanamadı, değerlendirme oluşturulmadı (${reason})`;
+}
+
+/** K-2: the undo failed too; the draft without (all) questions is still there. */
+export function copyFailedNotDeletedText(reason: string): string {
+  return `sorular kopyalanamadı (${reason}); taslak dönem silinemedi, Değerlendirme dönemleri sayfasından silin.`;
+}
+
+/** The weights could not be written; the new draft was deleted again. */
+export function weightsFailedText(reason: string): string {
+  return `puan ağırlıkları kaydedilemedi, değerlendirme oluşturulmadı (${reason})`;
+}
+
+/** The weights failed and the undo failed too. */
+export function weightsFailedNotDeletedText(reason: string): string {
+  return `puan ağırlıkları kaydedilemedi (${reason}); taslak dönem silinemedi, Değerlendirme dönemleri sayfasından silin.`;
 }
 
 /** The bank copy takes at most 50 questions per call (question-bank/add-to-period.ts). */
@@ -58,41 +98,71 @@ export async function saveSprintWizard(
     peerCount: number;
     schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">;
     mode: SaveMode;
-    /** Bank questions to copy into every new period ("Seçilen sorular"). */
+    /** Bank questions to copy into every new period (questionIdsToCopy). */
     questionIds?: readonly string[];
     /** Type and question weights for every new period (Kontrol step). */
     weights?: SprintWizardWeightsInput;
+    /** pairKey of the pairs an earlier try fully finished: skipped. */
+    done?: ReadonlySet<string>;
+    /** pairKey → period id of pairs whose period exists with its questions but did not start. */
+    resume?: ReadonlyMap<string, string>;
   },
   deps: SprintWizardSaveDeps,
 ): Promise<SaveOutcome> {
   const outcome: SaveOutcome = { created: [], started: [], conflicts: [], problems: [] };
+  // K-7: without questions a period can never start, so none is created.
+  if (input.questionIds !== undefined && input.questionIds.length === 0) {
+    outcome.problems.push(NO_QUESTIONS_TO_COPY_MESSAGE);
+    return outcome;
+  }
 
   // One by one: each period is its own Server Action call with its own checks.
   for (const pair of buildSavePlan(input.sprints).create) {
-    const result = await deps.createPeriod(periodInputFor(pair, input.types, input.peerCount, input.schedule));
-    if (!result.ok) {
-      if ("existingPeriodId" in result && result.existingPeriodId) outcome.conflicts.push(pair);
-      else outcome.problems.push(`${pairName(pair)}: ${result.message}`);
-      continue;
-    }
-    const created = { ...pair, periodId: result.data.id };
-    outcome.created.push(created);
-
-    const copied = await copyQuestions(created.periodId, input.questionIds ?? [], deps);
-    if (!copied.ok) {
-      // The period stays a draft without the picked questions; it is not started.
-      outcome.problems.push(`${pairName(pair)}: ${copied.message}`);
-      continue;
-    }
-    if (input.weights && deps.saveWeights) {
-      const weighted = await deps.saveWeights(created.periodId, input.weights);
-      if (!weighted.ok) {
-        // Same as a failed copy: the period stays a draft and is not started.
-        outcome.problems.push(`${pairName(pair)}: ${weighted.message}`);
+    const key = pairKey(pair);
+    if (input.done?.has(key)) continue;
+    const resumedId = input.resume?.get(key);
+    let created: PlannedPeriod & { periodId: string };
+    if (resumedId !== undefined) {
+      // K-5: made by an earlier try with its questions; only the start is left.
+      created = { ...pair, periodId: resumedId };
+      if (input.mode === "draft") {
+        deps.onCreated?.(created, true);
         continue;
       }
+    } else {
+      const result = await deps.createPeriod(periodInputFor(pair, input.types, input.peerCount, input.schedule));
+      if (!result.ok) {
+        if ("existingPeriodId" in result && result.existingPeriodId) outcome.conflicts.push(pair);
+        else outcome.problems.push(`${pairName(pair)}: ${result.message}`);
+        continue;
+      }
+      created = { ...pair, periodId: result.data.id };
+
+      const copied = await copyQuestions(created.periodId, input.questionIds ?? [], deps);
+      const weighted =
+        copied.ok && input.weights && deps.saveWeights
+          ? await deps.saveWeights(created.periodId, input.weights)
+          : null;
+      const failure = !copied.ok ? copied : weighted && !weighted.ok ? weighted : null;
+      if (failure) {
+        // K-2: a draft with part of its setup is undone; the squad failed and can be tried again.
+        const removed = deps.deletePeriod ? await deps.deletePeriod(created.periodId) : null;
+        const text = !copied.ok
+          ? removed?.ok
+            ? copyFailedText(failure.message)
+            : copyFailedNotDeletedText(failure.message)
+          : removed?.ok
+            ? weightsFailedText(failure.message)
+            : weightsFailedNotDeletedText(failure.message);
+        outcome.problems.push(`${pairName(pair)}: ${text}`);
+        // A draft left behind is never made again (no second round); it is deleted by hand.
+        if (!removed?.ok) deps.onCreated?.(created, true);
+        continue;
+      }
+      outcome.created.push(created);
+      deps.onCreated?.(created, input.mode === "draft");
+      if (input.mode === "draft") continue;
     }
-    if (input.mode === "draft") continue;
 
     const generated = await deps.generateAssignments(created.periodId);
     if (!generated.ok) {
@@ -100,8 +170,10 @@ export async function saveSprintWizard(
       continue;
     }
     const started = await deps.startPeriod(created.periodId);
-    if (started.ok) outcome.started.push(created);
-    else outcome.problems.push(`${pairName(pair)}: ${started.message}`);
+    if (started.ok) {
+      outcome.started.push(created);
+      deps.onCreated?.(created, true);
+    } else outcome.problems.push(`${pairName(pair)}: ${started.message}`);
   }
   return outcome;
 }
@@ -117,6 +189,12 @@ async function copyQuestions(
     if (!result.ok) return { ok: false, message: result.message };
   }
   return { ok: true };
+}
+
+/** True when every planned pair fully succeeded: only then the save buttons close (PR #209 review 3, K-5). */
+export function allPairsCreated(sprints: readonly WizardSprint[], done: ReadonlySet<string>): boolean {
+  const pairs = buildSavePlan(sprints).create;
+  return pairs.length > 0 && pairs.every((pair) => done.has(pairKey(pair)));
 }
 
 /** Headline of the result box. */

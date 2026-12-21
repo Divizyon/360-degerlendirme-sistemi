@@ -22,7 +22,6 @@ export function SprintPageView({
   cards,
   canManage,
   canDeletePeriods = false,
-  deleteImpactByPeriodId = {},
 }: SprintPageData) {
   const subtitle = sprintPageSubtitle(iteration?.name ?? null, row);
 
@@ -45,7 +44,6 @@ export function SprintPageView({
         cards={cards}
         canManage={canManage}
         canDelete={canDeletePeriods}
-        deleteImpactByPeriodId={deleteImpactByPeriodId}
       />
     </>
   );

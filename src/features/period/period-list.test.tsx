@@ -399,8 +399,9 @@ describe("squad cards of a sprint (026 EK 1, on the sprint page since 038 EK 2)"
     expect(section).toContain("Kaynak: Başlangıç envanteri · 14–21 Eyl");
     expect(section).toContain("9 / 12 kişi");
     expect(section).toContain("Henüz atama yok");
-    // Imports are not in this section, and inventories are not squad cards.
-    expect(html).not.toContain("2025 akran");
+    // Peer imports without a sprint are listed here too (PR #209 review 4); inventories are not squad cards.
+    expect(section).toContain("2025 akran");
+    expect(section).toContain('href="/donemler/import"');
     expect(html).not.toContain("Ana Envanter · dönem başı</a></h3>");
   });
 

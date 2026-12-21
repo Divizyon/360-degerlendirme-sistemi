@@ -70,6 +70,22 @@ export function typeQuestionIds(
   return own !== undefined ? [...own] : defaultQuestionIds(pool, key);
 }
 
+/** Selected types that would ask no question (K-7, PR #209 review): the save is blocked for them. */
+export function typesWithoutQuestions(
+  pool: SprintWizardQuestionPool,
+  selected: SprintWizardSelectedQuestions,
+  types: readonly EvaluationTypeKey[],
+): EvaluationTypeKey[] {
+  return types.filter((key) => typeQuestionIds(pool, selected, key).length === 0);
+}
+
+/** Kontrol blocker (K-7): "Soru havuzunda aktif sorusu olmayan tür: Teknik." */
+export function noQuestionsBlocker(types: readonly EvaluationTypeKey[]): string | null {
+  if (types.length === 0) return null;
+  const names = types.map((key) => evaluationTypeOf(key).label).join(", ");
+  return `Soru havuzunda aktif sorusu olmayan tür: ${names}. Bu türlerin sorusu olmadan değerlendirme oluşturulmaz.`;
+}
+
 /** "12 soru · Soru havuzu" / "3 soru · Seçilen sorular" / "Soru yok · Soru havuzu". */
 export function typeQuestionsSummary(
   pool: SprintWizardQuestionPool,
