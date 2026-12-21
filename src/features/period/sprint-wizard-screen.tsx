@@ -25,13 +25,10 @@ import { evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
 import { periodListHref } from "./period-list-filters";
 import {
   ALL_EVALUATION_TYPE_KEYS,
-  buildSavePlan,
   clampStepIndex,
   continueBlocker,
   estimateEvaluationCount,
-  MENTOR_SESSION_WARNING,
   nextStepIndex,
-  reviewNotes,
   reviewRows,
   saveBlockers,
   SPRINT_WIZARD_STEPS,
@@ -134,7 +131,6 @@ export function SprintWizardScreen({
   const selectedSprints = sprints.filter((sprint) => sprintIds.includes(sprint.id));
   const count = estimateEvaluationCount(selectedSprints, types, peerCount);
   const step = SPRINT_WIZARD_STEPS[stepIndex];
-  const plan = buildSavePlan(selectedSprints);
   const blockers = saveBlockers({ sprints: selectedSprints, types, peerCount, peerCountText, schedule });
   // Sprint, Türler and Atamalar keep "Devam et" disabled; Takvim shows its date errors instead.
   const nextDisabled =
@@ -325,10 +321,6 @@ export function SprintWizardScreen({
                     peerCount,
                     schedule,
                   })}
-                  showMentorWarning={types.includes("mentor")}
-                  mentorWarning={MENTOR_SESSION_WARNING}
-                  notes={reviewNotes(types, schedule)}
-                  plan={plan}
                   blockers={blockers}
                 />
               </SectionCard>

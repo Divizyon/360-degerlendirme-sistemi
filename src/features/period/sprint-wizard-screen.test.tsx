@@ -84,16 +84,19 @@ describe("SprintWizardScreen", () => {
     expect(html).toContain(">Geri<");
   });
 
-  it("step 6: summary, mentor warning, notes and both save buttons", () => {
+  it("step 6: summary without warnings or notes, and both save buttons", () => {
     const html = render({ initialStepIndex: 5, initialSprintIds: [11, 12] });
     expect(html).toMatch(/<h2[^>]*>Özet<\/h2>/);
     for (const label of ["Dönem", "Sprintler", "Katılımcı", "Türler", "Toplam değerlendirme", "Süre"]) {
       expect(html).toContain(`<dt class="text-sm text-[var(--text-secondary)]">${label}</dt>`);
     }
     expect(html).toContain("Marketplace, Program İzleme");
-    expect(html).toContain('data-slot="mentor-warning"');
-    expect(html).toContain("İlerleme anketi, Lead, Teknik: yalnız önizleme");
-    expect(html).toContain("Yeni değerlendirme olarak: 1");
+    // Efe (21 Ara): no warning boxes or grey notes under the summary.
+    expect(html).not.toContain('data-slot="mentor-warning"');
+    expect(html).not.toContain("yalnız önizleme");
+    expect(html).not.toContain("Oluşturulacak taslak dönem");
+    expect(html).not.toContain("Form seçimi kaydedilmez");
+    expect(html).not.toContain("bu sürümde elle yapılır");
     expect(html).toContain("Taslak kaydet");
     expect(html).toContain("Formları gönder");
     // Default dates of the selected sprints (sprint end → +3 days); saving is possible.
@@ -103,21 +106,20 @@ describe("SprintWizardScreen", () => {
 
   it("step 6: a squad with an evaluation gets the next one (Efe, 21 Ara), saving stays possible", () => {
     const html = render({ initialStepIndex: 5, initialSprintIds: [11] });
-    expect(html).toContain("Marketplace · Divizyon Günlüğü: 1 değerlendirme var, 2. değerlendirme oluşturulacak");
+    expect(html).not.toContain("değerlendirme oluşturulacak");
     expect(html).not.toContain("oluşturulacak yeni dönem yok");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet<\/button>/);
-    // The earlier evaluation is closed in this fixture: no open-evaluation warning.
-    expect(html).not.toContain('data-slot="open-evaluation-warning"');
   });
 
-  it("step 6: warns when the squad's evaluation is still open", () => {
+  it("step 6: no warning even when the squad's evaluation is still open (Efe, 21 Ara)", () => {
     const open: WizardSprint = {
       ...SPRINTS[2],
       squads: SPRINTS[2].squads.map((squad) => ({ ...squad, openCount: 1 })),
     };
     const html = render({ initialStepIndex: 5, initialSprintIds: [11], sprints: [open] });
-    expect(html).toContain('data-slot="open-evaluation-warning"');
-    expect(html).toContain("Yeni değerlendirme onunla aynı anda açık olacak.");
+    expect(html).not.toContain('data-slot="open-evaluation-warning"');
+    expect(html).not.toContain("Yeni değerlendirme onunla aynı anda açık olacak.");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet<\/button>/);
   });
 
   it("042 EK 9: the Sprintler heading has a select-all button that follows the selection", () => {
