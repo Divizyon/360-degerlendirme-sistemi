@@ -26,6 +26,10 @@ import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
 import { selectClassName } from "@/features/period/form-styles";
 import {
+  ASSIGNMENT_STATUS_META,
+  PERIOD_STATUS_META,
+} from "@/lib/status-labels";
+import {
   SEGMENTED_RAIL_CLASS,
   segmentedButtonClass,
 } from "@/lib/ui-kit/segmented";
@@ -33,25 +37,9 @@ import {
 import {
   buildGivenFeedbackHref,
   type GivenFeedbackData,
-  type GivenFeedbackTaskItem,
   type GivenStatusFilter,
 } from "./given-feedback";
 import { TypeHeaderFilter } from "./type-header-filter";
-
-function statusBadgeVariant(
-  status: GivenFeedbackTaskItem["status"],
-): "success" | "warning" | "info" | "error" {
-  switch (status) {
-    case "completed":
-      return "success";
-    case "draft":
-      return "info";
-    case "not_completed":
-      return "error";
-    case "pending":
-      return "warning";
-  }
-}
 
 export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
   const { periods, selectedPeriod, params, counts, items } = data;
@@ -69,10 +57,12 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
 
   const statusTabs: { value: GivenStatusFilter; label: string; count: number }[] = [
     { value: "all", label: "Tümü", count: counts.total },
-    { value: "pending", label: "Bekliyor", count: counts.pending },
-    { value: "draft", label: "Taslak", count: counts.draft },
-    { value: "completed", label: "Gönderildi", count: counts.completed },
+    { value: "pending", label: ASSIGNMENT_STATUS_META.pending.label, count: counts.pending },
+    { value: "draft", label: ASSIGNMENT_STATUS_META.draft.label, count: counts.draft },
+    { value: "completed", label: ASSIGNMENT_STATUS_META.completed.label, count: counts.completed },
   ];
+
+  const periodBadge = PERIOD_STATUS_META[selectedPeriod.status];
 
   const hasFilters =
     params.typeFilter !== "all" ||
@@ -88,7 +78,7 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
               {selectedPeriod.sprintName ? (
                 <Badge variant="neutral">{selectedPeriod.sprintName}</Badge>
               ) : null}
-              <Badge variant={selectedPeriod.status === "active" ? "info" : "neutral"}>
+              <Badge variant={periodBadge.variant} className={periodBadge.className}>
                 {selectedPeriod.statusLabel}
               </Badge>
             </div>
@@ -136,8 +126,10 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
         <CardHeader>
           <CardTitle as="h2">Başkalarına yaptığım değerlendirmeler</CardTitle>
           <CardDescription className="tabular-nums">
-            {counts.total} atanan görev • {counts.pending} bekliyor • {counts.draft}{" "}
-            taslak • {counts.completed} gönderildi
+            {counts.total} atanan görev • {counts.pending}{" "}
+            {ASSIGNMENT_STATUS_META.pending.label.toLocaleLowerCase("tr")} • {counts.draft}{" "}
+            {ASSIGNMENT_STATUS_META.draft.label.toLocaleLowerCase("tr")} • {counts.completed}{" "}
+            {ASSIGNMENT_STATUS_META.completed.label.toLocaleLowerCase("tr")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -260,7 +252,10 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
                     </TableCell>
                     <TableCell>{item.typeLabel}</TableCell>
                     <TableCell>
-                      <Badge variant={statusBadgeVariant(item.status)}>
+                      <Badge
+                        variant={ASSIGNMENT_STATUS_META[item.status].variant}
+                        className={ASSIGNMENT_STATUS_META[item.status].className}
+                      >
                         {item.statusLabel}
                       </Badge>
                     </TableCell>

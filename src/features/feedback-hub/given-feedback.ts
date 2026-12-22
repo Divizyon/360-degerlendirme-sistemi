@@ -4,7 +4,11 @@
 import { initials as initialsOf } from "@/features/evaluation/assigned-evaluations-groups";
 import type { ActionResult } from "@/lib/action-result";
 import { isRaterType, type RaterType } from "@/lib/rater-types";
-import { visibleAssignmentStatus } from "@/lib/status-labels";
+import {
+  assignmentStatusLabel,
+  PERIOD_STATUS_META,
+  visibleAssignmentStatus,
+} from "@/lib/status-labels";
 import type { Database } from "@/types/database";
 
 export type FeedbackHubTab = "geri-bildirimlerim" | "degerlendirmelerim";
@@ -166,19 +170,6 @@ function mapTypeCategory(
   return "program_team";
 }
 
-function resolveStatusDisplay(status: DbAssignmentStatus): string {
-  switch (status) {
-    case "completed":
-      return "Gönderildi";
-    case "draft":
-      return "Taslak";
-    case "not_completed":
-      return "Süresi geçti";
-    case "pending":
-      return "Bekliyor";
-  }
-}
-
 function resolveAction(
   assignmentId: string,
   status: DbAssignmentStatus,
@@ -251,7 +242,7 @@ export function buildGivenFeedbackData(
       title: row.periodTitle.trim() || "Değerlendirme dönemi",
       sprintName: row.sprintName,
       status,
-      statusLabel: status === "active" ? "Açık" : "Kapalı",
+      statusLabel: PERIOD_STATUS_META[status].label,
       startsAt: row.periodStartsAt,
       endsAt: row.periodEndsAt,
     });
@@ -292,7 +283,7 @@ export function buildGivenFeedbackData(
         typeCategory: mapTypeCategory(raterType),
         typeLabel: TASK_RELATION_LABELS[raterType],
         status: shownStatus,
-        statusLabel: resolveStatusDisplay(shownStatus),
+        statusLabel: assignmentStatusLabel(shownStatus),
         ...action,
       };
     });

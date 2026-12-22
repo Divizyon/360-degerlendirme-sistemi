@@ -183,8 +183,10 @@ describe("buildGivenFeedbackData", () => {
       NOW,
     );
 
+    expect(data.selectedPeriod?.statusLabel).toBe("Kapandı");
     expect(data.items[0]).toMatchObject({
       status: "not_completed",
+      statusLabel: "Süresi geçti",
       actionKind: "expired",
       actionLabel: "Süresi geçti",
       href: null,
@@ -203,11 +205,11 @@ describe("GivenFeedbackView", () => {
     const html = renderToStaticMarkup(<GivenFeedbackView data={data} />);
 
     expect(html).toContain("Başkalarına yaptığım değerlendirmeler");
-    expect(html).toContain("3 atanan görev • 1 bekliyor • 1 taslak • 1 gönderildi");
+    expect(html).toContain("3 atanan görev • 1 bekliyor • 1 devam ediyor • 1 tamamlandı");
     expect(html).toContain("Tümü (3)");
     expect(html).toContain("Bekliyor (1)");
-    expect(html).toContain("Taslak (1)");
-    expect(html).toContain("Gönderildi (1)");
+    expect(html).toContain("Devam ediyor (1)");
+    expect(html).toContain("Tamamlandı (1)");
     expect(html).toContain("Değerlendir →");
     expect(html).toContain("Devam et →");
     expect(html).toContain("Gönderdiğimi gör →");
@@ -238,7 +240,7 @@ describe("GivenFeedbackView", () => {
     expect(html).toContain('<input type="hidden" name="ara" value="irem"/>');
     expect(html).toContain('<input type="hidden" name="tur" value="teammate"/>');
     expect(html).toContain("Tümü (1)");
-    expect(html).toContain("Taslak (1)");
+    expect(html).toContain("Devam ediyor (1)");
     expect(html).toContain("Bekliyor (0)");
   });
 
