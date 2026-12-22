@@ -58,7 +58,10 @@ describe("MentorTeamResultsView", () => {
     expect(html).toContain("İletişim");
     expect(html).toContain("—");
     expect(html).not.toMatch(/>0,0</);
-    expect(html).toContain(MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote);
+    // Değerlendirici sayısı şartı kalktı (PO, 22 Aralık 2026): eşik notu ve kilitli "Gizli" hücresi yok.
+    expect(html).toContain("Puanı olmayan değerlendirme sıfır sayılmaz.");
+    expect(html).not.toContain("3 ve üzeri");
+    expect(html).not.toMatch(/[Ee]şik/);
 
     // Dönem seçimi ortak açılır seçimle; seçili dönem işaretli, diğeri ?donem= bağlantısı.
     expect(html).toContain('aria-haspopup="listbox"');
@@ -118,7 +121,7 @@ describe("MentorTeamResultsView — üye satırları", () => {
         { evaluation_type: "teammate", score: 3.4, hidden: false },
         { evaluation_type: "mentor", score: 3.4, hidden: false },
       ],
-      [{ competency_id: "c1", rater_type: "teammate", avg_score: 3.4, rater_count: 3, hidden_by_threshold: false }],
+      [{ competency_id: "c1", rater_type: "teammate", avg_score: 3.4, rater_count: 3 }],
       new Map([["c1", "Geri bildirim"]]),
     );
     const html = renderToStaticMarkup(<MentorTeamResultsView data={{ ...fullData, members: [member] }} />);

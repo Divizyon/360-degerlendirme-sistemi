@@ -81,20 +81,47 @@ describe("calculateSelfGap (US 3.1.3, T3.1.3-1)", () => {
   });
 });
 
-describe("participantSelfGapLabel (AC3, AC4)", () => {
+describe("participantSelfGapLabel (AC4; akran sayısı şartı yok, PO 22 Aralık 2026)", () => {
   const base = { selfScore: 5, peerScore: 3, mentorScore: 3, typeWeights: WEIGHTS };
 
-  it("shows the label when at least 3 peers rated", () => {
-    expect(participantSelfGapLabel({ ...base, peerRaterCount: 3, peerHidden: false })).toBe("blindSpot");
+  it("shows the label whatever the number of peers (1, 2 or more)", () => {
+    // Akran sayısı girdide yok: 1 akranlı puan da 3 akranlı puan gibi etikete girer.
+    expect(participantSelfGapLabel(base)).toBe("blindSpot");
+    expect(participantSelfGapLabel({ ...base, selfScore: 1.5 })).toBe("hiddenStrength");
   });
 
-  it("hides the label when fewer than 3 peers rated, without falling back to mentor only", () => {
-    expect(participantSelfGapLabel({ ...base, peerRaterCount: 2, peerHidden: false })).toBeNull();
-    expect(participantSelfGapLabel({ ...base, peerRaterCount: 0, peerScore: null, peerHidden: false })).toBeNull();
+  it("shows no label when there is no peer score at all (0 peers), even if mentor alone would give one", () => {
+    // Taha, 22 Aralık 2026: akran puanı hiç yoksa etiket yok; yalnız mentorla etiket gösterilmez.
+    expect(participantSelfGapLabel({ ...base, peerScore: null })).toBeNull();
+    expect(participantSelfGapLabel({ ...base, selfScore: 1, peerScore: null })).toBeNull();
+    // Program ekibinin gördüğü fark (calculateSelfGap) ise mentorla hesaplanmaya devam eder.
+    expect(calculateSelfGap({ ...base, peerScore: null })?.label).toBe("blindSpot");
   });
 
-  it("hides the label when the peer score is hidden by the threshold", () => {
-    expect(participantSelfGapLabel({ ...base, peerRaterCount: 5, peerHidden: true })).toBeNull();
+  it("treats a non-finite peer score (undefined, NaN, Infinity) like no peer score", () => {
+    const invalid = [undefined, Number.NaN, Number.POSITIVE_INFINITY] as unknown as (number | null)[];
+    for (const peerScore of invalid) {
+      expect(participantSelfGapLabel({ ...base, peerScore })).toBeNull();
+      expect(participantSelfGapStatus({ ...base, peerScore })).toBeNull();
+    }
+  });
+
+  it("shows the label from the peer score alone when there is no mentor score", () => {
+    // öz 5 · akran 3 · mentor yok → karşılaştırma 3, fark +2
+    expect(participantSelfGapLabel({ ...base, mentorScore: null })).toBe("blindSpot");
+    expect(participantSelfGapLabel({ ...base, selfScore: 1, mentorScore: null })).toBe("hiddenStrength");
+    expect(participantSelfGapStatus({ ...base, selfScore: 3, mentorScore: null })).toBe("aligned");
+  });
+
+  it("shows the label when a peer score exists but the peer type has no weight (mentor carries the weight)", () => {
+    // Akran puanı var ama ağırlık listesinde akran yok: kural akran PUANINA bakar, hesap mentorla yapılır.
+    const mentorOnlyWeights = [{ typeId: "mentor", weight: 40 }];
+    expect(participantSelfGapLabel({ ...base, typeWeights: mentorOnlyWeights })).toBe("blindSpot");
+  });
+
+  it("shows no label without a self score or without any outside score", () => {
+    expect(participantSelfGapLabel({ ...base, selfScore: null })).toBeNull();
+    expect(participantSelfGapLabel({ ...base, peerScore: null, mentorScore: null })).toBeNull();
   });
 });
 
@@ -111,7 +138,7 @@ describe("participantSelfGapStatus (E1: Uyumlu)", () => {
     { typeId: "teammate", weight: 40 },
     { typeId: "mentor", weight: 40 },
   ];
-  const base = { selfScore: 5, peerScore: 5, mentorScore: 5, typeWeights: weights, peerRaterCount: 3, peerHidden: false };
+  const base = { selfScore: 5, peerScore: 5, mentorScore: 5, typeWeights: weights };
 
   it("returns aligned when the gap is computed and under the threshold", () => {
     expect(participantSelfGapStatus(base)).toBe("aligned");
@@ -123,10 +150,14 @@ describe("participantSelfGapStatus (E1: Uyumlu)", () => {
     expect(participantSelfGapStatus({ ...base, selfScore: 2 })).toBe("hiddenStrength");
   });
 
-  it("returns null when the gap cannot be shown", () => {
-    expect(participantSelfGapStatus({ ...base, peerRaterCount: 2 })).toBeNull();
-    expect(participantSelfGapStatus({ ...base, peerHidden: true })).toBeNull();
+  it("returns null only when the gap cannot be worked out", () => {
     expect(participantSelfGapStatus({ ...base, selfScore: null })).toBeNull();
     expect(participantSelfGapStatus({ ...base, peerScore: null, mentorScore: null })).toBeNull();
+  });
+
+  it("returns null, not aligned, when there is no peer score even if mentor alone is aligned", () => {
+    // öz 5 · mentor 5 → mentorla fark 0 olurdu; akran puanı yok, "Uyumlu" da gösterilmez.
+    expect(participantSelfGapStatus({ ...base, peerScore: null })).toBeNull();
+    expect(calculateSelfGap({ ...base, peerScore: null })).toMatchObject({ gap: 0, label: null });
   });
 });

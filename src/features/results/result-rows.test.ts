@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CompetencyResult } from "./calculate-results";
+import { type AnswerInput, calculateCompetencyResults, type CompetencyResult } from "./calculate-results";
 import { toParticipantResultRows } from "./result-rows";
 import type { ScoreLevel } from "./score-levels";
 
@@ -47,10 +47,57 @@ describe("toParticipantResultRows", () => {
     expect(row.level_id).toBe("high");
   });
 
-  it.each([1, 2])("hides a peer result with %s raters (fewer than 3)", (formCount) => {
-    const [row] = toParticipantResultRows([result({ relation: "teammate", formCount })], options);
+  // PO, 22 Aralık 2026: en az 3 akran şartı kalktı; 1-2 akranlı sonuç da puanıyla yazılır.
+  it.each([1, 2, 3])("never hides a peer result with %s raters and writes no rater identity", (formCount) => {
+    const [row] = toParticipantResultRows(
+      [result({ relation: "teammate", formCount, score: 3.5 })],
+      options,
+    );
 
-    expect(row.hidden_by_threshold).toBe(true);
+    expect(row).toMatchObject({
+      rater_type: "teammate",
+      rater_id: null,
+      avg_score: 3.5,
+      rater_count: formCount,
+      hidden_by_threshold: false,
+      level_id: "mid",
+    });
+  });
+
+  it("keeps a peer result without any form as an empty row, not zero and not hidden", () => {
+    const [row] = toParticipantResultRows(
+      [result({ relation: "teammate", score: null, status: "noEvaluation", formCount: 0 })],
+      options,
+    );
+
+    expect(row).toMatchObject({
+      rater_id: null,
+      avg_score: null,
+      rater_count: 0,
+      hidden_by_threshold: false,
+      level_id: null,
+    });
+  });
+
+  it("writes no rater identity for a single peer even if the answer carried one (anonymity)", () => {
+    const answers: AnswerInput[] = [
+      {
+        participantId: "p1",
+        competencyId: "c1",
+        questionId: "q1",
+        relation: "teammate",
+        formId: "f1",
+        formStatus: "submitted",
+        answer: { kind: "score", value: 2 },
+        raterId: "peer-1",
+      },
+    ];
+    const rows = toParticipantResultRows(calculateCompetencyResults(answers), options);
+    const peerRows = rows.filter((row) => row.rater_type === "teammate");
+
+    expect(peerRows).toHaveLength(1);
+    expect(peerRows[0]).toMatchObject({ rater_id: null, avg_score: 2, rater_count: 1, hidden_by_threshold: false });
+    expect(JSON.stringify(rows)).not.toContain("peer-1");
   });
 
   it("never hides mentor and program team results: they can be a single person", () => {
