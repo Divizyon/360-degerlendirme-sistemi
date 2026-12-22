@@ -89,6 +89,8 @@ import {
   toggleStandaloneForm,
   selectedForms,
   combinedQuestionCount,
+  unfitFormWarning,
+  unfitFormWarnings,
   questionCountLabel,
   standaloneBackLink,
   standaloneSaveability,
@@ -156,11 +158,12 @@ const COMPLETE = state({
 });
 
 describe("buildStandaloneCreateData", () => {
-  it("lists Ana Envanter first, then the type forms with real counts or zero", () => {
+  it("lists Ana Envanter first, then the type forms with the questions they are saved with", () => {
+    // 079: a type form counts its bank questions (none loaded here), not the sprint periods' count.
     expect(DATA.forms.map((form) => [form.id, form.questionCount])).toEqual([
       ["inventory", 53],
-      ["progress_survey", 6],
-      ["self", 4],
+      ["progress_survey", 0],
+      ["self", 0],
       ["teammate", 0],
       ["lead", 0],
       ["technical_lead", 0],
@@ -272,7 +275,8 @@ describe("standaloneSummary", () => {
       state({ formIds: ["self"], subject: "person", subjectPersonId: "m1", startsOn: "2026-12-23", endsOn: "2026-12-25" }),
       DATA,
     );
-    expect(summary.form).toBe("Öz değerlendirme");
+    // 079: the count is always shown; this form has no bank question here.
+    expect(summary.form).toBe("Öz değerlendirme · soru yok");
     expect(summary.subject).toBe("Belirli bir kişi: Mehmet Mentor");
     expect(summary.duration).toBe("23 Ara – 25 Ara");
   });
@@ -609,7 +613,7 @@ describe("custom form", () => {
     expect(added.name).toBe("Sunum formu · Güz 2026");
     const forms = standaloneForms(added, DATA);
     expect(forms.at(-1)).toEqual({ id: C1, name: "Sunum formu", description: "Özel form", questionCount: 2 });
-    expect(standaloneSummary(added, DATA).form).toBe("Sunum formu");
+    expect(standaloneSummary(added, DATA).form).toBe("Sunum formu · 2 soru");
     expect(missingFields(added, DATA)).not.toContain("Form seçin.");
 
     const removed = removeCustomForm(added, C1);
@@ -849,7 +853,7 @@ describe("form card actions (054)", () => {
     expect(standaloneSummary(edited, WITH_SOURCES).form).toBe("Sunum, Lead · kısa · 3 soru");
     const alone = saveFormEdit(state(), WITH_SOURCES, "lead", { name: "Lead · kısa", questionIds: [Q3, Q1] });
     expect(alone.name).toBe("Lead · kısa · Güz 2026");
-    expect(standaloneSummary(alone, WITH_SOURCES).form).toBe("Lead · kısa");
+    expect(standaloneSummary(alone, WITH_SOURCES).form).toBe("Lead · kısa · 2 soru");
     expect(WITH_SOURCES.forms).toEqual(before);
     // The custom form keeps 053's editing; an unknown form changes nothing.
     expect(saveFormEdit(edited, WITH_SOURCES, C1, { name: "Sunum 2", questionIds: [Q2] }).customForms).toEqual([
@@ -1165,11 +1169,14 @@ describe("form card actions (054)", () => {
       // Q3 is a Lead question: not asked in "Kendisi" (068), named in the warning.
       expect(saved).toMatchObject({ kind: "custom", types: ["self"], questionIds: [Q1, Q2] });
       if (saved.kind !== "custom") throw new Error("expected custom");
-      expect(saved.warnings).toHaveLength(1);
-      // One period per sprint × squad, as with one form.
+      // 079: the Lead form (only Q3) is named, then 068's per question warning.
+      expect(saved.warnings).toHaveLength(2);
+      expect(saved.warnings[0]).toBe(unfitFormWarning("Lead değerlendirmesi"));
+      expect(saved.warnings[0]).toBe("Lead değerlendirmesi formunun soruları seçilen ilişkiye uymuyor; sorulmayacak.");
+      // One period per sprint × squad, as with one form; the summary counts the 2 saved.
       expect(saved.sprints).toHaveLength(1);
       expect(standaloneSummary(custom, WITH_SOURCES).form).toBe(
-        "Öz değerlendirme, Lead değerlendirmesi, Sunum · 3 soru",
+        "Öz değerlendirme, Lead değerlendirmesi, Sunum · 2 soru",
       );
     });
 
@@ -1203,15 +1210,72 @@ describe("form card actions (054)", () => {
       const inventoryOnly = pick(filled, INVENTORY_FORM_ID);
       expect(standaloneSaveability(inventoryOnly, WITH_SOURCES)).toMatchObject({ kind: "inventory", squadId: 1 });
       expect(missingFields(inventoryOnly, WITH_SOURCES)).toEqual([]);
+      // 079: told on the Form step ("Devam et" off), not first in Kontrol.
       expect(standaloneSaveability(pick(filled, INVENTORY_FORM_ID, "self"), WITH_SOURCES)).toEqual({
-        kind: "preview",
-        reason: MULTI_FORM_NOTE,
+        kind: "incomplete",
+        missing: [MULTI_FORM_NOTE],
       });
+      expect(standaloneStepMissing("form", pick(filled, INVENTORY_FORM_ID, "self"), WITH_SOURCES)).toEqual([
+        MULTI_FORM_NOTE,
+      ]);
       expect(MULTI_FORM_NOTE).toContain("Ana Envanter");
       // The summary counts Ana Envanter's own questions next to the bank ones.
       expect(standaloneSummary(pick(filled, INVENTORY_FORM_ID, "self"), WITH_SOURCES).form).toBe(
         `Ana Envanter, Öz değerlendirme · ${WITH_SOURCES.forms[0]?.questionCount + 2} soru`,
       );
+    });
+
+    it("079 · a form the relation does not ask: named on the İlişki step and in Kontrol", () => {
+      // Öz + Lead in "Kendisi": Lead's only question (Q3) is not asked; Öz's are.
+      const both = pick(filled, "self", "lead");
+      expect(standaloneStepMissing("relation", both, WITH_SOURCES)).toEqual([]);
+      expect(unfitFormWarnings(both, WITH_SOURCES)).toEqual([
+        "Lead değerlendirmesi formunun soruları seçilen ilişkiye uymuyor; sorulmayacak.",
+      ]);
+      const saved = standaloneSaveability(both, WITH_SOURCES);
+      expect(saved).toMatchObject({ kind: "custom", questionIds: [Q1, Q2] });
+      if (saved.kind !== "custom") throw new Error("expected custom");
+      expect(saved.warnings[0]).toBe(unfitFormWarning("Lead değerlendirmesi"));
+      // Only Lead: nothing is asked, so it is the İlişki step's missing line ("Devam et" off).
+      const lead = pick(filled, "lead");
+      expect(standaloneStepMissing("relation", lead, WITH_SOURCES)).toEqual([NO_FITTING_QUESTION_MESSAGE]);
+      expect(standaloneStepMissing("form", lead, WITH_SOURCES)).toEqual([]);
+      expect(unfitFormWarnings(lead, WITH_SOURCES)).toEqual([]);
+      expect(firstIncompleteStep(lead, WITH_SOURCES)).toBe(STANDALONE_STEPS.findIndex((step) => step.id === "relation"));
+      // "Birbirleri" asks Q2 (teammate): the Öz form is not unfit, the Lead form is.
+      expect(unfitFormWarnings({ ...both, subject: "each_other" }, WITH_SOURCES)).toEqual([
+        unfitFormWarning("Lead değerlendirmesi"),
+      ]);
+      // A relation the custom form does not save, or Ana Envanter: nothing to check here.
+      expect(standaloneStepMissing("relation", { ...lead, subject: "program" }, WITH_SOURCES)).toEqual([]);
+      expect(unfitFormWarnings(pick(filled, INVENTORY_FORM_ID), WITH_SOURCES)).toEqual([]);
+    });
+
+    it("079 · the summary counts the questions saved, else the selected forms' questions together", () => {
+      // Savable: Q3 is not asked in "Kendisi", so 2 of the 3 are saved.
+      const both = pick(filled, "self", "lead");
+      expect(combinedQuestionCount(both, WITH_SOURCES)).toBe(3);
+      expect(standaloneSummary(both, WITH_SOURCES).form).toBe("Öz değerlendirme, Lead değerlendirmesi · 2 soru");
+      // One form shows its count the same way.
+      expect(standaloneSummary(pick(filled, "self"), WITH_SOURCES).form).toBe("Öz değerlendirme · 2 soru");
+      // Not savable (no relation yet): the selected forms' questions together.
+      expect(standaloneSummary({ ...both, subject: null }, WITH_SOURCES).form).toBe(
+        "Öz değerlendirme, Lead değerlendirmesi · 3 soru",
+      );
+      // A type form without bank questions adds nothing (it used to add the sprint count).
+      expect(standaloneSummary({ ...pick(filled, "mentor", "self"), subject: null }, WITH_SOURCES).form).toBe(
+        "Mentor değerlendirmesi, Öz değerlendirme · 2 soru",
+      );
+    });
+
+    it("079 · a type form's card counts the questions it is saved with", () => {
+      const counts = Object.fromEntries(WITH_SOURCES.forms.map((form) => [form.id, form.questionCount]));
+      expect(counts).toMatchObject({ self: 2, teammate: 1, lead: 1, mentor: 0 });
+      for (const form of WITH_SOURCES.forms) {
+        if (form.id === INVENTORY_FORM_ID) continue;
+        expect(form.questionCount).toBe(formQuestions(INITIAL_STANDALONE_STATE, WITH_SOURCES, form.id)?.length);
+      }
+      expect(questionCountLabel(0)).toBe("soru yok");
     });
 
     it("'Sil' and the filter: a removed form leaves the selection, a hidden one stays selected", () => {

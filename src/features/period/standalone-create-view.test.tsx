@@ -97,8 +97,9 @@ describe("StandaloneCreateView", () => {
     expect(html).toMatch(/role="group" aria-labelledby="[^"]+"[^>]*class="grid gap-3 sm:grid-cols-2"/);
     expect(html.match(/type="checkbox"/g)?.length).toBe(DATA.forms.length);
     expect(html).toContain("Dönemin envanter soru seti · 53 soru");
-    expect(html).toContain("Sprint ilerlemesini sorar · 6 soru");
-    expect(html).toContain("soru yok");
+    // 079: a type form counts the bank questions it is saved with (none loaded here).
+    expect(html).toContain("Sprint ilerlemesini sorar · soru yok");
+    expect(html).not.toContain("Sprint ilerlemesini sorar · 6 soru");
     // Four audience modes (053: no "Bütün katılımcılar"), "Sprint seç" pressed.
     for (const label of ["Sprint seç", "Squad seç", "Kişi seç", "Mentorlar"]) {
       expect(html).toContain(label);
@@ -199,7 +200,7 @@ describe("StandaloneCreateView · 053", () => {
     const html = renderToStaticMarkup(<StandaloneCreateView data={DATA} initialState={initialState} />);
     expect(html).toMatch(new RegExp(`data-checked="true"[^>]*>.*value="${C1}".*Sunum formu`));
     expect(html).toContain("Özel form · 1 soru");
-    expect(html).toMatch(/<dt[^>]*>Form<\/dt><dd[^>]*>Sunum formu<\/dd>/);
+    expect(html).toMatch(/<dt[^>]*>Form<\/dt><dd[^>]*>Sunum formu · 1 soru<\/dd>/);
     expect(html).toContain('aria-label="Sunum formu formunu düzenle"');
     expect(html).toContain('aria-label="Sunum formu formunu sil"');
     // 054: the strip is the one place; the old "Özel form: … Düzenle · Kaldır" row is gone.
@@ -401,7 +402,7 @@ describe("StandaloneCreateView · 054 form card strip", () => {
     expect(lead).toContain('data-checked="true"');
     expect(lead).toContain("Lead · kısa");
     expect(lead).toContain("Özel form · 1 soru");
-    expect(html).toMatch(/<dt[^>]*>Form<\/dt><dd[^>]*>Lead · kısa<\/dd>/);
+    expect(html).toMatch(/<dt[^>]*>Form<\/dt><dd[^>]*>Lead · kısa · 1 soru<\/dd>/);
   });
 
   it("'Önizle' opens the compact form preview in the card (057), closed by default", () => {
@@ -873,3 +874,76 @@ describe("StandaloneCreateView · 075 several forms selected", () => {
     expect(two).toContain("A, B</span> (bu filtrede gizli)");
   });
 });
+
+describe("StandaloneCreateView · 079 review fixes", () => {
+  const LEAD_Q = "44444444-4444-4444-8444-444444444444";
+  const banked = buildStandaloneCreateData({
+    iteration: { id: 8, name: "Güz 2026 Dönemi" },
+    sprintRows: [{ id: 9, name: "Divizyon Günlüğü", startsOn: "2026-11-23", endsOn: "2026-12-04" }],
+    sprintSquadIds: { 9: [1] },
+    squadRows: [{ id: 1, name: "Divizyon Günlüğü" }],
+    memberRows: [{ squadId: 1, userId: "a" }],
+    mentorIds: [],
+    userRows: [{ id: "a", name: "Ayşe", surname: "Kaya" }],
+    inventoryCount: 5,
+    typeCounts: { lead: 6 },
+    formSources: {
+      periodQuestions: [],
+      bankQuestions: [
+        { id: Q1, body: "Hedeflerimi tamamladım.", raterTypes: ["self"] },
+        { id: LEAD_Q, body: "Lider yönlendirmesi", raterTypes: ["lead"] },
+      ],
+    },
+  });
+  const filled = {
+    ...INITIAL_STANDALONE_STATE,
+    name: "Değerlendirme · Güz 2026",
+    nameEdited: true,
+    audienceMode: "squad" as const,
+    squadIds: [1],
+    subject: "self" as const,
+    startsOn: "2026-11-24",
+    endsOn: "2027-11-26",
+  };
+  /** One step's markup (all steps are rendered, the others hidden). */
+  function stepOf(html: string, id: string): string {
+    const start = html.indexOf(`data-step="${id}"`);
+    const next = html.indexOf("data-step=", start + 10);
+    return html.slice(start, next === -1 ? undefined : next);
+  }
+
+  it("names the form the relation does not ask on the İlişki step and in Kontrol; the summary counts what is saved", () => {
+    const html = renderToStaticMarkup(
+      <StandaloneCreateView data={banked} initialState={{ ...filled, formIds: ["self", "lead"] }} />,
+    );
+    const warning = "Lead değerlendirmesi formunun soruları seçilen ilişkiye uymuyor; sorulmayacak.";
+    expect(stepOf(html, "relation")).toContain(warning);
+    expect(stepOf(html, "relation")).toContain('data-variant="warning"');
+    expect(stepOf(html, "review")).toContain(warning);
+    expect(stepOf(html, "review")).toContain("1 soru seçilen ilişkiye uymuyor ve sorulmayacak: “Lider yönlendirmesi”.");
+    expect(html).toMatch(/<dt[^>]*>Form<\/dt><dd[^>]*>Öz değerlendirme, Lead değerlendirmesi · 1 soru<\/dd>/);
+    for (const button of summaryButtons(html)) expect(button).not.toMatch(/ disabled=""/);
+  });
+
+  it("keeps 'Devam et' off on the İlişki step when no question is asked in the relation", () => {
+    const html = renderToStaticMarkup(<StandaloneCreateView data={banked} initialState={{ ...filled, formIds: ["lead"] }} />);
+    const relation = stepOf(html, "relation");
+    expect(relation).toMatch(/<button[^>]*disabled=""[^>]*>Devam et<\/button>/);
+    expect(relation).toContain("Seçilen ilişkiye uyan soru yok.");
+    expect(relation).not.toContain("formunun soruları seçilen ilişkiye uymuyor");
+    expect(stepOf(html, "form")).not.toMatch(/<button[^>]*disabled=""[^>]*>Devam et<\/button>/);
+  });
+
+  it("counts a type form's card by its bank questions, and tells Ana Envanter with another form on the Form step", () => {
+    const html = renderToStaticMarkup(
+      <StandaloneCreateView data={banked} initialState={{ ...filled, formIds: ["inventory", "self"] }} />,
+    );
+    expect(cardOf(html, "lead")).toContain("· 1 soru");
+    expect(cardOf(html, "mentor")).toContain("· soru yok");
+    expect(cardOf(html, "inventory")).toContain("· 5 soru");
+    const form = stepOf(html, "form");
+    expect(form).toMatch(/<button[^>]*disabled=""[^>]*>Devam et<\/button>/);
+    expect(form).toContain("Ana Envanter başka bir formla birlikte kaydedilemez: Ana Envanter&#x27;i ayrı kaydedin.");
+  });
+});
+

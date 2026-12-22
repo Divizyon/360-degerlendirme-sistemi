@@ -886,14 +886,18 @@ export type StandaloneSummary = {
   viewers: string;
 };
 
-export function standaloneSummary(state: StandaloneState, data: StandaloneCreateData): StandaloneSummary {
+export function standaloneSummary(
+  state: StandaloneState,
+  data: StandaloneCreateData,
+  now: Date = new Date(),
+): StandaloneSummary {
   const forms = selectedForms(state, data);
   const subjectPerson =
     state.subject === "person" && state.subjectPersonId
       ? findPerson(state.subjectPersonId, data)?.name ?? null
       : null;
   return {
-    form: selectedFormsLabel(state, data, forms),
+    form: selectedFormsLabel(state, data, forms, now),
     audience: `${audienceCount(state, data)} kişi`,
     subject:
       state.subject === null
@@ -907,27 +911,35 @@ export function standaloneSummary(state: StandaloneState, data: StandaloneCreate
 }
 
 /**
- * The summary's "Form" (075): the selected forms' names, comma separated; with more
- * than one, then the combined question count ("Sunum, Akran · 7 soru").
+ * The summary's "Form" (075, 079): the selected forms' names, comma separated, then
+ * the question count ("Sunum, Akran · 7 soru"). A savable form counts the questions
+ * saved (those its relation asks); otherwise the selected forms' questions together.
  */
-function selectedFormsLabel(state: StandaloneState, data: StandaloneCreateData, forms: readonly StandaloneForm[]): string {
+function selectedFormsLabel(
+  state: StandaloneState,
+  data: StandaloneCreateData,
+  forms: readonly StandaloneForm[],
+  now: Date,
+): string {
   if (forms.length === 0) return "Seçilmedi";
   const names = forms.map((form) => form.name).join(", ");
-  return forms.length === 1 ? names : `${names}${NAME_SEPARATOR}${questionCountLabel(combinedQuestionCount(state, data))}`;
+  const saveability = standaloneSaveability(state, data, now);
+  const count = saveability.kind === "custom" ? saveability.questionIds.length : combinedQuestionCount(state, data);
+  return `${names}${NAME_SEPARATOR}${questionCountLabel(count)}`;
 }
 
 /**
  * Questions of the selected forms together, a question in two of them once (075).
- * A form's questions are its copy's, else its bank questions; a form without either
- * (Ana Envanter: its questions are not in the bank) adds its own count.
+ * A form's questions are those it is saved with (formQuestions); Ana Envanter (its
+ * questions are not in the bank) adds its own count.
  */
 export function combinedQuestionCount(state: StandaloneState, data: Pick<StandaloneCreateData, "forms">): number {
   const ids = new Set<string>();
   let uncounted = 0;
   for (const form of selectedForms(state, data)) {
-    const own = formCopy(state, form.id)?.questionIds ?? form.bankQuestionIds ?? [];
-    if (own.length === 0) uncounted += form.questionCount;
-    for (const id of own) ids.add(id);
+    const own = formQuestions(state, data, form.id);
+    if (own === null) uncounted += form.questionCount;
+    for (const id of own ?? []) ids.add(id);
   }
   return ids.size + uncounted;
 }
@@ -995,7 +1007,9 @@ function formMissing(state: StandaloneState, data: StandaloneCreateData): string
   // 075: a ready form without bank questions (and no other form) has nothing to ask.
   const inventoryAlone = forms.length === 1 && formQuestions(state, data, forms[0]?.id ?? "") === null;
   const ids = combinedFormQuestionIds(state, data);
-  return !inventoryAlone && ids !== null && ids.length === 0 ? [NO_FORM_QUESTIONS_MESSAGE] : [];
+  // 079: Ana Envanter with another form is told on the Form step, not first in Kontrol.
+  if (ids === null) return [MULTI_FORM_NOTE];
+  return !inventoryAlone && ids.length === 0 ? [NO_FORM_QUESTIONS_MESSAGE] : [];
 }
 
 function audienceMissing(state: StandaloneState, data: StandaloneCreateData): string[] {
@@ -1011,7 +1025,42 @@ function relationMissing(state: StandaloneState, data: StandaloneCreateData): st
   if (state.subject === "person" && (state.subjectPersonId === null || !findPerson(state.subjectPersonId, data))) {
     return ["Değerlendirilecek kişiyi seçin."];
   }
-  return [];
+  // 079: no selected question is asked in the chosen relation: told on the İlişki step.
+  const fit = relationFit(state, data);
+  return fit !== null && fit.fitting.length === 0 ? [NO_FITTING_QUESTION_MESSAGE] : [];
+}
+
+/**
+ * The selected forms' questions split by the chosen relation (068), when they are
+ * saved like the custom form; null when there is nothing to check (no form questions,
+ * Ana Envanter, or a relation the custom form does not save).
+ */
+function relationFit(state: StandaloneState, data: StandaloneCreateData): ReturnType<typeof customQuestionFit> | null {
+  const types = state.subject === null ? null : CUSTOM_SUBJECT_TYPES[state.subject];
+  const ids = combinedFormQuestionIds(state, data);
+  if (types === null || ids === null || ids.length === 0) return null;
+  return customQuestionFit(ids, types, data.bankQuestions);
+}
+
+/**
+ * "Mentor değerlendirmesi formunun soruları seçilen ilişkiye uymuyor; sorulmayacak."
+ * for each selected form none of whose questions the chosen relation asks (079), while
+ * other questions are still saved (with none at all, the İlişki step's missing line
+ * says so). Shown on the İlişki step and in Kontrol, next to 068's per question warning.
+ */
+export function unfitFormWarnings(state: StandaloneState, data: StandaloneCreateData): string[] {
+  const types = state.subject === null ? null : CUSTOM_SUBJECT_TYPES[state.subject];
+  const fit = relationFit(state, data);
+  if (types === null || fit === null || fit.fitting.length === 0) return [];
+  return selectedForms(state, data).flatMap((form) => {
+    const ids = formQuestions(state, data, form.id) ?? [];
+    if (ids.length === 0 || customQuestionFit(ids, types, data.bankQuestions).fitting.length > 0) return [];
+    return [unfitFormWarning(form.name)];
+  });
+}
+
+export function unfitFormWarning(formName: string): string {
+  return `${formName} formunun soruları seçilen ilişkiye uymuyor; sorulmayacak.`;
 }
 
 function detailsMissing(state: StandaloneState, now: Date): string[] {
@@ -1274,7 +1323,7 @@ function customSaveability(
     })),
     types,
     questionIds: fit.fitting,
-    warnings: fit.unfit.length > 0 ? [unfitQuestionsWarning(fit.unfit)] : [],
+    warnings: [...unfitFormWarnings(state, data), ...(fit.unfit.length > 0 ? [unfitQuestionsWarning(fit.unfit)] : [])],
   };
 }
 
@@ -1676,7 +1725,8 @@ export function buildStandaloneCreateData(input: {
         id: form.raterType,
         name: form.name,
         description: form.description,
-        questionCount: input.typeCounts[form.raterType] ?? 0,
+        // 079: the questions it is saved with (its bank questions), not the sprint periods' count.
+        questionCount: sources.bankQuestionIds?.length ?? 0,
         ...sources,
         questionTypes: readyFormQuestionTypes(form.raterType, input.formSources, sources.bankQuestionIds ?? []),
       };

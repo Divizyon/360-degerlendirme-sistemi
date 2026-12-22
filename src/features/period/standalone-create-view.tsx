@@ -75,6 +75,7 @@ import {
   restoredStandaloneStep,
   STANDALONE_STEPS,
   standaloneStepMissing,
+  unfitFormWarnings,
   type StandaloneStepId,
   locksAfterSave,
   PREVIEW_ONLY_HINT,
@@ -316,6 +317,8 @@ export function StandaloneCreateView({
   }
 
   const locked = saved !== null;
+  // 079: a selected form none of whose questions the relation asks, told on the İlişki step too.
+  const formWarnings = locked ? [] : unfitFormWarnings(state, data);
   const canSave = (saveability.kind === "inventory" || saveability.kind === "custom") && pending === null && !locked;
   const canSend = saveability.kind === "custom" && pending === null && !locked;
   const shownFeedback = saved ?? feedback;
@@ -487,6 +490,15 @@ export function StandaloneCreateView({
             className="flex flex-col gap-5 outline-none"
           >
             {stepBody(step.id)}
+            {step.id === "relation" && formWarnings.length > 0 ? (
+              <StatusMessage variant="warning" appearance="box" as="div">
+                <ul className="flex flex-col gap-0.5">
+                  {formWarnings.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </StatusMessage>
+            ) : null}
             {step.id === "details" && showDetailErrors && missing.length > 0 ? (
               <StatusMessage variant="error" as="div">
                 <ul className="flex flex-col gap-0.5">
