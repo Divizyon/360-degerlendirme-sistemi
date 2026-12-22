@@ -31,7 +31,7 @@ describe("getNavGroupsForRole", () => {
       ["/donemler", "/soru-havuzu"],
       ["/ilerleme"],
       ["/sonuclar/ekipler", "/karsilastirma/gelisim"],
-      ["/geri-bildirimlerim"],
+      ["/geri-bildirimler"],
       ["/akran-inceleme-yetkisi"],
       ["/aktarim/akran"],
       ["/bildirimler"],
@@ -64,7 +64,7 @@ describe("getNavGroupsForRole", () => {
     expect(mentorGroups.map((group) => group.label)).toEqual(["Değerlendirme", "Sonuçlar", "Hesap"]);
     expect(mentorGroups.map((group) => group.items.map((item) => item.href))).toEqual([
       ["/degerlendirmelerim"],
-      ["/sonuclarim", "/ekip-sonuclarim", "/envanter-gelisimi", "/geri-bildirimlerim"],
+      ["/sonuclarim", "/ekip-sonuclarim", "/envanter-gelisimi", "/geri-bildirimler"],
       ["/bildirimler"],
     ]);
   });
@@ -120,7 +120,7 @@ describe("getMobileNavForRole", () => {
       "/genel-bakis",
       "/soru-havuzu",
       "/karsilastirma/gelisim",
-      "/geri-bildirimlerim",
+      "/geri-bildirimler",
       "/akran-inceleme-yetkisi",
       "/aktarim/akran",
     ]);
@@ -139,7 +139,7 @@ describe("getMobileNavForRole", () => {
     const expected = new Map<string, string>([
       ["/degerlendirmelerim", "Görevler"],
       ["/sonuclarim", "Sonuçlar"],
-      ["/geri-bildirimlerim", "Geri bildirim"],
+      ["/geri-bildirimler", "Geri bildirim"],
     ]);
 
     for (const [href, item] of uniqueItems) {

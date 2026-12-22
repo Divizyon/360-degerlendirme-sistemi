@@ -76,10 +76,11 @@ const NAV_ITEMS = {
     icon: TrendingUp,
   },
   myFeedbacks: {
-    href: "/geri-bildirimlerim",
-    label: "Geri bildirimlerim",
+    href: "/geri-bildirimler",
+    label: "Geri bildirimler",
     mobileLabel: "Geri bildirim",
     icon: MessageSquare,
+    matchPrefixes: ["/geri-bildirimler", "/geri-bildirimlerim"],
   },
   periods: {
     href: "/donemler",
