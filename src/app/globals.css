@@ -200,9 +200,10 @@
   --text-muted-soft: #7f776b; /* prototip --muted2 */
   --bg-beige: #3a3226; /* prototip --beige */
   --bg-row-hover: #26231f; /* prototip tablo satırı hover */
-  --sidebar-bg: #1e1e1e; /* prototip --side */
-  --sidebar-hover: #2a2a2a; /* prototip --side2 */
-  --sidebar-active: #353535; /* prototip --side3 */
+  /* Efe (22 Ara): koyu temada yan menü kart/tablo ile aynı sıcak yüzey; hover ve seçili de aynı ailenin tonları. */
+  --sidebar-bg: var(--bg-surface); /* eski #1e1e1e (prototip --side) */
+  --sidebar-hover: var(--bg-muted); /* eski #2a2a2a */
+  --sidebar-active: var(--bg-seg-active); /* eski #353535 */
   --sidebar-text: #d9d4cb; /* prototip --sidetext */
   --sidebar-muted: #9a948a; /* prototip --sidemuted */
   --sidebar-active-text: #ffffff;
