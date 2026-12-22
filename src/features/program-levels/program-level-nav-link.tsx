@@ -1,8 +1,11 @@
-// Dönem seviyeleri sayfasında yalnızca program düzeyi seviye görme izni olan role görünen bağlantı (US 5.1.1 / T14).
+// Dönem seviyeleri ve Sonuçlar sayfasında yalnızca program düzeyi seviye görme izni olan role görünen
+// bağlantı (US 5.1.1 / T14). Efe, 21 Ara: "Program seviyesi belirleme" adıyla, sayfanın diğer ikincil
+// butonları (Yazdır: outline, sm) gibi buton görünümünde.
 // cacheComponents açıkken Suspense arkasında çalışır; izin yoksa hiçbir şey çizmez.
 import Link from "next/link";
 import { connection } from "next/server";
 
+import { buttonVariants } from "@/components/ui/button";
 import { checkPermission } from "@/lib/auth/guard";
 
 type ProgramLevelNavLinkProps = {
@@ -10,14 +13,15 @@ type ProgramLevelNavLinkProps = {
 };
 
 export async function ProgramLevelNavLink({
-  label = "Program düzeyi seviye",
+  label = "Program seviyesi belirleme",
 }: ProgramLevelNavLinkProps = {}) {
   // İstek başına oturum kontrolü için build prerender'ını burada durdur.
   await connection();
 
   let allowed = false;
   try {
-    allowed = await checkPermission("program_levels", "read");
+    // Efe (21 Ara): sayfa artık programın seviye listesini düzenler; buton düzenleyebilene (program ekibi) görünür.
+    allowed = await checkPermission("iteration_levels", "update");
   } catch (error) {
     console.error("[ProgramLevelNavLink]", error);
     return null;
@@ -28,7 +32,7 @@ export async function ProgramLevelNavLink({
   return (
     <Link
       href="/program-seviyesi"
-      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+      className={buttonVariants({ variant: "outline", size: "sm" })}
     >
       {label}
     </Link>
