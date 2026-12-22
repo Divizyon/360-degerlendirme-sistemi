@@ -8,7 +8,6 @@ import {
   istanbulDay,
   loadIterationCompletion,
   mergePeriodSnapshots,
-  personReminderPeriodIds,
   resolveSelectedIteration,
   type LoadIterationCompletionDeps,
   type RawIterationRow,
@@ -189,6 +188,57 @@ describe("loadIterationCompletion", () => {
     expect(fetchPeriodCompletionSnapshot).not.toHaveBeenCalled();
   });
 
+  it("excludes standalone periods when onlySprintPeriods is true", async () => {
+    const fetchPeriodCompletionSnapshot = vi.fn(async (id: string) =>
+      id === "sprint"
+        ? snapshot([task("u1", "completed"), task("u2", "pending")], {
+            u1: "Ayşe Yılmaz",
+            u2: "Can Demir",
+          })
+        : snapshot([task("u3", "pending", 2)], { u3: "Ece Kaya" }),
+    );
+    const mixedDeps = deps({
+      fetchPeriods: async () => [
+        { ...period("sprint", 8, "active", "2026-12-28T18:00:00Z"), sprintId: 10 },
+        { ...period("inventory", 8, "active", "2026-12-22T18:00:00Z"), sprintId: null },
+      ],
+      fetchPeriodCompletionSnapshot,
+    });
+
+    const sprintOnly = await loadIterationCompletion("8", mixedDeps, {
+      onlySprintPeriods: true,
+    });
+    if (!sprintOnly.ok) throw new Error(sprintOnly.message);
+    expect(sprintOnly.data.completion).toEqual({
+      assigned: 2,
+      completed: 1,
+      remaining: 1,
+      percent: 50,
+    });
+    expect(sprintOnly.data.teamCompletions.map((team) => [team.teamName, team.completion.assigned])).toEqual([
+      ["Marketplace", 2],
+      ["Mobil", 0],
+    ]);
+    expect(sprintOnly.data.scope).toMatchObject({
+      periodIds: ["sprint"],
+      activePeriodIds: ["sprint"],
+      primaryPeriodId: "sprint",
+    });
+
+    const allPeriods = await loadIterationCompletion("8", mixedDeps);
+    if (!allPeriods.ok) throw new Error(allPeriods.message);
+    expect(allPeriods.data.completion).toEqual({
+      assigned: 3,
+      completed: 1,
+      remaining: 2,
+      percent: 33,
+    });
+    expect(allPeriods.data.scope).toMatchObject({
+      periodIds: ["sprint", "inventory"],
+      activePeriodIds: ["sprint", "inventory"],
+    });
+  });
+
   it("returns a Turkish message on a read error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await loadIterationCompletion("8", deps({ fetchPeriods: async () => Promise.reject(new Error("db")) }));
@@ -197,12 +247,10 @@ describe("loadIterationCompletion", () => {
 });
 
 describe("reminder targets", () => {
-  it("go to the open evaluations where the person still has a participant task", async () => {
+  it("go to the open evaluations of the program period", async () => {
     const result = await loadIterationCompletion("8", deps());
     if (!result.ok) throw new Error(result.message);
     expect(bulkReminderPeriodIds(result.data)).toEqual(["sprint", "inventory"]);
-    expect(personReminderPeriodIds({ userId: "u2" }, result.data)).toEqual(["sprint"]);
-    expect(personReminderPeriodIds({ userId: "m1" }, result.data)).toEqual([]);
   });
 
   it("without a scope: the selected period while it is open", () => {

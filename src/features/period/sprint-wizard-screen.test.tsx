@@ -3,13 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { EVALUATION_TYPES } from "./evaluation-types";
 import type { WizardSprint } from "./sprint-wizard";
-import { buildSprintWizardFormOptions, defaultSprintWizardFormOptions } from "./sprint-wizard-forms";
 import { SprintWizardScreen } from "./sprint-wizard-screen";
 
-// Every type has bank questions, so the Kontrol step has no question blocker (K-7).
-const ALL_BANK_OPTIONS = buildSprintWizardFormOptions({
-  bankQuestions: EVALUATION_TYPES.map((type) => ({ raterTypes: [...type.raterTypes] })),
-});
+// Every type has a bank question, so the Kontrol step has no question blocker (K-7).
+const FULL_POOL = EVALUATION_TYPES.map((type, index) => ({ id: `p${index}`, raterTypes: [...type.raterTypes] }));
 
 // Server Actions are not called while rendering.
 vi.mock("./actions", () => ({
@@ -43,7 +40,7 @@ const ITERATION = { id: 8, name: "Güz 2026 Dönemi" };
 
 function render(props: Partial<Parameters<typeof SprintWizardScreen>[0]> = {}) {
   return renderToStaticMarkup(
-    <SprintWizardScreen iteration={ITERATION} sprints={SPRINTS} formOptions={ALL_BANK_OPTIONS} {...props} />,
+    <SprintWizardScreen iteration={ITERATION} sprints={SPRINTS} questionPool={FULL_POOL} {...props} />,
   );
 }
 
@@ -91,16 +88,19 @@ describe("SprintWizardScreen", () => {
     expect(html).toContain(">Geri<");
   });
 
-  it("step 6: summary, mentor warning, notes and both save buttons", () => {
+  it("step 6: summary without warnings or notes, and both save buttons", () => {
     const html = render({ initialStepIndex: 5, initialSprintIds: [11, 12] });
     expect(html).toMatch(/<h2[^>]*>Özet<\/h2>/);
     for (const label of ["Dönem", "Sprintler", "Katılımcı", "Türler", "Toplam değerlendirme", "Süre"]) {
       expect(html).toContain(`<dt class="text-sm text-[var(--text-secondary)]">${label}</dt>`);
     }
     expect(html).toContain("Marketplace, Program İzleme");
-    expect(html).toContain('data-slot="mentor-warning"');
-    expect(html).toContain("İlerleme anketi, Lead, Teknik: yalnız önizleme");
-    expect(html).toContain("Yeni değerlendirme olarak: 1");
+    // Efe (21 Ara): no warning boxes or grey notes under the summary.
+    expect(html).not.toContain('data-slot="mentor-warning"');
+    expect(html).not.toContain("yalnız önizleme");
+    expect(html).not.toContain("Oluşturulacak taslak dönem");
+    expect(html).not.toContain("Form seçimi kaydedilmez");
+    expect(html).not.toContain("bu sürümde elle yapılır");
     expect(html).toContain("Taslak kaydet");
     expect(html).toContain("Formları gönder");
     // Default dates of the selected sprints (sprint end → +3 days); saving is possible.
@@ -110,21 +110,20 @@ describe("SprintWizardScreen", () => {
 
   it("step 6: a squad with an evaluation gets the next one (Efe, 21 Ara), saving stays possible", () => {
     const html = render({ initialStepIndex: 5, initialSprintIds: [11] });
-    expect(html).toContain("Marketplace · Divizyon Günlüğü: 1 değerlendirme var, 2. değerlendirme oluşturulacak");
+    expect(html).not.toContain("değerlendirme oluşturulacak");
     expect(html).not.toContain("oluşturulacak yeni dönem yok");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet<\/button>/);
-    // The earlier evaluation is closed in this fixture: no open-evaluation warning.
-    expect(html).not.toContain('data-slot="open-evaluation-warning"');
   });
 
-  it("step 6: warns when the squad's evaluation is still open", () => {
+  it("step 6: no warning even when the squad's evaluation is still open (Efe, 21 Ara)", () => {
     const open: WizardSprint = {
       ...SPRINTS[2],
       squads: SPRINTS[2].squads.map((squad) => ({ ...squad, openCount: 1 })),
     };
     const html = render({ initialStepIndex: 5, initialSprintIds: [11], sprints: [open] });
-    expect(html).toContain('data-slot="open-evaluation-warning"');
-    expect(html).toContain("Yeni değerlendirme onunla aynı anda açık olacak.");
+    expect(html).not.toContain('data-slot="open-evaluation-warning"');
+    expect(html).not.toContain("Yeni değerlendirme onunla aynı anda açık olacak.");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet<\/button>/);
   });
 
   it("042 EK 9: the Sprintler heading has a select-all button that follows the selection", () => {
@@ -140,22 +139,55 @@ describe("SprintWizardScreen", () => {
   });
 });
 
-describe("SprintWizardScreen form preview (Efe, 21 Ara)", () => {
-  it("the Formlar step previews in the wizard: no new tab and no link that leaves the wizard", () => {
-    const formOptions = buildSprintWizardFormOptions({
-      bankQuestions: [{ raterTypes: ["teammate"] }],
-    });
-    const html = render({ initialStepIndex: 3, initialSprintIds: [12], formOptions });
+// Efe (21 Ara): the Formlar step has no form select and no "Önizle"; types ask the bank by default.
+describe("SprintWizardScreen Formlar step", () => {
+  it("shows each type's bank questions and 'Soru seç', without a select, a preview or a link away", () => {
+    const questionPool = [{ id: "t1", raterTypes: ["teammate"] }];
+    const html = render({ initialStepIndex: 3, initialSprintIds: [12], questionPool });
     expect(html).toMatch(/<h2[^>]*>Formlar<\/h2>/);
+    expect(html).toContain(">1 soru · Soru havuzu<");
+    expect(html).toContain(">Soru seç<span class=\"sr-only\">: Akran</span>");
+    expect(html).not.toContain("<select");
+    expect(html).not.toContain("Önizle");
     expect(html).not.toContain("target=\"_blank\"");
     expect(html).not.toContain("/soru-havuzu");
-    expect(html).toMatch(/<button type="button"[^>]*>.*?Önizle<span class="sr-only">: Soru havuzu · Akran<\/span>/);
   });
 });
 
-describe("SprintWizardScreen · types without bank questions (PR #209 review K-7)", () => {
+describe("SprintWizardScreen · types nothing can be picked for", () => {
+  it("offers 'Soru seç' only for Öz, Akran and Mentor", () => {
+    const html = render({ initialStepIndex: 3, initialSprintIds: [12] });
+    expect([...html.matchAll(/>Soru seç<span class="sr-only">: ([^<]+)</g)].map((match) => match[1])).toEqual(["Öz", "Akran", "Mentor"]);
+    expect(html.match(/Bu tür için soru havuzundan soru seçilemez\./g)).toHaveLength(3);
+  });
+
+  it("a draft that picked an Öz question for Lead no longer gets past the no-question blocker", () => {
+    const html = render({
+      questionPool: [{ id: "s1", raterTypes: ["self"] }],
+      draft: {
+        id: "6b1d2f3a-4c5e-4f60-8a71-92b3c4d5e6f7",
+        kind: "sprint",
+        step: 5,
+        version: 1,
+        iterationId: 8,
+        payload: {
+          sprintIds: [11],
+          types: ["self", "lead"],
+          peerCount: 4,
+          schedule: { startsOn: "2099-12-22", endsOn: "2099-12-29", autoSend: true, sendReminders: true },
+          scheduleTouched: true,
+          selectedQuestionIds: { lead: ["s1"] },
+        },
+      },
+    });
+    expect(html).toContain("Soru havuzunda aktif sorusu olmayan tür: Lead.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet/);
+  });
+});
+
+describe("SprintWizardScreen · types without questions (PR #209 review K-7)", () => {
   it("Kontrol names them and keeps both save buttons closed", () => {
-    const html = render({ initialStepIndex: 5, initialSprintIds: [11], formOptions: defaultSprintWizardFormOptions() });
+    const html = render({ initialStepIndex: 5, initialSprintIds: [11], questionPool: [] });
     expect(html).toContain("Soru havuzunda aktif sorusu olmayan tür:");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet/);
   });

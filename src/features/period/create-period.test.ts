@@ -287,7 +287,7 @@ describe("createPeriod", () => {
     });
   });
 
-  it("rejects system period when no relation group is selected or peerCount < 3", async () => {
+  it("rejects system period when no relation group is selected or peerCount is out of 1..20", async () => {
     const deps = fakeDeps();
 
     const emptyRelations = await createPeriod(
@@ -303,14 +303,14 @@ describe("createPeriod", () => {
     });
 
     const lowPeerCount = await createPeriod(
-      { ...validInput, relationGroups: ["peer"], peerCount: "2" },
+      { ...validInput, relationGroups: ["peer"], peerCount: "0" },
       deps,
     );
     expect(lowPeerCount).toEqual({
       ok: false,
       message: MESSAGES.invalidForm,
       fieldErrors: {
-        peerCount: ["Akran sayısı en az 3 olmalıdır."],
+        peerCount: ["Akran sayısı en az 1 olmalıdır."],
       },
     });
     expect(deps.insertPeriod).not.toHaveBeenCalled();

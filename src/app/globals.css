@@ -2,6 +2,15 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Kaydırma çubuğunu gizler; tekerlek/dokunmatik ile kaydırma çalışmaya devam eder. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Dark theme toggled via .dark class on <html> (decision #86, prototype palette). */
 @custom-variant dark (&:is(.dark *));
 

@@ -105,8 +105,11 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).toContain("min-w-0");
     expect(mobileNav).toContain("break-words");
     expect(mobileNav).not.toContain("truncate");
-    expect(mobileNav).toContain(">Ekip sonuçları</span>");
+    // Efe (21 Ara): /sonuclar/ekipler is "Sonuçlar" in both menus; no short name needed.
+    expect(mobileNav).toContain(">Sonuçlar</span>");
+    expect(mobileNav).not.toContain("Ekip sonuçları");
     expect(mobileNav).toContain(">Diğer</span>");
+    expect(html).not.toContain("Program ve ekip sonuçları");
   });
 
   it("omits mobile bottom bar for direktor", () => {

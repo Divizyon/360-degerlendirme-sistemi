@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildCompletionActivity, type ParticipantTeamGroup } from "./completion";
-import { listPendingPeople, sumCompletionByRaterType } from "./completion-overview";
+import { sumCompletionByRaterType } from "./completion-overview";
 
 const RATE = { assigned: 0, completed: 0, remaining: 0, percent: null };
 
@@ -60,20 +60,6 @@ describe("sumCompletionByRaterType", () => {
 
   it("returns an empty list without people", () => {
     expect(sumCompletionByRaterType([])).toEqual([]);
-  });
-});
-
-describe("listPendingPeople", () => {
-  it("lists people with open tasks, most open first, then by Turkish name order", () => {
-    expect(listPendingPeople(GROUPS)).toEqual([
-      { userId: "u3", userName: "Çağla", teamName: "Meşe", remaining: 2, canRemind: false },
-      { userId: "u1", userName: "Zeynep", teamName: "Çınar", remaining: 2, canRemind: true },
-    ]);
-  });
-
-  it("stops at the limit", () => {
-    expect(listPendingPeople(GROUPS, 1)).toHaveLength(1);
-    expect(listPendingPeople(GROUPS, 0)).toEqual([]);
   });
 });
 

@@ -5,24 +5,21 @@ import { describe, expect, it, vi } from "vitest";
 import { ANONYMITY_NOTICES } from "./anonymity-notice";
 import { PREVIEW_NOT_SENT_LABEL } from "./evaluation-form";
 import type { EvaluationOption, QuestionType } from "./evaluation-form-types";
-import { buildSprintWizardFormOptions, type SprintWizardPreviewQuestion } from "./sprint-wizard-forms";
+import type { SprintWizardPreviewQuestion, SprintWizardQuestionPool } from "./sprint-wizard-forms";
 import {
-  NO_BANK_QUESTIONS_TEXT,
+  NOT_PICKABLE_LABEL,
   PREVIEW_EMPTY_LABEL,
-  PREVIEW_LOADING_LABEL,
   PREVIEW_RATEE_NAME,
   PreviewForm,
   previewDeadline,
-  previewInput,
   SprintWizardFormsStep,
   type SprintWizardFormsStepProps,
 } from "./sprint-wizard-forms-step";
 
-const PERIOD_ID = "0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90";
-
-const OPTIONS = buildSprintWizardFormOptions({
-  bankQuestions: [{ raterTypes: ["teammate", "self"] }, { raterTypes: ["mentor"] }, { raterTypes: ["member_to_mentor"] }],
-});
+const POOL: SprintWizardQuestionPool = [
+  { id: "t1", raterTypes: ["teammate"] },
+  { id: "s1", raterTypes: ["self", "teammate"] },
+];
 
 const option = (id: string, label: string, position: number): EvaluationOption => ({
   id,
@@ -62,12 +59,7 @@ const QUESTIONS = [
 function props(overrides: Partial<SprintWizardFormsStepProps> = {}): SprintWizardFormsStepProps {
   return {
     types: ["teammate", "self", "technical"],
-    options: OPTIONS,
-    choices: {},
-    onChange: () => {},
-    previewKey: null,
-    onPreviewChange: () => {},
-    loadPreview: vi.fn(async () => ({ ok: true as const, data: QUESTIONS })),
+    pool: POOL,
     ...overrides,
   };
 }
@@ -77,123 +69,68 @@ const render = (overrides?: Partial<SprintWizardFormsStepProps>) =>
 
 const renderForm = (typeKey: "teammate" | "self" | "mentor", endsOn = "", questions = QUESTIONS) =>
   renderToStaticMarkup(
-    <PreviewForm typeKey={typeKey} option={OPTIONS[typeKey][0]!} endsOn={endsOn} questions={questions} />,
+    <PreviewForm typeKey={typeKey} title="Sprint 3 · Akran" endsOn={endsOn} questions={questions} />,
   );
 
-type ChangeProps = {
-  id?: string;
-  onChange?: (event: { target: { value: string } }) => void;
-  onClick?: () => void;
-  onBack?: () => void;
-  children?: ReactNode;
-};
-function findById(node: ReactNode, id: string): ReactElement<ChangeProps> | null {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      const found = findById(child, id);
-      if (found) return found;
-    }
-    return null;
-  }
-  if (!isValidElement<ChangeProps>(node)) return null;
-  if (node.props.id === id) return node;
-  return findById(node.props.children, id);
+type ClickProps = { onClick?: () => void; children?: ReactNode };
+/** Every element with an onClick, in tree order (the step has no hooks). */
+function clickables(node: ReactNode): ReactElement<ClickProps>[] {
+  if (Array.isArray(node)) return node.flatMap(clickables);
+  if (!isValidElement<ClickProps>(node)) return [];
+  const own = typeof node.props.onClick === "function" ? [node] : [];
+  return [...own, ...clickables(node.props.children)];
 }
 
-/** First element whose props pass `test` (walks children only, like findById). */
-function findBy(node: ReactNode, test: (props: ChangeProps) => boolean): ReactElement<ChangeProps> | null {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      const found = findBy(child, test);
-      if (found) return found;
-    }
-    return null;
-  }
-  if (!isValidElement<ChangeProps>(node)) return null;
-  if (test(node.props)) return node;
-  return findBy(node.props.children, test);
-}
-
+// Efe (21 Ara): no form select and no "Önizle"; a row is the type, its questions and "Soru seç".
 describe("SprintWizardFormsStep", () => {
-  it("shows one labelled select per selected type, in display order", () => {
+  it("shows one row per selected type in display order: name, question count and source", () => {
     const html = render();
     expect(html).toMatch(/<h2[^>]*>Formlar<\/h2>/);
+    expect(html).toContain("Soru seçmediğin türler soru havuzundaki aktif sorularını sorar.");
     expect(html.match(/data-slot="form-choice"/g)).toHaveLength(3);
     expect(html.indexOf(">Öz<")).toBeLessThan(html.indexOf(">Akran<"));
-    expect(html).toContain('for="sprint-wizard-form-teammate"');
-    expect(html).toMatch(/<select[^>]*id="sprint-wizard-form-teammate"/);
-    // K-1: only what the save copies is offered (no earlier sprint forms).
-    expect(html).not.toContain("Güz 2026 · Akran");
-    expect(html).toContain("Soru havuzu · Akran");
+    expect(html).toContain(">2 soru · Soru havuzu<");
+    expect(html).toContain(">1 soru · Soru havuzu<");
+    expect(html).toContain(">Soru yok · Soru havuzu<");
+    expect(html).not.toContain("<select");
+    expect(html).not.toContain("Önizle");
     expect(html).not.toContain("Devam et");
   });
 
-  it("'Önizle' opens the preview in the wizard: a button, no new tab and no link away (Efe, 21 Ara)", () => {
-    const html = render({ choices: { teammate: "bank" } });
-    expect(html).not.toContain("target=\"_blank\"");
-    expect(html).not.toContain("<a ");
-    expect(html).toMatch(/<button type="button"[^>]*>.*?Önizle<span class="sr-only">: Soru havuzu · Akran<\/span><\/button>/);
-
-    const onPreviewChange = vi.fn();
-    const tree = SprintWizardFormsStep(props({ onPreviewChange }));
-    findBy(tree, (p) => typeof p.onClick === "function")?.props.onClick?.();
-    expect(onPreviewChange).toHaveBeenCalledWith("self");
+  it("each row has 'Soru seç'; with own questions 'Soruları değiştir' and 'Temizle'", () => {
+    const html = render({ onPickQuestions: () => {}, onClearQuestions: () => {}, selectedQuestions: { teammate: ["t1"] } });
+    // Not for Teknik: no bank question can belong to it.
+    expect(html.match(/>Soru seç<span class="sr-only">/g)).toHaveLength(1);
+    expect(html).not.toContain(": Teknik</span>");
+    expect(html).toContain(NOT_PICKABLE_LABEL);
+    expect(html).toContain("Soruları değiştir<span class=\"sr-only\">: Akran</span>");
+    expect(html).toContain(">1 soru · Seçilen sorular<");
+    expect(html.match(/Temizle<span/g)).toHaveLength(1);
+    // Without the callbacks there is no picker button.
+    expect(render()).not.toContain("<button");
   });
 
-  it("the open preview has 'Geri dön' on top and loads the questions (nothing comes with the page)", () => {
-    const loadPreview = vi.fn();
-    const html = render({ previewKey: "teammate", loadPreview });
-    expect(html).toMatch(/<h2[^>]*>Formlar<\/h2>/);
-    expect(html).toContain('data-slot="form-preview"');
-    expect(html.indexOf("Geri dön")).toBeLessThan(html.indexOf("Akran formu önizlemesi"));
-    expect(html).toContain(PREVIEW_LOADING_LABEL);
-    // The choices are not shown while previewing.
-    expect(html).not.toContain('data-slot="form-choice"');
-    // The options carry only where to read the questions, never the questions.
-    expect(JSON.stringify(OPTIONS)).not.toContain("Toplantılara");
-    expect(OPTIONS.teammate.map((item) => item.preview)).toEqual([{ source: "bank" }]);
+  it("calls the picker and 'Temizle' with the row's type", () => {
+    const onPickQuestions = vi.fn();
+    const onClearQuestions = vi.fn();
+    const buttons = clickables(
+      SprintWizardFormsStep(props({ types: ["teammate"], onPickQuestions, onClearQuestions, selectedQuestions: { teammate: [] } })),
+    );
+    buttons.forEach((button) => button.props.onClick?.());
+    expect(onPickQuestions).toHaveBeenCalledWith("teammate");
+    expect(onClearQuestions).toHaveBeenCalledWith("teammate");
   });
 
-  it("previewInput: the type and the option's source", () => {
-    expect(previewInput("teammate", { source: "period", periodId: PERIOD_ID })).toEqual({
-      source: "period",
-      typeKey: "teammate",
-      periodId: PERIOD_ID,
-    });
-    expect(previewInput("mentor", { source: "bank" })).toEqual({ source: "bank", typeKey: "mentor" });
-  });
-
-  it("'Geri dön' closes the preview; the choices come back as they were (the wizard keeps them)", () => {
-    const onPreviewChange = vi.fn();
-    const choices = { teammate: "bank" };
-    const preview = SprintWizardFormsStep(props({ previewKey: "teammate", choices, onPreviewChange }));
-    findBy(preview, (p) => typeof p.onBack === "function")?.props.onBack?.();
-    expect(onPreviewChange).toHaveBeenCalledWith(null);
-
-    const back = render({ previewKey: null, choices });
-    expect(back.match(/data-slot="form-choice"/g)).toHaveLength(3);
-    expect(back).toMatch(/<option value="bank" selected="">Soru havuzu · Akran<\/option>/);
-  });
-
-  it("a type without bank questions has no choice and says so (K-7)", () => {
-    const html = render({ types: ["technical"] });
-    expect(html).not.toContain("Varsayılan form");
-    expect(html).not.toContain("<select");
-    expect(html).toContain(NO_BANK_QUESTIONS_TEXT);
-  });
-
-  it("reports the chosen value", () => {
-    const onChange = vi.fn();
-    const select = findById(SprintWizardFormsStep(props({ onChange })), "sprint-wizard-form-teammate");
-    select?.props.onChange?.({ target: { value: "bank" } });
-    expect(onChange).toHaveBeenCalledWith("teammate", "bank");
+  it("says when the bank could not be read", () => {
+    expect(render({ pool: [], poolError: "Soru havuzu yüklenemedi." })).toContain("Soru havuzu yüklenemedi.");
   });
 });
 
 describe("PreviewForm: the participant's own form, nothing saved (Efe, 21 Ara)", () => {
   it("renders EvaluationForm with the participant header, fields and a disabled send", () => {
     const html = renderForm("teammate", "2026-12-17");
-    expect(html).toContain("Soru havuzu · Akran · 2 soru.");
+    expect(html).toContain("2 soru. Değerlendirmeyi yapan kişi formu böyle görür");
+    expect(html).toContain("Sprint 3 · Akran");
     // Header: relation, "Anonim", a neutral ratee, live count, deadline; the anonymity note.
     expect(html).toContain(">Akran</span>");
     expect(html).toContain("Anonim");
@@ -236,6 +173,23 @@ describe("PreviewForm: the participant's own form, nothing saved (Efe, 21 Ara)",
     expect(html).toContain("Kendin");
     expect(html).not.toContain(PREVIEW_RATEE_NAME);
     expect(html).not.toContain("sprint-wizard-form-preview-relation-self");
+  });
+
+  it("puts the given tools in each question box, with the ids shown in the relation (Kontrol edits)", () => {
+    const html = renderToStaticMarkup(
+      <PreviewForm
+        typeKey="mentor"
+        title="Sprint 3"
+        endsOn=""
+        questions={QUESTIONS}
+        renderQuestionTools={(id, shown) => <span data-tool={`${id}|${shown.join(",")}`} />}
+      />,
+    );
+    // Mentor → Üye is shown first: only m1, so the tool sees only m1.
+    expect(html).toContain('data-tool="m1|m1"');
+    expect(html).not.toContain('data-tool="m2');
+    // The tool sits inside the question's box.
+    expect(html).toMatch(/id="question-block-m1"[^>]*><span data-tool="m1\|m1"><\/span>/);
   });
 
   it("says so when the loaded form has no question for the type", () => {

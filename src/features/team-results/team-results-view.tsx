@@ -513,7 +513,7 @@ export function TeamResultsView({
     <PageHeader
       title={
         <>
-          Ekip sonuçları
+          Sonuçlar
           <InfoTip
             text={
               audience === "director"

@@ -30,9 +30,14 @@ export type RawIterationRow = {
 export type RawScopedPeriodRow = {
   id: string;
   iterationId: number | null;
+  sprintId?: number | null;
   status: DbPeriodStatus;
   startsAt: string;
   endsAt: string;
+};
+
+export type LoadIterationCompletionOptions = {
+  onlySprintPeriods?: boolean;
 };
 
 export type LoadIterationCompletionDeps = {
@@ -154,6 +159,7 @@ export function mergePeriodSnapshots(
 export async function loadIterationCompletion(
   requestedIterationId: string | undefined,
   deps: LoadIterationCompletionDeps,
+  loadOptions?: LoadIterationCompletionOptions,
 ): Promise<ActionResult<OverallCompletionData>> {
   try {
     const auth = await deps.authorize();
@@ -161,7 +167,10 @@ export async function loadIterationCompletion(
 
     const now = deps.now?.() ?? new Date();
     const today = istanbulDay(now);
-    const [iterations, periods] = await Promise.all([deps.fetchIterations(), deps.fetchPeriods()]);
+    const [iterations, rawPeriods] = await Promise.all([deps.fetchIterations(), deps.fetchPeriods()]);
+    const periods = loadOptions?.onlySprintPeriods
+      ? rawPeriods.filter((row) => row.sprintId != null)
+      : rawPeriods;
     const options = buildSelectableIterations(iterations, periods, today);
     const selected = resolveSelectedIteration(iterations, requestedIterationId, today);
     const selectedPeriod = selected ? (options.find((option) => option.id === String(selected.id)) ?? null) : null;
@@ -226,19 +235,3 @@ export function bulkReminderPeriodIds(data: Pick<OverallCompletionData, "selecte
   return data.selectedPeriod?.status === "active" ? [data.selectedPeriod.id] : [];
 }
 
-/** Periods one person's reminder goes to: their open evaluations with an unsubmitted participant task. */
-export function personReminderPeriodIds(
-  person: { userId: string },
-  data: Pick<OverallCompletionData, "selectedPeriod" | "scope" | "participantsByTeam">,
-): string[] {
-  if (!data.scope) return bulkReminderPeriodIds(data);
-  const active = new Set(data.scope.activePeriodIds);
-  const ids = new Set<string>();
-  for (const group of data.participantsByTeam) {
-    for (const participant of group.participants) {
-      if (participant.userId !== person.userId) continue;
-      for (const id of participant.remindablePeriodIds ?? []) if (active.has(id)) ids.add(id);
-    }
-  }
-  return [...ids];
-}

@@ -18,7 +18,7 @@ import {
   type PeriodCompletionSnapshot,
   type RawPeriodRow,
 } from "./completion";
-import { loadIterationCompletion } from "./iteration-completion";
+import { loadIterationCompletion, type LoadIterationCompletionOptions } from "./iteration-completion";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -81,6 +81,7 @@ export async function getOverallCompletion(
  */
 export async function getIterationCompletion(
   requestedIterationId?: string,
+  options?: LoadIterationCompletionOptions,
 ): Promise<ActionResult<OverallCompletionData>> {
   await connection();
 
@@ -117,7 +118,7 @@ export async function getIterationCompletion(
         const { data: page, error } = await supabase
           .schema("deg360")
           .from("periods")
-          .select("id, iteration_id, status, starts_at, ends_at")
+          .select("id, iteration_id, sprint_id, status, starts_at, ends_at")
           .neq("status", "draft")
           .order("starts_at", { ascending: false })
           .order("id")
@@ -128,6 +129,7 @@ export async function getIterationCompletion(
       return data.map((row) => ({
         id: row.id,
         iterationId: row.iteration_id,
+        sprintId: row.sprint_id,
         status: row.status as DbPeriodStatus,
         startsAt: row.starts_at,
         endsAt: row.ends_at,
@@ -136,7 +138,7 @@ export async function getIterationCompletion(
 
     fetchPeriodCompletionSnapshot: async (periodId) =>
       fetchPeriodCompletionSnapshot(await getSupabase(), periodId),
-  });
+  }, options);
 }
 
 /** One period's tasks, team and person names, and last reminders (US 3.4.1–3.4.4). */

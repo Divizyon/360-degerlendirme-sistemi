@@ -103,12 +103,14 @@ describe("wizardStepErrors", () => {
   });
 
   it("checks the peer count range on the assignments step", () => {
-    expect(wizardStepErrors({ ...filled, peerCount: "2" }, "assignments", NOW)).toEqual({
-      peerCount: "Akran sayısı en az 3 olmalıdır.",
+    expect(wizardStepErrors({ ...filled, peerCount: "21" }, "assignments", NOW)).toEqual({
+      peerCount: "Akran sayısı en fazla 20 olabilir.",
     });
+    // Efe (21 Ara): 1 and 2 are allowed now.
+    expect(wizardStepErrors({ ...filled, peerCount: "2" }, "assignments", NOW)).toEqual({});
     // Peers not chosen: the count is not checked.
     expect(
-      wizardStepErrors({ ...filled, relationGroups: ["self"], peerCount: "2" }, "assignments", NOW),
+      wizardStepErrors({ ...filled, relationGroups: ["self"], peerCount: "21" }, "assignments", NOW),
     ).toEqual({});
   });
 

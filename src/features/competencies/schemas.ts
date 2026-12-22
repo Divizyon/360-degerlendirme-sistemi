@@ -25,6 +25,7 @@ export const COMPETENCY_MESSAGES = {
   statusFailed: "Yetkinliğin durumu değiştirilemedi. Lütfen tekrar deneyin.",
   deleteFailed: "Yetkinlik silinemedi. Lütfen tekrar deneyin.",
   usedInPeriods: "Bu yetkinlik geçmiş değerlendirmelerde kullanıldı; silinemez. Bunun yerine pasif yapabilirsiniz.",
+  usedInResults: "Geçmiş sonuçlarda kullanılıyor, silmek yerine pasif yapabilirsin.",
   questionDeleteForbidden:
     "Bu yetkinliğe bağlı sorular var ve soruları silme yetkiniz yok; silinemez. Bunun yerine pasif yapabilirsiniz.",
   partialDelete:
@@ -92,6 +93,10 @@ export function competencyFilterQuery(filter: CompetencyFilter): string {
   if (filter.status !== "active") params.set(COMPETENCY_FILTER_PARAMS.status, STATUS_PARAM_VALUES[filter.status]);
   const text = params.toString();
   return text ? `?${text}` : "";
+}
+
+export function usedInQuestionsText(count: number): string {
+  return `${count} soruda kullanılıyor, silmek yerine pasif yapabilirsin.`;
 }
 
 export function statusParamValue(status: CompetencyStatusFilter): string {

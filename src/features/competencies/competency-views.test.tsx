@@ -139,30 +139,30 @@ describe("Competency status and delete buttons (Efe, 21 Ara)", () => {
     expect(html).toContain("Sil: İletişim");
   });
 
-  it("picks the delete dialog from the counts and the rights (Efe, 21 Ara)", () => {
+  it("picks the delete dialog from the usage counts under the strict delete rule", () => {
     // Nothing linked: plain delete.
-    expect(deleteDialog({ bankQuestionCount: 0, periodUsageCount: 0, canDeleteQuestions: false })).toEqual({
+    expect(deleteDialog({ name: "İletişim", bankQuestionCount: 0, periodQuestionCount: 0, periodUsageCount: 0 })).toEqual({
       mode: "plain",
-      title: "Yetkinlik silinsin mi?",
+      title: "İletişim yetkinliğini sil",
       text: DELETE_COMPETENCY_TEXT,
     });
-    // Only bank questions and question_bank:delete: "Devam et" deletes them too.
-    expect(deleteDialog({ bankQuestionCount: 1, periodUsageCount: 0, canDeleteQuestions: true })).toEqual({
-      mode: "withQuestions",
-      title: "Yetkinlik silinsin mi?",
-      text: "Bu yetkinliğe bağlı 1 soru var. Devam ederseniz bu sorular da soru havuzundan kalıcı olarak silinecek. Dönemlere kopyalanmış sorular etkilenmez.",
-    });
-    // Bank questions without question_bank:delete: no "Devam et".
-    expect(deleteDialog({ bankQuestionCount: 1, periodUsageCount: 0, canDeleteQuestions: false })).toEqual({
+    // Linked to bank questions: blocked, suggests making it passive.
+    expect(deleteDialog({ name: "İletişim", bankQuestionCount: 2, periodQuestionCount: 0, periodUsageCount: 0 })).toEqual({
       mode: "blocked",
-      title: "Yetkinlik silinemez",
-      text: COMPETENCY_MESSAGES.questionDeleteForbidden,
+      title: "İletişim yetkinliğini sil",
+      text: "2 soruda kullanılıyor, silmek yerine pasif yapabilirsin.",
     });
-    // Used in periods or results: never, whatever the rights.
-    expect(deleteDialog({ bankQuestionCount: 4, periodUsageCount: 2, canDeleteQuestions: true })).toEqual({
+    // Linked to bank + period questions: sums both.
+    expect(deleteDialog({ name: "İletişim", bankQuestionCount: 2, periodQuestionCount: 3, periodUsageCount: 3 })).toEqual({
       mode: "blocked",
-      title: "Yetkinlik silinemez",
-      text: COMPETENCY_MESSAGES.usedInPeriods,
+      title: "İletişim yetkinliğini sil",
+      text: "5 soruda kullanılıyor, silmek yerine pasif yapabilirsin.",
+    });
+    // Used in results only: blocked.
+    expect(deleteDialog({ name: "İletişim", bankQuestionCount: 0, periodQuestionCount: 0, periodUsageCount: 2 })).toEqual({
+      mode: "blocked",
+      title: "İletişim yetkinliğini sil",
+      text: COMPETENCY_MESSAGES.usedInResults,
     });
   });
 });

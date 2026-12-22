@@ -224,19 +224,18 @@ export function deleteCompetencyDeps(): DeleteCompetencyDeps {
     authorize,
     authorizeQuestionDelete,
     async countUsage(id) {
-      const { bank, usage } = countLinks(await listLinks(deg360(), id));
-      return { bankQuestions: bank.get(id) ?? 0, periodUsage: usage.get(id) ?? 0 };
+      const { bank, periodQuestions, usage } = countLinks(await listLinks(deg360(), id));
+      return {
+        bankQuestions: bank.get(id) ?? 0,
+        periodQuestions: periodQuestions.get(id) ?? 0,
+        periodUsage: usage.get(id) ?? 0,
+      };
     },
     async deleteBankQuestions(competencyId) {
       // One statement: all of the questions or none. period_questions keep their copy (SET NULL).
       const { data, error } = await deg360().from("question_bank").delete().eq("competency_id", competencyId).select("id");
       if (error) throw error;
       return data.length;
-    },
-    async competencyExists(id) {
-      const { data, error } = await deg360().from("competencies").select("id").eq("id", id).maybeSingle();
-      if (error) throw error;
-      return data !== null;
     },
     async deleteCompetency(id) {
       const { data, error } = await deg360().from("competencies").delete().eq("id", id).select("id");

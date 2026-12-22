@@ -10,12 +10,18 @@ import { getQuestionSetPageData } from "@/features/inventory-questions/data";
 import { questionSetHref, QUESTION_SET_PATH } from "@/features/inventory-questions/question-set";
 import { QuestionSetView } from "@/features/inventory-questions/question-set-view";
 import { requestedIterationId } from "@/features/period/create-choice";
+import { DraftOpenError } from "@/features/period/draft-save-status";
+import { getDraftFromParams } from "@/features/period/evaluation-drafts-data";
 import { getInventoryCreate } from "@/features/period/inventory-create-data";
 import { InventoryCreateScreen } from "@/features/period/inventory-create-view";
 import type { SearchParams } from "@/features/period/period-list-filters";
 
 export async function InventoryCreateContent({ params }: { params: SearchParams }) {
-  const result = await getInventoryCreate(requestedIterationId(params));
+  const [result, opened] = await Promise.all([
+    getInventoryCreate(requestedIterationId(params)),
+    getDraftFromParams(params, "inventory"),
+  ]);
+  if (!opened.ok) return <DraftOpenError message={opened.message} />;
   if (!result.ok) return <ErrorBox message={result.message} />;
 
   const iteration = result.data.iteration;
@@ -26,6 +32,7 @@ export async function InventoryCreateContent({ params }: { params: SearchParams 
   return (
     <InventoryCreateScreen
       data={result.data}
+      draft={opened.draft}
       questionCount={list.length}
       editQuestionsHref={iteration === null ? QUESTION_SET_PATH : questionSetHref(iteration.id)}
       questionsSlot={

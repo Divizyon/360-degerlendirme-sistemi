@@ -21,9 +21,8 @@ import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 
 import { deleteCompetencyAction, setCompetencyActiveAction } from "./actions";
-import { hasQuestionsText } from "./competencies";
 import { COMPETENCIES_PATH } from "./paths";
-import { COMPETENCY_MESSAGES } from "./schemas";
+import { COMPETENCY_MESSAGES, usedInQuestionsText } from "./schemas";
 
 export const DELETE_COMPETENCY_TEXT = "Bu yetkinlik kalıcı olarak silinecek.";
 
@@ -40,19 +39,21 @@ export type DeleteDialog = {
  * delete bank questions too. The Server Action checks all of this again.
  */
 export function deleteDialog(counts: {
+  name?: string;
   bankQuestionCount: number;
+  periodQuestionCount?: number;
   periodUsageCount: number;
-  canDeleteQuestions: boolean;
+  canDeleteQuestions?: boolean;
 }): DeleteDialog {
+  const title = counts.name ? `${counts.name} yetkinliğini sil` : "Yetkinlik silinsin mi?";
+  const totalQuestions = counts.bankQuestionCount + (counts.periodQuestionCount ?? 0);
+  if (totalQuestions > 0) {
+    return { mode: "blocked", title, text: usedInQuestionsText(totalQuestions) };
+  }
   if (counts.periodUsageCount > 0) {
-    return { mode: "blocked", title: "Yetkinlik silinemez", text: COMPETENCY_MESSAGES.usedInPeriods };
+    return { mode: "blocked", title, text: COMPETENCY_MESSAGES.usedInResults };
   }
-  if (counts.bankQuestionCount > 0) {
-    return counts.canDeleteQuestions
-      ? { mode: "withQuestions", title: "Yetkinlik silinsin mi?", text: hasQuestionsText(counts.bankQuestionCount) }
-      : { mode: "blocked", title: "Yetkinlik silinemez", text: COMPETENCY_MESSAGES.questionDeleteForbidden };
-  }
-  return { mode: "plain", title: "Yetkinlik silinsin mi?", text: DELETE_COMPETENCY_TEXT };
+  return { mode: "plain", title, text: DELETE_COMPETENCY_TEXT };
 }
 
 type CompetencyRef = { id: string; name: string };
@@ -99,9 +100,14 @@ export function ActiveToggleButton({ competency, isActive }: { competency: Compe
 }
 
 type DeleteCompetencyButtonProps = {
-  competency: CompetencyRef & { isActive: boolean; bankQuestionCount: number; periodUsageCount: number };
-  /** question_bank:delete: "Devam et" may delete the linked bank questions. */
-  canDeleteQuestions: boolean;
+  competency: CompetencyRef & {
+    isActive: boolean;
+    bankQuestionCount: number;
+    periodQuestionCount?: number;
+    periodUsageCount: number;
+  };
+  /** Kept for compatibility; unused under the strict delete rule. */
+  canDeleteQuestions?: boolean;
   /** competencies:update: the blocked dialog offers "Pasif yap". */
   canEdit: boolean;
   /** The detail page goes back to the list after a delete. */
@@ -119,7 +125,9 @@ export function DeleteCompetencyButton({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const dialog = deleteDialog({
+    name: competency.name,
     bankQuestionCount: competency.bankQuestionCount,
+    periodQuestionCount: competency.periodQuestionCount,
     periodUsageCount: competency.periodUsageCount,
     canDeleteQuestions,
   });

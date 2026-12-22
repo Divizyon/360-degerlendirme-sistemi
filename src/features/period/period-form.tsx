@@ -43,6 +43,7 @@ import {
   MAX_PEER_COUNT,
   MIN_PEER_COUNT,
   needsSmallTeamPeerWarning,
+  parsePeerCountText,
   PERIOD_FORM_SOURCES,
   PERIOD_RELATION_GROUP_LABELS,
   PERIOD_RELATION_GROUPS,
@@ -93,9 +94,11 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
     : [];
   const peerSelected = selectedRelationGroups.includes("peer");
   const selectedTeam = teams.find((team) => team.id === selectedTeamId);
+  const watchedPeerCount = useWatch({ control, name: "peerCount" });
+  const typedPeerCount = parsePeerCountText(watchedPeerCount ?? "");
   const showSmallTeamWarning =
     isSystem &&
-    needsSmallTeamPeerWarning(selectedTeam?.memberCount, peerSelected);
+    needsSmallTeamPeerWarning(selectedTeam?.memberCount, peerSelected, typedPeerCount);
   const relationGroupsError =
     errors.relationGroups?.message ?? errors.relationGroups?.root?.message;
 
@@ -325,7 +328,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               />
               {!errors.peerCount && (
                 <p id="peerCount-hint" className="text-xs text-muted-foreground">
-                  5 veya daha az kişilik ekipte herkes herkesi değerlendirir; daha büyük ekipte en az 3 akran.
+                  5 veya daha az kişilik ekipte herkes herkesi değerlendirir.
                 </p>
               )}
             </Field>
@@ -333,7 +336,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
 
           {showSmallTeamWarning && selectedTeam?.memberCount !== undefined && (
             <StatusMessage variant="warning" appearance="box">
-              {formatSmallTeamPeerWarning(selectedTeam.memberCount)}
+              {formatSmallTeamPeerWarning(selectedTeam.memberCount, typedPeerCount ?? 0)}
             </StatusMessage>
           )}
 

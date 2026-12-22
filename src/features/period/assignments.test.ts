@@ -386,10 +386,15 @@ describe("buildAssignments", () => {
       expect(assignmentSettingsSchema.parse({}).peerCount).toBe(4);
     });
 
+    // Efe (21 Ara) "sınır koymayalım": 1 and 2 are valid (database limit 1..20).
+    it("accepts peerCount 1 and 2", () => {
+      expect(assignmentSettingsSchema.parse({ peerCount: 1 }).peerCount).toBe(1);
+      expect(assignmentSettingsSchema.parse({ peerCount: 2 }).peerCount).toBe(2);
+    });
+
     it.each([
-      [0, "Akran sayısı en az 3 olmalıdır."],
-      [2, "Akran sayısı en az 3 olmalıdır."],
-      [-2, "Akran sayısı en az 3 olmalıdır."],
+      [0, "Akran sayısı en az 1 olmalıdır."],
+      [-2, "Akran sayısı en az 1 olmalıdır."],
       [21, "Akran sayısı en fazla 20 olabilir."],
       [3.5, "Akran sayısı tam sayı olmalıdır."],
     ])("rejects peerCount %s with a Turkish message", (peerCount, message) => {

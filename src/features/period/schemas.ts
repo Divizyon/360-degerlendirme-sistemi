@@ -121,11 +121,12 @@ export const PERIOD_RELATION_GROUP_TO_RATER_TYPES: Record<
   program_team: ["program_team", "member_to_program_team"],
 };
 
-export const MIN_PEER_COUNT = 3;
+// Efe (21 Ara) "sınır koymayalım": any count the database takes (periods_peer_count_check
+// 1..20). A count larger than the team is allowed; the screens warn (peerCountExceedsTeam).
+export const MIN_PEER_COUNT = 1;
 export const MAX_PEER_COUNT = 20;
 // Default number of peers each member evaluates in a large team (DEG-1.12 AC3, AC4).
 export const DEFAULT_PEER_COUNT = 4;
-export const SMALL_TEAM_PEER_WARNING_MAX_SIZE = 3;
 
 export function relationGroupsToRaterTypes(
   groups: readonly PeriodRelationGroup[],
@@ -157,6 +158,24 @@ export function parsePeerCountText(value: string): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
+/** Field error of a typed peer count, or null (period forms and the sprint wizard). */
+export function peerCountTextError(value: string): string | null {
+  if (value === "") return "Akran sayısı zorunludur.";
+  const parsed = parsePeerCountText(value);
+  if (parsed === null) return "Akran sayısı tam sayı olmalıdır.";
+  if (parsed < MIN_PEER_COUNT) return `Akran sayısı en az ${MIN_PEER_COUNT} olmalıdır.`;
+  if (parsed > MAX_PEER_COUNT) return `Akran sayısı en fazla ${MAX_PEER_COUNT} olabilir.`;
+  return null;
+}
+
+/**
+ * The team has fewer other members than the peer count, so not everyone can get that many
+ * peers: everyone evaluates everyone (Efe, 21 Ara). A warning, never a blocker.
+ */
+export function peerCountExceedsTeam(memberCount: number, peerCount: number): boolean {
+  return peerCount > memberCount - 1;
+}
+
 export function resolvePeerCountForSave(
   relationGroups: readonly PeriodRelationGroup[],
   peerCountText: string,
@@ -175,15 +194,18 @@ export function resolvePeerCountForSave(
   return DEFAULT_PEER_COUNT;
 }
 
+/** Warn when peer is open and the peer count does not fit the team (peerCountExceedsTeam). */
 export function needsSmallTeamPeerWarning(
   activeMemberCount: number | null | undefined,
   peerEnabled: boolean,
+  peerCount: number | null,
 ): boolean {
   return (
     peerEnabled &&
     activeMemberCount !== null &&
     activeMemberCount !== undefined &&
-    activeMemberCount <= SMALL_TEAM_PEER_WARNING_MAX_SIZE
+    peerCount !== null &&
+    peerCountExceedsTeam(activeMemberCount, peerCount)
   );
 }
 
@@ -227,31 +249,9 @@ export function createPeriodFormSchema(now: () => Date = () => new Date()) {
           });
         }
         if (values.relationGroups.includes("peer")) {
-          const parsedPeerCount = parsePeerCountText(values.peerCount);
-          if (values.peerCount === "") {
-            ctx.addIssue({
-              code: "custom",
-              path: ["peerCount"],
-              message: "Akran sayısı zorunludur.",
-            });
-          } else if (parsedPeerCount === null) {
-            ctx.addIssue({
-              code: "custom",
-              path: ["peerCount"],
-              message: "Akran sayısı tam sayı olmalıdır.",
-            });
-          } else if (parsedPeerCount < MIN_PEER_COUNT) {
-            ctx.addIssue({
-              code: "custom",
-              path: ["peerCount"],
-              message: `Akran sayısı en az ${MIN_PEER_COUNT} olmalıdır.`,
-            });
-          } else if (parsedPeerCount > MAX_PEER_COUNT) {
-            ctx.addIssue({
-              code: "custom",
-              path: ["peerCount"],
-              message: `Akran sayısı en fazla ${MAX_PEER_COUNT} olabilir.`,
-            });
+          const peerCountMessage = peerCountTextError(values.peerCount);
+          if (peerCountMessage) {
+            ctx.addIssue({ code: "custom", path: ["peerCount"], message: peerCountMessage });
           }
         }
       }

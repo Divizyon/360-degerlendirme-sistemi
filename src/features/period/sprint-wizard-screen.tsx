@@ -15,20 +15,20 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
 
 import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
+import { QuestionBankPicker } from "@/features/question-bank/question-bank-picker";
 
 import { createPeriodAction, deletePeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
 import { WizardBackLink } from "./create-choice-view";
-import type { EvaluationTypeKey } from "./evaluation-types";
+import { DraftConflictNotice, DraftSaveStatusText } from "./draft-save-status";
+import type { OpenedDraft } from "./evaluation-drafts";
+import { evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
 import { periodListHref } from "./period-list-filters";
 import {
   ALL_EVALUATION_TYPE_KEYS,
-  buildSavePlan,
   clampStepIndex,
   continueBlocker,
   estimateEvaluationCount,
-  MENTOR_SESSION_WARNING,
   nextStepIndex,
-  reviewNotes,
   reviewRows,
   saveBlockers,
   SPRINT_WIZARD_STEPS,
@@ -42,18 +42,24 @@ import {
 } from "./sprint-wizard";
 import {
   DEFAULT_SPRINT_WIZARD_PEER_COUNT,
-  type SprintWizardPeerCount,
+  parseSprintWizardPeerCount,
 } from "./sprint-wizard-assignments";
 import { SprintWizardAssignmentsStep } from "./sprint-wizard-assignments-step";
 import {
-  initialSprintWizardFormChoices,
+  applyPickedQuestions,
+  extendQuestionPool,
   noQuestionsBlocker,
-  type SprintWizardFormChoices,
-  type SprintWizardFormOptions,
+  pickerRelations,
+  questionIdsToCopy,
+  shareQuestionsAcrossTypes,
+  typeQuestionIds,
   typesWithoutQuestions,
+  type SprintWizardBankQuestion,
+  type SprintWizardQuestionPool,
+  type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
-import { sprintWizardQuestionIdsToCopyAction } from "./sprint-wizard-forms-actions";
 import { SprintWizardFormsStep } from "./sprint-wizard-forms-step";
+import { SprintWizardReviewQuestions } from "./sprint-wizard-review-questions";
 import {
   ReviewStepBody,
   SprintsStepBody,
@@ -68,38 +74,72 @@ import {
   type SprintWizardSchedule,
 } from "./sprint-wizard-schedule";
 import { SprintWizardScheduleStep } from "./sprint-wizard-schedule-step";
+import { restoreSprintWizardDraft, sprintWizardDraftSnapshot } from "./sprint-wizard-draft";
+import { useDraftAutosave } from "./use-draft-autosave";
+import { SprintWizardTypeWeights } from "./sprint-wizard-weights-card";
+import { saveSprintWizardWeightsAction } from "./sprint-wizard-weights-actions";
+import {
+  effectiveQuestionWeights,
+  questionWeightProblems,
+  scoringGroups,
+  typeWeightsError,
+  weightsToSave,
+  type SprintWizardQuestionWeights,
+  type SprintWizardTypeWeights as TypeWeightValues,
+} from "./sprint-wizard-weights";
 
 export type SprintWizardScreenProps = {
   iteration: { id: number; name: string } | null;
   sprints: WizardSprint[];
-  /** From getSprintWizardFormOptions; "Varsayılan form" options when it failed. */
-  formOptions: SprintWizardFormOptions;
+  /** Active bank questions (getSprintWizardQuestionPool): each type's default questions. */
+  questionPool: SprintWizardQuestionPool;
+  /** Set when the bank could not be read (the pool is then empty). */
+  questionPoolError?: string | null;
   /** Step shown first; set by render tests. */
   initialStepIndex?: number;
   /** Preselected sprints; set by render tests. */
   initialSprintIds?: number[];
+  /** A half finished wizard opened from "Taslak değerlendirmeler" (?taslak=<id>). */
+  draft?: OpenedDraft<"sprint"> | null;
 };
 
 export function SprintWizardScreen({
   iteration,
   sprints,
-  formOptions,
+  questionPool: loadedPool,
+  questionPoolError = null,
   initialStepIndex = 0,
   initialSprintIds = [],
+  draft = null,
 }: SprintWizardScreenProps) {
-  const [stepIndex, setStepIndex] = useState(clampStepIndex(initialStepIndex));
-  const [sprintIds, setSprintIds] = useState<number[]>(initialSprintIds);
-  const [types, setTypes] = useState<EvaluationTypeKey[]>([...ALL_EVALUATION_TYPE_KEYS]);
-  const [peerCount, setPeerCount] = useState<SprintWizardPeerCount>(DEFAULT_SPRINT_WIZARD_PEER_COUNT);
-  const [formChoices, setFormChoices] = useState<SprintWizardFormChoices>(() =>
-    initialSprintWizardFormChoices(formOptions),
+  // A draft gives the starting state (what no longer exists is dropped).
+  const [restored] = useState(() =>
+    draft ? restoreSprintWizardDraft(draft, { sprints, questionPool: questionPoolError ? null : loadedPool }) : null,
   );
-  const [schedule, setSchedule] = useState<SprintWizardSchedule>(() =>
-    defaultScheduleForSprints(sprints.filter((sprint) => initialSprintIds.includes(sprint.id))),
+  const [stepIndex, setStepIndex] = useState(restored?.stepIndex ?? clampStepIndex(initialStepIndex));
+  const [sprintIds, setSprintIds] = useState<number[]>(restored?.sprintIds ?? initialSprintIds);
+  const [types, setTypes] = useState<EvaluationTypeKey[]>(restored?.types ?? [...ALL_EVALUATION_TYPE_KEYS]);
+  // "Akran" (Efe, 21 Ara): typed freely; peerCount keeps the last valid count (estimate, draft).
+  const [peerCount, setPeerCount] = useState<number>(restored?.peerCount ?? DEFAULT_SPRINT_WIZARD_PEER_COUNT);
+  const [peerCountText, setPeerCountText] = useState(() => String(peerCount));
+  const [schedule, setSchedule] = useState<SprintWizardSchedule>(
+    () =>
+      restored?.schedule ??
+      defaultScheduleForSprints(sprints.filter((sprint) => initialSprintIds.includes(sprint.id))),
   );
-  // Efe (21 Ara): the "Formlar" preview opens in the step; the wizard keeps everything entered.
-  const [formPreview, setFormPreview] = useState<EvaluationTypeKey | null>(null);
-  const [scheduleTouched, setScheduleTouched] = useState(false);
+  // "Soru seç" (Efe, 21 Ara): a type's own questions (picked or edited), and whose picker is open.
+  // A type without its own list asks its active bank questions (questionPool).
+  const [selectedQuestions, setSelectedQuestions] = useState<SprintWizardSelectedQuestions>(
+    restored?.selectedQuestions ?? {},
+  );
+  const [pickerKey, setPickerKey] = useState<EvaluationTypeKey | null>(null);
+  // Picked questions that were added to the bank after this page was opened.
+  const [pickedQuestions, setPickedQuestions] = useState<readonly SprintWizardBankQuestion[]>([]);
+  const questionPool = extendQuestionPool(loadedPool, pickedQuestions);
+  // Puan ağırlıkları (Efe, 21 Ara): only typed values are kept; the rest show defaults.
+  const [typeWeights, setTypeWeights] = useState<TypeWeightValues>(restored?.typeWeights ?? {});
+  const [questionWeights, setQuestionWeights] = useState<SprintWizardQuestionWeights>(restored?.questionWeights ?? {});
+  const [scheduleTouched, setScheduleTouched] = useState(restored?.scheduleTouched ?? false);
   const [showScheduleErrors, setShowScheduleErrors] = useState(false);
   const [saving, setSaving] = useState<SaveMode | null>(null);
   const [outcome, setOutcome] = useState<{ mode: SaveMode; result: SaveOutcome } | null>(null);
@@ -120,28 +160,54 @@ export function SprintWizardScreen({
   const selectedSprints = sprints.filter((sprint) => sprintIds.includes(sprint.id));
   const count = estimateEvaluationCount(selectedSprints, types, peerCount);
   const step = SPRINT_WIZARD_STEPS[stepIndex];
-  const plan = buildSavePlan(selectedSprints);
-  const questionBlocker = noQuestionsBlocker(typesWithoutQuestions(formOptions, types));
+  // What the periods really ask: a question shared by several selected types is in all of them.
+  const askedQuestions = shareQuestionsAcrossTypes(questionPool, selectedQuestions, types);
+  const groups = scoringGroups(types, questionPool, askedQuestions);
+  const weightProblems = questionWeightProblems(groups, questionWeights, questionPool);
+  const typeWeightError = typeWeightsError(types, typeWeights);
+  // K-7: a type without questions would make periods that can never start.
+  const questionBlocker = noQuestionsBlocker(typesWithoutQuestions(questionPool, askedQuestions, types));
   const blockers = [
-    ...saveBlockers({ sprints: selectedSprints, types, peerCount, schedule }),
+    ...saveBlockers({ sprints: selectedSprints, types, peerCount, peerCountText, schedule }),
+    ...(typeWeightError ? [typeWeightError] : []),
+    ...weightProblems.map((problem) => problem.message),
     ...(questionBlocker ? [questionBlocker] : []),
   ];
-  // Every planned pair exists: saving again would only repeat them, so the buttons close.
+  // Every planned pair fully succeeded: saving again would only repeat them, so the buttons close.
   const allCreated = allPairsCreated(selectedSprints, createdKeys);
-  // Sprint and Türler keep "Devam et" disabled; Takvim shows its date errors instead.
-  const nextDisabled = step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule }) !== null;
+  // Sprint, Türler and Atamalar keep "Devam et" disabled; Takvim shows its date errors instead.
+  const nextDisabled =
+    step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule, peerCountText }) !== null;
   const listHref = periodListHref({ iterationId: iteration?.id });
+  // Taslak değerlendirmeler (Efe, 21 Ara): kept as a draft while it is half finished.
+  const drafts = useDraftAutosave({
+    kind: "sprint",
+    draft,
+    snapshot: sprintWizardDraftSnapshot(
+      {
+        stepIndex,
+        sprintIds,
+        types,
+        peerCount,
+        schedule,
+        scheduleTouched,
+        selectedQuestions,
+        typeWeights,
+        questionWeights,
+      },
+      { sprints, iterationId: iteration?.id ?? null },
+    ),
+  });
 
   function goTo(index: number) {
     movedRef.current = true;
-    setFormPreview(null);
     setStepIndex(clampStepIndex(index));
   }
 
   function goNext() {
     // Until the dates are edited they follow the selected sprints (044's default).
     if (step.id === "forms" && !scheduleTouched) setSchedule(defaultScheduleForSprints(selectedSprints));
-    const next = nextStepIndex(stepIndex, { sprintIds, types, schedule });
+    const next = nextStepIndex(stepIndex, { sprintIds, types, schedule, peerCountText });
     if (next === stepIndex) {
       setShowScheduleErrors(true);
       return;
@@ -149,23 +215,43 @@ export function SprintWizardScreen({
     goTo(next);
   }
 
+  /** Drops a type's own questions: it asks its bank questions again. */
+  function clearQuestions(key: EvaluationTypeKey) {
+    setSelectedQuestions((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+
+  /** "Ekle" in the picker: the full list, in the order picked, becomes the type's questions. */
+  function pickQuestions(key: EvaluationTypeKey, ids: string[], questions: readonly SprintWizardBankQuestion[]) {
+    setPickedQuestions((current) => [...current, ...questions]);
+    setSelectedQuestions(applyPickedQuestions(extendQuestionPool(questionPool, questions), askedQuestions, key, ids));
+  }
+
   async function save(mode: SaveMode) {
     setSaving(mode);
     setSaveError(null);
     try {
-      // The questions are read before any period is made: without them nothing is created.
-      const questionIds = await sprintWizardQuestionIdsToCopyAction(types);
-      if (!questionIds.ok) {
-        setSaveError(questionIds.message);
-        return;
-      }
       const result = await saveSprintWizard(
-        { sprints: selectedSprints, types, peerCount, schedule, mode, questionIds: questionIds.data, done: createdKeys, resume: resumeIds },
+        {
+          sprints: selectedSprints,
+          types,
+          peerCount,
+          schedule,
+          mode,
+          questionIds: questionIdsToCopy(types, questionPool, askedQuestions),
+          weights: weightsToSave(types, typeWeights, groups, questionWeights),
+          done: createdKeys,
+          resume: resumeIds,
+        },
         {
           createPeriod: createPeriodAction,
           generateAssignments: generatePeriodAssignmentsAction,
           startPeriod: startPeriodAction,
           addQuestions: addBankQuestionsToPeriodAction,
+          saveWeights: saveSprintWizardWeightsAction,
           deletePeriod: deletePeriodAction,
           onCreated: (pair, done) => {
             const key = pairKey(pair);
@@ -180,6 +266,8 @@ export function SprintWizardScreen({
         },
       );
       setOutcome({ mode, result });
+      // Periods were made: the half finished draft is done (best effort).
+      if (result.created.length > 0) void drafts.complete().catch(() => {});
     } catch {
       setSaveError("Kaydedilemedi. Lütfen tekrar deneyin.");
     } finally {
@@ -190,8 +278,19 @@ export function SprintWizardScreen({
   return (
     <div className="flex flex-col gap-6">
       <WizardBackLink />
-      <PageHeader title={SPRINT_WIZARD_TITLE} description={iteration?.name ?? null} />
+      <PageHeader
+        title={SPRINT_WIZARD_TITLE}
+        description={iteration?.name ?? null}
+        actions={outcome ? undefined : <DraftSaveStatusText status={drafts.status} />}
+      />
       <SprintWizardStepBar currentIndex={stepIndex} />
+      {!outcome && (
+        <DraftConflictNotice
+          status={drafts.status}
+          onReload={drafts.reload}
+          onSaveAsNew={() => void drafts.saveAsNew()}
+        />
+      )}
 
       {outcome ? (
         <div className="flex flex-col gap-3">
@@ -261,19 +360,22 @@ export function SprintWizardScreen({
                 sprints={toAssignmentSprints(selectedSprints)}
                 types={types}
                 peerCount={peerCount}
-                onPeerCountChange={setPeerCount}
+                peerCountText={peerCountText}
+                onPeerCountTextChange={(text) => {
+                  setPeerCountText(text);
+                  const valid = parseSprintWizardPeerCount(text);
+                  if (valid !== null) setPeerCount(valid);
+                }}
               />
             )}
             {step.id === "forms" && (
               <SprintWizardFormsStep
                 types={types}
-                options={formOptions}
-                choices={formChoices}
-                onChange={(key, value) => setFormChoices((current) => ({ ...current, [key]: value }))}
-                previewKey={formPreview}
-                onPreviewChange={setFormPreview}
-                // Until edited, the dates follow the selected sprints (as goNext sets them).
-                previewEndsOn={(scheduleTouched ? schedule : defaultScheduleForSprints(selectedSprints)).endsOn}
+                pool={questionPool}
+                poolError={questionPoolError}
+                selectedQuestions={askedQuestions}
+                onPickQuestions={setPickerKey}
+                onClearQuestions={clearQuestions}
               />
             )}
             {step.id === "schedule" && (
@@ -296,13 +398,31 @@ export function SprintWizardScreen({
                     peerCount,
                     schedule,
                   })}
-                  showMentorWarning={types.includes("mentor")}
-                  mentorWarning={MENTOR_SESSION_WARNING}
-                  notes={reviewNotes(types, schedule)}
-                  plan={plan}
                   blockers={blockers}
                 />
               </SectionCard>
+            )}
+            {step.id === "review" && (
+              <SprintWizardTypeWeights
+                types={types}
+                weights={typeWeights}
+                onChange={(key, value) => setTypeWeights((current) => ({ ...current, [key]: value }))}
+              />
+            )}
+            {step.id === "review" && (
+              // Efe (21 Ara): every type's questions as the participant sees them, editable.
+              <SprintWizardReviewQuestions
+                types={types}
+                pool={questionPool}
+                selectedQuestions={askedQuestions}
+                onChange={setSelectedQuestions}
+                onPickQuestions={setPickerKey}
+                title={selectedSprints[0]?.displayName ?? "Sprint değerlendirmesi"}
+                endsOn={schedule.endsOn}
+                questionWeights={effectiveQuestionWeights(groups, questionWeights)}
+                onQuestionWeightChange={(id, value) => setQuestionWeights((current) => ({ ...current, [id]: value }))}
+                weightProblems={weightProblems}
+              />
             )}
           </div>
 
@@ -341,6 +461,25 @@ export function SprintWizardScreen({
             )}
           </WizardFooter>
           {saveError && <StatusMessage variant="error">{saveError}</StatusMessage>}
+          {pickerKey !== null && (
+            <QuestionBankPicker
+              open
+              onOpenChange={(open) => {
+                if (!open) setPickerKey(null);
+              }}
+              relations={pickerRelations(pickerKey)}
+              // The type's current questions (the bank default too) start selected.
+              selectedIds={typeQuestionIds(questionPool, askedQuestions, pickerKey)}
+              onConfirm={(ids, questions) =>
+                pickQuestions(
+                  pickerKey,
+                  ids,
+                  questions.map((question) => ({ ...question, raterTypes: question.relations })),
+                )
+              }
+              title={`Soru seç · ${evaluationTypeOf(pickerKey).label}`}
+            />
+          )}
         </>
       )}
     </div>

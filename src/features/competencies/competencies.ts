@@ -8,6 +8,7 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   COMPETENCY_MESSAGES,
   competencyFormSchema,
+  usedInQuestionsText,
   type CompetencyFilter,
   type CompetencyType,
 } from "./schemas";
@@ -51,6 +52,10 @@ export type CompetencyListItem = CompetencyRow & {
    * Any of them blocks the delete: past evaluations must stay whole.
    */
   periodUsageCount: number;
+  /** Period questions referencing this competency. */
+  periodQuestionCount?: number;
+  /** Result rows (team_results + participant_results) referencing this competency. */
+  resultUsageCount?: number;
 };
 
 /** A row that points at a competency, for the "Bağlı soru" count and the delete check. */
@@ -100,25 +105,35 @@ export function deriveCompetencyCodes(rows: readonly CompetencyRow[]): Map<strin
   );
 }
 
-/** Links → per competency: not-archived bank questions, all bank questions, period/result usage. */
+/** Links → per competency: not-archived bank questions, all bank questions, period questions, results, and combined period/result usage. */
 export function countLinks(links: readonly CompetencyLink[]): {
   questions: Map<string, number>;
   bank: Map<string, number>;
+  periodQuestions: Map<string, number>;
+  results: Map<string, number>;
   usage: Map<string, number>;
 } {
   const questions = new Map<string, number>();
   const bank = new Map<string, number>();
+  const periodQuestions = new Map<string, number>();
+  const results = new Map<string, number>();
   const usage = new Map<string, number>();
   const add = (map: Map<string, number>, id: string) => map.set(id, (map.get(id) ?? 0) + 1);
   for (const link of links) {
-    if (link.kind === "period_question" || link.kind === "result") {
+    if (link.kind === "period_question") {
+      add(periodQuestions, link.competencyId);
+      add(usage, link.competencyId);
+      continue;
+    }
+    if (link.kind === "result") {
+      add(results, link.competencyId);
       add(usage, link.competencyId);
       continue;
     }
     add(bank, link.competencyId);
     if (link.kind === "bank_question") add(questions, link.competencyId);
   }
-  return { questions, bank, usage };
+  return { questions, bank, periodQuestions, results, usage };
 }
 
 function normalize(text: string): string {
@@ -141,13 +156,15 @@ export function filterCompetencies<T extends Pick<CompetencyListItem, "name" | "
 
 function toItems(rows: readonly CompetencyRow[], links: readonly CompetencyLink[]): CompetencyListItem[] {
   const codes = deriveCompetencyCodes(rows);
-  const { questions, bank, usage } = countLinks(links);
+  const { questions, bank, periodQuestions, results, usage } = countLinks(links);
   return [...rows].sort(byCreation).map((row) => ({
     ...row,
     code: codes.get(row.id) ?? "",
     questionCount: questions.get(row.id) ?? 0,
     bankQuestionCount: bank.get(row.id) ?? 0,
     periodUsageCount: usage.get(row.id) ?? 0,
+    periodQuestionCount: periodQuestions.get(row.id) ?? 0,
+    resultUsageCount: results.get(row.id) ?? 0,
   }));
 }
 
@@ -377,67 +394,48 @@ export interface DeleteCompetencyDeps {
   authorize: Authorize;
   /** question_bank:delete (gate, logged), asked only when bank questions go too. */
   authorizeQuestionDelete(): Promise<{ ok: true } | { ok: false; message: string }>;
-  /** Bank questions (archived too) and period/result rows that use the competency. */
-  countUsage(id: string): Promise<{ bankQuestions: number; periodUsage: number }>;
+  /** Bank questions (archived too), period questions, and period/result rows that use the competency. */
+  countUsage(id: string): Promise<{ bankQuestions: number; periodQuestions?: number; periodUsage: number }>;
   /** Deletes every bank question of the competency; returns how many. Throws on failure. */
   deleteBankQuestions(competencyId: string): Promise<number>;
-  /**
-   * True when the competency row is still there and this user sees it (RLS). Asked before
-   * any bank question is deleted, so a missing row cannot leave the questions gone (PR #209 review 6).
-   */
-  competencyExists?(id: string): Promise<boolean>;
   /** Returns false when no row was deleted. Throws with `code` (e.g. "23503") on failure. */
   deleteCompetency(id: string): Promise<boolean>;
   logError?(error: unknown): void;
 }
 
 /**
- * Deletes a competency for good (Efe, 21 Ara):
- * - used by period questions or results: never (past evaluations stay whole);
- * - only bank questions: with `withQuestions` ("Devam et") they are deleted first,
- *   then the competency. period_questions.bank_question_id is ON DELETE SET NULL,
- *   so copies in periods stay.
- * The two deletes are separate requests, not one transaction: when the second
- * one fails the questions are already gone, and the message says so
- * (permanent fix: one RPC, see the proposal in the team reports). Until then the competency
- * is checked first (still there, no period use) and the questions are deleted after that
- * (PR #209 review 6); only a change between the check and the delete can still split them.
+ * Deletes a competency only when it is not used anywhere:
+ * - used in any bank question (including archived) or period question: refused
+ *   with `"N soruda kullanılıyor, silmek yerine pasif yapabilirsin."`;
+ * - used in any result row (participant_results / team_results): refused;
+ * - otherwise deleted directly.
  */
 export async function deleteCompetency(input: unknown, deps: DeleteCompetencyDeps): Promise<ActionResult> {
-  let questionsDeleted = false;
   try {
     const auth = await deps.authorize();
     if (!auth.ok) return { ok: false, message: auth.message };
     const parsed = deleteSchema.safeParse(input);
     if (!parsed.success) return { ok: false, message: COMPETENCY_MESSAGES.notFound };
-    const { id, withQuestions } = parsed.data;
+    const { id } = parsed.data;
 
     const usage = await deps.countUsage(id);
-    if (usage.periodUsage > 0) return { ok: false, message: COMPETENCY_MESSAGES.usedInPeriods };
-    if (usage.bankQuestions > 0) {
-      if (!withQuestions) return { ok: false, message: hasQuestionsText(usage.bankQuestions) };
-      const questionAuth = await deps.authorizeQuestionDelete();
-      if (!questionAuth.ok) return { ok: false, message: questionAuth.message };
-      if (deps.competencyExists && !(await deps.competencyExists(id))) {
-        return { ok: false, message: COMPETENCY_MESSAGES.notFound };
-      }
-      questionsDeleted = (await deps.deleteBankQuestions(id)) > 0;
+    const totalQuestions = usage.bankQuestions + (usage.periodQuestions ?? 0);
+    if (totalQuestions > 0) {
+      return { ok: false, message: usedInQuestionsText(totalQuestions) };
+    }
+    if (usage.periodUsage > 0) {
+      return { ok: false, message: COMPETENCY_MESSAGES.usedInResults };
     }
 
     try {
       const deleted = await deps.deleteCompetency(id);
-      if (deleted) return { ok: true, data: undefined };
-      if (questionsDeleted) return { ok: false, message: COMPETENCY_MESSAGES.partialDelete };
-      return { ok: false, message: COMPETENCY_MESSAGES.notFound };
+      return deleted ? { ok: true, data: undefined } : { ok: false, message: COMPETENCY_MESSAGES.notFound };
     } catch (error) {
       const code = errorCode(error);
-      if (questionsDeleted) throw error;
-      // A period question or result added after the check.
+      // A question or result referencing this competency appeared after the check.
       if (code === FOREIGN_KEY_VIOLATION) {
         deps.logError?.(error);
-        // Bank questions still there (none deleted) or a use added after the check.
-        const message = usage.bankQuestions > 0 ? COMPETENCY_MESSAGES.deleteFailed : COMPETENCY_MESSAGES.usedInPeriods;
-        return { ok: false, message };
+        return { ok: false, message: COMPETENCY_MESSAGES.usedInResults };
       }
       if (code === INSUFFICIENT_PRIVILEGE) {
         deps.logError?.(error);
@@ -447,7 +445,7 @@ export async function deleteCompetency(input: unknown, deps: DeleteCompetencyDep
     }
   } catch (error) {
     deps.logError?.(error);
-    return { ok: false, message: questionsDeleted ? COMPETENCY_MESSAGES.partialDelete : COMPETENCY_MESSAGES.deleteFailed };
+    return { ok: false, message: COMPETENCY_MESSAGES.deleteFailed };
   }
 }
 

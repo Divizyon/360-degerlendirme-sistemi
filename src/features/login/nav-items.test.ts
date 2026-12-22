@@ -28,7 +28,7 @@ describe("getNavGroupsForRole", () => {
     ]);
     expect(groups.map((group) => group.items.map((item) => item.href))).toEqual([
       ["/genel-bakis"],
-      ["/donemler", "/soru-havuzu", "/yetkinlikler"],
+      ["/donemler", "/soru-havuzu"],
       ["/ilerleme"],
       ["/sonuclar/ekipler", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
       ["/geri-bildirimlerim"],
@@ -73,7 +73,7 @@ describe("getNavGroupsForRole", () => {
     const groups = getNavGroupsForRole("direktor");
     expect(groups.map((group) => group.label)).toEqual(["Sonuçlar", "Hesap"]);
     expect(groups.map((group) => group.items.map((item) => ({ href: item.href, label: item.label })))).toEqual([
-      [{ href: "/sonuclar/ekipler", label: "Ekip sonuçları" }],
+      [{ href: "/sonuclar/ekipler", label: "Sonuçlar" }],
       [{ href: "/bildirimler", label: "Bildirimler" }],
     ]);
   });
@@ -119,7 +119,6 @@ describe("getMobileNavForRole", () => {
     expect(mobile.moreItems.map((item) => item.href)).toEqual([
       "/genel-bakis",
       "/soru-havuzu",
-      "/yetkinlikler",
       "/sonuclar/baslangic-envanteri",
       "/karsilastirma/gelisim",
       "/geri-bildirimlerim",
@@ -217,7 +216,8 @@ describe("getBreadcrumb", () => {
     expect(getBreadcrumb("/donemler", groups)).toEqual({ group: "Dönem", page: "Dönemler" });
     expect(getBreadcrumb("/donemler/abc/atamalar", groups)).toEqual({ group: "Dönem", page: "Dönemler" });
     expect(getBreadcrumb("/aktarim/bitis-envanteri", groups)).toEqual({ group: null, page: "Aktarım" });
-    expect(getBreadcrumb("/yetkinlikler/abc/duzenle", groups)).toEqual({ group: "Dönem", page: "Yetkinlikler" });
+    // Yetkinlikler moved into the Soru havuzu dialog.
+    expect(getBreadcrumb("/yetkinlikler/abc/duzenle", groups)).toBeNull();
     // Efe rev35: a team's detail page sits under "Genel bakış".
     expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe(getBreadcrumb("/genel-bakis", groups)?.page);
     expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe("Genel bakış");
@@ -236,12 +236,14 @@ describe("getBreadcrumb", () => {
   });
 });
 
-describe("Efe (21 Ara): Yetkinlikler and Aktarım in the program team menu", () => {
-  it("shows Yetkinlikler right under Soru havuzu, only to the program team", () => {
-    const hrefs = getNavItemsForRole("program_ekibi").map((item) => item.href);
-    expect(hrefs.indexOf("/yetkinlikler")).toBe(hrefs.indexOf("/soru-havuzu") + 1);
-    for (const role of ["katilimci", "mentor", "direktor"] as const) {
-      expect(getNavItemsForRole(role).map((item) => item.href)).not.toContain("/yetkinlikler");
+describe("Yetkinlikler removed from menu and Aktarım last in program team menu", () => {
+  it("does not show Yetkinlikler in the navigation menu for any role", () => {
+    for (const role of ROLES) {
+      const hrefs = [
+        ...getNavItemsForRole(role).map((item) => item.href),
+        ...getMobileNavForRole(role).moreItems.map((item) => item.href),
+      ];
+      expect(hrefs).not.toContain("/yetkinlikler");
     }
   });
 

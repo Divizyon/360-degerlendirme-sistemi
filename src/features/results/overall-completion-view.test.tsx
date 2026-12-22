@@ -8,8 +8,6 @@ vi.mock("next/navigation", () => ({
 import { buildParticipantCompletionByTeam, type OverallCompletionData } from "./completion";
 import { OverallCompletionView, teamRateBadgeVariant, teamRateLabel } from "./overall-completion-view";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
-import { findParticipationTeam, participationTeamPath } from "./team-progress";
-import { TeamProgressView } from "./team-progress-view";
 
 const PERIOD_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -65,7 +63,7 @@ function buildViewData(
 }
 
 describe("OverallCompletionView reminder buttons (US 8.2.1 AC1)", () => {
-  it("shows single and bulk reminder buttons only for pending participant tasks in an active period", () => {
+  it("shows the bulk reminder for pending participant tasks in an active period, no per-person buttons", () => {
     const data = buildViewData("active", [
       { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
       { raterId: "u-mentor", raterTeamId: 1, raterType: "mentor", status: "pending" },
@@ -76,10 +74,8 @@ describe("OverallCompletionView reminder buttons (US 8.2.1 AC1)", () => {
     const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
 
     expect(html).toContain("Hepsine hatırlat");
-    expect(html).toContain('aria-label="Ada Katılımcı için hatırlatma gönder"');
-    expect(html).not.toContain('aria-label="Can Mentor için hatırlatma gönder"');
-    expect(html).not.toContain('aria-label="Ece Ekip için hatırlatma gönder"');
-    expect(html).not.toContain('aria-label="Bora Tamam için hatırlatma gönder"');
+    // Efe (21 Ara): the Bekleyenler card with its per-person reminders left the page.
+    expect(html).not.toContain("için hatırlatma gönder");
   });
 
   it("hides both single and bulk reminder buttons when only mentor/program_team tasks are pending", () => {
@@ -103,31 +99,6 @@ describe("OverallCompletionView reminder buttons (US 8.2.1 AC1)", () => {
 
     expect(html).not.toContain("Hepsine hatırlat");
     expect(html).not.toContain("için hatırlatma gönder");
-  });
-
-  it("wraps completion relation cells and keeps the row reminder action column unwrapped", () => {
-    const data = buildViewData("active", [
-      {
-        raterId: "u-participant",
-        raterTeamId: 1,
-        raterType: "member_to_program_team",
-        status: "pending",
-      },
-      {
-        raterId: "u-participant",
-        raterTeamId: 1,
-        raterType: "member_to_mentor",
-        status: "completed",
-      },
-    ]);
-
-    // Efe (21 Ara): the participant table moved to the team page.
-    const html = renderToStaticMarkup(<TeamProgressView data={data} teamKey="1" />);
-
-    expect(html).toContain("max-w-48 whitespace-normal");
-    expect(html).toContain("w-px whitespace-nowrap");
-    expect(html).toContain(">Hatırlat</button>");
-    expect(html).not.toContain('data-slot="status-message"');
   });
 
   it("renders SendBulkReminderButton feedback in a StatusMessage unless delegated to parent", () => {
@@ -184,20 +155,19 @@ describe("OverallCompletionView prototype summary (Değerlendirme takibi)", () =
     expect(html).toContain("İlişki türüne göre tamamlanan görevler: Öz 0, Akran 1, Mentor → Üye 0, Program ekibi → Üye 0");
   });
 
-  it("lists people with open tasks without adding reminder buttons there", () => {
+  it("has no Bekleyenler card (Efe, 21 Ara)", () => {
     const html = renderToStaticMarkup(
-      <OverallCompletionView data={buildViewData("closed", [...assignments])} />,
+      <OverallCompletionView data={buildViewData("active", [...assignments])} />,
     );
 
-    expect(html).toContain(">Bekleyenler</h2>");
-    expect(html).toContain("Squad Alfa · 1 görev bekliyor");
-    expect(html).not.toContain("Bora Tamam</p>");
-    expect(html).not.toContain("için hatırlatma gönder");
+    expect(html).not.toContain("Bekleyenler");
+    expect(html).not.toContain("Squad Alfa · 1 görev bekliyor");
+    expect(html).toContain(">İlişki türüne göre</h2>");
   });
 });
 
-describe("OverallCompletionView dark card and pending reminders (tur 2)", () => {
-  it("shows days left, last 7 days and reminder buttons in the pending card", () => {
+describe("OverallCompletionView dark card (tur 2)", () => {
+  it("shows days left and the last 7 days", () => {
     const data = buildViewData("active", [
       { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
       { raterId: "u-done", raterTeamId: 1, raterType: "teammate", status: "completed" },
@@ -221,8 +191,6 @@ describe("OverallCompletionView dark card and pending reminders (tur 2)", () => 
     expect(html).toContain("Dönemin bitmesine");
     expect(html).toContain(">3 gün</p>");
     expect(html).toContain("Cum: 2 görev");
-    const pending = html.slice(html.indexOf(">Bekleyenler</h2>"));
-    expect(pending).toContain('aria-label="Ada Katılımcı için hatırlatma gönder"');
   });
 
   it("shows a dash when activity is not loaded", () => {
@@ -256,73 +224,21 @@ describe("teamRateLabel", () => {
   });
 });
 
-// Efe (21 Ara) "sayfa çok uzun": the per-team participant tables left /ilerleme; each team row
-// opens /ilerleme/ekip/<teamKey>?donem=<id> with that team's table, filters and reminder.
-describe("Değerlendirme takibi team page", () => {
+// Efe (21 Ara): team rows open the Genel bakış team detail under /ilerleme/ekip (same period).
+describe("Değerlendirme takibi team rows", () => {
   const assignments = [
     { raterId: "u-participant", raterTeamId: 1, raterType: "self", status: "pending" },
     { raterId: "u-done", raterTeamId: 1, raterType: "teammate", status: "completed" },
   ] as const;
 
-  it("builds the team page path with the period", () => {
-    expect(participationTeamPath("1", PERIOD_ID)).toBe(`/ilerleme/ekip/1?donem=${PERIOD_ID}`);
-    expect(participationTeamPath("none", PERIOD_ID)).toBe(`/ilerleme/ekip/none?donem=${PERIOD_ID}`);
-  });
-
-  it("drops the participant tables from /ilerleme and links each team row to its page", () => {
+  it("lists teams without participant tables and links each row to its team detail", () => {
     const html = renderToStaticMarkup(<OverallCompletionView data={buildViewData("active", [...assignments])} />);
 
+    expect(html).toContain("Squad Alfa");
     expect(html).not.toContain("Katılımcı bazında tamamlanma");
-    expect(html).not.toContain("filter-team");
-    expect(html).not.toContain("Son hatırlatma");
     expect(html).toContain(`href="/ilerleme/ekip/1?donem=${PERIOD_ID}"`);
-    expect(html).toContain("cursor-pointer");
+    expect(html).not.toContain("/genel-bakis/");
     // The period-wide reminder stays on the summary page.
     expect(html).toContain(">Hepsine hatırlat</button>");
-  });
-
-  it("shows the team header, back link, filters without a team filter and the table", () => {
-    const html = renderToStaticMarkup(
-      <TeamProgressView data={buildViewData("active", [...assignments])} teamKey="1" />,
-    );
-
-    expect(html).toContain(`href="/ilerleme?donem=${PERIOD_ID}"`);
-    expect(html).toContain("Değerlendirme takibi");
-    expect(html).toContain(">Squad Alfa</h1>");
-    expect(html).toContain("%25 (1/2)");
-    expect(html).toContain('id="filter-person"');
-    expect(html).toContain('id="filter-rater-type"');
-    expect(html).toContain("Tamamlanma durumu");
-    expect(html).not.toContain("filter-team");
-    expect(html).toContain("Gönderilen / Toplam");
-    expect(html).toContain("Son hatırlatma");
-    expect(html).toContain("Ada Katılımcı");
-    expect(html).toContain("Bora Tamam");
-  });
-
-  it("reminds only this team from the team page", () => {
-    const html = renderToStaticMarkup(
-      <TeamProgressView data={buildViewData("active", [...assignments])} teamKey="1" />,
-    );
-
-    expect(html).toContain('aria-label="Hepsine hatırlat: Squad Alfa ekibinde bekleyen görevi olanlara"');
-    expect(html).toContain("Hatırlatma yalnız Squad Alfa ekibinde bekleyen görevi olanlara gider.");
-    expect(html).toContain('aria-label="Ada Katılımcı için hatırlatma gönder"');
-  });
-
-  it("has no reminders on a closed period", () => {
-    const html = renderToStaticMarkup(
-      <TeamProgressView data={buildViewData("closed", [...assignments])} teamKey="1" />,
-    );
-
-    expect(html).not.toContain("Hepsine hatırlat");
-    expect(html).not.toContain("için hatırlatma gönder");
-  });
-
-  it("finds only teams of the loaded period (others are a 404)", () => {
-    const data = buildViewData("active", [...assignments]);
-    expect(findParticipationTeam(data, "1")?.team.teamName).toBe("Squad Alfa");
-    expect(findParticipationTeam(data, "2")).toBeNull();
-    expect(findParticipationTeam(data, "none")).toBeNull();
   });
 });

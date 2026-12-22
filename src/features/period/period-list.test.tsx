@@ -131,6 +131,18 @@ describe("PeriodList table view (KPI, timeline, pills, search: EK 5)", () => {
     expect(html).not.toContain(">Sil<");
   });
 
+  it("moves Dönemi kapat of an active period into the ⋯ menu and keeps row buttons on one line", () => {
+    const html = renderToStaticMarkup(
+      <PeriodList {...data([item({ id: "a", status: "active" })], { canClosePeriods: true })} view="tablo" now={NOW} />,
+    );
+
+    expect(html).toContain('aria-label="Sprint 3 – Çınar döneminin diğer işlemleri"');
+    expect(html).toContain("flex-nowrap");
+    // Menu and dialog are closed, so Dönemi kapat is not rendered inline in the row.
+    expect(html).not.toContain("Dönemi kapat");
+    expect(html).not.toContain("dönemini kapat");
+  });
+
   it("still shows the empty message when there are no periods at all, under the summary card (038)", () => {
     const html = renderToStaticMarkup(<PeriodList {...data([])} now={NOW} />);
     expect(html).toContain("Henüz değerlendirme dönemi yok");

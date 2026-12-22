@@ -17,6 +17,10 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 
 import { createPeriodAction } from "./actions";
+import { restoreStandaloneDraft, standaloneDraftSnapshot } from "./create-flow-drafts";
+import { DraftConflictNotice, DraftSaveStatusText } from "./draft-save-status";
+import type { OpenedDraft } from "./evaluation-drafts";
+import { useDraftAutosave } from "./use-draft-autosave";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import {
   AUDIENCE_MODE_LABELS,
@@ -55,10 +59,18 @@ export type StandaloneCreateViewProps = {
   data: StandaloneCreateData;
   /** Starting values (tests); the screen starts empty. */
   initialState?: StandaloneState;
+  /** A half finished screen opened from "Taslak değerlendirmeler" (?taslak=<id>). */
+  draft?: OpenedDraft<"standalone"> | null;
 };
 
-export function StandaloneCreateView({ data, initialState = INITIAL_STANDALONE_STATE }: StandaloneCreateViewProps) {
-  const [state, setState] = useState<StandaloneState>(initialState);
+export function StandaloneCreateView({
+  data,
+  initialState = INITIAL_STANDALONE_STATE,
+  draft = null,
+}: StandaloneCreateViewProps) {
+  const [state, setState] = useState<StandaloneState>(() => (draft ? restoreStandaloneDraft(draft, data) : initialState));
+  // Taslak değerlendirmeler (Efe, 21 Ara): kept as a draft while it is half finished.
+  const drafts = useDraftAutosave({ kind: "standalone", draft, snapshot: standaloneDraftSnapshot(state, data) });
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const back = standaloneBackLink(data.iteration);
@@ -89,6 +101,8 @@ export function StandaloneCreateView({ data, initialState = INITIAL_STANDALONE_S
     try {
       const result = await createPeriodAction(toCreatePeriodInput(state, saveability));
       if (result.ok) {
+        // A period was made: the half finished draft is done (best effort).
+        void drafts.complete().catch(() => {});
         setFeedback({
           type: "success",
           message: `Envanter dönemi taslak olarak kaydedildi (${saveability.sprintLabel} · ${saveability.squadName}).`,
@@ -127,7 +141,16 @@ export function StandaloneCreateView({ data, initialState = INITIAL_STANDALONE_S
         {back.label}
       </Link>
 
-      <PageHeader title={STANDALONE_TITLE} description={data.iteration?.name.trim() || null} />
+      <PageHeader
+        title={STANDALONE_TITLE}
+        description={data.iteration?.name.trim() || null}
+        actions={<DraftSaveStatusText status={drafts.status} />}
+      />
+      <DraftConflictNotice
+        status={drafts.status}
+        onReload={drafts.reload}
+        onSaveAsNew={() => void drafts.saveAsNew()}
+      />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-5">

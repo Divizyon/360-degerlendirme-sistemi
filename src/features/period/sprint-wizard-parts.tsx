@@ -3,7 +3,7 @@
 // and the Geri / Devam footer under each step's card. No state here;
 // sprint-wizard-screen.tsx owns it.
 import type * as React from "react";
-import { ArrowLeft, TriangleAlert } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,11 +15,8 @@ import {
   sprintOwnParticipantCount,
   sprintStatusPill,
   type ReviewRow,
-  type SavePlan,
   type SprintCardStatus,
   type WizardSprint,
-  openEvaluationWarning,
-  repeatNote,
 } from "./sprint-wizard";
 
 // ---------------------------------------------------------------- step bar
@@ -250,20 +247,11 @@ export function TypesStepBody({
 
 export function ReviewStepBody({
   rows,
-  showMentorWarning,
-  mentorWarning,
-  notes,
-  plan,
   blockers,
 }: {
   rows: readonly ReviewRow[];
-  showMentorWarning: boolean;
-  mentorWarning: string;
-  notes: readonly string[];
-  plan: SavePlan;
   blockers: readonly string[];
 }) {
-  const openWarning = openEvaluationWarning(plan.open);
   return (
     <div className="flex flex-col gap-5">
       <dl className="flex flex-col">
@@ -277,42 +265,6 @@ export function ReviewStepBody({
           </div>
         ))}
       </dl>
-
-      <div className="flex flex-col gap-2">
-        {openWarning && (
-          <p
-            data-slot="open-evaluation-warning"
-            className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-strong)] p-4 text-sm text-[var(--text-primary)]"
-          >
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            {openWarning}
-          </p>
-        )}
-        {showMentorWarning && (
-          <p
-            data-slot="mentor-warning"
-            className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-strong)] p-4 text-sm text-[var(--text-primary)]"
-          >
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            {mentorWarning}
-          </p>
-        )}
-        <ul className="flex flex-col gap-1 text-xs text-[var(--text-secondary)]">
-          {notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-          <li>
-            Oluşturulacak taslak dönem: {plan.create.length}
-            {plan.repeats.length > 0 && ` · Yeni değerlendirme olarak: ${plan.repeats.length}`}
-          </li>
-          {/* Several evaluations per sprint (Efe, 21 Ara): a squad with one gets the next round. */}
-          {plan.repeats.map((item) => (
-            <li key={`${item.sprintId}:${item.teamId}`} data-slot="repeat-note">
-              {item.sprintName} · {item.teamName}: {repeatNote(item)}
-            </li>
-          ))}
-        </ul>
-      </div>
 
       {blockers.length > 0 && (
         <div role="alert" className="flex flex-col gap-1 text-sm text-[var(--status-error-fg)]">

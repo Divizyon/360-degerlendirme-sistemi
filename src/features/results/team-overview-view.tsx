@@ -116,7 +116,7 @@ export function TeamOverviewView({
             const participants = participantCounts.get(teamFilterKey(team.teamId)) ?? 0;
             return (
               <li key={teamFilterKey(team.teamId)}>
-                {/* Efe rev35: the whole card opens the team detail page, keeping the period. */}
+                {/* Efe rev35, 21 Ara: the whole card opens the team detail (/ilerleme/ekip), keeping the period. */}
                 <Link
                   href={teamDetailPath(teamFilterKey(team.teamId), selectedPeriod.id)}
                   aria-label={`${team.teamName} ekip detayı, %${percent ?? "—"} tamamlandı`}

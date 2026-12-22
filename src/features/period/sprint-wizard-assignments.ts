@@ -17,16 +17,39 @@
 
 import { ALL_PEERS_MAX_TEAM_SIZE } from "./assignments";
 import { EVALUATION_TYPES, type EvaluationTypeKey } from "./evaluation-types";
+import {
+  DEFAULT_PEER_COUNT,
+  MAX_PEER_COUNT,
+  MIN_PEER_COUNT,
+  parsePeerCountText,
+  peerCountExceedsTeam,
+  peerCountTextError,
+} from "./schemas";
 
-/** Choices of the "Akran" segment (2 | 3 | 4). */
-export const SPRINT_WIZARD_PEER_COUNTS = [2, 3, 4] as const;
-export type SprintWizardPeerCount = (typeof SPRINT_WIZARD_PEER_COUNTS)[number];
+// "Akran" count (Efe, 21 Ara): typed freely within the period rule (MIN..MAX_PEER_COUNT,
+// the database's 1..20) instead of the 2 | 3 | 4 segment.
+export const DEFAULT_SPRINT_WIZARD_PEER_COUNT = DEFAULT_PEER_COUNT;
 
-/** Default of the segment: the period default (schemas.ts DEFAULT_PEER_COUNT is 4). */
-export const DEFAULT_SPRINT_WIZARD_PEER_COUNT: SprintWizardPeerCount = 4;
+/** A count the period can be saved with (a whole number within MIN..MAX_PEER_COUNT). */
+export function isSprintWizardPeerCount(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= MIN_PEER_COUNT && (value as number) <= MAX_PEER_COUNT;
+}
+
+/** The typed count, or null while the field has an error (sprintWizardPeerCountError). */
+export function parseSprintWizardPeerCount(text: string): number | null {
+  const parsed = parsePeerCountText(text);
+  return isSprintWizardPeerCount(parsed) ? parsed : null;
+}
+
+/** Field error of the typed count; same messages as the period form. */
+export function sprintWizardPeerCountError(text: string): string | null {
+  return peerCountTextError(text);
+}
 
 /** Head counts of one squad (one squad period of the sprint). */
 export type SprintWizardSquadCounts = {
+  /** Squad name, for the peer count warning (sprintWizardPeerWarning). */
+  name?: string;
   /** Participants of the squad, leads included. */
   participantCount: number;
   /** Squad leads (tech leads) among the participants. */
@@ -107,6 +130,44 @@ export function estimateSquadTypeCount(
     case "mentor":
       return 2 * n * wholeCount(squad.mentorCount);
   }
+}
+
+/** A squad whose members cannot each get `peerCount` peers (fewer other members). */
+export type PeerCountMismatch = { name: string; participantCount: number };
+
+/**
+ * Squads of the selected sprints where the peer count does not fit (peerCountExceedsTeam).
+ * Empty squads are left out: they get no peer evaluation either way.
+ */
+export function peerCountMismatches(
+  sprints: readonly SprintWizardSprint[],
+  peerCount: number,
+): PeerCountMismatch[] {
+  return sprints.flatMap((sprint) =>
+    squadsOf(sprint)
+      .filter((squad) => {
+        const n = wholeCount(squad.participantCount);
+        return n > 0 && peerCountExceedsTeam(n, peerCount);
+      })
+      .map((squad) => ({
+        name: squad.name ?? sprint.name,
+        participantCount: wholeCount(squad.participantCount),
+      })),
+  );
+}
+
+/**
+ * Warning under the "Akran" count, or null (Efe, 21 Ara): not a blocker; in those squads
+ * everyone evaluates everyone. With several squads it names the ones that do not fit.
+ */
+export function sprintWizardPeerWarning(mismatches: readonly PeerCountMismatch[], peerCount: number): string | null {
+  if (mismatches.length === 0) return null;
+  if (mismatches.length === 1) {
+    const [only] = mismatches;
+    return `${only.name} ekibinde ${only.participantCount} kişi var; kişi başına ${peerCount} ekip arkadaşı sağlanamaz. Bu ekipte herkes herkesi değerlendirir.`;
+  }
+  const list = mismatches.map((squad) => `${squad.name} (${squad.participantCount} kişi)`).join(", ");
+  return `Kişi başına ${peerCount} ekip arkadaşı şu squad'larda ekip büyüklüğünü aşıyor: ${list}. Bu squad'larda herkes herkesi değerlendirir.`;
 }
 
 /** Selected keys in display order; unknown and repeated keys are dropped. */

@@ -52,7 +52,7 @@ describe("program period select (049 EK 1)", () => {
     expect(html).not.toContain("Sprint 3");
     // 3 tasks from two evaluations; the team card keeps the program period in its link.
     expect(html).toContain("2/3 görev");
-    expect(html).toContain('href="/genel-bakis/1?donem=8"');
+    expect(html).toContain('href="/ilerleme/ekip/1?donem=8"');
     expect(html).toContain("2 katılımcı");
   });
 
@@ -62,11 +62,12 @@ describe("program period select (049 EK 1)", () => {
     expect(html).toContain('id="overview-period-select"');
   });
 
-  it("İlerleme: buttons for the program periods; reminders only to the open evaluation", async () => {
+  it("İlerleme: buttons for the program periods; the period-wide reminder", async () => {
     const html = renderToStaticMarkup(<OverallCompletionView data={await load("8")} />);
     expect(html).toContain("Güz 2026 Dönemi");
     expect(html).toContain("Bahar 2027 Dönemi");
-    expect(html).toContain('aria-label="Ayşe Yılmaz için hatırlatma gönder"');
+    // Efe (21 Ara): no per-person reminder list (the Bekleyenler card left).
+    expect(html).not.toContain("için hatırlatma gönder");
     expect(html).toContain("Hepsine hatırlat");
   });
 
@@ -82,6 +83,6 @@ describe("program period select (049 EK 1)", () => {
       href: "/donemler?donem=8",
       label: "Program döneminin değerlendirmeleri",
     });
-    expect(teamDetailPath("1", "8")).toBe("/genel-bakis/1?donem=8");
+    expect(teamDetailPath("1", "8")).toBe("/ilerleme/ekip/1?donem=8");
   });
 });

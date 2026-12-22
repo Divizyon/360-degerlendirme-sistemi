@@ -3,8 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Popover } from "@base-ui/react/popover";
-import { MoreHorizontal, Trash2 } from "lucide-react";
+import { MoreHorizontal, Square, Trash2 } from "lucide-react";
 
+import { ClosePeriodButton } from "./close-period-button";
 import { DeletePeriodButton } from "./delete-period-button";
 
 export type PeriodRowMenuLink = {
@@ -14,6 +15,12 @@ export type PeriodRowMenuLink = {
   ariaLabel: string;
 };
 
+export type PeriodRowMenuClose = {
+  periodId: string;
+  periodNameAccusative: string;
+  source: string;
+};
+
 export type PeriodRowMenuDelete = {
   periodId: string;
   periodName: string;
@@ -21,25 +28,46 @@ export type PeriodRowMenuDelete = {
 };
 
 /**
- * The "⋯" menu of a period row (prototype Dönemler): the less frequent links
- * (Puanlama, Ağırlıklar, Seviyeler, Kapsam, Düzenle) and, for drafts, "Sil".
- * "Sil" closes the menu and opens the same confirmation dialog as before; the
- * dialog lives outside the popup so it stays open after the menu closes.
+ * The close dialog's props: the period to close, or after a close (the row is no longer
+ * closable) the one it was opened for, so the result message (steps that did not finish)
+ * stays in the row. Null: nothing to render.
+ */
+export function closeDialogProps(
+  current: PeriodRowMenuClose | null | undefined,
+  opened: PeriodRowMenuClose | null,
+): (PeriodRowMenuClose & { isClosable: boolean }) | null {
+  const target = current ?? opened;
+  return target ? { ...target, isClosable: Boolean(current) } : null;
+}
+
+/**
+ * The "⋯" menu of a period row: the less frequent links (Puanlama, Ağırlıklar,
+ * Seviyeler, Kapsam, Düzenle), then separated by a divider "Dönemi kapat" (for
+ * closable active periods) and "Sil" (for drafts). Both dialogs live outside
+ * the popup so they stay open after the menu closes.
  */
 export function PeriodRowMenu({
   links,
   triggerLabel,
+  closePeriod,
   deletePeriod,
 }: {
   links: readonly PeriodRowMenuLink[];
   triggerLabel: string;
+  /** Shown only when the period can be closed (active + periods:update); the server checks again. */
+  closePeriod?: PeriodRowMenuClose | null;
   /** Shown only when the period can be deleted (draft); the server checks again. */
   deletePeriod?: PeriodRowMenuDelete | null;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [openedClose, setOpenedClose] = useState<PeriodRowMenuClose | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  if (links.length === 0 && !deletePeriod) return null;
+  const closeDialog = closeDialogProps(closePeriod, openedClose);
+  if (links.length === 0 && !closeDialog && !deletePeriod) return null;
+
+  const hasActions = Boolean(closePeriod || deletePeriod);
 
   return (
     <>
@@ -65,27 +93,52 @@ export function PeriodRowMenu({
                   </Link>
                 ))}
               </nav>
+              {hasActions && links.length > 0 ? (
+                <hr className="my-1 border-[var(--border-default)]" />
+              ) : null}
+              {closePeriod ? (
+                <button
+                  type="button"
+                  aria-label={`${closePeriod.periodNameAccusative} kapat`}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setOpenedClose(closePeriod);
+                    setCloseOpen(true);
+                  }}
+                  className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
+                >
+                  <Square className="size-4" aria-hidden="true" />
+                  Dönemi kapat
+                </button>
+              ) : null}
               {deletePeriod ? (
-                <>
-                  {links.length > 0 ? <hr className="my-1 border-[var(--border-default)]" /> : null}
-                  <button
-                    type="button"
-                    aria-label={`${deletePeriod.periodNameAccusative} sil`}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setDeleteOpen(true);
-                    }}
-                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium text-[var(--status-error-fg)] transition-colors hover:bg-[var(--status-error-fg)]/10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
-                  >
-                    <Trash2 className="size-4" aria-hidden="true" />
-                    Sil
-                  </button>
-                </>
+                <button
+                  type="button"
+                  aria-label={`${deletePeriod.periodNameAccusative} sil`}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDeleteOpen(true);
+                  }}
+                  className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium text-[var(--status-error-fg)] transition-colors hover:bg-[var(--status-error-fg)]/10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  Sil
+                </button>
               ) : null}
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
+      {closeDialog ? (
+        <ClosePeriodButton
+          periodId={closeDialog.periodId}
+          periodNameAccusative={closeDialog.periodNameAccusative}
+          isClosable={closeDialog.isClosable}
+          source={closeDialog.source}
+          open={closeOpen}
+          onOpenChange={setCloseOpen}
+        />
+      ) : null}
       {deletePeriod ? (
         <DeletePeriodButton
           periodId={deletePeriod.periodId}

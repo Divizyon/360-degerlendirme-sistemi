@@ -13,12 +13,8 @@ import {
   estimateEvaluationCount,
   evaluationCountText,
   nextStepIndex,
-  openEvaluationWarning,
   periodInputFor,
-  previewOnlyTypes,
   relationGroupsOfTypes,
-  repeatNote,
-  reviewNotes,
   reviewRows,
   SAVE_BLOCKER_MESSAGES,
   saveBlockers,
@@ -163,7 +159,8 @@ describe("estimate (task 043 rules, squad by squad)", () => {
       participantCount: 10,
       leadCount: 1,
       mentorCount: 1,
-      squads: [{ participantCount: 10, leadCount: 1, mentorCount: 1 }],
+      // The squad name feeds the peer count warning (Efe, 21 Ara).
+      squads: [{ name: "Divizyon Günlüğü", participantCount: 10, leadCount: 1, mentorCount: 1 }],
     });
     expect(estimateEvaluationCount(two, ["self"], 4)).toBe(23);
     expect(estimateEvaluationCount([], ["self"], 4)).toBe(0);
@@ -183,9 +180,6 @@ describe("types", () => {
         "mentor",
       ]),
     ).toEqual(["self", "peer", "mentor"]);
-    expect(
-      previewOnlyTypes(["self", "lead", "technical", "progress_survey"]),
-    ).toEqual(["lead", "technical", "progress_survey"]);
   });
 });
 
@@ -224,23 +218,9 @@ describe("save plan", () => {
     const plan = buildSavePlan([withExisting]);
     const base = { sprintId: 11, sprintName: "Marketplace" };
     expect(plan.create).toEqual([
-      { ...base, periodTitle: "Sprint 3 · Marketplace · Divizyon Günlüğü", teamId: 1, teamName: "Divizyon Günlüğü", round: 1, existingCount: 0, openCount: 0 },
-      { ...base, periodTitle: "Sprint 3 · Marketplace · 360° Değerlendirme", teamId: 2, teamName: "360° Değerlendirme", round: 2, existingCount: 1, openCount: 1 },
+      { ...base, periodTitle: "Sprint 3 · Marketplace · Divizyon Günlüğü", teamId: 1, teamName: "Divizyon Günlüğü", round: 1 },
+      { ...base, periodTitle: "Sprint 3 · Marketplace · 360° Değerlendirme", teamId: 2, teamName: "360° Değerlendirme", round: 2 },
     ]);
-    expect(plan.repeats.map((item) => item.teamId)).toEqual([2]);
-    expect(plan.open.map((item) => item.teamId)).toEqual([2]);
-    expect(repeatNote(plan.repeats[0])).toBe("1 değerlendirme var, 2. değerlendirme oluşturulacak");
-  });
-
-  it("warns only when an evaluation is still open", () => {
-    expect(openEvaluationWarning([])).toBeNull();
-    expect(openEvaluationWarning([{ sprintName: "Marketplace", teamName: "A" }])).toBe(
-      "Açık (taslak ya da devam eden) bir değerlendirmesi olan squad var: Marketplace · A. Yeni değerlendirme onunla aynı anda açık olacak.",
-    );
-    // A closed earlier evaluation: a repeat, but no warning.
-    const closed = buildSavePlan([sprint({ squads: [squad({ existingCount: 1, nextRound: 2 })] })]);
-    expect(closed.repeats).toHaveLength(1);
-    expect(closed.open).toEqual([]);
   });
 
   it("builds the createPeriodAction input with the real relations only", () => {
@@ -275,12 +255,15 @@ describe("save plan", () => {
     expect(saveBlockers({ ...base, types: ["lead", "technical"] })).toContain(
       SAVE_BLOCKER_MESSAGES.noRealType,
     );
-    expect(
-      saveBlockers({ ...base, types: ["teammate"], peerCount: 2 }),
-    ).toContain(SAVE_BLOCKER_MESSAGES.peerTooLow);
-    expect(saveBlockers({ ...base, types: ["self"], peerCount: 2 })).toEqual(
-      [],
+    // Efe (21 Ara): any count 1..20 saves; only the typed field's error blocks, and only with Akran.
+    expect(saveBlockers({ ...base, types: ["teammate"], peerCount: 1, peerCountText: "1" })).toEqual([]);
+    expect(saveBlockers({ ...base, types: ["teammate"], peerCountText: "21" })).toContain(
+      "Akran sayısı en fazla 20 olabilir.",
     );
+    expect(saveBlockers({ ...base, types: ["teammate"], peerCountText: "" })).toContain(
+      "Akran sayısı zorunludur.",
+    );
+    expect(saveBlockers({ ...base, types: ["self"], peerCountText: "21" })).toEqual([]);
     expect(saveBlockers({ ...base, types: ["self"], sprints: [] })).toEqual([
       SAVE_BLOCKER_MESSAGES.noSprint,
     ]);
@@ -331,20 +314,6 @@ describe("review", () => {
       },
       { label: "Süre", value: "23 Ara – 25 Ara" },
     ]);
-  });
-
-  it("notes what is not saved", () => {
-    const notes = reviewNotes(["self", "lead", "technical"], SCHEDULE);
-    expect(notes[0]).toBe(
-      "Lead, Teknik: yalnız önizleme, bu sürümde kaydedilmez.",
-    );
-    expect(notes).toContain(
-      "Otomatik gönderim ve hatırlatma bu sürümde elle yapılır.",
-    );
-    expect(reviewNotes(["self"], SCHEDULE)[0]).not.toContain("önizleme");
-    expect(
-      reviewNotes(["self"], { autoSend: false, sendReminders: false }),
-    ).not.toContain("Otomatik gönderim ve hatırlatma bu sürümde elle yapılır.");
   });
 });
 
@@ -406,7 +375,9 @@ describe("042 EK 8: a sprint is its own squad", () => {
 
   it("estimates, reviews and saves the own squad only, with the sprint title", () => {
     expect(estimateEvaluationCount([ownSprint], ["self"], 4)).toBe(13);
-    expect(toAssignmentSprints([ownSprint])[0].squads).toEqual([{ participantCount: 13, leadCount: 2, mentorCount: 2 }]);
+    expect(toAssignmentSprints([ownSprint])[0].squads).toEqual([
+      { name: "Divizyon Günlüğü", participantCount: 13, leadCount: 2, mentorCount: 2 },
+    ]);
     expect(distinctParticipantCount([ownSprint])).toBe(13);
     expect(buildSavePlan([ownSprint])).toEqual({
       create: [
@@ -417,12 +388,8 @@ describe("042 EK 8: a sprint is its own squad", () => {
           teamId: 1,
           teamName: "Divizyon Günlüğü",
           round: 1,
-          existingCount: 0,
-          openCount: 0,
         },
       ],
-      repeats: [],
-      open: [],
     });
     expect(periodInputFor(buildSavePlan([ownSprint]).create[0], ["self"], 4, SCHEDULE).title).toBe(
       "Sprint 1 · Divizyon Günlüğü",
@@ -436,7 +403,6 @@ describe("042 EK 8: a sprint is its own squad", () => {
     });
     const plan = buildSavePlan([done]);
     expect(plan.create.map((item) => [item.teamId, item.round])).toEqual([[3, 2]]);
-    expect(plan.repeats.map((item) => item.teamId)).toEqual([3]);
   });
 });
 
