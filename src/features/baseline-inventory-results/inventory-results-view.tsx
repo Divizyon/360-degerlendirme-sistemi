@@ -4,7 +4,7 @@
 // Scores are shown as the database gives them (AC5); an empty score is never
 // drawn as 0 (AC4). Look: docs/design/design-rules.md only (tokens, 4px
 // corners, dark summary card §2, bars §7, table §5).
-import { ArrowRight, ClipboardList, Info, UserSearch } from "lucide-react";
+import { ClipboardList, Info, UserSearch } from "lucide-react";
 
 import { PrintButton } from "@/components/print-button";
 import Link from "next/link";
@@ -422,12 +422,7 @@ function InventoryScores({ result }: { result: InventoryResultView }) {
         </Card>
 
         <Card className="gap-3 px-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-h3">Başlangıç → bitiş</h3>
-            <Link href="/karsilastirma/gelisim" className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent-text)] hover:underline">
-              Gelişimi gör <ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
-          </div>
+          <h3 className="text-h3">Başlangıç → bitiş</h3>
           {scored.length === 0 ? (
             <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok.</p>
           ) : (

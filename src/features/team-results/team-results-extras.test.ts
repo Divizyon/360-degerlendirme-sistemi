@@ -80,17 +80,23 @@ describe("buildSprintComparison", () => {
 });
 
 describe("buildTeamCompetencyAverages", () => {
-  it("gizli ve boş puanı atlar; hiç geçerli puan yoksa null", () => {
+  it("boş puanı atlar, sıfır saymaz; hiç geçerli puan yoksa null", () => {
     const result = buildTeamCompetencyAverages([
-      { periodId: "p", competencyId: "c1", score: 4, hidden: false },
-      { periodId: "p", competencyId: "c1", score: 3, hidden: false },
-      { periodId: "p", competencyId: "c1", score: 1, hidden: true },
-      { periodId: "p", competencyId: "c2", score: null, hidden: false },
-      { periodId: "p", competencyId: null, score: 5, hidden: false },
+      { periodId: "p", competencyId: "c1", score: 4 },
+      { periodId: "p", competencyId: "c1", score: 3 },
+      { periodId: "p", competencyId: "c1", score: null },
+      { periodId: "p", competencyId: "c2", score: null },
+      { periodId: "p", competencyId: null, score: 5 },
     ]);
     expect(result).toEqual([
       { periodId: "p", competencyId: "c1", average: 3.5 },
       { periodId: "p", competencyId: "c2", average: null },
+    ]);
+  });
+
+  it("tek katılımcılı ekipte de ortalama yazar (en az 3 şartı yok, PO 22 Aralık 2026)", () => {
+    expect(buildTeamCompetencyAverages([{ periodId: "p", competencyId: "c1", score: 2 }])).toEqual([
+      { periodId: "p", competencyId: "c1", average: 2 },
     ]);
   });
 });

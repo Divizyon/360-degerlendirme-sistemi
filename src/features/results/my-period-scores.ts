@@ -3,9 +3,10 @@
 // imports. Rows come from deg360.get_my_scores and deg360.get_my_question_scores
 // (Tech Lead, Slack 16:11), which return only the caller's own published rows.
 //
-// A hidden peer score must not be worked out from anything shown here: a
-// hidden row never carries its score into the result, and when peer is hidden
-// the overall score is hidden too (the function already returns it empty).
+// No rater-count threshold (the at-least-3-peers rule was removed, PO, 22 Aralık
+// 2026): a row with a score is shown even if the database marks it `hidden`,
+// and a hidden peer row no longer hides the overall score. "hidden" is kept
+// only for a row the database returns as hidden without a score.
 
 import { RATER_TYPES } from "@/lib/rater-types";
 import type { Database } from "@/types/database";
@@ -21,8 +22,7 @@ export type MyQuestionScoreRpcRow = Functions["get_my_question_scores"]["Returns
 
 export const MY_PERIOD_SCORE_MESSAGES = {
   overallNotComputed: "Genel dönem puanı hesaplanamadı.",
-  overallHidden:
-    "Akran değerlendirmesinde yeterli yanıt olmadığı için genel dönem puanı gösterilmiyor.",
+  overallHidden: "Genel dönem puanı şu an gösterilemiyor.",
 } as const;
 
 export type MyOverallScore =
@@ -67,43 +67,32 @@ export type MyCompetencyQuestionDetails = {
 
 /**
  * The overall period score (AC5): the row with an empty `evaluation_type`.
- * Hidden (or peer hidden) → "hidden"; no row or no number → "not_computed"
- * (never 0). Type score rows are read here only to see if peer is hidden
- * (their own scores: buildMyTypeScores).
+ * A number → "scored"; no number and marked hidden → "hidden"; no row or no
+ * number → "not_computed" (never 0).
  */
 export function buildMyOverallScore(rows: readonly MyScoreRpcRow[] | null | undefined): MyOverallScore {
-  const list = rows ?? [];
-  const overall = list.find((row) => row.evaluation_type == null);
+  const overall = (rows ?? []).find((row) => row.evaluation_type == null);
   if (!overall) return { status: "not_computed" };
-  // The function hides the overall score when peer is hidden. Checked here too
-  // (defense in depth): a hidden peer score must not be worked out from it.
-  const peerHidden = list.some((row) => row.evaluation_type === "teammate" && row.hidden);
-  if (overall.hidden || peerHidden) return { status: "hidden" };
-  return isScore(overall.score)
-    ? { status: "scored", score: overall.score }
-    : { status: "not_computed" };
+  if (isScore(overall.score)) return { status: "scored", score: overall.score };
+  return overall.hidden ? { status: "hidden" } : { status: "not_computed" };
 }
 
 /**
  * One score per evaluation type (US 3.3.2): rows with a filled
  * `evaluation_type`, in MY_TYPE_SCORE_ORDER. A type with no row (or no number)
- * is left out; an unknown type is dropped. A hidden row never passes on its
- * score, and hidden wins over a duplicate row. Defense in depth: when the
- * overall score row is hidden (the function hides it only for peer), peer is
- * shown hidden too, so the two never disagree.
+ * is left out; an unknown type is dropped. A score wins over a duplicate
+ * row; a row marked hidden without a score is shown as "hidden".
  */
 export function buildMyTypeScores(rows: readonly MyScoreRpcRow[] | null | undefined): MyTypeScore[] {
-  const list = rows ?? [];
-  const overallHidden = list.some((row) => row.evaluation_type == null && row.hidden);
   const byType = new Map<MyScoreType, MyTypeScore>();
 
-  for (const row of list) {
+  for (const row of rows ?? []) {
     const type = row.evaluation_type;
     if (!isScoreType(type)) continue;
-    if (row.hidden || (type === "teammate" && overallHidden)) {
+    if (isScore(row.score)) {
+      if (byType.get(type)?.status !== "scored") byType.set(type, { type, status: "scored", score: row.score });
+    } else if (row.hidden && !byType.has(type)) {
       byType.set(type, { type, status: "hidden" });
-    } else if (isScore(row.score) && byType.get(type)?.status !== "hidden") {
-      byType.set(type, { type, status: "scored", score: row.score });
     }
   }
 
@@ -116,7 +105,8 @@ export function buildMyTypeScores(rows: readonly MyScoreRpcRow[] | null | undefi
 /**
  * Question detail per competency (AC1): questions in `position` order, each
  * with a cell per relation. A row with an unknown or non-participant relation
- * is dropped. A hidden row never passes on its score.
+ * is dropped. A score wins over a duplicate row; a row marked hidden without
+ * a score is shown as "hidden".
  */
 export function buildMyQuestionDetails(
   rows: readonly MyQuestionScoreRpcRow[] | null | undefined,
@@ -142,11 +132,12 @@ export function buildMyQuestionDetails(
     questions.set(row.period_question_id, question);
 
     const relation = row.rater_type;
-    if (row.hidden) {
-      // Hidden wins over a score from a duplicate row; the score is not kept.
+    if (isScore(row.avg_score)) {
+      if (question.cells.get(relation)?.status !== "scored") {
+        question.cells.set(relation, { relation, status: "scored", score: row.avg_score });
+      }
+    } else if (row.hidden && !question.cells.has(relation)) {
       question.cells.set(relation, { relation, status: "hidden" });
-    } else if (isScore(row.avg_score) && question.cells.get(relation)?.status !== "hidden") {
-      question.cells.set(relation, { relation, status: "scored", score: row.avg_score });
     }
   }
 

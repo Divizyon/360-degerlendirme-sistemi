@@ -2,7 +2,7 @@
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
 // Ekip özeti get_mentor_team_scores'tan; üye satırları ve çekmece US 7.3.1 okumalarından (member-rows.ts).
 // Üye verisi okunamazsa tabloda yalnız ekip ortalaması gösterilir.
-import { Eye, Info, Lock, Star, UserCheck, Users } from "lucide-react";
+import { Eye, Info, Star, UserCheck, Users } from "lucide-react";
 
 import { PrintButton } from "@/components/print-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,19 +37,9 @@ function ScoreCell({ score }: { score: number | null }) {
   return <span className="tabular-nums">{formatScore(score)}</span>;
 }
 
-/** Akran hücresi: eşik altıysa kilitli "Gizli" (prototip .hid), değilse puan ve kişi sayısı. */
+/** Akran hücresi: puan ve kişi sayısı; puan yoksa "—". */
 function PeerCell({ cell }: { cell: MentorTeamCell }) {
-  if (cell.score === null) {
-    return (
-      <span
-        className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] bg-[repeating-linear-gradient(135deg,var(--bg-muted)_0_5px,var(--bg-surface)_5px_10px)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
-        title={MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote}
-      >
-        <Lock className="size-3.5" aria-hidden="true" />
-        {EMPTY_CELL}
-      </span>
-    );
-  }
+  if (cell.score === null) return <span className="text-[var(--text-secondary)]">{EMPTY_CELL}</span>;
   return (
     <span className="tabular-nums">
       {formatScore(cell.score)}{" "}
@@ -255,7 +245,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
       <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--accent-default)_45%,var(--border-card))] bg-[var(--accent-subtle)] p-3.5 text-sm text-[var(--accent-text)]">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>
-          {MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote} Eşik altındaki akran puanı genel puana katılmaz, sıfır sayılmaz.
+          Puanı olmayan değerlendirme sıfır sayılmaz.{" "}
           {hasMembers && members.some((member) => member.weightBreakdown)
             ? "Öz farkı, dönemin akran ve mentor ağırlıklarıyla hesaplanır."
             : "Öz farkı burada akran ve mentorun eşit ağırlıklı ortalamasıyla hesaplanır."}

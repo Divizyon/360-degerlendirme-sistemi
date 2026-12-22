@@ -28,7 +28,6 @@ import { joinLabelParts } from "@/features/period/label-parts";
 export const MENTOR_TEAM_RESULTS_MESSAGES = {
   forbidden: "Erişim yetkiniz yok",
   noPublishedPeriods: "Henüz sonucu yayımlanmış bir ekip döneminiz yok.",
-  peerThresholdNote: "Akran puanları yalnız 3 ve üzeri değerlendiricisi olan katılımcılar için hesaba katılır.",
   loadFailed: "Ekip sonuçları yüklenemedi. Lütfen sayfayı yenileyin.",
 } as const;
 

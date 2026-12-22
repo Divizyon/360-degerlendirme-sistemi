@@ -112,8 +112,7 @@ export function MyPeriodResultsBody({
             ⓘ{" "}
           </span>
           Akran değerlendirmeleri kimlik gizlenerek tek ortalama olarak
-          paylaşılır; en az 3 değerlendirici olmadan akran puanı ve yorumları
-          gösterilmez.
+          paylaşılır; kimin hangi puanı verdiği gösterilmez.
         </p>
 
       <div className="grid gap-5 lg:grid-cols-3">
@@ -231,7 +230,7 @@ export function MyPeriodResultsBody({
                       ))}
                       <TableCell>
                         {/* US 3.1.3 AC4: yalnızca etiket; fark değeri, sıralama ya da seviye gösterilmez.
-                            Hesaplanıp eşik altında kalırsa "Uyumlu"; hesaplanamadıysa (akran < 3 ya da dış puan yok) "—". */}
+                            Hesaplanıp eşik altında kalırsa "Uyumlu"; hesaplanamadıysa (öz ya da dış puan yok) "—". */}
                         {competency.selfGapLabel ? (
                           <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
                             {SELF_GAP_LABELS[competency.selfGapLabel]}

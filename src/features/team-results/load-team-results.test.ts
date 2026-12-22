@@ -72,6 +72,7 @@ function makeDeps(overrides: Partial<LoadTeamResultsDeps> = {}): LoadTeamResults
         rater_id: null,
         avg_score: "4.50",
         rater_count: 5,
+        // Eski dönemden kalan bayrak: artık okunmaz, puan sayılır (PO, 22 Aralık 2026).
         hidden_by_threshold: true,
       },
     ]),
@@ -298,7 +299,45 @@ describe("loadTeamResults", () => {
       teamCount: 3,
       publishedTeamCount: 2,
       overall: { average: 3, count: 2 },
-      competencies: [{ competencyId: "c1", name: "İletişim", average: 3.5, count: 1 }],
+      // (3,5 + 4,5) / 2: eski hidden_by_threshold = true satırı da ortalamaya girer.
+      competencies: [{ competencyId: "c1", name: "İletişim", average: 4, count: 2 }],
+    });
+  });
+
+  it("counts an old peer row marked hidden_by_threshold with 1 rater in the team competency score", async () => {
+    const deps = makeDeps({
+      listParticipantResults: vi.fn(async (): Promise<unknown> => [
+        {
+          period_id: "p-new-a",
+          participant_id: "u1",
+          competency_id: "c1",
+          rater_type: "teammate",
+          rater_id: null,
+          avg_score: "2.00",
+          rater_count: 1,
+          hidden_by_threshold: true,
+        },
+        {
+          period_id: "p-new-a",
+          participant_id: "u2",
+          competency_id: "c1",
+          rater_type: "teammate",
+          rater_id: null,
+          avg_score: "4.00",
+          rater_count: 2,
+          hidden_by_threshold: false,
+        },
+      ]),
+    });
+
+    const result = await loadTeamResults(2, deps);
+
+    if (!result.ok) throw new Error(result.message);
+    const alfa = result.data.teams.find((t) => t.teamName === "Squad Alfa");
+    expect(alfa?.competencies[0]?.relations.find((r) => r.relation === "teammate")).toEqual({
+      relation: "teammate",
+      score: 3,
+      participantCount: 2,
     });
   });
 

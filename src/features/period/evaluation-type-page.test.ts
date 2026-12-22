@@ -142,19 +142,38 @@ describe("rateeRows", () => {
       "self",
     );
     expect(rows).toEqual([
-      expect.objectContaining({ name: "Ali", responseLabel: "Tamamlandı", average: 4, belowThreshold: false }),
-      expect.objectContaining({ name: "Ece", responseLabel: "Bekliyor", average: null, belowThreshold: false }),
+      expect.objectContaining({ name: "Ali", responseLabel: "Tamamlandı", average: 4 }),
+      expect.objectContaining({ name: "Ece", responseLabel: "Bekliyor", average: null }),
     ]);
+    expect(rows[0]).not.toHaveProperty("belowThreshold");
   });
 
-  it("hides a peer average below the minimum answers", () => {
+  // PO, 22 Aralık 2026: en az 3 yanıt şartı kalktı; akran ortalaması ilk yanıttan itibaren görünür.
+  it("shows a peer average from two answers", () => {
     const tasks = [
       task("teammate", "u2", "u1", "Ali"),
       task("teammate", "u3", "u1", "Ali"),
       task("teammate", "u4", "u1", "Ali", "pending"),
     ];
     const [row] = rateeRows(tasks, [score("u1", "teammate", "q1", 5), score("u1", "teammate", "q1", 3)], "teammate");
-    expect(row).toMatchObject({ responseLabel: "2 / 3", average: null, belowThreshold: true });
+    expect(row).toMatchObject({ responseLabel: "2 / 3", average: 4 });
+  });
+
+  it("shows a peer average from a single answer", () => {
+    const tasks = [task("teammate", "u2", "u1", "Ali"), task("teammate", "u3", "u1", "Ali", "pending")];
+    const [row] = rateeRows(tasks, [score("u1", "teammate", "q1", 2)], "teammate");
+    expect(row).toMatchObject({ responseLabel: "1 / 2", average: 2 });
+  });
+
+  it("shows no peer average (not 0) without any answer", () => {
+    const tasks = [task("teammate", "u2", "u1", "Ali", "pending")];
+    expect(rateeRows(tasks, [], "teammate")[0]).toMatchObject({ responseLabel: "0 / 1", average: null });
+  });
+
+  it("never puts a rater id or name of a peer into the row", () => {
+    const tasks = [task("teammate", "peer-secret", "u1", "Ali")];
+    const [row] = rateeRows(tasks, [score("u1", "teammate", "q1", 4, "key-1")], "teammate");
+    expect(JSON.stringify(row)).not.toContain("peer-secret");
   });
 
   it("shows a peer average from three answers", () => {
@@ -175,13 +194,29 @@ describe("rateeRows", () => {
 });
 
 describe("partnerCards", () => {
-  it("needs the minimum answers before showing averages", () => {
+  // PO, 22 Aralık 2026: en az 3 yanıt şartı kalktı; ortalama ilk yanıttan itibaren görünür.
+  it("shows averages from a single answer", () => {
     const tasks = [
       task("member_to_lead", "u1", "l1", "Lale"),
       task("member_to_lead", "u2", "l1", "Lale", "pending"),
     ];
     expect(partnerCards(tasks, [score("l1", "member_to_lead", "q1", 5)], questions, "member_to_lead")).toEqual([
-      { partnerId: "l1", name: "Lale", answered: 1, total: 2, criteria: null },
+      { partnerId: "l1", name: "Lale", answered: 1, total: 2, criteria: [{ questionId: "q1", body: "Birinci", average: 5 }] },
+    ]);
+  });
+
+  it("shows averages from two answers and never names who answered", () => {
+    const tasks = [task("member_to_lead", "u1-secret", "l1", "Lale"), task("member_to_lead", "u2-secret", "l1", "Lale")];
+    const scores = [score("l1", "member_to_lead", "q1", 2, "k1"), score("l1", "member_to_lead", "q1", 4, "k2")];
+    const [card] = partnerCards(tasks, scores, questions, "member_to_lead");
+    expect(card).toMatchObject({ answered: 2, total: 2, criteria: [{ questionId: "q1", average: 3 }] });
+    expect(JSON.stringify(card)).not.toMatch(/u[12]-secret/);
+  });
+
+  it("gives an empty list (not null, not 0) when nobody answered yet", () => {
+    const tasks = [task("member_to_lead", "u1", "l1", "Lale", "pending")];
+    expect(partnerCards(tasks, [], questions, "member_to_lead")).toEqual([
+      { partnerId: "l1", name: "Lale", answered: 0, total: 1, criteria: [] },
     ]);
   });
 

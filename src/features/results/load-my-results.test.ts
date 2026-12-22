@@ -55,8 +55,11 @@ describe("get_my_results row mapping", () => {
       rater_id: PEER_1_ID,
       avg_score: 4.25,
       rater_count: 3,
-      hidden_by_threshold: true,
     });
+  });
+
+  it("drops the old hidden_by_threshold flag: it is no longer read (PO, 22 Aralık 2026)", () => {
+    expect(toMyResultRow(RPC_RESULT_ROW, USER_ID)).not.toHaveProperty("hidden_by_threshold");
   });
 
   it.each([null, undefined])(
@@ -254,7 +257,7 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
     expect(listCompetencies).not.toHaveBeenCalled();
   });
 
-  it("splits comments by kind (UI 13) and keeps peer comments anonymous; kinds still count together for the threshold", async () => {
+  it("splits comments by kind (UI 13) and keeps peer comments anonymous", async () => {
     const res = await loadMyPeriodResults(
       PERIOD_ID,
       makeDetailDeps({
@@ -287,7 +290,7 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
     expect(JSON.stringify(res.data)).not.toContain(PEER_1_ID);
   });
 
-  it("shows peer score as a single stored average per competency when >= 3 raters exist (AC1, AC3, AC4)", async () => {
+  it("shows peer score as a single stored average per competency (AC1, AC3, AC4)", async () => {
     const deps = makeDetailDeps({
       listMyParticipantResults: vi.fn(async () => [
         // Accidental per-peer row must never leak or override the stored combined average
@@ -337,7 +340,9 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
     expect(html).not.toContain(PEER_1_ID);
   });
 
-  it("masks peer score/level/count as 'Yeterli yanıt yok' and hides peer comments when hidden_by_threshold is true (AC2)", async () => {
+  // PO, 22 Aralık 2026: en az 3 akran şartı kalktı. Eski dönemde hidden_by_threshold = true yazılmış
+  // ama puanı dolu satır artık gösterilir; akran yorumları da yazarsız görünür.
+  it("shows an old peer row marked hidden_by_threshold with its score and keeps peer comments (no threshold)", async () => {
     const deps = makeDetailDeps({
       listMyParticipantResults: vi.fn(async () => [
         {
@@ -392,27 +397,111 @@ describe("loadMyPeriodResults (US 3.2.2)", () => {
     const peerCell = competency.relations.find((r) => r.relation === "teammate")!;
     expect(peerCell).toEqual({
       relation: "teammate",
-      status: "insufficient_responses",
-      score: null,
-      raterCount: null,
+      status: "scored",
+      score: 4.5,
+      raterCount: 2,
       raters: [],
     });
 
-    // Peer comments are completely removed when threshold is not met, while mentor comment stays.
     expect(competency.comments).toEqual([
+      { relation: "teammate", raterName: null, kind: "unspecified", texts: ["Tek akranın tahmin edilebilir yorumu"] },
       { relation: "mentor", raterName: "Cem Arslan", kind: "unspecified", texts: ["Mentorun açık yorumu"] },
     ]);
 
     const html = renderToStaticMarkup(
       createElement(MyPeriodResultsView, { data: res.data }),
     );
-    expect(html).toContain(SYSTEM_MESSAGES.insufficientResponses);
-    expect(html).not.toContain("4,5");
-    expect(html).not.toContain("Tek akranın tahmin edilebilir yorumu");
+    expect(html).not.toContain(SYSTEM_MESSAGES.insufficientResponses);
+    expect(html).toContain("4,5");
+    expect(html).toContain("Tek akranın tahmin edilebilir yorumu");
     expect(html).toContain("Mentorun açık yorumu");
   });
 
-  it("does not apply the 3-evaluator threshold to self, mentor, or program_team even with 1 evaluator (AC2)", async () => {
+  it.each([1, 2])(
+    "shows the peer score and comments with %s peer(s), without any rater identity",
+    async (raterCount) => {
+      const deps = makeDetailDeps({
+        listMyParticipantResults: vi.fn(async () => [
+          {
+            participant_id: USER_ID,
+            competency_id: "c1",
+            rater_type: "teammate",
+            rater_id: null,
+            avg_score: 2.5,
+            rater_count: raterCount,
+            hidden_by_threshold: false,
+          },
+        ]),
+        listMyComments: vi.fn(async () => [
+          { competency_id: "c1", rater_type: "teammate", texts: ["Tek akranın yorumu"], rater_id: PEER_1_ID },
+        ]),
+        listUsers: vi.fn(async () => [{ id: PEER_1_ID, name: "Gizli", surname: "Akran" }]),
+      });
+
+      const res = await loadMyPeriodResults(PERIOD_ID, deps);
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+
+      const competency = res.data.competencies[0];
+      expect(competency.relations.find((r) => r.relation === "teammate")).toEqual({
+        relation: "teammate",
+        status: "scored",
+        score: 2.5,
+        raterCount,
+        raters: [],
+      });
+      expect(competency.comments).toEqual([
+        { relation: "teammate", raterName: null, kind: "unspecified", texts: ["Tek akranın yorumu"] },
+      ]);
+
+      // Anonimlik: akran kimliği hiç aranmaz ve çıktıda yoktur.
+      expect(deps.listUsers).not.toHaveBeenCalled();
+      const serialized = JSON.stringify(res.data);
+      expect(serialized).not.toContain(PEER_1_ID);
+      expect(serialized).not.toContain("Gizli Akran");
+      expect(serialized).not.toContain("rater_id");
+      expect(serialized).not.toContain("raterId");
+
+      const html = renderToStaticMarkup(createElement(MyPeriodResultsView, { data: res.data }));
+      expect(html).toContain("2,5");
+      expect(html).toContain("Tek akranın yorumu");
+      expect(html).not.toContain("Gizli Akran");
+      expect(html).not.toContain(PEER_1_ID);
+      expect(html).not.toContain(SYSTEM_MESSAGES.insufficientResponses);
+    },
+  );
+
+  it.each([
+    ["no form (rater_count 0)", false],
+    ["an old hidden flag without a score", true],
+  ])("shows 'no evaluation' (not 0, not 'Yeterli yanıt yok') for a peer row with %s", async (_label, hidden) => {
+    const deps = makeDetailDeps({
+      listMyParticipantResults: vi.fn(async () => [
+        {
+          participant_id: USER_ID,
+          competency_id: "c1",
+          rater_type: "teammate",
+          rater_id: null,
+          avg_score: null,
+          rater_count: 0,
+          hidden_by_threshold: hidden,
+        },
+      ]),
+      listMyComments: vi.fn(async () => []),
+    });
+
+    const res = await loadMyPeriodResults(PERIOD_ID, deps);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    const peerCell = res.data.competencies[0].relations.find((r) => r.relation === "teammate");
+    expect(peerCell).toMatchObject({ relation: "teammate", status: "no_evaluation", score: null });
+
+    const html = renderToStaticMarkup(createElement(MyPeriodResultsView, { data: res.data }));
+    expect(html).not.toContain(SYSTEM_MESSAGES.insufficientResponses);
+  });
+
+  it("shows self, mentor and program_team with 1 evaluator, even with an old hidden flag (AC2)", async () => {
     const deps = makeDetailDeps({
       listMyParticipantResults: vi.fn(async () => [
         {
@@ -735,7 +824,7 @@ describe("loadMyPeriodResults self evaluation gap label (US 3.1.3, T3.1.3-1)", (
     return result.data.competencies[0].selfGapLabel;
   }
 
-  it("shows the label when at least 3 peers rated (AC2, AC4)", async () => {
+  it("shows the label when 3 or more peers rated (AC2, AC4)", async () => {
     // öz 5 · akran 3,5 (%60) · mentor 3,5 (%40) → fark +1,5
     expect(await labelFor([row("self", 5, 1), row("teammate", 3.5, 3), row("mentor", 3.5, 1)])).toBe("blindSpot");
     expect(await labelFor([row("self", 2, 1), row("teammate", 3.5, 4), row("mentor", 3.5, 1)])).toBe(
@@ -743,13 +832,48 @@ describe("loadMyPeriodResults self evaluation gap label (US 3.1.3, T3.1.3-1)", (
     );
   });
 
-  it("hides the label when the peer score is below the 3-rater threshold, without a mentor-only fallback (AC3)", async () => {
-    // get_my_results gizli akran puanını boş döndürür; mentorla tek başına "Kör nokta" çıkardı.
-    expect(await labelFor([row("self", 5, 1), row("teammate", null, 2, true), row("mentor", 3, 1)])).toBeNull();
+  // PO, 22 Aralık 2026: akran sayısı şartı yok; 1-2 akranla da etiket hesaplanır.
+  it.each([1, 2])("shows the label with %s peer(s)", async (peers) => {
+    // öz 5 · akran 3,5 (%60) · mentor 3,5 (%40) → fark +1,5
+    expect(await labelFor([row("self", 5, 1), row("teammate", 3.5, peers), row("mentor", 3.5, 1)])).toBe("blindSpot");
+    expect(await labelFor([row("self", 2, 1), row("teammate", 3.5, peers), row("mentor", 3.5, 1)])).toBe(
+      "hiddenStrength",
+    );
   });
 
-  it("hides the label when no peer rated at all (AC3, PO 10 Aralık)", async () => {
+  it("uses an old peer row marked hidden_by_threshold when it has a score", async () => {
+    // öz 5 · akran 3 (%60) · mentor 3 (%40) → fark +2
+    expect(await labelFor([row("self", 5, 1), row("teammate", 3, 2, true), row("mentor", 3, 1)])).toBe("blindSpot");
+  });
+
+  it("shows no label when there is no peer score (0 peers), even if mentor alone would give one", async () => {
+    // Taha, 22 Aralık 2026: akran puanı hiç yoksa etiket yok; yalnız mentorla etiket gösterilmez.
+    expect(await labelFor([row("self", 5, 1), row("teammate", null, 0), row("mentor", 3, 1)])).toBeNull();
     expect(await labelFor([row("self", 5, 1), row("mentor", 3, 1)])).toBeNull();
+    expect(await labelFor([row("self", 1, 1), row("mentor", 3, 1)])).toBeNull();
+  });
+
+  it("does not mark 0 peers as aligned when mentor alone matches the self score", async () => {
+    const result = await loadMyPeriodResults(
+      PERIOD_ID,
+      makeDetailDeps({
+        listMyParticipantResults: vi.fn(async () => [row("self", 5, 1), row("mentor", 5, 1)]),
+        listMyComments: vi.fn(async () => []),
+        listTypeWeights: vi.fn(async () => WEIGHTS),
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.competencies[0]).toMatchObject({ selfGapLabel: null, selfGapAligned: false });
+  });
+
+  it("shows the label from peers alone when there is no mentor score", async () => {
+    // öz 5 · akran 3 (1 akran) · mentor yok → fark +2
+    expect(await labelFor([row("self", 5, 1), row("teammate", 3, 1)])).toBe("blindSpot");
+    expect(await labelFor([row("self", 1, 1), row("teammate", 3, 2)])).toBe("hiddenStrength");
+  });
+
+  it("shows no label without any outside score", async () => {
+    expect(await labelFor([row("self", 5, 1), row("teammate", null, 0)])).toBeNull();
   });
 
   it("marks a computed small gap as aligned (E1: Uyumlu)", async () => {

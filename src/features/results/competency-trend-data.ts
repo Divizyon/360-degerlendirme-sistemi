@@ -100,7 +100,7 @@ export async function getCompetencyTrendData(request: {
         .schema("deg360")
         .from("participant_results")
         .select(
-          "period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold, computed_at",
+          "period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, computed_at",
         )
         .eq("participant_id", participantId)
         .in("period_id", [...periodIds])
@@ -117,7 +117,6 @@ export async function getCompetencyTrendData(request: {
         raterId: row.rater_id,
         avgScore: row.avg_score === null ? null : Number(row.avg_score),
         raterCount: row.rater_count,
-        hiddenByThreshold: row.hidden_by_threshold,
         computedAt: row.computed_at,
       }));
     },

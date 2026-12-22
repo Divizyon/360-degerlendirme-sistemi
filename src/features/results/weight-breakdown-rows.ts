@@ -4,9 +4,9 @@
 // the period's weighted types; types without a weight do not count. The rule
 // itself is not changed here.
 //
-// A hidden peer score never passes its number on. The weights are not spread
-// to other types when peer is hidden: the overall score is hidden instead
-// (my-period-scores.ts), so the breakdown says so.
+// No rater-count threshold hides a score (PO, 22 Aralık 2026). "hidden" stays
+// only for a score the database still returns as hidden without a number; it
+// never passes a number on and the weights are not spread to other types.
 
 import { EVALUATION_TYPE_LABELS } from "./load-results";
 import { MY_TYPE_SCORE_ORDER } from "./my-period-scores";
@@ -31,7 +31,7 @@ export type WeightBreakdownRow =
 
 export type WeightBreakdown = {
   rows: WeightBreakdownRow[];
-  /** An included type's score is hidden (peer under the 3 rater threshold). */
+  /** An included type's score is hidden by the database (no number returned). */
   peerHidden: boolean;
   /** An included type has no score, so the overall score cannot be computed. */
   hasMissing: boolean;

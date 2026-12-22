@@ -9,9 +9,9 @@
 //   böylece Sprint karşılaştırmasındaki sprintScore ile aynıdır.
 // - Genel puan: ekip kartıyla aynı kural ve aynı kaynak. Her dönemin period_results satırındaki geçerli
 //   katılımcı puanlarının toplamı (total_score) ve sayısı (scored_count) toplanır; ortalama = Σ toplam ÷ Σ sayı.
-//   Böylece her geçerli katılımcı eşit ağırlıkla bir kez girer ve 3'ten az akran kuralı sprint-total.ts'ten gelir.
+//   Böylece her geçerli katılımcı eşit ağırlıkla bir kez girer; kimin toplama girdiği sprint-total.ts'te.
 // - Yetkinlik puanı: katılımcının tür ağırlıklı birleşik satırı (participant_results, rater_type ve
-//   rater_id boş). Puanı yoksa ya da akran eşiği nedeniyle gizliyse geçersizdir.
+//   rater_id boş). Puanı yoksa geçersizdir; değerlendirici sayısına göre gizlenmez (PO, 22 Aralık 2026).
 // - Aynı kişi bir sprintte iki ekip döneminde yer alırsa her dönemde ayrı sayılır (ekip kartı ve
 //   period_results da böyle sayar).
 import { calculateProgramScores, type ProgramScores } from "@/features/results/program-scores";
@@ -36,7 +36,6 @@ export type ProgramOverviewInput = {
     competencyId: string | null;
     relation: string | null;
     score: number | null;
-    hiddenByThreshold: boolean;
   }[];
   competencies: readonly { id: string; name: string }[];
 };
@@ -83,7 +82,7 @@ export function buildProgramOverview(input: ProgramOverviewInput): ProgramOvervi
     if (row.relation !== null || row.competencyId === null || !countedPeriods.has(row.periodId)) continue;
     participant(row.periodId, row.participantId).competencyScores.push({
       competencyId: row.competencyId,
-      score: row.hiddenByThreshold ? null : row.score,
+      score: row.score,
     });
   }
 
