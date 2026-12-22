@@ -29,7 +29,7 @@ import { selectClassName } from "@/features/period/form-styles";
 
 const SECTION_LIST_ID = "inventory-sections";
 
-type FormControl = Control<QuestionSetInput, unknown, QuestionPayload[]>;
+export type FormControl = Control<QuestionSetInput, unknown, QuestionPayload[]>;
 type Feedback = { type: "success" | "error"; message: string };
 
 type QuestionSetFormProps = {
@@ -37,9 +37,11 @@ type QuestionSetFormProps = {
   /** The questions are shown for and saved to this iteration. */
   iteration: Iteration;
   questions: QuestionInput[];
+  /** Page that shows the set; the iteration picker stays on it (see questionSetHref). */
+  basePath?: string;
 };
 
-export function QuestionSetForm({ iterations, iteration, questions }: QuestionSetFormProps) {
+export function QuestionSetForm({ iterations, iteration, questions, basePath }: QuestionSetFormProps) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const {
     control,
@@ -94,6 +96,7 @@ export function QuestionSetForm({ iterations, iteration, questions }: QuestionSe
         selectedId={iteration.id}
         hasUnsavedChanges={isDirty}
         disabled={isSubmitting}
+        basePath={basePath}
       />
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">{iteration.name} için envanter soruları</h2>
@@ -274,7 +277,8 @@ function QuestionCard({ control, index, count, onMove, onDuplicate, onRemove }: 
 
 type OptionListProps = { control: FormControl; index: number; isScored: boolean };
 
-function OptionList({ control, index, isScored }: OptionListProps) {
+/** Options of one question (label, and score when scored); also used by the single new question form. */
+export function OptionList({ control, index, isScored }: OptionListProps) {
   const name = `questions.${index}.options` as const;
   const number = index + 1;
   const errors = useFormState({ control }).errors.questions?.[index]?.options;
@@ -335,6 +339,6 @@ function OptionList({ control, index, isScored }: OptionListProps) {
   );
 }
 
-function invalidProps(id: string, message: string | undefined) {
+export function invalidProps(id: string, message: string | undefined) {
   return message ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
 }

@@ -17,6 +17,9 @@ import { SIDE_COLORS } from "./side-style";
 
 type PickerProps = { selection: Selection; options: GrowthOptions };
 
+/** A little tighter than the shared select, so "360° Değerlendirme" and "Güz 2026 · SPR-04" fit side by side. */
+const sideSelectClass = cn(selectClassName, "px-2.5 text-sm");
+
 function SprintOptions({ options, enabled }: { options: GrowthOptions; enabled?: readonly number[] }) {
   return options.iterations.map((iteration) => (
     <optgroup key={iteration.id} label={iteration.name}>
@@ -62,7 +65,7 @@ function SideFields({
         id={`${id}-term`}
         value={side.iterationId}
         onChange={(event) => onChange({ ...side, iterationId: Number(event.target.value) })}
-        className={selectClassName}
+        className={sideSelectClass}
       >
         {options.iterations.map((iteration) => (
           <option key={iteration.id} value={iteration.id}>
@@ -81,7 +84,7 @@ function SideFields({
       id={`${id}-sprint`}
       value={side.sprintId}
       onChange={(event) => onChange({ ...side, sprintId: Number(event.target.value) })}
-      className={selectClassName}
+      className={sideSelectClass}
     >
       <SprintOptions options={options} enabled={person?.sprintIds} />
     </select>,
@@ -89,7 +92,7 @@ function SideFields({
 
   if (side.kind === "sprint") {
     return (
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="grid gap-3 sm:grid-cols-2">
         {sprintField}
         {field(
           "team",
@@ -97,10 +100,9 @@ function SideFields({
           <select
             id={`${id}-team`}
             value={side.teamId ?? ""}
-            onChange={(event) => onChange({ ...side, teamId: event.target.value === "" ? null : Number(event.target.value) })}
-            className={selectClassName}
+            onChange={(event) => onChange({ ...side, teamId: Number(event.target.value) })}
+            className={sideSelectClass}
           >
-            <option value="">Tüm program</option>
             {options.teams.map((team) => (
               <option key={team.id} value={team.id}>
                 {team.name}
@@ -113,7 +115,7 @@ function SideFields({
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+    <div className="grid gap-3 sm:grid-cols-2">
       <PersonCombobox
         label="Katılımcı"
         people={options.people}

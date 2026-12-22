@@ -28,6 +28,8 @@ type IterationPickerProps = {
   /** Ask before leaving: the form has changes that are not saved. */
   hasUnsavedChanges?: boolean;
   disabled?: boolean;
+  /** Page that shows the set (see questionSetHref); defaults to /envanter-sorulari. */
+  basePath?: string;
 };
 
 export function IterationPicker({
@@ -35,6 +37,7 @@ export function IterationPicker({
   selectedId,
   hasUnsavedChanges = false,
   disabled = false,
+  basePath,
 }: IterationPickerProps) {
   const router = useRouter();
   const [isOpening, startOpening] = useTransition();
@@ -42,7 +45,7 @@ export function IterationPicker({
   const [waitingId, setWaitingId] = useState<number | null>(null);
 
   function open(iterationId: number) {
-    startOpening(() => router.push(questionSetHref(iterationId)));
+    startOpening(() => router.push(questionSetHref(iterationId, basePath)));
   }
 
   function handleChange(value: string) {

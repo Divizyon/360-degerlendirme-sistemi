@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -7,6 +8,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { getFrameworkPicker } from "@/features/competency-framework/data";
 import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
 import { QUESTION_SET_PATH, questionSetHref } from "@/features/inventory-questions/question-set";
+import { periodDetailPath } from "@/features/period/period-detail";
 import { findStartBlockers } from "@/features/period/start-period";
 import { isInventorySource } from "@/features/period/schemas";
 import { StartPeriodButton } from "@/features/period/start-period-button";
@@ -51,16 +53,26 @@ export default function PeriodQuestionsPage({
 async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: string }> }) {
   const { periodId } = await params;
   const result = await getQuestionPageData(periodId);
+  const backLink = (
+    <Link
+      href={periodDetailPath(periodId)}
+      className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+    >
+      <ArrowLeft aria-hidden="true" className="size-4" />
+      Değerlendirmeye dön
+    </Link>
+  );
 
   if (!result.ok) {
     return (
-      <Card>
-        <CardContent>
-          <StatusMessage variant="error">
-            {result.message}
-          </StatusMessage>
-        </CardContent>
-      </Card>
+      <>
+        {backLink}
+        <Card>
+          <CardContent>
+            <StatusMessage variant="error">{result.message}</StatusMessage>
+          </CardContent>
+        </Card>
+      </>
     );
   }
 
@@ -70,6 +82,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
 
   return (
     <>
+      {backLink}
       <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Sorular`} />
 
       {isInventory && (

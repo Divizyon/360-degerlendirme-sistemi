@@ -172,6 +172,10 @@ describe("findActiveNavHref", () => {
     expect(findActiveNavHref("/degerlendirmeler/abc", participantItems)).toBe(
       "/degerlendirmelerim",
     );
+    expect(findActiveNavHref("/degerlendirmeler/abc", programItems)).toBe("/geri-bildirimler");
+    expect(findActiveNavHref("/degerlendirmeler/abc", getNavItemsForRole("mentor"))).toBe(
+      "/degerlendirmelerim",
+    );
     expect(findActiveNavHref("/sonuclarim/gelisim", participantItems)).toBe("/sonuclarim");
     expect(findActiveNavHref("/sonuclarim/karsilastir", participantItems)).toBe(
       "/sonuclarim/karsilastir",

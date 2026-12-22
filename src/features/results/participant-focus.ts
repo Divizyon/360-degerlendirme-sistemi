@@ -51,7 +51,7 @@ export function participantResultsHref(periodPath: string, participantId: string
   return `${periodPath}/sonuclar?${query.toString()}`;
 }
 
-/** "Tüm ekibi göster": seçimsiz sonuç ekranı. */
+/** Seçimsiz sonuç ekranı: gelinen sayfa bilinmiyorsa "Geri dön" buraya gider. */
 export function allResultsHref(periodId: string): string {
   return `/donemler/${encodeURIComponent(periodId)}/sonuclar`;
 }

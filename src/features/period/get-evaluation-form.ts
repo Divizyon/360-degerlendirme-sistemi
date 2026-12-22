@@ -21,6 +21,7 @@ import {
   type FormResponseRow,
   type MyResponseRow,
 } from "./evaluation-form-data";
+import { isInventorySource, PERIOD_SOURCE_LABELS } from "./schemas";
 import { createLazyClient, DatabaseError, type SupabaseServerClient } from "./supabase-deps";
 
 /**
@@ -52,11 +53,13 @@ export function createEvaluationReadDeps(
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("title, status, ends_at")
+        .select("title, source, status, ends_at")
         .eq("id", periodId)
         .maybeSingle();
       if (error) throw new DatabaseError(error);
-      return data;
+      if (!data) return null;
+      const { source, title, ...row } = data;
+      return { ...row, title: title?.trim() || (isInventorySource(source) ? PERIOD_SOURCE_LABELS[source] : null) };
     },
 
     async fetchQuestions(periodId): Promise<FormQuestionRow[]> {

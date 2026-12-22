@@ -2,13 +2,9 @@
 // inventory-questions feature) into the period feature's wizard. Kept in the app
 // layer because a feature may not import another feature's data code (AGENTS.md §4).
 // Both loaders check the program team role before reading anything.
-import { ListChecksIcon } from "lucide-react";
-
-import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getQuestionSetPageData } from "@/features/inventory-questions/data";
-import { questionSetHref, QUESTION_SET_PATH } from "@/features/inventory-questions/question-set";
-import { QuestionSetView } from "@/features/inventory-questions/question-set-view";
+import { ANSWER_KIND_LABELS } from "@/features/inventory-questions/schemas";
 import { requestedIterationId } from "@/features/period/create-choice";
 import { DraftOpenError } from "@/features/period/draft-save-status";
 import { getDraftFromParams } from "@/features/period/evaluation-drafts-data";
@@ -28,27 +24,16 @@ export async function InventoryCreateContent({ params }: { params: SearchParams 
   const questions = iteration === null ? null : await getQuestionSetPageData(iteration.id);
   if (questions !== null && !questions.ok) return <ErrorBox message={questions.message} />;
 
-  const list = questions?.data.questions ?? [];
-  return (
-    <InventoryCreateScreen
-      data={result.data}
-      draft={opened.draft}
-      questionCount={list.length}
-      editQuestionsHref={iteration === null ? QUESTION_SET_PATH : questionSetHref(iteration.id)}
-      questionsSlot={
-        list.length > 0 ? (
-          <QuestionSetView questions={list} />
-        ) : (
-          <EmptyState
-            titleAs="h3"
-            icon={<ListChecksIcon />}
-            title="Envanter soruları tanımlanmadı"
-            description="Bu dönem için envanter soru seti yok. “Soruları düzenle” ile soruları tanımlayın."
-          />
-        )
-      }
-    />
-  );
+  const ids = questions?.data.questionIds ?? [];
+  const list = (questions?.data.questions ?? []).map((question, index) => ({
+    id: ids[index],
+    section: question.section,
+    body: question.body,
+    kindLabel: ANSWER_KIND_LABELS[question.kind],
+    options: question.kind === "open_ended" ? [] : question.options.map((option) => option.label),
+    answerable: question.kind !== "multiple",
+  }));
+  return <InventoryCreateScreen data={result.data} draft={opened.draft} questions={list} />;
 }
 
 function ErrorBox({ message }: { message: string }) {

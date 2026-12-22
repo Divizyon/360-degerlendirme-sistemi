@@ -17,6 +17,7 @@ import {
   type LoadInventoryProgressDeps,
   type MemberDetailData,
 } from "./load-inventory-progress";
+import { readPeriodSprints } from "./period-sprints";
 
 const RESOURCE = "mentor_inventory_progress_page";
 
@@ -73,6 +74,10 @@ function makeDeps(name: string): LoadInventoryProgressDeps {
 
     async listTeams(ids) {
       return check(await (await supabase()).schema("ortak").from("squads").select("id, name").in("id", ids));
+    },
+
+    async listPeriodSprints(periodIds) {
+      return readPeriodSprints(await supabase(), periodIds);
     },
 
     logError,

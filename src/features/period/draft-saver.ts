@@ -49,6 +49,8 @@ export type DraftSaverOptions = {
 export type DraftSaver = {
   change: (snapshot: DraftSnapshot) => void;
   flush: () => Promise<void>;
+  /** "Taslak kaydet": saves now, even an untouched flow. False when it could not be saved. */
+  saveNow: () => Promise<boolean>;
   saveAsNew: () => Promise<void>;
   complete: () => Promise<void>;
   cancel: () => void;
@@ -143,6 +145,13 @@ export function createDraftSaver(options: DraftSaverOptions): DraftSaver {
       timer = setTimeout(() => void flush(), delayMs);
     },
     flush,
+    async saveNow() {
+      if (stopped) return false;
+      // An untouched new flow is not dirty; the user still asked for a draft.
+      if (id === null && running === null) savedKey = "";
+      await flush();
+      return !stopped && id !== null && !dirty();
+    },
     async saveAsNew() {
       // Keeps what is on screen as a new draft; the other draft stays as it is.
       id = null;

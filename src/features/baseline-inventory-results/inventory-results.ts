@@ -3,7 +3,7 @@
 // in through `deps` (see data.ts).
 //
 // The inventory is a self assessment in a period with source
-// "baseline_inventory" (or "end_inventory"), one per iteration and squad, with
+// "baseline_inventory" (or "end_inventory"), one per sprint and squad, with
 // its questions copied from the iteration's question set. Section scores come
 // from the database (get_inventory_section_progress: equal-weight average of the
 // scored questions, AC5); nothing here makes a score. An empty value is never
@@ -62,6 +62,7 @@ export const periodRowSchema = z.object({
   status: z.enum(["draft", "active", "closed"]),
   iteration_id: z.number().nullable(),
   team_id: z.number().nullable(),
+  sprint_id: z.number().nullish(),
   starts_at: z.string().nullable(),
 });
 export type InventoryPeriodRow = z.infer<typeof periodRowSchema>;
@@ -126,6 +127,7 @@ export interface LoadInventoryResultsDeps {
   listInventoryPeriods(): Promise<unknown>;
   listIterations(ids: number[]): Promise<unknown>;
   listSquads(ids: number[]): Promise<unknown>;
+  listSprints(ids: number[]): Promise<unknown>;
   /** Self assignments of the period that are not removed. */
   listAssignments(periodId: string): Promise<unknown>;
   listUsers(ids: string[]): Promise<unknown>;
@@ -145,6 +147,8 @@ export interface LoadInventoryResultsDeps {
 export type InventoryQuery = {
   iterationId: number | null;
   squadId: number | null;
+  /** Sprint of the baseline; only offered when the squad has baselines in several sprints. */
+  sprintId?: number | null;
   participantId: string | null;
   tab: InventoryTab;
 };
@@ -198,6 +202,8 @@ export type InventoryResultsPage = {
   query: InventoryQuery;
   iterations: Option<number>[];
   squads: Option<number>[];
+  /** Sprints of the squad's baselines, newest first. */
+  sprints: Option<number>[];
   participants: ParticipantOption[];
   /** The result of the chosen tab, or why there is none; null when nothing could be chosen. */
   result: { ok: true; data: InventoryResultView } | { ok: false; message: string } | null;
@@ -220,6 +226,7 @@ export async function loadInventoryResults(
       query,
       iterations: [],
       squads: [],
+      sprints: [],
       participants: [],
       result: null,
     };
@@ -243,9 +250,20 @@ export async function loadInventoryResults(
     const squadId = pick(squadsByNewest, query.squadId);
     const squads = squadsByNewest.toSorted((a, b) => a.label.localeCompare(b.label, "tr"));
     const inSquad = inIteration.filter((period) => period.team_id === squadId);
-    const periodOf = (kind: InventoryKind) =>
-      newest(inSquad.filter((period) => period.source === INVENTORY_SOURCES[kind]));
-    const baseline = periodOf("baseline");
+    const ofKind = (kind: InventoryKind) => inSquad.filter((period) => period.source === INVENTORY_SOURCES[kind]);
+    const sprintIds = unique(ofKind("baseline").map((period) => period.sprint_id ?? null));
+    const sprintNames = toNameMap(
+      z.array(namedRowSchema).parse(sprintIds.length > 1 ? await deps.listSprints(sprintIds) : []),
+    );
+    const sprints =
+      sprintIds.length > 1
+        ? optionsOf(ofKind("baseline"), (period) => period.sprint_id ?? null, sprintNames, "Sprint")
+        : [];
+    const sprintId = pick(sprints, query.sprintId ?? null);
+    const baseline = newest(
+      ofKind("baseline").filter((period) => sprintId === null || period.sprint_id === sprintId),
+    );
+    const endPeriod = baseline ? pairedEnd(baseline, inSquad) : null;
 
     // 3. Participants: those with a baseline assignment (the screen is about the baseline).
     const baselineAssignments = baseline
@@ -267,9 +285,10 @@ export async function loadInventoryResults(
 
     const page: InventoryResultsPage = {
       ...empty,
-      query: { ...query, iterationId, squadId, participantId },
+      query: { ...query, iterationId, squadId, ...(sprintId === null ? {} : { sprintId }), participantId },
       iterations,
       squads,
+      sprints,
       participants,
     };
     const fail = (message: string): ActionResult<InventoryResultsPage> => ({
@@ -282,7 +301,7 @@ export async function loadInventoryResults(
 
     // 4. The result of the chosen tab (the raw answers are the baseline's).
     const kind: InventoryKind = query.tab === "end" ? "end" : "baseline";
-    const period = kind === "end" ? periodOf("end") : baseline;
+    const period = kind === "end" ? endPeriod : baseline;
     if (!period) return fail(INVENTORY_RESULT_MESSAGES.noEndPeriod);
     if (period.status !== "closed") return fail(INVENTORY_RESULT_MESSAGES.notClosed);
 
@@ -455,6 +474,20 @@ function byNewest(periods: readonly InventoryPeriodRow[]): InventoryPeriodRow[] 
 
 function newest(periods: readonly InventoryPeriodRow[]): InventoryPeriodRow | null {
   return byNewest(periods)[0] ?? null;
+}
+
+/**
+ * The end inventory that belongs to the baseline, as the database pairs them (inventory_answer_pairs):
+ * the one of the same sprint, else the newest one whose own sprint has no baseline.
+ */
+function pairedEnd(baseline: InventoryPeriodRow, periods: readonly InventoryPeriodRow[]): InventoryPeriodRow | null {
+  const ends = periods.filter((period) => period.source === INVENTORY_SOURCES.end);
+  const sameSprint = ends.filter((period) => period.sprint_id != null && period.sprint_id === baseline.sprint_id);
+  if (sameSprint.length > 0) return newest(sameSprint);
+  const baselineSprints = new Set(
+    periods.filter((period) => period.source === INVENTORY_SOURCES.baseline).map((period) => period.sprint_id),
+  );
+  return newest(ends.filter((period) => period.sprint_id == null || !baselineSprints.has(period.sprint_id)));
 }
 
 function unique<T>(values: readonly (T | null)[]): T[] {

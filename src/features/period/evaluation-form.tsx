@@ -13,6 +13,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
+import type { FormReturn } from "@/features/evaluation/form-return";
 import type { ActionResult } from "@/lib/action-result";
 
 import {
@@ -79,6 +80,8 @@ type EvaluationFormProps = {
    * autosave, then this is called (e.g. go back to the task list). No button when absent.
    */
   onDraftSaved?: () => void;
+  /** The list the form was opened from, for the "Gönderildi" screen; the task list when absent. */
+  back?: FormReturn;
   /**
    * Preview of the form for the program team (sprint wizard, Efe 21 Ara): answers
    * can be clicked, but nothing is saved or sent. No autosave, no timer, no draft
@@ -145,6 +148,7 @@ export function EvaluationForm({
   readOnly = false,
   renderSummary,
   onDraftSaved,
+  back,
   preview = false,
   renderQuestionTools,
 }: EvaluationFormProps) {
@@ -367,7 +371,7 @@ export function EvaluationForm({
   }
 
   if (submitted) {
-    return <EvaluationSubmitted nextAssignmentId={nextAssignmentId} />;
+    return <EvaluationSubmitted nextAssignmentId={nextAssignmentId} back={back} />;
   }
 
   const submitting = isSubmitting || isConfirmSubmitting;

@@ -7,9 +7,12 @@ import "server-only";
 import { connection } from "next/server";
 import { z } from "zod";
 
+import { listGroups, periodsToName } from "@/features/mentor-inventory-progress/inventory-progress";
+import { readPeriodSprints } from "@/features/mentor-inventory-progress/period-sprints";
 import {
   namedRowsSchema,
   sectionProgressRowsSchema,
+  type SectionProgressRow,
 } from "@/features/mentor-inventory-progress/schemas";
 import type { ActionResult } from "@/lib/action-result";
 import { requireRole } from "@/lib/auth/guard";
@@ -75,6 +78,18 @@ export async function getMyInventoryProgressData(
 
 type Client = Awaited<ReturnType<ReturnType<typeof lazyClient>>>;
 
+/** Sprints of the periods when an iteration has several inventory pairs; only labels, so an error is logged and ignored. */
+async function loadPeriodSprints(client: Client, rows: readonly SectionProgressRow[]) {
+  const periodIds = periodsToName(listGroups(rows));
+  if (periodIds.length === 0) return [];
+  try {
+    return await readPeriodSprints(client, periodIds);
+  } catch (error) {
+    logError(error);
+    return [];
+  }
+}
+
 /**
  * Iteration and team names for the group labels. Only labels: if they cannot
  * be read, the page still shows (generic "İterasyon" label) and the error is logged.
@@ -85,19 +100,21 @@ async function loadGroupNames(
 ) {
   const iterationIds = [...new Set(rows.map((row) => row.iteration_id))];
   const teamIds = [...new Set(rows.flatMap((row) => (row.team_id === null ? [] : [row.team_id])))];
-  const empty = { iterations: new Map<number, string>(), teams: new Map<number, string>() };
+  const empty = { iterations: new Map<number, string>(), teams: new Map<number, string>(), periodSprints: [] };
   if (iterationIds.length === 0) return empty;
   try {
     const ortak = client.schema("ortak");
-    const [iterations, teams] = await Promise.all([
+    const [iterations, teams, periodSprints] = await Promise.all([
       ortak.from("iterations").select("id, name").in("id", iterationIds).then(check),
       teamIds.length > 0
         ? ortak.from("squads").select("id, name").in("id", teamIds).then(check)
         : Promise.resolve([]),
+      loadPeriodSprints(client, rows),
     ]);
     return {
       iterations: new Map(namedRowsSchema.parse(iterations ?? []).map((row) => [row.id, row.name])),
       teams: new Map(namedRowsSchema.parse(teams ?? []).map((row) => [row.id, row.name])),
+      periodSprints,
     };
   } catch (error) {
     logError(error);

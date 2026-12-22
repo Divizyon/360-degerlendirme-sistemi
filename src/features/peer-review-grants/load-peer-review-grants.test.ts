@@ -127,6 +127,31 @@ describe("loadPeerReviewGrants", () => {
     expect(result.ok && result.data.history[0]).toMatchObject({ userName: "Çağrı", revokedByName: "—" });
   });
 
+  it("passes only names to the page: other columns of a user row never reach it (084 G2)", async () => {
+    const result = await loadPeerReviewGrants({
+      authorize: async () => ({ ok: true, userId: A }),
+      listProgramTeamRoleRows: async () => [
+        { userId: A, expiresAt: null, isActive: true },
+        { userId: B, expiresAt: null, isActive: true },
+      ],
+      listGrants: async () => [],
+      // A row with an extra contact column, as if the query still selected one.
+      listUsersByIds: async () => [
+        { id: A, name: "Zeynep", surname: "Ak", contact: "zeynep@ornek.test" },
+        { id: B, name: null, surname: null, contact: "adsiz@ornek.test" },
+      ],
+      now: () => NOW,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.members.map((member) => Object.keys(member).sort())).toEqual([
+      ["activeGrant", "fullName", "isProgramTeam", "isSelf", "userId"],
+      ["activeGrant", "fullName", "isProgramTeam", "isSelf", "userId"],
+    ]);
+    expect(JSON.stringify(result.data)).not.toContain("@");
+  });
+
   it("logs a read failure and returns a Turkish message", async () => {
     const logError = vi.fn();
     const result = await loadPeerReviewGrants({

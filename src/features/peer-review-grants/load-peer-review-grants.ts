@@ -15,7 +15,6 @@ export type ActiveGrant = {
 export type PeerReviewMemberRow = {
   userId: string;
   fullName: string;
-  email?: string | null;
   isSelf: boolean;
   /** Rolü süresi dolmamış ve hesabı açık program ekibi üyesi. */
   isProgramTeam: boolean;
@@ -69,7 +68,6 @@ const userRowsSchema = z.array(
     id: z.string(),
     name: z.string().nullable(),
     surname: z.string().nullable(),
-    email: z.string().nullable().optional(),
   }),
 );
 
@@ -93,7 +91,6 @@ export function buildPeerReviewGrantsPageData(input: {
   programTeamIds: ReadonlySet<string>;
   grants: readonly GrantRow[];
   names: ReadonlyMap<string, string>;
-  emails?: ReadonlyMap<string, string | null>;
 }): PeerReviewGrantsPageData {
   const nameOf = (id: string | null) => (id ? (input.names.get(id) ?? MISSING_NAME) : MISSING_NAME);
 
@@ -108,11 +105,9 @@ export function buildPeerReviewGrantsPageData(input: {
   const members = [...memberIds]
     .map((userId): PeerReviewMemberRow => {
       const grant = activeByUser.get(userId);
-      const email = input.emails?.get(userId);
       return {
         userId,
         fullName: nameOf(userId),
-        ...(email !== undefined ? { email } : {}),
         isSelf: userId === input.viewerId,
         isProgramTeam: input.programTeamIds.has(userId),
         activeGrant: grant ? { grantedAt: grant.granted_at, grantedByName: nameOf(grant.granted_by) } : null,
@@ -159,11 +154,8 @@ export async function loadPeerReviewGrants(
     }
 
     const users = userRowsSchema.parse(userIds.size > 0 ? await deps.listUsersByIds([...userIds]) : []);
+    // Şema yalnız id ve ad soyadı tutar; satırda başka alan gelse de sayfaya geçmez.
     const names = new Map(users.map((user) => [user.id, fullName(user)]));
-    const hasEmails = users.some((user) => user.email !== undefined);
-    const emails = hasEmails
-      ? new Map(users.map((user) => [user.id, user.email ?? null]))
-      : undefined;
 
     return {
       ok: true,
@@ -172,7 +164,6 @@ export async function loadPeerReviewGrants(
         programTeamIds,
         grants,
         names,
-        emails,
       }),
     };
   } catch (error) {
