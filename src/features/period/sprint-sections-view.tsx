@@ -12,12 +12,12 @@ import { cn } from "cn";
 
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { TONE_ICON_CLASSES } from "@/lib/ui-kit/tones";
 
 import { periodDetailPath } from "./period-detail";
-import { SprintFilterSelect } from "./sprint-filter-select";
 import { SprintSquadCards } from "./period-list";
 import { completionPercent } from "./period-overview-table";
 import { OverviewStatusPill } from "./period-overview-table-view";
@@ -140,7 +140,7 @@ function SprintFilter({
       {(showSquads || showTypes || showKinds) && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           {showSquads && (
-            <SprintFilterSelect
+            <FilterSelect
               label="Squad"
               selectedValue={teamId === undefined ? ALL_VALUE : String(teamId)}
               options={[
@@ -160,7 +160,7 @@ function SprintFilter({
             />
           )}
           {showTypes && (
-            <SprintFilterSelect
+            <FilterSelect
               label="Tür"
               selectedValue={typeChoice ?? ALL_VALUE}
               options={[
@@ -180,7 +180,7 @@ function SprintFilter({
             />
           )}
           {showKinds && (
-            <SprintFilterSelect
+            <FilterSelect
               label="Envanter"
               selectedValue={options.inventoryKinds.some((option) => option.value === evaluation) ? evaluation! : ALL_VALUE}
               options={[
