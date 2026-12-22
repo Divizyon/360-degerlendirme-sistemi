@@ -140,17 +140,13 @@ export function PeriodOverviewTable({
           </p>
         ) : (
           <ol className="relative flex flex-col gap-4">
-            {/* The timeline line, behind the nodes. */}
-            <span
-              aria-hidden="true"
-              className="absolute top-6 bottom-6 left-[11px] w-px bg-[var(--border-card)]"
-            />
-            {rows.map((row) => (
+            {rows.map((row, index) => (
               <TimelineItem
                 key={row.key}
                 row={row}
                 now={now}
                 selected={overviewSelectionKey(row) === selectedKey}
+                last={index === rows.length - 1}
               />
             ))}
           </ol>
@@ -168,10 +164,12 @@ function TimelineItem({
   row,
   now,
   selected,
+  last = false,
 }: {
   row: OverviewRow;
   now: Date;
   selected: boolean;
+  last?: boolean;
 }) {
   const tone = overviewTone(row.status);
   const open = tone === "open";
@@ -181,11 +179,20 @@ function TimelineItem({
 
   return (
     <li className="relative flex items-start gap-4">
-      {/* Same ring as the legend (040); an opaque fill hides the line behind it. */}
-      <OverviewNodeRing
-        tone={tone}
-        className="relative z-10 mt-6 size-6 bg-[var(--bg-surface)]"
-      />
+      {/* Efe (23 Ara): the line to the next node, from this node's centre to the next one's (gap 16px +
+          node centre 36px); green after a closed item, neutral otherwise. */}
+      {!last && (
+        <span
+          aria-hidden="true"
+          data-slot="timeline-line"
+          className={cn(
+            "absolute top-9 -bottom-[52px] left-[11px] w-px",
+            tone === "done" ? "bg-[var(--status-success-fg)]" : "bg-[var(--border-card)]",
+          )}
+        />
+      )}
+      {/* Same node as the legend (check / pulse / dashed pencil); it names the status for screen readers. */}
+      <OverviewNodeRing tone={tone} labelled className="z-10 mt-6 size-6" />
       {/* Efe (23 Ara): a click anywhere on the card opens it (the sprint page, or the inventory's
           page / edit page), through one real stretched link; the separate "Takip et ›" link is gone.
           The amber frame shows on hover (User, 20 Ara). The node keeps showing the status. */}

@@ -130,7 +130,7 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
     expect(inventory).not.toContain(` ${AMBER_FRAME}`);
     expect(sprint).toContain(HOVER_FRAME);
     // Nodes: closed import green, open sprint accent, whatever is selected.
-    const tones = [...html.matchAll(/<li class="relative flex items-start gap-4"><span aria-hidden="true" data-tone="(\w+)"/g)].map(
+    const tones = [...html.matchAll(/<span role="img" aria-label="Durum: [^"]+" data-tone="(\w+)"/g)].map(
       (match) => match[1],
     );
     expect(tones).toEqual(["done", "open"]);
@@ -155,6 +155,16 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
     expect(cards[0]).toMatch(/<a data-slot="row-link" aria-label="Geçmiş akran aktarımı: Detay"[^>]*href="\/donemler\/inv"/);
     // The scope pill stays.
     expect(cards[1]).toContain("1 squad · 3 kişi");
+  });
+
+  it("colours the line after a closed item and names each node's status (Efe 23 Ara)", () => {
+    const html = renderToStaticMarkup(<PeriodOverviewTable {...base} now={NOW} />);
+    // Two items: the closed import first; its line to the open sprint is green, the last has none.
+    const lines = [...html.matchAll(/data-slot="timeline-line" class="([^"]*)"/g)].map((match) => match[1]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("bg-[var(--status-success-fg)]");
+    expect(html).toContain('aria-label="Durum: Kapandı"');
+    expect(html).toContain('aria-label="Durum: Açık"');
   });
 
   it("offers Düzenle on a draft import, to its edit page", () => {
