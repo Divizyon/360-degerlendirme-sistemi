@@ -146,6 +146,23 @@ describe("SprintPageView with inventories", () => {
     expect(clear?.[1]).toContain("donem=7");
   });
 
+  it("makes a filter change visible: highlighted menu, result line, redrawn sections (Efe 23 Ara)", () => {
+    const summary = (html: string) =>
+      html.match(/<p aria-live="polite" data-filter-summary=""[^>]*>([\s\S]*?)<\/p>/)?.[1].replace(/<[^>]+>/g, "").replace(/<!-- -->/g, "");
+    const plain = view();
+    expect(plain).not.toContain('data-active="true"');
+    expect(summary(plain)).toMatch(/^\d+ değerlendirme$/);
+
+    const one = view("donem=7&squad=1");
+    // The chosen squad's button is highlighted with the accent.
+    expect(one).toMatch(/data-filter-trigger="" data-active="true"[^>]*border-\[var\(--accent-default\)\] bg-\[var\(--accent-subtle\)\]/);
+    expect(summary(one)).toMatch(/^\d+ \/ \d+ değerlendirme gösteriliyor · Squad 1 · Divizyon Günlüğü$/);
+    // "Filtreleri temizle" looks like the page's small outline buttons.
+    expect(one).toMatch(/<a href="[^"]*" class="[^"]*h-9[^"]*">Filtreleri temizle<\/a>/);
+    // The sections are redrawn for each choice (keyed wrapper with a short fade).
+    expect(one).toMatch(/data-filter-results="" class="[^"]*animate-in fade-in-0[^"]*motion-reduce:animate-none/);
+  });
+
   it("the inventory view has no squads, also with a squad in the address", () => {
     const html = view("squad=1&degerlendirme=envanter");
     expect(selected(html)).toEqual(["Envanter testi"]);

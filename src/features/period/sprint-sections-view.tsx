@@ -7,10 +7,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { ChevronRight, ClipboardList } from "lucide-react";
+import { ChevronRight, ClipboardList, SearchX } from "lucide-react";
 import { cn } from "cn";
 
 import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { TONE_ICON_CLASSES } from "@/lib/ui-kit/tones";
@@ -55,10 +56,18 @@ export function SprintSectionsView({
   // The address is the only state: Next.js updates this hook on history.replaceState too.
   const filters = knownFilters(sections, parseSprintPageFilters(Object.fromEntries(useSearchParams())));
   const shown = filterSprintSections(sections, filters);
+  const { filtered, clearHref } = sprintFilterState(sections, filters, pageHref);
 
   return (
     <>
       <SprintFilter sections={sections} filters={filters} pageHref={pageHref} />
+      {/* Efe (23 Ara): a new choice redraws the sections with a short fade and slide (key = the
+          choice), so the change is seen; none with prefers-reduced-motion. */}
+      <div
+        key={`${filters.teamId ?? ""}|${filters.evaluation ?? ""}`}
+        data-filter-results=""
+        className="flex flex-col gap-6 duration-200 animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none"
+      >
       {shown.squads.map((squad) => {
         const headingId = `squad-${squad.teamId}`;
         return (
@@ -76,8 +85,14 @@ export function SprintSectionsView({
       })}
       {shown.inventories.length > 0 && <InventorySection inventories={shown.inventories} />}
       {shown.squads.length === 0 && shown.inventories.length === 0 && (
-        <p className="text-sm text-[var(--text-secondary)]">Bu squad’da seçilen türde değerlendirme yok.</p>
+        <EmptyState
+          icon={<SearchX />}
+          title="Bu filtreye uyan değerlendirme yok"
+          description="Başka bir squad ya da tür seçin."
+          action={filtered ? <ClearFiltersLink href={clearHref} /> : undefined}
+        />
       )}
+      </div>
     </>
   );
 }
@@ -91,25 +106,18 @@ function SprintFilter({
   filters: SprintPageFilters;
   pageHref: string;
 }) {
-  const options = sprintFilterOptions(sections);
-  const view = sprintViewOf(filters);
+  const state = sprintFilterState(sections, filters, pageHref);
+  const { options, view, showTypes, showSquads, showKinds, link, typeChoice, typeReset, filtered, clearHref } = state;
   const { teamId, evaluation } = filters;
-  // Without the tabs the page has one view, so its own choices are always shown.
-  const showTypes = options.types.length > 1 && (view === ALL_SPRINT_EVALUATIONS || options.views.length === 0);
-  const showSquads = options.squads.length > 1 && view !== INVENTORY_EVALUATION;
-  const showKinds = options.inventoryKinds.length > 0 && (view === INVENTORY_EVALUATION || options.views.length === 0);
   if (options.views.length === 0 && !showTypes && !showSquads && !showKinds) return null;
-
-  const link = (next: SprintPageFilters) => sprintFilterHref(pageHref, next);
-  // A chosen evaluation type (not a view or an inventory kind), and the "all types" address.
-  const typeChoice = options.types.some((option) => option.value === evaluation) ? evaluation : undefined;
-  const typeReset = options.views.length > 0 ? ALL_SPRINT_EVALUATIONS : undefined;
-  const filtered = (showSquads && teamId !== undefined) || (showTypes && typeChoice !== undefined);
   // How many evaluations a choice shows, together with the other filter.
-  const countText = (next: SprintPageFilters) => {
-    const count = filterSprintSections(sections, next).squads.reduce((sum, squad) => sum + squad.cards.length, 0);
-    return `${count} değerlendirme`;
-  };
+  const countText = (next: SprintPageFilters) => `${countEvaluations(sections, next)} değerlendirme`;
+  const total = countEvaluations(sections, { evaluation: typeReset });
+  const shownCount = countEvaluations(sections, { teamId, evaluation: typeChoice ?? typeReset });
+  const choiceLabels = [
+    showSquads && teamId !== undefined ? options.squads.find((option) => option.value === String(teamId))?.label : null,
+    showTypes && typeChoice !== undefined ? options.types.find((option) => option.value === typeChoice)?.label : null,
+  ].filter((label): label is string => Boolean(label));
   return (
     <div role="group" aria-label="Değerlendirmeleri filtrele" className="flex flex-col gap-4">
       {options.views.length > 0 && (
@@ -189,18 +197,61 @@ function SprintFilter({
               ]}
             />
           )}
-          {filtered && (
-            <FilterLink
-              href={link({ evaluation: showTypes ? typeReset : evaluation })}
-              selected={false}
-              className={cn("text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline", FOCUS_CLASS)}
-            >
-              Filtreleri temizle
-            </FilterLink>
-          )}
+          {filtered && <ClearFiltersLink href={clearHref} />}
         </div>
       )}
+      {(showSquads || showTypes) && (
+        // Efe (23 Ara): the result of a choice is said in words (and read out), so a change is noticed.
+        <p aria-live="polite" data-filter-summary="" className="-mt-1 text-sm text-[var(--text-secondary)] tabular-nums">
+          {filtered ? (
+            <>
+              <b className="font-semibold text-[var(--text-primary)]">{shownCount}</b> / {total} değerlendirme gösteriliyor
+              {choiceLabels.map((label) => ` · ${label}`).join("")}
+            </>
+          ) : (
+            `${total} değerlendirme`
+          )}
+        </p>
+      )}
     </div>
+  );
+}
+
+/** The filter's choices and addresses, shared by the filter row and the empty result. */
+function sprintFilterState(sections: SprintSections, filters: SprintPageFilters, pageHref: string) {
+  const options = sprintFilterOptions(sections);
+  const view = sprintViewOf(filters);
+  const { teamId, evaluation } = filters;
+  // Without the tabs the page has one view, so its own choices are always shown.
+  const showTypes = options.types.length > 1 && (view === ALL_SPRINT_EVALUATIONS || options.views.length === 0);
+  const showSquads = options.squads.length > 1 && view !== INVENTORY_EVALUATION;
+  const showKinds = options.inventoryKinds.length > 0 && (view === INVENTORY_EVALUATION || options.views.length === 0);
+  const link = (next: SprintPageFilters) => sprintFilterHref(pageHref, next);
+  // A chosen evaluation type (not a view or an inventory kind), and the "all types" address.
+  const typeChoice = options.types.some((option) => option.value === evaluation) ? evaluation : undefined;
+  const typeReset = options.views.length > 0 ? ALL_SPRINT_EVALUATIONS : undefined;
+  const filtered = (showSquads && teamId !== undefined) || (showTypes && typeChoice !== undefined);
+  const clearHref = link({ evaluation: showTypes ? typeReset : evaluation });
+  return { options, view, showTypes, showSquads, showKinds, link, typeChoice, typeReset, filtered, clearHref };
+}
+
+/**
+ * The evaluations a choice shows: one per type row of each shown card (a type filter keeps only that
+ * row on each card, so counting cards would not change). A card without rows counts once.
+ */
+function countEvaluations(sections: SprintSections, filters: SprintPageFilters): number {
+  return filterSprintSections(sections, filters).squads.reduce(
+    (sum, squad) => sum + squad.cards.reduce((cards, card) => cards + Math.max(card.summary?.rows.length ?? 0, 1), 0),
+    0,
+  );
+}
+
+/** "Filtreleri temizle" as a small outline button (Efe 23 Ara), like the page's other buttons. */
+function ClearFiltersLink({ href }: { href: string }) {
+  return (
+    <FilterLink href={href} selected={false} className={buttonVariants({ variant: "outline", size: "sm" })}>
+      Filtreleri temizle
+    </FilterLink>
   );
 }
 

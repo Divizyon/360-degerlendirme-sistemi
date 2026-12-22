@@ -32,6 +32,8 @@ export function SprintFilterSelect({
 }) {
   const labelId = useId();
   const selected = options.find((option) => option.value === selectedValue) ?? options[0] ?? null;
+  // Efe (23 Ara): a choice other than "all" is highlighted, so a filtered page is seen at a glance.
+  const active = selected !== null && selected.value !== options[0]?.value;
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex min-w-0 flex-wrap items-center gap-2">
@@ -50,12 +52,18 @@ export function SprintFilterSelect({
         <Select.Trigger
           aria-labelledby={labelId}
           data-filter-trigger=""
+          data-active={active ? "true" : undefined}
           className={cn(
-            "inline-flex min-h-11 max-w-full min-w-48 cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-left text-sm shadow-[var(--shadow-rest)] transition-colors sm:min-h-10",
+            "inline-flex min-h-11 max-w-full min-w-48 cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-field)] border px-3 py-1.5 text-left text-sm shadow-[var(--shadow-rest)] transition-colors sm:min-h-10",
             "hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+            active
+              ? "border-[var(--accent-default)] bg-[var(--accent-subtle)]"
+              : "border-[var(--border-default)] bg-[var(--bg-surface)]",
           )}
         >
-          <span className="truncate font-semibold text-[var(--text-primary)]">{selected?.label}</span>
+          <span className={cn("truncate font-semibold", active ? "text-[var(--accent-text)]" : "text-[var(--text-primary)]")}>
+            {selected?.label}
+          </span>
           <Select.Icon className="shrink-0 text-[var(--text-secondary)]">
             <ChevronsUpDown className="size-4" aria-hidden="true" />
           </Select.Icon>
