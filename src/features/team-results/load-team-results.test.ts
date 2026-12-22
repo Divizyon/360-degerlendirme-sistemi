@@ -109,6 +109,52 @@ describe("findSelectedTeam (birden çok değerlendirme)", () => {
 
 });
 
+describe("loadTeamResults kapsamı: dönem → sprint → ekip (Efe, 22 Ara)", () => {
+  it("ekip seçiliyse satırlar, Program geneli ve sprint karşılaştırması yalnız o ekipten; seçici bütün ekipleri listeler", async () => {
+    const deps = makeDeps();
+    const result = await loadTeamResults(null, deps, { teamId: 20 });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.selectedSprint?.id).toBe(2);
+    expect(result.data.teamOptions).toEqual([
+      { id: 10, name: "Squad Alfa" },
+      { id: 20, name: "Squad Beta" },
+    ]);
+    expect(result.data.selectedTeamId).toBe(20);
+    expect(result.data.teams.map((t) => t.periodId)).toEqual(["p-new-b"]);
+    expect(deps.listPeriodResults).toHaveBeenCalledWith(["p-new-b"]);
+    expect(deps.listProgramParticipantResults).toHaveBeenCalledWith(["p-new-b"]);
+    expect(deps.listPeriodTotals).toHaveBeenCalledWith(["p-new-b"]);
+    expect(result.data.programOverview?.overall.average).toBe(2);
+    expect(result.data.sprintComparison?.rows.map((r) => [r.sprintId, r.average])).toEqual([
+      [1, null],
+      [2, 2],
+    ]);
+  });
+
+  it("sprintte olmayan ekip Tüm ekipler olur", async () => {
+    const result = await loadTeamResults(2, makeDeps(), { teamId: 99 });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.selectedTeamId).toBeNull();
+    expect(result.data.teams.map((t) => t.periodId).toSorted()).toEqual(["p-new-a", "p-new-b"]);
+  });
+
+  it("dönem seçiliyse yalnız o iterasyonun sprintleri; sprinti olmayan dönem boş döner", async () => {
+    const listSprints = vi.fn(async (): Promise<unknown> => [
+      { id: 1, name: "Sprint 1", starts_on: "2026-11-02", iteration_id: 7 },
+      { id: 2, name: "Sprint 2", starts_on: "2026-11-16", iteration_id: 8 },
+    ]);
+    const inSeven = await loadTeamResults(2, makeDeps({ listSprints }), { iterationId: 7 });
+    if (!inSeven.ok) throw new Error(inSeven.message);
+    expect(inSeven.data.sprints.map((s) => s.id)).toEqual([1]);
+    expect(inSeven.data.selectedSprint?.id).toBe(1);
+    expect(inSeven.data.iterationId).toBe(7);
+
+    const empty = await loadTeamResults(null, makeDeps({ listSprints }), { iterationId: 9 });
+    expect(empty.ok && empty.data.selectedSprint).toBeNull();
+    expect(empty.ok && empty.data.sprints).toEqual([]);
+  });
+});
+
 describe("loadTeamResults", () => {
   it("yetki yoksa veri okumadan reddeder (AC1)", async () => {
     const deps = makeDeps({ authorize: vi.fn(async () => ({ ok: false as const, message: "Yetkiniz yok." })) });

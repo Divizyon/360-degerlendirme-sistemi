@@ -108,6 +108,15 @@ describe("TeamResultsView", () => {
     expect(people).toMatch(/href="\?sprint=1&amp;sekme=kisiler"/);
     expect(teamResultsHref(5)).toBe("?sprint=5");
     expect(teamResultsHref(5, "people")).toBe("?sprint=5&sekme=kisiler");
+    expect(teamResultsHref({ iterationId: 97, sprintId: 5, teamId: 20 }, "people")).toBe(
+      "?iterasyon=97&sprint=5&ekip=20&sekme=kisiler",
+    );
+    expect(teamResultsHref({ sprintId: 5, iterationId: null, teamId: null })).toBe("?sprint=5");
+    // Ekip seçiliyken sekme ve sprint bağlantıları dönemi ve ekibi korur.
+    const scoped = renderToStaticMarkup(
+      <TeamResultsView data={{ ...data, iterationId: 97, selectedTeamId: 20 }} people={<section />} />,
+    );
+    expect(scoped).toContain('href="?iterasyon=97&amp;sprint=2&amp;ekip=20&amp;sekme=kisiler">Kişiler<');
     expect(parseTeamResultsTab("kisiler")).toBe("people");
     expect(parseTeamResultsTab(["x"])).toBe("overview");
   });

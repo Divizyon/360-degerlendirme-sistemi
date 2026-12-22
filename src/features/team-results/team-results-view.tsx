@@ -29,13 +29,31 @@ export function parseTeamResultsTab(value: string | string[] | undefined): TeamR
   return (Array.isArray(value) ? value[0] : value) === PEOPLE_TAB ? "people" : "overview";
 }
 
-/** Sprint ve sekme birlikte; sprint değişince sekme korunur. */
-export function teamResultsHref(sprintId: number, tab: TeamResultsTab = "overview"): string {
-  const params = new URLSearchParams({ [SPRINT_PARAM]: String(sprintId) });
+/** Efe (22 Ara): ?ekip= sprintin içinde ekip seçimidir (squad id); yoksa "Tüm ekipler". */
+export const TEAM_PARAM = "ekip";
+export const ITERATION_PARAM = "iterasyon";
+
+/** Sonuçlar bağlantısının kapsamı: dönem (iterasyon) → sprint → ekip. */
+export type TeamResultsLink = { sprintId: number; iterationId?: number | null; teamId?: number | null };
+
+/**
+ * Kapsam ve sekme birlikte; sprint ya da sekme değişince diğerleri korunur. Sayı verilirse yalnız sprint
+ * (eski çağrılar); nesne verilirse ?iterasyon=&sprint=&ekip=&sekme= (boşlar yazılmaz).
+ */
+export function teamResultsHref(target: number | TeamResultsLink, tab: TeamResultsTab = "overview"): string {
+  const link: TeamResultsLink = typeof target === "number" ? { sprintId: target } : target;
+  const params = new URLSearchParams();
+  if (link.iterationId != null) params.set(ITERATION_PARAM, String(link.iterationId));
+  params.set(SPRINT_PARAM, String(link.sprintId));
+  if (link.teamId != null) params.set(TEAM_PARAM, String(link.teamId));
   if (tab === "people") params.set(TAB_PARAM, PEOPLE_TAB);
   return `?${params.toString()}`;
 }
-export const TEAM_PARAM = "ekip";
+
+/** Görünümün şu anki kapsamıyla bağlantı (sprint değişebilir; dönem ve ekip korunur). */
+function scopedLink(data: TeamResultsPageData, sprintId: number): TeamResultsLink {
+  return { sprintId, iterationId: data.iterationId ?? null, teamId: data.selectedTeamId ?? null };
+}
 /** Aynı sprintte birden çok değerlendirmesi olan ekipte hangi değerlendirme: ?sira=2. */
 export const ROUND_PARAM = "sira";
 
@@ -58,7 +76,7 @@ function SprintSwitch({ data, tab }: { data: TeamResultsPageData; tab: TeamResul
         id: String(sprint.id),
         label: sprint.name,
         description: sprint.dateLabel ?? null,
-        href: teamResultsHref(sprint.id, tab),
+        href: teamResultsHref(scopedLink(data, sprint.id), tab),
       }))}
     />
   );
@@ -389,7 +407,7 @@ export function TeamResultsView({
   return (
     <div className="flex flex-col gap-4">
       {header}
-      <TeamResultsTabs sprintId={sprintId} current={activeTab} />
+      <TeamResultsTabs link={scopedLink(data, sprintId)} current={activeTab} />
       {activeTab === "people" ? (
         (people ?? <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>)
       ) : (
@@ -408,12 +426,12 @@ const TABS: { id: TeamResultsTab; label: string }[] = [
 ];
 
 /** Ortak segment seçici (sprint-people/segment-tabs.tsx, 3b3b218 kalıbı); `?sekme=` bağlantıları. */
-function TeamResultsTabs({ sprintId, current }: { sprintId: number; current: TeamResultsTab }) {
+function TeamResultsTabs({ link, current }: { link: TeamResultsLink; current: TeamResultsTab }) {
   return (
     <SegmentTabs
       ariaLabel="Sonuçlar bölümleri"
       current={current}
-      items={TABS.map((item) => ({ ...item, href: teamResultsHref(sprintId, item.id) }))}
+      items={TABS.map((item) => ({ ...item, href: teamResultsHref(link, item.id) }))}
     />
   );
 }

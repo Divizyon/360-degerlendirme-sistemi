@@ -5,6 +5,10 @@
 // seçilir, o sprintin sonucu yayımlanmış ekip dönemleri gösterilir (AC1, AC2). Bir ekibin aynı sprintte
 // birden çok değerlendirmesi varsa hepsi ayrı satırdır: "Çınar · 2. değerlendirme" (Efe, 21 Ara; önceki
 // "yalnız en son yayımlanan" kuralının yerine). Program Geneli'nin ekip sayısı ekip başına son dönemi sayar.
+//
+// Kapsam (Efe, 22 Ara): DÖNEM (iterasyon) → SPRINT (ortak.sprints.id) → EKİP (squad, isteğe bağlı; yoksa
+// "Tüm ekipler"). Ekip seçiliyse ekip satırları, Program geneli, yetkinlikler, ısı haritası, Sprint
+// karşılaştırması ve önceki sprint farkı yalnız o ekibin dönemlerinden hesaplanır.
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -23,6 +27,12 @@ export const TEAM_RESULTS_MESSAGES = {
   loadFailed: "Ekip sonuçları yüklenemedi. Lütfen sayfayı yenileyin.",
   noPublished: "Henüz sonucu yayımlanmış bir ekip dönemi yok.",
 } as const;
+
+/** Sprintin içindeki ekip seçimi ("Tüm ekipler" = null). */
+export type TeamOption = { id: number; name: string };
+
+/** Sayfa kapsamının sprint dışındaki kısmı: ?iterasyon= ve ?ekip=. */
+export type TeamResultsFilters = { iterationId?: number | null; teamId?: number | null };
 
 export type SprintOption = { id: number; name: string; /** Başlangıç tarihi, ör. "14 Ara" (prototip sprint anahtarı alt satırı). */ dateLabel?: string };
 
@@ -47,6 +57,10 @@ export type TeamResultsPageData = {
   sprintComparison?: { rows: SprintComparisonRow[]; programAverage: number | null };
   /** Seçili sprintin iterasyonu (program seviye listesi için); bilinmiyorsa null. */
   iterationId?: number | null;
+  /** Seçili sprintte sonucu yayımlanmış ekipler (ekip seçicisi); ekip filtresinden bağımsız. */
+  teamOptions?: TeamOption[];
+  /** Seçili ekip; yoksa ya da sprintte değilse null ("Tüm ekipler"). */
+  selectedTeamId?: number | null;
   teamCompetencyAverages?: TeamCompetencyAverage[];
   /** Ekip dönemi kimliğine göre "N değerlendiren · %X katılım"; görevi olmayan dönem yer almaz. */
   participationByPeriod?: Record<string, TeamParticipation>;
@@ -67,6 +81,7 @@ export interface LoadTeamResultsDeps {
   listParticipantResults(periodIds: string[]): Promise<unknown>;
   listCompetencies(ids: string[]): Promise<unknown>;
   /** Program Geneli: sprintin bütün ekip dönemleri, yayımlanmamışlar dahil (ekip sayısı için). */
+  // Ekip seçiliyse load katmanı team_id ile süzer.
   listSprintPeriods(sprintId: number): Promise<unknown>;
   /** Program Geneli: dönemlerin geçerli puan toplamı ve sayısı (period_results). */
   listPeriodTotals(periodIds: string[]): Promise<unknown>;
@@ -176,7 +191,10 @@ export function parseSprintParam(value: string | string[] | undefined): number |
 export async function loadTeamResults(
   sprintParam: number | null,
   deps: LoadTeamResultsDeps,
+  filters: TeamResultsFilters = {},
 ): Promise<ActionResult<TeamResultsPageData>> {
+  const iterationParam = filters.iterationId ?? null;
+  const teamParam = filters.teamId ?? null;
   try {
     const auth = await deps.authorize();
     if (!auth.ok) return auth;
@@ -192,9 +210,20 @@ export async function loadTeamResults(
       return { ok: true, data: { sprints: [], selectedSprint: null, teams: [], programOverview: null } };
     }
 
-    const sprintIds = [...new Set(periods.map((p) => p.sprintId))];
-    const sprintRows = sprintRowsSchema.parse(await deps.listSprints(sprintIds));
+    const allSprintIds = [...new Set(periods.map((p) => p.sprintId))];
+    const sprintRows = sprintRowsSchema.parse(await deps.listSprints(allSprintIds));
     const sprintById = new Map(sprintRows.map((s) => [s.id, s]));
+    // Dönem seçiliyse yalnız o iterasyonun sprintleri listelenir.
+    const sprintIds =
+      iterationParam === null
+        ? allSprintIds
+        : allSprintIds.filter((id) => sprintById.get(id)?.iteration_id === iterationParam);
+    if (sprintIds.length === 0) {
+      return {
+        ok: true,
+        data: { sprints: [], selectedSprint: null, teams: [], programOverview: null, iterationId: iterationParam },
+      };
+    }
 
     // Sprintler yeniden eskiye; başlangıç tarihi yoksa kimliğe göre.
     const sprints: SprintOption[] = sprintIds
@@ -206,16 +235,22 @@ export async function loadTeamResults(
       });
 
     const selectedSprint = sprints.find((s) => s.id === sprintParam) ?? sprints[0];
-    const selectedPeriods = periods.filter((p) => p.sprintId === selectedSprint.id);
+    const sprintPeriodsAllTeams = periods.filter((p) => p.sprintId === selectedSprint.id);
+    const rawTeams = await deps.listTeams([...new Set(sprintPeriodsAllTeams.map((p) => p.teamId))]);
+    const teamNameById = new Map(teamRowsSchema.parse(rawTeams).map((t) => [t.id, t.name]));
+    const teamOptions: TeamOption[] = [...new Set(sprintPeriodsAllTeams.map((p) => p.teamId))]
+      .map((id) => ({ id, name: teamNameById.get(id) ?? `Ekip ${id}` }))
+      .toSorted((a, b) => a.name.localeCompare(b.name, "tr"));
+    const selectedTeamId = teamOptions.some((t) => t.id === teamParam) ? teamParam : null;
+    const inTeam = <T extends { teamId: number }>(p: T) => selectedTeamId === null || p.teamId === selectedTeamId;
+    const selectedPeriods = sprintPeriodsAllTeams.filter(inTeam);
     const periodIds = selectedPeriods.map((p) => p.id);
 
-    const [rawTeams, rawPeriodResults, rawParticipantResults] = await Promise.all([
-      deps.listTeams([...new Set(selectedPeriods.map((p) => p.teamId))]),
+    const [rawPeriodResults, rawParticipantResults] = await Promise.all([
       deps.listPeriodResults(periodIds),
       deps.listParticipantResults(periodIds),
     ]);
 
-    const teamNameById = new Map(teamRowsSchema.parse(rawTeams).map((t) => [t.id, t.name]));
     const periodResults = periodResultRowsSchema.parse(rawPeriodResults);
     const participantResults = participantResultRowsSchema.parse(rawParticipantResults);
 
@@ -254,13 +289,16 @@ export async function loadTeamResults(
 
     const { overview: programOverview, competencyAverages } = await loadProgramOverview(
       selectedSprint.id,
+      selectedTeamId,
       deps,
     );
 
     // Prototip ekleri (2. tur): sprint trendi ve önceki sprint farkı, sprint karşılaştırması, ekip × yetkinlik.
     const iterationId = sprintById.get(selectedSprint.id)?.iteration_id ?? null;
+    // Ekip seçiliyse sprintler arası karşılaştırma ve önceki sprint farkı da yalnız o ekibin dönemlerinden.
+    const scopedPeriods = periods.filter(inTeam);
     const [rawAllTotals, rawIterationSprints, rawAssignments, rawParticipationRpc] = await Promise.all([
-      deps.listPeriodTotals(periods.map((p) => p.id)),
+      deps.listPeriodTotals(scopedPeriods.map((p) => p.id)),
       iterationId !== null && deps.listIterationSprints ? deps.listIterationSprints(iterationId) : undefined,
       deps.listPeriodAssignments ? deps.listPeriodAssignments(periodIds) : undefined,
       deps.listTeamParticipation ? deps.listTeamParticipation() : undefined,
@@ -298,7 +336,7 @@ export async function loadTeamResults(
     const totals = periodTotalRowsSchema
       .parse(rawAllTotals ?? [])
       .map((r) => ({ periodId: r.period_id, totalScore: r.total_score, scoredCount: r.scored_count }));
-    const sprintPeriods = periods.map((p) => ({ id: p.id, sprintId: p.sprintId }));
+    const sprintPeriods = scopedPeriods.map((p) => ({ id: p.id, sprintId: p.sprintId }));
     // Yalnız "önceki sprinte göre" farkı için (Sprint trendi kartı kalktı, Efe 21 Ara).
     const sprintTrend = buildSprintTrend({ sprintsOldestFirst: sprints.toReversed(), periods: sprintPeriods, totals });
     // Satırlar: iterasyonun bütün sprintleri (puanı olmayan "—"); iterasyon okunamazsa yayımlanmış sprintler.
@@ -333,6 +371,8 @@ export async function loadTeamResults(
         previousSprintDelta: previousSprintDelta(sprintTrend, selectedSprint.id),
         sprintComparison,
         iterationId,
+        teamOptions,
+        selectedTeamId,
         teamCompetencyAverages: competencyAverages,
         ...(participationByPeriod ? { participationByPeriod } : {}),
       },
@@ -346,11 +386,12 @@ export async function loadTeamResults(
 /** Program Geneli (T6.3.1-02): sprintin bütün ekip dönemleri okunur, hesap program-overview.ts'de. */
 async function loadProgramOverview(
   sprintId: number,
+  teamId: number | null,
   deps: LoadTeamResultsDeps,
 ): Promise<{ overview: ProgramOverview; competencyAverages: TeamCompetencyAverage[] }> {
   const periods = sprintPeriodRowsSchema
     .parse(await deps.listSprintPeriods(sprintId))
-    .filter((p) => !NON_SPRINT_SOURCES.has(p.source))
+    .filter((p) => !NON_SPRINT_SOURCES.has(p.source) && (teamId === null || p.team_id === teamId))
     .flatMap((p) =>
       p.team_id === null
         ? []
