@@ -3,21 +3,10 @@
 // Efe (22 Ara, UI/UX revizesi "Genel bakış"): the overview's charts. Recharts through the
 // project's ChartContainer, colours from the theme tokens (amber = completed, soft amber =
 // remaining). No tooltip: every value the chart shows is also written as text or in the table.
-// Efe (23 Ara): on first load the areas rise from their base and the team bars rise from 0, one
+// Efe (23 Ara): on first load the areas rise from their base and the team rings fill from 0, one
 // team a little after the other (CSS animations in globals.css, `overview-*`; none with
 // prefers-reduced-motion). The DOM and the accessible names always hold the final values.
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  LabelList,
-  Rectangle,
-  XAxis,
-  YAxis,
-  type BarShapeProps,
-} from "recharts";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 
@@ -25,31 +14,7 @@ import type { CumulativePoint, TeamBar } from "./team-overview-data";
 
 const config = {
   total: { label: "Tamamlanan", color: "var(--accent-default)" },
-  completed: { label: "Tamamlanan", color: "var(--accent-default)" },
-  remaining: { label: "Kalan", color: "var(--bg-beige)" },
 } satisfies ChartConfig;
-
-/** Delay between two teams' bars as they rise (ms). */
-export const BAR_STAGGER_MS = 80;
-
-/**
- * One bar segment that rises from the chart's base line. Both segments of a team (completed and
- * remaining) scale around the same base line with the same delay, so the stack rises as one.
- */
-export function RisingBar(props: BarShapeProps) {
-  const { background, index, x, y, width, height } = props;
-  const baseline =
-    background && background.y != null && background.height != null ? background.y + background.height : y + height;
-  return (
-    <g
-      className="overview-bar-rise"
-      data-rising-bar=""
-      style={{ transformOrigin: `${x + width / 2}px ${baseline}px`, animationDelay: `${index * BAR_STAGGER_MS}ms` }}
-    >
-      <Rectangle {...props} />
-    </g>
-  );
-}
 
 /** Small decorative trend in the "Tamamlanan görev" card; the numbers are next to it. */
 export function CompletedSparkline({ points }: { points: readonly CumulativePoint[] }) {
@@ -99,48 +64,145 @@ export function CompletedTrendChart({ points }: { points: readonly CumulativePoi
   );
 }
 
-/** "Ekiplerin görevleri": completed + remaining per team, the rate above each bar. */
+/** Delay between two teams' rings as they fill (ms; Efe 23 Ara: ~150). */
+export const RING_STAGGER_MS = 150;
+/** One ring's fill time (ms); globals.css `.overview-ring` uses the same. */
+export const RING_FILL_MS = 1500;
+
+const VIEW = 240;
+const CENTER = VIEW / 2;
+const OUTER = 112;
+const INNER = 34;
+/** Three quarters of a circle: from 12 o'clock clockwise to 9 o'clock; the top-left quarter holds the labels. */
+const SWEEP = 270;
+
+/**
+ * Efe (23 Ara): every ring its own colour, only existing theme tokens (defined for light and dark).
+ * Close tones sit far apart (amber, blue, green, red first); more than eight teams repeat the list.
+ */
+export const RING_COLORS = [
+  "var(--accent-default)",
+  "var(--status-info-fg)",
+  "var(--status-success-fg)",
+  "var(--status-error-fg)",
+  "var(--chart-peer)",
+  "var(--chart-lead)",
+  "var(--chart-self)",
+  "var(--status-warning-fg)",
+] as const;
+
+export type Ring = {
+  name: string;
+  completed: number;
+  assigned: number;
+  percent: number | null;
+  radius: number;
+  thickness: number;
+  color: (typeof RING_COLORS)[number];
+  /** Rate on the 0–100 path length; 0 when the team has no tasks. */
+  length: number;
+  delayMs: number;
+};
+
+/**
+ * "Ekiplerin görevleri" as nested rings (Efe, 23 Ara): one ring per team, highest rate outermost so
+ * the rings step inwards; the rest of each ring is a neutral track. Thickness adapts to 1–8 teams.
+ */
+export function teamRings(bars: readonly TeamBar[]): Ring[] {
+  const sorted = [...bars].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1) || a.name.localeCompare(b.name, "tr"));
+  const count = Math.max(1, sorted.length);
+  const step = Math.min(22, (OUTER - INNER) / count);
+  const thickness = Math.max(4, Math.round(step * 0.72));
+  return sorted.map((bar, index) => ({
+    name: bar.name,
+    completed: bar.completed,
+    assigned: bar.completed + bar.remaining,
+    percent: bar.percent,
+    radius: OUTER - thickness / 2 - index * step,
+    thickness,
+    color: RING_COLORS[index % RING_COLORS.length],
+    length: Math.max(0, Math.min(100, bar.percent ?? 0)),
+    delayMs: index * RING_STAGGER_MS,
+  }));
+}
+
+/** SVG path of the three-quarter arc of radius r (pathLength 100 gives the rate as dash length). */
+function arcPath(radius: number): string {
+  const end = ((SWEEP - 90) * Math.PI) / 180;
+  const x = CENTER + radius * Math.cos(end);
+  const y = CENTER + radius * Math.sin(end);
+  return `M ${CENTER} ${CENTER - radius} A ${radius} ${radius} 0 1 1 ${x.toFixed(2)} ${y.toFixed(2)}`;
+}
+
+/** "Ekiplerin görevleri": each team's completion rate as a ring, names and counts in the legend. */
 export function TeamTasksChart({ bars }: { bars: readonly TeamBar[] }) {
-  const description = bars
-    .map((bar) => `${bar.name} ${bar.completed} tamamlanan, ${bar.remaining} kalan`)
+  if (bars.length === 0) {
+    return <p className="py-6 text-center text-sm text-muted-foreground">Bu seçimde ekip yok.</p>;
+  }
+  const rings = teamRings(bars);
+  const labelsAt = RING_FILL_MS + (rings.length - 1) * RING_STAGGER_MS;
+  const fontSize = Math.min(12, Math.max(8, rings[0].thickness + 2));
+  const description = rings
+    .map((ring) => `${ring.name} ${ring.percent === null ? "görev yok" : `%${ring.percent}`}, ${ring.completed}/${ring.assigned}`)
     .join("; ");
-  const data = bars.map((bar) => ({ ...bar, label: bar.percent === null ? "—" : `%${bar.percent}` }));
   return (
-    <ChartContainer
-      config={config}
-      role="img"
-      aria-label={`Ekiplerin görevleri: ${description}`}
-      className="overview-bars aspect-auto h-64 w-full"
-    >
-      <BarChart data={data} margin={{ top: 24, right: 8, left: 0, bottom: 0 }} accessibilityLayer={false}>
-        <CartesianGrid vertical={false} />
-        <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} tickMargin={8} />
-        <YAxis allowDecimals={false} width={40} tickLine={false} axisLine={false} />
-        <Bar
-          dataKey="completed"
-          stackId="tasks"
-          fill="var(--color-completed)"
-          maxBarSize={56}
-          isAnimationActive={false}
-          shape={RisingBar}
-        />
-        <Bar
-          dataKey="remaining"
-          stackId="tasks"
-          fill="var(--color-remaining)"
-          radius={[4, 4, 0, 0]}
-          maxBarSize={56}
-          isAnimationActive={false}
-          shape={RisingBar}
-        >
-          <LabelList
-            dataKey="label"
-            position="top"
-            offset={8}
-            className="fill-[var(--text-primary)] text-xs font-semibold tabular-nums"
-          />
-        </Bar>
-      </BarChart>
-    </ChartContainer>
+    <div className="flex flex-col items-center gap-4">
+      <svg
+        viewBox={`0 0 ${VIEW} ${VIEW}`}
+        role="img"
+        aria-label={`Ekiplerin tamamlanma oranı: ${description}`}
+        className="w-full max-w-[17rem]"
+      >
+        {rings.map((ring) => (
+          <g key={ring.name}>
+            <title>{`${ring.name}: ${ring.completed}/${ring.assigned} görev`}</title>
+            <path
+              d={arcPath(ring.radius)}
+              pathLength={100}
+              fill="none"
+              stroke="var(--bg-muted)"
+              strokeWidth={ring.thickness}
+              strokeLinecap="round"
+            />
+            {ring.length > 0 && (
+              <path
+                d={arcPath(ring.radius)}
+                pathLength={100}
+                fill="none"
+                stroke={ring.color}
+                strokeWidth={ring.thickness}
+                strokeLinecap="round"
+                strokeDasharray={`${ring.length} 100`}
+                className="overview-ring"
+                data-ring=""
+                style={{ animationDelay: `${ring.delayMs}ms` }}
+              />
+            )}
+            <text
+              x={CENTER - ring.thickness}
+              y={CENTER - ring.radius}
+              textAnchor="end"
+              dominantBaseline="central"
+              fontSize={fontSize}
+              className="overview-ring-label fill-[var(--text-primary)] font-semibold tabular-nums"
+              style={{ animationDelay: `${labelsAt}ms` }}
+            >
+              {ring.percent === null ? "—" : `%${ring.percent}`}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <ul className="grid w-full max-w-sm gap-1.5 text-sm" aria-hidden="true">
+        {rings.map((ring) => (
+          <li key={ring.name} className="flex min-w-0 items-center gap-2">
+            <span className="size-3 shrink-0 rounded-sm" style={{ background: ring.color }} />
+            <span className="min-w-0 truncate">{ring.name}</span>
+            <span className="ml-auto shrink-0 text-[var(--text-secondary)] tabular-nums">
+              {ring.completed}/{ring.assigned}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

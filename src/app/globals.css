@@ -297,9 +297,9 @@
 }
 
 /*
- * Efe (23 Ara): Genel bakış grafikleri ilk açılışta sıfırdan yükselir (~800ms, ease-out).
- * Alanlar kendi tabanlarından, ekip sütunları grafiğin taban çizgisinden (RisingBar, ekipler arası
- * gecikmeyle), yüzde etiketleri sonda belirir; kalan görev çubuğu ve geçen günler soldan dolar.
+ * Efe (23 Ara): Genel bakış grafikleri ilk açılışta sıfırdan yükselir (~1500ms, ease-out; "çok hızlı" revizesi).
+ * Alanlar kendi tabanlarından yükselir, ekip halkaları 0'dan oranına dolar (ekipler arası ~150ms,
+ * RING_STAGGER_MS), yüzde etiketleri halkalar bitince belirir; kalan görev çubuğu ve geçen günler soldan dolar.
  * Yalnız eleman ilk göründüğünde çalışır; seçici değişince eleman yerinde kaldığı için tekrar başlamaz.
  */
 @keyframes overview-rise {
@@ -313,6 +313,9 @@
 @keyframes overview-fill {
   from { width: 0; }
 }
+@keyframes overview-ring {
+  from { stroke-dasharray: 0 100; }
+}
 @keyframes overview-day {
   from { opacity: 0; transform: scaleX(0); }
   to { opacity: 1; transform: scaleX(1); }
@@ -320,25 +323,27 @@
 .overview-area-rise .recharts-area {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: overview-rise 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: overview-rise 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.overview-bar-rise {
-  animation: overview-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+/* Halka dolumu: süre RING_FILL_MS ile aynı; gecikme satır içi (team-overview-charts.tsx). */
+.overview-ring {
+  animation: overview-ring 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.overview-bars .recharts-label-list {
-  animation: overview-fade 300ms ease-out 700ms both;
+/* Yüzde etiketleri: son halka bitince (gecikme satır içi). */
+.overview-ring-label {
+  animation: overview-fade 400ms ease-out both;
 }
 .overview-meter-rise > div {
-  animation: overview-fill 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: overview-fill 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .overview-day-rise {
   transform-origin: left center;
-  animation: overview-day 300ms ease-out both;
+  animation: overview-day 600ms ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
   .overview-area-rise .recharts-area,
-  .overview-bar-rise,
-  .overview-bars .recharts-label-list,
+  .overview-ring,
+  .overview-ring-label,
   .overview-meter-rise > div,
   .overview-day-rise {
     animation: none !important;
