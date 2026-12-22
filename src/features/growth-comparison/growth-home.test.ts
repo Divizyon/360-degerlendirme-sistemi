@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildGrowthDataset } from "./dataset";
-import { buildGrowthHome, findActiveIteration, istanbulDay, TOP_RISER_COUNT } from "./growth-home";
+import { buildGrowthHome, findActiveIteration, istanbulDay, ranksOf, TOP_RISER_COUNT } from "./growth-home";
 import { ADA, BORA, sampleRows } from "./test-rows";
 
 const NOW = new Date("2026-12-22T09:00:00Z");
@@ -33,7 +33,8 @@ describe("findActiveIteration", () => {
 
 describe("buildGrowthHome", () => {
   it("shows each squad's last sprint and the change from its previous one", () => {
-    const [ardic, cinar] = buildGrowthHome(dataset, NOW).teams;
+    // Ordered by the last sprint score: Çınar 3,60, Ardıç 3,00.
+    const [cinar, ardic] = buildGrowthHome(dataset, NOW).teams;
     expect(ardic).toMatchObject({ name: "Ardıç", participantCount: 2, latest: { sprintId: 4, average: 3 } });
     expect(ardic.previous?.sprintId).toBe(9);
     expect(ardic.delta).toBe(-0.03); // 3,03 → 3,00
@@ -44,9 +45,21 @@ describe("buildGrowthHome", () => {
   it("leaves the change empty for a squad with a single sprint and skips a squad without scores", () => {
     const rows = sampleRows();
     const single = buildGrowthDataset({ ...rows, periods: rows.periods.filter((period) => period.id !== "s2-t2") });
-    expect(buildGrowthHome(single, NOW).teams[1]).toMatchObject({ previous: null, delta: null });
+    expect(buildGrowthHome(single, NOW).teams[0]).toMatchObject({ name: "Çınar", previous: null, delta: null, rankChange: null });
     const none = buildGrowthDataset({ ...rows, periodTotals: rows.periodTotals.filter((r) => !r.periodId.endsWith("t2")) });
     expect(buildGrowthHome(none, NOW).teams.map((team) => team.name)).toEqual(["Ardıç"]);
+  });
+
+  it("ranks the squads and the change since the previous sprint; the same shown score shares a rank", () => {
+    expect(ranksOf([3.41, 3.67, 3.504, 3.496])).toEqual([4, 1, 2, 2]);
+    expect(ranksOf([])).toEqual([]);
+    const ranked = (rows: ReturnType<typeof sampleRows>) =>
+      buildGrowthHome(buildGrowthDataset(rows), NOW).teams.map(({ name, rank, rankChange }) => [name, rank, rankChange]);
+    const rows = sampleRows();
+    // Before: Çınar 4,00, Ardıç 3,03.
+    expect(ranked(rows)).toEqual([["Çınar", 1, 0], ["Ardıç", 2, 0]]);
+    const low = rows.periodTotals.map((r) => (r.periodId === "s3-t2" ? { ...r, totalScore: r.scoredCount * 2 } : r));
+    expect(ranked({ ...rows, periodTotals: low })).toEqual([["Ardıç", 1, 1], ["Çınar", 2, -1]]);
   });
 
   it("lists only people who improved inside the active term", () => {
@@ -56,6 +69,7 @@ describe("buildGrowthHome", () => {
       ["Ada", 3, 3.5, 0.5],
       ["Cem", 4, 4.2, 0.2],
     ]);
+    expect(sinceTermStart?.people.map((person) => person.rank)).toEqual([1, 2]);
     expect(sinceTermStart).toMatchObject({ fromName: "SPR-2", toName: "SPR-10" });
     expect(lastSprint).toEqual(sinceTermStart);
   });

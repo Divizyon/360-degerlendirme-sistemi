@@ -55,6 +55,10 @@ describe("GrowthHomeView", () => {
     expect(html).toContain("Güz</span>");
     expect(html).toContain("3,00 ");
     expect(html).toContain("+0,50");
+    // Efe (23 Ara): squads in rank order; the whole row is the link, without an arrow.
+    expect(html.indexOf(">Çınar<")).toBeLessThan(html.indexOf(">Ardıç<"));
+    expect(html).toContain('data-rank="1"');
+    expect(html).not.toContain("lucide-arrow-right");
   });
 
   it("explains an empty page and a term with a single sprint", async () => {

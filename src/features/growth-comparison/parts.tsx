@@ -96,6 +96,49 @@ export function Avatar({ name }: { name: string }) {
   );
 }
 
+/** Rank in an ordered list: first in the accent colour, second and third softer, the rest a plain number. */
+export function RankBadge({ rank }: { rank: number }) {
+  return (
+    <span
+      data-rank={rank}
+      className={cn(
+        "flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-button)] font-heading text-lg font-semibold tabular-nums",
+        rank === 1
+          ? "bg-[var(--accent-default)] text-[var(--text-on-accent)]"
+          : rank <= 3
+            ? "bg-[var(--bg-muted)] text-[var(--text-primary)]"
+            : "text-[var(--text-secondary)]",
+      )}
+    >
+      {rank}
+      <span className="sr-only">. sıra</span>
+    </span>
+  );
+}
+
+/** "▲1": places gained or lost since the previous sprint; nothing when the rank is the same. */
+export function RankChange({ value }: { value: number }) {
+  if (value === 0) return null;
+  const places = Math.abs(value);
+  return (
+    <span
+      title={`Önceki sprinte göre ${places} sıra ${value > 0 ? "yükseldi" : "düştü"}`}
+      className={cn(
+        "text-xs font-semibold whitespace-nowrap tabular-nums",
+        value > 0 ? "text-[var(--status-success-fg)]" : "text-[var(--status-error-fg)]",
+      )}
+    >
+      <span aria-hidden="true">
+        {value > 0 ? "▲" : "▼"}
+        {places}
+      </span>
+      <span className="sr-only">
+        {places} sıra {value > 0 ? "yükseldi" : "düştü"}
+      </span>
+    </span>
+  );
+}
+
 export function SectionNote({ children }: { children: ReactNode }) {
   return <p className="text-sm text-[var(--text-secondary)]">{children}</p>;
 }
