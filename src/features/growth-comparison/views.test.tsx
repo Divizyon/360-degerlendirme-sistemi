@@ -27,7 +27,10 @@ async function render(query: Record<string, string>, rows: GrowthRows = sampleRo
             raterType: null,
           })),
         ),
-    readTypeScores: async () => [],
+    readTypeScores: async (periodIds) =>
+      rows.overallScores
+        .filter((row) => periodIds.includes(row.periodId) && !row.periodId.startsWith("s1"))
+        .map((row) => ({ ...row, type: "self" as const })),
     readCompetencies: async () => NAMES,
     now: () => new Date("2026-12-22T09:00:00Z"),
     logError: (error) => {
@@ -74,6 +77,8 @@ describe("GrowthComparisonView", () => {
     expect(html).toContain("En çok düşen 3");
     expect(html).toContain("Kim nasıl değerlendirdi?");
     expect(html).not.toContain("Bütün sprintlerdeki yolculuk");
+    expect(html).toContain("Sonuç yok"); // SPR-1 has no self score
+    expect(html).not.toContain("Mentor</h3>"); // no score on either side: no empty bars
   });
 
   it("shows the distribution for two squads with nobody in common, without judging colours", async () => {
@@ -94,8 +99,22 @@ describe("GrowthComparisonView", () => {
   it("says when there is no score instead of showing zero", async () => {
     const html = await render({ tur: "sprint" }, sampleRows(), null);
     expect(html).toContain("Bu seçimde yetkinlik puanı yok.");
-    expect(html).toContain("Sonuç yok");
     expect(html).not.toContain(">0,00<");
+  });
+
+  it("shows one message instead of empty charts for the same choice twice", async () => {
+    const html = await render({ tur: "sprint", a: "4", b: "4" });
+    expect(html).toContain("İki tarafta da aynı seçim var");
+    expect(html).not.toContain("Kişiler nasıl değişti?");
+    expect(html).not.toContain("Yetkinlik profili");
+  });
+
+  it("does not draw the dots when nobody's score changed", async () => {
+    const rows = sampleRows();
+    const html = await render({ tur: "sprint" }, { ...rows, overallScores: rows.overallScores.map((row) => ({ ...row, score: 3 })) });
+    expect(html).toContain("Herkesin puanı aynı kaldı");
+    expect(html).not.toContain("<circle");
+    expect(html).not.toContain("En çok artan 3");
   });
 
   it("explains that nothing is published", async () => {

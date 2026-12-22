@@ -96,8 +96,10 @@ function KindCard({ kind, title, description, art }: (typeof KINDS)[number]) {
 }
 
 function Sparkline({ points }: { points: TeamStatus["points"] }) {
-  const step = points.length > 1 ? 108 / (points.length - 1) : 0;
-  const xy = points.map((point, i) => ({ x: points.length > 1 ? 6 + i * step : 60, y: 36 - (point.average / 5) * 32 }));
+  // One sprint is not a trend.
+  if (points.length < 2) return null;
+  const step = 108 / (points.length - 1);
+  const xy = points.map((point, i) => ({ x: 6 + i * step, y: 36 - (point.average / 5) * 32 }));
   const [last, previous] = [xy[xy.length - 1], xy[xy.length - 2]];
   return (
     <svg viewBox="0 0 120 40" aria-hidden="true" className="hidden h-10 w-30 shrink-0 sm:block">
@@ -108,7 +110,7 @@ function Sparkline({ points }: { points: TeamStatus["points"] }) {
         strokeWidth={2}
         strokeLinejoin="round"
       />
-      {previous ? <circle cx={previous.x} cy={previous.y} r={4.5} fill={A} /> : null}
+      <circle cx={previous.x} cy={previous.y} r={4.5} fill={A} />
       <circle cx={last.x} cy={last.y} r={4.5} fill={B} />
     </svg>
   );
@@ -183,7 +185,9 @@ export function GrowthHomeView({ home }: { home: GrowthHome }) {
               <CardHeader>
                 <CardTitle as="h2">Ekipler ne durumda?</CardTitle>
                 <CardDescription>
-                  Son sprint puanı ve bir önceki sprinte göre değişim. Karşılaştırmak için ekibe tıkla.
+                  {home.teams.some((team) => team.previous)
+                    ? "Son sprint puanı ve bir önceki sprinte göre değişim. Karşılaştırmak için ekibe tıkla."
+                    : "Son sprint puanı. Değişim, ikinci sprintin sonucu yayımlanınca görünür."}
                 </CardDescription>
               </CardHeader>
               <CardContent>

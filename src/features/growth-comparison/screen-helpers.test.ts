@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { blockedMessage } from "./blocked";
 import { buildComparison } from "./comparison";
 import { buildGrowthDataset } from "./dataset";
 import type { GrowthOptions } from "./load-growth-comparison";
@@ -42,7 +43,7 @@ const sprint = (a: number, b: number): Selection => ({
 });
 
 describe("layoutSwarm", () => {
-  const size = { width: 740, padding: 30, radius: 7 };
+  const size = { width: 740, padding: 30, radius: 7, maxSpread: 200 };
 
   it("never overlaps two dots, even with many equal changes", () => {
     const items = Array.from({ length: 60 }, (_, i) => ({ delta: (i % 7) / 100 }));
@@ -50,6 +51,18 @@ describe("layoutSwarm", () => {
     expect(dots).toHaveLength(60);
     for (const [i, a] of dots.entries()) {
       for (const b of dots.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(14);
+    }
+  });
+
+  it("stays low when everybody has the same change", () => {
+    const layout = layoutSwarm(Array.from({ length: 50 }, () => ({ delta: 0.2 })), { ...size, maxSpread: 84 });
+    expect(layout.spread).toBeLessThanOrEqual(84);
+    expect(layout.radius).toBeLessThan(size.radius);
+    expect(layout.dots).toHaveLength(50);
+    for (const [i, a] of layout.dots.entries()) {
+      for (const b of layout.dots.slice(i + 1)) {
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(2 * layout.radius);
+      }
     }
   });
 
@@ -144,5 +157,42 @@ describe("personHrefs", () => {
     const hrefs = personHrefs(buildComparison(terms, dataset, EMPTY), OPTIONS);
     expect(hrefs[ADA]).toContain(`a=7&akisi=${ADA}&b=4`);
     expect(hrefs[CEM]).toBeUndefined();
+  });
+});
+
+describe("blockedMessage", () => {
+  const message = (selection: Selection, options: GrowthOptions = OPTIONS) =>
+    blockedMessage(buildComparison(selection, dataset, EMPTY), options);
+
+  it("lets a real comparison through", () => {
+    expect(message(sprint(9, 4))).toBeNull();
+  });
+
+  it("explains what is missing when only one sprint, term or result exists", () => {
+    const oneSprint = { ...OPTIONS, sprints: OPTIONS.sprints.slice(0, 1) };
+    expect(message(sprint(7, 7), oneSprint)?.title).toContain("ikinci bir sprint");
+    const term = { kind: "donem" as const, iterationId: 20 };
+    const terms: Selection = { kind: "donem", first: term, second: term };
+    expect(message(terms, { ...OPTIONS, iterations: OPTIONS.iterations.slice(1) })).toMatchObject({
+      title: "Karşılaştırmak için ikinci bir dönem gerekiyor",
+      action: { href: "/karsilastirma/gelisim?tur=sprint" },
+    });
+    const dila = { kind: "katilimci" as const, participantId: DILA, sprintId: 4 };
+    expect(message({ kind: "katilimci", first: dila, second: dila })?.title).toContain("tek sprint");
+  });
+
+  it("asks to change one side when the same choice was made twice", () => {
+    expect(message(sprint(4, 4))?.title).toBe("İki tarafta da aynı seçim var");
+  });
+
+  it("names the side that has no score at all", () => {
+    const rows = sampleRows();
+    const noScores = buildGrowthDataset({
+      ...rows,
+      overallScores: rows.overallScores.filter((row) => !row.periodId.startsWith("s2")),
+      periodTotals: rows.periodTotals.filter((row) => !row.periodId.startsWith("s2")),
+    });
+    const result = blockedMessage(buildComparison(sprint(9, 4), noScores, EMPTY), OPTIONS);
+    expect(result?.title).toBe("Güz · SPR-2 · Tüm program: puan yok");
   });
 });
