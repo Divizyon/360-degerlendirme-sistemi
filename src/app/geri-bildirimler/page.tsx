@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,34 +12,25 @@ import {
 } from "@/features/feedback-hub/given-feedback";
 import { getGivenFeedbackData } from "@/features/feedback-hub/given-feedback-data";
 import { GivenFeedbackView } from "@/features/feedback-hub/given-feedback-view";
-import {
-  parseReceivedEvaluationsParams,
-  type ReceivedEvaluationsSearchParams,
-} from "@/features/feedback-hub/received-evaluations";
-import { getReceivedEvaluationsData } from "@/features/feedback-hub/received-evaluations-data";
-import { ReceivedEvaluationsView } from "@/features/feedback-hub/received-evaluations-view";
 import { getMyFeedbackPageData } from "@/features/my-feedback/data";
 import { previousPeriodId } from "@/features/my-feedback/feedback-deltas";
+import { parsePeriodParam } from "@/features/my-feedback/load-my-feedback";
 import {
   MyFeedbackView,
   PERIOD_PARAM,
   type PreviousFeedback,
 } from "@/features/my-feedback/my-feedback-view";
-import { getCurrentRole } from "@/lib/auth/guard";
 import {
   SEGMENTED_RAIL_CLASS,
   segmentedButtonClass,
 } from "@/lib/ui-kit/segmented";
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const metadata: Metadata = {
   title: "Geri bildirimler",
 };
 
 type FeedbackHubPageProps = {
-  searchParams: Promise<GivenFeedbackSearchParams & ReceivedEvaluationsSearchParams>;
+  searchParams: Promise<GivenFeedbackSearchParams & { [PERIOD_PARAM]?: string | string[] }>;
 };
 
 export default function FeedbackHubPage({ searchParams }: FeedbackHubPageProps) {
@@ -96,78 +86,42 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
   );
 
   if (activeTab === "degerlendirmelerim") {
-    await connection();
-    const roleResult = await getCurrentRole();
-    const role = roleResult.status === "ok" ? roleResult.role : null;
-
-    if (role === "mentor" || role === "program_ekibi") {
-      const rawDonem = Array.isArray(rawParams[PERIOD_PARAM])
-        ? rawParams[PERIOD_PARAM][0]
-        : rawParams[PERIOD_PARAM];
-      const periodParam =
-        typeof rawDonem === "string" && UUID_PATTERN.test(rawDonem.trim())
-          ? rawDonem.trim()
-          : null;
-
-      const feedbackResult = await getMyFeedbackPageData(periodParam);
-      if (!feedbackResult.ok) {
-        return (
-          <section className="space-y-6" aria-labelledby="feedback-hub-heading">
-            {header}
-            <MessageCard>
-              <StatusMessage variant="error">{feedbackResult.message}</StatusMessage>
-            </MessageCard>
-          </section>
-        );
-      }
-
-      let previous: PreviousFeedback = null;
-      if (feedbackResult.data.selectedPeriod) {
-        const prevId = previousPeriodId(
-          feedbackResult.data.periods,
-          feedbackResult.data.selectedPeriod.id,
-        );
-        if (prevId) {
-          const prevResult = await getMyFeedbackPageData(prevId);
-          if (prevResult.ok) {
-            previous = {
-              overallScore: prevResult.data.overallScore,
-              competencies: prevResult.data.competencies,
-            };
-          }
-        }
-      }
-
+    const feedbackResult = await getMyFeedbackPageData(
+      parsePeriodParam(rawParams[PERIOD_PARAM]),
+    );
+    if (!feedbackResult.ok) {
       return (
-        <section className="space-y-6" aria-labelledby="feedback-hub-heading">
-          {header}
-          <MyFeedbackView
-            data={feedbackResult.data}
-            previous={previous}
-            embedded
-          />
-        </section>
+        <MessageCard>
+          <StatusMessage variant="error">{feedbackResult.message}</StatusMessage>
+        </MessageCard>
       );
     }
 
-    const receivedParams = parseReceivedEvaluationsParams(rawParams);
-    const result = await getReceivedEvaluationsData(receivedParams);
-
-    if (!result.ok) {
-      return (
-        <section className="space-y-6" aria-labelledby="feedback-hub-heading">
-          {header}
-          <MessageCard>
-            <StatusMessage variant="error">{result.message}</StatusMessage>
-          </MessageCard>
-        </section>
+    let previous: PreviousFeedback = null;
+    if (feedbackResult.data.selectedPeriod) {
+      const prevId = previousPeriodId(
+        feedbackResult.data.periods,
+        feedbackResult.data.selectedPeriod.id,
       );
+      if (prevId) {
+        const prevResult = await getMyFeedbackPageData(prevId);
+        if (prevResult.ok && prevResult.data.hasFeedback) {
+          previous = {
+            overallScore: prevResult.data.overallScore,
+            competencies: prevResult.data.competencies,
+          };
+        }
+      }
     }
 
     return (
       <section className="space-y-6" aria-labelledby="feedback-hub-heading">
         {header}
-        <ReceivedEvaluationsView data={result.data} />
+        <MyFeedbackView
+          data={feedbackResult.data}
+          previous={previous}
+          embedded
+        />
       </section>
     );
   }
@@ -177,12 +131,9 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
 
   if (!result.ok) {
     return (
-      <section className="space-y-6" aria-labelledby="feedback-hub-heading">
-        {header}
-        <MessageCard>
-          <StatusMessage variant="error">{result.message}</StatusMessage>
-        </MessageCard>
-      </section>
+      <MessageCard>
+        <StatusMessage variant="error">{result.message}</StatusMessage>
+      </MessageCard>
     );
   }
 

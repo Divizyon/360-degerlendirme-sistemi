@@ -27,7 +27,7 @@ export async function getGivenFeedbackData(
 
   return loadGivenFeedback(params, {
     async authorize() {
-      const auth = await requireRole(["katilimci", "mentor", "program_ekibi"], {
+      const auth = await requireRole(["mentor", "program_ekibi"], {
         supabase: await getSupabase(),
       });
       if (!auth.ok) return { ok: false, message: auth.message };
