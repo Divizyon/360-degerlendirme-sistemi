@@ -119,13 +119,30 @@ describe("EvaluationTypePageView", () => {
     expect(html.match(/Henüz yanıt yok\./g)).toHaveLength(2);
   });
 
-  it("hides a peer average below three answers and never shows rater names", () => {
-    const html = renderToStaticMarkup(<EvaluationTypePageView {...data()} typeKey="teammate" direction="hak" />);
+  // PO, 22 Aralık 2026: en az 3 yanıt şartı kalktı.
+  it("shows a peer average from a single answer and never shows rater names", () => {
+    const html = renderToStaticMarkup(
+      <EvaluationTypePageView
+        {...data({
+          scores: [{ participantId: "u1", raterType: "teammate", raterKey: "k-peer", questionId: "q1", score: 3.5 }],
+        })}
+        typeKey="teammate"
+        direction="hak"
+      />,
+    );
     expect(html).toContain("Ali Can");
     expect(html).toContain("1 / 1");
-    expect(html).toContain("En az 3 yanıt gerekir");
+    expect(html).toContain("3,5");
+    expect(html).not.toMatch(/[Ee]n az \d+ yanıt/);
     expect(html).toContain("Görüntüle");
     expect(html).not.toContain("Değerlendiren");
+  });
+
+  it("shows '–' (not 0) for a peer without any score", () => {
+    const html = renderToStaticMarkup(<EvaluationTypePageView {...data()} typeKey="teammate" direction="hak" />);
+    expect(html).toContain("–");
+    expect(html).not.toMatch(/>0,0</);
+    expect(html).not.toMatch(/[Ee]n az \d+ yanıt/);
   });
 
   it("switches a two-way type between the table and the cards", () => {
@@ -138,7 +155,29 @@ describe("EvaluationTypePageView", () => {
     expect(cards).toContain("Lead hakkında");
     expect(cards).toContain("Lale Ak");
     expect(cards).toContain("1 / 1 katılımcı yanıtladı");
-    expect(cards).toContain("Sonuç için en az 3 yanıt gerekir.");
+    expect(cards).not.toMatch(/[Ee]n az \d+ yanıt/);
+    // Puanlı cevap yoksa boş durum yazılır.
+    expect(cards).toContain("Henüz yanıt yok.");
     expect(cards).not.toContain("Değerlendiren");
+  });
+
+  it("shows the criteria averages on the lead card from a single answer, without naming the member", () => {
+    const cards = renderToStaticMarkup(
+      <EvaluationTypePageView
+        {...data({
+          questions: [
+            { id: "q9", body: "Lead yönlendirmesi açıktı", position: 1, questionType: "scale", raterTypes: ["member_to_lead"] },
+          ],
+          scores: [{ participantId: "l1", raterType: "member_to_lead", raterKey: "k-m", questionId: "q9", score: 2.5 }],
+        })}
+        typeKey="lead"
+        direction="den"
+      />,
+    );
+    expect(cards).toContain("Lead yönlendirmesi açıktı");
+    expect(cards).toContain("2,5");
+    expect(cards).not.toContain("Henüz yanıt yok.");
+    expect(cards).not.toContain("Değerlendiren");
+    expect(cards).not.toContain("Ali Can");
   });
 });

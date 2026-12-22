@@ -518,7 +518,7 @@ export function TeamResultsView({
             text={
               audience === "director"
                 ? "Direktörlük yalnızca toplu sonucu görür: program ve ekip ortalamaları. Kişi ve değerlendirici bazında puan gösterilmez."
-                : "Sonucu yayımlanmış ekipler gösterilir. Puanlar yalnızca geçerli puanı olan katılımcılardan hesaplanır; eksik ya da eşik nedeniyle gizlenen puanlar sıfır sayılmaz."
+                : "Sonucu yayımlanmış ekipler gösterilir. Puanlar yalnızca geçerli puanı olan katılımcılardan hesaplanır; eksik puanlar sıfır sayılmaz."
             }
           />
         </>

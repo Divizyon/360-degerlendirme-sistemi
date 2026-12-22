@@ -1,8 +1,8 @@
 "use client";
 
 // Mentorun ekip sonuçlarında üye tablosu ve satır çekmecesi (prototip PAGES.mekip + memberDrawer).
-// Veri sunucuda kurulur (member-rows.ts); gizli akran puanı buraya hiç gelmez.
-import { ChevronRight, Lock, X } from "lucide-react";
+// Veri sunucuda kurulur (member-rows.ts). Değerlendirici sayısına göre puan gizlenmez (PO, 22 Aralık 2026).
+import { ChevronRight, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
 import type { MentorMemberRow, MemberPeer } from "./member-rows";
 
 const EMPTY = "—";
-const PEER_HIDDEN_NOTE = "Eşik altı: akran puanı en az 3 değerlendirici olunca gösterilir.";
 
 function score(value: number | null) {
   return value === null ? <span className="text-[var(--text-secondary)]">{EMPTY}</span> : formatScore(value);
@@ -34,17 +33,6 @@ function memberInitials(name: string): string {
 }
 
 function PeerCell({ peer }: { peer: MemberPeer }) {
-  if (peer.status === "hidden") {
-    return (
-      <span
-        className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] bg-[repeating-linear-gradient(135deg,var(--bg-muted)_0_5px,var(--bg-surface)_5px_10px)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
-        title={PEER_HIDDEN_NOTE}
-      >
-        <Lock className="size-3.5" aria-hidden="true" />
-        Gizli
-      </span>
-    );
-  }
   if (peer.status === "none") return <span className="text-[var(--text-secondary)]">{EMPTY}</span>;
   return (
     <span className="tabular-nums">
@@ -72,16 +60,13 @@ function GapCell({ row }: { row: MentorMemberRow }) {
   );
 }
 
-/** Çekmecedeki radar: Öz (kesikli), akran (gizli değilse), mentor. */
+/** Çekmecedeki radar: Öz (kesikli), akran, mentor. */
 export function memberRadarSeries(row: MentorMemberRow): RadarSeries[] {
-  const series: RadarSeries[] = [
+  return [
     { name: "Öz", color: "var(--accent-default)", dashed: true, values: row.competencies.map((c) => c.self) },
+    { name: "Akran", color: "var(--status-success-fg)", values: row.competencies.map((c) => c.teammate) },
+    { name: "Mentor", color: "var(--status-info-fg)", values: row.competencies.map((c) => c.mentor) },
   ];
-  if (row.peer.status !== "hidden") {
-    series.push({ name: "Akran", color: "var(--status-success-fg)", values: row.competencies.map((c) => c.teammate) });
-  }
-  series.push({ name: "Mentor", color: "var(--status-info-fg)", values: row.competencies.map((c) => c.mentor) });
-  return series;
 }
 
 export function MemberTable({ members, periodLabel }: { members: readonly MentorMemberRow[]; periodLabel: string }) {
@@ -196,13 +181,6 @@ export function MemberDetail({
           />
           <RadarLegend series={series} className="justify-center" />
         </>
-      )}
-
-      {row.peer.status === "hidden" && (
-        <p className="flex items-start gap-2 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--accent-default)_45%,var(--border-card))] bg-[var(--accent-subtle)] p-3 text-sm text-[var(--accent-text)]">
-          <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          Akran puanı eşik altında kaldığı için gizli.
-        </p>
       )}
 
       {row.weightBreakdown ? (
