@@ -3,6 +3,8 @@
 // yayımlanan (en yüksek sıra / round).
 
 export const PERSON_TAB_PARAM = "sekme";
+/** Sonuçlar sayfasındaki ekip seçimi (team-results TEAM_PARAM ile aynı; istemci dosyası sunucu görünümünü içe almasın diye ayrı). */
+export const PERSON_TEAM_PARAM = "ekip";
 export const PERSON_EVALUATION_PARAM = "degerlendirme";
 
 export const PERSON_TABS = [
@@ -38,9 +40,12 @@ export function personPageHref(
     periodId?: string | null;
     /** "Sorular ve cevaplar" filtreleri (answerFilterParams); yalnız o sekmede bağlantıya yazılır. */
     filters?: readonly [string, string][];
+    /** Sonuçlar sayfasında seçili ekip (?ekip=); yalnız "Sonuçlara dön" için taşınır (Efe, 22 Ara). */
+    teamId?: number | null;
   } = {},
 ): string {
   const params = new URLSearchParams({ sprint: String(sprintId) });
+  if (state.teamId != null) params.set(PERSON_TEAM_PARAM, String(state.teamId));
   if (state.tab && state.tab !== "puanlar") params.set(PERSON_TAB_PARAM, state.tab);
   if (state.periodId) params.set(PERSON_EVALUATION_PARAM, state.periodId);
   if (state.tab === "yanitlar") for (const [key, value] of state.filters ?? []) params.set(key, value);

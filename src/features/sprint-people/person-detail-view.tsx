@@ -14,6 +14,7 @@ import {
   PERSON_TAB_PARAM,
   PERSON_TABS,
   personPageHref,
+  PERSON_TEAM_PARAM,
   personSprintAverage,
 } from "./person-view-state";
 import { SegmentTabs } from "./segment-tabs";
@@ -23,10 +24,13 @@ const DEFAULT_FILTERS: AnswerFilters = { type: null, competency: null, query: ""
 export function PersonDetailView({
   detail,
   sprintId,
+  teamId = null,
   filters = DEFAULT_FILTERS,
 }: {
   detail: PersonDetail;
   sprintId: number;
+  /** Sonuçlar'da seçili ekip (?ekip=); sayfa içi bağlantılarda ve geri bağlantısında korunur (Efe, 22 Ara). */
+  teamId?: number | null;
   /** "Sorular ve cevaplar" filtreleri (URL); sekmede gezinirken korunur. */
   filters?: AnswerFilters;
 }) {
@@ -36,6 +40,7 @@ export function PersonDetailView({
       tab: detail.tab,
       periodId: detail.selectedPeriodId,
       filters: answerFilterParams(filters),
+      teamId,
       ...state,
     });
   const answerCompetencies = [
@@ -47,6 +52,7 @@ export function PersonDetailView({
     .sort((a, b) => a.name.localeCompare(b.name, "tr"));
   const keep: [string, string][] = [
     ["sprint", String(sprintId)],
+    ...(teamId !== null ? ([[PERSON_TEAM_PARAM, String(teamId)]] as [string, string][]) : []),
     [PERSON_TAB_PARAM, "yanitlar"],
     ...(detail.selectedPeriodId ? ([[PERSON_EVALUATION_PARAM, detail.selectedPeriodId]] as [string, string][]) : []),
     ...answerFilterParams({ ...filters, competency: null, query: "", kind: null }),
@@ -58,6 +64,7 @@ export function PersonDetailView({
         name={detail.name}
         subtitle={[...new Set([detail.sprintName, ...detail.periods.map((p) => p.teamName)])].join(" · ")}
         sprintId={sprintId}
+        teamId={teamId}
         sprintAverage={personSprintAverage(detail.periods.map((p) => p.scores.overall))}
         levels={detail.levels}
       />

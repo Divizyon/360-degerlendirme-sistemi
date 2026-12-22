@@ -7,6 +7,7 @@ import {
   parseTeamResultsTab,
   SPRINT_PARAM,
   TAB_PARAM,
+  TEAM_PARAM,
   type TeamResultsTab,
 } from "@/features/team-results/team-results-view";
 
@@ -23,8 +24,8 @@ export const LEVEL_PAGES = {
 export const OTHER_SCOPE: Record<LevelScope, LevelScope> = { program: "person", person: "program" };
 
 /** Sonuçlar sayfasında dönülecek görünüm. */
-export type ResultsReturn = { sprintId: number | null; tab: TeamResultsTab };
-export const DEFAULT_RESULTS_RETURN: ResultsReturn = { sprintId: null, tab: "overview" };
+export type ResultsReturn = { sprintId: number | null; tab: TeamResultsTab; teamId?: number | null };
+export const DEFAULT_RESULTS_RETURN: ResultsReturn = { sprintId: null, tab: "overview", teamId: null };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -35,12 +36,17 @@ export function parseIterationParam(value: string | string[] | undefined): numbe
 }
 
 export function parseResultsReturn(params: SearchParams): ResultsReturn {
-  return { sprintId: parseSprintParam(params[SPRINT_PARAM]), tab: parseTeamResultsTab(params[TAB_PARAM]) };
+  return {
+    sprintId: parseSprintParam(params[SPRINT_PARAM]),
+    tab: parseTeamResultsTab(params[TAB_PARAM]),
+    teamId: parseSprintParam(params[TEAM_PARAM]),
+  };
 }
 
 function returnParams(ret: ResultsReturn): [string, string][] {
   const entries: [string, string][] = [];
   if (ret.sprintId !== null) entries.push([SPRINT_PARAM, String(ret.sprintId)]);
+  if (ret.sprintId !== null && ret.teamId != null) entries.push([TEAM_PARAM, String(ret.teamId)]);
   if (ret.tab === "people") entries.push([TAB_PARAM, PEOPLE_TAB]);
   return entries;
 }

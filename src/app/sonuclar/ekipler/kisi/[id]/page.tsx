@@ -40,6 +40,8 @@ export default function SprintPersonPage(props: PageProps<"/sonuclar/ekipler/kis
 async function SprintPersonContent({ params, searchParams }: PageProps<"/sonuclar/ekipler/kisi/[id]">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const sprintId = parseSprintParam(query.sprint);
+  // Sonuçlar'da seçili ekip; yalnız geri dönüş bağlantısı için (Efe, 22 Ara).
+  const teamId = parseSprintParam(query.ekip);
   if (!UUID_PATTERN.test(id) || sprintId === null) notFound();
 
   // Rol kontrolü (yalnız program ekibi) getPersonDetail içinde, sunucuda yapılır.
@@ -58,5 +60,5 @@ async function SprintPersonContent({ params, searchParams }: PageProps<"/sonucla
       </Card>
     );
   }
-  return <PersonDetailView detail={result.data} sprintId={sprintId} filters={parseAnswerFilters(query)} />;
+  return <PersonDetailView detail={result.data} sprintId={sprintId} teamId={teamId} filters={parseAnswerFilters(query)} />;
 }

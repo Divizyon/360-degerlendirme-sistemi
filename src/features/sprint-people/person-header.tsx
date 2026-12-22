@@ -14,8 +14,9 @@ import { teamResultsHref } from "@/features/team-results/team-results-view";
 
 export const PRIVACY_NOTE = "Yalnız program ekibi görür; yanıt okumaları kayıt altına alınır.";
 
-export function personBackHref(sprintId: number): string {
-  return `/sonuclar/ekipler${teamResultsHref(sprintId, "people")}`;
+/** Sonuçlar → Kişiler sekmesine döner; Sonuçlar'da ekip seçiliyse o ekip korunur. */
+export function personBackHref(sprintId: number, teamId: number | null = null): string {
+  return `/sonuclar/ekipler${teamResultsHref({ sprintId, teamId }, "people")}`;
 }
 
 export function PersonHeader({
@@ -24,6 +25,7 @@ export function PersonHeader({
   sprintId,
   sprintAverage,
   levels,
+  teamId = null,
 }: {
   name: string;
   /** "Sprint 1 · Divizyon Günlüğü". */
@@ -32,6 +34,8 @@ export function PersonHeader({
   /** Kişinin sprintteki değerlendirmelerinin genel puanlarının ortalaması; yoksa null. */
   sprintAverage: number | null;
   levels: readonly IterationLevel[] | null;
+  /** Sonuçlar'da seçili ekip; geri bağlantısında korunur. */
+  teamId?: number | null;
 }) {
   const pick = levels === null ? null : pickIterationLevel(sprintAverage, levels);
   const level =
@@ -48,7 +52,7 @@ export function PersonHeader({
   return (
     <header className="flex flex-col gap-2">
       <Link
-        href={personBackHref(sprintId)}
+        href={personBackHref(sprintId, teamId)}
         className="inline-flex w-fit min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />

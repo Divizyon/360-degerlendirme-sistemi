@@ -12,6 +12,8 @@ const LEVELS = [
 describe("PersonHeader (kompakt üst kısım)", () => {
   it("goes back to the Kişiler tab of the sprint", () => {
     expect(personBackHref(122)).toBe("/sonuclar/ekipler?sprint=122&sekme=kisiler");
+    // Sonuçlarda ekip seçiliyse geri dönüşte korunur (Efe, 22 Ara).
+    expect(personBackHref(122, 20)).toBe("/sonuclar/ekipler?sprint=122&ekip=20&sekme=kisiler");
   });
 
   it("shows name, team, the sprint average with its level stars and the one-line note", () => {

@@ -30,6 +30,12 @@ describe("level pages", () => {
       "/sonuclar/ekipler?sprint=124&sekme=kisiler",
     );
     expect(resultsBackHref(parseResultsReturn({ sprint: "124" }))).toBe("/sonuclar/ekipler?sprint=124");
+    expect(resultsBackHref(parseResultsReturn({ sprint: "124", ekip: "20", sekme: "kisiler" }))).toBe(
+      "/sonuclar/ekipler?sprint=124&ekip=20&sekme=kisiler",
+    );
+    expect(levelPageHref("person", 97, { sprintId: 124, tab: "overview", teamId: 20 })).toBe(
+      "/program-seviyesi/kisi?iterasyon=97&sprint=124&ekip=20",
+    );
     expect(resultsBackHref(parseResultsReturn({}))).toBe("/sonuclar/ekipler");
     expect(resultsBackHref(parseResultsReturn({ sprint: "abc", sekme: "x" }))).toBe("/sonuclar/ekipler");
   });

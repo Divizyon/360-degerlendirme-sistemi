@@ -17,6 +17,7 @@ import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { SectionCard } from "@/components/ui-kit/section-card";
 
 import { filterAndSortPeople, type SprintPeopleSort, type SprintPerson } from "./build-sprint-people";
+import { personPageHref } from "./person-view-state";
 
 const SORTS: { value: SprintPeopleSort; label: string }[] = [
   { value: "name", label: "Ada göre" },
@@ -28,8 +29,9 @@ function formatScore(value: number): string {
   return value.toFixed(1).replace(".", ",");
 }
 
-export function personHref(participantId: string, sprintId: number): string {
-  return `/sonuclar/ekipler/kisi/${encodeURIComponent(participantId)}?sprint=${sprintId}`;
+/** Kişi sayfası; Sonuçlar'da ekip seçiliyse ?ekip= geri dönüş için taşınır. */
+export function personHref(participantId: string, sprintId: number, teamId: number | null = null): string {
+  return personPageHref(participantId, sprintId, { teamId });
 }
 
 export function SprintPeopleCard({
@@ -37,9 +39,12 @@ export function SprintPeopleCard({
   sprintId,
   sprintName,
   errorMessage,
+  teamId = null,
 }: {
   people: readonly SprintPerson[];
   sprintId: number;
+  /** Sonuçlar'da seçili ekip (?ekip=); kişi bağlantısı geri dönüş için taşır. */
+  teamId?: number | null;
   sprintName: string;
   errorMessage?: string;
 }) {
@@ -107,7 +112,7 @@ export function SprintPeopleCard({
                       <TableRow key={person.participantId}>
                         <TableCell className="font-semibold">
                           <Link
-                            href={personHref(person.participantId, sprintId)}
+                            href={personHref(person.participantId, sprintId, teamId)}
                             className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[var(--accent-default)]"
                           >
                             {person.name}
@@ -148,7 +153,7 @@ export function SprintPeopleCard({
                         </TableCell>
                         <TableCell className="text-right">
                           <Link
-                            href={personHref(person.participantId, sprintId)}
+                            href={personHref(person.participantId, sprintId, teamId)}
                             aria-label={`${person.name}: puanlar ve yanıtlar`}
                             className="inline-flex text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                           >
