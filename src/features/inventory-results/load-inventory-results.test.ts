@@ -55,6 +55,7 @@ function deps(role: string, overrides: Partial<LoadInventoryResultsDeps> = {}): 
       { id: "p1", name: "Ada", surname: "Bir" },
       { id: "p2", name: "Can", surname: "İki" },
     ]),
+    listInventoryPeriods: vi.fn(async () => []),
     listPeriodParticipants: vi.fn(async () => [
       { period_id: "p122a", participant_id: "p1" },
       { period_id: "p122b", participant_id: "p2" },
@@ -137,6 +138,30 @@ describe("loadInventoryResults", () => {
     );
     expect(result.ok && [result.data.iterationId, result.data.selectedSprint, result.data.selectedTeamId]).toEqual([95, null, null]);
     expect(result.ok && result.data.inventory?.overall.personCount).toBe(1);
+  });
+
+  it("aynı ekipte iki sprint çifti: seçili sprintin çifti alınır, ortalamaya karışmaz", async () => {
+    const pair = (baseline: number, end: number, b: string, e: string) => ({
+      ...r("p1", 1, baseline, end),
+      baseline_period_id: b,
+      end_period_id: e,
+    });
+    const d = deps("program_ekibi", {
+      listSectionProgress: async () => [pair(2, 3, "b1", "e1"), pair(4, 5, "b2", "e2"), r("p2", 2, 4, 4)],
+      listInventoryPeriods: vi.fn(async () => [
+        { id: "b1", sprint_id: 122, starts_at: "2026-12-03T09:00:00Z" },
+        { id: "e1", sprint_id: 122, starts_at: "2026-12-16T09:00:00Z" },
+        { id: "b2", sprint_id: 236, starts_at: "2026-12-18T09:00:00Z" },
+        { id: "e2", sprint_id: 236, starts_at: "2026-12-30T09:00:00Z" },
+      ]),
+    });
+    const result = await loadInventoryResults({ sprintId: 122, iterationId: 97, teamId: 1 }, d);
+    if (!result.ok) throw new Error("ok değil");
+    expect(result.data.inventory?.overall).toMatchObject({ baseline: 2, end: 3, personCount: 1 });
+    expect(d.listInventoryPeriods).toHaveBeenCalledWith(["b1", "e1", "b2", "e2"]);
+    // Sprintsiz (eski) satır her sprintte sayılır.
+    const all = await loadInventoryResults({ sprintId: 122, iterationId: 97, teamId: null }, d);
+    expect(all.ok && all.data.inventory?.overall.personCount).toBe(2);
   });
 
   it("direktör: ortalamalar var, kişi listesi yok; adlar ve katılımcılar okunmaz", async () => {

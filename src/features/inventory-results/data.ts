@@ -67,6 +67,9 @@ function makeDeps(): LoadInventoryResultsDeps {
           .in("participant_id", participantIds),
       );
     },
+    async listInventoryPeriods(ids) {
+      return check(await (await db()).from("periods").select("id, sprint_id, starts_at").in("id", ids));
+    },
     logError: logTo("inventory-results"),
   };
 }

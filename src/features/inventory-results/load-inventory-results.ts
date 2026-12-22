@@ -8,6 +8,7 @@ import { namedRowsSchema, sectionProgressRowsSchema, userRowsSchema } from "@/fe
 import type { ActionResult } from "@/lib/action-result";
 import { z } from "zod";
 
+import { inventoryPeriodIds, selectInventoryPairs, type InventoryPeriodInfo } from "./inventory-pairs";
 import { resolveSprint, resolveTeam } from "./results-mode";
 import {
   buildProgramInventory,
@@ -65,6 +66,16 @@ const sprintRowsSchema = z.array(
   z.object({ id: z.number(), name: z.string(), starts_on: z.string().nullable(), iteration_id: z.number().nullable() }),
 );
 const participantRowsSchema = z.array(z.object({ period_id: z.string(), participant_id: z.string() }));
+const inventoryPeriodRowsSchema = z.array(
+  z.object({ id: z.string(), sprint_id: z.number().nullable(), starts_at: z.string() }),
+);
+
+/** Envanter dönemlerinin sprint ve başlangıç bilgisi (çift seçimi için). */
+export function inventoryPeriodMap(raw: unknown): Map<string, InventoryPeriodInfo> {
+  return new Map(
+    inventoryPeriodRowsSchema.parse(raw ?? []).map((row) => [row.id, { sprintId: row.sprint_id, startsAt: row.starts_at }]),
+  );
+}
 
 export type ResultPeriodRow = z.infer<typeof resultPeriodRowsSchema>[number];
 export type SprintRow = z.infer<typeof sprintRowsSchema>[number];
@@ -113,6 +124,8 @@ export interface LoadInventoryResultsDeps {
   listTeams(ids: number[]): Promise<unknown>;
   listUsers(ids: string[]): Promise<unknown>;
   listPeriodParticipants(periodIds: string[], participantIds: string[]): Promise<unknown>;
+  /** Envanter dönemleri: id, sprint_id, starts_at (çift seçimi). */
+  listInventoryPeriods(ids: string[]): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
@@ -204,9 +217,17 @@ export async function loadInventoryResults(
     const iterationId = selectedSprint?.iterationId ?? defaultIteration;
     const selectedTeamId = resolveTeam(selectedSprint?.teamIds ?? [], input.teamId);
 
-    const scopedRows = rows.filter(
+    // Sprint bazında envanter: kişi başına seçili sprintin tek çifti (sprintsiz eski çift de sayılır); sprint yoksa en son
+    // çift. İki sprintin puanları ortalamaya karışmaz.
+    const iterationRows = rows.filter(
       (row) => row.iteration_id === iterationId && (selectedTeamId === null || row.team_id === selectedTeamId),
     );
+    const periodIds = inventoryPeriodIds(iterationRows);
+    const inventoryPeriods = inventoryPeriodMap(periodIds.length > 0 ? await deps.listInventoryPeriods(periodIds) : []);
+    const scopedRows = selectInventoryPairs(iterationRows, inventoryPeriods, {
+      sprintId: selectedSprint?.id ?? null,
+      fallbackToLatest: false,
+    });
     const participantIds = [...new Set(scopedRows.map((row) => row.participant_id))];
     const includePeople = audience === "program";
 

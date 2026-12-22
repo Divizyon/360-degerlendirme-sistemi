@@ -21,6 +21,25 @@ const section = (overrides: Record<string, unknown>) => ({
 const names = { iterations: new Map([[7, "Güz 2026"]]), teams: new Map([[3, "Çınar"]]) };
 
 describe("buildPersonInventory (kişi sayfası envanter)", () => {
+  it("iki sprint çifti: kişi sayfasının sprintinin çifti, yoksa en son çift", () => {
+    const pairRows = [
+      section({ baseline_score: 2, end_score: 3, inventory_gap: 1, baseline_period_id: "b1", end_period_id: "e1" }),
+      section({ baseline_score: 4, end_score: 4.5, inventory_gap: 0.5, baseline_period_id: "b2", end_period_id: "e2" }),
+    ];
+    const periods = new Map([
+      ["b1", { sprintId: 122, startsAt: "2026-12-03T09:00:00Z" }],
+      ["e1", { sprintId: 122, startsAt: "2026-12-16T09:00:00Z" }],
+      ["b2", { sprintId: 236, startsAt: "2026-12-18T09:00:00Z" }],
+      ["e2", { sprintId: 236, startsAt: "2026-12-30T09:00:00Z" }],
+    ]);
+    const base = { participantId: ME, iterationId: 7, sectionRows: pairRows, typeRows: [], periodOrder: [], names };
+    const cell = (sprintId: number) =>
+      buildPersonInventory({ ...base, pairs: { sprintId, periods } }).groups[0]?.sections[0];
+    expect(cell(122)).toMatchObject({ baseline: 2, end: 3 });
+    expect(cell(236)).toMatchObject({ baseline: 4, end: 4.5 });
+    expect(cell(999)).toMatchObject({ baseline: 4, end: 4.5 });
+  });
+
   it("keeps the person's rows of the sprint's iteration and the latest stored inventory type scores", () => {
     const inventory = buildPersonInventory({
       participantId: ME,

@@ -4,6 +4,7 @@
 // (participant_type_scores: baseline_inventory / end_inventory); yeniden hesaplanmaz, yoksa boş kalır.
 import type { MemberSectionCell, MemberStatus } from "@/features/mentor-inventory-progress/inventory-progress";
 import type { SectionProgressRow } from "@/features/mentor-inventory-progress/schemas";
+import { selectInventoryPairs, type InventoryPeriodInfo } from "@/features/inventory-results/inventory-pairs";
 import { buildMyInventoryProgress, listMyInventoryGroups } from "@/features/results/my-inventory-progress";
 
 import type { TypeScoreRow } from "./person-scores";
@@ -24,10 +25,18 @@ export function buildPersonInventory(input: {
   typeRows: readonly TypeScoreRow[];
   periodOrder: readonly string[];
   names: { iterations: ReadonlyMap<number, string>; teams: ReadonlyMap<number, string> };
+  /**
+   * Sprint bazında envanter (veri #347): seçili sprintin çifti, yoksa en son çift. Verilmezse satırlar olduğu gibi
+   * (her grupta tek çift varsayılır).
+   */
+  pairs?: { sprintId: number | null; periods: ReadonlyMap<string, InventoryPeriodInfo> };
 }): PersonInventory {
-  const rows = input.sectionRows.filter(
+  const own = input.sectionRows.filter(
     (row) => row.participant_id === input.participantId && row.iteration_id === input.iterationId,
   );
+  const rows = input.pairs
+    ? selectInventoryPairs(own, input.pairs.periods, { sprintId: input.pairs.sprintId, fallbackToLatest: true })
+    : own;
   const groups = listMyInventoryGroups(rows, input.names).flatMap((group) => {
     const progress = buildMyInventoryProgress(input.participantId, group, rows, []);
     return progress ? [{ key: group.key, label: group.label, status: progress.status, sections: progress.sections }] : [];

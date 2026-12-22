@@ -13,6 +13,9 @@ export const sectionProgressRowsSchema = z.array(
     end_score: z.number().nullable(),
     inventory_gap: z.number().nullable(),
     compared_question_count: z.number(),
+    // Sprint bazında envanter (veri #347): çifti ayıran dönemler. Seçimi kullanan ekranlar okur; diğerleri yok sayar.
+    baseline_period_id: z.string().nullable().optional(),
+    end_period_id: z.string().nullable().optional(),
   }),
 );
 

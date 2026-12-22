@@ -21,6 +21,9 @@ import {
   type UserRow,
 } from "./build-sprint-people";
 import { groupReceivedAnswers, rateeResponseRowsSchema, type ReceivedPeriod } from "./person-answers";
+import { inventoryPeriodIds } from "@/features/inventory-results/inventory-pairs";
+import { inventoryPeriodMap } from "@/features/inventory-results/load-inventory-results";
+
 import { buildPersonInventory, type PersonInventory } from "./person-inventory";
 import { pickEvaluation, type PersonTab } from "./person-view-state";
 import { buildPeriodScores, type CompetencyResultRow, type PersonPeriodScores } from "./person-scores";
@@ -193,6 +196,7 @@ export async function getPersonDetail(
       view.tab === "envanter"
         ? await readInventory(client, {
             participantId,
+            sprintId,
             iterationId: sprintRow?.iteration_id ?? null,
             typeRows: scoreRows,
             periodOrder: sortedPeriods.map((p) => p.id),
@@ -250,7 +254,14 @@ type Client = Awaited<ReturnType<ReturnType<typeof lazyClient>>>;
  */
 async function readInventory(
   client: Client,
-  input: { participantId: string; iterationId: number | null; typeRows: Parameters<typeof buildPersonInventory>[0]["typeRows"]; periodOrder: string[] },
+  input: {
+    participantId: string;
+    /** Kişi sayfasının sprinti: envanterde bu sprintin çifti, yoksa en son çift (veri #347). */
+    sprintId: number;
+    iterationId: number | null;
+    typeRows: Parameters<typeof buildPersonInventory>[0]["typeRows"];
+    periodOrder: string[];
+  },
 ): Promise<PersonInventory | null> {
   try {
     const raw = check(await client.schema("deg360").rpc("get_inventory_section_progress", { p_participant_id: input.participantId }));
@@ -258,13 +269,18 @@ async function readInventory(
     const own = sectionRows.filter((row) => row.participant_id === input.participantId && row.iteration_id === input.iterationId);
     const teamIds = [...new Set(own.flatMap((row) => (row.team_id === null ? [] : [row.team_id])))];
     const ortak = client.schema("ortak");
-    const [iterations, teams] = await Promise.all([
+    const periodIds = inventoryPeriodIds(own);
+    const [iterations, teams, inventoryPeriods] = await Promise.all([
       input.iterationId === null ? Promise.resolve([]) : ortak.from("iterations").select("id, name").eq("id", input.iterationId).then(check),
       teamIds.length ? ortak.from("squads").select("id, name").in("id", teamIds).then(check) : Promise.resolve([]),
+      periodIds.length
+        ? client.schema("deg360").from("periods").select("id, sprint_id, starts_at").in("id", periodIds).then(check)
+        : Promise.resolve([]),
     ]);
     return buildPersonInventory({
       ...input,
       sectionRows,
+      pairs: { sprintId: input.sprintId, periods: inventoryPeriodMap(inventoryPeriods) },
       names: {
         iterations: new Map(namedRowsSchema.parse(iterations ?? []).map((row) => [row.id, row.name])),
         teams: new Map(namedRowsSchema.parse(teams ?? []).map((row) => [row.id, row.name])),
