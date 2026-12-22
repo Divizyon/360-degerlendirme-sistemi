@@ -10,7 +10,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("./actions", () => ({}));
 
 import type { PeriodListItem } from "./load-period-list";
-import { buildOverviewRows } from "./period-overview-table";
 import { SprintPageView } from "./sprint-page-view";
 import { buildSprintSections } from "./sprint-sections";
 
@@ -42,14 +41,12 @@ const participation = Object.fromEntries(
     { assigned: 10, completed: 5, participantIds: Array.from({ length: 11 + index }, (_, n) => `${period.id}-${n}`) },
   ]),
 );
-const sprints = [{ id: 3, name: "Sprint 3", startsOn: "2026-12-21", endsOn: "2026-12-25" }];
 
 function render(canManage = true) {
   return renderToStaticMarkup(
     <SprintPageView
       sprint={{ id: 3, name: "Sprint 3" }}
       iteration={{ id: 7, name: "Güz 2026 Dönemi" }}
-      row={buildOverviewRows(periods, sprints, 7, participation)[0] ?? null}
       sections={buildSprintSections(periods, 3, participation)}
       canManage={canManage}
     />,
@@ -57,13 +54,14 @@ function render(canManage = true) {
 }
 
 describe("SprintPageView", () => {
-  it("shows the back link, sprint heading, subtitle and status", () => {
+  it("shows the back link and the sprint heading, without the program period / dates / scope / status line (Efe 23 Ara)", () => {
     const html = render();
     expect(html).toMatch(/href="\/donemler\?donem=7"[^>]*>.*Değerlendirme dönemleri<\/a>/);
     expect(html).toContain("<h1>Sprint 3</h1>");
-    // The draft squad period (Program İzleme, 14 people) is not counted (Efe, 21 Ara): 11 + 12 + 13.
-    expect(html).toContain("Güz 2026 Dönemi · 21–25 Ara · 4 squad · 36 kişi");
-    expect(html).toMatch(/rounded-full[^"]*">Açık</);
+    expect(html).not.toContain("Güz 2026 Dönemi ·");
+    expect(html).not.toContain("squad · ");
+    expect(html).not.toContain(" kişi");
+    expect(html).not.toMatch(/rounded-full[^"]*">Açık</);
   });
 
   it("shows the four squad cards with Sprinti yönet", () => {
@@ -95,7 +93,6 @@ describe("SprintPageView with inventories", () => {
       <SprintPageView
         sprint={{ id: 3, name: "Sprint 3" }}
         iteration={{ id: 7, name: "Güz 2026 Dönemi" }}
-        row={null}
         sections={buildSprintSections(withInventory, 3, participation)}
         canManage
       />,

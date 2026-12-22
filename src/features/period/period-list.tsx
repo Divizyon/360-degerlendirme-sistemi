@@ -720,7 +720,12 @@ function SquadCardGrid({
   canDelete,
 }: { cards: readonly SquadCard[]; canManage: boolean } & CardDeleteProps) {
   return (
-    <div className={cn("grid grid-cols-1 items-stretch gap-5", cards.length > 1 && "md:grid-cols-2")}>
+    // Efe (23 Ara): as many columns as fit (at least 22rem each: 3 at 1440, 2 at 1280, 1 on phones), so
+    // the cards fill the content's width; every squad's cards line up in the same columns.
+    <div
+      data-squad-card-grid=""
+      className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-stretch gap-5"
+    >
       {cards.map((card) => (
         <SquadPeriodCard
           key={card.periodId}
