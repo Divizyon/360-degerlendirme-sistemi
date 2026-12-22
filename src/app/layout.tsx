@@ -61,7 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <main
               id="main"
               tabIndex={-1}
-              className="flex w-full max-w-[1440px] flex-1 flex-col px-4 py-4 outline-none sm:px-6 sm:pt-5 sm:pb-12 lg:px-10 lg:pb-16 mx-auto group-has-[[data-mobile-bottom-nav=true]]/shell:pb-[calc(5rem+env(safe-area-inset-bottom))] group-has-[[data-mobile-bottom-nav=true]]/shell:sm:pb-6 group-has-[[data-mobile-bottom-nav=true]]/shell:lg:pb-8"
+              className="flex w-full max-w-[1440px] flex-1 flex-col px-4 py-4 outline-none sm:px-6 sm:pt-2.5 sm:pb-12 lg:px-10 lg:pb-16 mx-auto group-has-[[data-mobile-bottom-nav=true]]/shell:pb-[calc(5rem+env(safe-area-inset-bottom))] group-has-[[data-mobile-bottom-nav=true]]/shell:sm:pb-6 group-has-[[data-mobile-bottom-nav=true]]/shell:lg:pb-8"
             >
               {children}
             </main>
