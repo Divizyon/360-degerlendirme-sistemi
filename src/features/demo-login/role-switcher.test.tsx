@@ -39,7 +39,7 @@ describe("role switcher options (034)", () => {
     ]);
     expect(ROLE_SWITCHER_TARGETS).toEqual({
       program_ekibi: "/genel-bakis",
-      katilimci: "/degerlendirmelerim",
+      katilimci: "/ozetim",
       mentor: "/degerlendirmelerim",
     });
     // Every segment is a role the existing demo action accepts.
