@@ -65,6 +65,35 @@ describe("Ekiplerin görevleri: iç içe halkalar (Efe 23 Ara)", () => {
     expect(renderToStaticMarkup(<TeamTasksChart bars={[]} />)).toContain("Bu seçimde ekip yok.");
   });
 
+  it("has eight distinct ring colours, each visible on the cream and the dark card (dark theme values)", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
+    const block = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf("\n}", css.indexOf(`${selector} {`)));
+    const dark = block(".dark");
+    const root = block(":root");
+    const hexOf = (scope: string, name: string) => scope.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))?.[1] ?? null;
+    const darkHex = (token: string) => hexOf(dark, token) ?? hexOf(root, token);
+    const channel = (hex: string, i: number) => {
+      const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = (hex: string) => 0.2126 * channel(hex, 0) + 0.7152 * channel(hex, 1) + 0.0722 * channel(hex, 2);
+    const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    const cream = hexOf(root, "--bg-surface")!;
+    const darkCard = hexOf(dark, "--bg-surface")!;
+    const values = RING_COLORS.map((color) => darkHex(color.slice(4, -1)));
+    expect(values).toHaveLength(8);
+    expect(values.every(Boolean)).toBe(true);
+    expect(new Set(values.map((v) => v!.toLowerCase())).size).toBe(8);
+    // The first four are the colours Efe approved (the amber accent is the lightest, 1.7:1 on cream);
+    // the four added for teams 5-8 are clearly visible on cream (>= 2.2:1).
+    values.forEach((value, index) => {
+      expect(ratio(value!, cream)).toBeGreaterThanOrEqual(index < 4 ? 1.7 : 2.2);
+      expect(ratio(value!, darkCard)).toBeGreaterThanOrEqual(3);
+    });
+    expect(RING_COLORS).not.toContain("var(--chart-peer)");
+    expect(RING_COLORS).not.toContain("var(--status-warning-fg)");
+  });
+
   it("colours the arcs and legend squares with the dark theme's tokens in both themes; track and texts keep the page theme", () => {
     const html = renderToStaticMarkup(<TeamTasksChart bars={BARS} />);
     expect(RING_COLOR_SCOPE).toBe("dark");

@@ -88,15 +88,18 @@ const SWEEP = 270;
  */
 export const RING_COLOR_SCOPE = "dark";
 
+// Eight distinct colours, each visible on the cream (light) and the dark card (dark theme values,
+// >= 2.2:1 on both). Not --chart-peer (almost white in .dark), --status-warning-fg (= the accent in
+// .dark) or --chart-self (almost the accent).
 export const RING_COLORS = [
   "var(--accent-default)",
   "var(--status-info-fg)",
   "var(--status-success-fg)",
   "var(--status-error-fg)",
-  "var(--chart-peer)",
+  "var(--type-technical)",
+  "var(--type-peer)",
   "var(--chart-lead)",
-  "var(--chart-self)",
-  "var(--status-warning-fg)",
+  "var(--type-self)",
 ] as const;
 
 export type Ring = {
