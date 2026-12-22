@@ -82,6 +82,18 @@ describe("TeamResultsView", () => {
     }
   });
 
+  it("hideSprintSwitch: başlıkta sprint seçici yok, PDF ve program seviyesi bağlantısı kalır (Efe, 22 Ara)", () => {
+    const shown = renderToStaticMarkup(<TeamResultsView data={data} />);
+    const hidden = renderToStaticMarkup(
+      <TeamResultsView data={data} hideSprintSwitch programLevelLink={<a href="/program-seviyesi">Program seviyesi belirleme</a>} />,
+    );
+    const switchMarker = 'href="?sprint=1"';
+    expect(shown).toContain(switchMarker);
+    expect(hidden).not.toContain(switchMarker);
+    expect(hidden).toContain("PDF");
+    expect(hidden).toContain('href="/program-seviyesi"');
+  });
+
   it("sekmeler: Genel bakış varsayılan; bağlantılar sprinti, sprint seçici sekmeyi korur (Efe, 22 Ara)", () => {
     const overview = renderToStaticMarkup(
       <TeamResultsView data={data} people={<section data-slot="sprint-people" />} />,

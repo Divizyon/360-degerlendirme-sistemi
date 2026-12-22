@@ -295,6 +295,7 @@ export function TeamResultsView({
   programLevelLink,
   people,
   tab = "overview",
+  hideSprintSwitch = false,
 }: {
   data: TeamResultsPageData;
   audience?: TeamResultsAudience;
@@ -306,6 +307,8 @@ export function TeamResultsView({
   people?: React.ReactNode;
   /** Seçili sekme; Kişiler yalnız program ekibinde (direktörde sekme çubuğu yok). */
   tab?: TeamResultsTab;
+  /** Efe (22 Ara): sprint seçici sayfanın ortak üst çubuğunda (Sonuç türü ile aynı satır) olduğunda başlıkta çizilmez. */
+  hideSprintSwitch?: boolean;
 }) {
   const activeTab: TeamResultsTab = audience === "program" ? tab : "overview";
   // Efe (22 Ara): başlığın altındaki açıklama satırı kalktı; bilgi (i) ikonu başlıkta kalır.
@@ -326,7 +329,7 @@ export function TeamResultsView({
       actions={
         <>
           {audience === "program" && programLevelLink}
-          {data.selectedSprint && <SprintSwitch data={data} tab={activeTab} />}
+          {data.selectedSprint && !hideSprintSwitch && <SprintSwitch data={data} tab={activeTab} />}
           {data.selectedSprint && <PrintButton />}
         </>
       }
