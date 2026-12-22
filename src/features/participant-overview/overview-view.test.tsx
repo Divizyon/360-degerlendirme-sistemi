@@ -9,13 +9,14 @@ const forms: FormsSummary = {
   done: 1,
   left: 6,
   expired: 0,
+  otherLeft: 0,
   percent: 14,
   headline: "6 formun kaldı, 9 gün var",
   description: "SPR-01",
   calendar: { percent: 23, todayLabel: "Bugün, 22 Ara", startLabel: "20 Ara başladı", endLabel: "31 Ara kapanıyor" },
   types: [{ relation: "teammate", label: "Akran", done: 1, total: 3 }],
 };
-const point = (id: string, score: number, change: number | null) => ({ periodId: id, title: `${id} – Günlük`, score, change });
+const point = (id: string, score: number, change: number | null) => ({ periodId: id, title: `${id} – Günlük`, score, previous: change === null ? null : score - change, change });
 
 describe("OverviewView", () => {
   it("shows the remaining forms, the score line and a comment", () => {

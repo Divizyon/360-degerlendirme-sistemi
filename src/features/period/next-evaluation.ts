@@ -62,15 +62,6 @@ export function listNextEvaluations(
   return open;
 }
 
-/** Id of the evaluation to open next; null when nothing is waiting. */
-export function pickNextEvaluation(
-  candidates: readonly NextEvaluationCandidate[],
-  currentAssignmentId: string,
-  now: Date,
-): string | null {
-  return listNextEvaluations(candidates, currentAssignmentId, now)[0]?.id ?? null;
-}
-
 const UNKNOWN_NEXT: SubmitEvaluationOutcome = { nextAssignmentId: null, remainingCount: null };
 
 export type FindNextEvaluationDeps = {

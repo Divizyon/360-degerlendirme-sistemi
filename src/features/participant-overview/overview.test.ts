@@ -47,13 +47,20 @@ describe("buildFormsSummary", () => {
     expect(summary?.calendar).toMatchObject({ todayLabel: "Bugün, 22 Ara", startLabel: "20 Ara başladı", endLabel: "31 Ara kapanıyor" });
   });
 
-  it("uses the open period that ends first when several are open", () => {
+  it("summarises the period the list opens and counts the other open ones apart", () => {
     const summary = buildFormsSummary(
       [form(), form({ periodId: "p2", periodTitle: "SPR-02", periodEndsAt: "2026-12-22T20:59:00Z" })],
       NOW,
     );
-    expect(summary?.headline).toBe("2 formun kaldı, bugün son gün");
-    expect(summary?.description).toContain("İlk kapanan: SPR-02");
+    expect(summary).toMatchObject({ total: 1, left: 1, otherLeft: 1, headline: "1 formun kaldı, bugün son gün" });
+    expect(summary?.description).toContain("SPR-02");
+  });
+
+  it("gives one last day when the period ends at midnight", () => {
+    const summary = buildFormsSummary([form({ periodEndsAt: "2026-12-31T21:00:00Z" })], Date.parse("2026-12-31T09:00:00Z"));
+    expect(summary?.headline).toContain("bugün son gün");
+    expect(summary?.description).toContain("Son gün: 31 Aralık, 23:59");
+    expect(summary?.calendar?.endLabel).toBe("31 Ara kapanıyor");
   });
 
   it("does not say all done when forms expired", () => {
@@ -105,6 +112,7 @@ describe("pickComment", () => {
 describe("labels", () => {
   it("shortens period titles and signs changes", () => {
     expect(shortPeriodTitle("SPR-04 – Divizyon Günlüğü")).toBe("SPR-04");
+    expect(shortPeriodTitle("SPR-04 – Günlük · 2. değerlendirme")).toBe("SPR-04 · 2.");
     expect(shortPeriodTitle("Ana Envanter")).toBe("Ana Envanter");
     expect([formatChange(0.2), formatChange(-0.3), formatChange(0)]).toEqual(["+0,2", "−0,3", "0,0"]);
   });

@@ -1,8 +1,7 @@
 // Son dönemlerin genel puan çizgisi. Eksen 0–5 (design-rules §7), her noktada puan yazar.
 // Yazılar SVG dışında durur; böylece telefonda grafik daralınca küçülmez.
+import { formatScore } from "@/features/results/calculate-results";
 import { cn } from "@/lib/utils";
-
-import { formatScore } from "./overview";
 
 type Point = { id: string; label: string; score: number };
 

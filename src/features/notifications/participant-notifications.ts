@@ -1,11 +1,13 @@
 // Katılımcının bildirim metinleri ve aynı dönemin bildirimlerini birleştirme. Saf: veritabanına bağlanmaz.
 // Kalan form ve son gün, bildirimin yazıldığı andaki değil şu anki görevlerden gelir (bildirim eskiyebilir).
 import type { AssignedEvaluationItem } from "@/features/evaluation/assigned-evaluations";
+import { taskPeriodHref } from "@/features/evaluation/participant-tasks";
 import {
   formatNotificationDeadline,
   formatNotificationRaterTypes,
   formatReminderNotification,
 } from "@/features/evaluation/reminder-notifications";
+import { MY_RESULTS_PERIOD_PARAM } from "@/features/results/my-results-period-param";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
 import type { RaterType } from "@/lib/rater-types";
 
@@ -32,7 +34,7 @@ export type ParticipantNotification = {
   href: string | null;
   /** Ayrı düğmesi olan bildirimlerde düğme yazısı. */
   actionLabel: string | null;
-  score: { value: number; change: number | null } | null;
+  score: { value: number; previous: number | null; change: number | null } | null;
   createdAt: string;
   unread: boolean;
 };
@@ -152,6 +154,15 @@ function textsOf(item: NotificationItem, forms: PeriodForms | undefined, now: Da
   }
 }
 
+/** Bildirimin sözünü ettiği dönemi açan adres; dönemi yoksa türün genel sayfası. */
+function hrefOf(item: NotificationItem): string | null {
+  if (!item.periodId) return item.href;
+  if (item.category === "results") {
+    return `/sonuclarim?${new URLSearchParams({ [MY_RESULTS_PERIOD_PARAM]: item.periodId }).toString()}`;
+  }
+  return item.category === "period" || item.category === "reminder" ? taskPeriodHref(item.periodId) : item.href;
+}
+
 /**
  * Bildirimleri (yeniden eskiye) katılımcı metinleriyle döndürür. Aynı dönemin dönem ve hatırlatma
  * bildirimleri tek satır olur: en yenisi görünür, eskileri altında durur. Sonuç bildirimi ayrı kalır.
@@ -171,8 +182,8 @@ export function buildNotificationGroups(
     const notification: ParticipantNotification = {
       id: item.id,
       ...textsOf(item, periodId ? formsByPeriod.get(periodId) : undefined, now),
-      href: item.href,
-      score: point ? { value: point.score, change: point.change } : null,
+      href: hrefOf(item),
+      score: point ? { value: point.score, previous: point.previous, change: point.change } : null,
       createdAt: item.createdAt,
       unread: item.unread,
     };

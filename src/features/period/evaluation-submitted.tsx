@@ -26,7 +26,7 @@ export function submittedNextStep(
 /** "Gönderildi, 2 form kaldı"; the count is left out when it could not be read. */
 export function submittedMessage(remainingCount: number | null): string {
   if (remainingCount === null) return "Değerlendirmen gönderildi.";
-  return remainingCount > 0 ? `Gönderildi, ${remainingCount} form kaldı` : "Bütün formların bitti";
+  return remainingCount > 0 ? `Gönderildi, ${remainingCount} form kaldı` : "Gönderildi, bekleyen formun kalmadı";
 }
 
 /** Shown after the rater confirms and sends the evaluation form. */

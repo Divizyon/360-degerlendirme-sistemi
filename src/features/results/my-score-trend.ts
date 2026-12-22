@@ -10,6 +10,8 @@ export type ScoreTrendPoint = {
   periodId: string;
   title: string;
   score: number;
+  /** Bir önceki yayımlanan dönemin puanı; yoksa null. */
+  previous: number | null;
   /** Bir önceki yayımlanan döneme göre fark; o dönemin puanı yoksa null. */
   change: number | null;
 };
@@ -39,6 +41,7 @@ export function buildScoreTrend(
           periodId: period.id,
           title: period.title,
           score,
+          previous,
           change: previous === null ? null : (toTenths(score) - toTenths(previous)) / 10,
         },
       ];

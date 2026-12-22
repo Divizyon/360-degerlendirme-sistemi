@@ -68,6 +68,7 @@ describe("buildNotificationGroups", () => {
   it("writes the reminder from the current forms, not from the old count", () => {
     const [group] = buildNotificationGroups([item("1", "reminder", "p1", "2026-12-22T07:00:00Z")], context);
     expect(group.head).toMatchObject({ emoji: "⏳", title: "SPR-01 için hatırlatma", deadline: "Son gün: 31 Aralık, 23:59" });
+    expect(group.head.href).toBe("/degerlendirmelerim?donem=p1");
     expect(group.head.message).toMatch(/\b1 değerlendirme/);
   });
 
@@ -93,9 +94,10 @@ describe("buildNotificationGroups", () => {
   it("adds the score and its change to a results notice", () => {
     const [group] = buildNotificationGroups([item("2", "results_published", "p1", "2026-12-22T06:00:00Z")], {
       ...context,
-      scores: [{ periodId: "p1", title: "SPR-01", score: 4, change: 0.2 }],
+      scores: [{ periodId: "p1", title: "SPR-01", score: 1.7, previous: 1.05, change: 0.6 }],
     });
-    expect(group.head.score).toEqual({ value: 4, change: 0.2 });
+    expect(group.head.score).toEqual({ value: 1.7, previous: 1.05, change: 0.6 });
+    expect(group.head.href).toBe("/sonuclarim?donem=p1");
   });
 });
 
@@ -123,13 +125,13 @@ describe("ParticipantNotificationsView", () => {
         item("2", "results_published", "p1", "2026-12-22T06:00:00Z"),
         item("3", "period_started", "p1", "2026-12-20T06:00:00Z", true),
       ],
-      { ...context, scores: [{ periodId: "p1", title: "SPR-01", score: 4, change: 0.2 }] },
+      { ...context, scores: [{ periodId: "p1", title: "SPR-01", score: 4.35, previous: 3.75, change: 0.6 }] },
     );
     const html = renderToStaticMarkup(
       <ParticipantNotificationsView filter="all" groups={groups} totalCount={3} unreadCount={2} nowIso={NOW.toISOString()} />,
     );
     expect(html).not.toContain("Yetki");
-    expect(html).toContain("3,8 → 4,0");
+    expect(html).toContain("3,8 → 4,4");
     expect(html).toContain("Değerlendirmelere devam et");
     expect(html).toContain("Bu dönemin 1 eski bildirimi");
   });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   findNextEvaluation,
-  pickNextEvaluation,
+  listNextEvaluations,
   type FindNextEvaluationDeps,
   type NextEvaluationCandidate,
 } from "./next-evaluation";
@@ -21,7 +21,11 @@ function candidate(overrides: Partial<NextEvaluationCandidate> = {}): NextEvalua
   };
 }
 
-describe("pickNextEvaluation", () => {
+/** Id of the first one, as the "Gönderildi" screen opens it. */
+const pickNextEvaluation = (...args: Parameters<typeof listNextEvaluations>) =>
+  listNextEvaluations(...args)[0]?.id ?? null;
+
+describe("listNextEvaluations", () => {
   it("returns a waiting evaluation in an open period (AC2)", () => {
     expect(pickNextEvaluation([candidate()], CURRENT, NOW)).toBe(candidate().id);
   });

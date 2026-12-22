@@ -9,7 +9,7 @@ const canFill = (item: AssignedEvaluationItem) => item.status === "assigned" || 
 
 /**
  * Açık dönemler önce (doldurulacak formu olan ve en erken kapanan en üstte), sonra kapananlar yeniden eskiye.
- * İlk dönem sayfanın varsayılanıdır; Genel bakış'taki sayaç da aynı dönemi gösterir.
+ * İlk dönem sayfanın varsayılanıdır; Genel bakış da aynı dönemi özetler (participant-overview/overview.ts).
  */
 export function buildTaskPeriods(items: readonly AssignedEvaluationItem[]): TaskPeriod[] {
   const open = groupPastPeriods(items.filter((item) => item.periodStatus === "active")).toSorted(

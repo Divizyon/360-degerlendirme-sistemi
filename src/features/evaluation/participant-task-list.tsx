@@ -12,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status-message";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 import type { AssignedEvaluationItem, TaskRelation } from "./assigned-evaluations";
 import { formatShortDateTime, RELATION_SHORT_LABELS } from "./assigned-evaluations-groups";
-import { buildStatusTabs, CURRENT_TASKS_ANCHOR, selectStatusFilter, type StatusFilter } from "./current-status-filter";
+import { buildStatusTabs, CURRENT_TASKS_ANCHOR, selectStatusFilter, statusFilterHref, type StatusFilter } from "./current-status-filter";
 import { evaluationFormHref } from "./form-return";
 import { buildTaskPeriods, filterTasks, selectTaskPeriod, taskName, taskPeriodHref, type TaskPeriod } from "./participant-tasks";
 import { ServerClockProvider } from "./remaining-time-display";
@@ -44,6 +45,10 @@ type ParticipantTaskListProps = {
 export function ParticipantTaskList({ items, serverNow, periodParam = null, statusParam = null }: ParticipantTaskListProps) {
   const periods = buildTaskPeriods(items);
   const selected = selectTaskPeriod(periods, periodParam);
+  const otherLeft = periods
+    .filter((period) => period.isOpen && period.periodId !== selected?.periodId)
+    .flatMap((period) => period.items)
+    .filter((item) => item.status === "assigned" || item.status === "draft").length;
 
   return (
     <section className="flex w-full flex-col gap-5" aria-labelledby="participant-tasks-heading">
@@ -66,6 +71,9 @@ export function ParticipantTaskList({ items, serverNow, periodParam = null, stat
           ) : null
         }
       />
+      {otherLeft > 0 ? (
+        <StatusMessage variant="info">Diğer açık dönemlerde {otherLeft} formun daha var. Üstteki Dönem seçiminden açabilirsin.</StatusMessage>
+      ) : null}
       <ServerClockProvider serverNow={serverNow} deadlines={items.map((item) => item.periodEndsAt)}>
         {selected ? (
           // Dönem değişince süzgeçler sıfırlanır.
@@ -93,6 +101,12 @@ function PeriodTasks({ period, statusParam }: { period: TaskPeriod; statusParam:
   // Liste yenilenince seçili sekme kalkmış olabilir (ör. "Süresi geçti").
   const status = tabs.some((tab) => tab.filter === chosenStatus) ? chosenStatus : "all";
   const relations = [...new Set(period.items.map((item) => item.relation))];
+  // Seçim adreste de durur: sayfa yenilenince ya da bağlantı paylaşılınca kaybolmaz.
+  function chooseStatus(filter: StatusFilter) {
+    setStatus(filter);
+    window.history.replaceState(null, "", statusFilterHref(filter, period.periodId));
+  }
+
   const shown = filterTasks(period.items, { status, relation, search });
 
   return (
@@ -111,8 +125,8 @@ function PeriodTasks({ period, statusParam }: { period: TaskPeriod; statusParam:
                 key={tab.filter}
                 type="button"
                 aria-pressed={tab.filter === status}
-                onClick={() => setStatus(tab.filter)}
-                className={segmentedButtonClass(tab.filter === status, "min-h-9 tabular-nums")}
+                onClick={() => chooseStatus(tab.filter)}
+                className={segmentedButtonClass(tab.filter === status, "min-h-11 tabular-nums")}
               >
                 {tab.label} ({tab.count})
               </button>

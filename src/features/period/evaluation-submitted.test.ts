@@ -34,9 +34,9 @@ describe("submittedNextStep", () => {
 });
 
 describe("submittedMessage", () => {
-  it("says how many forms are left, or that all are done", () => {
+  it("says how many forms are left, or that none is waiting", () => {
     expect(submittedMessage(2)).toBe("Gönderildi, 2 form kaldı");
-    expect(submittedMessage(0)).toBe("Bütün formların bitti");
+    expect(submittedMessage(0)).toBe("Gönderildi, bekleyen formun kalmadı");
     expect(submittedMessage(null)).toBe("Değerlendirmen gönderildi.");
   });
 });

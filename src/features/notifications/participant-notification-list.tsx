@@ -8,6 +8,7 @@ import { useState, useTransition } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
+import { formatScore } from "@/features/results/calculate-results";
 import { cn } from "@/lib/utils";
 
 import { markNotificationReadAction } from "./actions";
@@ -21,8 +22,6 @@ type ListProps = {
   /** Kısa satır: düğme, puan ve eski bildirimler gösterilmez (Genel bakış). */
   compact?: boolean;
 };
-
-const formatScore = (value: number) => value.toFixed(1).replace(".", ",");
 
 export function ParticipantNotificationList({ groups, nowIso, compact = false }: ListProps) {
   const router = useRouter();
@@ -125,10 +124,10 @@ function Row({
 }
 
 function Score({ score }: { score: NonNullable<ParticipantNotification["score"]> }) {
-  const { value, change } = score;
+  const { value, previous, change } = score;
   return (
     <p className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] bg-[var(--bg-card)] px-3 py-1.5 font-semibold tabular-nums">
-      {change === null ? `Genel puanın ${formatScore(value)}` : `${formatScore(value - change)} → ${formatScore(value)}`}
+      {previous === null ? `Genel puanın ${formatScore(value)}` : `${formatScore(previous)} → ${formatScore(value)}`}
       {change !== null && change !== 0 ? (
         <span className={change > 0 ? "text-[var(--status-success-fg)]" : "text-[var(--status-warning-fg)]"}>
           {change > 0 ? "↑ +" : "↓ −"}

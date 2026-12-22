@@ -10,10 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { formatScore } from "@/features/results/calculate-results";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
 import type { ActionResult } from "@/lib/action-result";
 
-import { formatChange, formatScore, shortPeriodTitle, type FormsSummary, type OverviewComment } from "./overview";
+import { formatChange, shortPeriodTitle, type FormsSummary, type OverviewComment } from "./overview";
 import { ScoreSparkline } from "./score-sparkline";
 
 /** "Yorumları gör" bağlantısı; Sonuçlarım sayfası bu görünümü bilmiyorsa sayfanın kendisi açılır. */
@@ -88,6 +89,9 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
               <StatusMessage variant="warning" className="mt-2">
                 {summary.expired} formun süresi geçti.
               </StatusMessage>
+            ) : null}
+            {summary.otherLeft > 0 ? (
+              <p className="mt-2 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
             ) : null}
             {summary.calendar ? <PeriodCalendar calendar={summary.calendar} /> : null}
             <Link
