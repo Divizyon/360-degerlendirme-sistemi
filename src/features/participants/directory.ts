@@ -97,7 +97,7 @@ export type ParticipantDirectoryData = {
 
 export type LoadParticipantDirectoryDeps = {
   authorize: () => Promise<
-    | { ok: true; role: "program_ekibi" | "direktor" }
+    | { ok: true }
     | { ok: false; message: string }
   >;
   fetchIterations: () => Promise<RawIterationRow[]>;
@@ -105,7 +105,6 @@ export type LoadParticipantDirectoryDeps = {
   fetchSprints: (sprintIds: readonly number[]) => Promise<RawDirectorySprintRow[]>;
   fetchParticipantLinks: (
     periodIds: readonly string[],
-    role: "program_ekibi" | "direktor",
   ) => Promise<RawPeriodParticipantLink[]>;
   fetchUsers: (userIds: readonly string[]) => Promise<RawDirectoryUserRow[]>;
   fetchTeams: (teamIds: readonly number[]) => Promise<RawDirectoryTeamRow[]>;
@@ -333,7 +332,7 @@ export async function loadParticipantDirectory(
     }
 
     const periodIds = scopedPeriods.map((row) => row.id);
-    const links = await deps.fetchParticipantLinks(periodIds, auth.role);
+    const links = await deps.fetchParticipantLinks(periodIds);
     const participantIds = [...new Set(links.map((link) => link.participantId))];
 
     if (participantIds.length === 0) {

@@ -220,7 +220,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "results",
       label: "Sonuçlar",
-      items: [NAV_ITEMS.teamResults, NAV_ITEMS.participants],
+      items: [NAV_ITEMS.teamResults],
     },
     ACCOUNT_NAV_GROUP,
   ],

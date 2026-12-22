@@ -41,13 +41,13 @@ function makeDeps(
   overrides: Partial<LoadParticipantSprintResultsDeps> = {},
 ): LoadParticipantSprintResultsDeps {
   return {
-    authorize: async () => ({ ok: true, role: "program_ekibi" }),
+    authorize: async () => ({ ok: true }),
     fetchUser: async () => ({
       id: PARTICIPANT_ID,
       name: "Deniz",
       surname: "Aydın",
     }),
-    fetchPeriodsForParticipant: async (_id, _role, scope) =>
+    fetchPeriodsForParticipant: async (_id, scope) =>
       scope === "bagimsiz"
         ? [
             {
@@ -361,33 +361,29 @@ describe("loadParticipantSprintResults", () => {
     expect(result.data.relationCards).toHaveLength(4);
   });
 
-  it.each(["program_ekibi", "direktor"] as const)(
-    "shows %s the stored overall and competency scores, not an average of the rows",
-    async (role) => {
-      const result = await loadParticipantSprintResults(
-        PARTICIPANT_ID,
-        parseParticipantDetailParams({}),
-        makeDeps({
-          authorize: async () => ({ ok: true, role }),
-          fetchParticipantResults: async () => [
-            { competencyId: "c1", raterType: "self", avgScore: 5, hiddenByThreshold: false, levelId: null },
-            { competencyId: "c1", raterType: "teammate", avgScore: 2, hiddenByThreshold: false, levelId: null },
-            { competencyId: "c1", raterType: null, avgScore: 2.3, hiddenByThreshold: false, levelId: null },
-          ],
-          fetchParticipantTypeScores: async () => [
-            { evaluationType: "self", score: 5 },
-            { evaluationType: "teammate", score: 2 },
-            { evaluationType: null, score: 2.3 },
-          ],
-        }),
-      );
-      if (!result.ok) throw new Error(result.message);
+  it("shows the stored overall and competency scores, not an average of the rows", async () => {
+    const result = await loadParticipantSprintResults(
+      PARTICIPANT_ID,
+      parseParticipantDetailParams({}),
+      makeDeps({
+        fetchParticipantResults: async () => [
+          { competencyId: "c1", raterType: "self", avgScore: 5, hiddenByThreshold: false, levelId: null },
+          { competencyId: "c1", raterType: "teammate", avgScore: 2, hiddenByThreshold: false, levelId: null },
+          { competencyId: "c1", raterType: null, avgScore: 2.3, hiddenByThreshold: false, levelId: null },
+        ],
+        fetchParticipantTypeScores: async () => [
+          { evaluationType: "self", score: 5 },
+          { evaluationType: "teammate", score: 2 },
+          { evaluationType: null, score: 2.3 },
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
 
-      expect(result.data.overall).toEqual({ status: "scored", score: 2.3 });
-      expect(result.data.level?.ordinal).toBe(1);
-      expect(result.data.competencies[0]?.score).toBe(2.3);
-    },
-  );
+    expect(result.data.overall).toEqual({ status: "scored", score: 2.3 });
+    expect(result.data.level?.ordinal).toBe(1);
+    expect(result.data.competencies[0]?.score).toBe(2.3);
+  });
 
   it("shows no overall score or level when the system stored none (a weighted type is missing)", async () => {
     const params = parseParticipantDetailParams({});

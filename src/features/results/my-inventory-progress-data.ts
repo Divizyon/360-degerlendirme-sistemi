@@ -52,7 +52,7 @@ export async function getMyInventoryProgressData(
 const participantIdSchema = z.guid();
 
 /**
- * Program team / director view of one participant's inventory progress on
+ * Program team view of one participant's inventory progress on
  * /katilimcilar/[participantId]?gorunum=bagimsiz. Same RPCs and anonymity rules.
  */
 export async function getParticipantInventoryProgressData(
@@ -63,7 +63,7 @@ export async function getParticipantInventoryProgressData(
   const supabase = lazyClient();
 
   try {
-    const auth = await requireRole(["program_ekibi", "direktor"], {
+    const auth = await requireRole(["program_ekibi"], {
       supabase: await supabase(),
       audit: { resource: "participant_inventory_page" },
     });

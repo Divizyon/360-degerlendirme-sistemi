@@ -41,14 +41,14 @@ describe("getNavGroupsForRole", () => {
     expect(flatHrefs).not.toContain("/program-seviyesi");
   });
 
-  it("has no Sprintler item, and shows Katılımcılar only to program_ekibi and direktor", () => {
+  it("has no Sprintler item, and shows Katılımcılar only to program_ekibi", () => {
     for (const role of ROLES) {
       const hrefs = [
         ...getNavItemsForRole(role).map((item) => item.href),
         ...getMobileNavForRole(role).moreItems.map((item) => item.href),
       ];
       expect(hrefs).not.toContain("/sprintler");
-      if (role === "program_ekibi" || role === "direktor") {
+      if (role === "program_ekibi") {
         expect(hrefs).toContain("/katilimcilar");
       } else {
         expect(hrefs).not.toContain("/katilimcilar");
@@ -73,14 +73,11 @@ describe("getNavGroupsForRole", () => {
     ]);
   });
 
-  it("gives direktor team results and Katılımcılar plus bottom Bildirimler, without program-seviyesi", () => {
+  it("gives direktor only the aggregate team results link plus bottom Bildirimler, without program-seviyesi", () => {
     const groups = getNavGroupsForRole("direktor");
     expect(groups.map((group) => group.label)).toEqual(["Sonuçlar", "Hesap"]);
     expect(groups.map((group) => group.items.map((item) => ({ href: item.href, label: item.label })))).toEqual([
-      [
-        { href: "/sonuclar/ekipler", label: "Sonuçlar" },
-        { href: "/katilimcilar", label: "Katılımcılar" },
-      ],
+      [{ href: "/sonuclar/ekipler", label: "Sonuçlar" }],
       [{ href: "/bildirimler", label: "Bildirimler" }],
     ]);
   });
@@ -183,7 +180,6 @@ describe("findActiveNavHref", () => {
     expect(findActiveNavHref("/soru-havuzu/q-1/duzenle", programItems)).toBe("/soru-havuzu");
     expect(findActiveNavHref("/katilimcilar", programItems)).toBe("/katilimcilar");
     expect(findActiveNavHref("/katilimcilar/abc-123", programItems)).toBe("/katilimcilar");
-    expect(findActiveNavHref("/katilimcilar/abc-123", getNavItemsForRole("direktor"))).toBe("/katilimcilar");
     expect(findActiveNavHref("/degerlendirmeler/abc", participantItems)).toBe(
       "/degerlendirmelerim",
     );

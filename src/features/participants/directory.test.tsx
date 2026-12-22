@@ -24,7 +24,7 @@ function makeDeps(
   overrides: Partial<LoadParticipantDirectoryDeps> = {},
 ): LoadParticipantDirectoryDeps {
   return {
-    authorize: async () => ({ ok: true, role: "program_ekibi" }),
+    authorize: async () => ({ ok: true }),
     fetchIterations: async () => [
       { id: 8, name: "Güz 2026", startsOn: "2026-09-01", endsOn: "2027-01-31" },
     ],

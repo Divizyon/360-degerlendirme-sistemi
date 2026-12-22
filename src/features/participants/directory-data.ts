@@ -27,15 +27,12 @@ export async function getParticipantDirectoryData(
 
   return loadParticipantDirectory(params, {
     async authorize() {
-      const auth = await requireRole(["program_ekibi", "direktor"], {
+      // Person-level data: program team only. The director sees averages only (ADR-0005).
+      const auth = await requireRole(["program_ekibi"], {
         supabase: await getSupabase(),
         audit: { resource: "participants_page" },
       });
-      if (!auth.ok) return { ok: false, message: auth.message };
-      return {
-        ok: true,
-        role: auth.user.role === "direktor" ? "direktor" : "program_ekibi",
-      };
+      return auth.ok ? { ok: true } : { ok: false, message: auth.message };
     },
 
     async fetchIterations() {
@@ -89,29 +86,8 @@ export async function getParticipantDirectoryData(
       }));
     },
 
-    async fetchParticipantLinks(periodIds, role) {
+    async fetchParticipantLinks(periodIds) {
       const supabase = await getSupabase();
-      if (role === "direktor") {
-        // Director lacks period_participants:read under RLS; read distinct participant IDs only (no scores).
-        const rows = await fetchAllPages(async (from, to) => {
-          const { data, error } = await supabase
-            .schema("deg360")
-            .from("participant_results")
-            .select("period_id, participant_id")
-            .in("period_id", [...periodIds])
-            .order("id")
-            .range(from, to);
-          if (error) {
-            throw new Error(`Could not read period participants: ${error.message}`);
-          }
-          return data ?? [];
-        });
-        return rows.map((row) => ({
-          periodId: row.period_id,
-          participantId: row.participant_id,
-        }));
-      }
-
       const rows = await fetchAllPages(async (from, to) => {
         const { data, error } = await supabase
           .schema("deg360")

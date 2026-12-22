@@ -167,7 +167,7 @@ export type ParticipantResultsLoadResult =
 
 export type LoadParticipantSprintResultsDeps = {
   authorize: () => Promise<
-    | { ok: true; role: "program_ekibi" | "direktor" }
+    | { ok: true }
     | { ok: false; message: string }
   >;
   fetchUser: (
@@ -175,7 +175,6 @@ export type LoadParticipantSprintResultsDeps = {
   ) => Promise<{ id: string; name: string; surname: string } | null>;
   fetchPeriodsForParticipant: (
     participantId: string,
-    role: "program_ekibi" | "direktor",
     scope: ParticipantDetailTab,
   ) => Promise<ParticipantSprintPeriodOption[]>;
   fetchParticipantResults: (
@@ -464,8 +463,8 @@ export function buildRelationCards(
 
 /**
  * Builds the relation breakdown of each competency. The weighted score is the stored
- * combined row (rater_type null, result-rows.ts), never recomputed here: the director
- * cannot read the type weights, and both roles must see the same number.
+ * combined row (rater_type null, result-rows.ts), never recomputed here, so every
+ * screen shows the same number.
  * Never leaks hidden peer scores.
  */
 export function buildCompetencyDetailsAndBars(
@@ -638,7 +637,7 @@ export async function loadParticipantSprintResults(
 
     const [user, periods] = await Promise.all([
       deps.fetchUser(participantId),
-      deps.fetchPeriodsForParticipant(participantId, auth.role, params.viewTab),
+      deps.fetchPeriodsForParticipant(participantId, params.viewTab),
     ]);
 
     if (!user) {

@@ -43,15 +43,12 @@ export async function getParticipantSprintResultsData(
 
   return loadParticipantSprintResults(participantId, params, {
     async authorize() {
-      const auth = await requireRole(["program_ekibi", "direktor"], {
+      // Person-level data: program team only. The director sees averages only (ADR-0005).
+      const auth = await requireRole(["program_ekibi"], {
         supabase: await getSupabase(),
         audit: { resource: "participant_results_page" },
       });
-      if (!auth.ok) return { ok: false, message: auth.message };
-      return {
-        ok: true,
-        role: auth.user.role === "direktor" ? "direktor" : "program_ekibi",
-      };
+      return auth.ok ? { ok: true } : { ok: false, message: auth.message };
     },
 
     async fetchUser(id) {
@@ -68,24 +65,17 @@ export async function getParticipantSprintResultsData(
 
     async fetchPeriodsForParticipant(
       id,
-      role,
       scope,
     ): Promise<ParticipantSprintPeriodOption[]> {
       const supabase = await getSupabase();
       const deg360 = supabase.schema("deg360");
       const ortak = supabase.schema("ortak");
 
-      const periodIdRows =
-        role === "direktor"
-          ? await deg360
-              .from("participant_results")
-              .select("period_id")
-              .eq("participant_id", id)
-          : await deg360
-              .from("period_participants")
-              .select("period_id")
-              .eq("participant_id", id)
-              .is("removed_at", null);
+      const periodIdRows = await deg360
+        .from("period_participants")
+        .select("period_id")
+        .eq("participant_id", id)
+        .is("removed_at", null);
 
       if (periodIdRows.error) {
         throw new Error(`Could not read participant periods: ${periodIdRows.error.message}`);
