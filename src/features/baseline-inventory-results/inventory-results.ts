@@ -31,8 +31,8 @@ export type InventoryTab = (typeof INVENTORY_TABS)[number];
 
 export const INVENTORY_RESULT_MESSAGES = {
   notLoggedIn: "Bu sayfayı görmek için giriş yapın.",
-  forbidden: "Başlangıç envanteri sonuçlarını görme yetkiniz yok.",
-  loadFailed: "Başlangıç envanteri sonuçları yüklenemedi. Lütfen sayfayı yenileyin.",
+  forbidden: "Envanter cevaplarını görme yetkiniz yok.",
+  loadFailed: "Envanter sonuçları yüklenemedi. Lütfen sayfayı yenileyin.",
   noPeriod: "Henüz iterasyonu ve squad'ı olan bir envanter dönemi yok; sonuç oluşmadı.",
   noBaselinePeriod: "Bu squad için başlangıç envanteri dönemi yok.",
   noParticipant: "Bu squad'ın başlangıç envanterinde görevi olan katılımcı yok.",

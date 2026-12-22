@@ -47,6 +47,8 @@ import {
   STATUS_SLUGS,
   TAB_PARAM,
   TAB_SLUGS,
+  VIEW_PARAM,
+  VIEW_VALUE,
 } from "./params";
 import { InventoryStatusBadge, ParticipantPicker, type PickerPerson } from "./participant-picker";
 import { personInitials } from "./people";
@@ -130,6 +132,7 @@ function FilterBand({ page, people }: { page: InventoryResultsPage; people: Pick
             options={page.iterations}
           />
           <SelectField id="inventory-squad" label="Squad" name={SQUAD_PARAM} value={query.squadId} options={page.squads} />
+          <input type="hidden" name={VIEW_PARAM} value={VIEW_VALUE} />
           {query.tab !== "baseline" && <input type="hidden" name={TAB_PARAM} value={TAB_SLUGS[query.tab]} />}
           {/* A filter uses the ghost button (design-rules §5). */}
           <Button type="submit" variant="ghost">
@@ -775,6 +778,7 @@ function AnswersTable({ rows, questionFirst = false }: { rows: AnswerRowView[]; 
 function HiddenQuery({ query }: { query: InventoryQuery }) {
   return (
     <>
+      <input type="hidden" name={VIEW_PARAM} value={VIEW_VALUE} />
       {query.iterationId !== null && <input type="hidden" name={ITERATION_PARAM} value={query.iterationId} />}
       {query.squadId !== null && <input type="hidden" name={SQUAD_PARAM} value={query.squadId} />}
       {query.participantId !== null && <input type="hidden" name={PARTICIPANT_PARAM} value={query.participantId} />}

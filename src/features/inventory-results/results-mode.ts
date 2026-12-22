@@ -48,3 +48,15 @@ export function resultsModeHref(
 export function inventoryIterationHref(iterationId: number): string {
   return resultsModeHref("envanter", { iterationId });
 }
+
+const LEGACY_PARAMS = ["iterasyon", "squad", "katilimci", "sekme", "bolum", "durum"] as const;
+
+/** Eski /sonuclar/baslangic-envanteri adresinin yeni yeri; parametreler (iterasyon, squad, katılımcı, sekme, cevap filtreleri) korunur. */
+export function legacyInventoryRedirect(params: Record<string, string | string[] | undefined>): string {
+  const query = new URLSearchParams({ [RESULTS_MODE_PARAM]: "envanter" });
+  for (const key of LEGACY_PARAMS) {
+    const value = first(params[key]);
+    if (value) query.set(key, value);
+  }
+  return `${BASE}?${query.toString()}`;
+}

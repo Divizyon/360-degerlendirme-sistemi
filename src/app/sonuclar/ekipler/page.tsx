@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getInventoryResults } from "@/features/inventory-results/data";
+import { InventoryPersonDetail } from "@/features/inventory-results/inventory-person-detail";
 import { InventoryResultsView } from "@/features/inventory-results/inventory-results-view";
 import {
   INVENTORY_ITERATION_PARAM,
@@ -59,6 +60,15 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   // Efe (22 Ara): en üstte "Sprint sonuçları" | "Envanter sonuçları". Envanter görünümü sprint verisini hiç okumaz;
   // rol ve kişi listesi kuralı getInventoryResults içinde (program ekibi ve direktör; kişi listesi yalnız program ekibine).
   if (parseResultsMode(params[RESULTS_MODE_PARAM]) === "envanter") {
+    // Kişi ayrıntısı (eski Başlangıç envanteri sonuçları sayfası): ?katilimci= ile; yalnız program ekibi (responses:read).
+    if (params.katilimci !== undefined) {
+      return (
+        <InventoryPersonDetail
+          params={params}
+          modeSwitch={<ResultsModeSwitch current="envanter" iterationId={parseInventoryIteration(params[INVENTORY_ITERATION_PARAM])} />}
+        />
+      );
+    }
     const inventory = await getInventoryResults(parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]));
     const modeSwitch = (
       <ResultsModeSwitch current="envanter" iterationId={inventory.ok ? inventory.data.selectedIterationId : null} />

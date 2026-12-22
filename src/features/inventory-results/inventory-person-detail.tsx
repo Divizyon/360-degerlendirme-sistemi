@@ -1,0 +1,59 @@
+// Sonuçlar → "Envanter sonuçları" → kişi ayrıntısı (?gorunum=envanter&katilimci=<id>). Eski
+// /sonuclar/baslangic-envanteri sayfasının içeriği buraya taşındı (Efe, 22 Aralık 2026): iterasyon/squad/katılımcı
+// filtresi, gönderim özeti, başlangıç/bitiş profili (radar, başlangıç → bitiş, bölüm kartları) ve ham cevaplar
+// (bölüm/durum filtresi). Kural ve veri katmanı aynı (features/baseline-inventory-results; program ekibi:
+// participant_results:read + responses:read).
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import type * as React from "react";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { StatusMessage } from "@/components/ui/status-message";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { getInventoryResultsPage } from "@/features/baseline-inventory-results/data";
+import { InventoryResultsView as InventoryPersonView } from "@/features/baseline-inventory-results/inventory-results-view";
+import { parseAnswerFilter, parseInventoryQuery } from "@/features/baseline-inventory-results/params";
+
+import { inventoryIterationHref, resultsModeHref } from "./results-mode";
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+export async function InventoryPersonDetail({
+  params,
+  modeSwitch,
+}: {
+  params: SearchParams;
+  modeSwitch?: React.ReactNode;
+}) {
+  const query = parseInventoryQuery(params);
+  const result = await getInventoryResultsPage(query);
+  const backIteration = result.ok ? result.data.query.iterationId : query.iterationId;
+  const backHref = backIteration ? inventoryIterationHref(backIteration) : resultsModeHref("envanter");
+
+  return (
+    <div className="flex flex-col gap-4">
+      {modeSwitch}
+      <PageHeader
+        title="Sonuçlar"
+        actions={
+          <Link
+            href={backHref}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            Envanter sonuçlarına dön
+          </Link>
+        }
+      />
+      {result.ok ? (
+        <InventoryPersonView page={result.data} answerFilter={parseAnswerFilter(params)} />
+      ) : (
+        <Card>
+          <CardContent>
+            <StatusMessage variant="error">{result.message}</StatusMessage>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

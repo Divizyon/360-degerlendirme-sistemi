@@ -76,11 +76,6 @@ export function InventoryResultsView({
   const header = (
     <PageHeader
       title="Sonuçlar"
-      description={
-        director
-          ? "Başlangıç ve bitiş envanterinin program ve ekip ortalamaları."
-          : "Başlangıç ve bitiş envanterinin program, ekip ve kişi bazında sonuçları."
-      }
       actions={
         data.iterations.length > 0 ? (
           <PeriodSelect
@@ -197,7 +192,9 @@ export function InventoryResultsView({
         )}
       </SectionCard>
 
-      {inventory.people && <InventoryPeopleCard people={inventory.people} iterationName={iterationName} />}
+      {inventory.people && data.selectedIterationId !== null && (
+        <InventoryPeopleCard people={inventory.people} iterationId={data.selectedIterationId} iterationName={iterationName} />
+      )}
     </div>
   );
 }

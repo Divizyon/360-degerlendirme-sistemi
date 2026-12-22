@@ -19,6 +19,7 @@ export type InventoryPerson = InventoryTriple & {
   key: string;
   participantId: string;
   name: string;
+  teamId: number | null;
   teamName: string;
   status: MemberStatus;
   /** Kişi sayfası bağlantısı için kişinin bu iterasyondaki en son yayımlanmış sprinti; yoksa bağlantı yok. */
@@ -125,6 +126,7 @@ export function buildProgramInventory(input: {
       key,
       participantId,
       name: input.names.users.get(participantId) ?? "Ad bilgisi yok",
+      teamId,
       teamName: teamLabel(teamId, input.names.teams),
       status: statusOf(cells),
       sprintId: input.personSprints?.get(participantId) ?? null,

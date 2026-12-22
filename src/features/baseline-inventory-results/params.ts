@@ -8,8 +8,15 @@ export const SQUAD_PARAM = "squad";
 export const PARTICIPANT_PARAM = "katilimci";
 export const TAB_PARAM = "sekme";
 
-/** Address of the baseline inventory results page. */
-export const INVENTORY_RESULTS_PATH = "/sonuclar/baslangic-envanteri";
+/**
+ * Address of the inventory results (Efe, 22 Dec 2026): the old /sonuclar/baslangic-envanteri page moved into the
+ * Results page as its "Envanter sonuçları" view; this participant detail opens there with ?gorunum=envanter&katilimci=.
+ * The old address redirects here.
+ */
+export const INVENTORY_RESULTS_PATH = "/sonuclar/ekipler";
+/** View parameter of the Results page (same as inventory-results/results-mode.ts). */
+export const VIEW_PARAM = "gorunum";
+export const VIEW_VALUE = "envanter";
 
 /** Tab value in the URL. */
 export const TAB_SLUGS: Record<InventoryTab, string> = {
@@ -38,13 +45,12 @@ export function parseInventoryQuery(params: SearchParams): InventoryQuery {
 
 /** Address of the page with these choices; the default tab is left out. */
 export function inventoryResultsHref(query: InventoryQuery, tab: InventoryTab = query.tab): string {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ [VIEW_PARAM]: VIEW_VALUE });
   if (query.iterationId !== null) params.set(ITERATION_PARAM, String(query.iterationId));
   if (query.squadId !== null) params.set(SQUAD_PARAM, String(query.squadId));
   if (query.participantId !== null) params.set(PARTICIPANT_PARAM, query.participantId);
   if (tab !== "baseline") params.set(TAB_PARAM, TAB_SLUGS[tab]);
-  const search = params.toString();
-  return search ? `${INVENTORY_RESULTS_PATH}?${search}` : INVENTORY_RESULTS_PATH;
+  return `${INVENTORY_RESULTS_PATH}?${params.toString()}`;
 }
 
 /** Filters of the raw answers tab. */

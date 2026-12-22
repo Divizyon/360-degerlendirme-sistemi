@@ -30,7 +30,7 @@ describe("getNavGroupsForRole", () => {
       ["/genel-bakis"],
       ["/donemler", "/soru-havuzu"],
       ["/ilerleme"],
-      ["/sonuclar/ekipler", "/sonuclar/baslangic-envanteri", "/karsilastirma/gelisim"],
+      ["/sonuclar/ekipler", "/karsilastirma/gelisim"],
       ["/geri-bildirimlerim"],
       ["/akran-inceleme-yetkisi"],
       ["/aktarim/akran"],
@@ -119,7 +119,6 @@ describe("getMobileNavForRole", () => {
     expect(mobile.moreItems.map((item) => item.href)).toEqual([
       "/genel-bakis",
       "/soru-havuzu",
-      "/sonuclar/baslangic-envanteri",
       "/karsilastirma/gelisim",
       "/geri-bildirimlerim",
       "/akran-inceleme-yetkisi",
@@ -195,9 +194,8 @@ describe("findActiveNavHref", () => {
   it("handles trailing slashes and isolates sibling paths", () => {
     expect(findActiveNavHref("/donemler/", programItems)).toBe("/donemler");
     expect(findActiveNavHref("/sonuclar/ekipler", programItems)).toBe("/sonuclar/ekipler");
-    expect(findActiveNavHref("/sonuclar/baslangic-envanteri", programItems)).toBe(
-      "/sonuclar/baslangic-envanteri",
-    );
+    // Eski envanter sonuçları adresi menüde yok (Sonuçlar sayfasına yönlenir).
+    expect(findActiveNavHref("/sonuclar/baslangic-envanteri", programItems)).toBeNull();
     expect(findActiveNavHref("/sonuclarim", participantItems)).toBe("/sonuclarim");
     expect(findActiveNavHref("/sonuclar/ekipler", participantItems)).toBeNull();
     expect(findActiveNavHref("/bilinmeyen-sayfa", programItems)).toBeNull();

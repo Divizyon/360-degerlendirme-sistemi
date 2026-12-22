@@ -8,7 +8,7 @@ import {
   latestSprintByPerson,
   listInventoryIterations,
 } from "./program-inventory";
-import { parseInventoryIteration, parseResultsMode, resultsModeHref } from "./results-mode";
+import { legacyInventoryRedirect, parseInventoryIteration, parseResultsMode, resultsModeHref } from "./results-mode";
 
 const row = (
   participant: string,
@@ -173,5 +173,12 @@ describe("results-mode", () => {
     );
     expect(resultsModeHref("sprint", { sprintId: 122, iterationId: 97 })).toBe("/sonuclar/ekipler?sprint=122");
     expect(resultsModeHref("sprint")).toBe("/sonuclar/ekipler");
+  });
+
+  it("eski Başlangıç envanteri sonuçları adresi parametreleriyle envanter görünümüne yönlenir", () => {
+    expect(legacyInventoryRedirect({})).toBe("/sonuclar/ekipler?gorunum=envanter");
+    expect(legacyInventoryRedirect({ iterasyon: "97", squad: "1", katilimci: "abc", sekme: "cevaplar", durum: "eksik", x: "y" })).toBe(
+      "/sonuclar/ekipler?gorunum=envanter&iterasyon=97&squad=1&katilimci=abc&sekme=cevaplar&durum=eksik",
+    );
   });
 });

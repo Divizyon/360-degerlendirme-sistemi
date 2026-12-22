@@ -1,8 +1,9 @@
 "use client";
 
 // "Envanter sonuçları" kişi listesi (yalnız program ekibi; veri sunucuda rol kontrolünden sonra gelir).
-// Burada yalnız arama ve sıralama yapılır. Kişiye tıklayınca kişi sayfasının Envanter sekmesi açılır.
-import { ChevronRight, Search, Users } from "lucide-react";
+// Burada yalnız arama ve sıralama yapılır. Kişiye tıklayınca kişi sayfasının Envanter sekmesi açılır; "Cevaplar"
+// envanter görünümündeki kişi ayrıntısını (profil ve ham cevaplar; eski Başlangıç envanteri sonuçları sayfası) açar.
+import { ChevronRight, ListChecks, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -13,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Delta } from "@/components/ui-kit/change-bars";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { EXCLUSION_REASONS } from "@/features/mentor-inventory-progress/inventory-progress";
+import { inventoryResultsHref } from "@/features/baseline-inventory-results/params";
 import { personPageHref } from "@/features/sprint-people/person-view-state";
 
 import { filterAndSortInventoryPeople, type InventoryPeopleSort, type InventoryPerson } from "./program-inventory";
@@ -28,7 +30,20 @@ export function inventoryPersonHref(person: Pick<InventoryPerson, "participantId
   return person.sprintId === null ? null : personPageHref(person.participantId, person.sprintId, { tab: "envanter" });
 }
 
-export function InventoryPeopleCard({ people, iterationName }: { people: readonly InventoryPerson[]; iterationName: string }) {
+/** Kişi ayrıntısı: profil ve ham cevaplar (aynı iterasyon ve ekip). */
+export function inventoryAnswersHref(person: Pick<InventoryPerson, "participantId" | "teamId">, iterationId: number): string {
+  return inventoryResultsHref({ iterationId, squadId: person.teamId, participantId: person.participantId, tab: "baseline" });
+}
+
+export function InventoryPeopleCard({
+  people,
+  iterationId,
+  iterationName,
+}: {
+  people: readonly InventoryPerson[];
+  iterationId: number;
+  iterationName: string;
+}) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<InventoryPeopleSort>("name");
   const visible = filterAndSortInventoryPeople(people, query, sort);
@@ -80,7 +95,7 @@ export function InventoryPeopleCard({ people, iterationName }: { people: readonl
                     <TableHead numeric>Bitiş</TableHead>
                     <TableHead numeric>Fark</TableHead>
                     <TableHead>
-                      <span className="sr-only">Envanter sekmesi</span>
+                      <span className="sr-only">Profil ve cevaplar</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -114,6 +129,15 @@ export function InventoryPeopleCard({ people, iterationName }: { people: readonl
                           )}
                         </TableCell>
                         <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-3">
+                          <Link
+                            href={inventoryAnswersHref(person, iterationId)}
+                            aria-label={`${person.name}: envanter profili ve cevapları`}
+                            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold whitespace-nowrap text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+                          >
+                            <ListChecks aria-hidden="true" className="size-4" />
+                            Cevaplar
+                          </Link>
                           {href && (
                             <Link
                               href={href}
@@ -123,6 +147,7 @@ export function InventoryPeopleCard({ people, iterationName }: { people: readonl
                               <ChevronRight aria-hidden="true" className="size-4" />
                             </Link>
                           )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

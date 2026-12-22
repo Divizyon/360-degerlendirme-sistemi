@@ -6,7 +6,6 @@ import {
   BookOpen,
   CalendarRange,
   ClipboardCheck,
-  ClipboardList,
   LayoutDashboard,
   TrendingUp,
   MessageSquare,
@@ -114,11 +113,6 @@ const NAV_ITEMS = {
     label: "Sonuçlar",
     icon: Users,
   },
-  inventoryResults: {
-    href: "/sonuclar/baslangic-envanteri",
-    label: "Envanter sonuçları",
-    icon: ClipboardList,
-  },
   comparison: {
     href: "/karsilastirma/gelisim",
     label: "Gelişim karşılaştırması",
@@ -187,7 +181,8 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "results",
       label: "Sonuçlar",
-      items: [NAV_ITEMS.teamResults, NAV_ITEMS.inventoryResults, NAV_ITEMS.comparison],
+      // Efe (22 Ara): ayrı "Envanter sonuçları" öğesi kalktı; Sonuçlar sayfasında "Envanter sonuçları" görünümü var.
+      items: [NAV_ITEMS.teamResults, NAV_ITEMS.comparison],
     },
     {
       id: "mine",
@@ -234,7 +229,6 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
     moreItems: [
       NAV_ITEMS.overview,
       NAV_ITEMS.questionBank,
-      NAV_ITEMS.inventoryResults,
       NAV_ITEMS.comparison,
       NAV_ITEMS.myFeedbacks,
       NAV_ITEMS.peerReviewGrants,

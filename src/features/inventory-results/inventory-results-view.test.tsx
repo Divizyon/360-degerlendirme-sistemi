@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { InventoryResultsView } from "./inventory-results-view";
-import { inventoryPersonHref } from "./inventory-people-card";
+import { inventoryAnswersHref, inventoryPersonHref } from "./inventory-people-card";
 import type { InventoryResultsData } from "./load-inventory-results";
 import { ResultsModeSwitch } from "./results-mode-switch";
 
@@ -10,6 +10,7 @@ const PERSON = {
   key: "p1:1",
   participantId: "2990d528-23a1-4e7e-a88c-bee6f528dca0",
   name: "Ada Bir",
+  teamId: 1,
   teamName: "Ekip Bir",
   status: "compared" as const,
   sprintId: 122,
@@ -51,6 +52,7 @@ describe("InventoryResultsView", () => {
     expect(html).toContain("2,0 → 2,6");
     expect(html).toContain("Kişi bazında");
     expect(html).toContain("Bitiş envanteri sonucu yok");
+    expect(html).toContain("Cevaplar");
     expect(html).toContain(
       'href="/sonuclar/ekipler/kisi/2990d528-23a1-4e7e-a88c-bee6f528dca0?sprint=122&amp;sekme=envanter"',
     );
@@ -76,6 +78,9 @@ describe("InventoryResultsView", () => {
   it("kişi bağlantısı Envanter sekmesini açar", () => {
     expect(inventoryPersonHref({ participantId: "x", sprintId: 5 })).toBe("/sonuclar/ekipler/kisi/x?sprint=5&sekme=envanter");
     expect(inventoryPersonHref({ participantId: "x", sprintId: null })).toBeNull();
+    expect(inventoryAnswersHref({ participantId: "x", teamId: 1 }, 97)).toBe(
+      "/sonuclar/ekipler?gorunum=envanter&iterasyon=97&squad=1&katilimci=x",
+    );
   });
 });
 
