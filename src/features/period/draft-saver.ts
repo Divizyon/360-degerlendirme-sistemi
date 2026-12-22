@@ -8,9 +8,11 @@
 // - flush() saves what is waiting now (leaving the page, best effort).
 // - Someone else saved first (conflict) or the draft was deleted (notFound): saving
 //   stops until the user picks "Son hâli yükle" or "Ayrı taslak olarak kaydet".
+// - A save that throws (e.g. the connection dropped) counts as an error: the status says
+//   so and the next change tries again.
 // - complete(): the flow created its periods; saving stops and the draft is deleted.
 
-import type { DraftKind, DraftSaveOutcome } from "./evaluation-drafts";
+import { DRAFT_MESSAGES, type DraftKind, type DraftSaveOutcome } from "./evaluation-drafts";
 
 export const DRAFT_SAVE_DELAY_MS = 1500;
 
@@ -73,12 +75,21 @@ export function createDraftSaver(options: DraftSaverOptions): DraftSaver {
     timer = null;
   }
 
+  /** The save never rejects: a thrown error (network) is a plain save error. */
+  async function save(input: Parameters<DraftSaverOptions["save"]>[0]): Promise<DraftSaveOutcome> {
+    try {
+      return await options.save(input);
+    } catch {
+      return { ok: false, reason: "error", message: DRAFT_MESSAGES.unexpected };
+    }
+  }
+
   async function run(): Promise<void> {
     while (!stopped && dirty()) {
       const snapshot = latest;
       const key = keyOf(snapshot);
       options.onStatus({ kind: "saving" });
-      const result = await options.save({
+      const result = await save({
         ...snapshot,
         kind: options.kind,
         ...(id === null ? {} : { id, version }),

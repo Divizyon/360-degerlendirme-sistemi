@@ -121,6 +121,21 @@ describe("createDraftSaver", () => {
     expect(onStatus).toHaveBeenLastCalledWith({ kind: "saved", at: "2026-12-21T11:32:00Z" });
   });
 
+  it("a save that throws shows an error, rejects nowhere and is tried again on the next change", async () => {
+    const save = vi
+      .fn<DraftSaverOptions["save"]>()
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValue({ ok: true, data: { id: ID, version: 1, updatedAt: "2026-12-21T11:32:00Z" } });
+    const { saver, onStatus } = setup({ save });
+    saver.change(at(0, [1]));
+    await expect(saver.flush()).resolves.toBeUndefined();
+    expect(onStatus).toHaveBeenLastCalledWith({ kind: "error" });
+    saver.change(at(0, [1, 2]));
+    await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(onStatus).toHaveBeenLastCalledWith({ kind: "saved", at: "2026-12-21T11:32:00Z" });
+  });
+
   it("complete stops saving and deletes the draft", async () => {
     const { saver, save, remove } = setup();
     saver.change(at(1, [1]));
