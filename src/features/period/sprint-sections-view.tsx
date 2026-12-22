@@ -12,10 +12,11 @@ import { cn } from "cn";
 
 import { buttonVariants } from "@/components/ui/button";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
-import { pillClass, SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { TONE_ICON_CLASSES } from "@/lib/ui-kit/tones";
 
 import { periodDetailPath } from "./period-detail";
+import { SprintFilterSelect } from "./sprint-filter-select";
 import { SprintSquadCards } from "./period-list";
 import { completionPercent } from "./period-overview-table";
 import { OverviewStatusPill } from "./period-overview-table-view";
@@ -35,6 +36,8 @@ import {
 
 const CARD_CLASS =
   "rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]";
+/** Value of each menu's "all" choice (Tüm squadlar, Tüm türler, İkisi de). */
+const ALL_VALUE = "tum";
 const FOCUS_CLASS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 
@@ -98,6 +101,15 @@ function SprintFilter({
   if (options.views.length === 0 && !showTypes && !showSquads && !showKinds) return null;
 
   const link = (next: SprintPageFilters) => sprintFilterHref(pageHref, next);
+  // A chosen evaluation type (not a view or an inventory kind), and the "all types" address.
+  const typeChoice = options.types.some((option) => option.value === evaluation) ? evaluation : undefined;
+  const typeReset = options.views.length > 0 ? ALL_SPRINT_EVALUATIONS : undefined;
+  const filtered = (showSquads && teamId !== undefined) || (showTypes && typeChoice !== undefined);
+  // How many evaluations a choice shows, together with the other filter.
+  const countText = (next: SprintPageFilters) => {
+    const count = filterSprintSections(sections, next).squads.reduce((sum, squad) => sum + squad.cards.length, 0);
+    return `${count} değerlendirme`;
+  };
   return (
     <div role="group" aria-label="Değerlendirmeleri filtrele" className="flex flex-col gap-4">
       {options.views.length > 0 && (
@@ -117,76 +129,78 @@ function SprintFilter({
           ))}
         </nav>
       )}
-      {showSquads && (
-        <FilterRow label="Squad">
-          <Pill href={link({ evaluation })} selected={teamId === undefined}>
-            Tüm squadlar
-          </Pill>
-          {options.squads.map((option) => (
-            <Pill
-              key={option.value}
-              href={link({ teamId: Number(option.value), evaluation: evaluation ?? ALL_SPRINT_EVALUATIONS })}
-              selected={String(teamId) === option.value}
+      {(showSquads || showTypes || showKinds) && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          {showSquads && (
+            <SprintFilterSelect
+              label="Squad"
+              selectedValue={teamId === undefined ? ALL_VALUE : String(teamId)}
+              options={[
+                {
+                  value: ALL_VALUE,
+                  label: "Tüm squadlar",
+                  description: countText({ evaluation: typeChoice }),
+                  href: link({ evaluation }),
+                },
+                ...options.squads.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                  description: countText({ teamId: Number(option.value), evaluation: typeChoice }),
+                  href: link({ teamId: Number(option.value), evaluation: evaluation ?? ALL_SPRINT_EVALUATIONS }),
+                })),
+              ]}
+            />
+          )}
+          {showTypes && (
+            <SprintFilterSelect
+              label="Tür"
+              selectedValue={typeChoice ?? ALL_VALUE}
+              options={[
+                {
+                  value: ALL_VALUE,
+                  label: "Tüm türler",
+                  description: countText({ teamId }),
+                  href: link({ teamId, evaluation: typeReset }),
+                },
+                ...options.types.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                  description: countText({ teamId, evaluation: option.value }),
+                  href: link({ teamId, evaluation: option.value }),
+                })),
+              ]}
+            />
+          )}
+          {showKinds && (
+            <SprintFilterSelect
+              label="Envanter"
+              selectedValue={options.inventoryKinds.some((option) => option.value === evaluation) ? evaluation! : ALL_VALUE}
+              options={[
+                {
+                  value: ALL_VALUE,
+                  label: "İkisi de",
+                  href: link({ evaluation: options.views.length > 0 ? INVENTORY_EVALUATION : undefined }),
+                },
+                ...options.inventoryKinds.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                  href: link({ evaluation: option.value }),
+                })),
+              ]}
+            />
+          )}
+          {filtered && (
+            <FilterLink
+              href={link({ evaluation: showTypes ? typeReset : evaluation })}
+              selected={false}
+              className={cn("text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline", FOCUS_CLASS)}
             >
-              {option.label}
-            </Pill>
-          ))}
-        </FilterRow>
-      )}
-      {showTypes && (
-        <FilterRow label="Tür">
-          <Pill
-            href={link({ teamId, evaluation: options.views.length > 0 ? ALL_SPRINT_EVALUATIONS : undefined })}
-            selected={evaluation === undefined || evaluation === ALL_SPRINT_EVALUATIONS}
-          >
-            Tüm türler
-          </Pill>
-          {options.types.map((option) => (
-            <Pill
-              key={option.value}
-              href={link({ teamId, evaluation: option.value })}
-              selected={evaluation === option.value}
-            >
-              {option.label}
-            </Pill>
-          ))}
-        </FilterRow>
-      )}
-      {showKinds && (
-        <FilterRow label="Envanter">
-          <Pill
-            href={link({ evaluation: options.views.length > 0 ? INVENTORY_EVALUATION : undefined })}
-            selected={evaluation === undefined || evaluation === INVENTORY_EVALUATION}
-          >
-            İkisi de
-          </Pill>
-          {options.inventoryKinds.map((option) => (
-            <Pill key={option.value} href={link({ evaluation: option.value })} selected={evaluation === option.value}>
-              {option.label}
-            </Pill>
-          ))}
-        </FilterRow>
+              Filtreleri temizle
+            </FilterLink>
+          )}
+        </div>
       )}
     </div>
-  );
-}
-
-function FilterRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
-      <span aria-hidden="true" className="shrink-0 text-sm font-medium text-[var(--text-secondary)] sm:w-16 sm:leading-9">
-        {label}
-      </span>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </div>
-  );
-}
-
-function Pill({ href, selected, children }: { href: string; selected: boolean; children: ReactNode }) {
-  return (
-    <FilterLink href={href} selected={selected} className={pillClass(selected, "min-h-11 sm:min-h-9")}>
-      {children}
-    </FilterLink>
   );
 }
 

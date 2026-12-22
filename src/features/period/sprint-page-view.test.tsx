@@ -129,6 +129,23 @@ describe("SprintPageView with inventories", () => {
     expect(html).not.toContain(">Envanter testleri</h2>");
   });
 
+  it("shows Squad as a drop-down menu with the choice on its button, and Filtreleri temizle only with a choice (Efe 23 Ara)", () => {
+    const trigger = (html: string) =>
+      [...html.matchAll(/data-filter-trigger=""[^>]*>[\s\S]*?<span class="truncate[^"]*">([^<]*)</g)].map((m) => m[1]);
+    const plain = view();
+    expect(trigger(plain)).toEqual(["Tüm squadlar"]);
+    expect(plain).not.toContain("Filtreleri temizle");
+    // No row of squad buttons any more: the squad links are only the no-script fallback.
+    expect(plain).not.toMatch(/<a[^>]*rounded-full[^>]*>Squad 1 · Divizyon Günlüğü<\/a>/);
+
+    const one = view("donem=7&squad=1");
+    expect(trigger(one)).toEqual(["Squad 1 · Divizyon Günlüğü"]);
+    const clear = one.match(/<a href="([^"]*)"[^>]*>Filtreleri temizle<\/a>/);
+    expect(clear?.[1]).toBeDefined();
+    expect(clear?.[1]).not.toContain("squad=");
+    expect(clear?.[1]).toContain("donem=7");
+  });
+
   it("the inventory view has no squads, also with a squad in the address", () => {
     const html = view("squad=1&degerlendirme=envanter");
     expect(selected(html)).toEqual(["Envanter testi"]);
