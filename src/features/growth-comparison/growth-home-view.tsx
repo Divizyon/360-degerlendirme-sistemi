@@ -40,7 +40,7 @@ const KINDS: { kind: ComparisonKind; title: string; description: string; art: Re
   {
     kind: "sprint",
     title: "Sprintler",
-    description: "İstediğin iki sprint, farklı dönemlerden de olur. Ekip de seçebilirsin.",
+    description: "Bir ekibin iki sprinti ya da iki farklı ekip.",
     art: (
       <>
         {[

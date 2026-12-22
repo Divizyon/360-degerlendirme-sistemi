@@ -77,6 +77,7 @@ describe("GrowthComparisonView", () => {
     expect(html).toContain("En çok düşen 3");
     expect(html).toContain("Kim nasıl değerlendirdi?");
     expect(html).not.toContain("Bütün sprintlerdeki yolculuk");
+    expect(html).not.toContain("Tüm program");
     expect(html).toContain("Sonuç yok"); // SPR-1 has no self score
     expect(html).not.toContain("Mentor</h3>"); // no score on either side: no empty bars
   });

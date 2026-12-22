@@ -8,14 +8,16 @@ export function quickPicks(current: Selection, options: GrowthOptions): QuickPic
   const { sprints, people } = options;
   const [first, previous, last] = [sprints.at(0), sprints.at(-2), sprints.at(-1)];
 
-  if (current.kind === "sprint") {
+  if (current.first.kind === "sprint" && current.second.kind === "sprint") {
     if (!first || !previous || !last) return [];
-    const side = (sprintId: number) => ({ kind: "sprint" as const, sprintId, teamId: null });
+    // The chosen squads stay.
+    const [firstTeam, secondTeam] = [current.first.teamId, current.second.teamId];
+    const side = (sprintId: number, teamId: number | null) => ({ kind: "sprint" as const, sprintId, teamId });
     return [
-      { label: "Son iki sprint", selection: { kind: "sprint", first: side(previous.id), second: side(last.id) } },
+      { label: "Son iki sprint", selection: { kind: "sprint", first: side(previous.id, firstTeam), second: side(last.id, secondTeam) } },
       ...(first.id === previous.id
         ? []
-        : [{ label: "İlk ve son sprint", selection: { kind: "sprint" as const, first: side(first.id), second: side(last.id) } }]),
+        : [{ label: "İlk ve son sprint", selection: { kind: "sprint" as const, first: side(first.id, firstTeam), second: side(last.id, secondTeam) } }]),
     ];
   }
 

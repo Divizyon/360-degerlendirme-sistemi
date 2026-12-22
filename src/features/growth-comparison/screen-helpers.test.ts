@@ -127,6 +127,12 @@ describe("quickPicks", () => {
     ]);
   });
 
+  it("keeps the chosen squads", () => {
+    const side = (sprintId: number, teamId: number) => ({ kind: "sprint" as const, sprintId, teamId });
+    const picks = quickPicks({ kind: "sprint", first: side(9, 1), second: side(9, 2) }, OPTIONS);
+    expect(picks[1].selection).toMatchObject({ first: { sprintId: 7, teamId: 1 }, second: { sprintId: 4, teamId: 2 } });
+  });
+
   it("leaves out what the results do not allow", () => {
     const two = { ...OPTIONS, sprints: OPTIONS.sprints.slice(0, 2) };
     expect(quickPicks(sprint(7, 9), two).map((pick) => pick.label)).toEqual(["Son iki sprint"]);

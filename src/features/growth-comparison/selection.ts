@@ -8,7 +8,7 @@ export const COMPARISON_KINDS = ["donem", "sprint", "katilimci"] as const;
 export type ComparisonKind = (typeof COMPARISON_KINDS)[number];
 
 export type TermSide = { kind: "donem"; iterationId: number };
-/** teamId null: the whole program. */
+/** The page offers squads only (22 Aralık); the calculation still accepts null, the whole program. */
 export type SprintSide = { kind: "sprint"; sprintId: number; teamId: number | null };
 export type PersonSide = { kind: "katilimci"; participantId: string; sprintId: number };
 export type ComparisonSide = TermSide | SprintSide | PersonSide;
@@ -66,7 +66,7 @@ function choose(ids: readonly number[], chosen: number | undefined, fromEnd: num
 
 /**
  * Resolves the URL to two existing sides, or null when nothing is published for this kind.
- * Defaults: the last two terms, the last two sprints, or one person's first and last sprint.
+ * Defaults: the last two terms, one squad's last two sprints, or one person's first and last sprint.
  */
 export function resolveSelection(kind: ComparisonKind, params: GrowthParams, dataset: GrowthDataset): Selection | null {
   if (kind === "donem") {
@@ -82,12 +82,20 @@ export function resolveSelection(kind: ComparisonKind, params: GrowthParams, dat
   if (kind === "sprint") {
     const ids = dataset.sprints.map((row) => row.id);
     if (ids.length === 0) return null;
-    const team = (id: number | undefined) =>
-      id !== undefined && dataset.teams.some((row) => row.id === id) ? id : null;
+    const [firstSprint, secondSprint] = [choose(ids, params.a, 1), choose(ids, params.b, 0)];
+    const known = (id: number | undefined) => dataset.teams.find((row) => row.id === id)?.id;
+    const hasResult = (teamId: number, sprintId: number) =>
+      dataset.periods.some((period) => period.teamId === teamId && period.sprintId === sprintId);
+    // One squad chosen: the same squad on the other side. None: the first one with a result in both sprints.
+    const [firstTeam, secondTeam] = [known(params.aekip), known(params.bekip)];
+    const fallback =
+      firstTeam ??
+      secondTeam ??
+      (dataset.teams.find((row) => hasResult(row.id, firstSprint) && hasResult(row.id, secondSprint)) ?? dataset.teams[0]).id;
     return {
       kind,
-      first: { kind, sprintId: choose(ids, params.a, 1), teamId: team(params.aekip) },
-      second: { kind, sprintId: choose(ids, params.b, 0), teamId: team(params.bekip) },
+      first: { kind, sprintId: firstSprint, teamId: firstTeam ?? fallback },
+      second: { kind, sprintId: secondSprint, teamId: secondTeam ?? fallback },
     };
   }
 
