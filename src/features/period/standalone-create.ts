@@ -1205,6 +1205,9 @@ export function standaloneStepMissing(
   }
 }
 
+/** Heading of a step's missing lines, shown above "Devam et" while it is off (082). */
+export const STEP_MISSING_TITLE = "Devam etmek için:";
+
 /** The first step with something missing (before Kontrol); Kontrol when nothing is. */
 export function firstIncompleteStep(state: StandaloneState, data: StandaloneCreateData, now: Date = new Date()): number {
   const index = STANDALONE_STEPS.findIndex(

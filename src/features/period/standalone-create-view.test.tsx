@@ -1021,3 +1021,55 @@ describe("StandaloneCreateView · 076 sprint before squad", () => {
     expect(html).toContain("Önce bir sprint seçin.");
   });
 });
+
+describe("StandaloneCreateView · 082 step missing above 'Devam et'", () => {
+  /** One step's markup (all steps are rendered, the others hidden). */
+  function stepOf(html: string, id: string): string {
+    const start = html.indexOf(`data-step="${id}"`);
+    const next = html.indexOf("data-step=", start + 10);
+    return html.slice(start, next === -1 ? undefined : next);
+  }
+  /** The step's "Devam etmek için:" box, or null. */
+  function missingBox(step: string): string | null {
+    const start = step.indexOf('data-slot="step-missing"');
+    if (start === -1) return null;
+    return step.slice(start, step.indexOf("</ul>", start));
+  }
+
+  it("lists the İlişki step's missing person in a warning box above the footer", () => {
+    const html = renderToStaticMarkup(
+      <StandaloneCreateView
+        data={DATA}
+        initialState={{ ...INITIAL_STANDALONE_STATE, subjects: ["person"], subjectPersonId: null }}
+        initialStepIndex={3}
+      />,
+    );
+    const relation = stepOf(html, "relation");
+    const box = missingBox(relation);
+    expect(box).not.toBeNull();
+    expect(box).toContain('data-variant="warning"');
+    expect(box).toContain("Devam etmek için:");
+    expect(box).toContain("<li>Değerlendirilecek kişiyi seçin.</li>");
+    // Under the card, above the footer's "Devam et" (still off, its small hint kept).
+    const boxAt = relation.indexOf('data-slot="step-missing"');
+    expect(boxAt).toBeGreaterThan(relation.indexOf("Değerlendirme ilişkisi"));
+    expect(boxAt).toBeLessThan(relation.indexOf(">Devam et</button>"));
+    expect(relation).toMatch(/<button[^>]*disabled=""[^>]*>Devam et<\/button>/);
+  });
+
+  it("shows a box on each step with something missing, every line listed; none when complete or on Ad ve süre", () => {
+    const html = renderToStaticMarkup(<StandaloneCreateView data={DATA} initialState={INITIAL_STANDALONE_STATE} />);
+    expect(missingBox(stepOf(html, "form"))).toContain("<li>Form seçin.</li>");
+    expect(missingBox(stepOf(html, "relation"))).toContain("<li>Değerlendirme ilişkisini seçin.</li>");
+    // Ad ve süre keeps "Devam et" on and lists its fields after a click (055); Kontrol has its own list.
+    expect(missingBox(stepOf(html, "details"))).toBeNull();
+    expect(missingBox(stepOf(html, "review"))).toBeNull();
+
+    const done = renderToStaticMarkup(
+      <StandaloneCreateView data={DATA} initialState={{ ...INITIAL_STANDALONE_STATE, formIds: ["inventory"] }} />,
+    );
+    expect(missingBox(stepOf(done, "form"))).toBeNull();
+    expect(stepOf(done, "form")).not.toMatch(/<button[^>]*disabled=""[^>]*>Devam et<\/button>/);
+  });
+});
+

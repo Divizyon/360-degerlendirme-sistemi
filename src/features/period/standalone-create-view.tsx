@@ -80,6 +80,7 @@ import {
   STANDALONE_STEPS,
   standaloneStepMissing,
   INVENTORY_ALONE_NOTE,
+  STEP_MISSING_TITLE,
   INVENTORY_FORM_ID,
   unfitFormWarnings,
   type StandaloneStepId,
@@ -500,6 +501,18 @@ export function StandaloneCreateView({
               <StatusMessage variant="warning" appearance="box" as="div">
                 <ul className="flex flex-col gap-0.5">
                   {formWarnings.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </StatusMessage>
+            ) : null}
+            {/* 082: why "Devam et" is off, above the footer where it is seen (the footer's
+                small hint stays). Ad ve süre shows its own list after "Devam et". */}
+            {nextDisabled ? (
+              <StatusMessage variant="warning" appearance="box" as="div" data-slot="step-missing">
+                <p className="font-semibold">{STEP_MISSING_TITLE}</p>
+                <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-5">
+                  {missing.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
