@@ -110,11 +110,19 @@ function createDeps(): LoadInventoryCreateDeps {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("id, source, status")
+        .select("id, source, status, team_id, assignments(id)")
         .eq("sprint_id", sprintId)
-        .in("source", ["baseline_inventory", "end_inventory"]);
+        .in("source", ["baseline_inventory", "end_inventory"])
+        // One is enough to know that someone was assigned.
+        .limit(1, { referencedTable: "assignments" });
       if (error) throw new DatabaseError(error);
-      return data;
+      return data.map((row) => ({
+        id: row.id,
+        source: row.source,
+        status: row.status,
+        teamId: row.team_id,
+        hasAssignments: row.assignments.length > 0,
+      }));
     },
 
     async readBaseline(periodIds) {

@@ -106,6 +106,7 @@ describe("sendInventory", () => {
     let n = 0;
     return {
       createPeriod: vi.fn<SendInventoryDeps["createPeriod"]>(async () => ({ ok: true, data: { id: `p${++n}` } })),
+      updatePeriod: vi.fn<SendInventoryDeps["updatePeriod"]>(async (id) => ({ ok: true, data: { id } })),
       assign: vi.fn<SendInventoryDeps["assign"]>(async () => ({ ok: true, data: undefined })),
       startPeriod: vi.fn<SendInventoryDeps["startPeriod"]>(async () => ({ ok: true, data: { notifyFailed: false } })),
       ...overrides,
@@ -123,6 +124,22 @@ describe("sendInventory", () => {
       createdCount: 2,
     });
     expect(deps.assign).toHaveBeenNthCalledWith(2, { periodId: "p2", participantIds: [B], questionIds: [Q1] });
+  });
+
+  it("uses the squad's draft instead of making a period", async () => {
+    const deps = sendDeps();
+    const outcome = await sendInventory([{ ...plan[0], draftPeriodId: "d1" }, plan[1]], deps);
+    expect(outcome.sent.map((item) => item.periodId)).toEqual(["d1", "p1"]);
+    expect(deps.updatePeriod).toHaveBeenCalledExactlyOnceWith("d1", input);
+    expect(deps.createPeriod).toHaveBeenCalledTimes(1);
+    expect(deps.assign).toHaveBeenNthCalledWith(1, { periodId: "d1", participantIds: [A], questionIds: [Q1] });
+  });
+
+  it("points to the draft that could not be used, and goes on", async () => {
+    const deps = sendDeps({ updatePeriod: vi.fn<SendInventoryDeps["updatePeriod"]>(async () => ({ ok: false, message: "Taslak değil." })) });
+    const outcome = await sendInventory([{ ...plan[0], draftPeriodId: "d1" }, plan[1]], deps);
+    expect(outcome.problems).toEqual([{ squadName: "Bir", message: "Taslak değil.", periodId: "d1" }]);
+    expect(outcome.sent.map((item) => item.squadName)).toEqual(["İki"]);
   });
 
   it("does not start a period whose form could not be assigned, and goes on", async () => {

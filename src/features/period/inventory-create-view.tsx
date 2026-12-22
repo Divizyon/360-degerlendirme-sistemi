@@ -20,7 +20,7 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { InventoryQuestionForm } from "@/features/inventory-questions/inventory-question-form";
 
-import { assignInventoryAction, createPeriodAction, startPeriodAction } from "./actions";
+import { assignInventoryAction, createPeriodAction, startPeriodAction, updatePeriodAction } from "./actions";
 import { inventoryDraftSnapshot, restoreInventoryDraft } from "./create-flow-drafts";
 import { DraftConflictNotice, DraftSaveStatusText } from "./draft-save-status";
 import { DRAFTS_PATH, type OpenedDraft } from "./evaluation-drafts";
@@ -31,6 +31,7 @@ import {
   chosenQuestions,
   clampInventoryStep,
   DRAFT_HINT,
+  draftReuseNote,
   INVENTORY_CREATE_STEPS,
   INVENTORY_CREATE_TITLE,
   INVENTORY_SOURCE_LABELS,
@@ -174,6 +175,7 @@ function InventoryWizard({
     try {
       const result = await sendInventory(plan, {
         createPeriod: createPeriodAction,
+        updatePeriod: updatePeriodAction,
         assign: assignInventoryAction,
         startPeriod: startPeriodAction,
       });
@@ -570,6 +572,7 @@ function ReviewStep({
     planned.ok && chosen.some((question) => !question.answerable) ? { ok: false as const, reason: INVENTORY_SEND_MESSAGES.multipleChoice } : planned;
   // Periods were made: sending or saving again would only meet them.
   const done = outcome !== null && outcome.createdCount > 0;
+  const reuseNote = planned.ok && !done ? draftReuseNote(planned.plan) : null;
 
   return (
     <>
@@ -630,6 +633,7 @@ function ReviewStep({
           {!saveability.ok && !done ? (
             <p className="font-semibold text-[var(--text-primary)]">{saveability.reason}</p>
           ) : null}
+          {reuseNote ? <p className="font-semibold text-[var(--text-primary)]">{reuseNote}</p> : null}
           <p>{DRAFT_HINT}</p>
           <p>{SEND_HINT}</p>
         </div>

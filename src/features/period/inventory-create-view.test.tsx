@@ -7,6 +7,7 @@ vi.mock("./actions", () => ({
   assignInventoryAction: vi.fn(),
   createPeriodAction: vi.fn(),
   startPeriodAction: vi.fn(),
+  updatePeriodAction: vi.fn(),
 }));
 
 import {

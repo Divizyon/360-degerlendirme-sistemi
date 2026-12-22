@@ -6,6 +6,8 @@
 // (activeSprint) and the kind follows from it (inventoryPhase): no baseline yet →
 // baseline, with its questions picked from the program period's question set; baseline
 // closed → end inventory with the baseline's questions; otherwise nothing can be opened.
+// "Ana Envanter" of the standalone screen leaves baseline drafts without people: the wizard
+// goes on with those drafts instead of making a second period.
 //
 // "Taslak kaydet" only keeps the half finished wizard ("Taslak değerlendirmeler");
 // no period is made. "Formu gönder" (inventory-send.ts) makes them: one per squad
@@ -71,6 +73,8 @@ export type InventoryQuestion = {
   answerable: boolean;
 };
 
+export type SquadDraft = { squadId: number; periodId: string };
+
 export type InventoryPhase =
   | {
       kind: "open";
@@ -80,6 +84,8 @@ export type InventoryPhase =
       questionIds: string[] | null;
       /** End inventory: the people who had the baseline; they start selected. */
       participantIds: string[] | null;
+      /** Baseline drafts nobody is assigned to yet, by squad: sending uses them. */
+      drafts?: SquadDraft[];
     }
   | { kind: "blocked"; reason: string; sprint: InventorySprint | null };
 
@@ -120,7 +126,19 @@ export function activeSprint<T extends { id: number; startsOn: string | null; en
   );
 }
 
-export type SprintInventoryRow = { id: string; source: string; status: string };
+export type SprintInventoryRow = {
+  id: string;
+  source: string;
+  status: string;
+  teamId: number | null;
+  /** Anyone was assigned (by the wizard or the import), also when removed later. */
+  hasAssignments: boolean;
+};
+
+/** A draft with a squad and without people, as "Ana Envanter" of the standalone screen leaves it. */
+function isUnassignedDraft(row: SprintInventoryRow): boolean {
+  return row.status === "draft" && row.teamId !== null && !row.hasAssignments;
+}
 
 export const PHASE_MESSAGES = {
   noSprint: "Dönemde sprint yok; envanter bir sprinte bağlanır.",
@@ -133,10 +151,14 @@ export const PHASE_MESSAGES = {
 /** Which inventory the sprint needs next, or why none can be opened. */
 export function nextInventory(
   rows: readonly SprintInventoryRow[],
-): { source: InventorySource } | { reason: string } {
+): { source: InventorySource; drafts?: SquadDraft[] } | { reason: string } {
   const baselines = rows.filter((row) => row.source === "baseline_inventory");
   if (baselines.length === 0) return { source: "baseline_inventory" };
   if (rows.some((row) => row.source === "end_inventory")) return { reason: PHASE_MESSAGES.both };
+  if (baselines.every(isUnassignedDraft)) {
+    const drafts = baselines.flatMap((row) => (row.teamId === null ? [] : [{ squadId: row.teamId, periodId: row.id }]));
+    return { source: "baseline_inventory", drafts };
+  }
   if (baselines.some((row) => row.status === "active")) return { reason: PHASE_MESSAGES.baselineOpen };
   if (baselines.some((row) => row.status !== "closed")) return { reason: PHASE_MESSAGES.baselineDraft };
   return { source: "end_inventory" };
@@ -281,6 +303,13 @@ export const DRAFT_HINT =
   "Taslak kaydet, bu adımları “Taslak değerlendirmeler” listesinde saklar; kimseye form gitmez.";
 export const SEND_HINT = "Formu gönder, envanteri hemen açar ve seçili katılımcılara bildirim gönderir.";
 
+/** Shown when squads of the plan already have a draft; null otherwise. */
+export function draftReuseNote(plan: readonly InventoryDraftPlan[]): string | null {
+  const count = plan.filter((item) => item.draftPeriodId !== undefined).length;
+  if (count === 0) return null;
+  return `${count} squad için bu sprintte taslak envanter var. Formu gönderince yeni dönem açılmaz, bu taslaklar seçtiğiniz soru, kişi ve süreyle başlatılır.`;
+}
+
 export type InventorySaveability =
   | { ok: true; plan: InventoryDraftPlan[] }
   | { ok: false; reason: string };
@@ -292,6 +321,8 @@ export type InventoryDraftPlan = {
   participantIds: string[];
   /** Null for an end inventory: the database copies the baseline's questions. */
   questionIds: string[] | null;
+  /** The squad's unassigned baseline draft: updated and used, no period is made. */
+  draftPeriodId?: string;
   input: PeriodFormInput;
 };
 
@@ -312,6 +343,7 @@ export function inventorySaveability(
   return {
     ok: true,
     plan: distribution.map((share) => ({
+      ...draftOf(phase, share.squadId),
       squadId: share.squadId,
       squadName: share.name,
       participantIds: selectedMembers(data, share.squadId, state.selectedIds),
@@ -325,6 +357,11 @@ export function inventorySaveability(
       },
     })),
   };
+}
+
+function draftOf(phase: Extract<InventoryPhase, { kind: "open" }>, squadId: number): { draftPeriodId?: string } {
+  const draft = phase.drafts?.find((item) => item.squadId === squadId);
+  return draft ? { draftPeriodId: draft.periodId } : {};
 }
 
 export function scheduleErrors(
@@ -438,7 +475,8 @@ async function loadPhase(
   const next = nextInventory(inventories);
   if ("reason" in next) return blocked(next.reason, sprint);
   if (next.source === "baseline_inventory") {
-    return { kind: "open", source: next.source, sprint, questionIds: null, participantIds: null };
+    const drafts = next.drafts ? { drafts: next.drafts } : {};
+    return { kind: "open", source: next.source, sprint, questionIds: null, participantIds: null, ...drafts };
   }
   const baseline = await deps.readBaseline(
     inventories.filter((item) => item.source === "baseline_inventory").map((item) => item.id),

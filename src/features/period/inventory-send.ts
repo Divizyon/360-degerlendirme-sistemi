@@ -1,5 +1,5 @@
 // "Formu gönder" of the inventory wizard: for each squad with a selected person, create the inventory
-// period, keep only the picked questions (baseline), assign the form to those people (each rates themself) and start it. Pure rules; the database
+// period (or use the squad's unassigned draft), keep only the picked questions (baseline), assign the form to those people (each rates themself) and start it. Pure rules; the database
 // comes in through `deps` (actions.ts). Without this step an inventory's assignments come from the import.
 
 import { z } from "zod";
@@ -113,12 +113,14 @@ export type InventorySendOutcome = {
   sent: { squadName: string; periodId: string; count: number }[];
   /** `periodId`: the period to look at (made here but not sent, or already there). */
   problems: { squadName: string; message: string; periodId?: string }[];
-  /** Periods made by this attempt, sent or not: sending again would meet them. */
+  /** Periods made or taken over by this attempt, sent or not: sending again would meet them. */
   createdCount: number;
 };
 
 export interface SendInventoryDeps {
   createPeriod(input: PeriodFormInput): Promise<CreatePeriodResult>;
+  /** Writes the chosen dates to the squad's draft; refused when it is no longer a draft. */
+  updatePeriod(periodId: string, input: PeriodFormInput): Promise<CreatePeriodResult>;
   assign(input: { periodId: string; participantIds: string[]; questionIds: string[] | null }): Promise<ActionResult<unknown>>;
   startPeriod(periodId: string): Promise<ActionResult<{ notifyFailed: boolean }>>;
 }
@@ -129,15 +131,15 @@ export async function sendInventory(
   deps: SendInventoryDeps,
 ): Promise<InventorySendOutcome> {
   const outcome: InventorySendOutcome = { sent: [], problems: [], createdCount: 0 };
-  for (const { squadName, participantIds, questionIds, input } of plan) {
-    const created = await deps.createPeriod(input);
+  for (const { squadName, participantIds, questionIds, draftPeriodId, input } of plan) {
+    const created = await (draftPeriodId ? deps.updatePeriod(draftPeriodId, input) : deps.createPeriod(input));
     if (!created.ok) {
       const fieldMessage =
         "fieldErrors" in created && created.fieldErrors ? Object.values(created.fieldErrors).flat()[0] : undefined;
       outcome.problems.push({
         squadName,
         message: fieldMessage ?? created.message,
-        periodId: "existingPeriodId" in created ? created.existingPeriodId : undefined,
+        periodId: ("existingPeriodId" in created ? created.existingPeriodId : undefined) ?? draftPeriodId,
       });
       continue;
     }

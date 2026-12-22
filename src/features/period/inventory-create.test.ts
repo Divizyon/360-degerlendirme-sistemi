@@ -5,6 +5,7 @@ import {
   advanceBlocker,
   buildInventoryCreateData,
   chosenQuestions,
+  draftReuseNote,
   initialInventoryState,
   inventoryBackLink,
   inventorySaveability,
@@ -143,7 +144,38 @@ describe("activeSprint", () => {
 });
 
 describe("nextInventory", () => {
-  const row = (source: string, status: string) => ({ id: `${source}-${status}`, source, status });
+  const row = (source: string, status: string, hasAssignments = true, teamId: number | null = 1) => ({
+    id: `${source}-${status}-${teamId}`,
+    source,
+    status,
+    teamId,
+    hasAssignments,
+  });
+
+  it("goes on with drafts nobody is assigned to (Ana Envanter of the standalone screen)", () => {
+    const drafts = [row("baseline_inventory", "draft", false, 1), row("baseline_inventory", "draft", false, 3)];
+    expect(nextInventory(drafts)).toEqual({
+      source: "baseline_inventory",
+      drafts: [
+        { squadId: 1, periodId: "baseline_inventory-draft-1" },
+        { squadId: 3, periodId: "baseline_inventory-draft-3" },
+      ],
+    });
+    // Answers were imported into one, or another squad's baseline goes on or is over: as before.
+    expect(nextInventory([drafts[0], row("baseline_inventory", "draft", true, 3)])).toEqual({ reason: PHASE_MESSAGES.baselineDraft });
+    expect(nextInventory([drafts[0], row("baseline_inventory", "active")])).toEqual({ reason: PHASE_MESSAGES.baselineOpen });
+    expect(nextInventory([drafts[0], row("baseline_inventory", "closed")])).toEqual({ reason: PHASE_MESSAGES.baselineDraft });
+    expect(nextInventory([row("baseline_inventory", "draft", false, null)])).toEqual({ reason: PHASE_MESSAGES.baselineDraft });
+  });
+
+  it("puts the squad's draft in the plan and says so", () => {
+    const d = data({ ...BASELINE, drafts: [{ squadId: 3, periodId: "p3" }] });
+    const saveability = inventorySaveability(d, d.phase as OpenPhase, initialInventoryState(d, NOW), QUESTIONS.slice(0, 1), NOW);
+    if (!saveability.ok) throw new Error(saveability.reason);
+    expect(saveability.plan.map((item) => [item.squadId, item.draftPeriodId])).toEqual([[1, undefined], [3, "p3"]]);
+    expect(draftReuseNote(saveability.plan)).toContain("1 squad için bu sprintte taslak envanter var.");
+    expect(draftReuseNote(saveability.plan.slice(0, 1))).toBeNull();
+  });
 
   it("opens the baseline first and the end only after every baseline is closed", () => {
     expect(nextInventory([])).toEqual({ source: "baseline_inventory" });
@@ -277,7 +309,7 @@ describe("routing and loading", () => {
 
   it("reads the closed baselines for an end inventory", async () => {
     const d = deps({
-      listSprintInventories: vi.fn(async () => [{ id: "p1", source: "baseline_inventory", status: "closed" }]),
+      listSprintInventories: vi.fn(async () => [{ id: "p1", source: "baseline_inventory", status: "closed", teamId: 1, hasAssignments: true }]),
     });
     const result = await loadInventoryCreate(d, 8, NOW);
     expect(result.ok && result.data.phase).toMatchObject({ source: "end_inventory", questionIds: ["q1"], participantIds: ["a"] });
@@ -286,7 +318,7 @@ describe("routing and loading", () => {
 
   it("opens nothing while the baseline goes on, or without a sprint", async () => {
     const going = await loadInventoryCreate(
-      deps({ listSprintInventories: vi.fn(async () => [{ id: "p1", source: "baseline_inventory", status: "active" }]) }),
+      deps({ listSprintInventories: vi.fn(async () => [{ id: "p1", source: "baseline_inventory", status: "active", teamId: 1, hasAssignments: true }]) }),
       8,
       NOW,
     );
