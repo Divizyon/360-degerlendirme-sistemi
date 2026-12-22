@@ -46,7 +46,8 @@ export async function getPeerReviewGrantsPageData(): Promise<ActionResult<PeerRe
         await (await supabase())
           .schema("ortak")
           .from("users")
-          .select("id, name, surname, email")
+          // Yalnız ad soyad: iletişim adresi bu sayfaya hiç gelmez (084 G2).
+          .select("id, name, surname")
           .in("id", userIds),
       );
     },
