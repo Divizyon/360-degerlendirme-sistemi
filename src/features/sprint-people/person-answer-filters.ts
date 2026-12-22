@@ -2,7 +2,7 @@
 // URL: ?tur= (self|teammate|mentor|program_team), ?yetkinlik= (id), ?q= (soru metni), ?tip= (puanli|acik),
 // ?gorunum= (soru varsayılan | form). Gizlilik aynı: değerlendiren adı yok; akran eşiğinin altındaki ilişki
 // (hidden) yanıtsız kalır, yalnız not gösterilir.
-import type { AnswerKind, ReceivedPeriod, ReceivedRelation } from "./person-answers";
+import { MAX_SHOWN_QUESTION_MS, type AnswerKind, type ReceivedPeriod, type ReceivedRelation } from "./person-answers";
 
 export const ANSWER_FILTER_PARAMS = { type: "tur", competency: "yetkinlik", query: "q", kind: "tip", view: "gorunum" } as const;
 
@@ -96,15 +96,17 @@ export type QuestionAnswers = {
   question: string;
   competencyId: string | null;
   kind: AnswerKind;
-  /** İlişki başına verilen yanıtlar, form sırasıyla (değerlendiren adı yok). */
-  byRelation: { raterType: string; answers: string[] }[];
+  /** İlişki başına verilen yanıtlar, form sırasıyla (değerlendiren adı yok); süre yoksa null. */
+  byRelation: { raterType: string; answers: { text: string; durationMs: number | null }[] }[];
   /** Puanlı soruda bütün puanlı yanıtların ortalaması; puan yoksa null. */
   average: number | null;
+  /** Süresi olan yanıtların ortalama süresi (her biri 30 dk ile sınırlı); süre yoksa null. */
+  averageDurationMs: number | null;
 };
 
 /** "Soru bazında": her soru bir kez, altında ilişkilere göre yanıtlar ve puanlıda ortalama. */
 export function questionView(period: ReceivedPeriod): QuestionAnswers[] {
-  const byQuestion = new Map<string, QuestionAnswers & { scores: number[] }>();
+  const byQuestion = new Map<string, QuestionAnswers & { scores: number[]; durations: number[] }>();
   for (const relation of period.relations) {
     for (const form of relation.forms) {
       for (const answer of form.answers) {
@@ -118,23 +120,27 @@ export function questionView(period: ReceivedPeriod): QuestionAnswers[] {
             kind: answer.kind,
             byRelation: [],
             average: null,
+            averageDurationMs: null,
             scores: [],
-          } satisfies QuestionAnswers & { scores: number[] });
+            durations: [],
+          } satisfies QuestionAnswers & { scores: number[]; durations: number[] });
         byQuestion.set(answer.questionId, entry);
         let group = entry.byRelation.find((r) => r.raterType === relation.raterType);
         if (!group) {
           group = { raterType: relation.raterType, answers: [] };
           entry.byRelation.push(group);
         }
-        group.answers.push(answer.answer);
+        group.answers.push({ text: answer.answer, durationMs: answer.durationMs });
         if (answer.score !== null) entry.scores.push(answer.score);
+        if (answer.durationMs !== null) entry.durations.push(Math.min(answer.durationMs, MAX_SHOWN_QUESTION_MS));
       }
     }
   }
   return [...byQuestion.values()]
     .sort((a, b) => a.position - b.position)
-    .map(({ scores, ...entry }) => ({
+    .map(({ scores, durations, ...entry }) => ({
       ...entry,
       average: entry.kind === "scored" && scores.length > 0 ? scores.reduce((sum, n) => sum + n, 0) / scores.length : null,
+      averageDurationMs: durations.length > 0 ? durations.reduce((sum, n) => sum + n, 0) / durations.length : null,
     }));
 }
