@@ -4,14 +4,17 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { getInventoryResults } from "@/features/inventory-results/data";
+import { getInventoryResults, getResultSprints } from "@/features/inventory-results/data";
 import { InventoryPersonDetail } from "@/features/inventory-results/inventory-person-detail";
 import { InventoryResultsView } from "@/features/inventory-results/inventory-results-view";
 import {
   INVENTORY_ITERATION_PARAM,
+  inventorySprintHref,
   parseInventoryIteration,
+  parsePositiveId,
   parseResultsMode,
   RESULTS_MODE_PARAM,
+  RESULTS_SPRINT_PARAM,
 } from "@/features/inventory-results/results-mode";
 import { ResultsModeSwitch } from "@/features/inventory-results/results-mode-switch";
 import { IterationLevelCard } from "@/features/program-levels/iteration-level-card";
@@ -26,6 +29,7 @@ import {
   parseTeamResultsTab,
   SPRINT_PARAM,
   TAB_PARAM,
+  teamResultsHref,
   TeamResultsView,
 } from "@/features/team-results/team-results-view";
 import { getCurrentRole } from "@/lib/auth/guard";
@@ -57,21 +61,35 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   await connection();
   const params = await searchParams;
 
-  // Efe (22 Ara): en üstte "Sprint sonuçları" | "Envanter sonuçları". Envanter görünümü sprint verisini hiç okumaz;
-  // rol ve kişi listesi kuralı getInventoryResults içinde (program ekibi ve direktör; kişi listesi yalnız program ekibine).
+  // Efe (22 Ara): en üstte ortak bar: "Sprint sonuçları" | "Envanter sonuçları" ve iki görünümü de etkileyen sprint
+  // seçici (?sprint= ortak, görünüm değişince korunur). Envanter görünümü sprint sonuç verisini okumaz; rol ve kişi
+  // listesi kuralı getInventoryResults içinde (program ekibi ve direktör; kişi listesi yalnız program ekibine).
+  const sprintParam = parsePositiveId(params[RESULTS_SPRINT_PARAM]);
   if (parseResultsMode(params[RESULTS_MODE_PARAM]) === "envanter") {
     // Kişi ayrıntısı (eski Başlangıç envanteri sonuçları sayfası): ?katilimci= ile; yalnız program ekibi (responses:read).
     if (params.katilimci !== undefined) {
+      const sprints = await getResultSprints();
+      const sprintId = sprints.some((sprint) => sprint.id === sprintParam) ? sprintParam : null;
+      const iterationId = parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]);
       return (
         <InventoryPersonDetail
           params={params}
-          modeSwitch={<ResultsModeSwitch current="envanter" iterationId={parseInventoryIteration(params[INVENTORY_ITERATION_PARAM])} />}
+          backHref={inventorySprintHref(sprintId, iterationId)}
+          modeSwitch={<ResultsModeSwitch current="envanter" sprints={sprints} sprintId={sprintId} iterationId={iterationId} />}
         />
       );
     }
-    const inventory = await getInventoryResults(parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]));
+    const inventory = await getInventoryResults({
+      sprintId: sprintParam,
+      iterationId: parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]),
+    });
     const modeSwitch = (
-      <ResultsModeSwitch current="envanter" iterationId={inventory.ok ? inventory.data.selectedIterationId : null} />
+      <ResultsModeSwitch
+        current="envanter"
+        sprints={inventory.ok ? inventory.data.sprints : []}
+        sprintId={inventory.ok ? (inventory.data.selectedSprint?.id ?? null) : null}
+        iterationId={inventory.ok ? inventory.data.iterationId : null}
+      />
     );
     if (!inventory.ok) {
       return (
@@ -159,9 +177,15 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
 
   return (
     <>
-    <ResultsModeSwitch current="sprint" sprintId={selectedSprint?.id ?? null} iterationId={iterationId} />
+    <ResultsModeSwitch
+      current="sprint"
+      sprints={result.data.sprints}
+      sprintId={selectedSprint?.id ?? null}
+      sprintHref={(id) => teamResultsHref(id, tab)}
+    />
     <TeamResultsView
       data={result.data}
+      hideSprintSwitch
       audience={audience}
       people={peopleCard}
       tab={tab}

@@ -30,19 +30,28 @@ export function inventoryPersonHref(person: Pick<InventoryPerson, "participantId
   return person.sprintId === null ? null : personPageHref(person.participantId, person.sprintId, { tab: "envanter" });
 }
 
-/** Kişi ayrıntısı: profil ve ham cevaplar (aynı iterasyon ve ekip). */
-export function inventoryAnswersHref(person: Pick<InventoryPerson, "participantId" | "teamId">, iterationId: number): string {
-  return inventoryResultsHref({ iterationId, squadId: person.teamId, participantId: person.participantId, tab: "baseline" });
+/** Kişi ayrıntısı: profil ve ham cevaplar (aynı iterasyon ve ekip); üst barda seçili sprint korunur. */
+export function inventoryAnswersHref(
+  person: Pick<InventoryPerson, "participantId" | "teamId">,
+  iterationId: number,
+  sprintId: number | null = null,
+): string {
+  const href = inventoryResultsHref({ iterationId, squadId: person.teamId, participantId: person.participantId, tab: "baseline" });
+  return sprintId ? `${href}&sprint=${sprintId}` : href;
 }
 
 export function InventoryPeopleCard({
   people,
   iterationId,
-  iterationName,
+  sprintId = null,
+  scopeLabel,
 }: {
   people: readonly InventoryPerson[];
   iterationId: number;
-  iterationName: string;
+  /** Üst barda seçili sprint (Cevaplar bağlantısında korunur). */
+  sprintId?: number | null;
+  /** "Divizyon Günlüğü · 3 Ara" ya da "Program geneli · 2026 Güz Dönemi". */
+  scopeLabel: string;
 }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<InventoryPeopleSort>("name");
@@ -52,7 +61,7 @@ export function InventoryPeopleCard({
     <SectionCard
       as="h2"
       title="Kişi bazında"
-      description={`${iterationName} · ${people.length} kişi · kişiye tıklayınca kişi sayfasının Envanter sekmesi açılır (yalnız program ekibi görür)`}
+      description={`${scopeLabel} · ${people.length} kişi · kişiye tıklayınca kişi sayfasının Envanter sekmesi açılır (yalnız program ekibi görür)`}
     >
       {people.length === 0 ? (
         <EmptyState icon={<Users />} titleAs="h3" title="Envanter sonucu yok" description="Bu iterasyonda kişi bazında envanter satırı yok." />
@@ -131,7 +140,7 @@ export function InventoryPeopleCard({
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-3">
                           <Link
-                            href={inventoryAnswersHref(person, iterationId)}
+                            href={inventoryAnswersHref(person, iterationId, sprintId)}
                             aria-label={`${person.name}: envanter profili ve cevapları`}
                             className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold whitespace-nowrap text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
                           >

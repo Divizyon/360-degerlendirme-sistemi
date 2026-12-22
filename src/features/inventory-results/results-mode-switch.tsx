@@ -1,32 +1,70 @@
-// Sonuçlar sayfasının en üstündeki seçim (Efe, 22 Aralık 2026): "Sprint sonuçları" | "Envanter sonuçları".
-// SegmentTabs kalıbı (yeni renk yok). Üst seviye olduğu belli olsun diye başlığın üstünde, "Sonuç türü" etiketiyle ve
-// alt çizgiyle sayfanın geri kalanından ayrılır; sprint görünümünün kendi sekmeleri (Genel bakış / Kişiler) bunun altındadır.
+// Sonuçlar sayfasının en üstündeki ortak bar (Efe, 22 Aralık 2026): solda "Sprint sonuçları" | "Envanter sonuçları",
+// sağda iki görünümü de etkileyen sprint seçici. SegmentTabs kalıbı, yeni renk yok. Başlığın üstünde, "Sonuç türü"
+// etiketi ve alt çizgiyle sayfanın geri kalanından ayrılır; sprint görünümünün kendi sekmeleri (Genel bakış / Kişiler)
+// bunun altındadır. ?sprint= iki görünümde ortaktır ve görünüm değişince korunur.
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
 
-import { RESULTS_MODES, resultsModeHref, type ResultsMode } from "./results-mode";
+import {
+  ALL_SPRINTS_ID,
+  ALL_SPRINTS_LABEL,
+  inventorySprintHref,
+  RESULTS_MODES,
+  resultsModeHref,
+  type ResultsMode,
+} from "./results-mode";
+
+export type TopBarSprint = { id: number; name: string; dateLabel?: string };
 
 export function ResultsModeSwitch({
   current,
-  sprintId,
-  iterationId,
+  sprints = [],
+  sprintId = null,
+  iterationId = null,
+  sprintHref,
 }: {
   current: ResultsMode;
-  /** Sprint görünümüne dönerken korunacak sprint. */
+  /** Sonucu yayımlanmış sprintler, yeniden eskiye. Boşsa seçici çizilmez. */
+  sprints?: readonly TopBarSprint[];
+  /** Seçili sprint; envanterde null "Tüm sprintler · program geneli". */
   sprintId?: number | null;
-  /** Envanter görünümüne geçerken açılacak iterasyon. */
+  /** Envanterde sprint yokken görünüm değişiminde taşınacak iterasyon. */
   iterationId?: number | null;
+  /** Sprint görünümünde seçeneğin bağlantısı (sekmeyi korur); verilmezse envanter bağlantısı. */
+  sprintHref?: (sprintId: number) => string;
 }) {
+  const inventory = current === "envanter";
+  const options = [
+    // Program geneli yalnız envanterde anlamlı: sprint görünümünün varsayılanı zaten en yeni sprint.
+    ...(inventory ? [{ id: ALL_SPRINTS_ID, label: ALL_SPRINTS_LABEL, href: inventorySprintHref(null, iterationId) }] : []),
+    ...sprints.map((sprint) => ({
+      id: String(sprint.id),
+      label: sprint.name,
+      description: sprint.dateLabel ?? null,
+      href: sprintHref && !inventory ? sprintHref(sprint.id) : inventorySprintHref(sprint.id),
+    })),
+  ];
+
   return (
     <div className="flex flex-col gap-2 border-b border-[var(--border-default)] pb-4" data-print-hidden>
       <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">Sonuç türü</span>
-      <SegmentTabs
-        ariaLabel="Sonuç türü"
-        current={current}
-        items={RESULTS_MODES.map((mode) => ({
-          ...mode,
-          href: resultsModeHref(mode.id, { sprintId, iterationId }),
-        }))}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentTabs
+          ariaLabel="Sonuç türü"
+          current={current}
+          items={RESULTS_MODES.map((mode) => ({
+            ...mode,
+            href: resultsModeHref(mode.id, { sprintId, iterationId }),
+          }))}
+        />
+        {sprints.length > 0 && (
+          <PeriodSelect
+            label="Sprint"
+            options={options}
+            selectedId={sprintId !== null ? String(sprintId) : inventory ? ALL_SPRINTS_ID : null}
+          />
+        )}
+      </div>
     </div>
   );
 }

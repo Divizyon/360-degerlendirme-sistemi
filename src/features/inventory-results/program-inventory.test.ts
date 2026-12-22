@@ -153,6 +153,19 @@ describe("filterAndSortInventoryPeople / latestSprintByPerson", () => {
       ["p1", 122],
       ["p3", 120],
     ]);
+    // Üst barda seçili sprint, kişinin dönemleri arasındaysa tercih edilir.
+    const preferred = latestSprintByPerson(
+      [
+        { id: "a", sprint_id: 120, starts_at: "2026-10-01T00:00:00Z" },
+        { id: "b", sprint_id: 122, starts_at: "2026-11-01T00:00:00Z" },
+      ],
+      [
+        { period_id: "b", participant_id: "p1" },
+        { period_id: "a", participant_id: "p1" },
+      ],
+      120,
+    );
+    expect(preferred.get("p1")).toBe(120);
   });
 });
 
@@ -167,8 +180,11 @@ describe("results-mode", () => {
     expect(parseInventoryIteration("9a")).toBeNull();
   });
 
-  it("bağlantılar sprint ve iterasyonu taşır", () => {
+  it("?sprint= iki görünümde ortak; envanterde sprint yoksa iterasyon taşınır", () => {
     expect(resultsModeHref("envanter", { sprintId: 122, iterationId: 97 })).toBe(
+      "/sonuclar/ekipler?gorunum=envanter&sprint=122",
+    );
+    expect(resultsModeHref("envanter", { sprintId: null, iterationId: 97 })).toBe(
       "/sonuclar/ekipler?gorunum=envanter&iterasyon=97",
     );
     expect(resultsModeHref("sprint", { sprintId: 122, iterationId: 97 })).toBe("/sonuclar/ekipler?sprint=122");

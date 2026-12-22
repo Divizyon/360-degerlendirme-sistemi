@@ -1,76 +1,140 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { INVENTORY_RESULTS_MESSAGES, loadInventoryResults, type LoadInventoryResultsDeps } from "./load-inventory-results";
+import {
+  buildResultSprints,
+  INVENTORY_RESULTS_MESSAGES,
+  loadInventoryResults,
+  type LoadInventoryResultsDeps,
+} from "./load-inventory-results";
 
-const ROWS = [
-  { participant_id: "p1", iteration_id: 97, team_id: 1, section: "A", section_position: 1, baseline_score: 2, end_score: 3, inventory_gap: 1, compared_question_count: 3 },
-  { participant_id: "p2", iteration_id: 97, team_id: 1, section: "A", section_position: 1, baseline_score: 4, end_score: 4, inventory_gap: 0, compared_question_count: 3 },
-  { participant_id: "p1", iteration_id: 90, team_id: 1, section: "A", section_position: 1, baseline_score: 1, end_score: 1, inventory_gap: 0, compared_question_count: 3 },
+const r = (participant: string, team: number, baseline: number, end: number, iteration = 97) => ({
+  participant_id: participant,
+  iteration_id: iteration,
+  team_id: team,
+  section: "A",
+  section_position: 1,
+  baseline_score: baseline,
+  end_score: end,
+  inventory_gap: end - baseline,
+  compared_question_count: 3,
+});
+const ROWS = [r("p1", 1, 2, 3), r("p2", 2, 4, 4), r("p3", 1, 1, 1, 90)];
+
+// Sprint 122 → ekip 1, sprint 123 → ekip 2 (iterasyon 97); sprint 80 → iterasyon 90.
+const PERIODS = [
+  { id: "s122", sprint_id: 122, team_id: 1, starts_at: "2026-12-03T09:00:00Z" },
+  { id: "s123", sprint_id: 123, team_id: 2, starts_at: "2026-12-03T09:00:00Z" },
+  { id: "s80", sprint_id: 80, team_id: 1, starts_at: "2026-03-01T09:00:00Z" },
+];
+const SPRINTS = [
+  { id: 122, name: "Divizyon Günlüğü", starts_on: "2026-12-03", iteration_id: 97 },
+  { id: 123, name: "360° Değerlendirme", starts_on: "2026-12-03", iteration_id: 97 },
+  { id: 80, name: "Bahar", starts_on: "2026-03-01", iteration_id: 90 },
 ];
 
 function deps(role: string, overrides: Partial<LoadInventoryResultsDeps> = {}): LoadInventoryResultsDeps {
   return {
     authorize: vi.fn(async () => ({ ok: true as const, role })),
     listSectionProgress: vi.fn(async () => ROWS),
-    listIterations: vi.fn(async () => [
-      { id: 97, name: "2026 Güz" },
-      { id: 90, name: "2026 Bahar" },
+    listResultPeriods: vi.fn(async () => PERIODS),
+    listSprints: vi.fn(async () => SPRINTS),
+    listIterations: vi.fn(async (ids: number[]) =>
+      [
+        { id: 97, name: "2026 Güz" },
+        { id: 90, name: "2026 Bahar" },
+      ].filter((it) => ids.includes(it.id)),
+    ),
+    listTeams: vi.fn(async () => [
+      { id: 1, name: "Ekip Bir" },
+      { id: 2, name: "Ekip İki" },
     ]),
-    listTeams: vi.fn(async () => [{ id: 1, name: "Ekip Bir" }]),
     listUsers: vi.fn(async () => [
       { id: "p1", name: "Ada", surname: "Bir" },
       { id: "p2", name: "Can", surname: "İki" },
     ]),
-    listPublishedSprintPeriods: vi.fn(async () => [{ id: "s1", sprint_id: 122, starts_at: "2026-11-01T00:00:00Z" }]),
-    listPeriodParticipants: vi.fn(async () => [{ period_id: "s1", participant_id: "p1" }]),
+    listPeriodParticipants: vi.fn(async () => [
+      { period_id: "s122", participant_id: "p1" },
+      { period_id: "s123", participant_id: "p2" },
+    ]),
     ...overrides,
   };
 }
 
+describe("buildResultSprints", () => {
+  it("yeniden eskiye, ekipler ve tarih etiketiyle", () => {
+    expect(buildResultSprints(PERIODS, SPRINTS)).toEqual([
+      { id: 123, name: "360° Değerlendirme", dateLabel: "3 Ara", iterationId: 97, teamIds: [2] },
+      { id: 122, name: "Divizyon Günlüğü", dateLabel: "3 Ara", iterationId: 97, teamIds: [1] },
+      { id: 80, name: "Bahar", dateLabel: "1 Mar", iterationId: 90, teamIds: [1] },
+    ]);
+  });
+});
+
 describe("loadInventoryResults", () => {
-  it("program ekibi: en yeni iterasyon, kişi listesi ve sprint bağlantısı", async () => {
-    const result = await loadInventoryResults(null, deps("program_ekibi"));
+  it("sprint seçili değil: en yeni sprintin iterasyonunda program geneli, bütün ekipler", async () => {
+    const result = await loadInventoryResults({ sprintId: null, iterationId: null }, deps("program_ekibi"));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.data.audience).toBe("program");
-    expect(result.data.selectedIterationId).toBe(97);
-    expect(result.data.iterations.map((item) => item.name)).toEqual(["2026 Güz", "2026 Bahar"]);
+    expect(result.data.selectedSprint).toBeNull();
+    expect(result.data.iterationId).toBe(97);
+    expect(result.data.scopeLabel).toBe("Program geneli · 2026 Güz");
+    expect(result.data.inventory?.teams.map((team) => team.teamName)).toEqual(["Ekip Bir", "Ekip İki"]);
     expect(result.data.inventory?.people?.map((p) => [p.name, p.sprintId])).toEqual([
       ["Ada Bir", 122],
-      ["Can İki", null],
+      ["Can İki", 123],
     ]);
   });
 
-  it("direktör: ortalamalar var, kişi listesi yok ve kullanıcı adları hiç okunmaz", async () => {
+  it("sprint seçili: o sprintin iterasyonu ve ekibiyle sınırlı", async () => {
+    const result = await loadInventoryResults({ sprintId: 122, iterationId: 90 }, deps("program_ekibi"));
+    if (!result.ok) throw new Error("ok değil");
+    expect(result.data.selectedSprint?.id).toBe(122);
+    expect(result.data.iterationId).toBe(97);
+    expect(result.data.scopeLabel).toBe("Divizyon Günlüğü · 3 Ara");
+    expect(result.data.inventory?.teams.map((team) => team.teamName)).toEqual(["Ekip Bir"]);
+    expect(result.data.inventory?.people?.map((p) => p.name)).toEqual(["Ada Bir"]);
+    expect(result.data.inventory?.overall).toMatchObject({ baseline: 2, end: 3, personCount: 1 });
+
+    const old = await loadInventoryResults({ sprintId: 80, iterationId: null }, deps("program_ekibi"));
+    expect(old.ok && old.data.iterationId).toBe(90);
+    expect(old.ok && old.data.inventory?.people?.map((p) => p.participantId)).toEqual(["p3"]);
+  });
+
+  it("bilinmeyen sprint program geneline, ?iterasyon= sprint yokken okunur", async () => {
+    const result = await loadInventoryResults({ sprintId: 999, iterationId: 90 }, deps("program_ekibi"));
+    expect(result.ok && result.data.selectedSprint).toBeNull();
+    expect(result.ok && result.data.iterationId).toBe(90);
+  });
+
+  it("direktör: ortalamalar var, kişi listesi yok; adlar ve katılımcılar okunmaz", async () => {
     const d = deps("direktor");
-    const result = await loadInventoryResults(90, d);
-    expect(result.ok && result.data.selectedIterationId).toBe(90);
+    const result = await loadInventoryResults({ sprintId: 123, iterationId: null }, d);
     expect(result.ok && result.data.audience).toBe("director");
     expect(result.ok && result.data.inventory?.people).toBeNull();
-    expect(result.ok && result.data.inventory?.overall.baseline).toBe(1);
+    expect(result.ok && result.data.inventory?.overall.baseline).toBe(4);
     expect(d.listUsers).not.toHaveBeenCalled();
-    expect(d.listPublishedSprintPeriods).not.toHaveBeenCalled();
     expect(d.listPeriodParticipants).not.toHaveBeenCalled();
   });
 
-  it("bilinmeyen iterasyon en yeniye düşer; satır yoksa boş veri", async () => {
-    const fallback = await loadInventoryResults(5, deps("program_ekibi"));
-    expect(fallback.ok && fallback.data.selectedIterationId).toBe(97);
-
-    const empty = await loadInventoryResults(null, deps("program_ekibi", { listSectionProgress: async () => [] }));
-    expect(empty).toEqual({
-      ok: true,
-      data: { audience: "program", iterations: [], selectedIterationId: null, inventory: null },
-    });
+  it("envanter satırı yoksa boş; sprint listesi yine gelir", async () => {
+    const empty = await loadInventoryResults(
+      { sprintId: null, iterationId: null },
+      deps("program_ekibi", { listSectionProgress: async () => [] }),
+    );
+    expect(empty.ok && empty.data.inventory).toBeNull();
+    expect(empty.ok && empty.data.sprints).toHaveLength(3);
   });
 
   it("yetki reddi ve veritabanı hatası", async () => {
-    const denied = await loadInventoryResults(null, deps("x", { authorize: async () => ({ ok: false, message: "Yetki yok" }) }));
+    const denied = await loadInventoryResults(
+      { sprintId: null, iterationId: null },
+      deps("x", { authorize: async () => ({ ok: false, message: "Yetki yok" }) }),
+    );
     expect(denied).toEqual({ ok: false, message: "Yetki yok" });
 
     const logError = vi.fn();
     const failed = await loadInventoryResults(
-      null,
+      { sprintId: null, iterationId: null },
       deps("program_ekibi", { listSectionProgress: async () => Promise.reject(new Error("db")), logError }),
     );
     expect(failed).toEqual({ ok: false, message: INVENTORY_RESULTS_MESSAGES.loadFailed });

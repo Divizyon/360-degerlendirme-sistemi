@@ -1,6 +1,7 @@
 // Sonuçlar → "Envanter sonuçları" (Efe, 22 Aralık 2026): seçili iterasyonun başlangıç ve bitiş envanteri.
 // Program geneli (genel ortalama + bölüm tablosu), ekip × bölüm tablosu ve (yalnız program ekibine) kişi listesi.
-// Sprint seçici bu görünümde yok; iterasyon seçilir (?iterasyon=). Değerler get_inventory_section_progress'ten.
+// Kapsam üst bardaki ortak sprint seçiciden gelir: seçili sprintin iterasyonu ve ekibi ya da "Tüm sprintler · program
+// geneli". Değerler get_inventory_section_progress'ten.
 import { ClipboardList, ShieldCheck, TrendingUp, Users } from "lucide-react";
 import type * as React from "react";
 
@@ -9,14 +10,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Delta } from "@/components/ui-kit/change-bars";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { PageHeader } from "@/components/ui-kit/page-header";
-import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { SectionCard } from "@/components/ui-kit/section-card";
 
 import { formatOne } from "./format";
 import { InventoryPeopleCard } from "./inventory-people-card";
 import { INVENTORY_RESULTS_MESSAGES, type InventoryResultsData } from "./load-inventory-results";
 import type { InventorySection, InventoryTriple } from "./program-inventory";
-import { inventoryIterationHref } from "./results-mode";
 
 function GapValue({ gap }: { gap: number | null }) {
   return gap === null ? <span className="text-[var(--text-secondary)]">—</span> : <Delta value={gap} />;
@@ -72,25 +71,7 @@ export function InventoryResultsView({
   modeSwitch?: React.ReactNode;
 }) {
   const director = data.audience === "director";
-  const iterationName = data.iterations.find((item) => item.id === data.selectedIterationId)?.name ?? "";
-  const header = (
-    <PageHeader
-      title="Sonuçlar"
-      actions={
-        data.iterations.length > 0 ? (
-          <PeriodSelect
-            label="İterasyon"
-            selectedId={data.selectedIterationId === null ? null : String(data.selectedIterationId)}
-            options={data.iterations.map((item) => ({
-              id: String(item.id),
-              label: item.name,
-              href: inventoryIterationHref(item.id),
-            }))}
-          />
-        ) : undefined
-      }
-    />
-  );
+  const header = <PageHeader title="Sonuçlar" />;
 
   const inventory = data.inventory;
   if (inventory === null) {
@@ -102,7 +83,11 @@ export function InventoryResultsView({
           icon={<ClipboardList />}
           role="status"
           title={INVENTORY_RESULTS_MESSAGES.empty}
-          description={INVENTORY_RESULTS_MESSAGES.emptyDescription}
+          description={
+            data.selectedSprint
+              ? `${data.scopeLabel}: ${INVENTORY_RESULTS_MESSAGES.emptySprintDescription}`
+              : INVENTORY_RESULTS_MESSAGES.emptyDescription
+          }
         />
       </div>
     );
@@ -126,7 +111,7 @@ export function InventoryResultsView({
         <KpiCard
           label="Başlangıç envanteri ortalaması"
           value={formatOne(inventory.overall.baseline)}
-          hint={`${iterationName} · ${inventory.overall.personCount} kişi`}
+          hint={`${data.scopeLabel} · ${inventory.overall.personCount} kişi`}
           icon={<ClipboardList />}
         />
         <KpiCard
@@ -146,8 +131,8 @@ export function InventoryResultsView({
 
       <SectionCard
         as="h2"
-        title="Program geneli · bölüm bazında"
-        description="Her satır o bölümdeki kişi değerlerinin ortalaması (1–5); yalnız iki envanteri de olan kişiler."
+        title={data.selectedSprint ? "Bölüm bazında" : "Program geneli · bölüm bazında"}
+        description={`${data.scopeLabel}${data.iterationName && data.selectedSprint ? ` (${data.iterationName})` : ""} · her satır o bölümdeki kişi değerlerinin ortalaması (1–5); yalnız iki envanteri de olan kişiler.`}
       >
         <SectionTable sections={sections} />
       </SectionCard>
@@ -192,8 +177,10 @@ export function InventoryResultsView({
         )}
       </SectionCard>
 
-      {inventory.people && data.selectedIterationId !== null && (
-        <InventoryPeopleCard people={inventory.people} iterationId={data.selectedIterationId} iterationName={iterationName} />
+      {inventory.people && data.iterationId !== null && (
+        <InventoryPeopleCard people={inventory.people} iterationId={data.iterationId}
+          sprintId={data.selectedSprint?.id ?? null}
+          scopeLabel={data.scopeLabel} />
       )}
     </div>
   );

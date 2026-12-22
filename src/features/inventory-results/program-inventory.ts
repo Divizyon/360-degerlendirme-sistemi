@@ -167,11 +167,13 @@ export function buildProgramInventory(input: {
 
 /**
  * Kişinin iterasyondaki en son yayımlanmış sprinti (kişi sayfası /sonuclar/ekipler/kisi/<id>?sprint=<id> bir sprint ister).
- * periods: yayımlanmış sprint dönemleri; participants: o dönemlerin katılımcıları.
+ * periods: yayımlanmış sprint dönemleri; participants: o dönemlerin katılımcıları. preferredSprintId (üst barda seçili
+ * sprint) kişinin dönemleri arasındaysa o seçilir.
  */
 export function latestSprintByPerson(
   periods: readonly { id: string; sprint_id: number | null; starts_at: string }[],
   participants: readonly { period_id: string; participant_id: string }[],
+  preferredSprintId: number | null = null,
 ): Map<string, number> {
   const periodById = new Map(periods.map((period) => [period.id, period]));
   const best = new Map<string, { sprintId: number; startsAt: string }>();
@@ -179,7 +181,8 @@ export function latestSprintByPerson(
     const period = periodById.get(row.period_id);
     if (!period || period.sprint_id === null) continue;
     const current = best.get(row.participant_id);
-    if (!current || period.starts_at > current.startsAt) {
+    if (current && current.sprintId === preferredSprintId) continue;
+    if (!current || period.sprint_id === preferredSprintId || period.starts_at > current.startsAt) {
       best.set(row.participant_id, { sprintId: period.sprint_id, startsAt: period.starts_at });
     }
   }
