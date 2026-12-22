@@ -94,8 +94,8 @@ export function createDraftSaver(options: DraftSaverOptions): DraftSaver {
         kind: options.kind,
         ...(id === null ? {} : { id, version }),
       });
-      if (stopped) return;
       if (!result.ok) {
+        if (stopped) return;
         if (result.reason === "conflict" || result.reason === "notFound") {
           stopped = true;
           options.onStatus({ kind: result.reason });
@@ -109,6 +109,8 @@ export function createDraftSaver(options: DraftSaverOptions): DraftSaver {
       version = result.data.version;
       savedKey = key;
       savedStep = snapshot.step;
+      // complete() ran during this save: it deletes the draft by the id kept just above.
+      if (stopped) return;
       if (created) options.onCreated?.(result.data.id);
       if (!dirty()) options.onStatus({ kind: "saved", at: result.data.updatedAt });
     }

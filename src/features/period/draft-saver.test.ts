@@ -147,6 +147,22 @@ describe("createDraftSaver", () => {
     expect(remove).toHaveBeenCalledWith(ID);
   });
 
+  it("complete during the first save deletes the draft that save made", async () => {
+    let release: (value: DraftSaveOutcome) => void = () => {};
+    const save = vi.fn<DraftSaverOptions["save"]>(() => new Promise((resolve) => (release = resolve)));
+    const { saver, remove, onCreated } = setup({ save });
+    saver.change(at(1, [1]));
+    const completed = saver.complete();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(remove).not.toHaveBeenCalled();
+    release({ ok: true, data: { id: ID, version: 1, updatedAt: "2026-12-21T11:32:00Z" } });
+    await completed;
+    expect(remove).toHaveBeenCalledExactlyOnceWith(ID);
+    // The deleted draft's id does not go into the address bar.
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("complete without a draft deletes nothing", async () => {
     const { saver, remove } = setup();
     await saver.complete();
