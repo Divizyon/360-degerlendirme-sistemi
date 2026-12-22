@@ -51,6 +51,12 @@ import { Wordmark360 } from "./wordmark-360";
  * in the top bar and read like a page title). The menu is dark in both themes, so the wordmark's
  * base fill uses the menu's own white token.
  */
+/**
+ * Efe (23 Ara): one height for the head of the side menu (desktop and tablet) and the top bar,
+ * so the menu's head line and the top bar's bottom line are one line, and the page title starts
+ * right below it (no empty band above the title).
+ */
+export const HEAD_BAND_HEIGHT = "h-16";
 const MENU_WORDMARK_BASE = "[--text-primary:var(--sidebar-active-text)]";
 const SIDEBAR_MOTION =
   "duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none";
@@ -223,7 +229,7 @@ export function AppNav({
           SIDEBAR_MOTION,
         )}
       >
-        <div className="relative flex h-[76px] shrink-0 items-center border-b border-[var(--sidebar-hover)]">
+        <div className={cn("relative flex shrink-0 items-center border-b border-[var(--sidebar-hover)]", HEAD_BAND_HEIGHT)}>
           <Link
             href={homePath}
             onClick={collapseSidebar}
@@ -358,7 +364,7 @@ export function AppNav({
           aria-label="Yan menü"
           className="hidden bg-[var(--sidebar)] text-[var(--sidebar-foreground)] sm:fixed sm:inset-y-0 sm:left-0 sm:z-30 sm:flex sm:w-[72px] sm:flex-col lg:hidden"
         >
-          <div className="flex items-center justify-center py-6">
+          <div className={cn("flex shrink-0 items-center justify-center border-b border-[var(--sidebar-hover)]", HEAD_BAND_HEIGHT)}>
             <Link
               href={homePath}
               aria-label="360° Değerlendirme"
@@ -535,18 +541,21 @@ export function AppNav({
         </div>
       </header>
 
-      {/* Top bar with brand wordmark and breadcrumb (>=640px) */}
+      {/* Top bar (>=640px): theme, bell and profile on the right, breadcrumb for screen readers.
+          Efe (23 Ara): as high as the side menu's head, with its bottom line on the same line. */}
       <header
         data-app-topbar
         className={cn(
-          "relative z-20 hidden w-full sm:block sm:pl-[72px] lg:pl-[var(--sidebar-rail-width,272px)] lg:transition-[padding-left]",
+          "relative z-20 hidden w-full border-b border-[var(--border-default)] sm:block sm:pl-[72px] lg:pl-[var(--sidebar-rail-width,272px)] lg:transition-[padding-left]",
+          // The line is inside the band (border-box), like the side menu's head.
+          HEAD_BAND_HEIGHT,
           SIDEBAR_MOTION,
         )}
       >
         {/* Same box as <main> (layout.tsx): centred 1440px column right of the 72px rail (Efe rev19). */}
         <div
           data-app-topbar-row=""
-          className="mx-auto flex w-full max-w-[1440px] items-center gap-4 px-6 pt-[18px] lg:px-10"
+          className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-4 px-6 lg:px-10"
       >
         {/* Prototype has no visible breadcrumb; kept for screen readers. */}
         <nav aria-label="Konum" className="sr-only">

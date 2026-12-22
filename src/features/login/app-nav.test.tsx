@@ -14,6 +14,7 @@ vi.mock("@/lib/sidebar-preference", () => ({ useSidebarMode: () => "button" }));
 import {
   AppNav,
   DESKTOP_SIDEBAR_ID,
+  HEAD_BAND_HEIGHT,
   SidebarToggle,
   sidebarExpanded,
   userInitials,
@@ -205,6 +206,25 @@ describe("AppNav desktop shell", () => {
     expect(row).toContain("mx-auto");
     expect(row).toContain("max-w-[1440px]");
     expect(row).toContain("lg:px-10");
+  });
+
+  it("gives the menu head and the top bar one height, with their bottom lines on one line (Efe 23 Ara)", () => {
+    const html = renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
+    expect(HEAD_BAND_HEIGHT).toBe("h-16");
+    const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
+    const desktopHead = html.slice(html.indexOf("<div", asideStart), html.indexOf(">", html.indexOf("<div", asideStart)));
+    expect(desktopHead).toContain(HEAD_BAND_HEIGHT);
+    expect(desktopHead).toContain("border-b");
+    const tabletStart = html.indexOf("<aside", asideStart + 10);
+    const tabletHead = html.slice(html.indexOf("<div", tabletStart), html.indexOf(">", html.indexOf("<div", tabletStart)));
+    expect(tabletHead).toContain(HEAD_BAND_HEIGHT);
+    expect(tabletHead).toContain("border-b");
+    const top = html.slice(html.indexOf("data-app-topbar"), html.indexOf(">", html.indexOf("data-app-topbar")));
+    expect(top).toContain("border-b border-[var(--border-default)]");
+    expect(top).toContain(HEAD_BAND_HEIGHT);
+    const row = html.slice(html.indexOf("data-app-topbar-row"), html.indexOf(">", html.indexOf("data-app-topbar-row")));
+    expect(row).toContain("h-full");
+    expect(row).not.toContain("pt-[18px]");
   });
 
   it("turns the menu button into a close button when open", () => {
