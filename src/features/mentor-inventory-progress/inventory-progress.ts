@@ -1,7 +1,7 @@
 // US 9.2.2: mentorun ekip envanter gelişimi ekranının saf kuralları.
 // Veritabanına bağlanmaz; satırlar get_inventory_section_progress ve
 // get_inventory_answer_changes RPC'lerinden gelir (bkz. data.ts).
-import type { AnswerChangeRow, SectionProgressRow } from "./schemas";
+import type { AnswerChangeRow, PeriodSprintRow, SectionProgressRow } from "./schemas";
 
 /** Bir üyenin envanter durumu: karşılaştırma yapılabildi mi, yapılamadıysa neden? */
 export type MemberStatus = "compared" | "no_end" | "no_baseline" | "not_comparable";
@@ -112,23 +112,119 @@ export function initialsOf(name: string): string {
   return `${first}${last}`.toLocaleUpperCase("tr-TR");
 }
 
-/** Grup anahtarı: bir iterasyonun bir ekibi. */
-export function groupKeyOf(iterationId: number, teamId: number | null): string {
-  return `${iterationId}-${teamId ?? 0}`;
+type PairRow = {
+  iteration_id: number;
+  team_id?: number | null;
+  baseline_period_id?: string | null;
+  end_period_id?: string | null;
+};
+
+const pairIdsOf = (row: PairRow): string[] =>
+  [row.baseline_period_id, row.end_period_id].filter((id): id is string => typeof id === "string");
+
+/**
+ * Bir iterasyonun bir ekibinin bir envanter çifti (başlangıç + bitiş). Her sprintin kendi
+ * envanteri olduğundan bir ekibin birden çok çifti olabilir; o zaman `sprintName` doludur.
+ */
+export type ProgressGroup = {
+  key: string;
+  iterationId: number;
+  teamId: number | null;
+  /** Çiftin dönemleri; satırlarda dönem kimliği yoksa boş. */
+  periodIds: string[];
+  sprintName: string | null;
+};
+
+/** Satır bu grubun mu? Dönem kimliği olmayan satır iterasyon ve ekibe göre eşleşir. */
+export function isInGroup(
+  row: PairRow,
+  group: Pick<ProgressGroup, "iterationId" | "teamId"> & { periodIds?: readonly string[] },
+): boolean {
+  if (row.iteration_id !== group.iterationId) return false;
+  if (row.team_id !== undefined && row.team_id !== group.teamId) return false;
+  const ids = pairIdsOf(row);
+  const periodIds = group.periodIds ?? [];
+  return ids.length === 0 || periodIds.length === 0 || ids.some((id) => periodIds.includes(id));
 }
 
-export type ProgressGroup = { key: string; iterationId: number; teamId: number | null };
+/**
+ * Satırlardaki gruplar; en yeni iterasyon, aynı ekipte en yeni sprint önce. Yalnız başlangıcı ya da
+ * yalnız bitişi olan üye, ortak dönem üzerinden aynı çifte girer. Ekibin tek çifti varsa anahtar
+ * "iterasyon-ekip"tir (eski bağlantılar çalışır); birden çoksa sonuna dönem kimliği eklenir.
+ */
+export function listGroups(
+  rows: readonly SectionProgressRow[],
+  periodSprints: readonly PeriodSprintRow[] = [],
+): ProgressGroup[] {
+  const teams = Map.groupBy(rows, (row) => `${row.iteration_id}-${row.team_id ?? 0}`);
+  const sprintOf = new Map(periodSprints.map((item) => [item.period_id, item]));
 
-/** Satırlardaki iterasyon ve ekip çiftleri; en yeni iterasyon önce. */
-export function listGroups(rows: readonly SectionProgressRow[]): ProgressGroup[] {
-  const groups = new Map<string, ProgressGroup>();
-  for (const row of rows) {
-    const key = groupKeyOf(row.iteration_id, row.team_id);
-    if (!groups.has(key)) groups.set(key, { key, iterationId: row.iteration_id, teamId: row.team_id });
-  }
-  return [...groups.values()].sort(
-    (a, b) => b.iterationId - a.iterationId || (a.teamId ?? 0) - (b.teamId ?? 0),
-  );
+  const groups = [...teams].flatMap(([teamKey, teamRows]) => {
+    let pairs: Set<string>[] = [];
+    for (const row of teamRows) {
+      const ids = pairIdsOf(row);
+      if (ids.length === 0) continue;
+      const touching = pairs.filter((pair) => ids.some((id) => pair.has(id)));
+      pairs = [
+        ...pairs.filter((pair) => !touching.includes(pair)),
+        new Set([...touching.flatMap((pair) => [...pair]), ...ids]),
+      ];
+    }
+    const { iteration_id: iterationId, team_id: teamId } = teamRows[0];
+    if (pairs.length <= 1) {
+      return [{ key: teamKey, iterationId, teamId, periodIds: [...(pairs[0] ?? [])].sort(), sprintName: null, startsOn: "" }];
+    }
+    return pairs.map((pair) => {
+      const periodIds = [...pair].sort();
+      const sprint = periodIds.map((id) => sprintOf.get(id)).find((item) => item !== undefined);
+      return {
+        key: `${teamKey}-${periodIds[0]}`,
+        iterationId,
+        teamId,
+        periodIds,
+        sprintName: sprint?.sprint_name ?? null,
+        startsOn: sprint?.starts_on ?? "",
+      };
+    });
+  });
+
+  return groups
+    .sort(
+      (x, y) =>
+        y.iterationId - x.iterationId ||
+        (x.teamId ?? 0) - (y.teamId ?? 0) ||
+        y.startsOn.localeCompare(x.startsOn) ||
+        x.key.localeCompare(y.key),
+    )
+    .map(({ key, iterationId, teamId, periodIds, sprintName }) => ({ key, iterationId, teamId, periodIds, sprintName }));
+}
+
+/** "Güz 2026 · Mobil ekip · Sprint 2"; ekip ve sprint yalnız birden çoksa yazılır. */
+export function groupLabels(
+  groups: readonly ProgressGroup[],
+  names: { iterations: ReadonlyMap<number, string>; teams: ReadonlyMap<number, string> },
+): { iterationName: string; teamName: string | null; label: string }[] {
+  const manyTeams = new Set(groups.map((group) => group.teamId)).size > 1;
+  const sameTeam = (x: ProgressGroup) => (y: ProgressGroup) => x.iterationId === y.iterationId && x.teamId === y.teamId;
+  return groups.map((group) => {
+    const iterationName = names.iterations.get(group.iterationId) ?? "İterasyon";
+    const teamName = group.teamId === null ? null : (names.teams.get(group.teamId) ?? null);
+    const siblings = groups.filter(sameTeam(group));
+    // Sprint adı okunamadıysa çiftler yine de ayırt edilsin.
+    const pairName =
+      siblings.length > 1 ? (group.sprintName ?? `Envanter ${siblings.length - siblings.indexOf(group)}`) : null;
+    return {
+      iterationName,
+      teamName,
+      label: [iterationName, manyTeams ? teamName : null, pairName].filter(Boolean).join(" · "),
+    };
+  });
+}
+
+/** Bir ekibin birden çok çifti varsa sprint adları okunmalıdır: çiftlerin dönemleri, yoksa boş. */
+export function periodsToName(groups: readonly ProgressGroup[]): string[] {
+  const count = Map.groupBy(groups, (group) => `${group.iterationId}-${group.teamId ?? 0}`);
+  return [...count.values()].filter((items) => items.length > 1).flatMap((items) => items.flatMap((item) => item.periodIds));
 }
 
 function memberStatus(cells: readonly MemberSectionCell[]): MemberStatus {
@@ -139,7 +235,7 @@ function memberStatus(cells: readonly MemberSectionCell[]): MemberStatus {
 }
 
 /**
- * Bir grubun (iterasyon + ekip) satırlarından üye ve bölüm özetlerini kurar.
+ * Bir grubun (iterasyon + ekip + envanter çifti) satırlarından üye ve bölüm özetlerini kurar.
  * `names`: katılımcı kimliği → ad soyad. Adı bulunamayan üye "Ad bilgisi yok" olur.
  */
 export function buildTeamProgress(

@@ -42,6 +42,7 @@ import {
   ITERATION_PARAM,
   PARTICIPANT_PARAM,
   SECTION_PARAM,
+  SPRINT_PARAM,
   SQUAD_PARAM,
   STATUS_PARAM,
   STATUS_SLUGS,
@@ -129,6 +130,15 @@ function FilterBand({ page, people }: { page: InventoryResultsPage; people: Pick
             value={query.iterationId}
             options={page.iterations}
           />
+          {page.sprints.length > 1 && (
+            <SelectField
+              id="inventory-sprint"
+              label="Sprint"
+              name={SPRINT_PARAM}
+              value={query.sprintId ?? null}
+              options={page.sprints}
+            />
+          )}
           <SelectField id="inventory-squad" label="Squad" name={SQUAD_PARAM} value={query.squadId} options={page.squads} />
           {query.tab !== "baseline" && <input type="hidden" name={TAB_PARAM} value={TAB_SLUGS[query.tab]} />}
           {/* A filter uses the ghost button (design-rules §5). */}
@@ -777,6 +787,7 @@ function HiddenQuery({ query }: { query: InventoryQuery }) {
     <>
       {query.iterationId !== null && <input type="hidden" name={ITERATION_PARAM} value={query.iterationId} />}
       {query.squadId !== null && <input type="hidden" name={SQUAD_PARAM} value={query.squadId} />}
+      {query.sprintId != null && <input type="hidden" name={SPRINT_PARAM} value={query.sprintId} />}
       {query.participantId !== null && <input type="hidden" name={PARTICIPANT_PARAM} value={query.participantId} />}
       <input type="hidden" name={TAB_PARAM} value={TAB_SLUGS.answers} />
     </>

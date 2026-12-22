@@ -1,37 +1,56 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  activeSprint,
   advanceBlocker,
-  availableSources,
   buildInventoryCreateData,
-  defaultInventorySchedule,
+  chosenQuestions,
   initialInventoryState,
   inventoryBackLink,
   inventorySaveability,
   inventorySummary,
   isInventoryCreateRequest,
   loadInventoryCreate,
+  nextInventory,
   nextStepIndex,
+  PHASE_MESSAGES,
   previousStepIndex,
-  saveInventoryDrafts,
   selectionCountText,
   squadDistribution,
-  targetSprint,
+  toggleAllQuestions,
   toggleAllSelection,
   toggleParticipant,
   type InventoryCreateData,
+  type InventoryPhase,
+  type InventoryQuestion,
   type LoadInventoryCreateDeps,
 } from "./inventory-create";
 
-const NOW = new Date("2026-12-20T10:00:00+03:00");
+const NOW = new Date("2026-12-22T10:00:00+03:00");
+type OpenPhase = Extract<InventoryPhase, { kind: "open" }>;
 
-function data(sources: string[] = []): InventoryCreateData {
+const BASELINE: OpenPhase = {
+  kind: "open",
+  source: "baseline_inventory",
+  sprint: { id: 11, label: "Sprint 1 · Marketplace", startsOn: "2026-12-21", endsOn: "2027-01-01" },
+  questionIds: null,
+  participantIds: null,
+};
+const END: OpenPhase = { ...BASELINE, source: "end_inventory", questionIds: ["q1", "q3"], participantIds: ["a", "c", "left"] };
+
+const question = (id: string, answerable = true): InventoryQuestion => ({
+  id,
+  section: "Teknik",
+  body: `Soru ${id}`,
+  kindLabel: "Tek seçim",
+  options: [],
+  answerable,
+});
+const QUESTIONS = [question("q1"), question("q2"), question("q3"), question("q4", false)];
+
+function data(phase: InventoryPhase = BASELINE): InventoryCreateData {
   return buildInventoryCreateData({
     iteration: { id: 8, name: "Güz 2026 Dönemi" },
-    sprintRows: [
-      { id: 12, name: "Program İzleme", startsOn: "2027-01-04", endsOn: "2027-01-15" },
-      { id: 11, name: "Marketplace", startsOn: "2026-12-21", endsOn: "2027-01-01" },
-    ],
     squadRows: [
       { id: 3, name: "Marketplace" },
       { id: 1, name: "Divizyon Günlüğü" },
@@ -48,33 +67,33 @@ function data(sources: string[] = []): InventoryCreateData {
       { id: "b", name: "Bora", surname: "Işık" },
       { id: "c", name: "Cem", surname: "Uçar" },
     ],
-    sources,
+    phase,
   });
 }
 
 describe("buildInventoryCreateData", () => {
-  it("lists squads by name, active members once, sprints by number", () => {
-    const d = data(["end_inventory", "system"]);
+  it("lists squads by name and active members once", () => {
+    const d = data();
     expect(d.squads.map((squad) => [squad.name, squad.members.map((member) => member.name)])).toEqual([
       ["Divizyon Günlüğü", ["Ayşe Kaya", "Bora Işık"]],
       ["Marketplace", ["Cem Uçar"]],
     ]);
-    expect(d.sprints.map((sprint) => sprint.label)).toEqual(["Sprint 1 · Marketplace", "Sprint 2 · Program İzleme"]);
-    expect(d.existingSources).toEqual(["end_inventory"]);
   });
 });
 
 describe("selection", () => {
-  it("starts with everyone and the first missing kind, dates by the sprint rule", () => {
-    const state = initialInventoryState(data(["baseline_inventory"]));
-    expect(state).toEqual({
+  it("starts a baseline with everyone, no question picked, open from today", () => {
+    expect(initialInventoryState(data(), NOW)).toEqual({
       stepIndex: 0,
       selectedIds: ["a", "b", "c"],
-      source: "end_inventory",
-      startsOn: "2027-01-15",
-      endsOn: "2027-01-18",
+      questionBodies: [],
+      startsOn: "2026-12-22",
+      endsOn: "2026-12-25",
     });
-    expect(initialInventoryState(data(["baseline_inventory", "end_inventory"])).source).toBeNull();
+  });
+
+  it("starts an end inventory with the baseline's people who are still in a squad", () => {
+    expect(initialInventoryState(data(END), NOW).selectedIds).toEqual(["a", "c"]);
   });
 
   it("toggles all and one, and counts per squad", () => {
@@ -91,29 +110,62 @@ describe("selection", () => {
     expect(squadDistribution(d, ["a"])).toEqual([{ squadId: 1, name: "Divizyon Günlüğü", count: 1 }]);
   });
 
-  it("offers only the kinds the iteration does not have; baseline → first sprint, end → last", () => {
-    const d = data(["baseline_inventory"]);
-    expect(availableSources(d)).toEqual(["end_inventory"]);
-    expect(targetSprint("baseline_inventory", d.sprints)?.id).toBe(11);
-    expect(targetSprint("end_inventory", d.sprints)?.id).toBe(12);
-    expect(targetSprint(null, d.sprints)).toBeNull();
-    expect(defaultInventorySchedule("baseline_inventory", d.sprints)).toEqual({
-      startsOn: "2027-01-01",
-      endsOn: "2027-01-04",
+  it("picks questions by text; one with several answers can never be picked", () => {
+    expect(chosenQuestions(BASELINE, QUESTIONS, ["Soru q2", "Soru q4", "silinmiş"]).map((item) => item.id)).toEqual(["q2"]);
+    const all = toggleAllQuestions(QUESTIONS, ["Soru q1"]);
+    expect(all).toEqual(["Soru q1", "Soru q2", "Soru q3"]);
+    expect(toggleAllQuestions(QUESTIONS, all)).toEqual([]);
+  });
+
+  it("gives an end inventory the baseline's questions, whatever was picked", () => {
+    expect(chosenQuestions(END, QUESTIONS, ["Soru q2"]).map((item) => item.id)).toEqual(["q1", "q3"]);
+  });
+});
+
+describe("activeSprint", () => {
+  const sprint = (id: number, startsOn: string | null, endsOn: string | null) => ({ id, startsOn, endsOn });
+  const first = sprint(1, "2026-11-25", "2026-12-03");
+  const second = sprint(2, "2026-12-04", "2026-12-18");
+  const third = sprint(3, "2026-12-28", "2027-01-08");
+  const at = (day: string) => activeSprint([third, first, second], new Date(`${day}T10:00:00+03:00`))?.id;
+
+  it("is the sprint of today, its last day included", () => {
+    expect(at("2026-12-01")).toBe(1);
+    expect(at("2026-12-18")).toBe(2);
+  });
+
+  it("is the last started one between and after sprints, the first one before all", () => {
+    expect(at("2026-12-22")).toBe(2);
+    expect(at("2027-03-01")).toBe(3);
+    expect(at("2026-11-01")).toBe(1);
+    expect(activeSprint([], NOW)).toBeNull();
+  });
+});
+
+describe("nextInventory", () => {
+  const row = (source: string, status: string) => ({ id: `${source}-${status}`, source, status });
+
+  it("opens the baseline first and the end only after every baseline is closed", () => {
+    expect(nextInventory([])).toEqual({ source: "baseline_inventory" });
+    expect(nextInventory([row("baseline_inventory", "closed")])).toEqual({ source: "end_inventory" });
+    expect(nextInventory([row("baseline_inventory", "closed"), row("baseline_inventory", "active")])).toEqual({
+      reason: PHASE_MESSAGES.baselineOpen,
+    });
+    expect(nextInventory([row("baseline_inventory", "draft")])).toEqual({ reason: PHASE_MESSAGES.baselineDraft });
+    expect(nextInventory([row("baseline_inventory", "closed"), row("end_inventory", "active")])).toEqual({
+      reason: PHASE_MESSAGES.both,
     });
   });
 });
 
 describe("steps", () => {
-  const input = { questionCount: 53, selected: 3, source: "baseline_inventory" as const, available: 2 };
+  const input = { questionCount: 53, selected: 3 };
 
-  it("blocks İleri without questions, participants or a kind", () => {
-    expect(advanceBlocker("questions", { ...input, questionCount: 0 })).toBe("Önce envanter soruları tanımlanmalı.");
+  it("blocks İleri without questions or participants", () => {
+    expect(advanceBlocker("questions", { ...input, questionCount: 0 })).toBe("En az bir soru seçin.");
     expect(advanceBlocker("questions", input)).toBeNull();
     expect(advanceBlocker("participants", { ...input, selected: 0 })).toBe("En az bir katılımcı seçin.");
-    expect(advanceBlocker("participants", { ...input, source: null })).toBe("Envanter türünü seçin.");
-    // Both kinds exist: the summary still opens as a preview.
-    expect(advanceBlocker("participants", { ...input, source: null, available: 0 })).toBeNull();
+    expect(advanceBlocker("participants", input)).toBeNull();
   });
 
   it("moves forward only when allowed and stays inside the wizard", () => {
@@ -127,11 +179,13 @@ describe("steps", () => {
 });
 
 describe("summary and saving", () => {
-  const state = { selectedIds: ["a", "b", "c"], source: "baseline_inventory" as const, startsOn: "2027-01-01", endsOn: "2027-01-04" };
+  const state = { selectedIds: ["a", "b", "c"], startsOn: "2027-01-01", endsOn: "2027-01-04" };
+  const picked = QUESTIONS.slice(0, 2);
 
   it("counts assignments (one each) and answers (participants × questions)", () => {
-    expect(inventorySummary(data(), state, 53)).toEqual([
+    expect(inventorySummary(data(), BASELINE, state, 53)).toEqual([
       { label: "Tür", value: "Başlangıç envanteri" },
+      { label: "Sprint", value: "Sprint 1 · Marketplace" },
       { label: "Soru sayısı", value: "53 soru" },
       { label: "Katılımcı", value: "3 kişi" },
       { label: "Toplam atama", value: "3 atama (her katılımcı kendini)" },
@@ -141,24 +195,16 @@ describe("summary and saving", () => {
     ]);
   });
 
-  it("says why no kind is chosen when both already exist", () => {
-    const both = data(["baseline_inventory", "end_inventory"]);
-    expect(inventorySummary(both, { ...state, source: null }, 53)[0]).toEqual({
-      label: "Tür",
-      value: "Başlangıç ve bitiş envanteri zaten var",
-    });
-    expect(inventorySummary(data(), { ...state, source: null }, 53)[0]?.value).toBe("Seçilmedi");
-  });
-
-  it("plans one draft per squad with a selected participant, on the target sprint", () => {
-    const result = inventorySaveability(data(), { ...state, selectedIds: ["a", "b"] }, 53, NOW);
+  it("plans one draft per squad with a selected participant, with the picked questions, on the active sprint", () => {
+    const result = inventorySaveability(data(), BASELINE, { ...state, selectedIds: ["a", "b"] }, picked, NOW);
     expect(result).toEqual({
       ok: true,
-      sprint: expect.objectContaining({ id: 11 }),
       plan: [
         {
           squadId: 1,
           squadName: "Divizyon Günlüğü",
+          participantIds: ["a", "b"],
+          questionIds: ["q1", "q2"],
           input: {
             source: "baseline_inventory",
             sprintId: "11",
@@ -171,38 +217,19 @@ describe("summary and saving", () => {
     });
   });
 
-  it("refuses without questions, kind, people, a free kind or valid dates", () => {
-    expect(inventorySaveability(data(), state, 0, NOW)).toMatchObject({ ok: false });
-    expect(inventorySaveability(data(["baseline_inventory", "end_inventory"]), { ...state, source: null }, 53, NOW)).toEqual({
-      ok: false,
-      reason: "Bu dönemde başlangıç ve bitiş envanteri zaten var.",
-    });
-    expect(inventorySaveability(data(["baseline_inventory"]), state, 53, NOW)).toEqual({
-      ok: false,
-      reason: "Başlangıç envanteri bu dönemde zaten var.",
-    });
-    expect(inventorySaveability(data(), { ...state, selectedIds: [] }, 53, NOW)).toEqual({
-      ok: false,
-      reason: "En az bir katılımcı seçin.",
-    });
-    expect(inventorySaveability(data(), { ...state, endsOn: "2026-12-01" }, 53, NOW)).toEqual({
-      ok: false,
-      reason: "Bitiş, açılıştan sonra olmalıdır.",
-    });
+  it("leaves the questions of an end inventory to the database", () => {
+    const result = inventorySaveability(data(END), END, state, picked, NOW);
+    expect(result.ok && result.plan.map((item) => [item.input.source, item.questionIds])).toEqual([
+      ["end_inventory", null],
+      ["end_inventory", null],
+    ]);
   });
 
-  it("saves squad by squad and collects problems", async () => {
-    const result = inventorySaveability(data(), state, 53, NOW);
-    if (!result.ok) throw new Error(result.reason);
-    const createPeriod = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, data: { id: "p1" } })
-      .mockResolvedValueOnce({ ok: false, message: "Zaten var.", existingPeriodId: "p0" });
-    expect(await saveInventoryDrafts(result.plan, createPeriod)).toEqual({
-      created: [{ squadName: "Divizyon Günlüğü", periodId: "p1" }],
-      problems: [{ squadName: "Marketplace", message: "Zaten var.", periodId: "p0" }],
-    });
-    expect(createPeriod).toHaveBeenCalledTimes(2);
+  it("refuses without questions, people or valid dates", () => {
+    const check = (change: object, questions = picked) => inventorySaveability(data(), BASELINE, { ...state, ...change }, questions, NOW);
+    expect(check({}, [])).toEqual({ ok: false, reason: "En az bir soru seçin." });
+    expect(check({ selectedIds: [] })).toEqual({ ok: false, reason: "En az bir katılımcı seçin." });
+    expect(check({ endsOn: "2026-12-01" })).toEqual({ ok: false, reason: "Bitiş, açılıştan sonra olmalıdır." });
   });
 });
 
@@ -219,10 +246,12 @@ describe("routing and loading", () => {
       listIterations: vi.fn(async () => [{ id: 8, name: "Güz 2026 Dönemi", startsOn: "2026-11-16", endsOn: "2027-01-08" }]),
       listSprints: vi.fn(async () => [{ id: 11, name: "Marketplace", startsOn: "2026-12-21", endsOn: "2027-01-01" }]),
       listSprintSquadIds: vi.fn(async () => [1, 1]),
+      listActiveSquadIds: vi.fn(async () => [1, 1, 4]),
       listSquads: vi.fn(async () => [{ id: 1, name: "Divizyon Günlüğü" }]),
       listSquadMembers: vi.fn(async () => [{ squadId: 1, userId: "a" }]),
       listUsers: vi.fn(async () => [{ id: "a", name: "Ayşe", surname: "Kaya" }]),
-      listInventorySources: vi.fn(async () => ["end_inventory"]),
+      listSprintInventories: vi.fn(async () => []),
+      readBaseline: vi.fn(async () => ({ questionIds: ["q1"], participantIds: ["a"] })),
       ...overrides,
     };
   }
@@ -233,13 +262,46 @@ describe("routing and loading", () => {
     expect(d.listIterations).not.toHaveBeenCalled();
   });
 
-  it("loads the iteration's squads, people and existing kinds", async () => {
+  it("loads the iteration's squads, people and the active sprint's next inventory", async () => {
     const d = deps();
     const result = await loadInventoryCreate(d, 8, NOW);
     if (!result.ok) throw new Error(result.message);
     expect(result.data.squads).toEqual([{ id: 1, name: "Divizyon Günlüğü", members: [{ id: "a", name: "Ayşe Kaya" }] }]);
-    expect(result.data.existingSources).toEqual(["end_inventory"]);
+    expect(result.data.phase).toMatchObject({ kind: "open", source: "baseline_inventory", sprint: { id: 11 } });
+    expect(d.listSprintInventories).toHaveBeenCalledWith(11);
+    expect(d.readBaseline).not.toHaveBeenCalled();
     expect(d.listSquads).toHaveBeenCalledWith([1]);
+    expect(d.listActiveSquadIds).not.toHaveBeenCalled();
+    expect(result.data.listsAllSquads).toBeUndefined();
+  });
+
+  it("reads the closed baselines for an end inventory", async () => {
+    const d = deps({
+      listSprintInventories: vi.fn(async () => [{ id: "p1", source: "baseline_inventory", status: "closed" }]),
+    });
+    const result = await loadInventoryCreate(d, 8, NOW);
+    expect(result.ok && result.data.phase).toMatchObject({ source: "end_inventory", questionIds: ["q1"], participantIds: ["a"] });
+    expect(d.readBaseline).toHaveBeenCalledWith(["p1"]);
+  });
+
+  it("opens nothing while the baseline goes on, or without a sprint", async () => {
+    const going = await loadInventoryCreate(
+      deps({ listSprintInventories: vi.fn(async () => [{ id: "p1", source: "baseline_inventory", status: "active" }]) }),
+      8,
+      NOW,
+    );
+    expect(going.ok && going.data.phase).toMatchObject({ kind: "blocked", reason: PHASE_MESSAGES.baselineOpen, sprint: { id: 11 } });
+    const none = await loadInventoryCreate(deps({ listSprints: vi.fn(async () => []) }), 8, NOW);
+    expect(none.ok && none.data.phase).toEqual({ kind: "blocked", reason: PHASE_MESSAGES.noSprint, sprint: null });
+  });
+
+  it("offers every active squad when the iteration has no evaluation yet", async () => {
+    const d = deps({ listSprintSquadIds: vi.fn(async () => []) });
+    const result = await loadInventoryCreate(d, 8, NOW);
+    if (!result.ok) throw new Error(result.message);
+    expect(d.listSquads).toHaveBeenCalledWith([1, 4]);
+    expect(result.data.listsAllSquads).toBe(true);
+    expect(initialInventoryState(result.data).selectedIds).toEqual(["a"]);
   });
 
   it("gives a generic message on errors", async () => {

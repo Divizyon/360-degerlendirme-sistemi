@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/donemler",
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("./actions", () => ({ deletePeriodAction: vi.fn() }));
@@ -33,8 +34,8 @@ vi.mock("./delete-period-navigate-button", async (importOriginal) => ({
 import type { PeriodListItem } from "./load-period-list";
 import type { PeriodDetailData } from "./period-detail-data";
 import { PeriodDetailView } from "./period-detail-view";
-import { buildSquadCards } from "./period-groups";
 import { SprintPageView } from "./sprint-page-view";
+import { buildSprintSections } from "./sprint-sections";
 
 const deleteButtons = (html: string) => html.match(/<button data-testid="delete"[^>]*>/g) ?? [];
 
@@ -115,7 +116,7 @@ function renderSprint(canDeletePeriods?: boolean) {
       sprint={{ id: 3, name: "Sprint 3" }}
       iteration={{ id: 7, name: "Güz 2026 Dönemi" }}
       row={null}
-      cards={buildSquadCards(PERIODS, 3, undefined)}
+      sections={buildSprintSections(PERIODS, 3, undefined)}
       canManage
       canDeletePeriods={canDeletePeriods}
     />,

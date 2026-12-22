@@ -1,6 +1,6 @@
 // Taslak değerlendirmeler, standalone screen and inventory wizard: their state ↔
 // the draft payload. Pure. Restoring drops what no longer exists (a form, sprint,
-// squad, person, or an inventory kind the iteration now has).
+// squad or person). An inventory draft follows the active sprint and the kind it needs now.
 
 import type { DraftSnapshot } from "./draft-saver";
 import {
@@ -12,7 +12,7 @@ import {
 } from "./evaluation-drafts";
 import {
   allParticipantIds,
-  availableSources,
+  defaultInventorySchedule,
   LAST_INVENTORY_STEP,
   type InventoryCreateData,
   type InventoryCreateState,
@@ -54,27 +54,39 @@ export function standaloneDraftSnapshot(state: StandaloneState, data: Standalone
 export function restoreInventoryDraft(
   draft: OpenedDraft<"inventory">,
   data: InventoryCreateData,
+  now: Date = new Date(),
 ): InventoryCreateState {
-  const payload = draft.payload;
+  const { payload } = draft;
+  const { phase } = data;
   const participants = new Set(allParticipantIds(data));
-  const source = payload.source !== null && availableSources(data).includes(payload.source) ? payload.source : null;
   const selectedIds = payload.selectedIds.filter((id) => participants.has(id));
-  // Without a kind or anyone selected, start where that is chosen.
-  let stepIndex = Math.min(Math.max(draft.step, 0), LAST_INVENTORY_STEP);
-  if (selectedIds.length === 0 || source === null) stepIndex = Math.min(stepIndex, 1);
-  return { stepIndex, selectedIds, source, startsOn: payload.startsOn, endsOn: payload.endsOn };
+  const questionBodies = payload.questionBodies ?? [];
+  const needsQuestions = phase.kind === "open" && phase.source === "baseline_inventory" && questionBodies.length === 0;
+  // Start where something is still missing.
+  const last = needsQuestions ? 0 : selectedIds.length === 0 ? 1 : LAST_INVENTORY_STEP;
+  // Dates belong to the sprint and kind they were chosen for.
+  const sameTarget = phase.kind === "open" && payload.source === phase.source && payload.sprintId === phase.sprint.id;
+  return {
+    stepIndex: Math.min(Math.max(draft.step, 0), last),
+    selectedIds,
+    questionBodies,
+    ...(sameTarget ? { startsOn: payload.startsOn, endsOn: payload.endsOn } : defaultInventorySchedule(now)),
+  };
 }
 
 export function inventoryDraftSnapshot(state: InventoryCreateState, data: InventoryCreateData): DraftSnapshot {
+  const phase = data.phase.kind === "open" ? data.phase : null;
   const payload: InventoryDraftPayload = {
     selectedIds: state.selectedIds,
-    source: state.source,
+    source: phase?.source ?? null,
+    sprintId: phase?.sprint.id ?? null,
+    questionBodies: state.questionBodies,
     startsOn: state.startsOn,
     endsOn: state.endsOn,
   };
   return {
     step: state.stepIndex,
-    title: inventoryDraftTitle(state.source),
+    title: inventoryDraftTitle(phase?.source ?? null),
     iterationId: data.iteration?.id ?? null,
     payload,
   };

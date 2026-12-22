@@ -2263,9 +2263,17 @@ export type Database = {
         Args: { p_reason?: string; p_user_id: string }
         Returns: undefined
       }
+      append_inventory_questions: {
+        Args: { p_iteration_id: number; p_questions: Json }
+        Returns: number
+      }
       save_inventory_question_set: {
         Args: { p_iteration_id: number; p_questions: Json }
         Returns: string
+      }
+      set_inventory_period_questions: {
+        Args: { p_period_id: string; p_question_ids: string[] }
+        Returns: number
       }
       save_score_levels: {
         Args: {

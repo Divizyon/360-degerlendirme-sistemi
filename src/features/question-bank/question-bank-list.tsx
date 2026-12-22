@@ -25,6 +25,7 @@ export function QuestionBankList({
   canCreate = false,
   canDelete = false,
   competenciesAction = null,
+  tabs = null,
 }: {
   page: QuestionBankPage;
   stats?: QuestionBankStats | null;
@@ -35,6 +36,8 @@ export function QuestionBankList({
   canDelete?: boolean;
   /** "Yetkinlikler" dialog button rendered at the top-right next to import/create. */
   competenciesAction?: React.ReactNode;
+  /** "Sprint soruları | Envanter soruları" tabs, under the page header. */
+  tabs?: React.ReactNode;
 }) {
   const { filter, competencies, questions } = page;
 
@@ -68,6 +71,8 @@ export function QuestionBankList({
           </>
         }
       />
+
+      {tabs}
 
       {questions.length > 0 && (
         // Efe (21 Ara): the "Dikkat · Havuz dengesi önerileri" card was removed; the two cards share the row.

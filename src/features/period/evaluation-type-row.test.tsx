@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { GraduationCap, UserCircle, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { EvaluationTypeList, EvaluationTypeRow } from "./evaluation-type-row";
@@ -41,8 +41,8 @@ describe("EvaluationTypeList", () => {
     const html = renderToStaticMarkup(
       <EvaluationTypeList
         rows={[
-          { key: "self", label: "Öz", description: "Katılımcı → kendisi", icon: UserCircle, assigned: 2, completed: 1, percent: 50 },
-          { key: "mentor", label: "Mentor", description: "Mentor ↔ katılımcı", icon: GraduationCap, assigned: 1, completed: 1, percent: 100 },
+          { key: "self", label: "Öz", description: "Katılımcı → kendisi", assigned: 2, completed: 1, percent: 50 },
+          { key: "mentor", label: "Mentor", description: "Mentor ↔ katılımcı", assigned: 1, completed: 1, percent: 100 },
         ]}
         hrefFor={(key) => `/t/${key}`}
       />,
@@ -70,7 +70,6 @@ describe("type colours (032 EK 2)", () => {
           key: type.key,
           label: type.label,
           description: type.description,
-          icon: type.icon,
           assigned: 2,
           completed: 1,
           percent: 50,

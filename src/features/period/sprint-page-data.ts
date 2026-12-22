@@ -1,7 +1,7 @@
 // Reads the sprint page (/donemler/sprint/[sprintId], 038 EK 2). Read only.
 // Role check first (`program_ekibi`, the same as the period page), then the
 // period list loader of /donemler for the sprint's program period; no new
-// query. The squad cards and the summary row are built from that list.
+// query. The squad sections, inventories and the summary row are built from that list.
 import "server-only";
 
 import { connection } from "next/server";
@@ -9,17 +9,18 @@ import { connection } from "next/server";
 import type { ActionResult } from "@/lib/action-result";
 import { checkPermission, requireRole } from "@/lib/auth/guard";
 
-import { buildSquadCards, type SquadCard } from "./period-groups";
 import { getPeriodList } from "./period-list-data";
 import { sprintDisplayName, sprintOrdinal } from "./sprint-ordinal";
 import { buildOverviewRows, type OverviewRow } from "./period-overview-table";
+import { buildSprintSections, type SprintSections } from "./sprint-sections";
 
 export type SprintPageData = {
   sprint: { id: number; name: string };
   iteration: { id: number; name: string } | null;
   /** The sprint's row of the summary table: dates, "4 squad • 46 kişi", shared status. */
   row: OverviewRow | null;
-  cards: SquadCard[];
+  /** Every squad and inventory of the sprint; the view applies the filters. */
+  sections: SprintSections;
   /** periods:update, as on /donemler ("Sprinti yönet" menu actions). */
   canManage: boolean;
   /** periods:delete: "Sil" on the squad cards (task 048). Missing = false. */
@@ -53,7 +54,8 @@ export async function getSprintPageData(
   const iterationName = iterations.find((item) => item.id === String(selectedIterationId))?.name ?? null;
   const sprintPeriods = periods.filter((period) => period.sprintId === sprintId);
 
-  const cards = buildSquadCards(sprintPeriods, sprintId, participationByPeriodId);
+  const sections = buildSprintSections(periods, sprintId, participationByPeriodId);
+
   return {
     ok: true,
     data: {
@@ -67,7 +69,7 @@ export async function getSprintPageData(
         buildOverviewRows(sprintPeriods, iterationSprints, selectedIterationId, participationByPeriodId).find(
           (item) => item.sprintId === sprintId,
         ) ?? null,
-      cards,
+      sections,
       canManage: list.data.canUpdatePeriods,
       canDeletePeriods,
     },

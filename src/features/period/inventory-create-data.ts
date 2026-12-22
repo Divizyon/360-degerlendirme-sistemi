@@ -1,6 +1,6 @@
 // Reads what the "Envanter testi oluştur" wizard needs (047): the program team
 // check first, then the iteration's sprints, squads, active members and the
-// inventory kinds it already has. Read only, with the user's session (RLS).
+// active sprint's inventories. Read only, with the user's session (RLS).
 import "server-only";
 
 import { connection } from "next/server";
@@ -59,6 +59,17 @@ function createDeps(): LoadInventoryCreateDeps {
       return data.flatMap((row) => (row.team_id === null ? [] : [row.team_id]));
     },
 
+    async listActiveSquadIds() {
+      const { data, error } = await (await supabase())
+        .schema("ortak")
+        .from("squad_members")
+        .select("squad_id")
+        .eq("member_role", "uye")
+        .is("left_on", null);
+      if (error) throw new DatabaseError(error);
+      return data.map((row) => row.squad_id);
+    },
+
     async listSquads(squadIds) {
       if (squadIds.length === 0) return [];
       const { data, error } = await (await supabase())
@@ -95,15 +106,41 @@ function createDeps(): LoadInventoryCreateDeps {
       return data.map((row) => ({ id: row.id, name: row.name, surname: row.surname }));
     },
 
-    async listInventorySources(iterationId) {
+    async listSprintInventories(sprintId) {
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("source")
-        .eq("iteration_id", iterationId)
+        .select("id, source, status")
+        .eq("sprint_id", sprintId)
         .in("source", ["baseline_inventory", "end_inventory"]);
       if (error) throw new DatabaseError(error);
-      return data.map((row) => row.source);
+      return data;
+    },
+
+    async readBaseline(periodIds) {
+      if (periodIds.length === 0) return { questionIds: [], participantIds: [] };
+      const deg360 = (await supabase()).schema("deg360");
+      const [questions, assignments] = await Promise.all([
+        deg360
+          .from("period_questions")
+          .select("inventory_question_id")
+          .in("period_id", [...periodIds])
+          .not("inventory_question_id", "is", null),
+        deg360
+          .from("assignments")
+          .select("ratee_id")
+          .in("period_id", [...periodIds])
+          .eq("rater_type", "self")
+          .is("removed_at", null),
+      ]);
+      if (questions.error) throw new DatabaseError(questions.error);
+      if (assignments.error) throw new DatabaseError(assignments.error);
+      return {
+        questionIds: [
+          ...new Set(questions.data.flatMap((row) => (row.inventory_question_id ? [row.inventory_question_id] : []))),
+        ],
+        participantIds: [...new Set(assignments.data.map((row) => row.ratee_id))],
+      };
     },
 
     logError(error) {

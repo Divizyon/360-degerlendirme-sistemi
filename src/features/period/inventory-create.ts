@@ -2,22 +2,24 @@
 // (Sorular · Katılımcılar · Özet). Pure rules only; the database comes in
 // through `deps` (inventory-create-data.ts).
 //
-// Saving is honest about the schema: an inventory period belongs to one sprint
-// and one squad (createPeriodFormSchema), so "Taslak kaydet" creates one draft
-// per squad that has a selected participant, tied to the iteration's first
-// sprint (baseline) or last sprint (end). The person selection itself is not
-// stored: an inventory's assignments are opened by the answer import.
+// Each sprint has its own inventories. The wizard always works on the active sprint
+// (activeSprint) and the kind follows from it (inventoryPhase): no baseline yet →
+// baseline, with its questions picked from the program period's question set; baseline
+// closed → end inventory with the baseline's questions; otherwise nothing can be opened.
+//
+// "Taslak kaydet" only keeps the half finished wizard ("Taslak değerlendirmeler");
+// no period is made. "Formu gönder" (inventory-send.ts) makes them: one per squad
+// that has a selected participant.
 
 import type { ActionResult } from "@/lib/action-result";
 
-import type { CreatePeriodResult } from "./create-period";
 import { pickSelectedIteration, type IterationRow } from "./load-period-list";
 import type { PeriodAuthorization } from "./period-access";
 import { periodListHref, type SearchParams } from "./period-list-filters";
 import type { InventorySource, PeriodFormInput } from "./schemas";
 import { sprintDisplayName, sprintOrdinals } from "./sprint-ordinal";
+import { toIstanbulDateTimeLocal } from "./date-time";
 import {
-  defaultScheduleForSprints,
   formatScheduleRange,
   isScheduleValid,
   scheduleToPeriodDateTimes,
@@ -45,8 +47,6 @@ export const INVENTORY_CREATE_STEPS = [
 export type InventoryCreateStepId = (typeof INVENTORY_CREATE_STEPS)[number]["id"];
 export const LAST_INVENTORY_STEP = INVENTORY_CREATE_STEPS.length - 1;
 
-export const INVENTORY_SOURCES = ["baseline_inventory", "end_inventory"] as const satisfies readonly InventorySource[];
-
 export const INVENTORY_SOURCE_LABELS: Record<InventorySource, string> = {
   baseline_inventory: "Başlangıç envanteri",
   end_inventory: "Bitiş envanteri",
@@ -59,53 +59,125 @@ export type InventoryPerson = { id: string; name: string };
 export type InventorySquad = { id: number; name: string; members: InventoryPerson[] };
 export type InventorySprint = { id: number; label: string; startsOn: string | null; endsOn: string | null };
 
+/** A question of the program period's inventory set, as the wizard shows it. */
+export type InventoryQuestion = {
+  id: string;
+  section: string;
+  /** Unique in the set. The selection is kept by text: saving the whole set gives its questions new ids. */
+  body: string;
+  kindLabel: string;
+  options: string[];
+  /** False for a question with several answers: the app's form cannot take those. */
+  answerable: boolean;
+};
+
+export type InventoryPhase =
+  | {
+      kind: "open";
+      source: InventorySource;
+      sprint: InventorySprint;
+      /** End inventory: the baseline's set questions (null when they did not come from the set). */
+      questionIds: string[] | null;
+      /** End inventory: the people who had the baseline; they start selected. */
+      participantIds: string[] | null;
+    }
+  | { kind: "blocked"; reason: string; sprint: InventorySprint | null };
+
 export type InventoryCreateData = {
   iteration: { id: number; name: string } | null;
-  /** By sprint number. */
-  sprints: InventorySprint[];
   /** By name; a person in two squads is listed under the first one only. */
   squads: InventorySquad[];
-  /** Inventory kinds the iteration already has (any status). */
-  existingSources: InventorySource[];
+  phase: InventoryPhase;
+  /** No sprint evaluation in the iteration yet: every squad with active members is listed. */
+  listsAllSquads?: boolean;
 };
 
 export type InventoryCreateState = {
   stepIndex: number;
   selectedIds: string[];
-  source: InventorySource | null;
+  /** Picked questions of a baseline inventory, by text; not used for an end inventory. */
+  questionBodies: string[];
   startsOn: string;
   endsOn: string;
 };
 
-/** Everyone selected; the first kind the iteration does not have yet; default dates for it. */
-export function initialInventoryState(data: InventoryCreateData): InventoryCreateState {
-  const source = availableSources(data)[0] ?? null;
-  const schedule = defaultInventorySchedule(source, data.sprints);
-  return { stepIndex: 0, selectedIds: allParticipantIds(data), source, ...schedule };
+/** The sprint running today; between or after sprints the last one that started; before the first one, the first. */
+export function activeSprint<T extends { id: number; startsOn: string | null; endsOn: string | null }>(
+  sprints: readonly T[],
+  now: Date = new Date(),
+): T | null {
+  const today = toIstanbulDateTimeLocal(now).slice(0, 10);
+  const dated = sprints
+    .filter((sprint) => sprint.startsOn !== null)
+    .sort((a, b) => (a.startsOn ?? "").localeCompare(b.startsOn ?? "") || a.id - b.id);
+  const started = dated.filter((sprint) => (sprint.startsOn ?? "") <= today);
+  return (
+    started.findLast((sprint) => sprint.endsOn !== null && sprint.endsOn >= today) ??
+    started.at(-1) ??
+    dated[0] ??
+    sprints[0] ??
+    null
+  );
+}
+
+export type SprintInventoryRow = { id: string; source: string; status: string };
+
+export const PHASE_MESSAGES = {
+  noSprint: "Dönemde sprint yok; envanter bir sprinte bağlanır.",
+  baselineDraft: "Bu sprintte başlatılmamış bir başlangıç envanteri taslağı var. Önce onu başlatın ya da silin.",
+  baselineOpen:
+    "Bu sprintin başlangıç envanteri devam ediyor. Bitiş envanteri, başlangıç envanteri kapandıktan sonra oluşturulabilir.",
+  both: "Bu sprintte başlangıç ve bitiş envanteri zaten var.",
+} as const;
+
+/** Which inventory the sprint needs next, or why none can be opened. */
+export function nextInventory(
+  rows: readonly SprintInventoryRow[],
+): { source: InventorySource } | { reason: string } {
+  const baselines = rows.filter((row) => row.source === "baseline_inventory");
+  if (baselines.length === 0) return { source: "baseline_inventory" };
+  if (rows.some((row) => row.source === "end_inventory")) return { reason: PHASE_MESSAGES.both };
+  if (baselines.some((row) => row.status === "active")) return { reason: PHASE_MESSAGES.baselineOpen };
+  if (baselines.some((row) => row.status !== "closed")) return { reason: PHASE_MESSAGES.baselineDraft };
+  return { source: "end_inventory" };
+}
+
+/** Everyone selected (end inventory: the baseline's people), no question picked, open from today. */
+export function initialInventoryState(data: InventoryCreateData, now: Date = new Date()): InventoryCreateState {
+  const all = allParticipantIds(data);
+  const baseline = data.phase.kind === "open" ? data.phase.participantIds : null;
+  const selectedIds = baseline === null ? all : all.filter((id) => baseline.includes(id));
+  return { stepIndex: 0, selectedIds, questionBodies: [], ...defaultInventorySchedule(now) };
 }
 
 export function allParticipantIds(data: InventoryCreateData): string[] {
   return data.squads.flatMap((squad) => squad.members.map((member) => member.id));
 }
 
-export function availableSources(data: InventoryCreateData): InventorySource[] {
-  return INVENTORY_SOURCES.filter((source) => !data.existingSources.includes(source));
+/** "Formu gönder" opens the inventory at once, so it starts today and closes 3 days later. */
+export function defaultInventorySchedule(now: Date = new Date()): { startsOn: string; endsOn: string } {
+  const day = (offset: number) =>
+    toIstanbulDateTimeLocal(new Date(now.getTime() + offset * 24 * 60 * 60 * 1000)).slice(0, 10);
+  return { startsOn: day(0), endsOn: day(3) };
 }
 
-/** Baseline → the iteration's first sprint; end → its last one. */
-export function targetSprint(source: InventorySource | null, sprints: readonly InventorySprint[]): InventorySprint | null {
-  if (source === null) return null;
-  return (source === "baseline_inventory" ? sprints[0] : sprints.at(-1)) ?? null;
+/** The questions the inventory will ask: the picked ones; for an end inventory the baseline's. */
+export function chosenQuestions(
+  phase: Extract<InventoryPhase, { kind: "open" }>,
+  questions: readonly InventoryQuestion[],
+  questionBodies: readonly string[],
+): InventoryQuestion[] {
+  if (phase.source === "end_inventory") {
+    const ids = phase.questionIds;
+    return ids === null ? [...questions] : questions.filter((question) => ids.includes(question.id));
+  }
+  return questions.filter((question) => question.answerable && questionBodies.includes(question.body));
 }
 
-/** Same rule as the sprint wizard: opens on the sprint's last day, closes 3 days later. */
-export function defaultInventorySchedule(
-  source: InventorySource | null,
-  sprints: readonly InventorySprint[],
-): { startsOn: string; endsOn: string } {
-  const sprint = targetSprint(source, sprints);
-  const schedule = defaultScheduleForSprints(sprint ? [sprint] : []);
-  return { startsOn: schedule.startsOn, endsOn: schedule.endsOn };
+/** "Tümünü seç" / "Tümünü kaldır" of the question list. */
+export function toggleAllQuestions(questions: readonly InventoryQuestion[], bodies: readonly string[]): string[] {
+  const all = questions.filter((question) => question.answerable).map((question) => question.body);
+  return all.every((body) => bodies.includes(body)) ? [] : all;
 }
 
 /** "Tümünü seç" when anyone is unselected, otherwise "Tümünü kaldır". */
@@ -137,6 +209,11 @@ export function squadDistribution(data: InventoryCreateData, selectedIds: readon
     .filter((share) => share.count > 0);
 }
 
+function selectedMembers(data: InventoryCreateData, squadId: number, selectedIds: readonly string[]): string[] {
+  const members = data.squads.find((squad) => squad.id === squadId)?.members ?? [];
+  return members.map((member) => member.id).filter((id) => selectedIds.includes(id));
+}
+
 export function selectedCount(data: InventoryCreateData, selectedIds: readonly string[]): number {
   const known = new Set(allParticipantIds(data));
   return new Set(selectedIds.filter((id) => known.has(id))).size;
@@ -148,17 +225,10 @@ export function selectedCount(data: InventoryCreateData, selectedIds: readonly s
 /** Why "İleri" is off on the step, or null. */
 export function advanceBlocker(
   stepId: InventoryCreateStepId,
-  input: { questionCount: number; selected: number; source: InventorySource | null; available: number },
+  input: { questionCount: number; selected: number },
 ): string | null {
-  if (stepId === "questions") {
-    return input.questionCount > 0 ? null : "Önce envanter soruları tanımlanmalı.";
-  }
-  if (stepId === "participants") {
-    if (input.selected === 0) return "En az bir katılımcı seçin.";
-    // With both kinds already in the iteration the summary is still shown, as a preview.
-    if (input.source === null && input.available > 0) return "Envanter türünü seçin.";
-    return null;
-  }
+  if (stepId === "questions" && input.questionCount === 0) return "En az bir soru seçin.";
+  if (stepId === "participants" && input.selected === 0) return "En az bir katılımcı seçin.";
   return null;
 }
 
@@ -186,13 +256,15 @@ export type InventorySummaryRow = { label: string; value: string };
 
 export function inventorySummary(
   data: InventoryCreateData,
-  state: Pick<InventoryCreateState, "selectedIds" | "source" | "startsOn" | "endsOn">,
+  phase: Extract<InventoryPhase, { kind: "open" }>,
+  state: Pick<InventoryCreateState, "selectedIds" | "startsOn" | "endsOn">,
   questionCount: number,
 ): InventorySummaryRow[] {
   const participants = selectedCount(data, state.selectedIds);
   const distribution = squadDistribution(data, state.selectedIds);
   return [
-    { label: "Tür", value: sourceSummary(data, state.source) },
+    { label: "Tür", value: INVENTORY_SOURCE_LABELS[phase.source] },
+    { label: "Sprint", value: phase.sprint.label },
     { label: "Soru sayısı", value: `${questionCount} soru` },
     { label: "Katılımcı", value: `${participants} kişi` },
     { label: "Toplam atama", value: `${participants} atama (her katılımcı kendini)` },
@@ -205,54 +277,48 @@ export function inventorySummary(
   ];
 }
 
-/** The "Tür" row: the chosen kind, or why none can be chosen. */
-export function sourceSummary(data: InventoryCreateData, source: InventorySource | null): string {
-  if (source !== null) return INVENTORY_SOURCE_LABELS[source];
-  return availableSources(data).length === 0 ? "Başlangıç ve bitiş envanteri zaten var" : "Seçilmedi";
-}
-
-export const SCOPE_NOTE =
-  "Kişi seçimi kaydedilmez: envanterin atamaları cevap aktarımıyla açılır, kapsam aktarılan dosyadan gelir.";
-export const SEND_HINT = "Envanter dönemi cevaplar aktarılınca dönem sayfasından başlatılır.";
+export const DRAFT_HINT =
+  "Taslak kaydet, bu adımları “Taslak değerlendirmeler” listesinde saklar; kimseye form gitmez.";
+export const SEND_HINT = "Formu gönder, envanteri hemen açar ve seçili katılımcılara bildirim gönderir.";
 
 export type InventorySaveability =
-  | { ok: true; sprint: InventorySprint; plan: InventoryDraftPlan[] }
+  | { ok: true; plan: InventoryDraftPlan[] }
   | { ok: false; reason: string };
 
-export type InventoryDraftPlan = { squadId: number; squadName: string; input: PeriodFormInput };
+/** One squad's period to make, the selected people of that squad and the picked questions. */
+export type InventoryDraftPlan = {
+  squadId: number;
+  squadName: string;
+  participantIds: string[];
+  /** Null for an end inventory: the database copies the baseline's questions. */
+  questionIds: string[] | null;
+  input: PeriodFormInput;
+};
 
 export function inventorySaveability(
   data: InventoryCreateData,
-  state: Pick<InventoryCreateState, "selectedIds" | "source" | "startsOn" | "endsOn">,
-  questionCount: number,
+  phase: Extract<InventoryPhase, { kind: "open" }>,
+  state: Pick<InventoryCreateState, "selectedIds" | "startsOn" | "endsOn">,
+  chosen: readonly InventoryQuestion[],
   now: Date = new Date(),
 ): InventorySaveability {
-  if (questionCount === 0) return { ok: false, reason: "Envanter soruları tanımlanmadan kaydedilemez." };
-  if (state.source === null) {
-    return availableSources(data).length === 0
-      ? { ok: false, reason: "Bu dönemde başlangıç ve bitiş envanteri zaten var." }
-      : { ok: false, reason: "Envanter türünü seçin." };
-  }
-  if (data.existingSources.includes(state.source)) {
-    return { ok: false, reason: `${INVENTORY_SOURCE_LABELS[state.source]} bu dönemde zaten var.` };
-  }
+  if (chosen.length === 0) return { ok: false, reason: "En az bir soru seçin." };
   const distribution = squadDistribution(data, state.selectedIds);
   if (distribution.length === 0) return { ok: false, reason: "En az bir katılımcı seçin." };
-  const sprint = targetSprint(state.source, data.sprints);
-  if (sprint === null) return { ok: false, reason: "Dönemde sprint yok; envanter dönemi bir sprinte bağlanır." };
   const errors = scheduleErrors(state, now);
   if (!isScheduleValid(errors)) return { ok: false, reason: errors.startsOn ?? errors.endsOn ?? "Süreyi kontrol edin." };
 
   const dates = scheduleToPeriodDateTimes(state);
   return {
     ok: true,
-    sprint,
     plan: distribution.map((share) => ({
       squadId: share.squadId,
       squadName: share.name,
+      participantIds: selectedMembers(data, share.squadId, state.selectedIds),
+      questionIds: phase.source === "baseline_inventory" ? chosen.map((question) => question.id) : null,
       input: {
-        source: state.source as InventorySource,
-        sprintId: String(sprint.id),
+        source: phase.source,
+        sprintId: String(phase.sprint.id),
         teamId: String(share.squadId),
         startsAt: dates.startsAt,
         endsAt: dates.endsAt,
@@ -266,34 +332,6 @@ export function scheduleErrors(
   now: Date = new Date(),
 ): SprintWizardScheduleErrors {
   return validateSchedule(state, now);
-}
-
-export type InventorySaveOutcome = {
-  created: { squadName: string; periodId: string }[];
-  /** "Squad: message" lines, the existing period's id when there is one. */
-  problems: { squadName: string; message: string; periodId?: string }[];
-};
-
-/** One createPeriodAction call per squad, one by one; each keeps its own checks. */
-export async function saveInventoryDrafts(
-  plan: readonly InventoryDraftPlan[],
-  createPeriod: (input: PeriodFormInput) => Promise<CreatePeriodResult>,
-): Promise<InventorySaveOutcome> {
-  const outcome: InventorySaveOutcome = { created: [], problems: [] };
-  for (const item of plan) {
-    const result = await createPeriod(item.input);
-    if (result.ok) {
-      outcome.created.push({ squadName: item.squadName, periodId: result.data.id });
-      continue;
-    }
-    const fieldMessage = "fieldErrors" in result && result.fieldErrors ? Object.values(result.fieldErrors).flat()[0] : undefined;
-    outcome.problems.push({
-      squadName: item.squadName,
-      message: fieldMessage ?? result.message,
-      periodId: "existingPeriodId" in result ? result.existingPeriodId : undefined,
-    });
-  }
-  return outcome;
 }
 
 /** Back link: "← Güz 2026 Dönemi" → its period list. */
@@ -319,13 +357,17 @@ export interface LoadInventoryCreateDeps {
   listSprints(iterationId: number): Promise<InventorySprintRow[]>;
   /** Squad ids of the sprints' system periods. */
   listSprintSquadIds(sprintIds: readonly number[]): Promise<number[]>;
+  /** Squads with an active `uye` member, whatever the iteration (squads are not tied to one in the database). */
+  listActiveSquadIds(): Promise<number[]>;
   listSquads(squadIds: readonly number[]): Promise<{ id: number; name: string }[]>;
   /** Active `uye` members (left_on empty). */
   listSquadMembers(squadIds: readonly number[]): Promise<InventoryMemberRow[]>;
   /** Active users only. */
   listUsers(ids: readonly string[]): Promise<InventoryUserRow[]>;
-  /** Inventory sources of the iteration's periods. */
-  listInventorySources(iterationId: number): Promise<string[]>;
+  /** Inventory periods of the sprint, any status. */
+  listSprintInventories(sprintId: number): Promise<SprintInventoryRow[]>;
+  /** Set questions and self raters of the baseline periods. */
+  readBaseline(periodIds: readonly string[]): Promise<{ questionIds: string[]; participantIds: string[] }>;
   logError?(error: unknown): void;
 }
 
@@ -344,14 +386,17 @@ export async function loadInventoryCreate(
     if (!auth.ok) return { ok: false, message: auth.message };
 
     const iteration = pickSelectedIteration(await deps.listIterations(), requestedIterationId, now);
-    if (iteration === null) return { ok: true, data: { iteration: null, sprints: [], squads: [], existingSources: [] } };
+    if (iteration === null) return { ok: true, data: { iteration: null, squads: [], phase: blocked(PHASE_MESSAGES.noSprint) } };
 
     const sprintRows = await deps.listSprints(iteration.id);
-    const [squadIds, sources] = await Promise.all([
+    const [squadIds, phase] = await Promise.all([
       deps.listSprintSquadIds(sprintRows.map((row) => row.id)),
-      deps.listInventorySources(iteration.id),
+      loadPhase(sprintRows, deps, now),
     ]);
-    const uniqueSquadIds = [...new Set(squadIds)];
+    // The inventory is for everyone in the program period. Its squads are known from its evaluations; before
+    // the first one (a baseline inventory at the start) all active squads are offered.
+    const listsAllSquads = squadIds.length === 0;
+    const uniqueSquadIds = [...new Set(listsAllSquads ? await deps.listActiveSquadIds() : squadIds)];
     const [squadRows, memberRows] = await Promise.all([
       deps.listSquads(uniqueSquadIds),
       deps.listSquadMembers(uniqueSquadIds),
@@ -360,7 +405,10 @@ export async function loadInventoryCreate(
 
     return {
       ok: true,
-      data: buildInventoryCreateData({ iteration, sprintRows, squadRows, memberRows, userRows, sources }),
+      data: {
+        ...buildInventoryCreateData({ iteration, squadRows, memberRows, userRows, phase }),
+        ...(listsAllSquads ? { listsAllSquads } : {}),
+      },
     };
   } catch (error) {
     deps.logError?.(error);
@@ -368,13 +416,48 @@ export async function loadInventoryCreate(
   }
 }
 
+function blocked(reason: string, sprint: InventorySprint | null = null): InventoryPhase {
+  return { kind: "blocked", reason, sprint };
+}
+
+async function loadPhase(
+  sprintRows: readonly InventorySprintRow[],
+  deps: Pick<LoadInventoryCreateDeps, "listSprintInventories" | "readBaseline">,
+  now: Date,
+): Promise<InventoryPhase> {
+  const row = activeSprint(sprintRows, now);
+  if (row === null) return blocked(PHASE_MESSAGES.noSprint);
+  const sprint: InventorySprint = {
+    id: row.id,
+    label: sprintDisplayName(sprintOrdinals(sprintRows).get(row.id) ?? null, row.name),
+    startsOn: row.startsOn,
+    endsOn: row.endsOn,
+  };
+
+  const inventories = await deps.listSprintInventories(row.id);
+  const next = nextInventory(inventories);
+  if ("reason" in next) return blocked(next.reason, sprint);
+  if (next.source === "baseline_inventory") {
+    return { kind: "open", source: next.source, sprint, questionIds: null, participantIds: null };
+  }
+  const baseline = await deps.readBaseline(
+    inventories.filter((item) => item.source === "baseline_inventory").map((item) => item.id),
+  );
+  return {
+    kind: "open",
+    source: next.source,
+    sprint,
+    questionIds: baseline.questionIds.length > 0 ? baseline.questionIds : null,
+    participantIds: baseline.participantIds,
+  };
+}
+
 export function buildInventoryCreateData(input: {
   iteration: Pick<IterationRow, "id" | "name">;
-  sprintRows: readonly InventorySprintRow[];
   squadRows: readonly { id: number; name: string }[];
   memberRows: readonly InventoryMemberRow[];
   userRows: readonly InventoryUserRow[];
-  sources: readonly string[];
+  phase: InventoryPhase;
 }): InventoryCreateData {
   const names = new Map(input.userRows.map((row) => [row.id, `${row.name} ${row.surname}`.trim() || "—"]));
   const listed = new Set<string>();
@@ -394,20 +477,9 @@ export function buildInventoryCreateData(input: {
       return { id: squad.id, name: squad.name, members };
     });
 
-  const ordinals = sprintOrdinals(input.sprintRows);
-  const sprints = [...input.sprintRows]
-    .sort((a, b) => (ordinals.get(a.id) ?? 0) - (ordinals.get(b.id) ?? 0))
-    .map((row) => ({
-      id: row.id,
-      label: sprintDisplayName(ordinals.get(row.id) ?? null, row.name),
-      startsOn: row.startsOn,
-      endsOn: row.endsOn,
-    }));
-
   return {
     iteration: { id: input.iteration.id, name: input.iteration.name },
-    sprints,
     squads,
-    existingSources: INVENTORY_SOURCES.filter((source) => input.sources.includes(source)),
+    phase: input.phase,
   };
 }

@@ -118,6 +118,10 @@ export const standaloneDraftPayloadSchema = z.object({
 export const inventoryDraftPayloadSchema = z.object({
   selectedIds: ids(5000),
   source: z.enum(["baseline_inventory", "end_inventory"]).nullable(),
+  /** The sprint and kind the draft was made for; the wizard itself always follows the active sprint. */
+  sprintId: z.number().int().positive().nullable().optional(),
+  /** Picked questions of a baseline inventory, by text (missing in older drafts). */
+  questionBodies: z.array(z.string().max(2000)).max(500).optional(),
   startsOn: day,
   endsOn: day,
 });
