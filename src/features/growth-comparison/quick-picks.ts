@@ -5,25 +5,17 @@ import type { Selection } from "./selection";
 export type QuickPick = { label: string; selection: Selection };
 
 export function quickPicks(current: Selection, options: GrowthOptions): QuickPick[] {
-  const { sprints, teams, people } = options;
+  const { sprints, people } = options;
   const [first, previous, last] = [sprints.at(0), sprints.at(-2), sprints.at(-1)];
 
   if (current.kind === "sprint") {
     if (!first || !previous || !last) return [];
-    const side = (sprintId: number, teamId: number | null = null) => ({ kind: "sprint" as const, sprintId, teamId });
+    const side = (sprintId: number) => ({ kind: "sprint" as const, sprintId, teamId: null });
     return [
       { label: "Son iki sprint", selection: { kind: "sprint", first: side(previous.id), second: side(last.id) } },
       ...(first.id === previous.id
         ? []
         : [{ label: "İlk ve son sprint", selection: { kind: "sprint" as const, first: side(first.id), second: side(last.id) } }]),
-      ...(teams.length < 2
-        ? []
-        : [
-            {
-              label: "İki farklı ekip",
-              selection: { kind: "sprint" as const, first: side(last.id, teams[0].id), second: side(last.id, teams[1].id) },
-            },
-          ]),
     ];
   }
 

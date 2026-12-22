@@ -111,12 +111,11 @@ describe("quickPicks", () => {
     expect(quickPicks(sprint(9, 4), OPTIONS).map((pick) => pick.label)).toEqual([
       "Son iki sprint",
       "İlk ve son sprint",
-      "İki farklı ekip",
     ]);
   });
 
   it("leaves out what the results do not allow", () => {
-    const two = { ...OPTIONS, sprints: OPTIONS.sprints.slice(0, 2), teams: OPTIONS.teams.slice(0, 1) };
+    const two = { ...OPTIONS, sprints: OPTIONS.sprints.slice(0, 2) };
     expect(quickPicks(sprint(7, 9), two).map((pick) => pick.label)).toEqual(["Son iki sprint"]);
     expect(quickPicks(sprint(7, 7), { ...OPTIONS, sprints: OPTIONS.sprints.slice(0, 1) })).toEqual([]);
   });
