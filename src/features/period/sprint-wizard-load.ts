@@ -8,7 +8,7 @@ import { pickSelectedIteration, type IterationRow } from "./load-period-list";
 import type { PeriodAuthorization } from "./period-access";
 import { toPeriodListStatus } from "./period-status";
 import { sprintDisplayName, sprintOrdinals } from "./sprint-ordinal";
-import { sprintCardStatus, sprintCode, type WizardSprint } from "./sprint-wizard";
+import { sprintCardStatus, sprintCode, type WizardSprint, type WizardSquad } from "./sprint-wizard";
 
 export type WizardSprintRow = { id: number; name: string; startsOn: string | null; endsOn: string | null };
 export type WizardPeriodRow = {
@@ -105,8 +105,13 @@ export async function loadSprintWizard(
  *   tasks (the local prototype keeps them only there); without a period the
  *   squad's `mentor` members, and no leads.
  */
-/** How many evaluations a squad has in a sprint, how many are open, and the next round. */
-function roundsOf(periods: readonly WizardPeriodRow[]) {
+/**
+ * How many evaluations a squad has in a sprint, how many are open, and the next round.
+ * Also used by the standalone screen (058) for its custom form's sprint × squad pairs.
+ */
+export function roundsOf(
+  periods: readonly Pick<WizardPeriodRow, "status" | "round">[],
+): Pick<WizardSquad, "existingCount" | "openCount" | "nextRound"> {
   return {
     existingCount: periods.length,
     openCount: periods.filter((period) => OPEN_STATUSES.has(period.status)).length,
