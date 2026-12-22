@@ -23,7 +23,6 @@ describe("getNavGroupsForRole", () => {
       "Sonuçlar",
       "Benim",
       "Yönetim",
-      null,
       "Hesap",
     ]);
     expect(groups.map((group) => group.items.map((item) => item.href))).toEqual([
@@ -33,7 +32,6 @@ describe("getNavGroupsForRole", () => {
       ["/sonuclar/ekipler", "/karsilastirma/gelisim"],
       ["/geri-bildirimler"],
       ["/akran-inceleme-yetkisi"],
-      ["/aktarim/akran"],
       ["/bildirimler"],
     ]);
 
@@ -109,7 +107,7 @@ describe("getMobileNavForRole", () => {
     }
   });
 
-  it("gives program team 3 primary tabs plus 9 items under Diğer, Aktarım last", () => {
+  it("gives program team 3 primary tabs plus the rest under Diğer, without Aktarım", () => {
     const mobile = getMobileNavForRole("program_ekibi");
     expect(mobile.tabs.map((item) => item.href)).toEqual([
       "/donemler",
@@ -122,7 +120,6 @@ describe("getMobileNavForRole", () => {
       "/karsilastirma/gelisim",
       "/geri-bildirimler",
       "/akran-inceleme-yetkisi",
-      "/aktarim/akran",
     ]);
   });
 
@@ -181,11 +178,9 @@ describe("findActiveNavHref", () => {
     );
   });
 
-  it("matches grouped section prefixes for imports and comparisons", () => {
-    expect(findActiveNavHref("/aktarim/baslangic-envanteri", programItems)).toBe(
-      "/aktarim/akran",
-    );
-    expect(findActiveNavHref("/aktarim/imp-1", programItems)).toBe("/aktarim/akran");
+  it("matches grouped section prefixes for comparisons; import pages have no menu item", () => {
+    expect(findActiveNavHref("/aktarim/baslangic-envanteri", programItems)).toBeNull();
+    expect(findActiveNavHref("/aktarim/imp-1", programItems)).toBeNull();
     expect(findActiveNavHref("/karsilastirma/akran", programItems)).toBe(
       "/karsilastirma/gelisim",
     );
@@ -234,7 +229,7 @@ describe("getBreadcrumb", () => {
   });
 });
 
-describe("Yetkinlikler removed from menu and Aktarım last in program team menu", () => {
+describe("Yetkinlikler and Aktarım removed from the menu", () => {
   it("does not show Yetkinlikler in the navigation menu for any role", () => {
     for (const role of ROLES) {
       const hrefs = [
@@ -245,16 +240,19 @@ describe("Yetkinlikler removed from menu and Aktarım last in program team menu"
     }
   });
 
-  it("puts Aktarım last: the last menu item above Hesap and the last item under Diğer", () => {
-    const items = getNavGroupsForRole("program_ekibi")
-      .filter((group) => group.id !== "account")
-      .flatMap((group) => group.items.map((item) => item.href));
-    expect(items.at(-1)).toBe("/aktarim/akran");
-    expect(getMobileNavForRole("program_ekibi").moreItems.at(-1)?.href).toBe("/aktarim/akran");
+  // Efe (22 Ara): Aktarım opens from the Sonuçlar button; its pages keep the "Aktarım" title.
+  it("shows Aktarım in no role's desktop or mobile menu, but keeps its title and breadcrumb", () => {
     for (const role of ROLES) {
-      const hrefs = getNavItemsForRole(role).map((item) => item.href);
-      if (hrefs.includes("/aktarim/akran")) expect(hrefs.at(-2)).toBe("/aktarim/akran");
+      const mobile = getMobileNavForRole(role);
+      const hrefs = [
+        ...getNavItemsForRole(role).map((item) => item.href),
+        ...mobile.tabs.map((item) => item.href),
+        ...mobile.moreItems.map((item) => item.href),
+      ];
+      expect(hrefs.some((href) => href.startsWith("/aktarim"))).toBe(false);
     }
+    expect(getMobilePageTitle("/aktarim/akran", getNavItemsForRole("program_ekibi"))).toBe("Aktarım");
+    expect(getBreadcrumb("/aktarim/akran", getNavGroupsForRole("program_ekibi"))).toEqual({ group: null, page: "Aktarım" });
   });
 });
 

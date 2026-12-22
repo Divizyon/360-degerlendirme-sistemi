@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   TrendingUp,
   MessageSquare,
-  Upload,
   UserCheck,
   Users,
   type LucideIcon,
@@ -91,12 +90,6 @@ const NAV_ITEMS = {
     href: "/soru-havuzu",
     label: "Soru havuzu",
     icon: BookOpen,
-  },
-  imports: {
-    href: "/aktarim/akran",
-    label: "Aktarım",
-    icon: Upload,
-    matchPrefixes: ["/aktarim"],
   },
   overview: {
     href: "/genel-bakis",
@@ -196,9 +189,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
       label: "Yönetim",
       items: [NAV_ITEMS.peerReviewGrants],
     },
-    // Efe (21 Ara): "Aktarım" is the last menu item, in its own group without a heading;
-    // only Hesap (Bildirimler) stays below it, at the bottom of the sidebar for every role.
-    { id: "imports", label: null, items: [NAV_ITEMS.imports] },
+    // Efe (22 Ara): "Aktarım" is no longer in the menu; the "Aktarım" button on Sonuçlar opens /aktarim.
     ACCOUNT_NAV_GROUP,
   ],
   // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
@@ -234,8 +225,6 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
       NAV_ITEMS.comparison,
       NAV_ITEMS.myFeedbacks,
       NAV_ITEMS.peerReviewGrants,
-      // Efe (21 Ara): "Aktarım" last under "Diğer" too.
-      NAV_ITEMS.imports,
     ],
   },
   direktor: {
@@ -312,6 +301,8 @@ const STANDALONE_BREADCRUMBS: Record<string, Breadcrumb> = {
   "/profilim": { group: "Hesap", page: "Profilim" },
   "/ayarlar": { group: "Hesap", page: "Ayarlar" },
   "/bildirimler": { group: "Hesap", page: "Bildirimler" },
+  // Efe (22 Ara): out of the menu, opened from the Sonuçlar button; title and breadcrumb stay "Aktarım".
+  "/aktarim": { group: null, page: "Aktarım" },
 };
 
 function findStandaloneBreadcrumb(pathname: string): Breadcrumb | null {

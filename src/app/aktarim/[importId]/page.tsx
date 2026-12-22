@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { ResultsBackLink } from "@/features/team-results/imports-link";
 import { correctImportedResponseAction, retryResultsUpdateAction } from "@/features/import-correction/actions";
 import { CorrectionList } from "@/features/import-correction/correction-list";
 import { getImportCorrectionData } from "@/features/import-correction/data";
@@ -24,6 +25,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("tr-TR", {
 export default function ImportDetailPage({ params }: { params: Promise<{ importId: string }> }) {
   return (
     <div className="flex w-full max-w-4xl flex-col gap-6">
+      <ResultsBackLink />
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
