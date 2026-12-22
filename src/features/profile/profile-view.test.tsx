@@ -30,7 +30,7 @@ describe("ProfileView", () => {
     expect(html).toContain("Çıkış yap");
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<input");
-    expect(html).not.toContain("Akran inceleme yetkisi");
+    expect(html).not.toContain("Hesap yetkisi");
   });
 
   it("shows peer review access row for program_ekibi", () => {
@@ -45,7 +45,7 @@ describe("ProfileView", () => {
       />,
     );
 
-    expect(html).toContain("Akran inceleme yetkisi");
+    expect(html).toContain("Hesap yetkisi");
     expect(html).toContain("Var");
   });
 

@@ -59,6 +59,20 @@ export type OverallCompletionData = {
    * numbers are the sum of every evaluation inside the selected one.
    */
   scope?: CompletionScope;
+  /** Genel bakış, Değerlendirme takibi: sprints of the selected program period that have an evaluation, newest first. */
+  sprints?: SelectableSprint[];
+  /** The shown one (squads differ per sprint, so sprints are never mixed); null → none has an evaluation. */
+  selectedSprint?: SelectableSprint | null;
+};
+
+export type SelectableSprint = {
+  id: string;
+  title: string;
+  status: VisiblePeriodStatus;
+  statusLabel: string;
+  /** First start and last end of its evaluations. */
+  startsAt: string;
+  endsAt: string;
 };
 
 /** The evaluation periods summed for the selected program period (049). */

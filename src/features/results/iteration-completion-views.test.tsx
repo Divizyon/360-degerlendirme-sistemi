@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/ilerleme",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
@@ -56,25 +57,58 @@ describe("program period select (049 EK 1)", () => {
     expect(html).toContain("2 katılımcı");
   });
 
+  it("Genel bakış has the sprint select beside the period select", async () => {
+    const sprint = { id: "10", title: "Sprint 1", status: "closed" as const, statusLabel: "Geçmiş", startsAt: "2026-11-10T09:00:00Z", endsAt: "2026-11-28T18:00:00Z" };
+    const html = renderToStaticMarkup(
+      <TeamOverviewView data={{ ...(await load("8")), sprints: [sprint], selectedSprint: sprint }} />,
+    );
+    expect(html).not.toContain("Tüm sprintler");
+    expect(html).toContain('<option value="10" selected="">Sprint 1 (Geçmiş)</option>');
+    expect(html).toContain("Güz 2026 Dönemi · Sprint 1");
+    expect(html).toContain('href="/ilerleme/ekip/1?donem=8&amp;sprint=10"');
+  });
+
+  it("Değerlendirme takibi: sprint buttons in the Sprint bazlı view; name, dates and links follow the sprint", async () => {
+    const one = { id: "10", title: "Sprint 1", status: "closed" as const, statusLabel: "Geçmiş", startsAt: "2026-11-10T09:00:00Z", endsAt: "2026-11-28T18:00:00Z" };
+    const two = { ...one, id: "11", title: "Sprint 2", status: "active" as const, statusLabel: "Açık" };
+    const data = { ...(await load("8")), sprints: [two, one], selectedSprint: one };
+    const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
+    expect(html).toContain('aria-label="Sprint"');
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Sprint 1/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Sprint 2/);
+    expect(html).toContain("10.11.2026 12:00 → 28.11.2026 21:00");
+    expect(html).toContain("Değerlendirme tamamlandı");
+
+    const detail = findTeamDetail(data, "1");
+    expect(detail?.period).toMatchObject({ id: "8", title: "Güz 2026 Dönemi · Sprint 1", status: "closed" });
+    expect(detail?.sprintId).toBe("10");
+    expect(teamDetailPath("1", "8", "sure", "10")).toBe("/ilerleme/ekip/1?donem=8&sprint=10&sekme=sure");
+  });
+
   it("Genel bakış: a program period without evaluations shows the empty state and the select", async () => {
     const html = renderToStaticMarkup(<TeamOverviewView data={await load("9")} />);
     expect(html).toContain("Bu dönemde henüz değerlendirme yok.");
     expect(html).toContain('id="overview-period-select"');
   });
 
-  it("İlerleme: buttons for the program periods; the period-wide reminder", async () => {
-    const html = renderToStaticMarkup(<OverallCompletionView data={await load("8")} />);
+  it("İlerleme: one list for the program periods, the view tabs in the header; the period-wide reminder", async () => {
+    const html = renderToStaticMarkup(<OverallCompletionView data={await load("8")} viewTabs={<p>sekmeler</p>} />);
     expect(html).toContain("Güz 2026 Dönemi");
     expect(html).toContain("Bahar 2027 Dönemi");
     // Efe (21 Ara): no per-person reminder list (the Bekleyenler card left).
     expect(html).not.toContain("için hatırlatma gönder");
     expect(html).toContain("Hepsine hatırlat");
+    expect(html).toContain('aria-haspopup="listbox"');
+    expect(html).toContain('href="/ilerleme?donem=9"');
+    // Tabs beside the reminder, the period list below them.
+    expect(html.indexOf("sekmeler")).toBeLessThan(html.indexOf("Hepsine hatırlat"));
+    expect(html.indexOf("Hepsine hatırlat")).toBeLessThan(html.indexOf(">Dönem</span>"));
   });
 
   it("İlerleme: a program period without evaluations shows the empty state", async () => {
     const html = renderToStaticMarkup(<OverallCompletionView data={await load("9")} />);
     expect(html).toContain("Bu dönemde henüz değerlendirme yok.");
-    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('href="/ilerleme?donem=8"');
   });
 
   it("team detail links to the program period's evaluations", async () => {

@@ -185,7 +185,7 @@ describe("MyFeedbackView önceki dönem farkı", () => {
 });
 
 describe("MyFeedbackView embedded modu", () => {
-  it("h1 yerine h2 başlığı çizer ve dönem bağlantılarını kurar", () => {
+  it("h1 yerine h2 başlığı çizer; dönem seçimi sayfanın üst barındadır", () => {
     const html = renderToStaticMarkup(
       <MyFeedbackView data={fullData} embedded />,
     );
@@ -193,8 +193,7 @@ describe("MyFeedbackView embedded modu", () => {
     expect(html).not.toContain("<h1");
     expect(html).toContain("<h2");
     expect(html).toContain("Gelen geri bildirimler");
-    expect(html).toContain("?donem=p2");
-    expect(html).toContain("?donem=p1");
+    expect(html).not.toContain("?donem=p1");
   });
 
   it("dönem yokken embedded modda h1 yerine h2 gösterir", () => {

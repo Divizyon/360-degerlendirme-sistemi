@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/ilerleme",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
@@ -468,7 +469,7 @@ describe("StandaloneCompletionView", () => {
       />,
     );
 
-    expect(html).toContain('aria-label="Program dönemi seçin"');
+    expect(html).toContain('href="/ilerleme?gorunum=bagimsiz&amp;donem=9"');
     expect(html).toContain("Güz 2026 Dönemi");
     expect(html).toContain("Bahar 2027 Dönemi");
     expect(html).toContain("Genel Program Anketi");

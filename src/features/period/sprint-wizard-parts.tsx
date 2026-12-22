@@ -22,10 +22,10 @@ import {
 // ---------------------------------------------------------------- step bar
 
 /** Grid columns per step count (static class names for Tailwind). */
-const STEP_BAR_COLUMNS: Readonly<Record<number, string>> = { 5: "grid-cols-5", 6: "grid-cols-6" };
+const STEP_BAR_COLUMNS: Readonly<Record<number, string>> = { 5: "grid-cols-5", 6: "grid-cols-6", 7: "grid-cols-7" };
 
 /**
- * Six equal parts: a thin line on top, the name below; done and current lines are filled.
+ * Equal parts (seven for the sprint wizard): a thin line on top, the name below; done and current lines are filled.
  * `steps`: another flow's steps in the same look (072: the standalone screen's five).
  */
 export function SprintWizardStepBar({

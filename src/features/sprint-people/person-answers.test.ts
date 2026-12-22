@@ -5,6 +5,7 @@ import {
   CANNOT_EVALUATE_TEXT,
   groupReceivedAnswers,
   rateeResponseRowsSchema,
+  formatDuration,
   type RateeResponseRow,
 } from "./person-answers";
 
@@ -91,5 +92,48 @@ describe("groupReceivedAnswers", () => {
     const [parsed] = rateeResponseRowsSchema.parse([{ ...row({}), score: "4.50" }]);
     expect(parsed.score).toBe(4.5);
     expect(Object.keys(parsed)).not.toContain("rater_id");
+  });
+});
+
+describe("süre (cevap süresi)", () => {
+  const questions = [
+    { id: "q1", body: "Soru bir", position: 1 },
+    { id: "q2", body: "Soru iki", position: 2 },
+  ];
+
+  it("kısa biçim; 0 ya da null gösterilmez; soru başına 30 dk sınırı", () => {
+    expect(formatDuration(null)).toBeNull();
+    expect(formatDuration(0)).toBeNull();
+    expect(formatDuration(400)).toBe("<1 sn");
+    expect(formatDuration(12_400)).toBe("12 sn");
+    expect(formatDuration(185_000)).toBe("3 dk 5 sn");
+    expect(formatDuration(120_000)).toBe("2 dk");
+    expect(formatDuration(3_840_000)).toBe("1 sa 4 dk");
+    expect(formatDuration(31 * 60_000, { capQuestion: true })).toBe("30+ dk");
+  });
+
+  it("yanıt ve form süresi satırlardan; form toplamı yoksa yanıtlardan toplanır", () => {
+    const withForm = groupReceivedAnswers({
+      periodId: "p",
+      title: "S",
+      round: 1,
+      rows: [row({ duration_ms: 12000, form_duration_ms: 42000 }), row({ period_question_id: "q2", question_position: 2, duration_ms: 30000, form_duration_ms: 42000 })],
+      questions,
+      options: [],
+    });
+    const form = withForm.relations[0]?.forms[0];
+    expect(form?.durationMs).toBe(42000);
+    expect(form?.answers.map((a) => a.durationMs)).toEqual([12000, 30000]);
+
+    const legacy = groupReceivedAnswers({
+      periodId: "p",
+      title: "S",
+      round: 1,
+      rows: [row({ duration_ms: 5000 }), row({ period_question_id: "q2", question_position: 2, duration_ms: 0 })],
+      questions,
+      options: [],
+    });
+    expect(legacy.relations[0]?.forms[0]?.durationMs).toBe(5000);
+    expect(legacy.relations[0]?.forms[0]?.answers.map((a) => a.durationMs)).toEqual([5000, null]);
   });
 });

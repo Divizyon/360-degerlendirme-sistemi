@@ -45,7 +45,9 @@ export const RATER_TYPE_DESCRIPTIONS: Record<RaterType, string> = {
 };
 
 export type TeamDetail = {
+  /** With a sprint chosen: its name, dates and status under the program period's id. */
   period: SelectablePeriod;
+  sprintId: string | null;
   teamKey: string;
   team: TeamCompletionSummary;
   /** People of the team with their tasks; empty when nobody in the team has a task with a rater. */
@@ -62,13 +64,17 @@ export type TeamDetail = {
 
 /** The team behind `teamKey` (`teamFilterKey`) in the selected period; null when it is not there. */
 export function findTeamDetail(data: OverallCompletionData, teamKey: string): TeamDetail | null {
-  const period = data.selectedPeriod;
-  if (!period) return null;
+  if (!data.selectedPeriod) return null;
+  const sprint = data.selectedSprint ?? null;
+  const period = sprint
+    ? { ...sprint, id: data.selectedPeriod.id, title: `${data.selectedPeriod.title} · ${sprint.title}` }
+    : data.selectedPeriod;
   const team = data.teamCompletions.find((item) => teamFilterKey(item.teamId) === teamKey);
   if (!team) return null;
   const group = data.participantsByTeam.find((item) => teamFilterKey(item.teamId) === teamKey) ?? null;
   return {
     period,
+    sprintId: sprint?.id ?? null,
     teamKey,
     team,
     group,
@@ -84,15 +90,17 @@ export function findTeamDetail(data: OverallCompletionData, teamKey: string): Te
  * Address of a team's detail page, keeping the selected period. One page (Efe, 21 Ara): the
  * Genel bakış team cards and the Değerlendirme takibi team rows both open it.
  */
-export function teamDetailPath(teamKey: string, periodId: string, tab?: TeamDetailTab): string {
+export function teamDetailPath(teamKey: string, periodId: string, tab?: TeamDetailTab, sprintId?: string | null): string {
   const params = new URLSearchParams({ donem: periodId });
+  if (sprintId) params.set("sprint", sprintId);
   if (tab && tab !== "degerlendirmeler") params.set("sekme", tab);
   return `/ilerleme/ekip/${encodeURIComponent(teamKey)}?${params.toString()}`;
 }
 
-/** The detail page's back link: Değerlendirme takibi, same period. */
-export function teamDetailBackLink(periodId: string): { href: string; label: string } {
-  return { href: `/ilerleme?donem=${encodeURIComponent(periodId)}`, label: "Değerlendirme takibi" };
+/** The detail page's back link: Değerlendirme takibi, same period and sprint. */
+export function teamDetailBackLink(periodId: string, sprintId?: string | null): { href: string; label: string } {
+  const sprint = sprintId ? `&sprint=${encodeURIComponent(sprintId)}` : "";
+  return { href: `/ilerleme?donem=${encodeURIComponent(periodId)}${sprint}`, label: "Değerlendirme takibi" };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -112,13 +112,28 @@ export async function getIterationCompletion(
       }));
     },
 
+    async fetchSprints() {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .schema("ortak")
+        .from("sprints")
+        .select("id, name, iteration_id, starts_on");
+      if (error) throw new Error(`Could not read sprints: ${error.message}`);
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        name: row.name,
+        iterationId: row.iteration_id,
+        startsOn: row.starts_on,
+      }));
+    },
+
     async fetchPeriods() {
       const supabase = await getSupabase();
       const data = await fetchAllPages(async (from, to) => {
         const { data: page, error } = await supabase
           .schema("deg360")
           .from("periods")
-          .select("id, iteration_id, sprint_id, status, starts_at, ends_at")
+          .select("id, iteration_id, sprint_id, team_id, status, starts_at, ends_at")
           .neq("status", "draft")
           .order("starts_at", { ascending: false })
           .order("id")
@@ -130,6 +145,7 @@ export async function getIterationCompletion(
         id: row.id,
         iterationId: row.iteration_id,
         sprintId: row.sprint_id,
+        teamId: row.team_id,
         status: row.status as DbPeriodStatus,
         startsAt: row.starts_at,
         endsAt: row.ends_at,

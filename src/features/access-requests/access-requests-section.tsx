@@ -101,7 +101,7 @@ export function AccessRequestsSection({
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{row.requester_name}</p>
                         <p className="text-xs tabular-nums text-[var(--text-secondary)]">
-                          {formatRequestDate(row.created_at)} · Akran inceleme yetkisi
+                          {formatRequestDate(row.created_at)} · Hesap yetkisi
                         </p>
                       </div>
                     </div>
@@ -158,7 +158,7 @@ export function AccessRequestsSection({
       <NoteDialog
         open={rejectTarget !== null}
         title="Talep reddedilsin mi?"
-        description={`${rejectTarget?.requester_name ?? ""} akran inceleme yetkisi almayacak. İstersen nedenini yaz; talep sahibi görür.`}
+        description={`${rejectTarget?.requester_name ?? ""} hesap yetkisi almayacak. İstersen nedenini yaz; talep sahibi görür.`}
         noteLabel="Ret nedeni"
         confirmLabel="Reddet"
         pendingLabel="Reddediliyor…"

@@ -7,6 +7,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { loadPeerPeriods, loadRecentPeerImports } from "@/features/peer-import/load-context";
 import { PeerImportUploadForm } from "@/features/peer-import/upload-form";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ResultsBackLink } from "@/features/team-results/imports-link";
 import { requireRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
@@ -20,6 +21,7 @@ const LOAD_ERROR = "Dönemler yüklenemedi. Lütfen sayfayı yenileyin.";
 export default function PeerImportPage() {
   return (
     <div>
+      <ResultsBackLink />
       {/* Oturum istek anında okunur; cacheComponents açıkken Suspense içinde olmalı. */}
       <Suspense
         fallback={

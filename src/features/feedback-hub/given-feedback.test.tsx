@@ -127,6 +127,22 @@ describe("parseFeedbackHubTab", () => {
 });
 
 describe("buildGivenFeedbackData", () => {
+  it("Tüm ekipler lists every team of the sprint, a chosen team only its own", () => {
+    const rows = SAMPLE_ROWS.filter((row) => row.id === "a-peer-pending").flatMap((row) => [
+      { ...row, id: "t1", sprintId: 5 },
+      { ...row, id: "t2", sprintId: 5, periodId: PERIOD_CLOSED, periodStatus: "closed" as const, periodEndsAt: "2026-12-24T20:59:00Z" },
+      { ...row, id: "t3", sprintId: 6, periodId: "33333333-3333-4333-8333-333333333333", periodStartsAt: "2026-01-01T06:00:00Z" },
+    ]);
+    const all = buildGivenFeedbackData(rows, "u-me", parseGivenFeedbackParams({}), NOW);
+    expect(all.items.map((item) => item.id).sort()).toEqual(["t1", "t2"]);
+    expect(all.selectedPeriod).toMatchObject({ title: "Tüm ekipler", status: "active", endsAt: "2026-12-24T20:59:00Z" });
+    const html = renderToStaticMarkup(<GivenFeedbackView data={all} />);
+    expect(html).toContain('name="ekip" value="tum"');
+
+    const one = buildGivenFeedbackData(rows, "u-me", parseGivenFeedbackParams({ degerlendirme: PERIOD_OPEN }), NOW);
+    expect(one.items.map((item) => item.id)).toEqual(["t1"]);
+  });
+
   it("excludes self evaluations and other users' tasks, computing accurate status counts", () => {
     const data = buildGivenFeedbackData(
       SAMPLE_ROWS,

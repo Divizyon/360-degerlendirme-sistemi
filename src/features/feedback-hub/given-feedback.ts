@@ -24,10 +24,21 @@ export type GivenFeedbackSearchParams = {
   tur?: string | string[];
   durum?: string | string[];
   ara?: string | string[];
+  ekip?: string | string[];
 };
+
+/** `?ekip=tum`: every team of the shown sprint ("Tüm ekipler"); also the default without a chosen evaluation. */
+export const TEAM_PARAM = "ekip";
+export const ALL_TEAMS_VALUE = "tum";
+
+export function parseAllTeams(raw: string | string[] | undefined, periodId: string | null): boolean {
+  return periodId === null || firstParam(raw) === ALL_TEAMS_VALUE;
+}
 
 export type GivenFeedbackParams = {
   periodId: string | null;
+  /** Show the tasks of every team in the selected evaluation's sprint. */
+  allTeams?: boolean;
   typeFilter: GivenTypeFilter;
   statusFilter: GivenStatusFilter;
   searchQuery: string;
@@ -44,6 +55,7 @@ export type RawGivenAssignmentRow = {
   removedAt: string | null;
   periodId: string;
   periodTitle: string;
+  sprintId?: number | null;
   sprintName: string | null;
   periodStatus: DbPeriodStatus;
   periodStartsAt: string;
@@ -146,6 +158,7 @@ export function parseGivenFeedbackParams(
 
   return {
     periodId,
+    allTeams: parseAllTeams(params.ekip, periodId),
     typeFilter,
     statusFilter,
     searchQuery: firstParam(params.ara),
@@ -155,6 +168,7 @@ export function parseGivenFeedbackParams(
 export function buildGivenFeedbackHref(params: Partial<GivenFeedbackParams>): string {
   const qs = new URLSearchParams({ gorunum: "verilen" });
   if (params.periodId) qs.set("degerlendirme", params.periodId);
+  if (params.periodId && params.allTeams) qs.set(TEAM_PARAM, ALL_TEAMS_VALUE);
   if (params.typeFilter && params.typeFilter !== "all") qs.set("tur", params.typeFilter);
   if (params.statusFilter && params.statusFilter !== "all") {
     qs.set("durum", params.statusFilter);
@@ -219,6 +233,19 @@ function pickDefaultGivenPeriod(
   return active[0] ?? periods[0] ?? null;
 }
 
+/** The card of "Tüm ekipler": open while one team's evaluation is open, until the last one ends. */
+function asWholeSprint(period: GivenPeriodOption, rows: readonly RawGivenAssignmentRow[]): GivenPeriodOption {
+  const status = rows.some((row) => row.periodStatus === "active") ? "active" : "closed";
+  const last = rows.reduce((a, b) => (Date.parse(b.periodEndsAt) > Date.parse(a.periodEndsAt) ? b : a));
+  return {
+    ...period,
+    title: "Tüm ekipler",
+    status,
+    statusLabel: PERIOD_STATUS_META[status].label,
+    endsAt: last.periodEndsAt,
+  };
+}
+
 /** Filters and counts non-self evaluations given to others. */
 export function buildGivenFeedbackData(
   rows: readonly RawGivenAssignmentRow[],
@@ -265,10 +292,14 @@ export function buildGivenFeedbackData(
     };
   }
 
-  // The form comes back to this list, with the same period and filters.
-  const returnPath = buildGivenFeedbackHref({ ...params, periodId: selectedPeriod.id });
-  const inPeriod = eligible
-    .filter((row) => row.periodId === selectedPeriod.id)
+  const selectedSprintId = eligible.find((row) => row.periodId === selectedPeriod.id)?.sprintId ?? null;
+  const allTeams = params.allTeams === true && selectedSprintId !== null;
+  // The form comes back to this list, with the same period, filters and team choice as shown.
+  const returnPath = buildGivenFeedbackHref({ ...params, periodId: selectedPeriod.id, allTeams });
+  const shownRows = eligible.filter((row) =>
+    allTeams ? row.sprintId === selectedSprintId : row.periodId === selectedPeriod.id,
+  );
+  const inPeriod = shownRows
     .map((row): GivenFeedbackTaskItem => {
       const raterType = row.raterType as Exclude<RaterType, "self">;
       const shownStatus = visibleAssignmentStatus(
@@ -322,8 +353,8 @@ export function buildGivenFeedbackData(
 
   return {
     periods,
-    selectedPeriod,
-    params,
+    selectedPeriod: allTeams ? asWholeSprint(selectedPeriod, shownRows) : selectedPeriod,
+    params: { ...params, allTeams },
     counts,
     items,
   };

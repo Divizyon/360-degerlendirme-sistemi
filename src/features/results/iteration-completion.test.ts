@@ -241,6 +241,46 @@ describe("loadIterationCompletion", () => {
     });
   });
 
+  it("lists the sprints of the program period and shows one of them with its own teams", async () => {
+    const sprintDeps = deps({
+      fetchPeriods: async () => [
+        { ...period("a", 8, "closed"), sprintId: 10, teamId: 1 },
+        { ...period("b", 8, "active"), sprintId: 11, teamId: 2 },
+        { ...period("other", 9, "active"), sprintId: 20 },
+      ],
+      fetchSprints: async () => [
+        { id: 10, name: "Sprint 1", iterationId: 8, startsOn: "2026-10-01" },
+        { id: 11, name: "Sprint 2", iterationId: 8, startsOn: "2026-11-01" },
+        { id: 12, name: "Sprint 3", iterationId: 8, startsOn: "2026-12-01" },
+        { id: 20, name: "Bahar Sprint 1", iterationId: 9, startsOn: "2027-03-01" },
+      ],
+      fetchPeriodCompletionSnapshot: async (id) => snapshot(id === "a" ? [task("u1", "completed", 1)] : []),
+    });
+    const load = async (requestedId?: string) => {
+      const result = await loadIterationCompletion("8", sprintDeps, { sprintSelect: { requestedId } });
+      if (!result.ok) throw new Error(result.message);
+      return result.data;
+    };
+
+    const open = await load();
+    expect(open.sprints?.map((sprint) => `${sprint.title} (${sprint.statusLabel})`)).toEqual([
+      "Sprint 2 (Açık)",
+      "Sprint 1 (Geçmiş)",
+    ]);
+    // Without a choice: the open sprint. Its team is listed even without tasks; Marketplace is not in it.
+    expect(open.selectedSprint?.title).toBe("Sprint 2");
+    expect(open.scope?.periodIds).toEqual(["b"]);
+    expect(open.teamCompletions.map((team) => team.teamName)).toEqual(["Mobil"]);
+
+    const one = await load("10");
+    expect(one.selectedSprint?.title).toBe("Sprint 1");
+    expect(one.scope?.periodIds).toEqual(["a"]);
+    expect(one.teamCompletions.map((team) => team.teamName)).toEqual(["Marketplace"]);
+
+    // A sprint of another program period is ignored.
+    expect((await load("20")).scope?.periodIds).toEqual(["b"]);
+  });
+
   it("returns a Turkish message on a read error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await loadIterationCompletion("8", deps({ fetchPeriods: async () => Promise.reject(new Error("db")) }));
