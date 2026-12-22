@@ -505,6 +505,46 @@ export type Database = {
           },
         ]
       }
+      iteration_levels: {
+        Row: {
+          created_at: string
+          id: string
+          iteration_id: number
+          label: string
+          max_score: number
+          min_score: number
+          position: number
+          scope: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          iteration_id: number
+          label: string
+          max_score: number
+          min_score: number
+          position: number
+          scope?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          iteration_id?: number
+          label?: string
+          max_score?: number
+          min_score?: number
+          position?: number
+          scope?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           created_at: string
@@ -1220,6 +1260,28 @@ export type Database = {
         }
         Relationships: []
       }
+      pizle_settings: {
+        Row: {
+          id: boolean
+          min_peer_raters: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          min_peer_raters?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          min_peer_raters?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           team_id: number | null
@@ -1724,6 +1786,7 @@ export type Database = {
           section: string | null
           section_position: number | null
           source_updated_at: string | null
+          sprint_id: number | null
           team_id: number | null
         }
         ComputedFields: never
@@ -1749,6 +1812,7 @@ export type Database = {
           question_type: Database["deg360"]["Enums"]["question_type"] | null
           section: string | null
           source_updated_at: string | null
+          sprint_id: number | null
           team_id: number | null
         }
         ComputedFields: never
@@ -2115,12 +2179,17 @@ export type Database = {
         Args: { p_participant_id: string; p_period_id: string }
         Returns: string
       }
+      append_inventory_questions: {
+        Args: { p_iteration_id: number; p_questions: Json }
+        Returns: number
+      }
       auto_close_periods: { Args: { p_now?: string }; Returns: number }
       auto_draft_period_dates: {
         Args: { p_sprint_ends_on: string }
         Returns: Record<string, unknown>
       }
       cancel_access_request: { Args: { p_id: string }; Returns: undefined }
+      clean_inventory_questions: { Args: { p_questions: Json }; Returns: Json }
       close_period: { Args: { p_period_id: string }; Returns: undefined }
       close_period_now: {
         Args: { p_now?: string; p_period_id: string }
@@ -2488,6 +2557,24 @@ export type Database = {
           score: number
         }[]
       }
+      get_ratee_responses: {
+        Args: { p_period_id: string; p_ratee_id: string }
+        Returns: {
+          cannot_evaluate: boolean
+          competency_id: string
+          duration_ms: number
+          form_duration_ms: number
+          form_no: number
+          option_id: string
+          option_ids: string[]
+          period_question_id: string
+          question_position: number
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+          round: number
+          score: number
+          text_answer: string
+        }[]
+      }
       get_team_participation: {
         Args: { p_period_id?: string }
         Returns: {
@@ -2510,6 +2597,14 @@ export type Database = {
       insert_assignments: {
         Args: { p_period_id: string; p_rows: Json }
         Returns: number
+      }
+      insert_inventory_questions: {
+        Args: {
+          p_period_id: string
+          p_question_ids: string[]
+          p_set_id: string
+        }
+        Returns: undefined
       }
       inventory_answer_pairs: {
         Args: { p_participant_id: string; p_period_ids: string[] }
@@ -2687,6 +2782,10 @@ export type Database = {
       }
       period_is_open: { Args: { p_period_id: string }; Returns: boolean }
       period_is_published: { Args: { p_period_id: string }; Returns: boolean }
+      pizle_min_peer_raters: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       populate_period_scope: {
         Args: { p_period_id: string; p_reason?: string }
         Returns: number
@@ -2707,21 +2806,43 @@ export type Database = {
         Args: { p_kind?: string; p_note?: string }
         Returns: string
       }
+      resync_sprint_end_inventories: {
+        Args: { p_sprint_id: number }
+        Returns: undefined
+      }
       revoke_peer_review: {
         Args: { p_reason?: string; p_user_id: string }
         Returns: undefined
-      }
-      append_inventory_questions: {
-        Args: { p_iteration_id: number; p_questions: Json }
-        Returns: number
       }
       save_inventory_question_set: {
         Args: { p_iteration_id: number; p_questions: Json }
         Returns: string
       }
-      set_inventory_period_questions: {
-        Args: { p_period_id: string; p_question_ids: string[] }
-        Returns: number
+      save_iteration_levels: {
+        Args: {
+          p_expected_updated_at?: string
+          p_iteration_id: number
+          p_levels: Json
+          p_scope?: string
+        }
+        Returns: {
+          created_at: string
+          id: string
+          iteration_id: number
+          label: string
+          max_score: number
+          min_score: number
+          position: number
+          scope: string
+          updated_at: string
+          updated_by: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "iteration_levels"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       save_score_levels: {
         Args: {
@@ -2742,6 +2863,10 @@ export type Database = {
         }[]
       }
       send_auto_reminders: { Args: { p_now?: string }; Returns: number }
+      set_inventory_period_questions: {
+        Args: { p_period_id: string; p_question_ids: string[] }
+        Returns: number
+      }
       set_my_preferences: {
         Args: {
           p_notify_access?: boolean
@@ -2757,6 +2882,10 @@ export type Database = {
           notify_results: boolean
           theme: string
         }[]
+      }
+      sprint_baseline_question_ids: {
+        Args: { p_sprint_id: number; p_team_id: number }
+        Returns: string[]
       }
       start_result_computation: {
         Args: { p_period_id: string; p_stale_after?: string }
