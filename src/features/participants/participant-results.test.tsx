@@ -97,6 +97,7 @@ function makeDeps(
       { competencyId: "c1", raterType: "teammate", avgScore: 3.8, hiddenByThreshold: false, levelId: "l3" },
       { competencyId: "c1", raterType: "mentor", avgScore: 4.2, hiddenByThreshold: false, levelId: "l3" },
       { competencyId: "c1", raterType: "program_team", avgScore: 4.0, hiddenByThreshold: false, levelId: "l3" },
+      { competencyId: "c1", raterType: null, avgScore: 4.0, hiddenByThreshold: false, levelId: "l3" },
     ],
     fetchParticipantTypeScores: async (periodId) =>
       periodId === PERIOD_INV_ID
@@ -106,15 +107,10 @@ function makeDeps(
             { evaluationType: "teammate", score: 3.8 },
             { evaluationType: "mentor", score: 4.2 },
             { evaluationType: "program_team", score: 4.0 },
+            { evaluationType: null, score: 4.0 },
           ],
     fetchScoreLevels: async () => LEVELS,
     fetchCompetencies: async () => [{ id: "c1", name: "İletişim" }],
-    fetchTypeWeights: async () => [
-      { evaluationType: "self", weight: 20 },
-      { evaluationType: "teammate", weight: 30 },
-      { evaluationType: "mentor", weight: 30 },
-      { evaluationType: "program_team", weight: 20 },
-    ],
     fetchInventorySections: async () => [
       {
         section: "Teknik Beceriler",
@@ -229,7 +225,6 @@ describe("anonymity and threshold masking", () => {
         { competencyId: "c1", raterType: "self", avgScore: 4.0, hiddenByThreshold: false, levelId: null },
       ],
       [{ id: "c1", name: "İşbirliği" }],
-      [{ evaluationType: "self", weight: 50 }, { evaluationType: "teammate", weight: 50 }],
     );
     expect(bars).toEqual([
       { competencyId: "c1", competencyName: "İşbirliği", score: null, hidden: true },
@@ -241,7 +236,6 @@ describe("anonymity and threshold masking", () => {
         { competencyId: "c1", raterType: "self", avgScore: 4.0, hiddenByThreshold: false, levelId: null },
       ],
       [{ id: "c1", name: "İşbirliği" }],
-      [{ evaluationType: "self", weight: 50 }, { evaluationType: "teammate", weight: 50 }],
     );
     expect(details[0]?.cells.find((c) => c.relation === "teammate")).toEqual({
       relation: "teammate",
@@ -339,6 +333,82 @@ describe("loadParticipantSprintResults", () => {
     expect(result.data.selectedPeriod?.id).toBe(PERIOD_PEER_STANDALONE_ID);
     expect(result.data.overall).toEqual({ status: "scored", score: 4 });
     expect(result.data.relationCards).toHaveLength(4);
+  });
+
+  it.each(["program_ekibi", "direktor"] as const)(
+    "shows %s the stored overall and competency scores, not an average of the rows",
+    async (role) => {
+      const result = await loadParticipantSprintResults(
+        PARTICIPANT_ID,
+        parseParticipantDetailParams({}),
+        makeDeps({
+          authorize: async () => ({ ok: true, role }),
+          fetchParticipantResults: async () => [
+            { competencyId: "c1", raterType: "self", avgScore: 5, hiddenByThreshold: false, levelId: null },
+            { competencyId: "c1", raterType: "teammate", avgScore: 2, hiddenByThreshold: false, levelId: null },
+            { competencyId: "c1", raterType: null, avgScore: 2.3, hiddenByThreshold: false, levelId: null },
+          ],
+          fetchParticipantTypeScores: async () => [
+            { evaluationType: "self", score: 5 },
+            { evaluationType: "teammate", score: 2 },
+            { evaluationType: null, score: 2.3 },
+          ],
+        }),
+      );
+      if (!result.ok) throw new Error(result.message);
+
+      expect(result.data.overall).toEqual({ status: "scored", score: 2.3 });
+      expect(result.data.level?.ordinal).toBe(1);
+      expect(result.data.competencies[0]?.score).toBe(2.3);
+    },
+  );
+
+  it("shows no overall score or level when the system stored none (a weighted type is missing)", async () => {
+    const params = parseParticipantDetailParams({});
+    const result = await loadParticipantSprintResults(
+      PARTICIPANT_ID,
+      params,
+      makeDeps({
+        fetchParticipantResults: async () => [
+          { competencyId: "c1", raterType: "self", avgScore: 4, hiddenByThreshold: false, levelId: null },
+          { competencyId: "c1", raterType: null, avgScore: null, hiddenByThreshold: false, levelId: null },
+        ],
+        fetchParticipantTypeScores: async () => [{ evaluationType: "self", score: 4 }],
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+
+    expect(result.data.overall).toEqual({ status: "empty" });
+    expect(result.data.level).toBeNull();
+    expect(result.data.competencies[0]?.score).toBeNull();
+    const html = renderToStaticMarkup(<ParticipantResultsView data={result.data} params={params} />);
+    expect(html).toContain("Genel puan yok");
+  });
+
+  it("keeps no hidden peer value anywhere in the data it returns", async () => {
+    const result = await loadParticipantSprintResults(
+      PARTICIPANT_ID,
+      parseParticipantDetailParams({}),
+      makeDeps({
+        fetchParticipantResults: async () => [
+          { competencyId: "c1", raterType: "self", avgScore: 4, hiddenByThreshold: false, levelId: null },
+          { competencyId: "c1", raterType: "teammate", avgScore: 1.37, hiddenByThreshold: true, levelId: null },
+          { competencyId: "c1", raterType: null, avgScore: 2.63, hiddenByThreshold: true, levelId: null },
+        ],
+        fetchParticipantTypeScores: async () => [
+          { evaluationType: "self", score: 4 },
+          { evaluationType: "teammate", score: 1.37 },
+          { evaluationType: null, score: 2.63 },
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+
+    const sent = JSON.stringify(result.data);
+    expect(sent).not.toContain("1.37");
+    expect(sent).not.toContain("2.63");
+    expect(result.data.overall).toEqual({ status: "hidden" });
+    expect(result.data.level).toBeNull();
   });
 
   it("skips loading scores for unpublished period", async () => {
@@ -442,6 +512,7 @@ describe("ParticipantResultsView", () => {
           { evaluationType: "teammate", score: 4.4 },
           { evaluationType: "mentor", score: 3.9 },
           { evaluationType: "program_team", score: 4.2 },
+          { evaluationType: null, score: 4.0 },
         ],
       }),
     );

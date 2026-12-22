@@ -207,7 +207,9 @@ export async function getParticipantSprintResultsData(
         .from("participant_results")
         .select("competency_id, rater_type, avg_score, hidden_by_threshold, level_id")
         .eq("period_id", periodId)
-        .eq("participant_id", id);
+        .eq("participant_id", id)
+        // Totals only: the extra per-rater rows (mentor, program team) would skew the average.
+        .is("rater_id", null);
       if (error) {
         throw new Error(`Could not read participant results: ${error.message}`);
       }
@@ -263,23 +265,6 @@ export async function getParticipantSprintResultsData(
         .in("id", [...ids]);
       if (error) throw new Error(`Could not read competencies: ${error.message}`);
       return data ?? [];
-    },
-
-    async fetchTypeWeights(periodId) {
-      const supabase = await getSupabase();
-      const { data, error } = await supabase
-        .schema("deg360")
-        .from("period_type_weights")
-        .select("evaluation_type, weight")
-        .eq("period_id", periodId);
-      if (error) {
-        // Director lacks period_type_weights:read under RLS; fall back cleanly.
-        return [];
-      }
-      return (data ?? []).map((row) => ({
-        evaluationType: row.evaluation_type,
-        weight: row.weight,
-      }));
     },
 
     async fetchInventorySections(id) {

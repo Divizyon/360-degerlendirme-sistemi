@@ -65,13 +65,9 @@ export type RawParticipantResultRow = {
 };
 
 export type RawParticipantTypeScoreRow = {
-  evaluationType: string;
+  /** null: the stored overall score (deg360.participant_type_scores.evaluation_type). */
+  evaluationType: string | null;
   score: number | null;
-};
-
-export type RawPeriodTypeWeightRow = {
-  evaluationType: string;
-  weight: number;
 };
 
 export type RawCompetencyRow = {
@@ -191,7 +187,6 @@ export type LoadParticipantSprintResultsDeps = {
   ) => Promise<RawParticipantTypeScoreRow[]>;
   fetchScoreLevels: (periodId: string) => Promise<ScoreLevel[]>;
   fetchCompetencies: (ids: readonly string[]) => Promise<RawCompetencyRow[]>;
-  fetchTypeWeights: (periodId: string) => Promise<RawPeriodTypeWeightRow[]>;
   fetchInventorySections?: (participantId: string) => Promise<RawInventorySectionRow[]>;
 };
 
@@ -390,6 +385,7 @@ export function buildRelationCards(
 ): ParticipantRelationCard[] {
   const typeScoreMap = new Map<string, number>();
   for (const row of typeScores) {
+    if (row.evaluationType === null) continue;
     if (typeof row.score === "number" && Number.isFinite(row.score)) {
       typeScoreMap.set(row.evaluationType, row.score);
     }
@@ -442,85 +438,68 @@ export function buildRelationCards(
 }
 
 /**
- * Computes weighted personal competency scores and relation breakdown rows from
- * participant_results and period_type_weights. Never leaks hidden peer scores.
+ * Builds the relation breakdown of each competency. The weighted score is the stored
+ * combined row (rater_type null, result-rows.ts), never recomputed here: the director
+ * cannot read the type weights, and both roles must see the same number.
+ * Never leaks hidden peer scores.
  */
 export function buildCompetencyDetailsAndBars(
   results: readonly RawParticipantResultRow[],
   competencies: readonly RawCompetencyRow[],
-  weights: readonly RawPeriodTypeWeightRow[],
 ): {
   bars: ParticipantCompetencyBar[];
   details: ParticipantCompetencyDetailRow[];
 } {
   const nameById = new Map(competencies.map((item) => [item.id, item.name]));
-  const weightByType = new Map<string, number>();
-  for (const row of weights) {
-    if (row.weight > 0) weightByType.set(row.evaluationType, row.weight);
-  }
-
   const byCompetency = new Map<
     string,
-    { byRelation: Map<Relation, number[]>; peerHidden: boolean }
+    { byRelation: Map<Relation, number[]>; peerHidden: boolean; combined: number | null }
   >();
 
   for (const row of results) {
-    if (!row.competencyId || !isRelation(row.raterType)) continue;
+    if (!row.competencyId) continue;
+    if (row.raterType !== null && !isRelation(row.raterType)) continue;
     const entry = byCompetency.get(row.competencyId) ?? {
       byRelation: new Map<Relation, number[]>(),
       peerHidden: false,
+      combined: null,
     };
-    if (row.raterType === "teammate" && row.hiddenByThreshold) {
+    byCompetency.set(row.competencyId, entry);
+
+    if (row.hiddenByThreshold) {
+      // Only peer rows and the combined row that contains them can be hidden.
       entry.peerHidden = true;
-    } else if (
-      !row.hiddenByThreshold &&
-      typeof row.avgScore === "number" &&
-      Number.isFinite(row.avgScore)
-    ) {
+      continue;
+    }
+    if (typeof row.avgScore !== "number" || !Number.isFinite(row.avgScore)) continue;
+    if (row.raterType === null) {
+      entry.combined = row.avgScore;
+    } else {
       const list = entry.byRelation.get(row.raterType) ?? [];
       list.push(row.avgScore);
       entry.byRelation.set(row.raterType, list);
     }
-    byCompetency.set(row.competencyId, entry);
   }
 
   const details: ParticipantCompetencyDetailRow[] = [];
   for (const [competencyId, entry] of byCompetency) {
-    const competencyName = nameById.get(competencyId) ?? "Yetkinlik";
-    let weightedSum = 0;
-    let weightTotal = 0;
-    const fallbackValues: number[] = [];
-
     const cells: ParticipantCompetencyRelationCell[] = RELATIONS.map((relation) => {
       if (relation === "teammate" && entry.peerHidden) {
         return { relation, status: "hidden" };
       }
       const relationAvg = mean(entry.byRelation.get(relation) ?? []);
-      if (relationAvg === null) {
-        return { relation, status: "empty" };
-      }
-      fallbackValues.push(relationAvg);
-      const w = weightByType.get(relation);
-      if (w !== undefined && w > 0) {
-        weightedSum += relationAvg * w;
-        weightTotal += w;
-      }
-      return { relation, status: "scored", score: relationAvg };
+      return relationAvg === null
+        ? { relation, status: "empty" }
+        : { relation, status: "scored", score: relationAvg };
     });
-
-    // If peer is hidden for this competency, mask the combined weighted score too
-    // so the hidden peer value cannot be inferred from the weighted average.
-    const weightedScore = entry.peerHidden
-      ? null
-      : weightTotal > 0
-        ? Math.round((weightedSum / weightTotal) * 100) / 100
-        : mean(fallbackValues);
 
     details.push({
       competencyId,
-      competencyName,
+      competencyName: nameById.get(competencyId) ?? "Yetkinlik",
       cells,
-      weightedScore,
+      // If peer is hidden for this competency, mask the combined score too
+      // so the hidden peer value cannot be inferred from it.
+      weightedScore: entry.peerHidden ? null : entry.combined,
       hidden: entry.peerHidden,
     });
   }
@@ -541,9 +520,8 @@ export function buildCompetencyDetailsAndBars(
 export function buildCompetencyBars(
   results: readonly RawParticipantResultRow[],
   competencies: readonly RawCompetencyRow[],
-  weights: readonly RawPeriodTypeWeightRow[],
 ): ParticipantCompetencyBar[] {
-  return buildCompetencyDetailsAndBars(results, competencies, weights).bars;
+  return buildCompetencyDetailsAndBars(results, competencies).bars;
 }
 
 /**
@@ -604,62 +582,19 @@ export function buildInventoryPeriodView(
 }
 
 /**
- * Computes overall 360° score using period type weights (or stored combined row),
- * hiding the score whenever peer results are masked by hidden_by_threshold.
+ * The stored overall 360° score (evaluation_type null), hidden whenever a peer result is
+ * masked by hidden_by_threshold. It is not recomputed: when a weighted type has no score
+ * the system stores no overall score, and the screen must not invent one.
  */
 export function buildParticipantOverallScore(
-  results: readonly RawParticipantResultRow[],
   typeScores: readonly RawParticipantTypeScoreRow[],
-  weights: readonly RawPeriodTypeWeightRow[],
   peerHidden: boolean,
 ): ParticipantOverallScore {
   if (peerHidden) return { status: "hidden" };
-
-  const weightByType = new Map<string, number>();
-  for (const row of weights) {
-    if (row.weight > 0) weightByType.set(row.evaluationType, row.weight);
-  }
-
-  let weightedSum = 0;
-  let weightTotal = 0;
-  for (const row of typeScores) {
-    if (typeof row.score !== "number" || !Number.isFinite(row.score)) continue;
-    const w = weightByType.get(row.evaluationType);
-    if (w !== undefined && w > 0) {
-      weightedSum += row.score * w;
-      weightTotal += w;
-    }
-  }
-  if (weightTotal > 0) {
-    return {
-      status: "scored",
-      score: Math.round((weightedSum / weightTotal) * 100) / 100,
-    };
-  }
-
-  const combined = results.find(
-    (row) =>
-      row.competencyId === null &&
-      row.raterType === null &&
-      !row.hiddenByThreshold &&
-      typeof row.avgScore === "number" &&
-      Number.isFinite(row.avgScore),
-  );
-  if (combined && combined.avgScore !== null) {
-    return { status: "scored", score: Math.round(combined.avgScore * 100) / 100 };
-  }
-
-  const fallback = mean(
-    results
-      .filter(
-        (row) =>
-          !row.hiddenByThreshold &&
-          typeof row.avgScore === "number" &&
-          Number.isFinite(row.avgScore),
-      )
-      .map((row) => row.avgScore as number),
-  );
-  return fallback !== null ? { status: "scored", score: fallback } : { status: "empty" };
+  const stored = typeScores.find((row) => row.evaluationType === null)?.score;
+  return typeof stored === "number" && Number.isFinite(stored)
+    ? { status: "scored", score: Math.round(stored * 100) / 100 }
+    : { status: "empty" };
 }
 
 /** Loads one participant's sprint or standalone results with strict anonymity. */
@@ -753,11 +688,10 @@ export async function loadParticipantSprintResults(
       };
     }
 
-    const [results, typeScores, scoreLevels, weights] = await Promise.all([
+    const [results, typeScores, scoreLevels] = await Promise.all([
       deps.fetchParticipantResults(selectedPeriod.id, participantId),
       deps.fetchParticipantTypeScores(selectedPeriod.id, participantId),
       deps.fetchScoreLevels(selectedPeriod.id),
-      deps.fetchTypeWeights(selectedPeriod.id),
     ]);
 
     const competencyIds = [
@@ -776,16 +710,11 @@ export async function loadParticipantSprintResults(
       (row) => row.raterType === "teammate" && row.hiddenByThreshold,
     );
 
-    const overall = buildParticipantOverallScore(
-      results,
-      typeScores,
-      weights,
-      peerHidden,
-    );
+    const overall = buildParticipantOverallScore(typeScores, peerHidden);
     const { level, levelBand } = buildLevelBandAndInfo(overall, scoreLevels);
     const relationCards = buildRelationCards(results, typeScores, peerHidden);
     const { bars: competencies, details: competencyDetails } =
-      buildCompetencyDetailsAndBars(results, competenciesRaw, weights);
+      buildCompetencyDetailsAndBars(results, competenciesRaw);
 
     return {
       ok: true,

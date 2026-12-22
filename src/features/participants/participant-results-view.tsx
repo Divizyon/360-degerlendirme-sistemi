@@ -715,7 +715,7 @@ function OverallScoreCard({
           <p className="text-sm text-[var(--text-secondary)]">
             {overall.status === "hidden"
               ? SYSTEM_MESSAGES.insufficientResponses
-              : SYSTEM_MESSAGES.noEvaluation}
+              : "Genel puan yok: ağırlığı olan türlerden en az birinin puanı eksik."}
           </p>
         )}
 
