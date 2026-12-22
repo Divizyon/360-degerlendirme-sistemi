@@ -9,8 +9,8 @@
 //   (evaluation_type boş). Genel puanı oluşmayan katılımcıya genel puan satırı yazılmaz.
 // - deg360.period_results: sprint toplamı, ortalaması ve puanı hesaplanan/hesaplanamayan
 //   katılımcı sayıları (AC8). Geçerli genel puan yoksa toplam ve ortalama boş.
-//   3'ten az akranın tamamladığı katılımcının genel puanı participant_type_scores'a yazılır
-//   ama sprint toplamına girmez; unscored_count'a sayılır.
+//   Hiç akranın tamamlamadığı katılımcının genel puanı participant_type_scores'a yazılır
+//   ama sprint toplamına girmez; unscored_count'a sayılır (sprint-total.ts).
 import type { Database } from "@/types/database";
 
 import {
@@ -24,7 +24,6 @@ import { type AnswerInput, calculateCompetencyResults, type CompetencyResult } f
 import type { ExternalTypeScore } from "./external-type-scores";
 import { type PeriodScoreRow, type QuestionWeights, toAnswerInputs } from "./period-scores";
 import {
-  isBelowAnonymityThreshold,
   type ParticipantResultInsert,
   type ResultRowOptions,
   toCombinedResultRow,
@@ -120,7 +119,6 @@ function combinedResultRows(
         formCount: sources
           .filter((r) => weightedTypes.has(r.relation))
           .reduce((sum, r) => sum + r.formCount, 0),
-        peerHidden: group.some((r) => r.relation === "teammate" && isBelowAnonymityThreshold(r)),
       },
       options,
     );
@@ -191,7 +189,7 @@ export function buildPeriodResults(input: PeriodResultsInput): PeriodResults {
       scores,
       input.typeWeights.map((w) => ({ typeId: w.typeId, weight: w.weight })),
     );
-    // Tamamlanmış akran formu = farklı teammate rater_key (anonimlik eşiğindeki rater_count ile aynı sayım).
+    // Tamamlanmış akran formu = farklı teammate rater_key (participant_results.rater_count ile aynı sayım).
     const completedPeerCount = new Set(own.filter((a) => a.relation === "teammate").map((a) => a.formId)).size;
     overall.push({ participantId, overall: result, completedPeerCount });
     if (result.status === "scored") {
@@ -210,7 +208,7 @@ export function buildPeriodResults(input: PeriodResultsInput): PeriodResults {
     total_score: sprint.total,
     average_score: sprint.average,
     scored_count: sprint.scoredCount,
-    unscored_count: sprint.missingParticipantIds.length + sprint.belowPeerThresholdParticipantIds.length,
+    unscored_count: sprint.missingParticipantIds.length + sprint.noPeerParticipantIds.length,
   };
 
   return { participantResults, typeScores, overall, periodResult };

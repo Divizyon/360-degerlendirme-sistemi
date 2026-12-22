@@ -12,10 +12,10 @@ export const WEIGHT_BREAKDOWN_TEXT = {
   title: "Genel puanı oluşturan türler",
   formula: "Genel puan = Σ (tür puanı × ağırlık)",
   excluded: "Genel puana katılmaz",
-  hidden: "gizli (en az 3 değerlendirici)",
+  hidden: "gösterilmiyor",
   missing: "puan yok",
   peerHiddenNote:
-    "Akran puanı gizli olduğu için genel puan da gösterilmiyor. Ağırlıklar başka türlere dağıtılmaz.",
+    "Akran puanı gösterilemediği için genel puan da gösterilmiyor. Ağırlıklar başka türlere dağıtılmaz.",
   missingNote: "Ağırlığı olan bir türde puan olmadığı için genel puan hesaplanamadı.",
 } as const;
 

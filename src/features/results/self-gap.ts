@@ -8,10 +8,8 @@
 // - Bir tür eksikse (puanı yok ya da ağırlık listesinde yok) hesap kalan türün ağırlığıyla yapılır.
 //   Geçerli dış puan yoksa fark hesaplanmaz, etiket gösterilmez.
 // - Fark = öz puan − karşılaştırma puanı. +1,0 ve üstü "Kör nokta", −1,0 ve altı "Gizli güç" (AC2).
-// - Program ekibi farkı akran sayısından bağımsız görür. Katılımcıya, akranı 3 kişiden az
-//   değerlendirdiyse etiket gösterilmez; mentorla ayrıca hesaplanmaz (AC3, PO, 10 Aralık 2026).
-
-import { MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
+// - Akran sayısı şartı yoktur: katılımcı da etiketi akran sayısından bağımsız görür
+//   (en az 3 akran şartı kaldırıldı, PO, 22 Aralık 2026).
 
 export type SelfGapLabel = "blindSpot" | "hiddenStrength";
 
@@ -86,13 +84,9 @@ export function calculateSelfGap(input: SelfGapInput): SelfGap | null {
 }
 
 /**
- * Katılımcının göreceği etiket (AC3, AC4). Akranı 3 kişiden az değerlendirdiyse etiket yok;
- * mentorla ayrıca hesaplanmaz, böylece gizlenen akran puanı etiketten çıkarılamaz.
- * Katılımcıya fark değeri değil, yalnızca etiket gösterilir.
+ * Katılımcının göreceği etiket (AC4). Katılımcıya fark değeri değil, yalnızca etiket gösterilir.
  */
-export function participantSelfGapLabel(
-  input: SelfGapInput & { peerRaterCount: number; peerHidden: boolean },
-): SelfGapLabel | null {
+export function participantSelfGapLabel(input: SelfGapInput): SelfGapLabel | null {
   const status = participantSelfGapStatus(input);
   return status === "aligned" ? null : status;
 }
@@ -102,12 +96,11 @@ export const SELF_GAP_ALIGNED_LABEL = "Uyumlu";
 
 /**
  * participantSelfGapLabel ile aynı kural; fark hesaplanıp eşiğin altında kaldığında "aligned" döner.
- * null yalnız hesaplanamayan durumdur (akran < 3, akran gizli ya da geçerli dış puan yok).
+ * null hesaplanamayan durumdur (öz puan ya da geçerli dış puan yok). Akran puanı yoksa da
+ * etiket yok; yalnız mentor puanıyla etiket gösterilmez (Taha, 22 Aralık 2026).
  */
-export function participantSelfGapStatus(
-  input: SelfGapInput & { peerRaterCount: number; peerHidden: boolean },
-): SelfGapLabel | "aligned" | null {
-  if (input.peerHidden || input.peerRaterCount < MIN_ANONYMOUS_RATER_COUNT) return null;
+export function participantSelfGapStatus(input: SelfGapInput): SelfGapLabel | "aligned" | null {
+  if (!Number.isFinite(input.peerScore)) return null;
   const gap = calculateSelfGap(input);
   if (gap === null) return null;
   return gap.label ?? "aligned";

@@ -152,7 +152,6 @@ const participantResultRowsSchema = z.array(
     rater_id: z.string().nullable(),
     avg_score: z.coerce.number().nullable(),
     rater_count: z.number(),
-    hidden_by_threshold: z.boolean(),
   }),
 );
 
@@ -252,7 +251,6 @@ export async function loadTeamResults(
         raterId: r.rater_id,
         score: r.avg_score,
         raterCount: r.rater_count,
-        hiddenByThreshold: r.hidden_by_threshold,
       })),
       competencies,
     });
@@ -372,7 +370,7 @@ async function loadProgramOverview(
   const competencyAverages = buildTeamCompetencyAverages(
     results
       .filter((r) => r.rater_type === null && r.rater_id === null)
-      .map((r) => ({ periodId: r.period_id, competencyId: r.competency_id, score: r.avg_score, hidden: r.hidden_by_threshold })),
+      .map((r) => ({ periodId: r.period_id, competencyId: r.competency_id, score: r.avg_score })),
   );
 
   const overview = buildProgramOverview({
@@ -390,7 +388,6 @@ async function loadProgramOverview(
         competencyId: r.competency_id,
         relation: r.rater_type,
         score: r.avg_score,
-        hiddenByThreshold: r.hidden_by_threshold,
       })),
     competencies,
   });

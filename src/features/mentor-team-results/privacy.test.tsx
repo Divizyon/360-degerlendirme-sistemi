@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   loadMentorTeamResults,
   type LoadMentorTeamResultsDeps,
-  MENTOR_TEAM_RESULTS_MESSAGES,
 } from "./load-mentor-team-results";
 import { MentorTeamResultsView } from "./mentor-team-results-view";
 
@@ -152,7 +151,7 @@ describe("mentor team results privacy & leak prevention (T6.1.1-02)", () => {
     expect(html).not.toContain("<time");
   });
 
-  it("akran eşiği nedeniyle gizlenen tür ve yetkinlik hücrelerini sıfır yapmadan null ve — olarak gösterir", async () => {
+  it("puanı olmayan akran tür ve yetkinlik hücrelerini sıfır yapmadan null ve — olarak gösterir", async () => {
     const result = await loadMentorTeamResults(PERIOD_ID, makeLeakyDeps());
 
     expect(result.ok).toBe(true);
@@ -166,7 +165,10 @@ describe("mentor team results privacy & leak prevention (T6.1.1-02)", () => {
     // Akran kartı ve İletişim akran hücresi "—" gösterir; 0,0 yazılmaz.
     expect(html.match(/—/g)).toHaveLength(2);
     expect(html).not.toMatch(/>0,0</);
-    expect(html).toContain(MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote);
+    // Değerlendirici sayısı şartı kalktı (PO, 22 Aralık 2026): eşik notu ve kilitli "Gizli" hücresi yok.
+    expect(html).toContain("Puanı olmayan değerlendirme sıfır sayılmaz.");
+    expect(html).not.toContain("3 ve üzeri");
+    expect(html).not.toMatch(/[Ee]şik/);
     // Kapsam dışı program_team (4,9 / 4,8) ve member_to_mentor (5,0) ekranda görünmez.
     expect(html).not.toContain("4,9");
     expect(html).not.toContain("4,8");

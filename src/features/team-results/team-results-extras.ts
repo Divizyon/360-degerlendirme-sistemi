@@ -41,17 +41,17 @@ export type TeamCompetencyAverage = { periodId: string; competencyId: string; av
 
 /**
  * Ekip × yetkinlik ısı haritası: dönemdeki katılımcıların birleşik yetkinlik puanlarının (rater_type boş)
- * ortalaması. Gizli ya da boş puan ortalamaya girmez ve sıfır sayılmaz.
+ * ortalaması. Boş puan ortalamaya girmez ve sıfır sayılmaz.
  */
 export function buildTeamCompetencyAverages(
-  rows: readonly { periodId: string; competencyId: string | null; score: number | null; hidden: boolean }[],
+  rows: readonly { periodId: string; competencyId: string | null; score: number | null }[],
 ): TeamCompetencyAverage[] {
   const groups = new Map<string, { periodId: string; competencyId: string; values: number[] }>();
   for (const row of rows) {
     if (row.competencyId === null) continue;
     const key = `${row.periodId}|${row.competencyId}`;
     const group = groups.get(key) ?? { periodId: row.periodId, competencyId: row.competencyId, values: [] };
-    if (!row.hidden && row.score !== null && Number.isFinite(row.score)) group.values.push(row.score);
+    if (row.score !== null && Number.isFinite(row.score)) group.values.push(row.score);
     groups.set(key, group);
   }
   return [...groups.values()].map((group) => ({

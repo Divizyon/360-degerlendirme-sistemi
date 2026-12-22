@@ -10,7 +10,7 @@ function makeDeps(overrides: Partial<ComputeResultsDeps> = {}) {
     getUserId: vi.fn(async () => "user-1"),
     canWriteResults: vi.fn(async () => true),
     getPeriod: vi.fn(async (): Promise<unknown> => ({ status: "closed", result_status: "pending" })),
-    // 3 akran: sprint toplamına girmek için en az 3 akran tamamlamalı (AC8).
+    // 3 akran: sprint toplamına girmek için en az 1 akran tamamlamalı (AC8; 3 şartı 22 Aralık'ta kalktı).
     listScores: vi.fn(async (): Promise<unknown> =>
       ["k1", "k2", "k3"].map((rater_key) => ({
         participant_id: "p1",
@@ -273,17 +273,39 @@ describe("computeResults", () => {
       expect(replaceResults.mock.calls[0][1].teamResults).toEqual([]);
     });
 
-    it("writes no team row below three participants", async () => {
+    it("writes a team row for a team with a single scored participant (no 3-participant rule)", async () => {
       const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
       const deps = makeDeps({
         replaceResults,
-        // Varsayılan fixture: yalnızca p1'in puanı var.
+        // Varsayılan fixture: yalnızca p1'in puanı var (p2 boş, sıfır sayılmaz).
         getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: 7 })),
       });
 
       await computeResults(PERIOD_ID, deps);
 
-      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([]);
+      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([
+        { period_id: PERIOD_ID, team_id: 7, competency_id: "c1", avg_score: 4, rater_count: 1, self_avg: null, others_avg: null },
+      ]);
+    });
+
+    it("counts a participant with a single peer form in the sprint total and team row", async () => {
+      const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+      const deps = makeDeps({
+        replaceResults,
+        listScores: vi.fn(async (): Promise<unknown> => [
+          { participant_id: "p1", rater_type: "teammate", rater_key: "k1", competency_id: "c1", period_question_id: "q1", score: "3" },
+        ]),
+        getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: 7 })),
+      });
+
+      expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: true, data: { participantCount: 2, scoredCount: 1 } });
+      const rows = replaceResults.mock.calls[0][1];
+      expect(rows.periodResult).toMatchObject({ total_score: 3, average_score: 3, scored_count: 1, unscored_count: 1 });
+      expect(rows.participantResults.every((r) => r.hidden_by_threshold === false)).toBe(true);
+      expect(rows.participantResults).toContainEqual(
+        expect.objectContaining({ participant_id: "p1", rater_type: "teammate", rater_id: null, avg_score: 3, rater_count: 1 }),
+      );
+      expect(rows.teamResults).toEqual([expect.objectContaining({ avg_score: 3, rater_count: 1 })]);
     });
   });
 });

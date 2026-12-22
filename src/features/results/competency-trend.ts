@@ -1,6 +1,7 @@
 // Pure business logic for chronological competency development across periods
 // including baseline inventory (US 2.3.4, T2.3.4-1).
-// Reuses shared delta, scale, and anonymity threshold rules from `comparison-shared.ts`.
+// Reuses shared delta and scale rules from `comparison-shared.ts`. No rater-count threshold
+// hides a score (PO, 22 Aralık 2026).
 
 import { z } from "zod";
 
@@ -19,28 +20,18 @@ import {
   computeScoreDelta,
   DEFAULT_SCALE_KEY,
   formatTurkishDate,
-  isHiddenFromViewer,
   PERIOD_SOURCE_LABELS,
   roundTwoDecimals,
   type DbPeriodSource,
   type DbRaterType,
 } from "./comparison-shared";
 import type { PeriodScoreRow, QuestionWeights } from "./period-scores";
-import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
 import { labelPeriodRounds } from "@/features/period/period-round-label";
 
-export const INCOMPARABLE_BELOW_THRESHOLD_LABEL =
-  "Karşılaştırılamaz (eşik altı)";
-
-export type TrendPointStatus =
-  | "comparable"
-  | "missing"
-  | "scale_mismatch"
-  | "below_threshold"
-  | "hidden";
+export type TrendPointStatus = "comparable" | "missing" | "scale_mismatch";
 
 export type TrendSeriesPoint = {
-  /** Numeric score plotted on the chart, or null when missing/incomparable/hidden (breaks line, AC4). */
+  /** Numeric score plotted on the chart, or null when missing/incomparable (breaks line, AC4). */
   score: number | null;
   status: TrendPointStatus;
   /** Difference vs the immediately preceding period when both are comparable on the same scale (AC3). */
@@ -99,51 +90,25 @@ function periodDateIso(period: BaselineComparisonPeriodRow): string {
 type RawSeriesBucket = {
   score: number | null;
   scaleKey: string | null;
-  hidden: boolean;
-  belowThreshold: boolean;
 };
 
 function readSeriesBucket(input: {
   rows: readonly BaselineComparisonResultRow[];
   period: BaselineComparisonPeriodRow;
   raterType: DbRaterType;
-  viewerRole: Role;
 }): RawSeriesBucket {
   const matching = input.rows.filter(
     (row) => row.raterId === null && row.raterType === input.raterType,
   );
 
   if (matching.length === 0) {
-    return { score: null, scaleKey: null, hidden: false, belowThreshold: false };
+    return { score: null, scaleKey: null };
   }
 
-  let anyHidden = false;
-  let anyBelowThreshold = false;
   const scores: number[] = [];
   const scales = new Set<string | null>();
 
   for (const row of matching) {
-    const isAnonymous =
-      row.raterType !== null &&
-      (ANONYMOUS_RELATIONS as ReadonlySet<string>).has(row.raterType);
-    const belowThreshold =
-      isAnonymous &&
-      (row.hiddenByThreshold ||
-        (row.avgScore !== null && row.raterCount < MIN_ANONYMOUS_RATER_COUNT));
-    if (belowThreshold) {
-      anyBelowThreshold = true;
-      continue;
-    }
-    const hidden = isHiddenFromViewer({
-      raterType: row.raterType,
-      raterCount: row.raterCount,
-      hiddenByThreshold: row.hiddenByThreshold,
-      viewerRole: input.viewerRole,
-    });
-    if (hidden) {
-      anyHidden = true;
-      continue;
-    }
     if (row.avgScore === null) continue;
     scores.push(row.avgScore);
 
@@ -157,12 +122,7 @@ function readSeriesBucket(input: {
   }
 
   if (scores.length === 0) {
-    return {
-      score: null,
-      scaleKey: null,
-      hidden: anyHidden,
-      belowThreshold: anyBelowThreshold,
-    };
+    return { score: null, scaleKey: null };
   }
 
   const avg = roundTwoDecimals(
@@ -172,8 +132,6 @@ function readSeriesBucket(input: {
   return {
     score: avg,
     scaleKey: singleScale,
-    hidden: false,
-    belowThreshold: false,
   };
 }
 
@@ -183,24 +141,6 @@ function resolveSeriesPoint(input: {
   referenceScaleKey: string;
 }): TrendSeriesPoint {
   const { current, previous, referenceScaleKey } = input;
-
-  if (current.belowThreshold) {
-    return {
-      score: null,
-      status: "below_threshold",
-      deltaFromPrevious: null,
-      isProgress: false,
-    };
-  }
-
-  if (current.hidden) {
-    return {
-      score: null,
-      status: "hidden",
-      deltaFromPrevious: null,
-      isProgress: false,
-    };
-  }
 
   if (current.score === null) {
     return {
@@ -242,14 +182,13 @@ function resolveSeriesPoint(input: {
  * Builds chronological competency development points across all periods
  * (including `baseline_inventory`, US 2.3.4 AC1–AC4).
  *
- * Non-comparable, missing, or threshold-hidden periods receive `score: null`
+ * Non-comparable or missing periods receive `score: null`
  * and an explicit `status` so the chart breaks the line (`connectNulls={false}`).
  */
 export function buildCompetencyTrend(input: {
   periods: readonly BaselineComparisonPeriodRow[];
   results: readonly BaselineComparisonResultRow[];
   competencyId: string;
-  viewerRole: Role;
   referenceScaleKey?: string;
 }): CompetencyTrendPeriodPoint[] {
   const referenceScaleKey = input.referenceScaleKey ?? DEFAULT_SCALE_KEY;
@@ -288,25 +227,21 @@ export function buildCompetencyTrend(input: {
       rows: periodRows,
       period,
       raterType: "self",
-      viewerRole: input.viewerRole,
     });
     const peerBucket = readSeriesBucket({
       rows: periodRows,
       period,
       raterType: "teammate",
-      viewerRole: input.viewerRole,
     });
     const mentorBucket = readSeriesBucket({
       rows: periodRows,
       period,
       raterType: "mentor",
-      viewerRole: input.viewerRole,
     });
     const programTeamBucket = readSeriesBucket({
       rows: periodRows,
       period,
       raterType: "program_team",
-      viewerRole: input.viewerRole,
     });
 
     const dateIso = periodDateIso(period);
@@ -467,7 +402,6 @@ export async function loadCompetencyTrend(
           periods: participantPeriods,
           results,
           competencyId: selectedCompetency.id,
-          viewerRole,
         })
       : [];
 

@@ -22,7 +22,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
-import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
 
 import {
@@ -33,7 +32,6 @@ import {
 } from "./comparison-shared";
 import { HEAT_CHIP_CLASS, heatStyle } from "@/components/ui-kit/heat-cell";
 import {
-  INCOMPARABLE_BELOW_THRESHOLD_LABEL,
   type PeerComparisonData,
   type PeerComparisonRow,
   type PeerPointView,
@@ -243,13 +241,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
 }
 
 function PeerScoreCell({ point }: { point: PeerPointView | null }) {
-  if (!point) return <span className="text-muted-foreground">—</span>;
-  if (point.hidden) {
-    return (
-      <Badge variant="neutral">{SYSTEM_MESSAGES.insufficientResponses}</Badge>
-    );
-  }
-  if (point.score === null) {
+  if (!point || point.score === null) {
     return <span className="text-muted-foreground">—</span>;
   }
   return (
@@ -259,23 +251,12 @@ function PeerScoreCell({ point }: { point: PeerPointView | null }) {
       </span>
       <span className="text-xs text-muted-foreground tabular-nums">
         {point.raterCount} değerlendirici
-        {point.belowThresholdForParticipant ? " (eşik altı)" : ""}
       </span>
     </div>
   );
 }
 
 function PeerDeltaCell({ row }: { row: PeerComparisonRow }) {
-  if (row.incomparableReason === "hidden") {
-    return (
-      <Badge variant="neutral">{SYSTEM_MESSAGES.insufficientResponses}</Badge>
-    );
-  }
-  if (row.incomparableReason === "below_threshold") {
-    return (
-      <Badge variant="neutral">{INCOMPARABLE_BELOW_THRESHOLD_LABEL}</Badge>
-    );
-  }
   if (!row.comparable || row.delta === null) {
     return <Badge variant="neutral">{INCOMPARABLE_LABEL}</Badge>;
   }
@@ -305,7 +286,6 @@ function PeerDeltaCell({ row }: { row: PeerComparisonRow }) {
 
 function RowNotes({ row }: { row: PeerComparisonRow }) {
   const badges: string[] = [];
-  if (row.belowThreshold) badges.push("Eşik altı");
   if (row.raterCountDiffers) badges.push("Değerlendirici sayısı farklı");
   if (row.questionSetDiffers) badges.push("Soru seti farklı");
   if (badges.length === 0) return <span className="text-muted-foreground">—</span>;
