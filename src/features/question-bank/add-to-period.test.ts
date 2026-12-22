@@ -104,6 +104,22 @@ describe("addBankQuestionsToPeriod", () => {
     expect(options?.some((option) => option.period_question_id === "copy-3")).toBe(false);
   });
 
+  it("copies a multiple choice question's plain string options (064)", async () => {
+    const insertOptions = vi.fn(async (rows: CopiedOptionRow[]) => {
+      void rows;
+    });
+    const deps = makeDeps({
+      getBankQuestions: vi.fn(async () => [{ ...mcRow, options: ["Nadiren", "Bazen", "Sık sık"] }]),
+      insertOptions,
+    });
+    await addBankQuestionsToPeriod({ periodId: PERIOD_ID, bankQuestionIds: [MC_ID] }, deps);
+    expect(insertOptions.mock.calls[0]?.[0]).toEqual([
+      { period_question_id: "copy-1", label: "Nadiren", position: 1, score: null },
+      { period_question_id: "copy-1", label: "Bazen", position: 2, score: null },
+      { period_question_id: "copy-1", label: "Sık sık", position: 3, score: null },
+    ]);
+  });
+
   it("never writes behavior definitions into the labels of a scale question (DB decision 7 Dec)", async () => {
     const behaviors = [1, 2, 3, 4, 5].map((score) => ({ label: `Davranış ${score}`, score }));
     const insertOptions = vi.fn(async (rows: CopiedOptionRow[]) => {
