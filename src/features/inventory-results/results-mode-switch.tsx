@@ -1,7 +1,8 @@
 // Sonuçlar sayfasının en üstündeki ortak bar (Efe, 22 Aralık 2026): solda "Sprint sonuçları" | "Envanter sonuçları",
-// sağda iki görünümü de etkileyen sprint seçici. SegmentTabs kalıbı, yeni renk yok. Başlığın üstünde, "Sonuç türü"
-// etiketi ve alt çizgiyle sayfanın geri kalanından ayrılır; sprint görünümünün kendi sekmeleri (Genel bakış / Kişiler)
-// bunun altındadır. ?sprint= iki görünümde ortaktır ve görünüm değişince korunur.
+// sağda iki görünümü birlikte etkileyen Dönem → Sprint seçicileri (ortak PeriodSelect). SegmentTabs kalıbı, yeni renk
+// yok. Başlığın üstünde, "Sonuç türü" etiketi ve alt çizgiyle sayfanın geri kalanından ayrılır; sprint görünümünün kendi
+// sekmeleri (Genel bakış / Kişiler) bunun altındadır. ?iterasyon= ve ?sprint= iki görünümde ortaktır, görünüm değişince
+// korunur. Sprint listesi seçili döneme göre süzülür.
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
 
@@ -14,36 +15,50 @@ import {
   type ResultsMode,
 } from "./results-mode";
 
-export type TopBarSprint = { id: number; name: string; dateLabel?: string };
+export type TopBarSprint = { id: number; name: string; dateLabel?: string; iterationId: number | null };
+export type TopBarIteration = { id: number; name: string };
 
 export function ResultsModeSwitch({
   current,
+  iterations = [],
   sprints = [],
-  sprintId = null,
   iterationId = null,
+  sprintId = null,
   sprintHref,
+  iterationHref,
 }: {
   current: ResultsMode;
-  /** Sonucu yayımlanmış sprintler, yeniden eskiye. Boşsa seçici çizilmez. */
+  /** Dönemler (iterasyon), yeniden eskiye. Boşsa dönem seçici çizilmez. */
+  iterations?: readonly TopBarIteration[];
+  /** Sonucu yayımlanmış sprintler, yeniden eskiye; seçili döneme göre süzülür. */
   sprints?: readonly TopBarSprint[];
+  iterationId?: number | null;
   /** Seçili sprint; envanterde null "Tüm sprintler · program geneli". */
   sprintId?: number | null;
-  /** Envanterde sprint yokken görünüm değişiminde taşınacak iterasyon. */
-  iterationId?: number | null;
-  /** Sprint görünümünde seçeneğin bağlantısı (sekmeyi korur); verilmezse envanter bağlantısı. */
-  sprintHref?: (sprintId: number) => string;
+  /** Sprint görünümünde seçeneklerin bağlantısı (sekmeyi korur); verilmezse envanter bağlantısı. */
+  sprintHref?: (sprintId: number, iterationId: number | null) => string;
+  iterationHref?: (iterationId: number) => string;
 }) {
   const inventory = current === "envanter";
-  const options = [
-    // Program geneli yalnız envanterde anlamlı: sprint görünümünün varsayılanı zaten en yeni sprint.
+  const visibleSprints = iterationId === null ? sprints : sprints.filter((sprint) => sprint.iterationId === iterationId);
+  const sprintOptions = [
+    // Program geneli yalnız envanterde anlamlı: sprint görünümünün varsayılanı dönemin en son sprinti.
     ...(inventory ? [{ id: ALL_SPRINTS_ID, label: ALL_SPRINTS_LABEL, href: inventorySprintHref(null, iterationId) }] : []),
-    ...sprints.map((sprint) => ({
+    ...visibleSprints.map((sprint) => ({
       id: String(sprint.id),
       label: sprint.name,
       description: sprint.dateLabel ?? null,
-      href: sprintHref && !inventory ? sprintHref(sprint.id) : inventorySprintHref(sprint.id),
+      href:
+        sprintHref && !inventory
+          ? sprintHref(sprint.id, sprint.iterationId)
+          : inventorySprintHref(sprint.id, sprint.iterationId),
     })),
   ];
+  const iterationOptions = iterations.map((iteration) => ({
+    id: String(iteration.id),
+    label: iteration.name,
+    href: iterationHref && !inventory ? iterationHref(iteration.id) : inventorySprintHref(null, iteration.id),
+  }));
 
   return (
     <div className="flex flex-col gap-2 border-b border-[var(--border-default)] pb-4" data-print-hidden>
@@ -57,13 +72,22 @@ export function ResultsModeSwitch({
             href: resultsModeHref(mode.id, { sprintId, iterationId }),
           }))}
         />
-        {sprints.length > 0 && (
-          <PeriodSelect
-            label="Sprint"
-            options={options}
-            selectedId={sprintId !== null ? String(sprintId) : inventory ? ALL_SPRINTS_ID : null}
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {iterationOptions.length > 0 && (
+            <PeriodSelect
+              label="Dönem"
+              options={iterationOptions}
+              selectedId={iterationId !== null ? String(iterationId) : null}
+            />
+          )}
+          {sprintOptions.length > 0 && (
+            <PeriodSelect
+              label="Sprint"
+              options={sprintOptions}
+              selectedId={sprintId !== null ? String(sprintId) : inventory ? ALL_SPRINTS_ID : null}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

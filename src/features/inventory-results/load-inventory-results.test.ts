@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  buildResultIterations,
   buildResultSprints,
   INVENTORY_RESULTS_MESSAGES,
   loadInventoryResults,
@@ -70,6 +71,17 @@ describe("buildResultSprints", () => {
   });
 });
 
+describe("buildResultIterations", () => {
+  it("sprint dönemleri yeniden eskiye, ardından yalnız envanteri olan dönemler", () => {
+    const sprints = buildResultSprints(PERIODS, SPRINTS);
+    expect(buildResultIterations(sprints, [95, 97], new Map([[97, "2026 Güz"]]))).toEqual([
+      { id: 97, name: "2026 Güz" },
+      { id: 90, name: "İterasyon 90" },
+      { id: 95, name: "İterasyon 95" },
+    ]);
+  });
+});
+
 describe("loadInventoryResults", () => {
   it("sprint seçili değil: en yeni sprintin iterasyonunda program geneli, bütün ekipler", async () => {
     const result = await loadInventoryResults({ sprintId: null, iterationId: null }, deps("program_ekibi"));
@@ -86,7 +98,7 @@ describe("loadInventoryResults", () => {
   });
 
   it("sprint seçili: o sprintin iterasyonu ve ekibiyle sınırlı", async () => {
-    const result = await loadInventoryResults({ sprintId: 122, iterationId: 90 }, deps("program_ekibi"));
+    const result = await loadInventoryResults({ sprintId: 122, iterationId: 97 }, deps("program_ekibi"));
     if (!result.ok) throw new Error("ok değil");
     expect(result.data.selectedSprint?.id).toBe(122);
     expect(result.data.iterationId).toBe(97);
@@ -100,10 +112,16 @@ describe("loadInventoryResults", () => {
     expect(old.ok && old.data.inventory?.people?.map((p) => p.participantId)).toEqual(["p3"]);
   });
 
-  it("bilinmeyen sprint program geneline, ?iterasyon= sprint yokken okunur", async () => {
+  it("bilinmeyen sprint ya da başka dönemin sprinti: seçili dönemin program geneli", async () => {
     const result = await loadInventoryResults({ sprintId: 999, iterationId: 90 }, deps("program_ekibi"));
     expect(result.ok && result.data.selectedSprint).toBeNull();
     expect(result.ok && result.data.iterationId).toBe(90);
+    expect(result.ok && result.data.scopeLabel).toBe("Program geneli · 2026 Bahar");
+
+    const mismatch = await loadInventoryResults({ sprintId: 122, iterationId: 90 }, deps("program_ekibi"));
+    expect(mismatch.ok && mismatch.data.selectedSprint).toBeNull();
+    expect(mismatch.ok && mismatch.data.iterationId).toBe(90);
+    expect(mismatch.ok && mismatch.data.iterations.map((item) => item.id)).toEqual([97, 90]);
   });
 
   it("direktör: ortalamalar var, kişi listesi yok; adlar ve katılımcılar okunmaz", async () => {

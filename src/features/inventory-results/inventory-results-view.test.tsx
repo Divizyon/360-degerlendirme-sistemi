@@ -21,6 +21,7 @@ const PERSON = {
 
 const data = (audience: "program" | "director"): InventoryResultsData => ({
   audience,
+  iterations: [{ id: 97, name: "2026 Güz" }],
   sprints: [{ id: 122, name: "Ekip Bir", dateLabel: "3 Ara", iterationId: 97, teamIds: [1] }],
   selectedSprint: null,
   iterationId: 97,
@@ -73,7 +74,7 @@ describe("InventoryResultsView", () => {
 
   it("veri yoksa Envanter sonucu yok", () => {
     const html = renderToStaticMarkup(
-      <InventoryResultsView data={{ audience: "program", sprints: [], selectedSprint: null, iterationId: null, iterationName: "", scopeLabel: "Program geneli", inventory: null }} />,
+      <InventoryResultsView data={{ audience: "program", iterations: [], sprints: [], selectedSprint: null, iterationId: null, iterationName: "", scopeLabel: "Program geneli", inventory: null }} />,
     );
     expect(html).toContain("Envanter sonucu yok");
   });
@@ -91,35 +92,54 @@ describe("InventoryResultsView", () => {
 });
 
 describe("ResultsModeSwitch", () => {
-  it("iki seçim; seçili olan aria-current, görünüm değişince sprint korunur", () => {
-    const html = renderToStaticMarkup(<ResultsModeSwitch current="envanter" sprintId={122} iterationId={97} />);
-    expect(html).toContain('aria-label="Sonuç türü"');
-    expect(html).toMatch(/href="\/sonuclar\/ekipler\?sprint=122"[^>]*>Sprint sonuçları/);
-    expect(html).toMatch(/<a(?=[^>]*href="\/sonuclar\/ekipler\?gorunum=envanter&amp;sprint=122")(?=[^>]*aria-current="page")[^>]*>Envanter sonuçları/);
-    expect(html).not.toMatch(/<a(?=[^>]*aria-current)[^>]*>Sprint sonuçları/);
-  });
-});
-
-describe("ResultsModeSwitch sprint seçici", () => {
+  const iterations = [
+    { id: 97, name: "2026 Güz Dönemi" },
+    { id: 90, name: "2026 Bahar Dönemi" },
+  ];
   const sprints = [
-    { id: 123, name: "360° Değerlendirme", dateLabel: "3 Ara" },
-    { id: 122, name: "Divizyon Günlüğü", dateLabel: "3 Ara" },
+    { id: 123, name: "360° Değerlendirme", dateLabel: "3 Ara", iterationId: 97 },
+    { id: 122, name: "Divizyon Günlüğü", dateLabel: "3 Ara", iterationId: 97 },
+    { id: 80, name: "Bahar sprinti", dateLabel: "1 Mar", iterationId: 90 },
   ];
 
-  it("envanterde ilk seçenek Tüm sprintler; seçenekler envanter bağlantısı", () => {
-    const html = renderToStaticMarkup(<ResultsModeSwitch current="envanter" sprints={sprints} sprintId={null} iterationId={97} />);
-    expect(html).toContain("Tüm sprintler · program geneli");
-    expect(html.indexOf("Tüm sprintler")).toBeLessThan(html.indexOf("360° Değerlendirme"));
-    expect(html).toContain('href="/sonuclar/ekipler?gorunum=envanter&amp;sprint=123"');
-    expect(html).toContain('href="/sonuclar/ekipler?gorunum=envanter&amp;iterasyon=97"');
+  it("iki görünüm; seçili olan aria-current, görünüm değişince dönem ve sprint korunur", () => {
+    const html = renderToStaticMarkup(<ResultsModeSwitch current="envanter" sprintId={122} iterationId={97} />);
+    expect(html).toContain('aria-label="Sonuç türü"');
+    expect(html).toMatch(/href="\/sonuclar\/ekipler\?iterasyon=97&amp;sprint=122"[^>]*>Sprint sonuçları/);
+    expect(html).toMatch(
+      /<a(?=[^>]*href="\/sonuclar\/ekipler\?gorunum=envanter&amp;iterasyon=97&amp;sprint=122")(?=[^>]*aria-current="page")[^>]*>Envanter sonuçları/,
+    );
+    expect(html).not.toMatch(/<a(?=[^>]*aria-current)[^>]*>Sprint sonuçları/);
   });
 
-  it("sprint görünümünde Tüm sprintler yok; seçenekler sekmeyi koruyan bağlantı", () => {
+  it("sıra Dönem → Sprint; sprint listesi seçili döneme göre süzülür, envanterde ilk seçenek Tüm sprintler", () => {
     const html = renderToStaticMarkup(
-      <ResultsModeSwitch current="sprint" sprints={sprints} sprintId={122} sprintHref={(id) => `?sprint=${id}&sekme=kisiler`} />,
+      <ResultsModeSwitch current="envanter" iterations={iterations} sprints={sprints} sprintId={null} iterationId={97} />,
+    );
+    expect(html.indexOf("Dönem")).toBeLessThan(html.indexOf("Sprint<"));
+    expect(html).toContain("Tüm sprintler · program geneli");
+    expect(html.indexOf("Tüm sprintler")).toBeLessThan(html.indexOf("360° Değerlendirme"));
+    expect(html).toContain('href="/sonuclar/ekipler?gorunum=envanter&amp;iterasyon=97&amp;sprint=123"');
+    expect(html).not.toContain("Bahar sprinti");
+    // Dönem seçenekleri envanterde dönemin program genelini açar.
+    expect(html).toContain('href="/sonuclar/ekipler?gorunum=envanter&amp;iterasyon=90"');
+  });
+
+  it("sprint görünümünde Tüm sprintler yok; bağlantılar sekmeyi ve dönemi korur", () => {
+    const html = renderToStaticMarkup(
+      <ResultsModeSwitch
+        current="sprint"
+        iterations={iterations}
+        sprints={sprints}
+        sprintId={122}
+        iterationId={97}
+        sprintHref={(id, iteration) => `?sprint=${id}&sekme=kisiler&iterasyon=${iteration}`}
+        iterationHref={(id) => `/sonuclar/ekipler?iterasyon=${id}&sekme=kisiler`}
+      />,
     );
     expect(html).not.toContain("Tüm sprintler");
-    expect(html).toContain('href="?sprint=123&amp;sekme=kisiler"');
-    expect(html).toContain('href="/sonuclar/ekipler?gorunum=envanter&amp;sprint=122"');
+    expect(html).toContain('href="?sprint=123&amp;sekme=kisiler&amp;iterasyon=97"');
+    expect(html).toContain('href="/sonuclar/ekipler?iterasyon=90&amp;sekme=kisiler"');
+    expect(html).toContain('href="/sonuclar/ekipler?gorunum=envanter&amp;iterasyon=97&amp;sprint=122"');
   });
 });

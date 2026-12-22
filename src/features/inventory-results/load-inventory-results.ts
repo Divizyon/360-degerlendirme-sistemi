@@ -1,12 +1,13 @@
 // Sonuçlar → "Envanter sonuçları" verisini yükler (saf; Supabase bağlantısı data.ts'de).
-// Kapsam üst bardaki sprint seçiciden gelir (Efe, 22 Aralık 2026): bir sprint seçiliyse o sprintin iterasyonu ve
-// yayımlanmış dönemlerinin ekipleri; seçili değilse "Tüm sprintler · program geneli" (iterasyonun bütün ekipleri).
+// Kapsam üst bardaki Dönem → Sprint seçicilerinden gelir (Efe, 22 Aralık 2026): bir sprint seçiliyse o sprintin
+// iterasyonu ve yayımlanmış dönemlerinin ekipleri; seçili değilse seçili dönemin "Tüm sprintler · program geneli".
 // GİZLİLİK: kişi listesi (ad, kişi bazında değer) yalnız program ekibine kurulur; direktör yalnız program ve ekip
 // ortalamalarını görür (Kişiler sekmesiyle aynı kural). Direktör için kullanıcı adları ve katılımcılar hiç okunmaz.
 import { namedRowsSchema, sectionProgressRowsSchema, userRowsSchema } from "@/features/mentor-inventory-progress/schemas";
 import type { ActionResult } from "@/lib/action-result";
 import { z } from "zod";
 
+import { resolveSprint } from "./results-mode";
 import {
   buildProgramInventory,
   latestSprintByPerson,
@@ -33,8 +34,13 @@ export type ResultSprint = {
   teamIds: number[];
 };
 
+export type ResultIteration = { id: number; name: string };
+
 export type InventoryResultsData = {
   audience: InventoryAudience;
+  /** Dönem seçicinin seçenekleri, yeniden eskiye. */
+  iterations: ResultIteration[];
+  /** Bütün dönemlerin sprintleri (seçici seçili döneme göre süzer). */
   sprints: ResultSprint[];
   /** null: "Tüm sprintler · program geneli". */
   selectedSprint: ResultSprint | null;
@@ -104,7 +110,39 @@ export interface LoadInventoryResultsDeps {
   logError?(error: unknown): void;
 }
 
-/** Üst barın sprint listesi (kişi ayrıntısında da kullanılır). */
+/**
+ * Dönem listesi: sprintlerin iterasyonları (yeniden eskiye, en son sprintine göre), ardından yalnız envanteri olan
+ * iterasyonlar (büyük kimlik önce). Adı bulunamayan "İterasyon <id>".
+ */
+export function buildResultIterations(
+  sprints: readonly ResultSprint[],
+  extraIterationIds: readonly number[],
+  names: ReadonlyMap<number, string>,
+): ResultIteration[] {
+  const ids: number[] = [];
+  for (const sprint of sprints) {
+    if (sprint.iterationId !== null && !ids.includes(sprint.iterationId)) ids.push(sprint.iterationId);
+  }
+  for (const id of [...extraIterationIds].sort((a, b) => b - a)) if (!ids.includes(id)) ids.push(id);
+  return ids.map((id) => ({ id, name: names.get(id) ?? `İterasyon ${id}` }));
+}
+
+/** Üst barın dönem ve sprint listesi (sprint görünümü ve kişi ayrıntısı da kullanır). */
+export async function loadResultScope(
+  deps: Pick<LoadInventoryResultsDeps, "listResultPeriods" | "listSprints" | "listIterations">,
+  extraIterationIds: readonly number[] = [],
+): Promise<{ periods: ResultPeriodRow[]; sprints: ResultSprint[]; iterations: ResultIteration[] }> {
+  const { periods, sprints } = await loadResultSprints(deps);
+  const ids = [
+    ...new Set([...sprints.flatMap((sprint) => (sprint.iterationId === null ? [] : [sprint.iterationId])), ...extraIterationIds]),
+  ];
+  const names = new Map(
+    namedRowsSchema.parse(ids.length > 0 ? ((await deps.listIterations(ids)) ?? []) : []).map((row) => [row.id, row.name]),
+  );
+  return { periods, sprints, iterations: buildResultIterations(sprints, extraIterationIds, names) };
+}
+
+/** Yayımlanmış sprint dönemleri ve sprint listesi. */
 export async function loadResultSprints(
   deps: Pick<LoadInventoryResultsDeps, "listResultPeriods" | "listSprints">,
 ): Promise<{ periods: ResultPeriodRow[]; sprints: ResultSprint[] }> {
@@ -125,18 +163,18 @@ export async function loadInventoryResults(
   const audience: InventoryAudience = auth.role === "program_ekibi" ? "program" : "director";
 
   try {
-    const [progressRows, sprintData] = await Promise.all([deps.listSectionProgress(), loadResultSprints(deps)]);
-    const rows = sectionProgressRowsSchema.parse(progressRows ?? []);
-    const { periods, sprints } = sprintData;
-    const selectedSprint = sprints.find((sprint) => sprint.id === input.sprintId) ?? null;
-
-    // İterasyon: seçili sprintinki; yoksa ?iterasyon=, yoksa en yeni sprintin iterasyonu, yoksa en yeni envanter iterasyonu.
+    const rows = sectionProgressRowsSchema.parse((await deps.listSectionProgress()) ?? []);
     const rowIterations = listInventoryIterations(rows);
+    const { periods, sprints, iterations } = await loadResultScope(deps, rowIterations);
+    const knownIteration = iterations.some((item) => item.id === input.iterationId) ? input.iterationId : null;
+    const selectedSprint = resolveSprint(sprints, { sprintId: input.sprintId, iterationId: knownIteration, mode: "envanter" });
+
+    // Dönem: seçili sprintinki; yoksa ?iterasyon=, yoksa envanteri olan en yeni sprintin dönemi, yoksa en yeni envanter dönemi.
     const latestSprintIteration = sprints.find((sprint) => sprint.iterationId !== null && rowIterations.includes(sprint.iterationId))
       ?.iterationId;
     const iterationId =
       selectedSprint?.iterationId ??
-      (input.iterationId !== null && rowIterations.includes(input.iterationId) ? input.iterationId : null) ??
+      knownIteration ??
       latestSprintIteration ??
       rowIterations[0] ??
       null;
@@ -153,8 +191,7 @@ export async function loadInventoryResults(
     const iterationSprintIds = new Set(sprints.filter((sprint) => sprint.iterationId === iterationId).map((sprint) => sprint.id));
     const iterationPeriods = periods.filter((period) => period.sprint_id !== null && iterationSprintIds.has(period.sprint_id));
 
-    const [iterationRows, teamRows, userRows, participantRows] = await Promise.all([
-      iterationId !== null ? deps.listIterations([iterationId]) : [],
+    const [teamRows, userRows, participantRows] = await Promise.all([
       teamIds.length > 0 ? deps.listTeams(teamIds) : [],
       includePeople && participantIds.length > 0 ? deps.listUsers(participantIds) : [],
       includePeople && iterationPeriods.length > 0 && participantIds.length > 0
@@ -164,9 +201,7 @@ export async function loadInventoryResults(
           )
         : [],
     ]);
-    const iterationName =
-      namedRowsSchema.parse(iterationRows ?? []).find((row) => row.id === iterationId)?.name ??
-      (iterationId !== null ? `İterasyon ${iterationId}` : "");
+    const iterationName = iterations.find((item) => item.id === iterationId)?.name ?? "";
 
     const inventory =
       iterationId === null
@@ -192,6 +227,7 @@ export async function loadInventoryResults(
       ok: true,
       data: {
         audience,
+        iterations,
         sprints,
         selectedSprint,
         iterationId,

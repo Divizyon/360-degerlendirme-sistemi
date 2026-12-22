@@ -8,7 +8,13 @@ import {
   latestSprintByPerson,
   listInventoryIterations,
 } from "./program-inventory";
-import { legacyInventoryRedirect, parseInventoryIteration, parseResultsMode, resultsModeHref } from "./results-mode";
+import {
+  legacyInventoryRedirect,
+  parseInventoryIteration,
+  parseResultsMode,
+  resolveSprint,
+  resultsModeHref,
+} from "./results-mode";
 
 const row = (
   participant: string,
@@ -180,15 +186,33 @@ describe("results-mode", () => {
     expect(parseInventoryIteration("9a")).toBeNull();
   });
 
-  it("?sprint= iki görünümde ortak; envanterde sprint yoksa iterasyon taşınır", () => {
+  it("?iterasyon= ve ?sprint= iki görünümde ortak", () => {
     expect(resultsModeHref("envanter", { sprintId: 122, iterationId: 97 })).toBe(
-      "/sonuclar/ekipler?gorunum=envanter&sprint=122",
+      "/sonuclar/ekipler?gorunum=envanter&iterasyon=97&sprint=122",
     );
     expect(resultsModeHref("envanter", { sprintId: null, iterationId: 97 })).toBe(
       "/sonuclar/ekipler?gorunum=envanter&iterasyon=97",
     );
-    expect(resultsModeHref("sprint", { sprintId: 122, iterationId: 97 })).toBe("/sonuclar/ekipler?sprint=122");
+    expect(resultsModeHref("sprint", { sprintId: 122, iterationId: 97 })).toBe("/sonuclar/ekipler?iterasyon=97&sprint=122");
+    expect(resultsModeHref("sprint", { iterationId: 90, extra: [["sekme", "kisiler"]] })).toBe(
+      "/sonuclar/ekipler?iterasyon=90&sekme=kisiler",
+    );
     expect(resultsModeHref("sprint")).toBe("/sonuclar/ekipler");
+  });
+
+  it("dönem ve sprint çözümü: sprint görünümünde dönemin en son sprinti, envanterde program geneli", () => {
+    const sprints = [
+      { id: 123, iterationId: 97 },
+      { id: 122, iterationId: 97 },
+      { id: 80, iterationId: 90 },
+    ];
+    expect(resolveSprint(sprints, { sprintId: 122, iterationId: null, mode: "sprint" })?.id).toBe(122);
+    expect(resolveSprint(sprints, { sprintId: 122, iterationId: 97, mode: "envanter" })?.id).toBe(122);
+    // Sprint seçili dönemde değilse yok sayılır.
+    expect(resolveSprint(sprints, { sprintId: 122, iterationId: 90, mode: "sprint" })?.id).toBe(80);
+    expect(resolveSprint(sprints, { sprintId: 122, iterationId: 90, mode: "envanter" })).toBeNull();
+    expect(resolveSprint(sprints, { sprintId: null, iterationId: null, mode: "sprint" })?.id).toBe(123);
+    expect(resolveSprint(sprints, { sprintId: null, iterationId: 97, mode: "envanter" })).toBeNull();
   });
 
   it("eski Başlangıç envanteri sonuçları adresi parametreleriyle envanter görünümüne yönlenir", () => {

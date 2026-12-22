@@ -12,9 +12,10 @@ import { requireRole } from "@/lib/auth/guard";
 
 import {
   loadInventoryResults,
-  loadResultSprints,
+  loadResultScope,
   type InventoryResultsData,
   type LoadInventoryResultsDeps,
+  type ResultIteration,
   type ResultSprint,
 } from "./load-inventory-results";
 
@@ -80,14 +81,18 @@ export async function getInventoryResults(input: {
   return loadInventoryResults(input, makeDeps());
 }
 
-/** Kişi ayrıntısındaki üst bar için yalnız sprint listesi (okunamazsa boş; ayrıntı kendi yetkisini denetler). */
-export async function getResultSprints(): Promise<ResultSprint[]> {
+/**
+ * Üst barın dönem ve sprint listesi (sprint görünümü ve kişi ayrıntısı için). Okunamazsa boş; sayfanın kendi verisi
+ * yetkisini ayrıca denetler (RLS geçerli).
+ */
+export async function getResultScope(): Promise<{ iterations: ResultIteration[]; sprints: ResultSprint[] }> {
   await connection();
   const deps = makeDeps();
   try {
-    return (await loadResultSprints(deps)).sprints;
+    const { iterations, sprints } = await loadResultScope(deps);
+    return { iterations, sprints };
   } catch (error) {
     deps.logError?.(error);
-    return [];
+    return { iterations: [], sprints: [] };
   }
 }

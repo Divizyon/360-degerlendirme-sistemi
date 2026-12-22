@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { getInventoryResults, getResultSprints } from "@/features/inventory-results/data";
+import { getInventoryResults, getResultScope } from "@/features/inventory-results/data";
 import { InventoryPersonDetail } from "@/features/inventory-results/inventory-person-detail";
 import { InventoryResultsView } from "@/features/inventory-results/inventory-results-view";
 import {
@@ -13,6 +13,8 @@ import {
   parseInventoryIteration,
   parsePositiveId,
   parseResultsMode,
+  resultsModeHref,
+  resolveSprint,
   RESULTS_MODE_PARAM,
   RESULTS_SPRINT_PARAM,
 } from "@/features/inventory-results/results-mode";
@@ -27,6 +29,7 @@ import { getTeamResultsPageData } from "@/features/team-results/data";
 import { parseSprintParam } from "@/features/team-results/load-team-results";
 import {
   parseTeamResultsTab,
+  PEOPLE_TAB,
   SPRINT_PARAM,
   TAB_PARAM,
   teamResultsHref,
@@ -61,31 +64,38 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   await connection();
   const params = await searchParams;
 
-  // Efe (22 Ara): en üstte ortak bar: "Sprint sonuçları" | "Envanter sonuçları" ve iki görünümü de etkileyen sprint
-  // seçici (?sprint= ortak, görünüm değişince korunur). Envanter görünümü sprint sonuç verisini okumaz; rol ve kişi
-  // listesi kuralı getInventoryResults içinde (program ekibi ve direktör; kişi listesi yalnız program ekibine).
+  // Efe (22 Ara): en üstte ortak bar: "Sprint sonuçları" | "Envanter sonuçları" ve iki görünümü birlikte etkileyen
+  // Dönem → Sprint seçicileri (?iterasyon= ve ?sprint= ortak, görünüm değişince korunur). Envanter görünümü sprint sonuç
+  // verisini okumaz; rol ve kişi listesi kuralı getInventoryResults içinde (kişi listesi yalnız program ekibine).
   const sprintParam = parsePositiveId(params[RESULTS_SPRINT_PARAM]);
+  const iterationParam = parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]);
   if (parseResultsMode(params[RESULTS_MODE_PARAM]) === "envanter") {
     // Kişi ayrıntısı (eski Başlangıç envanteri sonuçları sayfası): ?katilimci= ile; yalnız program ekibi (responses:read).
     if (params.katilimci !== undefined) {
-      const sprints = await getResultSprints();
-      const sprintId = sprints.some((sprint) => sprint.id === sprintParam) ? sprintParam : null;
-      const iterationId = parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]);
+      const scope = await getResultScope();
+      const sprint = resolveSprint(scope.sprints, { sprintId: sprintParam, iterationId: null, mode: "envanter" });
+      const iterationId = sprint?.iterationId ?? iterationParam;
       return (
         <InventoryPersonDetail
           params={params}
-          backHref={inventorySprintHref(sprintId, iterationId)}
-          modeSwitch={<ResultsModeSwitch current="envanter" sprints={sprints} sprintId={sprintId} iterationId={iterationId} />}
+          backHref={inventorySprintHref(sprint?.id ?? null, iterationId)}
+          modeSwitch={
+            <ResultsModeSwitch
+              current="envanter"
+              iterations={scope.iterations}
+              sprints={scope.sprints}
+              sprintId={sprint?.id ?? null}
+              iterationId={iterationId}
+            />
+          }
         />
       );
     }
-    const inventory = await getInventoryResults({
-      sprintId: sprintParam,
-      iterationId: parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]),
-    });
+    const inventory = await getInventoryResults({ sprintId: sprintParam, iterationId: iterationParam });
     const modeSwitch = (
       <ResultsModeSwitch
         current="envanter"
+        iterations={inventory.ok ? inventory.data.iterations : []}
         sprints={inventory.ok ? inventory.data.sprints : []}
         sprintId={inventory.ok ? (inventory.data.selectedSprint?.id ?? null) : null}
         iterationId={inventory.ok ? inventory.data.iterationId : null}
@@ -106,15 +116,16 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
     return <InventoryResultsView data={inventory.data} modeSwitch={modeSwitch} />;
   }
 
-  const [result, role] = await Promise.all([
-    getTeamResultsPageData(parseSprintParam(params[SPRINT_PARAM])),
-    getCurrentRole(),
-  ]);
+  // Sprint görünümü: dönem seçiliyse ve ?sprint= o dönemde değilse dönemin en son yayımlanan sprinti gösterilir.
+  const [scope, role] = await Promise.all([getResultScope(), getCurrentRole()]);
+  const knownIteration = scope.iterations.some((item) => item.id === iterationParam) ? iterationParam : null;
+  const resolvedSprint = resolveSprint(scope.sprints, { sprintId: sprintParam, iterationId: knownIteration, mode: "sprint" });
+  const result = await getTeamResultsPageData(resolvedSprint?.id ?? parseSprintParam(params[SPRINT_PARAM]));
 
   if (!result.ok) {
     return (
       <>
-        <ResultsModeSwitch current="sprint" />
+        <ResultsModeSwitch current="sprint" iterations={scope.iterations} iterationId={knownIteration} />
         <Card>
         <CardContent>
           <StatusMessage variant="error">{result.message}</StatusMessage>
@@ -179,9 +190,16 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
     <>
     <ResultsModeSwitch
       current="sprint"
-      sprints={result.data.sprints}
+      iterations={scope.iterations}
+      sprints={scope.sprints.length > 0 ? scope.sprints : result.data.sprints.map((sprint) => ({ ...sprint, iterationId }))}
+      iterationId={iterationId}
       sprintId={selectedSprint?.id ?? null}
-      sprintHref={(id) => teamResultsHref(id, tab)}
+      sprintHref={(id, sprintIteration) =>
+        `${teamResultsHref(id, tab)}${sprintIteration ? `&${INVENTORY_ITERATION_PARAM}=${sprintIteration}` : ""}`
+      }
+      iterationHref={(id) =>
+        resultsModeHref("sprint", { iterationId: id, extra: tab === "people" ? [[TAB_PARAM, PEOPLE_TAB]] : [] })
+      }
     />
     <TeamResultsView
       data={result.data}
