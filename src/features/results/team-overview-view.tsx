@@ -195,7 +195,6 @@ export function TeamOverviewView({
               <CardDescription className="tabular-nums">
                 Tamamlayan ekip {finished.finished}/{finished.total}
               </CardDescription>
-              <ChartLegend />
             </CardHeader>
             <CardContent>
               <TeamTasksChart bars={teamBars(teams)} />
@@ -441,7 +440,7 @@ function ClosingCard({
                   // Efe (23 Ara): the passed days fill in from the left on first load (overview-day-rise).
                   index < days.passedDays ? "overview-day-rise bg-[var(--accent-default)]" : "bg-[var(--bg-muted)]",
                 )}
-                style={index < days.passedDays ? { animationDelay: `${index * 40}ms` } : undefined}
+                style={index < days.passedDays ? { animationDelay: `${index * 60}ms` } : undefined}
               />
             ))}
           </div>
@@ -533,17 +532,3 @@ function RateBadge({ percent }: { percent: number | null }) {
   );
 }
 
-function ChartLegend() {
-  return (
-    <ul className="flex flex-wrap gap-4 text-sm text-[var(--text-secondary)]" aria-hidden="true">
-      <li className="flex items-center gap-1.5">
-        <span className="size-3 rounded-sm bg-[var(--accent-default)]" />
-        Tamamlanan
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span className="size-3 rounded-sm bg-[var(--bg-beige)]" />
-        Kalan
-      </li>
-    </ul>
-  );
-}

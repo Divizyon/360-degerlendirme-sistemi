@@ -220,8 +220,8 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
     const html = renderToStaticMarkup(<TeamOverviewView data={{ ...DATA, activity }} />);
     // 7 of 8 days passed: only those animate, one after the other.
     expect(html.match(/overview-day-rise/g)).toHaveLength(7);
-    expect(html).toContain("animation-delay:240ms");
-    expect(html).not.toContain("animation-delay:280ms");
+    expect(html).toContain("animation-delay:360ms");
+    expect(html).not.toContain("animation-delay:420ms");
     expect(html).toContain("overview-meter-rise");
     expect(text(html)).toContain("Geçen gün 7/8");
   });
