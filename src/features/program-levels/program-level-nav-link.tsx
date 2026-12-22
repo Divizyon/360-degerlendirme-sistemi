@@ -14,23 +14,24 @@ type ProgramLevelNavLinkProps = {
   href?: string;
 };
 
+/** Seviye listesini düzenleyebilen (program ekibi) mi; hata olursa bağlantı gösterilmez. */
+export async function canOpenProgramLevels(): Promise<boolean> {
+  // İstek başına oturum kontrolü için build prerender'ını burada durdur.
+  await connection();
+  try {
+    // Efe (21 Ara): sayfa artık programın seviye listesini düzenler; buton düzenleyebilene (program ekibi) görünür.
+    return await checkPermission("iteration_levels", "update");
+  } catch (error) {
+    console.error("[ProgramLevelNavLink]", error);
+    return false;
+  }
+}
+
 export async function ProgramLevelNavLink({
   label = "Program seviyesi belirleme",
   href = "/program-seviyesi",
 }: ProgramLevelNavLinkProps = {}) {
-  // İstek başına oturum kontrolü için build prerender'ını burada durdur.
-  await connection();
-
-  let allowed = false;
-  try {
-    // Efe (21 Ara): sayfa artık programın seviye listesini düzenler; buton düzenleyebilene (program ekibi) görünür.
-    allowed = await checkPermission("iteration_levels", "update");
-  } catch (error) {
-    console.error("[ProgramLevelNavLink]", error);
-    return null;
-  }
-
-  if (!allowed) return null;
+  if (!(await canOpenProgramLevels())) return null;
 
   return (
     <Link

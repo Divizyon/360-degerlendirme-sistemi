@@ -67,7 +67,7 @@ export function InventoryResultsView({
   modeSwitch,
 }: {
   data: InventoryResultsData;
-  /** Sayfanın üst seçimi (ResultsModeSwitch); başlığın üstünde durur. */
+  /** Sayfanın üst seçimi (ResultsModeSwitch); başlığın altında durur. */
   modeSwitch?: React.ReactNode;
 }) {
   const director = data.audience === "director";
@@ -77,8 +77,8 @@ export function InventoryResultsView({
   if (inventory === null) {
     return (
       <div className="flex flex-col gap-5">
-        {modeSwitch}
         {header}
+        {modeSwitch}
         <EmptyState
           icon={<ClipboardList />}
           role="status"
@@ -96,8 +96,8 @@ export function InventoryResultsView({
   const sections = inventory.sections;
   return (
     <div className="flex flex-col gap-4">
-      {modeSwitch}
       {header}
+      {modeSwitch}
       {director && (
         <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />

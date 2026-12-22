@@ -4,7 +4,6 @@
 import { Info, ShieldCheck, Sprout, Star, Users } from "lucide-react";
 import type * as React from "react";
 
-import { PrintButton } from "@/components/print-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatScore } from "@/features/results/calculate-results";
 import { rankStrengths, scorePercent } from "@/features/results/result-visuals-math";
@@ -12,7 +11,6 @@ import { Gauge } from "@/components/ui-kit/gauge";
 import { heatStyle } from "@/components/ui-kit/heat-cell";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
-import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
 import { cn } from "@/lib/utils";
@@ -64,22 +62,6 @@ export type TeamResultsAudience = "program" | "director";
 
 function signed(value: number): string {
   return `${value >= 0 ? "+" : "−"}${formatScore(Math.abs(value))}`;
-}
-
-function SprintSwitch({ data, tab }: { data: TeamResultsPageData; tab: TeamResultsTab }) {
-  return (
-    <PeriodSelect
-      label="Değerlendirme dönemi"
-      hideLabel
-      selectedId={data.selectedSprint ? String(data.selectedSprint.id) : null}
-      options={data.sprints.map((sprint) => ({
-        id: String(sprint.id),
-        label: sprint.name,
-        description: sprint.dateLabel ?? null,
-        href: teamResultsHref(scopedLink(data, sprint.id), tab),
-      }))}
-    />
-  );
 }
 
 function InfoTip({ text }: { text: string }) {
@@ -310,52 +292,41 @@ export function TeamResultsView({
   data,
   audience = "program",
   programLevel,
-  programLevelLink,
-  importsLink,
   people,
   tab = "overview",
-  hideSprintSwitch = false,
+  topBar,
 }: {
   data: TeamResultsPageData;
   audience?: TeamResultsAudience;
   /** Seçili dönem için yeniden kullanılabilir ProgramLevelCard (izin kontrolü sayfada). */
   programLevel?: React.ReactNode;
-  /** Program ekibi üst çubuğunda /program-seviyesi bağlantısı. */
-  programLevelLink?: React.ReactNode;
-  /** Efe (22 Ara): program ekibi üst çubuğunda "Aktarım" butonu (menüden kalktı); rol kontrolü sayfada. */
-  importsLink?: React.ReactNode;
   /** "Sprintin kişileri" kartı; yalnız program ekibi rolüne sayfada üretilir (gizlilik: sprint-people/data.ts). */
   people?: React.ReactNode;
   /** Seçili sekme; Kişiler yalnız program ekibinde (direktörde sekme çubuğu yok). */
   tab?: TeamResultsTab;
-  /** Efe (22 Ara): sprint seçici sayfanın ortak üst çubuğunda (Sonuç türü ile aynı satır) olduğunda başlıkta çizilmez. */
-  hideSprintSwitch?: boolean;
+  /** Efe (23 Ara): başlığın altındaki ortak üst bölüm (ResultsModeSwitch: sekmeler, seçiciler, işlemler). */
+  topBar?: React.ReactNode;
 }) {
   const activeTab: TeamResultsTab = audience === "program" ? tab : "overview";
   // Efe (22 Ara): başlığın altındaki açıklama satırı kalktı; bilgi (i) ikonu başlıkta kalır.
   const header = (
-    <PageHeader
-      title={
-        <>
-          Sonuçlar
-          <InfoTip
-            text={
-              audience === "director"
-                ? "Direktörlük yalnızca toplu sonucu görür: program ve ekip ortalamaları. Kişi ve değerlendirici bazında puan gösterilmez."
-                : "Sonucu yayımlanmış ekipler gösterilir. Puanlar yalnızca geçerli puanı olan katılımcılardan hesaplanır; eksik puanlar sıfır sayılmaz."
-            }
-          />
-        </>
-      }
-      actions={
-        <>
-          {audience === "program" && programLevelLink}
-          {audience === "program" && importsLink}
-          {data.selectedSprint && !hideSprintSwitch && <SprintSwitch data={data} tab={activeTab} />}
-          {data.selectedSprint && <PrintButton />}
-        </>
-      }
-    />
+    <>
+      <PageHeader
+        title={
+          <>
+            Sonuçlar
+            <InfoTip
+              text={
+                audience === "director"
+                  ? "Direktörlük yalnızca toplu sonucu görür: program ve ekip ortalamaları. Kişi ve değerlendirici bazında puan gösterilmez."
+                  : "Sonucu yayımlanmış ekipler gösterilir. Puanlar yalnızca geçerli puanı olan katılımcılardan hesaplanır; eksik puanlar sıfır sayılmaz."
+              }
+            />
+          </>
+        }
+      />
+      {topBar}
+    </>
   );
 
   if (data.selectedSprint === null) {
@@ -429,10 +400,11 @@ const TABS: { id: TeamResultsTab; label: string }[] = [
   { id: "people", label: "Kişiler" },
 ];
 
-/** Ortak segment seçici (sprint-people/segment-tabs.tsx, 3b3b218 kalıbı); `?sekme=` bağlantıları. */
+/** İkinci seviye seçim: ortak segment seçicinin küçük boyu (sprint-people/segment-tabs.tsx); `?sekme=` bağlantıları. */
 function TeamResultsTabs({ link, current }: { link: TeamResultsLink; current: TeamResultsTab }) {
   return (
     <SegmentTabs
+      size="sm"
       ariaLabel="Sonuçlar bölümleri"
       current={current}
       items={TABS.map((item) => ({ ...item, href: teamResultsHref(link, item.id) }))}

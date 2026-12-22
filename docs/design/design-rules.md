@@ -204,7 +204,7 @@ Bu temada hap/yuvarlak biçim yoktur; yukarıdaki üç istisna dışında her yu
 | Program ekibi | DÖNEM: Dönemler, Soru havuzu · İZLEME: İlerleme · SONUÇLAR: Sonuçlar, Envanter sonuçları, Karşılaştırma · BENİM: Geri bildirimlerim · YÖNETİM: Hesap yetkisi (adres /akran-inceleme-yetkisi) | Dönemler · İlerleme · Sonuçlar · Diğer |
 | Direktör | Grup başlığı yok: Sonuçlar | Alt menü yok; üst çubukta logo ve sayfa adı |
 
-- **Aktarım (Efe, 22 Ara):** Menüde yer almaz. Program ekibi aktarım sayfalarına (/aktarim/*) Sonuçlar başlığındaki "Aktarım" butonuyla gider ("Program seviyesi belirleme" gibi outline, sm); direktörde buton yoktur. Aktarım sayfalarının üstünde "← Sonuçlara dön" bağlantısı vardır.
+- **Aktarım (Efe, 22 Ara):** Menüde yer almaz. Program ekibi aktarım sayfalarına (/aktarim/*) Sonuçlar araç çubuğundaki "İşlemler" menüsünden gider ("Program seviyesi belirleme" de oradadır; Efe, 23 Ara); direktörde menü yoktur. Aktarım sayfalarının üstünde "← Sonuçlara dön" bağlantısı vardır.
 - **"Diğer" sekmesi:** Yeni bir sayfa değildir. Alt menüye sığmayan öğeleri (Soru havuzu, Envanter sonuçları, Karşılaştırma, Geri bildirimlerim) aşağıdan açılan bir panelde listeler.
 - **Menü rozeti:** Bekleyen değerlendirme sayısını gösterir, "Değerlendirmelerim" öğesinde durur (örn. Değerlendirmelerim 3). Zemin `--bg-muted`, yazı `--text-primary`.
 - **Logo:** Divizyon logosunun SVG sürümü kullanılır; açık zeminde koyu yazılı, koyu zeminde beyaz yazılı sürüm. Logonun çevresinde logo yüksekliği kadar boşluk bırakılır. Ürün adı ("360° Değerlendirme") logonun altında 12px, `--text-secondary` ya da koyu zeminde %70 beyaz.

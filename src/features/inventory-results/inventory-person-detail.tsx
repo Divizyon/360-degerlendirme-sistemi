@@ -34,13 +34,11 @@ export async function InventoryPersonDetail({
 
   return (
     <div className="flex flex-col gap-4">
+      <PageHeader title="Sonuçlar" />
       {modeSwitch}
-      <PageHeader
-        title="Sonuçlar"
-        actions={
-          <BackLink href={backHref}>Envanter sonuçlarına dön</BackLink>
-        }
-      />
+      <div>
+        <BackLink href={backHref}>Envanter sonuçlarına dön</BackLink>
+      </div>
       {result.ok ? (
         <InventoryPersonView page={result.data} answerFilter={parseAnswerFilter(params)} />
       ) : (

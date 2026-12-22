@@ -43,14 +43,10 @@ const data: TeamResultsPageData = {
 };
 
 describe("TeamResultsView", () => {
-  it("program yetkinlik puanlarını ve sprint seçimini gösterir (AC2, AC3)", () => {
+  it("program yetkinlik puanlarını gösterir (AC2, AC3)", () => {
     const html = renderToStaticMarkup(<TeamResultsView data={data} />);
 
     expect(html).toContain("İletişim");
-    // Sprint seçimi bağlantılarla; seçili olan aria-current taşır.
-    expect(html).toMatch(/href="\?sprint=2"/);
-    expect(html).toContain('aria-current="page"');
-    expect(html).toMatch(/href="\?sprint=1"/);
   });
 
   it("Ekip detayı bölümü yok; kişiler kartı Kişiler sekmesinde gösterilir (Efe, 21-22 Ara)", () => {
@@ -82,25 +78,16 @@ describe("TeamResultsView", () => {
     }
   });
 
-  it("hideSprintSwitch: başlıkta sprint seçici yok, PDF ve program seviyesi bağlantısı kalır (Efe, 22 Ara)", () => {
-    const shown = renderToStaticMarkup(<TeamResultsView data={data} />);
-    const hidden = renderToStaticMarkup(
-      <TeamResultsView data={data} hideSprintSwitch programLevelLink={<a href="/program-seviyesi">Program seviyesi belirleme</a>} />,
-    );
-    const switchMarker = 'href="?sprint=1"';
-    expect(shown).toContain(switchMarker);
-    expect(hidden).not.toContain(switchMarker);
-    expect(hidden).toContain("PDF");
-    expect(hidden).toContain('href="/program-seviyesi"');
+  it("ortak üst bölüm (topBar) başlığın altında, sekmelerin üstünde; boş sonuçta da kalır (Efe, 23 Ara)", () => {
+    const topBar = <div data-slot="top-bar" />;
+    const html = renderToStaticMarkup(<TeamResultsView data={data} topBar={topBar} />);
+    expect(html.indexOf("</h1>")).toBeLessThan(html.indexOf('data-slot="top-bar"'));
+    expect(html.indexOf('data-slot="top-bar"')).toBeLessThan(html.indexOf('aria-label="Sonuçlar bölümleri"'));
+    const empty = renderToStaticMarkup(<TeamResultsView data={{ ...data, selectedSprint: null }} topBar={topBar} />);
+    expect(empty).toContain('data-slot="top-bar"');
   });
 
-  it("Aktarım butonu program ekibi başlığında, direktörde yok (Efe, 22 Ara)", () => {
-    const link = <span data-slot="imports-link">Aktarım</span>;
-    expect(renderToStaticMarkup(<TeamResultsView data={data} importsLink={link} />)).toContain("imports-link");
-    expect(renderToStaticMarkup(<TeamResultsView data={data} audience="director" importsLink={link} />)).not.toContain("imports-link");
-  });
-
-  it("sekmeler: Genel bakış varsayılan; bağlantılar sprinti, sprint seçici sekmeyi korur (Efe, 22 Ara)", () => {
+  it("sekmeler: Genel bakış varsayılan; bağlantılar sprinti korur (Efe, 22 Ara)", () => {
     const overview = renderToStaticMarkup(
       <TeamResultsView data={data} people={<section data-slot="sprint-people" />} />,
     );
@@ -111,7 +98,7 @@ describe("TeamResultsView", () => {
     expect(overview).not.toContain('data-slot="sprint-people"');
 
     const people = renderToStaticMarkup(<TeamResultsView data={data} tab="people" people={<section />} />);
-    expect(people).toMatch(/href="\?sprint=1&amp;sekme=kisiler"/);
+    expect(people).toMatch(/aria-current="page" class="[^"]*" href="\?sprint=2&amp;sekme=kisiler">Kişiler</);
     expect(teamResultsHref(5)).toBe("?sprint=5");
     expect(teamResultsHref(5, "people")).toBe("?sprint=5&sekme=kisiler");
     expect(teamResultsHref({ iterationId: 97, sprintId: 5, teamId: 20 }, "people")).toBe(
@@ -207,14 +194,6 @@ describe("TeamResultsView", () => {
     expect(without).not.toContain("katılım · ");
   });
 
-  it("renders an active PDF print button when a sprint is selected", () => {
-    const html = renderToStaticMarkup(<TeamResultsView data={data} />);
-
-    expect(html).toContain("data-print-hidden");
-    expect(html).toContain("> PDF</button>");
-    expect(html).not.toContain('disabled=""');
-  });
-
   it("renders the provided programLevel card directly for both director and program audiences", () => {
     const card = (
       <section data-slot="program-level-card">
@@ -236,12 +215,10 @@ describe("TeamResultsView", () => {
         data={data}
         audience="program"
         programLevel={card}
-        programLevelLink={<a href="/program-seviyesi">Program düzeyi seviye</a>}
       />,
     );
     expect(progHtml).toContain('data-slot="program-level-card"');
     expect(progHtml).toContain("Yetkin");
     expect(progHtml).toContain("★★★☆");
-    expect(progHtml).toContain('href="/program-seviyesi"');
   });
 });
