@@ -175,7 +175,7 @@ export function TeamOverviewView({
         <CompletedCard completion={completion} points={points} />
         <RemainingCard completion={completion} />
         <ClosingCard range={shown} activity={data.activity} />
-        <LaggingCard team={lagging} anyTeam={finished.total > 0} remind={lagging ? remindButton(lagging, "Ekibe hatırlat", "default") : null} />
+        <LaggingCard team={lagging} anyTeam={finished.total > 0} remind={lagging ? remindButton(lagging, "Ekibe hatırlat", "outline") : null} />
       </div>
 
       {completion.percent === null && (
@@ -469,9 +469,21 @@ function LaggingCard({
   remind: React.ReactNode;
 }) {
   return (
-    <Card className="min-w-0 gap-3 border-[var(--accent-default)] bg-[var(--accent-subtle)]">
+    // Efe (23 Ara): neutral like the other cards; the amber shows only while the reminder button is
+    // hovered or focused (the card follows the button through :has, not the whole card's hover).
+    <Card
+      className={cn(
+        "min-w-0 gap-3 transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none",
+        "has-[button:hover,button:focus-visible]:border-[var(--accent-default)] has-[button:hover,button:focus-visible]:shadow-[var(--shadow-pop)]",
+        "has-[button:hover,button:focus-visible]:ring-2 has-[button:hover,button:focus-visible]:ring-[var(--accent-subtle)]",
+      )}
+    >
       <CardHeader>
-        <Bell aria-hidden="true" className="size-4 text-[var(--accent-text)]" />
+        <Bell
+          aria-hidden="true"
+          data-slot="lagging-bell"
+          className="size-4 text-[var(--text-secondary)] transition-colors duration-200 motion-reduce:transition-none in-[[data-slot=card]:has(button:hover,_button:focus-visible)]:text-[var(--accent-text)]"
+        />
         <CardTitle as="h2" className="text-base">
           {team ? `${team.teamName} geride` : anyTeam ? "Bütün ekipler tamamladı" : "Ekip yok"}
         </CardTitle>
@@ -484,7 +496,18 @@ function LaggingCard({
         </CardDescription>
       </CardHeader>
       {/* The reminder button aligns itself right from sm up; in this card it starts at the left. */}
-      {remind && <CardContent className="sm:[&>div]:items-start">{remind}</CardContent>}
+      {remind && (
+        <CardContent
+          className={cn(
+            "sm:[&>div]:items-start",
+            "[&_button]:transition-colors [&_button]:duration-200 motion-reduce:[&_button]:transition-none",
+            "[&_button:hover]:border-[var(--accent-default)] [&_button:hover]:bg-[var(--accent-default)] [&_button:hover]:text-[var(--text-on-accent)]",
+            "[&_button:focus-visible]:border-[var(--accent-default)] [&_button:focus-visible]:bg-[var(--accent-default)] [&_button:focus-visible]:text-[var(--text-on-accent)]",
+          )}
+        >
+          {remind}
+        </CardContent>
+      )}
     </Card>
   );
 }
