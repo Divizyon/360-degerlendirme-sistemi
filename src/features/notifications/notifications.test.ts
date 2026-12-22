@@ -53,7 +53,7 @@ describe("toNotificationItem", () => {
     expect(toNotificationItem(row({ kind: "period_closed" }))).toMatchObject({ category: "period", detail: "Sprint 5 · Alfa" });
     expect(toNotificationItem(row({ kind: "access_requested", period_id: null, period_title: null }))).toMatchObject({
       category: "access",
-      title: "Yeni akran inceleme yetkisi talebi",
+      title: "Yeni hesap yetkisi talebi",
       href: "/akran-inceleme-yetkisi",
     });
   });

@@ -41,6 +41,8 @@ import {
 
 export const SPRINT_WIZARD_STEPS = [
   { id: "sprints", label: "Sprint", title: "Sprintler" },
+  // Efe (22 Ara): Dönem → Sprint → Ekip; yalnız seçili ekipler için dönem oluşur (sprint-wizard-squads.ts).
+  { id: "teams", label: "Ekipler", title: "Ekipler" },
   { id: "types", label: "Türler", title: "Değerlendirme türleri" },
   { id: "assignments", label: "Atamalar", title: "Atamalar" },
   { id: "forms", label: "Formlar", title: "Formlar" },
@@ -62,6 +64,7 @@ export function clampStepIndex(index: number): number {
 export const CONTINUE_MESSAGES = {
   noSprint: "En az bir sprint seçin.",
   noType: "En az bir değerlendirme türü seçin.",
+  noSquad: "Her sprintte en az bir ekip seçin.",
 } as const;
 
 type StepInput = {
@@ -70,6 +73,8 @@ type StepInput = {
   schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">;
   /** The typed "Akran" count (Atamalar); checked only while Akran is selected. */
   peerCountText?: string;
+  /** Ekibi olup hiçbiri seçilmemiş sprint sayısı (Ekipler adımı). */
+  sprintsWithoutSquads?: number;
   now?: Date;
 };
 
@@ -85,6 +90,7 @@ function peerCountBlocker(types: readonly string[], peerCountText: string | unde
  */
 export function continueBlocker(stepId: SprintWizardStepId, input: StepInput): string | null {
   if (stepId === "sprints" && input.sprintIds.length === 0) return CONTINUE_MESSAGES.noSprint;
+  if (stepId === "teams" && (input.sprintsWithoutSquads ?? 0) > 0) return CONTINUE_MESSAGES.noSquad;
   if (stepId === "types" && input.types.length === 0) return CONTINUE_MESSAGES.noType;
   if (stepId === "assignments") return peerCountBlocker(input.types, input.peerCountText);
   if (stepId === "schedule") return Object.values(validateSchedule(input.schedule, input.now))[0] ?? null;
@@ -403,6 +409,11 @@ export function reviewRows(input: {
   return [
     { label: "Dönem", value: input.iterationName ? shortIterationName(input.iterationName) : "—" },
     { label: "Sprintler", value: input.sprints.map((sprint) => sprint.name).join(", ") || "—" },
+    // Efe (22 Ara): yalnız seçili ekipler (Ekipler adımı); aynı ekip birden çok sprintte bir kez yazılır.
+    {
+      label: "Ekipler",
+      value: [...new Set(input.sprints.flatMap((sprint) => ownSquads(sprint).map((squad) => squad.teamName)))].join(", ") || "—",
+    },
     { label: "Katılımcı", value: String(distinctParticipantCount(input.sprints)) },
     { label: "Türler", value: evaluationTypeLabels(input.types).join(", ") || "—" },
     {

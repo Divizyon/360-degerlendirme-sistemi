@@ -188,8 +188,8 @@ describe("steps", () => {
 
   it("moves on when the step is complete", () => {
     expect(nextStepIndex(0, ok)).toBe(1);
-    expect(nextStepIndex(4, ok)).toBe(5);
-    expect(nextStepIndex(5, ok)).toBe(5);
+    expect(nextStepIndex(5, ok)).toBe(6);
+    expect(nextStepIndex(6, ok)).toBe(6);
   });
 
   it("stays while a step is incomplete", () => {
@@ -200,8 +200,12 @@ describe("steps", () => {
     expect(continueBlocker("types", { ...ok, types: [] })).toBe(
       CONTINUE_MESSAGES.noType,
     );
-    expect(nextStepIndex(1, { ...ok, types: [] })).toBe(1);
-    expect(nextStepIndex(4, { ...ok, schedule: EMPTY_DATES })).toBe(4);
+    expect(nextStepIndex(2, { ...ok, types: [] })).toBe(2);
+    expect(nextStepIndex(5, { ...ok, schedule: EMPTY_DATES })).toBe(5);
+    // Ekipler (Efe, 22 Ara): ekibi seçilmemiş sprint varken Devam kapalı.
+    expect(continueBlocker("teams", { ...ok, sprintsWithoutSquads: 1 })).toBe(CONTINUE_MESSAGES.noSquad);
+    expect(nextStepIndex(1, { ...ok, sprintsWithoutSquads: 1 })).toBe(1);
+    expect(nextStepIndex(1, { ...ok, sprintsWithoutSquads: 0 })).toBe(2);
     expect(continueBlocker("assignments", { ...ok, sprintIds: [] })).toBeNull();
   });
 });
@@ -306,6 +310,7 @@ describe("review", () => {
     ).toEqual([
       { label: "Dönem", value: "Güz 2026" },
       { label: "Sprintler", value: "Marketplace, Program İzleme" },
+      { label: "Ekipler", value: "Divizyon Günlüğü" },
       { label: "Katılımcı", value: "23" },
       { label: "Türler", value: "Öz, Mentor" },
       {

@@ -94,6 +94,12 @@ describe("TeamResultsView", () => {
     expect(hidden).toContain('href="/program-seviyesi"');
   });
 
+  it("Aktarım butonu program ekibi başlığında, direktörde yok (Efe, 22 Ara)", () => {
+    const link = <span data-slot="imports-link">Aktarım</span>;
+    expect(renderToStaticMarkup(<TeamResultsView data={data} importsLink={link} />)).toContain("imports-link");
+    expect(renderToStaticMarkup(<TeamResultsView data={data} audience="director" importsLink={link} />)).not.toContain("imports-link");
+  });
+
   it("sekmeler: Genel bakış varsayılan; bağlantılar sprinti, sprint seçici sekmeyi korur (Efe, 22 Ara)", () => {
     const overview = renderToStaticMarkup(
       <TeamResultsView data={data} people={<section data-slot="sprint-people" />} />,

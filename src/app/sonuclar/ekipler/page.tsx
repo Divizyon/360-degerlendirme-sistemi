@@ -27,6 +27,7 @@ import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav
 import { getSprintPeople } from "@/features/sprint-people/data";
 import { SprintPeopleCard } from "@/features/sprint-people/sprint-people-card";
 import { getTeamResultsPageData } from "@/features/team-results/data";
+import { ImportsLink } from "@/features/team-results/imports-link";
 import { parseTeamResultsTab, PEOPLE_TAB, TAB_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
 import { getCurrentRole } from "@/lib/auth/guard";
 
@@ -216,6 +217,8 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
           <ProgramLevelNavLink href={programLevelsHref} />
         </Suspense>
       }
+      // Efe (22 Ara): aktarım sayfaları yalnız program ekibi rolüne açık (requireRole); buton da yalnız ona.
+      importsLink={isProgramTeam ? <ImportsLink /> : undefined}
     />
     </>
   );

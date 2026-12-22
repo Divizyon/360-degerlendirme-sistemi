@@ -213,7 +213,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
         ) : (
           <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)]">
             <Table>
-              <TableCaption className="sr-only">Program ekibi üyeleri ve akran inceleme yetkileri</TableCaption>
+              <TableCaption className="sr-only">Program ekibi üyeleri ve hesap yetkileri</TableCaption>
               <TableHeader>
                 <TableRow className="bg-[var(--bg-card)] hover:bg-[var(--bg-card)]">
                   <TableHead scope="col">Kişi</TableHead>
@@ -516,7 +516,7 @@ function GrantDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Akran inceleme yetkisi verilsin mi?</AlertDialogTitle>
+          <AlertDialogTitle>Hesap yetkisi verilsin mi?</AlertDialogTitle>
           <AlertDialogDescription>
             {member ? displayLabel(member) : ""}, akran değerlendirmelerinde kimin kimi değerlendirdiğini ve
             soru bazındaki yanıtları görebilecek. Yetkiyi istediğiniz zaman geri alabilirsiniz.

@@ -311,6 +311,7 @@ export function TeamResultsView({
   audience = "program",
   programLevel,
   programLevelLink,
+  importsLink,
   people,
   tab = "overview",
   hideSprintSwitch = false,
@@ -321,6 +322,8 @@ export function TeamResultsView({
   programLevel?: React.ReactNode;
   /** Program ekibi üst çubuğunda /program-seviyesi bağlantısı. */
   programLevelLink?: React.ReactNode;
+  /** Efe (22 Ara): program ekibi üst çubuğunda "Aktarım" butonu (menüden kalktı); rol kontrolü sayfada. */
+  importsLink?: React.ReactNode;
   /** "Sprintin kişileri" kartı; yalnız program ekibi rolüne sayfada üretilir (gizlilik: sprint-people/data.ts). */
   people?: React.ReactNode;
   /** Seçili sekme; Kişiler yalnız program ekibinde (direktörde sekme çubuğu yok). */
@@ -347,6 +350,7 @@ export function TeamResultsView({
       actions={
         <>
           {audience === "program" && programLevelLink}
+          {audience === "program" && importsLink}
           {data.selectedSprint && !hideSprintSwitch && <SprintSwitch data={data} tab={activeTab} />}
           {data.selectedSprint && <PrintButton />}
         </>

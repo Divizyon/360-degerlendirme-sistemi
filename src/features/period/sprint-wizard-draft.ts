@@ -5,7 +5,7 @@
 import type { DraftSnapshot } from "./draft-saver";
 import { sprintDraftTitle, type OpenedDraft, type SprintDraftPayload } from "./evaluation-drafts";
 import type { EvaluationTypeKey } from "./evaluation-types";
-import { ALL_EVALUATION_TYPE_KEYS, clampStepIndex, type WizardSprint } from "./sprint-wizard";
+import { ALL_EVALUATION_TYPE_KEYS, clampStepIndex, SPRINT_WIZARD_STEPS, type WizardSprint } from "./sprint-wizard";
 import { DEFAULT_SPRINT_WIZARD_PEER_COUNT, isSprintWizardPeerCount } from "./sprint-wizard-assignments";
 import {
   canPickQuestions,
@@ -14,11 +14,14 @@ import {
   type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
 import type { SprintWizardSchedule } from "./sprint-wizard-schedule";
+import { knownSquadKeys } from "./sprint-wizard-squads";
 import { isWeightedTypeKey, type SprintWizardQuestionWeights, type SprintWizardTypeWeights } from "./sprint-wizard-weights";
 
 export type SprintWizardDraftState = {
   stepIndex: number;
   sprintIds: number[];
+  /** Ekipler adımında kaldırılan "sprintId:teamId" anahtarları. */
+  excludedSquadKeys?: string[];
   types: EvaluationTypeKey[];
   /** Last valid "Akran" count (MIN..MAX_PEER_COUNT). */
   peerCount: number;
@@ -31,14 +34,15 @@ export type SprintWizardDraftState = {
   questionWeights: SprintWizardQuestionWeights;
 };
 
-const TYPES_STEP = 1;
+const TYPES_STEP = SPRINT_WIZARD_STEPS.findIndex((step) => step.id === "types");
+const TEAMS_STEP = SPRINT_WIZARD_STEPS.findIndex((step) => step.id === "teams");
 /** The old "Seçilen sorular" form choice value, read from older drafts only. */
 const LEGACY_SELECTED_CHOICE = "selected";
 
 export function restoreSprintWizardDraft(
   draft: OpenedDraft<"sprint">,
   context: {
-    sprints: readonly Pick<WizardSprint, "id">[];
+    sprints: readonly (Pick<WizardSprint, "id"> & Partial<Pick<WizardSprint, "name" | "squads">>)[];
     /** Active bank questions; null when the bank could not be read (picks are then kept as saved). */
     questionPool?: SprintWizardQuestionPool | null;
   },
@@ -75,13 +79,20 @@ export function restoreSprintWizardDraft(
     if (isWeightedTypeKey(key)) typeWeights[key] = value;
   }
 
-  let stepIndex = clampStepIndex(draft.step);
+  // Ekipler adımı (22 Ara) Sprint ile Türler arasına girdi: eski taslağın adım sırası bir kayar.
+  const legacy = payload.excludedSquadKeys === undefined;
+  const excludedSquadKeys = knownSquadKeys(
+    context.sprints.filter((sprint) => sprintIds.includes(sprint.id)).map((sprint) => ({ id: sprint.id, name: sprint.name ?? "", squads: sprint.squads ?? [] })),
+    payload.excludedSquadKeys ?? [],
+  );
+  let stepIndex = clampStepIndex(legacy && draft.step >= TEAMS_STEP ? draft.step + 1 : draft.step);
   if (sprintIds.length === 0) stepIndex = 0;
   else if (types.length === 0) stepIndex = Math.min(stepIndex, TYPES_STEP);
 
   return {
     stepIndex,
     sprintIds,
+    excludedSquadKeys,
     types,
     peerCount,
     schedule: payload.schedule,
@@ -99,6 +110,7 @@ export function sprintWizardDraftSnapshot(
 ): DraftSnapshot {
   const payload: SprintDraftPayload = {
     sprintIds: state.sprintIds,
+    excludedSquadKeys: state.excludedSquadKeys ?? [],
     types: state.types,
     peerCount: state.peerCount,
     schedule: state.schedule,

@@ -18,7 +18,13 @@ import {
   questionView,
   type AnswerFilters,
 } from "./person-answer-filters";
-import { type ReceivedPeriod, type ReceivedRelation } from "./person-answers";
+import { formatDuration, type ReceivedPeriod, type ReceivedRelation } from "./person-answers";
+
+/** Yanıtın yanında kısa süre ("· 12 sn"); süre yoksa hiçbir şey. */
+function DurationNote({ ms }: { ms: number | null }) {
+  const text = formatDuration(ms, { capQuestion: true });
+  return text ? <span className="font-normal text-[var(--text-secondary)]"> · {text}</span> : null;
+}
 import { SegmentTabs } from "./segment-tabs";
 
 export const ANSWERS_LOAD_FAILED = "Yanıtlar okunamadı. Sayfayı yenileyip tekrar deneyin.";
@@ -162,10 +168,20 @@ function QuestionView({ period, competencyName }: { period: ReceivedPeriod; comp
                 <p className="text-xs text-[var(--text-secondary)]">{competencyName.get(q.competencyId)}</p>
               )}
             </div>
-            {q.average !== null && (
-              <span className="text-sm tabular-nums">
-                <span className="text-[var(--text-secondary)]">Ort. </span>
-                <b>{one(q.average)}</b>
+            {(q.average !== null || q.averageDurationMs !== null) && (
+              <span className="flex flex-wrap gap-x-3 text-sm tabular-nums">
+                {q.average !== null && (
+                  <span>
+                    <span className="text-[var(--text-secondary)]">Ort. </span>
+                    <b>{one(q.average)}</b>
+                  </span>
+                )}
+                {q.averageDurationMs !== null && (
+                  <span>
+                    <span className="text-[var(--text-secondary)]">Ort. süre </span>
+                    <b>{formatDuration(q.averageDurationMs, { capQuestion: true })}</b>
+                  </span>
+                )}
               </span>
             )}
           </div>
@@ -177,7 +193,8 @@ function QuestionView({ period, competencyName }: { period: ReceivedPeriod; comp
                   <ul className="list-disc pl-5">
                     {group.answers.map((answer, i) => (
                       <li key={i} className="whitespace-pre-line">
-                        {answer}
+                        {answer.text}
+                        <DurationNote ms={answer.durationMs} />
                       </li>
                     ))}
                   </ul>
@@ -190,7 +207,13 @@ function QuestionView({ period, competencyName }: { period: ReceivedPeriod; comp
                 <span key={group.raterType}>
                   {i > 0 && <span className="text-[var(--text-secondary)]"> · </span>}
                   <span className="text-[var(--text-secondary)]">{relationLabel(group.raterType)} </span>
-                  <b className="tabular-nums">{group.answers.join(", ")}</b>
+                  {group.answers.map((answer, j) => (
+                    <span key={j}>
+                      {j > 0 && ", "}
+                      <b className="tabular-nums">{answer.text}</b>
+                      <DurationNote ms={answer.durationMs} />
+                    </span>
+                  ))}
                 </span>
               ))}
             </p>
@@ -223,6 +246,7 @@ function FormView({ relations }: { relations: readonly ReceivedRelation[] }) {
               <div key={form.formNo} className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-[var(--border-default)] p-3">
                 <p className="text-xs font-semibold text-[var(--text-secondary)]">
                   {relationLabel(relation.raterType)} · Form {form.formNo}
+                  {formatDuration(form.durationMs) && <span className="font-normal"> · Toplam süre {formatDuration(form.durationMs)}</span>}
                 </p>
                 <ol className="flex flex-col gap-2.5">
                   {form.answers.map((answer) => (
@@ -230,7 +254,10 @@ function FormView({ relations }: { relations: readonly ReceivedRelation[] }) {
                       <span className="text-[var(--text-secondary)]">
                         {answer.position}. {answer.question}
                       </span>
-                      <span className="whitespace-pre-line font-semibold">{answer.answer}</span>
+                      <span className="whitespace-pre-line font-semibold">
+                        {answer.answer}
+                        <DurationNote ms={answer.durationMs} />
+                      </span>
                     </li>
                   ))}
                 </ol>
