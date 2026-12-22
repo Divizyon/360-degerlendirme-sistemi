@@ -48,8 +48,8 @@ import { Wordmark360 } from "./wordmark-360";
 // Shared sidebar link look (desktop list and tablet rail): rounded row, amber bar on the left when active.
 /**
  * Efe (22 Ara): the "360° Değerlendirme" wordmark lives only at the head of the side menu (it was
- * in the top bar and read like a page title). The menu is dark in both themes, so the wordmark's
- * base fill uses the menu's own white token.
+ * in the top bar and read like a page title). Its base fill is the menu's own active text token:
+ * white on the dark menu (dark theme), ink on the light menu (light theme, Efe 23 Ara).
  */
 /**
  * Efe (23 Ara): one height for the head of the side menu (desktop and tablet) and the top bar,

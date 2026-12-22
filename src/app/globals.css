@@ -89,12 +89,14 @@
   --text-muted-soft: #a39a8c; /* prototip --muted2: yalnız süs (ipucu ikonu) */
   --bg-beige: #f0dfc1; /* prototip --beige: yumuşak buton, bej rozet */
   --bg-row-hover: #fdf7ec; /* prototip tablo satırı üzerine gelince */
-  --sidebar-bg: #1e1e1e; /* prototip --side */
-  --sidebar-hover: #2a2a2a; /* prototip --side2 */
-  --sidebar-active: #353535; /* prototip --side3 */
-  --sidebar-text: #d9d4cb; /* prototip --sidetext */
-  --sidebar-muted: #9a948a; /* prototip --sidemuted */
-  --sidebar-active-text: #ffffff;
+  /* Efe (23 Ara): açık temada yan menü de açık; yalnız mevcut açık token'lara bağlı (koyu tema .dark'ta).
+     Seçili öğe --bg-muted: --bg-seg-active burada --bg-surface ile aynı renk, menüden ayrılmazdı. */
+  --sidebar-bg: var(--bg-surface); /* eski #1e1e1e (prototip --side) */
+  --sidebar-hover: var(--bg-card); /* eski #2a2a2a; menü içi çizgiler de bu */
+  --sidebar-active: var(--bg-muted); /* eski #353535 */
+  --sidebar-text: var(--ink-secondary); /* eski #d9d4cb */
+  --sidebar-muted: var(--text-secondary); /* eski #9a948a; grup başlıkları */
+  --sidebar-active-text: var(--text-primary); /* eski #ffffff; menüdeki 360° yazısının tabanı da bu */
   --bg-dark-card: #212121;
   --bg-dark-card-end: #1c1a17;
   --text-on-dark-card: #ffffff;
