@@ -156,6 +156,42 @@ describe("saveSprintWizard · questions (PR #209 review 2)", () => {
     expect(onCreated).toHaveBeenCalledTimes(2);
   });
 
+  it("a copy that throws is undone like a refused one; the retry makes the only period", async () => {
+    const done: [string, boolean][] = [];
+    const deletePeriod = vi.fn(async () => ({ ok: true as const, data: undefined }));
+    const d = deps({
+      addQuestions: vi.fn(async ({ periodId }: { periodId: string }) => {
+        if (periodId === "new-1") throw new Error("network");
+        return { ok: true as const, data: {} };
+      }),
+      deletePeriod,
+      onCreated: (pair, isDone) => done.push([pair.periodId, isDone]),
+    });
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "draft", questionIds: ["q1"] }, d);
+    expect(deletePeriod).toHaveBeenCalledExactlyOnceWith("new-1");
+    expect(outcome.problems).toEqual([
+      "Marketplace · A: sorular kopyalanamadı, değerlendirme oluşturulmadı (bağlantı kurulamadı)",
+    ]);
+    // The other squad still goes on; the deleted one can be tried again.
+    expect(outcome.created.map((item) => item.periodId)).toEqual(["new-2"]);
+    expect(done).toEqual([["new-2", true]]);
+  });
+
+  it("copy and delete both throw: the period left behind is recorded, a retry makes no second one", async () => {
+    const created = new Set<string>();
+    const fail = async () => {
+      throw new Error("network");
+    };
+    const d = deps({ addQuestions: vi.fn(fail), deletePeriod: vi.fn(fail), onCreated: (pair, isDone) => isDone && created.add(pairKey(pair)) });
+    const outcome = await saveSprintWizard({ ...INPUT, mode: "draft", questionIds: ["q1"] }, d);
+    expect(outcome.problems[0]).toContain("taslak dönem silinemedi");
+    expect(created).toEqual(new Set(["11:1", "11:3"]));
+
+    const retry = deps();
+    await saveSprintWizard({ ...INPUT, mode: "draft", questionIds: ["q1"], done: created }, retry);
+    expect(retry.createPeriod).not.toHaveBeenCalled();
+  });
+
   it("draft: copies the questions too, so the saved draft can be started later", async () => {
     const d = deps({ addQuestions: vi.fn(async () => ({ ok: true as const, data: {} })) });
     await saveSprintWizard({ ...INPUT, mode: "draft", questionIds: ["q1", "q2"] }, d);
@@ -256,6 +292,20 @@ describe("saveSprintWizard · only full successes are done (PR #209 review K-5)"
       await saveSprintWizard({ ...INPUT, mode: "send", questionIds: ["q1"], weights: WEIGHTS }, d);
       expect(d.saveWeights).toHaveBeenCalledWith("new-1", WEIGHTS);
       expect(calls).toEqual(["copy new-1", "weights new-1", "assign new-1", "copy new-2", "weights new-2", "assign new-2"]);
+    });
+
+    it("undoes the new draft when saving the weights throws", async () => {
+      const deletePeriod = vi.fn(async () => ({ ok: true as const, data: undefined }));
+      const d = deps({
+        saveWeights: vi.fn(async () => {
+          throw new Error("network");
+        }),
+        deletePeriod,
+      });
+      const outcome = await saveSprintWizard({ ...INPUT, mode: "send", weights: WEIGHTS }, d);
+      expect(deletePeriod).toHaveBeenCalledWith("new-1");
+      expect(outcome.created).toEqual([]);
+      expect(outcome.problems[0]).toContain("puan ağırlıkları kaydedilemedi, değerlendirme oluşturulmadı");
     });
 
     it("deletes that new draft again when the weights fail (as a failed copy, K-2)", async () => {

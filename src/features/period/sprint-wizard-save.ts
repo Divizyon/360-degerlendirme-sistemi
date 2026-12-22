@@ -8,6 +8,8 @@
 //   each new period right after it is made (still a draft), before assignments and
 //   start. A failed copy (also half way) deletes that new draft again (K-2): the
 //   squad counts as failed, "sorular kopyalanamadı, değerlendirme oluşturulmadı".
+//   A copy, weights or delete call that throws (connection) is handled as a refusal, so
+//   the new period is never left behind unrecorded (a retry would make a second round).
 // - Puan ağırlıkları (Efe, 21 Ara): then the type and question weights are written
 //   into the same draft period; a failure there is undone the same way.
 // - Retry (PR #209 review 3, K-5): a retry after a partial failure creates no duplicate
@@ -87,6 +89,17 @@ export type SaveOutcome = {
   problems: string[];
 };
 
+export const CALL_FAILED_REASON = "bağlantı kurulamadı";
+
+/** A call after the period exists: a thrown error becomes a refusal, so the period is still undone or recorded. */
+async function settled(call: () => Promise<ActionResult<unknown>>): Promise<ActionResult<unknown>> {
+  try {
+    return await call();
+  } catch {
+    return { ok: false, message: CALL_FAILED_REASON };
+  }
+}
+
 function pairName(pair: PlannedPeriod): string {
   return `${pair.sprintName} · ${pair.teamName}`;
 }
@@ -139,14 +152,14 @@ export async function saveSprintWizard(
       created = { ...pair, periodId: result.data.id };
 
       const copied = await copyQuestions(created.periodId, input.questionIds ?? [], deps);
-      const weighted =
-        copied.ok && input.weights && deps.saveWeights
-          ? await deps.saveWeights(created.periodId, input.weights)
-          : null;
+      const { weights } = input;
+      const { saveWeights, deletePeriod } = deps;
+      const { periodId } = created;
+      const weighted = copied.ok && weights && saveWeights ? await settled(() => saveWeights(periodId, weights)) : null;
       const failure = !copied.ok ? copied : weighted && !weighted.ok ? weighted : null;
       if (failure) {
         // K-2: a draft with part of its setup is undone; the squad failed and can be tried again.
-        const removed = deps.deletePeriod ? await deps.deletePeriod(created.periodId) : null;
+        const removed = deletePeriod ? await settled(() => deletePeriod(periodId)) : null;
         const text = !copied.ok
           ? removed?.ok
             ? copyFailedText(failure.message)
@@ -183,9 +196,11 @@ async function copyQuestions(
   ids: readonly string[],
   deps: SprintWizardSaveDeps,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  if (ids.length === 0 || !deps.addQuestions) return { ok: true };
+  const { addQuestions } = deps;
+  if (ids.length === 0 || !addQuestions) return { ok: true };
   for (let start = 0; start < ids.length; start += MAX_QUESTIONS_PER_COPY) {
-    const result = await deps.addQuestions({ periodId, bankQuestionIds: ids.slice(start, start + MAX_QUESTIONS_PER_COPY) });
+    const bankQuestionIds = ids.slice(start, start + MAX_QUESTIONS_PER_COPY);
+    const result = await settled(() => addQuestions({ periodId, bankQuestionIds }));
     if (!result.ok) return { ok: false, message: result.message };
   }
   return { ok: true };
