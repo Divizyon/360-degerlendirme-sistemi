@@ -153,7 +153,7 @@ describe("relationPreview", () => {
     expect(preview.to.label).toBe("4 ekip arkadaşı");
     expect(preview.to.people).toHaveLength(4);
     expect(preview.taskCount).toBe(24);
-    expect(preview.tags).toEqual(["24 görev", "Anonim", "En az 3 kişi eşiği"]);
+    expect(preview.tags).toEqual(["24 görev", "Anonim"]);
   });
 
   it("peer, small squad: everyone evaluates everyone else", () => {
@@ -184,7 +184,7 @@ describe("relationPreview", () => {
       "Herkes squad'ından en fazla 4 kişiyi değerlendirir. Onu da en fazla 4 kişi değerlendirir.",
     );
     expect(preview.to.people).toEqual([]);
-    expect(preview.tags).toEqual(["0 görev", "Anonim", "En az 3 kişi eşiği"]);
+    expect(preview.tags).toEqual(["0 görev", "Anonim"]);
   });
 
   it("person: the others evaluate the chosen person; they do not evaluate themself", () => {
@@ -259,9 +259,9 @@ describe("anonymity of a relation (068-C, AGENTS.md §6 and results/rater-identi
     expect(personRelationRaterType({ audienceMode: "squad", subjectPersonId: "unknown" }, people)).toBeNull();
   });
 
-  it("tags every relation as the results show it", () => {
+  it("tags every relation as the results show it, peers without a threshold (PO, 22 Ara)", () => {
     expect(anonymityTags("self")).toEqual(["Anonim değil"]);
-    expect(anonymityTags("teammate")).toEqual(["Anonim", "En az 3 kişi eşiği"]);
+    expect(anonymityTags("teammate")).toEqual(["Anonim"]);
     expect(anonymityTags("mentor")).toEqual(["Anonim değil"]);
     expect(anonymityTags("program_team")).toEqual(["Anonim değil"]);
     expect(anonymityTags("member_to_mentor")).toEqual(["Anonim"]);

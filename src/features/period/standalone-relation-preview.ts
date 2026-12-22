@@ -3,7 +3,6 @@
 // Pure: no database. The values are the screen's `Subject` values, unchanged.
 
 import { isAnonymousRaterType } from "@/features/results/rater-identity";
-import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "@/features/results/result-rows";
 import type { RaterType } from "@/lib/rater-types";
 
 import { buildAssignments, type AssignmentMember } from "./assignments";
@@ -36,9 +35,6 @@ export const RELATION_CARD_TEXT = {
 export const RELATION_TAGS = {
   anonymous: "Anonim",
   notAnonymous: "Anonim değil",
-  // The anonymity threshold of peer results (PO, 6 Ara), not the peer count minimum
-  // (MIN_PEER_COUNT, 1 since #212).
-  peerThreshold: `En az ${MIN_ANONYMOUS_RATER_COUNT} kişi eşiği`,
 } as const;
 
 /** Clicking a relation turns it on or off (077); taking "Belirli bir kişi" off clears its person. */
@@ -135,17 +131,13 @@ export function personRelationRaterType(
 }
 
 /**
- * The anonymity tags of a relation, by the results' rules: anonymous relations
- * (isAnonymousRaterType) say "Anonim", plus the 3-person threshold where results apply
- * it (ANONYMOUS_RELATIONS: only teammate); the others say "Anonim değil". Null: none.
+ * The anonymity tag of a relation: anonymous relations (isAnonymousRaterType) say
+ * "Anonim", the others "Anonim değil". Null: none. Peers have no 3-person threshold
+ * tag any more (PO, 22 Ara): the raters stay hidden, with no minimum count.
  */
 export function anonymityTags(raterType: RaterType | null): string[] {
   if (raterType === null) return [];
-  if (!isAnonymousRaterType(raterType)) return [RELATION_TAGS.notAnonymous];
-  // A Set of the results' four relations; any other rater type has no threshold.
-  return (ANONYMOUS_RELATIONS as ReadonlySet<string>).has(raterType)
-    ? [RELATION_TAGS.anonymous, RELATION_TAGS.peerThreshold]
-    : [RELATION_TAGS.anonymous];
+  return [isAnonymousRaterType(raterType) ? RELATION_TAGS.anonymous : RELATION_TAGS.notAnonymous];
 }
 
 /** Tasks that would be created for the chosen people and one relation. */

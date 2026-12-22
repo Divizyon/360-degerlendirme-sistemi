@@ -111,7 +111,8 @@ describe("StandaloneRelationCard", () => {
     expect(body).toContain("4 ekip arkadaşı");
     expect(body).toContain("24 görev");
     expect(body).toContain("Anonim");
-    expect(body).toContain("En az 3 kişi eşiği");
+    // PO, 22 Ara: no 3-person threshold tag for peers any more.
+    expect(body).not.toContain("eşiği");
   });
 
   it("self: not anonymous", () => {
