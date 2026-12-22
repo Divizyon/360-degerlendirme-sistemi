@@ -84,8 +84,8 @@ export function InventoryResultsView({
           role="status"
           title={INVENTORY_RESULTS_MESSAGES.empty}
           description={
-            data.selectedSprint
-              ? `${data.scopeLabel}: ${INVENTORY_RESULTS_MESSAGES.emptySprintDescription}`
+            data.selectedTeamId !== null
+              ? `${data.scopeLabel}: ${INVENTORY_RESULTS_MESSAGES.emptyTeamDescription}`
               : INVENTORY_RESULTS_MESSAGES.emptyDescription
           }
         />
@@ -131,8 +131,8 @@ export function InventoryResultsView({
 
       <SectionCard
         as="h2"
-        title={data.selectedSprint ? "Bölüm bazında" : "Program geneli · bölüm bazında"}
-        description={`${data.scopeLabel}${data.iterationName && data.selectedSprint ? ` (${data.iterationName})` : ""} · her satır o bölümdeki kişi değerlerinin ortalaması (1–5); yalnız iki envanteri de olan kişiler.`}
+        title={data.selectedTeamId !== null ? "Bölüm bazında" : "Program geneli · bölüm bazında"}
+        description={`${data.scopeLabel}${data.iterationName && data.selectedTeamId !== null ? ` (${data.iterationName})` : ""} · her satır o bölümdeki kişi değerlerinin ortalaması (1–5); yalnız iki envanteri de olan kişiler.`}
       >
         <SectionTable sections={sections} />
       </SectionCard>
@@ -180,6 +180,7 @@ export function InventoryResultsView({
       {inventory.people && data.iterationId !== null && (
         <InventoryPeopleCard people={inventory.people} iterationId={data.iterationId}
           sprintId={data.selectedSprint?.id ?? null}
+          teamId={data.selectedTeamId}
           scopeLabel={data.scopeLabel} />
       )}
     </div>

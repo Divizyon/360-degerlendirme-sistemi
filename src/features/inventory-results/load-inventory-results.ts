@@ -1,13 +1,14 @@
 // Sonuçlar → "Envanter sonuçları" verisini yükler (saf; Supabase bağlantısı data.ts'de).
-// Kapsam üst bardaki Dönem → Sprint seçicilerinden gelir (Efe, 22 Aralık 2026): bir sprint seçiliyse o sprintin
-// iterasyonu ve yayımlanmış dönemlerinin ekipleri; seçili değilse seçili dönemin "Tüm sprintler · program geneli".
+// Kapsam üst bardaki Dönem → Sprint → Ekip seçicilerinden gelir (Efe, 22 Aralık 2026). Envanter iterasyon başınadır:
+// dönem = seçili sprintin iterasyonu (sprint yoksa ?iterasyon=). Ekip seçiliyse yalnız o ekip; "Tüm ekipler" = dönemin
+// program geneli. Sprint yalnız ekip seçeneklerini (sprintte sonucu yayımlanmış ekipler) ve kişi bağlantısını belirler.
 // GİZLİLİK: kişi listesi (ad, kişi bazında değer) yalnız program ekibine kurulur; direktör yalnız program ve ekip
 // ortalamalarını görür (Kişiler sekmesiyle aynı kural). Direktör için kullanıcı adları ve katılımcılar hiç okunmaz.
 import { namedRowsSchema, sectionProgressRowsSchema, userRowsSchema } from "@/features/mentor-inventory-progress/schemas";
 import type { ActionResult } from "@/lib/action-result";
 import { z } from "zod";
 
-import { resolveSprint } from "./results-mode";
+import { resolveSprint, resolveTeam } from "./results-mode";
 import {
   buildProgramInventory,
   latestSprintByPerson,
@@ -18,7 +19,7 @@ import {
 export const INVENTORY_RESULTS_MESSAGES = {
   empty: "Envanter sonucu yok",
   emptyDescription: "Kapanmış bir başlangıç ya da bitiş envanteri olduğunda sonuçlar burada görünür.",
-  emptySprintDescription: "Bu sprintin ekibinde bu iterasyon için kapanmış bir envanter yok.",
+  emptyTeamDescription: "Bu ekipte bu dönem için kapanmış bir envanter yok.",
   loadFailed: "Envanter sonuçları yüklenemedi. Lütfen sayfayı yenileyin.",
 } as const;
 
@@ -35,6 +36,7 @@ export type ResultSprint = {
 };
 
 export type ResultIteration = { id: number; name: string };
+export type ResultTeam = { id: number; name: string };
 
 export type InventoryResultsData = {
   audience: InventoryAudience;
@@ -42,12 +44,16 @@ export type InventoryResultsData = {
   iterations: ResultIteration[];
   /** Bütün dönemlerin sprintleri (seçici seçili döneme göre süzer). */
   sprints: ResultSprint[];
-  /** null: "Tüm sprintler · program geneli". */
+  /** Sprintlerdeki ekiplerin adları (ekip seçici). */
+  teams: ResultTeam[];
+  /** Gösterilen sprint; dönemde yayımlanmış sprint yoksa null. */
   selectedSprint: ResultSprint | null;
+  /** null: "Tüm ekipler" (program geneli). */
+  selectedTeamId: number | null;
   /** Gösterilen iterasyon; envanter satırı yoksa null. */
   iterationId: number | null;
   iterationName: string;
-  /** Kartlardaki kapsam metni: "Divizyon Günlüğü · 3 Ara" ya da "Program geneli · 2026 Güz Dönemi". */
+  /** Kartlardaki kapsam metni: "Divizyon Günlüğü · Sprint 1" ya da "Program geneli · 2026 Güz Dönemi". */
   scopeLabel: string;
   inventory: ProgramInventory | null;
 };
@@ -127,19 +133,36 @@ export function buildResultIterations(
   return ids.map((id) => ({ id, name: names.get(id) ?? `İterasyon ${id}` }));
 }
 
-/** Üst barın dönem ve sprint listesi (sprint görünümü ve kişi ayrıntısı da kullanır). */
+export type ResultScope = {
+  periods: ResultPeriodRow[];
+  sprints: ResultSprint[];
+  iterations: ResultIteration[];
+  teams: ResultTeam[];
+};
+
+/** Üst barın dönem, sprint ve ekip listesi (sprint görünümü ve kişi ayrıntısı da kullanır). */
 export async function loadResultScope(
-  deps: Pick<LoadInventoryResultsDeps, "listResultPeriods" | "listSprints" | "listIterations">,
-  extraIterationIds: readonly number[] = [],
-): Promise<{ periods: ResultPeriodRow[]; sprints: ResultSprint[]; iterations: ResultIteration[] }> {
+  deps: Pick<LoadInventoryResultsDeps, "listResultPeriods" | "listSprints" | "listIterations" | "listTeams">,
+  extra: { iterationIds?: readonly number[]; teamIds?: readonly number[] } = {},
+): Promise<ResultScope> {
   const { periods, sprints } = await loadResultSprints(deps);
-  const ids = [
+  const extraIterationIds = extra.iterationIds ?? [];
+  const iterationIds = [
     ...new Set([...sprints.flatMap((sprint) => (sprint.iterationId === null ? [] : [sprint.iterationId])), ...extraIterationIds]),
   ];
-  const names = new Map(
-    namedRowsSchema.parse(ids.length > 0 ? ((await deps.listIterations(ids)) ?? []) : []).map((row) => [row.id, row.name]),
-  );
-  return { periods, sprints, iterations: buildResultIterations(sprints, extraIterationIds, names) };
+  const teamIds = [...new Set([...sprints.flatMap((sprint) => sprint.teamIds), ...(extra.teamIds ?? [])])].sort((a, b) => a - b);
+  const [iterationRows, teamRows] = await Promise.all([
+    iterationIds.length > 0 ? deps.listIterations(iterationIds) : [],
+    teamIds.length > 0 ? deps.listTeams(teamIds) : [],
+  ]);
+  const iterationNames = new Map(namedRowsSchema.parse(iterationRows ?? []).map((row) => [row.id, row.name]));
+  const teamNames = new Map(namedRowsSchema.parse(teamRows ?? []).map((row) => [row.id, row.name]));
+  return {
+    periods,
+    sprints,
+    iterations: buildResultIterations(sprints, extraIterationIds, iterationNames),
+    teams: teamIds.map((id) => ({ id, name: teamNames.get(id) ?? `Ekip ${id}` })),
+  };
 }
 
 /** Yayımlanmış sprint dönemleri ve sprint listesi. */
@@ -155,7 +178,7 @@ export async function loadResultSprints(
 }
 
 export async function loadInventoryResults(
-  input: { sprintId: number | null; iterationId: number | null },
+  input: { sprintId: number | null; iterationId: number | null; teamId: number | null },
   deps: LoadInventoryResultsDeps,
 ): Promise<ActionResult<InventoryResultsData>> {
   const auth = await deps.authorize();
@@ -165,25 +188,25 @@ export async function loadInventoryResults(
   try {
     const rows = sectionProgressRowsSchema.parse((await deps.listSectionProgress()) ?? []);
     const rowIterations = listInventoryIterations(rows);
-    const { periods, sprints, iterations } = await loadResultScope(deps, rowIterations);
+    const rowTeamIds = [...new Set(rows.flatMap((row) => (row.team_id === null ? [] : [row.team_id])))];
+    const { periods, sprints, iterations, teams } = await loadResultScope(deps, { iterationIds: rowIterations, teamIds: rowTeamIds });
     const knownIteration = iterations.some((item) => item.id === input.iterationId) ? input.iterationId : null;
-    const selectedSprint = resolveSprint(sprints, { sprintId: input.sprintId, iterationId: knownIteration, mode: "envanter" });
-
-    // Dönem: seçili sprintinki; yoksa ?iterasyon=, yoksa envanteri olan en yeni sprintin dönemi, yoksa en yeni envanter dönemi.
-    const latestSprintIteration = sprints.find((sprint) => sprint.iterationId !== null && rowIterations.includes(sprint.iterationId))
-      ?.iterationId;
-    const iterationId =
-      selectedSprint?.iterationId ??
+    // Dönem verilmemişse varsayılan, envanteri olan en yeni sprintin dönemi; o da yoksa en yeni envanter dönemi.
+    const defaultIteration =
       knownIteration ??
-      latestSprintIteration ??
+      sprints.find((sprint) => sprint.iterationId !== null && rowIterations.includes(sprint.iterationId))?.iterationId ??
       rowIterations[0] ??
       null;
+    const selectedSprint = resolveSprint(sprints, {
+      sprintId: input.sprintId,
+      iterationId: knownIteration ?? (sprints.some((sprint) => sprint.id === input.sprintId) ? null : defaultIteration),
+    });
+    const iterationId = selectedSprint?.iterationId ?? defaultIteration;
+    const selectedTeamId = resolveTeam(selectedSprint?.teamIds ?? [], input.teamId);
 
-    const teamFilter = selectedSprint ? new Set(selectedSprint.teamIds) : null;
     const scopedRows = rows.filter(
-      (row) => row.iteration_id === iterationId && (teamFilter === null || (row.team_id !== null && teamFilter.has(row.team_id))),
+      (row) => row.iteration_id === iterationId && (selectedTeamId === null || row.team_id === selectedTeamId),
     );
-    const teamIds = [...new Set(scopedRows.flatMap((row) => (row.team_id === null ? [] : [row.team_id])))];
     const participantIds = [...new Set(scopedRows.map((row) => row.participant_id))];
     const includePeople = audience === "program";
 
@@ -191,8 +214,7 @@ export async function loadInventoryResults(
     const iterationSprintIds = new Set(sprints.filter((sprint) => sprint.iterationId === iterationId).map((sprint) => sprint.id));
     const iterationPeriods = periods.filter((period) => period.sprint_id !== null && iterationSprintIds.has(period.sprint_id));
 
-    const [teamRows, userRows, participantRows] = await Promise.all([
-      teamIds.length > 0 ? deps.listTeams(teamIds) : [],
+    const [userRows, participantRows] = await Promise.all([
       includePeople && participantIds.length > 0 ? deps.listUsers(participantIds) : [],
       includePeople && iterationPeriods.length > 0 && participantIds.length > 0
         ? deps.listPeriodParticipants(
@@ -202,6 +224,7 @@ export async function loadInventoryResults(
         : [],
     ]);
     const iterationName = iterations.find((item) => item.id === iterationId)?.name ?? "";
+    const teamName = teams.find((team) => team.id === selectedTeamId)?.name ?? "";
 
     const inventory =
       iterationId === null
@@ -214,7 +237,7 @@ export async function loadInventoryResults(
               users: new Map(
                 userRowsSchema.parse(userRows ?? []).map((user) => [user.id, `${user.name} ${user.surname}`.trim()]),
               ),
-              teams: new Map(namedRowsSchema.parse(teamRows ?? []).map((team) => [team.id, team.name])),
+              teams: new Map(teams.map((team) => [team.id, team.name])),
             },
             personSprints: latestSprintByPerson(
               iterationPeriods,
@@ -229,10 +252,15 @@ export async function loadInventoryResults(
         audience,
         iterations,
         sprints,
+        teams,
         selectedSprint,
+        selectedTeamId,
         iterationId,
         iterationName,
-        scopeLabel: selectedSprint ? sprintLabel(selectedSprint) : `Program geneli${iterationName ? ` · ${iterationName}` : ""}`,
+        scopeLabel:
+          selectedTeamId !== null && selectedSprint
+            ? `${teamName} · ${selectedSprint.name}`
+            : `Program geneli${iterationName ? ` · ${iterationName}` : ""}`,
         inventory,
       },
     };

@@ -15,8 +15,7 @@ import {
   loadResultScope,
   type InventoryResultsData,
   type LoadInventoryResultsDeps,
-  type ResultIteration,
-  type ResultSprint,
+  type ResultScope,
 } from "./load-inventory-results";
 
 function makeDeps(): LoadInventoryResultsDeps {
@@ -75,6 +74,7 @@ function makeDeps(): LoadInventoryResultsDeps {
 export async function getInventoryResults(input: {
   sprintId: number | null;
   iterationId: number | null;
+  teamId: number | null;
 }): Promise<ActionResult<InventoryResultsData>> {
   // Kişiye ve role özel veri: gerçek bir istek beklenir (cacheComponents).
   await connection();
@@ -82,17 +82,17 @@ export async function getInventoryResults(input: {
 }
 
 /**
- * Üst barın dönem ve sprint listesi (sprint görünümü ve kişi ayrıntısı için). Okunamazsa boş; sayfanın kendi verisi
- * yetkisini ayrıca denetler (RLS geçerli).
+ * Üst barın dönem, sprint ve ekip listesi (sprint görünümü ve kişi ayrıntısı için). Okunamazsa boş; sayfanın kendi
+ * verisi yetkisini ayrıca denetler (RLS geçerli).
  */
-export async function getResultScope(): Promise<{ iterations: ResultIteration[]; sprints: ResultSprint[] }> {
+export async function getResultScope(): Promise<Omit<ResultScope, "periods">> {
   await connection();
   const deps = makeDeps();
   try {
-    const { iterations, sprints } = await loadResultScope(deps);
-    return { iterations, sprints };
+    const { iterations, sprints, teams } = await loadResultScope(deps);
+    return { iterations, sprints, teams };
   } catch (error) {
     deps.logError?.(error);
-    return { iterations: [], sprints: [] };
+    return { iterations: [], sprints: [], teams: [] };
   }
 }

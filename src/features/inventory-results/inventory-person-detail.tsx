@@ -14,7 +14,7 @@ import { getInventoryResultsPage } from "@/features/baseline-inventory-results/d
 import { InventoryResultsView as InventoryPersonView } from "@/features/baseline-inventory-results/inventory-results-view";
 import { parseAnswerFilter, parseInventoryQuery } from "@/features/baseline-inventory-results/params";
 
-import { inventorySprintHref } from "./results-mode";
+import { inventoryScopeHref } from "./results-mode";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -25,13 +25,13 @@ export async function InventoryPersonDetail({
 }: {
   params: SearchParams;
   modeSwitch?: React.ReactNode;
-  /** "Envanter sonuçlarına dön": üst barda seçili sprint korunur. */
+  /** "Envanter sonuçlarına dön": üst barda seçili dönem, sprint ve ekip korunur. */
   backHref?: string;
 }) {
   const query = parseInventoryQuery(params);
   const result = await getInventoryResultsPage(query);
   const backIteration = result.ok ? result.data.query.iterationId : query.iterationId;
-  const backHref = backHrefProp ?? inventorySprintHref(null, backIteration);
+  const backHref = backHrefProp ?? inventoryScopeHref({ iterationId: backIteration });
 
   return (
     <div className="flex flex-col gap-4">

@@ -26,31 +26,38 @@ const SORTS: { value: InventoryPeopleSort; label: string }[] = [
   { value: "end", label: "Bitişe göre" },
 ];
 
-export function inventoryPersonHref(person: Pick<InventoryPerson, "participantId" | "sprintId">): string | null {
-  return person.sprintId === null ? null : personPageHref(person.participantId, person.sprintId, { tab: "envanter" });
+export function inventoryPersonHref(
+  person: Pick<InventoryPerson, "participantId" | "sprintId">,
+  teamId: number | null = null,
+): string | null {
+  return person.sprintId === null ? null : personPageHref(person.participantId, person.sprintId, { tab: "envanter", teamId });
 }
 
-/** Kişi ayrıntısı: profil ve ham cevaplar (aynı iterasyon ve ekip); üst barda seçili sprint korunur. */
+/** Kişi ayrıntısı: profil ve ham cevaplar (aynı iterasyon ve ekip); üst barda seçili sprint ve ekip korunur. */
 export function inventoryAnswersHref(
   person: Pick<InventoryPerson, "participantId" | "teamId">,
   iterationId: number,
   sprintId: number | null = null,
+  teamId: number | null = null,
 ): string {
   const href = inventoryResultsHref({ iterationId, squadId: person.teamId, participantId: person.participantId, tab: "baseline" });
-  return sprintId ? `${href}&sprint=${sprintId}` : href;
+  return `${href}${sprintId ? `&sprint=${sprintId}` : ""}${teamId ? `&ekip=${teamId}` : ""}`;
 }
 
 export function InventoryPeopleCard({
   people,
   iterationId,
   sprintId = null,
+  teamId = null,
   scopeLabel,
 }: {
   people: readonly InventoryPerson[];
   iterationId: number;
   /** Üst barda seçili sprint (Cevaplar bağlantısında korunur). */
   sprintId?: number | null;
-  /** "Divizyon Günlüğü · 3 Ara" ya da "Program geneli · 2026 Güz Dönemi". */
+  /** Üst barda seçili ekip (Cevaplar bağlantısında korunur); null "Tüm ekipler". */
+  teamId?: number | null;
+  /** "Divizyon Günlüğü · Sprint 1" ya da "Program geneli · 2026 Güz Dönemi". */
   scopeLabel: string;
 }) {
   const [query, setQuery] = useState("");
@@ -110,7 +117,7 @@ export function InventoryPeopleCard({
                 </TableHeader>
                 <TableBody>
                   {visible.map((person) => {
-                    const href = inventoryPersonHref(person);
+                    const href = inventoryPersonHref(person, teamId);
                     return (
                       <TableRow key={person.key}>
                         <TableCell className="font-semibold">
@@ -140,7 +147,7 @@ export function InventoryPeopleCard({
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-3">
                           <Link
-                            href={inventoryAnswersHref(person, iterationId, sprintId)}
+                            href={inventoryAnswersHref(person, iterationId, sprintId, teamId)}
                             aria-label={`${person.name}: envanter profili ve cevapları`}
                             className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold whitespace-nowrap text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
                           >

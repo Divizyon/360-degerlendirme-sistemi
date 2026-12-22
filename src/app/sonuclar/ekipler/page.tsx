@@ -9,14 +9,15 @@ import { InventoryPersonDetail } from "@/features/inventory-results/inventory-pe
 import { InventoryResultsView } from "@/features/inventory-results/inventory-results-view";
 import {
   INVENTORY_ITERATION_PARAM,
-  inventorySprintHref,
+  inventoryScopeHref,
   parseInventoryIteration,
   parsePositiveId,
   parseResultsMode,
-  resultsModeHref,
   resolveSprint,
+  resolveTeam,
   RESULTS_MODE_PARAM,
   RESULTS_SPRINT_PARAM,
+  RESULTS_TEAM_PARAM,
 } from "@/features/inventory-results/results-mode";
 import { ResultsModeSwitch } from "@/features/inventory-results/results-mode-switch";
 import { IterationLevelCard } from "@/features/program-levels/iteration-level-card";
@@ -26,15 +27,7 @@ import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav
 import { getSprintPeople } from "@/features/sprint-people/data";
 import { SprintPeopleCard } from "@/features/sprint-people/sprint-people-card";
 import { getTeamResultsPageData } from "@/features/team-results/data";
-import { parseSprintParam } from "@/features/team-results/load-team-results";
-import {
-  parseTeamResultsTab,
-  PEOPLE_TAB,
-  SPRINT_PARAM,
-  TAB_PARAM,
-  teamResultsHref,
-  TeamResultsView,
-} from "@/features/team-results/team-results-view";
+import { parseTeamResultsTab, PEOPLE_TAB, TAB_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
@@ -65,41 +58,51 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   const params = await searchParams;
 
   // Efe (22 Ara): en üstte ortak bar: "Sprint sonuçları" | "Envanter sonuçları" ve iki görünümü birlikte etkileyen
-  // Dönem → Sprint seçicileri (?iterasyon= ve ?sprint= ortak, görünüm değişince korunur). Envanter görünümü sprint sonuç
-  // verisini okumaz; rol ve kişi listesi kuralı getInventoryResults içinde (kişi listesi yalnız program ekibine).
+  // Dönem → Sprint → Ekip seçicileri (?iterasyon=, ?sprint= ve ?ekip= ortak, görünüm değişince korunur). Sprint
+  // ortak.sprints satırı, ekip ortak.squads satırıdır. Envanter görünümü sprint sonuç verisini okumaz; rol ve kişi listesi
+  // kuralı getInventoryResults içinde (kişi listesi yalnız program ekibine).
   const sprintParam = parsePositiveId(params[RESULTS_SPRINT_PARAM]);
   const iterationParam = parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]);
+  const teamParam = parsePositiveId(params[RESULTS_TEAM_PARAM]);
   if (parseResultsMode(params[RESULTS_MODE_PARAM]) === "envanter") {
     // Kişi ayrıntısı (eski Başlangıç envanteri sonuçları sayfası): ?katilimci= ile; yalnız program ekibi (responses:read).
     if (params.katilimci !== undefined) {
       const scope = await getResultScope();
-      const sprint = resolveSprint(scope.sprints, { sprintId: sprintParam, iterationId: null, mode: "envanter" });
+      const knownIteration = scope.iterations.some((item) => item.id === iterationParam) ? iterationParam : null;
+      const sprint = resolveSprint(scope.sprints, { sprintId: sprintParam, iterationId: knownIteration });
       const iterationId = sprint?.iterationId ?? iterationParam;
+      const teamId = resolveTeam(sprint?.teamIds ?? [], teamParam);
       return (
         <InventoryPersonDetail
           params={params}
-          backHref={inventorySprintHref(sprint?.id ?? null, iterationId)}
+          backHref={inventoryScopeHref({ iterationId, sprintId: sprint?.id ?? null, teamId })}
           modeSwitch={
             <ResultsModeSwitch
               current="envanter"
               iterations={scope.iterations}
               sprints={scope.sprints}
-              sprintId={sprint?.id ?? null}
+              teams={scope.teams}
               iterationId={iterationId}
+              sprintId={sprint?.id ?? null}
+              teamId={teamId}
             />
           }
         />
       );
     }
-    const inventory = await getInventoryResults({ sprintId: sprintParam, iterationId: iterationParam });
-    const modeSwitch = (
+    const inventory = await getInventoryResults({ sprintId: sprintParam, iterationId: iterationParam, teamId: teamParam });
+    const modeSwitch = inventory.ok ? (
       <ResultsModeSwitch
         current="envanter"
-        iterations={inventory.ok ? inventory.data.iterations : []}
-        sprints={inventory.ok ? inventory.data.sprints : []}
-        sprintId={inventory.ok ? (inventory.data.selectedSprint?.id ?? null) : null}
-        iterationId={inventory.ok ? inventory.data.iterationId : null}
+        iterations={inventory.data.iterations}
+        sprints={inventory.data.sprints}
+        teams={inventory.data.teams}
+        iterationId={inventory.data.iterationId}
+        sprintId={inventory.data.selectedSprint?.id ?? null}
+        teamId={inventory.data.selectedTeamId}
       />
+    ) : (
+      <ResultsModeSwitch current="envanter" />
     );
     if (!inventory.ok) {
       return (
@@ -116,16 +119,18 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
     return <InventoryResultsView data={inventory.data} modeSwitch={modeSwitch} />;
   }
 
-  // Sprint görünümü: dönem seçiliyse ve ?sprint= o dönemde değilse dönemin en son yayımlanan sprinti gösterilir.
+  // Sprint görünümü: kapsamı (dönemde olmayan sprint → dönemin en son sprinti, sprintte olmayan ekip → Tüm ekipler)
+  // getTeamResultsPageData çözer; bar onun seçimini gösterir. Dönem listesi ve sprintlerin ekipleri getResultScope'tan.
   const [scope, role] = await Promise.all([getResultScope(), getCurrentRole()]);
   const knownIteration = scope.iterations.some((item) => item.id === iterationParam) ? iterationParam : null;
-  const resolvedSprint = resolveSprint(scope.sprints, { sprintId: sprintParam, iterationId: knownIteration, mode: "sprint" });
-  const result = await getTeamResultsPageData(resolvedSprint?.id ?? parseSprintParam(params[SPRINT_PARAM]));
+  const result = await getTeamResultsPageData({ iterationId: knownIteration, sprintId: sprintParam, teamId: teamParam });
+  const tab = parseTeamResultsTab(params[TAB_PARAM]);
+  const tabExtra: [string, string][] = tab === "people" ? [[TAB_PARAM, PEOPLE_TAB]] : [];
 
   if (!result.ok) {
     return (
       <>
-        <ResultsModeSwitch current="sprint" iterations={scope.iterations} iterationId={knownIteration} />
+        <ResultsModeSwitch current="sprint" iterations={scope.iterations} iterationId={knownIteration} extra={tabExtra} />
         <Card>
         <CardContent>
           <StatusMessage variant="error">{result.message}</StatusMessage>
@@ -152,10 +157,10 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
     result.data.programOverview?.overall.average ??
     null;
   // Seviye sayfaları seçili sprintin iterasyonunu açar ve "Sonuçlara dön" için sprint/sekmeyi taşır.
-  const tab = parseTeamResultsTab(params[TAB_PARAM]);
   const programLevelsHref = levelPageHref("program", iterationId, {
     sprintId: result.data.selectedSprint?.id ?? null,
     tab,
+    teamId: result.data.selectedTeamId ?? null,
   });
   const programLevelCard =
     iterationLevels !== null && result.data.selectedSprint !== null ? (
@@ -183,6 +188,7 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
         errorMessage={peopleResult.ok ? undefined : peopleResult.message}
         sprintId={selectedSprint.id}
         sprintName={selectedSprint.name}
+        teamId={result.data.selectedTeamId ?? null}
       />
     ) : undefined;
 
@@ -191,15 +197,12 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
     <ResultsModeSwitch
       current="sprint"
       iterations={scope.iterations}
-      sprints={scope.sprints.length > 0 ? scope.sprints : result.data.sprints.map((sprint) => ({ ...sprint, iterationId }))}
+      sprints={scope.sprints}
+      teams={scope.teams}
       iterationId={iterationId}
       sprintId={selectedSprint?.id ?? null}
-      sprintHref={(id, sprintIteration) =>
-        `${teamResultsHref(id, tab)}${sprintIteration ? `&${INVENTORY_ITERATION_PARAM}=${sprintIteration}` : ""}`
-      }
-      iterationHref={(id) =>
-        resultsModeHref("sprint", { iterationId: id, extra: tab === "people" ? [[TAB_PARAM, PEOPLE_TAB]] : [] })
-      }
+      teamId={result.data.selectedTeamId}
+      extra={tabExtra}
     />
     <TeamResultsView
       data={result.data}

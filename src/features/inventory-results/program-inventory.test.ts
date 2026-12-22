@@ -13,6 +13,7 @@ import {
   parseInventoryIteration,
   parseResultsMode,
   resolveSprint,
+  resolveTeam,
   resultsModeHref,
 } from "./results-mode";
 
@@ -200,19 +201,23 @@ describe("results-mode", () => {
     expect(resultsModeHref("sprint")).toBe("/sonuclar/ekipler");
   });
 
-  it("dönem ve sprint çözümü: sprint görünümünde dönemin en son sprinti, envanterde program geneli", () => {
+  it("dönem, sprint ve ekip çözümü: dönemde olmayan sprint dönemin en son sprintine, sprintte olmayan ekip Tüm ekiplere", () => {
     const sprints = [
-      { id: 123, iterationId: 97 },
+      { id: 236, iterationId: 97 },
       { id: 122, iterationId: 97 },
       { id: 80, iterationId: 90 },
     ];
-    expect(resolveSprint(sprints, { sprintId: 122, iterationId: null, mode: "sprint" })?.id).toBe(122);
-    expect(resolveSprint(sprints, { sprintId: 122, iterationId: 97, mode: "envanter" })?.id).toBe(122);
-    // Sprint seçili dönemde değilse yok sayılır.
-    expect(resolveSprint(sprints, { sprintId: 122, iterationId: 90, mode: "sprint" })?.id).toBe(80);
-    expect(resolveSprint(sprints, { sprintId: 122, iterationId: 90, mode: "envanter" })).toBeNull();
-    expect(resolveSprint(sprints, { sprintId: null, iterationId: null, mode: "sprint" })?.id).toBe(123);
-    expect(resolveSprint(sprints, { sprintId: null, iterationId: 97, mode: "envanter" })).toBeNull();
+    expect(resolveSprint(sprints, { sprintId: 122, iterationId: null })?.id).toBe(122);
+    expect(resolveSprint(sprints, { sprintId: 122, iterationId: 97 })?.id).toBe(122);
+    expect(resolveSprint(sprints, { sprintId: 122, iterationId: 90 })?.id).toBe(80);
+    expect(resolveSprint(sprints, { sprintId: null, iterationId: null })?.id).toBe(236);
+    expect(resolveSprint(sprints, { sprintId: null, iterationId: 50 })).toBeNull();
+    expect(resolveTeam([1, 2], 2)).toBe(2);
+    expect(resolveTeam([1, 2], 3)).toBeNull();
+    expect(resolveTeam([1, 2], null)).toBeNull();
+    expect(resultsModeHref("envanter", { iterationId: 97, sprintId: 122, teamId: 2 })).toBe(
+      "/sonuclar/ekipler?gorunum=envanter&iterasyon=97&sprint=122&ekip=2",
+    );
   });
 
   it("eski Başlangıç envanteri sonuçları adresi parametreleriyle envanter görünümüne yönlenir", () => {
