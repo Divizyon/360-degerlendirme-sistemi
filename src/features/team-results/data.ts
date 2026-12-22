@@ -72,7 +72,7 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
           await db
             .from("participant_results")
             .select(
-              "id, period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold",
+              "id, period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count",
             )
             .in("period_id", periodIds)
             .not("rater_type", "is", null)
@@ -122,7 +122,7 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
           await db
             .from("participant_results")
             .select(
-              "id, period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count, hidden_by_threshold",
+              "id, period_id, participant_id, competency_id, rater_type, rater_id, avg_score, rater_count",
             )
             .in("period_id", periodIds)
             .is("rater_type", null)

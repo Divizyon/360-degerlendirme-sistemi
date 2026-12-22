@@ -1,12 +1,11 @@
 // Ekip genel ve yetkinlik puanları (US 6.3.1, T6.3.1-01). Saf fonksiyon: veritabanına bağlanmaz.
 //
 // - Genel puan: dönemin kayıtlı sprint ortalaması (deg360.period_results.average_score). Bu ortalama
-//   yalnızca geçerli genel puanı olan katılımcılardan oluşur; eksik ya da akran eşiği altında kalan
-//   katılımcı ortalamaya girmez (AC4). Satır yoksa ya da ortalama boşsa puan hesaplanamadı sayılır (AC5).
+//   yalnızca geçerli genel puanı olan katılımcılardan oluşur; eksik katılımcı ortalamaya girmez (AC4,
+//   sprint-total.ts). Satır yoksa ya da ortalama boşsa puan hesaplanamadı sayılır (AC5).
 // - Yetkinlik puanı: ilişki bazında, katılımcıların birleşik sonuçlarının (rater_id boş satır) ortalaması.
-//   Puanı olmayan ya da eşik nedeniyle gizlenen sonuç ortalamaya girmez, sıfır sayılmaz (AC4).
-//   Geçerli sonuç yoksa puan null'dur; ekran "Hesaplanamadı" yazar (AC5).
-import { MIN_ANONYMOUS_RATER_COUNT } from "@/features/results/result-rows";
+//   Puanı olmayan sonuç ortalamaya girmez, sıfır sayılmaz (AC4). Değerlendirici sayısına göre hiçbir
+//   sonuç gizlenmez (PO, 22 Aralık 2026). Geçerli sonuç yoksa puan null'dur; ekran "Hesaplanamadı" yazar (AC5).
 import { RELATIONS, type Relation } from "@/features/results/calculate-results";
 
 export type TeamPeriod = {
@@ -29,7 +28,6 @@ export type ParticipantResultRow = {
   raterId: string | null;
   score: number | null;
   raterCount: number;
-  hiddenByThreshold: boolean;
 };
 
 export type CompetencyName = { id: string; name: string };
@@ -66,12 +64,6 @@ function isRelation(value: string | null): value is Relation {
   return value !== null && (RELATIONS as readonly string[]).includes(value);
 }
 
-/** Akran sonucu eşik altındaysa (işaretli ya da az değerlendirici) gizli sayılır. */
-function isHidden(row: ParticipantResultRow): boolean {
-  if (row.hiddenByThreshold) return true;
-  return row.relation === "teammate" && row.raterCount < MIN_ANONYMOUS_RATER_COUNT;
-}
-
 function average(values: readonly number[]): number | null {
   if (values.length === 0) return null;
   return values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -90,7 +82,7 @@ export function buildTeamScores(input: {
   const scores = new Map<string, Map<string, Map<Relation, number[]>>>();
   for (const row of input.participantResults) {
     if (row.raterId !== null || row.competencyId === null || !isRelation(row.relation)) continue;
-    if (row.score === null || isHidden(row)) continue;
+    if (row.score === null) continue;
 
     const byCompetency = scores.get(row.periodId) ?? new Map<string, Map<Relation, number[]>>();
     const byRelation = byCompetency.get(row.competencyId) ?? new Map<Relation, number[]>();
@@ -101,7 +93,7 @@ export function buildTeamScores(input: {
     scores.set(row.periodId, byCompetency);
   }
 
-  // Bir yetkinliğin satırı bütün ilişkilerde gizli olsa da ekipte görünsün: listeyi bütün satırlardan kur.
+  // Bir yetkinliğin hiçbir ilişkide puanı olmasa da ekipte görünsün: listeyi bütün satırlardan kur.
   const competencyIdsByPeriod = new Map<string, Set<string>>();
   for (const row of input.participantResults) {
     if (row.competencyId === null || !isRelation(row.relation)) continue;

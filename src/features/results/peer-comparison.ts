@@ -1,6 +1,7 @@
 // Pure business logic for comparing two peer (teammate) evaluation periods for
 // a participant, including imported Google Forms periods (US 2.3.2, T2.3.2-1).
-// Reuses threshold and delta rules from `comparison-shared.ts` / `result-rows.ts`.
+// Reuses delta rules from `comparison-shared.ts`. No rater-count threshold hides a peer score
+// (PO, 22 Aralık 2026); the rater count is still shown next to the score.
 
 import { z } from "zod";
 
@@ -13,20 +14,14 @@ import {
   type ParticipantOption,
 } from "./baseline-comparison";
 import {
-  canRevealThresholdHidden,
   computeScoreDelta,
   DEFAULT_SCALE_KEY,
-  isHiddenFromViewer,
   PERIOD_SOURCE_LABELS,
   type DbPeriodSource,
   type DbPeriodStatus,
   type DbResultStatus,
 } from "./comparison-shared";
 import type { PeriodScoreRow, QuestionWeights } from "./period-scores";
-import { MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
-
-export const INCOMPARABLE_BELOW_THRESHOLD_LABEL =
-  "Karşılaştırılamaz (eşik altı)";
 
 export type PeerComparisonPeriodRow = {
   id: string;
@@ -47,7 +42,6 @@ export type PeerResultRow = {
   raterId: string | null;
   avgScore: number | null;
   raterCount: number;
-  hiddenByThreshold: boolean;
   computedAt: string;
   scaleKey?: string | null;
 };
@@ -71,9 +65,6 @@ export type PeerComparisonPeriodSummary = {
 export type PeerPointView = {
   score: number | null;
   raterCount: number;
-  hidden: boolean;
-  /** True for program_ekibi when viewing a score that is below the anonymity threshold. */
-  belowThresholdForParticipant: boolean;
   dateIso: string | null;
 };
 
@@ -85,15 +76,8 @@ export type PeerComparisonRow = {
   comparable: boolean;
   delta: number | null;
   isProgress: boolean;
-  incomparableReason:
-    | "missing"
-    | "scale_mismatch"
-    | "hidden"
-    | "below_threshold"
-    | null;
-  /** AC4: true for program_ekibi when either period is below the anonymity threshold (< 3 raters). */
-  belowThreshold: boolean;
-  /** AC3: true when rater counts differ between the two periods (only revealed if viewer can see counts). */
+  incomparableReason: "missing" | "scale_mismatch" | null;
+  /** AC3: true when rater counts differ between the two periods. */
   raterCountDiffers: boolean;
   /** AC3: true when the teammate question set differs between the two periods. */
   questionSetDiffers: boolean;
@@ -178,8 +162,7 @@ export function buildQuestionSetSignature(
  * Pure peer-to-peer period comparison builder (US 2.3.2 AC1–AC5).
  * - AC2: computes `second - first` for comparable competencies
  * - AC3: flags rater count and question set differences
- * - AC4: withholds `< 3` / `hidden_by_threshold` peer scores & deltas from participants;
- *        reveals them to `program_ekibi`
+ * - AC4: no rater-count threshold; every peer score and delta is shown (PO, 22 Aralık 2026)
  * - AC5: missing values stay `null` (never treated as 0)
  */
 export function buildPeerComparison(input: {
@@ -188,7 +171,6 @@ export function buildPeerComparison(input: {
   results: readonly PeerResultRow[];
   questions: readonly PeerQuestionRow[];
   competencies: readonly CompetencyOption[];
-  viewerRole: Role;
 }): { rows: PeerComparisonRow[]; warnings: string[] } {
   const {
     firstPeriod,
@@ -196,7 +178,6 @@ export function buildPeerComparison(input: {
     results,
     questions,
     competencies,
-    viewerRole,
   } = input;
 
   if (!firstPeriod || !secondPeriod) {
@@ -222,7 +203,6 @@ export function buildPeerComparison(input: {
     ),
   );
 
-  const revealHidden = canRevealThresholdHidden(viewerRole);
   let anyRaterCountDiffers = false;
   let anyQuestionSetDiffers = false;
 
@@ -238,14 +218,8 @@ export function buildPeerComparison(input: {
         (r) => r.periodId === secondPeriod.id && r.competencyId === competencyId,
       ) ?? null;
 
-    const firstPoint = toPoint(firstRow, viewerRole);
-    const secondPoint = toPoint(secondRow, viewerRole);
-
-    const hidden = Boolean(firstPoint?.hidden || secondPoint?.hidden);
-    const belowThreshold = Boolean(
-      firstPoint?.belowThresholdForParticipant ||
-        secondPoint?.belowThresholdForParticipant,
-    );
+    const firstPoint = toPoint(firstRow);
+    const secondPoint = toPoint(secondRow);
 
     const firstScale =
       firstRow?.scaleKey !== undefined
@@ -260,38 +234,19 @@ export function buildPeerComparison(input: {
           ? secondPeriod.scaleKey
           : DEFAULT_SCALE_KEY;
 
-    // AC4 + AGENTS.md §6: threshold restricts what participants see; program_ekibi
-    // sees below-threshold scores and their delta alongside the below-threshold note.
-    const calc = hidden
-      ? ({
-          comparable: false,
-          delta: null,
-          isProgress: false,
-          reason: "hidden",
-        } as const)
-      : belowThreshold && !revealHidden
-        ? ({
-            comparable: false,
-            delta: null,
-            isProgress: false,
-            reason: "below_threshold",
-          } as const)
-        : computeScoreDelta({
-            baselineScore: firstPoint?.score ?? null,
-            currentScore: secondPoint?.score ?? null,
-            baselineScaleKey: firstRow ? firstScale : null,
-            currentScaleKey: secondRow ? secondScale : null,
-            hidden: false,
-          });
+    const calc = computeScoreDelta({
+      baselineScore: firstPoint?.score ?? null,
+      currentScore: secondPoint?.score ?? null,
+      baselineScaleKey: firstRow ? firstScale : null,
+      currentScaleKey: secondRow ? secondScale : null,
+    });
 
-    // AC3: check rater count difference when both periods have non-hidden results
-    // (or program_ekibi is viewing). Never leak exact rater counts of hidden rows to participants.
+    // AC3: check rater count difference when both periods have a score.
     const canCompareRaterCounts =
       firstRow !== null &&
       secondRow !== null &&
       firstRow.avgScore !== null &&
-      secondRow.avgScore !== null &&
-      (!hidden || revealHidden);
+      secondRow.avgScore !== null;
     const raterCountDiffers =
       canCompareRaterCounts && firstRow.raterCount !== secondRow.raterCount;
 
@@ -327,7 +282,6 @@ export function buildPeerComparison(input: {
       delta: calc.delta,
       isProgress: calc.isProgress,
       incomparableReason: calc.comparable ? null : calc.reason,
-      belowThreshold: !hidden && belowThreshold,
       raterCountDiffers,
       questionSetDiffers,
     });
@@ -348,38 +302,11 @@ export function buildPeerComparison(input: {
   return { rows, warnings };
 }
 
-function toPoint(
-  row: PeerResultRow | null,
-  viewerRole: Role,
-): PeerPointView | null {
+function toPoint(row: PeerResultRow | null): PeerPointView | null {
   if (!row) return null;
-
-  const belowThreshold =
-    row.hiddenByThreshold ||
-    (row.avgScore !== null && row.raterCount < MIN_ANONYMOUS_RATER_COUNT);
-
-  const hidden = isHiddenFromViewer({
-    raterType: "teammate",
-    raterCount: row.raterCount,
-    hiddenByThreshold: row.hiddenByThreshold,
-    viewerRole,
-  });
-
-  if (hidden) {
-    return {
-      score: null,
-      raterCount: 0,
-      hidden: true,
-      belowThresholdForParticipant: true,
-      dateIso: row.computedAt,
-    };
-  }
-
   return {
     score: row.avgScore,
     raterCount: row.raterCount,
-    hidden: false,
-    belowThresholdForParticipant: belowThreshold,
     dateIso: row.computedAt,
   };
 }
@@ -500,7 +427,6 @@ export async function loadPeerComparison(
                     raterId: row.raterId,
                     avgScore: row.avgScore,
                     raterCount: row.raterCount,
-                    hiddenByThreshold: row.hiddenByThreshold,
                     computedAt: row.computedAt,
                     scaleKey: row.scaleKey,
                   }),
@@ -535,7 +461,6 @@ export async function loadPeerComparison(
       results,
       questions,
       competencies,
-      viewerRole,
     });
 
     return {

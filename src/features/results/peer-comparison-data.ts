@@ -97,7 +97,7 @@ export async function getPeerComparisonData(request: {
         .schema("deg360")
         .from("participant_results")
         .select(
-          "period_id, participant_id, competency_id, rater_id, avg_score, rater_count, hidden_by_threshold, computed_at",
+          "period_id, participant_id, competency_id, rater_id, avg_score, rater_count, computed_at",
         )
         .eq("participant_id", participantId)
         .eq("rater_type", "teammate")
@@ -113,7 +113,6 @@ export async function getPeerComparisonData(request: {
         raterId: row.rater_id,
         avgScore: row.avg_score === null ? null : Number(row.avg_score),
         raterCount: row.rater_count,
-        hiddenByThreshold: row.hidden_by_threshold,
         computedAt: row.computed_at,
       }));
     },

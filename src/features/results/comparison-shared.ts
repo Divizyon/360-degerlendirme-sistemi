@@ -1,13 +1,7 @@
 // Shared pure helpers for Epic 2 result comparisons (US 2.3.1, US 2.3.2, US 2.3.4).
-// Reuses anonymity threshold constants from `result-rows.ts` without duplicating rules.
+// No rater-count threshold: no score is hidden because of few raters (PO, 22 Aralık 2026).
 
-import type { Role } from "@/lib/auth/roles";
 import type { Database } from "@/types/database";
-
-import {
-  ANONYMOUS_RELATIONS,
-  MIN_ANONYMOUS_RATER_COUNT,
-} from "./result-rows";
 
 export type DbPeriodSource = Database["deg360"]["Enums"]["period_source"];
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
@@ -35,39 +29,9 @@ export function roundTwoDecimals(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-/**
- * Only authorized program team members may see scores hidden by the anonymity
- * threshold (`hidden_by_threshold` / `< 3` raters on teammate).
- */
-export function canRevealThresholdHidden(role: Role): boolean {
-  return role === "program_ekibi";
-}
-
-/**
- * Checks whether an anonymous relation result must be withheld from the viewer.
- * Mirrors the single source of truth in `result-rows.ts`.
- */
-export function isHiddenFromViewer(input: {
-  raterType: DbRaterType | null;
-  raterCount: number;
-  hiddenByThreshold: boolean;
-  viewerRole: Role;
-}): boolean {
-  if (canRevealThresholdHidden(input.viewerRole)) return false;
-  if (input.hiddenByThreshold) return true;
-  if (
-    input.raterType !== null &&
-    (ANONYMOUS_RELATIONS as ReadonlySet<string>).has(input.raterType) &&
-    input.raterCount < MIN_ANONYMOUS_RATER_COUNT
-  ) {
-    return true;
-  }
-  return false;
-}
-
 export type DeltaComputation =
   | { comparable: true; delta: number; isProgress: boolean }
-  | { comparable: false; delta: null; isProgress: false; reason: "missing" | "scale_mismatch" | "hidden" };
+  | { comparable: false; delta: null; isProgress: false; reason: "missing" | "scale_mismatch" };
 
 /**
  * Computes `current - baseline` only when both scores exist and share the exact
@@ -79,11 +43,7 @@ export function computeScoreDelta(input: {
   currentScore: number | null;
   baselineScaleKey: string | null;
   currentScaleKey: string | null;
-  hidden?: boolean;
 }): DeltaComputation {
-  if (input.hidden) {
-    return { comparable: false, delta: null, isProgress: false, reason: "hidden" };
-  }
   if (input.baselineScore === null || input.currentScore === null) {
     return { comparable: false, delta: null, isProgress: false, reason: "missing" };
   }

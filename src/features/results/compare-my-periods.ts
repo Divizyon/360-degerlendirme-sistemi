@@ -2,21 +2,14 @@
 // US 7.1.1 (T7.1.1-02) – adds the evaluation type scores and the change
 // direction (increase, decrease, unchanged), and a mentor mode for the mentor
 // screen (T7.3.1-01, T7.3.1-03).
-// Pure: no React or database imports. The two periods come already loaded and
-// already masked by load-my-results.ts (threshold, anonymity), so nothing here
-// can show more than the single period pages do. The overall period score comes
-// from my-period-scores.ts (US 3.3.1), already hidden when peer is hidden.
-//
-// Mentor mode contract (T7.3.1): the mentor screen loads its data another way,
-// so its inputs must still carry `raterCount` on every peer cell and a hidden
-// peer type score as `hidden`. As a second layer, mentor mode itself treats a
-// peer cell with fewer than MIN_ANONYMOUS_RATER_COUNT raters (or an unknown
-// count) as "Yeterli yanıt yok", and hides the overall score when the type
-// scores could not be loaded (fail-closed).
+// Pure: no React or database imports. The two periods come already loaded by
+// load-my-results.ts (anonymity of rater identity), so nothing here can show
+// more than the single period pages do. The overall period score comes from
+// my-period-scores.ts (US 3.3.1). No rater-count threshold hides a score
+// (PO, 22 Aralık 2026); a side the database returns as hidden shows no score.
 
 import { formatScore, RELATIONS, type Relation } from "./calculate-results";
 import type { MyPeriodResultView, MyRelationCell, MyRelationStatus } from "./load-my-results";
-import { MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
 import {
   MY_TYPE_SCORE_ORDER,
   type MyOverallScore,
@@ -65,13 +58,6 @@ export type MyOverallComparison = Omit<MyComparisonCell, "relation"> & {
 /** One evaluation type's score in both periods (US 7.1.1 AC2). */
 export type MyTypeComparison = MyOverallComparison & { type: MyScoreType };
 
-/**
- * Who looks at the comparison (Kararlar 7). Participant: with fewer than 3
- * peers only the peer type score is hidden. Mentor: the peer and the overall
- * score are hidden ("Yeterli yanıt yok") and no difference is worked out.
- */
-export type ComparisonMode = "participant" | "mentor";
-
 export type MyPeriodComparison = {
   first: { id: string; title: string };
   second: { id: string; title: string };
@@ -107,12 +93,6 @@ export function changeDirection(difference: number): ChangeDirection {
  * works out the difference second − first of the shown, one decimal scores (AC2). A difference is given only
  * when both cells are scored; otherwise a reason is given (AC3). Mentor and
  * program team are compared by their combined cell score only, not per rater.
- *
- * Mentor mode (Kararlar 7): inputs must carry `raterCount` on peer cells and a
- * hidden peer type score as `hidden`. A peer cell with an unknown or too small
- * rater count is hidden here too (maskPeerCellForMentor), and the overall score
- * is hidden in a period whose peer score is hidden or whose type scores could
- * not be loaded.
  */
 export function compareMyPeriods(
   first: MyPeriodResultView,
@@ -121,19 +101,14 @@ export function compareMyPeriods(
   options: {
     /** Evaluation type scores of both periods (US 7.1.1 AC2); null when not loaded. */
     typeScores?: { first: MyTypeScore[]; second: MyTypeScore[] } | null;
-    mode?: ComparisonMode;
   } = {},
 ): MyPeriodComparison {
-  const mode = options.mode ?? "participant";
   const firstById = new Map(first.competencies.map((item) => [item.id, item]));
   const secondById = new Map(second.competencies.map((item) => [item.id, item]));
   const cellOf = (
     competency: MyPeriodResultView["competencies"][number] | undefined,
     relation: Relation,
-  ) => {
-    const cell = competency?.relations.find((item) => item.relation === relation);
-    return mode === "mentor" ? maskPeerCellForMentor(cell) : cell;
-  };
+  ) => competency?.relations.find((item) => item.relation === relation);
 
   const ids = new Set([...firstById.keys(), ...secondById.keys()]);
   const rows: MyComparisonRow[] = [...ids].map((id) => {
@@ -160,45 +135,14 @@ export function compareMyPeriods(
   );
 
   const typeScores = options.typeScores ?? null;
-  // Mentor mode: in a period where the peer score is hidden, the overall score
-  // is hidden too (Kararlar 7). Checked here as well, not only in the database.
-  // Fail-closed: without type scores the peer state is unknown, so it is hidden.
-  // A period with no peer type row at all (no peer evaluation) keeps its score.
-  const peerHidden = (scores: readonly MyTypeScore[]) =>
-    scores.some((score) => score.type === "teammate" && score.status === "hidden");
-  const hideOverall = (score: MyOverallScore, scores: readonly MyTypeScore[] | undefined) =>
-    mode === "mentor" && (scores === undefined || peerHidden(scores))
-      ? ({ status: "hidden" } as const)
-      : score;
 
   return {
     first: { id: first.period.id, title: first.period.title },
     second: { id: second.period.id, title: second.period.title },
-    overall: overall
-      ? compareScores(
-          sideOf(hideOverall(overall.first, typeScores?.first)),
-          sideOf(hideOverall(overall.second, typeScores?.second)),
-        )
-      : null,
+    overall: overall ? compareScores(sideOf(overall.first), sideOf(overall.second)) : null,
     types: typeScores ? compareTypes(typeScores.first, typeScores.second) : [],
     rows,
   };
-}
-
-/**
- * Mentor mode, second layer (Kararlar 7): a peer cell with an unknown rater
- * count or fewer than MIN_ANONYMOUS_RATER_COUNT raters is treated as
- * "insufficient_responses" with no score. A cell without any evaluation
- * ("no_evaluation") and every other relation are left as they are.
- */
-export function maskPeerCellForMentor(
-  cell: MyRelationCell | undefined,
-): MyRelationCell | undefined {
-  if (!cell || cell.relation !== "teammate" || cell.status === "no_evaluation") return cell;
-  const enoughRaters =
-    typeof cell.raterCount === "number" && cell.raterCount >= MIN_ANONYMOUS_RATER_COUNT;
-  if (enoughRaters && cell.status === "scored") return cell;
-  return { ...cell, status: "insufficient_responses", score: null, raters: [] };
 }
 
 type ScoreSide = { status: MyRelationStatus; score: number | null };
