@@ -89,15 +89,15 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
     expect(html).toContain("09:00 – 23:59");
     expect(html).toContain("4 katılımcı");
     expect(html).toContain("Durum: Kapandı");
-    expect(html).toMatch(/href="\/donemler\/inv"[^>]*>Detay/);
+    expect(html).toMatch(/aria-label="Geçmiş akran aktarımı: Detay"[^>]*href="\/donemler\/inv"/);
     expect(html).toContain('data-tone="done"');
 
-    // Open sprint: accent card and pill, days to close, completion with a bar, "Takip et".
+    // Open sprint: accent card and pill, days to close, completion with a bar; the card opens the sprint page.
     expect(html).toContain("360° değerlendirme · kapanışa 3 gün");
     expect(html).toContain("%33 tamamlandı");
     expect(html).toContain("width:33%");
     expect(html).toContain("1 squad · 3 kişi");
-    expect(html).toMatch(/href="\/donemler\/sprint\/11\?donem=7"[^>]*>Takip et/);
+    expect(html).toMatch(/aria-label="Sprint 1: Takip et"[^>]*href="\/donemler\/sprint\/11\?donem=7"/);
     expect(html).toContain('data-tone="open"');
     expect(html).toContain("border-[var(--accent-default)]");
     expect(html).toMatch(/accent-text[^"]*"><span aria-hidden="true">●<\/span>Açık<\/span>/);
@@ -120,15 +120,13 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
     expect(sprint).not.toContain(` ${AMBER_FRAME}`);
     expect(sprint).toContain(HOVER_FRAME);
     expect(inventory).toContain(HOVER_FRAME);
-    expect(sprint).toContain('aria-current="true"');
     expect(inventory).not.toContain("data-selected");
-    expect(inventory).not.toContain('aria-current="true"');
   });
 
   it("selects the card named in ?secim= and keeps the node colours from the status", () => {
     const html = renderToStaticMarkup(<PeriodOverviewTable {...base} now={NOW} selection="donem:inv" />);
     const [inventory, sprint] = cardsOf(html);
-    expect(inventory).toContain('aria-current="true"');
+    expect(inventory).toContain('data-selected="true"');
     expect(inventory).not.toContain(` ${AMBER_FRAME}`);
     expect(sprint).toContain(HOVER_FRAME);
     // Nodes: closed import green, open sprint accent, whatever is selected.
@@ -136,35 +134,34 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
       (match) => match[1],
     );
     expect(tones).toEqual(["done", "open"]);
-    // The open status stays on the open row: pill, completion, amber "Takip et".
+    // The open status stays on the open row: pill and completion.
     expect(sprint).toContain("●");
     expect(sprint).toContain("%33 tamamlandı");
   });
 
-  it("gives each card a select link and a separate action link, none nested", () => {
+  // Efe (23 Ara): "direk basınca içine girsin, takip et butonunu kaldır".
+  it("makes the whole card one stretched link to where Takip et / Detay went; no separate action link", () => {
     const html = renderToStaticMarkup(
       <PeriodOverviewTable {...base} status={undefined} query="x" now={NOW} />,
     );
     const cards = cardsOf(html);
     for (const card of cards) {
-      expect(card.match(/<a /g)).toHaveLength(2);
-      expect(card).not.toMatch(/<a [^>]*>(?:(?!<\/a>)[^])*<a /);
+      expect(card.match(/<a /g)).toHaveLength(1);
+      expect(card).toMatch(/<a [^>]*data-slot="row-link"[^>]*class="absolute inset-0 z-0/);
+      expect(card).toContain("cursor-pointer");
+      expect(card).not.toMatch(/>Takip et|>Detay|>Düzenle/);
     }
-    // Select link: the list address with ?secim=, other parameters kept, z-0 stretched.
-    expect(cards[1]).toMatch(/<a [^>]*data-slot="select-card"[^>]*href="\/donemler\?donem=7&amp;q=x&amp;secim=sprint%3A11"/);
-    expect(cards[1]).toContain("absolute inset-0 z-0");
-    expect(cards[1]).toContain('<span class="sr-only">Seç: Sprint 1</span>');
-    expect(cards[0]).toContain("Seç: Geçmiş akran aktarımı");
-    // Action link on top navigates.
-    expect(cards[1]).toMatch(/<a [^>]*class="relative z-10[^"]*"[^>]*href="\/donemler\/sprint\/11\?donem=7">Takip et/);
-    expect(cards[0]).toMatch(/href="\/donemler\/inv">Detay/);
+    expect(cards[1]).toMatch(/<a data-slot="row-link" aria-label="Sprint 1: Takip et"[^>]*href="\/donemler\/sprint\/11\?donem=7"/);
+    expect(cards[0]).toMatch(/<a data-slot="row-link" aria-label="Geçmiş akran aktarımı: Detay"[^>]*href="\/donemler\/inv"/);
+    // The scope pill stays.
+    expect(cards[1]).toContain("1 squad · 3 kişi");
   });
 
   it("offers Düzenle on a draft import, to its edit page", () => {
     const html = renderToStaticMarkup(
       <PeriodOverviewTable {...base} periods={[{ ...periods[1]!, status: "draft" }]} now={NOW} />,
     );
-    expect(html).toMatch(/href="\/donemler\/inv\/duzenle"[^>]*>Düzenle/);
+    expect(html).toMatch(/aria-label="[^"]*: Düzenle"[^>]*href="\/donemler\/inv\/duzenle"/);
     expect(html).toContain('data-tone="draft"');
   });
 
