@@ -310,6 +310,7 @@ describe("review", () => {
     ).toEqual([
       { label: "Dönem", value: "Güz 2026" },
       { label: "Sprintler", value: "Marketplace, Program İzleme" },
+      { label: "Ekipler", value: "Divizyon Günlüğü" },
       { label: "Katılımcı", value: "23" },
       { label: "Türler", value: "Öz, Mentor" },
       {

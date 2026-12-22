@@ -409,6 +409,11 @@ export function reviewRows(input: {
   return [
     { label: "Dönem", value: input.iterationName ? shortIterationName(input.iterationName) : "—" },
     { label: "Sprintler", value: input.sprints.map((sprint) => sprint.name).join(", ") || "—" },
+    // Efe (22 Ara): yalnız seçili ekipler (Ekipler adımı); aynı ekip birden çok sprintte bir kez yazılır.
+    {
+      label: "Ekipler",
+      value: [...new Set(input.sprints.flatMap((sprint) => ownSquads(sprint).map((squad) => squad.teamName)))].join(", ") || "—",
+    },
     { label: "Katılımcı", value: String(distinctParticipantCount(input.sprints)) },
     { label: "Türler", value: evaluationTypeLabels(input.types).join(", ") || "—" },
     {
