@@ -1,6 +1,6 @@
 // "Dönem özeti" card of /donemler (035, redesigned in 038 EK 3 as a vertical
 // timeline). Pure helpers only: one row per sprint (its squad periods
-// together) and one row per inventory without a sprint ("Program geneli"),
+// together) and one row per peer import without a sprint ("Program geneli"),
 // with dates in Turkey time, scope, completion, the summary line and each
 // row's action. No database: the rows come from the period list the page
 // already loaded.
@@ -12,20 +12,12 @@ import { MISSING_NAME } from "./load-period-list";
 import { periodDetailPath } from "./period-detail";
 import { isStandalonePeriod } from "./period-groups";
 import type { PeriodListStatus } from "./period-status";
-import { PERIOD_SOURCE_LABELS } from "./schemas";
+import { isInventorySource, PERIOD_SOURCE_LABELS } from "./schemas";
 import { sprintOrdinalLabel, sprintOrdinals } from "./sprint-ordinal";
 import { sprintPageHref } from "./sprint-page";
 
-/** Subtitle of a sprint row when the sprint has no name of its own (038 EK 6: fallback only). */
-export const SPRINT_EVALUATION_LABEL = "360° Değerlendirme";
 /** Subtitle of an inventory row. */
 export const PROGRAM_WIDE_LABEL = "Program geneli · sprintten bağımsız";
-
-/** Title of an inventory row (038 EK 3): the type, not the period title. */
-export const INVENTORY_TYPE_LABELS: Readonly<Record<string, string>> = {
-  baseline_inventory: "Başlangıç envanteri",
-  end_inventory: "Bitiş envanteri",
-};
 
 export type OverviewRow = {
   key: string;
@@ -34,7 +26,7 @@ export type OverviewRow = {
   sprintId: number | null;
   /** "Sprint 1" / "Başlangıç envanteri". */
   title: string;
-  /** "360° Değerlendirme" / "Program geneli · sprintten bağımsız". */
+  /** The sprint's own name, else its content (sprintContentLabel); "Program geneli · sprintten bağımsız". */
   subtitle: string;
   startsAt: string;
   endsAt: string;
@@ -208,10 +200,9 @@ function taskTotals(
 }
 
 /**
- * Rows by start time (the start-of-term inventory first, the end-of-term one
- * after the sprints). A sprint row joins its squad periods: earliest start,
+ * Rows by start time. A sprint row joins its squad periods: earliest start,
  * latest end, distinct squads and participants, tasks, shared status. Periods
- * without a sprint that are not inventories (old imports) get no row. A squad
+ * without a sprint get no row, except peer imports. A squad
  * with more than one evaluation in the sprint (round 2, 3…; Efe, 21 Ara) still
  * counts as one squad; the tasks and people of all its evaluations are summed.
  *
@@ -231,15 +222,26 @@ export function buildOverviewRows(
   const bySprint = new Map<number, OverviewPeriod[]>();
   const rows: OverviewRow[] = [];
 
+  // An inventory tied to a sprint is listed on the sprint's page, not as a row of its own. It does not
+  // change the sprint row's dates and counts, unless the sprint has nothing else.
+  const sprintInventories = new Map<number, OverviewPeriod[]>();
+
   for (const period of periods) {
+    if (period.sprintId !== null && isInventorySource(period.source)) {
+      const list = sprintInventories.get(period.sprintId) ?? [];
+      list.push(period);
+      sprintInventories.set(period.sprintId, list);
+      continue;
+    }
     if (period.sprintId !== null) {
       const list = bySprint.get(period.sprintId) ?? [];
       list.push(period);
       bySprint.set(period.sprintId, list);
       continue;
     }
-    // Periods without a sprint (as in "Sprintten bağımsız değerlendirmeler"): inventories and peer imports.
-    if (!isStandalonePeriod(period)) continue;
+    // Inventories belong to a sprint (user, 22 Ara): an old one without a sprint is not a step of the
+    // program period. It stays in "Sprintten bağımsız değerlendirmeler" only; peer imports get a row.
+    if (!isStandalonePeriod(period) || isInventorySource(period.source)) continue;
     // A draft inventory has no counted tasks yet, so it also shows its audience
     // (inceleme K-3: "N katılımcı" with 0 tasks is intended, pinned by a test).
     const own = distinctParticipants(countedIds([period]), participation);
@@ -254,7 +256,7 @@ export function buildOverviewRows(
       key: period.id,
       kind: "inventory",
       sprintId: null,
-      title: INVENTORY_TYPE_LABELS[period.source] ?? PERIOD_SOURCE_LABELS[period.source],
+      title: PERIOD_SOURCE_LABELS[period.source],
       subtitle: PROGRAM_WIDE_LABEL,
       startsAt: period.startsAt,
       endsAt: period.endsAt,
@@ -266,16 +268,13 @@ export function buildOverviewRows(
     });
   }
 
+  const evaluatedSprints = new Set(bySprint.keys());
+  for (const [sprintId, list] of sprintInventories) {
+    if (!bySprint.has(sprintId)) bySprint.set(sprintId, list);
+  }
+
   for (const [sprintId, list] of bySprint) {
     const first = list[0]!;
-    const startsAt = list.reduce(
-      (min, period) => (timeOf(period.startsAt) < timeOf(min) ? period.startsAt : min),
-      first.startsAt,
-    );
-    const endsAt = list.reduce(
-      (max, period) => (timeOf(period.endsAt) > timeOf(max) ? period.endsAt : max),
-      first.endsAt,
-    );
     const squads = new Set(list.flatMap((period) => (period.teamId === null ? [] : [period.teamId])));
     // Tasks and people of draft squad periods are not counted (Efe, 21 Ara).
     const ids = countedIds(list);
@@ -283,9 +282,12 @@ export function buildOverviewRows(
       key: `sprint-${sprintId}`,
       kind: "sprint",
       sprintId,
-      ...sprintTitles(ordinals.get(sprintId) ?? null, sprintNames.get(sprintId) ?? first.sprintName),
-      startsAt,
-      endsAt,
+      ...sprintTitles(
+        ordinals.get(sprintId) ?? null,
+        sprintNames.get(sprintId) ?? first.sprintName,
+        sprintContentLabel({ evaluations: evaluatedSprints.has(sprintId), inventories: sprintInventories.has(sprintId) }),
+      ),
+      ...periodSpan(list),
       scopeText: sprintScopeText(squads.size, distinctParticipants(ids, participation)),
       status: commonStatus(list.map((period) => period.status)),
       ...taskTotals(ids, participation),
@@ -302,7 +304,7 @@ export function buildOverviewRows(
       key: `sprint-${sprint.id}`,
       kind: "sprint",
       sprintId: sprint.id,
-      ...sprintTitles(ordinals.get(sprint.id) ?? null, sprint.name),
+      ...sprintTitles(ordinals.get(sprint.id) ?? null, sprint.name, ""),
       startsAt: sprintDayStart(sprint.startsOn),
       endsAt: sprintDayEnd(sprint.endsOn ?? sprint.startsOn),
       scopeText: NO_EVALUATION_SCOPE,
@@ -316,6 +318,15 @@ export function buildOverviewRows(
   }
 
   return rows.sort((a, b) => timeOf(a.startsAt) - timeOf(b.startsAt) || a.title.localeCompare(b.title, "tr"));
+}
+
+/** Earliest start and latest end of a group of periods. */
+export function periodSpan(list: readonly Pick<OverviewPeriod, "startsAt" | "endsAt">[]): { startsAt: string; endsAt: string } {
+  const first = list[0]!;
+  return {
+    startsAt: list.reduce((min, period) => (timeOf(period.startsAt) < timeOf(min) ? period.startsAt : min), first.startsAt),
+    endsAt: list.reduce((max, period) => (timeOf(period.endsAt) > timeOf(max) ? period.endsAt : max), first.endsAt),
+  };
 }
 
 /** Rows that are evaluations (the summary card counts these; 050 EK 1). */
@@ -332,18 +343,29 @@ function sprintDayEnd(day: string | null): string {
   return day ? `${day}T23:59:00+03:00` : "";
 }
 
+/** What the sprint has: "360° değerlendirme · Envanter testi" (user, 22 Ara). */
+export function sprintContentLabel(has: { evaluations: boolean; inventories: boolean }): string {
+  return [has.evaluations ? "360° değerlendirme" : null, has.inventories ? "Envanter testi" : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /**
  * 038 EK 6: title "Sprint N" (place by start date in the program period),
  * subtitle the sprint's own name ("Divizyon Günlüğü"). Without a number the
- * name is the title; without a usable name the subtitle is "360° Değerlendirme".
+ * name is the title; without a usable name the subtitle is `content`.
  */
-export function sprintTitles(ordinal: number | null, name: string | null | undefined): { title: string; subtitle: string } {
+export function sprintTitles(
+  ordinal: number | null,
+  name: string | null | undefined,
+  content: string,
+): { title: string; subtitle: string } {
   const trimmed = name?.trim() ?? "";
   const usable = trimmed !== "" && trimmed !== MISSING_NAME;
-  if (ordinal === null) return { title: usable ? trimmed : MISSING_NAME, subtitle: SPRINT_EVALUATION_LABEL };
+  if (ordinal === null) return { title: usable ? trimmed : MISSING_NAME, subtitle: content };
   const title = sprintOrdinalLabel(ordinal);
   const sameAsTitle = trimmed.toLocaleLowerCase("tr") === title.toLocaleLowerCase("tr");
-  return { title, subtitle: usable && !sameAsTitle ? trimmed : SPRINT_EVALUATION_LABEL };
+  return { title, subtitle: usable && !sameAsTitle ? trimmed : content };
 }
 
 export type OverviewFilters = { sprintId?: number; status?: PeriodDisplayStatus };

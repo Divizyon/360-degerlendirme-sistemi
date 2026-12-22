@@ -1,8 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { MIN_ANONYMOUS_RATER_COUNT } from "@/features/results/result-rows";
-
 import { MAX_EXTENSION_BUSINESS_DAYS } from "./extend-period";
 import { squadCode } from "./evaluation-types";
 import type { PeriodDetailData } from "./period-detail-data";
@@ -193,7 +191,9 @@ describe("PeriodDetailView", () => {
   it("writes the rules from the code constants", () => {
     const html = renderToStaticMarkup(<PeriodDetailView {...data("active")} tab="kurallar" />);
     expect(html).toContain(`en fazla ${MAX_EXTENSION_BUSINESS_DAYS} iş günü`);
-    expect(html).toContain(`en az ${MIN_ANONYMOUS_RATER_COUNT} farklı kişi`);
+    // Değerlendirici sayısı şartı kalktı (PO, 22 Aralık 2026); kimlik gizliliği kuralı yazılır.
+    expect(html).not.toMatch(/en az \d+ farklı kişi/);
+    expect(html).toContain("değerlendirici sayısı şartı yoktur");
   });
 
   it("shows the question count and the questions link on the forms tab", () => {

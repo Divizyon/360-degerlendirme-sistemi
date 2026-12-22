@@ -19,7 +19,7 @@ export const ACCESS_REQUEST_MESSAGES = {
   loadFailed: "Yetki talepleri yüklenemedi.",
   requested: "Talep iletildi.",
   cancelled: "Talep iptal edildi.",
-  approved: "Talep onaylandı; akran inceleme yetkisi verildi.",
+  approved: "Talep onaylandı; hesap yetkisi verildi.",
   declined: "Talep reddedildi.",
 } as const;
 

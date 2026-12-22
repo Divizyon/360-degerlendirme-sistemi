@@ -4,12 +4,10 @@
 // cards. No database; the data comes from evaluation-type-page-data.ts.
 //
 // Anonymity (AGENTS.md §6): rater names are never part of the output. Scores
-// come with a per-period rater key only; peer averages need at least
-// MIN_ANONYMOUS_RATER_COUNT answers, and the cards about a lead / mentor need
-// the same number of answers before any average is shown.
+// come with a per-period rater key only. There is no minimum number of answers:
+// an average is shown from the first answer on (PO, 22 Aralık 2026).
 
 import { formatScore } from "@/features/results/calculate-results";
-import { MIN_ANONYMOUS_RATER_COUNT } from "@/features/results/result-rows";
 
 import {
   EVALUATION_TYPES,
@@ -26,8 +24,6 @@ import { isInventorySource } from "./schemas";
 export const TYPE_PAGE_MESSAGES = {
   loadFailed: "Değerlendirme türü yüklenemedi. Lütfen sayfayı yenileyin.",
   noResponses: "Henüz yanıt yok.",
-  peerThreshold: `En az ${MIN_ANONYMOUS_RATER_COUNT} yanıt gerekir`,
-  partnerThreshold: `Sonuç için en az ${MIN_ANONYMOUS_RATER_COUNT} yanıt gerekir.`,
 } as const;
 
 /** Query parameter of the two-way types: `hak` (about the participants) or `den` (about the lead/mentor). */
@@ -64,24 +60,26 @@ type TypeAssignment = {
   rateeName: string;
 };
 
+type EvaluationTypeTab = EvaluationTypeRowData & { icon: (typeof EVALUATION_TYPES)[number]["icon"] };
+
 /**
  * Tabs of the page: all six types, always, in prototype order (user decision,
  * task 031: İlerleme anketi · Öz · Akran · Lead · Teknik · Mentor; never
  * Program ekibi). A type without tasks gets 0 / 0.
  */
-export function typePageTabs(assignments: readonly TypeAssignment[]): EvaluationTypeRowData[] {
+export function typePageTabs(assignments: readonly TypeAssignment[]): EvaluationTypeTab[] {
   const withTasks = new Map(summarizeEvaluationTypes(assignments).rows.map((row) => [row.key, row]));
   return EVALUATION_TYPES.map(
-    (type) =>
-      withTasks.get(type.key) ?? {
-        key: type.key,
-        label: type.label,
-        description: type.description,
-        icon: type.icon,
-        assigned: 0,
-        completed: 0,
-        percent: 0,
-      },
+    (type) => ({
+      key: type.key,
+      label: type.label,
+      description: type.description,
+      assigned: 0,
+      completed: 0,
+      percent: 0,
+      ...withTasks.get(type.key),
+      icon: type.icon,
+    }),
   );
 }
 
@@ -179,16 +177,13 @@ export type RateeRow = {
   completed: number;
   /** "Tamamlandı" / "Bekliyor" for one task, "x / y" for several (always "x / y" for peers). */
   responseLabel: string;
-  /** Null when hidden or when there is no score. */
+  /** Null when there is no score. */
   average: number | null;
-  /** True when a peer average is hidden for having too few answers. */
-  belowThreshold: boolean;
 };
 
 /**
  * People table (Öz, Akran and the "Katılımcılar hakkında" side of Lead, Teknik
- * and Mentor): one row per evaluated participant. Only peers have the
- * minimum-answers rule (AGENTS.md §6).
+ * and Mentor): one row per evaluated participant.
  */
 export function rateeRows(
   assignments: readonly TypeAssignment[],
@@ -207,21 +202,18 @@ export function rateeRows(
   const isPeer = raterType === "teammate";
   return [...byRatee.entries()]
     .map(([rateeId, entry]): RateeRow => {
-      const belowThreshold = isPeer && entry.completed < MIN_ANONYMOUS_RATER_COUNT;
-      const value = belowThreshold
-        ? null
-        : average(
-            scores
-              .filter((row) => row.raterType === raterType && row.participantId === rateeId)
-              .map((row) => row.score),
-          );
+      const value = average(
+        scores
+          .filter((row) => row.raterType === raterType && row.participantId === rateeId)
+          .map((row) => row.score),
+      );
       const responseLabel =
         isPeer || entry.assigned > 1
           ? `${entry.completed} / ${entry.assigned}`
           : entry.completed === 1
             ? "Tamamlandı"
             : "Bekliyor";
-      return { rateeId, ...entry, responseLabel, average: value, belowThreshold };
+      return { rateeId, ...entry, responseLabel, average: value };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "tr"));
 }
@@ -231,13 +223,13 @@ export type PartnerCard = {
   name: string;
   answered: number;
   total: number;
-  /** Null below the minimum number of answers; then no average is shown. */
-  criteria: QuestionAverage[] | null;
+  /** Question averages that have answers; empty when nobody answered yet. */
+  criteria: QuestionAverage[];
 };
 
 /**
  * "<Tür> hakkında": one card per lead / mentor, from the "member → …" tasks.
- * Averages per question only with at least MIN_ANONYMOUS_RATER_COUNT answers.
+ * Averages per question from the first answer on (no minimum, PO, 22 Aralık 2026).
  */
 export function partnerCards(
   assignments: readonly TypeAssignment[],
@@ -256,7 +248,6 @@ export function partnerCards(
 
   return [...byPartner.entries()]
     .map(([partnerId, entry]): PartnerCard => {
-      if (entry.answered < MIN_ANONYMOUS_RATER_COUNT) return { partnerId, ...entry, criteria: null };
       const own = scores.filter((row) => row.participantId === partnerId);
       const criteria = questionAverages(questions, own, reverseRaterType).filter(
         (question) => question.average !== null,

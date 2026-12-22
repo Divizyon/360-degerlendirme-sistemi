@@ -235,10 +235,18 @@ const storedOptionSchema = z.object({
   score: z.number().nullable().optional(),
 });
 
-/** Reads the options column. Entries in an unexpected shape are skipped. */
+/**
+ * Reads the options column. Entries in an unexpected shape are skipped. Older
+ * rows (e.g. the test seed) hold plain strings (["Nadiren", "Bazen"]): each is an
+ * option with that label (trimmed, empty ones skipped) and no score.
+ */
 export function parseStoredOptions(value: unknown): StoredOption[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
+    if (typeof entry === "string") {
+      const label = entry.trim();
+      return label === "" ? [] : [{ label, score: null }];
+    }
     const parsed = storedOptionSchema.safeParse(entry);
     return parsed.success ? [{ label: parsed.data.label, score: parsed.data.score ?? null }] : [];
   });

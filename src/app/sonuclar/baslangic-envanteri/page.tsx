@@ -1,73 +1,26 @@
-import type { Metadata } from "next";
-import { Info } from "lucide-react";
+// Eski "Başlangıç envanteri sonuçları" adresi (Efe, 22 Aralık 2026). İçerik Sonuçlar sayfasının "Envanter sonuçları"
+// görünümüne taşındı: /sonuclar/ekipler?gorunum=envanter. Eski bağlantılar çalışsın diye parametreler korunarak
+// oraya yönlendirilir (legacyInventoryRedirect).
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { StatusMessage } from "@/components/ui/status-message";
-import { PageHeader } from "@/components/ui-kit/page-header";
-import { getInventoryResultsPage } from "@/features/baseline-inventory-results/data";
-import { InventoryResultsView } from "@/features/baseline-inventory-results/inventory-results-view";
-import { parseAnswerFilter, parseInventoryQuery } from "@/features/baseline-inventory-results/params";
+import { legacyInventoryRedirect } from "@/features/inventory-results/results-mode";
 
-const INFO =
-  "Listede başlangıç envanteri aktarılmış katılımcılar var. Sonuçlar katılımcının kendi cevaplarından hesaplanır.";
-
-export const metadata: Metadata = {
-  title: "Başlangıç envanteri sonuçları",
-};
-
-export default function BaselineInventoryResultsPage({
+export default function BaselineInventoryResultsRedirect({
   searchParams,
 }: PageProps<"/sonuclar/baslangic-envanteri">) {
+  // cacheComponents: URL parametreleri istek anında okunur, bu yüzden Suspense arkasında.
   return (
-    <div className="flex w-full flex-col gap-6">
-      <PageHeader
-        title={
-          <>
-            Başlangıç envanteri sonuçları
-            <span
-              title={INFO}
-              aria-label={INFO}
-              className="ml-2 inline-flex align-middle text-[var(--text-secondary)]"
-            >
-              <Info aria-hidden="true" className="size-4" />
-            </span>
-          </>
-        }
-        description="Katılımcının programa başlarken doldurduğu envanterden çıkan başlangıç profili."
-      />
-      {/* URL parameters, the session and the database are read per request, so
-          with cacheComponents the content streams in behind Suspense. */}
-      <Suspense
-        fallback={
-          <p role="status" className="text-sm text-muted-foreground">
-            Yükleniyor…
-          </p>
-        }
-      >
-        <ResultsContent searchParams={searchParams} />
-      </Suspense>
-    </div>
+    <Suspense fallback={null}>
+      <RedirectToResults searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-async function ResultsContent({
+async function RedirectToResults({
   searchParams,
 }: {
   searchParams: PageProps<"/sonuclar/baslangic-envanteri">["searchParams"];
-}) {
-  const params = await searchParams;
-  const result = await getInventoryResultsPage(parseInventoryQuery(params));
-
-  if (!result.ok) {
-    return (
-      <Card>
-        <CardContent>
-          <StatusMessage variant="error">{result.message}</StatusMessage>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return <InventoryResultsView page={result.data} answerFilter={parseAnswerFilter(params)} />;
+}): Promise<never> {
+  redirect(legacyInventoryRedirect(await searchParams));
 }

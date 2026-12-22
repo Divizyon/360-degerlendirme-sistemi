@@ -64,7 +64,7 @@ const TITLE_BY_KIND: Record<string, string> = {
   period_extended: "Dönem süresi uzatıldı",
   period_closed: "Değerlendirme dönemi kapandı",
   results_published: "Sonuçların yayımlandı",
-  access_requested: "Yeni akran inceleme yetkisi talebi",
+  access_requested: "Yeni hesap yetkisi talebi",
 };
 
 /** Satıra tıklayınca gidilen sayfa (plan §1.3). Sayfalar kendi yetki kontrolünü yapar. */
@@ -216,7 +216,7 @@ export const PREFERENCE_FIELDS = [
   {
     key: "notifyAccess",
     label: "Yetki talepleri",
-    description: "Akran inceleme yetkisi talepleri ve kararları.",
+    description: "Hesap yetkisi talepleri ve kararları.",
   },
 ] as const;
 

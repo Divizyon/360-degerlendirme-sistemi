@@ -10,10 +10,58 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "17.1"
+    PostgrestVersion: "17.2"
   }
   deg360: {
     Tables: {
+      access_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          grant_id: string | null
+          id: string
+          kind: string
+          note: string | null
+          requester_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          grant_id?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          requester_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          grant_id?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          requester_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "access_requests_grant_id_fkey"
+            columns: ["grant_id"]
+            isOneToOne: false
+            referencedRelation: "peer_review_grants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignments: {
         Row: {
           completed_at: string | null
@@ -228,6 +276,49 @@ export type Database = {
         }
         Relationships: []
       }
+      evaluation_drafts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          iteration_id: number | null
+          kind: string
+          payload: NonNullable<Json>
+          step: number
+          title: string
+          updated_at: string
+          updated_by: string | null
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          iteration_id?: number | null
+          kind: string
+          payload?: NonNullable<Json>
+          step?: number
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          iteration_id?: number | null
+          kind?: string
+          payload?: NonNullable<Json>
+          step?: number
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Relationships: []
+      }
       import_rows: {
         Row: {
           corrected_at: string | null
@@ -279,6 +370,7 @@ export type Database = {
           file_hash: string | null
           file_name: string
           id: string
+          iteration_id: number | null
           kind: Database["deg360"]["Enums"]["import_kind"]
           period_id: string | null
           row_count: number | null
@@ -293,6 +385,7 @@ export type Database = {
           file_hash?: string | null
           file_name: string
           id?: string
+          iteration_id?: number | null
           kind: Database["deg360"]["Enums"]["import_kind"]
           period_id?: string | null
           row_count?: number | null
@@ -306,6 +399,7 @@ export type Database = {
           file_hash?: string | null
           file_name?: string
           id?: string
+          iteration_id?: number | null
           kind?: Database["deg360"]["Enums"]["import_kind"]
           period_id?: string | null
           row_count?: number | null
@@ -411,12 +505,53 @@ export type Database = {
           },
         ]
       }
+      iteration_levels: {
+        Row: {
+          created_at: string
+          id: string
+          iteration_id: number
+          label: string
+          max_score: number
+          min_score: number
+          position: number
+          scope: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          iteration_id: number
+          label: string
+          max_score: number
+          min_score: number
+          position: number
+          scope?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          iteration_id?: number
+          label?: string
+          max_score?: number
+          min_score?: number
+          position?: number
+          scope?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           created_at: string
           id: string
           kind: Database["deg360"]["Enums"]["notification_kind"]
-          period_id: string
+          payload: Json | null
+          period_id: string | null
           read_at: string | null
           remaining_count: number | null
           user_id: string
@@ -426,7 +561,8 @@ export type Database = {
           created_at?: string
           id?: string
           kind?: Database["deg360"]["Enums"]["notification_kind"]
-          period_id: string
+          payload?: Json | null
+          period_id?: string | null
           read_at?: string | null
           remaining_count?: number | null
           user_id: string
@@ -435,7 +571,8 @@ export type Database = {
           created_at?: string
           id?: string
           kind?: Database["deg360"]["Enums"]["notification_kind"]
-          period_id?: string
+          payload?: Json | null
+          period_id?: string | null
           read_at?: string | null
           remaining_count?: number | null
           user_id?: string
@@ -553,24 +690,30 @@ export type Database = {
       participant_technical_areas: {
         Row: {
           created_at: string
+          entered_by: string | null
           participant_id: string
           period_id: string
-          technical_area: string
+          technical_area: string | null
+          technical_score: number | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          entered_by?: string | null
           participant_id: string
           period_id: string
-          technical_area: string
+          technical_area?: string | null
+          technical_score?: number | null
           updated_at?: string
         }
         Update: {
           created_at?: string
+          entered_by?: string | null
           participant_id?: string
           period_id?: string
-          technical_area?: string
+          technical_area?: string | null
+          technical_score?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -703,6 +846,59 @@ export type Database = {
         }
         Relationships: []
       }
+      period_milestones: {
+        Row: {
+          ends_on: string | null
+          id: string
+          period_id: string
+          sort_order: number
+          starts_on: string | null
+          subtitle: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_on?: string | null
+          id?: string
+          period_id: string
+          sort_order: number
+          starts_on?: string | null
+          subtitle?: string | null
+          title: string
+        }
+        Update: {
+          ends_on?: string | null
+          id?: string
+          period_id?: string
+          sort_order?: number
+          starts_on?: string | null
+          subtitle?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "period_milestones_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "period_milestones_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_agirlik_v1"
+            referencedColumns: ["period_id"]
+          },
+          {
+            foreignKeyName: "period_milestones_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
+        ]
+      }
       period_participants: {
         Row: {
           added_at: string
@@ -761,6 +957,7 @@ export type Database = {
           allow_multiple: boolean
           bank_question_id: string | null
           body: string
+          comment_kind: Database["deg360"]["Enums"]["comment_kind"] | null
           competency_id: string | null
           created_at: string
           default_next_question_id: string | null
@@ -778,6 +975,7 @@ export type Database = {
           allow_multiple?: boolean
           bank_question_id?: string | null
           body: string
+          comment_kind?: Database["deg360"]["Enums"]["comment_kind"] | null
           competency_id?: string | null
           created_at?: string
           default_next_question_id?: string | null
@@ -794,6 +992,7 @@ export type Database = {
           allow_multiple?: boolean
           bank_question_id?: string | null
           body?: string
+          comment_kind?: Database["deg360"]["Enums"]["comment_kind"] | null
           competency_id?: string | null
           created_at?: string
           default_next_question_id?: string | null
@@ -914,6 +1113,7 @@ export type Database = {
           evaluation_type: Database["deg360"]["Enums"]["evaluation_type"]
           id: string
           period_id: string
+          source_period_id: string | null
           updated_at: string
           weight: number
         }
@@ -923,6 +1123,7 @@ export type Database = {
           evaluation_type: Database["deg360"]["Enums"]["evaluation_type"]
           id?: string
           period_id: string
+          source_period_id?: string | null
           updated_at?: string
           weight: number
         }
@@ -931,6 +1132,7 @@ export type Database = {
           evaluation_type?: Database["deg360"]["Enums"]["evaluation_type"]
           id?: string
           period_id?: string
+          source_period_id?: string | null
           updated_at?: string
           weight?: number
         }
@@ -956,6 +1158,27 @@ export type Database = {
             referencedRelation: "pizle_360_donem_v1"
             referencedColumns: ["period_id"]
           },
+          {
+            foreignKeyName: "period_type_weights_source_period_id_fkey"
+            columns: ["source_period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "period_type_weights_source_period_id_fkey"
+            columns: ["source_period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_agirlik_v1"
+            referencedColumns: ["period_id"]
+          },
+          {
+            foreignKeyName: "period_type_weights_source_period_id_fkey"
+            columns: ["source_period_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_360_donem_v1"
+            referencedColumns: ["period_id"]
+          },
         ]
       }
       periods: {
@@ -974,6 +1197,7 @@ export type Database = {
           published_at: string | null
           result_status: Database["deg360"]["Enums"]["result_status"]
           results_updated_at: string | null
+          round: number
           source: Database["deg360"]["Enums"]["period_source"]
           sprint_id: number | null
           started_at: string | null
@@ -999,6 +1223,7 @@ export type Database = {
           published_at?: string | null
           result_status?: Database["deg360"]["Enums"]["result_status"]
           results_updated_at?: string | null
+          round?: number
           source?: Database["deg360"]["Enums"]["period_source"]
           sprint_id?: number | null
           started_at?: string | null
@@ -1023,6 +1248,7 @@ export type Database = {
           published_at?: string | null
           result_status?: Database["deg360"]["Enums"]["result_status"]
           results_updated_at?: string | null
+          round?: number
           source?: Database["deg360"]["Enums"]["period_source"]
           sprint_id?: number | null
           started_at?: string | null
@@ -1031,6 +1257,28 @@ export type Database = {
           team_id?: number | null
           title?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      pizle_settings: {
+        Row: {
+          id: boolean
+          min_peer_raters: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          min_peer_raters?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          min_peer_raters?: number
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -1118,6 +1366,7 @@ export type Database = {
         Row: {
           archived_at: string | null
           body: string
+          comment_kind: Database["deg360"]["Enums"]["comment_kind"] | null
           competency_id: string
           created_at: string
           created_by: string | null
@@ -1131,6 +1380,7 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           body: string
+          comment_kind?: Database["deg360"]["Enums"]["comment_kind"] | null
           competency_id: string
           created_at?: string
           created_by?: string | null
@@ -1143,6 +1393,7 @@ export type Database = {
         Update: {
           archived_at?: string | null
           body?: string
+          comment_kind?: Database["deg360"]["Enums"]["comment_kind"] | null
           competency_id?: string
           created_at?: string
           created_by?: string | null
@@ -1443,6 +1694,40 @@ export type Database = {
           },
         ]
       }
+      user_preferences: {
+        Row: {
+          created_at: string
+          notify_access: boolean
+          notify_period: boolean
+          notify_reminder: boolean
+          notify_results: boolean
+          theme: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          notify_access?: boolean
+          notify_period?: boolean
+          notify_reminder?: boolean
+          notify_results?: boolean
+          theme?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          notify_access?: boolean
+          notify_period?: boolean
+          notify_reminder?: boolean
+          notify_results?: boolean
+          theme?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       pizle_360_agirlik_v1: {
@@ -1501,6 +1786,7 @@ export type Database = {
           section: string | null
           section_position: number | null
           source_updated_at: string | null
+          sprint_id: number | null
           team_id: number | null
         }
         ComputedFields: never
@@ -1526,6 +1812,7 @@ export type Database = {
           question_type: Database["deg360"]["Enums"]["question_type"] | null
           section: string | null
           source_updated_at: string | null
+          sprint_id: number | null
           team_id: number | null
         }
         ComputedFields: never
@@ -1892,11 +2179,17 @@ export type Database = {
         Args: { p_participant_id: string; p_period_id: string }
         Returns: string
       }
+      append_inventory_questions: {
+        Args: { p_iteration_id: number; p_questions: Json }
+        Returns: number
+      }
       auto_close_periods: { Args: { p_now?: string }; Returns: number }
       auto_draft_period_dates: {
         Args: { p_sprint_ends_on: string }
         Returns: Record<string, unknown>
       }
+      cancel_access_request: { Args: { p_id: string }; Returns: undefined }
+      clean_inventory_questions: { Args: { p_questions: Json }; Returns: Json }
       close_period: { Args: { p_period_id: string }; Returns: undefined }
       close_period_now: {
         Args: { p_now?: string; p_period_id: string }
@@ -1916,7 +2209,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      count_my_unread_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       create_auto_draft_periods: { Args: { p_today?: string }; Returns: number }
+      decide_access_request: {
+        Args: { p_approve: boolean; p_id: string; p_note?: string }
+        Returns: undefined
+      }
       finish_result_computation: {
         Args: { p_period_id: string }
         Returns: undefined
@@ -1981,6 +2282,41 @@ export type Database = {
           team_id: number
         }[]
       }
+      get_mentor_member_results: {
+        Args: { p_participant_id: string; p_period_id: string }
+        Returns: {
+          avg_score: number
+          competency_id: string
+          hidden_by_threshold: boolean
+          rater_count: number
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+        }[]
+      }
+      get_mentor_member_scores: {
+        Args: { p_participant_id: string; p_period_id: string }
+        Returns: {
+          evaluation_type: Database["deg360"]["Enums"]["evaluation_type"]
+          hidden: boolean
+          score: number
+        }[]
+      }
+      get_mentor_members: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          participant_id: string
+          period_id: string
+          published_at: string
+          sprint_id: number
+          team_id: number
+        }[]
+      }
+      get_mentor_period_weights: {
+        Args: { p_period_id: string }
+        Returns: {
+          evaluation_type: Database["deg360"]["Enums"]["evaluation_type"]
+          weight: number
+        }[]
+      }
       get_mentor_team_periods: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2024,9 +2360,46 @@ export type Database = {
           texts: string[]
         }[]
       }
+      get_my_comments_v2: {
+        Args: { p_period_id: string }
+        Returns: {
+          comment_kind: string
+          competency_id: string
+          rater_id: string
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+          texts: string[]
+        }[]
+      }
+      get_my_comments_v3: {
+        Args: { p_period_id: string }
+        Returns: {
+          comment_kind: string
+          competency_id: string
+          competency_name: string
+          rater_id: string
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+          texts: string[]
+        }[]
+      }
       get_my_feedback_comments: {
         Args: { p_period_id: string }
         Returns: {
+          text_answer: string
+        }[]
+      }
+      get_my_feedback_comments_v2: {
+        Args: { p_period_id: string }
+        Returns: {
+          comment_kind: string
+          text_answer: string
+        }[]
+      }
+      get_my_feedback_comments_v3: {
+        Args: { p_period_id: string }
+        Returns: {
+          comment_kind: string
+          competency_id: string
+          competency_name: string
           text_answer: string
         }[]
       }
@@ -2049,6 +2422,27 @@ export type Database = {
         Returns: {
           has_feedback: boolean
           rater_type: Database["deg360"]["Enums"]["rater_type"]
+        }[]
+      }
+      get_my_mentor_evaluator_count: {
+        Args: { p_period_id: string }
+        Returns: number
+      }
+      get_my_period_weights: {
+        Args: { p_period_id: string }
+        Returns: {
+          evaluation_type: Database["deg360"]["Enums"]["evaluation_type"]
+          weight: number
+        }[]
+      }
+      get_my_preferences: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          notify_access: boolean
+          notify_period: boolean
+          notify_reminder: boolean
+          notify_results: boolean
+          theme: string
         }[]
       }
       get_my_question_scores: {
@@ -2127,6 +2521,29 @@ export type Database = {
           texts: string[]
         }[]
       }
+      get_period_comments_v2: {
+        Args: { p_period_id: string }
+        Returns: {
+          comment_kind: string
+          competency_id: string
+          participant_id: string
+          rater_id: string
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+          texts: string[]
+        }[]
+      }
+      get_period_comments_v3: {
+        Args: { p_period_id: string }
+        Returns: {
+          comment_kind: string
+          competency_id: string
+          competency_name: string
+          participant_id: string
+          rater_id: string
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+          texts: string[]
+        }[]
+      }
       get_period_scores: {
         Args: { p_period_id: string }
         Returns: {
@@ -2138,6 +2555,34 @@ export type Database = {
           rater_key: string
           rater_type: Database["deg360"]["Enums"]["rater_type"]
           score: number
+        }[]
+      }
+      get_ratee_responses: {
+        Args: { p_period_id: string; p_ratee_id: string }
+        Returns: {
+          cannot_evaluate: boolean
+          competency_id: string
+          duration_ms: number
+          form_duration_ms: number
+          form_no: number
+          option_id: string
+          option_ids: string[]
+          period_question_id: string
+          question_position: number
+          rater_type: Database["deg360"]["Enums"]["rater_type"]
+          round: number
+          score: number
+          text_answer: string
+        }[]
+      }
+      get_team_participation: {
+        Args: { p_period_id?: string }
+        Returns: {
+          assigned_count: number
+          completed_count: number
+          participation_rate: number
+          period_id: string
+          team_id: number
         }[]
       }
       grant_peer_review: { Args: { p_user_id: string }; Returns: string }
@@ -2152,6 +2597,14 @@ export type Database = {
       insert_assignments: {
         Args: { p_period_id: string; p_rows: Json }
         Returns: number
+      }
+      insert_inventory_questions: {
+        Args: {
+          p_period_id: string
+          p_question_ids: string[]
+          p_set_id: string
+        }
+        Returns: undefined
       }
       inventory_answer_pairs: {
         Args: { p_participant_id: string; p_period_ids: string[] }
@@ -2216,11 +2669,57 @@ export type Database = {
       is_period_mentor: { Args: { p_period_id: string }; Returns: boolean }
       is_program_team: { Args: { p_user_id: string }; Returns: boolean }
       is_rater_in_period: { Args: { p_period_id: string }; Returns: boolean }
+      list_access_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          decided_at: string
+          decided_by_name: string
+          decision_note: string
+          id: string
+          kind: string
+          note: string
+          requester_id: string
+          requester_name: string
+          status: string
+        }[]
+      }
+      list_my_notifications: {
+        Args: { p_limit?: number; p_only_unread?: boolean }
+        Returns: {
+          created_at: string
+          id: string
+          kind: Database["deg360"]["Enums"]["notification_kind"]
+          payload: Json
+          period_id: string
+          period_title: string
+          read_at: string
+          remaining_count: number
+        }[]
+      }
+      list_peer_review_history: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          grant_id: string
+          granted_at: string
+          granted_by_name: string
+          revoke_reason: string
+          revoked_at: string
+          revoked_by_name: string
+          user_id: string
+          user_name: string
+        }[]
+      }
       lock_period_scope: { Args: { p_period_id: string }; Returns: undefined }
       log_access_denied: {
         Args: { p_detail?: Json; p_resource: string }
         Returns: undefined
       }
+      mark_all_notifications_read: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      mark_notification_read: { Args: { p_id: string }; Returns: boolean }
       my_feedback_assignments: {
         Args: { p_period_id: string }
         Returns: {
@@ -2232,9 +2731,49 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      next_period_round: {
+        Args: {
+          p_source: Database["deg360"]["Enums"]["period_source"]
+          p_sprint_id: number
+          p_team_id: number
+        }
+        Returns: number
+      }
       normalize_option_ids: {
         Args: { p_option_ids: string[]; p_question_id: string }
         Returns: string[]
+      }
+      notification_allowed: {
+        Args: {
+          p_kind: Database["deg360"]["Enums"]["notification_kind"]
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      notify: {
+        Args: {
+          p_kind: Database["deg360"]["Enums"]["notification_kind"]
+          p_payload?: Json
+          p_period_id?: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      notify_access_decided: {
+        Args: {
+          p_approved: boolean
+          p_request_id: string
+          p_requester_id: string
+        }
+        Returns: string
+      }
+      notify_access_requested: {
+        Args: {
+          p_recipient_ids: string[]
+          p_request_id: string
+          p_requester_id: string
+        }
+        Returns: number
       }
       open_assignment: { Args: { p_assignment_id: string }; Returns: undefined }
       period_has_inventory_questions: {
@@ -2243,6 +2782,10 @@ export type Database = {
       }
       period_is_open: { Args: { p_period_id: string }; Returns: boolean }
       period_is_published: { Args: { p_period_id: string }; Returns: boolean }
+      pizle_min_peer_raters: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       populate_period_scope: {
         Args: { p_period_id: string; p_reason?: string }
         Returns: number
@@ -2259,6 +2802,14 @@ export type Database = {
         Args: { p_assignment_id: string; p_reason: string }
         Returns: undefined
       }
+      request_access: {
+        Args: { p_kind?: string; p_note?: string }
+        Returns: string
+      }
+      resync_sprint_end_inventories: {
+        Args: { p_sprint_id: number }
+        Returns: undefined
+      }
       revoke_peer_review: {
         Args: { p_reason?: string; p_user_id: string }
         Returns: undefined
@@ -2266,6 +2817,32 @@ export type Database = {
       save_inventory_question_set: {
         Args: { p_iteration_id: number; p_questions: Json }
         Returns: string
+      }
+      save_iteration_levels: {
+        Args: {
+          p_expected_updated_at?: string
+          p_iteration_id: number
+          p_levels: Json
+          p_scope?: string
+        }
+        Returns: {
+          created_at: string
+          id: string
+          iteration_id: number
+          label: string
+          max_score: number
+          min_score: number
+          position: number
+          scope: string
+          updated_at: string
+          updated_by: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "iteration_levels"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       save_score_levels: {
         Args: {
@@ -2276,7 +2853,40 @@ export type Database = {
         }
         Returns: undefined
       }
+      search_global: {
+        Args: { p_limit?: number; p_query: string }
+        Returns: {
+          id: string
+          kind: string
+          subtitle: string
+          title: string
+        }[]
+      }
       send_auto_reminders: { Args: { p_now?: string }; Returns: number }
+      set_inventory_period_questions: {
+        Args: { p_period_id: string; p_question_ids: string[] }
+        Returns: number
+      }
+      set_my_preferences: {
+        Args: {
+          p_notify_access?: boolean
+          p_notify_period?: boolean
+          p_notify_reminder?: boolean
+          p_notify_results?: boolean
+          p_theme?: string
+        }
+        Returns: {
+          notify_access: boolean
+          notify_period: boolean
+          notify_reminder: boolean
+          notify_results: boolean
+          theme: string
+        }[]
+      }
+      sprint_baseline_question_ids: {
+        Args: { p_sprint_id: number; p_team_id: number }
+        Returns: string[]
+      }
       start_result_computation: {
         Args: { p_period_id: string; p_stale_after?: string }
         Returns: boolean
@@ -2303,6 +2913,7 @@ export type Database = {
     }
     Enums: {
       assignment_status: "pending" | "draft" | "completed" | "not_completed"
+      comment_kind: "strength" | "improvement"
       competency_type: "common" | "domain_specific"
       evaluation_type:
         | "self"
@@ -2316,6 +2927,7 @@ export type Database = {
         | "baseline_inventory"
         | "peer_import"
         | "end_inventory"
+        | "inventory_questions"
       import_row_status:
         | "valid"
         | "invalid"
@@ -2330,6 +2942,8 @@ export type Database = {
         | "period_extended"
         | "period_closed"
         | "results_published"
+        | "access_requested"
+        | "access_decided"
       period_source:
         | "system"
         | "baseline_inventory"
@@ -2694,6 +3308,7 @@ export type Database = {
           is_active: boolean
           is_active_changed_at: string | null
           name: string
+          squad_role: string | null
           surname: string
           updated_at: string
         }
@@ -2706,6 +3321,7 @@ export type Database = {
           is_active?: boolean
           is_active_changed_at?: string | null
           name: string
+          squad_role?: string | null
           surname: string
           updated_at?: string
         }
@@ -2717,6 +3333,7 @@ export type Database = {
           is_active?: boolean
           is_active_changed_at?: string | null
           name?: string
+          squad_role?: string | null
           surname?: string
           updated_at?: string
         }
@@ -2876,6 +3493,7 @@ export const Constants = {
   deg360: {
     Enums: {
       assignment_status: ["pending", "draft", "completed", "not_completed"],
+      comment_kind: ["strength", "improvement"],
       competency_type: ["common", "domain_specific"],
       evaluation_type: [
         "self",
@@ -2890,6 +3508,7 @@ export const Constants = {
         "baseline_inventory",
         "peer_import",
         "end_inventory",
+        "inventory_questions",
       ],
       import_row_status: [
         "valid",
@@ -2906,6 +3525,8 @@ export const Constants = {
         "period_extended",
         "period_closed",
         "results_published",
+        "access_requested",
+        "access_decided",
       ],
       period_source: [
         "system",

@@ -51,7 +51,6 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         raterId: null,
         avgScore: 3.4,
         raterCount: 4,
-        hiddenByThreshold: false,
         computedAt: "2026-10-06T09:00:00.000Z",
       },
       {
@@ -61,7 +60,6 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         raterId: null,
         avgScore: 4.1,
         raterCount: 5,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
       // c-2: missing in first period -> must NOT be treated as 0 (AC5)
@@ -72,7 +70,6 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         raterId: null,
         avgScore: 3.8,
         raterCount: 4,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
     ];
@@ -96,7 +93,6 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         { id: "c-1", name: "İletişim" },
         { id: "c-2", name: "Liderlik" },
       ],
-      viewerRole: "katilimci",
     });
 
     expect(warnings).toHaveLength(2);
@@ -116,7 +112,8 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
     });
   });
 
-  it("AC4: hides delta & score from participant when < 3 raters; reveals score, delta, and below-threshold note to program_ekibi", () => {
+  // AC4 (PO, 22 Aralık 2026): değerlendirici sayısı şartı yok, rol farkı da yok (viewerRole kaldırıldı).
+  it("AC4: shows score and delta with 1-2 raters and still flags differing rater counts", () => {
     const results: PeerResultRow[] = [
       {
         periodId: FORMS_PERIOD_ID,
@@ -125,7 +122,6 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         raterId: null,
         avgScore: 3.2,
         raterCount: 2,
-        hiddenByThreshold: true,
         computedAt: "2026-10-06T09:00:00.000Z",
       },
       {
@@ -134,61 +130,31 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         competencyId: "c-1",
         raterId: null,
         avgScore: 4.0,
-        raterCount: 4,
-        hiddenByThreshold: false,
+        raterCount: 1,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
     ];
 
-    const forParticipant = buildPeerComparison({
+    const { rows } = buildPeerComparison({
       firstPeriod: FORMS_PERIOD,
       secondPeriod: SYSTEM_PERIOD,
       results,
       questions: [],
       competencies: [{ id: "c-1", name: "İletişim" }],
-      viewerRole: "katilimci",
     });
-    expect(forParticipant.rows[0]).toMatchObject({
-      comparable: false,
-      delta: null,
-      isProgress: false,
-      incomparableReason: "hidden",
-      belowThreshold: false,
-    });
-    expect(forParticipant.rows[0].first).toMatchObject({
-      score: null,
-      hidden: true,
-    });
-
-    const forProgramTeam = buildPeerComparison({
-      firstPeriod: FORMS_PERIOD,
-      secondPeriod: SYSTEM_PERIOD,
-      results,
-      questions: [],
-      competencies: [{ id: "c-1", name: "İletişim" }],
-      viewerRole: "program_ekibi",
-    });
-    expect(forProgramTeam.rows[0]).toMatchObject({
+    expect(rows[0]).toMatchObject({
       comparable: true,
       delta: 0.8,
       isProgress: true,
       incomparableReason: null,
-      belowThreshold: true,
       raterCountDiffers: true,
     });
-    expect(forProgramTeam.rows[0].first).toMatchObject({
-      score: 3.2,
-      hidden: false,
-      belowThresholdForParticipant: true,
-    });
-    expect(forProgramTeam.rows[0].second).toMatchObject({
-      score: 4.0,
-      hidden: false,
-      belowThresholdForParticipant: false,
-    });
+    expect(rows[0].first).toEqual({ score: 3.2, raterCount: 2, dateIso: "2026-10-06T09:00:00.000Z" });
+    expect(rows[0].second).toEqual({ score: 4.0, raterCount: 1, dateIso: "2026-12-06T09:00:00.000Z" });
+    expect(rows[0]).not.toHaveProperty("belowThreshold");
   });
 
-  it("AC4: computes negative/non-progress delta with belowThreshold flag for program_ekibi when both periods are < 3 raters", () => {
+  it("AC4: computes a negative/non-progress delta when both periods have fewer than 3 raters", () => {
     const results: PeerResultRow[] = [
       {
         periodId: FORMS_PERIOD_ID,
@@ -197,7 +163,6 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         raterId: null,
         avgScore: 4.2,
         raterCount: 2,
-        hiddenByThreshold: true,
         computedAt: "2026-10-06T09:00:00.000Z",
       },
       {
@@ -207,44 +172,64 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         raterId: null,
         avgScore: 3.9,
         raterCount: 1,
-        hiddenByThreshold: true,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
     ];
 
-    const forProgramTeam = buildPeerComparison({
+    const { rows } = buildPeerComparison({
       firstPeriod: FORMS_PERIOD,
       secondPeriod: SYSTEM_PERIOD,
       results,
       questions: [],
       competencies: [{ id: "c-1", name: "İletişim" }],
-      viewerRole: "program_ekibi",
     });
-    expect(forProgramTeam.rows[0]).toMatchObject({
+    expect(rows[0]).toMatchObject({
       comparable: true,
       delta: -0.3,
       isProgress: false,
       incomparableReason: null,
-      belowThreshold: true,
     });
+  });
 
-    const forParticipant = buildPeerComparison({
+  it("AC5: leaves a period without a score empty (missing), not 0, and does not compare rater counts", () => {
+    const results: PeerResultRow[] = [
+      {
+        periodId: FORMS_PERIOD_ID,
+        participantId: USER_1,
+        competencyId: "c-1",
+        raterId: null,
+        avgScore: null,
+        raterCount: 0,
+        computedAt: "2026-10-06T09:00:00.000Z",
+      },
+      {
+        periodId: SYSTEM_PERIOD_ID,
+        participantId: USER_1,
+        competencyId: "c-1",
+        raterId: null,
+        avgScore: 4.0,
+        raterCount: 1,
+        computedAt: "2026-12-06T09:00:00.000Z",
+      },
+    ];
+
+    const { rows } = buildPeerComparison({
       firstPeriod: FORMS_PERIOD,
       secondPeriod: SYSTEM_PERIOD,
       results,
       questions: [],
       competencies: [{ id: "c-1", name: "İletişim" }],
-      viewerRole: "katilimci",
     });
-    expect(forParticipant.rows[0]).toMatchObject({
+    expect(rows[0]).toMatchObject({
       comparable: false,
       delta: null,
-      incomparableReason: "hidden",
-      belowThreshold: false,
+      incomparableReason: "missing",
+      raterCountDiffers: false,
     });
+    expect(rows[0].first).toMatchObject({ score: null, raterCount: 0 });
   });
 
-  it("still marks scale_mismatch or missing as incomparable for program_ekibi even when belowThreshold", () => {
+  it("still marks scale_mismatch as incomparable with few raters", () => {
     const results: PeerResultRow[] = [
       {
         periodId: FORMS_PERIOD_ID,
@@ -253,7 +238,6 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         raterId: null,
         avgScore: 3.0,
         raterCount: 2,
-        hiddenByThreshold: true,
         computedAt: "2026-10-06T09:00:00.000Z",
         scaleKey: "1-4",
       },
@@ -264,25 +248,22 @@ describe("buildPeerComparison (US 2.3.2 AC2–AC5)", () => {
         raterId: null,
         avgScore: 4.0,
         raterCount: 4,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
         scaleKey: "1-5",
       },
     ];
 
-    const forProgramTeam = buildPeerComparison({
+    const { rows } = buildPeerComparison({
       firstPeriod: FORMS_PERIOD,
       secondPeriod: SYSTEM_PERIOD,
       results,
       questions: [],
       competencies: [{ id: "c-1", name: "İletişim" }],
-      viewerRole: "program_ekibi",
     });
-    expect(forProgramTeam.rows[0]).toMatchObject({
+    expect(rows[0]).toMatchObject({
       comparable: false,
       delta: null,
       incomparableReason: "scale_mismatch",
-      belowThreshold: true,
     });
   });
 });
@@ -354,7 +335,7 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
         SYSTEM_PERIOD,
         draftSystemPeriod,
       ]),
-      // 3 distinct rater_key values with rater_id null -> reaches threshold (>= 3)
+      // 3 distinct rater_key values with rater_id null -> raterCount 3
       listPeriodScores: vi.fn<LoadPeerComparisonDeps["listPeriodScores"]>(
         async (): Promise<PeriodScoreRow[]> => [
           {
@@ -403,7 +384,6 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
             raterId: null,
             avgScore: 4.25,
             raterCount: 4,
-            hiddenByThreshold: false,
             computedAt: "2026-12-06T09:00:00.000Z",
           },
         ],
@@ -432,7 +412,6 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
       expect(result.data.rows[0].first).toMatchObject({
         score: 3.75,
         raterCount: 3,
-        belowThresholdForParticipant: false,
       });
     }
 
@@ -445,7 +424,7 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
     ]);
   });
 
-  it("AC4: treats peer_import with only 2 distinct rater_key values (multiple questions, rater_id null) as below threshold and computes delta for program_ekibi", async () => {
+  it("AC4: counts 2 distinct rater_key values (multiple questions, rater_id null) as 2 raters and still shows score and delta", async () => {
     const deps = makeDeps({
       listPeriodScores: vi.fn<LoadPeerComparisonDeps["listPeriodScores"]>(
         async (): Promise<PeriodScoreRow[]> => [
@@ -494,7 +473,6 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
             raterId: null,
             avgScore: 4.5,
             raterCount: 4,
-            hiddenByThreshold: false,
             computedAt: "2026-12-06T09:00:00.000Z",
           },
         ],
@@ -511,13 +489,11 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
         delta: 1,
         isProgress: true,
         incomparableReason: null,
-        belowThreshold: true,
       });
-      expect(result.data.rows[0].first).toMatchObject({
+      expect(result.data.rows[0].first).toEqual({
         score: 3.5,
         raterCount: 2,
-        hidden: false,
-        belowThresholdForParticipant: true,
+        dateIso: expect.any(String),
       });
     }
   });

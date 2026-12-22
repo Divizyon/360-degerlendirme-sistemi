@@ -29,6 +29,7 @@ import { Donut } from "@/components/ui-kit/donut";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
@@ -70,15 +71,32 @@ export function OverallCompletionView({
     teamCompletions,
     participantsByTeam,
     activity,
+    sprints = [],
+    selectedSprint = null,
   } = data;
 
-  const description = data.scope
+  const description = selectedSprint
+    ? "Seçili sprintteki değerlendirme görevlerinin anlık tamamlanma durumu."
+    : data.scope
     ? "Seçili program dönemindeki bütün değerlendirme görevlerinin anlık tamamlanma durumu."
     : "Seçili dönemdeki değerlendirme görevlerinin anlık tamamlanma durumu.";
 
-  function goToPeriod(nextPeriodId: string) {
-    router.push(`/ilerleme?donem=${encodeURIComponent(nextPeriodId)}`);
-  }
+  // The view tabs sit in the header; the period is a drop-down list where the tabs were.
+  const periodSelect = (
+    <div className="flex">
+      <PeriodSelect
+        label="Dönem"
+        className="flex-col items-stretch gap-1.5"
+        selectedId={selectedPeriod?.id ?? null}
+        options={periods.map((period) => ({
+          id: period.id,
+          label: period.title,
+          description: period.statusLabel,
+          href: `/ilerleme?donem=${encodeURIComponent(period.id)}`,
+        }))}
+      />
+    </div>
+  );
 
   // 049 (EK 1): a program period without evaluations is listed; it shows an empty state.
   if (selectedPeriod && !completion && data.scope) {
@@ -88,9 +106,9 @@ export function OverallCompletionView({
           title="Değerlendirme takibi"
           titleId="overall-completion-heading"
           description={description}
-          actions={<PeriodPicker periods={periods} selectedId={selectedPeriod.id} onSelect={goToPeriod} />}
+          actions={viewTabs}
         />
-        {viewTabs}
+        {periodSelect}
         <EmptyState
           icon={<ListChecks />}
           titleAs="h2"
@@ -123,6 +141,8 @@ export function OverallCompletionView({
     );
   }
 
+  // The numbers belong to the chosen sprint, so its name, dates and status are shown.
+  const shown = selectedSprint ?? selectedPeriod;
   const byRaterType = sumCompletionByRaterType(participantsByTeam);
   // 049: reminders go to the open evaluations (one period, or those of the program period).
   const reminderPeriodIds = bulkReminderPeriodIds(data);
@@ -140,14 +160,29 @@ export function OverallCompletionView({
         description={description}
         actions={
           <>
-            <PeriodPicker periods={periods} selectedId={selectedPeriod.id} onSelect={goToPeriod} />
+            {viewTabs}
             {/* Period-wide reminder; a team page reminds only its team (Efe, 21 Ara). */}
             {canSendReminder && hasEligibleParticipant && <SendBulkReminderButton periodId={reminderPeriodIds} />}
           </>
         }
       />
 
-      {viewTabs}
+      {periodSelect}
+
+      {selectedSprint && (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">Sprint</p>
+          <SprintPicker
+            sprints={sprints}
+            selectedId={selectedSprint.id}
+            onSelect={(sprintId) =>
+              router.push(`/ilerleme?${new URLSearchParams({ donem: selectedPeriod.id, sprint: sprintId })}`, {
+                scroll: false,
+              })
+            }
+          />
+        </div>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -171,14 +206,15 @@ export function OverallCompletionView({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <CardTitle as="h2" className="text-xl">
                     {selectedPeriod.title}
+                    {selectedSprint ? ` · ${selectedSprint.title}` : ""}
                   </CardTitle>
-                  <Badge variant={selectedPeriod.status === "active" ? "info" : "neutral"}>
-                    {selectedPeriod.statusLabel}
+                  <Badge variant={shown.status === "active" ? "info" : "neutral"}>
+                    {shown.statusLabel}
                   </Badge>
                 </div>
                 <CardDescription>
-                  {formatIstanbulDateTime(selectedPeriod.startsAt)}
-                  {selectedPeriod.endsAt ? ` → ${formatIstanbulDateTime(selectedPeriod.endsAt)}` : ""}
+                  {formatIstanbulDateTime(shown.startsAt)}
+                  {shown.endsAt ? ` → ${formatIstanbulDateTime(shown.endsAt)}` : ""}
                 </CardDescription>
                 {completion.percent === null && (
                   <p className="mt-2 text-sm font-medium text-muted-foreground">
@@ -203,8 +239,9 @@ export function OverallCompletionView({
         </Card>
 
         <PeriodClockCard
-          isActive={selectedPeriod.status === "active"}
-          endsAt={data.scope ? (data.scope.primaryEndsAt ?? undefined) : selectedPeriod.endsAt}
+          isSprint={selectedSprint !== null}
+          isActive={shown.status === "active"}
+          endsAt={data.scope && !selectedSprint ? (data.scope.primaryEndsAt ?? undefined) : shown.endsAt}
           remaining={completion.remaining}
           activity={activity}
         />
@@ -213,7 +250,7 @@ export function OverallCompletionView({
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           {teamCompletions.length > 0 ? (
-            <TeamCompletionSection teams={teamCompletions} periodId={selectedPeriod.id} />
+            <TeamCompletionSection teams={teamCompletions} periodId={selectedPeriod.id} sprintId={selectedSprint?.id} />
           ) : (
             <Card>
               <CardHeader>
@@ -278,30 +315,30 @@ export function OverallCompletionView({
   );
 }
 
-/** Period choice in the header: buttons for up to four, a select for more. */
-function PeriodPicker({
-  periods,
+/** Sprint choice: buttons for up to four, a select for more. */
+function SprintPicker({
+  sprints,
   selectedId,
   onSelect,
 }: {
-  periods: OverallCompletionData["periods"];
+  sprints: readonly { id: string; title: string; statusLabel: string }[];
   selectedId: string;
   onSelect: (id: string) => void;
 }) {
-  return periods.length <= 4 ? (
+  return sprints.length <= 4 ? (
     <div
       role="group"
-      aria-label="Dönem"
+      aria-label="Sprint"
       className={SEGMENTED_RAIL_CLASS}
     >
-      {periods.map((period) => {
-        const selected = period.id === selectedId;
+      {sprints.map((sprint) => {
+        const selected = sprint.id === selectedId;
         return (
           <button
-            key={period.id}
+            key={sprint.id}
             type="button"
             aria-pressed={selected}
-            onClick={() => onSelect(period.id)}
+            onClick={() => onSelect(sprint.id)}
             className={cn(
               "cursor-pointer rounded-[var(--radius-button)] px-3.5 py-1.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
               selected
@@ -309,9 +346,9 @@ function PeriodPicker({
                 : "text-[var(--text-secondary)] hover:bg-[color-mix(in_srgb,var(--accent-default)_18%,transparent)] hover:text-[var(--text-primary)]",
             )}
           >
-            {period.title}
+            {sprint.title}
             <small className="block text-[11px] font-medium text-[var(--text-secondary)]">
-              {period.statusLabel}
+              {sprint.statusLabel}
             </small>
           </button>
         );
@@ -319,18 +356,19 @@ function PeriodPicker({
     </div>
   ) : (
     <div className="space-y-1.5">
-      <label htmlFor="period-select" className="block text-sm font-medium">
-        Dönem
+      {/* The sprint choice has its own visible heading above. */}
+      <label htmlFor="sprint-select" className="sr-only">
+        Sprint
       </label>
       <select
-        id="period-select"
+        id="sprint-select"
         value={selectedId}
         onChange={(event) => onSelect(event.target.value)}
         className={cn(selectClassName, "min-w-56")}
       >
-        {periods.map((period) => (
-          <option key={period.id} value={period.id}>
-            {period.title} ({period.statusLabel})
+        {sprints.map((sprint) => (
+          <option key={sprint.id} value={sprint.id}>
+            {sprint.title} ({sprint.statusLabel})
           </option>
         ))}
       </select>
@@ -342,11 +380,13 @@ const WEEKDAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"] as cons
 
 /** Dark card (prototype): days left, and tasks completed on each of the last 7 days. */
 function PeriodClockCard({
+  isSprint,
   isActive,
   endsAt,
   remaining,
   activity,
 }: {
+  isSprint: boolean;
   isActive: boolean;
   endsAt?: string;
   remaining: number;
@@ -366,7 +406,9 @@ function PeriodClockCard({
         className="pointer-events-none absolute -top-10 -right-10 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--accent-default)_35%,transparent),transparent_70%)]"
       />
       <p className="text-sm text-[var(--text-on-dark-card)]/70">
-        {isActive ? "Dönemin bitmesine" : "Dönem tamamlandı"}
+        {isSprint
+          ? isActive ? "Değerlendirmenin bitmesine" : "Değerlendirme tamamlandı"
+          : isActive ? "Dönemin bitmesine" : "Dönem tamamlandı"}
       </p>
       <p className="my-1.5 font-heading text-[2.9rem] leading-none font-semibold text-[var(--accent-on-inverse)] tabular-nums">
         {isActive ? (daysLeft === null ? "—" : `${daysLeft} gün`) : "✓"}
@@ -374,7 +416,7 @@ function PeriodClockCard({
       <p className="mb-5 text-sm text-[var(--text-on-dark-card)]/70">
         {isActive
           ? `${endsAt ? formatIstanbulDateTime(endsAt) : "—"} · ${remaining} görev bekliyor`
-          : "Dönemin görevleri kapandı"}
+          : isSprint ? "Sprintin görevleri kapandı" : "Dönemin görevleri kapandı"}
       </p>
       <p className="mb-2 text-sm text-[var(--text-on-dark-card)]/70">Son 7 gün · tamamlanan</p>
       {days.length === 0 ? (
@@ -424,10 +466,12 @@ function initialsOf(name: string): string {
 function TeamCompletionSection({
   teams,
   periodId,
+  sprintId,
 }: {
   teams: readonly TeamCompletionSummary[];
   /** Selected (program) period, carried to the team detail page. */
   periodId: string;
+  sprintId?: string;
 }) {
   const router = useRouter();
   const [sortDirection, setSortDirection] = useState<TeamSortDirection>("asc");
@@ -493,7 +537,7 @@ function TeamCompletionSection({
               {sortedTeams.map((team) => {
                 const { percent, completed, assigned } = team.completion;
                 const belowFull = isBelowFullCompletion(team.completion);
-                const href = teamDetailPath(teamFilterKey(team.teamId), periodId);
+                const href = teamDetailPath(teamFilterKey(team.teamId), periodId, undefined, sprintId);
                 return (
                   // Efe (21 Ara): the whole row opens the team detail (/ilerleme/ekip); the name link is the
                   // keyboard / screen reader target, the row click is a mouse shortcut.

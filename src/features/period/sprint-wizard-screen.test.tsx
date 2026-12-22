@@ -45,14 +45,24 @@ function render(props: Partial<Parameters<typeof SprintWizardScreen>[0]> = {}) {
 }
 
 describe("SprintWizardScreen", () => {
-  it("shows the back link, heading, iteration and the six-part step bar", () => {
+  it("step 2 Ekipler (Efe, 22 Ara): seçili sprintin ekipleri, katılımcı sayısıyla, hepsi seçili", () => {
+    const html = render({ initialStepIndex: 1, initialSprintIds: [12] });
+    expect(html).toContain(">Ekipler<");
+    expect(html).toContain("Değerlendirme yalnız seçili ekipler için oluşturulur.");
+    const cards = html.match(/data-slot="selectable-card"[^>]*>/g) ?? [];
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.every((card) => card.includes("data-checked"))).toBe(true);
+    expect(html).toMatch(/[0-9]+ katılımcı/);
+  });
+
+  it("shows the back link, heading, iteration and the seven-part step bar", () => {
     const html = render();
     expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni"[^>]*>.*Değerlendirme oluştur<\/a>/);
     expect(html).toMatch(/<h1[^>]*>Sprint değerlendirmesi oluştur<\/h1>/);
     expect(html).toContain("Güz 2026 Dönemi");
     const steps = html.match(/<ol aria-label="Adımlar".*?<\/ol>/)?.[0] ?? "";
-    expect(steps.match(/<li /g)).toHaveLength(6);
-    for (const label of ["Sprint", "Türler", "Atamalar", "Formlar", "Takvim", "Kontrol"]) expect(steps).toContain(label);
+    expect(steps.match(/<li /g)).toHaveLength(7);
+    for (const label of ["Sprint", "Ekipler", "Türler", "Atamalar", "Formlar", "Takvim", "Kontrol"]) expect(steps).toContain(label);
     expect(steps).toMatch(/<li aria-current="step"[^>]*>.*?Sprint</);
   });
 
@@ -79,7 +89,7 @@ describe("SprintWizardScreen", () => {
   });
 
   it("step 2: six type cards, all selected, with back", () => {
-    const html = render({ initialStepIndex: 1, initialSprintIds: [12] });
+    const html = render({ initialStepIndex: 2, initialSprintIds: [12] });
     expect(html).toMatch(/<h2[^>]*>Değerlendirme türleri<\/h2>/);
     expect(html.match(/data-checked=""/g)).toHaveLength(6);
     for (const text of ["Katılımcı → sprint süreci", "Katılımcı → kendisi", "Katılımcı ↔ katılımcı", "Squad lead ↔ katılımcı", "Teknik liderlik ↔ katılımcı", "Mentor ↔ katılımcı"]) {
@@ -89,7 +99,7 @@ describe("SprintWizardScreen", () => {
   });
 
   it("step 6: summary without warnings or notes, and both save buttons", () => {
-    const html = render({ initialStepIndex: 5, initialSprintIds: [11, 12] });
+    const html = render({ initialStepIndex: 6, initialSprintIds: [11, 12] });
     expect(html).toMatch(/<h2[^>]*>Özet<\/h2>/);
     for (const label of ["Dönem", "Sprintler", "Katılımcı", "Türler", "Toplam değerlendirme", "Süre"]) {
       expect(html).toContain(`<dt class="text-sm text-[var(--text-secondary)]">${label}</dt>`);
@@ -109,7 +119,7 @@ describe("SprintWizardScreen", () => {
   });
 
   it("step 6: a squad with an evaluation gets the next one (Efe, 21 Ara), saving stays possible", () => {
-    const html = render({ initialStepIndex: 5, initialSprintIds: [11] });
+    const html = render({ initialStepIndex: 6, initialSprintIds: [11] });
     expect(html).not.toContain("değerlendirme oluşturulacak");
     expect(html).not.toContain("oluşturulacak yeni dönem yok");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet<\/button>/);
@@ -120,7 +130,7 @@ describe("SprintWizardScreen", () => {
       ...SPRINTS[2],
       squads: SPRINTS[2].squads.map((squad) => ({ ...squad, openCount: 1 })),
     };
-    const html = render({ initialStepIndex: 5, initialSprintIds: [11], sprints: [open] });
+    const html = render({ initialStepIndex: 6, initialSprintIds: [11], sprints: [open] });
     expect(html).not.toContain('data-slot="open-evaluation-warning"');
     expect(html).not.toContain("Yeni değerlendirme onunla aynı anda açık olacak.");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet<\/button>/);
@@ -135,7 +145,7 @@ describe("SprintWizardScreen", () => {
     expect(button).toContain("after:h-11");
     expect(render({ initialSprintIds: [9, 10] })).toContain(">Tümünü seç<");
     expect(render({ initialSprintIds: [9, 10, 11, 12] })).toContain(">Seçimi kaldır<");
-    expect(render({ initialStepIndex: 1, initialSprintIds: [9] })).not.toContain("select-all-sprints");
+    expect(render({ initialStepIndex: 2, initialSprintIds: [9] })).not.toContain("select-all-sprints");
   });
 });
 
@@ -143,7 +153,7 @@ describe("SprintWizardScreen", () => {
 describe("SprintWizardScreen Formlar step", () => {
   it("shows each type's bank questions and 'Soru seç', without a select, a preview or a link away", () => {
     const questionPool = [{ id: "t1", raterTypes: ["teammate"] }];
-    const html = render({ initialStepIndex: 3, initialSprintIds: [12], questionPool });
+    const html = render({ initialStepIndex: 4, initialSprintIds: [12], questionPool });
     expect(html).toMatch(/<h2[^>]*>Formlar<\/h2>/);
     expect(html).toContain(">1 soru · Soru havuzu<");
     expect(html).toContain(">Soru seç<span class=\"sr-only\">: Akran</span>");
@@ -156,7 +166,7 @@ describe("SprintWizardScreen Formlar step", () => {
 
 describe("SprintWizardScreen · types nothing can be picked for", () => {
   it("offers 'Soru seç' only for Öz, Akran and Mentor", () => {
-    const html = render({ initialStepIndex: 3, initialSprintIds: [12] });
+    const html = render({ initialStepIndex: 4, initialSprintIds: [12] });
     expect([...html.matchAll(/>Soru seç<span class="sr-only">: ([^<]+)</g)].map((match) => match[1])).toEqual(["Öz", "Akran", "Mentor"]);
     expect(html.match(/Bu tür için soru havuzundan soru seçilemez\./g)).toHaveLength(3);
   });
@@ -187,7 +197,7 @@ describe("SprintWizardScreen · types nothing can be picked for", () => {
 
 describe("SprintWizardScreen · types without questions (PR #209 review K-7)", () => {
   it("Kontrol names them and keeps both save buttons closed", () => {
-    const html = render({ initialStepIndex: 5, initialSprintIds: [11], questionPool: [] });
+    const html = render({ initialStepIndex: 6, initialSprintIds: [11], questionPool: [] });
     expect(html).toContain("Soru havuzunda aktif sorusu olmayan tür:");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet/);
   });

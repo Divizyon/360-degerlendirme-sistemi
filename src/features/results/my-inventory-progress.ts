@@ -11,7 +11,8 @@ import {
   buildAnswerChanges,
   buildTeamProgress,
   gapDirection,
-  groupKeyOf,
+  groupLabels,
+  isInGroup,
   listGroups,
   roundOne,
   type AnswerChange,
@@ -21,6 +22,7 @@ import {
 } from "@/features/mentor-inventory-progress/inventory-progress";
 import {
   answerChangeRowsSchema,
+  type PeriodSprintRow,
   type SectionProgressRow,
 } from "@/features/mentor-inventory-progress/schemas";
 
@@ -47,11 +49,13 @@ export const MY_INVENTORY_STATUS_NOTES: Record<Exclude<MemberStatus, "compared">
   not_comparable: "İki envanterde de cevapladığınız puanlı soru yok; fark hesaplanamadı.",
 };
 
-/** One iteration × team pair the participant has an inventory result in. */
+/** One iteration × team × inventory pair (each sprint has its own) the participant has a result in. */
 export type MyInventoryGroup = {
   key: string;
   iterationId: number;
   teamId: number | null;
+  /** Periods of the pair; missing or empty: matched by iteration and team only. */
+  periodIds?: string[];
   label: string;
 };
 
@@ -84,18 +88,22 @@ export type MyInventoryPageData = {
  */
 export function listMyInventoryGroups(
   rows: readonly SectionProgressRow[],
-  names: { iterations: ReadonlyMap<number, string>; teams: ReadonlyMap<number, string> },
+  names: {
+    iterations: ReadonlyMap<number, string>;
+    teams: ReadonlyMap<number, string>;
+    /** Sprints of the inventory periods, to name several pairs of one team. */
+    periodSprints?: readonly PeriodSprintRow[];
+  },
 ): MyInventoryGroup[] {
-  const groups = listGroups(rows);
-  const manyTeams = new Set(groups.map((group) => group.teamId)).size > 1;
-  return groups.map((group) => {
-    const iterationName = names.iterations.get(group.iterationId) ?? "İterasyon";
-    const teamName = group.teamId === null ? null : (names.teams.get(group.teamId) ?? null);
-    return {
-      ...group,
-      label: manyTeams && teamName ? `${iterationName} · ${teamName}` : iterationName,
-    };
-  });
+  const groups = listGroups(rows, names.periodSprints);
+  const labels = groupLabels(groups, names);
+  return groups.map(({ key, iterationId, teamId, periodIds }, index) => ({
+    key,
+    iterationId,
+    teamId,
+    periodIds,
+    label: labels[index].label,
+  }));
 }
 
 /** The group from the URL, or the newest one (the list is newest first). */
@@ -135,7 +143,7 @@ export function inventoryChangeLabel(gap: number): string {
 /**
  * The participant's progress in one group: their section cells and status
  * (buildTeamProgress with only their rows) and the answer changes of the same
- * iteration × team (groupKeyOf, so a null team matches a null team). Rows of
+ * group (isInGroup, so a null team matches a null team). Rows of
  * other participants are ignored (AC1: own results only).
  */
 export function buildMyInventoryProgress(
@@ -144,11 +152,7 @@ export function buildMyInventoryProgress(
   sectionRows: readonly SectionProgressRow[],
   answerRows: readonly MyAnswerChangeRow[],
 ): MyInventoryProgress | null {
-  const rows = sectionRows.filter(
-    (row) =>
-      row.participant_id === participantId &&
-      groupKeyOf(row.iteration_id, row.team_id) === group.key,
-  );
+  const rows = sectionRows.filter((row) => row.participant_id === participantId && isInGroup(row, group));
   const member: MemberProgress | undefined = buildTeamProgress(rows, new Map()).members[0];
   if (!member) return null;
   return {
@@ -157,11 +161,7 @@ export function buildMyInventoryProgress(
     sections: member.sections,
     highlights: myInventoryHighlights(member.sections),
     answers: buildAnswerChanges(
-      answerRows.filter(
-        (row) =>
-          row.participant_id === participantId &&
-          groupKeyOf(row.iteration_id, row.team_id) === group.key,
-      ),
+      answerRows.filter((row) => row.participant_id === participantId && isInGroup(row, group)),
     ),
   };
 }

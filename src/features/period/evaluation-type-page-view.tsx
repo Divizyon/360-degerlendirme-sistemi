@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
+import { participantResultsHref } from "@/features/results/participant-focus";
 import { cn } from "cn";
 
 import {
@@ -131,7 +132,12 @@ export function EvaluationTypePageView({
           {isTwoWayType(typeKey) && reverse !== undefined && direction === "den" ? (
             <PartnerCards cards={partnerCards(assignments, scores, questions, reverse)} />
           ) : (
-            <RateeTable periodId={period.id} label={type.label} rows={rateeRows(assignments, scores, forward)} />
+            <RateeTable
+              periodId={period.id}
+              label={type.label}
+              rows={rateeRows(assignments, scores, forward)}
+              backHref={typeDirectionHref(period.id, typeKey, direction)}
+            />
           )}
         </>
       )}
@@ -243,10 +249,13 @@ function RateeTable({
   periodId,
   label,
   rows,
+  backHref,
 }: {
   periodId: string;
   label: string;
   rows: ReturnType<typeof rateeRows>;
+  /** This page; the participant's results page links back to it. */
+  backHref: string;
 }) {
   return (
     <div className={PLAIN_CARD_CLASS}>
@@ -278,14 +287,11 @@ function RateeTable({
                 <TableCell className="text-right tabular-nums">
                   <div className="flex flex-col items-end">
                     <span className="font-semibold">{formatAverage(row.average)}</span>
-                    {row.belowThreshold && (
-                      <span className="text-sm text-[var(--text-secondary)]">{TYPE_PAGE_MESSAGES.peerThreshold}</span>
-                    )}
                   </div>
                 </TableCell>
                 <TableCell className="text-right">
                   <Link
-                    href={`${periodDetailPath(periodId)}/sonuclar#participant-${row.rateeId}`}
+                    href={participantResultsHref(periodDetailPath(periodId), row.rateeId, backHref)}
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                     aria-label={`${row.name}: Görüntüle`}
                   >
@@ -322,9 +328,7 @@ function PartnerCards({ cards }: { cards: readonly PartnerCard[] }) {
             </span>
           }
         >
-          {card.criteria === null ? (
-            <p className="text-sm text-[var(--text-secondary)]">{TYPE_PAGE_MESSAGES.partnerThreshold}</p>
-          ) : card.criteria.length === 0 ? (
+          {card.criteria.length === 0 ? (
             <p className="text-sm text-[var(--text-secondary)]">{TYPE_PAGE_MESSAGES.noResponses}</p>
           ) : (
             <AverageBars items={card.criteria} />

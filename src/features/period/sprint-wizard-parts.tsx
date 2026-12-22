@@ -21,11 +21,23 @@ import {
 
 // ---------------------------------------------------------------- step bar
 
-/** Six equal parts: a thin line on top, the name below; done and current lines are filled. */
-export function SprintWizardStepBar({ currentIndex }: { currentIndex: number }) {
+/** Grid columns per step count (static class names for Tailwind). */
+const STEP_BAR_COLUMNS: Readonly<Record<number, string>> = { 5: "grid-cols-5", 6: "grid-cols-6", 7: "grid-cols-7" };
+
+/**
+ * Equal parts (seven for the sprint wizard): a thin line on top, the name below; done and current lines are filled.
+ * `steps`: another flow's steps in the same look (072: the standalone screen's five).
+ */
+export function SprintWizardStepBar({
+  currentIndex,
+  steps = SPRINT_WIZARD_STEPS,
+}: {
+  currentIndex: number;
+  steps?: readonly { id: string; label: string }[];
+}) {
   return (
-    <ol aria-label="Adımlar" className="grid grid-cols-6 gap-2 sm:gap-3">
-      {SPRINT_WIZARD_STEPS.map((step, index) => {
+    <ol aria-label="Adımlar" className={cn("grid gap-2 sm:gap-3", STEP_BAR_COLUMNS[steps.length] ?? "grid-cols-6")}>
+      {steps.map((step, index) => {
         const active = index === currentIndex;
         const reached = index <= currentIndex;
         return (
@@ -55,16 +67,21 @@ export function SprintWizardStepBar({ currentIndex }: { currentIndex: number }) 
 
 // ---------------------------------------------------------------- footer
 
-/** "← Geri" on the left; the count and the step's buttons on the right. */
+/**
+ * "← Geri" on the left; the count and the step's buttons on the right.
+ * `statusText` replaces the count text (072: the standalone screen's "N kişi").
+ */
 export function WizardFooter({
   onBack,
   backDisabled,
-  count,
+  count = 0,
+  statusText,
   children,
 }: {
   onBack?: () => void;
   backDisabled?: boolean;
-  count: number;
+  count?: number;
+  statusText?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -77,7 +94,7 @@ export function WizardFooter({
       ) : null}
       <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
         <p role="status" className="text-sm text-[var(--text-secondary)] tabular-nums">
-          {evaluationCountText(count)}
+          {statusText ?? evaluationCountText(count)}
         </p>
         {children}
       </div>

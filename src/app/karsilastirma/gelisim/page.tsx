@@ -3,25 +3,21 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { getCompetencyTrendData } from "@/features/results/competency-trend-data";
-import { CompetencyTrendView } from "@/features/results/competency-trend-view";
+import { GrowthComparisonView } from "@/features/growth-comparison/comparison-view";
+import { getGrowthPageData } from "@/features/growth-comparison/data";
+import { GrowthHomeView } from "@/features/growth-comparison/growth-home-view";
+import type { GrowthSearchParams } from "@/features/growth-comparison/selection";
 
 export const metadata: Metadata = {
   title: "Gelişim karşılaştırması",
 };
 
-type CompetencyTrendPageProps = {
-  searchParams: Promise<{
-    katilimci?: string | string[];
-    yetkinlik?: string | string[];
-  }>;
-};
+type GrowthComparisonPageProps = { searchParams: Promise<GrowthSearchParams> };
 
-export default function CompetencyTrendPage({
-  searchParams,
-}: CompetencyTrendPageProps) {
+export default function GrowthComparisonPage({ searchParams }: GrowthComparisonPageProps) {
   return (
     <div className="w-full">
+      {/* Per-request session and database queries stream inside Suspense under cacheComponents. */}
       <Suspense
         fallback={
           <Card>
@@ -33,39 +29,32 @@ export default function CompetencyTrendPage({
           </Card>
         }
       >
-        <CompetencyTrendContent searchParams={searchParams} />
+        <GrowthComparisonContent searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function CompetencyTrendContent({
-  searchParams,
-}: CompetencyTrendPageProps) {
-  const params = await searchParams;
-  const participantId = Array.isArray(params.katilimci)
-    ? params.katilimci[0]
-    : params.katilimci;
-  const competencyId = Array.isArray(params.yetkinlik)
-    ? params.yetkinlik[0]
-    : params.yetkinlik;
-
-  const result = await getCompetencyTrendData({
-    participantId,
-    competencyId,
-  });
+async function GrowthComparisonContent({ searchParams }: GrowthComparisonPageProps) {
+  const result = await getGrowthPageData(await searchParams);
 
   if (!result.ok) {
     return (
       <Card>
         <CardContent>
-          <StatusMessage variant="error">
-            {result.message}
-          </StatusMessage>
+          <StatusMessage variant="error">{result.message}</StatusMessage>
         </CardContent>
       </Card>
     );
   }
 
-  return <CompetencyTrendView data={result.data} />;
+  return result.data.view === "home" ? (
+    <GrowthHomeView home={result.data.home} />
+  ) : (
+    <GrowthComparisonView
+      kind={result.data.kind}
+      options={result.data.options}
+      comparison={result.data.comparison}
+    />
+  );
 }

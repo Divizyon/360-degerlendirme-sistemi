@@ -39,17 +39,18 @@ const KIND_CHOICE_PARAM: Record<DraftKind, string> = {
 
 /** Step names of each flow, as the flows show them (index = stored step). */
 const KIND_STEP_LABELS: Record<DraftKind, readonly string[]> = {
-  sprint: ["Sprint", "Türler", "Atamalar", "Formlar", "Takvim", "Kontrol"],
-  standalone: ["Form"],
+  // Efe (22 Ara): Ekipler adımı Sprint ile Türler arasında.
+  sprint: ["Sprint", "Ekipler", "Türler", "Atamalar", "Formlar", "Takvim", "Kontrol"],
+  // 072: the standalone screen in steps (STANDALONE_STEPS); older drafts are on step 0.
+  standalone: ["Ad ve süre", "Form", "Kişiler", "İlişki", "Kontrol"],
   inventory: ["Sorular", "Katılımcılar", "Özet"],
 };
 
 export const MAX_DRAFT_STEP = 20;
 export const MAX_DRAFT_TITLE = 200;
 
-/** "Formlar adımında"; the standalone screen has one step. */
+/** "Formlar adımında". */
 export function draftStepLabel(kind: DraftKind, step: number): string {
-  if (kind === "standalone") return "Tek ekran";
   const label = KIND_STEP_LABELS[kind][step];
   return label ? `${label} adımında` : "Başlangıçta";
 }
@@ -74,6 +75,8 @@ export function draftIdFromParams(params: Record<string, string | string[] | und
 // are dropped by the flow when it starts (see the restore helpers there).
 
 const day = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
+/** "HH:mm" of <input type="time"> (055). */
+const time = z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]);
 const ids = (max: number) => z.array(z.string().min(1).max(64)).max(max);
 const numberIds = (max: number) => z.array(z.number().int().positive()).max(max);
 const TYPE_KEYS = EVALUATION_TYPES.map((type) => type.key) as [EvaluationTypeKey, ...EvaluationTypeKey[]];
@@ -91,6 +94,8 @@ export const sprintDraftPayloadSchema = z.object({
     sendReminders: z.boolean(),
   }),
   scheduleTouched: z.boolean(),
+  /** Ekipler (Efe, 22 Ara): kaldırılan "sprintId:teamId" anahtarları; eski taslaklarda yok (hepsi seçili, adım yok). */
+  excludedSquadKeys: z.array(z.string().max(40)).max(2000).optional(),
   /** Bank questions per type that differ from the bank default; absent in older drafts. */
   selectedQuestionIds: z.record(z.string().max(40), ids(500)).optional(),
   /** Typed scoring weights (Kontrol step); absent in older drafts, missing values show defaults. */
@@ -102,22 +107,69 @@ export const sprintDraftPayloadSchema = z.object({
 });
 
 export const standaloneDraftPayloadSchema = z.object({
-  formId: z.string().max(64).nullable(),
+  /** The selected forms in the order selected (075); absent in older drafts. */
+  formIds: z.array(z.string().max(64)).max(80).optional(),
+  /** The one selected form of older drafts (before 075); read only, as `formIds`. */
+  formId: z.string().max(64).nullable().optional(),
+  // "all" (Bütün katılımcılar) only in older drafts (053): restoreStandaloneDraft turns
+  // it into "Kişi seç" with everyone selected; a new save may not send it.
   audienceMode: z.enum(["all", "sprint", "squad", "person", "mentors"]),
   sprintIds: numberIds(200),
   squadIds: numberIds(500),
   personIds: ids(5000),
-  subject: z.enum(["self", "each_other", "person", "program"]).nullable(),
+  /** The chosen relations (077); absent in older drafts. */
+  subjects: z.array(z.enum(["self", "each_other", "person", "program"])).max(4).optional(),
+  /** The one relation of older drafts (before 077); read only, as `subjects`. */
+  subject: z.enum(["self", "each_other", "person", "program"]).nullable().optional(),
   subjectPersonId: z.string().max(64).nullable(),
   name: z.string().max(MAX_DRAFT_TITLE),
   nameEdited: z.boolean(),
   startsOn: day,
   endsOn: day,
+  /** "Açılış" and "Bitiş" times (055); absent in older drafts (they open with the default times). */
+  startsTime: time.optional(),
+  endsTime: time.optional(),
+  /**
+   * The single form made on the screen in older drafts (053). Read only:
+   * restoreStandaloneDraft turns it into the first entry of `customForms`.
+   */
+  customForm: z
+    .object({ name: z.string().max(MAX_DRAFT_TITLE), questionIds: ids(500) })
+    .nullable()
+    .optional(),
+  /** The forms made on the screen, in the order made (067); absent in older drafts. */
+  customForms: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        name: z.string().max(MAX_DRAFT_TITLE),
+        questionIds: ids(500),
+      }),
+    )
+    .max(50)
+    .optional(),
+  /** Ready forms edited for this evaluation (054): form id → its copy; absent in older drafts. */
+  formEdits: z
+    .record(z.string().max(64), z.object({ name: z.string().max(MAX_DRAFT_TITLE), questionIds: ids(500) }))
+    .refine((edits) => Object.keys(edits).length <= 20, { error: "Çok fazla düzenlenmiş form var." })
+    .optional(),
+  /** Ready forms removed from the list with "Sil" (054); absent in older drafts. */
+  hiddenFormIds: z.array(z.string().max(64)).max(20).optional(),
 });
+
+/** A save of the standalone screen: as stored, without the dropped "all" (053). */
+const standaloneDraftSaveSchema = standaloneDraftPayloadSchema.refine(
+  (payload) => payload.audienceMode !== "all",
+  { error: "“Bütün katılımcılar” artık seçilemez.", path: ["audienceMode"] },
+);
 
 export const inventoryDraftPayloadSchema = z.object({
   selectedIds: ids(5000),
   source: z.enum(["baseline_inventory", "end_inventory"]).nullable(),
+  /** The sprint and kind the draft was made for; the wizard itself always follows the active sprint. */
+  sprintId: z.number().int().positive().nullable().optional(),
+  /** Picked questions of a baseline inventory, by text (missing in older drafts). */
+  questionBodies: z.array(z.string().max(2000)).max(500).optional(),
   startsOn: day,
   endsOn: day,
 });
@@ -257,7 +309,7 @@ const saveBase = {
 
 export const saveDraftInputSchema = z.discriminatedUnion("kind", [
   z.object({ ...saveBase, kind: z.literal("sprint"), payload: sprintDraftPayloadSchema }),
-  z.object({ ...saveBase, kind: z.literal("standalone"), payload: standaloneDraftPayloadSchema }),
+  z.object({ ...saveBase, kind: z.literal("standalone"), payload: standaloneDraftSaveSchema }),
   z.object({ ...saveBase, kind: z.literal("inventory"), payload: inventoryDraftPayloadSchema }),
 ]);
 

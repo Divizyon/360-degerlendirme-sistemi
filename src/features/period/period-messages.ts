@@ -10,6 +10,7 @@ export const MESSAGES = {
   conflict: "Bu sprint ve ekip için zaten taslak veya açık bir dönem var.",
   roundConflict: "Aynı anda bu sprint ve ekip için başka bir değerlendirme oluşturuldu. Lütfen tekrar deneyin.",
   /** One inventory of each kind per sprint and team, even when it is closed (CU-z8r3fece71 AC5). */
+  baselineOpen: "Bu sprintin başlangıç envanteri henüz kapanmadı. Bitiş envanteri ondan sonra oluşturulabilir.",
   inventoryConflict: "Bu sprint ve ekip için aynı türde bir envanter dönemi zaten var.",
   unexpected: "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
 } as const;

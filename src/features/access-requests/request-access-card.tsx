@@ -82,8 +82,8 @@ export function RequestAccessCard({
 
       <NoteDialog
         open={dialogOpen}
-        title="Akran inceleme yetkisi iste"
-        description="Talebin, akran inceleme yetkisi verebilen program ekibi üyelerine iletilir. Onaylanırsa yetki hemen açılır."
+        title="Hesap yetkisi iste"
+        description="Talebin, hesap yetkisi verebilen program ekibi üyelerine iletilir. Onaylanırsa yetki hemen açılır."
         noteLabel="Not"
         confirmLabel="Talep gönder"
         pendingLabel="Gönderiliyor…"

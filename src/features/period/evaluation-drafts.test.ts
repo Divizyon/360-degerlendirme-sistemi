@@ -45,9 +45,12 @@ const row = (overrides: Partial<DraftRow> = {}): DraftRow => ({
 
 describe("labels and links", () => {
   it("names the step a draft stopped at", () => {
-    expect(draftStepLabel("sprint", 3)).toBe("Formlar adımında");
+    expect(draftStepLabel("sprint", 4)).toBe("Formlar adımında");
+    expect(draftStepLabel("sprint", 1)).toBe("Ekipler adımında");
     expect(draftStepLabel("inventory", 1)).toBe("Katılımcılar adımında");
-    expect(draftStepLabel("standalone", 0)).toBe("Tek ekran");
+    // 072: the standalone screen has steps too.
+    expect(draftStepLabel("standalone", 0)).toBe("Ad ve süre adımında");
+    expect(draftStepLabel("standalone", 4)).toBe("Kontrol adımında");
     expect(draftStepLabel("sprint", 99)).toBe("Başlangıçta");
   });
 
@@ -75,7 +78,7 @@ describe("rows", () => {
     expect(summary).toMatchObject({
       kindLabel: "Sprint değerlendirmesi",
       title: "Sprint 3",
-      stepLabel: "Formlar adımında",
+      stepLabel: "Atamalar adımında",
       updatedByName: "Ayşe Yılmaz",
       href: `/donemler/yeni?tur=sprint&donem=8&taslak=${ID}`,
     });
@@ -143,6 +146,68 @@ describe("saveEvaluationDraft", () => {
     });
     expect(await saveEvaluationDraft({ ...input, id: ID }, bad)).toMatchObject({ reason: "invalid" });
     expect(bad.insert).not.toHaveBeenCalled();
+  });
+
+  it("saves a standalone custom form but no longer takes 'Bütün katılımcılar' (053), while still reading it", async () => {
+    const payload = {
+      formId: "custom",
+      audienceMode: "person",
+      sprintIds: [],
+      squadIds: [],
+      personIds: ["c"],
+      subject: "self",
+      subjectPersonId: null,
+      name: "Sunum formu · Güz 2026",
+      nameEdited: false,
+      startsOn: "",
+      endsOn: "",
+      customForm: { name: "Sunum formu", questionIds: ["0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90"] },
+    };
+    const standalone = { kind: "standalone", step: 0, iterationId: 8, title: "Sunum formu", payload };
+    const d = deps();
+    expect(await saveEvaluationDraft(standalone, d)).toMatchObject({ ok: true });
+    expect(d.insert).toHaveBeenCalledWith(expect.objectContaining({ payload: expect.objectContaining({ customForm: payload.customForm }) }));
+
+    const old = deps();
+    expect(
+      await saveEvaluationDraft({ ...standalone, payload: { ...payload, audienceMode: "all" } }, old),
+    ).toMatchObject({ ok: false, reason: "invalid" });
+    expect(old.insert).not.toHaveBeenCalled();
+    // An older stored draft with "all" still opens (restore turns it into Kişi seç).
+    expect(parseDraftPayload("standalone", { ...payload, audienceMode: "all", customForm: undefined })).not.toBeNull();
+  });
+
+  it("saves a standalone screen's form copies and removed forms (054), and caps them", async () => {
+    const payload = {
+      formId: "lead",
+      audienceMode: "squad",
+      sprintIds: [],
+      squadIds: [1],
+      personIds: [],
+      subject: "self",
+      subjectPersonId: null,
+      name: "Lead · kısa · Güz 2026",
+      nameEdited: false,
+      startsOn: "",
+      endsOn: "",
+      customForm: null,
+      formEdits: { lead: { name: "Lead · kısa", questionIds: ["0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90"] } },
+      hiddenFormIds: ["mentor"],
+    };
+    const standalone = { kind: "standalone", step: 0, iterationId: 8, title: "Lead · kısa", payload };
+    const d = deps();
+    expect(await saveEvaluationDraft(standalone, d)).toMatchObject({ ok: true });
+    expect(d.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ formEdits: payload.formEdits, hiddenFormIds: ["mentor"] }),
+      }),
+    );
+    const tooMany = deps();
+    const hiddenFormIds = Array.from({ length: 21 }, (_, index) => `form-${index}`);
+    expect(await saveEvaluationDraft({ ...standalone, payload: { ...payload, hiddenFormIds } }, tooMany)).toMatchObject({
+      ok: false,
+      reason: "invalid",
+    });
   });
 
   it("turns a database error into a message without details", async () => {

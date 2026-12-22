@@ -31,7 +31,7 @@ const periods: PeriodListItem[] = [
     startsAt: "2026-12-14T06:00:00Z",
     endsAt: "2026-12-18T20:59:00Z",
     originalEndsAt: "2026-12-18T20:59:00Z",
-    source: "baseline_inventory",
+    source: "peer_import",
     status: "closed",
   },
 ];
@@ -78,12 +78,12 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
     const html = renderToStaticMarkup(<PeriodOverviewTable {...base} now={NOW} />);
     expect(html).toContain("2 değerlendirme · 1 kapandı · 1 açık");
     expect(html).toContain("<ol");
-    const inventoryAt = html.indexOf(">Başlangıç envanteri<");
+    const inventoryAt = html.indexOf(">Geçmiş akran aktarımı<");
     expect(inventoryAt).toBeGreaterThan(-1);
     expect(inventoryAt).toBeLessThan(html.indexOf(">Sprint 1</span>"));
     expect(html).not.toContain("Ana Envanter · dönem başı");
 
-    // Closed inventory: program wide, days + hours, participants, "Detay".
+    // Closed import: program wide, days + hours, participants, "Detay".
     expect(html).toContain("Program geneli · sprintten bağımsız");
     expect(html).toContain("14 – 18 Ara 2026");
     expect(html).toContain("09:00 – 23:59");
@@ -93,7 +93,7 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
     expect(html).toContain('data-tone="done"');
 
     // Open sprint: accent card and pill, days to close, completion with a bar, "Takip et".
-    expect(html).toContain("360° Değerlendirme · kapanışa 3 gün");
+    expect(html).toContain("360° değerlendirme · kapanışa 3 gün");
     expect(html).toContain("%33 tamamlandı");
     expect(html).toContain("width:33%");
     expect(html).toContain("1 squad · 3 kişi");
@@ -131,7 +131,7 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
     expect(inventory).toContain('aria-current="true"');
     expect(inventory).not.toContain(` ${AMBER_FRAME}`);
     expect(sprint).toContain(HOVER_FRAME);
-    // Nodes: closed inventory green, open sprint accent, whatever is selected.
+    // Nodes: closed import green, open sprint accent, whatever is selected.
     const tones = [...html.matchAll(/<li class="relative flex items-start gap-4"><span aria-hidden="true" data-tone="(\w+)"/g)].map(
       (match) => match[1],
     );
@@ -154,13 +154,13 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
     expect(cards[1]).toMatch(/<a [^>]*data-slot="select-card"[^>]*href="\/donemler\?donem=7&amp;q=x&amp;secim=sprint%3A11"/);
     expect(cards[1]).toContain("absolute inset-0 z-0");
     expect(cards[1]).toContain('<span class="sr-only">Seç: Sprint 1</span>');
-    expect(cards[0]).toContain("Seç: Başlangıç envanteri");
+    expect(cards[0]).toContain("Seç: Geçmiş akran aktarımı");
     // Action link on top navigates.
     expect(cards[1]).toMatch(/<a [^>]*class="relative z-10[^"]*"[^>]*href="\/donemler\/sprint\/11\?donem=7">Takip et/);
     expect(cards[0]).toMatch(/href="\/donemler\/inv">Detay/);
   });
 
-  it("offers Düzenle on a draft inventory, to its edit page", () => {
+  it("offers Düzenle on a draft import, to its edit page", () => {
     const html = renderToStaticMarkup(
       <PeriodOverviewTable {...base} periods={[{ ...periods[1]!, status: "draft" }]} now={NOW} />,
     );
@@ -183,7 +183,7 @@ describe("PeriodOverviewTable (038 EK 3: timeline)", () => {
     const html = renderToStaticMarkup(
       <PeriodOverviewTable {...base} status="closed" teamId={3} query="mobil" view="kart" now={NOW} />,
     );
-    expect(html).toContain("Başlangıç envanteri");
+    expect(html).toContain("Geçmiş akran aktarımı");
     expect(html).not.toContain(">Sprint 1</span>");
     expect(html).toContain("1 değerlendirme · 1 kapandı");
     expect(html).toContain('name="team" value="3"');
@@ -224,7 +224,7 @@ describe("sprint names (038 EK 6)", () => {
     );
     expect(html).toContain(">Sprint 1</span>");
     expect(html).toContain("Marketplace · kapanışa 3 gün");
-    expect(html).not.toContain("360° Değerlendirme · kapanışa");
+    expect(html).not.toContain("360° değerlendirme · kapanışa");
   });
 
   it("050 EK 1: shows a sprint without evaluations (link to its sprint page) without counting it", () => {

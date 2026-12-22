@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
-import { pillClass } from "@/lib/ui-kit/segmented";
 import type { ActionResult } from "@/lib/action-result";
 
 import type { PeerReviewGrantsPageData, PeerReviewMemberRow } from "./load-peer-review-grants";
@@ -44,8 +43,6 @@ import { buildGrantAuditTimeline } from "./timeline";
 type GrantAction = (input: unknown) => Promise<ActionResult<{ userId: string }>>;
 
 type Feedback = { type: "success" | "error"; message: string };
-
-type FilterMode = "all" | "granted" | "ungranted";
 
 type PeerReviewGrantsViewProps = {
   data: PeerReviewGrantsPageData;
@@ -71,8 +68,13 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase("tr");
 }
 
+/** Profilde ad soyad yok (084 G2: yerine başka bir bilgi gösterilmez). */
+function isNameMissing(member: PeerReviewMemberRow): boolean {
+  return member.fullName === "—";
+}
+
 function displayLabel(member: PeerReviewMemberRow): string {
-  return member.fullName !== "—" ? member.fullName : (member.email ?? "—");
+  return isNameMissing(member) ? "İsim eksik" : member.fullName;
 }
 
 export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGrantsViewProps) {
@@ -80,7 +82,6 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
   const [grantTarget, setGrantTarget] = useState<PeerReviewMemberRow | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<PeerReviewMemberRow | null>(null);
   const [query, setQuery] = useState("");
-  const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const grantedMembers = data.members.filter((m) => m.activeGrant !== null);
@@ -90,11 +91,8 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
 
   const normalizedQuery = query.trim().toLocaleLowerCase("tr");
   const visibleMembers = data.members.filter((m) => {
-    if (filterMode === "granted" && m.activeGrant === null) return false;
-    if (filterMode === "ungranted" && m.activeGrant !== null) return false;
     if (normalizedQuery) {
-      const hay = `${m.fullName} ${m.email ?? ""}`.toLocaleLowerCase("tr");
-      if (!hay.includes(normalizedQuery)) return false;
+      if (!m.fullName.toLocaleLowerCase("tr").includes(normalizedQuery)) return false;
     }
     return true;
   });
@@ -176,7 +174,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
         </Card>
       </div>
 
-      {/* Filter bar + Members table */}
+      {/* Search + Members table */}
       <section aria-labelledby="peer-review-members" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="peer-review-members" className="sr-only">
@@ -191,28 +189,10 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="İsim ya da e-posta ara…"
-              aria-label="İsim ya da e-posta ara"
+              placeholder="İsim ara…"
+              aria-label="İsim ara"
               className="h-[42px] w-full rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-surface)] pr-3 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-default)] focus:outline-none"
             />
-          </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Yetki durumu filtresi">
-            {(
-              [
-                ["all", "Tümü"],
-                ["granted", "Yetkili"],
-                ["ungranted", "Yetkisiz"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setFilterMode(value)}
-                className={pillClass(filterMode === value)}
-              >
-                {label}
-              </button>
-            ))}
           </div>
         </div>
 
@@ -228,12 +208,12 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
             icon={<Users />}
             titleAs="h3"
             title="Eşleşen üye yok"
-            description="Aramayı ya da yetki filtresini değiştirin."
+            description="Aramayı değiştirin."
           />
         ) : (
           <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)]">
             <Table>
-              <TableCaption className="sr-only">Program ekibi üyeleri ve akran inceleme yetkileri</TableCaption>
+              <TableCaption className="sr-only">Program ekibi üyeleri ve hesap yetkileri</TableCaption>
               <TableHeader>
                 <TableRow className="bg-[var(--bg-card)] hover:bg-[var(--bg-card)]">
                   <TableHead scope="col">Kişi</TableHead>
@@ -247,7 +227,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
               <TableBody>
                 {visibleMembers.map((member) => {
                   const hasGrant = member.activeGrant !== null;
-                  const missingName = member.fullName === "—";
+                  const missingName = isNameMissing(member);
                   return (
                     <TableRow
                       key={member.userId}
@@ -273,7 +253,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
                                     : "font-semibold text-[var(--text-primary)]"
                                 }
                               >
-                                {missingName ? "İsim eksik" : member.fullName}
+                                {displayLabel(member)}
                               </span>
                               {member.isSelf && (
                                 <span className="inline-flex rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
@@ -283,15 +263,12 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
                               {missingName && (
                                 <Badge
                                   variant="neutral"
-                                  title="Profilde ad soyad tanımlı değil, e-posta ile gösteriliyor"
+                                  title="Profilde ad soyad tanımlı değil"
                                 >
                                   Profil eksik
                                 </Badge>
                               )}
                             </div>
-                            {member.email && (
-                              <span className="text-xs text-[var(--text-secondary)]">{member.email}</span>
-                            )}
                             {!member.isProgramTeam && (
                               <span className="text-xs text-[var(--text-secondary)]">
                                 Artık program ekibinde değil
@@ -539,7 +516,7 @@ function GrantDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Akran inceleme yetkisi verilsin mi?</AlertDialogTitle>
+          <AlertDialogTitle>Hesap yetkisi verilsin mi?</AlertDialogTitle>
           <AlertDialogDescription>
             {member ? displayLabel(member) : ""}, akran değerlendirmelerinde kimin kimi değerlendirdiğini ve
             soru bazındaki yanıtları görebilecek. Yetkiyi istediğiniz zaman geri alabilirsiniz.

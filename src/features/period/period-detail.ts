@@ -10,6 +10,7 @@ import { squadCode } from "./evaluation-types";
 import type { PeriodAssignmentItem } from "./load-period-assignments";
 import { formatShortTurkishDateRange } from "./period-groups";
 import { PERIOD_LIST_PATH, periodListHref } from "./period-list-filters";
+import { isInventorySource, PERIOD_SOURCE_LABELS } from "./schemas";
 
 export const PERIOD_DETAIL_TAB_PARAM = "sekme";
 
@@ -133,13 +134,23 @@ export function completionByPerson(
   );
 }
 
-/** "Sprint 3 · Ekip A"; falls back to the title, then to a generic name. */
+/**
+ * "Başlangıç envanteri" / "Bitiş envanteri" for an inventory period, else null. An inventory is tied to
+ * the iteration's first or last sprint only to be stored; its name must not read as that sprint.
+ */
+export function inventoryKindLabel(source: string | null | undefined): string | null {
+  return source && isInventorySource(source) ? PERIOD_SOURCE_LABELS[source] : null;
+}
+
+/** "Sprint 3 · Ekip A"; an inventory: "Başlangıç envanteri · Ekip A". Falls back to the title, then to a generic name. */
 export function periodDetailTitle(period: {
   sprintName: string | null;
   teamName: string | null;
   title: string | null;
+  source?: string | null;
 }): string {
-  const parts = [period.sprintName?.trim(), period.teamName?.trim()].filter(
+  const kind = inventoryKindLabel(period.source);
+  const parts = [kind ?? period.sprintName?.trim(), period.teamName?.trim()].filter(
     (part): part is string => Boolean(part),
   );
   if (parts.length > 0) return parts.join(" · ");
@@ -162,6 +173,8 @@ type HeaderPeriod = {
   teamName: string | null;
   teamId: number | null;
   title: string | null;
+  /** deg360.periods.source; an inventory is named by its kind, not its sprint. Missing = sprint evaluation. */
+  source?: string | null;
   startsAt: string;
   endsAt: string;
   iteration: { id: number; name: string } | null;
@@ -169,11 +182,12 @@ type HeaderPeriod = {
 
 /**
  * Page heading: the squad (team) name; without a team, the period's title. With more than one
- * evaluation in the sprint: "Squad A · 2. değerlendirme".
+ * evaluation in the sprint: "Squad A · 2. değerlendirme". An inventory: "Başlangıç envanteri · Squad A".
  */
 export function periodDetailHeading(
-  period: Pick<HeaderPeriod, "sprintName" | "teamName" | "title" | "round" | "roundCount">,
+  period: Pick<HeaderPeriod, "sprintName" | "teamName" | "title" | "round" | "roundCount" | "source">,
 ): string {
+  if (inventoryKindLabel(period.source) !== null) return periodDetailTitle(period);
   return periodRoundLabel(
     period.teamName?.trim() || periodDetailTitle(period),
     periodRound(period),
@@ -197,7 +211,7 @@ export function periodDetailSubtitle(period: HeaderPeriod): string {
 
 /** "Sprint" line of the info card: "SPR-01 · Divizyon Günlüğü". */
 export function periodSprintLabel(
-  period: Pick<HeaderPeriod, "teamId" | "teamName" | "sprintName" | "title" | "round" | "roundCount">,
+  period: Pick<HeaderPeriod, "teamId" | "teamName" | "sprintName" | "title" | "round" | "roundCount" | "source">,
 ): string {
   return [squadCode(period.teamId), periodDetailHeading(period)]
     .filter((part): part is string => Boolean(part))

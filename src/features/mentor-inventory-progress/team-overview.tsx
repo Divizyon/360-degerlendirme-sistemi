@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChangeBars } from "@/components/ui-kit/change-bars";
 import { changeTint, Heatmap } from "@/components/ui-kit/heatmap";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { formatScore } from "@/features/results/calculate-results";
 
 import { endInventorySummary } from "./end-inventory";
 import { formatGap, type TeamProgress } from "./inventory-progress";
@@ -14,7 +15,7 @@ export const WAITING_CELL_BACKGROUND =
   "repeating-linear-gradient(135deg, var(--bg-muted) 0 5px, var(--bg-card) 5px 10px)";
 
 function formatOptional(score: number | null): string {
-  return score === null ? EMPTY_CELL : score.toFixed(1).replace(".", ",");
+  return score === null ? EMPTY_CELL : formatScore(score);
 }
 
 export function TeamOverview({ progress }: { progress: TeamProgress }) {

@@ -11,7 +11,6 @@ function row(overrides: Partial<ParticipantResultRow>): ParticipantResultRow {
     raterId: null,
     score: 4,
     raterCount: 1,
-    hiddenByThreshold: false,
     ...overrides,
   };
 }
@@ -83,41 +82,41 @@ describe("buildTeamScores", () => {
     expect(result.find((t) => t.periodId === "p1")?.competencies[0]?.name).toBe("İletişim");
   });
 
-  it("puanı olmayan ve eşik nedeniyle gizlenen sonuçları sıfır saymaz, ortalamaya katmaz (AC4)", () => {
+  // PO, 22 Aralık 2026: değerlendirici sayısı şartı yok; 1-2 değerlendiricili akran sonucu da ortalamaya girer.
+  it("puanı olmayan sonucu sıfır saymaz; 1-2 değerlendiricili akran sonucunu ortalamaya katar (AC4)", () => {
     const result = buildTeamScores({
       teams,
       periodAverages: [],
       participantResults: [
         row({ participantId: "u1", relation: "teammate", score: 4, raterCount: 3 }),
-        row({ participantId: "u2", relation: "teammate", score: 1, raterCount: 3, hiddenByThreshold: true }),
+        row({ participantId: "u2", relation: "teammate", score: 1, raterCount: 1 }),
         row({ participantId: "u3", relation: "teammate", score: 2, raterCount: 2 }),
         row({ participantId: "u4", relation: "teammate", score: null, raterCount: 0 }),
       ],
       competencies: [{ id: "c1", name: "İletişim" }],
     });
 
+    // (4 + 1 + 2) / 3; u4'ün boş puanı paydaya girmez
     expect(relationScore(result, "p1", "c1", "teammate")).toEqual({
       relation: "teammate",
-      score: 4,
-      participantCount: 1,
+      score: 7 / 3,
+      participantCount: 3,
     });
   });
 
-  it("akran eşiği altındaki katılımcının yalnız akran puanı düşer; öz ve mentor puanları sayılır", () => {
-    // Bilinçli yorum (PR'da belirtilir): genel puanda bu katılımcı sprint ortalamasına girmez
-    // (period_results), yetkinlik tablosunda ise geçerli olan öz ve mentor puanları kullanılır.
+  it("tek akranlı katılımcının akran, öz ve mentor puanlarının hepsi sayılır", () => {
     const result = buildTeamScores({
       teams,
       periodAverages: [],
       participantResults: [
-        row({ participantId: "u1", relation: "teammate", score: 2, raterCount: 2, hiddenByThreshold: true }),
+        row({ participantId: "u1", relation: "teammate", score: 2, raterCount: 1 }),
         row({ participantId: "u1", relation: "self", score: 5 }),
         row({ participantId: "u1", relation: "mentor", score: 4 }),
       ],
       competencies: [{ id: "c1", name: "İletişim" }],
     });
 
-    expect(relationScore(result, "p1", "c1", "teammate")?.score).toBeNull();
+    expect(relationScore(result, "p1", "c1", "teammate")).toEqual({ relation: "teammate", score: 2, participantCount: 1 });
     expect(relationScore(result, "p1", "c1", "self")?.score).toBe(5);
     expect(relationScore(result, "p1", "c1", "mentor")?.score).toBe(4);
   });
@@ -126,7 +125,7 @@ describe("buildTeamScores", () => {
     const result = buildTeamScores({
       teams,
       periodAverages: [],
-      participantResults: [row({ relation: "teammate", score: 2, raterCount: 1, hiddenByThreshold: true })],
+      participantResults: [row({ relation: "teammate", score: null, raterCount: 0 })],
       competencies: [{ id: "c1", name: "İletişim" }],
     });
 

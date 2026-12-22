@@ -31,7 +31,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { selectClassName } from "@/features/period/form-styles";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { cn } from "@/lib/utils";
@@ -41,11 +40,7 @@ import {
   formatSignedDelta,
   INCOMPARABLE_LABEL,
 } from "./comparison-shared";
-import {
-  INCOMPARABLE_BELOW_THRESHOLD_LABEL,
-  type CompetencyTrendData,
-  type TrendSeriesPoint,
-} from "./competency-trend";
+import { type CompetencyTrendData, type TrendSeriesPoint } from "./competency-trend";
 import { TrendDetailCards, TrendKpis } from "./competency-trend-overview";
 import { pairPoints, trendPairs, type TrendPairId } from "./competency-trend-pairs";
 
@@ -400,16 +395,6 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
 }
 
 function TrendSeriesCell({ point }: { point: TrendSeriesPoint }) {
-  if (point.status === "below_threshold") {
-    return (
-      <Badge variant="neutral">{INCOMPARABLE_BELOW_THRESHOLD_LABEL}</Badge>
-    );
-  }
-  if (point.status === "hidden") {
-    return (
-      <Badge variant="neutral">{SYSTEM_MESSAGES.insufficientResponses}</Badge>
-    );
-  }
   if (point.status === "scale_mismatch") {
     return <Badge variant="warning">{INCOMPARABLE_LABEL}</Badge>;
   }

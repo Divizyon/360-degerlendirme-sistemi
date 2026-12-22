@@ -78,10 +78,3 @@ export function summarizeTeamParticipationRpc(
   return result;
 }
 
-/** "N değerlendiren · %X katılım"; veri yoksa "—" (uydurma sayı yok). */
-export function participationLabel(participation: TeamParticipation | null): string {
-  if (participation === null) return "— değerlendiren · %— katılım";
-  const rater = participation.raterCount === null ? "—" : String(participation.raterCount);
-  const percent = participation.percent === null ? "%—" : `%${participation.percent}`;
-  return `${rater} değerlendiren · ${percent} katılım`;
-}

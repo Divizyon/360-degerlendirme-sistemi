@@ -720,7 +720,7 @@ function SquadCardGrid({
   canDelete,
 }: { cards: readonly SquadCard[]; canManage: boolean } & CardDeleteProps) {
   return (
-    <div className="grid items-stretch gap-5 md:grid-cols-2">
+    <div className={cn("grid grid-cols-1 items-stretch gap-5", cards.length > 1 && "md:grid-cols-2")}>
       {cards.map((card) => (
         <SquadPeriodCard
           key={card.periodId}

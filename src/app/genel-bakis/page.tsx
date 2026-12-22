@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 type OverviewPageProps = {
-  searchParams: Promise<{ donem?: string | string[] }>;
+  searchParams: Promise<{ donem?: string | string[]; sprint?: string | string[] }>;
 };
 
 export default function OverviewPage({ searchParams }: OverviewPageProps) {
@@ -39,10 +39,15 @@ export default function OverviewPage({ searchParams }: OverviewPageProps) {
 async function OverviewContent({ searchParams }: OverviewPageProps) {
   const params = await searchParams;
   const requestedPeriodId = Array.isArray(params.donem) ? params.donem[0] : params.donem;
+  const requestedSprintId = Array.isArray(params.sprint) ? params.sprint[0] : params.sprint;
 
-  // Same program-team-only loader as /ilerleme (role check + audit inside). 049 (EK 1):
-  // `?donem=` is a program period (iteration); its evaluations are summed.
-  const result = await getIterationCompletion(requestedPeriodId);
+  // Same program-team-only loader and rule as /ilerleme (role check + audit inside). 049 (EK 1):
+  // `?donem=` is a program period (iteration); only its sprint evaluations are summed, so the cards
+  // match Değerlendirme takibi (Efe's decision; sprintless evaluations have their own view there).
+  const result = await getIterationCompletion(requestedPeriodId, {
+    onlySprintPeriods: true,
+    sprintSelect: { requestedId: requestedSprintId },
+  });
 
   if (!result.ok) {
     return (

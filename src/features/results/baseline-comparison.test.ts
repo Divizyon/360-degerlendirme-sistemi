@@ -9,6 +9,7 @@ import {
   type BaselineComparisonPeriodRow,
   type BaselineComparisonResultRow,
   type LoadBaselineComparisonDeps,
+  weightedTrackAverage,
 } from "./baseline-comparison";
 import {
   computeScoreDelta,
@@ -117,7 +118,6 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         raterId: null,
         avgScore: 3.0,
         raterCount: 1,
-        hiddenByThreshold: false,
         computedAt: "2026-09-06T09:00:00.000Z",
       },
       {
@@ -128,7 +128,6 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         raterId: null,
         avgScore: 3.8,
         raterCount: 1,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
       {
@@ -139,7 +138,6 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         raterId: null,
         avgScore: 3.2,
         raterCount: 4,
-        hiddenByThreshold: false,
         computedAt: "2026-09-06T09:00:00.000Z",
       },
       {
@@ -150,7 +148,6 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         raterId: null,
         avgScore: 3.5,
         raterCount: 4,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
       // c-2 (Liderlik): only in current (missing baseline -> Karşılaştırılamaz)
@@ -162,7 +159,6 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         raterId: null,
         avgScore: 4.1,
         raterCount: 1,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
       // c-3 (Takım Çalışması): different scale on baseline ("1-10" vs "1-5" -> Karşılaştırılamaz)
@@ -174,7 +170,6 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         raterId: null,
         avgScore: 7.5,
         raterCount: 1,
-        hiddenByThreshold: false,
         computedAt: "2026-09-06T09:00:00.000Z",
         scaleKey: "1-10",
       },
@@ -186,7 +181,6 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         raterId: null,
         avgScore: 4.2,
         raterCount: 1,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
         scaleKey: "1-5",
       },
@@ -201,7 +195,6 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         { id: "c-2", name: "Liderlik" },
         { id: "c-3", name: "Takım Çalışması" },
       ],
-      viewerRole: "katilimci",
     });
 
     expect(comparison.selfRows).toHaveLength(3);
@@ -236,7 +229,79 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
     });
   });
 
-  it("hides threshold-hidden teammate scores from participants but reveals them to program_ekibi", () => {
+  it("weights the 'Diğerleri' track with the period's type weights (Efe, 21 Ara)", () => {
+    const row = (raterType: "teammate" | "mentor" | "program_team", avgScore: number): BaselineComparisonResultRow => ({
+      periodId: CURRENT_PERIOD_ID,
+      participantId: USER_1,
+      competencyId: "c-1",
+      raterType,
+      raterId: null,
+      avgScore,
+      raterCount: 4,
+      computedAt: "2026-12-06T09:00:00.000Z",
+    });
+    const build = (typeWeights: Record<string, number> | undefined) =>
+      buildBaselineComparison({
+        baselinePeriod: null,
+        currentPeriod: { ...CURRENT_PERIOD, typeWeights },
+        results: [row("teammate", 3), row("mentor", 5), row("program_team", 1)],
+        competencies: [{ id: "c-1", name: "İletişim" }],
+      }).otherRows[0]?.current?.score;
+    // Akran 30, Mentor 40: (3·30 + 5·40) / 70; program team has no weight, no share.
+    expect(build({ self: 30, teammate: 30, mentor: 40 })).toBe(4.14);
+    // No weights (e.g. an imported period): the plain average stays.
+    expect(build(undefined)).toBe(3);
+    expect(build({})).toBe(3);
+  });
+
+  it.each([
+    [1, 2],
+    [2, 1],
+  ])(
+    "shows teammate scores with %s and %s raters and their delta to every viewer alike",
+    (baselineCount, currentCount) => {
+      // PO, 22 Aralık 2026: değerlendirici sayısı şartı yok; rol farkı da kalmadı (viewerRole parametresi kaldırıldı).
+      const results: BaselineComparisonResultRow[] = [
+        {
+          periodId: BASELINE_PERIOD_ID,
+          participantId: USER_1,
+          competencyId: "c-1",
+          raterType: "teammate",
+          raterId: null,
+          avgScore: 3.0,
+          raterCount: baselineCount,
+          computedAt: "2026-09-06T09:00:00.000Z",
+        },
+        {
+          periodId: CURRENT_PERIOD_ID,
+          participantId: USER_1,
+          competencyId: "c-1",
+          raterType: "teammate",
+          raterId: null,
+          avgScore: 4.0,
+          raterCount: currentCount,
+          computedAt: "2026-12-06T09:00:00.000Z",
+        },
+      ];
+
+      const comparison = buildBaselineComparison({
+        baselinePeriod: BASELINE_PERIOD,
+        currentPeriod: CURRENT_PERIOD,
+        results,
+        competencies: [{ id: "c-1", name: "İletişim" }],
+      });
+      expect(comparison.otherRows[0]).toMatchObject({
+        comparable: true,
+        delta: 1.0,
+        isProgress: true,
+        incomparableReason: null,
+      });
+      expect(comparison.otherRows[0].baseline).toMatchObject({ score: 3 });
+      expect(comparison.otherRows[0].current).toMatchObject({ score: 4 });
+    },
+  );
+
+  it("leaves a teammate side without a score empty (missing), never 0", () => {
     const results: BaselineComparisonResultRow[] = [
       {
         periodId: BASELINE_PERIOD_ID,
@@ -244,9 +309,8 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         competencyId: "c-1",
         raterType: "teammate",
         raterId: null,
-        avgScore: 3.0,
-        raterCount: 4,
-        hiddenByThreshold: false,
+        avgScore: null,
+        raterCount: 0,
         computedAt: "2026-09-06T09:00:00.000Z",
       },
       {
@@ -256,42 +320,29 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
         raterType: "teammate",
         raterId: null,
         avgScore: 4.0,
-        raterCount: 2,
-        hiddenByThreshold: true,
+        raterCount: 1,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
     ];
 
-    const forParticipant = buildBaselineComparison({
+    const comparison = buildBaselineComparison({
       baselinePeriod: BASELINE_PERIOD,
       currentPeriod: CURRENT_PERIOD,
       results,
       competencies: [{ id: "c-1", name: "İletişim" }],
-      viewerRole: "katilimci",
     });
-    expect(forParticipant.otherRows[0]).toMatchObject({
+    expect(comparison.otherRows[0]).toMatchObject({
+      baseline: null,
       comparable: false,
       delta: null,
-      incomparableReason: "hidden",
+      incomparableReason: "missing",
     });
-
-    const forProgramTeam = buildBaselineComparison({
-      baselinePeriod: BASELINE_PERIOD,
-      currentPeriod: CURRENT_PERIOD,
-      results,
-      competencies: [{ id: "c-1", name: "İletişim" }],
-      viewerRole: "program_ekibi",
-    });
-    expect(forProgramTeam.otherRows[0]).toMatchObject({
-      comparable: true,
-      delta: 1.0,
-      isProgress: true,
-    });
+    expect(comparison.otherRows[0].current).toMatchObject({ score: 4 });
   });
 });
 
 describe("computeResultsFromPeriodScores (US 2.1.2 / US 2.2.1 pipeline)", () => {
-  it("computes weighted averages for baseline_inventory (self only) and peer_import (teammate with threshold)", () => {
+  it("computes weighted averages for baseline_inventory (self only) and peer_import (teammate, no threshold)", () => {
     const baselineRows = computeResultsFromPeriodScores({
       period: BASELINE_PERIOD,
       participantId: USER_1,
@@ -347,7 +398,6 @@ describe("computeResultsFromPeriodScores (US 2.1.2 / US 2.2.1 pipeline)", () => 
         raterId: null,
         avgScore: 3.5,
         raterCount: 1,
-        hiddenByThreshold: false,
         computedAt: "2026-09-05T18:00:00.000Z",
         scaleKey: "1-5",
       },
@@ -398,7 +448,6 @@ describe("computeResultsFromPeriodScores (US 2.1.2 / US 2.2.1 pipeline)", () => 
         raterId: null,
         avgScore: 4.5,
         raterCount: 2,
-        hiddenByThreshold: true,
         computedAt: "2026-11-05T18:00:00.000Z",
         scaleKey: "1-5",
       },
@@ -486,7 +535,6 @@ describe("loadBaselineComparison authorization & data sources", () => {
           raterId: null,
           avgScore: 3.7,
           raterCount: 1,
-          hiddenByThreshold: false,
           computedAt: "2026-12-06T09:00:00.000Z",
         },
         {
@@ -497,7 +545,6 @@ describe("loadBaselineComparison authorization & data sources", () => {
           raterId: null,
           avgScore: 4.1,
           raterCount: 4,
-          hiddenByThreshold: false,
           computedAt: "2026-12-06T09:00:00.000Z",
         },
       ]),
@@ -638,7 +685,6 @@ describe("loadBaselineComparison authorization & data sources", () => {
       baselinePeriod: BASELINE_PERIOD,
       currentPeriod: CURRENT_PERIOD,
       competencies: [{ id: "c-1", name: "İletişim" }],
-      viewerRole: "program_ekibi",
       results: [
         {
           periodId: BASELINE_PERIOD_ID,
@@ -648,7 +694,6 @@ describe("loadBaselineComparison authorization & data sources", () => {
           raterId: null,
           avgScore: 3.0,
           raterCount: 1,
-          hiddenByThreshold: false,
           computedAt: "2026-09-06T09:00:00.000Z",
         },
         {
@@ -659,7 +704,6 @@ describe("loadBaselineComparison authorization & data sources", () => {
           raterId: null,
           avgScore: 4.0,
           raterCount: 1,
-          hiddenByThreshold: false,
           computedAt: "2026-12-06T09:00:00.000Z",
         },
         {
@@ -670,7 +714,6 @@ describe("loadBaselineComparison authorization & data sources", () => {
           raterId: null,
           avgScore: 2.0,
           raterCount: 5,
-          hiddenByThreshold: false,
           computedAt: "2026-12-06T09:00:00.000Z",
         },
       ],
@@ -680,5 +723,13 @@ describe("loadBaselineComparison authorization & data sources", () => {
     expect(selfRows[0].current?.score).toBe(4.0);
     expect(selfRows[0].delta).toBe(1.0);
     expect(otherRows).toHaveLength(0);
+  });
+});
+
+describe("weightedTrackAverage", () => {
+  it("renormalises the weights over the given scores; no weight → plain average", () => {
+    expect(weightedTrackAverage([4, 2], [40, 40])).toBe(3);
+    expect(weightedTrackAverage([4, 2, 1], [30, 10, 0])).toBeCloseTo(3.5);
+    expect(weightedTrackAverage([4, 2], [0, 0])).toBe(3);
   });
 });

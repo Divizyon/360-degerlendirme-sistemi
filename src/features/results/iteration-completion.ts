@@ -16,6 +16,7 @@ import {
   type OverallCompletionData,
   type PeriodCompletionSnapshot,
   type SelectablePeriod,
+  type SelectableSprint,
   type VisiblePeriodStatus,
 } from "./completion";
 
@@ -31,18 +32,28 @@ export type RawScopedPeriodRow = {
   id: string;
   iterationId: number | null;
   sprintId?: number | null;
+  teamId?: number | null;
   status: DbPeriodStatus;
   startsAt: string;
   endsAt: string;
 };
 
+export type RawSprintRow = { id: number; name: string; iterationId: number; startsOn: string };
+
 export type LoadIterationCompletionOptions = {
   onlySprintPeriods?: boolean;
+  /**
+   * Genel bakış, Değerlendirme takibi: list the sprints and show one of them (`?sprint=`; else the newest open one, else the
+   * newest) with only its own teams.
+   */
+  sprintSelect?: { requestedId?: string };
 };
 
 export type LoadIterationCompletionDeps = {
   authorize: () => Promise<{ ok: true } | { ok: false; message: string }>;
   fetchIterations: () => Promise<RawIterationRow[]>;
+  /** Read only with `sprintSelect`. */
+  fetchSprints?: () => Promise<RawSprintRow[]>;
   /** Non-draft periods with their iteration. */
   fetchPeriods: () => Promise<RawScopedPeriodRow[]>;
   fetchPeriodCompletionSnapshot: (periodId: string) => Promise<PeriodCompletionSnapshot>;
@@ -110,6 +121,33 @@ export function resolveSelectedIteration(
   );
 }
 
+/** Sprints of a program period that have a non-draft evaluation, newest start first. */
+export function buildSelectableSprints(
+  iterationId: number,
+  sprints: readonly RawSprintRow[],
+  periods: readonly RawScopedPeriodRow[],
+): SelectableSprint[] {
+  return sprints
+    .filter((sprint) => sprint.iterationId === iterationId)
+    .sort((a, b) => b.startsOn.localeCompare(a.startsOn) || b.id - a.id)
+    .flatMap((sprint) => {
+      const own = periods.filter((period) => period.sprintId === sprint.id && period.status !== "draft");
+      if (own.length === 0) return [];
+      const status: VisiblePeriodStatus = own.some((period) => period.status === "active") ? "active" : "closed";
+      const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
+      return [
+        {
+          id: String(sprint.id),
+          title: sprint.name,
+          status,
+          statusLabel: PERIOD_STATUS_LABELS[status],
+          startsAt: own.map((period) => period.startsAt).sort(byTime)[0],
+          endsAt: own.map((period) => period.endsAt).sort(byTime)[own.length - 1],
+        },
+      ];
+    });
+}
+
 /** Which periods are summed, which can be reminded, and whose calendar is shown. */
 export function buildCompletionScope(
   iterationId: number,
@@ -167,7 +205,12 @@ export async function loadIterationCompletion(
 
     const now = deps.now?.() ?? new Date();
     const today = istanbulDay(now);
-    const [iterations, rawPeriods] = await Promise.all([deps.fetchIterations(), deps.fetchPeriods()]);
+    const sprintSelect = loadOptions?.sprintSelect;
+    const [iterations, rawPeriods, rawSprints] = await Promise.all([
+      deps.fetchIterations(),
+      deps.fetchPeriods(),
+      sprintSelect ? (deps.fetchSprints?.() ?? []) : [],
+    ]);
     const periods = loadOptions?.onlySprintPeriods
       ? rawPeriods.filter((row) => row.sprintId != null)
       : rawPeriods;
@@ -182,7 +225,17 @@ export async function loadIterationCompletion(
       };
     }
 
-    const scope = buildCompletionScope(selected.id, periods);
+    const sprints = buildSelectableSprints(selected.id, rawSprints, periods);
+    const selectedSprint =
+      sprints.find((sprint) => sprint.id === sprintSelect?.requestedId) ??
+      sprints.find((sprint) => sprint.status === "active") ??
+      sprints[0] ??
+      null;
+    const shownPeriods = selectedSprint
+      ? periods.filter((row) => String(row.sprintId) === selectedSprint.id)
+      : periods;
+    const scope = buildCompletionScope(selected.id, shownPeriods);
+    const shownTeamIds = new Set(shownPeriods.map((row) => row.teamId));
     const snapshots = await Promise.all(
       scope.periodIds.map(async (periodId) => ({
         periodId,
@@ -191,10 +244,11 @@ export async function loadIterationCompletion(
     );
     const merged = mergePeriodSnapshots(snapshots);
 
-    // Days left: until the open evaluation that ends first.
+    // Days left: until the end the header shows. With a sprint chosen, the last of its evaluations;
+    // otherwise the program period's end, the same as the team page's "Bitiş" (test raporu E4).
     const clock = {
       status: scope.activePeriodIds.length > 0 ? ("active" as const) : ("closed" as const),
-      endsAt: scope.primaryEndsAt ?? undefined,
+      endsAt: selectedSprint?.endsAt ?? selectedPeriod.endsAt,
     };
 
     return {
@@ -204,7 +258,10 @@ export async function loadIterationCompletion(
         selectedPeriod,
         // Without evaluations there is nothing to sum: the views show an empty state.
         completion: scope.periodIds.length > 0 ? calculateCompletionFromAssignments(merged.assignments) : null,
-        teamCompletions: calculateTeamCompletionRates(merged.assignments, merged.teamNamesById),
+        // Squads differ per sprint: teams of other sprints are not listed there.
+        teamCompletions: calculateTeamCompletionRates(merged.assignments, merged.teamNamesById).filter(
+          (team) => !sprintSelect || team.completion.assigned > 0 || shownTeamIds.has(team.teamId),
+        ),
         participantsByTeam: buildParticipantCompletionByTeam(
           merged.assignments,
           merged.teamNamesById,
@@ -213,6 +270,7 @@ export async function loadIterationCompletion(
         ),
         activity: buildCompletionActivity(merged.assignments, clock, now),
         scope,
+        ...(sprintSelect ? { sprints, selectedSprint } : {}),
       },
     };
   } catch (error) {

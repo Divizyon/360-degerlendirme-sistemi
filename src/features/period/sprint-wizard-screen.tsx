@@ -26,6 +26,7 @@ import { periodListHref } from "./period-list-filters";
 import {
   ALL_EVALUATION_TYPE_KEYS,
   clampStepIndex,
+  CONTINUE_MESSAGES,
   continueBlocker,
   estimateEvaluationCount,
   nextStepIndex,
@@ -74,6 +75,8 @@ import {
   type SprintWizardSchedule,
 } from "./sprint-wizard-schedule";
 import { SprintWizardScheduleStep } from "./sprint-wizard-schedule-step";
+import { applySquadSelection, sprintsWithoutSquads } from "./sprint-wizard-squads";
+import { SprintWizardSquadsStep } from "./sprint-wizard-squads-step";
 import { restoreSprintWizardDraft, sprintWizardDraftSnapshot } from "./sprint-wizard-draft";
 import { useDraftAutosave } from "./use-draft-autosave";
 import { SprintWizardTypeWeights } from "./sprint-wizard-weights-card";
@@ -118,6 +121,8 @@ export function SprintWizardScreen({
   );
   const [stepIndex, setStepIndex] = useState(restored?.stepIndex ?? clampStepIndex(initialStepIndex));
   const [sprintIds, setSprintIds] = useState<number[]>(restored?.sprintIds ?? initialSprintIds);
+  // Ekipler (Efe, 22 Ara): kaldırılan sprint × ekip anahtarları; varsayılan hepsi seçili.
+  const [excludedSquadKeys, setExcludedSquadKeys] = useState<string[]>(restored?.excludedSquadKeys ?? []);
   const [types, setTypes] = useState<EvaluationTypeKey[]>(restored?.types ?? [...ALL_EVALUATION_TYPE_KEYS]);
   // "Akran" (Efe, 21 Ara): typed freely; peerCount keeps the last valid count (estimate, draft).
   const [peerCount, setPeerCount] = useState<number>(restored?.peerCount ?? DEFAULT_SPRINT_WIZARD_PEER_COUNT);
@@ -157,7 +162,10 @@ export function SprintWizardScreen({
   }, [stepIndex]);
 
   const sprintOrder = sprints.map((sprint) => sprint.id);
-  const selectedSprints = sprints.filter((sprint) => sprintIds.includes(sprint.id));
+  const pickedSprints = sprints.filter((sprint) => sprintIds.includes(sprint.id));
+  // Atamalar, sayı, Kontrol ve kayıt yalnız seçili ekipleri görür.
+  const selectedSprints = applySquadSelection(pickedSprints, excludedSquadKeys);
+  const squadlessCount = sprintsWithoutSquads(pickedSprints, excludedSquadKeys).length;
   const count = estimateEvaluationCount(selectedSprints, types, peerCount);
   const step = SPRINT_WIZARD_STEPS[stepIndex];
   // What the periods really ask: a question shared by several selected types is in all of them.
@@ -169,6 +177,7 @@ export function SprintWizardScreen({
   const questionBlocker = noQuestionsBlocker(typesWithoutQuestions(questionPool, askedQuestions, types));
   const blockers = [
     ...saveBlockers({ sprints: selectedSprints, types, peerCount, peerCountText, schedule }),
+    ...(squadlessCount > 0 ? [CONTINUE_MESSAGES.noSquad] : []),
     ...(typeWeightError ? [typeWeightError] : []),
     ...weightProblems.map((problem) => problem.message),
     ...(questionBlocker ? [questionBlocker] : []),
@@ -177,7 +186,7 @@ export function SprintWizardScreen({
   const allCreated = allPairsCreated(selectedSprints, createdKeys);
   // Sprint, Türler and Atamalar keep "Devam et" disabled; Takvim shows its date errors instead.
   const nextDisabled =
-    step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule, peerCountText }) !== null;
+    step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule, peerCountText, sprintsWithoutSquads: squadlessCount }) !== null;
   const listHref = periodListHref({ iterationId: iteration?.id });
   // Taslak değerlendirmeler (Efe, 21 Ara): kept as a draft while it is half finished.
   const drafts = useDraftAutosave({
@@ -187,6 +196,7 @@ export function SprintWizardScreen({
       {
         stepIndex,
         sprintIds,
+        excludedSquadKeys,
         types,
         peerCount,
         schedule,
@@ -207,7 +217,7 @@ export function SprintWizardScreen({
   function goNext() {
     // Until the dates are edited they follow the selected sprints (044's default).
     if (step.id === "forms" && !scheduleTouched) setSchedule(defaultScheduleForSprints(selectedSprints));
-    const next = nextStepIndex(stepIndex, { sprintIds, types, schedule, peerCountText });
+    const next = nextStepIndex(stepIndex, { sprintIds, types, schedule, peerCountText, sprintsWithoutSquads: squadlessCount });
     if (next === stepIndex) {
       setShowScheduleErrors(true);
       return;
@@ -346,6 +356,14 @@ export function SprintWizardScreen({
                   onToggle={(id) => setSprintIds((current) => toggleSelection(current, id, sprintOrder))}
                 />
               </SectionCard>
+            )}
+            {step.id === "teams" && (
+              <SprintWizardSquadsStep
+                title={step.title}
+                sprints={pickedSprints}
+                excludedKeys={excludedSquadKeys}
+                onChange={setExcludedSquadKeys}
+              />
             )}
             {step.id === "types" && (
               <SectionCard as="h2" title={step.title}>

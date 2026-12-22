@@ -59,6 +59,20 @@ export type OverallCompletionData = {
    * numbers are the sum of every evaluation inside the selected one.
    */
   scope?: CompletionScope;
+  /** Genel bakış, Değerlendirme takibi: sprints of the selected program period that have an evaluation, newest first. */
+  sprints?: SelectableSprint[];
+  /** The shown one (squads differ per sprint, so sprints are never mixed); null → none has an evaluation. */
+  selectedSprint?: SelectableSprint | null;
+};
+
+export type SelectableSprint = {
+  id: string;
+  title: string;
+  status: VisiblePeriodStatus;
+  statusLabel: string;
+  /** First start and last end of its evaluations. */
+  startsAt: string;
+  endsAt: string;
 };
 
 /** The evaluation periods summed for the selected program period (049). */
@@ -70,7 +84,7 @@ export type CompletionScope = {
   activePeriodIds: string[];
   /** The period whose calendar is shown: the open one ending first, else the latest. */
   primaryPeriodId: string | null;
-  /** End of that period: the "days left" card counts to it. */
+  /** End of that period. The "days left" card counts to the program period's end instead (E4). */
   primaryEndsAt: string | null;
 };
 

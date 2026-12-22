@@ -2,10 +2,9 @@
 // Saf: veritabanı ya da Next.js içe aktarmaz. Satırlar deg360.get_mentor_member_scores ve
 // get_mentor_member_results'tan gelir (US 7.3.1, veri: 20261217201000_deg360_mentor_uye_karsilastirma).
 //
-// Anonimlik (AGENTS.md §6): akran yalnız 3+ değerlendiricide gösterilir. Veritabanı gizli akranda
-// puanı zaten boş döndürür; burada da gizli satır puan taşımaz. Akran gizliyse genel puan ve öz farkı
-// da gösterilmez (gizli akran puanı bunlardan çıkarılamasın; participantSelfGapLabel ile aynı kural).
-import { MIN_ANONYMOUS_RATER_COUNT } from "@/features/results/result-rows";
+// Değerlendirici sayısı şartı yoktur (PO, 22 Aralık 2026): akran puanı kaç kişi değerlendirmiş
+// olursa olsun gösterilir; değerlendiricinin kimliği bu satırlarda zaten yoktur. Veritabanı bir
+// puanı yine de boş döndürürse hücre "—" olur.
 import { calculateSelfGap, type SelfGap } from "@/features/results/self-gap";
 import {
   buildWeightBreakdown,
@@ -23,19 +22,17 @@ export type MemberResultRow = {
   rater_type: string;
   avg_score: number | null;
   rater_count: number | null;
-  hidden_by_threshold: boolean;
 };
 
 export type MemberPeer =
   | { status: "scored"; score: number; raterCount: number | null }
-  | { status: "hidden" }
   | { status: "none" };
 
 export type MemberCompetency = {
   id: string;
   name: string;
   self: number | null;
-  /** Akran gizliyse null (ekranda "—"). */
+  /** Akran puanı yoksa null (ekranda "—"). */
   teammate: number | null;
   mentor: number | null;
 };
@@ -43,14 +40,14 @@ export type MemberCompetency = {
 export type MentorMemberRow = {
   id: string;
   name: string;
-  /** Genel dönem puanı; akran gizliyse ya da hesaplanmadıysa null. */
+  /** Genel dönem puanı; hesaplanmadıysa null. */
   overall: number | null;
   self: number | null;
   peer: MemberPeer;
   mentor: number | null;
   /**
    * Öz − (akran ve mentorun dönem ağırlıklı ortalaması; ağırlıklar okunamazsa eşit ağırlık);
-   * akran gizliyse ya da hesaplanamıyorsa null.
+   * hesaplanamıyorsa null.
    */
   selfGap: SelfGap | null;
   competencies: MemberCompetency[];
@@ -68,7 +65,7 @@ function finite(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/** Bir üyenin satırı. Akran hücrelerinden biri gizliyse ya da tür puanı gizliyse akran gizli sayılır. */
+/** Bir üyenin satırı. Değerlendirici sayısına göre hiçbir puan gizlenmez. */
 export function buildMemberRow(
   member: { id: string; name: string },
   scoreRows: readonly MemberScoreRow[],
@@ -78,48 +75,32 @@ export function buildMemberRow(
   periodWeights: readonly BreakdownWeight[] | null = null,
 ): MentorMemberRow {
   const typeScore = (type: string | null) => scoreRows.find((row) => row.evaluation_type === type);
-  const peerRow = typeScore("teammate");
-  const peerHidden =
-    scoreRows.some((row) => row.hidden && (row.evaluation_type === "teammate" || row.evaluation_type === null)) ||
-    resultRows.some((row) => row.rater_type === "teammate" && row.hidden_by_threshold);
-
   const peerCounts = resultRows
-    .filter((row) => row.rater_type === "teammate" && !row.hidden_by_threshold)
+    .filter((row) => row.rater_type === "teammate")
     .map((row) => row.rater_count)
     .filter((count): count is number => typeof count === "number");
   const raterCount = peerCounts.length > 0 ? Math.max(...peerCounts) : null;
-  const peerScore = finite(peerRow?.score);
-
-  const peer: MemberPeer = peerHidden
-    ? { status: "hidden" }
-    : peerScore !== null && (raterCount === null || raterCount >= MIN_ANONYMOUS_RATER_COUNT)
-      ? { status: "scored", score: peerScore, raterCount }
-      : peerScore !== null
-        ? { status: "hidden" }
-        : { status: "none" };
+  const peerScore = finite(typeScore("teammate")?.score);
+  const peer: MemberPeer = peerScore !== null ? { status: "scored", score: peerScore, raterCount } : { status: "none" };
 
   const self = finite(typeScore("self")?.score);
   const mentor = finite(typeScore("mentor")?.score);
-  const overallRow = typeScore(null);
-  const overall = peer.status === "hidden" || overallRow?.hidden ? null : finite(overallRow?.score);
+  const overall = finite(typeScore(null)?.score);
 
-  const selfGap =
-    peer.status === "hidden"
-      ? null
-      : calculateSelfGap({
-          selfScore: self,
-          peerScore: peer.status === "scored" ? peer.score : null,
-          mentorScore: mentor,
-          typeWeights: periodWeights && periodWeights.length > 0 ? periodWeights : EQUAL_WEIGHTS,
-        });
+  const selfGap = calculateSelfGap({
+    selfScore: self,
+    peerScore: peer.status === "scored" ? peer.score : null,
+    mentorScore: mentor,
+    typeWeights: periodWeights && periodWeights.length > 0 ? periodWeights : EQUAL_WEIGHTS,
+  });
 
-  // Gizli akran puanı dökümde sayı taşımaz (gizli satır ya da gizli akran → "hidden").
+  // Puanı olan tür dökümde puanıyla görünür; veritabanı puanı boş ve gizli döndürdüyse "hidden".
   const typeScores: BreakdownTypeScore[] = scoreRows.flatMap((row): BreakdownTypeScore[] => {
     const type = row.evaluation_type;
     if (type === null) return [];
-    if (row.hidden || (type === "teammate" && peer.status === "hidden")) return [{ type, status: "hidden" }];
     const score = finite(row.score);
-    return score === null ? [] : [{ type, status: "scored", score }];
+    if (score !== null) return [{ type, status: "scored", score }];
+    return row.hidden ? [{ type, status: "hidden" }] : [];
   });
 
   const byCompetency = new Map<string, MemberCompetency>();
@@ -132,10 +113,10 @@ export function buildMemberRow(
       teammate: null,
       mentor: null,
     };
-    const score = row.hidden_by_threshold ? null : finite(row.avg_score);
+    const score = finite(row.avg_score);
     if (row.rater_type === "self") entry.self = score;
     else if (row.rater_type === "mentor") entry.mentor = score;
-    else if (row.rater_type === "teammate") entry.teammate = peer.status === "hidden" ? null : score;
+    else if (row.rater_type === "teammate") entry.teammate = score;
     byCompetency.set(row.competency_id, entry);
   }
 

@@ -12,7 +12,6 @@ import { calculateCompetencyResults } from "./calculate-results";
 import {
   computeScoreDelta,
   DEFAULT_SCALE_KEY,
-  isHiddenFromViewer,
   PERIOD_SOURCE_LABELS,
   roundTwoDecimals,
   type DbPeriodSource,
@@ -25,10 +24,6 @@ import {
   type PeriodScoreRow,
   type QuestionWeights,
 } from "./period-scores";
-import {
-  ANONYMOUS_RELATIONS,
-  MIN_ANONYMOUS_RATER_COUNT,
-} from "./result-rows";
 
 export type ComparisonTrack = "self" | "other";
 
@@ -48,6 +43,8 @@ export type BaselineComparisonPeriodRow = {
   sprintId?: number | null;
   teamId?: number | null;
   round?: number | null;
+  /** deg360.period_type_weights of the period (evaluation_type → %); empty or absent when none. */
+  typeWeights?: Readonly<Record<string, number>>;
 };
 
 export type BaselineComparisonResultRow = {
@@ -58,7 +55,6 @@ export type BaselineComparisonResultRow = {
   raterId: string | null;
   avgScore: number | null;
   raterCount: number;
-  hiddenByThreshold: boolean;
   computedAt: string;
   /** Optional row-level scale key; falls back to period scaleKey. */
   scaleKey?: string | null;
@@ -79,7 +75,6 @@ export type TrackPoint = {
   sourceLabel: string;
   dateIso: string | null;
   scaleKey: string | null;
-  hidden: boolean;
 };
 
 export type BaselineComparisonTrackRow = {
@@ -91,7 +86,7 @@ export type BaselineComparisonTrackRow = {
   comparable: boolean;
   delta: number | null;
   isProgress: boolean;
-  incomparableReason: "missing" | "scale_mismatch" | "hidden" | null;
+  incomparableReason: "missing" | "scale_mismatch" | null;
 };
 
 export type BaselineComparisonPeriodSummary = {
@@ -192,9 +187,6 @@ export function computeResultsFromPeriodScores(input: {
       raterId: null,
       avgScore: roundTwoDecimals(item.score),
       raterCount: item.formCount,
-      hiddenByThreshold:
-        ANONYMOUS_RELATIONS.has(item.relation) &&
-        item.formCount < MIN_ANONYMOUS_RATER_COUNT,
       computedAt,
       scaleKey: input.period.scaleKey,
     });
@@ -216,6 +208,19 @@ function toPeriodSummary(
 }
 
 /**
+ * "Diğerleri" (teammate, mentor, program team) on one score, with the period's own type weights
+ * (Efe, 21 Ara: scores follow the weights set in the sprint wizard), renormalised over the
+ * visible relations: Akran 40 + Mentor 40 → half each; Akran 30 + Mentor 40 → 3/7 and 4/7.
+ * A relation without a weight (e.g. program team) gets no share while another has one; with no
+ * weight at all (imported periods) the plain average is kept. "Öz" is one relation: unchanged.
+ */
+export function weightedTrackAverage(scores: readonly number[], weights: readonly number[]): number {
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  if (totalWeight <= 0) return scores.reduce((sum, score) => sum + score, 0) / scores.length;
+  return scores.reduce((sum, score, index) => sum + score * (weights[index] ?? 0), 0) / totalWeight;
+}
+
+/**
  * Aggregates one participant's rows for a single period + competency + track
  * ("self" vs "other"). Uses aggregate rows (`raterId === null`) only so
  * individual mentor/program_team rows are not double-counted.
@@ -224,7 +229,6 @@ function buildTrackPoint(input: {
   rows: readonly BaselineComparisonResultRow[];
   period: BaselineComparisonPeriodRow;
   track: ComparisonTrack;
-  viewerRole: Role;
 }): TrackPoint | null {
   const aggregateRows = input.rows.filter((row) => row.raterId === null);
   const matching = aggregateRows.filter((row) => {
@@ -236,26 +240,18 @@ function buildTrackPoint(input: {
 
   if (matching.length === 0) return null;
 
-  let anyHidden = false;
   const visibleScores: number[] = [];
+  // The period's type weight of each visible row (0 = no weight), same order as visibleScores.
+  const visibleWeights: number[] = [];
   const sourceNames = new Set<string>();
   const scaleKeys = new Set<string | null>();
   let latestComputedAt: string | null = null;
 
   for (const row of matching) {
-    const hidden = isHiddenFromViewer({
-      raterType: row.raterType,
-      raterCount: row.raterCount,
-      hiddenByThreshold: row.hiddenByThreshold,
-      viewerRole: input.viewerRole,
-    });
-    if (hidden) {
-      anyHidden = true;
-      continue;
-    }
     if (row.avgScore === null) continue;
 
     visibleScores.push(row.avgScore);
+    visibleWeights.push(input.period.typeWeights?.[row.raterType ?? ""] ?? 0);
     const relationText = row.raterType ? ALL_RATER_TYPE_LABELS[row.raterType] : null;
     sourceNames.add(
       relationText
@@ -278,22 +274,9 @@ function buildTrackPoint(input: {
     }
   }
 
-  if (visibleScores.length === 0) {
-    if (anyHidden) {
-      return {
-        score: null,
-        sourceLabel: PERIOD_SOURCE_LABELS[input.period.source],
-        dateIso: periodDateIso(input.period),
-        scaleKey: null,
-        hidden: true,
-      };
-    }
-    return null;
-  }
+  if (visibleScores.length === 0) return null;
 
-  const average = roundTwoDecimals(
-    visibleScores.reduce((sum, score) => sum + score, 0) / visibleScores.length,
-  );
+  const average = roundTwoDecimals(weightedTrackAverage(visibleScores, visibleWeights));
   // If multiple visible rows in the same track have conflicting scales, mark scale null (incomparable).
   const singleScale = scaleKeys.size === 1 ? [...scaleKeys][0] : null;
 
@@ -302,7 +285,6 @@ function buildTrackPoint(input: {
     sourceLabel: [...sourceNames].join(", "),
     dateIso: latestComputedAt ?? periodDateIso(input.period),
     scaleKey: singleScale,
-    hidden: false,
   };
 }
 
@@ -311,20 +293,18 @@ function buildTrackPoint(input: {
  * - Separates `selfRows` and `otherRows` (AC4)
  * - Computes delta only when both values exist and share the same scale (AC2)
  * - Marks delta >= 0.5 as progress (AC3)
- * - Leaves missing / incomparable / hidden rows with `comparable: false` (AC5)
+ * - Leaves missing / incomparable rows with `comparable: false` (AC5)
  */
 export function buildBaselineComparison(input: {
   baselinePeriod: BaselineComparisonPeriodRow | null;
   currentPeriod: BaselineComparisonPeriodRow | null;
   results: readonly BaselineComparisonResultRow[];
   competencies: readonly CompetencyOption[];
-  viewerRole: Role;
 }): {
   selfRows: BaselineComparisonTrackRow[];
   otherRows: BaselineComparisonTrackRow[];
 } {
-  const { baselinePeriod, currentPeriod, results, competencies, viewerRole } =
-    input;
+  const { baselinePeriod, currentPeriod, results, competencies } = input;
   if (!baselinePeriod && !currentPeriod) {
     return { selfRows: [], otherRows: [] };
   }
@@ -372,7 +352,6 @@ export function buildBaselineComparison(input: {
             rows: baselineCompRows,
             period: baselinePeriod,
             track,
-            viewerRole,
           })
         : null;
       const current = currentPeriod
@@ -380,19 +359,16 @@ export function buildBaselineComparison(input: {
             rows: currentCompRows,
             period: currentPeriod,
             track,
-            viewerRole,
           })
         : null;
 
       if (!baseline && !current) continue;
 
-      const hidden = Boolean(baseline?.hidden || current?.hidden);
       const calc = computeScoreDelta({
         baselineScore: baseline?.score ?? null,
         currentScore: current?.score ?? null,
         baselineScaleKey: baseline?.scaleKey ?? null,
         currentScaleKey: current?.scaleKey ?? null,
-        hidden,
       });
 
       const trackRow: BaselineComparisonTrackRow = {
@@ -542,7 +518,6 @@ export async function loadBaselineComparison(
       currentPeriod: selectedCurrentPeriodRow,
       results,
       competencies,
-      viewerRole,
     });
 
     return {

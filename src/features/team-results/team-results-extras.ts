@@ -4,28 +4,90 @@
 
 export type SprintTrendPoint = { sprintId: number; name: string; average: number | null };
 
+/** A published period's weighted overall scores: their sum and count (deg360.period_results). */
+export type PeriodTotal = { periodId: string; totalScore: number | null; scoredCount: number };
+
 /**
- * Sprint trendi: her sprint için, o sprintte ekip başına en son yayımlanan dönemlerin geçerli puan toplamı /
- * sayısı. Sprintler eskiden yeniye sıralı verilir. Geçerli puanı olmayan sprintin ortalaması null.
+ * Sprintin genel puanı (Efe, 21 Ara): sprintteki bütün yayımlanmış değerlendirmeler (turlar dahil), bütün
+ * katılımcılar üzerinden. Her dönemin katılımcı genel puanları o dönemin kendi ağırlıklarıyla hesaplanmıştır
+ * (period_results.total_score = geçerli genel puanların toplamı, scored_count = sayısı); ortalama
+ * Σ toplam ÷ Σ sayı, yani her geçerli katılımcı puanı bir kez ve eşit girer. Sprint trendi, sprint
+ * karşılaştırması ve program seviyesi bu tek fonksiyonu kullanır. Puan yoksa average null.
  */
+export function sprintScore(
+  periodIds: Iterable<string>,
+  totals: readonly PeriodTotal[],
+): { average: number | null; count: number } {
+  const ids = new Set(periodIds);
+  let total = 0;
+  let count = 0;
+  for (const row of totals) {
+    if (!ids.has(row.periodId) || row.totalScore === null || row.scoredCount === 0) continue;
+    total += row.totalScore;
+    count += row.scoredCount;
+  }
+  return { average: count === 0 ? null : total / count, count };
+}
+
+/** Sprint trendi: her sprintin genel puanı (sprintScore). Sprintler eskiden yeniye sıralı verilir. */
 export function buildSprintTrend(input: {
   sprintsOldestFirst: readonly { id: number; name: string }[];
+  /** Yayımlanmış sprint dönemleri. */
   periods: readonly { id: string; sprintId: number }[];
-  totals: readonly { periodId: string; totalScore: number | null; scoredCount: number }[];
+  totals: readonly PeriodTotal[];
 }): SprintTrendPoint[] {
-  const totalByPeriod = new Map(input.totals.map((row) => [row.periodId, row]));
-  return input.sprintsOldestFirst.map((sprint) => {
-    let total = 0;
-    let count = 0;
-    for (const period of input.periods) {
-      if (period.sprintId !== sprint.id) continue;
-      const row = totalByPeriod.get(period.id);
-      if (!row || row.totalScore === null || row.scoredCount === 0) continue;
-      total += row.totalScore;
-      count += row.scoredCount;
+  return input.sprintsOldestFirst.map((sprint) => ({
+    sprintId: sprint.id,
+    name: sprint.name,
+    average: sprintScore(
+      input.periods.filter((period) => period.sprintId === sprint.id).map((period) => period.id),
+      input.totals,
+    ).average,
+  }));
+}
+
+export type SprintComparisonRow = {
+  sprintId: number;
+  name: string;
+  /** sprintScore; yayımlanmış puanı yoksa null ("—"). */
+  average: number | null;
+  /** Yayımlanmış dönemlerindeki tamamlanan görev yüzdesi; görev bilgisi yoksa null. */
+  percent: number | null;
+};
+
+/**
+ * "Sprint karşılaştırması" (Efe, 21 Ara): seçili sprintin iterasyonundaki her sprint bir satır, eskiden
+ * yeniye; puan sprintScore. Kesikli çizgi (programAverage) bu sprintlerin bütün dönemleri birlikte,
+ * aynı formülle. Katılım: sprintin yayımlanmış dönemlerinde tamamlanan / atanan görev.
+ */
+export function buildSprintComparison(input: {
+  sprintsOldestFirst: readonly { id: number; name: string }[];
+  periods: readonly { id: string; sprintId: number }[];
+  totals: readonly PeriodTotal[];
+  participation?: readonly { periodId: string; assignedCount: number; completedCount: number }[];
+}): { rows: SprintComparisonRow[]; programAverage: number | null } {
+  const sprintIds = new Set(input.sprintsOldestFirst.map((sprint) => sprint.id));
+  const rows = input.sprintsOldestFirst.map((sprint) => {
+    const periodIds = new Set(input.periods.filter((p) => p.sprintId === sprint.id).map((p) => p.id));
+    let assigned = 0;
+    let completed = 0;
+    for (const row of input.participation ?? []) {
+      if (!periodIds.has(row.periodId)) continue;
+      assigned += row.assignedCount;
+      completed += row.completedCount;
     }
-    return { sprintId: sprint.id, name: sprint.name, average: count === 0 ? null : total / count };
+    return {
+      sprintId: sprint.id,
+      name: sprint.name,
+      average: sprintScore(periodIds, input.totals).average,
+      percent: assigned === 0 ? null : Math.round((completed * 100) / assigned),
+    };
   });
+  const programAverage = sprintScore(
+    input.periods.filter((p) => sprintIds.has(p.sprintId)).map((p) => p.id),
+    input.totals,
+  ).average;
+  return { rows, programAverage };
 }
 
 /** Seçili sprintin bir önceki (daha eski) sprinte göre farkı; ikisinden biri yoksa null. */
@@ -41,17 +103,17 @@ export type TeamCompetencyAverage = { periodId: string; competencyId: string; av
 
 /**
  * Ekip × yetkinlik ısı haritası: dönemdeki katılımcıların birleşik yetkinlik puanlarının (rater_type boş)
- * ortalaması. Gizli ya da boş puan ortalamaya girmez ve sıfır sayılmaz.
+ * ortalaması. Boş puan ortalamaya girmez ve sıfır sayılmaz.
  */
 export function buildTeamCompetencyAverages(
-  rows: readonly { periodId: string; competencyId: string | null; score: number | null; hidden: boolean }[],
+  rows: readonly { periodId: string; competencyId: string | null; score: number | null }[],
 ): TeamCompetencyAverage[] {
   const groups = new Map<string, { periodId: string; competencyId: string; values: number[] }>();
   for (const row of rows) {
     if (row.competencyId === null) continue;
     const key = `${row.periodId}|${row.competencyId}`;
     const group = groups.get(key) ?? { periodId: row.periodId, competencyId: row.competencyId, values: [] };
-    if (!row.hidden && row.score !== null && Number.isFinite(row.score)) group.values.push(row.score);
+    if (row.score !== null && Number.isFinite(row.score)) group.values.push(row.score);
     groups.set(key, group);
   }
   return [...groups.values()].map((group) => ({

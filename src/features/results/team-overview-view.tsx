@@ -42,9 +42,25 @@ export function TeamOverviewView({
   timeline?: readonly TimelineStep[];
 }) {
   const { periods, selectedPeriod, completion, teamCompletions, participantsByTeam } = data;
-  const description = data.scope
+  const description = data.selectedSprint
+    ? "Seçili sprintte her ekibin değerlendirme görevlerini ne kadar tamamladığı."
+    : data.scope
     ? "Seçili program dönemindeki bütün değerlendirmelerde her ekibin görevlerini ne kadar tamamladığı."
     : DESCRIPTION;
+
+  const { sprints, selectedSprint = null } = data;
+  const selects = selectedPeriod ? (
+    <>
+      <OverviewPeriodSelect periods={periods} selectedId={selectedPeriod.id} />
+      {sprints && sprints.length > 0 ? (
+        <OverviewSprintSelect
+          sprints={sprints}
+          selectedId={selectedSprint?.id ?? null}
+          periodId={selectedPeriod.id}
+        />
+      ) : null}
+    </>
+  ) : null;
 
   // 049 (EK 1): a program period without evaluations is listed; it shows an empty state.
   if (selectedPeriod && !completion && data.scope) {
@@ -54,7 +70,7 @@ export function TeamOverviewView({
           title="Genel bakış"
           titleId="team-overview-heading"
           description={description}
-          actions={<OverviewPeriodSelect periods={periods} selectedId={selectedPeriod.id} />}
+          actions={selects}
         />
         <EmptyState
           icon={<ListChecks />}
@@ -92,15 +108,17 @@ export function TeamOverviewView({
         title="Genel bakış"
         titleId="team-overview-heading"
         description={description}
-        actions={<OverviewPeriodSelect periods={periods} selectedId={selectedPeriod.id} />}
+        actions={selects}
       />
 
       <ProgramSummaryCard
         completion={completion}
         period={selectedPeriod}
+        sprint={selectedSprint}
         questionSetLabel={questionSetLabel}
-        teamCount={teams.length}
-        completedTeamCount={teams.filter((team) => (team.completion.percent ?? 0) >= 100).length}
+        // The "Ekipsiz" card (mentor tasks) is not a team.
+        teamCount={teams.filter((team) => team.teamId !== null).length}
+        completedTeamCount={teams.filter((team) => team.teamId !== null && (team.completion.percent ?? 0) >= 100).length}
       />
 
       {teams.length === 0 ? (
@@ -118,7 +136,7 @@ export function TeamOverviewView({
               <li key={teamFilterKey(team.teamId)}>
                 {/* Efe rev35, 21 Ara: the whole card opens the team detail (/ilerleme/ekip), keeping the period. */}
                 <Link
-                  href={teamDetailPath(teamFilterKey(team.teamId), selectedPeriod.id)}
+                  href={teamDetailPath(teamFilterKey(team.teamId), selectedPeriod.id, undefined, selectedSprint?.id)}
                   aria-label={`${team.teamName} ekip detayı, %${percent ?? "—"} tamamlandı`}
                   className="group block h-full rounded-[var(--radius-card)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
                 >
@@ -205,6 +223,41 @@ function OverviewPeriodSelect({
   );
 }
 
+/** "Sprint" select beside "Dönem": the sprints of the selected program period. */
+function OverviewSprintSelect({
+  sprints,
+  selectedId,
+  periodId,
+}: {
+  sprints: NonNullable<OverallCompletionData["sprints"]>;
+  selectedId: string | null;
+  periodId: string;
+}) {
+  const router = useRouter();
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor="overview-sprint-select" className="block text-sm font-medium">
+        Sprint
+      </label>
+      <select
+        id="overview-sprint-select"
+        value={selectedId ?? undefined}
+        onChange={(event) => {
+          const params = new URLSearchParams({ donem: periodId, sprint: event.target.value });
+          router.push(`/genel-bakis?${params}`);
+        }}
+        className={cn(selectClassName, "min-w-56")}
+      >
+        {sprints.map((sprint) => (
+          <option key={sprint.id} value={sprint.id}>
+            {sprint.title} ({sprint.statusLabel})
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /**
  * Efe rev36: program-wide completion as a full-width card over the team cards,
  * built like the top card of /ilerleme (ProgressRing + inset KpiCards).
@@ -212,12 +265,14 @@ function OverviewPeriodSelect({
 function ProgramSummaryCard({
   completion,
   period,
+  sprint,
   questionSetLabel,
   teamCount,
   completedTeamCount,
 }: {
   completion: CompletionRate;
   period: NonNullable<OverallCompletionData["selectedPeriod"]>;
+  sprint: OverallCompletionData["selectedSprint"];
   questionSetLabel: string | null;
   teamCount: number;
   completedTeamCount: number;
@@ -244,9 +299,12 @@ function ProgramSummaryCard({
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <CardDescription>
                 {period.title}
+                {sprint ? ` · ${sprint.title}` : ""}
                 {questionSetLabel ? ` · ${questionSetLabel}` : ""}
               </CardDescription>
-              <Badge variant={period.status === "active" ? "info" : "neutral"}>{period.statusLabel}</Badge>
+              <Badge variant={(sprint ?? period).status === "active" ? "info" : "neutral"}>
+                {(sprint ?? period).statusLabel}
+              </Badge>
             </div>
             {completion.percent === null && (
               <p className="mt-2 text-sm font-medium text-muted-foreground">{SYSTEM_MESSAGES.noAssignments}</p>

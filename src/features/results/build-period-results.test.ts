@@ -104,21 +104,50 @@ describe("buildPeriodResults", () => {
     expect(participantResults.some((r) => r.participant_id === "p2")).toBe(false);
   });
 
-  it("keeps the overall score of a participant with fewer than 3 peers but leaves it out of the sprint total (AC8)", () => {
+  it("counts a participant with 1 or 2 peers in the sprint total (no 3-peer rule, PO 22 Aralık 2026)", () => {
     const twoPeers = fullRows.filter((r) => r.rater_key !== "t3");
+    // p3: tek akran (t1 = 4) → öz 5 · akran 4 · mentor 4 → 5×0,2 + 4×0,5 + 4×0,3 = 4,2
+    const onePeer = fullRows.filter((r) => r.rater_key !== "t2" && r.rater_key !== "t3");
     const { typeScores, overall, periodResult } = buildPeriodResults(
       input({
-        participantIds: ["p1", "p2"],
-        scoreRows: [...fullRows, ...twoPeers.map((r) => ({ ...r, participant_id: "p2" }))],
+        participantIds: ["p1", "p2", "p3"],
+        scoreRows: [
+          ...fullRows,
+          ...twoPeers.map((r) => ({ ...r, participant_id: "p2" })),
+          ...onePeer.map((r) => ({ ...r, participant_id: "p3" })),
+        ],
       }),
     );
 
-    // p2'nin genel puanı hesaplanır ve saklanır: öz 5 · akran 3 · mentor 4 → 3,7
+    // p2: öz 5 · akran (4 + 2) / 2 = 3 · mentor 4 → 3,7
     expect(typeScores.find((t) => t.participant_id === "p2" && t.evaluation_type === null)?.score).toBeCloseTo(3.7, 10);
+    expect(typeScores.find((t) => t.participant_id === "p3" && t.evaluation_type === null)?.score).toBeCloseTo(4.2, 10);
     expect(overall.find((o) => o.participantId === "p2")?.completedPeerCount).toBe(2);
-    // Sprint toplamına yalnızca p1 girer; p2 girmeyenlere sayılır.
+    expect(overall.find((o) => o.participantId === "p3")?.completedPeerCount).toBe(1);
+    // Üçü de sprint toplamına girer: 3,7 + 3,7 + 4,2 = 11,6
+    expect(periodResult).toMatchObject({ scored_count: 3, unscored_count: 0 });
+    expect(periodResult.total_score).toBeCloseTo(11.6, 10);
+  });
+
+  it("keeps the overall score of a participant with no peer form but leaves it out of the sprint total (AC8)", () => {
+    // Akranın ağırlığı yoksa genel puan akransız da oluşur; 0 akranlı katılımcı yine toplama girmez.
+    const noPeer = fullRows.filter((r) => r.rater_type !== "teammate");
+    const { typeScores, overall, periodResult } = buildPeriodResults(
+      input({
+        participantIds: ["p1", "p2"],
+        typeWeights: [
+          { typeId: "self", weight: 50 },
+          { typeId: "mentor", weight: 50 },
+        ],
+        scoreRows: [...fullRows, ...noPeer.map((r) => ({ ...r, participant_id: "p2" }))],
+      }),
+    );
+
+    // p2: öz 5 · mentor 4 → 4,5; saklanır ama sprint toplamına girmez
+    expect(typeScores.find((t) => t.participant_id === "p2" && t.evaluation_type === null)?.score).toBeCloseTo(4.5, 10);
+    expect(overall.find((o) => o.participantId === "p2")?.completedPeerCount).toBe(0);
     expect(periodResult).toMatchObject({ scored_count: 1, unscored_count: 1 });
-    expect(periodResult.total_score).toBeCloseTo(3.7, 10);
+    expect(periodResult.total_score).toBeCloseTo(4.5, 10);
   });
 
   it("does not give program_team a type of its own in the overall score", () => {
@@ -208,17 +237,22 @@ describe("buildPeriodResults", () => {
     });
   });
 
-  it("marks the combined competency row hidden_by_threshold when teammate is below threshold", () => {
-    const twoPeers = fullRows.filter((r) => r.rater_key !== "t3");
-    const { participantResults } = buildPeriodResults(input({ scoreRows: twoPeers }));
+  it.each([
+    ["one", ["t2", "t3"]],
+    ["two", ["t3"]],
+  ])("never hides the combined competency row or the peer row with %s peer(s)", (_label, dropped) => {
+    const rows = fullRows.filter((r) => !dropped.includes(r.rater_key));
+    const { participantResults } = buildPeriodResults(input({ scoreRows: rows }));
 
     const combined = participantResults.find((r) => r.rater_type === null);
-    expect(combined).toMatchObject({
-      rater_type: null,
-      rater_id: null,
-      avg_score: 3.7,
-      hidden_by_threshold: true,
-    });
+    expect(combined).toMatchObject({ rater_type: null, rater_id: null, hidden_by_threshold: false });
+    expect(combined?.avg_score).not.toBeNull();
+
+    const peer = participantResults.filter((r) => r.rater_type === "teammate");
+    expect(peer).toHaveLength(1);
+    expect(peer[0]).toMatchObject({ rater_id: null, rater_count: 3 - dropped.length, hidden_by_threshold: false });
+    expect(peer[0].avg_score).not.toBeNull();
+    expect(participantResults.every((r) => r.hidden_by_threshold === false)).toBe(true);
   });
 
   it("picks combined competency level_id from general levels only and handles 33.3/33.3/33.4 boundary drift", () => {

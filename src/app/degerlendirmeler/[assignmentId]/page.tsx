@@ -11,10 +11,17 @@ import {
   formatEvaluationDeadline,
 } from "@/features/evaluation/assigned-evaluations";
 import { RELATION_SHORT_LABELS } from "@/features/evaluation/assigned-evaluations-groups";
+import {
+  FORM_RETURN_PARAM,
+  readFormReturnPath,
+  resolveFormReturn,
+  type FormReturn,
+} from "@/features/evaluation/form-return";
 import { anonymityNotice } from "@/features/period/anonymity-notice";
 import { EvaluationFormHeader } from "@/features/period/evaluation-form-header";
 import type { EvaluationFormResult } from "@/features/period/evaluation-form-data";
 import { getEvaluationForm } from "@/features/period/get-evaluation-form";
+import { getCurrentRole } from "@/lib/auth/guard";
 
 import { EvaluationFormClient } from "./evaluation-form-client";
 
@@ -22,20 +29,15 @@ export const metadata: Metadata = {
   title: "Değerlendirme Formu",
 };
 
-export default function EvaluationFormPage({
-  params,
-}: {
-  params: Promise<{ assignmentId: string }>;
-}) {
+type EvaluationFormPageProps = PageProps<"/degerlendirmeler/[assignmentId]">;
+
+export default function EvaluationFormPage({ params, searchParams }: EvaluationFormPageProps) {
   return (
     <div className="w-full max-w-4xl space-y-4">
-      <Link
-        href="/degerlendirmelerim"
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        <span>Değerlendirme görevlerime dön</span>
-      </Link>
+      {/* The way back depends on the address and the role, so it streams too; the empty box keeps its height. */}
+      <Suspense fallback={<div className="min-h-11" />}>
+        <BackLink searchParams={searchParams} />
+      </Suspense>
 
       {/* Per-request params + session + DB read streams inside Suspense under cacheComponents. */}
       <Suspense
@@ -47,19 +49,39 @@ export default function EvaluationFormPage({
           </MessageCard>
         }
       >
-        <EvaluationFormContent params={params} />
+        <EvaluationFormContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function EvaluationFormContent({
-  params,
-}: {
-  params: Promise<{ assignmentId: string }>;
-}) {
+/** The list the form was opened from (`?geri=`), or the role's own list. */
+async function getFormReturn(searchParams: EvaluationFormPageProps["searchParams"]): Promise<FormReturn> {
+  const returnPath = readFormReturnPath((await searchParams)[FORM_RETURN_PARAM]);
+  if (returnPath) return resolveFormReturn(returnPath, null);
+  const current = await getCurrentRole();
+  return resolveFormReturn(null, current.status === "ok" ? current.role : null);
+}
+
+async function BackLink({ searchParams }: Pick<EvaluationFormPageProps, "searchParams">) {
+  const back = await getFormReturn(searchParams);
+  return (
+    <Link
+      href={back.href}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none"
+    >
+      <ArrowLeft className="size-4" aria-hidden="true" />
+      <span>{back.label}</span>
+    </Link>
+  );
+}
+
+async function EvaluationFormContent({ params, searchParams }: EvaluationFormPageProps) {
   const { assignmentId } = await params;
-  const result: EvaluationFormResult = await getEvaluationForm(assignmentId);
+  const [result, back]: [EvaluationFormResult, FormReturn] = await Promise.all([
+    getEvaluationForm(assignmentId),
+    getFormReturn(searchParams),
+  ]);
 
   if (!result.ok && "notFound" in result) {
     notFound();
@@ -126,6 +148,7 @@ async function EvaluationFormContent({
             readOnly={view.readOnly}
             header={header}
             notices={notices}
+            back={back}
           />
         )}
       </CardContent>

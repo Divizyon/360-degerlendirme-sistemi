@@ -1,25 +1,24 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { StatusMessage } from "@/components/ui/status-message";
-import { deleteProgramLevelAction, saveProgramLevelAction } from "@/features/program-levels/actions";
-import { getProgramLevelsPageData } from "@/features/program-levels/data";
-import { ProgramLevelsCardsView } from "@/features/program-levels/program-levels-cards-view";
-import { PageHeader } from "@/components/ui-kit/page-header";
+import {
+  ITERATION_PARAM,
+  LEVEL_PAGES,
+  parseIterationParam,
+  parseResultsReturn,
+} from "@/features/program-levels/level-pages";
+import { LevelsPageContent } from "@/features/program-levels/levels-page-content";
 
 export const metadata: Metadata = {
-  title: "Program seviyesi",
+  title: LEVEL_PAGES.program.title,
 };
 
-export default function ProgramLevelsPage() {
+// Efe (21 Ara): dönem başına elle seviye seçimi kalktı; sayfa programın seviye tanımlarını düzenler.
+// Sonuçlar sayfasındaki Program seviyesi kartı seviyeyi sprint genel puanından bu listeye göre hesaplar.
+// Efe (22 Ara): kişi bazlı seviyeler ayrı listeden gelir (/program-seviyesi/kisi); başlıktaki buton oraya geçer.
+export default function ProgramLevelsPage({ searchParams }: PageProps<"/program-seviyesi">) {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Program seviyesi"
-        description="Her dönem için program ekibinin tanımladığı genel seviye listesinden bir seviye seç. Sonuçlar yayımlanınca seviye kilitlenir."
-      />
-
       {/* Oturum ve veritabanı istek anında okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={
@@ -28,32 +27,19 @@ export default function ProgramLevelsPage() {
           </p>
         }
       >
-        <ProgramLevelsContent />
+        <ProgramLevelsContent searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function ProgramLevelsContent() {
-  const result = await getProgramLevelsPageData();
-
-  if (!result.ok) {
-    return (
-      <Card>
-        <CardContent>
-          <StatusMessage variant="error">
-            {result.message}
-          </StatusMessage>
-        </CardContent>
-      </Card>
-    );
-  }
-
+async function ProgramLevelsContent({ searchParams }: { searchParams: PageProps<"/program-seviyesi">["searchParams"] }) {
+  const params = await searchParams;
   return (
-    <ProgramLevelsCardsView
-      data={result.data}
-      onSave={saveProgramLevelAction}
-      onDelete={deleteProgramLevelAction}
+    <LevelsPageContent
+      scope="program"
+      iterationParam={parseIterationParam(params[ITERATION_PARAM])}
+      resultsReturn={parseResultsReturn(params)}
     />
   );
 }
