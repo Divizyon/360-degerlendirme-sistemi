@@ -51,17 +51,25 @@ describe("buildMyOverallScore", () => {
     });
   });
 
-  it("hides an explicitly hidden overall row", () => {
-    expect(buildMyOverallScore([scoreRow({ hidden: true })])).toEqual({ status: "hidden" });
+  // PO, 22 Aralık 2026: değerlendirici sayısı şartı yok. Eski satırda hidden = true olsa da puanı
+  // varsa gösterilir; "hidden" yalnız veritabanı puanı boş ve gizli döndürdüğünde kalır.
+  it("shows an old overall row marked hidden when it carries a score", () => {
+    expect(buildMyOverallScore([scoreRow({ hidden: true })])).toEqual({ status: "scored", score: 3.8 });
   });
 
-  it("hides the overall score when the teammate score is hidden", () => {
+  it("keeps hidden only for a hidden overall row without a score, and never invents zero", () => {
+    expect(
+      buildMyOverallScore([scoreRow({ score: null, hidden: true } as unknown as Partial<MyScoreRpcRow>)]),
+    ).toEqual({ status: "hidden" });
+  });
+
+  it("no longer hides the overall score when the teammate row is marked hidden", () => {
     expect(
       buildMyOverallScore([
         scoreRow({ score: 4.7 }),
         scoreRow({ evaluation_type: "teammate", score: 2.3, hidden: true }),
       ]),
-    ).toEqual({ status: "hidden" });
+    ).toEqual({ status: "scored", score: 4.7 });
   });
 
   it("ignores type-specific score rows when choosing the overall score", () => {
@@ -113,25 +121,30 @@ describe("buildMyTypeScores", () => {
     expect(scores).toEqual([{ type: "self", status: "scored", score: 4 }]);
   });
 
-  it("does not include a hidden score value", () => {
+  it("shows an old teammate row marked hidden when it carries a score", () => {
+    expect(buildMyTypeScores([scoreRow({ evaluation_type: "teammate", score: 4.8, hidden: true })])).toEqual([
+      { type: "teammate", status: "scored", score: 4.8 },
+    ]);
+  });
+
+  it("shows hidden only for a hidden row without a score, never with a number", () => {
     const [score] = buildMyTypeScores([
-      scoreRow({ evaluation_type: "teammate", score: 4.8, hidden: true }),
+      scoreRow({ evaluation_type: "teammate", score: null, hidden: true } as unknown as Partial<MyScoreRpcRow>),
     ]);
 
     expect(score).toEqual({ type: "teammate", status: "hidden" });
     expect(score).not.toHaveProperty("score");
   });
 
-  it("keeps a type hidden when a scored duplicate row follows", () => {
-    expect(
-      buildMyTypeScores([
-        scoreRow({ evaluation_type: "teammate", score: 4.8, hidden: true }),
-        scoreRow({ evaluation_type: "teammate", score: 4.2, hidden: false }),
-      ]),
-    ).toEqual([{ type: "teammate", status: "hidden" }]);
+  it("lets a scored row win over a hidden duplicate, in either order", () => {
+    const hiddenEmpty = scoreRow({ evaluation_type: "teammate", score: null, hidden: true } as unknown as Partial<MyScoreRpcRow>);
+    const scored = scoreRow({ evaluation_type: "teammate", score: 4.2, hidden: false });
+
+    expect(buildMyTypeScores([hiddenEmpty, scored])).toEqual([{ type: "teammate", status: "scored", score: 4.2 }]);
+    expect(buildMyTypeScores([scored, hiddenEmpty])).toEqual([{ type: "teammate", status: "scored", score: 4.2 }]);
   });
 
-  it("keeps teammate hidden when the overall score is hidden", () => {
+  it("no longer hides teammate when the overall row is hidden", () => {
     expect(
       buildMyTypeScores([
         scoreRow(
@@ -139,7 +152,7 @@ describe("buildMyTypeScores", () => {
         ),
         scoreRow({ evaluation_type: "teammate", score: 4.2, hidden: false }),
       ]),
-    ).toEqual([{ type: "teammate", status: "hidden" }]);
+    ).toEqual([{ type: "teammate", status: "scored", score: 4.2 }]);
   });
 
   it.each([null, Number.NaN])("omits a type whose score is invalid (%s)", (score) => {
@@ -181,9 +194,21 @@ describe("buildMyQuestionDetails", () => {
     });
   });
 
-  it("keeps hidden cells hidden and never carries their score", () => {
+  it("shows an old peer cell marked hidden when it carries a score", () => {
     const [detail] = buildMyQuestionDetails([
       questionRow({ rater_type: "teammate", hidden: true, avg_score: 4.9 }),
+    ]);
+
+    expect(detail?.questions[0]?.cells.find((cell) => cell.relation === "teammate")).toEqual({
+      relation: "teammate",
+      status: "scored",
+      score: 4.9,
+    });
+  });
+
+  it("keeps a hidden cell without a score hidden and never gives it a number", () => {
+    const [detail] = buildMyQuestionDetails([
+      questionRow({ rater_type: "teammate", hidden: true, avg_score: null } as unknown as Partial<MyQuestionScoreRpcRow>),
     ]);
 
     const peerCell = detail?.questions[0]?.cells.find((cell) => cell.relation === "teammate");
@@ -191,16 +216,18 @@ describe("buildMyQuestionDetails", () => {
     expect(peerCell).not.toHaveProperty("score");
   });
 
-  it("keeps a hidden cell when a scored duplicate row follows it", () => {
-    const [detail] = buildMyQuestionDetails([
-      questionRow({ rater_type: "teammate", hidden: true, avg_score: 4.9 }),
-      questionRow({ rater_type: "teammate", hidden: false, avg_score: 4.2 }),
-    ]);
+  it("lets a scored row win over a hidden empty duplicate, in either order", () => {
+    const hiddenEmpty = questionRow({ rater_type: "teammate", hidden: true, avg_score: null } as unknown as Partial<MyQuestionScoreRpcRow>);
+    const scored = questionRow({ rater_type: "teammate", hidden: false, avg_score: 4.2 });
 
-    expect(detail?.questions[0]?.cells.find((cell) => cell.relation === "teammate")).toEqual({
-      relation: "teammate",
-      status: "hidden",
-    });
+    for (const rows of [[hiddenEmpty, scored], [scored, hiddenEmpty]]) {
+      const [detail] = buildMyQuestionDetails(rows);
+      expect(detail?.questions[0]?.cells.find((cell) => cell.relation === "teammate")).toEqual({
+        relation: "teammate",
+        status: "scored",
+        score: 4.2,
+      });
+    }
   });
 
   it("marks missing relation rows as no_evaluation", () => {

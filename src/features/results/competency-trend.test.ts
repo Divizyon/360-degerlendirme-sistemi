@@ -69,7 +69,6 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
         raterId: null,
         avgScore: 3.0,
         raterCount: 1,
-        hiddenByThreshold: false,
         computedAt: "2026-09-06T09:00:00.000Z",
       },
       {
@@ -80,7 +79,6 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
         raterId: null,
         avgScore: 4.2,
         raterCount: 1,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
       // Peer: P_BASE = 3.1, P_MID = 3.6 (+0.5), P_LAST = 3.9 (+0.3)
@@ -92,7 +90,6 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
         raterId: null,
         avgScore: 3.1,
         raterCount: 4,
-        hiddenByThreshold: false,
         computedAt: "2026-09-06T09:00:00.000Z",
       },
       {
@@ -103,7 +100,6 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
         raterId: null,
         avgScore: 3.6,
         raterCount: 4,
-        hiddenByThreshold: false,
         computedAt: "2026-10-21T09:00:00.000Z",
       },
       {
@@ -114,7 +110,6 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
         raterId: null,
         avgScore: 3.9,
         raterCount: 5,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
     ];
@@ -123,7 +118,6 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
       periods: PERIODS,
       results,
       competencyId: "c-1",
-      viewerRole: "katilimci",
     });
 
     // AC1: chronological order
@@ -164,7 +158,7 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
     });
   });
 
-  it("AC4: marks scale-mismatched and below-threshold peer periods with score: null to break the chart line (even for program_ekibi)", () => {
+  it("AC4: breaks the line only on scale mismatch; a peer period with 2 raters (old hidden flag) is comparable (PO 22 Aralık 2026)", () => {
     const results: BaselineComparisonResultRow[] = [
       {
         periodId: P_BASE,
@@ -174,7 +168,6 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
         raterId: null,
         avgScore: 8.0,
         raterCount: 1,
-        hiddenByThreshold: false,
         computedAt: "2026-09-06T09:00:00.000Z",
         scaleKey: "1-10",
       },
@@ -186,7 +179,6 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
         raterId: null,
         avgScore: 3.5,
         raterCount: 2,
-        hiddenByThreshold: true,
         computedAt: "2026-10-21T09:00:00.000Z",
       },
       {
@@ -197,35 +189,64 @@ describe("buildCompetencyTrend (US 2.3.4 AC1–AC4)", () => {
         raterId: null,
         avgScore: 4.1,
         raterCount: 4,
-        hiddenByThreshold: false,
         computedAt: "2026-12-06T09:00:00.000Z",
       },
     ];
 
-    const forProgramTeam = buildCompetencyTrend({
+    const points = buildCompetencyTrend({
       periods: PERIODS,
       results,
       competencyId: "c-1",
-      viewerRole: "program_ekibi",
     });
 
-    expect(forProgramTeam[0].self).toMatchObject({
+    expect(points[0].self).toMatchObject({
       score: null,
       status: "scale_mismatch",
     });
-    expect(forProgramTeam[1].peer).toEqual({
-      score: null,
-      status: "below_threshold",
-      deltaFromPrevious: null,
-      isProgress: false,
-    });
-    // Next comparable period after a below_threshold period has no delta (line restarted).
-    expect(forProgramTeam[2].peer).toEqual({
-      score: 4.1,
+    expect(points[1].peer).toEqual({
+      score: 3.5,
       status: "comparable",
       deltaFromPrevious: null,
       isProgress: false,
     });
+    // 2 değerlendiricili dönem artık karşılaştırılabilir: sonraki dönemin farkı ondan hesaplanır.
+    expect(points[2].peer).toEqual({
+      score: 4.1,
+      status: "comparable",
+      deltaFromPrevious: expect.closeTo(0.6, 10),
+      isProgress: true,
+    });
+  });
+
+  it("shows a peer score from a single rater and leaves a period without a score as missing (not 0)", () => {
+    const results: BaselineComparisonResultRow[] = [
+      {
+        periodId: P_MID,
+        participantId: USER_1,
+        competencyId: "c-1",
+        raterType: "teammate",
+        raterId: null,
+        avgScore: null,
+        raterCount: 0,
+        computedAt: "2026-10-21T09:00:00.000Z",
+      },
+      {
+        periodId: P_LAST,
+        participantId: USER_1,
+        competencyId: "c-1",
+        raterType: "teammate",
+        raterId: null,
+        avgScore: 2.0,
+        raterCount: 1,
+        computedAt: "2026-12-06T09:00:00.000Z",
+      },
+    ];
+
+    const points = buildCompetencyTrend({ periods: PERIODS, results, competencyId: "c-1" });
+    const byPeriod = new Map(points.map((p) => [p.periodId, p]));
+
+    expect(byPeriod.get(P_MID)?.peer).toEqual({ score: null, status: "missing", deltaFromPrevious: null, isProgress: false });
+    expect(byPeriod.get(P_LAST)?.peer).toEqual({ score: 2, status: "comparable", deltaFromPrevious: null, isProgress: false });
   });
 });
 
@@ -248,7 +269,6 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
             raterId: null,
             avgScore: 4.4,
             raterCount: 1,
-            hiddenByThreshold: false,
             computedAt: "2026-12-06T09:00:00.000Z",
           },
         ],
@@ -320,7 +340,7 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     expect(deps.listPeriodScores).not.toHaveBeenCalled();
   });
 
-  it("reads draft baseline_inventory and peer_import via get_period_scores, skips draft system periods, and marks <3 peer raters by rater_key as below_threshold", async () => {
+  it("reads draft baseline_inventory and peer_import via get_period_scores, skips draft system periods, and shows a peer score from 2 rater_keys", async () => {
     const P_DRAFT_SYS = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     const draftImportPeriods: BaselineComparisonPeriodRow[] = [
       {
@@ -364,7 +384,7 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
             ];
           }
           if (periodId === P_MID) {
-            // Only 2 distinct rater_keys with rater_id: null -> below threshold (<3)!
+            // Only 2 distinct rater_keys with rater_id: null -> still shown (no threshold, PO 22 Aralık 2026).
             return [
               {
                 participant_id: USER_2,
@@ -401,7 +421,6 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
               raterId: null,
               avgScore: 4.2,
               raterCount: 4,
-              hiddenByThreshold: false,
               computedAt: "2026-12-06T09:00:00.000Z",
             },
           ];
@@ -422,16 +441,16 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
         status: "comparable",
       });
       expect(result.data.points[1].peer).toEqual({
-        score: null,
-        status: "below_threshold",
+        score: 3.5,
+        status: "comparable",
         deltaFromPrevious: null,
         isProgress: false,
       });
       expect(result.data.points[2].peer).toEqual({
         score: 4.2,
         status: "comparable",
-        deltaFromPrevious: null,
-        isProgress: false,
+        deltaFromPrevious: expect.closeTo(0.7, 10),
+        isProgress: true,
       });
     }
   });
@@ -486,7 +505,6 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     const points = buildCompetencyTrend({
       periods: [PERIODS[0]],
       competencyId: "c-1",
-      viewerRole: "program_ekibi",
       results: [
         {
           periodId: P_LAST,
@@ -496,7 +514,6 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
           raterId: null,
           avgScore: 4.5,
           raterCount: 1,
-          hiddenByThreshold: false,
           computedAt: "2026-12-06T09:00:00.000Z",
         },
         {
@@ -507,7 +524,6 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
           raterId: null,
           avgScore: 2.5,
           raterCount: 5,
-          hiddenByThreshold: false,
           computedAt: "2026-12-06T09:00:00.000Z",
         },
       ],
@@ -534,13 +550,11 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
       raterId,
       avgScore,
       raterCount: 1,
-      hiddenByThreshold: false,
       computedAt: "2026-12-06T09:00:00.000Z",
     });
     const points = buildCompetencyTrend({
       periods: PERIODS,
       competencyId: "c-1",
-      viewerRole: "program_ekibi",
       results: [
         row(P_MID, "mentor", 3),
         row(P_LAST, "mentor", 4),
@@ -589,7 +603,6 @@ describe("buildCompetencyTrend: two evaluations of one sprint (Efe, 21 Ara)", ()
       periods: [period(P_MID, "2026-11-01T09:00:00.000Z", 1), period(P_LAST, "2026-11-20T09:00:00.000Z", 2)],
       results: [],
       competencyId: "c-1",
-      viewerRole: "program_ekibi",
     });
     expect(points.map((point) => [point.periodId, point.periodTitle])).toEqual([
       [P_MID, "Sprint 3 · Marketplace · 1. değerlendirme"],

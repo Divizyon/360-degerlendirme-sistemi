@@ -17,7 +17,7 @@ describe("anonymityNotice", () => {
       "Bu öz değerlendirmedir, anonim değildir. Puanların sonuçlarında öz değerlendirme olarak görünür.",
     );
     expect(anonymityNotice("teammate")).toBe(
-      "Yanıtların akranına anonim gösterilir. Akran sonuçları, en az 3 kişi değerlendirdiğinde görünür. Yetkili program ekibi kimliğini görebilir.",
+      "Yanıtların akranına anonim gösterilir. Yetkili program ekibi kimliğini görebilir.",
     );
     expect(anonymityNotice("mentor")).toBe(
       "Bu değerlendirme anonim değildir. Katılımcı puanlarını ve yorumlarını adınla görür.",
@@ -52,10 +52,9 @@ describe("anonymityNotice", () => {
     }
   });
 
-  it("mentions the 3-rater threshold only for teammate", () => {
+  it("mentions no rater-count threshold for any relation (PO, 22 Aralık 2026)", () => {
     for (const raterType of RATER_TYPES) {
-      const mentionsThreshold = anonymityNotice(raterType).includes("en az 3 kişi");
-      expect(mentionsThreshold).toBe(raterType === "teammate");
+      expect(anonymityNotice(raterType)).not.toMatch(/en az \d+ kişi/);
     }
   });
 });

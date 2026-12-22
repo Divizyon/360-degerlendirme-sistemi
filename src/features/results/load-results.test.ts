@@ -204,7 +204,7 @@ describe("loadResults", () => {
     expect(serialized).not.toContain("member-secret");
   });
 
-  it("keeps below-threshold peer scores visible to the authorized program team (US 3.2.2 AC2)", async () => {
+  it("shows a peer score with 2 raters and an old hidden flag to the program team (no threshold, PO 22 Aralık 2026)", async () => {
     const data = await load({
       listParticipantResults: vi.fn(async (): Promise<unknown> => [
         result({ rater_type: "teammate", avg_score: 4.5, rater_count: 2, hidden_by_threshold: true }),
@@ -285,7 +285,7 @@ describe("loadResults", () => {
       expect(ayse.competencies[0].selfGap).toEqual({ gap: 1, comparisonScore: 4, label: "blindSpot" });
     });
 
-    it("shows the gap to the program team even with fewer than 3 peers (AC3)", async () => {
+    it("shows the gap to the program team with a single peer (AC3)", async () => {
       const data = await load({
         listParticipantResults: vi.fn(async (): Promise<unknown> => [
           result({ rater_type: "self", avg_score: 2, rater_count: 1 }),

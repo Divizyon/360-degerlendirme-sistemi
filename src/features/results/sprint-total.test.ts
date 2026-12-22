@@ -28,7 +28,7 @@ describe("calculateSprintTotal", () => {
       average: 3.25,
       scoredCount: 3,
       missingParticipantIds: [],
-      belowPeerThresholdParticipantIds: [],
+      noPeerParticipantIds: [],
     });
   });
 
@@ -53,7 +53,7 @@ describe("calculateSprintTotal", () => {
       average: 3.5,
       scoredCount: 2,
       missingParticipantIds: ["p2"],
-      belowPeerThresholdParticipantIds: [],
+      noPeerParticipantIds: [],
     });
   });
 
@@ -63,7 +63,7 @@ describe("calculateSprintTotal", () => {
       average: null,
       scoredCount: 0,
       missingParticipantIds: ["p1", "p2"],
-      belowPeerThresholdParticipantIds: [],
+      noPeerParticipantIds: [],
     });
   });
 
@@ -73,7 +73,7 @@ describe("calculateSprintTotal", () => {
       average: null,
       scoredCount: 0,
       missingParticipantIds: [],
-      belowPeerThresholdParticipantIds: [],
+      noPeerParticipantIds: [],
     });
   });
 
@@ -81,22 +81,48 @@ describe("calculateSprintTotal", () => {
     expect(() => calculateSprintTotal([scored("p1", 4), scored("p1", 4)])).toThrow(RangeError);
   });
 
-  it("leaves out participants with fewer than 3 completed peers but keeps them listed (AC8)", () => {
-    // (4 + 3) / 2 = 3,5; p2'nin genel puanı var ama yalnızca 2 akran tamamladı
-    expect(calculateSprintTotal([scored("p1", 4), fewPeers("p2", 5, 2), scored("p3", 3), fewPeers("p4", 1, 0)])).toEqual({
-      total: 7,
+  // PO, 22 Aralık 2026: en az 3 akran şartı kalktı. 1-2 akranlı katılımcı toplama girer;
+  // hiç akranı tamamlamamış (0) katılımcı yine girmez ama listelenir (AC8).
+  it("counts participants with 1 or 2 completed peers and leaves out only those with none", () => {
+    // (4 + 5 + 3 + 2) / 4 = 3,5; p4'ün genel puanı var ama hiç akran tamamlamadı
+    expect(
+      calculateSprintTotal([
+        scored("p1", 4),
+        fewPeers("p2", 5, 2),
+        fewPeers("p3", 3, 1),
+        fewPeers("p4", 1, 0),
+        fewPeers("p5", 2, 2),
+      ]),
+    ).toEqual({
+      total: 14,
       average: 3.5,
-      scoredCount: 2,
+      scoredCount: 4,
       missingParticipantIds: [],
-      belowPeerThresholdParticipantIds: ["p2", "p4"],
+      noPeerParticipantIds: ["p4"],
     });
   });
 
-  it("returns no total when every scored participant has fewer than 3 completed peers", () => {
-    expect(calculateSprintTotal([fewPeers("p1", 4, 2), missing("p2")])).toMatchObject({
+  it.each([1, 2])("counts a participant with exactly %s completed peer(s) in the total", (peers) => {
+    expect(calculateSprintTotal([fewPeers("p1", 4, peers)])).toEqual({
+      total: 4,
+      average: 4,
+      scoredCount: 1,
+      missingParticipantIds: [],
+      noPeerParticipantIds: [],
+    });
+  });
+
+  it("returns no total when every scored participant has no completed peer", () => {
+    expect(calculateSprintTotal([fewPeers("p1", 4, 0), missing("p2")])).toEqual({
       total: null,
       average: null,
       scoredCount: 0,
+      missingParticipantIds: ["p2"],
+      noPeerParticipantIds: ["p1"],
     });
+  });
+
+  it("lists a participant without an overall score as missing, not as no-peer, even with 0 peers", () => {
+    expect(calculateSprintTotal([missing("p1")]).noPeerParticipantIds).toEqual([]);
   });
 });

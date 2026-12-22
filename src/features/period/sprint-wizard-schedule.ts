@@ -62,14 +62,23 @@ export function defaultScheduleForSprints(
   };
 }
 
+/**
+ * The dates a period is saved with. The wizard gives dates only (fixed times); the
+ * standalone screen (055) also gives "HH:mm" times.
+ */
+export type PeriodScheduleDates = Pick<SprintWizardSchedule, "startsOn" | "endsOn"> & {
+  startsTime?: string;
+  endsTime?: string;
+};
+
 /** "YYYY-MM-DDTHH:mm" values (Turkey time) for createPeriodAction's startsAt / endsAt. */
-export function scheduleToPeriodDateTimes(schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">): {
+export function scheduleToPeriodDateTimes(schedule: PeriodScheduleDates): {
   startsAt: string;
   endsAt: string;
 } {
   return {
-    startsAt: schedule.startsOn ? `${schedule.startsOn}T${SCHEDULE_OPEN_TIME}` : "",
-    endsAt: schedule.endsOn ? `${schedule.endsOn}T${SCHEDULE_CLOSE_TIME}` : "",
+    startsAt: schedule.startsOn ? `${schedule.startsOn}T${schedule.startsTime || SCHEDULE_OPEN_TIME}` : "",
+    endsAt: schedule.endsOn ? `${schedule.endsOn}T${schedule.endsTime || SCHEDULE_CLOSE_TIME}` : "",
   };
 }
 

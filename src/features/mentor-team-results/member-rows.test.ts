@@ -14,11 +14,12 @@ const scores = (peer: number | null, hidden = false, overall: number | null = 3.
   { evaluation_type: "mentor", score: 3.4, hidden: false },
 ];
 
-const results = (peerHidden = false): MemberResultRow[] => [
-  { competency_id: "c1", rater_type: "self", avg_score: 4.5, rater_count: 1, hidden_by_threshold: false },
-  { competency_id: "c1", rater_type: "teammate", avg_score: peerHidden ? null : 3.2, rater_count: peerHidden ? 2 : 4, hidden_by_threshold: peerHidden },
-  { competency_id: "c1", rater_type: "mentor", avg_score: 3.3, rater_count: 1, hidden_by_threshold: false },
-  { competency_id: "c2", rater_type: "self", avg_score: 4.7, rater_count: 1, hidden_by_threshold: false },
+/** peerEmpty: veritabanı akran puanını boş döndürdü (puan yok). */
+const results = (peerEmpty = false, peerCount = 4): MemberResultRow[] => [
+  { competency_id: "c1", rater_type: "self", avg_score: 4.5, rater_count: 1 },
+  { competency_id: "c1", rater_type: "teammate", avg_score: peerEmpty ? null : 3.2, rater_count: peerEmpty ? 0 : peerCount },
+  { competency_id: "c1", rater_type: "mentor", avg_score: 3.3, rater_count: 1 },
+  { competency_id: "c2", rater_type: "self", avg_score: 4.7, rater_count: 1 },
 ];
 
 describe("buildMemberRow – period weights (REV23)", () => {
@@ -40,7 +41,7 @@ describe("buildMemberRow – period weights (REV23)", () => {
     expect(row.weightBreakdown?.rows.find((r) => r.type === "technical")).toMatchObject({ kind: "excluded" });
   });
 
-  it("never carries a hidden peer score into the breakdown", () => {
+  it("never puts a number on a peer score the database returns as hidden and empty", () => {
     const row = buildMemberRow({ id: "u1", name: "Ada" }, scores(3.4, true), results(true), names, WEIGHTS);
     expect(row.weightBreakdown?.rows.find((r) => r.type === "teammate")).toMatchObject({ score: { status: "hidden" } });
     expect(row.weightBreakdown?.peerHidden).toBe(true);
@@ -64,22 +65,32 @@ describe("buildMemberRow", () => {
     expect(row.competencies[1]).toMatchObject({ self: 4.5, teammate: 3.2, mentor: 3.3 });
   });
 
-  it("hides peer, overall and self-gap together when peer is below the threshold (AGENTS.md §6)", () => {
-    const row = buildMemberRow({ id: "u1", name: "Ada" }, scores(3.4, true), results(true), names);
-    expect(row.peer).toEqual({ status: "hidden" });
-    expect(row.overall).toBeNull();
-    expect(row.selfGap).toBeNull();
-    expect(row.competencies.every((c) => c.teammate === null)).toBe(true);
-    // Öz ve mentor yine görünür.
-    expect(row.self).toBe(4.6);
-    expect(row.mentor).toBe(3.4);
+  // PO, 22 Aralık 2026: değerlendirici sayısı şartı yok; "Gizli" akran durumu kaldırıldı.
+  it.each([1, 2])("shows peer, overall, self-gap and competency peer scores with %s peer(s)", (peerCount) => {
+    const row = buildMemberRow({ id: "u1", name: "Ada" }, scores(3.4), results(false, peerCount), names);
+    expect(row.peer).toEqual({ status: "scored", score: 3.4, raterCount: peerCount });
+    expect(row.overall).toBe(3.6);
+    expect(row.selfGap).toMatchObject({ gap: 1.2, label: "blindSpot" });
+    expect(row.competencies.find((c) => c.id === "c1")).toMatchObject({ teammate: 3.2 });
   });
 
-  it("treats a peer score with fewer than 3 raters as hidden, even if a score came through", () => {
-    const thin = results().map((r) => (r.rater_type === "teammate" ? { ...r, rater_count: 2 } : r));
-    const row = buildMemberRow({ id: "u1", name: "Ada" }, scores(3.4), thin, names);
-    expect(row.peer).toEqual({ status: "hidden" });
+  it("shows '—' (none) for a peer score the database returns empty, keeps self and mentor, never 0", () => {
+    const row = buildMemberRow({ id: "u1", name: "Ada" }, scores(3.4, true), results(true), names);
+    expect(row.peer).toEqual({ status: "none" });
     expect(row.overall).toBeNull();
+    expect(row.competencies.every((c) => c.teammate === null)).toBe(true);
+    expect(row.self).toBe(4.6);
+    expect(row.mentor).toBe(3.4);
+    // Akran puanı yoksa öz farkı mentorla hesaplanır: 4,6 − 3,4 = 1,2
+    expect(row.selfGap).toMatchObject({ gap: 1.2 });
+  });
+
+  it("has no 'hidden' peer status any more", () => {
+    const rows = [
+      buildMemberRow({ id: "u1", name: "Ada" }, scores(3.4), results(false, 1), names),
+      buildMemberRow({ id: "u2", name: "Can" }, scores(3.4, true), results(true), names),
+    ];
+    expect(rows.map((r) => r.peer.status)).toEqual(["scored", "none"]);
   });
 
   it("shows no peer and no number for missing scores (never 0)", () => {

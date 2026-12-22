@@ -95,7 +95,7 @@ describe("MyComparisonView (BUGRA-UI-01)", () => {
     expect(text(render(page()))).toContain("Ortak yetkinlik 1 İki dönemde de puanı olan");
   });
 
-  it("writes the values of every type row and hides a peer score below the threshold (AC5, AC6)", () => {
+  it("writes the values of every type row and shows a peer score the database returns as hidden as 'Yeterli yanıt yok' (AC5, AC6)", () => {
     const shown = text(render(page()));
     expect(shown).toContain("Öz değerlendirme 3,8 → 4,2 Artış");
     expect(shown).toContain(`Akran değerlendirmesi — → 3,9 Karşılaştırılamaz ${COMPARISON_REASONS.insufficientResponses}`);

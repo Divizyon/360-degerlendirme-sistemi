@@ -14,32 +14,50 @@ const visible = buildMemberRow(
     { evaluation_type: "mentor", score: 3.5, hidden: false },
   ],
   [
-    { competency_id: "c1", rater_type: "self", avg_score: 3.5, rater_count: 1, hidden_by_threshold: false },
-    { competency_id: "c1", rater_type: "teammate", avg_score: 3.7, rater_count: 3, hidden_by_threshold: false },
-    { competency_id: "c1", rater_type: "mentor", avg_score: 3.5, rater_count: 1, hidden_by_threshold: false },
+    { competency_id: "c1", rater_type: "self", avg_score: 3.5, rater_count: 1 },
+    { competency_id: "c1", rater_type: "teammate", avg_score: 3.7, rater_count: 3 },
+    { competency_id: "c1", rater_type: "mentor", avg_score: 3.5, rater_count: 1 },
   ],
   names,
 );
-const hidden = buildMemberRow(
+/** Tek akranlı üye: değerlendirici sayısı şartı yok (PO, 22 Aralık 2026). */
+const onePeer = buildMemberRow(
   { id: "u2", name: "Can Er" },
+  [
+    { evaluation_type: null, score: 3.9, hidden: false },
+    { evaluation_type: "self", score: 4.1, hidden: false },
+    { evaluation_type: "teammate", score: 2.4, hidden: false },
+  ],
+  [{ competency_id: "c1", rater_type: "teammate", avg_score: 2.4, rater_count: 1 }],
+  names,
+);
+/** Veritabanı akran puanını boş döndürdü: hücre "—". */
+const noPeer = buildMemberRow(
+  { id: "u3", name: "Efe Ak" },
   [
     { evaluation_type: null, score: null, hidden: true },
     { evaluation_type: "self", score: 4.1, hidden: false },
     { evaluation_type: "teammate", score: null, hidden: true },
   ],
-  [{ competency_id: "c1", rater_type: "teammate", avg_score: null, rater_count: 2, hidden_by_threshold: true }],
+  [{ competency_id: "c1", rater_type: "teammate", avg_score: null, rater_count: 0 }],
   names,
 );
 
 describe("MemberTable", () => {
-  it("shows a row per member with peer count, a locked hidden peer and the self-gap", () => {
-    const html = renderToStaticMarkup(<MemberTable members={[visible, hidden]} periodLabel="Sprint 2 · Alfa" />);
+  it("shows a row per member with peer count and the self-gap; a single peer is shown, never locked", () => {
+    const html = renderToStaticMarkup(
+      <MemberTable members={[visible, onePeer, noPeer]} periodLabel="Sprint 2 · Alfa" />,
+    );
     expect(html).toContain("Ada Yıldız");
     expect(html).toContain("3,7");
     expect(html).toContain("· 3 kişi");
     expect(html).toContain("Uyumlu");
-    expect(html).toContain("Gizli");
+    expect(html).toContain("2,4");
+    expect(html).toContain("· 1 kişi");
+    expect(html).not.toContain("Gizli");
+    expect(html).not.toContain("Eşik altı");
     expect(html).toContain('aria-label="Can Er ayrıntısı"');
+    expect(html).toContain('aria-label="Efe Ak ayrıntısı"');
   });
 });
 
@@ -74,10 +92,17 @@ describe("MemberDetail", () => {
     );
   });
 
-  it("leaves peer out of the radar and shows the threshold note when hidden", () => {
-    const html = renderToStaticMarkup(<MemberDetail row={hidden} periodLabel="Sprint 2 · Alfa" />);
-    expect(memberRadarSeries(hidden).map((s) => s.name)).toEqual(["Öz", "Mentor"]);
-    expect(html).toContain("eşik altında");
+  it("keeps peer in the radar with a single peer and shows no threshold note", () => {
+    const html = renderToStaticMarkup(<MemberDetail row={onePeer} periodLabel="Sprint 2 · Alfa" />);
+    expect(memberRadarSeries(onePeer).map((s) => s.name)).toEqual(["Öz", "Akran", "Mentor"]);
+    expect(html).not.toContain("eşik altında");
+    expect(html).toContain("Akran <b>2,4</b>");
+  });
+
+  it("shows '—' for a missing peer score, not 0, with no threshold note", () => {
+    const html = renderToStaticMarkup(<MemberDetail row={noPeer} periodLabel="Sprint 2 · Alfa" />);
+    expect(memberRadarSeries(noPeer).map((s) => s.name)).toEqual(["Öz", "Akran", "Mentor"]);
+    expect(html).not.toContain("eşik altında");
     expect(html).toContain("Akran <b>—</b>");
   });
 });
