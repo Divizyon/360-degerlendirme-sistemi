@@ -19,6 +19,7 @@ import {
   type SprintWizardQuestionPool,
   pickerRelations,
   shareQuestionsAcrossTypes,
+  toQuestionPool,
   typeQuestionIds,
   typeQuestionsSummary,
   noQuestionsBlocker,
@@ -174,6 +175,28 @@ describe("questions shared by several types", () => {
     expect(pool.map((question) => question.id)).toEqual(["t1", "s1", "m1", "t2", "new"]);
     expect(typeQuestionIds(pool, applyPickedQuestions(pool, {}, "self", ["s1", "new"]), "self")).toEqual(["s1", "new"]);
     expect(extendQuestionPool(POOL, [POOL[0]])).toBe(POOL);
+  });
+});
+
+describe("toQuestionPool", () => {
+  it("leaves out questions of a competency that is no longer used: a period cannot take them", () => {
+    const row = (id: string, competency_id: string | null) => ({
+      id,
+      rater_types: ["self"],
+      question_type: "scale",
+      competency_id,
+      body: `Soru ${id}`,
+    });
+    const pool = toQuestionPool(
+      [row("q1", "active"), row("q2", "passive"), row("q3", null)],
+      [
+        { id: "active", name: "İletişim", is_active: true },
+        { id: "passive", name: "Eski", is_active: false },
+      ],
+    );
+    expect(pool).toEqual([
+      { id: "q1", raterTypes: ["self"], questionType: "scale", competencyName: "İletişim", body: "Soru q1" },
+    ]);
   });
 });
 

@@ -40,6 +40,28 @@ export type SprintWizardBankQuestion = {
 /** Active bank questions in the bank's order (created_at, id); read with the page. */
 export type SprintWizardQuestionPool = readonly SprintWizardBankQuestion[];
 
+/**
+ * Bank rows → the pool. A question whose competency is no longer used is left out (as in
+ * the picker): the copy into a period refuses it, which would undo every new period.
+ */
+export function toQuestionPool(
+  rows: readonly {
+    id: string;
+    rater_types: readonly string[];
+    question_type: string;
+    competency_id: string | null;
+    body: string;
+  }[],
+  competencies: readonly { id: string; name: string; is_active: boolean }[],
+): SprintWizardQuestionPool {
+  const names = new Map(competencies.filter((row) => row.is_active).map((row) => [row.id, row.name]));
+  return rows.flatMap((row) => {
+    const competencyName = row.competency_id === null ? undefined : names.get(row.competency_id);
+    if (competencyName === undefined) return [];
+    return [{ id: row.id, raterTypes: row.rater_types, questionType: row.question_type, competencyName, body: row.body }];
+  });
+}
+
 export const MAX_SELECTED_QUESTIONS = 500;
 
 /**

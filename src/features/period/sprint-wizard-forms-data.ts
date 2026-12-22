@@ -18,6 +18,7 @@ import { toPeriodAuthorization } from "./period-access";
 import {
   loadSprintWizardFormPreview,
   loadSprintWizardQuestionPool,
+  toQuestionPool,
   type SprintWizardFormPreviewInput,
   type SprintWizardPreviewQuestion,
   type SprintWizardQuestionPool,
@@ -77,16 +78,9 @@ async function readQuestionPool(supabase: SupabaseServerClient): Promise<SprintW
     if (error) throw new Error(error.message);
     return data;
   });
-  const competenciesRes = await supabase.schema("deg360").from("competencies").select("id, name");
+  const competenciesRes = await supabase.schema("deg360").from("competencies").select("id, name, is_active");
   if (competenciesRes.error) throw new Error(competenciesRes.error.message);
-  const competencyNames = new Map(competenciesRes.data.map((row) => [row.id, row.name]));
-  return rows.map((row) => ({
-    id: row.id,
-    raterTypes: row.rater_types,
-    questionType: row.question_type,
-    competencyName: row.competency_id === null ? null : (competencyNames.get(row.competency_id) ?? null),
-    body: row.body,
-  }));
+  return toQuestionPool(rows, competenciesRes.data);
 }
 
 type QuestionBase = {
