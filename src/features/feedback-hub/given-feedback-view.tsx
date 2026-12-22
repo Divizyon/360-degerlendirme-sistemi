@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/table";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
-import { selectClassName } from "@/features/period/form-styles";
 import {
   ASSIGNMENT_STATUS_META,
   PERIOD_STATUS_META,
@@ -35,14 +34,16 @@ import {
 } from "@/lib/ui-kit/segmented";
 
 import {
+  ALL_TEAMS_VALUE,
   buildGivenFeedbackHref,
   type GivenFeedbackData,
   type GivenStatusFilter,
+  TEAM_PARAM,
 } from "./given-feedback";
 import { TypeHeaderFilter } from "./type-header-filter";
 
 export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
-  const { periods, selectedPeriod, params, counts, items } = data;
+  const { selectedPeriod, params, counts, items } = data;
 
   if (!selectedPeriod) {
     return (
@@ -89,36 +90,6 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
               Son tarih: {formatIstanbulDateTime(selectedPeriod.endsAt)}
             </p>
           </div>
-
-          {periods.length > 1 ? (
-            <SoftGetForm action="/geri-bildirimler" className="flex items-end gap-2">
-              <input type="hidden" name="gorunum" value="verilen" />
-              <div className="min-w-52 space-y-1">
-                <label
-                  htmlFor="given-period-select"
-                  className="block text-xs font-semibold text-[var(--text-secondary)]"
-                >
-                  Değerlendirme dönemi
-                </label>
-                <select
-                  key={selectedPeriod.id}
-                  id="given-period-select"
-                  name="degerlendirme"
-                  defaultValue={selectedPeriod.id}
-                  className={selectClassName}
-                >
-                  {periods.map((period) => (
-                    <option key={period.id} value={period.id}>
-                      {period.title} ({period.statusLabel})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <Button type="submit" variant="secondary">
-                Göster
-              </Button>
-            </SoftGetForm>
-          ) : null}
         </CardContent>
       </Card>
 
@@ -141,6 +112,7 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
           >
             <input type="hidden" name="gorunum" value="verilen" />
             <input type="hidden" name="degerlendirme" value={selectedPeriod.id} />
+            {params.allTeams ? <input type="hidden" name={TEAM_PARAM} value={ALL_TEAMS_VALUE} /> : null}
             {params.typeFilter !== "all" ? (
               <input type="hidden" name="tur" value={params.typeFilter} />
             ) : null}
@@ -168,7 +140,7 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
 
             {hasFilters ? (
               <Link
-                href={buildGivenFeedbackHref({ periodId: selectedPeriod.id })}
+                href={buildGivenFeedbackHref({ periodId: selectedPeriod.id, allTeams: params.allTeams })}
                 className={buttonVariants({ variant: "ghost" })}
               >
                 Temizle
@@ -208,6 +180,7 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
                 <TableHead scope="col">
                   <TypeHeaderFilter
                     periodId={selectedPeriod.id}
+                    allTeams={params.allTeams}
                     typeFilter={params.typeFilter}
                     statusFilter={params.statusFilter}
                     searchQuery={params.searchQuery}

@@ -78,16 +78,14 @@ export function MyFeedbackView({
   return (
     <div className="flex flex-col gap-6">
       {embedded ? (
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
-              Gelen geri bildirimler
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)]">
-              {`${DESCRIPTION} · ${data.selectedPeriod.label}`}
-            </p>
-          </div>
-          {periodSelect}
+        // The page's top bar has the Dönem → Sprint → Ekip choice.
+        <div className="space-y-1">
+          <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
+            Gelen geri bildirimler
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {`${DESCRIPTION} · ${data.selectedPeriod.label}`}
+          </p>
         </div>
       ) : (
         <PageHeader

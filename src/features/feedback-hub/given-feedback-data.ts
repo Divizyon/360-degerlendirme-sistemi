@@ -144,6 +144,7 @@ export async function getGivenFeedbackData(
           removedAt: a.removed_at,
           periodId: period.id,
           periodTitle: period.title ?? "Değerlendirme dönemi",
+          sprintId: period.sprint_id,
           sprintName:
             period.sprint_id !== null ? (sprintsById.get(period.sprint_id) ?? null) : null,
           periodStatus: period.status,

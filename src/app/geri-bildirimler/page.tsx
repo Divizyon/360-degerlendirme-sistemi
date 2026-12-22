@@ -1,17 +1,22 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ALL_TEAMS_LABEL, buildFeedbackScope, type FeedbackScope } from "@/features/feedback-hub/feedback-scope";
+import { getFeedbackScopePeriods } from "@/features/feedback-hub/feedback-scope-data";
+import { FeedbackTopBar } from "@/features/feedback-hub/feedback-top-bar";
 import {
+  parseAllTeams,
   parseFeedbackHubTab,
   parseGivenFeedbackParams,
+  TEAM_PARAM,
   type GivenFeedbackSearchParams,
 } from "@/features/feedback-hub/given-feedback";
 import { getGivenFeedbackData } from "@/features/feedback-hub/given-feedback-data";
 import { GivenFeedbackView } from "@/features/feedback-hub/given-feedback-view";
+import { mergeFeedback } from "@/features/feedback-hub/merge-feedback";
 import { getMyFeedbackPageData } from "@/features/my-feedback/data";
 import { previousPeriodId } from "@/features/my-feedback/feedback-deltas";
 import { parsePeriodParam } from "@/features/my-feedback/load-my-feedback";
@@ -20,10 +25,6 @@ import {
   PERIOD_PARAM,
   type PreviousFeedback,
 } from "@/features/my-feedback/my-feedback-view";
-import {
-  SEGMENTED_RAIL_CLASS,
-  segmentedButtonClass,
-} from "@/lib/ui-kit/segmented";
 
 export const metadata: Metadata = {
   title: "Geri bildirimler",
@@ -56,39 +57,29 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
   const rawParams = await searchParams;
   const activeTab = parseFeedbackHubTab(rawParams.gorunum);
 
-  const header = (
-    <div className="space-y-4">
+  // Top bar: the view and its Dönem → Sprint → Ekip choice, above the page title.
+  const renderHeader = (scope: FeedbackScope | null) => (
+    <>
+      <FeedbackTopBar current={activeTab} scope={scope} />
       <PageHeader
         title="Geri bildirimler"
         titleId="feedback-hub-heading"
         description="Hakkınızda yayımlanan geri bildirimler ve başkalarına yaptığınız değerlendirmeler."
       />
-
-      <nav aria-label="Geri bildirim görünümü" className={SEGMENTED_RAIL_CLASS}>
-        <Link
-          href="/geri-bildirimler"
-          scroll={false}
-          aria-current={activeTab === "gelen" ? "page" : undefined}
-          className={segmentedButtonClass(activeTab === "gelen")}
-        >
-          Gelen geri bildirimler
-        </Link>
-        <Link
-          href="/geri-bildirimler?gorunum=verilen"
-          scroll={false}
-          aria-current={activeTab === "verilen" ? "page" : undefined}
-          className={segmentedButtonClass(activeTab === "verilen")}
-        >
-          Verdiğim geri bildirimler
-        </Link>
-      </nav>
-    </div>
+    </>
   );
+  const loadScope = async (
+    { periods, selectedPeriod }: { periods: readonly { id: string }[]; selectedPeriod: { id: string } | null },
+    allTeams: boolean,
+  ) =>
+    selectedPeriod === null
+      ? null
+      : buildFeedbackScope(await getFeedbackScopePeriods(periods.map((period) => period.id)), selectedPeriod.id, allTeams);
 
   if (activeTab === "gelen") {
-    const feedbackResult = await getMyFeedbackPageData(
-      parsePeriodParam(rawParams[PERIOD_PARAM]),
-    );
+    const requestedId = parsePeriodParam(rawParams[PERIOD_PARAM]);
+    const allTeams = parseAllTeams(rawParams[TEAM_PARAM], requestedId);
+    const feedbackResult = await getMyFeedbackPageData(requestedId);
     if (!feedbackResult.ok) {
       return (
         <MessageCard>
@@ -97,28 +88,39 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
       );
     }
 
+    const scope = await loadScope(feedbackResult.data, allTeams);
+    let data = feedbackResult.data;
     let previous: PreviousFeedback = null;
-    if (feedbackResult.data.selectedPeriod) {
-      const prevId = previousPeriodId(
-        feedbackResult.data.periods,
-        feedbackResult.data.selectedPeriod.id,
+    if (allTeams && scope) {
+      const others = await Promise.all(
+        scope.sprintPeriodIds.filter((id) => id !== data.selectedPeriod?.id).map((id) => getMyFeedbackPageData(id)),
       );
-      if (prevId) {
-        const prevResult = await getMyFeedbackPageData(prevId);
-        if (prevResult.ok && prevResult.data.hasFeedback) {
-          previous = {
-            overallScore: prevResult.data.overallScore,
-            competencies: prevResult.data.competencies,
-          };
-        }
+      const failed = others.find((other) => !other.ok);
+      if (failed && !failed.ok) {
+        return (
+          <MessageCard>
+            <StatusMessage variant="error">{failed.message}</StatusMessage>
+          </MessageCard>
+        );
+      }
+      const sprintName = scope.sprint.options.find((option) => option.id === scope.sprint.selectedId)?.label;
+      data = mergeFeedback(
+        [data, ...others.flatMap((other) => (other.ok ? [other.data] : []))],
+        [sprintName, ALL_TEAMS_LABEL].filter(Boolean).join(" · "),
+      );
+    } else if (data.selectedPeriod) {
+      const prevId = previousPeriodId(data.periods, data.selectedPeriod.id);
+      const prevResult = prevId ? await getMyFeedbackPageData(prevId) : null;
+      if (prevResult?.ok && prevResult.data.hasFeedback) {
+        previous = { overallScore: prevResult.data.overallScore, competencies: prevResult.data.competencies };
       }
     }
 
     return (
       <section className="space-y-6" aria-labelledby="feedback-hub-heading">
-        {header}
+        {renderHeader(scope)}
         <MyFeedbackView
-          data={feedbackResult.data}
+          data={data}
           previous={previous}
           embedded
         />
@@ -139,7 +141,7 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
 
   return (
     <section className="space-y-6" aria-labelledby="feedback-hub-heading">
-      {header}
+      {renderHeader(await loadScope(result.data, result.data.params.allTeams === true))}
       <GivenFeedbackView data={result.data} />
     </section>
   );
