@@ -221,7 +221,7 @@ describe("getBreadcrumb", () => {
     expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe("Genel bakış");
     expect(getBreadcrumb("/akran-inceleme-yetkisi", groups)).toEqual({
       group: "Yönetim",
-      page: "Akran inceleme yetkisi",
+      page: "Hesap yetkisi",
     });
     // The peer-review records page was removed (Efe, 21 Ara).
     expect(getBreadcrumb("/akran-degerlendirme-kayitlari", groups)).toBeNull();

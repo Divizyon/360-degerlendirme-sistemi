@@ -122,7 +122,8 @@ const NAV_ITEMS = {
   },
   peerReviewGrants: {
     href: "/akran-inceleme-yetkisi",
-    label: "Akran inceleme yetkisi",
+    // Efe (22 Ara): görünen ad; URL aynı.
+    label: "Hesap yetkisi",
     icon: UserCheck,
   },
   notifications: {

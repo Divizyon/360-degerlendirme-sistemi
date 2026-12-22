@@ -71,7 +71,7 @@ export function ProfileView({ data, signOutAction }: ProfileViewProps) {
               <Badge variant="info">{data.roleLabel}</Badge>
             </FieldRow>
             {data.role === "program_ekibi" ? (
-              <FieldRow label="Akran inceleme yetkisi">
+              <FieldRow label="Hesap yetkisi">
                 {data.hasPeerReviewAccess === true ? (
                   <Badge variant="success">Var</Badge>
                 ) : data.hasPeerReviewAccess === false ? (

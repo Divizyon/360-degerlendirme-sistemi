@@ -12,14 +12,15 @@ import { PeerReviewGrantsView } from "@/features/peer-review-grants/peer-review-
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Akran inceleme yetkisi",
+  // Efe (22 Ara): görünen ad "Hesap yetkisi"; URL ve veritabanı adları (peer_review_grants) aynı kalır.
+  title: "Hesap yetkisi",
 };
 
 export default function PeerReviewGrantsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Akran inceleme yetkisi"
+        title="Hesap yetkisi"
         description="Program ekibinden kimlerin akran değerlendirme kayıtlarını inceleyebileceğini yönet."
       />
 
