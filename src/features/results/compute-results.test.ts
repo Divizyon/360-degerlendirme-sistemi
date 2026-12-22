@@ -273,7 +273,8 @@ describe("computeResults", () => {
       expect(replaceResults.mock.calls[0][1].teamResults).toEqual([]);
     });
 
-    it("writes a team row for a team with a single scored participant (no 3-participant rule)", async () => {
+    // Veritabanı kısıtı team_results.rater_count >= 3: 3'ten az katılımcılı yetkinliğe ekip satırı yazılmaz.
+    it("writes no team row when only one participant has a score", async () => {
       const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
       const deps = makeDeps({
         replaceResults,
@@ -281,14 +282,64 @@ describe("computeResults", () => {
         getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: 7 })),
       });
 
+      expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: true, data: { participantCount: 2, scoredCount: 1 } });
+
+      // Katılımcının kendi sonucu yine yazılır; yalnız ekip satırı yoktur.
+      const rows = replaceResults.mock.calls[0][1];
+      expect(rows.participantResults).toContainEqual(expect.objectContaining({ participant_id: "p1", avg_score: 4 }));
+      expect(rows.teamResults).toEqual([]);
+    });
+
+    it("writes no team row with two scored participants", async () => {
+      const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+      const deps = makeDeps({
+        replaceResults,
+        listScores: vi.fn(async (): Promise<unknown> =>
+          [["p1", "4"], ["p2", "5"]].map(([participant_id, score]) => ({
+            participant_id,
+            rater_type: "teammate",
+            rater_key: `${participant_id}k1`,
+            competency_id: "c1",
+            period_question_id: "q1",
+            score,
+          })),
+        ),
+        getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: 7 })),
+      });
+
+      expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: true, data: { participantCount: 2, scoredCount: 2 } });
+      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([]);
+    });
+
+    it("writes the team row for three participants with a single peer form each", async () => {
+      // Katılımcı başına akran sayısı değil, ortalamaya giren katılımcı sayısı önemlidir.
+      const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+      const deps = makeDeps({
+        replaceResults,
+        listScores: vi.fn(async (): Promise<unknown> =>
+          [["p1", "4"], ["p2", "3"], ["p3", "5"]].map(([participant_id, score]) => ({
+            participant_id,
+            rater_type: "teammate",
+            rater_key: `${participant_id}k1`,
+            competency_id: "c1",
+            period_question_id: "q1",
+            score,
+          })),
+        ),
+        listParticipantIds: vi.fn(async (): Promise<unknown> => [{ ratee_id: "p1" }, { ratee_id: "p2" }, { ratee_id: "p3" }]),
+        getPeriod: vi.fn(async () => ({ status: "closed", result_status: "pending", team_id: 7 })),
+      });
+
       await computeResults(PERIOD_ID, deps);
 
-      expect(replaceResults.mock.calls[0][1].teamResults).toEqual([
-        { period_id: PERIOD_ID, team_id: 7, competency_id: "c1", avg_score: 4, rater_count: 1, self_avg: null, others_avg: null },
+      const rows = replaceResults.mock.calls[0][1];
+      expect(rows.participantResults.every((r) => r.hidden_by_threshold === false)).toBe(true);
+      expect(rows.teamResults).toEqual([
+        { period_id: PERIOD_ID, team_id: 7, competency_id: "c1", avg_score: 4, rater_count: 3, self_avg: null, others_avg: null },
       ]);
     });
 
-    it("counts a participant with a single peer form in the sprint total and team row", async () => {
+    it("counts a participant with a single peer form in the sprint total, without a team row", async () => {
       const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
       const deps = makeDeps({
         replaceResults,
@@ -305,7 +356,8 @@ describe("computeResults", () => {
       expect(rows.participantResults).toContainEqual(
         expect.objectContaining({ participant_id: "p1", rater_type: "teammate", rater_id: null, avg_score: 3, rater_count: 1 }),
       );
-      expect(rows.teamResults).toEqual([expect.objectContaining({ avg_score: 3, rater_count: 1 })]);
+      // Tek katılımcı: ekip satırı yazılmaz (team_results.rater_count >= 3).
+      expect(rows.teamResults).toEqual([]);
     });
   });
 });

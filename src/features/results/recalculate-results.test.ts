@@ -263,5 +263,18 @@ describe("pickParticipantRows", () => {
 
       expect(vi.mocked(deps.replaceParticipantResults).mock.calls[0][2].teamResults).toEqual([]);
     });
+
+    it("writes no team row when the period has fewer than three scored participants", async () => {
+      // Varsayılan fixture: P1 ve P2 (2 katılımcı). team_results.rater_count >= 3 kısıtı yüzünden satır yok.
+      const deps = makeDeps({
+        getPeriod: vi.fn(async (): Promise<unknown> => ({ status: "closed", result_status: "approved", team_id: 7 })),
+      });
+
+      expect(await recalculateResults({ periodId: PERIOD_ID, participantIds: [P1] }, deps)).toMatchObject({ ok: true });
+
+      const rows = vi.mocked(deps.replaceParticipantResults).mock.calls[0][2];
+      expect(rows.participantResults.length).toBeGreaterThan(0);
+      expect(rows.teamResults).toEqual([]);
+    });
   });
 });
