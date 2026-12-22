@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronRight, ListChecks } from "lucide-react";
+import { Bell, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -536,7 +536,6 @@ function TeamNameLink({ team, href, participants }: { team: TeamCompletionSummar
         <span className="block">{team.teamName}</span>
         <span className="block text-xs font-normal text-[var(--text-secondary)]">{participants} katılımcı</span>
       </span>
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--text-secondary)]" />
     </Link>
   );
 }
