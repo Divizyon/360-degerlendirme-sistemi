@@ -278,9 +278,6 @@ function RateeTable({
                 <TableCell className="text-right tabular-nums">
                   <div className="flex flex-col items-end">
                     <span className="font-semibold">{formatAverage(row.average)}</span>
-                    {row.belowThreshold && (
-                      <span className="text-sm text-[var(--text-secondary)]">{TYPE_PAGE_MESSAGES.peerThreshold}</span>
-                    )}
                   </div>
                 </TableCell>
                 <TableCell className="text-right">
@@ -322,9 +319,7 @@ function PartnerCards({ cards }: { cards: readonly PartnerCard[] }) {
             </span>
           }
         >
-          {card.criteria === null ? (
-            <p className="text-sm text-[var(--text-secondary)]">{TYPE_PAGE_MESSAGES.partnerThreshold}</p>
-          ) : card.criteria.length === 0 ? (
+          {card.criteria.length === 0 ? (
             <p className="text-sm text-[var(--text-secondary)]">{TYPE_PAGE_MESSAGES.noResponses}</p>
           ) : (
             <AverageBars items={card.criteria} />

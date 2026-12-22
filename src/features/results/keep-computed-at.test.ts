@@ -59,6 +59,16 @@ describe("keepComputedAt", () => {
     expect(rows[0].computed_at).toBe(NOW);
   });
 
+  it("gives now to an old row that was hidden by the removed threshold when it is recomputed (PO, 22 Aralık 2026)", () => {
+    // Eski dönem yeniden hesaplanınca hidden_by_threshold true → false olur; puan aynı kalsa da satır değişmiş sayılır.
+    const rows = keepComputedAt(
+      [result("a", 3.5, { rater_count: 2 })],
+      [stored(result("a", 3.5, { rater_count: 2, hidden_by_threshold: true }))],
+      NOW,
+    );
+    expect(rows[0].computed_at).toBe(NOW);
+  });
+
   it("matches each old row to at most one new row", () => {
     const rows = keepComputedAt([result("a", 3.5), result("a", 3.5)], [{ ...result("a", 3.5), computed_at: OLD }], NOW);
     expect(rows.map((row) => row.computed_at)).toEqual([OLD, NOW]);

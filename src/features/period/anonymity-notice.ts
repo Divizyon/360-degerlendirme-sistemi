@@ -4,12 +4,13 @@ import type { RaterType } from "@/lib/rater-types";
  * Anonymity notice shown at the top of the evaluation form, per relation
  * (design-rules v4 §6 "Anonimlik metni"; rule: AGENTS.md §6 Anonimlik).
  * Self, mentor and program team evaluations are not anonymous, so their text
- * never says "anonim" as if it were; the 3-rater threshold exists only for teammate.
+ * never says "anonim" as if it were. There is no rater-count threshold for any
+ * relation (PO, 22 Aralık 2026).
  */
 export const ANONYMITY_NOTICES: Record<RaterType, string> = {
   self: "Bu öz değerlendirmedir, anonim değildir. Puanların sonuçlarında öz değerlendirme olarak görünür.",
   teammate:
-    "Yanıtların akranına anonim gösterilir. Akran sonuçları, en az 3 kişi değerlendirdiğinde görünür. Yetkili program ekibi kimliğini görebilir.",
+    "Yanıtların akranına anonim gösterilir. Yetkili program ekibi kimliğini görebilir.",
   mentor:
     "Bu değerlendirme anonim değildir. Katılımcı puanlarını ve yorumlarını adınla görür.",
   program_team:

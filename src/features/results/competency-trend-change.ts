@@ -1,6 +1,6 @@
 // Gelişim ekranının özet kartları için saf hesap (CU-z8r3fedk9n, prototip "Genel değişim" kartı).
-// Bir kaynağın (öz, akran, mentor, program ekibi) ilk ve son karşılaştırılabilir puanını bulur. Eksik, gizli,
-// eşik altı ya da ölçeği uymayan dönemler atlanır; böyle bir dönem farka girmez (AC4 ile aynı kural).
+// Bir kaynağın (öz, akran, mentor, program ekibi) ilk ve son karşılaştırılabilir puanını bulur. Eksik ya da
+// ölçeği uymayan dönemler atlanır; böyle bir dönem farka girmez (AC4 ile aynı kural).
 import type { CompetencyTrendPeriodPoint, TrendSeriesPoint } from "./competency-trend";
 
 export type TrendSeriesKey = "self" | "peer" | "mentor" | "programTeam";

@@ -8,9 +8,9 @@
 // - Her geçerli katılımcı puanı bir kez ve eşit ağırlıkla girer:
 //   ortalama = geçerli puanların toplamı ÷ o puana sahip katılımcı sayısı.
 // - Her yetkinlik için ayrı ortalama alınır; boş puan yalnız o yetkinliğin paydasından çıkar.
-// - Eksik ya da eşik nedeniyle gizlenen puan sıfır sayılmaz; geçerli puan yoksa alan boş (null).
+// - Eksik puan sıfır sayılmaz; geçerli puan yoksa alan boş (null).
 //
-// Hangi puanın geçerli olduğuna (eksik veri, akran eşiği) yükleyici karar verir ve
+// Hangi puanın geçerli olduğuna (eksik veri) yükleyici karar verir ve
 // geçersiz puanı null olarak verir; bu fonksiyon yalnızca toplar.
 
 // Girdi zaten ortalama olduğu için tam sayı olmak zorunda değildir; yalnız 1–5 aralığı denetlenir.

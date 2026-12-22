@@ -17,7 +17,6 @@ import {
   shuffleComments,
   stripAnonymousRaterId,
 } from "./rater-identity";
-import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
 import { participantSelfGapStatus, type SelfGapLabel } from "./self-gap";
 import { labelPeriodRounds, readRound } from "@/features/period/period-round-label";
 
@@ -32,6 +31,11 @@ export type MyResultPeriodListItem = {
   publishedAt?: string | null;
 };
 
+/**
+ * "insufficient_responses" is no longer produced from rater counts (the at-least-3-peers rule was
+ * removed, PO, 22 Aralık 2026). It stays for a score the database still reports as hidden
+ * (e.g. `get_my_scores.hidden`, see compare-my-periods.ts).
+ */
 export type MyRelationStatus = "scored" | "no_evaluation" | "insufficient_responses";
 
 export type MyNamedRaterScore = {
@@ -65,7 +69,7 @@ export type MyCompetencyResultView = {
   comments: MyCommentGroup[];
   /**
    * "Kör nokta" / "Gizli güç" etiketi (US 3.1.3 AC4); yalnızca etiket, fark değeri gösterilmez.
-   * Akranı 3 kişiden az değerlendirdiyse ya da hesaplanamıyorsa null (AC3). İsteğe bağlı: bu tipi
+   * Hesaplanamıyorsa null. İsteğe bağlı: bu tipi
    * kuran başka kodlar (ör. grafik verisi testleri) alanı vermeyebilir.
    */
   selfGapLabel?: SelfGapLabel | null;
@@ -150,7 +154,6 @@ export function toMyResultRow(
   rater_id: string | null;
   avg_score: number | null;
   rater_count: number;
-  hidden_by_threshold: boolean;
 } {
   return {
     participant_id: userId,
@@ -159,7 +162,6 @@ export function toMyResultRow(
     rater_id: row.rater_id ?? null,
     avg_score: row.avg_score ?? null,
     rater_count: row.rater_count,
-    hidden_by_threshold: row.hidden_by_threshold ?? false,
   };
 }
 
@@ -217,7 +219,6 @@ const resultRowsSchema = z.array(
     rater_id: z.string().nullish(),
     avg_score: z.coerce.number().nullable(),
     rater_count: z.number(),
-    hidden_by_threshold: z.boolean().optional().default(false),
   }),
 );
 
@@ -474,8 +475,7 @@ export async function loadMyPeriodResults(
           (row) => row.competency_id === competencyId,
         );
 
-        // Group raw comments by `(relation, safeRaterId)` before building cells so an
-        // open-ended-only competency with < 3 peer comments is also treated as below threshold.
+        // Group raw comments by `(relation, safeRaterId, kind)`.
         const commentBuckets = new Map<
           string,
           { relation: Relation; safeRaterId: string | null; kind: CommentKind; rawTexts: string[] }
@@ -496,37 +496,12 @@ export async function loadMyPeriodResults(
           commentBuckets.set(key, existing);
         }
 
-        // Every kind counts toward the peer threshold (the kind only splits the same comments).
-        const peerCommentCount = [...commentBuckets.values()]
-          .filter((bucket) => bucket.relation === "teammate" && bucket.safeRaterId === null)
-          .reduce((sum, bucket) => sum + bucket.rawTexts.filter((t) => t.trim().length > 0).length, 0);
-
         const relations: MyRelationCell[] = RELATIONS.map((relation): MyRelationCell => {
           const combined = competencyResults.find(
             (row) => row.rater_type === relation && !row.rater_id?.trim(),
           );
 
-          // AC2: Threshold (< 3 evaluators) applies ONLY to `ANONYMOUS_RELATIONS` (`teammate`).
-          // Never hides `self`, `mentor`, or `program_team`.
-          const belowThreshold =
-            ANONYMOUS_RELATIONS.has(relation) &&
-            (combined?.hidden_by_threshold === true ||
-              (combined?.avg_score != null &&
-                combined.rater_count < MIN_ANONYMOUS_RATER_COUNT) ||
-              (peerCommentCount > 0 &&
-                (combined?.rater_count ?? 0) < MIN_ANONYMOUS_RATER_COUNT &&
-                peerCommentCount < MIN_ANONYMOUS_RATER_COUNT));
-
-          if (belowThreshold) {
-            return {
-              relation,
-              status: "insufficient_responses",
-              score: null,
-              raterCount: null,
-              raters: [],
-            };
-          }
-
+          // No rater-count threshold (PO, 22 Aralık 2026): every relation with a score is shown.
           if (!combined || combined.avg_score === null) {
             return {
               relation,
@@ -558,23 +533,8 @@ export async function loadMyPeriodResults(
           };
         });
 
-        const peerCell = relations.find((r) => r.relation === "teammate")!;
-        const combinedPeer = competencyResults.find(
-          (row) => row.rater_type === "teammate" && !row.rater_id?.trim(),
-        );
-        // AC2 + Review Finding 1: Hide `teammate` comments whenever the competency's peer result
-        // is below the 3-evaluator threshold.
-        const hidePeerComments =
-          peerCell.status === "insufficient_responses" ||
-          (combinedPeer !== undefined &&
-            combinedPeer.rater_count < MIN_ANONYMOUS_RATER_COUNT);
-
         const comments: MyCommentGroup[] = [...commentBuckets.values()]
           .flatMap((bucket): MyCommentGroup[] => {
-            if (ANONYMOUS_RELATIONS.has(bucket.relation) && hidePeerComments) {
-              return [];
-            }
-
             const seed = [
               period.id,
               auth.userId,
@@ -609,14 +569,12 @@ export async function loadMyPeriodResults(
           return cell.status === "scored" ? cell.score : null;
         };
 
-        // US 3.1.3 AC3: akran 3 kişiden azsa etiket yok; mentorla ayrıca hesaplanmaz.
+        // US 3.1.3: akran sayısı şartı yok (PO, 22 Aralık 2026).
         const selfGapStatus = participantSelfGapStatus({
           selfScore: scoredOf("self"),
           peerScore: scoredOf("teammate"),
           mentorScore: scoredOf("mentor"),
           typeWeights,
-          peerRaterCount: peerCell.raterCount ?? 0,
-          peerHidden: peerCell.status === "insufficient_responses",
         });
         return {
           id: competencyId,

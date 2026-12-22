@@ -1,6 +1,6 @@
 // US 3.3.4 – server-only data for "/sonuclarim/karsilastir". Reuses Ahmet's
 // US 3.2.2 loaders (my-results-data.ts), so role checks, publication checks and
-// threshold masking are exactly the same as on the single period pages.
+// identity stripping are exactly the same as on the single period pages.
 import "server-only";
 
 import { z } from "zod";
@@ -126,7 +126,6 @@ export async function getMyComparisonData(
             firstScores?.ok && secondScores?.ok
               ? { first: firstScores.data.typeScores, second: secondScores.data.typeScores }
               : null,
-          mode: "participant",
         },
       ),
     },

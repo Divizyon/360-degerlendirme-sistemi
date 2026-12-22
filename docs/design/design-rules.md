@@ -6,7 +6,7 @@ PO özetindeki seçimlerle (Tema kararı, Divizyon renkleri, köşeli bileşenle
 
 PO kararları (14 Aralık) ve Tech Lead kararları (15 Aralık) işlendi.
 
-- **§1, §6 Anonimlik:** "En az 3 değerlendirici" şartı yalnızca akrana uygulanır (AGENTS.md §6). Formdaki anonimlik metni ilişki türüne göre yeniden yazıldı.
+- **§1, §6 Anonimlik:** Formdaki anonimlik metni ilişki türüne göre yeniden yazıldı. Akrandaki "en az 3 değerlendirici" şartı PO kararıyla (22 Aralık) herkes için kaldırıldı (AGENTS.md §6).
 - **§3, §9 Başlık ölçüleri:** h1, h2, h3 ve büyük sayı için token eklendi (`--font-size-h1` …).
 - **§4 Boşluk:** `--p` ve `--g` adları kaldırıldı, yerine Tailwind sınıfları (`p-5`, `gap-5`) yazıldı.
 - **§4 Köşe:** Yuvarlak istisnalarına rozet noktası ve radyo düğmesi eklendi.
@@ -16,7 +16,7 @@ PO kararları (14 Aralık) ve Tech Lead kararları (15 Aralık) işlendi.
 - **§5 Form alanı:** `--input` token'ının yalnızca radyo ve onay kutusu kenarı için olduğu yazıldı.
 - **§5 Radyo düğmesi ve onay kutusu:** Yeni bölüm.
 - **§6 Görev durumları:** Teknik değer sütunu eklendi, arayüz adları PO kararına göre yazıldı.
-- **§7 Grafik:** Mentor rengi (`--chart-mentor`) eklendi. Puan ekseni "0–5" olarak düzeltildi. "Yeterli yanıt yok" kuralı yalnızca akrana uygulanır.
+- **§7 Grafik:** Mentor rengi (`--chart-mentor`) eklendi. Puan ekseni "0–5" olarak düzeltildi. "Yeterli yanıt yok" kartı kaldırıldı: değerlendirici sayısı şartı yok (PO, 22 Aralık).
 - **§9 Token'lar:** `--chart-mentor` ve başlık ölçüleri eklendi. shadcn eşlemesinde `--card: var(--bg-surface)` yapıldı.
 - **§10 Açık notlar:** Çözülen maddeler işaretlendi, yeni maddeler eklendi (#13–18).
 
@@ -40,7 +40,7 @@ PO kararları (14 Aralık) ve Tech Lead kararları (15 Aralık) işlendi.
 2. **Turuncu üstüne siyah yazı.** Turuncu zeminde beyaz yazı kullanılmaz (kontrast 1,9:1). Her zaman `--text-on-accent` (#111111).
 3. **Turuncu yazı olarak kullanılmaz.** Turuncu (#fab758) açık zeminde okunmaz (1,7:1). Turuncu tonunda yazı gerekirse `--accent-text` (#83653a) kullan.
 4. **Renk tek başına anlam taşımaz.** Durum, başarı, hata gibi bilgiler her zaman metin ya da ikonla da verilir.
-5. **Anonimlik kuralı görünür olmalı.** Değerlendirme formunda, o ilişkinin anonim olup olmadığı ve sonucun ne zaman görüneceği yazılır (metinler 6. bölümde). Akran sonucu en az 3 değerlendirici yoksa gösterilmez (7. bölüm). Öz değerlendirme, mentor ve program yürütücüsü değerlendirmesi anonim değildir (AGENTS.md §6).
+5. **Anonimlik kuralı görünür olmalı.** Değerlendirme formunda, o ilişkinin anonim olup olmadığı ve sonucun ne zaman görüneceği yazılır (metinler 6. bölümde). Değerlendirici sayısı şartı yoktur; sonuç tek değerlendiriciyle de gösterilir (PO, 22 Aralık). Anonim ilişkilerde (akran, üye → mentor, üye → program yürütücüsü) değerlendiricinin kimliği hiçbir ekranda gösterilmez. Öz değerlendirme, mentor ve program yürütücüsü değerlendirmesi anonim değildir (AGENTS.md §6).
 6. **Önce token, sonra renk kodu.** Koda hex yazma, aşağıdaki CSS değişkenlerini kullan.
 
 ---
@@ -424,11 +424,11 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
 | İlişki (`rater_type`) | Anonim mi | Metin |
 |---|---|---|
 | `self` (Öz) | Hayır | "Bu öz değerlendirmedir, anonim değildir. Puanların sonuçlarında öz değerlendirme olarak görünür." |
-| `teammate` (Akran) | Evet, en az 3 kişi şartı var | "Yanıtların akranına anonim gösterilir. Akran sonuçları, en az 3 kişi değerlendirdiğinde görünür. Yetkili program ekibi kimliğini görebilir." |
+| `teammate` (Akran) | Evet | "Yanıtların akranına anonim gösterilir. Yetkili program ekibi kimliğini görebilir." |
 | `mentor` (Mentor → Üye) | Hayır | "Bu değerlendirme anonim değildir. Katılımcı puanlarını ve yorumlarını adınla görür." |
 | `program_team` (Program yürütücüsü → Üye) | Hayır | "Bu değerlendirme anonim değildir. Katılımcı puanlarını ve yorumlarını adınla görür." |
-| `member_to_mentor` (Üye → Mentor) | Evet, 3 kişi şartı yok | "Yanıtların mentoruna anonim gösterilir. Sonuçlar dönem yayımlanınca görünür. Yetkili program ekibi kimliğini görebilir." |
-| `member_to_program_team` (Üye → Program yürütücüsü) | Evet, 3 kişi şartı yok | "Yanıtların program ekibine anonim gösterilir. Sonuçlar dönem yayımlanınca görünür. Yetkili program ekibi kimliğini görebilir." |
+| `member_to_mentor` (Üye → Mentor) | Evet | "Yanıtların mentoruna anonim gösterilir. Sonuçlar dönem yayımlanınca görünür. Yetkili program ekibi kimliğini görebilir." |
+| `member_to_program_team` (Üye → Program yürütücüsü) | Evet | "Yanıtların program ekibine anonim gösterilir. Sonuçlar dönem yayımlanınca görünür. Yetkili program ekibi kimliğini görebilir." |
 
 ---
 
@@ -451,7 +451,7 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
 - Her sütunun yanında sayısal değer yazılır, renk kontrastı yetmediği için değer okunur kalmalı.
 - Sütun yüksekliği 12px, uç 4px, sütunlar arası 3px, grup arası 14px.
 - Puan eksenleri 0–5 aralığındadır. Eksen kırpılmaz.
-- Yetersiz veri (akranda en az 3 değerlendirici yok, `hidden_by_threshold = true`): akran sütunu yerine kesikli kenarlı "Yeterli yanıt yok" kartı. Bu şart yalnızca akrana uygulanır; öz, mentor ve program yürütücüsü sonuçları tek değerlendiriciyle de gösterilir.
+- Değerlendirici sayısı şartı yoktur (PO, 22 Aralık): akran dahil her ilişkinin sonucu tek değerlendiriciyle de gösterilir. Puanı olmayan ilişkide sütun çizilmez, değer yerine "—" yazılır (0 sayılmaz).
 
 ### Tablo
 

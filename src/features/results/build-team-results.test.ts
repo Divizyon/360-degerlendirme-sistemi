@@ -50,20 +50,25 @@ describe("buildTeamResults", () => {
     expect(row.avg_score).toBe(4.12);
   });
 
-  it("leaves empty and hidden results out instead of counting them as zero", () => {
+  it("leaves empty results out instead of counting them as zero", () => {
     const rows = buildTeamResults(
-      [
-        combined("p1", "c1", 4),
-        combined("p2", "c1", 4),
-        combined("p3", "c1", 4),
-        combined("p4", "c1", null),
-        combined("p5", "c1", 1, { hidden_by_threshold: true }),
-      ],
+      [combined("p1", "c1", 4), combined("p2", "c1", 4), combined("p3", "c1", 4), combined("p4", "c1", null)],
       PERIOD_ID,
       TEAM_ID,
     );
 
     expect(rows).toEqual([expect.objectContaining({ competency_id: "c1", avg_score: 4, rater_count: 3 })]);
+  });
+
+  it("counts an old row marked hidden_by_threshold when it has a score (flag no longer read)", () => {
+    // Eski dönemlerde yazılmış hidden_by_threshold = true satırı artık ortalamaya girer.
+    const rows = buildTeamResults(
+      [combined("p1", "c1", 4), combined("p2", "c1", 4), combined("p3", "c1", 1, { hidden_by_threshold: true })],
+      PERIOD_ID,
+      TEAM_ID,
+    );
+
+    expect(rows).toEqual([expect.objectContaining({ competency_id: "c1", avg_score: 3, rater_count: 3 })]);
   });
 
   it("ignores per-relation and per-rater rows", () => {
@@ -83,27 +88,38 @@ describe("buildTeamResults", () => {
     expect(rows).toEqual([expect.objectContaining({ avg_score: 4, rater_count: 3 })]);
   });
 
-  it("writes no row below three participants and writes it at exactly three", () => {
-    const two = [combined("p1", "c1", 4), combined("p2", "c1", 5)];
-    expect(buildTeamResults(two, PERIOD_ID, TEAM_ID)).toEqual([]);
-
-    // Üçüncü katılımcının sonucu boş ya da gizliyse sayı yine 2'dir.
-    expect(buildTeamResults([...two, combined("p3", "c1", null)], PERIOD_ID, TEAM_ID)).toEqual([]);
-    expect(buildTeamResults([...two, combined("p3", "c1", 4, { hidden_by_threshold: true })], PERIOD_ID, TEAM_ID)).toEqual([]);
-
-    expect(buildTeamResults([...two, combined("p3", "c1", 3)], PERIOD_ID, TEAM_ID)).toEqual([
-      expect.objectContaining({ avg_score: 4, rater_count: 3 }),
+  // PO, 22 Aralık 2026: ekipte en az 3 katılımcı şartı kalktı.
+  it("writes a team row for one and two participants too", () => {
+    expect(buildTeamResults([combined("p1", "c1", 4)], PERIOD_ID, TEAM_ID)).toEqual([
+      { period_id: PERIOD_ID, team_id: TEAM_ID, competency_id: "c1", avg_score: 4, rater_count: 1, self_avg: null, others_avg: null },
     ]);
+
+    const two = [combined("p1", "c1", 4), combined("p2", "c1", 5)];
+    expect(buildTeamResults(two, PERIOD_ID, TEAM_ID)).toEqual([
+      expect.objectContaining({ avg_score: 4.5, rater_count: 2 }),
+    ]);
+
+    // Üçüncü katılımcının sonucu boşsa sayı 2 kalır, sıfır sayılmaz.
+    expect(buildTeamResults([...two, combined("p3", "c1", null)], PERIOD_ID, TEAM_ID)).toEqual([
+      expect.objectContaining({ avg_score: 4.5, rater_count: 2 }),
+    ]);
+  });
+
+  it("writes no row for a competency where no participant has a score", () => {
+    expect(buildTeamResults([combined("p1", "c1", null), combined("p2", "c1", null)], PERIOD_ID, TEAM_ID)).toEqual([]);
   });
 
   it("decides each competency on its own", () => {
     const rows = buildTeamResults(
-      [combined("p1", "c1", 4), combined("p2", "c1", 4), combined("p3", "c1", 4), combined("p1", "c2", 5), combined("p2", "c2", 5)],
+      [combined("p1", "c1", 4), combined("p2", "c1", 4), combined("p3", "c1", 4), combined("p1", "c2", 5), combined("p2", "c2", null)],
       PERIOD_ID,
       TEAM_ID,
     );
 
-    expect(rows.map((r) => r.competency_id)).toEqual(["c1"]);
+    expect(rows.map((r) => [r.competency_id, r.avg_score, r.rater_count])).toEqual([
+      ["c1", 4, 3],
+      ["c2", 5, 1],
+    ]);
   });
 
   it("writes nothing when the period has no team", () => {
