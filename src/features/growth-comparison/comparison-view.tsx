@@ -1,6 +1,7 @@
 // The comparison page: picker, headline difference, competencies, radar, people or journey, evaluator types.
-import { ArrowLeft, ArrowLeftRight, ChartLine } from "lucide-react";
+import { ArrowLeftRight, ChartLine } from "lucide-react";
 import Link from "next/link";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -225,13 +226,7 @@ export function GrowthComparisonView({ kind, options, comparison }: GrowthCompar
   const blocked = comparison ? blockedMessage(comparison, options) : null;
   return (
     <section className="space-y-5" aria-labelledby="growth-heading">
-      <Link
-        href={GROWTH_PATH}
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm text-[var(--text-secondary)] outline-none hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        Karşılaştırma ana sayfası
-      </Link>
+      <BackLink href={GROWTH_PATH}>Karşılaştırma ana sayfası</BackLink>
       <PageHeader title="Gelişim karşılaştırması" titleId="growth-heading" actions={<KindTabs kind={kind} />} />
 
       {!comparison || !labels ? (

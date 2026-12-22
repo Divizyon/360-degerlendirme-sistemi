@@ -1,8 +1,7 @@
 // Sprint page (/donemler/sprint/[sprintId], 038 EK 2): back link to the program period, the sprint
 // heading with its dates, scope and status, then the filtered sections (sprint-sections-view.tsx).
 // Server component.
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { PageHeader } from "@/components/ui-kit/page-header";
 
@@ -12,9 +11,6 @@ import { OverviewStatusPill } from "./period-overview-table-view";
 import { sprintPageHref, sprintPageSubtitle } from "./sprint-page";
 import type { SprintPageData } from "./sprint-page-data";
 import { SprintSectionsView } from "./sprint-sections-view";
-
-const BACK_LINK_CLASS =
-  "inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 
 export function SprintPageView({
   sprint,
@@ -31,10 +27,7 @@ export function SprintPageView({
 
   return (
     <>
-      <Link href={periodListHref({ iterationId: iteration?.id })} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        Değerlendirme dönemleri
-      </Link>
+      <BackLink href={periodListHref({ iterationId: iteration?.id })}>Değerlendirme dönemleri</BackLink>
       <PageHeader
         title={sprint.name}
         description={

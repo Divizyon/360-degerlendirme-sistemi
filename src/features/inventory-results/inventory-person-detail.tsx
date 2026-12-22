@@ -3,9 +3,8 @@
 // filtresi, gönderim özeti, başlangıç/bitiş profili (radar, başlangıç → bitiş, bölüm kartları) ve ham cevaplar
 // (bölüm/durum filtresi). Kural ve veri katmanı aynı (features/baseline-inventory-results; program ekibi:
 // participant_results:read + responses:read).
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import type * as React from "react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -39,13 +38,7 @@ export async function InventoryPersonDetail({
       <PageHeader
         title="Sonuçlar"
         actions={
-          <Link
-            href={backHref}
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            Envanter sonuçlarına dön
-          </Link>
+          <BackLink href={backHref}>Envanter sonuçlarına dön</BackLink>
         }
       />
       {result.ok ? (

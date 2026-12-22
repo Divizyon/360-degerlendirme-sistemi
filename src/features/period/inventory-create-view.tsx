@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, ClipboardList, Plus, Send } from "lucide-react";
 import { cn } from "cn";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogPopup, DialogTitle } from "@/components/ui/dialog";
@@ -65,9 +66,6 @@ import { INVENTORY_SEND_MESSAGES, sendInventory, type InventorySendOutcome } fro
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { sprintPageHref } from "./sprint-page";
 
-const BACK_LINK_CLASS =
-  "inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
-
 /** Result line of "Taslak kaydet", or of a send that broke off. */
 type Notice = "draftSaved" | "draftFailed" | "sendFailed";
 
@@ -103,10 +101,7 @@ function BlockedScreen({ data, phase }: { data: InventoryCreateData; phase: Extr
   const back = inventoryBackLink(data.iteration);
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <Link href={back.href} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {back.label}
-      </Link>
+      <BackLink href={back.href}>{back.label}</BackLink>
       <PageHeader title={INVENTORY_CREATE_TITLE} description={phase.sprint?.label ?? data.iteration?.name.trim() ?? null} />
       <EmptyState
         icon={<ClipboardList />}
@@ -206,10 +201,7 @@ function InventoryWizard({
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <Link href={back.href} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {back.label}
-      </Link>
+      <BackLink href={back.href}>{back.label}</BackLink>
       <PageHeader
         title={INVENTORY_CREATE_TITLE}
         description={`${INVENTORY_SOURCE_LABELS[phase.source]} · ${phase.sprint.label}`}

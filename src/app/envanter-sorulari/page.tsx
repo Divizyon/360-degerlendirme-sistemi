@@ -1,7 +1,6 @@
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { StatusMessage } from "@/components/ui/status-message";
 import { getQuestionSetPageData } from "@/features/inventory-questions/data";
@@ -16,13 +15,7 @@ export default function InventoryQuestionsPage({ searchParams }: PageProps<"/env
   return (
     <div className="flex w-full max-w-4xl flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link
-          href="/donemler"
-          className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Dönemlere dön
-        </Link>
+        <BackLink href="/donemler">Dönemlere dön</BackLink>
         <PageHeader
           title="Envanter soruları"
           description="Sorular her dönem için bir kez tanımlanır; başlangıç ve bitiş envanteri aynı soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır."

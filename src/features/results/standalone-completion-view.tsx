@@ -1,16 +1,9 @@
 "use client";
 
-import {
-  ArrowLeft,
-  CircleCheck,
-  ClipboardList,
-  Clock,
-  ListChecks,
-  SearchX,
-  Users,
-} from "lucide-react";
+import { CircleCheck, ClipboardList, Clock, ListChecks, SearchX, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -43,7 +36,6 @@ import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { SEGMENTED_RAIL_CLASS } from "@/lib/ui-kit/segmented";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
-import { cn } from "@/lib/utils";
 
 import {
   splitRaterTypeCompletion,
@@ -304,16 +296,7 @@ function StandaloneDetailSection({
   return (
     <div className="space-y-6">
       <div>
-        <Link
-          href={listHref}
-          className={cn(
-            buttonVariants({ variant: "ghost", size: "sm" }),
-            "inline-flex items-center gap-1.5",
-          )}
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Listeye dön
-        </Link>
+        <BackLink href={listHref}>Listeye dön</BackLink>
       </div>
 
       <Card>

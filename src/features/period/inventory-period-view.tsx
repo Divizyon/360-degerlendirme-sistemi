@@ -4,7 +4,8 @@
 
 import type * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, Lock } from "lucide-react";
+import { ExternalLink, Lock } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -48,9 +49,6 @@ export type InventoryPeriodViewProps = {
   unpublishButton?: React.ReactNode;
 };
 
-const BACK_LINK_CLASS =
-  "inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
-
 export function InventoryPeriodView({
   period,
   participantCount,
@@ -65,10 +63,7 @@ export function InventoryPeriodView({
 
   return (
     <>
-      <Link href={inventoryBackHref(period.iteration?.id ?? null)} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {INVENTORY_BACK_LABEL}
-      </Link>
+      <BackLink href={inventoryBackHref(period.iteration?.id ?? null)}>{INVENTORY_BACK_LABEL}</BackLink>
 
       <PageHeader
         title={<span className="font-extrabold">{title}</span>}

@@ -1,7 +1,8 @@
 // Competency detail (Efe, 21 Ara): its details and the bank questions that
 // measure it, each linked to the question bank. Server component.
 import Link from "next/link";
-import { ArrowLeft, CircleHelp, Pencil } from "lucide-react";
+import { CircleHelp, Pencil } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -35,13 +36,7 @@ export function CompetencyDetail({ detail }: { detail: CompetencyDetailData }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        href={COMPETENCIES_PATH}
-        className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        Yetkinliklere dön
-      </Link>
+      <BackLink href={COMPETENCIES_PATH}>Yetkinliklere dön</BackLink>
 
       <PageHeader
         title={competency.name}

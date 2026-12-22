@@ -3,7 +3,8 @@
 // sprint and completion line, "Formu gör", underlined type tabs, then the
 // type's content. Server component; no rater name is ever shown.
 import Link from "next/link";
-import { ArrowLeft, FileText, MessageSquare } from "lucide-react";
+import { FileText, MessageSquare } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -43,9 +44,6 @@ import type { EvaluationTypePageData } from "./evaluation-type-page-data";
 import { evaluationTypeHref, evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
 import { periodDetailHeading, periodDetailPath } from "./period-detail";
 
-const BACK_LINK_CLASS =
-  "inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
-
 const FOCUS_CLASS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 
@@ -74,10 +72,7 @@ export function EvaluationTypePageView({
 
   return (
     <>
-      <Link href={periodDetailPath(period.id)} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {periodDetailHeading(period)}
-      </Link>
+      <BackLink href={periodDetailPath(period.id)}>{periodDetailHeading(period)}</BackLink>
       <PageHeader
         title={type.label}
         description={<span className="tabular-nums">{typePageSubtitle(period, current)}</span>}

@@ -3,7 +3,6 @@
 // Team detail page under "Değerlendirme takibi" (Efe rev35, 21 Ara): one team of the selected period, in tabs.
 // The tabs change the address (?sekme=) without reloading the page.
 import {
-  ArrowLeft,
   ChevronDown,
   ClipboardCheck,
   ExternalLink,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -116,13 +116,7 @@ export function TeamDetailView({
   return (
     <section className="space-y-6" aria-labelledby={`${baseId}-title`}>
       <div className="space-y-3">
-        <Link
-          href={backLink.href}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          {backLink.label}
-        </Link>
+        <BackLink href={backLink.href}>{backLink.label}</BackLink>
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0">
             <h1 id={`${baseId}-title`}>{team.teamName}</h1>

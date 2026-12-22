@@ -5,7 +5,8 @@
 // Server component; the buttons are the existing client components.
 import type * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarPlus, ClipboardList, Lock, Trash2, Users } from "lucide-react";
+import { CalendarPlus, ClipboardList, Lock, Trash2, Users } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -46,9 +47,6 @@ import { isInventorySource } from "./schemas";
 
 const RESULT_STATUSES = new Set(["closed", "approved", "published"]);
 
-const BACK_LINK_CLASS =
-  "inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
-
 export type PeriodDetailViewProps = PeriodDetailData & {
   tab: PeriodDetailTab;
   /** Bulk reminder button (results feature), given by the page for an active period. */
@@ -73,10 +71,7 @@ export function PeriodDetailView({
 
   return (
     <>
-      <Link href={back.href} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {back.label}
-      </Link>
+      <BackLink href={back.href}>{back.label}</BackLink>
       <PageHeader
         title={<span className="font-extrabold">{periodDetailHeading(period)}</span>}
         description={
