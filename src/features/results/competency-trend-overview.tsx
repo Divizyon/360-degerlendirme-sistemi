@@ -9,6 +9,7 @@ import { Heatmap, scoreTint } from "@/components/ui-kit/heatmap";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { Radar, RadarLegend } from "@/components/ui-kit/radar";
 
+import { formatScore } from "./calculate-results";
 import { summarizeChanges } from "./change-summary";
 import type { CompetencyTrendData } from "./competency-trend";
 import { seriesChange, type TrendSeriesKey } from "./competency-trend-change";
@@ -23,7 +24,7 @@ export const TREND_SERIES: readonly { key: TrendSeriesKey; label: string; color:
 type Points = CompetencyTrendData["points"];
 
 function formatOne(value: number | null): string {
-  return value === null ? "—" : value.toFixed(1).replace(".", ",");
+  return value === null ? "—" : formatScore(value);
 }
 
 /** Kaynak başına ilk → son karşılaştırılabilir fark; hesaplanamayan kaynakta null. */

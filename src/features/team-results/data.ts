@@ -10,9 +10,16 @@ import { requirePermission } from "@/lib/auth/guard";
 
 import { fetchAllPages } from "./fetch-all-pages";
 import { loadTeamResults, type TeamResultsPageData } from "./load-team-results";
+
+/** Sayfa kapsamı (Efe, 22 Ara): ?iterasyon= → ?sprint= (ortak.sprints.id) → ?ekip= (squad; yoksa Tüm ekipler). */
+export type TeamResultsScope = { iterationId?: number | null; sprintId: number | null; teamId?: number | null };
 import { callTeamResultsRpc } from "./rpc-types";
 
-export async function getTeamResultsPageData(sprintId: number | null): Promise<ActionResult<TeamResultsPageData>> {
+export async function getTeamResultsPageData(
+  scope: TeamResultsScope | number | null,
+): Promise<ActionResult<TeamResultsPageData>> {
+  const { sprintId, iterationId = null, teamId = null } =
+    typeof scope === "object" && scope !== null ? scope : { sprintId: scope };
   // Kişiye özel veri: gerçek bir istek beklenir.
   await connection();
 
@@ -49,7 +56,11 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
     },
 
     async listSprints(ids) {
-      return check(await (await ortak()).from("sprints").select("id, name, starts_on").in("id", ids));
+      return check(await (await ortak()).from("sprints").select("id, name, starts_on, iteration_id").in("id", ids));
+    },
+
+    async listIterationSprints(iterationId) {
+      return check(await (await ortak()).from("sprints").select("id, name, starts_on").eq("iteration_id", iterationId));
     },
 
     async listTeams(ids) {
@@ -157,5 +168,5 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
     },
 
     logError: logTo("getTeamResultsPageData"),
-  });
+  }, { iterationId, teamId });
 }

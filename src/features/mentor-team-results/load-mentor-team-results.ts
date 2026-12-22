@@ -23,6 +23,7 @@ import {
   userNameRowsSchema,
 } from "./schemas";
 import { parseRoundSiblings, withRound } from "@/features/period/period-round-siblings";
+import { joinLabelParts } from "@/features/period/label-parts";
 
 export const MENTOR_TEAM_RESULTS_MESSAGES = {
   forbidden: "Erişim yetkiniz yok",
@@ -159,10 +160,7 @@ export function parsePeriodParam(value: string | string[] | undefined): string |
 }
 
 function buildPeriodLabel(sprintName: string | undefined, teamName: string | undefined): string {
-  if (sprintName && teamName) return `${sprintName} · ${teamName}`;
-  if (sprintName) return sprintName;
-  if (teamName) return teamName;
-  return "Değerlendirme dönemi";
+  return joinLabelParts([sprintName, teamName]) || "Değerlendirme dönemi";
 }
 
 function parseTimestamp(value: string | null | undefined): number {

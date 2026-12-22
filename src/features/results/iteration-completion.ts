@@ -191,10 +191,11 @@ export async function loadIterationCompletion(
     );
     const merged = mergePeriodSnapshots(snapshots);
 
-    // Days left: until the open evaluation that ends first.
+    // Days left: until the end of the program period, the same end the header and the team
+    // page's "Bitiş" show (test raporu E4), not the end of the first open evaluation.
     const clock = {
       status: scope.activePeriodIds.length > 0 ? ("active" as const) : ("closed" as const),
-      endsAt: scope.primaryEndsAt ?? undefined,
+      endsAt: selectedPeriod.endsAt,
     };
 
     return {

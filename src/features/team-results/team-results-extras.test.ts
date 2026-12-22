@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSprintTrend, buildTeamCompetencyAverages, previousSprintDelta } from "./team-results-extras";
+import {
+  buildSprintComparison,
+  buildSprintTrend,
+  buildTeamCompetencyAverages,
+  previousSprintDelta,
+  sprintScore,
+} from "./team-results-extras";
 
 describe("buildSprintTrend", () => {
   it("her sprint için geçerli puan toplamı / sayısı; puansız sprint null", () => {
@@ -27,6 +33,49 @@ describe("buildSprintTrend", () => {
     expect(previousSprintDelta(trend, 2)).toBeCloseTo(0.25);
     expect(previousSprintDelta(trend, 1)).toBeNull();
     expect(previousSprintDelta(trend, 3)).toBeNull();
+  });
+});
+
+describe("sprintScore (Efe, 21 Ara)", () => {
+  it("sprintin bütün değerlendirmeleri (turlar dahil), bütün katılımcılar: Σ toplam ÷ Σ sayı", () => {
+    const totals = [
+      // Ekip 10'un ara ve sonu değerlendirmesi ikisi de girer.
+      { periodId: "ara", totalScore: 10, scoredCount: 5 },
+      { periodId: "sonu", totalScore: 20, scoredCount: 5 },
+      { periodId: "diger", totalScore: 6, scoredCount: 2 },
+      { periodId: "baska-sprint", totalScore: 50, scoredCount: 10 },
+    ];
+    expect(sprintScore(["ara", "sonu", "diger"], totals)).toEqual({ average: 3, count: 12 });
+    expect(sprintScore([], totals)).toEqual({ average: null, count: 0 });
+  });
+});
+
+describe("buildSprintComparison", () => {
+  it("iterasyonun her sprinti bir satır; puansız sprint null; çizgi bütün sprintlerin ortalaması; katılım yüzdesi", () => {
+    const result = buildSprintComparison({
+      sprintsOldestFirst: [
+        { id: 1, name: "Sprint 1" },
+        { id: 2, name: "Sprint 2" },
+      ],
+      periods: [
+        { id: "a", sprintId: 1 },
+        { id: "b", sprintId: 1 },
+      ],
+      totals: [
+        { periodId: "a", totalScore: 8, scoredCount: 2 },
+        { periodId: "b", totalScore: 3, scoredCount: 1 },
+      ],
+      participation: [
+        { periodId: "a", assignedCount: 10, completedCount: 9 },
+        { periodId: "b", assignedCount: 10, completedCount: 6 },
+        { periodId: "x", assignedCount: 5, completedCount: 0 },
+      ],
+    });
+    expect(result.rows).toEqual([
+      { sprintId: 1, name: "Sprint 1", average: 11 / 3, percent: 75 },
+      { sprintId: 2, name: "Sprint 2", average: null, percent: null },
+    ]);
+    expect(result.programAverage).toBeCloseTo(11 / 3);
   });
 });
 
