@@ -1,9 +1,8 @@
-// Underlined tabs of the period and sprint pages (prototype "Sprinti yönet"):
-// links with `?sekme=`, the active one marked with a line under it and
-// aria-current. Server component.
-import Link from "next/link";
+// Tabs of the period page ("Dönemi yönet"): links with `?sekme=`. Efe (23 Ara): browser-style tabs
+// joined to the content panel (BrowserTabs). Server component.
+import type { ReactNode } from "react";
 
-import { cn } from "cn";
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 
 import { detailTabHref, PERIOD_DETAIL_TABS, type PeriodDetailTab } from "./period-detail";
 
@@ -11,35 +10,22 @@ export function DetailTabs({
   basePath,
   current,
   label,
+  children,
 }: {
   basePath: string;
   current: PeriodDetailTab;
   /** Accessible name of the navigation, e.g. "Dönem bölümleri". */
   label: string;
+  /** The chosen tab's content, inside the panel the tabs open into. */
+  children: ReactNode;
 }) {
   return (
-    <nav aria-label={label} className="overflow-x-auto border-b border-[var(--border-default)]">
-      <ul className="flex min-w-max gap-8">
-        {PERIOD_DETAIL_TABS.map((item) => {
-          const active = item.id === current;
-          return (
-            <li key={item.id}>
-              <Link
-                href={detailTabHref(basePath, item.id)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "-mb-px inline-flex min-h-11 items-center border-b-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-                  active
-                    ? "border-[var(--text-primary)] font-bold text-[var(--text-primary)]"
-                    : "border-transparent font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-                )}
-              >
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <BrowserTabs
+      label={label}
+      current={current}
+      tabs={PERIOD_DETAIL_TABS.map((item) => ({ key: item.id, label: item.label, href: detailTabHref(basePath, item.id) }))}
+    >
+      {children}
+    </BrowserTabs>
   );
 }

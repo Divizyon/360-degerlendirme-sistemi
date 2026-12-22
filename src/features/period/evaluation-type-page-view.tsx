@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { participantResultsHref } from "@/features/results/participant-focus";
@@ -84,58 +85,40 @@ export function EvaluationTypePageView({
         }
       />
 
-      <nav aria-label="Değerlendirme türleri" className="overflow-x-auto border-b border-[var(--border-default)]">
-        <ul className="flex min-w-max gap-6">
-          {tabs.map((tab) => {
-            const active = tab.key === typeKey;
-            const Icon = tab.icon;
-            return (
-              <li key={tab.key}>
-                <Link
-                  href={evaluationTypeHref(period.id, tab.key)}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 text-sm font-semibold transition-colors",
-                    FOCUS_CLASS,
-                    active
-                      ? "border-[var(--text-primary)] text-[var(--text-primary)]"
-                      : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-                  )}
-                >
-                  <Icon aria-hidden="true" className="size-4" />
-                  {tab.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <BrowserTabs
+        label="Değerlendirme türleri"
+        current={typeKey}
+        tabs={tabs.map((tab) => ({ key: tab.key, label: tab.label, href: evaluationTypeHref(period.id, tab.key), icon: tab.icon }))}
+      >
+        <div className="flex flex-col gap-6">
 
-      {typeKey === "progress_survey" ? (
-        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-          <QuestionAveragesCard
-            averages={questionAverages(questions, scores, forward)}
-            hasResponses={scores.some((row) => row.raterType === forward)}
-          />
-          <SuggestionsCard texts={suggestionTexts(comments, forward)} />
-        </div>
-      ) : (
-        <>
-          {isTwoWayType(typeKey) && reverse !== undefined && (
-            <DirectionSwitch periodId={period.id} typeKey={typeKey} current={direction} />
-          )}
-          {isTwoWayType(typeKey) && reverse !== undefined && direction === "den" ? (
-            <PartnerCards cards={partnerCards(assignments, scores, questions, reverse)} />
+          {typeKey === "progress_survey" ? (
+            <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+              <QuestionAveragesCard
+                averages={questionAverages(questions, scores, forward)}
+                hasResponses={scores.some((row) => row.raterType === forward)}
+              />
+              <SuggestionsCard texts={suggestionTexts(comments, forward)} />
+            </div>
           ) : (
-            <RateeTable
-              periodId={period.id}
-              label={type.label}
-              rows={rateeRows(assignments, scores, forward)}
-              backHref={typeDirectionHref(period.id, typeKey, direction)}
-            />
+            <>
+              {isTwoWayType(typeKey) && reverse !== undefined && (
+                <DirectionSwitch periodId={period.id} typeKey={typeKey} current={direction} />
+              )}
+              {isTwoWayType(typeKey) && reverse !== undefined && direction === "den" ? (
+                <PartnerCards cards={partnerCards(assignments, scores, questions, reverse)} />
+              ) : (
+                <RateeTable
+                  periodId={period.id}
+                  label={type.label}
+                  rows={rateeRows(assignments, scores, forward)}
+                  backHref={typeDirectionHref(period.id, typeKey, direction)}
+                />
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </BrowserTabs>
     </>
   );
 }

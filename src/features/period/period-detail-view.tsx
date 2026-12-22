@@ -92,15 +92,17 @@ export function PeriodDetailView({
         }
       />
 
-      <DetailTabs basePath={periodDetailPath(period.id)} current={tab} label="Dönem bölümleri" />
-
-      {tab === "degerlendirmeler" && (
-        <EvaluationsTab period={period} assignments={assignments} />
-      )}
-      {tab === "atamalar" && <AssignmentsTab period={period} assignments={assignments} />}
-      {tab === "formlar" && <FormsTab periodId={period.id} questionCount={questionCount} />}
-      {tab === "tamamlanma" && <CompletionTab period={period} assignments={assignments} />}
-      {tab === "kurallar" && <PeriodRulesCard />}
+      <DetailTabs basePath={periodDetailPath(period.id)} current={tab} label="Dönem bölümleri">
+        <div className="flex flex-col gap-6">
+          {tab === "degerlendirmeler" && (
+            <EvaluationsTab period={period} assignments={assignments} />
+          )}
+          {tab === "atamalar" && <AssignmentsTab period={period} assignments={assignments} />}
+          {tab === "formlar" && <FormsTab periodId={period.id} questionCount={questionCount} />}
+          {tab === "tamamlanma" && <CompletionTab period={period} assignments={assignments} />}
+          {tab === "kurallar" && <PeriodRulesCard />}
+        </div>
+      </DetailTabs>
     </>
   );
 }
