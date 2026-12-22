@@ -82,14 +82,13 @@ export const memberScoreRowsSchema = z.array(
   }),
 );
 
-/** get_mentor_member_results satırları; gizli hücrede puan boş gelir. */
+/** get_mentor_member_results satırları; puanı olmayan hücrede avg_score boş gelir. */
 export const memberResultRowsSchema = z.array(
   z.object({
     competency_id: z.string().nullable(),
     rater_type: z.string(),
     avg_score: nullableScoreSchema,
     rater_count: nullableIntSchema,
-    hidden_by_threshold: z.boolean().nullable().transform((value) => value === true),
   }),
 );
 

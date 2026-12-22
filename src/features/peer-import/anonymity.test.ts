@@ -80,15 +80,24 @@ describe("imported peer answers and anonymity", () => {
     ]);
   });
 
-  it("hides the peer result from the participant below three raters, as for system forms (AC4)", () => {
-    const rows = resultFor(
+  // PO, 22 Aralık 2026: en az 3 değerlendirici şartı kalktı; aktarılan akran sonucu da sistem formu gibi görünür.
+  it.each([
+    [1, [{ rowNumber: 2, raterId: "p-mehmet", rateeId: "p-ayse" }], [4], 4],
+    [
+      2,
       [
         { rowNumber: 2, raterId: "p-mehmet", rateeId: "p-ayse" },
         { rowNumber: 3, raterId: null, rateeId: "p-ayse" },
       ],
       [4, 2],
-    );
+      3,
+    ],
+  ])("shows the peer result with %s rater(s), as for system forms, without any rater identity (AC4)", (count, raters, scores, average) => {
+    const rows = resultFor(raters, scores);
 
-    expect(rows).toEqual([expect.objectContaining({ rater_id: null, rater_count: 2, hidden_by_threshold: true })]);
+    expect(rows).toEqual([
+      expect.objectContaining({ rater_id: null, avg_score: average, rater_count: count, hidden_by_threshold: false }),
+    ]);
+    expect(JSON.stringify(rows)).not.toContain("p-mehmet");
   });
 });

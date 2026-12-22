@@ -304,7 +304,7 @@ describe("compareMyPeriods type scores (US 7.1.1 AC2, AC4, AC5)", () => {
     ]);
   });
 
-  it("hides a peer score with too few raters and works out no difference (AC5)", () => {
+  it("shows a peer type score the database returns as hidden as 'Yeterli yanıt yok', with no difference (AC5)", () => {
     const result = compareMyPeriods(period("first"), period("second"), null, {
       typeScores: { first: [scored("teammate", 4)], second: [hidden("teammate")] },
     });
@@ -323,7 +323,9 @@ describe("compareMyPeriods type scores (US 7.1.1 AC2, AC4, AC5)", () => {
   });
 });
 
-describe("compareMyPeriods modes (Kararlar 7)", () => {
+// PO, 22 Aralık 2026: değerlendirici sayısı şartı kalktı; mentor modu (mode) da kaldırıldı.
+// Karşılaştırma yalnız yüklenen puanı gösterir; veritabanının gizli döndürdüğü tür puanı yine "Yeterli yanıt yok" olur.
+describe("compareMyPeriods without a rater-count threshold", () => {
   const overall = {
     first: { status: "scored", score: 3.2 } as const,
     second: { status: "scored", score: 3.6 } as const,
@@ -333,198 +335,71 @@ describe("compareMyPeriods modes (Kararlar 7)", () => {
     second: [{ type: "teammate", status: "hidden" }] as MyTypeScore[],
   };
 
-  it("participant mode keeps the overall score as loaded (only the peer score is hidden)", () => {
+  it("keeps the overall score as loaded even when a period's peer type score is hidden", () => {
     const result = compareMyPeriods(period("first"), period("second"), overall, {
       typeScores: peerHiddenInSecond,
-      mode: "participant",
     });
 
-    expect(result.overall).toMatchObject({ first: 3.2, second: 3.6, difference: 0.4 });
+    expect(result.overall).toMatchObject({ first: 3.2, second: 3.6, difference: 0.4, reason: null });
     expect(result.types[0]).toMatchObject({ type: "teammate", difference: null });
   });
-
-  it("mentor mode hides the overall score where peer is hidden and works out no difference", () => {
-    const result = compareMyPeriods(period("first"), period("second"), overall, {
-      typeScores: peerHiddenInSecond,
-      mode: "mentor",
-    });
-
-    expect(result.overall).toEqual({
-      first: 3.2,
-      second: null,
-      difference: null,
-      reason: COMPARISON_REASONS.insufficientResponses,
-      firstStatus: "scored",
-      secondStatus: "insufficient_responses",
-    });
-  });
-
-  it("mentor mode shows the overall score when peer is not hidden", () => {
-    const result = compareMyPeriods(period("first"), period("second"), overall, {
-      typeScores: { first: [], second: [] },
-      mode: "mentor",
-    });
-
-    expect(result.overall).toMatchObject({ difference: 0.4, reason: null });
-  });
-
-  it("defaults to participant mode", () => {
-    const result = compareMyPeriods(period("first"), period("second"), overall, {
-      typeScores: peerHiddenInSecond,
-    });
-
-    expect(result.overall).toMatchObject({ difference: 0.4 });
-  });
-});
-describe("mentor comparison masking regressions (T7.1.1-02)", () => {
-  const overall = {
-    first: { status: "scored", score: 3.2 } as const,
-    second: { status: "scored", score: 3.6 } as const,
-  };
 
   it.each([
     ["typeScores omitted", {}],
     ["typeScores null", { typeScores: null }],
-  ])("hides overall and its difference in mentor mode when %s", (_label, typeOptions) => {
-    const result = compareMyPeriods(period("first"), period("second"), overall, {
-      ...typeOptions,
-      mode: "mentor",
-    });
-
-    expect(result.overall).toMatchObject({
-      first: null,
-      second: null,
-      difference: null,
-      reason: COMPARISON_REASONS.insufficientResponses,
-    });
-  });
-
-  it("keeps participant overall behavior when type scores are omitted or null", () => {
-    for (const typeOptions of [{}, { typeScores: null }]) {
-      const result = compareMyPeriods(period("first"), period("second"), overall, {
-        ...typeOptions,
-        mode: "participant",
-      });
-      expect(result.overall).toMatchObject({ first: 3.2, second: 3.6, difference: 0.4 });
-    }
-  });
-
-  it("keeps mentor overall visible when there is no teammate type row", () => {
-    const result = compareMyPeriods(period("first"), period("second"), overall, {
-      typeScores: { first: [], second: [] },
-      mode: "mentor",
-    });
+  ])("keeps the overall score and its difference when %s", (_label, typeOptions) => {
+    const result = compareMyPeriods(period("first"), period("second"), overall, typeOptions);
 
     expect(result.overall).toMatchObject({ first: 3.2, second: 3.6, difference: 0.4, reason: null });
   });
 
-  it.each([null, 2])(
-    "masks a mentor peer cell with raterCount %s and does not compute its difference",
-    (raterCount) => {
-      const first = period("first", [
-        competency("competency-1", "Yetkinlik", [
-          { ...relationCell("teammate", "scored", 4.7), raterCount },
-        ]),
-      ]);
-      const second = period("second", [
-        competency("competency-1", "Yetkinlik", [
-          { ...relationCell("teammate", "scored", 3.2), raterCount: 3 },
-        ]),
-      ]);
-
-      const result = compareMyPeriods(first, second, null, {
-        typeScores: { first: [], second: [] },
-        mode: "mentor",
-      });
-      const peerCell = comparisonCell(result, "teammate");
-
-      expect(peerCell).toMatchObject({
-        first: null,
-        second: 3.2,
-        difference: null,
-        reason: COMPARISON_REASONS.insufficientResponses,
-      });
-      expect(describeChange(peerCell!)).toBe("Yeterli yanıt yok.");
-    },
-  );
-
-  it("shows peer score and difference to a mentor when both periods have at least 3 raters", () => {
+  it.each([1, 2, null])("shows a peer cell with raterCount %s and works out its difference", (raterCount) => {
     const first = period("first", [
-      competency("competency-1", "Yetkinlik", [
-        { ...relationCell("teammate", "scored", 3.1), raterCount: 3 },
-      ]),
+      competency("competency-1", "Yetkinlik", [{ ...relationCell("teammate", "scored", 4.7), raterCount }]),
     ]);
     const second = period("second", [
-      competency("competency-1", "Yetkinlik", [
-        { ...relationCell("teammate", "scored", 3.4), raterCount: 4 },
-      ]),
+      competency("competency-1", "Yetkinlik", [{ ...relationCell("teammate", "scored", 3.2), raterCount: 1 }]),
     ]);
 
-    const result = compareMyPeriods(first, second, null, {
-      typeScores: { first: [], second: [] },
-      mode: "mentor",
-    });
-
-    expect(comparisonCell(result, "teammate")).toMatchObject({
-      first: 3.1,
-      second: 3.4,
-      difference: 0.3,
+    const peerCell = comparisonCell(compareMyPeriods(first, second, null, { typeScores: { first: [], second: [] } }), "teammate");
+    expect(peerCell).toMatchObject({
+      first: 4.7,
+      second: 3.2,
+      difference: -1.5,
       reason: null,
     });
+    expect(describeChange(peerCell!)).toBe("−1,5 Azalış");
   });
 
-  it.each([null, 2])(
-    "preserves participant peer behavior when raterCount is %s",
-    (raterCount) => {
-      const first = period("first", [
-        competency("competency-1", "Yetkinlik", [
-          { ...relationCell("teammate", "scored", 4.7), raterCount },
-        ]),
-      ]);
-      const second = period("second", [
-        competency("competency-1", "Yetkinlik", [
-          { ...relationCell("teammate", "scored", 3.2), raterCount: 3 },
-        ]),
-      ]);
+  it("shows a peer type score from both periods with its difference", () => {
+    const result = compareMyPeriods(period("first"), period("second"), null, {
+      typeScores: {
+        first: [{ type: "teammate", status: "scored", score: 3.1 }],
+        second: [{ type: "teammate", status: "scored", score: 3.4 }],
+      },
+    });
 
-      expect(comparisonCell(compareMyPeriods(first, second), "teammate")).toMatchObject({
-        first: 4.7,
-        second: 3.2,
-        difference: -1.5,
-        reason: null,
-      });
-    },
-  );
+    expect(result.types[0]).toMatchObject({ type: "teammate", first: 3.1, second: 3.4, difference: 0.3, reason: null });
+  });
 
-  it("never exposes a masked peer score in first, second, or difference", () => {
-    const secretScore = 4.7;
+  it("leaves a peer cell without an evaluation empty (no difference, not 0)", () => {
     const first = period("first", [
-      competency("competency-1", "Yetkinlik", [
-        { ...relationCell("teammate", "scored", secretScore), raterCount: 2 },
-      ]),
+      competency("competency-1", "Yetkinlik", [relationCell("teammate", "no_evaluation", null)]),
     ]);
     const second = period("second", [
-      competency("competency-1", "Yetkinlik", [
-        { ...relationCell("teammate", "scored", 3.2), raterCount: 3 },
-      ]),
+      competency("competency-1", "Yetkinlik", [{ ...relationCell("teammate", "scored", 3.2), raterCount: 1 }]),
     ]);
 
-    const peerCell = comparisonCell(
-      compareMyPeriods(first, second, null, {
-        typeScores: { first: [], second: [] },
-        mode: "mentor",
-      }),
-      "teammate",
-    )!;
-
-    expect([peerCell.first, peerCell.second, peerCell.difference]).not.toContain(secretScore);
-    expect(peerCell).toMatchObject({
+    expect(comparisonCell(compareMyPeriods(first, second), "teammate")).toMatchObject({
       first: null,
       second: 3.2,
       difference: null,
+      reason: COMPARISON_REASONS.noData,
     });
   });
+});
 
+describe("describeChange", () => {
   it.each([
     [0.4, null, "+0,4 Artış"],
     [-0.3, null, "−0,3 Azalış"],

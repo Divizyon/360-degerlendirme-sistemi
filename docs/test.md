@@ -128,7 +128,7 @@ Yetki testleri bu tabloya göre yapılır. Değerler user story'lerden alınmı�
 | Uzatma sınırı | İlk bitiş Perşembe → en geç Pazartesi 23:59 · parça parça uzatmada toplam sınır | DEG-1.16 |
 | Yetkinlik ortalaması | "Değerlendiremiyorum" hesaba girmez · önce ölçüt, sonra yetkinlik ortalaması · tüm cevaplar "Değerlendiremiyorum" ise sonuç yok (0 değil) | DEG-3.1 |
 | Akran dağılımı | 5 ve daha az kişide herkes herkesi değerlendirir · daha büyük ekipte herkes 4 verir, 4 alır | DEG-1.12 |
-| Anonimlik eşiği | 2 form → puan yok · 3 form → puan var | DEG-3.7 |
+| Değerlendirici sayısı (eşik yok, PO 22 Aralık) | 1 form → puan var · 2 form → puan var · 0 form → puan yok (0 değil) · anonim ilişkide değerlendirici adı hiçbir durumda görünmez | DEG-3.7 |
 | Kör nokta / gizli güç | Fark +1,0 ve +0,9 · −1,0 ve −0,9 | DEG-3.2 |
 | Durum geçişi | İzin verilen geçişler kabul, diğerleri red (ör. Taslak → Yayımlandı) | DEG-1.3, DEG-3.4, DEG-3.5 |
 | Aktarım satırı doğrulama | Eksik e-posta · 0 ve 6 puan (ölçek dışı) · bilinmeyen yetkinlik · boş satır | DEG-2.1, DEG-2.7 |
@@ -226,11 +226,11 @@ Story bazlı test case'ler ayrı bir dosyada tutulur: `docs/qa/test-cases.md`. H
 |---|---|
 | Test ID | TC-3.7-01 |
 | Story / AC | DEG-3.7 AC2 |
-| Başlık | Akranda 2 form varken puan gösterilmez |
+| Başlık | Akranda 1 form varken puan gösterilir, değerlendirici adı gösterilmez |
 | Öncelik | Kritik |
-| Ön koşul | Yayımlanmış dönem. Katılımcının akran ilişkisinde 2 gönderilmiş form var. |
+| Ön koşul | Yayımlanmış dönem. Katılımcının akran ilişkisinde 1 gönderilmiş form var. |
 | Adımlar | 1. Katılımcı hesabıyla giriş yap 2. Sonuçlarım sayfasını aç 3. Akran sütununa bak |
-| Beklenen sonuç | Akran puanı yerine "Yeterli yanıt yok" yazar. |
+| Beklenen sonuç | Akran puanı görünür; değerlendiricinin adı hiçbir yerde görünmez. |
 | Gerçekleşen sonuç | Test sırasında doldurulur |
 | Sonuç | Geçti / Kaldı / Bloke / Koşulmadı · tarih · test eden kişi. Örnek: `Geçti · 02.12 · Hacer` |
 
@@ -238,7 +238,7 @@ Story bazlı test case'ler ayrı bir dosyada tutulur: `docs/qa/test-cases.md`. H
 
 - **Olumlu senaryo:** Doğru girdiyle çalışıyor mu?
 - **Olumsuz senaryo:** Boş alan, hatalı değer, yetkisiz kullanıcı denendiğinde engelliyor ve anlaşılır bir uyarı gösteriyor mu?
-- **Sınır değer:** Tam sınırdaki değer denenir. Örnek: TC-3.7-02 aynı testi 3 formla yapar ve puanın göründüğünü kontrol eder.
+- **Sınır değer:** Tam sınırdaki değer denenir. Örnek: TC-3.7-02 aynı testi 0 formla yapar ve puan yerine "—" göründüğünü (0 yazmadığını) kontrol eder.
 - **Yetki:** Bölüm 1'deki matriste ❌ olan her rol için erişim, buton gizli olsa bile adres değiştirilerek de denenir.
 
 ---
@@ -252,21 +252,21 @@ Hatalar **ClickUp**'ta kaydedilir ve ilgili story'nin task'ına bağlanır. Slac
 ### Şablon
 
 ```
-Başlık:      [DEG-3.7] Akranda 2 form varken akran puanı görünüyor
+Başlık:      [DEG-3.7] Akran puanının yanında değerlendiricinin adı görünüyor
 Story / AC:  DEG-3.7 AC2
 Test case:   TC-3.7-01
 Önem:        Critical
 Ortam:       Demo · Chrome · commit a1b2c3d
 
-Ön koşul:    Yayımlanmış dönem, katılımcının 2 akran formu gönderilmiş
+Ön koşul:    Yayımlanmış dönem, katılımcının 1 akran formu gönderilmiş
 
 Nasıl üretilir:
   1. Katılımcı hesabıyla giriş yap
   2. Sonuçlarım sayfasını aç
   3. Akran sütununa bak
 
-Beklenen:    Puan yerine "Yeterli yanıt yok" yazar
-Gerçekleşen: Akran ortalaması (4,0) görünüyor
+Beklenen:    Akran puanı görünür, değerlendiricinin adı görünmez
+Gerçekleşen: Akran puanının yanında değerlendiricinin adı görünüyor
 
 Kanıt:       Ekran görüntüsü / video, varsa konsol ve network kaydı
 ```
