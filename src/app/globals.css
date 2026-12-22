@@ -382,8 +382,9 @@
   transform: translateY(0);
   box-shadow: var(--shadow-rest);
 }
+/* Aynı seçici (aynı özgüllük): hareket azaltılınca yükselme olmaz, renk ve gölge kalır. */
 @media (prefers-reduced-motion: reduce) {
-  :is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):is(:hover, :focus-visible, :active) {
+  :is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4):is(:hover, :focus-visible, :active) {
     transform: none;
   }
 }
