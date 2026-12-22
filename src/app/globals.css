@@ -94,8 +94,9 @@
   --sidebar-bg: var(--bg-surface); /* eski #1e1e1e (prototip --side) */
   --sidebar-hover: var(--bg-card); /* eski #2a2a2a; menü içi çizgiler de bu */
   --sidebar-active: var(--bg-muted); /* eski #353535 */
-  --sidebar-text: var(--ink-secondary); /* eski #d9d4cb */
-  --sidebar-muted: var(--text-secondary); /* eski #9a948a; grup başlıkları */
+  /* Efe (23 Ara): "menü yazı renkleri biraz canlı olsun": öğeler ana metin rengi, grup başlıkları kehribar vurgu metni. */
+  --sidebar-text: var(--text-primary); /* önce --ink-secondary; eski #d9d4cb */
+  --sidebar-muted: var(--accent-text); /* önce --text-secondary; eski #9a948a; grup başlıkları */
   --sidebar-active-text: var(--text-primary); /* eski #ffffff; menüdeki 360° yazısının tabanı da bu */
   --bg-dark-card: #212121;
   --bg-dark-card-end: #1c1a17;
