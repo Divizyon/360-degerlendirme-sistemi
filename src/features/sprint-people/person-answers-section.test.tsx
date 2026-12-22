@@ -11,6 +11,17 @@ import {
 import { type ReceivedAnswer, type ReceivedPeriod } from "./person-answers";
 import { ANSWERS_LOAD_FAILED, NO_ANSWERS_TEXT, PersonAnswersSection } from "./person-answers-section";
 
+/** Visible text of the rendered markup: tags are dropped until none is left (one pass could leave a tag behind). */
+function textOf(html: string): string {
+  let text = html.replace(/<!-- -->/g, "");
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, "");
+  } while (text !== previous);
+  return text;
+}
+
 const scored = (
   questionId: string,
   position: number,
@@ -117,7 +128,7 @@ describe("PersonAnswersSection", () => {
   it("question view: question once, 'Öz 4 · Akran 3, 5, 4 · Mentor 5', average, open answers as a list", () => {
     const html = renderToStaticMarkup(<PersonAnswersSection {...props(PERIOD)} />);
     expect(html.match(/Hazırlıklı gelir/g)).toHaveLength(1);
-    const text = html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");
+    const text = textOf(html);
     expect(text).toContain("Öz 4 · Akran 3 · 12 sn, 5 · 30+ dk, 4 · Mentor 5");
     expect(html).toContain("4,2");
     expect(html).toContain("<li class=\"whitespace-pre-line\">Net konuşuyor<span");
@@ -144,7 +155,6 @@ describe("PersonAnswersSection", () => {
     expect(renderToStaticMarkup(<PersonAnswersSection {...props(null)} />)).toContain(ANSWERS_LOAD_FAILED);
   });
   it("süre: cevabın yanında kısa süre, soru başına ortalama, form başlığında toplam; süre yoksa yazılmaz", () => {
-    const textOf = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");
     const question = textOf(renderToStaticMarkup(<PersonAnswersSection {...props(PERIOD)} />));
     expect(question).toContain("Akran 3 · 12 sn, 5 · 30+ dk, 4");
     expect(question).toContain("Net konuşuyor · 45 sn");
