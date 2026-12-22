@@ -7,7 +7,8 @@
 // baseline, with its questions picked from the program period's question set; baseline
 // closed → end inventory with the baseline's questions; otherwise nothing can be opened.
 // "Ana Envanter" of the standalone screen leaves baseline drafts without people: the wizard
-// goes on with those drafts instead of making a second period.
+// goes on with those drafts instead of making a second period. Drafts left over after the other
+// squads' baseline was sent are finished the same way, with the questions the others were asked.
 //
 // "Taslak kaydet" only keeps the half finished wizard ("Taslak değerlendirmeler");
 // no period is made. "Formu gönder" (inventory-send.ts) makes them: one per squad
@@ -80,12 +81,17 @@ export type InventoryPhase =
       kind: "open";
       source: InventorySource;
       sprint: InventorySprint;
-      /** End inventory: the baseline's set questions (null when they did not come from the set). */
+      /**
+       * Fixed questions (not picked): an end inventory has the baseline's, a left over baseline
+       * draft those of the sprint's other squads. Null when there are none from the set.
+       */
       questionIds: string[] | null;
       /** End inventory: the people who had the baseline; they start selected. */
       participantIds: string[] | null;
       /** Baseline drafts nobody is assigned to yet, by squad: sending uses them. */
       drafts?: SquadDraft[];
+      /** Only the left over drafts' squads: the others already have their baseline. */
+      leftOver?: boolean;
     }
   | { kind: "blocked"; reason: string; sprint: InventorySprint | null };
 
@@ -151,13 +157,16 @@ export const PHASE_MESSAGES = {
 /** Which inventory the sprint needs next, or why none can be opened. */
 export function nextInventory(
   rows: readonly SprintInventoryRow[],
-): { source: InventorySource; drafts?: SquadDraft[] } | { reason: string } {
+): { source: InventorySource; drafts?: SquadDraft[]; leftOver?: boolean } | { reason: string } {
   const baselines = rows.filter((row) => row.source === "baseline_inventory");
   if (baselines.length === 0) return { source: "baseline_inventory" };
   if (rows.some((row) => row.source === "end_inventory")) return { reason: PHASE_MESSAGES.both };
-  if (baselines.every(isUnassignedDraft)) {
-    const drafts = baselines.flatMap((row) => (row.teamId === null ? [] : [{ squadId: row.teamId, periodId: row.id }]));
-    return { source: "baseline_inventory", drafts };
+  // Every baseline has to close before the end inventory, so left over drafts come first.
+  const drafts = baselines
+    .filter(isUnassignedDraft)
+    .flatMap((row) => (row.teamId === null ? [] : [{ squadId: row.teamId, periodId: row.id }]));
+  if (drafts.length > 0) {
+    return { source: "baseline_inventory", drafts, ...(drafts.length < baselines.length ? { leftOver: true } : {}) };
   }
   if (baselines.some((row) => row.status === "active")) return { reason: PHASE_MESSAGES.baselineOpen };
   if (baselines.some((row) => row.status !== "closed")) return { reason: PHASE_MESSAGES.baselineDraft };
@@ -183,7 +192,12 @@ export function defaultInventorySchedule(now: Date = new Date()): { startsOn: st
   return { startsOn: day(0), endsOn: day(3) };
 }
 
-/** The questions the inventory will ask: the picked ones; for an end inventory the baseline's. */
+/** True when the questions are given (InventoryPhase.questionIds) instead of picked. */
+export function hasFixedQuestions(phase: Extract<InventoryPhase, { kind: "open" }>): boolean {
+  return phase.source === "end_inventory" || phase.questionIds !== null;
+}
+
+/** The questions the inventory will ask: the picked ones, or the fixed ones of the phase. */
 export function chosenQuestions(
   phase: Extract<InventoryPhase, { kind: "open" }>,
   questions: readonly InventoryQuestion[],
@@ -193,7 +207,10 @@ export function chosenQuestions(
     const ids = phase.questionIds;
     return ids === null ? [...questions] : questions.filter((question) => ids.includes(question.id));
   }
-  return questions.filter((question) => question.answerable && questionBodies.includes(question.body));
+  const fixed = phase.questionIds;
+  return questions.filter(
+    (question) => question.answerable && (fixed === null ? questionBodies.includes(question.body) : fixed.includes(question.id)),
+  );
 }
 
 /** "Tümünü seç" / "Tümünü kaldır" of the question list. */
@@ -309,6 +326,30 @@ export function draftReuseNote(plan: readonly InventoryDraftPlan[]): string | nu
   if (count === 0) return null;
   return `${count} squad için bu sprintte taslak envanter var. Formu gönderince yeni dönem açılmaz, bu taslaklar seçtiğiniz soru, kişi ve süreyle başlatılır.`;
 }
+
+export type UnusedDraft = SquadDraft & { squadName: string };
+
+/** Drafts of squads without a selected person: they stay drafts and hold back the end inventory. */
+export function unusedDrafts(
+  data: InventoryCreateData,
+  phase: Extract<InventoryPhase, { kind: "open" }>,
+  selectedIds: readonly string[],
+): UnusedDraft[] {
+  const used = new Set(squadDistribution(data, selectedIds).map((share) => share.squadId));
+  return namedDrafts(data, phase).filter((draft) => !used.has(draft.squadId));
+}
+
+export function namedDrafts(data: InventoryCreateData, phase: Extract<InventoryPhase, { kind: "open" }>): UnusedDraft[] {
+  return (phase.drafts ?? []).map((draft) => ({
+    ...draft,
+    squadName: data.squads.find((squad) => squad.id === draft.squadId)?.name ?? "Squad",
+  }));
+}
+
+export const LEFT_OVER_NOTE =
+  "Bu sprintin başlangıç envanteri aşağıdaki squad'larda taslak kaldı. Bitiş envanteri, bu taslaklar gönderilip kapanınca ya da silinince açılabilir.";
+export const UNUSED_DRAFTS_NOTE =
+  "Aşağıdaki squad'lardan kimse seçilmedi, taslakları kullanılmayacak. Bitiş envanterini açabilmek için bu taslakları da göndermeniz ya da silmeniz gerekir.";
 
 export type InventorySaveability =
   | { ok: true; plan: InventoryDraftPlan[] }
@@ -433,18 +474,23 @@ export async function loadInventoryCreate(
     // The inventory is for everyone in the program period. Its squads are known from its evaluations; before
     // the first one (a baseline inventory at the start) all active squads are offered.
     const listsAllSquads = squadIds.length === 0;
-    const uniqueSquadIds = [...new Set(listsAllSquads ? await deps.listActiveSquadIds() : squadIds)];
+    const draftSquadIds = phase.kind === "open" ? (phase.drafts ?? []).map((draft) => draft.squadId) : [];
+    const leftOver = phase.kind === "open" && phase.leftOver === true;
+    // Left over drafts: the other squads are still read, so that a person in two squads stays under the first one.
+    const uniqueSquadIds = [...new Set([...(listsAllSquads ? await deps.listActiveSquadIds() : squadIds), ...draftSquadIds])];
     const [squadRows, memberRows] = await Promise.all([
       deps.listSquads(uniqueSquadIds),
       deps.listSquadMembers(uniqueSquadIds),
     ]);
     const userRows = await deps.listUsers([...new Set(memberRows.map((row) => row.userId))]);
 
+    const data = buildInventoryCreateData({ iteration, squadRows, memberRows, userRows, phase });
     return {
       ok: true,
       data: {
-        ...buildInventoryCreateData({ iteration, squadRows, memberRows, userRows, phase }),
-        ...(listsAllSquads ? { listsAllSquads } : {}),
+        ...data,
+        squads: leftOver ? data.squads.filter((squad) => draftSquadIds.includes(squad.id)) : data.squads,
+        ...(listsAllSquads && !leftOver ? { listsAllSquads } : {}),
       },
     };
   } catch (error) {
@@ -475,8 +521,24 @@ async function loadPhase(
   const next = nextInventory(inventories);
   if ("reason" in next) return blocked(next.reason, sprint);
   if (next.source === "baseline_inventory") {
-    const drafts = next.drafts ? { drafts: next.drafts } : {};
-    return { kind: "open", source: next.source, sprint, questionIds: null, participantIds: null, ...drafts };
+    const { drafts, leftOver } = next;
+    if (!drafts || !leftOver) {
+      return { kind: "open", source: next.source, sprint, questionIds: null, participantIds: null, ...(drafts ? { drafts } : {}) };
+    }
+    // The sprint's squads are asked the same questions, so the others' are taken over.
+    const draftIds = drafts.map((draft) => draft.periodId);
+    const { questionIds } = await deps.readBaseline(
+      inventories.filter((item) => item.source === "baseline_inventory" && !draftIds.includes(item.id)).map((item) => item.id),
+    );
+    return {
+      kind: "open",
+      source: next.source,
+      sprint,
+      questionIds: questionIds.length > 0 ? questionIds : null,
+      participantIds: null,
+      drafts,
+      leftOver,
+    };
   }
   const baseline = await deps.readBaseline(
     inventories.filter((item) => item.source === "baseline_inventory").map((item) => item.id),

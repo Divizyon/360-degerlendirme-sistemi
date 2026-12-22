@@ -13,6 +13,7 @@ import {
 import {
   allParticipantIds,
   defaultInventorySchedule,
+  hasFixedQuestions,
   LAST_INVENTORY_STEP,
   type InventoryCreateData,
   type InventoryCreateState,
@@ -126,7 +127,7 @@ export function restoreInventoryDraft(
   const participants = new Set(allParticipantIds(data));
   const selectedIds = payload.selectedIds.filter((id) => participants.has(id));
   const questionBodies = payload.questionBodies ?? [];
-  const needsQuestions = phase.kind === "open" && phase.source === "baseline_inventory" && questionBodies.length === 0;
+  const needsQuestions = phase.kind === "open" && !hasFixedQuestions(phase) && questionBodies.length === 0;
   // Start where something is still missing.
   const last = needsQuestions ? 0 : selectedIds.length === 0 ? 1 : LAST_INVENTORY_STEP;
   // Dates belong to the sprint and kind they were chosen for.

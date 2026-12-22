@@ -22,6 +22,7 @@ import { InventoryQuestionForm } from "@/features/inventory-questions/inventory-
 
 import { assignInventoryAction, createPeriodAction, startPeriodAction, updatePeriodAction } from "./actions";
 import { inventoryDraftSnapshot, restoreInventoryDraft } from "./create-flow-drafts";
+import { DeletePeriodButton } from "./delete-period-button";
 import { DraftConflictNotice, DraftSaveStatusText } from "./draft-save-status";
 import { DRAFTS_PATH, type OpenedDraft } from "./evaluation-drafts";
 import { useDraftAutosave } from "./use-draft-autosave";
@@ -32,6 +33,12 @@ import {
   clampInventoryStep,
   DRAFT_HINT,
   draftReuseNote,
+  hasFixedQuestions,
+  LEFT_OVER_NOTE,
+  namedDrafts,
+  UNUSED_DRAFTS_NOTE,
+  unusedDrafts,
+  type UnusedDraft,
   INVENTORY_CREATE_STEPS,
   INVENTORY_CREATE_TITLE,
   INVENTORY_SOURCE_LABELS,
@@ -80,9 +87,16 @@ export type InventoryCreateScreenProps = {
 export function InventoryCreateScreen(props: InventoryCreateScreenProps) {
   // Kept from the first render: right after sending, the refreshed data says the baseline is open now,
   // and the result must stay on the screen.
-  const [phase] = useState(props.data.phase);
+  const [phase, setPhase] = useState(props.data.phase);
   if (phase.kind === "blocked") return <BlockedScreen data={props.data} phase={phase} />;
-  return <InventoryWizard {...props} data={{ ...props.data, phase }} phase={phase} />;
+
+  function dropDraft(periodId: string) {
+    if (phase.kind !== "open") return;
+    // The wizard was only about the left over drafts: what comes next is decided again.
+    if (phase.leftOver) window.location.reload();
+    else setPhase({ ...phase, drafts: phase.drafts?.filter((item) => item.periodId !== periodId) });
+  }
+  return <InventoryWizard {...props} data={{ ...props.data, phase }} phase={phase} onDraftDeleted={dropDraft} />;
 }
 
 function BlockedScreen({ data, phase }: { data: InventoryCreateData; phase: Extract<InventoryPhase, { kind: "blocked" }> }) {
@@ -117,7 +131,8 @@ function InventoryWizard({
   initialState,
   now,
   draft = null,
-}: InventoryCreateScreenProps & { phase: OpenPhase }) {
+  onDraftDeleted,
+}: InventoryCreateScreenProps & { phase: OpenPhase; onDraftDeleted(periodId: string): void }) {
   const [state, setState] = useState<InventoryCreateState>(
     () => (draft ? restoreInventoryDraft(draft, data, now) : null) ?? initialState ?? initialInventoryState(data, now),
   );
@@ -207,6 +222,10 @@ function InventoryWizard({
         onSaveAsNew={() => void drafts.saveAsNew()}
       />
 
+      {phase.leftOver && !outcome?.createdCount ? (
+        <DraftListNotice note={LEFT_OVER_NOTE} drafts={namedDrafts(data, phase)} onDeleted={onDraftDeleted} />
+      ) : null}
+
       {/* Focus target after a step change: the card's heading is read first. */}
       <div ref={stepRef} tabIndex={-1} data-step={step.id} className="flex flex-col gap-5 outline-none">
         {step.id === "questions" && (
@@ -231,6 +250,7 @@ function InventoryWizard({
             onBack={() => goTo(previousStepIndex(stepIndex))}
             onSaveDraft={saveDraft}
             onSend={send}
+            onDraftDeleted={onDraftDeleted}
           />
         )}
       </div>
@@ -261,6 +281,40 @@ function InventoryWizard({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Drafts that hold back the end inventory; one that is not wanted can be deleted here. */
+function DraftListNotice({
+  note,
+  drafts,
+  onDeleted,
+}: {
+  note: string;
+  drafts: readonly UnusedDraft[];
+  onDeleted(periodId: string): void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <StatusMessage variant="warning" appearance="box">
+        {note}
+      </StatusMessage>
+      <ul className="flex flex-col divide-y divide-[var(--border-default)]">
+        {drafts.map((draft) => (
+          <li key={draft.periodId} className="flex flex-wrap items-center justify-between gap-3 py-2">
+            <span className="text-sm font-semibold">{draft.squadName}</span>
+            <DeletePeriodButton
+              periodId={draft.periodId}
+              periodName={`${draft.squadName} başlangıç envanteri taslağı`}
+              periodNameAccusative={`${draft.squadName} başlangıç envanteri taslağını`}
+              trigger={{ label: "Taslağı sil", variant: "outline" }}
+              triggerClassName="min-h-11"
+              onDeleted={() => onDeleted(draft.periodId)}
+            />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -317,12 +371,16 @@ function QuestionsStep({
   const router = useRouter();
   const [adding, setAdding] = useState(false);
 
-  if (phase.source === "end_inventory") {
+  if (hasFixedQuestions(phase)) {
+    const reason =
+      phase.source === "end_inventory"
+        ? "Bitiş envanterinin soruları başlangıç envanteriyle aynıdır, değiştirilemez."
+        : "Sorular, bu sprintte başlangıç envanteri gönderilen squad'larla aynıdır, değiştirilemez.";
     return (
       <SectionCard
         as="h2"
         title="Envanter soruları"
-        description={`${chosen.length} soru · Bitiş envanterinin soruları başlangıç envanteriyle aynıdır, değiştirilemez.`}
+        description={`${chosen.length} soru · ${reason}`}
       >
         <ol className="flex flex-col divide-y divide-[var(--border-default)]">
           {chosen.map((question, index) => (
@@ -548,6 +606,7 @@ function ReviewStep({
   onBack,
   onSaveDraft,
   onSend,
+  onDraftDeleted,
 }: {
   data: InventoryCreateData;
   phase: OpenPhase;
@@ -561,6 +620,7 @@ function ReviewStep({
   onBack(): void;
   onSaveDraft(): void;
   onSend(plan: readonly InventoryDraftPlan[]): void;
+  onDraftDeleted(periodId: string): void;
 }) {
   const startId = useId();
   const endId = useId();
@@ -572,6 +632,8 @@ function ReviewStep({
     planned.ok && chosen.some((question) => !question.answerable) ? { ok: false as const, reason: INVENTORY_SEND_MESSAGES.multipleChoice } : planned;
   // Periods were made: sending or saving again would only meet them.
   const done = outcome !== null && outcome.createdCount > 0;
+  // Left over drafts are already listed above the steps.
+  const unused = phase.leftOver ? [] : unusedDrafts(data, phase, state.selectedIds);
   const reuseNote = planned.ok && !done ? draftReuseNote(planned.plan) : null;
 
   return (
@@ -637,6 +699,10 @@ function ReviewStep({
           <p>{DRAFT_HINT}</p>
           <p>{SEND_HINT}</p>
         </div>
+
+        {unused.length > 0 ? (
+          <DraftListNotice note={UNUSED_DRAFTS_NOTE} drafts={unused} onDeleted={onDraftDeleted} />
+        ) : null}
 
         {notice === "draftSaved" ? (
           <StatusMessage variant="success" appearance="box">

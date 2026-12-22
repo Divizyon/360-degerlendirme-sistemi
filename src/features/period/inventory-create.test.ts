@@ -6,6 +6,8 @@ import {
   buildInventoryCreateData,
   chosenQuestions,
   draftReuseNote,
+  hasFixedQuestions,
+  unusedDrafts,
   initialInventoryState,
   inventoryBackLink,
   inventorySaveability,
@@ -161,10 +163,14 @@ describe("nextInventory", () => {
         { squadId: 3, periodId: "baseline_inventory-draft-3" },
       ],
     });
-    // Answers were imported into one, or another squad's baseline goes on or is over: as before.
-    expect(nextInventory([drafts[0], row("baseline_inventory", "draft", true, 3)])).toEqual({ reason: PHASE_MESSAGES.baselineDraft });
-    expect(nextInventory([drafts[0], row("baseline_inventory", "active")])).toEqual({ reason: PHASE_MESSAGES.baselineOpen });
-    expect(nextInventory([drafts[0], row("baseline_inventory", "closed")])).toEqual({ reason: PHASE_MESSAGES.baselineDraft });
+    // Another squad's baseline was sent (or imported): only the left over draft is offered.
+    const left = { source: "baseline_inventory", drafts: [{ squadId: 1, periodId: "baseline_inventory-draft-1" }], leftOver: true };
+    expect(nextInventory([drafts[0], row("baseline_inventory", "draft", true, 3)])).toEqual(left);
+    expect(nextInventory([drafts[0], row("baseline_inventory", "active", true, 3)])).toEqual(left);
+    expect(nextInventory([drafts[0], row("baseline_inventory", "closed", true, 3)])).toEqual(left);
+    // A draft with people or without a squad cannot be used.
+    expect(nextInventory([row("baseline_inventory", "draft", true, 3)])).toEqual({ reason: PHASE_MESSAGES.baselineDraft });
+    expect(nextInventory([drafts[0], row("end_inventory", "active")])).toEqual({ reason: PHASE_MESSAGES.both });
     expect(nextInventory([row("baseline_inventory", "draft", false, null)])).toEqual({ reason: PHASE_MESSAGES.baselineDraft });
   });
 
@@ -175,6 +181,21 @@ describe("nextInventory", () => {
     expect(saveability.plan.map((item) => [item.squadId, item.draftPeriodId])).toEqual([[1, undefined], [3, "p3"]]);
     expect(draftReuseNote(saveability.plan)).toContain("1 squad için bu sprintte taslak envanter var.");
     expect(draftReuseNote(saveability.plan.slice(0, 1))).toBeNull();
+  });
+
+  it("names the drafts of squads without a selected person", () => {
+    const phase: OpenPhase = { ...BASELINE, drafts: [{ squadId: 1, periodId: "p1" }, { squadId: 3, periodId: "p3" }] };
+    expect(unusedDrafts(data(phase), phase, ["a", "b", "c"])).toEqual([]);
+    expect(unusedDrafts(data(phase), phase, ["a"])).toEqual([{ squadId: 3, periodId: "p3", squadName: "Marketplace" }]);
+  });
+
+  it("asks a left over draft the fixed questions, whatever was picked", () => {
+    const phase: OpenPhase = { ...BASELINE, questionIds: ["q1", "q4"], drafts: [{ squadId: 3, periodId: "p3" }], leftOver: true };
+    expect([hasFixedQuestions(BASELINE), hasFixedQuestions(phase), hasFixedQuestions(END)]).toEqual([false, true, true]);
+    const chosen = chosenQuestions(phase, QUESTIONS, ["Soru q2"]);
+    expect(chosen.map((item) => item.id)).toEqual(["q1"]);
+    const saveability = inventorySaveability(data(phase), phase, { ...initialInventoryState(data(phase), NOW), selectedIds: ["c"] }, chosen, NOW);
+    expect(saveability.ok && saveability.plan).toMatchObject([{ squadId: 3, draftPeriodId: "p3", questionIds: ["q1"] }]);
   });
 
   it("opens the baseline first and the end only after every baseline is closed", () => {
@@ -314,6 +335,26 @@ describe("routing and loading", () => {
     const result = await loadInventoryCreate(d, 8, NOW);
     expect(result.ok && result.data.phase).toMatchObject({ source: "end_inventory", questionIds: ["q1"], participantIds: ["a"] });
     expect(d.readBaseline).toHaveBeenCalledWith(["p1"]);
+  });
+
+  it("offers only the left over draft's squad, with the other squads' questions", async () => {
+    const d = deps({
+      listSprintInventories: vi.fn(async () => [
+        { id: "p1", source: "baseline_inventory", status: "active", teamId: 1, hasAssignments: true },
+        { id: "p4", source: "baseline_inventory", status: "draft", teamId: 4, hasAssignments: false },
+      ]),
+      listSquads: vi.fn(async () => [{ id: 1, name: "Divizyon Günlüğü" }, { id: 4, name: "Marketplace" }]),
+      // "a" is in both squads: already asked in the first one.
+      listSquadMembers: vi.fn(async () => [{ squadId: 1, userId: "a" }, { squadId: 4, userId: "a" }, { squadId: 4, userId: "b" }]),
+      listUsers: vi.fn(async () => [{ id: "a", name: "Ayşe", surname: "Kaya" }, { id: "b", name: "Bora", surname: "Işık" }]),
+    });
+    const result = await loadInventoryCreate(d, 8, NOW);
+    if (!result.ok) throw new Error(result.message);
+    // The draft's squad has no evaluation in the iteration yet, and is still listed.
+    expect(d.listSquads).toHaveBeenCalledWith([1, 4]);
+    expect(d.readBaseline).toHaveBeenCalledWith(["p1"]);
+    expect(result.data.squads).toEqual([{ id: 4, name: "Marketplace", members: [{ id: "b", name: "Bora Işık" }] }]);
+    expect(result.data.phase).toMatchObject({ kind: "open", questionIds: ["q1"], participantIds: null, leftOver: true });
   });
 
   it("opens nothing while the baseline goes on, or without a sprint", async () => {

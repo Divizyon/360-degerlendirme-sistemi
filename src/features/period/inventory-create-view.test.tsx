@@ -6,6 +6,7 @@ vi.mock("@/features/inventory-questions/actions", () => ({ addInventoryQuestionA
 vi.mock("./actions", () => ({
   assignInventoryAction: vi.fn(),
   createPeriodAction: vi.fn(),
+  deletePeriodAction: vi.fn(),
   startPeriodAction: vi.fn(),
   updatePeriodAction: vi.fn(),
 }));
@@ -101,6 +102,23 @@ describe("InventoryCreateScreen", () => {
     expect(textOf(html)).not.toContain("Soru q1");
     expect(html).not.toContain('type="checkbox"');
     expect(buttons(html).map((button) => textOf(button).trim())).toEqual(["İleri"]);
+  });
+
+  it("says which squad's draft is not used and lets it be deleted", () => {
+    const phase = { ...BASELINE, drafts: [{ squadId: 1, periodId: "p1" }] } as InventoryPhase;
+    const html = render({ phase, state: { stepIndex: 2, selectedIds: [] } });
+    expect(textOf(html)).toContain("taslakları kullanılmayacak");
+    expect(html).toContain('aria-label="Divizyon Günlüğü başlangıç envanteri taslağını sil"');
+    expect(textOf(render({ phase, state: { stepIndex: 2 } }))).not.toContain("taslakları kullanılmayacak");
+  });
+
+  it("finishes a left over draft with fixed questions", () => {
+    const phase = { ...BASELINE, questionIds: ["q2"], drafts: [{ squadId: 1, periodId: "p1" }], leftOver: true } as InventoryPhase;
+    const html = render({ phase, state: { questionBodies: [] } });
+    expect(textOf(html)).toContain("taslak kaldı");
+    expect(html).toContain('aria-label="Divizyon Günlüğü başlangıç envanteri taslağını sil"');
+    expect(textOf(html)).toContain("1 soru · Sorular, bu sprintte başlangıç envanteri gönderilen squad");
+    expect(html).not.toContain('type="checkbox"');
   });
 
   it("step 2 lists squads with checkboxes and the count, without a kind or sprint choice", () => {
