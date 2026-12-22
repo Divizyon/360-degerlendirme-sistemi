@@ -84,7 +84,8 @@
   --accent-on-inverse: #f7b24a;
   --border-default: #eee4d3; /* prototip --line2 */
   --border-strong: #888f9c;
-  --border-card: #eaddc5; /* prototip --line */
+  /* Efe (23 Ara): açık temada kart, panel, seçici ve outline buton kenarı ince siyah (ana metin rengi); eski #eaddc5 (prototip --line). */
+  --border-card: var(--text-primary);
   --ink-secondary: #3a362f; /* prototip --ink2: hayalet buton, ikincil yazı */
   --text-muted-soft: #a39a8c; /* prototip --muted2: yalnız süs (ipucu ikonu) */
   --bg-beige: #f0dfc1; /* prototip --beige: yumuşak buton, bej rozet */
