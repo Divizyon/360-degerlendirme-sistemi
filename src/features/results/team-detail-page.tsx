@@ -17,7 +17,7 @@ import { TeamDetailView } from "./team-detail-view";
 
 type TeamDetailPageProps = {
   params: Promise<{ teamId: string }>;
-  searchParams: Promise<{ donem?: string | string[]; sekme?: string | string[] }>;
+  searchParams: Promise<{ donem?: string | string[]; sprint?: string | string[]; sekme?: string | string[] }>;
 };
 
 /**
@@ -46,10 +46,15 @@ export function TeamDetailPage({ params, searchParams }: TeamDetailPageProps) {
 async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) {
   const [{ teamId }, query] = await Promise.all([params, searchParams]);
   const requestedPeriodId = Array.isArray(query.donem) ? query.donem[0] : query.donem;
+  const requestedSprintId = Array.isArray(query.sprint) ? query.sprint[0] : query.sprint;
 
   // Same program-team-only loader as /ilerleme (role check + audit inside).
   // 049 (EK 1): `?donem=` is a program period (iteration); its evaluations are summed.
-  const result = await getIterationCompletion(requestedPeriodId, { onlySprintPeriods: true });
+  const result = await getIterationCompletion(requestedPeriodId, {
+    onlySprintPeriods: true,
+    // Links without a sprint keep showing the whole program period.
+    ...(requestedSprintId ? { sprintSelect: { requestedId: requestedSprintId } } : {}),
+  });
   if (!result.ok) {
     return (
       <MessageCard>

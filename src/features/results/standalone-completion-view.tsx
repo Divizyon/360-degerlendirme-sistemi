@@ -10,7 +10,6 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +39,7 @@ import { selectClassName } from "@/features/period/form-styles";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { SEGMENTED_RAIL_CLASS } from "@/lib/ui-kit/segmented";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
@@ -86,18 +86,11 @@ export function StandaloneCompletionView({
   data: StandaloneCompletionData;
   viewTabs?: React.ReactNode;
 }) {
-  const router = useRouter();
   const description =
     "Sprinte bağlı olmayan değerlendirmelerin anlık tamamlanma durumu.";
 
   const selectedIterationId = data.selectedIteration?.id ?? null;
   const listHref = buildStandaloneListHref(selectedIterationId);
-
-  function goToIteration(nextIterationId: string) {
-    router.push(
-      `/ilerleme?gorunum=bagimsiz&donem=${encodeURIComponent(nextIterationId)}`,
-    );
-  }
 
   return (
     <section className="space-y-6" aria-labelledby="overall-completion-heading">
@@ -105,18 +98,24 @@ export function StandaloneCompletionView({
         title="Değerlendirme takibi"
         titleId="overall-completion-heading"
         description={description}
-        actions={
-          data.iterations.length > 0 && data.selectedIteration ? (
-            <StandalonePeriodPicker
-              iterations={data.iterations}
-              selectedId={data.selectedIteration.id}
-              onSelect={goToIteration}
-            />
-          ) : undefined
-        }
+        actions={viewTabs}
       />
 
-      {viewTabs}
+      {data.iterations.length > 0 && data.selectedIteration ? (
+        <div className="flex">
+          <PeriodSelect
+            label="Dönem"
+            className="flex-col items-stretch gap-1.5"
+            selectedId={data.selectedIteration.id}
+            options={data.iterations.map((iteration) => ({
+              id: iteration.id,
+              label: iteration.title,
+              description: iteration.statusLabel,
+              href: buildStandaloneListHref(iteration.id),
+            }))}
+          />
+        </div>
+      ) : null}
 
       {data.periods.length === 0 ? (
         <EmptyState
@@ -133,66 +132,6 @@ export function StandaloneCompletionView({
         />
       )}
     </section>
-  );
-}
-
-function StandalonePeriodPicker({
-  iterations,
-  selectedId,
-  onSelect,
-}: {
-  iterations: readonly SelectablePeriod[];
-  selectedId: string;
-  onSelect: (id: string) => void;
-}) {
-  return iterations.length <= 4 ? (
-    <div
-      role="group"
-      aria-label="Program dönemi seçin"
-      className={SEGMENTED_RAIL_CLASS}
-    >
-      {iterations.map((iteration) => {
-        const selected = iteration.id === selectedId;
-        return (
-          <button
-            key={iteration.id}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onSelect(iteration.id)}
-            className={cn(
-              "cursor-pointer rounded-[var(--radius-button)] px-3.5 py-1.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-              selected
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
-                : "text-[var(--text-secondary)] hover:bg-[color-mix(in_srgb,var(--accent-default)_18%,transparent)] hover:text-[var(--text-primary)]",
-            )}
-          >
-            {iteration.title}
-            <small className="block text-[11px] font-medium text-[var(--text-secondary)]">
-              {iteration.statusLabel}
-            </small>
-          </button>
-        );
-      })}
-    </div>
-  ) : (
-    <div className="space-y-1.5">
-      <label htmlFor="standalone-iteration-select" className="block text-sm font-medium">
-        Program dönemi
-      </label>
-      <select
-        id="standalone-iteration-select"
-        aria-label="Program dönemi seçin"
-        value={selectedId}
-        onChange={(event) => onSelect(event.target.value)}
-        className={cn(selectClassName, "min-w-56")}
-      >
-        {iterations.map((iteration) => (
-          <option key={iteration.id} value={iteration.id}>
-            {iteration.title} ({iteration.statusLabel})
-          </option>
-        ))}
-      </select>
-    </div>
   );
 }
 
