@@ -1,0 +1,90 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { InventoryResultsView } from "./inventory-results-view";
+import { inventoryPersonHref } from "./inventory-people-card";
+import type { InventoryResultsData } from "./load-inventory-results";
+import { ResultsModeSwitch } from "./results-mode-switch";
+
+const PERSON = {
+  key: "p1:1",
+  participantId: "2990d528-23a1-4e7e-a88c-bee6f528dca0",
+  name: "Ada Bir",
+  teamName: "Ekip Bir",
+  status: "compared" as const,
+  sprintId: 122,
+  baseline: 2,
+  end: 2.6,
+  gap: 0.6,
+};
+
+const data = (audience: "program" | "director"): InventoryResultsData => ({
+  audience,
+  iterations: [{ id: 97, name: "2026 Güz" }],
+  selectedIterationId: 97,
+  inventory: {
+    overall: { baseline: 2, end: 2.6, gap: 0.6, personCount: 2, comparedCount: 1 },
+    sections: [{ section: "İletişim", baseline: 2, end: 2.6, gap: 0.6 }],
+    teams: [
+      {
+        teamId: 1,
+        teamName: "Ekip Bir",
+        personCount: 2,
+        overall: { baseline: 2, end: 2.6, gap: 0.6 },
+        sections: [{ section: "İletişim", baseline: 2, end: 2.6, gap: 0.6 }],
+      },
+    ],
+    people:
+      audience === "program"
+        ? [PERSON, { ...PERSON, key: "p2:1", participantId: "p2", name: "Can İki", status: "no_end", sprintId: null, end: null, gap: null }]
+        : null,
+  },
+});
+
+describe("InventoryResultsView", () => {
+  it("program ekibi: ortalamalar, bölüm ve ekip tabloları, kişi listesi", () => {
+    const html = renderToStaticMarkup(<InventoryResultsView data={data("program")} />);
+    expect(html).toContain("Başlangıç envanteri ortalaması");
+    expect(html).toContain("2,0");
+    expect(html).toContain("+0,6");
+    expect(html).toContain("İletişim");
+    expect(html).toContain("2,0 → 2,6");
+    expect(html).toContain("Kişi bazında");
+    expect(html).toContain("Bitiş envanteri sonucu yok");
+    expect(html).toContain(
+      'href="/sonuclar/ekipler/kisi/2990d528-23a1-4e7e-a88c-bee6f528dca0?sprint=122&amp;sekme=envanter"',
+    );
+    // Sprinti olmayan kişi bağlantısız.
+    expect(html).not.toContain("/sonuclar/ekipler/kisi/p2");
+  });
+
+  it("direktör: kişi listesi ve adlar yok, yalnız ortalamalar notu", () => {
+    const html = renderToStaticMarkup(<InventoryResultsView data={data("director")} />);
+    expect(html).not.toContain("Kişi ya da ekip ara");
+    expect(html).not.toContain("Ada Bir");
+    expect(html).toContain("ortalamalar");
+    expect(html).toContain("Ekip Bir");
+  });
+
+  it("veri yoksa Envanter sonucu yok", () => {
+    const html = renderToStaticMarkup(
+      <InventoryResultsView data={{ audience: "program", iterations: [], selectedIterationId: null, inventory: null }} />,
+    );
+    expect(html).toContain("Envanter sonucu yok");
+  });
+
+  it("kişi bağlantısı Envanter sekmesini açar", () => {
+    expect(inventoryPersonHref({ participantId: "x", sprintId: 5 })).toBe("/sonuclar/ekipler/kisi/x?sprint=5&sekme=envanter");
+    expect(inventoryPersonHref({ participantId: "x", sprintId: null })).toBeNull();
+  });
+});
+
+describe("ResultsModeSwitch", () => {
+  it("iki seçim; seçili olan aria-current, bağlantılar sprint ve iterasyonu taşır", () => {
+    const html = renderToStaticMarkup(<ResultsModeSwitch current="envanter" sprintId={122} iterationId={97} />);
+    expect(html).toContain('aria-label="Sonuç türü"');
+    expect(html).toMatch(/href="\/sonuclar\/ekipler\?sprint=122"[^>]*>Sprint sonuçları/);
+    expect(html).toMatch(/<a(?=[^>]*href="\/sonuclar\/ekipler\?gorunum=envanter&amp;iterasyon=97")(?=[^>]*aria-current="page")[^>]*>Envanter sonuçları/);
+    expect(html).not.toMatch(/<a(?=[^>]*aria-current)[^>]*>Sprint sonuçları/);
+  });
+});

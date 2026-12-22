@@ -4,6 +4,15 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { getInventoryResults } from "@/features/inventory-results/data";
+import { InventoryResultsView } from "@/features/inventory-results/inventory-results-view";
+import {
+  INVENTORY_ITERATION_PARAM,
+  parseInventoryIteration,
+  parseResultsMode,
+  RESULTS_MODE_PARAM,
+} from "@/features/inventory-results/results-mode";
+import { ResultsModeSwitch } from "@/features/inventory-results/results-mode-switch";
 import { IterationLevelCard } from "@/features/program-levels/iteration-level-card";
 import { listIterationLevelsForCard } from "@/features/program-levels/iteration-levels-data";
 import { levelPageHref } from "@/features/program-levels/level-pages";
@@ -46,6 +55,29 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   // ön-render sırasında bunu hata sayar, bu yüzden önce gerçek isteği bekle.
   await connection();
   const params = await searchParams;
+
+  // Efe (22 Ara): en üstte "Sprint sonuçları" | "Envanter sonuçları". Envanter görünümü sprint verisini hiç okumaz;
+  // rol ve kişi listesi kuralı getInventoryResults içinde (program ekibi ve direktör; kişi listesi yalnız program ekibine).
+  if (parseResultsMode(params[RESULTS_MODE_PARAM]) === "envanter") {
+    const inventory = await getInventoryResults(parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]));
+    const modeSwitch = (
+      <ResultsModeSwitch current="envanter" iterationId={inventory.ok ? inventory.data.selectedIterationId : null} />
+    );
+    if (!inventory.ok) {
+      return (
+        <>
+          {modeSwitch}
+          <Card>
+            <CardContent>
+              <StatusMessage variant="error">{inventory.message}</StatusMessage>
+            </CardContent>
+          </Card>
+        </>
+      );
+    }
+    return <InventoryResultsView data={inventory.data} modeSwitch={modeSwitch} />;
+  }
+
   const [result, role] = await Promise.all([
     getTeamResultsPageData(parseSprintParam(params[SPRINT_PARAM])),
     getCurrentRole(),
@@ -53,11 +85,14 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
 
   if (!result.ok) {
     return (
-      <Card>
+      <>
+        <ResultsModeSwitch current="sprint" />
+        <Card>
         <CardContent>
           <StatusMessage variant="error">{result.message}</StatusMessage>
         </CardContent>
       </Card>
+      </>
     );
   }
 
@@ -113,6 +148,8 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
     ) : undefined;
 
   return (
+    <>
+    <ResultsModeSwitch current="sprint" sprintId={selectedSprint?.id ?? null} iterationId={iterationId} />
     <TeamResultsView
       data={result.data}
       audience={audience}
@@ -125,5 +162,6 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
         </Suspense>
       }
     />
+    </>
   );
 }
