@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { RING_COLORS, RING_FILL_MS, RING_STAGGER_MS, TeamTasksChart, teamRings } from "./team-overview-charts";
+import { RING_COLOR_SCOPE, RING_COLORS, RING_FILL_MS, RING_STAGGER_MS, TeamTasksChart, teamRings } from "./team-overview-charts";
 import type { TeamBar } from "./team-overview-data";
 
 const bar = (name: string, completed: number, assigned: number): TeamBar => ({
@@ -51,7 +51,7 @@ describe("Ekiplerin görevleri: iç içe halkalar (Efe 23 Ara)", () => {
 
   it("draws the rate on the track, the label at the ring start, names and counts in the legend", () => {
     const html = renderToStaticMarkup(<TeamTasksChart bars={BARS} />);
-    expect(html).toMatch(/stroke-dasharray="92 100"[^>]*class="overview-ring"[^>]*style="animation-delay:0ms"/);
+    expect(html).toMatch(/stroke-dasharray="92 100"[^>]*class="dark overview-ring"[^>]*style="animation-delay:0ms"/);
     expect(html).toContain("%63</text>");
     expect(html).toContain(`animation-delay:${RING_FILL_MS + 3 * RING_STAGGER_MS}ms`);
     expect(html).toContain("<title>Divizyon Günlüğü: 396/630 görev</title>");
@@ -63,6 +63,21 @@ describe("Ekiplerin görevleri: iç içe halkalar (Efe 23 Ara)", () => {
     // Only theme tokens.
     expect(html).not.toMatch(/#[0-9a-f]{3,6}/i);
     expect(renderToStaticMarkup(<TeamTasksChart bars={[]} />)).toContain("Bu seçimde ekip yok.");
+  });
+
+  it("colours the arcs and legend squares with the dark theme's tokens in both themes; track and texts keep the page theme", () => {
+    const html = renderToStaticMarkup(<TeamTasksChart bars={BARS} />);
+    expect(RING_COLOR_SCOPE).toBe("dark");
+    const arcs = html.match(/<path[^>]*data-ring=""[^>]*>/g) ?? [];
+    expect(arcs.length).toBeGreaterThan(0);
+    for (const arc of arcs) expect(arc).toMatch(/class="dark overview-ring"/);
+    // The track has no dark scope (light theme's own --bg-muted).
+    const tracks = (html.match(/<path[^>]*>/g) ?? []).filter((p) => p.includes('stroke="var(--bg-muted)"'));
+    expect(tracks.length).toBeGreaterThan(0);
+    for (const track of tracks) expect(track).not.toContain("dark");
+    expect(html).not.toMatch(/<text[^>]*class="[^"]*\bdark\b/);
+    expect(html.match(/<span class="dark size-3 shrink-0 rounded-sm"/g)).toHaveLength(BARS.length);
+    expect(html).not.toMatch(/<li[^>]*class="[^"]*\bdark\b/);
   });
 
   it("has slower keyframes (~1500ms) and no animation with prefers-reduced-motion", () => {

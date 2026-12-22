@@ -80,6 +80,14 @@ const SWEEP = 270;
  * Efe (23 Ara): every ring its own colour, only existing theme tokens (defined for light and dark).
  * Close tones sit far apart (amber, blue, green, red first); more than eight teams repeat the list.
  */
+/**
+ * Efe (23 Ara): the ring colours are the dark theme's in both themes (softer than the light theme's
+ * status colours). Only the coloured arcs and the legend squares get the `.dark` token scope, so the
+ * colours come from the existing .dark values (no new token or hex); the track, the percent labels
+ * and the legend text keep the page's own theme and stay readable.
+ */
+export const RING_COLOR_SCOPE = "dark";
+
 export const RING_COLORS = [
   "var(--accent-default)",
   "var(--status-info-fg)",
@@ -173,7 +181,7 @@ export function TeamTasksChart({ bars }: { bars: readonly TeamBar[] }) {
                 strokeWidth={ring.thickness}
                 strokeLinecap="round"
                 strokeDasharray={`${ring.length} 100`}
-                className="overview-ring"
+                className={`${RING_COLOR_SCOPE} overview-ring`}
                 data-ring=""
                 style={{ animationDelay: `${ring.delayMs}ms` }}
               />
@@ -195,7 +203,7 @@ export function TeamTasksChart({ bars }: { bars: readonly TeamBar[] }) {
       <ul className="grid w-full max-w-sm gap-1.5 text-sm" aria-hidden="true">
         {rings.map((ring) => (
           <li key={ring.name} className="flex min-w-0 items-center gap-2">
-            <span className="size-3 shrink-0 rounded-sm" style={{ background: ring.color }} />
+            <span className={`${RING_COLOR_SCOPE} size-3 shrink-0 rounded-sm`} style={{ background: ring.color }} />
             <span className="min-w-0 truncate">{ring.name}</span>
             <span className="ml-auto shrink-0 text-[var(--text-secondary)] tabular-nums">
               {ring.completed}/{ring.assigned}
