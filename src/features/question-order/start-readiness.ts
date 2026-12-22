@@ -35,7 +35,7 @@ export const START_PROBLEM_MESSAGES: Record<StartProblemKind, string> = {
 const FORM_TYPES = new Set(["scale", "multiple_choice", "open_ended"]);
 
 /**
- * `isInventory`: nobody fills an inventory in the app, so only missing questions matter there;
+ * `isInventory`: an inventory only needs its questions (its set is checked when it is saved);
  * options without a score are allowed in its question set (CU-z8r3fece71).
  */
 export function findStartProblems(

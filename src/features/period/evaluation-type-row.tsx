@@ -104,7 +104,7 @@ export function EvaluationTypeList({
       {rows.map((row) => (
         <li key={row.key}>
           <EvaluationTypeRow
-            icon={row.icon}
+            icon={iconOf(row.key)}
             iconClassName={evaluationTypeIconClass(row.key)}
             label={row.label}
             description={row.description}

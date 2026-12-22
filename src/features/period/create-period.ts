@@ -61,6 +61,8 @@ export interface CreatePeriodDeps {
     teamId: number,
     source: PeriodFormSource,
   ): Promise<{ id: string } | null>;
+  /** True while a baseline inventory of the sprint (any squad) is not closed yet. */
+  hasOpenBaseline(sprintId: number): Promise<boolean>;
   /** Saves the row. Must throw an error carrying `code` (e.g. "23505") on failure. */
   insertPeriod(row: NewPeriodRow): Promise<{ id: string }>;
   now(): Date;
@@ -122,6 +124,10 @@ export async function createPeriod(
     if (isInventorySource(source)) {
       const openPeriod = await deps.findOpenPeriod(sprintId, teamId, source);
       if (openPeriod) return periodConflict(source, openPeriod.id);
+      // The end inventory asks the baseline's questions again, so the baseline is finished first.
+      if (source === "end_inventory" && (await deps.hasOpenBaseline(sprintId))) {
+        return { ok: false, message: MESSAGES.baselineOpen };
+      }
     }
 
     // 4. Save. Form values are Turkey time; the database gets UTC ISO text.

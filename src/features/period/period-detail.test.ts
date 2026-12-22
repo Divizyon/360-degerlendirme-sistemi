@@ -14,6 +14,7 @@ import {
   periodDetailSubtitle,
   periodDetailTabHref,
   periodDetailTitle,
+  inventoryKindLabel,
   periodSprintLabel,
   shortIterationName,
   totalProgress,
@@ -201,5 +202,26 @@ describe("periodDetailHeading with rounds (Efe, 21 Ara)", () => {
     expect(periodSprintLabel({ ...base, round: 1, roundCount: 2 })).toBe(
       `${squadCode(1)} · Divizyon Günlüğü · 1. değerlendirme`,
     );
+  });
+});
+
+describe("inventory period names", () => {
+  const base = { sprintName: "Sprint 1", teamName: "Divizyon Günlüğü", title: "Ana Envanter", teamId: 1 };
+
+  it("uses the inventory kind instead of the sprint name", () => {
+    expect(inventoryKindLabel("baseline_inventory")).toBe("Başlangıç envanteri");
+    expect(inventoryKindLabel("system")).toBeNull();
+    expect(periodDetailTitle({ ...base, source: "baseline_inventory" })).toBe("Başlangıç envanteri · Divizyon Günlüğü");
+    expect(periodDetailHeading({ ...base, source: "end_inventory", round: 1, roundCount: 2 })).toBe(
+      "Bitiş envanteri · Divizyon Günlüğü",
+    );
+    expect(periodSprintLabel({ ...base, source: "baseline_inventory" })).toBe(
+      `${squadCode(1)} · Başlangıç envanteri · Divizyon Günlüğü`,
+    );
+  });
+
+  it("keeps the sprint name for a sprint evaluation", () => {
+    expect(periodDetailTitle({ ...base, source: "system" })).toBe("Sprint 1 · Divizyon Günlüğü");
+    expect(periodDetailHeading({ ...base, source: "system" })).toBe("Divizyon Günlüğü");
   });
 });

@@ -51,6 +51,7 @@ import {
   type AddManualAssignmentDeps,
   type RemoveAssignmentDeps,
 } from "./manage-assignments";
+import { assignInventory } from "./inventory-send";
 import { toPeriodAuthorization } from "./period-access";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { CLOSE_MESSAGES } from "./period-messages";
@@ -114,6 +115,18 @@ function createSupabaseDeps(): CreatePeriodDeps {
         .maybeSingle();
       if (error) throw new DatabaseError(error);
       return data === null ? null : { id: readId(data) };
+    },
+
+    async hasOpenBaseline(sprintId) {
+      const { count, error } = await (await supabase())
+        .schema("deg360")
+        .from("periods")
+        .select("id", { count: "exact", head: true })
+        .eq("sprint_id", sprintId)
+        .eq("source", "baseline_inventory")
+        .neq("status", "closed");
+      if (error) throw new DatabaseError(error);
+      return (count ?? 0) > 0;
     },
 
     async insertPeriod(row: NewPeriodRow) {
@@ -186,6 +199,41 @@ export async function generatePeriodAssignmentsAction(
     revalidatePath(`${PERIOD_LIST_PATH}/${periodId}/atamalar`);
   }
   return result;
+}
+
+// "Formu gönder" of the inventory wizard: the form for the selected people of one squad's draft inventory.
+export async function assignInventoryAction(input: unknown): Promise<ActionResult<{ created: number }>> {
+  const base = createGenerateAssignmentsDeps();
+  const supabase = createLazyClient();
+  return assignInventory(input, {
+    authorize: base.authorize,
+    getPeriod: base.getPeriod,
+    listSquadMembers: base.listSquadMembers,
+    insertAssignments: async (periodId, rows) => {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .rpc("insert_assignments", { p_period_id: periodId, p_rows: rows as unknown as Json });
+      if (error) throw new DatabaseError(error);
+      return data;
+    },
+    async setQuestions(periodId, questionIds) {
+      const { error } = await (await supabase())
+        .schema("deg360")
+        .rpc("set_inventory_period_questions", { p_period_id: periodId, p_question_ids: questionIds });
+      if (error) throw new DatabaseError(error);
+    },
+    async hasMultipleChoiceQuestions(periodId) {
+      const { count, error } = await (await supabase())
+        .schema("deg360")
+        .from("period_questions")
+        .select("id", { count: "exact", head: true })
+        .eq("period_id", periodId)
+        .eq("allow_multiple", true);
+      if (error) throw new DatabaseError(error);
+      return (count ?? 0) > 0;
+    },
+    logError: (error) => console.error("[assignInventoryAction]", error),
+  });
 }
 
 // Exceptional manual assignment addition & removal (US 1.3.3, T1.3.3-01).
@@ -408,6 +456,18 @@ function createStartPeriodDeps(): StartPeriodDeps {
         .from("assignments")
         .select("rater_id")
         .eq("period_id", periodId)
+        .is("removed_at", null);
+      if (error) throw new DatabaseError(error);
+      return (data ?? []).flatMap((row) => (row.rater_id ? [row.rater_id] : []));
+    },
+
+    async listWaitingRaterIds(periodId) {
+      const { data, error } = await (await supabase())
+        .schema("deg360")
+        .from("assignments")
+        .select("rater_id")
+        .eq("period_id", periodId)
+        .eq("status", "pending")
         .is("removed_at", null);
       if (error) throw new DatabaseError(error);
       return (data ?? []).flatMap((row) => (row.rater_id ? [row.rater_id] : []));

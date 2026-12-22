@@ -38,12 +38,12 @@ export async function getInventoryResultsPage(query: InventoryQuery): Promise<Ac
       (await requirePermission("participant_results", "read", { supabase: await supabase() })).ok &&
       (await requirePermission("responses", "read", { supabase: await supabase() })).ok,
 
-    // The database pairs inventories by iteration and squad; a period without them has no section score.
+    // The database pairs inventories by iteration, squad and sprint; a period without them has no section score.
     async listInventoryPeriods() {
       return check(
         await (await deg360())
           .from("periods")
-          .select("id, source, status, iteration_id, team_id, starts_at")
+          .select("id, source, status, iteration_id, team_id, sprint_id, starts_at")
           .in("source", Object.values(INVENTORY_SOURCES))
           .not("iteration_id", "is", null)
           .not("team_id", "is", null),
@@ -56,6 +56,10 @@ export async function getInventoryResultsPage(query: InventoryQuery): Promise<Ac
 
     async listSquads(ids) {
       return ids.length === 0 ? [] : check(await (await ortak()).from("squads").select("id, name").in("id", ids));
+    },
+
+    async listSprints(ids) {
+      return ids.length === 0 ? [] : check(await (await ortak()).from("sprints").select("id, name").in("id", ids));
     },
 
     async listAssignments(periodId) {

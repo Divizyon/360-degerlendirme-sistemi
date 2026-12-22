@@ -1,16 +1,18 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+const address = vi.hoisted(() => ({ query: "" }));
 vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(address.query),
   usePathname: () => "/donemler/sprint/3",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("./actions", () => ({}));
 
 import type { PeriodListItem } from "./load-period-list";
-import { buildSquadCards } from "./period-groups";
 import { buildOverviewRows } from "./period-overview-table";
 import { SprintPageView } from "./sprint-page-view";
+import { buildSprintSections } from "./sprint-sections";
 
 function item(overrides: Partial<PeriodListItem>): PeriodListItem {
   return {
@@ -48,7 +50,7 @@ function render(canManage = true) {
       sprint={{ id: 3, name: "Sprint 3" }}
       iteration={{ id: 7, name: "Güz 2026 Dönemi" }}
       row={buildOverviewRows(periods, sprints, 7, participation)[0] ?? null}
-      cards={buildSquadCards(periods, 3, participation)}
+      sections={buildSprintSections(periods, 3, participation)}
       canManage={canManage}
     />,
   );
@@ -66,12 +68,72 @@ describe("SprintPageView", () => {
 
   it("shows the four squad cards with Sprinti yönet", () => {
     const html = render();
-    for (const code of ["SPR-01", "SPR-02", "SPR-03", "SPR-04"]) expect(html).toContain(code);
+    expect([...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((match) => match[1])).toEqual([
+      "Squad 1 · Divizyon Günlüğü",
+      "Squad 2 · 360° Değerlendirme",
+      "Squad 3 · Marketplace",
+      "Squad 4 · Program İzleme",
+    ]);
     expect(html.match(/>Sprinti yönet<\/a>/g)).toHaveLength(4);
     expect(html).toContain('href="/donemler/s3-gunluk"');
   });
 
   it("hides Sprinti yönet without the permission", () => {
     expect(render(false)).not.toContain("Sprinti yönet");
+  });
+});
+
+describe("SprintPageView with inventories", () => {
+  const withInventory = [
+    ...periods,
+    item({ id: "inv-gunluk", teamId: 1, teamName: "Divizyon Günlüğü", source: "baseline_inventory" }),
+    item({ id: "inv-360", teamId: 2, teamName: "360° Değerlendirme", source: "baseline_inventory" }),
+  ];
+  const view = (query = "") => {
+    address.query = query;
+    const html = renderToStaticMarkup(
+      <SprintPageView
+        sprint={{ id: 3, name: "Sprint 3" }}
+        iteration={{ id: 7, name: "Güz 2026 Dönemi" }}
+        row={null}
+        sections={buildSprintSections(withInventory, 3, participation)}
+        canManage
+      />,
+    );
+    address.query = "";
+    return html;
+  };
+  const selected = (html: string) =>
+    [...html.matchAll(/aria-current="true"[^>]*>([^<]*)</g)].map((match) => match[1]);
+
+  it("shows an inventory once, after the squads, with a way into its records", () => {
+    const html = view();
+    expect(html.match(/>Başlangıç envanteri<\/h3>/g)).toHaveLength(1);
+    expect(html.indexOf(">Envanter testleri</h2>")).toBeGreaterThan(html.indexOf("Squad 4 · Program İzleme</h2>"));
+    expect(html).toContain("Kayıtları yönet (2)");
+    expect(html).toContain('href="/donemler/inv-360"');
+  });
+
+  it("shows the tabs and the squads first; types only in the 360 view", () => {
+    const html = view();
+    expect(selected(html)).toEqual(["Tümü", "Tüm squadlar"]);
+    expect(html).toContain('href="/donemler/sprint/3?donem=7&amp;degerlendirme=envanter"');
+    expect(html).not.toContain("Filtrele</button>");
+  });
+
+  it("filters by squad inside the 360 view", () => {
+    const html = view("donem=7&squad=1");
+    expect(selected(html)).toEqual(["360° değerlendirme", "Squad 1 · Divizyon Günlüğü"]);
+    expect(html).toContain("Squad 1 · Divizyon Günlüğü</h2>");
+    expect(html).not.toContain("Squad 2 · 360° Değerlendirme</h2>");
+    expect(html).not.toContain(">Envanter testleri</h2>");
+  });
+
+  it("the inventory view has no squads, also with a squad in the address", () => {
+    const html = view("squad=1&degerlendirme=envanter");
+    expect(selected(html)).toEqual(["Envanter testi"]);
+    expect(html).toContain(">Envanter testleri</h2>");
+    expect(html).not.toContain("Tüm squadlar");
+    expect(html).not.toContain("Squad 1 · Divizyon Günlüğü</h2>");
   });
 });

@@ -91,6 +91,24 @@ describe("listMyInventoryGroups and selectMyInventoryGroup", () => {
     ]);
   });
 
+  it("lists each sprint's inventory pair on its own, with only that pair's rows", () => {
+    const rows = [
+      sectionRow(USER, "A", 1, 2, 3, 1, { baseline_period_id: "b1", end_period_id: "e1" }),
+      sectionRow(USER, "A", 1, 5, null, null, { baseline_period_id: "b2", end_period_id: null }),
+    ];
+    const groups = listMyInventoryGroups(rows, {
+      iterations: new Map([[7, "Güz"]]),
+      teams: new Map(),
+      periodSprints: [
+        { period_id: "b1", sprint_name: "Sprint 1", starts_on: "2026-11-25" },
+        { period_id: "b2", sprint_name: "Sprint 2", starts_on: "2026-12-04" },
+      ],
+    });
+    expect(groups.map((group) => group.label)).toEqual(["Güz · Sprint 2", "Güz · Sprint 1"]);
+    expect(buildMyInventoryProgress(USER, groups[1], rows, [])?.sections).toMatchObject([{ baseline: 2, end: 3, gap: 1 }]);
+    expect(buildMyInventoryProgress(USER, groups[0], rows, [])?.status).toBe("no_end");
+  });
+
   it("uses the first array query value, falls back to newest for unknown values, and returns null when empty", () => {
     const groups = [
       { ...GROUP, key: "8-9", iterationId: 8 },

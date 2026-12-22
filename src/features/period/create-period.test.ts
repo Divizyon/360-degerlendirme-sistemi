@@ -28,6 +28,7 @@ type Deps = Required<CreatePeriodDeps>;
 type FakeDeps = {
   authorize: Mock<Deps["authorize"]>;
   findOpenPeriod: Mock<Deps["findOpenPeriod"]>;
+  hasOpenBaseline: Mock<Deps["hasOpenBaseline"]>;
   insertPeriod: Mock<Deps["insertPeriod"]>;
   now: Deps["now"];
   logError: Mock<Deps["logError"]>;
@@ -41,6 +42,7 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
       userId: USER_ID,
     })),
     findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => null),
+    hasOpenBaseline: vi.fn<Deps["hasOpenBaseline"]>(async () => false),
     insertPeriod: vi.fn<Deps["insertPeriod"]>(async () => ({
       id: "new-period-id",
     })),
@@ -214,6 +216,16 @@ describe("createPeriod", () => {
       });
     },
   );
+
+  it("opens the end inventory only after the sprint's baseline is closed", async () => {
+    const hasOpenBaseline = vi.fn<Deps["hasOpenBaseline"]>(async () => true);
+    const deps = fakeDeps({ hasOpenBaseline });
+    expect(await createPeriod({ ...validInput, source: "end_inventory" }, deps)).toEqual({ ok: false, message: MESSAGES.baselineOpen });
+    expect(hasOpenBaseline).toHaveBeenCalledWith(12);
+    expect(deps.insertPeriod).not.toHaveBeenCalled();
+    // Another squad's open baseline does not stop a baseline.
+    expect((await createPeriod({ ...validInput, source: "baseline_inventory" }, deps)).ok).toBe(true);
+  });
 
   it("rejects a second inventory of the same kind, found first or stopped by the index (AC5)", async () => {
     const expected = { ok: false, message: MESSAGES.inventoryConflict, existingPeriodId: "other" };

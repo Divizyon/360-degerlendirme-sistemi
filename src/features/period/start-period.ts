@@ -99,6 +99,8 @@ export interface StartPeriodDeps {
   activateDraftPeriod(periodId: string): Promise<{ id: string } | null>;
   /** Rater user ids (`rater_id` not null) of non-removed (`removed_at is null`) assignments. */
   listActiveRaterIds(periodId: string): Promise<string[]>;
+  /** Raters whose form is not filled in yet (status pending). An imported inventory has none. */
+  listWaitingRaterIds(periodId: string): Promise<string[]>;
   /** User ids that already have a `kind = 'period_started'` notification for this period. */
   listNotifiedUserIds(periodId: string): Promise<string[]>;
   /** Inserts `kind = 'period_started'` rows into `deg360.notifications`. */
@@ -180,14 +182,15 @@ export async function startPeriod(
     return { ok: false, message: START_PERIOD_MESSAGES.unexpected };
   }
 
-  // Inventory answers come from a file: there is no form to call people to.
-  if (isInventory) return { ok: true, data: { notified: 0, notifyFailed: false } };
-
-  // 6. Notify distinct raters of non-removed assignments (AC4).
+  // 6. Notify distinct raters of non-removed assignments (AC4). In an inventory only those who still have
+  // the form to fill in: imported answers are complete, their owners are not called.
   // The period is already active; a notification failure does not roll back the start.
   try {
     const raterIds = new Set(
-      (await deps.listActiveRaterIds(activated.id)).filter(
+      (isInventory
+        ? await deps.listWaitingRaterIds(activated.id)
+        : await deps.listActiveRaterIds(activated.id)
+      ).filter(
         (userId) => userId.length > 0,
       ),
     );

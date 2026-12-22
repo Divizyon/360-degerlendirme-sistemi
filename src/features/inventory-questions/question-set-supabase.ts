@@ -21,7 +21,7 @@ export async function readSet(supabase: ServerClient, iterationId: number): Prom
     .schema("deg360")
     .from("inventory_question_sets")
     .select(
-      "locked_at, inventory_set_questions(position, section, body, question_type, allow_multiple, is_scored, options)",
+      "locked_at, inventory_set_questions(id, position, section, body, question_type, allow_multiple, is_scored, options)",
     )
     .eq("iteration_id", iterationId)
     .maybeSingle();
@@ -35,6 +35,19 @@ export async function writeSet(
   questions: QuestionPayload[],
 ): Promise<void> {
   const { error } = await supabase.schema("deg360").rpc("save_inventory_question_set", {
+    p_iteration_id: iterationId,
+    p_questions: questions,
+  });
+  if (error) throw new QuestionSetDatabaseError(error);
+}
+
+/** Adds questions to the end of the set; works for a locked set too. */
+export async function appendToSet(
+  supabase: ServerClient,
+  iterationId: number,
+  questions: QuestionPayload[],
+): Promise<void> {
+  const { error } = await supabase.schema("deg360").rpc("append_inventory_questions", {
     p_iteration_id: iterationId,
     p_questions: questions,
   });

@@ -12,7 +12,7 @@ import {
 } from "./load-period-list";
 import { countRounds, periodRound, periodRoundLabel, roundGroupKey } from "./period-round-label";
 import type { PeriodListStatus } from "./period-status";
-import { PERIOD_SOURCE_LABELS } from "./schemas";
+import { isInventorySource, PERIOD_SOURCE_LABELS } from "./schemas";
 
 const TURKISH_SHORT_MONTHS = [
   "Oca",
@@ -94,7 +94,6 @@ function buildCardRows(totals: Partial<Record<string, Counts>>): EvaluationTypeR
         key: type.key,
         label: type.label,
         description: type.description,
-        icon: type.icon,
         assigned,
         completed,
         percent: percentOf(completed, assigned),
@@ -271,10 +270,16 @@ export function squadCode(teamId: number | null): string | null {
 
 export type SquadCard = {
   periodId: string;
+  teamId: number | null;
   /** "SPR-01" .. "SPR-04"; null for a period without a squad. */
   code: string | null;
-  /** "Squad A"; "Squad A · 2. değerlendirme" when the squad has more than one evaluation in the sprint. */
+  /**
+   * "Squad A"; "Squad A · 2. değerlendirme" when the squad has more than one evaluation in the sprint;
+   * an inventory: "Başlangıç envanteri · Squad A".
+   */
   name: string;
+  /** Baseline or end inventory tied to this sprint; the sprint page lists these apart. */
+  isInventory: boolean;
   status: PeriodListStatus;
   dateRange: string;
   /** Null when participation was not loaded. */
@@ -308,12 +313,18 @@ export function buildSquadCards(
     )
     .map((period) => ({
       periodId: period.id,
+      teamId: period.teamId,
       code: squadCode(period.teamId),
-      name: periodRoundLabel(
-        period.teamName === MISSING_NAME ? PERIOD_SOURCE_LABELS[period.source] : period.teamName,
-        periodRound(period),
-        period.teamId === null ? 1 : (rounds.get(roundGroupKey(period)) ?? 1),
-      ),
+      name: isInventorySource(period.source)
+        ? [PERIOD_SOURCE_LABELS[period.source], period.teamName === MISSING_NAME ? null : period.teamName]
+            .filter((part): part is string => part !== null)
+            .join(" · ")
+        : periodRoundLabel(
+            period.teamName === MISSING_NAME ? PERIOD_SOURCE_LABELS[period.source] : period.teamName,
+            periodRound(period),
+            period.teamId === null ? 1 : (rounds.get(roundGroupKey(period)) ?? 1),
+          ),
+      isInventory: isInventorySource(period.source),
       status: period.status,
       dateRange: formatShortTurkishDateRange(period.startsAt, period.endsAt),
       summary: summarizeSquadCard([period], participation),

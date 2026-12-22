@@ -120,11 +120,11 @@ export function evaluationTypeIconClass(key: EvaluationTypeKey): string {
 }
 
 /** One row of the card: only types with tasks get a row. */
+/** Plain data, so a server component can pass it to a client one (the icon comes from the key). */
 export type EvaluationTypeRowData = {
   key: EvaluationTypeKey;
   label: string;
   description: string;
-  icon: LucideIcon;
   assigned: number;
   completed: number;
   /** Whole percent, 0 when nothing is assigned. */
@@ -217,7 +217,6 @@ export function summarizeEvaluationTypes(
         key: type.key,
         label: type.label,
         description: type.description,
-        icon: type.icon,
         assigned: tasks.length,
         completed: done,
         percent: percentOf(done, tasks.length),
