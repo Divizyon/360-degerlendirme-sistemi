@@ -24,7 +24,7 @@ export function TypeHeaderFilter({
       action="/geri-bildirimler"
       className="inline-flex items-center gap-1.5"
     >
-      <input type="hidden" name="gorunum" value="geri-bildirimlerim" />
+      <input type="hidden" name="gorunum" value="verilen" />
       <input type="hidden" name="degerlendirme" value={periodId} />
       {statusFilter !== "all" ? (
         <input type="hidden" name="durum" value={statusFilter} />

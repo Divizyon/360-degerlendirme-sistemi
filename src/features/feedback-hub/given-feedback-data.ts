@@ -1,4 +1,4 @@
-// Server-only Supabase adapter for Tab A ("Geri bildirimlerim": evaluations given to others).
+// Server-only Supabase adapter for the "Verdiğim geri bildirimler" tab (evaluations given to others).
 // Never queries deg360.responses; reads only the caller's own assignments metadata.
 import "server-only";
 

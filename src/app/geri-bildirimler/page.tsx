@@ -61,31 +61,31 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
       <PageHeader
         title="Geri bildirimler"
         titleId="feedback-hub-heading"
-        description="Başkalarına yaptığınız değerlendirmeler ve hakkınızda yayımlanan sonuçlar."
+        description="Hakkınızda yayımlanan geri bildirimler ve başkalarına yaptığınız değerlendirmeler."
       />
 
       <nav aria-label="Geri bildirim görünümü" className={SEGMENTED_RAIL_CLASS}>
         <Link
           href="/geri-bildirimler"
           scroll={false}
-          aria-current={activeTab === "degerlendirmelerim" ? "page" : undefined}
-          className={segmentedButtonClass(activeTab === "degerlendirmelerim")}
+          aria-current={activeTab === "gelen" ? "page" : undefined}
+          className={segmentedButtonClass(activeTab === "gelen")}
         >
-          Değerlendirmelerim
+          Gelen geri bildirimler
         </Link>
         <Link
-          href="/geri-bildirimler?gorunum=geri-bildirimlerim"
+          href="/geri-bildirimler?gorunum=verilen"
           scroll={false}
-          aria-current={activeTab === "geri-bildirimlerim" ? "page" : undefined}
-          className={segmentedButtonClass(activeTab === "geri-bildirimlerim")}
+          aria-current={activeTab === "verilen" ? "page" : undefined}
+          className={segmentedButtonClass(activeTab === "verilen")}
         >
-          Geri bildirimlerim
+          Verdiğim geri bildirimler
         </Link>
       </nav>
     </div>
   );
 
-  if (activeTab === "degerlendirmelerim") {
+  if (activeTab === "gelen") {
     const feedbackResult = await getMyFeedbackPageData(
       parsePeriodParam(rawParams[PERIOD_PARAM]),
     );

@@ -1,4 +1,4 @@
-// Pure rules and loader for Tab A ("Geri bildirimlerim": evaluations given to others)
+// Pure rules and loader for the "Verdiğim geri bildirimler" tab (evaluations given to others)
 // on /geri-bildirimler. Self evaluations are strictly excluded. No Supabase/Next.js imports.
 
 import { initials as initialsOf } from "@/features/evaluation/assigned-evaluations-groups";
@@ -11,7 +11,7 @@ import {
 } from "@/lib/status-labels";
 import type { Database } from "@/types/database";
 
-export type FeedbackHubTab = "geri-bildirimlerim" | "degerlendirmelerim";
+export type FeedbackHubTab = "verilen" | "gelen";
 export type GivenTypeFilter = "all" | "teammate" | "mentor" | "program_team";
 export type GivenStatusFilter = "all" | "pending" | "draft" | "completed";
 export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
@@ -120,9 +120,9 @@ function firstParam(raw?: string | string[]): string {
 }
 
 export function parseFeedbackHubTab(raw?: string | string[]): FeedbackHubTab {
-  return firstParam(raw) === "geri-bildirimlerim"
-    ? "geri-bildirimlerim"
-    : "degerlendirmelerim";
+  return firstParam(raw) === "verilen"
+    ? "verilen"
+    : "gelen";
 }
 
 export function parseGivenFeedbackParams(
@@ -152,7 +152,7 @@ export function parseGivenFeedbackParams(
 }
 
 export function buildGivenFeedbackHref(params: Partial<GivenFeedbackParams>): string {
-  const qs = new URLSearchParams({ gorunum: "geri-bildirimlerim" });
+  const qs = new URLSearchParams({ gorunum: "verilen" });
   if (params.periodId) qs.set("degerlendirme", params.periodId);
   if (params.typeFilter && params.typeFilter !== "all") qs.set("tur", params.typeFilter);
   if (params.statusFilter && params.statusFilter !== "all") {
