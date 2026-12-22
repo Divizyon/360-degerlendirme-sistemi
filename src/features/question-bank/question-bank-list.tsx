@@ -36,7 +36,7 @@ export function QuestionBankList({
   canDelete?: boolean;
   /** "Yetkinlikler" dialog button rendered at the top-right next to import/create. */
   competenciesAction?: React.ReactNode;
-  /** "Sprint soruları | Envanter soruları" tabs, under the page header. */
+  /** "Değerlendirme soruları | Envanter soruları" tabs, under the page header. */
   tabs?: React.ReactNode;
 }) {
   const { filter, competencies, questions } = page;

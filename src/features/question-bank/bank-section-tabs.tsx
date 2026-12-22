@@ -1,4 +1,4 @@
-// "Sprint soruları | Envanter soruları" tabs of the question bank (links, so the tab is in the address).
+// "Değerlendirme soruları | Envanter soruları" tabs of the question bank (links, so the tab is in the address).
 import { ClipboardList, ListChecks } from "lucide-react";
 import Link from "next/link";
 

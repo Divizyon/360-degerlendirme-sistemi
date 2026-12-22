@@ -17,7 +17,7 @@ export const BANK_INVENTORY_NEW_PATH = `${BANK_PATH}/envanter/yeni`;
 export const BANK_INVENTORY_IMPORT_PATH = `${BANK_PATH}/envanter/yukle`;
 
 export const BANK_SECTION_LABELS: Record<BankSection, string> = {
-  normal: "Sprint soruları",
+  normal: "Değerlendirme soruları",
   inventory: "Envanter soruları",
 };
 
