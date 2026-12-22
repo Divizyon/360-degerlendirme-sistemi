@@ -21,7 +21,7 @@ import {
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: "Sprint sonuçları",
+  title: "Sonuçlar",
 };
 
 export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/ekipler">) {
@@ -77,7 +77,7 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
     result.data.sprintComparison?.rows.find((row) => row.sprintId === result.data.selectedSprint?.id)?.average ??
     result.data.programOverview?.overall.average ??
     null;
-  // Seviye sayfaları seçili sprintin iterasyonunu açar ve "Sprint sonuçlarına dön" için sprint/sekmeyi taşır.
+  // Seviye sayfaları seçili sprintin iterasyonunu açar ve "Sonuçlara dön" için sprint/sekmeyi taşır.
   const tab = parseTeamResultsTab(params[TAB_PARAM]);
   const programLevelsHref = levelPageHref("program", iterationId, {
     sprintId: result.data.selectedSprint?.id ?? null,

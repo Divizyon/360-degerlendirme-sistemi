@@ -25,7 +25,7 @@ describe("level pages", () => {
     );
   });
 
-  it("geri bağlantısı adresteki sprint ve sekmeye, yoksa Sprint sonuçlarına döner", () => {
+  it("geri bağlantısı adresteki sprint ve sekmeye, yoksa Sonuçlar sayfasına döner", () => {
     expect(resultsBackHref(parseResultsReturn({ sprint: "124", sekme: "kisiler" }))).toBe(
       "/sonuclar/ekipler?sprint=124&sekme=kisiler",
     );

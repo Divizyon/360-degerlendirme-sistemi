@@ -15,7 +15,7 @@ import { IterationLevelsEditor } from "./iteration-levels-editor";
 import type { LevelScope } from "./iteration-levels-load";
 import { LEVEL_PAGES, levelPageHref, OTHER_SCOPE, type ResultsReturn, resultsBackHref } from "./level-pages";
 
-/** Kişi sayfasındaki "← Sprint sonuçlarına dön" ile aynı görünüm (Efe, 22 Ara). */
+/** Kişi sayfasındaki "← Sonuçlara dön" ile aynı görünüm (Efe, 22 Ara). */
 function BackToResults({ ret }: { ret: ResultsReturn }) {
   return (
     <Link
@@ -23,7 +23,7 @@ function BackToResults({ ret }: { ret: ResultsReturn }) {
       className="inline-flex w-fit min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
     >
       <ArrowLeft aria-hidden="true" className="size-4" />
-      Sprint sonuçlarına dön
+      Sonuçlara dön
     </Link>
   );
 }

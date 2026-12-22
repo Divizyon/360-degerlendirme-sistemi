@@ -10,7 +10,7 @@ import { checkPermission } from "@/lib/auth/guard";
 
 type ProgramLevelNavLinkProps = {
   label?: string;
-  /** Sprint sonuçlarından açılınca seçili sprint/sekme adreste taşınır (geri bağlantısı için). */
+  /** Sonuçlar sayfasından açılınca seçili sprint/sekme adreste taşınır (geri bağlantısı için). */
   href?: string;
 };
 

@@ -1,4 +1,4 @@
-// Kişi sayfasının kompakt üst kısmı (Efe, 22 Aralık 2026 revize): geri bağlantı (Sprint sonuçları → Kişiler sekmesi),
+// Kişi sayfasının kompakt üst kısmı (Efe, 22 Aralık 2026 revize): geri bağlantı (Sonuçlar → Kişiler sekmesi),
 // ad, ekip ve tek satırda özet (sprint genel puanı + seviye yıldızı), tek satırlık gizlilik notu.
 import { ArrowLeft, Eye } from "lucide-react";
 import Link from "next/link";
@@ -52,7 +52,7 @@ export function PersonHeader({
         className="inline-flex w-fit min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
-        Sprint sonuçlarına dön
+        Sonuçlara dön
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">

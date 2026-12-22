@@ -1,4 +1,4 @@
-// Belirgin segment seçici (Efe, 22 Aralık 2026): Sprint sonuçları sekmeleriyle aynı kalıp (team-results-view.tsx,
+// Belirgin segment seçici (Efe, 22 Aralık 2026): Sonuçlar sayfasının sekmeleriyle aynı kalıp (team-results-view.tsx,
 // 3b3b218). Seçili öğe Chip'in seçili kalıbı (dolu --bg-inverse zemin, --text-on-inverse yazı, gölge); seçili olmayan
 // --bg-muted içinde --text-primary. Bağlantılardır (URL'de durum), seçili olan aria-current="page". Yeni renk yok.
 import Link from "next/link";

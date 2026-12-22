@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: LEVEL_PAGES.person.title,
 };
 
-// Efe (22 Ara): kişi seviyesi listesi. Sprint sonuçlarının kişi bazlı yerleri (Kişiler sekmesindeki Seviye
+// Efe (22 Ara): kişi seviyesi listesi. Sonuçlar sayfasının kişi bazlı yerleri (Kişiler sekmesindeki Seviye
 // sütunu, kişi sayfasının üstü ve Puanlar sekmesi) seviyeyi bu listeye göre gösterir. Düzenleme yalnız program
 // ekibinde, direktörlük salt okur (izin ve RLS program seviyesiyle aynı).
 export default function PersonLevelsPage({ searchParams }: PageProps<"/program-seviyesi/kisi">) {

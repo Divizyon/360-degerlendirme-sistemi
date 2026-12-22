@@ -110,8 +110,8 @@ const NAV_ITEMS = {
   },
   teamResults: {
     href: "/sonuclar/ekipler",
-    // Efe (22 Ara): "Sprint sonuçları" (the page is per sprint). The group heading stays "Sonuçlar".
-    label: "Sprint sonuçları",
+    // Efe (22 Ara, revize): back to "Sonuçlar" (same word as the group heading).
+    label: "Sonuçlar",
     icon: Users,
   },
   inventoryResults: {

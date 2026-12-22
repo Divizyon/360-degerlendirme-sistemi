@@ -312,7 +312,7 @@ export function TeamResultsView({
     <PageHeader
       title={
         <>
-          Sprint sonuçları
+          Sonuçlar
           <InfoTip
             text={
               audience === "director"
@@ -412,7 +412,7 @@ const TABS: { id: TeamResultsTab; label: string }[] = [
 function TeamResultsTabs({ sprintId, current }: { sprintId: number; current: TeamResultsTab }) {
   return (
     <SegmentTabs
-      ariaLabel="Sprint sonuçları bölümleri"
+      ariaLabel="Sonuçlar bölümleri"
       current={current}
       items={TABS.map((item) => ({ ...item, href: teamResultsHref(sprintId, item.id) }))}
     />

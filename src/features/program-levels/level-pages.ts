@@ -1,6 +1,6 @@
 // Program ve kişi seviyesi belirleme sayfalarının adları, yolları ve URL yardımcıları (Efe, 22 Aralık 2026).
-// Sayfalar Sprint sonuçlarından açılır; seçili sprint ve sekme (?sprint=, ?sekme=) adreste taşınır ki
-// "Sprint sonuçlarına dön" aynı görünüme dönsün.
+// Sayfalar Sonuçlar sayfasından açılır; seçili sprint ve sekme (?sprint=, ?sekme=) adreste taşınır ki
+// "Sonuçlara dön" aynı görünüme dönsün.
 import { parseSprintParam } from "@/features/team-results/load-team-results";
 import {
   PEOPLE_TAB,
@@ -22,7 +22,7 @@ export const LEVEL_PAGES = {
 
 export const OTHER_SCOPE: Record<LevelScope, LevelScope> = { program: "person", person: "program" };
 
-/** Sprint sonuçlarında dönülecek görünüm. */
+/** Sonuçlar sayfasında dönülecek görünüm. */
 export type ResultsReturn = { sprintId: number | null; tab: TeamResultsTab };
 export const DEFAULT_RESULTS_RETURN: ResultsReturn = { sprintId: null, tab: "overview" };
 
@@ -50,12 +50,12 @@ function withQuery(base: string, entries: [string, string][]): string {
   return query ? `${base}?${query}` : base;
 }
 
-/** "Sprint sonuçlarına dön": adreste sprint varsa o sprint (ve sekme), yoksa Sprint sonuçları. */
+/** "Sonuçlara dön": adreste sprint varsa o sprint (ve sekme), yoksa Sonuçlar sayfası. */
 export function resultsBackHref(ret: ResultsReturn): string {
   return withQuery(RESULTS_HREF, returnParams(ret));
 }
 
-/** Seviye sayfası bağlantısı; iterasyon ve dönülecek Sprint sonuçları görünümü korunur. */
+/** Seviye sayfası bağlantısı; iterasyon ve dönülecek Sonuçlar görünümü korunur. */
 export function levelPageHref(
   scope: LevelScope,
   iterationId: number | null,

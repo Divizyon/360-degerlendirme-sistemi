@@ -19,7 +19,7 @@ export const ITERATION_LEVEL_READER_ROLES = ["program_ekibi", "direktor"] as con
 
 /**
  * Seviye listesinin kapsamı (Efe, 22 Ara): program listesi Genel bakıştaki Program seviyesi kartında, kişi listesi
- * Sprint sonuçlarının kişi bazlı yerlerinde (Kişiler sekmesi, kişi sayfası) kullanılır. deg360.iteration_levels.scope.
+ * Sonuçlar sayfasının kişi bazlı yerlerinde (Kişiler sekmesi, kişi sayfası) kullanılır. deg360.iteration_levels.scope.
  */
 export const LEVEL_SCOPES = ["program", "person"] as const;
 export type LevelScope = (typeof LEVEL_SCOPES)[number];

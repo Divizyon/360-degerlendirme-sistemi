@@ -70,7 +70,7 @@ describe("TeamResultsView", () => {
       <TeamResultsView data={data} audience="director" tab="people" people={<section data-slot="sprint-people" />} />,
     );
     expect(director).not.toContain('data-slot="sprint-people"');
-    expect(director).not.toContain("Sprint sonuçları bölümleri");
+    expect(director).not.toContain("Sonuçlar bölümleri");
     expect(director).toContain("Program geneli");
   });
 
@@ -78,7 +78,7 @@ describe("TeamResultsView", () => {
     const overview = renderToStaticMarkup(
       <TeamResultsView data={data} people={<section data-slot="sprint-people" />} />,
     );
-    expect(overview).toContain('aria-label="Sprint sonuçları bölümleri"');
+    expect(overview).toContain('aria-label="Sonuçlar bölümleri"');
     expect(overview).toMatch(/aria-current="page" class="[^"]*" href="\?sprint=2">Genel bakış</);
     expect(overview).toContain('href="?sprint=2&amp;sekme=kisiler">Kişiler<');
     expect(overview).toContain("Program geneli");

@@ -15,7 +15,7 @@ import {
 import { parseSprintParam } from "@/features/team-results/load-team-results";
 
 export const metadata: Metadata = {
-  title: "Kişi · Sprint sonuçları",
+  title: "Kişi · Sonuçlar",
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
