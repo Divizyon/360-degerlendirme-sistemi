@@ -86,7 +86,7 @@ export function filterReceived(period: ReceivedPeriod, filters: AnswerFilters): 
         }))
         .filter((form) => form.answers.length > 0),
     }))
-    .filter((relation) => relation.hidden || relation.forms.length > 0);
+    .filter((relation) => relation.forms.length > 0);
   return { ...period, relations };
 }
 
@@ -106,7 +106,6 @@ export type QuestionAnswers = {
 export function questionView(period: ReceivedPeriod): QuestionAnswers[] {
   const byQuestion = new Map<string, QuestionAnswers & { scores: number[] }>();
   for (const relation of period.relations) {
-    if (relation.hidden) continue;
     for (const form of relation.forms) {
       for (const answer of form.answers) {
         const entry =

@@ -18,7 +18,7 @@ import {
   questionView,
   type AnswerFilters,
 } from "./person-answer-filters";
-import { HIDDEN_RELATION_TEXT, type ReceivedPeriod, type ReceivedRelation } from "./person-answers";
+import { type ReceivedPeriod, type ReceivedRelation } from "./person-answers";
 import { SegmentTabs } from "./segment-tabs";
 
 export const ANSWERS_LOAD_FAILED = "Yanıtlar okunamadı. Sayfayı yenileyip tekrar deneyin.";
@@ -41,8 +41,7 @@ export type AnswersSectionProps = {
 
 export function PersonAnswersSection({ answers, filters, competencies, hrefWith, keep }: AnswersSectionProps) {
   const filtered = answers === null ? null : filterReceived(answers, filters);
-  const hidden = filtered?.relations.filter((r) => r.hidden) ?? [];
-  const visible = filtered?.relations.filter((r) => !r.hidden && r.forms.length > 0) ?? [];
+  const visible = filtered?.relations.filter((r) => r.forms.length > 0) ?? [];
   const anyFilter = filters.type !== null || filters.competency !== null || filters.query !== "" || filters.kind !== null;
   const competencyName = new Map(competencies.map((c) => [c.id, c.name]));
 
@@ -133,9 +132,8 @@ export function PersonAnswersSection({ answers, filters, competencies, hrefWith,
         <p className="text-sm text-[var(--status-error-fg)]">{ANSWERS_LOAD_FAILED}</p>
       ) : (
         <>
-          {hidden.length > 0 && <p className="text-sm text-[var(--text-secondary)]">{HIDDEN_RELATION_TEXT}</p>}
           {visible.length === 0 ? (
-            <p className="text-sm text-[var(--text-secondary)]">{anyFilter ? NO_MATCH_TEXT : hidden.length > 0 ? "" : NO_ANSWERS_TEXT}</p>
+            <p className="text-sm text-[var(--text-secondary)]">{anyFilter ? NO_MATCH_TEXT : NO_ANSWERS_TEXT}</p>
           ) : filters.view === "form" ? (
             <FormView relations={visible} />
           ) : (

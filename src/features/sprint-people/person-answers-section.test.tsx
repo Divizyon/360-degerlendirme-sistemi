@@ -8,7 +8,7 @@ import {
   questionView,
   type AnswerFilters,
 } from "./person-answer-filters";
-import { HIDDEN_RELATION_TEXT, type ReceivedAnswer, type ReceivedPeriod } from "./person-answers";
+import { type ReceivedAnswer, type ReceivedPeriod } from "./person-answers";
 import { ANSWERS_LOAD_FAILED, NO_ANSWERS_TEXT, PersonAnswersSection } from "./person-answers-section";
 
 const scored = (questionId: string, position: number, score: number, competencyId = "c-a"): ReceivedAnswer => ({
@@ -35,17 +35,16 @@ const PERIOD: ReceivedPeriod = {
   title: "Sprint 2 · Marketplace",
   round: 2,
   relations: [
-    { raterType: "self", hidden: false, forms: [{ formNo: 1, answers: [scored("q1", 1, 4), scored("q2", 2, 2, "c-b")] }] },
+    { raterType: "self", forms: [{ formNo: 1, answers: [scored("q1", 1, 4), scored("q2", 2, 2, "c-b")] }] },
     {
       raterType: "teammate",
-      hidden: false,
       forms: [
         { formNo: 1, answers: [scored("q1", 1, 3), open("Net konuşuyor")] },
         { formNo: 2, answers: [scored("q1", 1, 5), open("Hazırlıklı")] },
         { formNo: 3, answers: [scored("q1", 1, 4)] },
       ],
     },
-    { raterType: "mentor", hidden: false, forms: [{ formNo: 1, answers: [scored("q1", 1, 5)] }] },
+    { raterType: "mentor", forms: [{ formNo: 1, answers: [scored("q1", 1, 5)] }] },
   ],
 };
 const ALL: AnswerFilters = parseAnswerFilters({});
@@ -117,14 +116,13 @@ describe("PersonAnswersSection", () => {
     expect(html).toContain("Akran · Form 2");
   });
 
-  it("shows the filter bar, the threshold note, no-match and load error", () => {
+  it("shows the filter bar, no-match, empty and load error; no peer threshold note", () => {
     const html = renderToStaticMarkup(<PersonAnswersSection {...props(PERIOD)} />);
     expect(html).toContain('data-slot="answer-filters"');
     expect(html).toContain("Soru ara");
     expect(html).toContain('name="sprint"');
 
-    const hidden: ReceivedPeriod = { ...PERIOD, relations: [{ raterType: "teammate", hidden: true, forms: [] }] };
-    expect(renderToStaticMarkup(<PersonAnswersSection {...props(hidden)} />)).toContain(HIDDEN_RELATION_TEXT);
+    expect(html).not.toContain("akran değerlendirmesi tamamlanmadığı");
     expect(renderToStaticMarkup(<PersonAnswersSection {...props(PERIOD, { ...ALL, query: "yok böyle" })} />)).toContain(NO_MATCH_TEXT);
     expect(renderToStaticMarkup(<PersonAnswersSection {...props({ ...PERIOD, relations: [] })} />)).toContain(NO_ANSWERS_TEXT);
     expect(renderToStaticMarkup(<PersonAnswersSection {...props(null)} />)).toContain(ANSWERS_LOAD_FAILED);

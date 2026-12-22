@@ -1,11 +1,9 @@
 // Kişi sayfası 3. bölüm "O dönemde aldığı sorular ve cevaplar" (Efe, 22 Aralık 2026). Saf: satırları data.ts okur.
 // Kaynak: deg360.get_ratee_responses(p_period_id, p_ratee_id) (taslak: ekip/raporlar/2026-12-22_ratee-yanitlari-rpc.sql).
 // GİZLİLİK: fonksiyon değerlendiren kimliğini (rater_id, assignment_id, completed_at) döndürmez; formlar ilişki içinde
-// yalnız sıra numarasıyla (form_no) ayrılır. Akran eşiğinin (3) altındaysa yanıt yerine relation_hidden satırı gelir.
+// yalnız sıra numarasıyla (form_no) ayrılır. Akran sayı eşiği yok (PO kararı, 22 Aralık 2026): 1–2 akran formu da gelir.
 // Tipler üretilene kadar istemci tipsizdir; satırlar burada Zod ile doğrulanır (database.ts'e dokunulmaz).
 import { z } from "zod";
-
-import { MIN_ANONYMOUS_RATER_COUNT } from "@/features/results/result-rows";
 
 const numeric = z.union([z.number(), z.string()]).transform((value) => Number(value));
 
@@ -14,7 +12,6 @@ export const rateeResponseRowsSchema = z.array(
     round: z.number().int().nullable(),
     rater_type: z.string(),
     form_no: z.number().int().nullable(),
-    relation_hidden: z.boolean(),
     period_question_id: z.string().nullable(),
     question_position: z.number().int().nullable(),
     competency_id: z.string().nullable().default(null),
@@ -49,16 +46,10 @@ export type ReceivedAnswer = {
   score: number | null;
 };
 export type ReceivedForm = { formNo: number; answers: ReceivedAnswer[] };
-export type ReceivedRelation = {
-  raterType: string;
-  /** Akran anonimlik eşiğinin altında: yanıtlar gösterilmez. */
-  hidden: boolean;
-  forms: ReceivedForm[];
-};
+export type ReceivedRelation = { raterType: string; forms: ReceivedForm[] };
 export type ReceivedPeriod = { periodId: string; title: string; round: number; relations: ReceivedRelation[] };
 
 export const CANNOT_EVALUATE_TEXT = "Değerlendiremiyorum";
-export const HIDDEN_RELATION_TEXT = `En az ${MIN_ANONYMOUS_RATER_COUNT} akran değerlendirmesi tamamlanmadığı için akran yanıtları gösterilmez.`;
 const NO_ANSWER = "—";
 
 /** İlişkilerin sırası: öz, akran, mentor, program ekibi; bilinmeyenler sonda (ada göre). */
@@ -98,13 +89,9 @@ export function groupReceivedAnswers(input: {
   const options = new Map(input.options.map((o) => [o.id, o]));
   const relations = new Map<string, ReceivedRelation>();
   for (const row of input.rows) {
-    const relation = relations.get(row.rater_type) ?? { raterType: row.rater_type, hidden: false, forms: [] };
-    relations.set(row.rater_type, relation);
-    if (row.relation_hidden) {
-      relation.hidden = true;
-      continue;
-    }
     if (row.form_no === null || !row.period_question_id) continue;
+    const relation = relations.get(row.rater_type) ?? { raterType: row.rater_type, forms: [] };
+    relations.set(row.rater_type, relation);
     let form = relation.forms.find((f) => f.formNo === row.form_no);
     if (!form) {
       form = { formNo: row.form_no, answers: [] };
@@ -131,7 +118,6 @@ export function groupReceivedAnswers(input: {
     (a, b) => rank(a.raterType) - rank(b.raterType) || a.raterType.localeCompare(b.raterType),
   );
   for (const relation of list) {
-    if (relation.hidden) relation.forms = [];
     relation.forms.sort((a, b) => a.formNo - b.formNo);
     for (const form of relation.forms) form.answers.sort((a, b) => a.position - b.position);
   }

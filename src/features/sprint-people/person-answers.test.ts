@@ -13,7 +13,6 @@ function row(over: Partial<RateeResponseRow>): RateeResponseRow {
     round: 1,
     rater_type: "self",
     form_no: 1,
-    relation_hidden: false,
     period_question_id: "q1",
     question_position: 1,
     competency_id: null,
@@ -76,16 +75,16 @@ describe("groupReceivedAnswers", () => {
     ]);
   });
 
-  it("keeps a hidden (below threshold) relation without answers", () => {
+  it("akran eşiği yok: tek akran formunun yanıtları da gösterilir; yanıtsız satır ilişki açmaz", () => {
     const period = groupReceivedAnswers({
       periodId: "p",
       title: "S",
       round: 1,
-      rows: [row({ rater_type: "teammate", relation_hidden: true, form_no: null, period_question_id: null })],
+      rows: [row({ rater_type: "teammate", form_no: 1 }), row({ rater_type: "mentor", form_no: null, period_question_id: null })],
       questions,
       options: [],
     });
-    expect(period.relations).toEqual([{ raterType: "teammate", hidden: true, forms: [] }]);
+    expect(period.relations.map((relation) => [relation.raterType, relation.forms.length])).toEqual([["teammate", 1]]);
   });
 
   it("parses the RPC rows (numeric score as text) and has no rater identity field", () => {
