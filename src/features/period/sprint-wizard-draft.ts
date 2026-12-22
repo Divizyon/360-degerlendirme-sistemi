@@ -1,67 +1,78 @@
 // Taslak değerlendirmeler, sprint wizard: the wizard's state ↔ the draft payload.
-// Pure. Restoring drops what no longer exists (a sprint, a type, a form choice)
-// and never opens a step whose earlier steps are now empty.
+// Pure. Restoring drops what no longer exists (a sprint, a type) and never opens a
+// step whose earlier steps are now empty.
 
 import type { DraftSnapshot } from "./draft-saver";
 import { sprintDraftTitle, type OpenedDraft, type SprintDraftPayload } from "./evaluation-drafts";
 import type { EvaluationTypeKey } from "./evaluation-types";
 import { ALL_EVALUATION_TYPE_KEYS, clampStepIndex, type WizardSprint } from "./sprint-wizard";
+import { DEFAULT_SPRINT_WIZARD_PEER_COUNT, isSprintWizardPeerCount } from "./sprint-wizard-assignments";
 import {
-  DEFAULT_SPRINT_WIZARD_PEER_COUNT,
-  SPRINT_WIZARD_PEER_COUNTS,
-  type SprintWizardPeerCount,
-} from "./sprint-wizard-assignments";
-import {
-  initialSprintWizardFormChoices,
-  SELECTED_FORM_OPTION_VALUE,
-  type SprintWizardFormChoices,
-  type SprintWizardFormOptions,
+  canPickQuestions,
+  typeQuestionIds,
+  type SprintWizardQuestionPool,
   type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
 import type { SprintWizardSchedule } from "./sprint-wizard-schedule";
+import { isWeightedTypeKey, type SprintWizardQuestionWeights, type SprintWizardTypeWeights } from "./sprint-wizard-weights";
 
 export type SprintWizardDraftState = {
   stepIndex: number;
   sprintIds: number[];
   types: EvaluationTypeKey[];
-  peerCount: SprintWizardPeerCount;
-  formChoices: SprintWizardFormChoices;
+  /** Last valid "Akran" count (MIN..MAX_PEER_COUNT). */
+  peerCount: number;
   schedule: SprintWizardSchedule;
   scheduleTouched: boolean;
-  /** "Soru seç": bank question ids picked per type. */
+  /** Bank question ids per type that differ from the bank default ("Soru seç", Kontrol edits). */
   selectedQuestions: SprintWizardSelectedQuestions;
+  /** Typed scoring weights only; a missing value shows its default. */
+  typeWeights: SprintWizardTypeWeights;
+  questionWeights: SprintWizardQuestionWeights;
 };
 
 const TYPES_STEP = 1;
+/** The old "Seçilen sorular" form choice value, read from older drafts only. */
+const LEGACY_SELECTED_CHOICE = "selected";
 
 export function restoreSprintWizardDraft(
   draft: OpenedDraft<"sprint">,
-  context: { sprints: readonly Pick<WizardSprint, "id">[]; formOptions: SprintWizardFormOptions },
+  context: {
+    sprints: readonly Pick<WizardSprint, "id">[];
+    /** Active bank questions; null when the bank could not be read (picks are then kept as saved). */
+    questionPool?: SprintWizardQuestionPool | null;
+  },
 ): SprintWizardDraftState {
   const payload = draft.payload;
   const known = new Set(context.sprints.map((sprint) => sprint.id));
   const sprintIds = payload.sprintIds.filter((id) => known.has(id));
   const types = ALL_EVALUATION_TYPE_KEYS.filter((key) => payload.types.includes(key));
-  const peerCount = (SPRINT_WIZARD_PEER_COUNTS as readonly number[]).includes(payload.peerCount)
-    ? (payload.peerCount as SprintWizardPeerCount)
+  const peerCount = isSprintWizardPeerCount(payload.peerCount)
+    ? payload.peerCount
     : DEFAULT_SPRINT_WIZARD_PEER_COUNT;
 
+  // Older drafts (before Efe's 21 Ara change) also kept a form choice per type; their
+  // picked questions counted only while "Seçilen sorular" was chosen. Other choices
+  // (an iteration, the bank, "Varsayılan form") now mean the bank default.
   const selectedQuestions: SprintWizardSelectedQuestions = {};
   for (const key of ALL_EVALUATION_TYPE_KEYS) {
     const ids = payload.selectedQuestionIds?.[key];
-    if (ids && ids.length > 0) selectedQuestions[key] = ids;
+    if (ids === undefined) continue;
+    const legacyChoice = payload.formChoices?.[key];
+    if (legacyChoice !== undefined && legacyChoice !== LEGACY_SELECTED_CHOICE) continue;
+    // In an older draft an empty list was never saved; in a new one it means "all taken out".
+    if (legacyChoice !== undefined && ids.length === 0) continue;
+    // Older drafts could pick for types without a bank relation, or questions of another
+    // type. Those picks are dropped; when none is left, the type asks its bank questions.
+    if (!canPickQuestions(key)) continue;
+    const kept = context.questionPool ? typeQuestionIds(context.questionPool, { [key]: ids }, key) : ids;
+    if (ids.length > 0 && kept.length === 0) continue;
+    selectedQuestions[key] = kept;
   }
 
-  // A saved choice is kept only if that form is still offered ("Seçilen sorular"
-  // while the type still has picked questions).
-  const formChoices: SprintWizardFormChoices = { ...initialSprintWizardFormChoices(context.formOptions) };
-  for (const key of ALL_EVALUATION_TYPE_KEYS) {
-    const saved = payload.formChoices[key];
-    const offered =
-      saved === SELECTED_FORM_OPTION_VALUE
-        ? selectedQuestions[key] !== undefined
-        : saved !== undefined && context.formOptions[key].some((option) => option.value === saved);
-    if (saved !== undefined && offered) formChoices[key] = saved;
+  const typeWeights: SprintWizardTypeWeights = {};
+  for (const [key, value] of Object.entries(payload.typeWeights ?? {})) {
+    if (isWeightedTypeKey(key)) typeWeights[key] = value;
   }
 
   let stepIndex = clampStepIndex(draft.step);
@@ -73,10 +84,11 @@ export function restoreSprintWizardDraft(
     sprintIds,
     types,
     peerCount,
-    formChoices,
     schedule: payload.schedule,
     scheduleTouched: payload.scheduleTouched,
     selectedQuestions,
+    typeWeights,
+    questionWeights: { ...(payload.questionWeights ?? {}) },
   };
 }
 
@@ -89,12 +101,14 @@ export function sprintWizardDraftSnapshot(
     sprintIds: state.sprintIds,
     types: state.types,
     peerCount: state.peerCount,
-    formChoices: state.formChoices as Record<string, string>,
     schedule: state.schedule,
     scheduleTouched: state.scheduleTouched,
+    // An empty list is kept: every question of that type was taken out.
     selectedQuestionIds: Object.fromEntries(
-      Object.entries(state.selectedQuestions).filter(([, ids]) => ids && ids.length > 0),
+      Object.entries(state.selectedQuestions).filter(([, ids]) => ids !== undefined),
     ) as Record<string, string[]>,
+    typeWeights: { ...state.typeWeights },
+    questionWeights: { ...state.questionWeights },
   };
   const labels = context.sprints.filter((sprint) => state.sprintIds.includes(sprint.id)).map((sprint) => sprint.displayName);
   return { step: state.stepIndex, title: sprintDraftTitle(labels), iterationId: context.iterationId, payload };

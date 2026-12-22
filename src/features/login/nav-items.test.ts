@@ -78,7 +78,7 @@ describe("getNavGroupsForRole", () => {
     expect(groups.map((group) => group.label)).toEqual(["Sonuçlar", "Hesap"]);
     expect(groups.map((group) => group.items.map((item) => ({ href: item.href, label: item.label })))).toEqual([
       [
-        { href: "/sonuclar/ekipler", label: "Ekip sonuçları" },
+        { href: "/sonuclar/ekipler", label: "Sonuçlar" },
         { href: "/katilimcilar", label: "Katılımcılar" },
       ],
       [{ href: "/bildirimler", label: "Bildirimler" }],

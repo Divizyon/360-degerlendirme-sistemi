@@ -290,11 +290,12 @@ export async function loadPeriodAssignments(
       users.map((user) => [user.id, formatUserName(user)]),
     );
 
+    const periodPeerCount = period.peerCount ?? DEFAULT_PEER_COUNT;
     const assignmentSettings: PeriodAssignmentSettingsSummary | null =
       isSystemPeriod
         ? {
             relationGroups,
-            peerCount: period.peerCount ?? DEFAULT_PEER_COUNT,
+            peerCount: periodPeerCount,
             isLocked: !canAdd,
             editHref: canAdd
               ? `${PERIOD_LIST_PATH}/${period.id}/duzenle`
@@ -304,8 +305,8 @@ export async function loadPeriodAssignments(
 
     const smallTeamPeerWarning =
       teamMemberCount !== null &&
-      needsSmallTeamPeerWarning(teamMemberCount, peerEnabled)
-        ? formatSmallTeamPeerWarning(teamMemberCount)
+      needsSmallTeamPeerWarning(teamMemberCount, peerEnabled, periodPeerCount)
+        ? formatSmallTeamPeerWarning(teamMemberCount, periodPeerCount)
         : null;
 
     const people: PeriodPersonOption[] = activeUsers

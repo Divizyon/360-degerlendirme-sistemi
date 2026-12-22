@@ -235,19 +235,3 @@ export function bulkReminderPeriodIds(data: Pick<OverallCompletionData, "selecte
   return data.selectedPeriod?.status === "active" ? [data.selectedPeriod.id] : [];
 }
 
-/** Periods one person's reminder goes to: their open evaluations with an unsubmitted participant task. */
-export function personReminderPeriodIds(
-  person: { userId: string },
-  data: Pick<OverallCompletionData, "selectedPeriod" | "scope" | "participantsByTeam">,
-): string[] {
-  if (!data.scope) return bulkReminderPeriodIds(data);
-  const active = new Set(data.scope.activePeriodIds);
-  const ids = new Set<string>();
-  for (const group of data.participantsByTeam) {
-    for (const participant of group.participants) {
-      if (participant.userId !== person.userId) continue;
-      for (const id of participant.remindablePeriodIds ?? []) if (active.has(id)) ids.add(id);
-    }
-  }
-  return [...ids];
-}

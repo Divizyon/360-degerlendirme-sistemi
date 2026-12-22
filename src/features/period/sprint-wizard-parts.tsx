@@ -3,7 +3,7 @@
 // and the Geri / Devam footer under each step's card. No state here;
 // sprint-wizard-screen.tsx owns it.
 import type * as React from "react";
-import { ArrowLeft, TriangleAlert } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,6 @@ import {
   sprintOwnParticipantCount,
   sprintStatusPill,
   type ReviewRow,
-  type SavePlan,
   type SprintCardStatus,
   type WizardSprint,
 } from "./sprint-wizard";
@@ -248,17 +247,9 @@ export function TypesStepBody({
 
 export function ReviewStepBody({
   rows,
-  showMentorWarning,
-  mentorWarning,
-  notes,
-  plan,
   blockers,
 }: {
   rows: readonly ReviewRow[];
-  showMentorWarning: boolean;
-  mentorWarning: string;
-  notes: readonly string[];
-  plan: SavePlan;
   blockers: readonly string[];
 }) {
   return (
@@ -274,39 +265,6 @@ export function ReviewStepBody({
           </div>
         ))}
       </dl>
-
-      <div className="flex flex-col gap-2">
-        {showMentorWarning && (
-          <p
-            data-slot="mentor-warning"
-            className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-strong)] p-4 text-sm text-[var(--text-primary)]"
-          >
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            {mentorWarning}
-          </p>
-        )}
-        <ul className="flex flex-col gap-1 text-xs text-[var(--text-secondary)]">
-          {notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-          <li>
-            Oluşturulacak taslak dönem: {plan.create.length}
-            {plan.existing.length > 0 && ` · Zaten var, atlanacak: ${plan.existing.length}`}
-          </li>
-        </ul>
-        {plan.existing.length > 0 && (
-          <details className="text-xs text-[var(--text-secondary)]">
-            <summary className="min-h-11 cursor-pointer content-center">Dönemi zaten olan squad&apos;lar</summary>
-            <ul className="flex flex-col gap-0.5 pl-4">
-              {plan.existing.map((item) => (
-                <li key={item.periodId}>
-                  {item.sprintName} · {item.teamName}: zaten var
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
 
       {blockers.length > 0 && (
         <div role="alert" className="flex flex-col gap-1 text-sm text-[var(--status-error-fg)]">

@@ -46,9 +46,18 @@ export type PickerFilter = {
 
 export const EMPTY_PICKER_FILTER: PickerFilter = { competencyId: "", questionType: "", relation: "" };
 
-/** The filter a picker opens with: the evaluation type's relation, when it has one. */
-export function initialPickerFilter(raterType: Relation | null | undefined): PickerFilter {
-  return { ...EMPTY_PICKER_FILTER, relation: raterType ?? "" };
+/** The filter a picker opens with: the evaluation type's first relation (Mentor: Mentor → Üye). */
+export function initialPickerFilter(relations: readonly Relation[]): PickerFilter {
+  return { ...EMPTY_PICKER_FILTER, relation: relations[0] ?? "" };
+}
+
+/** Only what an evaluation type can ask: questions with one of its relations, and their competencies. */
+export function pickerDataFor(data: QuestionPickerData, relations: readonly Relation[]): QuestionPickerData {
+  const questions = data.questions.filter((question) =>
+    question.relations.some((relation) => relations.includes(relation)),
+  );
+  const used = new Set(questions.map((question) => question.competencyId));
+  return { questions, competencies: data.competencies.filter((competency) => used.has(competency.id)) };
 }
 
 /** Questions that pass every chosen filter. */

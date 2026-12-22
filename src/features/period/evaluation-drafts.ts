@@ -82,7 +82,8 @@ export const sprintDraftPayloadSchema = z.object({
   sprintIds: numberIds(200),
   types: z.array(z.enum(TYPE_KEYS)).max(TYPE_KEYS.length),
   peerCount: z.number().int().min(1).max(20),
-  formChoices: z.record(z.string().max(40), z.string().max(100)),
+  /** Form choice per type; only older drafts have it (Efe, 21 Ara: no form select any more). */
+  formChoices: z.record(z.string().max(40), z.string().max(100)).optional(),
   schedule: z.object({
     startsOn: day,
     endsOn: day,
@@ -90,8 +91,14 @@ export const sprintDraftPayloadSchema = z.object({
     sendReminders: z.boolean(),
   }),
   scheduleTouched: z.boolean(),
-  /** Bank questions picked per type ("Soru seç", coming next); absent in older drafts. */
+  /** Bank questions per type that differ from the bank default; absent in older drafts. */
   selectedQuestionIds: z.record(z.string().max(40), ids(500)).optional(),
+  /** Typed scoring weights (Kontrol step); absent in older drafts, missing values show defaults. */
+  typeWeights: z.record(z.string().max(40), z.string().max(12)).optional(),
+  questionWeights: z
+    .record(z.string().max(64), z.string().max(12))
+    .refine((value) => Object.keys(value).length <= 500)
+    .optional(),
 });
 
 export const standaloneDraftPayloadSchema = z.object({

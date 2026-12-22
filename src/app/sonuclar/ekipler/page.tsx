@@ -10,12 +10,17 @@ import { selectProgramLevelRow } from "@/features/program-levels/load-program-le
 import { ProgramLevelCard } from "@/features/program-levels/program-level-card";
 import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
 import { getTeamResultsPageData } from "@/features/team-results/data";
-import { parseSprintParam } from "@/features/team-results/load-team-results";
-import { SPRINT_PARAM, TEAM_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
+import { findSelectedTeam, parseSprintParam } from "@/features/team-results/load-team-results";
+import {
+  ROUND_PARAM,
+  SPRINT_PARAM,
+  TEAM_PARAM,
+  TeamResultsView,
+} from "@/features/team-results/team-results-view";
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: "Ekip sonuçları",
+  title: "Sonuçlar",
 };
 
 export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/ekipler">) {
@@ -58,7 +63,8 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   // Rol yalnız düzeni seçer (prototip PAGES.dir); erişim kontrolü data.ts'deki izin kontrolündedir.
   const audience = role.status === "ok" && role.role === "direktor" ? "director" : "program";
   const teamParam = parseSprintParam(params[TEAM_PARAM]);
-  const selectedTeam = result.data.teams.find((team) => team.teamId === teamParam) ?? result.data.teams[0];
+  const roundParam = parseSprintParam(params[ROUND_PARAM]);
+  const selectedTeam = findSelectedTeam(result.data.teams, teamParam, roundParam);
   const canReadProgramLevels =
     role.status === "ok" && (role.role === "direktor" || role.role === "program_ekibi");
 
@@ -89,6 +95,7 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       data={result.data}
       audience={audience}
       teamParam={teamParam}
+      roundParam={roundParam}
       programLevel={programLevelCard}
       programLevelLink={
         <Suspense fallback={null}>

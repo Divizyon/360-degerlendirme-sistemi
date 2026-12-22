@@ -60,6 +60,7 @@ import {
   MAX_PEER_COUNT,
   MIN_PEER_COUNT,
   needsSmallTeamPeerWarning,
+  parsePeerCountText,
   PERIOD_FORM_SOURCES,
   PERIOD_RELATION_GROUP_LABELS,
   PERIOD_RELATION_GROUPS,
@@ -123,8 +124,9 @@ export function PeriodCreateWizard({
   const peerSelected = relationGroups.includes("peer");
   const selectedSprint = sprints.find((sprint) => sprint.id === watched.sprintId);
   const selectedTeam = teams.find((team) => team.id === watched.teamId);
+  const typedPeerCount = parsePeerCountText(watched.peerCount ?? "");
   const showSmallTeamWarning =
-    isSystem && needsSmallTeamPeerWarning(selectedTeam?.memberCount, peerSelected);
+    isSystem && needsSmallTeamPeerWarning(selectedTeam?.memberCount, peerSelected, typedPeerCount);
   const relationGroupsError =
     errors.relationGroups?.message ?? errors.relationGroups?.root?.message;
 
@@ -405,14 +407,14 @@ export function PeriodCreateWizard({
                     {!errors.peerCount && (
                       <p id="peerCount-hint" className="text-xs text-muted-foreground">
                         {peerSelected
-                          ? "5 veya daha az kişilik ekipte herkes herkesi değerlendirir; daha büyük ekipte en az 3 akran."
+                          ? "5 veya daha az kişilik ekipte herkes herkesi değerlendirir."
                           : "Türler adımında Akran seçilmedi; akran sayısı kullanılmaz."}
                       </p>
                     )}
                   </Field>
                   {showSmallTeamWarning && selectedTeam?.memberCount !== undefined && (
                     <StatusMessage variant="warning" appearance="box">
-                      {formatSmallTeamPeerWarning(selectedTeam.memberCount)}
+                      {formatSmallTeamPeerWarning(selectedTeam.memberCount, typedPeerCount ?? 0)}
                     </StatusMessage>
                   )}
                   <StatusMessage variant="info" appearance="box">

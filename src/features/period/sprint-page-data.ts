@@ -7,11 +7,8 @@ import "server-only";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { fetchAllPages } from "@/features/team-results/fetch-all-pages";
 import { checkPermission, requireRole } from "@/lib/auth/guard";
-import { createClient } from "@/lib/supabase/server";
 
-import { countDeletionImpactByPeriod, type DeletionImpact } from "./delete-period-impact";
 import { buildSquadCards, type SquadCard } from "./period-groups";
 import { getPeriodList } from "./period-list-data";
 import { sprintDisplayName, sprintOrdinal } from "./sprint-ordinal";
@@ -27,8 +24,6 @@ export type SprintPageData = {
   canManage: boolean;
   /** periods:delete: "Sil" on the squad cards (task 048). Missing = false. */
   canDeletePeriods?: boolean;
-  /** Counts for the strong delete confirmation of started periods, by period id. */
-  deleteImpactByPeriodId?: Record<string, DeletionImpact>;
 };
 
 /**
@@ -59,10 +54,6 @@ export async function getSprintPageData(
   const sprintPeriods = periods.filter((period) => period.sprintId === sprintId);
 
   const cards = buildSquadCards(sprintPeriods, sprintId, participationByPeriodId);
-  // Started periods only, and only for someone who may delete (task 048 EK 1).
-  const startedIds = canDeletePeriods ? cards.filter((card) => card.status !== "draft").map((card) => card.periodId) : [];
-  const deleteImpactByPeriodId = countDeletionImpactByPeriod(await listAssignmentStatuses(startedIds));
-
   return {
     ok: true,
     data: {
@@ -79,26 +70,7 @@ export async function getSprintPageData(
       cards,
       canManage: list.data.canUpdatePeriods,
       canDeletePeriods,
-      deleteImpactByPeriodId,
     },
   };
 }
 
-/** Active tasks' statuses of a few periods (the user's session, so RLS applies). */
-async function listAssignmentStatuses(periodIds: readonly string[]): Promise<{ periodId: string; status: string }[]> {
-  if (periodIds.length === 0) return [];
-  const client = await createClient();
-  const rows = await fetchAllPages(async (from, to) => {
-    const { data, error } = await client
-      .schema("deg360")
-      .from("assignments")
-      .select("period_id, status")
-      .in("period_id", [...periodIds])
-      .is("removed_at", null)
-      .order("id")
-      .range(from, to);
-    if (error) throw new Error(error.message);
-    return data ?? [];
-  });
-  return rows.map((row) => ({ periodId: row.period_id, status: row.status }));
-}

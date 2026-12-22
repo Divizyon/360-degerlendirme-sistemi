@@ -52,9 +52,11 @@ const detail = findTeamDetail(DATA, "7")!;
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("TeamDetailView (Efe rev35)", () => {
-  it("shows the back link with the period, the team and the period line", () => {
+  it("shows the back link to Değerlendirme takibi with the period, the team and the period line", () => {
     const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="degerlendirmeler" daysLeft={2} />);
-    expect(html).toContain('href="/genel-bakis?donem=p1"');
+    expect(html).toContain('href="/ilerleme?donem=p1"');
+    expect(text(html)).toContain("Değerlendirme takibi");
+    expect(html).not.toContain("/genel-bakis");
     expect(text(html)).toContain("Çınar");
     expect(text(html)).toContain("Sprint 3");
     expect(text(html)).toContain("Açık");
@@ -181,9 +183,9 @@ describe("TeamDetailView (Efe rev35)", () => {
 });
 
 describe("TeamOverviewView cards (Efe rev35)", () => {
-  it("makes each team card a link to its detail page with the period", () => {
+  it("makes each team card a link to the one team detail page (/ilerleme/ekip) with the period", () => {
     const html = renderToStaticMarkup(<TeamOverviewView data={DATA} />);
-    expect(html).toContain('href="/genel-bakis/7?donem=p1"');
+    expect(html).toContain('href="/ilerleme/ekip/7?donem=p1"');
   });
   it("shows the program-wide completion as a summary card with four KPIs (Efe rev36)", () => {
     const shown = text(renderToStaticMarkup(<TeamOverviewView data={DATA} />));

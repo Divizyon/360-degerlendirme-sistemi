@@ -1,7 +1,7 @@
 // Ekip detayı alt satırı: "N değerlendiren · %X katılım" (prototip PAGES.sonuc, CU-z8r3fedk9n).
 // Saf kural: görev (assignments) satırlarından türetilir, veritabanına bağlanmaz.
 //
-// Katılım takibi ekranıyla aynı hesap (results/completion.ts): kaldırılan görev sayılmaz,
+// Değerlendirme takibi ekranıyla aynı hesap (results/completion.ts): kaldırılan görev sayılmaz,
 // oran = tamamlanan görev / atanan görev. Değerlendiren = en az bir görevini tamamlamış farklı kişi.
 import { calculateCompletionRate } from "@/features/results/completion";
 

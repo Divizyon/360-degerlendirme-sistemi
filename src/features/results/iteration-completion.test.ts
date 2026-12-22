@@ -8,7 +8,6 @@ import {
   istanbulDay,
   loadIterationCompletion,
   mergePeriodSnapshots,
-  personReminderPeriodIds,
   resolveSelectedIteration,
   type LoadIterationCompletionDeps,
   type RawIterationRow,
@@ -248,12 +247,10 @@ describe("loadIterationCompletion", () => {
 });
 
 describe("reminder targets", () => {
-  it("go to the open evaluations where the person still has a participant task", async () => {
+  it("go to the open evaluations of the program period", async () => {
     const result = await loadIterationCompletion("8", deps());
     if (!result.ok) throw new Error(result.message);
     expect(bulkReminderPeriodIds(result.data)).toEqual(["sprint", "inventory"]);
-    expect(personReminderPeriodIds({ userId: "u2" }, result.data)).toEqual(["sprint"]);
-    expect(personReminderPeriodIds({ userId: "m1" }, result.data)).toEqual([]);
   });
 
   it("without a scope: the selected period while it is open", () => {

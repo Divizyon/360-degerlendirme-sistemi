@@ -16,6 +16,7 @@ import { loadMentorTeamResults, type MentorTeamResultsPageData } from "./load-me
 import { callPeriodWeightRpc } from "@/features/results/weight-rpc-types";
 
 import { callMentorMemberRpc } from "./rpc-types";
+import { readRoundSiblings } from "@/features/period/period-round-data";
 
 const RESOURCE = "mentor_team_results_page";
 
@@ -64,6 +65,10 @@ export async function getMentorTeamResultsPageData(
 
     async listSprints(ids) {
       return check(await (await supabase()).schema("ortak").from("sprints").select("id, name, starts_on").in("id", ids));
+    },
+
+    async listRoundSiblings(ids) {
+      return readRoundSiblings(await supabase(), ids);
     },
 
     async listTeams(ids) {

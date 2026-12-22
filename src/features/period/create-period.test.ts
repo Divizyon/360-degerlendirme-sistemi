@@ -140,20 +140,16 @@ describe("createPeriod", () => {
     });
   });
 
-  it("rejects when the sprint and team already have a draft or active period", async () => {
+  it("opens another evaluation while one is open: no open-period check, the database numbers it (Efe, 21 Ara)", async () => {
     const deps = fakeDeps({
       findOpenPeriod: vi.fn<Deps["findOpenPeriod"]>(async () => ({ id: "existing-period-id" })),
     });
 
     const result = await createPeriod(validInput, deps);
 
-    expect(result).toEqual({
-      ok: false,
-      message: MESSAGES.conflict,
-      existingPeriodId: "existing-period-id",
-    });
-    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, "system");
-    expect(deps.insertPeriod).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, data: { id: "new-period-id" } });
+    expect(deps.findOpenPeriod).not.toHaveBeenCalled();
+    expect(deps.insertPeriod.mock.calls[0][0]).not.toHaveProperty("round");
   });
 
   it("saves an import period without sprint, team or the one-open-period check (US 2.2.1)", async () => {
@@ -291,7 +287,7 @@ describe("createPeriod", () => {
     });
   });
 
-  it("rejects system period when no relation group is selected or peerCount < 3", async () => {
+  it("rejects system period when no relation group is selected or peerCount is out of 1..20", async () => {
     const deps = fakeDeps();
 
     const emptyRelations = await createPeriod(
@@ -307,14 +303,14 @@ describe("createPeriod", () => {
     });
 
     const lowPeerCount = await createPeriod(
-      { ...validInput, relationGroups: ["peer"], peerCount: "2" },
+      { ...validInput, relationGroups: ["peer"], peerCount: "0" },
       deps,
     );
     expect(lowPeerCount).toEqual({
       ok: false,
       message: MESSAGES.invalidForm,
       fieldErrors: {
-        peerCount: ["Akran sayısı en az 3 olmalıdır."],
+        peerCount: ["Akran sayısı en az 1 olmalıdır."],
       },
     });
     expect(deps.insertPeriod).not.toHaveBeenCalled();
@@ -325,49 +321,20 @@ describe("createPeriod", () => {
 
     await createPeriod({ ...validInput, sprintId: "  12 ", teamId: " 34" }, deps);
 
-    expect(deps.findOpenPeriod).toHaveBeenCalledWith(12, 34, "system");
     expect(deps.insertPeriod.mock.calls[0][0]).toMatchObject({ sprint_id: 12, team_id: 34 });
   });
 
-  it("returns the conflict message when a parallel insert wins (23505)", async () => {
-    const findOpenPeriod = vi
-      .fn<Deps["findOpenPeriod"]>()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ id: "parallel-period-id" });
+  it("a 23505 on a system period (should not happen: the database numbers rounds) is a try-again message", async () => {
     const deps = fakeDeps({
-      findOpenPeriod,
       insertPeriod: vi.fn<Deps["insertPeriod"]>(async () => {
-        throw uniqueViolation();
-      }),
-    });
-
-    const result = await createPeriod(validInput, deps);
-
-    expect(result).toEqual({
-      ok: false,
-      message: MESSAGES.conflict,
-      existingPeriodId: "parallel-period-id",
-    });
-    expect(findOpenPeriod).toHaveBeenCalledTimes(2);
-    expect(findOpenPeriod).toHaveBeenNthCalledWith(2, 12, 34, "system");
-    expect(deps.logError).not.toHaveBeenCalled();
-  });
-
-  it("still returns the conflict message if the id cannot be looked up after 23505", async () => {
-    const findOpenPeriod = vi
-      .fn<Deps["findOpenPeriod"]>()
-      .mockResolvedValueOnce(null)
-      .mockRejectedValueOnce(new Error("connection lost"));
-    const deps = fakeDeps({
-      findOpenPeriod,
-      insertPeriod: vi.fn<Deps["insertPeriod"]>(async () => {
-        throw uniqueViolation();
+        throw Object.assign(new Error("duplicate key value"), { code: "23505" });
       }),
     });
 
     const result = await createPeriod(validInput, deps);
 
     expect(result).toEqual({ ok: false, message: MESSAGES.conflict });
+    expect(deps.insertPeriod).toHaveBeenCalledTimes(1);
   });
 
   it("hides unexpected insert errors behind a generic message and logs them", async () => {

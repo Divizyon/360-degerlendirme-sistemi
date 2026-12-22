@@ -269,12 +269,12 @@ describe("buildOverviewRows", () => {
     expect(rows.filter((row) => row.sprintId === 11)).toHaveLength(1);
   });
 
-  it("leaves out imports without a sprint", () => {
+  it("lists imports without a sprint as their own row (PR #209 review 4)", () => {
     const withImport = [
       ...periods,
       period({ id: "import", sprintId: null, sprintName: "2025 akran", teamId: null, source: "peer_import" }),
     ];
-    expect(buildOverviewRows(withImport, sprints, 7, participation).map((row) => row.key)).not.toContain("import");
+    expect(buildOverviewRows(withImport, sprints, 7, participation).map((row) => row.key)).toContain("import");
   });
 
   it("leaves people out without loaded participation", () => {
@@ -363,5 +363,34 @@ describe("sprint titles (038 EK 6)", () => {
       ["Sprint 1", "Divizyon Günlüğü"],
       ["Sprint 2", "360° Değerlendirme"],
     ]);
+  });
+});
+
+describe("buildOverviewRows with more than one evaluation in a sprint (Efe, 21 Ara)", () => {
+  it("keeps one sprint row; the squad counts once, tasks and people of both evaluations are summed", () => {
+    const rows = buildOverviewRows(
+      [
+        period({ id: "r1", teamId: 1, round: 1, status: "closed", startsAt: "2026-12-21T06:00:00Z" }),
+        period({ id: "r2", teamId: 1, round: 2, status: "active", endsAt: "2026-12-28T20:59:00Z" }),
+        period({ id: "b1", teamId: 2, round: 1, status: "closed" }),
+      ],
+      [],
+      7,
+      {
+        r1: { assigned: 4, completed: 4, participantIds: ["u1", "u2"] },
+        r2: { assigned: 4, completed: 1, participantIds: ["u1", "u2"] },
+        b1: { assigned: 2, completed: 2, participantIds: ["u3"] },
+      },
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: "sprint",
+      scopeText: "2 squad · 3 kişi",
+      assigned: 10,
+      completed: 7,
+      status: "active",
+      endsAt: "2026-12-28T20:59:00Z",
+    });
   });
 });

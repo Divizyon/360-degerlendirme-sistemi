@@ -8,6 +8,7 @@ import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
 export const MESSAGES = {
   invalidForm: "Formdaki hataları düzeltin.",
   conflict: "Bu sprint ve ekip için zaten taslak veya açık bir dönem var.",
+  roundConflict: "Aynı anda bu sprint ve ekip için başka bir değerlendirme oluşturuldu. Lütfen tekrar deneyin.",
   /** One inventory of each kind per sprint and team, even when it is closed (CU-z8r3fece71 AC5). */
   inventoryConflict: "Bu sprint ve ekip için aynı türde bir envanter dönemi zaten var.",
   unexpected: "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
@@ -36,8 +37,9 @@ export const EDIT_MESSAGES = {
 } as const;
 
 export const DELETE_MESSAGES = {
-  /** Deleting removed no row: the period is missing or not visible (task 048: any status may be deleted). */
   notFound: "Dönem bulunamadı.",
+  /** Deleting removed no row: missing, not visible, or no longer a draft (only drafts are deleted, AC4). */
+  notFoundOrNotDraft: "Dönem bulunamadı ya da artık taslak değil. Yalnız taslak dönem silinebilir.",
   unexpected: "Dönem silinemedi. Lütfen tekrar deneyin.",
 } as const;
 
@@ -57,19 +59,21 @@ export const ASSIGNMENT_MESSAGES = {
   added: "Atama eklendi.",
   addFailed: "Atama eklenemedi. Lütfen tekrar deneyin.",
   removeFailed: "Atama kaldırılamadı. Lütfen tekrar deneyin.",
-  peerCountTooLow:
-    "Bu dönemin akran sayısı 3'ten az. Atamaları oluşturmadan önce dönem ayarlarından akran sayısını güncelleyin.",
   noProgramTeamUsers:
     "Aktif program ekibi üyesi bulunamadığı için program ekibi atamaları oluşturulmadı.",
   generateFailed: "Atamalar oluşturulamadı. Lütfen tekrar deneyin.",
   loadFailed: "Atamalar yüklenemedi. Lütfen sayfayı yenileyin.",
 } as const;
 
-export function formatSmallTeamPeerWarning(activeMemberCount: number): string {
+/** Shown when the peer count does not fit the team (needsSmallTeamPeerWarning); not a blocker. */
+export function formatSmallTeamPeerWarning(activeMemberCount: number, peerCount: number): string {
   if (activeMemberCount <= 0) {
-    return "Bu ekipte aktif üye yok; 3 akran şartı sağlanamaz.";
+    return "Bu ekipte aktif üye yok; akran değerlendirmesi oluşmaz.";
   }
-  return `Bu ekipte ${activeMemberCount} aktif üye var; 3 akran şartı sağlanamaz.`;
+  if (activeMemberCount === 1) {
+    return "Bu ekipte 1 aktif üye var; akran değerlendirmesi oluşmaz.";
+  }
+  return `Bu ekipte ${activeMemberCount} aktif üye var; kişi başına ${peerCount} ekip arkadaşı sağlanamaz. Bu ekipte herkes herkesi değerlendirir.`;
 }
 
 // Closing an active period by hand (US 1.4.3, T1.4.3-01). Session, role and

@@ -49,7 +49,7 @@ describe("selectStandalonePeriods (024)", () => {
     endsAt: "2026-09-21T15:00:00Z",
   });
 
-  it("keeps only inventories without a sprint: no peer imports, no sprint periods", () => {
+  it("keeps the periods without a sprint, peer imports too (PR #209 review 4); no sprint periods", () => {
     const rows = selectStandalonePeriods(
       [
         END,
@@ -60,9 +60,10 @@ describe("selectStandalonePeriods (024)", () => {
       ],
       undefined,
     );
-    expect(rows.map((row) => row.id)).toEqual(["base", "end"]);
+    expect(rows.map((row) => row.id)).toEqual(["base", "import", "end"]);
     expect(isStandalonePeriod(BASELINE)).toBe(true);
-    expect(isStandalonePeriod(item({ sprintId: null, source: "peer_import" }))).toBe(false);
+    expect(isStandalonePeriod(item({ sprintId: null, source: "peer_import" }))).toBe(true);
+    expect(isStandalonePeriod(item({ sprintId: 1, source: "peer_import" }))).toBe(false);
   });
 
   it("sorts oldest first and gives title, source, short date and progress", () => {
@@ -183,5 +184,25 @@ describe("squadCode and buildSquadCards (026)", () => {
   it("has no cards without a picked sprint or without participation numbers", () => {
     expect(buildSquadCards([item({ sprintId: 3 })], null, {})).toEqual([]);
     expect(buildSquadCards([item({ sprintId: 3 })], 3, undefined)[0].summary).toBeNull();
+  });
+});
+
+describe("buildSquadCards with more than one evaluation (Efe, 21 Ara)", () => {
+  it("gives each evaluation its own card, labelled with its round, ordered by round", () => {
+    const periods = [
+      item({ id: "a2", sprintId: 3, teamId: 1, teamName: "Çınar", round: 2, status: "active" }),
+      item({ id: "a1", sprintId: 3, teamId: 1, teamName: "Çınar", round: 1 }),
+      item({ id: "b1", sprintId: 3, teamId: 2, teamName: "Meşe", round: 1 }),
+    ];
+    const cards = buildSquadCards(periods, 3, undefined);
+    expect(cards.map((card) => [card.periodId, card.name])).toEqual([
+      ["a1", "Çınar · 1. değerlendirme"],
+      ["a2", "Çınar · 2. değerlendirme"],
+      ["b1", "Meşe"],
+    ]);
+  });
+
+  it("keeps the plain squad name when the round is missing (single evaluation)", () => {
+    expect(buildSquadCards([item({ id: "x", sprintId: 3 })], 3, undefined)[0]?.name).toBe("Çınar");
   });
 });

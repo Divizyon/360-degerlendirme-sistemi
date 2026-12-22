@@ -143,7 +143,7 @@ export function ClosePeriodButton({
   if (!isClosable && !outcome) return null;
 
   return (
-    <div className={isControlled && !outcome ? "contents" : "flex flex-col items-start gap-2"}>
+    <div className={isControlled && !outcome ? "contents" : "flex flex-col items-start gap-2 whitespace-normal"}>
       {isClosable && (
         // Confirmation dialog: clicking outside does not close it, only Vazgeç or Esc (Design Rules, section 5).
         <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>

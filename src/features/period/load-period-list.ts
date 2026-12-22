@@ -54,6 +54,8 @@ export type PeriodRow = {
   source: PeriodFormSource;
   status: string;
   resultStatus: string;
+  /** Evaluation number inside the sprint + squad + type (deg360.periods.round); 1 when missing. */
+  round?: number;
 };
 
 /** One line of the list, ready to show. */
@@ -71,6 +73,8 @@ export type PeriodListItem = {
   source: PeriodFormSource;
   /** "unknown" for database values that are not a valid combination (logged). */
   status: PeriodListStatus;
+  /** "2. değerlendirme" of the same sprint + squad + type (deg360.periods.round). Missing = 1. */
+  round?: number;
 };
 
 export type PeriodList = {
@@ -188,6 +192,7 @@ export async function loadPeriodList(
         originalEndsAt: row.originalEndsAt,
         source: row.source,
         status: listStatusOf(row, deps),
+        round: row.round ?? 1,
       }));
 
     const participationByPeriodId = await loadParticipation(periods, deps);

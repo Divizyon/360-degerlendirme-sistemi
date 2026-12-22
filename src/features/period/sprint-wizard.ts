@@ -4,8 +4,7 @@
 //
 // Types: the six rows of evaluation-types.ts. Only Öz, Akran and Mentor exist
 // in the real schema (relation groups of schemas.ts); İlerleme anketi, Lead and
-// Teknik are local prototype values (task 028), so they are shown and counted
-// but not saved ("yalnız önizleme").
+// Teknik are local prototype values (task 028), so they are shown and counted.
 // The estimate comes from sprint-wizard-assignments.ts (task 043), the dates
 // from sprint-wizard-schedule.ts (task 044).
 
@@ -19,12 +18,17 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { joinLabelParts } from "./label-parts";
 import { EVALUATION_TYPES, type EvaluationTypeKey } from "./evaluation-types";
 import { commonStatus } from "./period-overview-table";
 import type { PeriodListStatus } from "./period-status";
 import { shortIterationName } from "./period-detail";
-import { MIN_PEER_COUNT, type PeriodFormValues, type PeriodRelationGroup } from "./schemas";
-import { estimateSprintAssignments, type SprintWizardSprint } from "./sprint-wizard-assignments";
+import type { PeriodFormValues, PeriodRelationGroup } from "./schemas";
+import {
+  estimateSprintAssignments,
+  sprintWizardPeerCountError,
+  type SprintWizardSprint,
+} from "./sprint-wizard-assignments";
 import {
   formatScheduleRange,
   scheduleToPeriodDateTimes,
@@ -63,8 +67,16 @@ type StepInput = {
   sprintIds: readonly number[];
   types: readonly string[];
   schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">;
+  /** The typed "Akran" count (Atamalar); checked only while Akran is selected. */
+  peerCountText?: string;
   now?: Date;
 };
+
+/** Error of the typed peer count while Akran is selected, or null. */
+function peerCountBlocker(types: readonly string[], peerCountText: string | undefined): string | null {
+  if (peerCountText === undefined || !types.includes("teammate")) return null;
+  return sprintWizardPeerCountError(peerCountText);
+}
 
 /**
  * Why "Devam et" cannot move on from this step, or null. Sprint and Türler
@@ -73,6 +85,7 @@ type StepInput = {
 export function continueBlocker(stepId: SprintWizardStepId, input: StepInput): string | null {
   if (stepId === "sprints" && input.sprintIds.length === 0) return CONTINUE_MESSAGES.noSprint;
   if (stepId === "types" && input.types.length === 0) return CONTINUE_MESSAGES.noType;
+  if (stepId === "assignments") return peerCountBlocker(input.types, input.peerCountText);
   if (stepId === "schedule") return Object.values(validateSchedule(input.schedule, input.now))[0] ?? null;
   return null;
 }
@@ -94,8 +107,15 @@ export type WizardSquad = {
   /** Squad leads (from the sprint's existing period; 0 without one). */
   leadCount: number;
   mentorNames: string[];
-  /** The squad's system period in this sprint, if any: it is not created again. */
-  existingPeriodId: string | null;
+  /**
+   * System periods of the squad in this sprint, in any status. Several evaluations per
+   * sprint (Efe, 21 Ara): the squad is never skipped; the new period is the next round.
+   */
+  existingCount: number;
+  /** Of those, the draft or active ones: the new one opens next to them (warned). */
+  openCount: number;
+  /** Round the new period gets: the highest existing round + 1 (1 without any). */
+  nextRound: number;
 };
 
 export type WizardSprint = {
@@ -224,11 +244,6 @@ export function relationGroupsOfTypes(types: readonly EvaluationTypeKey[]): Peri
   });
 }
 
-/** Selected types that are not in the real schema (shown, not saved). */
-export function previewOnlyTypes(types: readonly EvaluationTypeKey[]): EvaluationTypeKey[] {
-  return types.filter((type) => RELATION_GROUP_OF_TYPE[type] === undefined);
-}
-
 export function evaluationTypeLabels(types: readonly EvaluationTypeKey[]): string[] {
   return EVALUATION_TYPES.filter((type) => types.includes(type.key)).map((type) => type.label);
 }
@@ -239,6 +254,7 @@ export function evaluationTypeLabels(types: readonly EvaluationTypeKey[]): strin
 export function toAssignmentSprints(sprints: readonly WizardSprint[]): SprintWizardSprint[] {
   return sprints.map((sprint) => {
     const squads = ownSquads(sprint).map((squad) => ({
+      name: squad.teamName,
       participantCount: squad.participantCount,
       leadCount: squad.leadCount,
       mentorCount: squad.mentorNames.length,
@@ -273,32 +289,41 @@ export function evaluationCountText(count: number): string {
 export type PlannedPeriod = {
   sprintId: number;
   sprintName: string;
-  /** Title of the new period: "Sprint 1 · Divizyon Günlüğü". */
+  /**
+   * Title of the new period: the sprint and the squad, "Sprint 1 · Marketplace · Çınar", so the
+   * squads of one sprint differ (PR #209 review 5); a squad named like the sprint is written once.
+   */
   periodTitle: string;
   teamId: number;
   teamName: string;
+  /** Round the new period gets ("2. değerlendirme"); the database sets the final one. */
+  round: number;
 };
 
 export type SavePlan = {
-  /** Sprint × own squad pairs without a period: one draft each. */
+  /** Every sprint × own squad pair: one new draft each, also next to earlier evaluations. */
   create: PlannedPeriod[];
-  /** Pairs that already have a period: skipped, listed on the review step. */
-  existing: (PlannedPeriod & { periodId: string })[];
 };
 
+/** "Sprint 2 · Marketplace · Çınar"; the sprint's own squad (same name as the sprint) is not repeated. */
+export function sprintSquadTitle(sprint: Pick<WizardSprint, "name" | "displayName">, teamName: string): string {
+  const same = sprint.name.trim().toLocaleLowerCase("tr") === teamName.trim().toLocaleLowerCase("tr");
+  return joinLabelParts([sprint.displayName, same ? null : teamName]);
+}
+
 export function buildSavePlan(sprints: readonly WizardSprint[]): SavePlan {
-  const plan: SavePlan = { create: [], existing: [] };
+  const plan: SavePlan = { create: [] };
   for (const sprint of sprints) {
     for (const squad of ownSquads(sprint)) {
-      const pair = {
+      const pair: PlannedPeriod = {
         sprintId: sprint.id,
         sprintName: sprint.name,
-        periodTitle: sprint.displayName,
+        periodTitle: sprintSquadTitle(sprint, squad.teamName),
         teamId: squad.teamId,
         teamName: squad.teamName,
+        round: squad.nextRound,
       };
-      if (squad.existingPeriodId === null) plan.create.push(pair);
-      else plan.existing.push({ ...pair, periodId: squad.existingPeriodId });
+      plan.create.push(pair);
     }
   }
   return plan;
@@ -308,8 +333,7 @@ export const SAVE_BLOCKER_MESSAGES = {
   noSprint: "En az bir sprint seçin.",
   noRealType:
     "Seçili türlerin hiçbiri bu sürümde kaydedilemiyor. Öz, Akran ya da Mentor türünden en az birini seçin.",
-  nothingToCreate: "Seçili sprintlerin dönemi zaten var; oluşturulacak yeni dönem yok.",
-  peerTooLow: `Akran sayısı kayıtta en az ${MIN_PEER_COUNT} olabilir (mevcut kural). Atamalar adımında ${MIN_PEER_COUNT} ya da 4 seçin.`,
+  nothingToCreate: "Seçili sprintlerde değerlendirilecek squad yok.",
 } as const;
 
 /** Why the draft cannot be saved yet; empty when it can. */
@@ -317,6 +341,8 @@ export function saveBlockers(input: {
   sprints: readonly WizardSprint[];
   types: readonly EvaluationTypeKey[];
   peerCount: number;
+  /** The typed "Akran" count; its field error blocks saving while Akran is selected. */
+  peerCountText?: string;
   schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">;
   now?: Date;
 }): string[] {
@@ -327,7 +353,8 @@ export function saveBlockers(input: {
   if (input.sprints.length > 0 && buildSavePlan(input.sprints).create.length === 0) {
     blockers.push(SAVE_BLOCKER_MESSAGES.nothingToCreate);
   }
-  if (groups.includes("peer") && input.peerCount < MIN_PEER_COUNT) blockers.push(SAVE_BLOCKER_MESSAGES.peerTooLow);
+  const peerError = peerCountBlocker(input.types, input.peerCountText);
+  if (peerError) blockers.push(peerError);
   blockers.push(...Object.values(validateSchedule(input.schedule, input.now)));
   return blockers;
 }
@@ -383,27 +410,4 @@ export function reviewRows(input: {
     },
     { label: "Süre", value: formatScheduleRange(input.schedule) || "—" },
   ];
-}
-
-/**
- * Prototype note (042 EK 4): there is no "mentor session" in the code, so the
- * text has no behaviour behind it.
- */
-export const MENTOR_SESSION_WARNING = "Mentor değerlendirmesi, sprintin mentor oturumu kaydedilince açılır.";
-
-/** Small notes under the warning box: what this version does not save. */
-export function reviewNotes(
-  types: readonly EvaluationTypeKey[],
-  schedule: Pick<SprintWizardSchedule, "autoSend" | "sendReminders">,
-): string[] {
-  const notes: string[] = [];
-  const preview = previewOnlyTypes(types);
-  if (preview.length > 0) {
-    notes.push(`${evaluationTypeLabels(preview).join(", ")}: yalnız önizleme, bu sürümde kaydedilmez.`);
-  }
-  notes.push("Form seçimi kaydedilmez; formlar taslakta Sorular sayfasından eklenir.");
-  if (schedule.autoSend || schedule.sendReminders) {
-    notes.push("Otomatik gönderim ve hatırlatma bu sürümde elle yapılır.");
-  }
-  return notes;
 }

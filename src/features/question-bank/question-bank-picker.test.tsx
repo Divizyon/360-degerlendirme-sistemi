@@ -9,6 +9,7 @@ import {
   filterPickerQuestions,
   initialPickerFilter,
   loadQuestionPicker,
+  pickerDataFor,
   toggleSelection,
   type LoadQuestionPickerDeps,
   type QuestionPickerData,
@@ -90,15 +91,24 @@ describe("loadQuestionPicker", () => {
 describe("picker filter and selection", () => {
   it("starts on the evaluation type's relation and filters by every field", async () => {
     const { questions } = await loaded();
-    expect(initialPickerFilter("teammate")).toEqual({ competencyId: "", questionType: "", relation: "teammate" });
-    expect(initialPickerFilter(null).relation).toBe("");
+    expect(initialPickerFilter(["teammate"])).toEqual({ competencyId: "", questionType: "", relation: "teammate" });
+    expect(initialPickerFilter([]).relation).toBe("");
 
     const ids = (filter: Parameters<typeof filterPickerQuestions>[1]) =>
       filterPickerQuestions(questions, filter).map((q) => q.id);
-    expect(ids(initialPickerFilter("teammate"))).toEqual(["q1", "q3"]);
-    expect(ids(initialPickerFilter("mentor"))).toEqual(["q2"]);
+    expect(ids(initialPickerFilter(["teammate"]))).toEqual(["q1", "q3"]);
+    expect(ids(initialPickerFilter(["mentor", "member_to_mentor"]))).toEqual(["q2"]);
     expect(ids({ competencyId: "c-ilet", questionType: "multiple_choice", relation: "" })).toEqual(["q3"]);
-    expect(ids(initialPickerFilter(null))).toEqual(["q1", "q2", "q3"]);
+    expect(ids(initialPickerFilter([]))).toEqual(["q1", "q2", "q3"]);
+  });
+
+  it("offers only questions with one of the type's relations, and their competencies", async () => {
+    const data = await loaded();
+    const mentor = pickerDataFor(data, ["mentor", "member_to_mentor"]);
+    expect(mentor.questions.map((q) => q.id)).toEqual(["q2"]);
+    expect(mentor.competencies.map((c) => c.name)).toEqual(["Ekip çalışması"]);
+    expect(pickerDataFor(data, ["self"]).questions.map((q) => q.id)).toEqual(["q1"]);
+    expect(pickerDataFor(data, []).questions).toEqual([]);
   });
 
   it("toggles ids in pick order without duplicates", () => {
@@ -112,7 +122,7 @@ describe("QuestionPickerPanel", () => {
   it("shows the filters, the questions for the type's relation, the count and the buttons", async () => {
     const data = await loaded();
     const html = renderToStaticMarkup(
-      <QuestionPickerPanel data={data} raterType="teammate" selectedIds={["q3"]} onConfirm={() => {}} onCancel={() => {}} />,
+      <QuestionPickerPanel data={data} relations={["teammate"]} selectedIds={["q3"]} onConfirm={() => {}} onCancel={() => {}} />,
     );
 
     expect(html).toContain('aria-label="Yetkinlik, tür ve ilişki filtresi"');
@@ -137,16 +147,23 @@ describe("QuestionPickerPanel", () => {
   });
 
   it("says when nothing fits the filter", async () => {
-    const data = await loaded();
+    const ready = await loaded();
+    // The only mentor question is Üye → Mentor; the window opens on Mentor → Üye.
+    const questions = ready.questions.map((q) => (q.id === "q2" ? { ...q, relations: ["member_to_mentor" as const] } : q));
+    const data = { ...ready, questions };
     const html = renderToStaticMarkup(
-      <QuestionPickerPanel data={data} raterType="member_to_program_team" selectedIds={[]} onConfirm={() => {}} onCancel={() => {}} />,
+      <QuestionPickerPanel data={data} relations={["mentor", "member_to_mentor"]} selectedIds={[]} onConfirm={() => {}} onCancel={() => {}} />,
     );
     expect(html).toContain("Bu filtreye uyan soru yok.");
     expect(html).toContain("0 soru seçildi");
+    // Only the type's relations can be filtered on.
+    expect(html).toContain("Tüm ilişkiler");
+    expect(html).toContain('value="member_to_mentor"');
+    expect(html).not.toContain('value="self"');
   });
 
   it("titles the window with the relation", () => {
-    expect(pickerTitle("mentor")).toBe("Soru seç · Mentor → Üye");
-    expect(pickerTitle(null)).toBe("Soru seç");
+    expect(pickerTitle(["mentor", "member_to_mentor"])).toBe("Soru seç · Mentor → Üye");
+    expect(pickerTitle([])).toBe("Soru seç");
   });
 });

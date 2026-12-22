@@ -71,10 +71,10 @@ describe("estimatePeerCount", () => {
     expect(estimatePeerCount(1, 4)).toBe(0);
   });
 
-  // The period schema accepts peerCount ≥ 3 only (MIN_PEER_COUNT), so 2 is not compared here.
+  // Any count 1..20 saves (Efe, 21 Ara), so the low counts are compared too.
   it("matches buildAssignments", () => {
     for (const size of [2, 5, 6, 9, 14]) {
-      for (const peerCount of [3, 4]) {
+      for (const peerCount of [1, 2, 3, 4, 12]) {
         const members = Array.from({ length: size }, (_, i) => ({ id: `u${i}`, teamId: "t" }));
         const built = buildAssignments({
           periodId: "p",

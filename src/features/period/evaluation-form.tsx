@@ -85,6 +85,11 @@ type EvaluationFormProps = {
    * button, "Gönder" is disabled and the bar says so. onAutosave / onSubmit are never called.
    */
   preview?: boolean;
+  /**
+   * Extra controls at the top of each question box (sprint wizard Kontrol step, Efe 21 Ara:
+   * move, take out and weight a question in the preview). Nothing extra when absent.
+   */
+  renderQuestionTools?: (question: EvaluationQuestion) => ReactNode;
 };
 
 /** Text in the bottom bar of a preview, in place of the autosave status. */
@@ -141,6 +146,7 @@ export function EvaluationForm({
   renderSummary,
   onDraftSaved,
   preview = false,
+  renderQuestionTools,
 }: EvaluationFormProps) {
   const sortedQuestions = useMemo(
     () => [...questions].sort((a, b) => a.position - b.position),
@@ -418,6 +424,7 @@ export function EvaluationForm({
           onFocusCapture={() => timerRef.current?.activate(question.id)}
           onPointerDownCapture={() => timerRef.current?.activate(question.id)}
         >
+          {renderQuestionTools?.(question)}
           <Controller
             control={control}
             name={question.id}

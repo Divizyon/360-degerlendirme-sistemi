@@ -10,8 +10,9 @@ import {
   type PeriodListItem,
   type PeriodParticipation,
 } from "./load-period-list";
+import { countRounds, periodRound, periodRoundLabel, roundGroupKey } from "./period-round-label";
 import type { PeriodListStatus } from "./period-status";
-import { isInventorySource, PERIOD_SOURCE_LABELS } from "./schemas";
+import { PERIOD_SOURCE_LABELS } from "./schemas";
 
 const TURKISH_SHORT_MONTHS = [
   "Oca",
@@ -163,9 +164,13 @@ export function summarizeSquadCard(
   return { assigned, completed, participantCount, rows: buildCardRows(totalsByRaterType) };
 }
 
-/** An inventory period with no sprint: shown under "Sprintten bağımsız değerlendirmeler", never as a sprint card. */
+/**
+ * A period with no sprint (an inventory or a peer import): shown under "Sprintten bağımsız
+ * değerlendirmeler", never as a sprint card. Peer imports are included so they can be opened
+ * from the list (PR #209 review 4). A system period always has a sprint.
+ */
 export function isStandalonePeriod(period: Pick<PeriodListItem, "sprintId" | "source">): boolean {
-  return period.sprintId === null && isInventorySource(period.source);
+  return period.sprintId === null && period.source !== "system";
 }
 
 export type StandalonePeriodRow = {
@@ -181,9 +186,8 @@ export type StandalonePeriodRow = {
 };
 
 /**
- * "Sprintten bağımsız değerlendirmeler" (024): inventory periods of the selected
- * iteration that belong to no sprint. Imports (`peer_import`) and system periods
- * are left out. Oldest start first (so "dönem başı" comes before "dönem sonu"),
+ * "Sprintten bağımsız değerlendirmeler" (024): periods of the selected iteration that
+ * belong to no sprint (inventories and peer imports; PR #209 review 4). Oldest start first (so "dönem başı" comes before "dönem sonu"),
  * then by title.
  */
 export function selectStandalonePeriods(
@@ -269,6 +273,7 @@ export type SquadCard = {
   periodId: string;
   /** "SPR-01" .. "SPR-04"; null for a period without a squad. */
   code: string | null;
+  /** "Squad A"; "Squad A · 2. değerlendirme" when the squad has more than one evaluation in the sprint. */
   name: string;
   status: PeriodListStatus;
   dateRange: string;
@@ -278,30 +283,37 @@ export type SquadCard = {
 
 /**
  * One card per squad period of the selected sprint (squads without a period
- * have no card), ordered by squad id, then name. Inventories without a sprint
- * never reach here (they have no sprint id).
+ * have no card), ordered by squad id, then name, then evaluation number. A squad
+ * with more than one evaluation gets one card per evaluation, "Squad A · 2.
+ * değerlendirme" (Efe, 21 Ara). Inventories without a sprint never reach here.
  */
 export function buildSquadCards(
   periods: readonly Pick<
     PeriodListItem,
-    "id" | "sprintId" | "teamId" | "teamName" | "source" | "status" | "startsAt" | "endsAt"
+    "id" | "sprintId" | "teamId" | "teamName" | "source" | "status" | "startsAt" | "endsAt" | "round"
   >[],
   sprintId: number | null,
   participation: Record<string, PeriodParticipation> | undefined,
 ): SquadCard[] {
   if (sprintId === null) return [];
-  return periods
-    .filter((period) => period.sprintId === sprintId)
+  const inSprint = periods.filter((period) => period.sprintId === sprintId);
+  const rounds = countRounds(inSprint);
+  return inSprint
     .sort(
       (a, b) =>
         (a.teamId ?? Number.MAX_SAFE_INTEGER) - (b.teamId ?? Number.MAX_SAFE_INTEGER) ||
         a.teamName.localeCompare(b.teamName, "tr") ||
+        periodRound(a) - periodRound(b) ||
         a.id.localeCompare(b.id),
     )
     .map((period) => ({
       periodId: period.id,
       code: squadCode(period.teamId),
-      name: period.teamName === MISSING_NAME ? PERIOD_SOURCE_LABELS[period.source] : period.teamName,
+      name: periodRoundLabel(
+        period.teamName === MISSING_NAME ? PERIOD_SOURCE_LABELS[period.source] : period.teamName,
+        periodRound(period),
+        period.teamId === null ? 1 : (rounds.get(roundGroupKey(period)) ?? 1),
+      ),
       status: period.status,
       dateRange: formatShortTurkishDateRange(period.startsAt, period.endsAt),
       summary: summarizeSquadCard([period], participation),

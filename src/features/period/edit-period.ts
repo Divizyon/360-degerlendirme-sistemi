@@ -12,6 +12,7 @@ import {
   type CreatePeriodResult,
   isUniqueViolation,
   periodConflict,
+  ROUND_ATTEMPTS,
   toId,
   toIsoString,
 } from "./create-period";
@@ -36,6 +37,8 @@ export type PeriodChanges = {
   assignment_rater_types: RaterType[];
   /** Left out for an inventory. */
   peer_count?: number;
+  /** Set only when a system period moves to another sprint or squad. */
+  round?: number;
 };
 
 export interface UpdatePeriodDeps {
@@ -48,6 +51,10 @@ export interface UpdatePeriodDeps {
     source: PeriodFormSource,
     excludePeriodId: string,
   ): Promise<{ id: string } | null>;
+  /** Sprint and squad the period has now; null when it is not visible. */
+  getPeriodScope(periodId: string): Promise<{ sprintId: number | null; teamId: number | null } | null>;
+  /** The next round of a system period in this sprint and squad (deg360.next_period_round). */
+  nextRound(sprintId: number, teamId: number, source: PeriodFormSource): Promise<number>;
   /**
    * Updates the period only if it is still a draft of this source, in one query.
    * The source comes from the browser, so it is checked, never written. Returns
@@ -99,10 +106,13 @@ export async function updatePeriod(
     const sprintId = toId(parsed.data.sprintId);
     const teamId = toId(parsed.data.teamId);
 
-    // 4. Only one period per sprint, team and source (same rule as creating). This period
-    // itself does not count, so saving it unchanged is allowed.
-    const openPeriod = await deps.findOpenPeriod(sprintId, teamId, source, id.data);
-    if (openPeriod) return periodConflict(source, openPeriod.id);
+    // 4. Inventory: only one per sprint and squad (same rule as creating). This period
+    // itself does not count, so saving it unchanged is allowed. A system period has
+    // no such limit: several evaluations per sprint and squad (Efe, 21 Ara).
+    if (isInventorySource(source)) {
+      const openPeriod = await deps.findOpenPeriod(sprintId, teamId, source, id.data);
+      if (openPeriod) return periodConflict(source, openPeriod.id);
+    }
 
     // 5. Save, only while the period is a draft (AC4). Form values are Turkey
     // time; the database gets UTC ISO text.
@@ -113,6 +123,8 @@ export async function updatePeriod(
       ends_at: toIsoString(parsed.data.endsAt),
       ...assignmentColumns(parsed.data),
     };
+
+    if (source === "system") return await updateSystemPeriod(id.data, sprintId, teamId, changes, deps);
 
     try {
       const updated = await deps.updateDraftPeriod(id.data, source, changes);
@@ -131,6 +143,34 @@ export async function updatePeriod(
     // 7. Anything unexpected: log the details, show a generic message.
     deps.logError?.(error);
     return { ok: false, message: EDIT_MESSAGES.unexpected };
+  }
+}
+
+/**
+ * A system period keeps its round while it stays in its sprint and squad. Moved,
+ * it takes the next round there (one retry when someone saves the same at once).
+ */
+async function updateSystemPeriod(
+  periodId: string,
+  sprintId: number,
+  teamId: number,
+  changes: PeriodChanges,
+  deps: UpdatePeriodDeps,
+): Promise<UpdatePeriodResult> {
+  const scope = await deps.getPeriodScope(periodId);
+  if (!scope) return { ok: false, message: EDIT_MESSAGES.notFoundOrNotDraft };
+  const moved = scope.sprintId !== sprintId || scope.teamId !== teamId;
+
+  for (let attempt = 1; ; attempt += 1) {
+    const round = moved ? { round: await deps.nextRound(sprintId, teamId, "system") } : {};
+    try {
+      const updated = await deps.updateDraftPeriod(periodId, "system", { ...changes, ...round });
+      if (!updated) return { ok: false, message: EDIT_MESSAGES.notFoundOrNotDraft };
+      return { ok: true, data: { id: updated.id } };
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      if (!moved || attempt >= ROUND_ATTEMPTS) return { ok: false, message: MESSAGES.roundConflict };
+    }
   }
 }
 

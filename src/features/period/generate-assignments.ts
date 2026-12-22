@@ -102,10 +102,6 @@ export async function generatePeriodAssignments(
     }
 
     const peerOpen = period.assignmentRaterTypes.includes("teammate");
-    if (peerOpen && period.peerCount < MIN_PEER_COUNT) {
-      return { ok: false, message: ASSIGNMENT_MESSAGES.peerCountTooLow };
-    }
-
     // 4. Members and mentors of period.team_id on the opening day (Ahmet Özçelik, 18.12):
     //    on the team on coalesce(started_at, starts_at) in Turkey time. Same rule as
     //    deg360.populate_period_scope, which fills the period scope when the period opens.

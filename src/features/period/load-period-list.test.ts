@@ -238,6 +238,7 @@ describe("loadPeriodList", () => {
         originalEndsAt: "2026-12-10T20:59:00+00:00",
         source: "system",
         status: "active",
+        round: 1,
       },
       {
         id: "unknown-ids",
@@ -250,6 +251,7 @@ describe("loadPeriodList", () => {
         originalEndsAt: "2026-12-10T20:59:00+00:00",
         source: "system",
         status: "closed",
+        round: 1,
       },
       {
         id: "old",
@@ -262,6 +264,7 @@ describe("loadPeriodList", () => {
         originalEndsAt: "2026-12-10T20:59:00+00:00",
         source: "system",
         status: "published",
+        round: 1,
       },
       {
         id: "imported",
@@ -274,6 +277,7 @@ describe("loadPeriodList", () => {
         originalEndsAt: "2026-12-10T20:59:00+00:00",
         source: "system",
         status: "approved",
+        round: 1,
       },
     ]);
   });

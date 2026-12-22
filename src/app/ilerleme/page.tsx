@@ -13,7 +13,7 @@ import { OverallCompletionView } from "@/features/results/overall-completion-vie
 import { StandaloneCompletionView } from "@/features/results/standalone-completion-view";
 
 export const metadata: Metadata = {
-  title: "Değerlendirme İlerlemesi",
+  title: "Değerlendirme takibi",
 };
 
 type ProgressPageProps = {

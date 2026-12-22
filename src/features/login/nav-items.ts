@@ -106,12 +106,13 @@ const NAV_ITEMS = {
   },
   progress: {
     href: "/ilerleme",
-    label: "Katılım takibi",
+    label: "Değerlendirme takibi",
     icon: Activity,
   },
   teamResults: {
     href: "/sonuclar/ekipler",
-    label: "Ekip sonuçları",
+    // Efe (21 Ara): the page shows the program-wide results too, so just "Sonuçlar".
+    label: "Sonuçlar",
     icon: Users,
   },
   participants: {

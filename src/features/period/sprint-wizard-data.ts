@@ -9,6 +9,7 @@ import { requirePermission } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 
 import { toPeriodAuthorization } from "./period-access";
+import { periodRound } from "./period-round-label";
 import {
   loadSprintWizard,
   type LoadSprintWizardDeps,
@@ -70,10 +71,13 @@ function createDeps(): LoadSprintWizardDeps {
     },
 
     async listPeriods(sprintIds) {
+      // GEÇİCİ: periods.round is not in src/types/database.ts yet; the select names it
+      // under the typed column list and periodRound reads it (missing or bad → 1). After
+      // `npm run db:types` the cast goes and round is read like the others.
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
-        .select("id, sprint_id, team_id, status, result_status")
+        .select("id, sprint_id, team_id, status, result_status, round" as "id, sprint_id, team_id, status, result_status")
         .eq("source", "system")
         .in("sprint_id", [...sprintIds]);
       if (error) fail(error);
@@ -87,6 +91,7 @@ function createDeps(): LoadSprintWizardDeps {
                 teamId: row.team_id,
                 status: row.status,
                 resultStatus: row.result_status,
+                round: periodRound(row as { round?: number | null }),
               },
             ],
       );

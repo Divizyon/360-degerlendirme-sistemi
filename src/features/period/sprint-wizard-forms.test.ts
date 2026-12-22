@@ -1,106 +1,226 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { EVALUATION_TYPES } from "./evaluation-types";
 import {
-  buildSprintWizardFormOptions,
-  chosenFormOption,
-  defaultSprintWizardFormOptions,
-  initialSprintWizardFormChoices,
-  loadSprintWizardFormOptions,
-  SPRINT_WIZARD_FORMS_MESSAGES,
-  type SprintWizardFormSourceRows,
+  applyPickedQuestions,
+  canPickQuestions,
+  defaultQuestionIds,
+  extendQuestionPool,
+  hasOwnQuestions,
   loadSprintWizardFormPreview,
+  loadSprintWizardQuestionPool,
+  moveShownQuestion,
   previewQuestionsFor,
   previewRelations,
   questionIdsToCopy,
-  TYPE_PICKER_RELATION,
-  withSelectedQuestions,
+  mergeOrders,
+  removeQuestionFromEvaluation,
   SPRINT_WIZARD_FORM_PREVIEW_MESSAGES,
+  SPRINT_WIZARD_FORMS_MESSAGES,
+  type SprintWizardQuestionPool,
+  pickerRelations,
+  shareQuestionsAcrossTypes,
+  toQuestionPool,
+  typeQuestionIds,
+  typeQuestionsSummary,
+  noQuestionsBlocker,
+  typesWithoutQuestions,
 } from "./sprint-wizard-forms";
 
-const ROWS: SprintWizardFormSourceRows = {
-  iterations: [
-    { id: 8, name: "Güz 2026 Dönemi" },
-    { id: 7, name: "Yaz 2026 Dönemi" },
-  ],
-  periodQuestions: [
-    { periodId: "old", iterationId: 8, periodCreatedAt: "2026-11-01T00:00:00Z", raterTypes: ["teammate"] },
-    { periodId: "new", iterationId: 8, periodCreatedAt: "2026-12-01T00:00:00Z", raterTypes: ["teammate", "self"] },
-    { periodId: "y1", iterationId: 7, periodCreatedAt: "2026-07-01T00:00:00Z", raterTypes: ["member_to_lead"] },
-    { periodId: "x", iterationId: null, periodCreatedAt: "2026-12-05T00:00:00Z", raterTypes: ["mentor"] },
-  ],
-  bankQuestions: [{ raterTypes: ["teammate", "mentor"] }],
-};
+// The bank in its own order (created_at, id).
+const POOL: SprintWizardQuestionPool = [
+  { id: "t1", raterTypes: ["teammate"] },
+  { id: "s1", raterTypes: ["self", "teammate"] },
+  { id: "m1", raterTypes: ["member_to_mentor"] },
+  { id: "t2", raterTypes: ["teammate"] },
+];
 
-describe("buildSprintWizardFormOptions", () => {
-  const options = buildSprintWizardFormOptions(ROWS);
-
-  it("lists iterations with questions first, then the bank, previewing the newest period", () => {
-    expect(options.teammate).toEqual([
-      { value: "iteration:8", label: "Güz 2026 · Akran", source: "iteration", preview: { source: "period", periodId: "new" } },
-      { value: "bank", label: "Soru havuzu · Akran", source: "bank", preview: { source: "bank" } },
-    ]);
+// Efe (21 Ara): no form select; a type asks its picked questions or its bank questions.
+describe("mergeOrders", () => {
+  it("keeps every list's order; a question only one type asks stays in its place", () => {
+    // Akran moved its open ended o1 between s1 and s2 (E1: it used to go to the end).
+    expect(mergeOrders([["s1", "s2", "s3"], ["s1", "o1", "s2", "s3", "o2"]])).toEqual(["s1", "o1", "s2", "s3", "o2"]);
   });
 
-  it("matches either direction of a two-way type", () => {
-    expect(options.lead.map((option) => option.label)).toEqual(["Yaz 2026 · Lead"]);
+  it("settles lists that disagree by the first seen, and keeps every question once", () => {
+    expect(mergeOrders([["a", "b"], ["b", "a", "c"]])).toEqual(["a", "b", "c"]);
+    expect(mergeOrders([[], ["x"], ["x", "y"]])).toEqual(["x", "y"]);
+  });
+});
+
+describe("questions of a type", () => {
+  it("defaults to the type's active bank questions in the bank's order (either direction counts)", () => {
+    expect(defaultQuestionIds(POOL, "teammate")).toEqual(["t1", "s1", "t2"]);
+    expect(defaultQuestionIds(POOL, "self")).toEqual(["s1"]);
+    expect(defaultQuestionIds(POOL, "mentor")).toEqual(["m1"]);
+    expect(defaultQuestionIds(POOL, "technical")).toEqual([]);
   });
 
-  it("skips periods without an iteration", () => {
-    expect(options.mentor.map((option) => option.value)).toEqual(["bank"]);
+  it("uses the type's own list when it has one, an empty one included", () => {
+    expect(typeQuestionIds(POOL, {}, "teammate")).toEqual(["t1", "s1", "t2"]);
+    expect(typeQuestionIds(POOL, { teammate: ["t2", "t1"] }, "teammate")).toEqual(["t2", "t1"]);
+    expect(typeQuestionIds(POOL, { teammate: [] }, "teammate")).toEqual([]);
+    expect(hasOwnQuestions({ teammate: [] }, "teammate")).toBe(true);
+    expect(hasOwnQuestions({}, "teammate")).toBe(false);
   });
 
-  it("falls back to 'Varsayılan form' without a source", () => {
-    expect(options.technical).toEqual([
-      { value: "default", label: "Varsayılan form", source: "default", preview: null },
-    ]);
-    expect(Object.keys(defaultSprintWizardFormOptions())).toEqual(EVALUATION_TYPES.map((type) => type.key));
+  it("summarises the count and where the questions come from", () => {
+    expect(typeQuestionsSummary(POOL, {}, "teammate")).toBe("3 soru · Soru havuzu");
+    expect(typeQuestionsSummary(POOL, { teammate: ["t1", "t2"] }, "teammate")).toBe("2 soru · Seçilen sorular");
+    expect(typeQuestionsSummary(POOL, {}, "technical")).toBe("Soru yok · Soru havuzu");
   });
 
-  it("offers the bank for a prototype type too", () => {
-    const own = buildSprintWizardFormOptions({ ...ROWS, bankQuestions: [{ raterTypes: ["progress_survey"] }] });
-    expect(own.progress_survey).toEqual([
-      { value: "bank", label: "Soru havuzu · İlerleme anketi", source: "bank", preview: { source: "bank" } },
+  it("copies every selected type's questions once each, keeping every type's order, defaults included", () => {
+    // Akran asks t1, s1, t2; Öz only s1: s1 is copied once, in its place in Akran.
+    expect(questionIdsToCopy(["teammate", "self"], POOL, {})).toEqual(["t1", "s1", "t2"]);
+    // An own list keeps its order; a type that is not selected is not copied.
+    expect(questionIdsToCopy(["teammate"], POOL, { teammate: ["t2", "t1"], mentor: ["m1"] })).toEqual(["t2", "t1"]);
+    // Every question taken out: nothing for that type.
+    expect(questionIdsToCopy(["teammate"], POOL, { teammate: [] })).toEqual([]);
+  });
+
+  it("the picker offers the type's relations; İlerleme anketi, Lead and Teknik cannot pick", () => {
+    expect(pickerRelations("self")).toEqual(["self"]);
+    expect(pickerRelations("teammate")).toEqual(["teammate"]);
+    expect(pickerRelations("mentor")).toEqual(["mentor", "member_to_mentor"]);
+    for (const key of ["progress_survey", "lead", "technical"] as const) {
+      expect(pickerRelations(key)).toEqual([]);
+      expect(canPickQuestions(key)).toBe(false);
+    }
+  });
+
+  it("leaves out picks that do not fit the type or left the active bank: not counted, not copied", () => {
+    const picked = { lead: ["s1"], technical: ["t1"], self: ["t1", "s1", "gone"], mentor: ["m1", "t2"] };
+    expect(typeQuestionIds(POOL, picked, "lead")).toEqual([]);
+    expect(typeQuestionIds(POOL, picked, "self")).toEqual(["s1"]);
+    expect(typeQuestionIds(POOL, picked, "mentor")).toEqual(["m1"]);
+    expect(questionIdsToCopy(["self", "lead", "technical", "mentor"], POOL, picked)).toEqual(["s1", "m1"]);
+    expect(typesWithoutQuestions(POOL, picked, ["self", "lead", "technical"])).toEqual(["lead", "technical"]);
+  });
+});
+
+// Kontrol step edits (Efe, 21 Ara).
+describe("editing a type's questions", () => {
+  it("moves a question up or down; the type's default becomes its own list", () => {
+    const shown = ["t1", "s1", "t2"];
+    expect(moveShownQuestion(POOL, {}, "teammate", shown, "s1", -1)).toEqual({ teammate: ["s1", "t1", "t2"] });
+    expect(moveShownQuestion(POOL, { teammate: ["t2", "t1"] }, "teammate", ["t2", "t1"], "t2", 1)).toEqual({
+      teammate: ["t1", "t2"],
+    });
+  });
+
+  it("swaps with the shown neighbour, skipping questions of the other relation", () => {
+    // Mentor: m1 is Üye → Mentor; f1 and f2 are Mentor → Üye. Shown: the Mentor → Üye ones.
+    const pool = [...POOL, { id: "f1", raterTypes: ["mentor"] }, { id: "f2", raterTypes: ["mentor"] }];
+    const selected = { mentor: ["f1", "m1", "f2"] };
+    expect(moveShownQuestion(pool, selected, "mentor", ["f1", "f2"], "f2", -1)).toEqual({ mentor: ["f2", "m1", "f1"] });
+  });
+
+  it("swaps a shared question in every type that asks both (one position per period)", () => {
+    const shared: SprintWizardQuestionPool = [
+      { id: "a", raterTypes: ["self", "teammate"] },
+      { id: "b", raterTypes: ["self", "teammate"] },
+      { id: "o", raterTypes: ["teammate"] },
+    ];
+    // Moved in Akran: Öz follows, and the copy keeps the new order (E1, test 21 Ara).
+    const moved = moveShownQuestion(shared, {}, "teammate", ["a", "b", "o"], "a", 1);
+    expect(moved).toEqual({ self: ["b", "a"], teammate: ["b", "a", "o"] });
+    expect(questionIdsToCopy(["self", "teammate"], shared, moved)).toEqual(["b", "a", "o"]);
+  });
+
+  it("does nothing at an end or for a question that is not shown", () => {
+    const selected = { teammate: ["t1", "t2"] };
+    const shown = ["t1", "t2"];
+    expect(moveShownQuestion(POOL, selected, "teammate", shown, "t1", -1)).toBe(selected);
+    expect(moveShownQuestion(POOL, selected, "teammate", shown, "t2", 1)).toBe(selected);
+    expect(moveShownQuestion(POOL, selected, "teammate", shown, "m1", 1)).toBe(selected);
+  });
+
+  it("takes a question out of every type that asks it; other types keep their default", () => {
+    // s1 is asked by Öz and Akran (both by default): both get their own list without it.
+    expect(removeQuestionFromEvaluation(POOL, {}, "s1")).toEqual({ self: [], teammate: ["t1", "t2"] });
+    // An own list loses it too; Mentor never asked it and stays on the default.
+    expect(removeQuestionFromEvaluation(POOL, { teammate: ["s1", "t2"] }, "s1")).toEqual({ self: [], teammate: ["t2"] });
+    expect(questionIdsToCopy(["self", "teammate", "mentor"], POOL, removeQuestionFromEvaluation(POOL, {}, "s1"))).toEqual([
+      "t1",
+      "t2",
+      "m1",
     ]);
   });
 });
 
-describe("choices", () => {
-  const options = buildSprintWizardFormOptions(ROWS);
-
-  it("starts with the first option of each type", () => {
-    const choices = initialSprintWizardFormChoices(options);
-    expect(choices.teammate).toBe("iteration:8");
-    expect(choices.technical).toBe("default");
+// A period has one copy of a question, asked by every type it fits.
+describe("questions shared by several types", () => {
+  it("a question asked in one selected type is in the other selected types it fits", () => {
+    // Akran's own list has no s1, but Öz asks it and s1 also has the Akran relation.
+    const selected = { teammate: ["t1"] };
+    expect(shareQuestionsAcrossTypes(POOL, selected, ["self", "teammate"])).toEqual({ teammate: ["t1", "s1"] });
+    // Öz not selected: s1 is not copied, so Akran does not get it.
+    expect(shareQuestionsAcrossTypes(POOL, selected, ["teammate"])).toBe(selected);
+    expect(shareQuestionsAcrossTypes(POOL, {}, ["self", "teammate"])).toEqual({});
   });
 
-  it("finds the chosen option, falling back to the first", () => {
-    expect(chosenFormOption(options, { teammate: "bank" }, "teammate")?.label).toBe("Soru havuzu · Akran");
-    expect(chosenFormOption(options, { teammate: "gone" }, "teammate")?.value).toBe("iteration:8");
+  it("unticking a shared question in the picker takes it out of every type", () => {
+    const next = applyPickedQuestions(POOL, {}, "teammate", ["t2", "t1"]);
+    expect(next).toEqual({ teammate: ["t2", "t1"], self: [] });
+    expect(questionIdsToCopy(["self", "teammate"], POOL, shareQuestionsAcrossTypes(POOL, next, ["self", "teammate"]))).toEqual(["t2", "t1"]);
+  });
+
+  it("does not pick for a type without a bank relation", () => {
+    const selected = {};
+    expect(applyPickedQuestions(POOL, selected, "lead", ["t1"])).toBe(selected);
+  });
+
+  it("keeps a picked question that was added to the bank after the page was opened", () => {
+    const pool = extendQuestionPool(POOL, [{ id: "new", raterTypes: ["self"] }, POOL[0]]);
+    expect(pool.map((question) => question.id)).toEqual(["t1", "s1", "m1", "t2", "new"]);
+    expect(typeQuestionIds(pool, applyPickedQuestions(pool, {}, "self", ["s1", "new"]), "self")).toEqual(["s1", "new"]);
+    expect(extendQuestionPool(POOL, [POOL[0]])).toBe(POOL);
   });
 });
 
-describe("loadSprintWizardFormOptions", () => {
+describe("toQuestionPool", () => {
+  it("leaves out questions of a competency that is no longer used: a period cannot take them", () => {
+    const row = (id: string, competency_id: string | null) => ({
+      id,
+      rater_types: ["self"],
+      question_type: "scale",
+      competency_id,
+      body: `Soru ${id}`,
+    });
+    const pool = toQuestionPool(
+      [row("q1", "active"), row("q2", "passive"), row("q3", null)],
+      [
+        { id: "active", name: "İletişim", is_active: true },
+        { id: "passive", name: "Eski", is_active: false },
+      ],
+    );
+    expect(pool).toEqual([
+      { id: "q1", raterTypes: ["self"], questionType: "scale", competencyName: "İletişim", body: "Soru q1" },
+    ]);
+  });
+});
+
+describe("loadSprintWizardQuestionPool", () => {
   it("checks permission before reading", async () => {
-    const readSources = vi.fn();
-    const result = await loadSprintWizardFormOptions({
+    const readPool = vi.fn();
+    const result = await loadSprintWizardQuestionPool({
       authorize: async () => ({ ok: false, message: "Yetkin yok." }),
-      readSources,
+      readPool,
     });
     expect(result).toEqual({ ok: false, message: "Yetkin yok." });
-    expect(readSources).not.toHaveBeenCalled();
+    expect(readPool).not.toHaveBeenCalled();
   });
 
-  it("builds the options", async () => {
-    const result = await loadSprintWizardFormOptions({ authorize: async () => ({ ok: true }), readSources: async () => ROWS });
-    expect(result.ok && result.data.teammate[0].label).toBe("Güz 2026 · Akran");
+  it("returns the bank", async () => {
+    const result = await loadSprintWizardQuestionPool({ authorize: async () => ({ ok: true }), readPool: async () => POOL });
+    expect(result).toEqual({ ok: true, data: POOL });
   });
 
   it("hides read errors behind a Turkish message", async () => {
     const logError = vi.fn();
-    const result = await loadSprintWizardFormOptions({
+    const result = await loadSprintWizardQuestionPool({
       authorize: async () => ({ ok: true }),
-      readSources: async () => {
+      readPool: async () => {
         throw new Error("relation does not exist");
       },
       logError,
@@ -111,7 +231,7 @@ describe("loadSprintWizardFormOptions", () => {
 });
 
 describe("form preview (Efe, 21 Ara)", () => {
-  const PERIOD_ID = "0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90";
+  const ID = "0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90";
   const q = (id: string, raterTypes: string[] = ["teammate"]) => ({
     id,
     body: `Soru ${id}`,
@@ -139,24 +259,28 @@ describe("form preview (Efe, 21 Ara)", () => {
   it("loadSprintWizardFormPreview: permission first, then the input, then only the type's questions", async () => {
     const readQuestions = vi.fn(async () => [q("t1"), q("m1", ["mentor"]), q("s1", ["self", "teammate"])]);
     const ok = await loadSprintWizardFormPreview(
-      { source: "period", typeKey: "teammate", periodId: PERIOD_ID },
+      { typeKey: "teammate", questionIds: [ID] },
       { authorize: async () => ({ ok: true }), readQuestions },
     );
-    expect(readQuestions).toHaveBeenCalledWith({ source: "period", typeKey: "teammate", periodId: PERIOD_ID }, ["teammate"]);
+    expect(readQuestions).toHaveBeenCalledWith({ typeKey: "teammate", questionIds: [ID] });
     expect(ok.ok && ok.data.map((item) => item.id)).toEqual(["t1", "s1"]);
 
     // Denied: nothing is read, the guard's message is returned.
     const denied = vi.fn();
     expect(
-      await loadSprintWizardFormPreview({ source: "bank", typeKey: "mentor" }, {
+      await loadSprintWizardFormPreview({ typeKey: "mentor", questionIds: [ID] }, {
         authorize: async () => ({ ok: false, message: "Yetkiniz yok." }),
         readQuestions: denied,
       }),
     ).toEqual({ ok: false, message: "Yetkiniz yok." });
     expect(denied).not.toHaveBeenCalled();
 
-    // Bad input (unknown type, period id not a uuid): a message, nothing read.
-    for (const input of [{ source: "bank", typeKey: "nope" }, { source: "period", typeKey: "self", periodId: "x" }]) {
+    // Bad input (unknown type, id not a uuid, no ids): a message, nothing read.
+    for (const input of [
+      { typeKey: "nope", questionIds: [ID] },
+      { typeKey: "self", questionIds: ["x"] },
+      { typeKey: "self", questionIds: [] },
+    ]) {
       expect(
         await loadSprintWizardFormPreview(input, { authorize: async () => ({ ok: true }), readQuestions: denied }),
       ).toEqual({ ok: false, message: SPRINT_WIZARD_FORM_PREVIEW_MESSAGES.invalid });
@@ -166,7 +290,7 @@ describe("form preview (Efe, 21 Ara)", () => {
     // A read error is logged and becomes a Turkish message without details.
     const logError = vi.fn();
     expect(
-      await loadSprintWizardFormPreview({ source: "bank", typeKey: "self" }, {
+      await loadSprintWizardFormPreview({ typeKey: "self", questionIds: [ID] }, {
         authorize: async () => ({ ok: true }),
         readQuestions: async () => {
           throw new Error("db");
@@ -178,49 +302,16 @@ describe("form preview (Efe, 21 Ara)", () => {
   });
 });
 
-describe("Soru seç: picked questions as a form (Efe, 21 Ara)", () => {
-  const options = buildSprintWizardFormOptions({
-    iterations: [],
-    periodQuestions: [],
-    bankQuestions: [{ raterTypes: ["teammate"] }],
-  });
-
-  it("adds 'Seçilen sorular (N)' first for a type with picked questions", () => {
-    const shown = withSelectedQuestions(options, { teammate: ["a", "b"] });
-    expect(shown.teammate[0]).toEqual({
-      value: "selected",
-      label: "Seçilen sorular (2)",
-      source: "selected",
-      preview: { source: "selected", questionIds: ["a", "b"] },
-    });
-    expect(shown.teammate[1]?.value).toBe("bank");
-    expect(shown.self).toEqual(options.self);
-    expect(withSelectedQuestions(shown, {}).teammate).toEqual(options.teammate);
-  });
-
-  it("copies the picked questions of the selected types whose form is 'Seçilen sorular', once each", () => {
-    const selected = { teammate: ["a", "b"], self: ["b", "c"], mentor: ["d"] };
-    expect(questionIdsToCopy(["self", "teammate"], { teammate: "selected", self: "selected", mentor: "selected" }, selected)).toEqual([
-      "b",
-      "c",
-      "a",
-    ]);
-    // Another form chosen, or the type not selected: not copied.
-    expect(questionIdsToCopy(["teammate"], { teammate: "bank" }, selected)).toEqual([]);
-    expect(questionIdsToCopy(["self"], { mentor: "selected" }, selected)).toEqual([]);
-  });
-
-  it("the picker starts on the type's relation; types without a bank relation get null", () => {
-    expect(TYPE_PICKER_RELATION).toMatchObject({ self: "self", teammate: "teammate", mentor: "mentor", lead: null, technical: null, progress_survey: null });
-  });
-
-  it("previews picked questions by id", async () => {
-    const id = "0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90";
-    const readQuestions = vi.fn(async () => []);
-    await loadSprintWizardFormPreview(
-      { source: "selected", typeKey: "teammate", questionIds: [id] },
-      { authorize: async () => ({ ok: true }), readQuestions },
-    );
-    expect(readQuestions).toHaveBeenCalledWith({ source: "selected", typeKey: "teammate", questionIds: [id] }, ["teammate"]);
+describe("typesWithoutQuestions / noQuestionsBlocker (PR #209 review K-7)", () => {
+  it("names the selected types that would ask no question", () => {
+    const pool = [{ id: "t1", raterTypes: ["teammate"] }];
+    expect(typesWithoutQuestions(pool, {}, ["teammate", "technical"])).toEqual(["technical"]);
+    // Every question taken out of a type: it asks none.
+    expect(typesWithoutQuestions(pool, { teammate: [] }, ["teammate"])).toEqual(["teammate"]);
+    expect(noQuestionsBlocker([])).toBeNull();
+    expect(noQuestionsBlocker(["technical"])).toContain("Soru havuzunda aktif sorusu olmayan tür: Teknik");
+    // Nothing can be picked for Teknik, so the way out is the Türler step; Akran can pick.
+    expect(noQuestionsBlocker(["teammate", "technical"])).toContain("Teknik için soru seçilemez; Türler adımında");
+    expect(noQuestionsBlocker(["teammate"])).not.toContain("Türler adımında");
   });
 });

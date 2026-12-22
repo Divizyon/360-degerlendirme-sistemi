@@ -17,7 +17,12 @@ export type WizardPeriodRow = {
   teamId: number;
   status: string;
   resultStatus: string;
+  /** 1., 2. değerlendirme… of the sprint and squad. */
+  round: number;
 };
+
+/** Draft and active periods are still open: a new one opens next to them. */
+const OPEN_STATUSES: ReadonlySet<string> = new Set(["draft", "active"]);
 export type WizardSquadRow = { id: number; name: string };
 export type WizardMemberRow = { squadId: number; userId: string; memberRole: string };
 /** Lead and mentor tasks of the existing periods (who leads whom). */
@@ -100,6 +105,15 @@ export async function loadSprintWizard(
  *   tasks (the local prototype keeps them only there); without a period the
  *   squad's `mentor` members, and no leads.
  */
+/** How many evaluations a squad has in a sprint, how many are open, and the next round. */
+function roundsOf(periods: readonly WizardPeriodRow[]) {
+  return {
+    existingCount: periods.length,
+    openCount: periods.filter((period) => OPEN_STATUSES.has(period.status)).length,
+    nextRound: periods.reduce((max, period) => Math.max(max, period.round), 0) + 1,
+  };
+}
+
 export function buildWizardSprints(input: {
   sprints: readonly WizardSprintRow[];
   periods: readonly WizardPeriodRow[];
@@ -140,7 +154,10 @@ export function buildWizardSprints(input: {
 
   return ordered.map((sprint) => {
     const periods = input.periods.filter((period) => period.sprintId === sprint.id);
-    const periodByTeam = new Map(periods.map((period) => [period.teamId, period]));
+    // The latest round of each squad gives its leads and mentors.
+    const periodByTeam = new Map(
+      [...periods].sort((a, b) => a.round - b.round).map((period) => [period.teamId, period]),
+    );
     const baseTeamIds = periods.length > 0 ? unique(periods.map((period) => period.teamId)) : fallbackTeamIds;
     // 050 EK 1: the sprint's participants are the squad named like the sprint
     // (from ortak.squads and squad_members); include it even when it has no
@@ -166,7 +183,7 @@ export function buildWizardSprints(input: {
             .map((id) => userName.get(id))
             .filter((name): name is string => Boolean(name))
             .sort((a, b) => a.localeCompare(b, "tr")),
-          existingPeriodId: period?.id ?? null,
+          ...roundsOf(periods.filter((item) => item.teamId === teamId)),
         };
       });
 

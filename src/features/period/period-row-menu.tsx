@@ -28,6 +28,19 @@ export type PeriodRowMenuDelete = {
 };
 
 /**
+ * The close dialog's props: the period to close, or after a close (the row is no longer
+ * closable) the one it was opened for, so the result message (steps that did not finish)
+ * stays in the row. Null: nothing to render.
+ */
+export function closeDialogProps(
+  current: PeriodRowMenuClose | null | undefined,
+  opened: PeriodRowMenuClose | null,
+): (PeriodRowMenuClose & { isClosable: boolean }) | null {
+  const target = current ?? opened;
+  return target ? { ...target, isClosable: Boolean(current) } : null;
+}
+
+/**
  * The "⋯" menu of a period row: the less frequent links (Puanlama, Ağırlıklar,
  * Seviyeler, Kapsam, Düzenle), then separated by a divider "Dönemi kapat" (for
  * closable active periods) and "Sil" (for drafts). Both dialogs live outside
@@ -48,9 +61,11 @@ export function PeriodRowMenu({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
+  const [openedClose, setOpenedClose] = useState<PeriodRowMenuClose | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  if (links.length === 0 && !closePeriod && !deletePeriod) return null;
+  const closeDialog = closeDialogProps(closePeriod, openedClose);
+  if (links.length === 0 && !closeDialog && !deletePeriod) return null;
 
   const hasActions = Boolean(closePeriod || deletePeriod);
 
@@ -87,6 +102,7 @@ export function PeriodRowMenu({
                   aria-label={`${closePeriod.periodNameAccusative} kapat`}
                   onClick={() => {
                     setMenuOpen(false);
+                    setOpenedClose(closePeriod);
                     setCloseOpen(true);
                   }}
                   className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-button)] px-3 text-left text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
@@ -113,12 +129,12 @@ export function PeriodRowMenu({
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
-      {closePeriod ? (
+      {closeDialog ? (
         <ClosePeriodButton
-          periodId={closePeriod.periodId}
-          periodNameAccusative={closePeriod.periodNameAccusative}
-          isClosable
-          source={closePeriod.source}
+          periodId={closeDialog.periodId}
+          periodNameAccusative={closeDialog.periodNameAccusative}
+          isClosable={closeDialog.isClosable}
+          source={closeDialog.source}
           open={closeOpen}
           onOpenChange={setCloseOpen}
         />

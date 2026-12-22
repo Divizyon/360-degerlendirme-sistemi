@@ -54,6 +54,7 @@ import {
 import { toPeriodAuthorization } from "./period-access";
 import { PERIOD_LIST_PATH } from "./period-list-filters";
 import { CLOSE_MESSAGES } from "./period-messages";
+import { readNextRound, readPeriodScope } from "./period-round-data";
 import { EDITABLE_DB_STATUS } from "./period-status";
 import { isInventorySource, type PeriodFormSource } from "./schemas";
 import {
@@ -259,6 +260,14 @@ function createUpdateDeps(): UpdatePeriodDeps {
       return data === null ? null : { id: readId(data) };
     },
 
+    async getPeriodScope(periodId) {
+      return readPeriodScope(await supabase(), periodId);
+    },
+
+    async nextRound(sprintId, teamId, source) {
+      return readNextRound(await supabase(), sprintId, teamId, source);
+    },
+
     async updateDraftPeriod(periodId, source, changes) {
       // One query: the row changes only if it is still a draft. No row back
       // means it does not exist, RLS hides it, or it is no longer a draft.
@@ -294,14 +303,17 @@ function createDeleteDeps(): DeletePeriodDeps {
       );
     },
 
-    async deletePeriodById(periodId) {
-      // Any status (task 048 EK 1, local prototype only). Questions,
-      // assignments, responses and results go with it (on delete cascade).
+    async deleteDraftPeriod(periodId) {
+      // Drafts only (US 1.1.3 AC4; PR #209 review), in the same query so a period that
+      // started meanwhile is not deleted. Published results are never deleted. Questions
+      // and assignments go with it (on delete cascade).
       const { data, error } = await (await supabase())
         .schema("deg360")
         .from("periods")
         .delete()
         .eq("id", periodId)
+        .eq("status", "draft")
+        .neq("result_status", "published")
         .select("id");
       if (error) throw new DatabaseError(error);
       if (!Array.isArray(data)) throw new Error("Unexpected result: not a list");

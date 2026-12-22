@@ -6,6 +6,7 @@ import {
   parseTeamDetailTab,
   periodLengthDays,
   RATER_TYPE_DESCRIPTIONS,
+  teamDetailBackLink,
   teamDetailPath,
 } from "./team-detail";
 
@@ -101,9 +102,14 @@ describe("team detail helpers", () => {
   });
 
   it("builds the detail address with the period, and the tab only when it is not the first", () => {
-    expect(teamDetailPath("7", "p 1")).toBe("/genel-bakis/7?donem=p+1");
-    expect(teamDetailPath("none", "p1", "atamalar")).toBe("/genel-bakis/none?donem=p1&sekme=atamalar");
-    expect(teamDetailPath("7", "p1", "degerlendirmeler")).toBe("/genel-bakis/7?donem=p1");
+    // Efe (21 Ara): one page under Değerlendirme takibi.
+    expect(teamDetailPath("7", "p 1")).toBe("/ilerleme/ekip/7?donem=p+1");
+    expect(teamDetailPath("none", "p1", "atamalar")).toBe("/ilerleme/ekip/none?donem=p1&sekme=atamalar");
+    expect(teamDetailPath("7", "p1", "degerlendirmeler")).toBe("/ilerleme/ekip/7?donem=p1");
+  });
+
+  it("goes back to Değerlendirme takibi with the period (Efe, 21 Ara)", () => {
+    expect(teamDetailBackLink("p 1")).toEqual({ href: "/ilerleme?donem=p%201", label: "Değerlendirme takibi" });
   });
 
   it("counts the period length in whole days, rounded up", () => {

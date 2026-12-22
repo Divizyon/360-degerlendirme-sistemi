@@ -188,7 +188,7 @@ function distinctParticipants(
 
 /**
  * Ids whose tasks are counted: draft periods are left out, the same definition as
- * Genel bakış and Katılım takibi (getIterationCompletion reads non-draft periods only).
+ * Genel bakış and Değerlendirme takibi (getIterationCompletion reads non-draft periods only).
  */
 function countedIds(periods: readonly OverviewPeriod[]): string[] {
   return periods.filter((period) => period.status !== "draft").map((period) => period.id);
@@ -211,7 +211,9 @@ function taskTotals(
  * Rows by start time (the start-of-term inventory first, the end-of-term one
  * after the sprints). A sprint row joins its squad periods: earliest start,
  * latest end, distinct squads and participants, tasks, shared status. Periods
- * without a sprint that are not inventories (old imports) get no row.
+ * without a sprint that are not inventories (old imports) get no row. A squad
+ * with more than one evaluation in the sprint (round 2, 3…; Efe, 21 Ara) still
+ * counts as one squad; the tasks and people of all its evaluations are summed.
  *
  * Participants of an inventory row (035 EK 2): its own tasks when it has any;
  * otherwise (a program-wide inventory not sent or imported yet) the program
@@ -236,7 +238,7 @@ export function buildOverviewRows(
       bySprint.set(period.sprintId, list);
       continue;
     }
-    // Only inventories without a sprint (as in "Sprintten bağımsız değerlendirmeler"); imports are left out.
+    // Periods without a sprint (as in "Sprintten bağımsız değerlendirmeler"): inventories and peer imports.
     if (!isStandalonePeriod(period)) continue;
     // A draft inventory has no counted tasks yet, so it also shows its audience
     // (inceleme K-3: "N katılımcı" with 0 tasks is intended, pinned by a test).

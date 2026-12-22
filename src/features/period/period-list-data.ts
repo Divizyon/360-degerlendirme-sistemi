@@ -25,6 +25,7 @@ import {
   type SupabaseServerClient,
 } from "./period-form-options";
 import type { PeriodListFilters } from "./period-list-filters";
+import { periodRound } from "./period-round-label";
 import { periodStatusFilter } from "./period-status";
 import { PERIOD_FORM_SOURCES } from "./schemas";
 
@@ -42,6 +43,14 @@ class DatabaseError extends Error {
     this.name = "DatabaseError";
     this.code = error.code;
   }
+}
+
+/**
+ * PostgREST `or` filter of the list's iteration: its periods and those without an iteration
+ * (sprintless peer imports, PR #209 review 4). The id is a number, so it is safe in the filter.
+ */
+export function iterationOrSprintlessFilter(iterationId: number): string {
+  return `iteration_id.eq.${Math.trunc(iterationId)},iteration_id.is.null`;
 }
 
 export async function getPeriodList(
@@ -82,11 +91,14 @@ function createSupabaseDeps(): LoadPeriodListDeps {
         .schema("deg360")
         .from("periods")
         .select(
-          "id, sprint_id, team_id, title, starts_at, ends_at, original_ends_at, source, status, result_status",
+          "id, sprint_id, team_id, title, starts_at, ends_at, original_ends_at, source, status, result_status, round",
         );
 
       if (filters.iterationId !== undefined) {
-        query = query.eq("iteration_id", filters.iterationId);
+        // A period without a sprint has no iteration (set_period_iteration fills it only from
+        // the sprint): peer imports would match no iteration and vanish (PR #209 review 4), so
+        // they are listed under every iteration.
+        query = query.or(iterationOrSprintlessFilter(filters.iterationId));
       }
       if (filters.sprintId !== undefined) {
         query = query.eq("sprint_id", filters.sprintId);
@@ -203,6 +215,8 @@ function readPeriodRow(row: unknown): PeriodRow {
       source: source.data,
       status,
       resultStatus,
+      // round is not in the generated types yet (divizyon-veri 20261221170000); a missing value counts as 1.
+      round: periodRound({ round: typeof value("round") === "number" ? (value("round") as number) : null }),
     };
   }
   throw new Error("Unexpected period row shape");

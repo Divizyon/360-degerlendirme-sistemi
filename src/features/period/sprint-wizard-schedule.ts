@@ -9,7 +9,7 @@
 // "Otomatik gönder" and "Hatırlatma gönder" have no column in deg360.periods
 // and no flow yet: they are kept in the wizard state only (see the report).
 
-import { defaultPeriodEndsAt, parseIstanbulDateTime } from "./date-time";
+import { defaultPeriodEndsAt, parseIstanbulDateTime, toIstanbulDateTimeLocal } from "./date-time";
 
 export const SCHEDULE_OPEN_TIME = "09:00";
 export const SCHEDULE_CLOSE_TIME = "18:00";
@@ -37,18 +37,25 @@ export const SCHEDULE_MESSAGES = {
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Default dates and both options on, for the selected sprints ("YYYY-MM-DD" ends). */
+/**
+ * Default dates and both options on, for the selected sprints ("YYYY-MM-DD" ends): opens on
+ * the latest sprint's last day, or today (Turkey time) when that day is already past, and
+ * ends 3 days later. A sprint that ended earlier no longer gives dates that cannot be used.
+ */
 export function defaultScheduleForSprints(
   sprints: readonly { endsOn: string | null | undefined }[],
+  now: Date = new Date(),
 ): SprintWizardSchedule {
   const latest = sprints
     .map((sprint) => sprint.endsOn ?? "")
     .filter((endsOn) => defaultPeriodEndsAt(endsOn) !== null)
     .sort()
     .at(-1);
-  const endsAt = latest === undefined ? null : defaultPeriodEndsAt(latest);
+  const today = toIstanbulDateTimeLocal(now).slice(0, 10);
+  const startsOn = latest === undefined ? undefined : latest < today ? today : latest;
+  const endsAt = startsOn === undefined ? null : defaultPeriodEndsAt(startsOn);
   return {
-    startsOn: latest ?? "",
+    startsOn: startsOn ?? "",
     endsOn: endsAt ? endsAt.slice(0, 10) : "",
     autoSend: true,
     sendReminders: true,

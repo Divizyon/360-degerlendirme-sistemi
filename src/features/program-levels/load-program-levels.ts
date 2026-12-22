@@ -11,6 +11,7 @@ import {
 } from "@/lib/status-labels";
 
 import { type DbPeriodSource, isProgramLevelLocked, PROGRAM_LEVEL_MESSAGES } from "./rules";
+import { countRounds, readRound, roundGroupKey, roundText } from "@/features/period/period-round-label";
 
 export type AuthorizeProgramLevelResult = { ok: true } | { ok: false; message: string };
 
@@ -32,6 +33,8 @@ export type ProgramLevelPeriodRow = {
   periodSource: DbPeriodSource;
   sprintName: string;
   teamName: string;
+  /** "2. değerlendirme" when the sprint and squad has more than one evaluation; null otherwise. */
+  roundLabel?: string | null;
   periodStatus: DbPeriodStatus;
   resultStatus: DbResultStatus;
   displayStatus: PeriodDisplayStatus;
@@ -84,6 +87,16 @@ export interface LoadProgramLevelsDeps {
 }
 
 const MISSING_NAME = "—";
+
+function roundLabelOf(
+  period: { id: string; sprint_id: number | null; team_id: number | null; source: string },
+  roundById: ReadonlyMap<string, number>,
+  counts: ReadonlyMap<string, number>,
+): string | null {
+  if (period.sprint_id === null || period.team_id === null) return null;
+  const count = counts.get(roundGroupKey({ sprintId: period.sprint_id, teamId: period.team_id, source: period.source })) ?? 1;
+  return count > 1 ? roundText(roundById.get(period.id) ?? 1) : null;
+}
 
 const periodRowsSchema = z.array(
   z.object({
@@ -149,6 +162,16 @@ export async function loadProgramLevels(
     ]);
 
     const periods = periodRowsSchema.parse(rawPeriods);
+    // Several evaluations per sprint and squad (Efe, 21 Ara): round is read from the raw
+    // rows (not in the generated types yet) and shown only when a group has more than one.
+    const roundById = new Map(
+      (Array.isArray(rawPeriods) ? (rawPeriods as unknown[]) : []).flatMap((row) =>
+        typeof row === "object" && row !== null && "id" in row && typeof row.id === "string" ? [[row.id, readRound(row)] as const] : [],
+      ),
+    );
+    const roundCounts = countRounds(
+      periods.map((period) => ({ sprintId: period.sprint_id, teamId: period.team_id, source: period.source })),
+    );
     const scoreLevels = generalScoreLevelRowsSchema
       .parse(rawScoreLevels)
       .filter((level) => (level.rater_type ?? null) === null);
@@ -203,6 +226,7 @@ export async function loadProgramLevels(
           periodSource: period.source,
           sprintName: sprint?.name ?? MISSING_NAME,
           teamName,
+          roundLabel: roundLabelOf(period, roundById, roundCounts),
           periodStatus: period.status,
           resultStatus: period.result_status,
           displayStatus: derivePeriodDisplayStatus(period.status, period.result_status),
