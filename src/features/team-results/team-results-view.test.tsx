@@ -74,6 +74,14 @@ describe("TeamResultsView", () => {
     expect(director).toContain("Program geneli");
   });
 
+  it("başlığın altında açıklama satırı yok, bilgi ikonu kalır (Efe, 22 Ara)", () => {
+    for (const audience of ["program", "director"] as const) {
+      const html = renderToStaticMarkup(<TeamResultsView data={data} audience={audience} />);
+      expect(html).not.toContain("Yayımlanmış ekiplerin");
+      expect(html).toMatch(/<h1[^>]*>Sonuçlar<span[^>]*title="[^"]+"/);
+    }
+  });
+
   it("sekmeler: Genel bakış varsayılan; bağlantılar sprinti, sprint seçici sekmeyi korur (Efe, 22 Ara)", () => {
     const overview = renderToStaticMarkup(
       <TeamResultsView data={data} people={<section data-slot="sprint-people" />} />,

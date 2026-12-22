@@ -308,6 +308,7 @@ export function TeamResultsView({
   tab?: TeamResultsTab;
 }) {
   const activeTab: TeamResultsTab = audience === "program" ? tab : "overview";
+  // Efe (22 Ara): başlığın altındaki açıklama satırı kalktı; bilgi (i) ikonu başlıkta kalır.
   const header = (
     <PageHeader
       title={
@@ -321,11 +322,6 @@ export function TeamResultsView({
             }
           />
         </>
-      }
-      description={
-        audience === "director"
-          ? "Yayımlanmış ekiplerin program ve ekip ortalamaları."
-          : "Yayımlanmış ekiplerin yetkinlik puanları ve değerlendiren grubu kırılımları."
       }
       actions={
         <>
