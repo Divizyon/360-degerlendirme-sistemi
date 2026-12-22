@@ -469,6 +469,16 @@ describe("standalone draft · several forms selected (075)", () => {
     expect(standaloneDraftPayloadSchema.safeParse({ ...older, formId: "self" }).success).toBe(true);
   });
 
+  it("opens an older draft with Ana Envanter among other forms without Ana Envanter (080)", () => {
+    const mixed = { ...INITIAL_STANDALONE_STATE, formIds: ["inventory", "self", "teammate"] };
+    expect(restoreStandaloneDraft(opened("standalone", 0, mixed as never), STANDALONE).formIds).toEqual([
+      "self",
+      "teammate",
+    ]);
+    const alone = { ...INITIAL_STANDALONE_STATE, formIds: ["inventory"] };
+    expect(restoreStandaloneDraft(opened("standalone", 0, alone as never), STANDALONE).formIds).toEqual(["inventory"]);
+  });
+
   it("drops unknown and repeated forms and keeps the rest", () => {
     const payload = { ...INITIAL_STANDALONE_STATE, formIds: ["gone", "self", "self", "teammate"] };
     const restored = restoreStandaloneDraft(opened("standalone", 0, payload as never), STANDALONE);

@@ -130,7 +130,8 @@ describe("relationPreview", () => {
     const preview = relationPreview(state({ ...BIG_SQUAD, subjects: ["self"] }), DATA, "self");
     expect(sentenceText(preview.sentence)).toBe("Ada Kaya kendini değerlendirir. Herkes kendini değerlendirir.");
     expect(preview.from.people.map((p) => p.initials)).toEqual(["AK"]);
-    expect(preview.to).toMatchObject({ label: "Kendisi", people: [{ id: "a1" }] });
+    // 080: no "Kendisi" on screen; the person evaluates themself.
+    expect(preview.to).toMatchObject({ label: "Ada Kaya", people: [{ id: "a1" }] });
     expect(preview.taskCount).toBe(6);
     expect(preview.tags).toEqual(["6 görev", "Anonim değil"]);
   });

@@ -177,7 +177,7 @@ describe("StandaloneCreateView", () => {
       expect(button).toContain('title="Yalnız önizleme"');
     }
     // 075 EK: ready type forms are saved now; Ana Envanter still only for "Kendisi".
-    expect(html).toContain("Ana Envanter yalnız “Kendisi” ilişkisiyle kaydedilir.");
+    expect(html).toContain("Ana Envanter yalnız “Öz değerlendirme” ilişkisiyle kaydedilir.");
     expect(html).not.toContain("kayıt sonraki sürümde");
   });
 });
@@ -938,16 +938,18 @@ describe("StandaloneCreateView · 079 review fixes", () => {
     expect(stepOf(html, "form")).not.toMatch(/<button[^>]*disabled=""[^>]*>Devam et<\/button>/);
   });
 
-  it("counts a type form's card by its bank questions, and tells Ana Envanter with another form on the Form step", () => {
+  it("counts a type form's card by its bank questions; Ana Envanter's card says it is selected alone (080)", () => {
     const html = renderToStaticMarkup(
-      <StandaloneCreateView data={banked} initialState={{ ...filled, formIds: ["inventory", "self"] }} />,
+      <StandaloneCreateView data={banked} initialState={{ ...filled, formIds: ["inventory"] }} />,
     );
     expect(cardOf(html, "lead")).toContain("· 1 soru");
     expect(cardOf(html, "mentor")).toContain("· soru yok");
-    expect(cardOf(html, "inventory")).toContain("· 5 soru");
-    const form = stepOf(html, "form");
-    expect(form).toMatch(/<button[^>]*disabled=""[^>]*>Devam et<\/button>/);
-    expect(form).toContain("Ana Envanter başka bir formla birlikte kaydedilemez: Ana Envanter&#x27;i ayrı kaydedin.");
+    expect(cardOf(html, "inventory")).toContain("Dönemin envanter soru seti · 5 soru · tek başına seçilir");
+    expect(cardOf(html, "self")).not.toContain("tek başına");
+    expect(stepOf(html, "form")).not.toMatch(/<button[^>]*disabled=""[^>]*>Devam et<\/button>/);
+    // 080: the summary and the notes use the relation card's names.
+    expect(html).toMatch(/<dt[^>]*>İlişki<\/dt><dd[^>]*>Öz değerlendirme<\/dd>/);
+    expect(html).not.toMatch(/>[^<]*(Kendisi|Birbirleri)[^<]*</);
   });
 });
 

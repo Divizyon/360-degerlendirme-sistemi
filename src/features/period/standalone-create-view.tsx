@@ -79,6 +79,8 @@ import {
   restoredStandaloneStep,
   STANDALONE_STEPS,
   standaloneStepMissing,
+  INVENTORY_ALONE_NOTE,
+  INVENTORY_FORM_ID,
   unfitFormWarnings,
   type StandaloneStepId,
   locksAfterSave,
@@ -745,7 +747,9 @@ function FormCard({
                 onSelect(form.id);
               }}
               title={form.name}
-              description={`${form.description} · ${questionCountLabel(form.questionCount)}`}
+              description={`${form.description} · ${questionCountLabel(form.questionCount)}${
+                form.id === INVENTORY_FORM_ID ? ` · ${INVENTORY_ALONE_NOTE}` : ""
+              }`}
               actions={
                 checked ? (
                   <FormActionStrip

@@ -93,6 +93,10 @@ import {
   toggleStandaloneForm,
   selectedForms,
   combinedQuestionCount,
+  withoutInventoryAmongOthers,
+  INVENTORY_ALONE_NOTE,
+  SUBJECTS,
+  SUBJECT_OPTIONS,
   unfitFormWarning,
   unfitFormWarnings,
   questionCountLabel,
@@ -109,6 +113,7 @@ import {
   orderedSubjects,
   toggleSubject,
 } from "./standalone-create";
+import { RELATION_OPTIONS } from "./standalone-relation-preview";
 
 // "Bitiş geçmişte olamaz" (068) reads the clock: the dates below are in the future of this one.
 beforeEach(() => {
@@ -1220,23 +1225,26 @@ describe("form card actions (054)", () => {
       expect(missingFields(filled, WITH_SOURCES)).toContain("Form seçin.");
     });
 
-    it("keeps Ana Envanter on its own path; with another form it is a preview with the reason", () => {
+    it("keeps Ana Envanter on its own path, selected alone (080)", () => {
       const inventoryOnly = pick(filled, INVENTORY_FORM_ID);
       expect(standaloneSaveability(inventoryOnly, WITH_SOURCES)).toMatchObject({ kind: "inventory", squadId: 1 });
       expect(missingFields(inventoryOnly, WITH_SOURCES)).toEqual([]);
-      // 079: told on the Form step ("Devam et" off), not first in Kontrol.
-      expect(standaloneSaveability(pick(filled, INVENTORY_FORM_ID, "self"), WITH_SOURCES)).toEqual({
-        kind: "incomplete",
-        missing: [MULTI_FORM_NOTE],
-      });
-      expect(standaloneStepMissing("form", pick(filled, INVENTORY_FORM_ID, "self"), WITH_SOURCES)).toEqual([
-        MULTI_FORM_NOTE,
+      // Choosing Ana Envanter clears the others; another form then takes it out.
+      expect(pick(filled, "self", "teammate", INVENTORY_FORM_ID).formIds).toEqual([INVENTORY_FORM_ID]);
+      expect(pick(filled, INVENTORY_FORM_ID, "self").formIds).toEqual(["self"]);
+      expect(pick(filled, INVENTORY_FORM_ID, "self", "teammate").formIds).toEqual(["self", "teammate"]);
+      expect(addCustomForm(inventoryOnly, WITH_SOURCES, { name: "Sunum", questionIds: [Q1] }).formIds).toEqual([
+        "custom:1",
       ]);
-      expect(MULTI_FORM_NOTE).toContain("Ana Envanter");
-      // The summary counts Ana Envanter's own questions next to the bank ones.
-      expect(standaloneSummary(pick(filled, INVENTORY_FORM_ID, "self"), WITH_SOURCES).form).toBe(
-        `Ana Envanter, Öz değerlendirme · ${WITH_SOURCES.forms[0]?.questionCount + 2} soru`,
-      );
+      // Taken out again with a click: nothing selected.
+      expect(pick(filled, INVENTORY_FORM_ID, INVENTORY_FORM_ID).formIds).toEqual([]);
+      // Should both still reach saving, it refuses them (no longer a Form step line).
+      const both = { ...filled, name: "Envanter · Güz 2026", formIds: [INVENTORY_FORM_ID, "self"] };
+      expect(standaloneStepMissing("form", both, WITH_SOURCES)).toEqual([]);
+      expect(standaloneSaveability(both, WITH_SOURCES)).toEqual({ kind: "preview", reason: MULTI_FORM_NOTE });
+      expect(withoutInventoryAmongOthers([INVENTORY_FORM_ID, "self", "lead"])).toEqual(["self", "lead"]);
+      expect(withoutInventoryAmongOthers([INVENTORY_FORM_ID])).toEqual([INVENTORY_FORM_ID]);
+      expect(INVENTORY_ALONE_NOTE).toBe("tek başına seçilir");
     });
 
     it("079 · a form the relation does not ask: named on the İlişki step and in Kontrol", () => {
@@ -1717,8 +1725,11 @@ describe("077 · several relations", () => {
 
   it("names every chosen relation in the summary, comma separated", () => {
     const summary = standaloneSummary(state({ subjects: ["self", "each_other", "person"], subjectPersonId: "m1" }), DATA);
-    expect(summary.subject).toBe("Kendisi, Birbirleri, Belirli bir kişi: Mehmet Mentor");
-    expect(standaloneSummary(state({ subjects: ["each_other"] }), DATA).subject).toBe("Birbirleri");
+    // 080: the relation card's titles.
+    expect(summary.subject).toBe("Öz değerlendirme, Akran değerlendirmesi, Belirli bir kişi: Mehmet Mentor");
+    expect(standaloneSummary(state({ subjects: ["each_other"] }), DATA).subject).toBe("Akran değerlendirmesi");
+    expect(standaloneSummary(state({ subjects: ["program"] }), DATA).subject).toBe("Program ya da etkinlik");
+    for (const subject of SUBJECTS) expect(SUBJECT_OPTIONS[subject].title).toBe(RELATION_OPTIONS[subject].title);
   });
 
   it("asks for a relation, and for the person while 'Belirli bir kişi' is among them", () => {

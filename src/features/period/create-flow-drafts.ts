@@ -22,6 +22,7 @@ import {
   customFormSchema,
   selectedForms,
   standaloneForms,
+  withoutInventoryAmongOthers,
   CUSTOM_FORM_ID,
   customFormId,
   isCustomFormId,
@@ -71,7 +72,8 @@ export function restoreStandaloneDraft(draft: OpenedDraft<"standalone">, data: S
   // "Bütün katılımcılar" was dropped (053): an older draft opens on "Kişi seç" with everyone.
   const everyone = payload.audienceMode === "all";
   return {
-    formIds: [...new Set(storedFormIds)].filter((id) => forms.has(id)),
+    // 080: Ana Envanter is selected alone; an older draft with others keeps the others.
+    formIds: withoutInventoryAmongOthers([...new Set(storedFormIds)].filter((id) => forms.has(id))),
     audienceMode: payload.audienceMode === "all" ? "person" : payload.audienceMode,
     sprintIds: payload.sprintIds.filter((id) => sprints.has(id)),
     squadIds: payload.squadIds.filter((id) => squads.has(id)),

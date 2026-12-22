@@ -193,7 +193,7 @@ export function relationPreview(state: StandaloneState, data: StandaloneCreateDa
       return {
         subject,
         from: { people: first ? [first] : [], label: first?.name ?? "Herkes" },
-        to: { people: first ? [first] : [], label: "Kendisi" },
+        to: { people: first ? [first] : [], label: first?.name ?? "Herkes" },
         sentence: first
           ? [{ text: first.name, strong: true }, { text: " kendini değerlendirir. Herkes kendini değerlendirir." }]
           : [{ text: "Herkes kendini değerlendirir." }],

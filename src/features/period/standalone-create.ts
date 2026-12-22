@@ -219,10 +219,11 @@ export const AUDIENCE_MODE_LABELS: Record<AudienceMode, string> = {
 export const SUBJECTS = ["self", "each_other", "person", "program"] as const;
 export type Subject = (typeof SUBJECTS)[number];
 
+/** Titles are the relation card's (RELATION_OPTIONS, 080): the summary uses them too. */
 export const SUBJECT_OPTIONS: Record<Subject, { title: string; description: string }> = {
-  self: { title: "Kendisi", description: "Herkes kendini değerlendirir" },
+  self: { title: "Öz değerlendirme", description: "Herkes kendini değerlendirir" },
   each_other: {
-    title: "Birbirleri",
+    title: "Akran değerlendirmesi",
     description: `Herkes aynı squad'dan en fazla ${DEFAULT_PEER_COUNT} kişiyi değerlendirir`,
   },
   person: { title: "Belirli bir kişi", description: "Seçtiğin kişi hakkında yanıt toplanır" },
@@ -774,15 +775,33 @@ export function standaloneFormPreview(
 
 /**
  * Adds a form to the selection (075: the others stay; already selected: kept where it
- * is). The suggested name follows the first selected form until the user writes their own.
+ * is). Ana Envanter is selected alone (080): choosing it clears the others, choosing
+ * another form takes it out. The suggested name follows the first selected form until
+ * the user writes their own.
  */
 export function selectStandaloneForm(
   state: StandaloneState,
   data: StandaloneCreateData,
   formId: string,
 ): StandaloneState {
-  const formIds = state.formIds.includes(formId) ? state.formIds : [...state.formIds, formId];
+  const formIds =
+    formId === INVENTORY_FORM_ID
+      ? [INVENTORY_FORM_ID]
+      : state.formIds.includes(formId)
+        ? state.formIds
+        : [...state.formIds.filter((id) => id !== INVENTORY_FORM_ID), formId];
   return withSuggestedName({ ...state, formIds }, data);
+}
+
+/** The card note of Ana Envanter (080): it is never selected with another form. */
+export const INVENTORY_ALONE_NOTE = "tek başına seçilir";
+
+/**
+ * An older selection (a draft from before 080) with Ana Envanter and other forms keeps
+ * the others; Ana Envanter alone stays.
+ */
+export function withoutInventoryAmongOthers(formIds: readonly string[]): string[] {
+  return formIds.length > 1 ? formIds.filter((id) => id !== INVENTORY_FORM_ID) : [...formIds];
 }
 
 /** A card click (075): selects the form, or takes it out of the selection. */
@@ -1070,9 +1089,8 @@ function formMissing(state: StandaloneState, data: StandaloneCreateData): string
   // 075: a ready form without bank questions (and no other form) has nothing to ask.
   const inventoryAlone = forms.length === 1 && formQuestions(state, data, forms[0]?.id ?? "") === null;
   const ids = combinedFormQuestionIds(state, data);
-  // 079: Ana Envanter with another form is told on the Form step, not first in Kontrol.
-  if (ids === null) return [MULTI_FORM_NOTE];
-  return !inventoryAlone && ids.length === 0 ? [NO_FORM_QUESTIONS_MESSAGE] : [];
+  // Ana Envanter with another form cannot be selected any more (080); saving still refuses it.
+  return !inventoryAlone && ids !== null && ids.length === 0 ? [NO_FORM_QUESTIONS_MESSAGE] : [];
 }
 
 function audienceMissing(state: StandaloneState, data: StandaloneCreateData): string[] {
@@ -1209,7 +1227,7 @@ export function restoredStandaloneStep(
 }
 
 /** Ana Envanter is saved only for "Kendisi" (an inventory period is a self evaluation). */
-export const INVENTORY_SUBJECT_NOTE = "Ana Envanter yalnız “Kendisi” ilişkisiyle kaydedilir.";
+export const INVENTORY_SUBJECT_NOTE = "Ana Envanter yalnız “Öz değerlendirme” ilişkisiyle kaydedilir.";
 export const PREVIEW_ONLY_HINT = "Yalnız önizleme";
 export const SEND_UNAVAILABLE_NOTE =
   "Envanter dönemi taslak olarak kaydedilir; cevaplar aktarılınca dönem sayfasından başlatılır.";
