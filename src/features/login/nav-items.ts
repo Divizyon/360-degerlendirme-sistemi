@@ -80,7 +80,8 @@ const NAV_ITEMS = {
     label: "Geri bildirimler",
     mobileLabel: "Geri bildirim",
     icon: MessageSquare,
-    matchPrefixes: ["/geri-bildirimler", "/geri-bildirimlerim"],
+    // The program team opens its forms from here; other roles have "Değerlendirmelerim" earlier in the menu, which wins.
+    matchPrefixes: ["/geri-bildirimler", "/geri-bildirimlerim", "/degerlendirmeler"],
   },
   periods: {
     href: "/donemler",

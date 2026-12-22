@@ -3,31 +3,37 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { evaluationFormHref, TASKS_RETURN, type FormReturn } from "@/features/evaluation/form-return";
 
 export const NEXT_EVALUATION_LABEL = "Sıradaki değerlendirmeye geç";
-export const BACK_TO_TASKS_LABEL = "Değerlendirme görevlerime dön";
 
 /**
  * Where the "Gönderildi" screen's primary button goes: the next waiting
- * evaluation, or the task list when there is none (design-rules v4 §6).
+ * evaluation, or the list the form was opened from when there is none (design-rules v4 §6).
  */
-export function submittedNextStep(nextAssignmentId: string | null): {
-  href: string;
-  label: string;
-} {
+export function submittedNextStep(
+  nextAssignmentId: string | null,
+  back: FormReturn = TASKS_RETURN,
+): FormReturn {
   return nextAssignmentId
-    ? { href: `/degerlendirmeler/${nextAssignmentId}`, label: NEXT_EVALUATION_LABEL }
-    : { href: "/degerlendirmelerim", label: BACK_TO_TASKS_LABEL };
+    ? {
+        href: evaluationFormHref(nextAssignmentId, back.href === TASKS_RETURN.href ? null : back.href),
+        label: NEXT_EVALUATION_LABEL,
+      }
+    : back;
 }
 
 /** Shown after the rater confirms and sends the evaluation form. */
 export function EvaluationSubmitted({
   nextAssignmentId = null,
+  back = TASKS_RETURN,
 }: {
   /** The rater's next waiting evaluation; null when there is none. */
   nextAssignmentId?: string | null;
+  /** The list the form was opened from. */
+  back?: FormReturn;
 }) {
-  const next = submittedNextStep(nextAssignmentId);
+  const next = submittedNextStep(nextAssignmentId, back);
 
   return (
     <Card className="w-full">

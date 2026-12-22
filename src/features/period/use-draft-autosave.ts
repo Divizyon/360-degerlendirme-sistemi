@@ -13,6 +13,8 @@ export type DraftAutosave = {
   status: DraftSaveStatus;
   /** The flow created its periods: stop saving and delete the draft. */
   complete: () => Promise<void>;
+  /** "Taslak kaydet"; false when it could not be saved. */
+  saveNow: () => Promise<boolean>;
   /** After a conflict or a deleted draft: keep what is on screen as a new draft. */
   saveAsNew: () => Promise<void>;
   /** After a conflict: open the latest saved version (a full load, so the flow starts from it). */
@@ -65,7 +67,17 @@ export function useDraftAutosave({
 
   return {
     status,
-    complete: saver.complete,
+    async complete() {
+      // The draft is deleted now: with its link still in the address bar the page's next
+      // refresh would show "Taslak açılamadı" in place of the result.
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("taslak")) {
+        url.searchParams.delete("taslak");
+        window.history.replaceState(window.history.state, "", url);
+      }
+      await saver.complete();
+    },
+    saveNow: saver.saveNow,
     saveAsNew: saver.saveAsNew,
     reload() {
       const id = saver.draftId();

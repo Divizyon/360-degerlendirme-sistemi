@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "db:types": "npx -y supabase@3.5.0 gen types typescript --remote=jfjokuwlnrewogmpdhix --schema deg360 --schema ortak > src/types/database.ts",
+    "db:types": "npx -y supabase@3.5.0 gen types typescript --remote=zhjiogbgpxpqjznwrhsp --schema deg360 --schema ortak > src/types/database.ts",
     "test:e2e": "playwright test"
   },
   "engines": {

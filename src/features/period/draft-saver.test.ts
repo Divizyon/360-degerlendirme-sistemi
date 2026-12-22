@@ -34,6 +34,18 @@ describe("createDraftSaver", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("saveNow makes a draft even of an untouched flow and says whether it was saved", async () => {
+    const { saver, save, onCreated } = setup();
+    expect(await saver.saveNow()).toBe(true);
+    expect(onCreated).toHaveBeenCalledWith(ID);
+    // Nothing changed since: already saved, no second call.
+    expect(await saver.saveNow()).toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+
+    const failing = setup({ save: vi.fn(async (): Promise<DraftSaveOutcome> => ({ ok: false, reason: "error", message: "x" })) });
+    expect(await failing.saver.saveNow()).toBe(false);
+  });
+
   it("debounces field changes and creates the draft once, then updates it with its version", async () => {
     const { saver, save, onCreated, onStatus } = setup();
     saver.change(at(0, [1]));

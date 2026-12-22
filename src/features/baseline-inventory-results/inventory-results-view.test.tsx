@@ -36,6 +36,7 @@ function page(tab: InventoryResultsPage["query"]["tab"]): InventoryResultsPage {
     query: { iterationId: 2, squadId: 89, participantId: "11111111-1111-4111-8111-111111111111", tab },
     iterations: [{ value: 2, label: "T-3.5" }],
     squads: [{ value: 89, label: "Mobil" }],
+    sprints: [],
     participants: [{ value: "11111111-1111-4111-8111-111111111111", label: "Ada Yıldız", completed: true }],
     result: { ok: true, data: result },
   };

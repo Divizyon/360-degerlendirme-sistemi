@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
-import { pillClass } from "@/lib/ui-kit/segmented";
 import type { ActionResult } from "@/lib/action-result";
 
 import type { PeerReviewGrantsPageData, PeerReviewMemberRow } from "./load-peer-review-grants";
@@ -44,8 +43,6 @@ import { buildGrantAuditTimeline } from "./timeline";
 type GrantAction = (input: unknown) => Promise<ActionResult<{ userId: string }>>;
 
 type Feedback = { type: "success" | "error"; message: string };
-
-type FilterMode = "all" | "granted" | "ungranted";
 
 type PeerReviewGrantsViewProps = {
   data: PeerReviewGrantsPageData;
@@ -85,7 +82,6 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
   const [grantTarget, setGrantTarget] = useState<PeerReviewMemberRow | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<PeerReviewMemberRow | null>(null);
   const [query, setQuery] = useState("");
-  const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const grantedMembers = data.members.filter((m) => m.activeGrant !== null);
@@ -95,8 +91,6 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
 
   const normalizedQuery = query.trim().toLocaleLowerCase("tr");
   const visibleMembers = data.members.filter((m) => {
-    if (filterMode === "granted" && m.activeGrant === null) return false;
-    if (filterMode === "ungranted" && m.activeGrant !== null) return false;
     if (normalizedQuery) {
       if (!m.fullName.toLocaleLowerCase("tr").includes(normalizedQuery)) return false;
     }
@@ -180,7 +174,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
         </Card>
       </div>
 
-      {/* Filter bar + Members table */}
+      {/* Search + Members table */}
       <section aria-labelledby="peer-review-members" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="peer-review-members" className="sr-only">
@@ -200,24 +194,6 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
               className="h-[42px] w-full rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-surface)] pr-3 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-default)] focus:outline-none"
             />
           </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Yetki durumu filtresi">
-            {(
-              [
-                ["all", "Tümü"],
-                ["granted", "Yetkili"],
-                ["ungranted", "Yetkisiz"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setFilterMode(value)}
-                className={pillClass(filterMode === value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
         </div>
 
         {data.members.length === 0 ? (
@@ -232,7 +208,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
             icon={<Users />}
             titleAs="h3"
             title="Eşleşen üye yok"
-            description="Aramayı ya da yetki filtresini değiştirin."
+            description="Aramayı değiştirin."
           />
         ) : (
           <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)]">

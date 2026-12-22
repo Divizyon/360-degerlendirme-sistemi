@@ -85,7 +85,9 @@ export function JourneyCard({ journey, competencies, firstSprintId, secondSprint
       </CardHeader>
       <CardContent className="space-y-3">
         {same ? null : <SideLegend first={people[0].name} second={people[1].name} />}
-        {lines.every((line) => line.points.length === 0) ? (
+        {sprints.length < 2 ? (
+          <SectionNote>Yolculuk, ikinci sprintin sonucu yayımlanınca çizilir.</SectionNote>
+        ) : lines.every((line) => line.points.length === 0) ? (
           <SectionNote>Bu yetkinlikte gösterilecek puan yok.</SectionNote>
         ) : (
           <TipArea className="overflow-x-auto">

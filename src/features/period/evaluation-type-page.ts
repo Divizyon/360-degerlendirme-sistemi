@@ -60,24 +60,26 @@ type TypeAssignment = {
   rateeName: string;
 };
 
+type EvaluationTypeTab = EvaluationTypeRowData & { icon: (typeof EVALUATION_TYPES)[number]["icon"] };
+
 /**
  * Tabs of the page: all six types, always, in prototype order (user decision,
  * task 031: İlerleme anketi · Öz · Akran · Lead · Teknik · Mentor; never
  * Program ekibi). A type without tasks gets 0 / 0.
  */
-export function typePageTabs(assignments: readonly TypeAssignment[]): EvaluationTypeRowData[] {
+export function typePageTabs(assignments: readonly TypeAssignment[]): EvaluationTypeTab[] {
   const withTasks = new Map(summarizeEvaluationTypes(assignments).rows.map((row) => [row.key, row]));
   return EVALUATION_TYPES.map(
-    (type) =>
-      withTasks.get(type.key) ?? {
-        key: type.key,
-        label: type.label,
-        description: type.description,
-        icon: type.icon,
-        assigned: 0,
-        completed: 0,
-        percent: 0,
-      },
+    (type) => ({
+      key: type.key,
+      label: type.label,
+      description: type.description,
+      assigned: 0,
+      completed: 0,
+      percent: 0,
+      ...withTasks.get(type.key),
+      icon: type.icon,
+    }),
   );
 }
 

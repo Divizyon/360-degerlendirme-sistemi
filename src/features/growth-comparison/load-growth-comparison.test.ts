@@ -32,7 +32,7 @@ describe("loadGrowthPage", () => {
 
   it("reads only the periods of the two sides for a sprint comparison", async () => {
     const deps = makeDeps();
-    const result = await loadGrowthPage({ tur: "sprint", a: "7", b: "4", bekip: "2" }, deps);
+    const result = await loadGrowthPage({ tur: "sprint", a: "7", aekip: "1", b: "4", bekip: "2" }, deps);
     expect(deps.readCompetencyScores).toHaveBeenCalledWith(["s1-t1", "s3-t2"], null);
     expect(deps.readTypeScores).toHaveBeenCalledWith(["s1-t1", "s3-t2"], null);
     expect(result).toMatchObject({

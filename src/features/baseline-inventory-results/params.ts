@@ -5,6 +5,7 @@ import { INVENTORY_TABS, type AnswerStatus, type InventoryQuery, type InventoryT
 /** URL parameters of the page. The URL is visible, so the names are Turkish. */
 export const ITERATION_PARAM = "iterasyon";
 export const SQUAD_PARAM = "squad";
+export const SPRINT_PARAM = "sprint";
 export const PARTICIPANT_PARAM = "katilimci";
 export const TAB_PARAM = "sekme";
 
@@ -33,11 +34,13 @@ const idSchema = z.coerce.number().int().positive();
 export function parseInventoryQuery(params: SearchParams): InventoryQuery {
   const iteration = idSchema.safeParse(single(params[ITERATION_PARAM]));
   const squad = idSchema.safeParse(single(params[SQUAD_PARAM]));
+  const sprint = idSchema.safeParse(single(params[SPRINT_PARAM]));
   const participant = z.guid().safeParse(single(params[PARTICIPANT_PARAM]));
   const tab = INVENTORY_TABS.find((value) => TAB_SLUGS[value] === single(params[TAB_PARAM]));
   return {
     iterationId: iteration.success ? iteration.data : null,
     squadId: squad.success ? squad.data : null,
+    ...(sprint.success ? { sprintId: sprint.data } : {}),
     participantId: participant.success ? participant.data : null,
     tab: tab ?? "baseline",
   };
@@ -48,6 +51,7 @@ export function inventoryResultsHref(query: InventoryQuery, tab: InventoryTab = 
   const params = new URLSearchParams({ [VIEW_PARAM]: VIEW_VALUE });
   if (query.iterationId !== null) params.set(ITERATION_PARAM, String(query.iterationId));
   if (query.squadId !== null) params.set(SQUAD_PARAM, String(query.squadId));
+  if (query.sprintId != null) params.set(SPRINT_PARAM, String(query.sprintId));
   if (query.participantId !== null) params.set(PARTICIPANT_PARAM, query.participantId);
   if (tab !== "baseline") params.set(TAB_PARAM, TAB_SLUGS[tab]);
   return `${INVENTORY_RESULTS_PATH}?${params.toString()}`;

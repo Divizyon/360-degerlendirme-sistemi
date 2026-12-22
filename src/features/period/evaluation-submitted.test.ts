@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { BACK_TO_TASKS_LABEL, resolveFormReturn } from "@/features/evaluation/form-return";
+
 import {
-  BACK_TO_TASKS_LABEL,
   NEXT_EVALUATION_LABEL,
   submittedNextStep,
 } from "./evaluation-submitted";
@@ -20,5 +21,13 @@ describe("submittedNextStep", () => {
       label: BACK_TO_TASKS_LABEL,
     });
     expect(NEXT_EVALUATION_LABEL).not.toBe(BACK_TO_TASKS_LABEL);
+  });
+
+  it("keeps the way back to the given-feedback tab, also over the next evaluation", () => {
+    const back = resolveFormReturn("/geri-bildirimler?gorunum=verilen&durum=draft", "program_ekibi");
+    expect(submittedNextStep(null, back)).toEqual(back);
+    const next = new URL(submittedNextStep("a1", back).href, "http://localhost");
+    expect(next.pathname).toBe("/degerlendirmeler/a1");
+    expect(next.searchParams.get("geri")).toBe(back.href);
   });
 });

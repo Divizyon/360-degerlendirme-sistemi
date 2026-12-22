@@ -5,7 +5,10 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   buildAnswerChanges,
   buildTeamProgress,
+  groupLabels,
+  isInGroup,
   listGroups,
+  periodsToName,
   type AnswerChange,
   type MemberProgress,
   type ProgressGroup,
@@ -16,6 +19,7 @@ import {
   answerChangeRowsSchema,
   namedRowsSchema,
   participantIdSchema,
+  periodSprintRowsSchema,
   sectionProgressRowsSchema,
   userRowsSchema,
   type SectionProgressRow,
@@ -65,6 +69,8 @@ export interface LoadInventoryProgressDeps {
   listUsers(ids: string[]): Promise<unknown>;
   listIterations(ids: number[]): Promise<unknown>;
   listTeams(ids: number[]): Promise<unknown>;
+  /** Dönemlerin sprint adları; yalnız bir ekibin birden çok envanter çifti varsa çağrılır. */
+  listPeriodSprints(periodIds: string[]): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
@@ -83,36 +89,30 @@ type Context = {
 
 async function loadContext(deps: LoadInventoryProgressDeps): Promise<Context> {
   const rows = sectionProgressRowsSchema.parse((await deps.listSectionProgress()) ?? []);
-  const groups = listGroups(rows);
+  let groups = listGroups(rows);
   if (groups.length === 0) return { rows, groups, options: [] };
 
   const iterationIds = [...new Set(groups.map((group) => group.iterationId))];
   const teamIds = [...new Set(groups.flatMap((group) => (group.teamId === null ? [] : [group.teamId])))];
-  const [iterationRows, teamRows] = await Promise.all([
+  const unnamed = periodsToName(groups);
+  const [iterationRows, teamRows, sprintRows] = await Promise.all([
     deps.listIterations(iterationIds),
     teamIds.length > 0 ? deps.listTeams(teamIds) : [],
+    unnamed.length > 0 ? deps.listPeriodSprints(unnamed) : [],
   ]);
   const iterations = new Map(namedRowsSchema.parse(iterationRows ?? []).map((item) => [item.id, item.name]));
   const teams = new Map(namedRowsSchema.parse(teamRows ?? []).map((item) => [item.id, item.name]));
-  const manyTeams = teamIds.length > 1;
+  groups = listGroups(rows, periodSprintRowsSchema.parse(sprintRows ?? []));
 
-  const options = groups.map((group): GroupOption => {
-    const iterationName = iterations.get(group.iterationId) ?? "İterasyon";
-    const teamName = group.teamId === null ? null : (teams.get(group.teamId) ?? null);
-    return {
-      key: group.key,
-      label: manyTeams && teamName ? `${iterationName} · ${teamName}` : iterationName,
-      iterationName,
-      teamName,
-    };
-  });
+  const labels = groupLabels(groups, { iterations, teams });
+  const options = groups.map((group, index): GroupOption => ({ key: group.key, ...labels[index] }));
   return { rows, groups, options };
 }
 
 function rowsOf(context: Context, key: string): SectionProgressRow[] {
   const group = context.groups.find((item) => item.key === key);
   if (!group) return [];
-  return context.rows.filter((row) => row.iteration_id === group.iterationId && row.team_id === group.teamId);
+  return context.rows.filter((row) => isInGroup(row, group));
 }
 
 async function namesOf(deps: LoadInventoryProgressDeps, rows: readonly SectionProgressRow[]) {
@@ -178,11 +178,11 @@ export async function loadMemberInventoryDetail(
     const member = progress.members.find((item) => item.participantId === participant.data);
     if (!member) return { ok: false, message: INVENTORY_PROGRESS_MESSAGES.memberForbidden };
 
-    const iterationId = context.groups.find((item) => item.key === group.key)?.iterationId;
+    const progressGroup = context.groups.find((item) => item.key === group.key);
     const answers = buildAnswerChanges(
       answerChangeRowsSchema
         .parse(answerRows ?? [])
-        .filter((row) => row.participant_id === participant.data && row.iteration_id === iterationId),
+        .filter((row) => row.participant_id === participant.data && progressGroup && isInGroup(row, progressGroup)),
     );
 
     return {
