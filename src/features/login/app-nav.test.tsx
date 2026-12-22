@@ -8,59 +8,16 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/degerlendirmelerim",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
+// These tests cover the button mode; the default ("Her zaman açık") is in app-nav-pinned.test.tsx.
+vi.mock("@/lib/sidebar-preference", () => ({ useSidebarMode: () => "button" }));
 
 import {
   AppNav,
   DESKTOP_SIDEBAR_ID,
-  INITIAL_SIDEBAR_PRESENCE,
-  nextSidebarPresence,
   SidebarToggle,
   sidebarExpanded,
-  type SidebarPresenceEvent,
   userInitials,
 } from "./app-nav";
-
-/** Runs pointer/focus events through the menu state and says whether the menu is open. */
-function openAfter(events: SidebarPresenceEvent[], { autoOpen = true, buttonOpen = false } = {}): boolean {
-  const presence = events.reduce(nextSidebarPresence, INITIAL_SIDEBAR_PRESENCE);
-  return sidebarExpanded({ autoOpen, buttonOpen, ...presence });
-}
-
-describe("auto-open menu closes when the pointer leaves (Efe bug)", () => {
-  it("opens on hover and closes on leave", () => {
-    expect(openAfter([{ type: "pointerEnter" }])).toBe(true);
-    expect(openAfter([{ type: "pointerEnter" }, { type: "pointerLeave" }])).toBe(false);
-  });
-
-  it("closes on leave after a link was clicked (mouse focus does not hold it open)", () => {
-    const clickLink: SidebarPresenceEvent[] = [
-      { type: "pointerEnter" },
-      { type: "focusIn", keyboard: false },
-      { type: "dismiss" },
-    ];
-    expect(openAfter(clickLink)).toBe(false);
-    expect(openAfter([...clickLink, { type: "pointerLeave" }])).toBe(false);
-  });
-
-  it("closes on leave after clicking an item without navigating", () => {
-    expect(openAfter([{ type: "pointerEnter" }, { type: "focusIn", keyboard: false }, { type: "pointerLeave" }])).toBe(
-      false,
-    );
-  });
-
-  it("stays open for keyboard focus inside the menu, and closes once focus leaves", () => {
-    const keyboard: SidebarPresenceEvent[] = [{ type: "pointerEnter" }, { type: "focusIn", keyboard: true }, { type: "pointerLeave" }];
-    expect(openAfter(keyboard)).toBe(true);
-    expect(openAfter([...keyboard, { type: "focusOut" }])).toBe(false);
-  });
-
-  it("keeps button mode as it was: hover and focus do not open it", () => {
-    expect(openAfter([{ type: "pointerEnter" }, { type: "focusIn", keyboard: true }], { autoOpen: false })).toBe(false);
-    expect(openAfter([{ type: "pointerLeave" }], { autoOpen: false, buttonOpen: true })).toBe(true);
-    expect(openAfter([{ type: "dismiss" }], { autoOpen: false, buttonOpen: true })).toBe(false);
-    expect(openAfter([{ type: "dismiss" }, { type: "reopen" }], { autoOpen: false, buttonOpen: true })).toBe(true);
-  });
-});
 
 function extractMobileBottomNav(html: string): string {
   const start = html.indexOf('aria-label="Alt menü"');
@@ -315,36 +272,18 @@ describe("AppNav top bar without search (Efe, 21 Ara)", () => {
   });
 });
 
-describe("sidebarExpanded (Efe rev22)", () => {
-  const base = { autoOpen: false, buttonOpen: false, hoverOpen: false, focusOpen: false, dismissed: false };
-
-  it("does not open on hover or focus when the preference is off (default)", () => {
-    expect(sidebarExpanded({ ...base, hoverOpen: true })).toBe(false);
-    expect(sidebarExpanded({ ...base, focusOpen: true })).toBe(false);
+describe("sidebarExpanded in the button mode (Efe 22 Ara: no hover mode)", () => {
+  it("opens only with the button", () => {
+    expect(sidebarExpanded({ pinned: false, buttonOpen: false })).toBe(false);
+    expect(sidebarExpanded({ pinned: false, buttonOpen: true })).toBe(true);
   });
 
-  it("opens on hover or focus when the preference is on", () => {
-    expect(sidebarExpanded({ ...base, autoOpen: true, hoverOpen: true })).toBe(true);
-    expect(sidebarExpanded({ ...base, autoOpen: true, focusOpen: true })).toBe(true);
-    expect(sidebarExpanded({ ...base, autoOpen: true })).toBe(false);
-  });
-
-  it("opens with the button when the preference is off and stays closed after Esc/backdrop/link until left", () => {
-    expect(sidebarExpanded({ ...base, buttonOpen: true })).toBe(true);
-    expect(sidebarExpanded({ ...base, buttonOpen: true, dismissed: true })).toBe(false);
-    expect(sidebarExpanded({ ...base, autoOpen: true, hoverOpen: true, dismissed: true })).toBe(false);
-    expect(sidebarExpanded({ ...base, autoOpen: true, focusOpen: true, dismissed: true })).toBe(false);
-  });
-
-  it("ignores a leftover button state while auto open is on (the button is hidden then)", () => {
-    expect(sidebarExpanded({ ...base, autoOpen: true, buttonOpen: true })).toBe(false);
-  });
-
-  it("renders closed on the server whatever the preference", () => {
+  it("renders closed in the button mode, with the menu button and no hover mode", () => {
     const html = renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
     const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const aside = html.slice(asideStart, html.indexOf(">", asideStart));
     expect(aside).toContain(`data-expanded="false"`);
-    expect(aside).toContain(`data-auto-open="false"`);
+    expect(aside).toContain(`data-pinned="false"`);
+    expect(aside).not.toContain("data-auto-open");
   });
 });

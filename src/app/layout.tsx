@@ -39,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        {/* Efe rev48: the pinned menu's width before first paint, so the content does not jump. */}
+        {/* Efe rev48 / 22 Ara: the menu width before first paint (pinned by default; button mode narrows), so the content does not jump. */}
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
@@ -57,7 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               notificationBell={<NotificationBell />}
             />
           </Suspense>
-          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[var(--sidebar-rail-width,72px)] lg:transition-[padding-left] duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none">
+          <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[var(--sidebar-rail-width,272px)] lg:transition-[padding-left] duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none">
             <main
               id="main"
               tabIndex={-1}
