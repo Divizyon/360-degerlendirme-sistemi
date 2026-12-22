@@ -9,7 +9,33 @@ import { AppShell } from "@/features/login/top-nav";
 import { getUnreadNotificationCount } from "@/features/notifications/data";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { SIDEBAR_INIT_SCRIPT } from "@/lib/sidebar-mode";
+import { cn } from "@/lib/utils";
 import "./globals.css";
+
+/**
+ * Efe (23 Ara): every page's title (its one h1, PageHeader or not) sits in the 64px top band, at the
+ * content's left edge, vertically centred like the side menu's wordmark; theme, bell and profile stay
+ * on the right. Only with the side menu (>=640px); phones keep the title in the content (they have
+ * their own top bar). Pure CSS on <main> (the h1's containing block), so the title is in the band
+ * on the first paint, with no hydration step. The title is placed above the top bar (z 21 > 20) and
+ * below the open menu's backdrop (25) and the menu (30); a long title is cut with an ellipsis before
+ * the icons. Actions next to the title stay in the content.
+ */
+// Full class names (Tailwind only sees literal names): "only with the side menu, >=640px".
+const PAGE_TITLE_IN_BAND = [
+  "relative",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:absolute",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:top-[-4rem]",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:z-[21]",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:block",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:h-16",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:text-3xl",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:leading-[4rem]",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:truncate",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:whitespace-nowrap",
+  "group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:max-w-[calc(100%-14rem)]",
+  "group-has-[[data-app-nav=sidebar]]/shell:lg:[&_h1]:max-w-[calc(100%-26rem)]",
+].join(" ");
 
 const inter = Inter({
   variable: "--font-inter",
@@ -61,7 +87,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <main
               id="main"
               tabIndex={-1}
-              className="flex w-full max-w-[1440px] flex-1 flex-col px-4 py-4 outline-none sm:px-6 sm:pt-2.5 sm:pb-12 lg:px-10 lg:pb-16 mx-auto group-has-[[data-mobile-bottom-nav=true]]/shell:pb-[calc(5rem+env(safe-area-inset-bottom))] group-has-[[data-mobile-bottom-nav=true]]/shell:sm:pb-6 group-has-[[data-mobile-bottom-nav=true]]/shell:lg:pb-8"
+              className={cn(
+                PAGE_TITLE_IN_BAND,
+                "flex w-full max-w-[1440px] flex-1 flex-col px-4 py-4 outline-none sm:px-6 sm:pt-2.5 sm:pb-12 lg:px-10 lg:pb-16 mx-auto group-has-[[data-mobile-bottom-nav=true]]/shell:pb-[calc(5rem+env(safe-area-inset-bottom))] group-has-[[data-mobile-bottom-nav=true]]/shell:sm:pb-6 group-has-[[data-mobile-bottom-nav=true]]/shell:lg:pb-8",
+              )}
             >
               {children}
             </main>
