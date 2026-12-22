@@ -28,7 +28,7 @@ const DATA = buildStandaloneCreateData({
 });
 
 function render(patch: Partial<StandaloneState>): string {
-  const state = { ...INITIAL_STANDALONE_STATE, audienceMode: "squad" as const, squadIds: [1], ...patch };
+  const state = { ...INITIAL_STANDALONE_STATE, audienceMode: "squad" as const, sprintIds: [9], squadIds: [1], ...patch };
   return renderToStaticMarkup(<StandaloneRelationCard data={DATA} state={state} onChange={() => {}} />);
 }
 

@@ -21,6 +21,7 @@ import {
   removeStandaloneForm,
   saveFormEdit,
   selectStandaloneForm,
+  type StandaloneState,
 } from "./standalone-create";
 import { standaloneDraftSnapshot } from "./create-flow-drafts";
 import { FormFilterNotice, FormTypeFilterButtons, StandaloneCreateView } from "./standalone-create-view";
@@ -137,6 +138,7 @@ describe("StandaloneCreateView", () => {
           ...INITIAL_STANDALONE_STATE,
           formIds: [INVENTORY_FORM_ID],
           audienceMode: "squad",
+          sprintIds: [9],
           squadIds: [1],
           subject: "self",
           name: "Ana Envanter · Güz 2026",
@@ -222,7 +224,7 @@ describe("StandaloneCreateView · 053", () => {
 
   it("enables 'Formu gönder' and 'Taslak kaydet' for a savable custom form", () => {
     const initialState = addCustomForm(
-      { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", squadIds: [1], subject: "self", startsOn: "2026-11-24", endsOn: "2027-11-26" },
+      { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", sprintIds: [9], squadIds: [1], subject: "self", startsOn: "2026-11-24", endsOn: "2027-11-26" },
       DATA,
       { name: "Sunum formu", questionIds: [Q1] },
     );
@@ -256,6 +258,7 @@ describe("StandaloneCreateView · 053", () => {
     const filled = {
       ...INITIAL_STANDALONE_STATE,
       audienceMode: "squad" as const,
+      sprintIds: [9],
       squadIds: [1],
       subject: "self" as const,
       startsOn: "2026-11-24",
@@ -601,7 +604,7 @@ describe("StandaloneCreateView · 067 several custom forms", () => {
 
 describe("StandaloneCreateView · 068 save lock and open evaluation warning", () => {
   const SAVABLE = addCustomForm(
-    { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", squadIds: [1], subject: "self", startsOn: "2026-11-24", endsOn: "2027-11-26" },
+    { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", sprintIds: [9], squadIds: [1], subject: "self", startsOn: "2026-11-24", endsOn: "2027-11-26" },
     DATA,
     { name: "Sunum formu", questionIds: [Q1] },
   );
@@ -711,7 +714,7 @@ describe("StandaloneCreateView · 071 question type filter", () => {
 
 describe("StandaloneCreateView · 072 steps", () => {
   const SAVABLE = addCustomForm(
-    { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", squadIds: [1], subject: "self", startsOn: "2026-11-24", endsOn: "2027-11-26" },
+    { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", sprintIds: [9], squadIds: [1], subject: "self", startsOn: "2026-11-24", endsOn: "2027-11-26" },
     DATA,
     { name: "Sunum formu", questionIds: [Q1] },
   );
@@ -900,6 +903,7 @@ describe("StandaloneCreateView · 079 review fixes", () => {
     name: "Değerlendirme · Güz 2026",
     nameEdited: true,
     audienceMode: "squad" as const,
+    sprintIds: [9],
     squadIds: [1],
     subject: "self" as const,
     startsOn: "2026-11-24",
@@ -947,3 +951,71 @@ describe("StandaloneCreateView · 079 review fixes", () => {
   });
 });
 
+describe("StandaloneCreateView · 076 sprint before squad", () => {
+  // Two sprints: 9 has squad 1, 10 has squad 2.
+  const TWO_SPRINTS = buildStandaloneCreateData({
+    iteration: { id: 8, name: "Güz 2026 Dönemi" },
+    sprintRows: [
+      { id: 9, name: "Divizyon Günlüğü", startsOn: "2026-11-23", endsOn: "2026-12-04" },
+      { id: 10, name: "360° Değerlendirme", startsOn: "2026-12-07", endsOn: "2026-12-18" },
+    ],
+    sprintSquadIds: { 9: [1], 10: [2] },
+    squadRows: [
+      { id: 1, name: "Divizyon Günlüğü" },
+      { id: 2, name: "Marketplace" },
+    ],
+    memberRows: [
+      { squadId: 1, userId: "a" },
+      { squadId: 2, userId: "b" },
+    ],
+    mentorIds: [],
+    userRows: [
+      { id: "a", name: "Ayşe", surname: "Kaya" },
+      { id: "b", name: "Bora", surname: "Işık" },
+    ],
+    inventoryCount: 53,
+    typeCounts: {},
+  });
+  const audience = (patch: Partial<StandaloneState>) =>
+    stepHtml(
+      renderToStaticMarkup(
+        <StandaloneCreateView
+          data={TWO_SPRINTS}
+          initialState={{ ...INITIAL_STANDALONE_STATE, audienceMode: "squad", ...patch }}
+        />,
+      ),
+      "audience",
+    );
+  const group = (html: string, label: string) => {
+    const start = html.indexOf(`role="group" aria-label="${label}"`);
+    return start === -1 ? "" : html.slice(start, html.indexOf("</div>", start));
+  };
+
+  it("shows the sprint chips first and keeps the squads off until a sprint is chosen", () => {
+    const html = audience({});
+    expect(html).toContain(">Sprint</p>");
+    expect(html).toContain(">Squad</p>");
+    expect(html.indexOf('aria-label="Sprint"')).toBeLessThan(html.indexOf('aria-label="Squad"'));
+    const squads = buttonsNamed(group(html, "Squad"), "·");
+    expect(squads).toHaveLength(2);
+    for (const chip of squads) expect(chip).toMatch(/ disabled=""/);
+    expect(html).toContain("Önce bir sprint seçin.");
+    expect(buttonsNamed(html, "Devam et")[0]).toMatch(/ disabled=""/);
+  });
+
+  it("lists only the chosen sprints' squads, on", () => {
+    const html = audience({ sprintIds: [10] });
+    const squads = group(html, "Squad");
+    expect(squads).toContain("Marketplace · 1");
+    expect(squads).not.toContain("Divizyon Günlüğü · 1");
+    for (const chip of buttonsNamed(squads, "·")) expect(chip).not.toMatch(/ disabled=""/);
+    expect(html).not.toContain("Önce bir sprint seçin.");
+    expect(html).toContain("En az bir squad seçin.");
+  });
+
+  it("keeps an older draft's squads shown but asks for a sprint", () => {
+    const html = audience({ squadIds: [1] });
+    expect(group(html, "Squad")).toMatch(/aria-pressed="true"[^>]*disabled=""|disabled=""[^>]*aria-pressed="true"/);
+    expect(html).toContain("Önce bir sprint seçin.");
+  });
+});

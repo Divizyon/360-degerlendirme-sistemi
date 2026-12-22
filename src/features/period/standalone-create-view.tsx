@@ -62,6 +62,9 @@ import {
   suggestionSprint,
   AUDIENCE_MODE_LABELS,
   AUDIENCE_MODES,
+  chooseSprints,
+  SPRINT_FIRST_MESSAGE,
+  squadsOfSprints,
   customFormId,
   isCustomFormId,
   CUSTOM_FORM_NAME_MAX_LENGTH,
@@ -1096,18 +1099,41 @@ function AudienceCard({
           label="Sprintler"
           options={data.sprints.map((sprint) => ({ id: sprint.id, label: sprint.label }))}
           selected={state.sprintIds}
-          onChange={(sprintIds) => onChange({ sprintIds })}
+          onChange={(sprintIds) => onChange(chooseSprints(state, data, sprintIds))}
           empty="Bu dönemde sprint yok."
         />
       ) : null}
       {state.audienceMode === "squad" ? (
-        <ChipPicker
-          label="Squad'lar"
-          options={data.squads.map((squad) => ({ id: squad.id, label: `${squad.name} · ${squad.memberIds.length}` }))}
-          selected={state.squadIds}
-          onChange={(squadIds) => onChange({ squadIds })}
-          empty="Bu dönemde squad yok."
-        />
+        // 076: a sprint first (the same chips as "Sprint seç", one shared choice), then its squads.
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold text-[var(--text-secondary)]">Sprint</p>
+            <ChipPicker
+              label="Sprint"
+              options={data.sprints.map((sprint) => ({ id: sprint.id, label: sprint.label }))}
+              selected={state.sprintIds}
+              onChange={(sprintIds) => onChange(chooseSprints(state, data, sprintIds))}
+              empty="Bu dönemde sprint yok."
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold text-[var(--text-secondary)]">Squad</p>
+            <ChipPicker
+              label="Squad"
+              // Without a sprint every squad is shown, off (an older draft's choice stays visible).
+              options={(state.sprintIds.length === 0 ? data.squads : squadsOfSprints(state.sprintIds, data)).map(
+                (squad) => ({ id: squad.id, label: `${squad.name} · ${squad.memberIds.length}` }),
+              )}
+              selected={state.squadIds}
+              disabled={state.sprintIds.length === 0}
+              onChange={(squadIds) => onChange({ squadIds })}
+              empty={state.sprintIds.length === 0 ? "Bu dönemde squad yok." : "Seçilen sprintlerde squad yok."}
+            />
+            {state.sprintIds.length === 0 ? (
+              <p className="text-sm text-[var(--text-secondary)]">{SPRINT_FIRST_MESSAGE}</p>
+            ) : null}
+          </div>
+        </div>
       ) : null}
       {state.audienceMode === "person" ? (
         <PersonPicker
@@ -1442,12 +1468,15 @@ function ChipPicker<T extends number>({
   selected,
   onChange,
   empty,
+  disabled = false,
 }: {
   label: string;
   options: { id: T; label: string }[];
   selected: readonly T[];
   onChange(next: T[]): void;
   empty: string;
+  /** Every chip off (076: squads before a sprint is chosen). */
+  disabled?: boolean;
 }) {
   if (options.length === 0) return <p className="text-sm text-[var(--text-secondary)]">{empty}</p>;
   return (
@@ -1458,6 +1487,7 @@ function ChipPicker<T extends number>({
           <Chip
             key={option.id}
             selected={isSelected}
+            disabled={disabled}
             className="relative after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2"
             onClick={() =>
               onChange(isSelected ? selected.filter((id) => id !== option.id) : [...selected, option.id])

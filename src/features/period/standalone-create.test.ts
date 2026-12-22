@@ -27,7 +27,6 @@ import {
   isCustomFormId,
   nextCustomFormId,
   takenFormNames,
-  CUSTOM_SPRINT_NOTE,
   CUSTOM_SUBJECT_NOTE,
   customFormPickerRelation,
   formEditStart,
@@ -73,6 +72,11 @@ import {
   iterationShortName,
   loadStandaloneCreate,
   missingFields,
+  chooseSprints,
+  chosenSquadIds,
+  INVENTORY_SCOPE_NOTE,
+  SPRINT_FIRST_MESSAGE,
+  squadsOfSprints,
   customQuestionFit,
   END_IN_PAST_MESSAGE,
   endsInPast,
@@ -150,6 +154,7 @@ function state(patch: Partial<StandaloneState> = {}): StandaloneState {
 const COMPLETE = state({
   formIds: [INVENTORY_FORM_ID],
   audienceMode: "squad",
+  sprintIds: [9],
   squadIds: [1],
   subject: "self",
   name: "Ana Envanter · Güz 2026",
@@ -246,8 +251,8 @@ describe("audienceCount", () => {
     expect(audienceCount(state(), DATA)).toBe(0);
     expect(audienceCount(state({ audienceMode: "sprint", sprintIds: [10] }), DATA)).toBe(2);
     expect(audienceCount(state({ audienceMode: "sprint", sprintIds: [9, 10] }), DATA)).toBe(3);
-    expect(audienceCount(state({ audienceMode: "squad", squadIds: [1, 2] }), DATA)).toBe(3);
-    expect(audienceCount(state({ audienceMode: "squad", squadIds: [] }), DATA)).toBe(0);
+    expect(audienceCount(state({ audienceMode: "squad", sprintIds: [9], squadIds: [1, 2] }), DATA)).toBe(3);
+    expect(audienceCount(state({ audienceMode: "squad", sprintIds: [9], squadIds: [] }), DATA)).toBe(0);
     expect(audienceCount(state({ audienceMode: "person", personIds: ["a", "a", "zz"] }), DATA)).toBe(1);
     expect(audienceCount(state({ audienceMode: "mentors" }), DATA)).toBe(2);
   });
@@ -316,7 +321,7 @@ describe("missingFields and standaloneSaveability", () => {
     });
   });
 
-  it("is a preview for other subjects, several squads or a date outside sprints", () => {
+  it("is a preview for other subjects, several squads or sprints; the opening date picks no sprint (076)", () => {
     // 075 EK: a ready type form is saved like a custom form; without bank questions it cannot be.
     expect(standaloneSaveability({ ...COMPLETE, formIds: ["self"] }, DATA)).toEqual({
       kind: "incomplete",
@@ -328,9 +333,16 @@ describe("missingFields and standaloneSaveability", () => {
     });
     expect(standaloneSaveability({ ...COMPLETE, squadIds: [1, 2] }, DATA).kind).toBe("preview");
     expect(standaloneSaveability({ ...COMPLETE, audienceMode: "mentors" }, DATA).kind).toBe("preview");
-    expect(
-      standaloneSaveability({ ...COMPLETE, startsOn: "2026-12-05", endsOn: "2026-12-06" }, DATA).kind,
-    ).toBe("preview");
+    // 076: the chosen sprint is the period's sprint, whatever the opening date.
+    expect(standaloneSaveability({ ...COMPLETE, startsOn: "2026-12-05", endsOn: "2026-12-06" }, DATA)).toMatchObject({
+      kind: "inventory",
+      sprintId: 9,
+      squadId: 1,
+    });
+    expect(standaloneSaveability({ ...COMPLETE, sprintIds: [9, 10] }, DATA)).toEqual({
+      kind: "preview",
+      reason: INVENTORY_SCOPE_NOTE,
+    });
   });
 
   it("is incomplete while anything is missing", () => {
@@ -637,7 +649,7 @@ describe("custom form", () => {
 
 describe("saving a custom form", () => {
   const CUSTOM = addCustomForm(
-    state({ subject: "each_other", audienceMode: "squad", squadIds: [1, 2], startsOn: "2026-11-24", endsOn: "2027-11-26" }),
+    state({ subject: "each_other", audienceMode: "squad", sprintIds: [9], squadIds: [1, 2], startsOn: "2026-11-24", endsOn: "2027-11-26" }),
     DATA,
     { name: "Sunum formu", questionIds: [Q1, Q2] },
   );
@@ -661,16 +673,14 @@ describe("saving a custom form", () => {
     ]);
   });
 
-  it("is a preview for other subjects, person/mentor audiences or a date outside sprints", () => {
+  it("is a preview for other subjects and person/mentor audiences; the opening date does not matter (076)", () => {
     expect(standaloneSaveability({ ...CUSTOM, subject: "program" }, DATA)).toEqual({ kind: "preview", reason: CUSTOM_SUBJECT_NOTE });
     expect(standaloneSaveability({ ...CUSTOM, audienceMode: "person", personIds: ["a"] }, DATA)).toEqual({
       kind: "preview",
       reason: CUSTOM_AUDIENCE_NOTE,
     });
-    expect(standaloneSaveability({ ...CUSTOM, startsOn: "2026-12-05" }, DATA)).toEqual({
-      kind: "preview",
-      reason: CUSTOM_SPRINT_NOTE,
-    });
+    // 076: "Squad seç" pairs come from the chosen sprints, not from the opening date.
+    expect(standaloneSaveability({ ...CUSTOM, startsOn: "2026-12-05" }, DATA).kind).toBe("custom");
   });
 
   function saveDeps() {
@@ -865,7 +875,7 @@ describe("form card actions (054)", () => {
   it("saves an edited ready form like the custom form, with the copy's questions", () => {
     const filled = state({
       subject: "self",
-      audienceMode: "squad",
+      audienceMode: "squad", sprintIds: [9],
       squadIds: [1],
       startsOn: "2026-11-24",
       endsOn: "2026-11-26",
@@ -989,7 +999,7 @@ describe("form card actions (054)", () => {
     const C = { name: "örnek 2", questionIds: [Q3] };
     const filled = state({
       subject: "self",
-      audienceMode: "squad",
+      audienceMode: "squad", sprintIds: [9],
       squadIds: [1],
       startsOn: "2026-11-24",
       endsOn: "2026-11-26",
@@ -1117,7 +1127,7 @@ describe("form card actions (054)", () => {
   describe("several forms selected (075)", () => {
     const filled = state({
       subject: "self",
-      audienceMode: "squad",
+      audienceMode: "squad", sprintIds: [9],
       squadIds: [1],
       startsOn: "2026-11-24",
       endsOn: "2026-11-26",
@@ -1318,7 +1328,7 @@ describe("068 · questions of the chosen relation, past end, sprint squads", () 
   });
   const made = (questionIds: string[], subject: "self" | "each_other") =>
     addCustomForm(
-      state({ subject, audienceMode: "squad", squadIds: [1], name: "Özel", startsOn: "2026-11-24", endsOn: "2026-11-26" }),
+      state({ subject, audienceMode: "squad", sprintIds: [9], squadIds: [1], name: "Özel", startsOn: "2026-11-24", endsOn: "2026-11-26" }),
       BANKED,
       { name: "Özel form", questionIds },
     );
@@ -1633,5 +1643,79 @@ describe("072 steps", () => {
     expect(restoredStandaloneStep(99, COMPLETE, DATA)).toBe(4);
     expect(restoredStandaloneStep(4, { ...COMPLETE, subject: null }, DATA)).toBe(3);
     expect(restoredStandaloneStep(2, { ...COMPLETE, subject: null }, DATA)).toBe(2);
+  });
+});
+
+describe("076 · a sprint before the squads in 'Squad seç'", () => {
+  // DATA: sprint 9 has squads 1 and 2, sprint 10 only squad 2; squads in name order (1, 2).
+  const squadMode = (patch: Partial<StandaloneState>) =>
+    state({ ...COMPLETE, audienceMode: "squad", sprintIds: [], squadIds: [], ...patch });
+
+  it("offers only the squads of the chosen sprints, in list order", () => {
+    expect(squadsOfSprints([], DATA)).toEqual([]);
+    expect(squadsOfSprints([10], DATA).map((squad) => squad.id)).toEqual([2]);
+    expect(squadsOfSprints([10, 9], DATA).map((squad) => squad.id)).toEqual([1, 2]);
+    // A squad chosen earlier (older draft) that no chosen sprint has counts for nothing.
+    expect(chosenSquadIds({ sprintIds: [10], squadIds: [1, 2] }, DATA)).toEqual([2]);
+    expect(audienceIds(squadMode({ sprintIds: [10], squadIds: [1, 2] }), DATA).sort()).toEqual(["b", "c"]);
+    expect(audienceIds(squadMode({ sprintIds: [9], squadIds: [1] }), DATA).sort()).toEqual(["a", "b"]);
+  });
+
+  it("drops the squads no chosen sprint has when a sprint is removed (one choice for both tabs)", () => {
+    expect(chooseSprints({ squadIds: [1, 2] }, DATA, [10])).toEqual({ sprintIds: [10], squadIds: [2] });
+    expect(chooseSprints({ squadIds: [1, 2] }, DATA, [])).toEqual({ sprintIds: [], squadIds: [] });
+    expect(chooseSprints({ squadIds: [2] }, DATA, [9, 10])).toEqual({ sprintIds: [9, 10], squadIds: [2] });
+  });
+
+  it("asks for a sprint first, then a squad (Eksikler and the audience step)", () => {
+    expect(SPRINT_FIRST_MESSAGE).toBe("Önce bir sprint seçin.");
+    expect(missingFields(squadMode({}), DATA)).toEqual(["Önce bir sprint seçin."]);
+    // An older draft: squads chosen, no sprint. They stay; the sprint is asked for.
+    const older = squadMode({ squadIds: [1] });
+    expect(missingFields(older, DATA)).toEqual(["Önce bir sprint seçin."]);
+    expect(older.squadIds).toEqual([1]);
+    expect(standaloneStepMissing("audience", older, DATA)).toEqual(["Önce bir sprint seçin."]);
+    expect(missingFields(squadMode({ sprintIds: [9] }), DATA)).toEqual(["En az bir squad seçin."]);
+    expect(missingFields(squadMode({ sprintIds: [10], squadIds: [1] }), DATA)).toEqual(["En az bir squad seçin."]);
+    expect(missingFields(squadMode({ sprintIds: [10], squadIds: [2] }), DATA)).toEqual([]);
+  });
+
+  it("pairs each chosen sprint with its chosen squads", () => {
+    const custom = (patch: Partial<StandaloneState>) =>
+      addCustomForm(squadMode({ subject: "self", formIds: [], ...patch }), DATA, { name: "Sunum formu", questionIds: [Q1] });
+    const pairsOf = (patch: Partial<StandaloneState>) => {
+      const target = standaloneSaveability(custom(patch), DATA);
+      if (target.kind !== "custom") throw new Error(`expected custom, got ${target.kind}`);
+      return target.sprints.map((sprint) => [sprint.id, sprint.squads[0]?.teamId]);
+    };
+    expect(pairsOf({ sprintIds: [9, 10], squadIds: [2] })).toEqual([
+      [9, 2],
+      [10, 2],
+    ]);
+    expect(pairsOf({ sprintIds: [9, 10], squadIds: [1, 2] })).toEqual([
+      [9, 1],
+      [9, 2],
+      [10, 2],
+    ]);
+    // The opening date (here in no sprint) adds no rule.
+    expect(pairsOf({ sprintIds: [10], squadIds: [2], startsOn: "2027-06-01", endsOn: "2027-06-02" })).toEqual([[10, 2]]);
+  });
+
+  it("saves Ana Envanter for exactly one sprint and one squad: the chosen ones", () => {
+    expect(INVENTORY_SCOPE_NOTE).toBe("Envanter dönemi tek bir sprint ve tek bir squad için kaydedilir.");
+    expect(standaloneSaveability(squadMode({ sprintIds: [10], squadIds: [2] }), DATA)).toEqual({
+      kind: "inventory",
+      sprintId: 10,
+      squadId: 2,
+      sprintLabel: "Sprint 2 · 360° Değerlendirme",
+      squadName: "Marketplace",
+    });
+    for (const patch of [{ sprintIds: [9, 10], squadIds: [2] }, { sprintIds: [9], squadIds: [1, 2] }]) {
+      expect(standaloneSaveability(squadMode(patch), DATA)).toEqual({ kind: "preview", reason: INVENTORY_SCOPE_NOTE });
+    }
+    expect(standaloneSaveability({ ...COMPLETE, audienceMode: "sprint", sprintIds: [9] }, DATA)).toEqual({
+      kind: "preview",
+      reason: INVENTORY_SCOPE_NOTE,
+    });
   });
 });

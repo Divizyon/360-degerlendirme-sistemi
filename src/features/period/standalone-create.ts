@@ -830,6 +830,41 @@ export function selectAllPeopleLabel(allSelected: boolean): string {
   return allSelected ? "Seçimi kaldır" : "Hepsini seç";
 }
 
+// 076: "Squad seç" lists only the squads of the chosen sprints; a sprint is chosen first.
+export const SPRINT_FIRST_MESSAGE = "Önce bir sprint seçin.";
+export const INVENTORY_SCOPE_NOTE = "Envanter dönemi tek bir sprint ve tek bir squad için kaydedilir.";
+
+/** The squads "Squad seç" offers: those of the chosen sprints (data.sprintSquadIds), in list order. */
+export function squadsOfSprints(
+  sprintIds: readonly number[],
+  data: Pick<StandaloneCreateData, "squads" | "sprintSquadIds">,
+): StandaloneSquad[] {
+  const ids = new Set(sprintIds.flatMap((id) => data.sprintSquadIds[id] ?? []));
+  return data.squads.filter((squad) => ids.has(squad.id));
+}
+
+/** The chosen squads that are in a chosen sprint (an older draft may hold others; they count for nothing). */
+export function chosenSquadIds(
+  state: Pick<StandaloneState, "sprintIds" | "squadIds">,
+  data: Pick<StandaloneCreateData, "squads" | "sprintSquadIds">,
+): number[] {
+  const offered = new Set(squadsOfSprints(state.sprintIds, data).map((squad) => squad.id));
+  return state.squadIds.filter((id) => offered.has(id));
+}
+
+/**
+ * A new sprint choice, shared by "Sprint seç" and "Squad seç": squads that no chosen
+ * sprint has any more leave the squad choice.
+ */
+export function chooseSprints(
+  state: Pick<StandaloneState, "squadIds">,
+  data: Pick<StandaloneCreateData, "squads" | "sprintSquadIds">,
+  sprintIds: number[],
+): Pick<StandaloneState, "sprintIds" | "squadIds"> {
+  const offered = new Set(squadsOfSprints(sprintIds, data).map((squad) => squad.id));
+  return { sprintIds, squadIds: state.squadIds.filter((id) => offered.has(id)) };
+}
+
 /** The people who would fill the form in, de-duplicated. */
 export function audienceIds(state: StandaloneState, data: StandaloneCreateData): string[] {
   const squadsById = new Map(data.squads.map((squad) => [squad.id, squad]));
@@ -840,7 +875,7 @@ export function audienceIds(state: StandaloneState, data: StandaloneCreateData):
     case "sprint":
       return unique(membersOf(state.sprintIds.flatMap((id) => data.sprintSquadIds[id] ?? [])));
     case "squad":
-      return unique(membersOf(state.squadIds));
+      return unique(membersOf(chosenSquadIds(state, data)));
     case "person": {
       const known = new Set(data.people.map((person) => person.id));
       return unique(state.personIds.filter((id) => known.has(id)));
@@ -1014,7 +1049,8 @@ function formMissing(state: StandaloneState, data: StandaloneCreateData): string
 
 function audienceMissing(state: StandaloneState, data: StandaloneCreateData): string[] {
   if (state.audienceMode === "sprint" && state.sprintIds.length === 0) return ["En az bir sprint seçin."];
-  if (state.audienceMode === "squad" && state.squadIds.length === 0) return ["En az bir squad seçin."];
+  if (state.audienceMode === "squad" && state.sprintIds.length === 0) return [SPRINT_FIRST_MESSAGE];
+  if (state.audienceMode === "squad" && chosenSquadIds(state, data).length === 0) return ["En az bir squad seçin."];
   if (state.audienceMode === "person" && state.personIds.length === 0) return ["En az bir kişi seçin."];
   if (audienceCount(state, data) === 0) return ["Dolduracak kimse yok."];
   return [];
@@ -1153,7 +1189,6 @@ export const SEND_UNAVAILABLE_NOTE =
 export const CUSTOM_SUBJECT_NOTE = "Özel form “Kendisi” ya da “Birbirleri” konusuyla kaydedilir.";
 export const CUSTOM_AUDIENCE_NOTE =
   "Özel form squad'ların sprint dönemine yazılır: “Sprint seç” ya da “Squad seç” ile seçin.";
-export const CUSTOM_SPRINT_NOTE = "Özel form bir sprinte bağlanır: açılış tarihi bir sprintin içinde olmalı.";
 
 /** "2 squad için dönem oluşturulur. …" under the buttons of a savable custom form. */
 export function customSaveNote(pairCount: number, questionCount: number): string {
@@ -1211,8 +1246,8 @@ export function customFormPickerRelation(subject: Subject | null): "self" | "tea
 
 /**
  * What "Taslak kaydet" can do. Only Ana Envanter + Kendisi maps onto the schema: an
- * inventory period belongs to one sprint and one squad, so exactly one squad must be
- * chosen and the opening date must fall inside one of the iteration's sprints.
+ * inventory period belongs to one sprint and one squad, so "Squad seç" must hold
+ * exactly one sprint and one squad of it (076).
  */
 export function standaloneSaveability(
   state: StandaloneState,
@@ -1228,18 +1263,13 @@ export function standaloneSaveability(
   if (questionIds === null) return { kind: "preview", reason: MULTI_FORM_NOTE };
   if (questionIds.length > 0) return customSaveability(state, data, questionIds);
   if (state.subject !== "self") return { kind: "preview", reason: INVENTORY_SUBJECT_NOTE };
-  if (state.audienceMode !== "squad" || state.squadIds.length !== 1) {
-    return {
-      kind: "preview",
-      reason: "Envanter dönemi tek bir squad için kaydedilir: “Squad seç” ile bir squad seçin.",
-    };
+  const squadIds = chosenSquadIds(state, data);
+  if (state.audienceMode !== "squad" || state.sprintIds.length !== 1 || squadIds.length !== 1) {
+    return { kind: "preview", reason: INVENTORY_SCOPE_NOTE };
   }
-  const sprint = sprintCovering(state.startsOn, data);
-  if (!sprint) {
-    return { kind: "preview", reason: "Envanter dönemi bir sprinte bağlanır: açılış tarihi bir sprintin içinde olmalı." };
-  }
-  const squad = data.squads.find((item) => item.id === state.squadIds[0]);
-  if (!squad) return { kind: "preview", reason: "Envanter dönemi tek bir squad için kaydedilir: “Squad seç” ile bir squad seçin." };
+  const sprint = data.sprints.find((item) => item.id === state.sprintIds[0]);
+  const squad = data.squads.find((item) => item.id === squadIds[0]);
+  if (!sprint || !squad) return { kind: "preview", reason: INVENTORY_SCOPE_NOTE };
   return { kind: "inventory", sprintId: sprint.id, squadId: squad.id, sprintLabel: sprint.label, squadName: squad.name };
 }
 
@@ -1252,18 +1282,10 @@ export function squadRounds(
   return data.sprintSquadRounds[sprintId]?.[squadId] ?? roundsOf([]);
 }
 
-function sprintCovering(day: string, data: StandaloneCreateData): StandaloneSprint | null {
-  return (
-    data.sprints.find(
-      (item) => item.startsOn !== null && item.endsOn !== null && item.startsOn <= day && day <= item.endsOn,
-    ) ?? null
-  );
-}
-
 /**
  * A custom form is saved like the sprint wizard's "Seçilen sorular": a system period
- * per sprint × squad. "Sprint seç": every squad of the chosen sprints; "Squad seç":
- * the chosen squads in the sprint that holds the opening date.
+ * per sprint × squad. "Sprint seç": every squad of the chosen sprints; "Squad seç"
+ * (076): each chosen sprint × the chosen squads of that sprint.
  */
 function customSaveability(
   state: StandaloneState,
@@ -1285,9 +1307,13 @@ function customSaveability(
         }),
       );
   } else if (state.audienceMode === "squad") {
-    const sprint = sprintCovering(state.startsOn, data);
-    if (!sprint) return { kind: "preview", reason: CUSTOM_SPRINT_NOTE };
-    pairs = data.squads.filter((squad) => state.squadIds.includes(squad.id)).map((squad) => ({ sprint, squad }));
+    pairs = data.sprints
+      .filter((sprint) => state.sprintIds.includes(sprint.id))
+      .flatMap((sprint) =>
+        squadsOfSprints([sprint.id], data)
+          .filter((squad) => state.squadIds.includes(squad.id))
+          .map((squad) => ({ sprint, squad })),
+      );
   } else {
     return { kind: "preview", reason: CUSTOM_AUDIENCE_NOTE };
   }

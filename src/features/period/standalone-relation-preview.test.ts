@@ -57,8 +57,8 @@ function state(patch: Partial<StandaloneState>): StandaloneState {
   return { ...INITIAL_STANDALONE_STATE, ...patch };
 }
 
-const BIG_SQUAD: Partial<StandaloneState> = { audienceMode: "squad", squadIds: [1] };
-const SMALL_SQUAD: Partial<StandaloneState> = { audienceMode: "squad", squadIds: [2] };
+const BIG_SQUAD: Partial<StandaloneState> = { audienceMode: "squad", sprintIds: [9], squadIds: [1] };
+const SMALL_SQUAD: Partial<StandaloneState> = { audienceMode: "squad", sprintIds: [9], squadIds: [2] };
 const NOBODY: Partial<StandaloneState> = { audienceMode: "sprint", sprintIds: [] };
 
 describe("relation options", () => {
