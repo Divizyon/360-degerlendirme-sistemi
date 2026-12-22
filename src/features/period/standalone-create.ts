@@ -28,6 +28,7 @@ import { periodListHref, type SearchParams } from "./period-list-filters";
 import { DEFAULT_PEER_COUNT, type PeriodFormInput } from "./schemas";
 import { sprintDisplayName, sprintOrdinals } from "./sprint-ordinal";
 import type { WizardSprint, WizardSquad } from "./sprint-wizard";
+import type { CreatePeriodResult } from "./create-period";
 import { coversRaterTypes, MAX_SELECTED_QUESTIONS, pickerRelations } from "./sprint-wizard-forms";
 import { roundsOf } from "./sprint-wizard-load";
 import { saveSprintWizard, type SaveMode, type SaveOutcome, type SprintWizardSaveDeps } from "./sprint-wizard-save";
@@ -874,7 +875,8 @@ export function selectAllPeopleLabel(allSelected: boolean): string {
 
 // 076: "Squad seç" lists only the squads of the chosen sprints; a sprint is chosen first.
 export const SPRINT_FIRST_MESSAGE = "Önce bir sprint seçin.";
-export const INVENTORY_SCOPE_NOTE = "Envanter dönemi tek bir sprint ve tek bir squad için kaydedilir.";
+// 083: Ana Envanter is saved per sprint × squad too; only Kişi seç and Mentorlar stay a preview.
+export const INVENTORY_SCOPE_NOTE = "Envanter dönemi sprint ya da squad seçimiyle kaydedilir.";
 
 /** The squads "Squad seç" offers: those of the chosen sprints (data.sprintSquadIds), in list order. */
 export function squadsOfSprints(
@@ -1239,6 +1241,11 @@ export const CUSTOM_SUBJECT_NOTE = "Özel form yalnız Öz ve Akran ilişkileriy
 export const CUSTOM_AUDIENCE_NOTE =
   "Özel form squad'ların sprint dönemine yazılır: “Sprint seç” ya da “Squad seç” ile seçin.";
 
+/** "2 squad için envanter dönemi oluşturulur. …" under the buttons of a savable Ana Envanter (083). */
+export function inventorySaveNote(pairCount: number): string {
+  return `${pairCount} squad için envanter dönemi oluşturulur. ${SEND_UNAVAILABLE_NOTE}`;
+}
+
 /** "2 squad için dönem oluşturulur. …" under the buttons of a savable custom form. */
 export function customSaveNote(pairCount: number, questionCount: number): string {
   return (
@@ -1263,10 +1270,13 @@ export function locksAfterSave(createdCount: number): boolean {
   return createdCount > 0;
 }
 
+/** One inventory period to create: a sprint × squad (083). */
+export type InventoryPair = { sprintId: number; squadId: number; sprintLabel: string; squadName: string };
+
 export type Saveability =
   | { kind: "incomplete"; missing: string[] }
   | { kind: "preview"; reason: string }
-  | { kind: "inventory"; sprintId: number; squadId: number; sprintLabel: string; squadName: string }
+  | { kind: "inventory"; pairs: InventoryPair[] }
   | {
       kind: "custom";
       /** One entry per sprint × squad, in the sprint wizard's shape (saveSprintWizard). */
@@ -1309,9 +1319,9 @@ export function customFormPickerRelation(subject: Subject | null): "self" | "tea
 }
 
 /**
- * What "Taslak kaydet" can do. Only Ana Envanter + Kendisi maps onto the schema: an
- * inventory period belongs to one sprint and one squad, so "Squad seç" must hold
- * exactly one sprint and one squad of it (076).
+ * What "Taslak kaydet" can do. Ana Envanter + Öz alone maps onto the schema: an
+ * inventory period belongs to one sprint and one squad, so one is made per sprint ×
+ * squad pair, the same pairs as a custom form (083).
  */
 export function standaloneSaveability(
   state: StandaloneState,
@@ -1328,14 +1338,46 @@ export function standaloneSaveability(
   if (questionIds.length > 0) return customSaveability(state, data, questionIds);
   // Ana Envanter: only "Öz" alone, as before 077.
   if (state.subjects.length !== 1 || state.subjects[0] !== "self") return { kind: "preview", reason: INVENTORY_SUBJECT_NOTE };
-  const squadIds = chosenSquadIds(state, data);
-  if (state.audienceMode !== "squad" || state.sprintIds.length !== 1 || squadIds.length !== 1) {
-    return { kind: "preview", reason: INVENTORY_SCOPE_NOTE };
+  const pairs = sprintSquadPairs(state, data);
+  if (pairs === null || pairs.length === 0) return { kind: "preview", reason: INVENTORY_SCOPE_NOTE };
+  return {
+    kind: "inventory",
+    pairs: pairs.map(({ sprint, squad }) => ({
+      sprintId: sprint.id,
+      squadId: squad.id,
+      sprintLabel: sprint.label,
+      squadName: squad.name,
+    })),
+  };
+}
+
+/**
+ * The sprint × squad pairs a save writes to: "Sprint seç", every squad of the chosen
+ * sprints; "Squad seç" (076), each chosen sprint × the chosen squads of that sprint.
+ * Null for Kişi seç and Mentorlar, which have no sprint period.
+ */
+function sprintSquadPairs(
+  state: StandaloneState,
+  data: StandaloneCreateData,
+): { sprint: StandaloneSprint; squad: StandaloneSquad }[] | null {
+  const sprints = data.sprints.filter((sprint) => state.sprintIds.includes(sprint.id));
+  if (state.audienceMode === "sprint") {
+    const squadsById = new Map(data.squads.map((squad) => [squad.id, squad]));
+    return sprints.flatMap((sprint) =>
+      (data.sprintSquadIds[sprint.id] ?? []).flatMap((id) => {
+        const squad = squadsById.get(id);
+        return squad ? [{ sprint, squad }] : [];
+      }),
+    );
   }
-  const sprint = data.sprints.find((item) => item.id === state.sprintIds[0]);
-  const squad = data.squads.find((item) => item.id === squadIds[0]);
-  if (!sprint || !squad) return { kind: "preview", reason: INVENTORY_SCOPE_NOTE };
-  return { kind: "inventory", sprintId: sprint.id, squadId: squad.id, sprintLabel: sprint.label, squadName: squad.name };
+  if (state.audienceMode === "squad") {
+    return sprints.flatMap((sprint) =>
+      squadsOfSprints([sprint.id], data)
+        .filter((squad) => state.squadIds.includes(squad.id))
+        .map((squad) => ({ sprint, squad })),
+    );
+  }
+  return null;
 }
 
 /** Evaluations of a sprint × squad pair; none loaded means the pair has no sprint period yet. */
@@ -1349,8 +1391,7 @@ export function squadRounds(
 
 /**
  * A custom form is saved like the sprint wizard's "Seçilen sorular": a system period
- * per sprint × squad. "Sprint seç": every squad of the chosen sprints; "Squad seç"
- * (076): each chosen sprint × the chosen squads of that sprint.
+ * per sprint × squad (sprintSquadPairs).
  */
 function customSaveability(
   state: StandaloneState,
@@ -1362,29 +1403,8 @@ function customSaveability(
   const types = customSubjectTypes(state.subjects);
   if (types === null) return { kind: "preview", reason: CUSTOM_SUBJECT_NOTE };
 
-  let pairs: { sprint: StandaloneSprint; squad: StandaloneSquad }[];
-  const squadsById = new Map(data.squads.map((squad) => [squad.id, squad]));
-  if (state.audienceMode === "sprint") {
-    pairs = data.sprints
-      .filter((sprint) => state.sprintIds.includes(sprint.id))
-      .flatMap((sprint) =>
-        (data.sprintSquadIds[sprint.id] ?? []).flatMap((id) => {
-          const squad = squadsById.get(id);
-          return squad ? [{ sprint, squad }] : [];
-        }),
-      );
-  } else if (state.audienceMode === "squad") {
-    pairs = data.sprints
-      .filter((sprint) => state.sprintIds.includes(sprint.id))
-      .flatMap((sprint) =>
-        squadsOfSprints([sprint.id], data)
-          .filter((squad) => state.squadIds.includes(squad.id))
-          .map((squad) => ({ sprint, squad })),
-      );
-  } else {
-    return { kind: "preview", reason: CUSTOM_AUDIENCE_NOTE };
-  }
-  if (pairs.length === 0) return { kind: "preview", reason: CUSTOM_AUDIENCE_NOTE };
+  const pairs = sprintSquadPairs(state, data);
+  if (pairs === null || pairs.length === 0) return { kind: "preview", reason: CUSTOM_AUDIENCE_NOTE };
 
   // 068: a question is asked only in the relations of its rater types; the rest are left out.
   const fit = customQuestionFit(questionIds, types, data.bankQuestions);
@@ -1504,10 +1524,10 @@ export function saveStandaloneCustomForm(
   });
 }
 
-/** Input for createPeriodAction: the chosen dates and times (Turkey time, 055). */
+/** Input for createPeriodAction for one pair: the chosen dates and times (Turkey time, 055). */
 export function toCreatePeriodInput(
   state: Pick<StandaloneState, "startsOn" | "endsOn" | "startsTime" | "endsTime">,
-  target: Extract<Saveability, { kind: "inventory" }>,
+  target: Pick<InventoryPair, "sprintId" | "squadId">,
 ): PeriodFormInput {
   return {
     source: "baseline_inventory",
@@ -1516,6 +1536,45 @@ export function toCreatePeriodInput(
     startsAt: `${state.startsOn}T${state.startsTime || DEFAULT_STARTS_TIME}`,
     endsAt: `${state.endsOn}T${state.endsTime || DEFAULT_ENDS_TIME}`,
   };
+}
+
+export type InventorySaveOutcome = {
+  /** Ids of the periods made, in pair order. */
+  createdIds: string[];
+  /** The first refusal ("Sprint · Squad: message"), and the period it points to if any. */
+  firstError: { message: string; periodId?: string } | null;
+};
+
+/** "3 envanter dönemi taslak olarak kaydedildi." (083). */
+export function inventorySavedMessage(count: number): string {
+  return `${count} envanter dönemi taslak olarak kaydedildi.`;
+}
+
+/**
+ * "Taslak kaydet" of Ana Envanter (083): createPeriodAction for each pair, one after
+ * the other. A refused pair does not stop the others; the first refusal is kept.
+ */
+export async function saveStandaloneInventory(
+  state: Pick<StandaloneState, "startsOn" | "endsOn" | "startsTime" | "endsTime">,
+  target: Extract<Saveability, { kind: "inventory" }>,
+  createPeriod: (input: PeriodFormInput) => Promise<CreatePeriodResult>,
+): Promise<InventorySaveOutcome> {
+  const outcome: InventorySaveOutcome = { createdIds: [], firstError: null };
+  for (const pair of target.pairs) {
+    const result = await createPeriod(toCreatePeriodInput(state, pair));
+    if (result.ok) {
+      outcome.createdIds.push(result.data.id);
+      continue;
+    }
+    if (outcome.firstError !== null) continue;
+    const fieldMessage =
+      "fieldErrors" in result && result.fieldErrors ? Object.values(result.fieldErrors).flat()[0] : undefined;
+    outcome.firstError = {
+      message: `${pair.sprintLabel} · ${pair.squadName}: ${fieldMessage ?? result.message}`,
+      periodId: "existingPeriodId" in result ? result.existingPeriodId : undefined,
+    };
+  }
+  return outcome;
 }
 
 /** Back link: "← Güz 2026 Dönemi" → its period list. */

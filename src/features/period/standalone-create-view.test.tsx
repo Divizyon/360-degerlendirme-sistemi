@@ -1073,3 +1073,68 @@ describe("StandaloneCreateView · 082 step missing above 'Devam et'", () => {
   });
 });
 
+describe("StandaloneCreateView · 083 Ana Envanter for several squads", () => {
+  const TWO_SQUADS = buildStandaloneCreateData({
+    iteration: { id: 8, name: "Güz 2026 Dönemi" },
+    sprintRows: [
+      { id: 9, name: "Divizyon Günlüğü", startsOn: "2026-11-23", endsOn: "2026-12-04" },
+      { id: 10, name: "360° Değerlendirme", startsOn: "2026-12-07", endsOn: "2026-12-18" },
+    ],
+    sprintSquadIds: { 9: [1, 2], 10: [2] },
+    squadRows: [
+      { id: 1, name: "Divizyon Günlüğü" },
+      { id: 2, name: "Marketplace" },
+    ],
+    memberRows: [
+      { squadId: 1, userId: "a" },
+      { squadId: 2, userId: "b" },
+    ],
+    mentorIds: ["m1"],
+    userRows: [
+      { id: "a", name: "Ayşe", surname: "Kaya" },
+      { id: "b", name: "Bora", surname: "Işık" },
+      { id: "m1", name: "Mehmet", surname: "Mentor" },
+    ],
+    inventoryCount: 53,
+    typeCounts: {},
+  });
+  const inventory = (patch: Partial<StandaloneState>) =>
+    renderToStaticMarkup(
+      <StandaloneCreateView
+        data={TWO_SQUADS}
+        initialState={{
+          ...INITIAL_STANDALONE_STATE,
+          formIds: [INVENTORY_FORM_ID],
+          subjects: ["self"],
+          name: "Ana Envanter · Güz 2026",
+          startsOn: "2026-11-24",
+          endsOn: "2026-11-26",
+          ...patch,
+        }}
+      />,
+    );
+
+  it("saves a draft per sprint × squad from Sprint seç; 'Formu gönder' stays off", () => {
+    const html = inventory({ audienceMode: "sprint", sprintIds: [9, 10] });
+    const [send, draft] = summaryButtons(html);
+    expect(send).toMatch(/ disabled=""/);
+    expect(draft).not.toMatch(/ disabled=""/);
+    expect(html).toContain("3 squad için envanter dönemi oluşturulur.");
+    expect(html).toContain("dönem sayfasından başlatılır");
+    expect(html).not.toContain("Yalnız önizleme. Envanter");
+  });
+
+  it("saves the chosen squads from Squad seç", () => {
+    const html = inventory({ audienceMode: "squad", sprintIds: [9], squadIds: [1, 2] });
+    expect(summaryButtons(html)[1]).not.toMatch(/ disabled=""/);
+    expect(html).toContain("2 squad için envanter dönemi oluşturulur.");
+  });
+
+  it("stays a preview for Kişi seç and Mentorlar", () => {
+    for (const patch of [{ audienceMode: "person" as const, personIds: ["a"] }, { audienceMode: "mentors" as const }]) {
+      const html = inventory(patch);
+      for (const button of summaryButtons(html)) expect(button).toMatch(/ disabled=""/);
+      expect(html).toContain("Envanter dönemi sprint ya da squad seçimiyle kaydedilir.");
+    }
+  });
+});

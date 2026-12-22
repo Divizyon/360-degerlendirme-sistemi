@@ -4,7 +4,7 @@
 // wizard (072): Ad ve süre → Form → Dolduracak kişiler → Değerlendirme ilişkisi →
 // Kontrol (the summary with "Taslak kaydet" and "Formu gönder"). Every step stays
 // mounted and only the current one is shown, so nothing typed in a card is lost. The rules live in standalone-create.ts. Saved for real: "Ana Envanter +
-// Kendisi" (a draft inventory period through createPeriodAction) and a custom form
+// Kendisi" (a draft inventory period per sprint × squad through createPeriodAction, 083) and a custom form
 // made in the Form card's panel (053), saved like the sprint wizard (a system period
 // per sprint × squad, the picked bank questions copied into each).
 // A selected form card has a "Düzenle · Önizle · Sil" strip (054): Düzenle copies the
@@ -94,12 +94,13 @@ import {
   selectedForms,
   toggleStandaloneForm,
   SAVED_LOCK_NOTE,
-  SEND_UNAVAILABLE_NOTE,
   standaloneBackLink,
   standaloneFormPreview,
   standaloneSaveability,
   standaloneSummary,
-  toCreatePeriodInput,
+  inventorySavedMessage,
+  inventorySaveNote,
+  saveStandaloneInventory,
   toggleShownPeople,
   takenFormNames,
   filterFormsByQuestionType,
@@ -292,30 +293,27 @@ export function StandaloneCreateView({
     }
   }
 
-  async function saveInventory(saveability: Extract<ReturnType<typeof standaloneSaveability>, { kind: "inventory" }>) {
+  /** Ana Envanter (083): a draft inventory period per sprint × squad, one after the other. */
+  async function saveInventory(target: Extract<typeof saveability, { kind: "inventory" }>) {
     setPending("draft");
     setFeedback(null);
     try {
-      const result = await createPeriodAction(toCreatePeriodInput(state, saveability));
-      if (result.ok) {
-        // A period was made: the half finished draft is done (best effort).
+      const { createdIds, firstError } = await saveStandaloneInventory(state, target, createPeriodAction);
+      const made = createdIds.length;
+      const result: Feedback =
+        firstError === null
+          ? { type: "success", message: inventorySavedMessage(made), periodId: createdIds[0] }
+          : made > 0
+            ? { type: "error", message: inventorySavedMessage(made), periodId: createdIds[0], details: [firstError.message] }
+            : { type: "error", message: firstError.message, periodId: firstError.periodId };
+      if (locksAfterSave(made)) {
+        // Periods were made: the half finished draft is done (best effort), and the
+        // screen locks so a retry does not repeat the saved pairs (068).
         void drafts.complete().catch(() => {});
-        setSaved({
-          type: "success",
-          message: `Envanter dönemi taslak olarak kaydedildi (${saveability.sprintLabel} · ${saveability.squadName}).`,
-          periodId: result.data.id,
-        });
-        return;
+        setSaved(result);
+      } else {
+        setFeedback(result);
       }
-      const fieldMessage =
-        "fieldErrors" in result && result.fieldErrors
-          ? Object.values(result.fieldErrors).flat()[0]
-          : undefined;
-      setFeedback({
-        type: "error",
-        message: fieldMessage ?? result.message,
-        periodId: "existingPeriodId" in result ? result.existingPeriodId : undefined,
-      });
     } catch {
       setFeedback({ type: "error", message: "Değerlendirme kaydedilemedi. Lütfen tekrar deneyin." });
     } finally {
@@ -342,7 +340,7 @@ export function StandaloneCreateView({
     : saveability.kind === "preview"
       ? saveability.reason
       : saveability.kind === "inventory"
-        ? SEND_UNAVAILABLE_NOTE
+        ? inventorySaveNote(saveability.pairs.length)
         : saveability.kind === "custom"
           ? customSaveNote(saveability.sprints.length, saveability.questionIds.length)
           : null;

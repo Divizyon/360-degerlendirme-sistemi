@@ -4,7 +4,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { RATER_TYPES } from "@/lib/rater-types";
 
 import type { CreatePeriodResult } from "./create-period";
-import type { PeriodFormValues } from "./schemas";
+import type { PeriodFormInput, PeriodFormValues } from "./schemas";
 import type { SprintWizardSaveDeps } from "./sprint-wizard-save";
 import {
   addCustomForm,
@@ -75,6 +75,10 @@ import {
   chooseSprints,
   chosenSquadIds,
   INVENTORY_SCOPE_NOTE,
+  inventorySavedMessage,
+  SEND_UNAVAILABLE_NOTE,
+  inventorySaveNote,
+  saveStandaloneInventory,
   SPRINT_FIRST_MESSAGE,
   squadsOfSprints,
   customQuestionFit,
@@ -323,14 +327,11 @@ describe("missingFields and standaloneSaveability", () => {
   it("saves only Ana Envanter + Kendisi for one squad inside a sprint", () => {
     expect(standaloneSaveability(COMPLETE, DATA)).toEqual({
       kind: "inventory",
-      sprintId: 9,
-      squadId: 1,
-      sprintLabel: "Sprint 1 · Divizyon Günlüğü",
-      squadName: "Divizyon Günlüğü",
+      pairs: [{ sprintId: 9, squadId: 1, sprintLabel: "Sprint 1 · Divizyon Günlüğü", squadName: "Divizyon Günlüğü" }],
     });
   });
 
-  it("is a preview for other subjects, several squads or sprints; the opening date picks no sprint (076)", () => {
+  it("is a preview for other subjects and for people or mentors; the opening date picks no sprint (076, 083)", () => {
     // 075 EK: a ready type form is saved like a custom form; without bank questions it cannot be.
     expect(standaloneSaveability({ ...COMPLETE, formIds: ["self"] }, DATA)).toEqual({
       kind: "incomplete",
@@ -340,17 +341,18 @@ describe("missingFields and standaloneSaveability", () => {
       kind: "preview",
       reason: INVENTORY_SUBJECT_NOTE,
     });
-    expect(standaloneSaveability({ ...COMPLETE, squadIds: [1, 2] }, DATA).kind).toBe("preview");
-    expect(standaloneSaveability({ ...COMPLETE, audienceMode: "mentors" }, DATA).kind).toBe("preview");
+    expect(standaloneSaveability({ ...COMPLETE, audienceMode: "mentors" }, DATA)).toEqual({
+      kind: "preview",
+      reason: INVENTORY_SCOPE_NOTE,
+    });
+    expect(standaloneSaveability({ ...COMPLETE, audienceMode: "person", personIds: ["a"] }, DATA)).toEqual({
+      kind: "preview",
+      reason: INVENTORY_SCOPE_NOTE,
+    });
     // 076: the chosen sprint is the period's sprint, whatever the opening date.
     expect(standaloneSaveability({ ...COMPLETE, startsOn: "2026-12-05", endsOn: "2026-12-06" }, DATA)).toMatchObject({
       kind: "inventory",
-      sprintId: 9,
-      squadId: 1,
-    });
-    expect(standaloneSaveability({ ...COMPLETE, sprintIds: [9, 10] }, DATA)).toEqual({
-      kind: "preview",
-      reason: INVENTORY_SCOPE_NOTE,
+      pairs: [{ sprintId: 9, squadId: 1 }],
     });
   });
 
@@ -362,7 +364,7 @@ describe("missingFields and standaloneSaveability", () => {
   it("builds the createPeriodAction input in Turkey time", () => {
     const target = standaloneSaveability(COMPLETE, DATA);
     if (target.kind !== "inventory") throw new Error("expected inventory");
-    expect(toCreatePeriodInput(COMPLETE, target)).toEqual({
+    expect(toCreatePeriodInput(COMPLETE, target.pairs[0]!)).toEqual({
       source: "baseline_inventory",
       sprintId: "9",
       teamId: "1",
@@ -375,7 +377,7 @@ describe("missingFields and standaloneSaveability", () => {
     const chosen = { ...COMPLETE, startsTime: "10:30", endsTime: "17:45" };
     const target = standaloneSaveability(chosen, DATA);
     if (target.kind !== "inventory") throw new Error("expected inventory");
-    expect(toCreatePeriodInput(chosen, target)).toMatchObject({
+    expect(toCreatePeriodInput(chosen, target.pairs[0]!)).toMatchObject({
       startsAt: "2026-11-24T10:30",
       endsAt: "2026-11-26T17:45",
     });
@@ -1227,7 +1229,7 @@ describe("form card actions (054)", () => {
 
     it("keeps Ana Envanter on its own path, selected alone (080)", () => {
       const inventoryOnly = pick(filled, INVENTORY_FORM_ID);
-      expect(standaloneSaveability(inventoryOnly, WITH_SOURCES)).toMatchObject({ kind: "inventory", squadId: 1 });
+      expect(standaloneSaveability(inventoryOnly, WITH_SOURCES)).toMatchObject({ kind: "inventory", pairs: [{ squadId: 1 }] });
       expect(missingFields(inventoryOnly, WITH_SOURCES)).toEqual([]);
       // Choosing Ana Envanter clears the others; another form then takes it out.
       expect(pick(filled, "self", "teammate", INVENTORY_FORM_ID).formIds).toEqual([INVENTORY_FORM_ID]);
@@ -1821,21 +1823,98 @@ describe("076 · a sprint before the squads in 'Squad seç'", () => {
     expect(pairsOf({ sprintIds: [10], squadIds: [2], startsOn: "2027-06-01", endsOn: "2027-06-02" })).toEqual([[10, 2]]);
   });
 
-  it("saves Ana Envanter for exactly one sprint and one squad: the chosen ones", () => {
-    expect(INVENTORY_SCOPE_NOTE).toBe("Envanter dönemi tek bir sprint ve tek bir squad için kaydedilir.");
+  it("saves Ana Envanter for the chosen sprint and squad", () => {
     expect(standaloneSaveability(squadMode({ sprintIds: [10], squadIds: [2] }), DATA)).toEqual({
       kind: "inventory",
-      sprintId: 10,
-      squadId: 2,
-      sprintLabel: "Sprint 2 · 360° Değerlendirme",
-      squadName: "Marketplace",
+      pairs: [{ sprintId: 10, squadId: 2, sprintLabel: "Sprint 2 · 360° Değerlendirme", squadName: "Marketplace" }],
     });
-    for (const patch of [{ sprintIds: [9, 10], squadIds: [2] }, { sprintIds: [9], squadIds: [1, 2] }]) {
-      expect(standaloneSaveability(squadMode(patch), DATA)).toEqual({ kind: "preview", reason: INVENTORY_SCOPE_NOTE });
-    }
-    expect(standaloneSaveability({ ...COMPLETE, audienceMode: "sprint", sprintIds: [9] }, DATA)).toEqual({
+  });
+});
+
+describe("083 · Ana Envanter for several squads", () => {
+  const pairsOf = (patch: Partial<StandaloneState>) => {
+    const target = standaloneSaveability(state({ ...COMPLETE, ...patch }), DATA);
+    if (target.kind !== "inventory") throw new Error(`expected inventory, got ${target.kind}`);
+    return target.pairs.map((pair) => [pair.sprintId, pair.squadId]);
+  };
+
+  it("makes a period per sprint × squad, the same pairs as a custom form", () => {
+    // Sprint seç: every squad of the chosen sprints (9: 1 and 2, 10: 2).
+    expect(pairsOf({ audienceMode: "sprint", sprintIds: [9, 10], squadIds: [] })).toEqual([
+      [9, 1],
+      [9, 2],
+      [10, 2],
+    ]);
+    // Squad seç: each chosen sprint × its chosen squads.
+    expect(pairsOf({ sprintIds: [9, 10], squadIds: [2] })).toEqual([
+      [9, 2],
+      [10, 2],
+    ]);
+    expect(pairsOf({ sprintIds: [9], squadIds: [1, 2] })).toEqual([
+      [9, 1],
+      [9, 2],
+    ]);
+  });
+
+  it("stays a preview for Kişi seç and Mentorlar, and for any relation but Öz alone", () => {
+    expect(INVENTORY_SCOPE_NOTE).toBe("Envanter dönemi sprint ya da squad seçimiyle kaydedilir.");
+    expect(standaloneSaveability({ ...COMPLETE, audienceMode: "person", personIds: ["a", "b"] }, DATA)).toEqual({
       kind: "preview",
       reason: INVENTORY_SCOPE_NOTE,
     });
+    expect(standaloneSaveability({ ...COMPLETE, subjects: ["self", "each_other"], squadIds: [1, 2] }, DATA)).toEqual({
+      kind: "preview",
+      reason: INVENTORY_SUBJECT_NOTE,
+    });
+  });
+
+  it("tells how many periods the save makes; 'Formu gönder' stays off (SEND_UNAVAILABLE_NOTE)", () => {
+    expect(inventorySaveNote(3)).toBe(`3 squad için envanter dönemi oluşturulur. ${SEND_UNAVAILABLE_NOTE}`);
+    expect(inventorySavedMessage(2)).toBe("2 envanter dönemi taslak olarak kaydedildi.");
+  });
+
+  it("creates the pairs one after the other, keeps going after a refusal and keeps the first one", async () => {
+    const target = standaloneSaveability(state({ ...COMPLETE, audienceMode: "sprint", sprintIds: [9, 10] }), DATA);
+    if (target.kind !== "inventory") throw new Error("expected inventory");
+    const calls: string[] = [];
+    const createPeriod = vi.fn(async (input: PeriodFormInput): Promise<CreatePeriodResult> => {
+      calls.push(`${input.sprintId}×${input.teamId}`);
+      if (input.teamId === "2" && input.sprintId === "9") {
+        return { ok: false, message: "Bu sprint ve ekip için zaten bir envanter dönemi var.", existingPeriodId: "old" };
+      }
+      if (input.sprintId === "10") return { ok: false, message: "Kaydedilemedi." };
+      return { ok: true, data: { id: `p-${input.sprintId}-${input.teamId}` } };
+    });
+    const outcome = await saveStandaloneInventory(COMPLETE, target, createPeriod);
+    expect(calls).toEqual(["9×1", "9×2", "10×2"]);
+    expect(createPeriod.mock.calls[0]?.[0]).toMatchObject({
+      source: "baseline_inventory",
+      startsAt: "2026-11-24T09:00",
+      endsAt: "2026-11-26T18:00",
+    });
+    expect(outcome).toEqual({
+      createdIds: ["p-9-1"],
+      firstError: {
+        message: "Sprint 1 · Divizyon Günlüğü · Marketplace: Bu sprint ve ekip için zaten bir envanter dönemi var.",
+        periodId: "old",
+      },
+    });
+    // One period made: the screen locks (068).
+    expect(locksAfterSave(outcome.createdIds.length)).toBe(true);
+
+    const allFine = await saveStandaloneInventory(COMPLETE, target, async (input) => ({
+      ok: true,
+      data: { id: `p-${input.sprintId}-${input.teamId}` },
+    }));
+    expect(allFine).toEqual({ createdIds: ["p-9-1", "p-9-2", "p-10-2"], firstError: null });
+
+    const fieldError = await saveStandaloneInventory(COMPLETE, target, async () => ({
+      ok: false,
+      message: "Formu kontrol edin.",
+      fieldErrors: { endsAt: ["Bitiş, açılıştan sonra olmalı."] },
+    }));
+    expect(fieldError.createdIds).toEqual([]);
+    expect(fieldError.firstError?.message).toBe("Sprint 1 · Divizyon Günlüğü · Divizyon Günlüğü: Bitiş, açılıştan sonra olmalı.");
+    expect(locksAfterSave(fieldError.createdIds.length)).toBe(false);
   });
 });
