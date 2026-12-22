@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
+import type { FormReturn } from "@/features/evaluation/form-return";
 import {
   saveEvaluationAnswerAction,
   submitEvaluationAction,
@@ -23,6 +24,8 @@ type EvaluationFormClientProps = {
   header: Omit<EvaluationFormHeaderProps, "answered" | "total">;
   /** Anonymity and read-only notes, shown under the header. */
   notices?: ReactNode;
+  /** The list the form was opened from: where "Taslak olarak kaydet" goes. */
+  back: FormReturn;
 };
 
 /** Client shell wiring EvaluationForm autosave, draft save and submit to Server Actions. */
@@ -33,6 +36,7 @@ export function EvaluationFormClient({
   readOnly,
   header,
   notices,
+  back,
 }: EvaluationFormClientProps) {
   const router = useRouter();
 
@@ -47,7 +51,8 @@ export function EvaluationFormClient({
           {notices}
         </>
       )}
-      onDraftSaved={() => router.push("/degerlendirmelerim")}
+      back={back}
+      onDraftSaved={() => router.push(back.href)}
       onAutosave={async (questionId, answer, durationMs) => {
         const result = await saveEvaluationAnswerAction({
           assignmentId,
