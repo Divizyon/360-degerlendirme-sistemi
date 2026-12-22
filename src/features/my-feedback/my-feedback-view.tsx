@@ -10,11 +10,10 @@ import { Delta } from "@/components/ui-kit/change-bars";
 import { Gauge } from "@/components/ui-kit/gauge";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
-import { ScoreBar } from "@/components/ui-kit/score-bar";
 
 import { FeedbackComments } from "./feedback-comments";
 import { topWords } from "./word-cloud";
-import { competencyDeltas, scoreDelta, type ScoreLike } from "./feedback-deltas";
+import { scoreDelta, type ScoreLike } from "./feedback-deltas";
 import { MY_FEEDBACK_MESSAGES, type MyFeedbackPageData } from "./load-my-feedback";
 
 export const PERIOD_PARAM = "donem";
@@ -26,11 +25,28 @@ const DESCRIPTION = "Seninle ilgili yayımlanmış değerlendirme sonuçları ve
 /** Önceki yayımlanmış dönemin puanları (fark için); yoksa null. */
 export type PreviousFeedback = { overallScore: number | null; competencies: readonly ScoreLike[] } | null;
 
-export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPageData; previous?: PreviousFeedback }) {
+export function MyFeedbackView({
+  data,
+  previous = null,
+  embedded = false,
+}: {
+  data: MyFeedbackPageData;
+  previous?: PreviousFeedback;
+  embedded?: boolean;
+}) {
   if (data.selectedPeriod === null) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Geri bildirimlerim" description={DESCRIPTION} />
+        {embedded ? (
+          <div className="space-y-1">
+            <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
+              Gelen geri bildirimler
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">{DESCRIPTION}</p>
+          </div>
+        ) : (
+          <PageHeader title="Geri bildirimlerim" description={DESCRIPTION} />
+        )}
         <EmptyState
           icon={<MessageSquare />}
           role="status"
@@ -43,27 +59,43 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
 
   const selectedId = data.selectedPeriod.id;
   const overallDelta = scoreDelta(data.overallScore, previous?.overallScore);
-  const deltas = competencyDeltas(data.competencies, previous ? previous.competencies : null);
+  const buildPeriodHref = (periodId: string) =>
+    `?${new URLSearchParams({ [PERIOD_PARAM]: periodId })}`;
+  const periodSelect = (
+    <PeriodSelect
+      label="Değerlendirme dönemi"
+      hideLabel
+      selectedId={selectedId}
+      options={data.periods.map((period) => ({
+        id: period.id,
+        label: period.label,
+        description: "Yayımlandı",
+        href: buildPeriodHref(period.id),
+      }))}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Geri bildirimlerim"
-        description={`${DESCRIPTION} · ${data.selectedPeriod.label}`}
-        actions={
-          <PeriodSelect
-            label="Değerlendirme dönemi"
-            hideLabel
-            selectedId={selectedId}
-            options={data.periods.map((period) => ({
-              id: period.id,
-              label: period.label,
-              description: "Yayımlandı",
-              href: `?${new URLSearchParams({ [PERIOD_PARAM]: period.id })}`,
-            }))}
-          />
-        }
-      />
+      {embedded ? (
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
+              Gelen geri bildirimler
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {`${DESCRIPTION} · ${data.selectedPeriod.label}`}
+            </p>
+          </div>
+          {periodSelect}
+        </div>
+      ) : (
+        <PageHeader
+          title="Geri bildirimlerim"
+          description={`${DESCRIPTION} · ${data.selectedPeriod.label}`}
+          actions={periodSelect}
+        />
+      )}
 
       <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
         <VenetianMask className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" aria-hidden="true" />
@@ -112,41 +144,10 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
               </div>
             </Card>
 
-            <Card className="p-[22px] lg:col-span-2">
-              <div>
-                <CardTitle>Yetkinlik bazında</CardTitle>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  {previous ? "Önceki dönemle karşılaştırma" : "Puanlar 1–5 ölçeğinde"}
-                </p>
-              </div>
-              {data.competencies.length === 0 ? (
-                <p className="text-sm text-[var(--text-secondary)]">Bu dönem için puanlı yetkinlik sonucu yok.</p>
-              ) : (
-                <div className="flex flex-col gap-3.5">
-                  {data.competencies.map((competency) => {
-                    const delta = deltas.get(competency.competencyId) ?? null;
-                    return (
-                      <ScoreBar
-                        key={competency.competencyId}
-                        label={competency.name}
-                        score={competency.score}
-                        trailing={
-                          <span className="w-16 shrink-0 text-center">
-                            {delta !== null ? <Delta value={delta} /> : null}
-                          </span>
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
+            <WordCloudCard comments={data.comments.map((comment) => comment.text)} />
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-3">
           <FeedbackComments comments={data.comments} />
-          <WordCloudCard comments={data.comments.map((comment) => comment.text)} />
-          </div>
         </>
       )}
     </div>
@@ -155,33 +156,30 @@ export function MyFeedbackView({ data, previous = null }: { data: MyFeedbackPage
 
 function WordCloudCard({ comments }: { comments: readonly string[] }) {
   const words = topWords(comments);
+  if (words.length === 0) return null;
   const max = Math.max(1, ...words.map((word) => word.count));
   return (
-    <Card className="p-[22px]">
+    <Card className="p-[22px] lg:col-span-2">
       <div>
         <CardTitle as="h2">Seni anlatan kelimeler</CardTitle>
         <p className="text-sm text-[var(--text-secondary)]">Yorumlarda en sık geçenler</p>
       </div>
-      {words.length === 0 ? (
-        <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok.</p>
-      ) : (
-        <ul className="flex min-h-[200px] flex-wrap content-center items-center justify-center gap-x-3 gap-y-1">
-          {words.map((word, index) => (
-            <li
-              key={word.word}
-              title={`${word.count} kez`}
-              className="font-heading font-semibold"
-              style={{
-                fontSize: `${13 + (word.count / max) * 20}px`,
-                color: CLOUD_COLORS[index % CLOUD_COLORS.length],
-                opacity: 0.65 + (word.count / max) * 0.35,
-              }}
-            >
-              {word.word}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="flex min-h-[200px] flex-wrap content-center items-center justify-center gap-x-3 gap-y-1">
+        {words.map((word, index) => (
+          <li
+            key={word.word}
+            title={`${word.count} kez`}
+            className="font-heading font-semibold"
+            style={{
+              fontSize: `${13 + (word.count / max) * 20}px`,
+              color: CLOUD_COLORS[index % CLOUD_COLORS.length],
+              opacity: 0.65 + (word.count / max) * 0.35,
+            }}
+          >
+            {word.word}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
