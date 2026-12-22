@@ -46,6 +46,7 @@ export async function submitEvaluationAction(input: {
   const result = await submitEvaluation(input, createSubmitDeps());
   if (!result.ok) return result;
   revalidatePath("/degerlendirmelerim");
+  revalidatePath("/geri-bildirimler");
   revalidatePath(`/degerlendirmeler/${input.assignmentId}`);
   // "Gönderildi" screen: the button opens the next waiting evaluation (design-rules v4 §6).
   const nextAssignmentId = await findNextEvaluation(input.assignmentId, createNextDeps());
