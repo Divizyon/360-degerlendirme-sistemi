@@ -254,7 +254,8 @@ export function TeamOverviewView({
                       </TableHeader>
                       <TableBody>
                         {teams.map((team) => (
-                          <TableRow key={teamFilterKey(team.teamId)}>
+                          // Efe (23 Ara): the whole row opens the team detail (stretched link from the team name).
+                          <TableRow key={teamFilterKey(team.teamId)} className="relative cursor-pointer">
                             <TableCell>
                               <TeamNameLink
                                 team={team}
@@ -272,7 +273,12 @@ export function TeamOverviewView({
                               <RateBadge percent={team.completion.percent} />
                             </TableCell>
                             {canRemind && (
-                              <TableCell className="text-right">{remindButton(team, "Hatırlat", "outline")}</TableCell>
+                              <TableCell className="text-right">
+                                {/* Above the stretched link: the button does its own job, the row link is not hit. */}
+                                <div data-slot="row-action" className="relative z-10 inline-block">
+                                  {remindButton(team, "Hatırlat", "outline")}
+                                </div>
+                              </TableCell>
                             )}
                           </TableRow>
                         ))}
@@ -282,7 +288,10 @@ export function TeamOverviewView({
                   {/* Phones: one block per team instead of the table (no sideways scroll). */}
                   <ul className="divide-y divide-[var(--border-default)] md:hidden" aria-label="Ekiplerin tamamlama oranı">
                     {teams.map((team) => (
-                      <li key={teamFilterKey(team.teamId)} className="space-y-2 py-4 first:pt-0 last:pb-0">
+                      <li
+                        key={teamFilterKey(team.teamId)}
+                        className="relative cursor-pointer space-y-2 py-4 transition-colors first:pt-0 last:pb-0 hover:bg-[var(--bg-row-hover)]"
+                      >
                         <TeamNameLink
                           team={team}
                           href={teamLink(team)}
@@ -295,7 +304,9 @@ export function TeamOverviewView({
                           </span>
                           <RateBadge percent={team.completion.percent} />
                         </div>
-                        {remindButton(team, "Hatırlat", "outline")}
+                        <div data-slot="row-action" className="relative z-10 w-fit">
+                          {remindButton(team, "Hatırlat", "outline")}
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -518,7 +529,8 @@ function TeamNameLink({ team, href, participants }: { team: TeamCompletionSummar
     <Link
       href={href}
       aria-label={`${team.teamName} ekip detayı, ${percentText(team.completion)} tamamlandı`}
-      className="group inline-flex min-h-11 items-center gap-1.5 font-semibold hover:underline"
+      // Stretched link (Efe, 23 Ara): ::after covers the row or block, so any spot opens the detail; still one real <a>.
+      className="group inline-flex min-h-11 items-center gap-1.5 font-semibold outline-none after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[var(--accent-default)]"
     >
       <span className="min-w-0">
         <span className="block">{team.teamName}</span>

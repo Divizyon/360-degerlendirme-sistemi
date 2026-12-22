@@ -224,6 +224,20 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
     expect(closed).not.toContain("hatırlat");
   });
 
+  it("makes the whole team row and phone block one stretched link; the reminder sits above it (Efe, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<TeamOverviewView data={DATA} />);
+    // One real link per layout (table + phone list), each stretched over its row/block.
+    const links = html.match(/<a [^>]*href="\/ilerleme\/ekip\/7\?donem=p1"[^>]*>/g) ?? [];
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toContain("after:absolute after:inset-0");
+    expect(html).toMatch(/<tr[^>]*class="[^"]*relative cursor-pointer/);
+    expect(html).toMatch(/<li[^>]*class="[^"]*relative cursor-pointer/);
+    // The reminder buttons are raised above the link and never inside it (no nested <a>/<button>).
+    const actions = html.match(/data-slot="row-action" class="relative z-10[^"]*"/g) ?? [];
+    expect(actions).toHaveLength(2);
+    for (const anchor of html.match(/<a [\s\S]*?<\/a>/g) ?? []) expect(anchor).not.toContain("<button");
+  });
+
   it("shows the question set size of the evaluations next to the period (Efe, 21 Ara)", () => {
     const one = text(renderToStaticMarkup(<TeamOverviewView data={DATA} questionSetLabel="13 soru" />));
     expect(one).toContain("Sprint 3 · 13 soru Açık");
