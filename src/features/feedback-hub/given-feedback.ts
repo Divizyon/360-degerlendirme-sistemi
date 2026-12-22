@@ -2,6 +2,7 @@
 // on /geri-bildirimler. Self evaluations are strictly excluded. No Supabase/Next.js imports.
 
 import { initials as initialsOf } from "@/features/evaluation/assigned-evaluations-groups";
+import { evaluationFormHref } from "@/features/evaluation/form-return";
 import type { ActionResult } from "@/lib/action-result";
 import { isRaterType, type RaterType } from "@/lib/rater-types";
 import {
@@ -173,12 +174,13 @@ function mapTypeCategory(
 function resolveAction(
   assignmentId: string,
   status: DbAssignmentStatus,
+  returnPath: string,
 ): Pick<GivenFeedbackTaskItem, "actionKind" | "actionLabel" | "href"> {
   if (status === "completed") {
     return {
       actionKind: "view",
       actionLabel: "Gönderdiğimi gör →",
-      href: `/degerlendirmeler/${encodeURIComponent(assignmentId)}`,
+      href: evaluationFormHref(assignmentId, returnPath),
     };
   }
   if (status === "not_completed") {
@@ -192,13 +194,13 @@ function resolveAction(
     return {
       actionKind: "resume",
       actionLabel: "Devam et →",
-      href: `/degerlendirmeler/${encodeURIComponent(assignmentId)}`,
+      href: evaluationFormHref(assignmentId, returnPath),
     };
   }
   return {
     actionKind: "start",
     actionLabel: "Değerlendir →",
-    href: `/degerlendirmeler/${encodeURIComponent(assignmentId)}`,
+    href: evaluationFormHref(assignmentId, returnPath),
   };
 }
 
@@ -263,6 +265,8 @@ export function buildGivenFeedbackData(
     };
   }
 
+  // The form comes back to this list, with the same period and filters.
+  const returnPath = buildGivenFeedbackHref({ ...params, periodId: selectedPeriod.id });
   const inPeriod = eligible
     .filter((row) => row.periodId === selectedPeriod.id)
     .map((row): GivenFeedbackTaskItem => {
@@ -273,7 +277,7 @@ export function buildGivenFeedbackData(
         now,
       );
       const rateeName = row.rateeName.trim() || "Katılımcı";
-      const action = resolveAction(row.id, shownStatus);
+      const action = resolveAction(row.id, shownStatus, returnPath);
       return {
         id: row.id,
         rateeName,

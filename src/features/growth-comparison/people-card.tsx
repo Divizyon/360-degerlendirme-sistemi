@@ -28,6 +28,7 @@ const COLOR = Object.fromEntries(DIRECTIONS.map(({ id, color }) => [id, color]))
 
 const WIDTH = 740;
 const RADIUS = 7;
+const MAX_SPREAD = 84;
 const SHORT_LIST = 3;
 
 type PeopleCardProps = {
@@ -66,12 +67,12 @@ function PersonRow({ person, href, showTeam = false }: { person: PersonChange; h
   );
 }
 
-function ShortList({ title, people, hrefs }: { title: string; people: readonly PersonChange[]; hrefs: PeopleCardProps["hrefs"] }) {
+function ShortList({ title, empty, people, hrefs }: { title: string; empty: string; people: readonly PersonChange[]; hrefs: PeopleCardProps["hrefs"] }) {
   return (
     <div className="min-w-0">
       <h3 className="mb-1.5 text-sm font-semibold text-[var(--text-secondary)]">{title}</h3>
       {people.length === 0 ? (
-        <SectionNote>Kimse yok.</SectionNote>
+        <SectionNote>{empty}</SectionNote>
       ) : (
         <ul>
           {people.map((person) => (
@@ -85,8 +86,8 @@ function ShortList({ title, people, hrefs }: { title: string; people: readonly P
 
 function SwarmChart({ people, firstLabel, secondLabel, hrefs }: PeopleCardProps) {
   const router = useRouter();
-  const layout = layoutSwarm(people.changes, { width: WIDTH, padding: 30, radius: RADIUS });
-  const middle = layout.spread + RADIUS + 10;
+  const layout = layoutSwarm(people.changes, { width: WIDTH, padding: 30, radius: RADIUS, maxSpread: MAX_SPREAD });
+  const middle = layout.spread + layout.radius + 10;
   const height = 2 * middle + 22;
   const toX = (value: number) => 30 + ((value - layout.min) / (layout.max - layout.min)) * (WIDTH - 60);
   return (
@@ -108,7 +109,7 @@ function SwarmChart({ people, firstLabel, secondLabel, hrefs }: PeopleCardProps)
               key={item.id}
               cx={x}
               cy={middle + y}
-              r={RADIUS}
+              r={layout.radius}
               fill={COLOR[item.direction]}
               // Transparent ring: a hit area bigger than the dot.
               stroke="transparent"
@@ -229,6 +230,7 @@ export function PeopleCard(props: PeopleCardProps) {
   const [open, setOpen] = useState(false);
   const openerRef = useRef<HTMLButtonElement>(null);
   const total = people.changes.length;
+  const changed = people.counts.up + people.counts.down > 0;
 
   if (total === 0) {
     const empty = people.first.length + people.second.length === 0;
@@ -253,7 +255,9 @@ export function PeopleCard(props: PeopleCardProps) {
     <Card>
       <CardHeader>
         <CardTitle as="h2">Kişiler nasıl değişti?</CardTitle>
-        <CardDescription>İki tarafta da sonucu olan {total} katılımcı. Her nokta bir kişi, üstüne gel ya da tıkla.</CardDescription>
+        <CardDescription>
+          İki tarafta da sonucu olan {total} katılımcı.{changed ? " Her nokta bir kişi, üstüne gel ya da tıkla." : null}
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <ul className="grid gap-2.5 sm:grid-cols-3">
@@ -267,15 +271,27 @@ export function PeopleCard(props: PeopleCardProps) {
             </li>
           ))}
         </ul>
-        <SwarmChart {...props} />
-        <div className="grid gap-5 md:grid-cols-2">
-          <ShortList title="En çok artan 3" people={people.changes.filter((p) => p.direction === "up").slice(0, SHORT_LIST)} hrefs={hrefs} />
-          <ShortList
-            title="En çok düşen 3"
-            people={people.changes.filter((p) => p.direction === "down").slice(-SHORT_LIST).reverse()}
-            hrefs={hrefs}
-          />
-        </div>
+        {changed ? (
+          <>
+            <SwarmChart {...props} />
+            <div className="grid gap-5 md:grid-cols-2">
+              <ShortList
+                title="En çok artan 3"
+                empty="Puanı artan katılımcı yok."
+                people={people.changes.filter((p) => p.direction === "up").slice(0, SHORT_LIST)}
+                hrefs={hrefs}
+              />
+              <ShortList
+                title="En çok düşen 3"
+                empty="Puanı düşen katılımcı yok."
+                people={people.changes.filter((p) => p.direction === "down").slice(-SHORT_LIST).reverse()}
+                hrefs={hrefs}
+              />
+            </div>
+          </>
+        ) : (
+          <SectionNote>Herkesin puanı aynı kaldı ya da 0,10’dan az değişti.</SectionNote>
+        )}
         <Button ref={openerRef} variant="ghost" onClick={() => setOpen(true)}>
           Herkesi gör ({total})
         </Button>

@@ -1,5 +1,5 @@
 // The comparison page: picker, headline difference, competencies, radar, people or journey, evaluator types.
-import { ArrowLeft, ChartLine } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ChartLine } from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { formatScoreValue } from "@/features/results/comparison-shared";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { cn } from "@/lib/utils";
 
+import { blockedMessage } from "./blocked";
 import { type ComparedRaterType, type GrowthComparison, type SideSummary, type TypeComparison } from "./comparison";
 import { ComparisonPicker } from "./comparison-picker";
 import { CompetencyCard } from "./competency-card";
@@ -20,7 +21,7 @@ import { Delta, SectionNote, SideDot, SideLegend, sideValueText } from "./parts"
 import { PeopleCard } from "./people-card";
 import { personHrefs } from "./person-links";
 import { GROWTH_PATH, type ComparisonKind } from "./selection";
-import { SCORE_TICKS, scorePercent, SIDE_COLORS } from "./side-style";
+import { BOTH_SIDES, SCORE_TICKS, scorePercent, SIDE_COLORS } from "./side-style";
 import { describeComparison } from "./summary";
 
 const KIND_LABELS: Record<ComparisonKind, string> = {
@@ -98,7 +99,7 @@ function ScoreRail({ first, second }: { first: number | null; second: number | n
             <span
               key={side}
               className="absolute top-1/2 size-5 -translate-1/2 rounded-full border-2 border-[var(--bg-surface)]"
-              style={{ left: `${scorePercent(score)}%`, background: SIDE_COLORS[side] }}
+              style={{ left: `${scorePercent(score)}%`, background: low === high && scores.length === 2 ? BOTH_SIDES : SIDE_COLORS[side] }}
             />
           );
         })}
@@ -170,6 +171,8 @@ function RadarCard({ comparison, labels }: { comparison: GrowthComparison; label
 }
 
 function TypesCard({ types, labels }: { types: readonly TypeComparison[]; labels: [string, string] }) {
+  const scored = types.filter((row) => row.first.score !== null || row.second.score !== null);
+  if (scored.length === 0) return null;
   return (
     <Card>
       <CardHeader>
@@ -179,7 +182,7 @@ function TypesCard({ types, labels }: { types: readonly TypeComparison[]; labels
       <CardContent className="space-y-4">
         <SideLegend first={labels[0]} second={labels[1]} />
         <ul className="space-y-3.5">
-          {types.map((row) => (
+          {scored.map((row) => (
             <li key={row.type}>
               <h3 className="mb-1 text-sm font-semibold">{TYPE_LABELS[row.type]}</h3>
               {(["first", "second"] as const).map((side, index) => {
@@ -219,6 +222,7 @@ type GrowthComparisonViewProps = { kind: ComparisonKind; options: GrowthOptions;
 export function GrowthComparisonView({ kind, options, comparison }: GrowthComparisonViewProps) {
   const labels = comparison ? sideLabels(comparison) : null;
   const { first, second } = comparison?.selection ?? {};
+  const blocked = comparison ? blockedMessage(comparison, options) : null;
   return (
     <section className="space-y-5" aria-labelledby="growth-heading">
       <Link
@@ -241,6 +245,22 @@ export function GrowthComparisonView({ kind, options, comparison }: GrowthCompar
             </Link>
           }
         />
+      ) : blocked ? (
+        <>
+          <ComparisonPicker selection={comparison.selection} options={options} />
+          <EmptyState
+            icon={<ArrowLeftRight />}
+            title={blocked.title}
+            description={blocked.description}
+            action={
+              blocked.action ? (
+                <Link href={blocked.action.href} className={buttonVariants()}>
+                  {blocked.action.label}
+                </Link>
+              ) : undefined
+            }
+          />
+        </>
       ) : (
         <>
           <ComparisonPicker selection={comparison.selection} options={options} />
