@@ -9,7 +9,7 @@ import { formatScoreValue, formatSignedDelta } from "@/features/results/comparis
 
 import type { CompetencyComparison } from "./comparison";
 import { Delta, SectionNote, SideLegend, sideValueText } from "./parts";
-import { SCORE_TICKS, scorePercent, SIDE_COLORS } from "./side-style";
+import { BOTH_SIDES, SCORE_TICKS, scorePercent, SIDE_COLORS } from "./side-style";
 import { tip, TipArea } from "./tip-area";
 
 type CompetencyCardProps = {
@@ -40,7 +40,7 @@ function Dumbbell({ row, firstLabel, secondLabel }: { row: CompetencyComparison;
         className="absolute top-1/2 h-1.5 -translate-y-1/2 bg-[var(--text-secondary)] opacity-50"
         style={{ left: `${scorePercent(low)}%`, width: `${scorePercent(high) - scorePercent(low)}%` }}
       />
-      {points.map((point) => (
+      {(points.length === 2 && low === high ? [{ score: low, color: BOTH_SIDES }] : points).map((point) => (
         <span
           key={point.color}
           className="absolute top-1/2 size-4 -translate-1/2 rounded-full border-2 border-[var(--bg-surface)]"
@@ -53,7 +53,7 @@ function Dumbbell({ row, firstLabel, secondLabel }: { row: CompetencyComparison;
       >
         {formatScoreValue(low)}
       </span>
-      {points.length === 2 ? (
+      {points.length === 2 && low !== high ? (
         <span
           className="absolute top-1/2 -translate-y-1/2 pl-3 text-[13px] font-semibold tabular-nums"
           style={{ left: `${scorePercent(high)}%` }}

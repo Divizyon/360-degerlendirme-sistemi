@@ -206,3 +206,21 @@ describe("buildSquadCards with more than one evaluation (Efe, 21 Ara)", () => {
     expect(buildSquadCards([item({ id: "x", sprintId: 3 })], 3, undefined)[0]?.name).toBe("Çınar");
   });
 });
+
+describe("buildSquadCards with inventories tied to the sprint", () => {
+  it("names an inventory by its kind and marks it, a sprint evaluation keeps the squad name", () => {
+    const periods = [
+      item({ id: "inv", sprintId: 3, teamId: 1, teamName: "Çınar", source: "baseline_inventory", round: 1 }),
+      item({ id: "spr", sprintId: 3, teamId: 1, teamName: "Çınar", source: "system", round: 1 }),
+      item({ id: "end", sprintId: 3, teamId: 2, teamName: MISSING_NAME, source: "end_inventory" }),
+    ];
+    const cards = buildSquadCards(periods, 3, undefined);
+    expect(cards.map((card) => [card.periodId, card.name, card.isInventory])).toEqual(
+      expect.arrayContaining([
+        ["inv", "Başlangıç envanteri · Çınar", true],
+        ["spr", "Çınar", false],
+        ["end", "Bitiş envanteri", true],
+      ]),
+    );
+  });
+});

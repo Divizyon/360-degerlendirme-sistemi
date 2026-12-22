@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -7,6 +8,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluations-list";
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { STATUS_FILTER_PARAM } from "@/features/evaluation/current-status-filter";
+import { GIVEN_FEEDBACK_PATH } from "@/features/evaluation/form-return";
 import { PAST_PERIOD_PARAM } from "@/features/evaluation/past-periods";
 import { RoleSwitcherBar } from "@/features/demo-login/role-switcher";
 import { getCurrentRole } from "@/lib/auth/guard";
@@ -41,11 +43,11 @@ async function AssignedEvaluationsContent({
   // getCurrentRole saati okur; cacheComponents altında önce gerçek isteği bekle.
   await connection();
   const params = await searchParams;
-  const [result, role] = await Promise.all([
-    getAssignedEvaluations(),
-    // Rol yalnız açıklama metnini seçer (prototip PAGES.kdeg / PAGES.mdeg); erişimi veri okuyucusu denetler.
-    getCurrentRole(),
-  ]);
+  // Rol yalnız yönlendirmeyi ve açıklama metnini seçer (prototip PAGES.kdeg / PAGES.mdeg); erişimi veri okuyucusu denetler.
+  const role = await getCurrentRole();
+  // Program ekibinin menüsünde bu sayfa yok; bildirim ya da eski bağlantıyla gelince görevlerini gördüğü sekme açılır.
+  if (role.status === "ok" && role.role === "program_ekibi") redirect(GIVEN_FEEDBACK_PATH);
+  const result = await getAssignedEvaluations();
 
   // Read after the data: getAssignedEvaluations awaited connection(), so this is request time.
   // The list measures remaining time from this server clock, not the device's (US 4.1.2 AC2).

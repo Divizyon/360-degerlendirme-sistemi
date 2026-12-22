@@ -27,8 +27,8 @@ describe("resolveSelection", () => {
   it("compares the last two sprints and terms by default", () => {
     expect(resolve({ tur: "sprint" })).toEqual({
       kind: "sprint",
-      first: { kind: "sprint", sprintId: 9, teamId: null },
-      second: { kind: "sprint", sprintId: 4, teamId: null },
+      first: { kind: "sprint", sprintId: 9, teamId: 1 },
+      second: { kind: "sprint", sprintId: 4, teamId: 1 },
     });
     expect(resolve({ tur: "donem" })).toMatchObject({ first: { iterationId: 10 }, second: { iterationId: 20 } });
   });
@@ -40,8 +40,18 @@ describe("resolveSelection", () => {
     });
   });
 
+  it("always picks a squad: the chosen one on both sides, else one with a result in both sprints", () => {
+    expect(resolve({ tur: "sprint", a: "9", b: "4", bekip: "2" })).toMatchObject({ first: { teamId: 2 }, second: { teamId: 2 } });
+    const rows = sampleRows();
+    const onlySecond = buildGrowthDataset({ ...rows, periods: rows.periods.filter((period) => period.id !== "s2-t1") });
+    expect(resolveSelection("sprint", parseGrowthParams({}), onlySecond)).toMatchObject({
+      first: { sprintId: 9, teamId: 2 },
+      second: { sprintId: 4, teamId: 2 },
+    });
+  });
+
   it("falls back when the sprint is not published or the squad does not exist", () => {
-    expect(resolve({ tur: "sprint", b: "5", bekip: "99" })).toMatchObject({ second: { sprintId: 4, teamId: null } });
+    expect(resolve({ tur: "sprint", b: "5", bekip: "99" })).toMatchObject({ second: { sprintId: 4, teamId: 1 } });
   });
 
   it("compares a person's first and last sprint by default", () => {
@@ -79,7 +89,7 @@ describe("buildGrowthHref", () => {
       {
         kind: "sprint",
         first: { kind: "sprint", sprintId: 7, teamId: 1 },
-        second: { kind: "sprint", sprintId: 4, teamId: null },
+        second: { kind: "sprint", sprintId: 4, teamId: 2 },
       },
       {
         kind: "katilimci",

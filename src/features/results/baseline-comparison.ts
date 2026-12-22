@@ -43,6 +43,8 @@ export type BaselineComparisonPeriodRow = {
   sprintId?: number | null;
   teamId?: number | null;
   round?: number | null;
+  /** deg360.period_type_weights of the period (evaluation_type → %); empty or absent when none. */
+  typeWeights?: Readonly<Record<string, number>>;
 };
 
 export type BaselineComparisonResultRow = {
@@ -206,6 +208,19 @@ function toPeriodSummary(
 }
 
 /**
+ * "Diğerleri" (teammate, mentor, program team) on one score, with the period's own type weights
+ * (Efe, 21 Ara: scores follow the weights set in the sprint wizard), renormalised over the
+ * visible relations: Akran 40 + Mentor 40 → half each; Akran 30 + Mentor 40 → 3/7 and 4/7.
+ * A relation without a weight (e.g. program team) gets no share while another has one; with no
+ * weight at all (imported periods) the plain average is kept. "Öz" is one relation: unchanged.
+ */
+export function weightedTrackAverage(scores: readonly number[], weights: readonly number[]): number {
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  if (totalWeight <= 0) return scores.reduce((sum, score) => sum + score, 0) / scores.length;
+  return scores.reduce((sum, score, index) => sum + score * (weights[index] ?? 0), 0) / totalWeight;
+}
+
+/**
  * Aggregates one participant's rows for a single period + competency + track
  * ("self" vs "other"). Uses aggregate rows (`raterId === null`) only so
  * individual mentor/program_team rows are not double-counted.
@@ -226,6 +241,8 @@ function buildTrackPoint(input: {
   if (matching.length === 0) return null;
 
   const visibleScores: number[] = [];
+  // The period's type weight of each visible row (0 = no weight), same order as visibleScores.
+  const visibleWeights: number[] = [];
   const sourceNames = new Set<string>();
   const scaleKeys = new Set<string | null>();
   let latestComputedAt: string | null = null;
@@ -234,6 +251,7 @@ function buildTrackPoint(input: {
     if (row.avgScore === null) continue;
 
     visibleScores.push(row.avgScore);
+    visibleWeights.push(input.period.typeWeights?.[row.raterType ?? ""] ?? 0);
     const relationText = row.raterType ? ALL_RATER_TYPE_LABELS[row.raterType] : null;
     sourceNames.add(
       relationText
@@ -258,9 +276,7 @@ function buildTrackPoint(input: {
 
   if (visibleScores.length === 0) return null;
 
-  const average = roundTwoDecimals(
-    visibleScores.reduce((sum, score) => sum + score, 0) / visibleScores.length,
-  );
+  const average = roundTwoDecimals(weightedTrackAverage(visibleScores, visibleWeights));
   // If multiple visible rows in the same track have conflicting scales, mark scale null (incomparable).
   const singleScale = scaleKeys.size === 1 ? [...scaleKeys][0] : null;
 

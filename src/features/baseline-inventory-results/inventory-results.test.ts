@@ -192,6 +192,10 @@ function deps(overrides: Partial<LoadInventoryResultsDeps> = {}): LoadInventoryR
       { id: 89, name: "Mobil" },
       { id: 70, name: "Web" },
     ],
+    listSprints: async () => [
+      { id: 20, name: "Sprint 1" },
+      { id: 21, name: "Sprint 2" },
+    ],
     listAssignments: async (periodId) =>
       periodId === BASELINE
         ? [
@@ -311,6 +315,31 @@ describe("loadInventoryResults", () => {
       }),
     );
     expect(result.ok && result.data.result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.notAssigned });
+  });
+
+  it("shows one sprint's baseline and end together when the squad has several", async () => {
+    const row = (id: string, source: string, sprint: number, day: string) => ({
+      id, source, status: "closed", iteration_id: 2, team_id: 89, sprint_id: sprint, starts_at: `2026-12-${day}T00:00:00Z`,
+    });
+    const listAssignments = vi.fn(async () => [{ ratee_id: CAN, status: "completed", completed_at: null }]);
+    const twoSprints = deps({
+      listInventoryPeriods: async () => [
+        row(OLD_BASELINE, "baseline_inventory", 20, "01"),
+        row(END, "end_inventory", 20, "03"),
+        row(BASELINE, "baseline_inventory", 21, "05"),
+      ],
+      listAssignments,
+    });
+    const newest = await loadInventoryResults({ ...QUERY, participantId: CAN, tab: "end" }, twoSprints);
+    if (!newest.ok) throw new Error(newest.message);
+    expect(newest.data.sprints.map((option) => option.label)).toEqual(["Sprint 2", "Sprint 1"]);
+    expect(newest.data.query.sprintId).toBe(21);
+    // Sprint 1's end inventory is not Sprint 2's.
+    expect(newest.data.result).toEqual({ ok: false, message: INVENTORY_RESULT_MESSAGES.noEndPeriod });
+
+    const first = await loadInventoryResults({ ...QUERY, sprintId: 20, participantId: CAN, tab: "end" }, twoSprints);
+    expect(first.ok && first.data.result?.ok).toBe(true);
+    expect(listAssignments).toHaveBeenLastCalledWith(END);
   });
 
   it("says why the end tab has no result", async () => {

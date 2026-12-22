@@ -56,15 +56,17 @@ describe("inventoryResultsHref", () => {
   const query = { iterationId: 2, squadId: 89, participantId: ID, tab: "baseline" as const };
 
   it("keeps the filters and leaves out the default tab", () => {
-    expect(inventoryResultsHref(query)).toBe(`${INVENTORY_RESULTS_PATH}?iterasyon=2&squad=89&katilimci=${ID}`);
+    expect(inventoryResultsHref(query)).toBe(
+      `${INVENTORY_RESULTS_PATH}?gorunum=envanter&iterasyon=2&squad=89&katilimci=${ID}`,
+    );
     expect(inventoryResultsHref(query, "end")).toBe(
-      `${INVENTORY_RESULTS_PATH}?iterasyon=2&squad=89&katilimci=${ID}&sekme=bitis`,
+      `${INVENTORY_RESULTS_PATH}?gorunum=envanter&iterasyon=2&squad=89&katilimci=${ID}&sekme=bitis`,
     );
   });
 
-  it("is the bare path when nothing is chosen", () => {
+  it("opens the inventory view of the Results page when nothing is chosen", () => {
     expect(inventoryResultsHref({ iterationId: null, squadId: null, participantId: null, tab: "baseline" })).toBe(
-      INVENTORY_RESULTS_PATH,
+      "/sonuclar/ekipler?gorunum=envanter",
     );
   });
 });

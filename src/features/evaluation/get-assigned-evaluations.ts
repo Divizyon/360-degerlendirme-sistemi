@@ -5,6 +5,7 @@ import { cache } from "react";
 import { connection } from "next/server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { isInventorySource, PERIOD_SOURCE_LABELS } from "@/features/period/schemas";
 import { requireRole } from "@/lib/auth/guard";
 import { ROLES } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +23,7 @@ import { withDraftProgress } from "./load-draft-progress";
 type PeriodRow = {
   id: string;
   title: string | null;
+  source: string;
   status: DbPeriodStatus;
   ends_at: string;
   starts_at: string | null;
@@ -36,6 +38,7 @@ type AssignmentRow = {
   period_id: string;
   removed_at: string | null;
   completed_at: string | null;
+  first_opened_at: string | null;
 };
 
 export const getAssignedEvaluations = cache(
@@ -61,7 +64,7 @@ export const getAssignedEvaluations = cache(
         const assignmentsResult = await supabase
           .schema("deg360")
           .from("assignments")
-          .select("id, rater_id, ratee_id, rater_type, status, period_id, removed_at, completed_at")
+          .select("id, rater_id, ratee_id, rater_type, status, period_id, removed_at, completed_at, first_opened_at")
           .eq("rater_id", userId)
           .is("removed_at", null);
 
@@ -79,10 +82,10 @@ export const getAssignedEvaluations = cache(
           supabase
             .schema("deg360")
             .from("periods")
-            .select("id, title, status, ends_at, starts_at")
+            .select("id, title, source, status, ends_at, starts_at")
             .in("id", periodIds)
-            // Imported periods (inventory, past peer answers) have no form to fill.
-            .eq("source", "system")
+            // Past peer answers have no form to fill; an inventory has one when it was sent from the app.
+            .neq("source", "peer_import")
             .neq("status", "draft"),
           supabase
             .schema("ortak")
@@ -113,6 +116,9 @@ export const getAssignedEvaluations = cache(
           const period = periodsById.get(assignment.period_id);
           // Draft (or inaccessible) periods are excluded (AC5).
           if (!period) continue;
+          // An inventory answer that came from a file: complete, but never opened here.
+          const isInventory = isInventorySource(period.source);
+          if (isInventory && assignment.status === "completed" && assignment.first_opened_at === null) continue;
 
           rows.push({
             id: assignment.id,
@@ -123,7 +129,7 @@ export const getAssignedEvaluations = cache(
             status: assignment.status,
             removedAt: assignment.removed_at,
             periodId: period.id,
-            periodTitle: period.title,
+            periodTitle: period.title?.trim() || (isInventorySource(period.source) ? PERIOD_SOURCE_LABELS[period.source] : null),
             periodStatus: period.status,
             periodEndsAt: period.ends_at,
             periodStartsAt: period.starts_at,

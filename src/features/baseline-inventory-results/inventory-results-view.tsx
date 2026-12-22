@@ -42,11 +42,14 @@ import {
   ITERATION_PARAM,
   PARTICIPANT_PARAM,
   SECTION_PARAM,
+  SPRINT_PARAM,
   SQUAD_PARAM,
   STATUS_PARAM,
   STATUS_SLUGS,
   TAB_PARAM,
   TAB_SLUGS,
+  VIEW_PARAM,
+  VIEW_VALUE,
 } from "./params";
 import { InventoryStatusBadge, ParticipantPicker, type PickerPerson } from "./participant-picker";
 import { personInitials } from "./people";
@@ -129,7 +132,17 @@ function FilterBand({ page, people }: { page: InventoryResultsPage; people: Pick
             value={query.iterationId}
             options={page.iterations}
           />
+          {page.sprints.length > 1 && (
+            <SelectField
+              id="inventory-sprint"
+              label="Sprint"
+              name={SPRINT_PARAM}
+              value={query.sprintId ?? null}
+              options={page.sprints}
+            />
+          )}
           <SelectField id="inventory-squad" label="Squad" name={SQUAD_PARAM} value={query.squadId} options={page.squads} />
+          <input type="hidden" name={VIEW_PARAM} value={VIEW_VALUE} />
           {query.tab !== "baseline" && <input type="hidden" name={TAB_PARAM} value={TAB_SLUGS[query.tab]} />}
           {/* A filter uses the ghost button (design-rules §5). */}
           <Button type="submit" variant="ghost">
@@ -770,8 +783,10 @@ function AnswersTable({ rows, questionFirst = false }: { rows: AnswerRowView[]; 
 function HiddenQuery({ query }: { query: InventoryQuery }) {
   return (
     <>
+      <input type="hidden" name={VIEW_PARAM} value={VIEW_VALUE} />
       {query.iterationId !== null && <input type="hidden" name={ITERATION_PARAM} value={query.iterationId} />}
       {query.squadId !== null && <input type="hidden" name={SQUAD_PARAM} value={query.squadId} />}
+      {query.sprintId != null && <input type="hidden" name={SPRINT_PARAM} value={query.sprintId} />}
       {query.participantId !== null && <input type="hidden" name={PARTICIPANT_PARAM} value={query.participantId} />}
       <input type="hidden" name={TAB_PARAM} value={TAB_SLUGS.answers} />
     </>

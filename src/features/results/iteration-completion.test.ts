@@ -175,7 +175,9 @@ describe("loadIterationCompletion", () => {
       ["Mobil", 1],
     ]);
     expect(data.scope).toMatchObject({ iterationId: 8, activePeriodIds: ["sprint", "inventory"], primaryPeriodId: "inventory" });
-    expect(data.activity?.daysLeft).toBe(2);
+    // Days left count to the program period's end (31.01.2027, the header's end), not to the
+    // first open evaluation's end (test raporu E4): 20.12 → 31.01 = 42 days.
+    expect(data.activity?.daysLeft).toBe(42);
   });
 
   it("lists a program period without evaluations with no numbers (empty state)", async () => {

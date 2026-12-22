@@ -191,6 +191,25 @@ describe("buildGivenFeedbackData", () => {
     expect(data.items.map((item) => item.rateeName)).toEqual(["İrem Kaya"]);
   });
 
+  it("opens the form with the way back to the same period and filters", () => {
+    const data = buildGivenFeedbackData(
+      SAMPLE_ROWS,
+      "u-me",
+      parseGivenFeedbackParams({ durum: "draft", ara: "irem" }),
+      NOW,
+    );
+    const href = new URL(data.items[0]?.href ?? "", "http://localhost");
+    expect(href.pathname).toBe(`/degerlendirmeler/${data.items[0]?.id}`);
+    const back = new URL(href.searchParams.get("geri") ?? "", "http://localhost");
+    expect(back.pathname).toBe("/geri-bildirimler");
+    expect(Object.fromEntries(back.searchParams)).toEqual({
+      gorunum: "verilen",
+      degerlendirme: data.selectedPeriod?.id,
+      durum: "draft",
+      ara: "irem",
+    });
+  });
+
   it("marks pending tasks in closed periods as Süresi geçti with no action link", () => {
     const data = buildGivenFeedbackData(
       SAMPLE_ROWS,

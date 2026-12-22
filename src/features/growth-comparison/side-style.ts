@@ -11,3 +11,6 @@ export function scorePercent(score: number): number {
   return Math.min(100, Math.max(0, (score / 5) * 100));
 }
 export const SCORE_TICKS = [0, 1, 2, 3, 4, 5] as const;
+
+/** Both sides at the same score: one dot, half and half, instead of one hiding the other. */
+export const BOTH_SIDES = `linear-gradient(90deg, ${SIDE_COLORS.first} 50%, ${SIDE_COLORS.second} 50%)`;

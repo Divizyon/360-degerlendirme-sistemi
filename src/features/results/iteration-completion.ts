@@ -244,11 +244,11 @@ export async function loadIterationCompletion(
     );
     const merged = mergePeriodSnapshots(snapshots);
 
-    // Days left: until the open evaluation that ends first.
+    // Days left: until the end the header shows. With a sprint chosen, the last of its evaluations;
+    // otherwise the program period's end, the same as the team page's "Bitiş" (test raporu E4).
     const clock = {
       status: scope.activePeriodIds.length > 0 ? ("active" as const) : ("closed" as const),
-      // With a sprint chosen: until the last of its evaluations ends, the end the header shows.
-      endsAt: selectedSprint?.endsAt ?? scope.primaryEndsAt ?? undefined,
+      endsAt: selectedSprint?.endsAt ?? selectedPeriod.endsAt,
     };
 
     return {

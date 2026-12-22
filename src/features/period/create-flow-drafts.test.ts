@@ -37,7 +37,6 @@ const STANDALONE = buildStandaloneCreateData({
 
 const INVENTORY = buildInventoryCreateData({
   iteration: { id: 8, name: "Güz 2026 Dönemi" },
-  sprintRows: [{ id: 11, name: "Marketplace", startsOn: "2026-12-21", endsOn: "2027-01-01" }],
   squadRows: [{ id: 1, name: "Divizyon Günlüğü" }],
   memberRows: [
     { squadId: 1, userId: "a" },
@@ -47,7 +46,13 @@ const INVENTORY = buildInventoryCreateData({
     { id: "a", name: "Ayşe", surname: "Kaya" },
     { id: "b", name: "Bora", surname: "Işık" },
   ],
-  sources: ["baseline_inventory"],
+  phase: {
+    kind: "open",
+    source: "baseline_inventory",
+    sprint: { id: 11, label: "Sprint 1", startsOn: "2026-12-21", endsOn: "2027-01-01" },
+    questionIds: null,
+    participantIds: null,
+  },
 });
 
 const opened = <K extends OpenedDraft["kind"]>(kind: K, step: number, payload: OpenedDraft<K>["payload"]): OpenedDraft<K> => ({
@@ -301,18 +306,31 @@ describe("standalone draft · 054", () => {
 });
 
 describe("inventory draft", () => {
-  it("restores the step, the people still in the squads and a kind the iteration can still take", () => {
-    const state = { stepIndex: 2, selectedIds: ["a", "gone"], source: "end_inventory" as const, startsOn: "2027-01-02", endsOn: "2027-01-09" };
-    const snapshot = inventoryDraftSnapshot(state, INVENTORY);
-    expect(snapshot).toMatchObject({ step: 2, title: "Bitiş envanteri", iterationId: 8 });
-    expect(restoreInventoryDraft(opened("inventory", 2, snapshot.payload as never), INVENTORY)).toEqual({
-      ...state,
-      selectedIds: ["a"],
-    });
-    // The iteration has the baseline now: no kind, back to the step that picks it.
-    expect(
-      restoreInventoryDraft(opened("inventory", 2, { ...(snapshot.payload as object), source: "baseline_inventory" } as never), INVENTORY),
-    ).toMatchObject({ source: null, stepIndex: 1 });
+  const now = new Date("2026-12-22T10:00:00+03:00");
+  const state = { stepIndex: 2, selectedIds: ["a", "gone"], questionBodies: ["Soru 1"], startsOn: "2027-01-02", endsOn: "2027-01-09" };
+  const snapshot = inventoryDraftSnapshot(state, INVENTORY);
+  const payload = snapshot.payload as Record<string, unknown>;
+
+  it("restores the step, the questions, the dates and the people still in the squads", () => {
+    expect(snapshot).toMatchObject({ step: 2, title: "Başlangıç envanteri", iterationId: 8 });
+    expect(payload).toMatchObject({ source: "baseline_inventory", sprintId: 11, questionBodies: ["Soru 1"] });
+    expect(restoreInventoryDraft(opened("inventory", 2, payload as never), INVENTORY, now)).toEqual({ ...state, selectedIds: ["a"] });
+  });
+
+  it("takes today's dates when the draft was for another sprint or kind", () => {
+    for (const change of [{ sprintId: 10 }, { source: "end_inventory" }]) {
+      expect(restoreInventoryDraft(opened("inventory", 2, { ...payload, ...change } as never), INVENTORY, now)).toMatchObject({
+        startsOn: "2026-12-22",
+        endsOn: "2026-12-25",
+      });
+    }
+  });
+
+  it("goes back to the step that still misses something", () => {
+    // Saved before the questions could be picked.
+    const { questionBodies: _ignored, ...old } = payload;
+    expect(restoreInventoryDraft(opened("inventory", 2, old as never), INVENTORY, now)).toMatchObject({ stepIndex: 0, questionBodies: [] });
+    expect(restoreInventoryDraft(opened("inventory", 2, { ...payload, selectedIds: ["gone"] } as never), INVENTORY, now).stepIndex).toBe(1);
   });
 });
 
@@ -324,6 +342,7 @@ describe("sprint wizard draft", () => {
   const state = {
     stepIndex: 3,
     sprintIds: [12, 13],
+    excludedSquadKeys: [] as string[],
     types: ["self" as const, "teammate" as const],
     peerCount: 3,
     schedule: { startsOn: "2026-12-22", endsOn: "2026-12-29", autoSend: true, sendReminders: false },

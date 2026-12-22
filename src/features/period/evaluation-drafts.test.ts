@@ -45,7 +45,8 @@ const row = (overrides: Partial<DraftRow> = {}): DraftRow => ({
 
 describe("labels and links", () => {
   it("names the step a draft stopped at", () => {
-    expect(draftStepLabel("sprint", 3)).toBe("Formlar adımında");
+    expect(draftStepLabel("sprint", 4)).toBe("Formlar adımında");
+    expect(draftStepLabel("sprint", 1)).toBe("Ekipler adımında");
     expect(draftStepLabel("inventory", 1)).toBe("Katılımcılar adımında");
     // 072: the standalone screen has steps too.
     expect(draftStepLabel("standalone", 0)).toBe("Ad ve süre adımında");
@@ -77,7 +78,7 @@ describe("rows", () => {
     expect(summary).toMatchObject({
       kindLabel: "Sprint değerlendirmesi",
       title: "Sprint 3",
-      stepLabel: "Formlar adımında",
+      stepLabel: "Atamalar adımında",
       updatedByName: "Ayşe Yılmaz",
       href: `/donemler/yeni?tur=sprint&donem=8&taslak=${ID}`,
     });

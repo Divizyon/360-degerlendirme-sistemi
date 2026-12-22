@@ -84,7 +84,7 @@ export type CompletionScope = {
   activePeriodIds: string[];
   /** The period whose calendar is shown: the open one ending first, else the latest. */
   primaryPeriodId: string | null;
-  /** End of that period: the "days left" card counts to it. */
+  /** End of that period. The "days left" card counts to the program period's end instead (E4). */
   primaryEndsAt: string | null;
 };
 

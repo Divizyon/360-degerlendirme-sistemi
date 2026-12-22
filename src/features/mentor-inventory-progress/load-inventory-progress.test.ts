@@ -69,6 +69,7 @@ function makeDeps(overrides: Partial<LoadInventoryProgressDeps> = {}): LoadInven
       { id: 2, name: "2026 Güz" },
     ]),
     listTeams: vi.fn(async () => [{ id: 10, name: "Mobil ekip" }]),
+    listPeriodSprints: vi.fn(async () => []),
     ...overrides,
   };
 }
@@ -198,5 +199,61 @@ describe("loadMemberInventoryDetail", () => {
     expect(await loadMemberInventoryDetail(A, null, deps)).toEqual({ ok: false, message: "Erişim yetkiniz yok" });
     expect(deps.listSectionProgress).not.toHaveBeenCalled();
     expect(deps.recordScopeDenied).not.toHaveBeenCalled();
+  });
+});
+
+describe("several sprints with their own inventories", () => {
+  const pair = (participant: string, b: string | null, e: string | null, baseline: number, end: number | null) => ({
+    ...section(participant, 1, 10, baseline, end),
+    baseline_period_id: b,
+    end_period_id: e,
+  });
+  const answer = (b: string, text: string) => ({
+    participant_id: A,
+    iteration_id: 1,
+    baseline_period_id: b,
+    end_period_id: null,
+    section: "Teknik",
+    position: 1,
+    inventory_question_id: "q1",
+    question_text: "Alan?",
+    baseline_answers: [text],
+    end_answers: null,
+    is_changed: null,
+  });
+  const deps = () =>
+    makeDeps({
+      // B has only the first sprint's baseline: same group as A's first pair.
+      listSectionProgress: vi.fn(async () => [pair(A, "b1", "e1", 3, 4), pair(B, "b1", null, 2, null), pair(A, "b2", null, 4, null)]),
+      listAnswerChanges: vi.fn(async () => [answer("b1", "Web"), answer("b2", "Mobil")]),
+      listPeriodSprints: vi.fn(async () => [
+        { period_id: "b1", sprint_name: "Sprint 1", starts_on: "2026-11-25" },
+        { period_id: "b2", sprint_name: "Sprint 2", starts_on: "2026-12-04" },
+      ]),
+    });
+
+  it("lists each sprint on its own, newest first, and does not mix their members", async () => {
+    const result = await loadInventoryProgress(null, deps());
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.groups.map((group) => group.label)).toEqual(["2026 Bahar · Sprint 2", "2026 Bahar · Sprint 1"]);
+    expect(result.data.progress?.members.map((member) => member.name)).toEqual(["Ayşe Kara"]);
+
+    const first = await loadInventoryProgress(result.data.groups[1].key, deps());
+    if (!first.ok) throw new Error(first.message);
+    expect(first.data.progress?.members.map((member) => [member.name, member.averageGap])).toEqual([
+      ["Ayşe Kara", 1],
+      ["Barış Ak", null],
+    ]);
+  });
+
+  it("keeps the member's answers to the chosen sprint", async () => {
+    const result = await loadMemberInventoryDetail(A, "1-10-b1", deps());
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.answers.map((item) => item.before)).toEqual(["Web"]);
+  });
+
+  it("still tells the inventories apart when the sprint names cannot be read", async () => {
+    const result = await loadInventoryProgress(null, { ...deps(), listPeriodSprints: async () => [] });
+    expect(result.ok && result.data.groups.map((group) => group.label)).toEqual(["2026 Bahar · Envanter 2", "2026 Bahar · Envanter 1"]);
   });
 });

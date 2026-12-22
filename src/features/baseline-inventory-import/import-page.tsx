@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { ResultsBackLink } from "@/features/team-results/imports-link";
 import { requireRole } from "@/lib/auth/guard";
 
 import { initialPeriodId } from "./inventory-periods";
@@ -23,6 +24,7 @@ type InventoryImportPageProps = {
 export function InventoryImportPage({ kind, searchParams }: InventoryImportPageProps) {
   return (
     <div>
+      <ResultsBackLink />
       {/* Oturum istek anında okunur; cacheComponents açıkken Suspense içinde olmalı. */}
       <Suspense
         fallback={

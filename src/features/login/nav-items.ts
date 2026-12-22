@@ -6,11 +6,9 @@ import {
   BookOpen,
   CalendarRange,
   ClipboardCheck,
-  ClipboardList,
   LayoutDashboard,
   TrendingUp,
   MessageSquare,
-  Upload,
   UserCheck,
   Users,
   type LucideIcon,
@@ -81,7 +79,8 @@ const NAV_ITEMS = {
     label: "Geri bildirimler",
     mobileLabel: "Geri bildirim",
     icon: MessageSquare,
-    matchPrefixes: ["/geri-bildirimler", "/geri-bildirimlerim"],
+    // The program team opens its forms from here; other roles have "Değerlendirmelerim" earlier in the menu, which wins.
+    matchPrefixes: ["/geri-bildirimler", "/geri-bildirimlerim", "/degerlendirmeler"],
   },
   periods: {
     href: "/donemler",
@@ -92,12 +91,6 @@ const NAV_ITEMS = {
     href: "/soru-havuzu",
     label: "Soru havuzu",
     icon: BookOpen,
-  },
-  imports: {
-    href: "/aktarim/akran",
-    label: "Aktarım",
-    icon: Upload,
-    matchPrefixes: ["/aktarim"],
   },
   overview: {
     href: "/genel-bakis",
@@ -111,14 +104,9 @@ const NAV_ITEMS = {
   },
   teamResults: {
     href: "/sonuclar/ekipler",
-    // Efe (21 Ara): the page shows the program-wide results too, so just "Sonuçlar".
+    // Efe (22 Ara, revize): back to "Sonuçlar" (same word as the group heading).
     label: "Sonuçlar",
     icon: Users,
-  },
-  inventoryResults: {
-    href: "/sonuclar/baslangic-envanteri",
-    label: "Envanter sonuçları",
-    icon: ClipboardList,
   },
   comparison: {
     href: "/karsilastirma/gelisim",
@@ -128,7 +116,8 @@ const NAV_ITEMS = {
   },
   peerReviewGrants: {
     href: "/akran-inceleme-yetkisi",
-    label: "Akran inceleme yetkisi",
+    // Efe (22 Ara): görünen ad; URL aynı.
+    label: "Hesap yetkisi",
     icon: UserCheck,
   },
   notifications: {
@@ -188,7 +177,8 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "results",
       label: "Sonuçlar",
-      items: [NAV_ITEMS.teamResults, NAV_ITEMS.inventoryResults, NAV_ITEMS.comparison],
+      // Efe (22 Ara): ayrı "Envanter sonuçları" öğesi kalktı; Sonuçlar sayfasında "Envanter sonuçları" görünümü var.
+      items: [NAV_ITEMS.teamResults, NAV_ITEMS.comparison],
     },
     {
       id: "mine",
@@ -200,9 +190,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
       label: "Yönetim",
       items: [NAV_ITEMS.peerReviewGrants],
     },
-    // Efe (21 Ara): "Aktarım" is the last menu item, in its own group without a heading;
-    // only Hesap (Bildirimler) stays below it, at the bottom of the sidebar for every role.
-    { id: "imports", label: null, items: [NAV_ITEMS.imports] },
+    // Efe (22 Ara): "Aktarım" is no longer in the menu; the "Aktarım" button on Sonuçlar opens /aktarim.
     ACCOUNT_NAV_GROUP,
   ],
   // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
@@ -235,12 +223,9 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
     moreItems: [
       NAV_ITEMS.overview,
       NAV_ITEMS.questionBank,
-      NAV_ITEMS.inventoryResults,
       NAV_ITEMS.comparison,
       NAV_ITEMS.myFeedbacks,
       NAV_ITEMS.peerReviewGrants,
-      // Efe (21 Ara): "Aktarım" last under "Diğer" too.
-      NAV_ITEMS.imports,
     ],
   },
   direktor: {
@@ -317,6 +302,8 @@ const STANDALONE_BREADCRUMBS: Record<string, Breadcrumb> = {
   "/profilim": { group: "Hesap", page: "Profilim" },
   "/ayarlar": { group: "Hesap", page: "Ayarlar" },
   "/bildirimler": { group: "Hesap", page: "Bildirimler" },
+  // Efe (22 Ara): out of the menu, opened from the Sonuçlar button; title and breadcrumb stay "Aktarım".
+  "/aktarim": { group: null, page: "Aktarım" },
 };
 
 function findStandaloneBreadcrumb(pathname: string): Breadcrumb | null {

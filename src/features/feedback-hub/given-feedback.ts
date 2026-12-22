@@ -2,6 +2,7 @@
 // on /geri-bildirimler. Self evaluations are strictly excluded. No Supabase/Next.js imports.
 
 import { initials as initialsOf } from "@/features/evaluation/assigned-evaluations-groups";
+import { evaluationFormHref } from "@/features/evaluation/form-return";
 import type { ActionResult } from "@/lib/action-result";
 import { isRaterType, type RaterType } from "@/lib/rater-types";
 import {
@@ -187,12 +188,13 @@ function mapTypeCategory(
 function resolveAction(
   assignmentId: string,
   status: DbAssignmentStatus,
+  returnPath: string,
 ): Pick<GivenFeedbackTaskItem, "actionKind" | "actionLabel" | "href"> {
   if (status === "completed") {
     return {
       actionKind: "view",
       actionLabel: "Gönderdiğimi gör →",
-      href: `/degerlendirmeler/${encodeURIComponent(assignmentId)}`,
+      href: evaluationFormHref(assignmentId, returnPath),
     };
   }
   if (status === "not_completed") {
@@ -206,13 +208,13 @@ function resolveAction(
     return {
       actionKind: "resume",
       actionLabel: "Devam et →",
-      href: `/degerlendirmeler/${encodeURIComponent(assignmentId)}`,
+      href: evaluationFormHref(assignmentId, returnPath),
     };
   }
   return {
     actionKind: "start",
     actionLabel: "Değerlendir →",
-    href: `/degerlendirmeler/${encodeURIComponent(assignmentId)}`,
+    href: evaluationFormHref(assignmentId, returnPath),
   };
 }
 
@@ -292,6 +294,8 @@ export function buildGivenFeedbackData(
 
   const selectedSprintId = eligible.find((row) => row.periodId === selectedPeriod.id)?.sprintId ?? null;
   const allTeams = params.allTeams === true && selectedSprintId !== null;
+  // The form comes back to this list, with the same period, filters and team choice as shown.
+  const returnPath = buildGivenFeedbackHref({ ...params, periodId: selectedPeriod.id, allTeams });
   const shownRows = eligible.filter((row) =>
     allTeams ? row.sprintId === selectedSprintId : row.periodId === selectedPeriod.id,
   );
@@ -304,7 +308,7 @@ export function buildGivenFeedbackData(
         now,
       );
       const rateeName = row.rateeName.trim() || "Katılımcı";
-      const action = resolveAction(row.id, shownStatus);
+      const action = resolveAction(row.id, shownStatus, returnPath);
       return {
         id: row.id,
         rateeName,

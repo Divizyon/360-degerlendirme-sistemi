@@ -70,21 +70,18 @@ export function currentMilestoneIndex(milestones: readonly PeriodMilestone[], to
 }
 
 /**
- * Each stage with its date label and state. With a current stage, the ones
- * before it are past and the ones after future. Without one, a stage is past
- * when it (or a later dated stage) has ended before today.
+ * Each stage with its date label and state, from its own dates and today (Turkey):
+ * past when it ended before today, current while today is in it, future when it
+ * starts after today. Stages can overlap (sprints run inside the evaluation window),
+ * so more than one can be current; a stage is never past while its end is ahead.
  */
 export function buildTimeline(milestones: readonly PeriodMilestone[], today: string): TimelineStep[] {
-  const current = currentMilestoneIndex(milestones, today);
-  const lastEnded = milestones.reduce((last, milestone, index) => {
+  return milestones.map((milestone) => {
+    const start = milestone.startsOn ?? milestone.endsOn;
     const end = milestone.endsOn ?? milestone.startsOn;
-    return end && end < today ? index : last;
-  }, -1);
-
-  return milestones.map((milestone, index) => {
-    let state: MilestoneState;
-    if (current !== -1) state = index < current ? "past" : index === current ? "current" : "future";
-    else state = index <= lastEnded ? "past" : "future";
+    let state: MilestoneState = "future";
+    if (end !== null && end < today) state = "past";
+    else if (start !== null && start <= today) state = "current";
     return { ...milestone, dateLabel: milestoneDateLabel(milestone), state };
   });
 }

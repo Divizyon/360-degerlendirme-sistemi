@@ -143,7 +143,8 @@ docs/
 - **Reddedilen erişim** `deg360.audit_log`'a `log_access_denied` ile yazılır; tablo yalnızca eklemeye açıktır.
 - **Aktarım dosyaları** Storage'daki `deg360-imports` bucket'ına `<kind>/<import_id>.<uzantı>` yoluyla yüklenir. Aynı dosya (`file_hash`) aynı döneme ikinci kez aktarılamaz. Bitiş envanteri başlangıç envanteriyle aynı yoldan gelir.
 - **`score_levels.rater_type`:** Boş ise genel aralık listesi, dolu ise ilgili role özel aralık listesidir; rolün kendi satırı varsa seviye hesabı onlardan yapılır.
-- **`program_levels`:** Dönem başına bir seviye; direktör ve program ekibi okur ve yazar, dönemin rolsüz (genel) listesinden seçilir. Dönemin sonuçları yayımlanınca (`result_status = published`) kilitlenir.
+- **Seviye listeleri (`iteration_levels`, Efe 21–22 Aralık):** Seviye adları ve puan aralıkları iterasyon (dönem grubu) başına `deg360.iteration_levels` tablosunda tutulur. `scope` kolonu iki ayrı liste ayırır: `program` (seçili sprintin genel puanından programın seviyesi) ve `person` (kişinin puanından kişinin seviyesi). Her iterasyonda kişi listesi varsayılan dört seviyeyle gelir (Başlangıç 1–1,99 · Gelişmekte 2–2,99 · Yetkin 3–3,99 · İleri 4–5). Liste yalnızca `save_iteration_levels(p_iteration_id, p_levels, p_expected_updated_at, p_scope)` ile kaydedilir; ad tekliği, aralık çakışması ve eşzamanlı düzenleme kontrolü kapsam başına yapılır. Program ekibi düzenler, direktör yalnızca okur. Düzenleme ekranları: **Program seviyesi belirleme** (`/program-seviyesi`) ve **Kişi seviyesi belirleme** (`/program-seviyesi/kisi`); ikisine de Sonuçlar sayfasından gidilir ve "Sonuçlara dön" ile dönülür. Seviye artık elle seçilmez: dönem başına seviye girme ekranı kaldırıldı, seviye puandan listeye göre hesaplanır. Tablo değişikliği `divizyon-veri` PR'ıyla gelir.
+- **`program_levels`:** Eski, dönem başına elle seçilen seviye tablosu. 360 artık buraya yazmaz ve buradan okumaz. Program İzleme için tablo ve `pizle_360_program_seviye_v1` görünümü yerinde kalır (`_v1` sözleşmesi değişmez); kaldırma ya da `_v2` kararı Tech Lead'indir.
 - Veritabanı kararlarının tamamı: https://claude.ai/artifact/6JWiMUAK4TABYzWGgJ6QRa. Orada olmayan bir veritabanı sorusunu Tech Lead'e sor.
 
 ## 7. Git ve PR akışı
@@ -209,7 +210,9 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Ekip | `team` |
 | Sprint | `sprint` |
 | Seviye (puan aralığı) | `scoreLevel` (veritabanında `score_levels`; tür listesi `rater_type`, genel liste `rater_type` boş) |
-| Program düzeyi seviye | `programLevel` (veritabanında `program_levels`) |
+| Seviye listesi (program / kişi) | `iterationLevels` (veritabanında `iteration_levels`; kapsam `scope`: `program`, `person`; kodda `LevelScope`) |
+| Program düzeyi seviye | `programLevel` (seçili sprintin puanı, `scope = program` listesine göre; eski `program_levels` tablosu yalnız Program İzleme için) |
+| Kişi seviyesi | kişinin puanının `scope = person` listesindeki yeri (kodda `LevelScope` = `"person"`) |
 | Program geneli puanlar (yayımlanmış ekiplerin katılımcı ortalaması) | `programScores` |
 
 Yeni bir kavram eklediğinde bu tabloya da ekle.

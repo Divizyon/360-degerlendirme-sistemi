@@ -14,16 +14,16 @@ export const PEER_REVIEW_GRANT_MESSAGES = {
   userRequired: "Yetki verilecek kişiyi seçin.",
   userInvalid: "Geçersiz kişi kimliği.",
   reasonTooLong: `Gerekçe en fazla ${REVOKE_REASON_MAX_LENGTH} karakter olabilir.`,
-  selfGrant: "Kendinize akran inceleme yetkisi veremezsiniz.",
+  selfGrant: "Kendinize hesap yetkisi veremezsiniz.",
   forbidden: "Bu işlem için yetkiniz yok.",
   grantRejected:
     "Yetki verilemedi. Kişi program ekibinde olmayabilir ya da zaten yetkili olabilir. Sayfayı yenileyip tekrar deneyin.",
-  noActiveGrant: "Bu kişinin aktif akran inceleme yetkisi yok. Sayfayı yenileyip tekrar deneyin.",
-  loadFailed: "Akran inceleme yetkileri yüklenemedi. Lütfen sayfayı yenileyin.",
+  noActiveGrant: "Bu kişinin aktif hesap yetkisi yok. Sayfayı yenileyip tekrar deneyin.",
+  loadFailed: "Hesap yetkileri yüklenemedi. Lütfen sayfayı yenileyin.",
   grantFailed: "Yetki verilemedi. Lütfen tekrar deneyin.",
   revokeFailed: "Yetki geri alınamadı. Lütfen tekrar deneyin.",
-  granted: "Akran inceleme yetkisi verildi.",
-  revoked: "Akran inceleme yetkisi geri alındı.",
+  granted: "Hesap yetkisi verildi.",
+  revoked: "Hesap yetkisi geri alındı.",
 } as const;
 
 function dbErrorCode(error: unknown): string | undefined {

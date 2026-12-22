@@ -80,6 +80,7 @@ function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
       RATER_B,
       RATER_A,
     ]),
+    listWaitingRaterIds: vi.fn<Deps["listWaitingRaterIds"]>(async () => []),
     listNotifiedUserIds: vi.fn<Deps["listNotifiedUserIds"]>(async () => []),
     insertPeriodStartedNotifications: vi.fn<
       Deps["insertPeriodStartedNotifications"]
@@ -244,7 +245,7 @@ describe("startPeriod", () => {
       ]);
     });
 
-    it("starts without notifying anyone: there is no form to fill", async () => {
+    it("notifies nobody when every answer came from a file", async () => {
       const deps = fakeDeps({
         getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({
           id: PERIOD_ID,
@@ -256,6 +257,16 @@ describe("startPeriod", () => {
       expect(await startPeriod(PERIOD_ID, deps)).toEqual({ ok: true, data: { notified: 0, notifyFailed: false } });
       expect(deps.activateDraftPeriod).toHaveBeenCalledWith(PERIOD_ID);
       expect(deps.insertPeriodStartedNotifications).not.toHaveBeenCalled();
+    });
+
+    it("notifies the people who still have the form to fill in", async () => {
+      const deps = fakeDeps({
+        getPeriod: vi.fn<Deps["getPeriod"]>(async () => ({ id: PERIOD_ID, source: "end_inventory", status: "draft" })),
+        listWaitingRaterIds: vi.fn<Deps["listWaitingRaterIds"]>(async () => [RATER_C]),
+      });
+
+      expect(await startPeriod(PERIOD_ID, deps)).toEqual({ ok: true, data: { notified: 1, notifyFailed: false } });
+      expect(deps.insertPeriodStartedNotifications).toHaveBeenCalledWith(PERIOD_ID, [RATER_C]);
     });
   });
 
