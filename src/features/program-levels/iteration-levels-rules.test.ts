@@ -53,8 +53,18 @@ describe("iterationLevelsSchema", () => {
     );
     expect(messages([{ label: "A", minScore: 4, maxScore: 3 }])).toContain("Üst sınır alt sınırdan küçük olamaz.");
     expect(messages([{ label: "A", minScore: 1.005, maxScore: 3 }])).toContain("Alt sınır en fazla 2 ondalık olabilir.");
+    expect(messages([{ label: "A", minScore: 1, maxScore: 100000 }])).toContain("Üst sınır en fazla 99.999,99 olabilir.");
     expect(messages([{ label: "", minScore: 1, maxScore: 3 }])).toContain("Seviye adı boş olamaz.");
     expect(messages([])).toContain("En az bir seviye gerekir.");
+  });
+
+  it("sabit 1–5 aralığı aramaz: 1'den küçük, negatif ve 5'ten büyük sınır geçerlidir (Efe, 22 Ara)", () => {
+    expect(
+      iterationLevelsSchema.safeParse([
+        { label: "A", minScore: -2.5, maxScore: 0.99 },
+        { label: "B", minScore: 1, maxScore: 120.75 },
+      ]).success,
+    ).toBe(true);
   });
 });
 
@@ -67,10 +77,17 @@ describe("findOverlaps / findGaps", () => {
         { label: "B", minScore: 2.5, maxScore: 4 },
         { label: "A", minScore: 1, maxScore: 1.99 },
       ]),
-    ).toEqual([
-      { from: 2, to: 2.49 },
-      { from: 4.01, to: 5 },
-    ]);
+    ).toEqual([{ from: 2, to: 2.49 }]);
+    // 1–5 sınırı yok: en düşük alt sınırın altı ve en yüksek üst sınırın üstü boşluk değildir.
+    expect(findGaps([{ label: "A", minScore: 3, maxScore: 4 }])).toEqual([]);
+    // Boş sınırlı satır (NaN) hesaba girmez; kalan satırların arası denetlenir.
+    expect(
+      findGaps([
+        { label: "A", minScore: 1, maxScore: Number.NaN },
+        { label: "B", minScore: 2, maxScore: 2.99 },
+        { label: "C", minScore: 3, maxScore: 5 },
+      ]),
+    ).toEqual([]);
   });
 });
 

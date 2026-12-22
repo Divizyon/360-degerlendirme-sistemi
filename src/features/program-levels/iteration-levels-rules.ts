@@ -3,6 +3,8 @@
 //
 // Kararlar (Efe, 21 Aralık):
 // - Aralıkları program ekibi elle girer: her seviye için alt ve üst sınır, 2 ondalık, iki uç dahil.
+// - Sınırlarda sabit bir aralık (1–5) yoktur (Efe, 22 Aralık); yalnız sayı olmalıdır. Tek üst bağ veritabanı
+//   kolonunun kapasitesidir (numeric(7,2): ±99.999,99).
 // - Puan 2 ondalığa yuvarlanır; alt ≤ puan ≤ üst olan seviye seçilir.
 // - Aralıklar çakışamaz (veritabanı da reddeder). Boşluk kaydedilebilir ama uyarılır; puan boşluğa düşerse
 //   kartta "Tanımlı aralık dışında" yazar.
@@ -51,11 +53,13 @@ export function pickIterationLevel(average: number | null, levels: readonly Iter
   return { status: "ok", score, index, level: levels[index] };
 }
 
+/** deg360.iteration_levels.min_score / max_score numeric(7,2) kapasitesi. */
+export const MAX_ABS_BOUND = 99999.99;
+
 const scoreField = (label: string) =>
   z
     .number({ error: `${label} sayı olmalıdır.` })
-    .min(1, `${label} en az 1 olmalıdır.`)
-    .max(5, `${label} en fazla 5 olmalıdır.`)
+    .refine((value) => Math.abs(value) <= MAX_ABS_BOUND, `${label} en fazla 99.999,99 olabilir.`)
     .refine((value) => roundScore(value) === value, `${label} en fazla 2 ondalık olabilir.`);
 
 export const iterationLevelSchema = z
@@ -116,7 +120,9 @@ export function findOverlaps(levels: readonly IterationLevel[]): [number, number
 }
 
 /**
- * Hiçbir seviyenin kapsamadığı 2 ondalıklı puan aralıkları (1,00–5,00 içinde). Kaydı engellemez; uyarıdır.
+ * Tanımlı seviyelerin ARASINDA hiçbir seviyenin kapsamadığı 2 ondalıklı puan aralıkları. Kaydı engellemez; uyarıdır.
+ * Sabit bir 1–5 aralığı yoktur (Efe, 22 Aralık): en düşük alt sınırın altı ve en yüksek üst sınırın üstü boşluk sayılmaz.
+ * Sınırı boş ya da geçersiz satır hesaba girmez (o satırın kendi hatası gösterilir).
  * Örn. 1,00–1,99 ve 2,50–5,00 için [{ from: 2, to: 2.49 }].
  */
 export function findGaps(levels: readonly IterationLevel[]): { from: number; to: number }[] {
@@ -124,12 +130,11 @@ export function findGaps(levels: readonly IterationLevel[]): { from: number; to:
     .filter((l) => Number.isFinite(l.minScore) && Number.isFinite(l.maxScore) && l.maxScore >= l.minScore)
     .toSorted((x, y) => x.minScore - y.minScore);
   const gaps: { from: number; to: number }[] = [];
-  let next = 1;
+  let next: number | null = null;
   for (const level of sorted) {
-    if (level.minScore > next) gaps.push({ from: next, to: roundScore(level.minScore - 0.01) });
-    next = Math.max(next, roundScore(level.maxScore + 0.01));
+    if (next !== null && level.minScore > next) gaps.push({ from: next, to: roundScore(level.minScore - 0.01) });
+    next = Math.max(next ?? -Infinity, roundScore(level.maxScore + 0.01));
   }
-  if (next <= 5) gaps.push({ from: next, to: 5 });
   return gaps;
 }
 

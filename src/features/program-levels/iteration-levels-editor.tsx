@@ -107,7 +107,7 @@ export function IterationLevelsEditor({
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
       <SectionCard
         title="Seviyeler"
-        description="Puan 2 ondalığa yuvarlanır; alt ≤ puan ≤ üst olan seviye seçilir. Aralıklar çakışamaz."
+        description="Sınırlar herhangi bir sayı olabilir (en fazla 2 ondalık). Puan 2 ondalığa yuvarlanır; alt ≤ puan ≤ üst olan seviye seçilir. Aralıklar çakışamaz."
         action={
           canEdit ? (
             <Button
