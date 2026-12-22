@@ -3,18 +3,22 @@
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import {
+  ALL_TEAMS_VALUE,
   GIVEN_TYPE_LABELS,
   type GivenStatusFilter,
   type GivenTypeFilter,
+  TEAM_PARAM,
 } from "./given-feedback";
 
 export function TypeHeaderFilter({
   periodId,
+  allTeams = false,
   typeFilter,
   statusFilter,
   searchQuery,
 }: {
   periodId: string;
+  allTeams?: boolean;
   typeFilter: GivenTypeFilter;
   statusFilter: GivenStatusFilter;
   searchQuery: string;
@@ -26,6 +30,7 @@ export function TypeHeaderFilter({
     >
       <input type="hidden" name="gorunum" value="verilen" />
       <input type="hidden" name="degerlendirme" value={periodId} />
+      {allTeams ? <input type="hidden" name={TEAM_PARAM} value={ALL_TEAMS_VALUE} /> : null}
       {statusFilter !== "all" ? (
         <input type="hidden" name="durum" value={statusFilter} />
       ) : null}

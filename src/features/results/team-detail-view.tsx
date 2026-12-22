@@ -93,14 +93,14 @@ export function TeamDetailView({
   raterTasks,
 }: TeamDetailViewProps) {
   const { period, team, teamKey } = detail;
-  const backLink = teamDetailBackLink(period.id);
+  const backLink = teamDetailBackLink(period.id, detail.sprintId);
   const [tab, setTab] = useState<TeamDetailTab>(initialTab);
   const baseId = useId();
 
   function selectTab(next: TeamDetailTab) {
     setTab(next);
     // Address only: the data is already on the page, so nothing is fetched again.
-    window.history.replaceState(null, "", teamDetailPath(teamKey, period.id, next));
+    window.history.replaceState(null, "", teamDetailPath(teamKey, period.id, next, detail.sprintId));
   }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {

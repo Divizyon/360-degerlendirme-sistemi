@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 type ProgressPageProps = {
   searchParams: Promise<{
     donem?: string | string[];
+    sprint?: string | string[];
     gorunum?: string | string[];
     degerlendirme?: string | string[];
   }>;
@@ -49,6 +50,7 @@ async function ProgressContent({ searchParams }: ProgressPageProps) {
   const requestedPeriodId = Array.isArray(params.donem)
     ? params.donem[0]
     : params.donem;
+  const requestedSprintId = Array.isArray(params.sprint) ? params.sprint[0] : params.sprint;
   const requestedDetailId = Array.isArray(params.degerlendirme)
     ? params.degerlendirme[0]
     : params.degerlendirme;
@@ -80,9 +82,11 @@ async function ProgressContent({ searchParams }: ProgressPageProps) {
     );
   }
 
-  // 049 (EK 1): `?donem=` is a program period (iteration); only sprint periods are summed here.
+  // 049 (EK 1): `?donem=` is a program period (iteration); only the chosen sprint's
+  // evaluations are summed here (`?sprint=`), with only its own teams.
   const result = await getIterationCompletion(requestedPeriodId, {
     onlySprintPeriods: true,
+    sprintSelect: { requestedId: requestedSprintId },
   });
 
   if (!result.ok) {
