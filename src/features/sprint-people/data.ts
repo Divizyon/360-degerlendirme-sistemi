@@ -63,7 +63,7 @@ export async function getSprintPeople(periods: readonly SprintPeriodRef[]): Prom
       userIds.length
         ? (await supabase()).schema("ortak").from("users").select("id, name, surname").in("id", userIds)
         : Promise.resolve({ data: [] as UserRow[], error: null }),
-      iterationId !== null ? listIterationLevelsForCard(iterationId) : Promise.resolve(null),
+      iterationId !== null ? listIterationLevelsForCard(iterationId, "person") : Promise.resolve(null),
     ]);
 
     return {
@@ -181,7 +181,7 @@ export async function getPersonDetail(
       competencyIds.length
         ? db.from("competencies").select("id, name").in("id", competencyIds)
         : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
-      sprintRow?.iteration_id != null ? listIterationLevelsForCard(sprintRow.iteration_id) : Promise.resolve(null),
+      sprintRow?.iteration_id != null ? listIterationLevelsForCard(sprintRow.iteration_id, "person") : Promise.resolve(null),
     ]);
     const competencyNames = new Map((check(competencies) ?? []).map((c) => [c.id, c.name]));
     const sortedPeriods = [...myPeriods].sort((a, b) => (a.round ?? 1) - (b.round ?? 1));

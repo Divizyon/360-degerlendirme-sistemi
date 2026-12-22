@@ -12,6 +12,7 @@ import { istanbulDate } from "@/lib/import/participant-teams";
 import {
   ITERATION_LEVEL_READER_ROLES,
   type IterationLevelsPageData,
+  type LevelScope,
   loadIterationLevelsPage,
   parseLevelRows,
   type StoredIterationLevel,
@@ -20,9 +21,11 @@ import { check, lazyClient, logTo } from "./supabase-deps";
 
 type DbResponse = { data: unknown; error: { message: string; code?: string } | null };
 
+type EqChain = PromiseLike<DbResponse> & { eq(column: string, value: unknown): EqChain };
+
 type UntypedDeg360 = {
   from(table: string): {
-    select(columns: string): { eq(column: string, value: unknown): PromiseLike<DbResponse> };
+    select(columns: string): { eq(column: string, value: unknown): EqChain };
   };
   rpc(fn: string, args?: Record<string, unknown>): PromiseLike<DbResponse>;
 };
@@ -33,13 +36,18 @@ export function untyped(supabase: ServerClient): UntypedDeg360 {
 
 export const LEVEL_COLUMNS = "id, label, min_score, max_score, position, updated_at";
 
+function selectLevels(supabase: ServerClient, iterationId: number, scope: LevelScope) {
+  return untyped(supabase).from("iteration_levels").select(LEVEL_COLUMNS).eq("iteration_id", iterationId).eq("scope", scope);
+}
+
 export async function getIterationLevelsPageData(
   iterationParam: number | null,
+  scope: LevelScope,
 ): Promise<ActionResult<IterationLevelsPageData>> {
   await connection();
   const supabase = lazyClient();
 
-  return loadIterationLevelsPage(iterationParam, {
+  return loadIterationLevelsPage(iterationParam, scope, {
     authorize: async () =>
       requireRole(ITERATION_LEVEL_READER_ROLES, {
         supabase: await supabase(),
@@ -48,8 +56,8 @@ export async function getIterationLevelsPageData(
     async listIterations() {
       return check(await (await supabase()).schema("ortak").from("iterations").select("id, name, starts_on, ends_on"));
     },
-    async listLevels(iterationId) {
-      return check(await untyped(await supabase()).from("iteration_levels").select(LEVEL_COLUMNS).eq("iteration_id", iterationId));
+    async listLevels(iterationId, levelScope) {
+      return check(await selectLevels(await supabase(), iterationId, levelScope));
     },
     today: () => istanbulDate(new Date()),
     logError: logTo("getIterationLevelsPageData"),
@@ -57,15 +65,16 @@ export async function getIterationLevelsPageData(
 }
 
 /**
- * Sonuçlar sayfasındaki kart için yalnız seviye listesi. Erişim sayfanın kendi kontrolünden ve RLS'ten gelir
+ * Sonuçlar sayfası için yalnız seviye listesi: program kapsamı Program seviyesi kartında, kişi kapsamı kişi bazlı yerlerde. Erişim sayfanın kendi kontrolünden ve RLS'ten gelir
  * (izni olmayan boş liste görür). Hata kartı bozmasın diye null döner ve günlüğe yazılır.
  */
-export async function listIterationLevelsForCard(iterationId: number): Promise<StoredIterationLevel[] | null> {
+export async function listIterationLevelsForCard(
+  iterationId: number,
+  scope: LevelScope,
+): Promise<StoredIterationLevel[] | null> {
   try {
     const supabase = lazyClient();
-    const raw = check(
-      await untyped(await supabase()).from("iteration_levels").select(LEVEL_COLUMNS).eq("iteration_id", iterationId),
-    );
+    const raw = check(await selectLevels(await supabase(), iterationId, scope));
     return parseLevelRows(raw).levels;
   } catch (error) {
     logTo("listIterationLevelsForCard")(error);

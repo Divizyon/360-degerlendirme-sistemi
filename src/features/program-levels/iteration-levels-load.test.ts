@@ -39,8 +39,8 @@ describe("pickIteration", () => {
 describe("loadIterationLevelsPage", () => {
   it("seviyeleri sıraya koyar, sayıya çevirir, en son updated_at'i ve düzenleme iznini verir", async () => {
     const deps = loadDeps(pe);
-    const result = await loadIterationLevelsPage(null, deps);
-    expect(deps.listLevels).toHaveBeenCalledWith(97);
+    const result = await loadIterationLevelsPage(null, "program", deps);
+    expect(deps.listLevels).toHaveBeenCalledWith(97, "program");
     expect(result).toEqual({
       ok: true,
       data: {
@@ -60,17 +60,23 @@ describe("loadIterationLevelsPage", () => {
   });
 
   it("direktör okur ama düzenleyemez; yetkisiz çağrı veriye gitmez", async () => {
-    const result = await loadIterationLevelsPage(null, loadDeps(dir));
+    const result = await loadIterationLevelsPage(null, "program", loadDeps(dir));
     expect(result.ok && result.data.canEdit).toBe(false);
 
     const denied = loadDeps({ ok: false, message: "Bu işlem için yetkiniz yok." });
-    expect(await loadIterationLevelsPage(null, denied)).toEqual({ ok: false, message: "Bu işlem için yetkiniz yok." });
+    expect(await loadIterationLevelsPage(null, "program", denied)).toEqual({ ok: false, message: "Bu işlem için yetkiniz yok." });
     expect(denied.listIterations).not.toHaveBeenCalled();
+  });
+
+  it("kişi kapsamı listeyi kişi seviyelerinden okur", async () => {
+    const deps = loadDeps(pe);
+    await loadIterationLevelsPage(96, "person", deps);
+    expect(deps.listLevels).toHaveBeenCalledWith(96, "person");
   });
 
   it("okuma hatası kullanıcı mesajına döner", async () => {
     const deps = { ...loadDeps(pe), listLevels: vi.fn(async () => Promise.reject(new Error("db"))) };
-    expect(await loadIterationLevelsPage(null, deps)).toEqual({
+    expect(await loadIterationLevelsPage(null, "program", deps)).toEqual({
       ok: false,
       message: "Seviyeler yüklenemedi. Lütfen sayfayı yenileyin.",
     });
@@ -90,7 +96,7 @@ describe("saveIterationLevels", () => {
 
   it("önce rol kontrolü; geçerli listeyi RPC'ye kırpılmış adlarla gönderir", async () => {
     const save = vi.fn(async () => ({ data: ROWS, error: null }));
-    const result = await saveIterationLevels(input, { authorize: async () => pe, save, logError: vi.fn() });
+    const result = await saveIterationLevels("program", input, { authorize: async () => pe, save, logError: vi.fn() });
     expect(save).toHaveBeenCalledWith({
       p_iteration_id: 97,
       p_levels: [
@@ -98,25 +104,32 @@ describe("saveIterationLevels", () => {
         { label: "İleri", min_score: 4, max_score: 5 },
       ],
       p_expected_updated_at: "2026-12-21T11:00:00Z",
+      p_scope: "program",
     });
     expect(result.ok && result.data.levels.map((l) => l.label)).toEqual(["Yetkin", "İleri"]);
   });
 
+  it("kişi kapsamı RPC'ye p_scope olarak gider", async () => {
+    const save = vi.fn(async () => ({ data: ROWS, error: null }));
+    await saveIterationLevels("person", input, { authorize: async () => pe, save, logError: vi.fn() });
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ p_iteration_id: 97, p_scope: "person" }));
+  });
+
   it("yetkisiz çağrı, geçersiz liste ve veritabanı hatası RPC'ye gitmeden ya da mesajla döner", async () => {
     const save = vi.fn(async () => ({ data: null, error: { message: "x", code: "40001" } }));
-    expect(await saveIterationLevels(input, { authorize: async () => ({ ok: false, message: "yok" }), save, logError: vi.fn() })).toEqual({
+    expect(await saveIterationLevels("program", input, { authorize: async () => ({ ok: false, message: "yok" }), save, logError: vi.fn() })).toEqual({
       ok: false,
       message: "yok",
     });
     expect(save).not.toHaveBeenCalled();
 
     const overlapping = { ...input, levels: [{ label: "A", minScore: 1, maxScore: 3 }, { label: "B", minScore: 3, maxScore: 5 }] };
-    const invalid = await saveIterationLevels(overlapping, { authorize: async () => pe, save, logError: vi.fn() });
+    const invalid = await saveIterationLevels("program", overlapping, { authorize: async () => pe, save, logError: vi.fn() });
     expect(invalid.ok).toBe(false);
     expect(!invalid.ok && invalid.message).toContain("çakışamaz");
     expect(save).not.toHaveBeenCalled();
 
-    const stale = await saveIterationLevels(input, { authorize: async () => pe, save, logError: vi.fn() });
+    const stale = await saveIterationLevels("program", input, { authorize: async () => pe, save, logError: vi.fn() });
     expect(!stale.ok && stale.message).toContain("başka bir oturumda");
   });
 });

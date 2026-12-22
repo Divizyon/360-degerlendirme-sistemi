@@ -70,7 +70,7 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   const iterationId = result.data.iterationId ?? null;
   const iterationLevels =
     canReadProgramLevels && result.data.selectedSprint !== null && iterationId !== null
-      ? await listIterationLevelsForCard(iterationId)
+      ? await listIterationLevelsForCard(iterationId, "program")
       : null;
   const sprintAverage =
     result.data.sprintComparison?.rows.find((row) => row.sprintId === result.data.selectedSprint?.id)?.average ??

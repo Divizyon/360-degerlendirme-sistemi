@@ -17,6 +17,13 @@ import {
 export const ITERATION_LEVEL_EDITOR_ROLES = ["program_ekibi"] as const;
 export const ITERATION_LEVEL_READER_ROLES = ["program_ekibi", "direktor"] as const;
 
+/**
+ * Seviye listesinin kapsamı (Efe, 22 Ara): program listesi Genel bakıştaki Program seviyesi kartında, kişi listesi
+ * Sprint sonuçlarının kişi bazlı yerlerinde (Kişiler sekmesi, kişi sayfası) kullanılır. deg360.iteration_levels.scope.
+ */
+export const LEVEL_SCOPES = ["program", "person"] as const;
+export type LevelScope = (typeof LEVEL_SCOPES)[number];
+
 export type StoredIterationLevel = IterationLevel & { id: string; position: number };
 
 export type IterationOption = { id: number; name: string; startsOn: string; endsOn: string };
@@ -76,7 +83,7 @@ export function pickIteration(
 export interface LoadIterationLevelsDeps {
   authorize(): Promise<AuthResult>;
   listIterations(): Promise<unknown>;
-  listLevels(iterationId: number): Promise<unknown>;
+  listLevels(iterationId: number, scope: LevelScope): Promise<unknown>;
   /** Bugünün tarihi (YYYY-MM-DD, İstanbul). */
   today(): string;
   logError(error: unknown): void;
@@ -84,6 +91,7 @@ export interface LoadIterationLevelsDeps {
 
 export async function loadIterationLevelsPage(
   iterationParam: number | null,
+  scope: LevelScope,
   deps: LoadIterationLevelsDeps,
 ): Promise<ActionResult<IterationLevelsPageData>> {
   try {
@@ -98,7 +106,7 @@ export async function loadIterationLevelsPage(
     const iteration = pickIteration(iterations, iterationParam, deps.today());
     if (iteration === null) return { ok: true, data: { iterations, iteration, levels: [], updatedAt: null, canEdit } };
 
-    const { levels, updatedAt } = parseLevelRows(await deps.listLevels(iteration.id));
+    const { levels, updatedAt } = parseLevelRows(await deps.listLevels(iteration.id, scope));
     return { ok: true, data: { iterations, iteration, levels, updatedAt, canEdit } };
   } catch (error) {
     deps.logError(error);
@@ -115,11 +123,13 @@ export interface SaveIterationLevelsDeps {
     p_iteration_id: number;
     p_levels: { label: string; min_score: number; max_score: number }[];
     p_expected_updated_at: string | null;
+    p_scope: LevelScope;
   }): Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
   logError(error: unknown): void;
 }
 
 export async function saveIterationLevels(
+  scope: LevelScope,
   input: unknown,
   deps: SaveIterationLevelsDeps,
 ): Promise<ActionResult<SaveIterationLevelsResult>> {
@@ -141,6 +151,7 @@ export async function saveIterationLevels(
         max_score: level.maxScore,
       })),
       p_expected_updated_at: parsed.data.expectedUpdatedAt,
+      p_scope: scope,
     });
     if (error) {
       deps.logError(error);
