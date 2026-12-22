@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { LEVEL_PAGES, levelPageHref, OTHER_SCOPE, parseIterationParam } from "./level-pages";
+import {
+  LEVEL_PAGES,
+  levelPageHref,
+  OTHER_SCOPE,
+  parseIterationParam,
+  parseResultsReturn,
+  resultsBackHref,
+} from "./level-pages";
 
 describe("level pages", () => {
   it("iki sayfanın adı ve yolu ayrıdır, biri diğerine geçer", () => {
@@ -10,9 +17,21 @@ describe("level pages", () => {
     expect(OTHER_SCOPE.person).toBe("program");
   });
 
-  it("geçiş bağlantısı seçili iterasyonu korur", () => {
+  it("geçiş bağlantısı seçili iterasyonu ve dönülecek sprint/sekmeyi korur", () => {
     expect(levelPageHref("person", 97)).toBe("/program-seviyesi/kisi?iterasyon=97");
     expect(levelPageHref("program", null)).toBe("/program-seviyesi");
+    expect(levelPageHref("program", 97, { sprintId: 124, tab: "people" })).toBe(
+      "/program-seviyesi?iterasyon=97&sprint=124&sekme=kisiler",
+    );
+  });
+
+  it("geri bağlantısı adresteki sprint ve sekmeye, yoksa Sprint sonuçlarına döner", () => {
+    expect(resultsBackHref(parseResultsReturn({ sprint: "124", sekme: "kisiler" }))).toBe(
+      "/sonuclar/ekipler?sprint=124&sekme=kisiler",
+    );
+    expect(resultsBackHref(parseResultsReturn({ sprint: "124" }))).toBe("/sonuclar/ekipler?sprint=124");
+    expect(resultsBackHref(parseResultsReturn({}))).toBe("/sonuclar/ekipler");
+    expect(resultsBackHref(parseResultsReturn({ sprint: "abc", sekme: "x" }))).toBe("/sonuclar/ekipler");
   });
 
   it("iterasyon parametresi yalnız pozitif tam sayı kabul eder", () => {

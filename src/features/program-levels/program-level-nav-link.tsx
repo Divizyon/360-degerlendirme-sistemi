@@ -10,10 +10,13 @@ import { checkPermission } from "@/lib/auth/guard";
 
 type ProgramLevelNavLinkProps = {
   label?: string;
+  /** Sprint sonuçlarından açılınca seçili sprint/sekme adreste taşınır (geri bağlantısı için). */
+  href?: string;
 };
 
 export async function ProgramLevelNavLink({
   label = "Program seviyesi belirleme",
+  href = "/program-seviyesi",
 }: ProgramLevelNavLinkProps = {}) {
   // İstek başına oturum kontrolü için build prerender'ını burada durdur.
   await connection();
@@ -31,7 +34,7 @@ export async function ProgramLevelNavLink({
 
   return (
     <Link
-      href="/program-seviyesi"
+      href={href}
       className={buttonVariants({ variant: "outline", size: "sm" })}
     >
       {label}

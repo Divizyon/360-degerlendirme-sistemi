@@ -1,7 +1,19 @@
 // Program ve kişi seviyesi belirleme sayfalarının adları, yolları ve URL yardımcıları (Efe, 22 Aralık 2026).
+// Sayfalar Sprint sonuçlarından açılır; seçili sprint ve sekme (?sprint=, ?sekme=) adreste taşınır ki
+// "Sprint sonuçlarına dön" aynı görünüme dönsün.
+import { parseSprintParam } from "@/features/team-results/load-team-results";
+import {
+  PEOPLE_TAB,
+  parseTeamResultsTab,
+  SPRINT_PARAM,
+  TAB_PARAM,
+  type TeamResultsTab,
+} from "@/features/team-results/team-results-view";
+
 import type { LevelScope } from "./iteration-levels-load";
 
 export const ITERATION_PARAM = "iterasyon";
+export const RESULTS_HREF = "/sonuclar/ekipler";
 
 export const LEVEL_PAGES = {
   program: { title: "Program seviyesi belirleme", href: "/program-seviyesi" },
@@ -10,14 +22,45 @@ export const LEVEL_PAGES = {
 
 export const OTHER_SCOPE: Record<LevelScope, LevelScope> = { program: "person", person: "program" };
 
+/** Sprint sonuçlarında dönülecek görünüm. */
+export type ResultsReturn = { sprintId: number | null; tab: TeamResultsTab };
+export const DEFAULT_RESULTS_RETURN: ResultsReturn = { sprintId: null, tab: "overview" };
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
 export function parseIterationParam(value: string | string[] | undefined): number | null {
   const raw = Array.isArray(value) ? value[0] : value;
   const id = raw === undefined ? Number.NaN : Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-/** Diğer listeye geçiş bağlantısı; seçili iterasyon korunur. */
-export function levelPageHref(scope: LevelScope, iterationId: number | null): string {
-  const base = LEVEL_PAGES[scope].href;
-  return iterationId === null ? base : `${base}?${ITERATION_PARAM}=${iterationId}`;
+export function parseResultsReturn(params: SearchParams): ResultsReturn {
+  return { sprintId: parseSprintParam(params[SPRINT_PARAM]), tab: parseTeamResultsTab(params[TAB_PARAM]) };
+}
+
+function returnParams(ret: ResultsReturn): [string, string][] {
+  const entries: [string, string][] = [];
+  if (ret.sprintId !== null) entries.push([SPRINT_PARAM, String(ret.sprintId)]);
+  if (ret.tab === "people") entries.push([TAB_PARAM, PEOPLE_TAB]);
+  return entries;
+}
+
+function withQuery(base: string, entries: [string, string][]): string {
+  const query = new URLSearchParams(entries).toString();
+  return query ? `${base}?${query}` : base;
+}
+
+/** "Sprint sonuçlarına dön": adreste sprint varsa o sprint (ve sekme), yoksa Sprint sonuçları. */
+export function resultsBackHref(ret: ResultsReturn): string {
+  return withQuery(RESULTS_HREF, returnParams(ret));
+}
+
+/** Seviye sayfası bağlantısı; iterasyon ve dönülecek Sprint sonuçları görünümü korunur. */
+export function levelPageHref(
+  scope: LevelScope,
+  iterationId: number | null,
+  ret: ResultsReturn = DEFAULT_RESULTS_RETURN,
+): string {
+  const entries: [string, string][] = iterationId === null ? [] : [[ITERATION_PARAM, String(iterationId)]];
+  return withQuery(LEVEL_PAGES[scope].href, [...entries, ...returnParams(ret)]);
 }

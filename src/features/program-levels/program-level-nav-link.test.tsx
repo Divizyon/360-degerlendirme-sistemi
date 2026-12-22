@@ -21,6 +21,12 @@ describe("ProgramLevelNavLink", () => {
     expect(checkPermission).toHaveBeenCalledWith("iteration_levels", "update");
   });
 
+  it("keeps the selected sprint and tab in the link when given (for the back link)", async () => {
+    checkPermission.mockResolvedValue(true);
+    const html = renderToStaticMarkup((await ProgramLevelNavLink({ href: "/program-seviyesi?iterasyon=97&sprint=124" }))!);
+    expect(html).toContain('href="/program-seviyesi?iterasyon=97&amp;sprint=124"');
+  });
+
   it("renders nothing without the update permission (directorate only reads)", async () => {
     checkPermission.mockResolvedValue(false);
     expect(await ProgramLevelNavLink()).toBeNull();

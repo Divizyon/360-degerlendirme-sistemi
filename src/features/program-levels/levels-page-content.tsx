@@ -1,6 +1,7 @@
 // Program ve kişi seviyesi belirleme sayfalarının ortak içeriği (Efe, 22 Aralık 2026).
 // İki sayfa aynı düzenleyiciyi kullanır; yalnız liste kapsamı (scope), başlık ve kayıt eylemi farklıdır.
 // Oturum ve veritabanı istek anında okunur: sayfa bu bileşeni Suspense içinde çizer.
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -12,9 +13,30 @@ import { saveIterationLevelsAction, savePersonLevelsAction } from "./iteration-l
 import { getIterationLevelsPageData } from "./iteration-levels-data";
 import { IterationLevelsEditor } from "./iteration-levels-editor";
 import type { LevelScope } from "./iteration-levels-load";
-import { LEVEL_PAGES, levelPageHref, OTHER_SCOPE } from "./level-pages";
+import { LEVEL_PAGES, levelPageHref, OTHER_SCOPE, type ResultsReturn, resultsBackHref } from "./level-pages";
 
-export async function LevelsPageContent({ scope, iterationParam }: { scope: LevelScope; iterationParam: number | null }) {
+/** Kişi sayfasındaki "← Sprint sonuçlarına dön" ile aynı görünüm (Efe, 22 Ara). */
+function BackToResults({ ret }: { ret: ResultsReturn }) {
+  return (
+    <Link
+      href={resultsBackHref(ret)}
+      className="inline-flex w-fit min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+    >
+      <ArrowLeft aria-hidden="true" className="size-4" />
+      Sprint sonuçlarına dön
+    </Link>
+  );
+}
+
+export async function LevelsPageContent({
+  scope,
+  iterationParam,
+  resultsReturn,
+}: {
+  scope: LevelScope;
+  iterationParam: number | null;
+  resultsReturn: ResultsReturn;
+}) {
   const { title } = LEVEL_PAGES[scope];
   const other = OTHER_SCOPE[scope];
   const result = await getIterationLevelsPageData(iterationParam, scope);
@@ -22,6 +44,7 @@ export async function LevelsPageContent({ scope, iterationParam }: { scope: Leve
   if (!result.ok) {
     return (
       <>
+        <BackToResults ret={resultsReturn} />
         <PageHeader title={title} />
         <Card>
           <CardContent>
@@ -35,12 +58,13 @@ export async function LevelsPageContent({ scope, iterationParam }: { scope: Leve
   const { iteration } = result.data;
   return (
     <>
+      <BackToResults ret={resultsReturn} />
       <PageHeader
         title={title}
         description={iteration ? `${iteration.name} · seviye adları ve puan aralıkları` : undefined}
         actions={
           <Link
-            href={levelPageHref(other, iteration?.id ?? null)}
+            href={levelPageHref(other, iteration?.id ?? null, resultsReturn)}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             {LEVEL_PAGES[other].title}

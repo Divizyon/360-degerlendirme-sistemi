@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { ITERATION_PARAM, LEVEL_PAGES, parseIterationParam } from "@/features/program-levels/level-pages";
+import {
+  ITERATION_PARAM,
+  LEVEL_PAGES,
+  parseIterationParam,
+  parseResultsReturn,
+} from "@/features/program-levels/level-pages";
 import { LevelsPageContent } from "@/features/program-levels/levels-page-content";
 
 export const metadata: Metadata = {
@@ -30,5 +35,11 @@ export default function ProgramLevelsPage({ searchParams }: PageProps<"/program-
 
 async function ProgramLevelsContent({ searchParams }: { searchParams: PageProps<"/program-seviyesi">["searchParams"] }) {
   const params = await searchParams;
-  return <LevelsPageContent scope="program" iterationParam={parseIterationParam(params[ITERATION_PARAM])} />;
+  return (
+    <LevelsPageContent
+      scope="program"
+      iterationParam={parseIterationParam(params[ITERATION_PARAM])}
+      resultsReturn={parseResultsReturn(params)}
+    />
+  );
 }

@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { IterationLevelCard } from "@/features/program-levels/iteration-level-card";
 import { listIterationLevelsForCard } from "@/features/program-levels/iteration-levels-data";
+import { levelPageHref } from "@/features/program-levels/level-pages";
 import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
 import { getSprintPeople } from "@/features/sprint-people/data";
 import { SprintPeopleCard } from "@/features/sprint-people/sprint-people-card";
@@ -76,6 +77,12 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
     result.data.sprintComparison?.rows.find((row) => row.sprintId === result.data.selectedSprint?.id)?.average ??
     result.data.programOverview?.overall.average ??
     null;
+  // Seviye sayfaları seçili sprintin iterasyonunu açar ve "Sprint sonuçlarına dön" için sprint/sekmeyi taşır.
+  const tab = parseTeamResultsTab(params[TAB_PARAM]);
+  const programLevelsHref = levelPageHref("program", iterationId, {
+    sprintId: result.data.selectedSprint?.id ?? null,
+    tab,
+  });
   const programLevelCard =
     iterationLevels !== null && result.data.selectedSprint !== null ? (
       <IterationLevelCard
@@ -83,6 +90,7 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
         average={sprintAverage}
         levels={iterationLevels}
         canEdit={role.status === "ok" && role.role === "program_ekibi"}
+        editHref={programLevelsHref}
       />
     ) : undefined;
 
@@ -90,7 +98,6 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   const selectedSprint = result.data.selectedSprint;
   const isProgramTeam = role.status === "ok" && role.role === "program_ekibi";
   // Efe (22 Ara): kişiler ayrı sekmede; veri yalnız o sekme açıkken okunur.
-  const tab = parseTeamResultsTab(params[TAB_PARAM]);
   const peopleResult =
     isProgramTeam && tab === "people" && selectedSprint !== null
       ? await getSprintPeople(result.data.teams.map((team) => ({ periodId: team.periodId, teamName: team.teamName })))
@@ -114,7 +121,7 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       programLevel={programLevelCard}
       programLevelLink={
         <Suspense fallback={null}>
-          <ProgramLevelNavLink />
+          <ProgramLevelNavLink href={programLevelsHref} />
         </Suspense>
       }
     />
