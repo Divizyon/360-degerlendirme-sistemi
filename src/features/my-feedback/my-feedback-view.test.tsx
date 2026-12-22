@@ -185,20 +185,16 @@ describe("MyFeedbackView önceki dönem farkı", () => {
 });
 
 describe("MyFeedbackView embedded modu", () => {
-  it("h1 yerine h2 başlığı çizer ve PeriodSelect bağlantılarında extraQueryParams korur", () => {
+  it("h1 yerine h2 başlığı çizer ve dönem bağlantılarını kurar", () => {
     const html = renderToStaticMarkup(
-      <MyFeedbackView
-        data={fullData}
-        embedded
-        extraQueryParams={{ gorunum: "degerlendirmelerim" }}
-      />,
+      <MyFeedbackView data={fullData} embedded />,
     );
 
     expect(html).not.toContain("<h1");
     expect(html).toContain("<h2");
     expect(html).toContain("Gelen geri bildirimler");
-    expect(html).toContain("gorunum=degerlendirmelerim&amp;donem=p2");
-    expect(html).toContain("gorunum=degerlendirmelerim&amp;donem=p1");
+    expect(html).toContain("?donem=p2");
+    expect(html).toContain("?donem=p1");
   });
 
   it("dönem yokken embedded modda h1 yerine h2 gösterir", () => {

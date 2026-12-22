@@ -29,12 +29,10 @@ export function MyFeedbackView({
   data,
   previous = null,
   embedded = false,
-  extraQueryParams,
 }: {
   data: MyFeedbackPageData;
   previous?: PreviousFeedback;
   embedded?: boolean;
-  extraQueryParams?: Readonly<Record<string, string>>;
 }) {
   if (data.selectedPeriod === null) {
     return (
@@ -62,7 +60,7 @@ export function MyFeedbackView({
   const selectedId = data.selectedPeriod.id;
   const overallDelta = scoreDelta(data.overallScore, previous?.overallScore);
   const buildPeriodHref = (periodId: string) =>
-    `?${new URLSearchParams({ ...(extraQueryParams ?? {}), [PERIOD_PARAM]: periodId })}`;
+    `?${new URLSearchParams({ [PERIOD_PARAM]: periodId })}`;
   const periodSelect = (
     <PeriodSelect
       label="Değerlendirme dönemi"
