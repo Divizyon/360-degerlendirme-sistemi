@@ -12,7 +12,7 @@
 // wizard's preview), Sil takes it off this page's list.
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, Eye, Flag, Pencil, Play, Plus, Send, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, Eye, Flag, Pencil, Play, Plus, Send, Trash2, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
 
 import {
@@ -83,12 +83,12 @@ import {
   saveFormEdit,
   saveStandaloneCustomForm,
   selectAllPeopleLabel,
-  selectStandaloneForm,
+  selectedForms,
+  toggleStandaloneForm,
   SAVED_LOCK_NOTE,
   SEND_UNAVAILABLE_NOTE,
   standaloneBackLink,
   standaloneFormPreview,
-  standaloneForms,
   standaloneSaveability,
   standaloneSummary,
   toCreatePeriodInput,
@@ -222,8 +222,8 @@ export function StandaloneCreateView({
 
   function chooseForm(formId: string) {
     setFeedback(null);
-    // The suggestion follows the form until the user writes their own name.
-    setState((current) => selectStandaloneForm(current, data, formId));
+    // 075: a card click selects the form or takes it out; the suggestion follows the first one.
+    setState((current) => toggleStandaloneForm(current, data, formId));
   }
 
   function saveCustomForm(form: StandaloneCustomForm) {
@@ -238,7 +238,7 @@ export function StandaloneCreateView({
 
   function removeForm(formId: string) {
     setFeedback(null);
-    setState((current) => removeStandaloneForm(current, formId));
+    setState((current) => removeStandaloneForm(current, formId, data));
   }
 
   async function save(mode: SaveMode) {
@@ -597,11 +597,12 @@ export function FormTypeFilterButtons({
  */
 export function FormFilterNotice({
   empty,
-  hiddenSelectionName,
+  hiddenSelectionNames,
   onShowAll,
 }: {
   empty: boolean;
-  hiddenSelectionName: string | null;
+  /** The selected forms the filter hides (075: there can be several). */
+  hiddenSelectionNames: readonly string[];
   onShowAll(): void;
 }) {
   return (
@@ -611,13 +612,14 @@ export function FormFilterNotice({
           {QUESTION_TYPE_FILTER_MESSAGES.empty}
         </p>
       ) : null}
-      {hiddenSelectionName !== null ? (
+      {hiddenSelectionNames.length > 0 ? (
         <p
           data-slot="hidden-selected-form"
           className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--text-secondary)]"
         >
           <span>
-            Seçili form: <span className="font-semibold text-[var(--text-primary)]">{hiddenSelectionName}</span> (bu
+            {hiddenSelectionNames.length === 1 ? "Seçili form" : "Seçili formlar"}:{" "}
+            <span className="font-semibold text-[var(--text-primary)]">{hiddenSelectionNames.join(", ")}</span> (bu
             filtrede gizli)
           </span>
           <button
@@ -670,11 +672,8 @@ function FormCard({
   // "Tüm sorular · 1–5 ölçeklendirme · Çoktan seçmeli · Açık uçlu" (071): this screen only, not in the draft.
   const [typeFilter, setTypeFilter] = useState<QuestionTypeFilter>("all");
   const forms = filterFormsByQuestionType(state, data, typeFilter);
-  // A selected form the filter hides stays selected (the summary keeps it); a line says so.
-  const hiddenSelection =
-    state.formId !== null && !forms.some((form) => form.id === state.formId)
-      ? (standaloneForms(state, data).find((form) => form.id === state.formId) ?? null)
-      : null;
+  // Selected forms the filter hides stay selected (the summary keeps them); a line says so.
+  const hiddenSelection = selectedForms(state, data).filter((form) => !forms.some((shown) => shown.id === form.id));
   const editStart = panel?.mode === "edit" ? formEditStart(state, data, panel.formId) : null;
   const editedForm = panel?.mode === "edit" ? data.forms.find((form) => form.id === panel.formId) : undefined;
   const preview = previewFormId === null ? null : standaloneFormPreview(state, data, previewFormId);
@@ -709,27 +708,24 @@ function FormCard({
       />
       <FormFilterNotice
         empty={forms.length === 0}
-        hiddenSelectionName={hiddenSelection?.name ?? null}
+        hiddenSelectionNames={hiddenSelection.map((form) => form.name)}
         onShowAll={() => setTypeFilter("all")}
       />
-      <div
-        role="radiogroup"
-        aria-labelledby={headingId}
-        hidden={forms.length === 0}
-        className="grid gap-3 sm:grid-cols-2"
-      >
+      {/* 075: several forms can be selected (check boxes); each selected card has its strip. */}
+      <div role="group" aria-labelledby={headingId} hidden={forms.length === 0} className="grid gap-3 sm:grid-cols-2">
         {forms.map((form) => {
-          const checked = state.formId === form.id;
+          const checked = state.formIds.includes(form.id);
           return (
             <RadioCard
               key={form.id}
+              multiple
               name={name}
               value={form.id}
               checked={checked}
               onChange={() => {
-                // Another form: the previous one's edit panel or preview closes.
-                if (panel?.mode === "edit" && panel.formId !== form.id) setPanel(null);
-                if (previewFormId !== null && previewFormId !== form.id) setPreviewFormId(null);
+                // A form taken out of the selection closes its own edit panel or preview.
+                if (checked && panel?.mode === "edit" && panel.formId === form.id) setPanel(null);
+                if (checked && previewFormId === form.id) setPreviewFormId(null);
                 onSelect(form.id);
               }}
               title={form.name}
@@ -1370,7 +1366,10 @@ function RadioCard({
   title,
   description,
   actions = null,
+  multiple = false,
 }: {
+  /** 075: a check box (several can be selected) instead of a radio button; same place and size. */
+  multiple?: boolean;
   name: string;
   value: string;
   checked: boolean;
@@ -1392,15 +1391,30 @@ function RadioCard({
       )}
     >
       <label className="relative flex min-h-11 flex-1 cursor-pointer flex-col gap-1 p-4 pr-11">
-        <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="sr-only" />
+        <input
+          type={multiple ? "checkbox" : "radio"}
+          name={name}
+          value={value}
+          checked={checked}
+          onChange={onChange}
+          className="sr-only"
+        />
         <span
           aria-hidden="true"
           className={cn(
-            "absolute top-4 right-4 grid size-5 place-items-center rounded-full border-2",
+            "absolute top-4 right-4 grid size-5 place-items-center border-2",
+            // A square box with a tick for a check box (4px); a circle for a radio button.
+            multiple ? "rounded-[var(--radius-button)]" : "rounded-full",
             checked ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)]" : "border-[var(--border-strong)] bg-[var(--bg-page)]",
           )}
         >
-          {checked ? <span className="size-2 rounded-full bg-[var(--text-on-inverse)]" /> : null}
+          {checked ? (
+            multiple ? (
+              <Check data-slot="check-mark" className="size-3.5 text-[var(--text-on-inverse)]" strokeWidth={3} />
+            ) : (
+              <span className="size-2 rounded-full bg-[var(--text-on-inverse)]" />
+            )
+          ) : null}
         </span>
         <span className="font-semibold text-[var(--text-primary)]">{title}</span>
         <span className="text-sm text-[var(--text-secondary)]">{description}</span>

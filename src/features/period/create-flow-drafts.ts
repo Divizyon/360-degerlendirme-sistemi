@@ -20,6 +20,7 @@ import {
 import {
   clampStandaloneStep,
   customFormSchema,
+  selectedForms,
   standaloneForms,
   CUSTOM_FORM_ID,
   customFormId,
@@ -48,7 +49,10 @@ export function restoreStandaloneDraft(draft: OpenedDraft<"standalone">, data: S
     if (customForms.some((form) => form.id === id)) continue;
     customForms.push({ ...parsed.data, id });
   }
-  const storedFormId = payload.formId === CUSTOM_FORM_ID ? legacyId : payload.formId;
+  // 075: the selected forms; an older draft has one `formId` (the fixed "custom" follows its form).
+  const storedFormIds = (payload.formIds ?? (payload.formId ? [payload.formId] : [])).map((id) =>
+    id === CUSTOM_FORM_ID ? legacyId : id,
+  );
   // Ready forms removed with "Sil" stay removed; edited copies come back while they fit
   // the panel's rules and their ready form still exists (054).
   const readyIds = new Set(data.forms.map((form) => form.id));
@@ -66,7 +70,7 @@ export function restoreStandaloneDraft(draft: OpenedDraft<"standalone">, data: S
   // "Bütün katılımcılar" was dropped (053): an older draft opens on "Kişi seç" with everyone.
   const everyone = payload.audienceMode === "all";
   return {
-    formId: storedFormId !== null && forms.has(storedFormId) ? storedFormId : null,
+    formIds: [...new Set(storedFormIds)].filter((id) => forms.has(id)),
     audienceMode: payload.audienceMode === "all" ? "person" : payload.audienceMode,
     sprintIds: payload.sprintIds.filter((id) => sprints.has(id)),
     squadIds: payload.squadIds.filter((id) => squads.has(id)),
@@ -96,7 +100,8 @@ export function standaloneDraftSnapshot(
   stepIndex = 0,
 ): DraftSnapshot {
   const payload: StandaloneDraftPayload = { ...state };
-  const formName = standaloneForms(state, data).find((form) => form.id === state.formId)?.name ?? null;
+  // Without a name the draft is called after the first selected form (075).
+  const formName = selectedForms(state, data)[0]?.name ?? null;
   return {
     step: clampStandaloneStep(stepIndex),
     title: standaloneDraftTitle(state.name, formName),

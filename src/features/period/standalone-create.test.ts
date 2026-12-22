@@ -81,7 +81,14 @@ import {
   unfitQuestionsWarning,
   audienceIds,
   squadRounds,
-  PREVIEW_ONLY_NOTE,
+  INVENTORY_SUBJECT_NOTE,
+  MULTI_FORM_NOTE,
+  NO_FORM_QUESTIONS_MESSAGE,
+  combinedFormQuestionIds,
+  formQuestions,
+  toggleStandaloneForm,
+  selectedForms,
+  combinedQuestionCount,
   questionCountLabel,
   standaloneBackLink,
   standaloneSaveability,
@@ -139,7 +146,7 @@ function state(patch: Partial<StandaloneState> = {}): StandaloneState {
 }
 
 const COMPLETE = state({
-  formId: INVENTORY_FORM_ID,
+  formIds: [INVENTORY_FORM_ID],
   audienceMode: "squad",
   squadIds: [1],
   subject: "self",
@@ -262,7 +269,7 @@ describe("standaloneSummary", () => {
 
   it("names the form, subject person and dates", () => {
     const summary = standaloneSummary(
-      state({ formId: "self", subject: "person", subjectPersonId: "m1", startsOn: "2026-12-23", endsOn: "2026-12-25" }),
+      state({ formIds: ["self"], subject: "person", subjectPersonId: "m1", startsOn: "2026-12-23", endsOn: "2026-12-25" }),
       DATA,
     );
     expect(summary.form).toBe("Öz değerlendirme");
@@ -305,12 +312,16 @@ describe("missingFields and standaloneSaveability", () => {
     });
   });
 
-  it("is a preview for other forms, other subjects, several squads or a date outside sprints", () => {
-    expect(standaloneSaveability({ ...COMPLETE, formId: "self" }, DATA)).toEqual({
-      kind: "preview",
-      reason: PREVIEW_ONLY_NOTE,
+  it("is a preview for other subjects, several squads or a date outside sprints", () => {
+    // 075 EK: a ready type form is saved like a custom form; without bank questions it cannot be.
+    expect(standaloneSaveability({ ...COMPLETE, formIds: ["self"] }, DATA)).toEqual({
+      kind: "incomplete",
+      missing: [NO_FORM_QUESTIONS_MESSAGE],
     });
-    expect(standaloneSaveability({ ...COMPLETE, subject: "program" }, DATA).kind).toBe("preview");
+    expect(standaloneSaveability({ ...COMPLETE, subject: "program" }, DATA)).toEqual({
+      kind: "preview",
+      reason: INVENTORY_SUBJECT_NOTE,
+    });
     expect(standaloneSaveability({ ...COMPLETE, squadIds: [1, 2] }, DATA).kind).toBe("preview");
     expect(standaloneSaveability({ ...COMPLETE, audienceMode: "mentors" }, DATA).kind).toBe("preview");
     expect(
@@ -594,7 +605,7 @@ describe("custom form", () => {
 
   it("joins the list selected, names the evaluation, then can be removed", () => {
     const added = addCustomForm(state(), DATA, { name: "Sunum formu", questionIds: [Q1, Q2] });
-    expect(added.formId).toBe(C1);
+    expect(added.formIds).toEqual([C1]);
     expect(added.name).toBe("Sunum formu · Güz 2026");
     const forms = standaloneForms(added, DATA);
     expect(forms.at(-1)).toEqual({ id: C1, name: "Sunum formu", description: "Özel form", questionCount: 2 });
@@ -602,14 +613,14 @@ describe("custom form", () => {
     expect(missingFields(added, DATA)).not.toContain("Form seçin.");
 
     const removed = removeCustomForm(added, C1);
-    expect(removed).toMatchObject({ customForms: [], formId: null, name: "" });
+    expect(removed).toMatchObject({ customForms: [], formIds: [], name: "" });
     expect(standaloneForms(removed, DATA)).toHaveLength(DATA.forms.length);
   });
 
   it("keeps another selected form and a written name when removed", () => {
     const added = addCustomForm(state({ name: "Benim adım", nameEdited: true }), DATA, { name: "F", questionIds: [Q1] });
     const other = selectStandaloneForm(added, DATA, "self");
-    expect(removeCustomForm(other, C1)).toMatchObject({ formId: "self", name: "Benim adım" });
+    expect(removeCustomForm(other, C1)).toMatchObject({ formIds: ["self"], name: "Benim adım" });
   });
 
   it("starts the picker on the subject's relation", () => {
@@ -826,13 +837,19 @@ describe("form card actions (054)", () => {
     const before = structuredClone(WITH_SOURCES.forms);
     const custom = addCustomForm(state(), WITH_SOURCES, { name: "Sunum", questionIds: [Q2] });
     const edited = saveFormEdit(custom, WITH_SOURCES, "lead", { name: "Lead · kısa", questionIds: [Q3, Q1] });
-    expect(edited.formId).toBe("lead");
+    // 075: the edited form joins the selection; the custom form stays selected.
+    expect(edited.formIds).toEqual(["custom:1", "lead"]);
     expect(edited.formEdits).toEqual({ lead: { name: "Lead · kısa", questionIds: [Q3, Q1] } });
     expect(edited.customForms).toEqual([{ id: C1, name: "Sunum", questionIds: [Q2] }]);
-    expect(edited.name).toBe("Lead · kısa · Güz 2026");
+    // The suggested name follows the first selected form (075).
+    expect(edited.name).toBe("Sunum · Güz 2026");
     const card = standaloneForms(edited, WITH_SOURCES).find((item) => item.id === "lead");
     expect(card).toMatchObject({ name: "Lead · kısa", description: "Özel form", questionCount: 2 });
-    expect(standaloneSummary(edited, WITH_SOURCES).form).toBe("Lead · kısa");
+    // Both selected: names, then the combined question count (Q2, Q3, Q1).
+    expect(standaloneSummary(edited, WITH_SOURCES).form).toBe("Sunum, Lead · kısa · 3 soru");
+    const alone = saveFormEdit(state(), WITH_SOURCES, "lead", { name: "Lead · kısa", questionIds: [Q3, Q1] });
+    expect(alone.name).toBe("Lead · kısa · Güz 2026");
+    expect(standaloneSummary(alone, WITH_SOURCES).form).toBe("Lead · kısa");
     expect(WITH_SOURCES.forms).toEqual(before);
     // The custom form keeps 053's editing; an unknown form changes nothing.
     expect(saveFormEdit(edited, WITH_SOURCES, C1, { name: "Sunum 2", questionIds: [Q2] }).customForms).toEqual([
@@ -854,17 +871,23 @@ describe("form card actions (054)", () => {
     expect(standaloneSaveability(lead, WITH_SOURCES)).toMatchObject({ kind: "custom", types: ["self"], questionIds: [Q2] });
     const inventory = saveFormEdit(filled, WITH_SOURCES, INVENTORY_FORM_ID, { name: "Envanter kopyası", questionIds: [Q1] });
     expect(standaloneSaveability(inventory, WITH_SOURCES)).toMatchObject({ kind: "custom", questionIds: [Q1] });
-    // Without a copy the ready forms are what they were.
+    // 075 EK: without a copy a ready form is saved with its bank questions, the
+    // relation check (068) the same: Lead's Q3 is not asked in "Kendisi".
     expect(standaloneSaveability(selectStandaloneForm(filled, WITH_SOURCES, "lead"), WITH_SOURCES)).toEqual({
-      kind: "preview",
-      reason: PREVIEW_ONLY_NOTE,
+      kind: "incomplete",
+      missing: [NO_FITTING_QUESTION_MESSAGE],
+    });
+    expect(standaloneSaveability(selectStandaloneForm(filled, WITH_SOURCES, "self"), WITH_SOURCES)).toMatchObject({
+      kind: "custom",
+      types: ["self"],
+      questionIds: [Q1, Q2],
     });
   });
 
   it("'Sil' hides a ready form (with its copy), clears the selection and asks for a form again", () => {
     const edited = saveFormEdit(state(), WITH_SOURCES, "lead", { name: "Lead · kısa", questionIds: [Q3] });
     const removed = removeStandaloneForm(edited, "lead");
-    expect(removed).toMatchObject({ formId: null, name: "", hiddenFormIds: ["lead"], formEdits: {} });
+    expect(removed).toMatchObject({ formIds: [], name: "", hiddenFormIds: ["lead"], formEdits: {} });
     expect(standaloneForms(removed, WITH_SOURCES).map((item) => item.id)).not.toContain("lead");
     expect(missingFields(removed, WITH_SOURCES)).toContain("Form seçin.");
     expect(WITH_SOURCES.forms.map((item) => item.id)).toContain("lead");
@@ -872,10 +895,10 @@ describe("form card actions (054)", () => {
     expect(standaloneSummary(selectStandaloneForm(removed, WITH_SOURCES, "lead"), WITH_SOURCES).form).toBe("Seçilmedi");
 
     const other = removeStandaloneForm(selectStandaloneForm(state({ name: "Benim", nameEdited: true }), WITH_SOURCES, "self"), "mentor");
-    expect(other).toMatchObject({ formId: "self", name: "Benim", hiddenFormIds: ["mentor"] });
+    expect(other).toMatchObject({ formIds: ["self"], name: "Benim", hiddenFormIds: ["mentor"] });
 
     const custom = addCustomForm(state(), WITH_SOURCES, { name: "Sunum", questionIds: [Q1] });
-    expect(removeStandaloneForm(custom, C1)).toMatchObject({ customForms: [], formId: null, hiddenFormIds: [] });
+    expect(removeStandaloneForm(custom, C1)).toMatchObject({ customForms: [], formIds: [], hiddenFormIds: [] });
   });
 
   it("'Önizle' reads a copy's picked questions, else the ready form's bank questions (#212 loader)", () => {
@@ -970,14 +993,14 @@ describe("form card actions (054)", () => {
     const three = () =>
       addCustomForm(addCustomForm(addCustomForm(filled, WITH_SOURCES, A), WITH_SOURCES, B), WITH_SOURCES, C);
 
-    it("keeps every form made, after the ready forms in the order made; the newest is selected", () => {
+    it("keeps every form made, after the ready forms in the order made; each new one joins the selection", () => {
       const made = three();
       expect(made.customForms.map((form) => [form.id, form.name])).toEqual([
         ["custom:1", "vffutn"],
         ["custom:2", "örnek 1"],
         ["custom:3", "örnek 2"],
       ]);
-      expect(made.formId).toBe("custom:3");
+      expect(made.formIds).toEqual(["custom:1", "custom:2", "custom:3"]);
       const ids = standaloneForms(made, WITH_SOURCES).map((form) => form.id);
       expect(ids.slice(0, WITH_SOURCES.forms.length)).toEqual(WITH_SOURCES.forms.map((form) => form.id));
       expect(ids.slice(WITH_SOURCES.forms.length)).toEqual(["custom:1", "custom:2", "custom:3"]);
@@ -1003,7 +1026,7 @@ describe("form card actions (054)", () => {
         { id: "custom:2", name: "örnek 1b", questionIds: [Q1] },
         { id: "custom:3", ...C },
       ]);
-      expect(edited.formId).toBe("custom:2");
+      expect(edited.formIds).toEqual(["custom:1", "custom:2", "custom:3"]);
       expect(saveFormEdit(made, WITH_SOURCES, "custom:9", { name: "x", questionIds: [Q1] })).toBe(made);
 
       // Önizle shows the form it belongs to.
@@ -1018,29 +1041,42 @@ describe("form card actions (054)", () => {
       const made = three();
       const removed = removeStandaloneForm(made, "custom:2");
       expect(removed.customForms.map((form) => form.id)).toEqual(["custom:1", "custom:3"]);
-      expect(removed.formId).toBe("custom:3");
-      const unselected = removeStandaloneForm(selectStandaloneForm(made, WITH_SOURCES, "custom:1"), "custom:1");
-      expect(unselected).toMatchObject({ formId: null, name: "" });
+      // 075: it leaves the selection; the others stay selected.
+      expect(removed.formIds).toEqual(["custom:1", "custom:3"]);
+      const unselected = removeStandaloneForm({ ...made, formIds: ["custom:1"] }, "custom:1");
+      expect(unselected).toMatchObject({ formIds: [], name: "" });
       expect(unselected.customForms.map((form) => form.id)).toEqual(["custom:2", "custom:3"]);
+      // The first selected form removed: the suggested name follows the next one.
+      expect(removeStandaloneForm(made, "custom:1", WITH_SOURCES)).toMatchObject({
+        formIds: ["custom:2", "custom:3"],
+        name: "örnek 1 · Güz 2026",
+      });
 
-      expect(addCustomForm(removed, WITH_SOURCES, { name: "yeni", questionIds: [Q1] }).formId).toBe("custom:4");
+      expect(addCustomForm(removed, WITH_SOURCES, { name: "yeni", questionIds: [Q1] }).formIds).toEqual([
+        "custom:1",
+        "custom:3",
+        "custom:4",
+      ]);
       expect(nextCustomFormId([])).toBe("custom:1");
       expect(nextCustomFormId([{ id: "custom:7" }, { id: "custom:2" }])).toBe("custom:8");
     });
 
-    it("saves with the selected custom form's questions only", () => {
+    it("saves with the selected custom forms' questions only", () => {
       const made = three();
-      expect(standaloneSaveability(selectStandaloneForm(made, WITH_SOURCES, "custom:1"), WITH_SOURCES)).toMatchObject({
+      const only = (id: string) => ({ ...made, formIds: [id] });
+      expect(standaloneSaveability(only("custom:1"), WITH_SOURCES)).toMatchObject({
         kind: "custom",
         types: ["self"],
         questionIds: [Q1],
       });
       // 068: "örnek 1" keeps its "Kendisi" question; "örnek 2" (only a Lead question) cannot be saved.
-      expect(standaloneSaveability(selectStandaloneForm(made, WITH_SOURCES, "custom:2"), WITH_SOURCES)).toMatchObject({
-        kind: "custom",
-        questionIds: [Q2],
+      expect(standaloneSaveability(only("custom:2"), WITH_SOURCES)).toMatchObject({ kind: "custom", questionIds: [Q2] });
+      expect(standaloneSaveability(only("custom:3"), WITH_SOURCES)).toEqual({
+        kind: "incomplete",
+        missing: [NO_FITTING_QUESTION_MESSAGE],
       });
-      expect(standaloneSaveability(made, WITH_SOURCES)).toEqual({ kind: "incomplete", missing: [NO_FITTING_QUESTION_MESSAGE] });
+      // 075: all three together, each question once, Q3 (Lead only) left out with a warning.
+      expect(standaloneSaveability(made, WITH_SOURCES)).toMatchObject({ kind: "custom", questionIds: [Q1, Q2] });
     });
 
     it("tells custom form ids from ready ones", () => {
@@ -1072,6 +1108,118 @@ describe("form card actions (054)", () => {
       const others = takenFormNames(renamed, WITH_SOURCES, null);
       expect(others).toContain("Lead değerlendirmesi");
       expect(others).toContain("Lead · kısa");
+    });
+  });
+  describe("several forms selected (075)", () => {
+    const filled = state({
+      subject: "self",
+      audienceMode: "squad",
+      squadIds: [1],
+      startsOn: "2026-11-24",
+      endsOn: "2026-11-26",
+    });
+    const pick = (st: StandaloneState, ...ids: string[]) =>
+      ids.reduce((current, id) => toggleStandaloneForm(current, WITH_SOURCES, id), st);
+
+    it("a card click selects a form or takes it out; the others stay, in the order selected", () => {
+      const two = pick(state(), "self", "teammate");
+      expect(two.formIds).toEqual(["self", "teammate"]);
+      // The suggested name follows the first selected form.
+      expect(two.name).toBe("Öz değerlendirme · Güz 2026");
+      const out = toggleStandaloneForm(two, WITH_SOURCES, "self");
+      expect(out.formIds).toEqual(["teammate"]);
+      expect(out.name).toBe("Akran değerlendirmesi · Güz 2026");
+      expect(toggleStandaloneForm(out, WITH_SOURCES, "teammate")).toMatchObject({ formIds: [], name: "" });
+      // A written name is never replaced.
+      const named = pick(state({ name: "Benim adım", nameEdited: true }), "self", "teammate", "self");
+      expect(named).toMatchObject({ formIds: ["teammate"], name: "Benim adım" });
+      expect(selectedForms(two, WITH_SOURCES).map((form) => form.name)).toEqual([
+        "Öz değerlendirme",
+        "Akran değerlendirmesi",
+      ]);
+      // "Yeni form hazırla" adds to the selection.
+      expect(addCustomForm(two, WITH_SOURCES, { name: "Sunum", questionIds: [Q1] }).formIds).toEqual([
+        "self",
+        "teammate",
+        "custom:1",
+      ]);
+    });
+
+    it("gives each form its questions: own, the copy's or the ready form's bank questions; Ana Envanter none", () => {
+      const custom = addCustomForm(filled, WITH_SOURCES, { name: "Sunum", questionIds: [Q3, Q1] });
+      expect(formQuestions(custom, WITH_SOURCES, "custom:1")).toEqual([Q3, Q1]);
+      expect(formQuestions(custom, WITH_SOURCES, "self")).toEqual([Q1, Q2]);
+      expect(formQuestions(custom, WITH_SOURCES, "lead")).toEqual([Q3]);
+      expect(formQuestions(custom, WITH_SOURCES, "mentor")).toEqual([]);
+      expect(formQuestions(custom, WITH_SOURCES, INVENTORY_FORM_ID)).toBeNull();
+      const copy = saveFormEdit(custom, WITH_SOURCES, INVENTORY_FORM_ID, { name: "Envanter kopyası", questionIds: [Q2] });
+      expect(formQuestions(copy, WITH_SOURCES, INVENTORY_FORM_ID)).toEqual([Q2]);
+    });
+
+    it("saves the selected forms as one form: their questions in order, each once, the relation check on all", () => {
+      const both = pick(filled, "self", "lead");
+      const custom = addCustomForm(both, WITH_SOURCES, { name: "Sunum", questionIds: [Q2, Q3] });
+      expect(combinedFormQuestionIds(custom, WITH_SOURCES)).toEqual([Q1, Q2, Q3]);
+      expect(combinedQuestionCount(custom, WITH_SOURCES)).toBe(3);
+      const saved = standaloneSaveability(custom, WITH_SOURCES);
+      // Q3 is a Lead question: not asked in "Kendisi" (068), named in the warning.
+      expect(saved).toMatchObject({ kind: "custom", types: ["self"], questionIds: [Q1, Q2] });
+      if (saved.kind !== "custom") throw new Error("expected custom");
+      expect(saved.warnings).toHaveLength(1);
+      // One period per sprint × squad, as with one form.
+      expect(saved.sprints).toHaveLength(1);
+      expect(standaloneSummary(custom, WITH_SOURCES).form).toBe(
+        "Öz değerlendirme, Lead değerlendirmesi, Sunum · 3 soru",
+      );
+    });
+
+    it("saves a ready type form without a copy, with its bank questions (075 EK)", () => {
+      expect(standaloneSaveability(pick(filled, "self"), WITH_SOURCES)).toMatchObject({
+        kind: "custom",
+        questionIds: [Q1, Q2],
+      });
+      expect(standaloneSaveability(pick(filled, "teammate"), WITH_SOURCES)).toMatchObject({
+        kind: "custom",
+        questionIds: [Q2],
+      });
+      // Akran + "Kendisi" whose questions do not fit: the 068 message.
+      expect(standaloneSaveability(pick(filled, "lead"), WITH_SOURCES)).toEqual({
+        kind: "incomplete",
+        missing: [NO_FITTING_QUESTION_MESSAGE],
+      });
+    });
+
+    it("a form without questions blocks the save; with another form it is no longer empty", () => {
+      expect(standaloneSaveability(pick(filled, "mentor"), WITH_SOURCES)).toEqual({
+        kind: "incomplete",
+        missing: [NO_FORM_QUESTIONS_MESSAGE],
+      });
+      expect(missingFields(pick(filled, "mentor"), WITH_SOURCES)).toEqual([NO_FORM_QUESTIONS_MESSAGE]);
+      expect(standaloneSaveability(pick(filled, "mentor", "self"), WITH_SOURCES)).toMatchObject({ kind: "custom" });
+      expect(missingFields(filled, WITH_SOURCES)).toContain("Form seçin.");
+    });
+
+    it("keeps Ana Envanter on its own path; with another form it is a preview with the reason", () => {
+      const inventoryOnly = pick(filled, INVENTORY_FORM_ID);
+      expect(standaloneSaveability(inventoryOnly, WITH_SOURCES)).toMatchObject({ kind: "inventory", squadId: 1 });
+      expect(missingFields(inventoryOnly, WITH_SOURCES)).toEqual([]);
+      expect(standaloneSaveability(pick(filled, INVENTORY_FORM_ID, "self"), WITH_SOURCES)).toEqual({
+        kind: "preview",
+        reason: MULTI_FORM_NOTE,
+      });
+      expect(MULTI_FORM_NOTE).toContain("Ana Envanter");
+      // The summary counts Ana Envanter's own questions next to the bank ones.
+      expect(standaloneSummary(pick(filled, INVENTORY_FORM_ID, "self"), WITH_SOURCES).form).toBe(
+        `Ana Envanter, Öz değerlendirme · ${WITH_SOURCES.forms[0]?.questionCount + 2} soru`,
+      );
+    });
+
+    it("'Sil' and the filter: a removed form leaves the selection, a hidden one stays selected", () => {
+      const two = pick(state(), "self", "teammate");
+      expect(removeStandaloneForm(two, "teammate", WITH_SOURCES).formIds).toEqual(["self"]);
+      // The filter only chooses what is shown; the selection is the state's.
+      expect(filterFormsByQuestionType(two, WITH_SOURCES, "open_ended").map((form) => form.id)).not.toContain("self");
+      expect(two.formIds).toEqual(["self", "teammate"]);
     });
   });
 });
@@ -1377,7 +1525,7 @@ describe("question type filter of the Form card (071)", () => {
     expect(filterFormsByQuestionType(state(), onlyOpen, "multiple_choice")).toEqual([]);
     const selected = selectStandaloneForm(state(), TYPED, "teammate");
     expect(ids("scale", selected)).not.toContain("teammate");
-    expect(selected.formId).toBe("teammate");
+    expect(selected.formIds).toEqual(["teammate"]);
   });
 });
 

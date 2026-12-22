@@ -234,7 +234,8 @@ export const DEFAULT_STARTS_TIME = "09:00";
 export const DEFAULT_ENDS_TIME = "18:00";
 
 export type StandaloneState = {
-  formId: string | null;
+  /** The selected forms, in the order selected (075: more than one can be). */
+  formIds: string[];
   audienceMode: AudienceMode;
   sprintIds: number[];
   squadIds: number[];
@@ -262,7 +263,7 @@ export type StandaloneState = {
 };
 
 export const INITIAL_STANDALONE_STATE: StandaloneState = {
-  formId: null,
+  formIds: [],
   audienceMode: "sprint",
   sprintIds: [],
   squadIds: [],
@@ -649,20 +650,33 @@ export function saveFormEdit(
 
 /**
  * "Sil" (054): the form leaves this page's list. The custom form is dropped; a ready
- * form is hidden (with its copy), never deleted. A selected form leaves nothing selected.
+ * form is hidden (with its copy), never deleted. It leaves the selection too (075).
  */
-export function removeStandaloneForm(state: StandaloneState, formId: string): StandaloneState {
-  if (isCustomFormId(formId)) return removeCustomForm(state, formId);
-  const wasSelected = state.formId === formId;
+export function removeStandaloneForm(state: StandaloneState, formId: string, data?: StandaloneCreateData): StandaloneState {
+  if (isCustomFormId(formId)) return removeCustomForm(state, formId, data);
   const formEdits = { ...state.formEdits };
   delete formEdits[formId];
-  return {
-    ...state,
-    formEdits,
-    hiddenFormIds: state.hiddenFormIds.includes(formId) ? state.hiddenFormIds : [...state.hiddenFormIds, formId],
-    formId: wasSelected ? null : state.formId,
-    name: wasSelected && !state.nameEdited ? "" : state.name,
-  };
+  return unselect(
+    {
+      ...state,
+      formEdits,
+      hiddenFormIds: state.hiddenFormIds.includes(formId) ? state.hiddenFormIds : [...state.hiddenFormIds, formId],
+    },
+    formId,
+    data,
+  );
+}
+
+/**
+ * A form leaves the selection (075). If it was the first one and the user has not
+ * written a name, the suggestion follows the next selected form (with the page's
+ * data; without it, or with none left, the name is cleared as before).
+ */
+function unselect(state: StandaloneState, formId: string, data?: StandaloneCreateData): StandaloneState {
+  if (!state.formIds.includes(formId)) return state;
+  const next = { ...state, formIds: state.formIds.filter((id) => id !== formId) };
+  if (state.nameEdited || state.formIds[0] !== formId) return next;
+  return data ? withSuggestedName(next, data) : { ...next, name: "" };
 }
 
 /** Standalone form id → the sprint wizard's evaluation type (its preview and picker). */
@@ -735,18 +749,42 @@ export function standaloneFormPreview(
   };
 }
 
-/** Selects a form; the suggested name follows it until the user writes their own. */
+/**
+ * Adds a form to the selection (075: the others stay; already selected: kept where it
+ * is). The suggested name follows the first selected form until the user writes their own.
+ */
 export function selectStandaloneForm(
   state: StandaloneState,
   data: StandaloneCreateData,
   formId: string,
 ): StandaloneState {
-  const form = standaloneForms(state, data).find((item) => item.id === formId) ?? null;
-  return {
-    ...state,
-    formId,
-    name: state.nameEdited ? state.name : suggestedEvaluationName(form, data.iteration?.name ?? null),
-  };
+  const formIds = state.formIds.includes(formId) ? state.formIds : [...state.formIds, formId];
+  return withSuggestedName({ ...state, formIds }, data);
+}
+
+/** A card click (075): selects the form, or takes it out of the selection. */
+export function toggleStandaloneForm(
+  state: StandaloneState,
+  data: StandaloneCreateData,
+  formId: string,
+): StandaloneState {
+  if (!state.formIds.includes(formId)) return selectStandaloneForm(state, data, formId);
+  return withSuggestedName({ ...state, formIds: state.formIds.filter((id) => id !== formId) }, data);
+}
+
+function withSuggestedName(state: StandaloneState, data: StandaloneCreateData): StandaloneState {
+  if (state.nameEdited) return state;
+  const first = selectedForms(state, data)[0] ?? null;
+  return { ...state, name: suggestedEvaluationName(first, data.iteration?.name ?? null) };
+}
+
+/** The selected forms still in the list, in the order selected (075). */
+export function selectedForms(
+  state: FormListState & Pick<StandaloneState, "formIds">,
+  data: Pick<StandaloneCreateData, "forms">,
+): StandaloneForm[] {
+  const forms = standaloneForms(state, data);
+  return unique(state.formIds).flatMap((id) => forms.find((form) => form.id === id) ?? []);
 }
 
 /** The id the next custom form gets: one more than the largest so far ("custom:<n>"). */
@@ -759,7 +797,7 @@ export function nextCustomFormId(customForms: readonly Pick<StandaloneCustomForm
   return customFormId(largest + 1);
 }
 
-/** "Formu ekle": the new form joins the end of the list (067: the others stay) and is selected. */
+/** "Formu ekle": the new form joins the end of the list (067: the others stay) and the selection (075). */
 export function addCustomForm(
   state: StandaloneState,
   data: StandaloneCreateData,
@@ -769,15 +807,9 @@ export function addCustomForm(
   return selectStandaloneForm({ ...state, customForms: [...state.customForms, { ...form, id }] }, data, id);
 }
 
-/** "Sil" of a custom form: only that one leaves the list; if it was selected nothing is. */
-export function removeCustomForm(state: StandaloneState, formId: string): StandaloneState {
-  const wasSelected = state.formId === formId;
-  return {
-    ...state,
-    customForms: state.customForms.filter((form) => form.id !== formId),
-    formId: wasSelected ? null : state.formId,
-    name: wasSelected && !state.nameEdited ? "" : state.name,
-  };
+/** "Sil" of a custom form: only that one leaves the list and the selection. */
+export function removeCustomForm(state: StandaloneState, formId: string, data?: StandaloneCreateData): StandaloneState {
+  return unselect({ ...state, customForms: state.customForms.filter((form) => form.id !== formId) }, formId, data);
 }
 
 /** "Hepsini seç" selects the shown people; when all of them are selected already, it clears them. */
@@ -855,13 +887,13 @@ export type StandaloneSummary = {
 };
 
 export function standaloneSummary(state: StandaloneState, data: StandaloneCreateData): StandaloneSummary {
-  const form = findForm(state, data);
+  const forms = selectedForms(state, data);
   const subjectPerson =
     state.subject === "person" && state.subjectPersonId
       ? findPerson(state.subjectPersonId, data)?.name ?? null
       : null;
   return {
-    form: form?.name ?? "Seçilmedi",
+    form: selectedFormsLabel(state, data, forms),
     audience: `${audienceCount(state, data)} kişi`,
     subject:
       state.subject === null
@@ -873,6 +905,68 @@ export function standaloneSummary(state: StandaloneState, data: StandaloneCreate
     viewers: RESULT_VIEWERS_LABEL,
   };
 }
+
+/**
+ * The summary's "Form" (075): the selected forms' names, comma separated; with more
+ * than one, then the combined question count ("Sunum, Akran · 7 soru").
+ */
+function selectedFormsLabel(state: StandaloneState, data: StandaloneCreateData, forms: readonly StandaloneForm[]): string {
+  if (forms.length === 0) return "Seçilmedi";
+  const names = forms.map((form) => form.name).join(", ");
+  return forms.length === 1 ? names : `${names}${NAME_SEPARATOR}${questionCountLabel(combinedQuestionCount(state, data))}`;
+}
+
+/**
+ * Questions of the selected forms together, a question in two of them once (075).
+ * A form's questions are its copy's, else its bank questions; a form without either
+ * (Ana Envanter: its questions are not in the bank) adds its own count.
+ */
+export function combinedQuestionCount(state: StandaloneState, data: Pick<StandaloneCreateData, "forms">): number {
+  const ids = new Set<string>();
+  let uncounted = 0;
+  for (const form of selectedForms(state, data)) {
+    const own = formCopy(state, form.id)?.questionIds ?? form.bankQuestionIds ?? [];
+    if (own.length === 0) uncounted += form.questionCount;
+    for (const id of own) ids.add(id);
+  }
+  return ids.size + uncounted;
+}
+
+/**
+ * The bank questions a form is saved with (075): a custom form's or an edited copy's
+ * own; a ready type form's bank questions (İlerleme, Öz, Akran, Lead, Teknik, Mentor).
+ * Null for Ana Envanter without a copy: its questions are not in the bank (own path).
+ */
+export function formQuestions(
+  state: Pick<StandaloneState, "customForms" | "formEdits">,
+  data: Pick<StandaloneCreateData, "forms">,
+  formId: string,
+): readonly string[] | null {
+  const copy = formCopy(state, formId);
+  if (copy) return copy.questionIds;
+  if (formId === INVENTORY_FORM_ID) return null;
+  return data.forms.find((form) => form.id === formId)?.bankQuestionIds ?? [];
+}
+
+/**
+ * The selected forms' questions in the order selected, each once (075: saved as one
+ * form). Empty when nothing is selected or Ana Envanter is alone; null when Ana
+ * Envanter is selected with another form (they are not saved together).
+ */
+export function combinedFormQuestionIds(
+  state: StandaloneState,
+  data: Pick<StandaloneCreateData, "forms">,
+): string[] | null {
+  const lists = selectedForms(state, data).map((form) => formQuestions(state, data, form.id));
+  if (lists.includes(null)) return lists.length > 1 ? null : [];
+  return unique(lists.flatMap((ids) => ids ?? []));
+}
+
+/** Ana Envanter is saved on its own path, never together with another form (075). */
+export const MULTI_FORM_NOTE = "Ana Envanter başka bir formla birlikte kaydedilemez: Ana Envanter'i ayrı kaydedin.";
+
+/** The selected forms have no question to save (075: a ready form without bank questions). */
+export const NO_FORM_QUESTIONS_MESSAGE = "Bu formda soru yok.";
 
 export const END_AFTER_START_MESSAGE = "Bitiş, açılıştan sonra olmalı.";
 export const END_IN_PAST_MESSAGE = "Bitiş geçmişte olamaz.";
@@ -896,7 +990,12 @@ export function missingFields(state: StandaloneState, data: StandaloneCreateData
 }
 
 function formMissing(state: StandaloneState, data: StandaloneCreateData): string[] {
-  return findForm(state, data) === null ? ["Form seçin."] : [];
+  const forms = selectedForms(state, data);
+  if (forms.length === 0) return ["Form seçin."];
+  // 075: a ready form without bank questions (and no other form) has nothing to ask.
+  const inventoryAlone = forms.length === 1 && formQuestions(state, data, forms[0]?.id ?? "") === null;
+  const ids = combinedFormQuestionIds(state, data);
+  return !inventoryAlone && ids !== null && ids.length === 0 ? [NO_FORM_QUESTIONS_MESSAGE] : [];
 }
 
 function audienceMissing(state: StandaloneState, data: StandaloneCreateData): string[] {
@@ -996,7 +1095,8 @@ export function restoredStandaloneStep(
   return Math.min(clampStandaloneStep(savedStep), firstIncompleteStep(state, data, now));
 }
 
-export const PREVIEW_ONLY_NOTE = "Bu form türü için kayıt sonraki sürümde.";
+/** Ana Envanter is saved only for "Kendisi" (an inventory period is a self evaluation). */
+export const INVENTORY_SUBJECT_NOTE = "Ana Envanter yalnız “Kendisi” ilişkisiyle kaydedilir.";
 export const PREVIEW_ONLY_HINT = "Yalnız önizleme";
 export const SEND_UNAVAILABLE_NOTE =
   "Envanter dönemi taslak olarak kaydedilir; cevaplar aktarılınca dönem sayfasından başlatılır.";
@@ -1073,11 +1173,12 @@ export function standaloneSaveability(
   const missing = missingFields(state, data, now);
   if (missing.length > 0) return { kind: "incomplete", missing };
 
-  // The custom form and a ready form's edited copy (054) are saved the same way.
-  if (isCustomFormId(state.formId) || formCopy(state, state.formId) !== null) return customSaveability(state, data);
-  if (state.formId !== INVENTORY_FORM_ID || state.subject !== "self") {
-    return { kind: "preview", reason: PREVIEW_ONLY_NOTE };
-  }
+  // 075: every form but Ana Envanter is saved like the custom form, the selected forms'
+  // questions together (one form per period). Ana Envanter keeps its own path, alone.
+  const questionIds = combinedFormQuestionIds(state, data);
+  if (questionIds === null) return { kind: "preview", reason: MULTI_FORM_NOTE };
+  if (questionIds.length > 0) return customSaveability(state, data, questionIds);
+  if (state.subject !== "self") return { kind: "preview", reason: INVENTORY_SUBJECT_NOTE };
   if (state.audienceMode !== "squad" || state.squadIds.length !== 1) {
     return {
       kind: "preview",
@@ -1089,7 +1190,7 @@ export function standaloneSaveability(
     return { kind: "preview", reason: "Envanter dönemi bir sprinte bağlanır: açılış tarihi bir sprintin içinde olmalı." };
   }
   const squad = data.squads.find((item) => item.id === state.squadIds[0]);
-  if (!squad) return { kind: "preview", reason: PREVIEW_ONLY_NOTE };
+  if (!squad) return { kind: "preview", reason: "Envanter dönemi tek bir squad için kaydedilir: “Squad seç” ile bir squad seçin." };
   return { kind: "inventory", sprintId: sprint.id, squadId: squad.id, sprintLabel: sprint.label, squadName: squad.name };
 }
 
@@ -1115,9 +1216,11 @@ function sprintCovering(day: string, data: StandaloneCreateData): StandaloneSpri
  * per sprint × squad. "Sprint seç": every squad of the chosen sprints; "Squad seç":
  * the chosen squads in the sprint that holds the opening date.
  */
-function customSaveability(state: StandaloneState, data: StandaloneCreateData): Saveability {
-  const custom = formCopy(state, state.formId);
-  if (custom === null) return { kind: "incomplete", missing: ["Form seçin."] };
+function customSaveability(
+  state: StandaloneState,
+  data: StandaloneCreateData,
+  questionIds: readonly string[],
+): Saveability {
   const types = state.subject === null ? null : CUSTOM_SUBJECT_TYPES[state.subject];
   if (types === null) return { kind: "preview", reason: CUSTOM_SUBJECT_NOTE };
 
@@ -1142,7 +1245,7 @@ function customSaveability(state: StandaloneState, data: StandaloneCreateData): 
   if (pairs.length === 0) return { kind: "preview", reason: CUSTOM_AUDIENCE_NOTE };
 
   // 068: a question is asked only in the relations of its rater types; the rest are left out.
-  const fit = customQuestionFit(custom.questionIds, types, data.bankQuestions);
+  const fit = customQuestionFit(questionIds, types, data.bankQuestions);
   if (fit.fitting.length === 0) return { kind: "incomplete", missing: [NO_FITTING_QUESTION_MESSAGE] };
 
   const title = state.name.trim();
@@ -1291,11 +1394,6 @@ export function filterPeople(people: readonly StandalonePerson[], query: string)
       person.name.toLocaleLowerCase("tr").includes(needle) ||
       (person.squadName?.toLocaleLowerCase("tr").includes(needle) ?? false),
   );
-}
-
-function findForm(state: FormListState & Pick<StandaloneState, "formId">, data: StandaloneCreateData): StandaloneForm | null {
-  const id = state.formId;
-  return id === null ? null : standaloneForms(state, data).find((form) => form.id === id) ?? null;
 }
 
 function findPerson(id: string, data: StandaloneCreateData): StandalonePerson | null {

@@ -104,7 +104,10 @@ export const sprintDraftPayloadSchema = z.object({
 });
 
 export const standaloneDraftPayloadSchema = z.object({
-  formId: z.string().max(64).nullable(),
+  /** The selected forms in the order selected (075); absent in older drafts. */
+  formIds: z.array(z.string().max(64)).max(80).optional(),
+  /** The one selected form of older drafts (before 075); read only, as `formIds`. */
+  formId: z.string().max(64).nullable().optional(),
   // "all" (Bütün katılımcılar) only in older drafts (053): restoreStandaloneDraft turns
   // it into "Kişi seç" with everyone selected; a new save may not send it.
   audienceMode: z.enum(["all", "sprint", "squad", "person", "mentors"]),

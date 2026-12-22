@@ -63,7 +63,7 @@ describe("standalone draft", () => {
   it("round trips the screen and drops what no longer exists", () => {
     const state = {
       ...INITIAL_STANDALONE_STATE,
-      formId: INVENTORY_FORM_ID,
+      formIds: [INVENTORY_FORM_ID],
       audienceMode: "squad" as const,
       sprintIds: [10, 99],
       squadIds: [2, 77],
@@ -83,9 +83,9 @@ describe("standalone draft", () => {
     );
     expect(restored).toEqual({ ...state, sprintIds: [10], squadIds: [2], personIds: ["c"], subjectPersonId: null });
     expect(
-      restoreStandaloneDraft(opened("standalone", 0, { ...(snapshot.payload as object), formId: "old-form" } as never), STANDALONE)
-        .formId,
-    ).toBeNull();
+      restoreStandaloneDraft(opened("standalone", 0, { ...(snapshot.payload as object), formIds: ["old-form"] } as never), STANDALONE)
+        .formIds,
+    ).toEqual([]);
   });
 });
 
@@ -119,7 +119,7 @@ describe("standalone draft · 053", () => {
   it("keeps and restores the custom form, selected", () => {
     const state = {
       ...INITIAL_STANDALONE_STATE,
-      formId: customFormId(1),
+      formIds: [customFormId(1)],
       customForms: [{ id: customFormId(1), name: "Sunum formu", questionIds: QUESTION_IDS }],
       name: "Sunum formu · Güz 2026",
     };
@@ -136,12 +136,12 @@ describe("standalone draft · 053", () => {
   it("drops a custom form that no longer fits, and its selection", () => {
     const payload = {
       ...INITIAL_STANDALONE_STATE,
-      formId: customFormId(1),
+      formIds: [customFormId(1)],
       customForms: [{ id: customFormId(1), name: "   ", questionIds: [] }],
     };
     const restored = restoreStandaloneDraft(opened("standalone", 0, payload as never), STANDALONE);
     expect(restored.customForms).toEqual([]);
-    expect(restored.formId).toBeNull();
+    expect(restored.formIds).toEqual([]);
   });
 
   it("opens an older draft without custom forms, and turns 'Bütün katılımcılar' into Kişi seç with everyone", () => {
@@ -164,7 +164,7 @@ describe("standalone draft · several custom forms (067)", () => {
   it("keeps every custom form and the selected one through a reload", () => {
     const state = {
       ...INITIAL_STANDALONE_STATE,
-      formId: "custom:2",
+      formIds: ["custom:2"],
       customForms: [
         { id: "custom:1", name: "vffutn", questionIds: [QA] },
         { id: "custom:2", name: "örnek 1", questionIds: [QA, QB] },
@@ -188,14 +188,14 @@ describe("standalone draft · several custom forms (067)", () => {
     void _new;
     const payload = {
       ...older,
-      formId: CUSTOM_FORM_ID,
+      formIds: [CUSTOM_FORM_ID],
       customForm: { name: "Sunum formu", questionIds: [QA] },
       name: "Sunum formu · Güz 2026",
     };
     expect(standaloneDraftPayloadSchema.safeParse(payload).success).toBe(true);
     const restored = restoreStandaloneDraft(opened("standalone", 0, payload as never), STANDALONE);
     expect(restored.customForms).toEqual([{ id: "custom:1", name: "Sunum formu", questionIds: [QA] }]);
-    expect(restored.formId).toBe("custom:1");
+    expect(restored.formIds).toEqual(["custom:1"]);
     expect(restored.name).toBe("Sunum formu · Güz 2026");
     // Saved again, it is written in the new shape.
     const again = standaloneDraftSnapshot(restored, STANDALONE).payload as Record<string, unknown>;
@@ -207,16 +207,16 @@ describe("standalone draft · several custom forms (067)", () => {
     const { customForms: _new, ...older } = INITIAL_STANDALONE_STATE;
     void _new;
     const restored = restoreStandaloneDraft(
-      opened("standalone", 0, { ...older, formId: "self", customForm: null } as never),
+      opened("standalone", 0, { ...older, formIds: ["self"], customForm: null } as never),
       STANDALONE,
     );
-    expect(restored).toMatchObject({ formId: "self", customForms: [] });
+    expect(restored).toMatchObject({ formIds: ["self"], customForms: [] });
   });
 
   it("drops broken, repeated or foreign entries and keeps the rest", () => {
     const payload = {
       ...INITIAL_STANDALONE_STATE,
-      formId: "custom:4",
+      formIds: ["custom:4"],
       customForms: [
         { id: "custom:1", name: "A", questionIds: [QA] },
         { id: "custom:1", name: "A again", questionIds: [QA] },
@@ -227,7 +227,7 @@ describe("standalone draft · several custom forms (067)", () => {
     };
     const restored = restoreStandaloneDraft(opened("standalone", 0, payload as never), STANDALONE);
     expect(restored.customForms.map((form) => form.id)).toEqual(["custom:1", "custom:5"]);
-    expect(restored.formId).toBeNull();
+    expect(restored.formIds).toEqual([]);
   });
 });
 
@@ -237,7 +237,7 @@ describe("standalone draft · 054", () => {
   it("keeps a ready form's copy and the removed forms; restored, the removed ones stay hidden", () => {
     const state = {
       ...INITIAL_STANDALONE_STATE,
-      formId: "self",
+      formIds: ["self"],
       formEdits: { self: { name: "Öz · kısa", questionIds: [Q] } },
       hiddenFormIds: ["mentor", INVENTORY_FORM_ID],
       name: "Öz · kısa · Güz 2026",
@@ -254,22 +254,22 @@ describe("standalone draft · 054", () => {
   it("drops unknown or broken copies, unknown hidden forms and a hidden selection", () => {
     const payload = {
       ...INITIAL_STANDALONE_STATE,
-      formId: "lead",
+      formIds: ["lead"],
       formEdits: { gone: { name: "x", questionIds: [Q] }, self: { name: " ", questionIds: [] }, lead: { name: "L", questionIds: [Q] } },
       hiddenFormIds: ["lead", "gone", "lead"],
     };
     const restored = restoreStandaloneDraft(opened("standalone", 0, payload as never), STANDALONE);
     expect(restored.formEdits).toEqual({});
     expect(restored.hiddenFormIds).toEqual(["lead"]);
-    expect(restored.formId).toBeNull();
+    expect(restored.formIds).toEqual([]);
   });
 
   it("opens an older draft without formEdits and hiddenFormIds", () => {
     const { formEdits: _edits, hiddenFormIds: _hidden, ...older } = INITIAL_STANDALONE_STATE;
     void _edits;
     void _hidden;
-    const restored = restoreStandaloneDraft(opened("standalone", 0, { ...older, formId: "self" } as never), STANDALONE);
-    expect(restored).toMatchObject({ formId: "self", formEdits: {}, hiddenFormIds: [] });
+    const restored = restoreStandaloneDraft(opened("standalone", 0, { ...older, formIds: ["self"] } as never), STANDALONE);
+    expect(restored).toMatchObject({ formIds: ["self"], formEdits: {}, hiddenFormIds: [] });
   });
 });
 
@@ -403,5 +403,48 @@ describe("standalone draft · 072 step", () => {
     expect(standaloneDraftSnapshot(INITIAL_STANDALONE_STATE, STANDALONE).step).toBe(0);
     expect(standaloneDraftSnapshot(INITIAL_STANDALONE_STATE, STANDALONE, 3).step).toBe(3);
     expect(standaloneDraftSnapshot(INITIAL_STANDALONE_STATE, STANDALONE, 12).step).toBe(4);
+  });
+});
+
+describe("standalone draft · several forms selected (075)", () => {
+  const QA = "0b6f3c2e-6d1a-4c1e-9a52-3f1d2b7c8e90";
+
+  it("keeps the selected forms, in order, through a reload", () => {
+    const state = {
+      ...INITIAL_STANDALONE_STATE,
+      formIds: ["self", "custom:1", "teammate"],
+      customForms: [{ id: "custom:1", name: "Sunum", questionIds: [QA] }],
+      name: "Öz değerlendirme · Güz 2026",
+    };
+    const snapshot = standaloneDraftSnapshot(state, STANDALONE);
+    expect(standaloneDraftPayloadSchema.safeParse(snapshot.payload).success).toBe(true);
+    expect((snapshot.payload as Record<string, unknown>).formId).toBeUndefined();
+    const restored = restoreStandaloneDraft(opened("standalone", 0, snapshot.payload as never), STANDALONE);
+    expect(restored.formIds).toEqual(["self", "custom:1", "teammate"]);
+    // Without a name the draft is called after the first selected form.
+    expect(standaloneDraftSnapshot({ ...state, name: "" }, STANDALONE).title).toBe("Öz değerlendirme");
+  });
+
+  it("opens an older draft's single formId as the selection (the fixed custom id follows its form)", () => {
+    const { formIds: _new, ...older } = INITIAL_STANDALONE_STATE;
+    void _new;
+    const self = restoreStandaloneDraft(opened("standalone", 0, { ...older, formId: "self" } as never), STANDALONE);
+    expect(self.formIds).toEqual(["self"]);
+    const none = restoreStandaloneDraft(opened("standalone", 0, { ...older, formId: null } as never), STANDALONE);
+    expect(none.formIds).toEqual([]);
+    const { customForms: _list, ...oldest } = older;
+    void _list;
+    const custom = restoreStandaloneDraft(
+      opened("standalone", 0, { ...oldest, formId: CUSTOM_FORM_ID, customForm: { name: "Sunum", questionIds: [QA] } } as never),
+      STANDALONE,
+    );
+    expect(custom.formIds).toEqual(["custom:1"]);
+    expect(standaloneDraftPayloadSchema.safeParse({ ...older, formId: "self" }).success).toBe(true);
+  });
+
+  it("drops unknown and repeated forms and keeps the rest", () => {
+    const payload = { ...INITIAL_STANDALONE_STATE, formIds: ["gone", "self", "self", "teammate"] };
+    const restored = restoreStandaloneDraft(opened("standalone", 0, payload as never), STANDALONE);
+    expect(restored.formIds).toEqual(["self", "teammate"]);
   });
 });

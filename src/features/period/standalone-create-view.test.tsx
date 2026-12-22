@@ -92,8 +92,10 @@ describe("StandaloneCreateView", () => {
     expect(html).not.toContain("/soru-havuzu/yeni");
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>.*Yeni form hazırla<\/button>/);
     expect(html).not.toContain('data-slot="custom-form-panel"');
-    // Radio groups are named by their card heading.
-    expect(html.match(/role="radiogroup"/g)).toHaveLength(2);
+    // Groups are named by their card heading: the forms are check boxes (075), the relation radios.
+    expect(html.match(/role="radiogroup"/g)).toHaveLength(1);
+    expect(html).toMatch(/role="group" aria-labelledby="[^"]+"[^>]*class="grid gap-3 sm:grid-cols-2"/);
+    expect(html.match(/type="checkbox"/g)?.length).toBe(DATA.forms.length);
     expect(html).toContain("Dönemin envanter soru seti · 53 soru");
     expect(html).toContain("Sprint ilerlemesini sorar · 6 soru");
     expect(html).toContain("soru yok");
@@ -132,7 +134,7 @@ describe("StandaloneCreateView", () => {
         data={DATA}
         initialState={{
           ...INITIAL_STANDALONE_STATE,
-          formId: INVENTORY_FORM_ID,
+          formIds: [INVENTORY_FORM_ID],
           audienceMode: "squad",
           squadIds: [1],
           subject: "self",
@@ -157,10 +159,10 @@ describe("StandaloneCreateView", () => {
         data={DATA}
         initialState={{
           ...INITIAL_STANDALONE_STATE,
-          formId: "progress_survey",
+          formIds: ["inventory"],
           audienceMode: "mentors",
           subject: "program",
-          name: "İlerleme anketi · Güz 2026",
+          name: "Ana Envanter · Güz 2026",
           startsOn: "2026-12-23",
           endsOn: "2026-12-25",
         }}
@@ -171,7 +173,9 @@ describe("StandaloneCreateView", () => {
       expect(button).toMatch(/ disabled=""/);
       expect(button).toContain('title="Yalnız önizleme"');
     }
-    expect(html).toContain("Bu form türü için kayıt sonraki sürümde.");
+    // 075 EK: ready type forms are saved now; Ana Envanter still only for "Kendisi".
+    expect(html).toContain("Ana Envanter yalnız “Kendisi” ilişkisiyle kaydedilir.");
+    expect(html).not.toContain("kayıt sonraki sürümde");
   });
 });
 
@@ -560,7 +564,7 @@ describe("StandaloneCreateView · 067 several custom forms", () => {
     { name: "örnek 2", questionIds: [Q1] },
   );
 
-  it("lists every custom form as its own card after the ready forms, the strip on the selected one", () => {
+  it("lists every custom form as its own card after the ready forms, the strip on each selected one", () => {
     const html = renderToStaticMarkup(<StandaloneCreateView data={DATA} initialState={made} />);
     const order = ["mentor", "custom:1", "custom:2", "custom:3"].map((id) => html.indexOf(`value="${id}"`));
     expect(order.every((at) => at > -1)).toBe(true);
@@ -569,8 +573,10 @@ describe("StandaloneCreateView · 067 several custom forms", () => {
     expect(cardOf(html, "custom:2")).toContain("örnek 1");
     expect(cardOf(html, "custom:3")).toContain('data-slot="form-action-strip"');
     expect(cardOf(html, "custom:3")).toContain('aria-label="örnek 2 formunu sil"');
-    expect(cardOf(html, "custom:1")).not.toContain("form-action-strip");
-    expect(html.match(/data-slot="form-action-strip"/g)).toHaveLength(1);
+    // 075: each new form joined the selection; each selected card has its own strip.
+    expect(cardOf(html, "custom:1")).toContain('aria-label="vffutn formunu sil"');
+    expect(cardOf(html, "self")).not.toContain("form-action-strip");
+    expect(html.match(/data-slot="form-action-strip"/g)).toHaveLength(3);
   });
 
   it("'Düzenle' and 'Önizle' of one custom form open that form", () => {
@@ -682,19 +688,19 @@ describe("StandaloneCreateView · 071 question type filter", () => {
   });
 
   it("says when no form has the type, in the secondary colour", () => {
-    const html = renderToStaticMarkup(<FormFilterNotice empty hiddenSelectionName={null} onShowAll={() => {}} />);
+    const html = renderToStaticMarkup(<FormFilterNotice empty hiddenSelectionNames={[]} onShowAll={() => {}} />);
     expect(html).toBe('<p role="status" class="text-sm text-[var(--text-secondary)]">Bu tipte sorusu olan form yok.</p>');
   });
 
   it("keeps a hidden selected form in view with a way back to every form", () => {
     const onShowAll = vi.fn();
     const html = renderToStaticMarkup(
-      <FormFilterNotice empty={false} hiddenSelectionName="Akran değerlendirmesi" onShowAll={onShowAll} />,
+      <FormFilterNotice empty={false} hiddenSelectionNames={["Akran değerlendirmesi"]} onShowAll={onShowAll} />,
     );
     expect(html).toContain("Seçili form: <span");
     expect(html).toContain("Akran değerlendirmesi</span> (bu filtrede gizli)");
     expect(html).toContain(">Tüm soruları göster</button>");
-    const showAll = elements(FormFilterNotice({ empty: false, hiddenSelectionName: "A", onShowAll })).find(
+    const showAll = elements(FormFilterNotice({ empty: false, hiddenSelectionNames: ["A"], onShowAll })).find(
       (element) => element.props.onClick !== undefined,
     );
     showAll?.props.onClick?.();
@@ -822,5 +828,48 @@ describe("StandaloneCreateView · 072 steps", () => {
     const noForm = { ...removeStandaloneForm(SAVABLE, C1), name: "Sunum değerlendirmesi" };
     const atForm = renderToStaticMarkup(<StandaloneCreateView data={DATA} draft={draftOf(noForm, 4)} />);
     expect(shownStep(atForm)).toBe("form");
+  });
+});
+
+describe("StandaloneCreateView · 075 several forms selected", () => {
+  const TWO = { ...INITIAL_STANDALONE_STATE, formIds: ["self", "teammate"] };
+
+  it("draws check boxes in the cards' place: a square with a tick when selected", () => {
+    const html = renderToStaticMarkup(<StandaloneCreateView data={DATA} initialState={TWO} initialStepIndex={1} />);
+    const self = cardOf(html, "self");
+    expect(self).toMatch(/<input type="checkbox"[^>]*checked=""[^>]*value="self"/);
+    expect(self).toMatch(/absolute top-4 right-4 grid size-5 place-items-center border-2 rounded-\[var\(--radius-button\)\]/);
+    expect(self).toContain('data-slot="check-mark"');
+    const mentor = cardOf(html, "mentor");
+    expect(mentor).toMatch(/<input type="checkbox"(?![^>]*checked)[^>]*value="mentor"/);
+    expect(mentor).not.toContain("check-mark");
+    // The relation card's "Kendisi" is a radio button with the same value; the form card is not.
+    expect(self).not.toContain('type="radio"');
+  });
+
+  it("shows Düzenle · Önizle · Sil on every selected card, and both names in the summary", () => {
+    const html = renderToStaticMarkup(<StandaloneCreateView data={DATA} initialState={TWO} />);
+    expect(html.match(/data-slot="form-action-strip"/g)).toHaveLength(2);
+    expect(cardOf(html, "self")).toContain('aria-label="Öz değerlendirme formunu önizle"');
+    expect(cardOf(html, "teammate")).toContain('aria-label="Akran değerlendirmesi formunu önizle"');
+    expect(html).toMatch(/<dt[^>]*>Form<\/dt><dd[^>]*>Öz değerlendirme, Akran değerlendirmesi · /);
+  });
+
+  it("'Önizle' of one selected card shows only that form", () => {
+    const html = renderToStaticMarkup(
+      <StandaloneCreateView data={DATA} initialState={TWO} initialPreviewFormId="teammate" />,
+    );
+    expect(html).toMatch(/aria-label="Akran değerlendirmesi formunu önizle"[^>]*aria-expanded="true"/);
+    expect(html).toMatch(/aria-label="Öz değerlendirme formunu önizle"[^>]*aria-expanded="false"/);
+  });
+
+  it("names every selected form the filter hides", () => {
+    const one = renderToStaticMarkup(<FormFilterNotice empty={false} hiddenSelectionNames={["A"]} onShowAll={() => {}} />);
+    expect(one).toContain("Seçili form: <span");
+    const two = renderToStaticMarkup(
+      <FormFilterNotice empty={false} hiddenSelectionNames={["A", "B"]} onShowAll={() => {}} />,
+    );
+    expect(two).toContain("Seçili formlar: <span");
+    expect(two).toContain("A, B</span> (bu filtrede gizli)");
   });
 });
