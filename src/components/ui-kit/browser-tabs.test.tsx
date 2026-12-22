@@ -14,7 +14,7 @@ describe("BrowserTabs (Efe 23 Ara: Chrome-like tabs joined to the panel)", () =>
     );
     expect(html).toContain('aria-label="Dönem bölümleri"');
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html).toMatch(/<a href="\?sekme=c" aria-current="page" data-browser-tab="active" class="[^"]*rounded-t-lg[^"]*border-b-0[^"]*bg-\[var\(--bg-surface\)\]/);
+    expect(html).toMatch(/<a aria-current="page" data-browser-tab="active" class="[^"]*rounded-t-lg[^"]*border-b-0[^"]*bg-\[var\(--bg-surface\)\][^"]*" href="\?sekme=c">/);
     // The content sits in the panel right under the tabs; the panel has no top border (the strip draws it).
     expect(html).toMatch(/data-browser-tab-panel="" class="[^"]*border-t-0[^"]*bg-\[var\(--bg-surface\)\][^"]*"><p>İçerik<\/p>/);
     for (const tab of TABS) expect(html).toContain(`href="${tab.href}"`);
