@@ -350,6 +350,42 @@
   }
 }
 
+/*
+ * Efe (23 Ara): basılabilir her tuşta üzerine gelince "bir kat derinlik" ve sarımsı kenar.
+ * Tek nokta, mevcut seçiciler: .bg-clip-padding yalnız buttonVariants'ın temel sınıfında var (Button ve
+ * buton görünümlü bağlantılar), [data-slot="button"], segment/aç-kapa düğmeleri (button[aria-pressed]),
+ * sekmeler ([role="tab"]) ve native select. Bağlantı görünümlü buton (link varyantı) ve devre dışı olanlar hariç;
+ * yan menü bağlantıları ve tablo satırları bu seçicilere girmez. Yeni renk/token yok.
+ */
+:is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4) {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+:is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4):is(:hover, :focus-visible) {
+  transform: translateY(-1px);
+  border-color: var(--accent-default);
+}
+:is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4):hover {
+  box-shadow: var(--shadow-pop), 0 0 0 1px var(--accent-subtle);
+}
+/* Dolu sarı (default) buton: kenar sarıyla kaybolmasın diye koyu vurgu tonunda ince halka. */
+:is(.bg-clip-padding, [data-slot="button"])[class*="bg-[var(--accent-default)]"]:not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) {
+  border-color: var(--accent-text);
+}
+:is(.bg-clip-padding, [data-slot="button"])[class*="bg-[var(--accent-default)]"]:not(:disabled, [aria-disabled="true"]):hover {
+  box-shadow: var(--shadow-pop), 0 0 0 1px var(--accent-text);
+}
+:is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4):active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-rest);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):is(:hover, :focus-visible, :active) {
+    transform: none;
+  }
+}
+
 /* Yazdırma / PDF görünümü (plan §1.7, karar #83 S9): menü, üst çubuk ve düğmeler gizli; kartlar bölünmez. */
 @page {
   size: A4;
