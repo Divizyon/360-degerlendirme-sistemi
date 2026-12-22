@@ -203,11 +203,33 @@ describe("setArchivedSchema", () => {
 describe("parseStoredOptions", () => {
   it("reads labels and scores, skipping broken entries", () => {
     expect(
-      parseStoredOptions([{ label: "Her zaman", score: 5 }, { label: "Bazen" }, { score: 2 }, "text"]),
+      parseStoredOptions([{ label: "Her zaman", score: 5 }, { label: "Bazen" }, { score: 2 }, 7, null, ["x"]]),
     ).toEqual([
       { label: "Her zaman", score: 5 },
       { label: "Bazen", score: null },
     ]);
+    // The object shape is read as before (its label is not trimmed).
+    expect(parseStoredOptions([{ label: " Sık sık ", score: 3 }])).toEqual([{ label: " Sık sık ", score: 3 }]);
+  });
+
+  it("reads plain strings (older rows, the test seed) as options without a score (064)", () => {
+    expect(parseStoredOptions(["Nadiren", "Bazen", "Sık sık"])).toEqual([
+      { label: "Nadiren", score: null },
+      { label: "Bazen", score: null },
+      { label: "Sık sık", score: null },
+    ]);
+  });
+
+  it("reads a mixed list in order, trims strings and skips empty ones (064)", () => {
+    expect(parseStoredOptions(["  Nadiren ", { label: "Bazen", score: 2 }, "", "   ", "Sık sık"])).toEqual([
+      { label: "Nadiren", score: null },
+      { label: "Bazen", score: 2 },
+      { label: "Sık sık", score: null },
+    ]);
+  });
+
+  it("never turns plain strings into a scale's behavior definitions (they have no score)", () => {
+    expect(readBehaviorLevels(["1", "2", "3", "4", "5"])).toBeNull();
   });
 
   it("returns an empty list for anything but an array", () => {

@@ -91,7 +91,7 @@ type QuestionBase = {
   rater_types: string[];
 };
 
-async function readPreviewQuestions(
+export async function readPreviewQuestions(
   supabase: SupabaseServerClient,
   input: SprintWizardFormPreviewInput,
 ): Promise<SprintWizardPreviewQuestion[]> {
