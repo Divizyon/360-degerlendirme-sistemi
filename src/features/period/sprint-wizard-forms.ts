@@ -5,12 +5,15 @@
 // 1. the bank questions picked for it ("Soru seç", or edited on the Kontrol step), or
 // 2. without a pick, the active question bank questions of the type (oldest first,
 //    the order the bank lists them). A type with none asks nothing.
+// Only questions that carry one of the type's own relations count: a copied question keeps
+// its bank relations, so any other pick would show up in another type's form.
 // What the Kontrol preview shows is exactly what is copied into every new period
 // (questionIdsToCopy), in that order: the copy appends, so the order is the position.
 
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { isRaterType, type RaterType } from "@/lib/rater-types";
 
 import type { EvaluationQuestion } from "./evaluation-form-types";
 import { EVALUATION_TYPES, evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
@@ -60,14 +63,81 @@ export function hasOwnQuestions(selected: SprintWizardSelectedQuestions, key: Ev
   return selected[key] !== undefined;
 }
 
-/** The questions a type asks: its own list, or the bank default. */
+/**
+ * The questions a type asks: its own list, or the bank default. Picks that do not fit
+ * the type (or are no longer in the active bank) are left out, so they are neither
+ * counted, shown nor copied.
+ */
 export function typeQuestionIds(
   pool: SprintWizardQuestionPool,
   selected: SprintWizardSelectedQuestions,
   key: EvaluationTypeKey,
 ): string[] {
+  const fitting = defaultQuestionIds(pool, key);
   const own = selected[key];
-  return own !== undefined ? [...own] : defaultQuestionIds(pool, key);
+  if (own === undefined) return fitting;
+  const allowed = new Set(fitting);
+  return own.filter((id) => allowed.has(id));
+}
+
+/**
+ * The type's relations a bank question can have. İlerleme anketi, Lead and Teknik have
+ * none (their relations are not in the database), so nothing can be picked for them.
+ */
+export function pickerRelations(key: EvaluationTypeKey): RaterType[] {
+  return (evaluationTypeOf(key).raterTypes as readonly string[]).filter(isRaterType);
+}
+
+/** Whether "Soru seç" is offered for a type. */
+export function canPickQuestions(key: EvaluationTypeKey): boolean {
+  return pickerRelations(key).length > 0;
+}
+
+/**
+ * A period has one copy of a question, asked by every type it fits. So a question asked
+ * in one selected type is asked in the other selected types it fits too: it is added to
+ * the end of their own lists. (Without this the preview and the weights of a type would
+ * miss a question its form really asks.) Returns the same object when nothing changes.
+ */
+export function shareQuestionsAcrossTypes(
+  pool: SprintWizardQuestionPool,
+  selected: SprintWizardSelectedQuestions,
+  types: readonly EvaluationTypeKey[],
+): SprintWizardSelectedQuestions {
+  const asked = new Set(types.flatMap((key) => typeQuestionIds(pool, selected, key)));
+  let next = selected;
+  for (const key of types) {
+    if (selected[key] === undefined) continue;
+    const own = typeQuestionIds(pool, selected, key);
+    const missing = defaultQuestionIds(pool, key).filter((id) => asked.has(id) && !own.includes(id));
+    if (missing.length > 0) next = { ...next, [key]: [...own, ...missing] };
+  }
+  return next;
+}
+
+/**
+ * "Ekle" in the picker: the full list becomes the type's own questions. A question that
+ * was unticked leaves every type (same rule as "Çıkar": one copy per period).
+ */
+export function applyPickedQuestions(
+  pool: SprintWizardQuestionPool,
+  selected: SprintWizardSelectedQuestions,
+  key: EvaluationTypeKey,
+  ids: readonly string[],
+): SprintWizardSelectedQuestions {
+  if (!canPickQuestions(key)) return selected;
+  const dropped = typeQuestionIds(pool, selected, key).filter((id) => !ids.includes(id));
+  return dropped.reduce((next, id) => removeQuestionFromEvaluation(pool, next, id), { ...selected, [key]: [...ids] });
+}
+
+/** The pool plus picked questions added to the bank after the page was opened. */
+export function extendQuestionPool(
+  pool: SprintWizardQuestionPool,
+  picked: readonly SprintWizardBankQuestion[],
+): SprintWizardQuestionPool {
+  const known = new Set(pool.map((question) => question.id));
+  const added = picked.filter((question) => !known.has(question.id));
+  return added.length === 0 ? pool : [...pool, ...added];
 }
 
 /** Selected types that would ask no question (K-7, PR #209 review): the save is blocked for them. */
@@ -83,7 +153,11 @@ export function typesWithoutQuestions(
 export function noQuestionsBlocker(types: readonly EvaluationTypeKey[]): string | null {
   if (types.length === 0) return null;
   const names = types.map((key) => evaluationTypeOf(key).label).join(", ");
-  return `Soru havuzunda aktif sorusu olmayan tür: ${names}. Bu türlerin sorusu olmadan değerlendirme oluşturulmaz.`;
+  const text = `Soru havuzunda aktif sorusu olmayan tür: ${names}. Bu türlerin sorusu olmadan değerlendirme oluşturulmaz.`;
+  const unpickable = types.filter((key) => !canPickQuestions(key)).map((key) => evaluationTypeOf(key).label);
+  return unpickable.length === 0
+    ? text
+    : `${text} ${unpickable.join(", ")} için soru seçilemez; Türler adımında seçimini kaldırın.`;
 }
 
 /** "12 soru · Soru havuzu" / "3 soru · Seçilen sorular" / "Soru yok · Soru havuzu". */
@@ -228,19 +302,6 @@ export async function loadSprintWizardQuestionPool(
     return { ok: false, message: SPRINT_WIZARD_FORMS_MESSAGES.unexpected };
   }
 }
-
-/**
- * Relation the picker starts on for a type. Only these three have a bank relation;
- * İlerleme anketi, Lead and Teknik have none (null: every relation).
- */
-export const TYPE_PICKER_RELATION: Readonly<Record<EvaluationTypeKey, "self" | "teammate" | "mentor" | null>> = {
-  progress_survey: null,
-  self: "self",
-  teammate: "teammate",
-  lead: null,
-  technical: null,
-  mentor: "mentor",
-};
 
 /**
  * Relations of a type the preview can show, in the type's order (forward first):

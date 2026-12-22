@@ -20,6 +20,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
 import { orderSelectedTypes } from "./sprint-wizard-assignments";
 import {
+  canPickQuestions,
   coversRaterTypes,
   MAX_SELECTED_QUESTIONS,
   moveShownQuestion,
@@ -31,7 +32,7 @@ import {
   type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
 import { loadSprintWizardFormPreviewAction } from "./sprint-wizard-forms-actions";
-import { PreviewForm } from "./sprint-wizard-forms-step";
+import { NOT_PICKABLE_LABEL, PreviewForm } from "./sprint-wizard-forms-step";
 import {
   isScoredQuestionType,
   isWeightedTypeKey,
@@ -182,7 +183,7 @@ export function SprintWizardReviewQuestions({
       <section data-slot="review-questions" aria-label={`${type.label} soruları`} className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-[var(--text-secondary)]">{REMOVE_NOTE}</p>
-          {onPickQuestions && (
+          {onPickQuestions && canPickQuestions(activeType) && (
             <Button type="button" variant="outline" onClick={() => onPickQuestions(activeType)}>
               <ListPlus aria-hidden="true" />
               Soru seç
@@ -220,7 +221,7 @@ export function SprintWizardReviewQuestions({
             {REVIEW_LOADING_LABEL}
           </p>
         ) : questions.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">{REVIEW_EMPTY_LABEL}</p>
+          <p className="text-sm text-[var(--text-secondary)]">{canPickQuestions(activeType) ? REVIEW_EMPTY_LABEL : NOT_PICKABLE_LABEL}</p>
         ) : (
           // One view (Efe, 21 Ara): the participant's form, each question box with its edits.
           <PreviewForm

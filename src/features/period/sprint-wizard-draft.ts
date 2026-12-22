@@ -7,7 +7,12 @@ import { sprintDraftTitle, type OpenedDraft, type SprintDraftPayload } from "./e
 import type { EvaluationTypeKey } from "./evaluation-types";
 import { ALL_EVALUATION_TYPE_KEYS, clampStepIndex, type WizardSprint } from "./sprint-wizard";
 import { DEFAULT_SPRINT_WIZARD_PEER_COUNT, isSprintWizardPeerCount } from "./sprint-wizard-assignments";
-import type { SprintWizardSelectedQuestions } from "./sprint-wizard-forms";
+import {
+  canPickQuestions,
+  typeQuestionIds,
+  type SprintWizardQuestionPool,
+  type SprintWizardSelectedQuestions,
+} from "./sprint-wizard-forms";
 import type { SprintWizardSchedule } from "./sprint-wizard-schedule";
 import { isWeightedTypeKey, type SprintWizardQuestionWeights, type SprintWizardTypeWeights } from "./sprint-wizard-weights";
 
@@ -32,7 +37,11 @@ const LEGACY_SELECTED_CHOICE = "selected";
 
 export function restoreSprintWizardDraft(
   draft: OpenedDraft<"sprint">,
-  context: { sprints: readonly Pick<WizardSprint, "id">[] },
+  context: {
+    sprints: readonly Pick<WizardSprint, "id">[];
+    /** Active bank questions; null when the bank could not be read (picks are then kept as saved). */
+    questionPool?: SprintWizardQuestionPool | null;
+  },
 ): SprintWizardDraftState {
   const payload = draft.payload;
   const known = new Set(context.sprints.map((sprint) => sprint.id));
@@ -53,7 +62,12 @@ export function restoreSprintWizardDraft(
     if (legacyChoice !== undefined && legacyChoice !== LEGACY_SELECTED_CHOICE) continue;
     // In an older draft an empty list was never saved; in a new one it means "all taken out".
     if (legacyChoice !== undefined && ids.length === 0) continue;
-    selectedQuestions[key] = ids;
+    // Older drafts could pick for types without a bank relation, or questions of another
+    // type. Those picks are dropped; when none is left, the type asks its bank questions.
+    if (!canPickQuestions(key)) continue;
+    const kept = context.questionPool ? typeQuestionIds(context.questionPool, { [key]: ids }, key) : ids;
+    if (ids.length > 0 && kept.length === 0) continue;
+    selectedQuestions[key] = kept;
   }
 
   const typeWeights: SprintWizardTypeWeights = {};

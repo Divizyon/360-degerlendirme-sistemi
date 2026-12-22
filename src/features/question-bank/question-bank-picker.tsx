@@ -1,7 +1,8 @@
 "use client";
 
 // Soru havuzu seçicisi (Efe, 21 Ara): sprint sihirbazının Formlar adımında her
-// değerlendirme türünün (Öz, Akran, Lead, Teknik, Mentor) "Soru seç" düğmesi bunu açar.
+// değerlendirme türünün (Öz, Akran, Mentor) "Soru seç" düğmesi bunu açar. Yalnız türün
+// kendi ilişkilerini taşıyan sorular seçilebilir.
 // Sayfadan çıkmadan bir pencerede yalnız soru havuzu görünür; yetkinlik, tür ve
 // ilişki filtreleriyle sorular işaretlenir, "Ekle" seçilenleri çağırana verir.
 //
@@ -20,23 +21,25 @@ import { loadQuestionPickerAction } from "./question-bank-picker-actions";
 import {
   filterPickerQuestions,
   initialPickerFilter,
+  pickerDataFor,
   toggleSelection,
   type PickerFilter,
+  type PickerQuestion,
   type QuestionPickerData,
 } from "./question-bank-picker-data";
-import { EDITABLE_QUESTION_TYPES, QUESTION_TYPE_LABELS, RELATION_LABELS, RELATIONS, type Relation } from "./schemas";
+import { EDITABLE_QUESTION_TYPES, QUESTION_TYPE_LABELS, RELATION_LABELS, type Relation } from "./schemas";
 
 export const PICKER_LOAD_FAILED = "Soru havuzu yüklenemedi. Lütfen tekrar deneyin.";
 
 export type QuestionBankPickerProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The evaluation type's relation; the relation filter starts on it and can be changed. */
-  raterType: Relation | null;
+  /** The evaluation type's relations: only their questions are offered; the filter starts on the first. */
+  relations: readonly Relation[];
   /** Bank question ids already chosen for this type; they open ticked. */
   selectedIds: readonly string[];
-  /** "Ekle": the full chosen list (kept ones and new ones). The picker then closes. */
-  onConfirm: (ids: string[]) => void;
+  /** "Ekle": the full chosen list (kept ones and new ones) and those questions. The picker then closes. */
+  onConfirm: (ids: string[], questions: PickerQuestion[]) => void;
   /** Window title; defaults to "Soru seç · <ilişki>". */
   title?: string;
 };
@@ -46,14 +49,14 @@ type LoadState =
   | { status: "ready"; data: QuestionPickerData }
   | { status: "error"; message: string };
 
-export function pickerTitle(raterType: Relation | null): string {
-  return raterType ? `Soru seç · ${RELATION_LABELS[raterType]}` : "Soru seç";
+export function pickerTitle(relations: readonly Relation[]): string {
+  return relations.length > 0 ? `Soru seç · ${RELATION_LABELS[relations[0]]}` : "Soru seç";
 }
 
 export function QuestionBankPicker({
   open,
   onOpenChange,
-  raterType,
+  relations,
   selectedIds,
   onConfirm,
   title,
@@ -79,7 +82,7 @@ export function QuestionBankPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on opening
   }, [open]);
 
-  const heading = title ?? pickerTitle(raterType);
+  const heading = title ?? pickerTitle(relations);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -87,7 +90,8 @@ export function QuestionBankPicker({
         <DialogHeader>
           <DialogTitle>{heading}</DialogTitle>
           <DialogDescription>
-            Soru havuzundaki aktif sorular. İşaretlediğin sorular bu değerlendirme türüne eklenir.
+            Soru havuzundaki aktif sorular. İşaretlediğin sorular bu değerlendirme türüne eklenir. Birden çok türe
+            uyan bir soru seçilince hepsinde sorulur, çıkarılınca hepsinden çıkar.
           </DialogDescription>
         </DialogHeader>
 
@@ -96,11 +100,11 @@ export function QuestionBankPicker({
           // filter and the ticks start again from the props.
           <QuestionPickerPanel
             data={load.data}
-            raterType={raterType}
+            relations={relations}
             selectedIds={selectedIds}
             onCancel={() => onOpenChange(false)}
-            onConfirm={(ids) => {
-              onConfirm(ids);
+            onConfirm={(ids, questions) => {
+              onConfirm(ids, questions);
               onOpenChange(false);
             }}
           />
@@ -126,15 +130,22 @@ export function QuestionBankPicker({
 
 type QuestionPickerPanelProps = {
   data: QuestionPickerData;
-  raterType: Relation | null;
+  relations: readonly Relation[];
   selectedIds: readonly string[];
-  onConfirm: (ids: string[]) => void;
+  onConfirm: (ids: string[], questions: PickerQuestion[]) => void;
   onCancel: () => void;
 };
 
 /** Filters, the ticked list and "Ekle" / "Vazgeç". Holds only local state. */
-export function QuestionPickerPanel({ data, raterType, selectedIds, onConfirm, onCancel }: QuestionPickerPanelProps) {
-  const [filter, setFilter] = useState<PickerFilter>(() => initialPickerFilter(raterType));
+export function QuestionPickerPanel({
+  data: allData,
+  relations,
+  selectedIds,
+  onConfirm,
+  onCancel,
+}: QuestionPickerPanelProps) {
+  const data = pickerDataFor(allData, relations);
+  const [filter, setFilter] = useState<PickerFilter>(() => initialPickerFilter(relations));
   const [selected, setSelected] = useState<string[]>(() => [...selectedIds]);
 
   const visible = filterPickerQuestions(data.questions, filter);
@@ -177,8 +188,8 @@ export function QuestionPickerPanel({ data, raterType, selectedIds, onConfirm, o
           onChange={(event) => setFilter({ ...filter, relation: event.target.value as PickerFilter["relation"] })}
           className={selectClass}
         >
-          <option value="">Tüm ilişkiler</option>
-          {RELATIONS.map((relation) => (
+          {relations.length > 1 && <option value="">Tüm ilişkiler</option>}
+          {relations.map((relation) => (
             <option key={relation} value={relation}>
               {RELATION_LABELS[relation]}
             </option>
@@ -189,7 +200,7 @@ export function QuestionPickerPanel({ data, raterType, selectedIds, onConfirm, o
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         {visible.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            {data.questions.length === 0 ? "Soru havuzunda aktif soru yok." : "Bu filtreye uyan soru yok."}
+            {data.questions.length === 0 ? "Soru havuzunda bu türe uyan aktif soru yok." : "Bu filtreye uyan soru yok."}
           </p>
         ) : (
           <fieldset className="flex flex-col gap-2">
@@ -236,7 +247,7 @@ export function QuestionPickerPanel({ data, raterType, selectedIds, onConfirm, o
           <Button type="button" variant="ghost" onClick={onCancel}>
             Vazgeç
           </Button>
-          <Button type="button" onClick={() => onConfirm([...selected])}>
+          <Button type="button" onClick={() => onConfirm([...selected], data.questions.filter((question) => selected.includes(question.id)))}>
             Ekle
           </Button>
         </div>

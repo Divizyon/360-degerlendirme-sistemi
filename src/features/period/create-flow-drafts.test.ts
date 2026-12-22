@@ -137,6 +137,26 @@ describe("sprint wizard draft", () => {
     expect(without.selectedQuestions).toEqual({});
   });
 
+  it("drops older picks that do not fit their type; a type left without any asks its bank questions", () => {
+    const questionPool = [
+      { id: "s1", raterTypes: ["self"] },
+      { id: "t1", raterTypes: ["teammate"] },
+      { id: "m1", raterTypes: ["member_to_mentor"] },
+    ];
+    const payload = {
+      ...(sprintWizardDraftSnapshot(state, { sprints, iterationId: 8 }).payload as object),
+      selectedQuestionIds: { lead: ["s1"], technical: ["t1"], self: ["t1"], teammate: [], mentor: ["s1", "m1", "archived"] },
+    };
+    const draft = opened("sprint", 3, payload as never);
+    expect(restoreSprintWizardDraft(draft, { sprints, questionPool }).selectedQuestions).toEqual({ teammate: [], mentor: ["m1"] });
+    // The bank could not be read: picks are kept as saved, except where nothing can be picked.
+    expect(restoreSprintWizardDraft(draft, { sprints, questionPool: null }).selectedQuestions).toEqual({
+      self: ["t1"],
+      teammate: [],
+      mentor: ["s1", "m1", "archived"],
+    });
+  });
+
   it("keeps the typed weights; an older draft without them opens with defaults", () => {
     const typed = { ...state, typeWeights: { self: "30", teammate: "70" }, questionWeights: { q1: "60", q2: "40" } };
     const snapshot = sprintWizardDraftSnapshot(typed, { sprints, iterationId: 8 });

@@ -24,6 +24,7 @@ import { directionLabel, evaluationTypeOf, type EvaluationTypeKey } from "./eval
 import { selectClassName } from "./form-styles";
 import { orderSelectedTypes } from "./sprint-wizard-assignments";
 import {
+  canPickQuestions,
   hasOwnQuestions,
   previewQuestionsFor,
   previewRelations,
@@ -37,6 +38,9 @@ import { SCHEDULE_CLOSE_TIME } from "./sprint-wizard-schedule";
 export const FORMS_STEP_TITLE = "Formlar";
 export const FORMS_STEP_DESCRIPTION =
   "Soru seçmediğin türler soru havuzundaki aktif sorularını sorar. Soruları Kontrol adımında görür, sıralar ve çıkarırsın.";
+
+/** In place of "Soru seç" for a type no bank question can belong to (İlerleme anketi, Lead, Teknik). */
+export const NOT_PICKABLE_LABEL = "Bu tür için soru havuzundan soru seçilemez.";
 
 export type SprintWizardFormsStepProps = {
   /** Selected evaluation type keys; shown in display order. */
@@ -94,7 +98,10 @@ export function SprintWizardFormsStep({
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
-                  {onPickQuestions && (
+                  {!canPickQuestions(key) && (
+                    <span className="text-sm text-[var(--text-secondary)]">{NOT_PICKABLE_LABEL}</span>
+                  )}
+                  {onPickQuestions && canPickQuestions(key) && (
                     <Button type="button" variant="outline" onClick={() => onPickQuestions(key)}>
                       <ListPlus aria-hidden="true" />
                       {own ? "Soruları değiştir" : "Soru seç"}

@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  applyPickedQuestions,
+  canPickQuestions,
   defaultQuestionIds,
+  extendQuestionPool,
   hasOwnQuestions,
   loadSprintWizardFormPreview,
   loadSprintWizardQuestionPool,
@@ -14,7 +17,8 @@ import {
   SPRINT_WIZARD_FORM_PREVIEW_MESSAGES,
   SPRINT_WIZARD_FORMS_MESSAGES,
   type SprintWizardQuestionPool,
-  TYPE_PICKER_RELATION,
+  pickerRelations,
+  shareQuestionsAcrossTypes,
   typeQuestionIds,
   typeQuestionsSummary,
   noQuestionsBlocker,
@@ -60,7 +64,7 @@ describe("questions of a type", () => {
 
   it("summarises the count and where the questions come from", () => {
     expect(typeQuestionsSummary(POOL, {}, "teammate")).toBe("3 soru · Soru havuzu");
-    expect(typeQuestionsSummary(POOL, { self: ["t1", "t2"] }, "self")).toBe("2 soru · Seçilen sorular");
+    expect(typeQuestionsSummary(POOL, { teammate: ["t1", "t2"] }, "teammate")).toBe("2 soru · Seçilen sorular");
     expect(typeQuestionsSummary(POOL, {}, "technical")).toBe("Soru yok · Soru havuzu");
   });
 
@@ -73,15 +77,23 @@ describe("questions of a type", () => {
     expect(questionIdsToCopy(["teammate"], POOL, { teammate: [] })).toEqual([]);
   });
 
-  it("the picker starts on the type's relation; types without a bank relation get null", () => {
-    expect(TYPE_PICKER_RELATION).toMatchObject({
-      self: "self",
-      teammate: "teammate",
-      mentor: "mentor",
-      lead: null,
-      technical: null,
-      progress_survey: null,
-    });
+  it("the picker offers the type's relations; İlerleme anketi, Lead and Teknik cannot pick", () => {
+    expect(pickerRelations("self")).toEqual(["self"]);
+    expect(pickerRelations("teammate")).toEqual(["teammate"]);
+    expect(pickerRelations("mentor")).toEqual(["mentor", "member_to_mentor"]);
+    for (const key of ["progress_survey", "lead", "technical"] as const) {
+      expect(pickerRelations(key)).toEqual([]);
+      expect(canPickQuestions(key)).toBe(false);
+    }
+  });
+
+  it("leaves out picks that do not fit the type or left the active bank: not counted, not copied", () => {
+    const picked = { lead: ["s1"], technical: ["t1"], self: ["t1", "s1", "gone"], mentor: ["m1", "t2"] };
+    expect(typeQuestionIds(POOL, picked, "lead")).toEqual([]);
+    expect(typeQuestionIds(POOL, picked, "self")).toEqual(["s1"]);
+    expect(typeQuestionIds(POOL, picked, "mentor")).toEqual(["m1"]);
+    expect(questionIdsToCopy(["self", "lead", "technical", "mentor"], POOL, picked)).toEqual(["s1", "m1"]);
+    expect(typesWithoutQuestions(POOL, picked, ["self", "lead", "technical"])).toEqual(["lead", "technical"]);
   });
 });
 
@@ -97,8 +109,9 @@ describe("editing a type's questions", () => {
 
   it("swaps with the shown neighbour, skipping questions of the other relation", () => {
     // Mentor: m1 is Üye → Mentor; f1 and f2 are Mentor → Üye. Shown: the Mentor → Üye ones.
+    const pool = [...POOL, { id: "f1", raterTypes: ["mentor"] }, { id: "f2", raterTypes: ["mentor"] }];
     const selected = { mentor: ["f1", "m1", "f2"] };
-    expect(moveShownQuestion(POOL, selected, "mentor", ["f1", "f2"], "f2", -1)).toEqual({ mentor: ["f2", "m1", "f1"] });
+    expect(moveShownQuestion(pool, selected, "mentor", ["f1", "f2"], "f2", -1)).toEqual({ mentor: ["f2", "m1", "f1"] });
   });
 
   it("swaps a shared question in every type that asks both (one position per period)", () => {
@@ -131,6 +144,36 @@ describe("editing a type's questions", () => {
       "t2",
       "m1",
     ]);
+  });
+});
+
+// A period has one copy of a question, asked by every type it fits.
+describe("questions shared by several types", () => {
+  it("a question asked in one selected type is in the other selected types it fits", () => {
+    // Akran's own list has no s1, but Öz asks it and s1 also has the Akran relation.
+    const selected = { teammate: ["t1"] };
+    expect(shareQuestionsAcrossTypes(POOL, selected, ["self", "teammate"])).toEqual({ teammate: ["t1", "s1"] });
+    // Öz not selected: s1 is not copied, so Akran does not get it.
+    expect(shareQuestionsAcrossTypes(POOL, selected, ["teammate"])).toBe(selected);
+    expect(shareQuestionsAcrossTypes(POOL, {}, ["self", "teammate"])).toEqual({});
+  });
+
+  it("unticking a shared question in the picker takes it out of every type", () => {
+    const next = applyPickedQuestions(POOL, {}, "teammate", ["t2", "t1"]);
+    expect(next).toEqual({ teammate: ["t2", "t1"], self: [] });
+    expect(questionIdsToCopy(["self", "teammate"], POOL, shareQuestionsAcrossTypes(POOL, next, ["self", "teammate"]))).toEqual(["t2", "t1"]);
+  });
+
+  it("does not pick for a type without a bank relation", () => {
+    const selected = {};
+    expect(applyPickedQuestions(POOL, selected, "lead", ["t1"])).toBe(selected);
+  });
+
+  it("keeps a picked question that was added to the bank after the page was opened", () => {
+    const pool = extendQuestionPool(POOL, [{ id: "new", raterTypes: ["self"] }, POOL[0]]);
+    expect(pool.map((question) => question.id)).toEqual(["t1", "s1", "m1", "t2", "new"]);
+    expect(typeQuestionIds(pool, applyPickedQuestions(pool, {}, "self", ["s1", "new"]), "self")).toEqual(["s1", "new"]);
+    expect(extendQuestionPool(POOL, [POOL[0]])).toBe(POOL);
   });
 });
 
@@ -244,5 +287,8 @@ describe("typesWithoutQuestions / noQuestionsBlocker (PR #209 review K-7)", () =
     expect(typesWithoutQuestions(pool, { teammate: [] }, ["teammate"])).toEqual(["teammate"]);
     expect(noQuestionsBlocker([])).toBeNull();
     expect(noQuestionsBlocker(["technical"])).toContain("Soru havuzunda aktif sorusu olmayan tür: Teknik");
+    // Nothing can be picked for Teknik, so the way out is the Türler step; Akran can pick.
+    expect(noQuestionsBlocker(["teammate", "technical"])).toContain("Teknik için soru seçilemez; Türler adımında");
+    expect(noQuestionsBlocker(["teammate"])).not.toContain("Türler adımında");
   });
 });

@@ -46,11 +46,15 @@ import {
 } from "./sprint-wizard-assignments";
 import { SprintWizardAssignmentsStep } from "./sprint-wizard-assignments-step";
 import {
+  applyPickedQuestions,
+  extendQuestionPool,
   noQuestionsBlocker,
+  pickerRelations,
   questionIdsToCopy,
-  TYPE_PICKER_RELATION,
+  shareQuestionsAcrossTypes,
   typeQuestionIds,
   typesWithoutQuestions,
+  type SprintWizardBankQuestion,
   type SprintWizardQuestionPool,
   type SprintWizardSelectedQuestions,
 } from "./sprint-wizard-forms";
@@ -102,14 +106,16 @@ export type SprintWizardScreenProps = {
 export function SprintWizardScreen({
   iteration,
   sprints,
-  questionPool,
+  questionPool: loadedPool,
   questionPoolError = null,
   initialStepIndex = 0,
   initialSprintIds = [],
   draft = null,
 }: SprintWizardScreenProps) {
   // A draft gives the starting state (what no longer exists is dropped).
-  const [restored] = useState(() => (draft ? restoreSprintWizardDraft(draft, { sprints }) : null));
+  const [restored] = useState(() =>
+    draft ? restoreSprintWizardDraft(draft, { sprints, questionPool: questionPoolError ? null : loadedPool }) : null,
+  );
   const [stepIndex, setStepIndex] = useState(restored?.stepIndex ?? clampStepIndex(initialStepIndex));
   const [sprintIds, setSprintIds] = useState<number[]>(restored?.sprintIds ?? initialSprintIds);
   const [types, setTypes] = useState<EvaluationTypeKey[]>(restored?.types ?? [...ALL_EVALUATION_TYPE_KEYS]);
@@ -127,6 +133,9 @@ export function SprintWizardScreen({
     restored?.selectedQuestions ?? {},
   );
   const [pickerKey, setPickerKey] = useState<EvaluationTypeKey | null>(null);
+  // Picked questions that were added to the bank after this page was opened.
+  const [pickedQuestions, setPickedQuestions] = useState<readonly SprintWizardBankQuestion[]>([]);
+  const questionPool = extendQuestionPool(loadedPool, pickedQuestions);
   // Puan ağırlıkları (Efe, 21 Ara): only typed values are kept; the rest show defaults.
   const [typeWeights, setTypeWeights] = useState<TypeWeightValues>(restored?.typeWeights ?? {});
   const [questionWeights, setQuestionWeights] = useState<SprintWizardQuestionWeights>(restored?.questionWeights ?? {});
@@ -151,11 +160,13 @@ export function SprintWizardScreen({
   const selectedSprints = sprints.filter((sprint) => sprintIds.includes(sprint.id));
   const count = estimateEvaluationCount(selectedSprints, types, peerCount);
   const step = SPRINT_WIZARD_STEPS[stepIndex];
-  const groups = scoringGroups(types, questionPool, selectedQuestions);
+  // What the periods really ask: a question shared by several selected types is in all of them.
+  const askedQuestions = shareQuestionsAcrossTypes(questionPool, selectedQuestions, types);
+  const groups = scoringGroups(types, questionPool, askedQuestions);
   const weightProblems = questionWeightProblems(groups, questionWeights, questionPool);
   const typeWeightError = typeWeightsError(types, typeWeights);
   // K-7: a type without questions would make periods that can never start.
-  const questionBlocker = noQuestionsBlocker(typesWithoutQuestions(questionPool, selectedQuestions, types));
+  const questionBlocker = noQuestionsBlocker(typesWithoutQuestions(questionPool, askedQuestions, types));
   const blockers = [
     ...saveBlockers({ sprints: selectedSprints, types, peerCount, peerCountText, schedule }),
     ...(typeWeightError ? [typeWeightError] : []),
@@ -214,8 +225,9 @@ export function SprintWizardScreen({
   }
 
   /** "Ekle" in the picker: the full list, in the order picked, becomes the type's questions. */
-  function applyPickedQuestions(key: EvaluationTypeKey, ids: string[]) {
-    setSelectedQuestions((current) => ({ ...current, [key]: ids }));
+  function pickQuestions(key: EvaluationTypeKey, ids: string[], questions: readonly SprintWizardBankQuestion[]) {
+    setPickedQuestions((current) => [...current, ...questions]);
+    setSelectedQuestions(applyPickedQuestions(extendQuestionPool(questionPool, questions), askedQuestions, key, ids));
   }
 
   async function save(mode: SaveMode) {
@@ -229,7 +241,7 @@ export function SprintWizardScreen({
           peerCount,
           schedule,
           mode,
-          questionIds: questionIdsToCopy(types, questionPool, selectedQuestions),
+          questionIds: questionIdsToCopy(types, questionPool, askedQuestions),
           weights: weightsToSave(types, typeWeights, groups, questionWeights),
           done: createdKeys,
           resume: resumeIds,
@@ -361,7 +373,7 @@ export function SprintWizardScreen({
                 types={types}
                 pool={questionPool}
                 poolError={questionPoolError}
-                selectedQuestions={selectedQuestions}
+                selectedQuestions={askedQuestions}
                 onPickQuestions={setPickerKey}
                 onClearQuestions={clearQuestions}
               />
@@ -402,7 +414,7 @@ export function SprintWizardScreen({
               <SprintWizardReviewQuestions
                 types={types}
                 pool={questionPool}
-                selectedQuestions={selectedQuestions}
+                selectedQuestions={askedQuestions}
                 onChange={setSelectedQuestions}
                 onPickQuestions={setPickerKey}
                 title={selectedSprints[0]?.displayName ?? "Sprint değerlendirmesi"}
@@ -455,10 +467,16 @@ export function SprintWizardScreen({
               onOpenChange={(open) => {
                 if (!open) setPickerKey(null);
               }}
-              raterType={TYPE_PICKER_RELATION[pickerKey]}
+              relations={pickerRelations(pickerKey)}
               // The type's current questions (the bank default too) start selected.
-              selectedIds={typeQuestionIds(questionPool, selectedQuestions, pickerKey)}
-              onConfirm={(ids) => applyPickedQuestions(pickerKey, ids)}
+              selectedIds={typeQuestionIds(questionPool, askedQuestions, pickerKey)}
+              onConfirm={(ids, questions) =>
+                pickQuestions(
+                  pickerKey,
+                  ids,
+                  questions.map((question) => ({ ...question, raterTypes: question.relations })),
+                )
+              }
               title={`Soru seç · ${evaluationTypeOf(pickerKey).label}`}
             />
           )}

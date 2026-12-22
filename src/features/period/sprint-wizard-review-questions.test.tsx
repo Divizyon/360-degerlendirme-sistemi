@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SprintWizardPreviewQuestion, SprintWizardQuestionPool } from "./sprint-wizard-forms";
+import { NOT_PICKABLE_LABEL } from "./sprint-wizard-forms-step";
 import {
   REMOVE_NOTE,
   REVIEW_EMPTY_LABEL,
@@ -80,10 +81,17 @@ describe("SprintWizardReviewQuestions", () => {
   });
 
   it("a type without questions says so and offers 'Soru seç'", () => {
-    const html = render({ types: ["technical"], onPickQuestions: () => {} });
+    const html = render({ types: ["mentor"], onPickQuestions: () => {} });
     expect(html).toContain(REVIEW_EMPTY_LABEL);
     expect(html).not.toContain(REVIEW_LOADING_LABEL);
-    expect(html).toContain("Soru seç<span class=\"sr-only\">: Teknik</span>");
+    expect(html).toContain("Soru seç<span class=\"sr-only\">: Mentor</span>");
+  });
+
+  it("a type no bank question can belong to (Teknik) has no 'Soru seç'", () => {
+    const html = render({ types: ["technical"], onPickQuestions: () => {} });
+    expect(html).toContain(NOT_PICKABLE_LABEL);
+    expect(html).not.toContain("Soru seç<span");
+    expect(html).not.toContain(REVIEW_EMPTY_LABEL);
   });
 
   it("an emptied type (own empty list) shows no questions", () => {

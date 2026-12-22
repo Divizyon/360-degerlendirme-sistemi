@@ -7,6 +7,7 @@ import { PREVIEW_NOT_SENT_LABEL } from "./evaluation-form";
 import type { EvaluationOption, QuestionType } from "./evaluation-form-types";
 import type { SprintWizardPreviewQuestion, SprintWizardQuestionPool } from "./sprint-wizard-forms";
 import {
+  NOT_PICKABLE_LABEL,
   PREVIEW_EMPTY_LABEL,
   PREVIEW_RATEE_NAME,
   PreviewForm,
@@ -98,7 +99,10 @@ describe("SprintWizardFormsStep", () => {
 
   it("each row has 'Soru seç'; with own questions 'Soruları değiştir' and 'Temizle'", () => {
     const html = render({ onPickQuestions: () => {}, onClearQuestions: () => {}, selectedQuestions: { teammate: ["t1"] } });
-    expect(html.match(/>Soru seç<span class="sr-only">/g)).toHaveLength(2);
+    // Not for Teknik: no bank question can belong to it.
+    expect(html.match(/>Soru seç<span class="sr-only">/g)).toHaveLength(1);
+    expect(html).not.toContain(": Teknik</span>");
+    expect(html).toContain(NOT_PICKABLE_LABEL);
     expect(html).toContain("Soruları değiştir<span class=\"sr-only\">: Akran</span>");
     expect(html).toContain(">1 soru · Seçilen sorular<");
     expect(html.match(/Temizle<span/g)).toHaveLength(1);

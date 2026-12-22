@@ -154,6 +154,37 @@ describe("SprintWizardScreen Formlar step", () => {
   });
 });
 
+describe("SprintWizardScreen · types nothing can be picked for", () => {
+  it("offers 'Soru seç' only for Öz, Akran and Mentor", () => {
+    const html = render({ initialStepIndex: 3, initialSprintIds: [12] });
+    expect([...html.matchAll(/>Soru seç<span class="sr-only">: ([^<]+)</g)].map((match) => match[1])).toEqual(["Öz", "Akran", "Mentor"]);
+    expect(html.match(/Bu tür için soru havuzundan soru seçilemez\./g)).toHaveLength(3);
+  });
+
+  it("a draft that picked an Öz question for Lead no longer gets past the no-question blocker", () => {
+    const html = render({
+      questionPool: [{ id: "s1", raterTypes: ["self"] }],
+      draft: {
+        id: "6b1d2f3a-4c5e-4f60-8a71-92b3c4d5e6f7",
+        kind: "sprint",
+        step: 5,
+        version: 1,
+        iterationId: 8,
+        payload: {
+          sprintIds: [11],
+          types: ["self", "lead"],
+          peerCount: 4,
+          schedule: { startsOn: "2099-12-22", endsOn: "2099-12-29", autoSend: true, sendReminders: true },
+          scheduleTouched: true,
+          selectedQuestionIds: { lead: ["s1"] },
+        },
+      },
+    });
+    expect(html).toContain("Soru havuzunda aktif sorusu olmayan tür: Lead.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Taslak kaydet/);
+  });
+});
+
 describe("SprintWizardScreen · types without questions (PR #209 review K-7)", () => {
   it("Kontrol names them and keeps both save buttons closed", () => {
     const html = render({ initialStepIndex: 5, initialSprintIds: [11], questionPool: [] });
