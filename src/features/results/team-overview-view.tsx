@@ -402,7 +402,8 @@ function RemainingCard({ completion }: { completion: CompletionRate }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <MeterBar percent={share} color="var(--text-secondary)" />
+        {/* Efe (23 Ara): fills from 0 on first load (globals.css overview-meter-rise). */}
+        <MeterBar percent={share} color="var(--text-secondary)" className="overview-meter-rise" />
       </CardContent>
     </Card>
   );
@@ -437,8 +438,10 @@ function ClosingCard({
                 key={index}
                 className={cn(
                   "h-2.5 min-w-0 flex-1 rounded-sm",
-                  index < days.passedDays ? "bg-[var(--accent-default)]" : "bg-[var(--bg-muted)]",
+                  // Efe (23 Ara): the passed days fill in from the left on first load (overview-day-rise).
+                  index < days.passedDays ? "overview-day-rise bg-[var(--accent-default)]" : "bg-[var(--bg-muted)]",
                 )}
+                style={index < days.passedDays ? { animationDelay: `${index * 40}ms` } : undefined}
               />
             ))}
           </div>

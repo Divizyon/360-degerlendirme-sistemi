@@ -212,6 +212,20 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
     expect(text(renderToStaticMarkup(<TeamOverviewView data={DATA} />))).toContain("Günlük tamamlama verisi yok.");
   });
 
+  it("fills the passed days and the remaining bar from 0 on first load (Efe 23 Ara); the final values stay in the DOM", () => {
+    const activity = {
+      daysLeft: 3,
+      lastSevenDays: Array.from({ length: 7 }, (_, index) => ({ date: `2026-12-${15 + index}`, count: index === 6 ? 1 : 0 })),
+    };
+    const html = renderToStaticMarkup(<TeamOverviewView data={{ ...DATA, activity }} />);
+    // 7 of 8 days passed: only those animate, one after the other.
+    expect(html.match(/overview-day-rise/g)).toHaveLength(7);
+    expect(html).toContain("animation-delay:240ms");
+    expect(html).not.toContain("animation-delay:280ms");
+    expect(html).toContain("overview-meter-rise");
+    expect(text(html)).toContain("Geçen gün 7/8");
+  });
+
   it("lists the teams with the team and page-wide reminders while the period is open", () => {
     const html = renderToStaticMarkup(<TeamOverviewView data={DATA} />);
     expect(text(html)).toContain("Çınar 1 katılımcı");
