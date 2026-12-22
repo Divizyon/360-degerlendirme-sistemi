@@ -18,7 +18,6 @@ import {
   INVENTORY_BACK_LABEL,
   INVENTORY_RECORD_TEXT,
   inventoryBackHref,
-  inventoryFormVersion,
   inventoryPeriodAction,
   inventoryPeriodSubtitle,
   inventoryPeriodTitle,
@@ -39,7 +38,6 @@ export type InventoryPeriodViewProps = {
   };
   /** "Kapsam": distinct participants (inventoryScopeCount). */
   participantCount: number;
-  hasQuestionSet: boolean;
   canUpdatePeriods: boolean;
   /**
    * "Yayından kaldır" button from the results feature, rendered by the page
@@ -52,14 +50,12 @@ export type InventoryPeriodViewProps = {
 export function InventoryPeriodView({
   period,
   participantCount,
-  hasQuestionSet,
   canUpdatePeriods,
   unpublishButton,
 }: InventoryPeriodViewProps) {
   const title = inventoryPeriodTitle(period.source);
   const starts = splitIstanbulDateTime(period.startsAt);
   const ends = splitIstanbulDateTime(period.endsAt);
-  const version = inventoryFormVersion(hasQuestionSet, period.iteration?.name ?? null);
 
   return (
     <>
@@ -81,11 +77,11 @@ export function InventoryPeriodView({
         }
       />
 
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {/* Efe (23 Ara): no "Form sürümü" card; the three cards fill the row (stacked on phones). */}
+      <dl className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Başlangıç" value={starts.date} caption={starts.time} />
         <StatCard label="Bitiş" value={ends.date} caption={ends.time} />
         <StatCard label="Kapsam" value={String(participantCount)} caption="program katılımcısı" />
-        <StatCard label="Form sürümü" value={version.value} caption={version.caption} />
       </dl>
 
       <SectionCard

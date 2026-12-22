@@ -63,20 +63,6 @@ export function inventoryScopeCount(
   return own > 0 ? own : distinctParticipants(squadPeriodRows);
 }
 
-/**
- * "Form sürümü". An iteration has one inventory question set
- * (deg360.inventory_question_sets, unique per iteration) and the table has no
- * version column, so an existing set is "v1"; no set is "—".
- */
-export function inventoryFormVersion(
-  hasQuestionSet: boolean,
-  iterationName: string | null,
-): { value: string; caption: string } {
-  if (!hasQuestionSet) return { value: "—", caption: "Soru seti tanımlanmamış" };
-  const name = iterationName?.trim();
-  return { value: "v1", caption: name ? `Envanter ${name} • v1` : "Envanter • v1" };
-}
-
 /** The one action in the header, chosen by the period's status. Only existing actions. */
 export type InventoryPeriodAction =
   | { kind: "edit"; href: string; label: "Düzenle" }

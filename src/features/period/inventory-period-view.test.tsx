@@ -21,7 +21,6 @@ function render(overrides: Partial<InventoryPeriodViewProps> = {}, period: Parti
         ...period,
       }}
       participantCount={42}
-      hasQuestionSet
       canUpdatePeriods
       {...overrides}
     />,
@@ -37,7 +36,7 @@ describe("InventoryPeriodView", () => {
     expect(html).toContain("Program başı envanteri");
     expect(html).toContain('data-slot="inventory-status-pill"');
     expect(html).toContain("Kapandı");
-    for (const label of ["Başlangıç", "Bitiş", "Kapsam", "Form sürümü"]) {
+    for (const label of ["Başlangıç", "Bitiş", "Kapsam"]) {
       expect(html).toContain(`>${label}</dt>`);
     }
     expect(html).toContain(">16.11.2026<");
@@ -46,8 +45,10 @@ describe("InventoryPeriodView", () => {
     expect(html).toContain(">23:59<");
     expect(html).toContain(">42<");
     expect(html).toContain("program katılımcısı");
-    expect(html).toContain(">v1<");
-    expect(html).toContain("Envanter Güz 2026 • v1");
+    // Efe (23 Ara): no "Form sürümü" card; the three cards fill one row.
+    expect(html).not.toContain("Form sürümü</dt>");
+    expect(html).not.toContain(">v1<");
+    expect(html).toMatch(/<dl class="grid gap-4 sm:grid-cols-3">/);
   });
 
   it("shows the inventory record card with its link", () => {
@@ -75,11 +76,5 @@ describe("InventoryPeriodView", () => {
     expect(published).toContain("Yayından kaldır");
     expect(published).toContain("Yayımlandı");
     expect(published).not.toContain("/sonuclar\"");
-  });
-
-  it("shows a dash when the iteration has no question set", () => {
-    const html = render({ hasQuestionSet: false });
-    expect(html).toContain(">—<");
-    expect(html).toContain("Soru seti tanımlanmamış");
   });
 });
