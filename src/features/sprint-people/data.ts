@@ -49,14 +49,13 @@ export async function getSprintPeople(periods: readonly SprintPeriodRef[]): Prom
   try {
     const db = (await supabase()).schema("deg360");
     const periodIds = periods.map((p) => p.periodId);
-    const [participants, typeScores, assignments, periodIterations] = await Promise.all([
+    const [participants, typeScores, periodIterations] = await Promise.all([
       db.from("period_participants").select("period_id, participant_id, removed_at").in("period_id", periodIds),
       db
         .from("participant_type_scores")
         .select("period_id, participant_id, evaluation_type, score")
         .in("period_id", periodIds)
         .is("evaluation_type", null),
-      db.from("assignments").select("period_id, rater_id, status, removed_at").in("period_id", periodIds),
       db.from("periods").select("iteration_id").in("id", periodIds),
     ]);
     const participantRows = check(participants) ?? [];
@@ -76,7 +75,6 @@ export async function getSprintPeople(periods: readonly SprintPeriodRef[]): Prom
         participants: participantRows,
         users: check(users) ?? [],
         typeScores: check(typeScores) ?? [],
-        assignments: check(assignments) ?? [],
         levels: levels === null ? null : levels.map(({ label, minScore, maxScore }) => ({ label, minScore, maxScore })),
       }),
     };

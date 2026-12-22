@@ -13,7 +13,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HeatCell } from "@/components/ui-kit/heat-cell";
-import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { SectionCard } from "@/components/ui-kit/section-card";
 
 import { filterAndSortPeople, type SprintPeopleSort, type SprintPerson } from "./build-sprint-people";
@@ -22,7 +21,6 @@ import { personPageHref } from "./person-view-state";
 const SORTS: { value: SprintPeopleSort; label: string }[] = [
   { value: "name", label: "Ada göre" },
   { value: "score", label: "Puana göre" },
-  { value: "tasks", label: "Eksik göreve göre" },
 ];
 
 function formatScore(value: number): string {
@@ -99,7 +97,6 @@ export function SprintPeopleCard({
                     <TableHead>Ekip</TableHead>
                     <TableHead numeric>Genel puan (1–5)</TableHead>
                     <TableHead>Seviye</TableHead>
-                    <TableHead className="min-w-40">Görevleri</TableHead>
                     <TableHead>
                       <span className="sr-only">Yanıtları</span>
                     </TableHead>
@@ -107,7 +104,6 @@ export function SprintPeopleCard({
                 </TableHeader>
                 <TableBody>
                   {visible.map((person) => {
-                    const percent = person.totalTasks === 0 ? 0 : (person.completedTasks / person.totalTasks) * 100;
                     return (
                       <TableRow key={person.participantId}>
                         <TableCell className="font-semibold">
@@ -142,14 +138,6 @@ export function SprintPeopleCard({
                           ) : (
                             <span className="text-[var(--text-secondary)]">—</span>
                           )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <MeterBar percent={percent} size="sm" className="w-20" />
-                            <span className="text-sm tabular-nums">
-                              {person.completedTasks}/{person.totalTasks}
-                            </span>
-                          </div>
                         </TableCell>
                         <TableCell className="text-right">
                           <Link

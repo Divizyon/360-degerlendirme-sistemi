@@ -26,12 +26,6 @@ describe("buildSprintPeople", () => {
       { period_id: "p2", participant_id: "a", evaluation_type: null, score: 3 },
       { period_id: "p1", participant_id: "a", evaluation_type: "self", score: 1 },
     ],
-    assignments: [
-      { period_id: "p1", rater_id: "a", status: "completed", removed_at: null },
-      { period_id: "p2", rater_id: "a", status: "pending", removed_at: null },
-      { period_id: "p1", rater_id: "a", status: "completed", removed_at: "2026-12-02" },
-      { period_id: "p1", rater_id: "b", status: "draft", removed_at: null },
-    ],
     // Seviye kayıtlı level_id'den değil, sprint genel puanından (iteration_levels aralığı).
     levels: [
       { label: "Gelişiyor", minScore: 1, maxScore: 3.49 },
@@ -43,15 +37,17 @@ describe("buildSprintPeople", () => {
     expect(people.map((p) => p.participantId).sort()).toEqual(["a", "b"]);
   });
 
-  it("genel puanların ortalamasını, görev sayılarını ve sprint genel puanının program seviyesini (iteration_levels) verir", () => {
+  it("genel puanların ortalamasını ve sprint genel puanının program seviyesini (iteration_levels) verir", () => {
     const a = people.find((p) => p.participantId === "a");
-    expect(a).toMatchObject({ name: "Ayşe Kurt", score: 3.5, completedTasks: 1, totalTasks: 2, levelLabel: "Usta", levelRank: { rank: 2, total: 2 } });
+    expect(a).toMatchObject({ name: "Ayşe Kurt", score: 3.5, levelLabel: "Usta", levelRank: { rank: 2, total: 2 } });
     expect(a?.teamNames).toEqual(["Çınar"]);
+    expect(a).not.toHaveProperty("completedTasks");
+    expect(a).not.toHaveProperty("totalTasks");
   });
 
   it("puan yoksa puan ve seviye null, ad yoksa yedek ad", () => {
     const b = people.find((p) => p.participantId === "b");
-    expect(b).toMatchObject({ name: UNKNOWN_PERSON, score: null, completedTasks: 0, totalTasks: 1, levelLabel: null, levelRank: null });
+    expect(b).toMatchObject({ name: UNKNOWN_PERSON, score: null, levelLabel: null, levelRank: null });
   });
 
   it("arar ve puana göre sıralar; puansız sona", () => {
@@ -74,7 +70,6 @@ describe("seviye listesi", () => {
       participants: [{ period_id: "p1", participant_id: "a", removed_at: null }],
       users: [],
       typeScores: [{ period_id: "p1", participant_id: "a", evaluation_type: null, score: 4 }],
-      assignments: [],
       levels: null,
     });
     expect(a).toMatchObject({ score: 4, levelLabel: null, levelRank: null });
