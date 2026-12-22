@@ -23,6 +23,7 @@ const inventorySectionRowSchema = z.object({
 import {
   isInventorySource,
   loadParticipantSprintResults,
+  sprintLabelsByPeriodId,
   type ParticipantDetailParams,
   type ParticipantPeriodSource,
   type ParticipantResultsLoadResult,
@@ -97,7 +98,10 @@ export async function getParticipantSprintResultsData(
 
       let periodQuery = deg360
         .from("periods")
-        .select("id, title, source, sprint_id, team_id, result_status, starts_at, published_at")
+        // GEÇİCİ: round is not in src/types/database.ts yet; read with readRound.
+        .select(
+          "id, title, source, sprint_id, team_id, result_status, starts_at, published_at, round" as "id, title, source, sprint_id, team_id, result_status, starts_at, published_at",
+        )
         .in("id", periodIds)
         .order("starts_at", { ascending: false });
 
@@ -175,8 +179,9 @@ export async function getParticipantSprintResultsData(
         }
       }
 
-      const sprintNameById = new Map(
-        (sprintsResult.data ?? []).map((row) => [row.id, row.name]),
+      const sprintLabels = sprintLabelsByPeriodId(
+        periodRows ?? [],
+        new Map((sprintsResult.data ?? []).map((row) => [row.id, row.name])),
       );
 
       return (periodRows ?? []).map((row) => {
@@ -187,8 +192,7 @@ export async function getParticipantSprintResultsData(
           id: row.id,
           title: row.title?.trim() || "Değerlendirme dönemi",
           source,
-          sprintName:
-            row.sprint_id !== null ? (sprintNameById.get(row.sprint_id) ?? null) : null,
+          sprintName: sprintLabels.get(row.id) ?? null,
           // Shared inventory periods store a single period.team_id; show the member's own squad.
           teamName: isInventorySource(source)
             ? (participantSquadName ?? periodTeamName)

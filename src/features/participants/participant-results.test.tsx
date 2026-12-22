@@ -19,6 +19,7 @@ import {
   levelBandMarkerPercent,
   loadParticipantSprintResults,
   parseParticipantDetailParams,
+  sprintLabelsByPeriodId,
   type LoadParticipantSprintResultsDeps,
 } from "./participant-results";
 import { ParticipantResultsView } from "./participant-results-view";
@@ -167,6 +168,31 @@ describe("parseParticipantDetailParams", () => {
     ).toBe(
       `/katilimcilar/${PARTICIPANT_ID}?donem=8&sprint=101&ekip=1&ara=deniz&gorunum=bagimsiz&degerlendirme=${PERIOD_INV_ID}&sekme=ayrinti`,
     );
+  });
+});
+
+describe("sprintLabelsByPeriodId", () => {
+  const row = (id: string, sprint_id: number | null, round?: number) => ({
+    id,
+    sprint_id,
+    team_id: 1,
+    source: "system",
+    ...(round === undefined ? {} : { round }),
+  });
+
+  it("numbers only the periods that share a sprint and squad", () => {
+    const labels = sprintLabelsByPeriodId(
+      [row("a", 4, 1), row("b", 4, 2), row("c", 5), row("d", null)],
+      new Map([
+        [4, "SPR-04"],
+        [5, "SPR-05"],
+      ]),
+    );
+    expect(Object.fromEntries(labels)).toEqual({
+      a: "SPR-04 · 1. değerlendirme",
+      b: "SPR-04 · 2. değerlendirme",
+      c: "SPR-05",
+    });
   });
 });
 

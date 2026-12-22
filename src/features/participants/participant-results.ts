@@ -2,6 +2,7 @@
 // Handles both "Sprint sonuçları" and "Sprintten bağımsız" tabs with a single unified layout.
 // No Supabase or Next.js imports.
 
+import { labelPeriodRounds, readRound } from "@/features/period/period-round-label";
 import {
   formatScore,
   RELATIONS,
@@ -273,6 +274,30 @@ export function buildParticipantPageHref(
   const serialized = qs.toString();
   const base = `/katilimcilar/${encodeURIComponent(participantId)}`;
   return serialized ? `${base}?${serialized}` : base;
+}
+
+/**
+ * Sprint name of each period by period id, with "· 2. değerlendirme" when the participant
+ * has several evaluations of the same sprint and squad. Otherwise the selector would
+ * list them under one identical name. Rows are deg360.periods rows (snake_case).
+ */
+export function sprintLabelsByPeriodId(
+  rows: readonly {
+    id: string;
+    sprint_id: number | null;
+    team_id: number | null;
+    source: string;
+  }[],
+  sprintNameById: ReadonlyMap<number, string>,
+): Map<string, string> {
+  const periods = rows.flatMap((row) => {
+    const name = row.sprint_id === null ? undefined : sprintNameById.get(row.sprint_id);
+    return name === undefined
+      ? []
+      : [{ id: row.id, name, sprintId: row.sprint_id, teamId: row.team_id, source: row.source, round: readRound(row) }];
+  });
+  const labels = labelPeriodRounds(periods, (period) => period.name);
+  return new Map([...labels].map(([period, label]) => [period.id, label]));
 }
 
 /** Picks requested period if present, else newest published, else newest overall. */
