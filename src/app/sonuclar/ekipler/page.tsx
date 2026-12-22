@@ -4,23 +4,23 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { deleteProgramLevelAction, saveProgramLevelAction } from "@/features/program-levels/actions";
-import { getProgramLevelsPageData } from "@/features/program-levels/data";
-import { selectProgramLevelRow } from "@/features/program-levels/load-program-levels";
-import { ProgramLevelCard } from "@/features/program-levels/program-level-card";
+import { IterationLevelCard } from "@/features/program-levels/iteration-level-card";
+import { listIterationLevelsForCard } from "@/features/program-levels/iteration-levels-data";
 import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
+import { getSprintPeople } from "@/features/sprint-people/data";
+import { SprintPeopleCard } from "@/features/sprint-people/sprint-people-card";
 import { getTeamResultsPageData } from "@/features/team-results/data";
-import { findSelectedTeam, parseSprintParam } from "@/features/team-results/load-team-results";
+import { parseSprintParam } from "@/features/team-results/load-team-results";
 import {
-  ROUND_PARAM,
+  parseTeamResultsTab,
   SPRINT_PARAM,
-  TEAM_PARAM,
+  TAB_PARAM,
   TeamResultsView,
 } from "@/features/team-results/team-results-view";
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: "Sonuçlar",
+  title: "Sprint sonuçları",
 };
 
 export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/ekipler">) {
@@ -62,40 +62,55 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
 
   // Rol yalnız düzeni seçer (prototip PAGES.dir); erişim kontrolü data.ts'deki izin kontrolündedir.
   const audience = role.status === "ok" && role.role === "direktor" ? "director" : "program";
-  const teamParam = parseSprintParam(params[TEAM_PARAM]);
-  const roundParam = parseSprintParam(params[ROUND_PARAM]);
-  const selectedTeam = findSelectedTeam(result.data.teams, teamParam, roundParam);
   const canReadProgramLevels =
     role.status === "ok" && (role.role === "direktor" || role.role === "program_ekibi");
 
-  const programLevelsResult =
-    canReadProgramLevels && result.data.selectedSprint !== null
-      ? await getProgramLevelsPageData()
+  // Efe (21 Ara): program seviyesi elle seçilmez; seçili sprintin genel puanı (sprintScore) programın seviye
+  // listesine (iteration_levels, RLS) göre sınıflanır. Aynı kart iki görünümde; düzenleme yalnız program ekibinde.
+  const iterationId = result.data.iterationId ?? null;
+  const iterationLevels =
+    canReadProgramLevels && result.data.selectedSprint !== null && iterationId !== null
+      ? await listIterationLevelsForCard(iterationId)
       : null;
+  const sprintAverage =
+    result.data.sprintComparison?.rows.find((row) => row.sprintId === result.data.selectedSprint?.id)?.average ??
+    result.data.programOverview?.overall.average ??
+    null;
+  const programLevelCard =
+    iterationLevels !== null && result.data.selectedSprint !== null ? (
+      <IterationLevelCard
+        sprintName={result.data.selectedSprint.name}
+        average={sprintAverage}
+        levels={iterationLevels}
+        canEdit={role.status === "ok" && role.role === "program_ekibi"}
+      />
+    ) : undefined;
 
-  const programLevelRow = programLevelsResult?.ok
-    ? selectProgramLevelRow(
-        programLevelsResult.data.periods,
-        result.data.teams.map((team) => team.periodId),
-        audience === "program" ? selectedTeam?.periodId : undefined,
-      )
-    : null;
-
-  const programLevelCard = programLevelRow ? (
-    <ProgramLevelCard
-      key={programLevelRow.periodId}
-      row={programLevelRow}
-      onSave={saveProgramLevelAction}
-      onDelete={deleteProgramLevelAction}
-    />
-  ) : undefined;
+  // Sprintin kişileri: yalnız program ekibi rolüne üretilir; getSprintPeople sunucuda rolü ayrıca kontrol eder.
+  const selectedSprint = result.data.selectedSprint;
+  const isProgramTeam = role.status === "ok" && role.role === "program_ekibi";
+  // Efe (22 Ara): kişiler ayrı sekmede; veri yalnız o sekme açıkken okunur.
+  const tab = parseTeamResultsTab(params[TAB_PARAM]);
+  const peopleResult =
+    isProgramTeam && tab === "people" && selectedSprint !== null
+      ? await getSprintPeople(result.data.teams.map((team) => ({ periodId: team.periodId, teamName: team.teamName })))
+      : null;
+  const peopleCard =
+    peopleResult && selectedSprint ? (
+      <SprintPeopleCard
+        people={peopleResult.ok ? peopleResult.data : []}
+        errorMessage={peopleResult.ok ? undefined : peopleResult.message}
+        sprintId={selectedSprint.id}
+        sprintName={selectedSprint.name}
+      />
+    ) : undefined;
 
   return (
     <TeamResultsView
       data={result.data}
       audience={audience}
-      teamParam={teamParam}
-      roundParam={roundParam}
+      people={peopleCard}
+      tab={tab}
       programLevel={programLevelCard}
       programLevelLink={
         <Suspense fallback={null}>

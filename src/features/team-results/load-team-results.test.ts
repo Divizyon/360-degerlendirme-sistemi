@@ -6,7 +6,6 @@ import {
   type LoadTeamResultsDeps,
   parseSprintParam,
   TEAM_RESULTS_MESSAGES,
-  teamRoundParam,
 } from "./load-team-results";
 
 function makeDeps(overrides: Partial<LoadTeamResultsDeps> = {}): LoadTeamResultsDeps {
@@ -93,7 +92,7 @@ describe("parseSprintParam", () => {
   });
 });
 
-describe("findSelectedTeam ve teamRoundParam (birden çok değerlendirme)", () => {
+describe("findSelectedTeam (birden çok değerlendirme)", () => {
   const teams = [
     { periodId: "a1", teamId: 10, round: 1 },
     { periodId: "a2", teamId: 10, round: 2 },
@@ -108,10 +107,6 @@ describe("findSelectedTeam ve teamRoundParam (birden çok değerlendirme)", () =
     expect(findSelectedTeam([], 10, 1)).toBeUndefined();
   });
 
-  it("bağlantıda sırayı yalnız ekibin birden çok değerlendirmesi varsa taşır", () => {
-    expect(teamRoundParam(teams[1]!, teams)).toBe(2);
-    expect(teamRoundParam(teams[2]!, teams)).toBeUndefined();
-  });
 });
 
 describe("loadTeamResults", () => {

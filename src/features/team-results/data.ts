@@ -49,7 +49,11 @@ export async function getTeamResultsPageData(sprintId: number | null): Promise<A
     },
 
     async listSprints(ids) {
-      return check(await (await ortak()).from("sprints").select("id, name, starts_on").in("id", ids));
+      return check(await (await ortak()).from("sprints").select("id, name, starts_on, iteration_id").in("id", ids));
+    },
+
+    async listIterationSprints(iterationId) {
+      return check(await (await ortak()).from("sprints").select("id, name, starts_on").eq("iteration_id", iterationId));
     },
 
     async listTeams(ids) {

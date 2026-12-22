@@ -4,8 +4,9 @@
 // Kararlar:
 // - Hesaba yalnız seçili sprintte sonucu yayımlanmış ekipler girer; kapsam "5 ekipten 3'ü" diye gösterilir
 //   (PO Büşra, 11 Aralık).
-// - Bir ekip aynı sprintte birden fazla kez yayımlandıysa yalnız en son yayımlanan dönemi girer
-//   (Tech Lead Ahmet, 12 Aralık).
+// - Sprintin yayımlanmış bütün değerlendirmeleri girer; bir ekip aynı sprintte birden fazla kez (ara, sonu)
+//   yayımlandıysa hepsi sayılır (Efe, 21 Aralık; önceki "yalnız en son dönem" kuralının yerine). Genel puan
+//   böylece Sprint karşılaştırmasındaki sprintScore ile aynıdır.
 // - Genel puan: ekip kartıyla aynı kural ve aynı kaynak. Her dönemin period_results satırındaki geçerli
 //   katılımcı puanlarının toplamı (total_score) ve sayısı (scored_count) toplanır; ortalama = Σ toplam ÷ Σ sayı.
 //   Böylece her geçerli katılımcı eşit ağırlıkla bir kez girer ve 3'ten az akran kuralı sprint-total.ts'ten gelir.
@@ -48,26 +49,13 @@ export type ProgramOverview = {
   competencies: ({ competencyId: string; name: string } & ProgramScores["overall"])[];
 };
 
-/** Her ekibin hesaba giren dönemi: yayımlanmışlar arasından en son yayımlanan. */
-export function pickCountedPeriods(periods: readonly ProgramOverviewPeriod[]): Map<number, string> {
-  const latest = new Map<number, ProgramOverviewPeriod>();
-  for (const period of periods) {
-    if (!period.published) continue;
-    const current = latest.get(period.teamId);
-    if (
-      current === undefined ||
-      (period.publishedAt ?? "") > (current.publishedAt ?? "") ||
-      ((period.publishedAt ?? "") === (current.publishedAt ?? "") && period.periodId > current.periodId)
-    ) {
-      latest.set(period.teamId, period);
-    }
-  }
-  return new Map([...latest].map(([teamId, period]) => [teamId, period.periodId]));
-}
-
 export function buildProgramOverview(input: ProgramOverviewInput): ProgramOverview {
-  const countedPeriodByTeam = pickCountedPeriods(input.periods);
-  const countedPeriods = new Set(countedPeriodByTeam.values());
+  const countedPeriods = new Set(input.periods.flatMap((p) => (p.published ? [p.periodId] : [])));
+  const countedPeriodsByTeam = new Map<number, string[]>();
+  for (const period of input.periods) {
+    if (!period.published) continue;
+    countedPeriodsByTeam.set(period.teamId, [...(countedPeriodsByTeam.get(period.teamId) ?? []), period.periodId]);
+  }
   const teamIds = new Set(input.periods.map((p) => p.teamId));
 
   type Participant = {
@@ -101,11 +89,11 @@ export function buildProgramOverview(input: ProgramOverviewInput): ProgramOvervi
 
   const scores = calculateProgramScores(
     [...teamIds].map((teamId) => {
-      const periodId = countedPeriodByTeam.get(teamId);
+      const periodIds = countedPeriodsByTeam.get(teamId) ?? [];
       return {
         teamId,
-        published: periodId !== undefined,
-        participants: periodId === undefined ? [] : [...(participantsByPeriod.get(periodId)?.values() ?? [])],
+        published: periodIds.length > 0,
+        participants: periodIds.flatMap((periodId) => [...(participantsByPeriod.get(periodId)?.values() ?? [])]),
       };
     }),
   );

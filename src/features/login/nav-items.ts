@@ -110,8 +110,8 @@ const NAV_ITEMS = {
   },
   teamResults: {
     href: "/sonuclar/ekipler",
-    // Efe (21 Ara): the page shows the program-wide results too, so just "Sonuçlar".
-    label: "Sonuçlar",
+    // Efe (22 Ara): "Sprint sonuçları" (the page is per sprint). The group heading stays "Sonuçlar".
+    label: "Sprint sonuçları",
     icon: Users,
   },
   inventoryResults: {

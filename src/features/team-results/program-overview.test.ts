@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { calculateSprintTotal } from "@/features/results/sprint-total";
 
-import { buildProgramOverview, pickCountedPeriods, type ProgramOverviewInput } from "./program-overview";
+import { buildProgramOverview, type ProgramOverviewInput } from "./program-overview";
 
 type Row = ProgramOverviewInput["participantResults"][number];
 
@@ -27,28 +27,6 @@ const competencies = [
   { id: "c1", name: "İletişim" },
   { id: "c2", name: "Ekip çalışması" },
 ];
-
-describe("pickCountedPeriods", () => {
-  it("takes only the latest published period of a team (Tech Lead, 12 Aralık)", () => {
-    const counted = pickCountedPeriods([
-      period("p-early", 1, true, "2026-12-01T10:00:00Z"),
-      period("p-late", 1, true, "2026-12-03T10:00:00Z"),
-      period("p-draft", 1, false),
-      period("p-other", 2),
-    ]);
-
-    expect(counted).toEqual(
-      new Map([
-        [1, "p-late"],
-        [2, "p-other"],
-      ]),
-    );
-  });
-
-  it("skips teams with no published period", () => {
-    expect(pickCountedPeriods([period("p1", 1, false)])).toEqual(new Map());
-  });
-});
 
 describe("buildProgramOverview", () => {
   it("averages valid participant overall scores of published teams with equal weight and reports coverage", () => {
@@ -141,7 +119,7 @@ describe("buildProgramOverview", () => {
     expect(overview.competencies).toEqual([]);
   });
 
-  it("counts a team published twice in the sprint once, with its latest period", () => {
+  it("counts every published period of a team in the sprint (rounds included, Efe 21 Aralık)", () => {
     const overview = buildProgramOverview({
       periods: [period("old", 1, true, "2026-12-01T10:00:00Z"), period("new", 1, true, "2026-12-05T10:00:00Z")],
       periodTotals: [totals("old", 1, 1), totals("new", 5, 1)],
@@ -151,8 +129,9 @@ describe("buildProgramOverview", () => {
 
     expect(overview.teamCount).toBe(1);
     expect(overview.publishedTeamCount).toBe(1);
-    expect(overview.overall).toEqual({ average: 5, count: 1 });
-    expect(overview.competencies).toEqual([{ competencyId: "c1", name: "İletişim", average: 5, count: 1 }]);
+    // Ara (1) ve sonu (5) ikisi de girer: Σ toplam ÷ Σ sayı = 6 / 2, sprintScore ile aynı kural.
+    expect(overview.overall).toEqual({ average: 3, count: 2 });
+    expect(overview.competencies).toEqual([{ competencyId: "c1", name: "İletişim", average: 3, count: 2 }]);
   });
 
   it("does not fail when the same person is in two team periods of the sprint (counted in each, like the team cards)", () => {
