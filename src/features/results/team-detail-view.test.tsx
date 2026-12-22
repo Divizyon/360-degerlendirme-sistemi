@@ -238,11 +238,12 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
     for (const anchor of html.match(/<a [\s\S]*?<\/a>/g) ?? []) expect(anchor).not.toContain("<button");
   });
 
-  it("shows the question set size of the evaluations next to the period (Efe, 21 Ara)", () => {
-    const one = text(renderToStaticMarkup(<TeamOverviewView data={DATA} questionSetLabel="13 soru" />));
-    expect(one).toContain("Sprint 3 · 13 soru Açık");
-    const range = text(renderToStaticMarkup(<TeamOverviewView data={DATA} questionSetLabel="13–15 soru" />));
-    expect(range).toContain("Sprint 3 · 13–15 soru");
+  it("has only the title and the selects at the top: no description, period line or status badge (Efe, 23 Ara)", () => {
+    const shown = text(renderToStaticMarkup(<TeamOverviewView data={DATA} />));
+    // Title, the select label(s), then straight the cards.
+    expect(shown).toMatch(/^ Genel bakış Dönem Tamamlanan görev/);
+    expect(shown).not.toContain("ne kadar tamamladığı");
+    expect(shown).not.toMatch(/Açık(?! değil)/);
   });
 
   it("shows the no-assignment message and no charts when nothing is assigned", () => {

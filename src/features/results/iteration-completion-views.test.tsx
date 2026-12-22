@@ -64,7 +64,7 @@ describe("program period select (049 EK 1)", () => {
     );
     expect(html).not.toContain("Tüm sprintler");
     expect(html).toContain('<option value="10" selected="">Sprint 1 (Geçmiş)</option>');
-    expect(html).toContain("Güz 2026 Dönemi · Sprint 1");
+    // Efe (23 Ara): no "Dönem · Sprint" line under the title; the selects show the choice.
     expect(html).toContain('href="/ilerleme/ekip/1?donem=8&amp;sprint=10"');
   });
 

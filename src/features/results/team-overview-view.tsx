@@ -41,7 +41,6 @@ import {
   type CumulativePoint,
 } from "./team-overview-data";
 
-const DESCRIPTION = "Seçili dönemde her ekibin değerlendirme görevlerini ne kadar tamamladığı.";
 const END_FORMAT = new Intl.DateTimeFormat("tr-TR", {
   day: "numeric",
   month: "short",
@@ -60,20 +59,13 @@ const END_FORMAT = new Intl.DateTimeFormat("tr-TR", {
 export function TeamOverviewView({
   data,
   timeline = [],
-  questionSetLabel = null,
 }: {
   data: OverallCompletionData;
-  /** Efe (21 Ara): "13 soru" / "13–15 soru" of the evaluations; null → not shown. */
-  questionSetLabel?: string | null;
   /** Efe rev42: the selected period's stages, built on the server; empty → no calendar card. */
   timeline?: readonly TimelineStep[];
 }) {
   const { periods, selectedPeriod, completion, teamCompletions, participantsByTeam } = data;
-  const description = data.selectedSprint
-    ? "Seçili sprintte her ekibin değerlendirme görevlerini ne kadar tamamladığı."
-    : data.scope
-    ? "Seçili program dönemindeki bütün değerlendirmelerde her ekibin görevlerini ne kadar tamamladığı."
-    : DESCRIPTION;
+  // Efe (23 Ara): only the title and the selects; no description or period/question/status line under it.
 
   const { sprints, selectedSprint = null } = data;
   const selects = selectedPeriod ? (
@@ -96,7 +88,6 @@ export function TeamOverviewView({
         <PageHeader
           title="Genel bakış"
           titleId="team-overview-heading"
-          description={description}
           actions={selects}
         />
         <EmptyState
@@ -112,7 +103,7 @@ export function TeamOverviewView({
   if (!selectedPeriod || !completion) {
     return (
       <section className="space-y-6" aria-labelledby="team-overview-heading">
-        <PageHeader title="Genel bakış" titleId="team-overview-heading" description={DESCRIPTION} />
+        <PageHeader title="Genel bakış" titleId="team-overview-heading" />
         <Card>
           <CardContent className="py-8 text-center">
             <p className="text-sm text-muted-foreground">
@@ -158,18 +149,8 @@ export function TeamOverviewView({
       <PageHeader
         title="Genel bakış"
         titleId="team-overview-heading"
-        description={description}
         actions={selects}
       />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-[var(--text-secondary)]">
-          {selectedPeriod.title}
-          {selectedSprint ? ` · ${selectedSprint.title}` : ""}
-          {questionSetLabel ? ` · ${questionSetLabel}` : ""}
-        </p>
-        <Badge variant={shown.status === "active" ? "info" : "neutral"}>{shown.statusLabel}</Badge>
-      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <CompletedCard completion={completion} points={points} />

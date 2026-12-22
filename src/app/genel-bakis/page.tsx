@@ -6,7 +6,6 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { getIterationCompletion } from "@/features/results/get-overall-completion";
 import { buildTimeline, istanbulToday } from "@/features/results/period-milestones";
 import { getIterationMilestones } from "@/features/results/period-milestones-data";
-import { getQuestionSetLabel } from "@/features/results/question-set-data";
 import { TeamOverviewView } from "@/features/results/team-overview-view";
 
 export const metadata: Metadata = {
@@ -60,13 +59,10 @@ async function OverviewContent({ searchParams }: OverviewPageProps) {
   // Efe (21 Ara): the calendar is computed from the program period, its sprints and
   // its non-draft evaluations, so it follows date changes.
   const periodIds = result.data.scope?.periodIds ?? [];
-  const [milestones, questionSet] = await Promise.all([
-    getIterationMilestones(result.data.scope?.iterationId ?? null, periodIds),
-    getQuestionSetLabel(periodIds),
-  ]);
+  const milestones = await getIterationMilestones(result.data.scope?.iterationId ?? null, periodIds);
   const timeline = buildTimeline(milestones, istanbulToday(new Date()));
 
-  return <TeamOverviewView data={result.data} timeline={timeline} questionSetLabel={questionSet} />;
+  return <TeamOverviewView data={result.data} timeline={timeline} />;
 }
 
 function MessageCard({ children }: { children: React.ReactNode }) {
