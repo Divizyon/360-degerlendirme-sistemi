@@ -32,9 +32,9 @@ function render(patch: Partial<StandaloneState>): string {
   return renderToStaticMarkup(<StandaloneRelationCard data={DATA} state={state} onChange={() => {}} />);
 }
 
-/** Text of the HTML with tags removed (entities decoded for the quote). */
+/** Text of the HTML with tags turned into spaces (entities decoded for the quote). */
 function text(html: string): string {
-  return html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
+  return html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 }
 
 /** The radio values that are checked, in order. */
@@ -58,7 +58,7 @@ describe("StandaloneRelationCard", () => {
       ["Belirli bir kişi", "Seçtiğin kişi hakkında yanıt toplanır"],
       ["Program ya da etkinlik", "Bir kişi değil, deneyim değerlendirilir"],
     ]) {
-      expect(body).toContain(title + description);
+      expect(body).toContain(`${title} ${description}`);
     }
     expect(html).not.toContain("Değerlendirme konusu");
   });
@@ -79,7 +79,7 @@ describe("StandaloneRelationCard", () => {
 
   it("peer: diagram, sentence and tags", () => {
     const body = text(render({ subject: "each_other" }));
-    expect(body).toContain("Ada Kaya, squad'ından 4 kişiyi değerlendirir. Onu da 4 kişi değerlendirir.");
+    expect(body).toContain("Ada Kaya , squad'ından 4 kişiyi değerlendirir. Onu da 4 kişi değerlendirir.");
     expect(body).toContain("4 ekip arkadaşı");
     expect(body).toContain("24 görev");
     expect(body).toContain("Anonim");
@@ -96,7 +96,7 @@ describe("StandaloneRelationCard", () => {
   it("person: shows the person select and the chosen person", () => {
     const html = render({ subject: "person", subjectPersonId: "a2" });
     expect(html).toContain("Değerlendirilecek kişi");
-    expect(text(html)).toContain("5 kişi, Bora Işık hakkında yanıt verir.");
+    expect(text(html)).toContain("5 kişi , Bora Işık hakkında yanıt verir.");
     expect(text(html)).toContain("5 görev");
     expect(text(html)).not.toContain("Anonim");
     expect(render({ subject: "self" })).not.toContain("Değerlendirilecek kişi");
