@@ -71,8 +71,13 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase("tr");
 }
 
+/** Profilde ad soyad yok (084 G2: yerine başka bir bilgi gösterilmez). */
+function isNameMissing(member: PeerReviewMemberRow): boolean {
+  return member.fullName === "—";
+}
+
 function displayLabel(member: PeerReviewMemberRow): string {
-  return member.fullName !== "—" ? member.fullName : (member.email ?? "—");
+  return isNameMissing(member) ? "İsim eksik" : member.fullName;
 }
 
 export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGrantsViewProps) {
@@ -93,8 +98,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
     if (filterMode === "granted" && m.activeGrant === null) return false;
     if (filterMode === "ungranted" && m.activeGrant !== null) return false;
     if (normalizedQuery) {
-      const hay = `${m.fullName} ${m.email ?? ""}`.toLocaleLowerCase("tr");
-      if (!hay.includes(normalizedQuery)) return false;
+      if (!m.fullName.toLocaleLowerCase("tr").includes(normalizedQuery)) return false;
     }
     return true;
   });
@@ -191,8 +195,8 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="İsim ya da e-posta ara…"
-              aria-label="İsim ya da e-posta ara"
+              placeholder="İsim ara…"
+              aria-label="İsim ara"
               className="h-[42px] w-full rounded-[var(--radius-field)] border border-[var(--border-card)] bg-[var(--bg-surface)] pr-3 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-default)] focus:outline-none"
             />
           </div>
@@ -247,7 +251,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
               <TableBody>
                 {visibleMembers.map((member) => {
                   const hasGrant = member.activeGrant !== null;
-                  const missingName = member.fullName === "—";
+                  const missingName = isNameMissing(member);
                   return (
                     <TableRow
                       key={member.userId}
@@ -273,7 +277,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
                                     : "font-semibold text-[var(--text-primary)]"
                                 }
                               >
-                                {missingName ? "İsim eksik" : member.fullName}
+                                {displayLabel(member)}
                               </span>
                               {member.isSelf && (
                                 <span className="inline-flex rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
@@ -283,15 +287,12 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
                               {missingName && (
                                 <Badge
                                   variant="neutral"
-                                  title="Profilde ad soyad tanımlı değil, e-posta ile gösteriliyor"
+                                  title="Profilde ad soyad tanımlı değil"
                                 >
                                   Profil eksik
                                 </Badge>
                               )}
                             </div>
-                            {member.email && (
-                              <span className="text-xs text-[var(--text-secondary)]">{member.email}</span>
-                            )}
                             {!member.isProgramTeam && (
                               <span className="text-xs text-[var(--text-secondary)]">
                                 Artık program ekibinde değil

@@ -33,6 +33,7 @@ import {
   formatScheduleRange,
   scheduleToPeriodDateTimes,
   validateSchedule,
+  type PeriodScheduleDates,
   type SprintWizardSchedule,
 } from "./sprint-wizard-schedule";
 
@@ -364,7 +365,7 @@ export function periodInputFor(
   planned: Pick<PlannedPeriod, "sprintId" | "teamId" | "periodTitle">,
   types: readonly EvaluationTypeKey[],
   peerCount: number,
-  schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">,
+  schedule: PeriodScheduleDates,
 ): PeriodFormValues {
   return {
     source: "system",
