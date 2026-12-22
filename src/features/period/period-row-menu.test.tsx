@@ -25,9 +25,17 @@ vi.mock("./delete-period-button", () => ({
   DeletePeriodButton: () => <div data-mock-delete-dialog="" />,
 }));
 
-import { PeriodRowMenu } from "./period-row-menu";
+import { closeDialogProps, PeriodRowMenu } from "./period-row-menu";
 
 describe("PeriodRowMenu close period action", () => {
+  it("keeps the close dialog's component after the close, so its result message is not lost", () => {
+    const target = { periodId: "p1", periodNameAccusative: "Sprint 1 dönemini", source: "system" };
+    expect(closeDialogProps(target, null)).toEqual({ ...target, isClosable: true });
+    // Closed: the row has no closePeriod any more, the opened one stays (not closable again).
+    expect(closeDialogProps(null, target)).toEqual({ ...target, isClosable: false });
+    expect(closeDialogProps(null, null)).toBeNull();
+  });
+
   it("places Dönemi kapat after links with a separator and before Sil, and keeps the close dialog outside the popup", () => {
     const html = renderToStaticMarkup(
       <PeriodRowMenu
