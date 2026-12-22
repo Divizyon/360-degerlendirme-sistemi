@@ -37,20 +37,22 @@ function text(html: string): string {
   return html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 }
 
-/** The radio values that are checked, in order. */
+/** The relation check boxes that are checked, in order. */
 function checkedValues(html: string): string[] {
-  return (html.match(/<input type="radio"[^>]*>/g) ?? [])
+  return (html.match(/<input type="checkbox"[^>]*>/g) ?? [])
     .filter((input) => input.includes('checked=""'))
     .map((input) => /value="([^"]+)"/.exec(input)?.[1] ?? "");
 }
 
 describe("StandaloneRelationCard", () => {
-  it("shows the heading, the question and the four options in a radio group", () => {
+  it("shows the heading, the question and the four options as check boxes in a group (077)", () => {
     const html = render({});
     expect(html).toMatch(/<h2[^>]*>Değerlendirme ilişkisi<\/h2>/);
     expect(html).toContain("Kim kimi değerlendirecek?");
-    expect(html).toMatch(/role="radiogroup"/);
-    expect(html.match(/<input type="radio"/g)).toHaveLength(4);
+    expect(html).toMatch(/role="group" aria-labelledby="[^"]+" aria-describedby="[^"]+"/);
+    expect(html).not.toContain('role="radiogroup"');
+    expect(html).not.toContain('type="radio"');
+    expect(html.match(/<input type="checkbox"/g)).toHaveLength(4);
     const body = text(html);
     for (const [title, description] of [
       ["Öz değerlendirme", "Herkes kendini değerlendirir"],
@@ -71,14 +73,40 @@ describe("StandaloneRelationCard", () => {
     expect(checkedValues(html)).toEqual([]);
   });
 
-  it("moves the checked option with the state", () => {
-    expect(checkedValues(render({ subject: "self" }))).toEqual(["self"]);
-    expect(checkedValues(render({ subject: "program" }))).toEqual(["program"]);
-    expect(render({ subject: "each_other" }).match(/data-checked="true"/g)).toHaveLength(1);
+  it("checks the chosen options, several at once, with a square tick box", () => {
+    expect(checkedValues(render({ subjects: ["self"] }))).toEqual(["self"]);
+    expect(checkedValues(render({ subjects: ["program"] }))).toEqual(["program"]);
+    expect(render({ subjects: ["each_other"] }).match(/data-checked="true"/g)).toHaveLength(1);
+    const many = render({ subjects: ["self", "each_other", "program"] });
+    expect(checkedValues(many)).toEqual(["self", "each_other", "program"]);
+    expect(many.match(/data-checked="true"/g)).toHaveLength(3);
+    expect(many).not.toContain("rounded-full border-2");
+    expect(many.match(/lucide-check\b/g)).toHaveLength(3);
+  });
+
+  it("previews every chosen relation in its own titled block and the total under them (077)", () => {
+    const html = render({ subjects: ["self", "each_other"] });
+    const blocks = html.match(/data-slot="relation-preview-block"/g);
+    expect(blocks).toHaveLength(2);
+    expect(html).toMatch(/aria-label="Öz değerlendirme"[^>]*>\s*<h3[^>]*>Öz değerlendirme<\/h3>/);
+    expect(html).toMatch(/aria-label="Akran değerlendirmesi"[^>]*>\s*<h3[^>]*>Akran değerlendirmesi<\/h3>/);
+    const body = text(html);
+    expect(body.indexOf("Ada Kaya kendini değerlendirir.")).toBeLessThan(body.indexOf("squad'ından"));
+    expect(body).toContain("6 görev");
+    expect(body).toContain("24 görev");
+    expect(body).toMatch(/Toplam 30 görev\s*$/);
+    expect(html).toMatch(/data-slot="relation-total"[^>]*>Toplam 30 görev</);
+    expect(render({})).not.toContain("Toplam");
+  });
+
+  it("keeps the person select while 'Belirli bir kişi' is one of several", () => {
+    const html = render({ subjects: ["self", "person"], subjectPersonId: "a2" });
+    expect(html).toContain("Değerlendirilecek kişi");
+    expect(text(html)).toContain("Toplam 11 görev");
   });
 
   it("peer: diagram, sentence and tags", () => {
-    const body = text(render({ subject: "each_other" }));
+    const body = text(render({ subjects: ["each_other"] }));
     expect(body).toContain("Ada Kaya , squad'ından 4 kişiyi değerlendirir. Onu da 4 kişi değerlendirir.");
     expect(body).toContain("4 ekip arkadaşı");
     expect(body).toContain("24 görev");
@@ -87,23 +115,23 @@ describe("StandaloneRelationCard", () => {
   });
 
   it("self: not anonymous", () => {
-    const body = text(render({ subject: "self" }));
+    const body = text(render({ subjects: ["self"] }));
     expect(body).toContain("Ada Kaya kendini değerlendirir.");
     expect(body).toContain("6 görev");
     expect(body).toContain("Anonim değil");
   });
 
   it("person: shows the person select and the chosen person", () => {
-    const html = render({ subject: "person", subjectPersonId: "a2" });
+    const html = render({ subjects: ["person"], subjectPersonId: "a2" });
     expect(html).toContain("Değerlendirilecek kişi");
     expect(text(html)).toContain("5 kişi , Bora Işık hakkında yanıt verir.");
     expect(text(html)).toContain("5 görev");
     expect(text(html)).not.toContain("Anonim");
-    expect(render({ subject: "self" })).not.toContain("Değerlendirilecek kişi");
+    expect(render({ subjects: ["self"] })).not.toContain("Değerlendirilecek kişi");
   });
 
   it("program: no anonymity tag, general sentence when nobody fills in", () => {
-    const html = render({ subject: "program", squadIds: [] });
+    const html = render({ subjects: ["program"], squadIds: [] });
     expect(text(html)).toContain("Seçilen kişiler programı ya da etkinliği değerlendirir.");
     expect(text(html)).toContain("0 görev");
     expect(text(html)).not.toContain("Anonim");

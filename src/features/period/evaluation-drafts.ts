@@ -114,7 +114,10 @@ export const standaloneDraftPayloadSchema = z.object({
   sprintIds: numberIds(200),
   squadIds: numberIds(500),
   personIds: ids(5000),
-  subject: z.enum(["self", "each_other", "person", "program"]).nullable(),
+  /** The chosen relations (077); absent in older drafts. */
+  subjects: z.array(z.enum(["self", "each_other", "person", "program"])).max(4).optional(),
+  /** The one relation of older drafts (before 077); read only, as `subjects`. */
+  subject: z.enum(["self", "each_other", "person", "program"]).nullable().optional(),
   subjectPersonId: z.string().max(64).nullable(),
   name: z.string().max(MAX_DRAFT_TITLE),
   nameEdited: z.boolean(),

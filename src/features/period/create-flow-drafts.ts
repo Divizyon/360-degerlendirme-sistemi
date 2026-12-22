@@ -25,6 +25,7 @@ import {
   CUSTOM_FORM_ID,
   customFormId,
   isCustomFormId,
+  orderedSubjects,
   DEFAULT_ENDS_TIME,
   DEFAULT_STARTS_TIME,
   type StandaloneCreateData,
@@ -77,7 +78,8 @@ export function restoreStandaloneDraft(draft: OpenedDraft<"standalone">, data: S
     personIds: everyone
       ? data.people.map((person) => person.id)
       : payload.personIds.filter((id) => people.has(id)),
-    subject: payload.subject,
+    // 077: the chosen relations; an older draft has one `subject`.
+    subjects: orderedSubjects(payload.subjects ?? (payload.subject ? [payload.subject] : [])),
     subjectPersonId:
       payload.subjectPersonId !== null && people.has(payload.subjectPersonId) ? payload.subjectPersonId : null,
     name: payload.name,

@@ -68,7 +68,7 @@ describe("standalone draft", () => {
       sprintIds: [10, 99],
       squadIds: [2, 77],
       personIds: ["c", "gone"],
-      subject: "person" as const,
+      subjects: ["person" as const],
       subjectPersonId: "gone",
       name: "Ekip anketi",
       nameEdited: true,
@@ -86,6 +86,33 @@ describe("standalone draft", () => {
       restoreStandaloneDraft(opened("standalone", 0, { ...(snapshot.payload as object), formIds: ["old-form"] } as never), STANDALONE)
         .formIds,
     ).toEqual([]);
+  });
+});
+
+describe("standalone draft · 077 several relations", () => {
+  it("keeps several relations, and opens an older draft's one relation as a list", () => {
+    const state = { ...INITIAL_STANDALONE_STATE, subjects: ["self" as const, "program" as const] };
+    const snapshot = standaloneDraftSnapshot(state, STANDALONE);
+    expect(snapshot.payload).toMatchObject({ subjects: ["self", "program"] });
+    expect(standaloneDraftPayloadSchema.safeParse(snapshot.payload).success).toBe(true);
+    expect(restoreStandaloneDraft(opened("standalone", 0, snapshot.payload as never), STANDALONE).subjects).toEqual([
+      "self",
+      "program",
+    ]);
+
+    const { subjects: _subjects, ...older } = INITIAL_STANDALONE_STATE;
+    void _subjects;
+    for (const [subject, subjects] of [
+      ["each_other", ["each_other"]],
+      [null, []],
+    ] as const) {
+      const payload = { ...older, subject };
+      expect(standaloneDraftPayloadSchema.safeParse(payload).success).toBe(true);
+      expect(restoreStandaloneDraft(opened("standalone", 0, payload as never), STANDALONE).subjects).toEqual(subjects);
+    }
+    // Stored in another order or twice: the options' order, once.
+    const mixed = { ...older, subjects: ["program", "self", "self"] };
+    expect(restoreStandaloneDraft(opened("standalone", 0, mixed as never), STANDALONE).subjects).toEqual(["self", "program"]);
   });
 });
 

@@ -1,9 +1,10 @@
-// "Değerlendirme ilişkisi" card (056): left, the four relations as radio cards;
-// right, a preview of who evaluates whom, the task count and the tags.
+// "Değerlendirme ilişkisi" card (056): left, the four relations as check cards (077:
+// several can be chosen); right, a preview of who evaluates whom, the task count and
+// the tags, one block per chosen relation and the total under them.
 // Rendered inside the standalone create view (a Client Component).
 
 import { useId, useMemo } from "react";
-import { ArrowRight, Building2, User, UserCheck, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, Check, User, UserCheck, Users, type LucideIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,8 @@ import {
   RELATION_OPTIONS,
   RELATION_ORDER,
   relationPatch,
-  relationPreview,
+  relationPreviews,
+  totalTaskLabel,
   type PreviewPerson,
   type PreviewSide,
   type RelationPreview,
@@ -36,7 +38,6 @@ export function StandaloneRelationCard({
   state: StandaloneState;
   onChange(patch: Partial<StandaloneState>): void;
 }) {
-  const name = useId();
   const headingId = useId();
   const subtitleId = useId();
   const personSelectId = useId();
@@ -44,7 +45,7 @@ export function StandaloneRelationCard({
     () => [...data.people, ...data.mentors.filter((mentor) => !data.people.some((person) => person.id === mentor.id))],
     [data],
   );
-  const preview = relationPreview(state, data);
+  const previews = relationPreviews(state, data);
 
   return (
     <section
@@ -62,18 +63,17 @@ export function StandaloneRelationCard({
               {RELATION_CARD_TEXT.subtitle}
             </p>
           </div>
-          <div role="radiogroup" aria-labelledby={headingId} aria-describedby={subtitleId} className="flex flex-col gap-3">
+          <div role="group" aria-labelledby={headingId} aria-describedby={subtitleId} className="flex flex-col gap-3">
             {RELATION_ORDER.map((subject) => (
               <RelationOption
                 key={subject}
-                name={name}
                 subject={subject}
-                checked={state.subject === subject}
-                onSelect={() => onChange(relationPatch(subject))}
+                checked={state.subjects.includes(subject)}
+                onToggle={() => onChange(relationPatch(state, subject))}
               />
             ))}
           </div>
-          {state.subject === "person" ? (
+          {state.subjects.includes("person") ? (
             <div className="flex flex-col gap-1.5">
               <label htmlFor={personSelectId} className="text-sm font-semibold">
                 Değerlendirilecek kişi
@@ -103,8 +103,23 @@ export function StandaloneRelationCard({
           <p className="text-xs font-semibold tracking-[0.02em] text-[var(--accent-text)] uppercase">
             {RELATION_CARD_TEXT.previewLabel}
           </p>
-          {preview ? (
-            <PreviewBody preview={preview} />
+          {previews.length > 0 ? (
+            <>
+              {previews.map((preview) => (
+                <section
+                  key={preview.subject}
+                  data-slot="relation-preview-block"
+                  aria-label={RELATION_OPTIONS[preview.subject].title}
+                  className="flex flex-col gap-4 border-t border-[var(--border-default)] pt-4 first-of-type:border-t-0 first-of-type:pt-0"
+                >
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">{RELATION_OPTIONS[preview.subject].title}</h3>
+                  <PreviewBody preview={preview} />
+                </section>
+              ))}
+              <p data-slot="relation-total" className="border-t border-[var(--border-default)] pt-4 text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                {totalTaskLabel(previews)}
+              </p>
+            </>
           ) : (
             <p className="text-sm text-[var(--text-secondary)]">{RELATION_CARD_TEXT.empty}</p>
           )}
@@ -115,15 +130,13 @@ export function StandaloneRelationCard({
 }
 
 function RelationOption({
-  name,
   subject,
   checked,
-  onSelect,
+  onToggle,
 }: {
-  name: string;
   subject: Subject;
   checked: boolean;
-  onSelect(): void;
+  onToggle(): void;
 }) {
   const Icon = RELATION_ICONS[subject];
   const option = RELATION_OPTIONS[subject];
@@ -138,7 +151,7 @@ function RelationOption({
           : "border-[var(--border-card)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
       )}
     >
-      <input type="radio" name={name} value={subject} checked={checked} onChange={onSelect} className="sr-only" />
+      <input type="checkbox" value={subject} checked={checked} onChange={onToggle} className="sr-only" />
       <span
         aria-hidden="true"
         className={cn(
@@ -155,11 +168,11 @@ function RelationOption({
       <span
         aria-hidden="true"
         className={cn(
-          "grid size-5 shrink-0 place-items-center rounded-full border-2",
+          "grid size-5 shrink-0 place-items-center rounded-[var(--radius-button)] border-2",
           checked ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)]" : "border-[var(--border-strong)] bg-[var(--bg-page)]",
         )}
       >
-        {checked ? <span className="size-2 rounded-full bg-[var(--text-on-inverse)]" /> : null}
+        {checked ? <Check className="size-3.5 text-[var(--text-on-inverse)]" strokeWidth={3} /> : null}
       </span>
     </label>
   );

@@ -71,6 +71,7 @@ import {
   customSaveNote,
   filterPeople,
   formEditStart,
+  firstSubject,
   formPickerRelation,
   bankPickerRelations,
   INITIAL_STANDALONE_STATE,
@@ -777,7 +778,7 @@ function FormCard({
           title="Yeni form"
           submitLabel="Formu ekle"
           takenNames={takenFormNames(state, data, null)}
-          pickerRelation={formPickerRelation(null, state.subject)}
+          pickerRelation={formPickerRelation(null, firstSubject(state))}
           onCancel={() => setPanel(null)}
           onSubmit={(form) => {
             onSaveCustom(form);
@@ -801,7 +802,7 @@ function FormCard({
           }
           submitLabel="Formu güncelle"
           takenNames={takenFormNames(state, data, panel.formId)}
-          pickerRelation={formPickerRelation(panel.formId, state.subject)}
+          pickerRelation={formPickerRelation(panel.formId, firstSubject(state))}
           onCancel={() => setPanel(null)}
           onSubmit={(form) => {
             onSaveEdit(panel.formId, form);

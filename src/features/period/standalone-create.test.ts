@@ -104,6 +104,10 @@ import {
   type LoadStandaloneCreateDeps,
   type StandaloneCreateData,
   type StandaloneState,
+  customSubjectTypes,
+  firstSubject,
+  orderedSubjects,
+  toggleSubject,
 } from "./standalone-create";
 
 // "Bitiş geçmişte olamaz" (068) reads the clock: the dates below are in the future of this one.
@@ -156,7 +160,7 @@ const COMPLETE = state({
   audienceMode: "squad",
   sprintIds: [9],
   squadIds: [1],
-  subject: "self",
+  subjects: ["self"],
   name: "Ana Envanter · Güz 2026",
   startsOn: "2026-11-24",
   endsOn: "2026-11-26",
@@ -277,7 +281,7 @@ describe("standaloneSummary", () => {
 
   it("names the form, subject person and dates", () => {
     const summary = standaloneSummary(
-      state({ formIds: ["self"], subject: "person", subjectPersonId: "m1", startsOn: "2026-12-23", endsOn: "2026-12-25" }),
+      state({ formIds: ["self"], subjects: ["person"], subjectPersonId: "m1", startsOn: "2026-12-23", endsOn: "2026-12-25" }),
       DATA,
     );
     // 079: the count is always shown; this form has no bank question here.
@@ -301,7 +305,7 @@ describe("missingFields and standaloneSaveability", () => {
 
   it("asks for a selection in the picker modes, a subject person and a later end date", () => {
     const missing = missingFields(
-      state({ ...COMPLETE, audienceMode: "sprint", sprintIds: [], subject: "person", endsOn: "2026-11-24", endsTime: "09:00" }),
+      state({ ...COMPLETE, audienceMode: "sprint", sprintIds: [], subjects: ["person"], endsOn: "2026-11-24", endsTime: "09:00" }),
       DATA,
     );
     expect(missing).toEqual([
@@ -327,7 +331,7 @@ describe("missingFields and standaloneSaveability", () => {
       kind: "incomplete",
       missing: [NO_FORM_QUESTIONS_MESSAGE],
     });
-    expect(standaloneSaveability({ ...COMPLETE, subject: "program" }, DATA)).toEqual({
+    expect(standaloneSaveability({ ...COMPLETE, subjects: ["program"] }, DATA)).toEqual({
       kind: "preview",
       reason: INVENTORY_SUBJECT_NOTE,
     });
@@ -649,7 +653,7 @@ describe("custom form", () => {
 
 describe("saving a custom form", () => {
   const CUSTOM = addCustomForm(
-    state({ subject: "each_other", audienceMode: "squad", sprintIds: [9], squadIds: [1, 2], startsOn: "2026-11-24", endsOn: "2027-11-26" }),
+    state({ subjects: ["each_other"], audienceMode: "squad", sprintIds: [9], squadIds: [1, 2], startsOn: "2026-11-24", endsOn: "2027-11-26" }),
     DATA,
     { name: "Sunum formu", questionIds: [Q1, Q2] },
   );
@@ -674,7 +678,7 @@ describe("saving a custom form", () => {
   });
 
   it("is a preview for other subjects and person/mentor audiences; the opening date does not matter (076)", () => {
-    expect(standaloneSaveability({ ...CUSTOM, subject: "program" }, DATA)).toEqual({ kind: "preview", reason: CUSTOM_SUBJECT_NOTE });
+    expect(standaloneSaveability({ ...CUSTOM, subjects: ["program"] }, DATA)).toEqual({ kind: "preview", reason: CUSTOM_SUBJECT_NOTE });
     expect(standaloneSaveability({ ...CUSTOM, audienceMode: "person", personIds: ["a"] }, DATA)).toEqual({
       kind: "preview",
       reason: CUSTOM_AUDIENCE_NOTE,
@@ -874,7 +878,7 @@ describe("form card actions (054)", () => {
 
   it("saves an edited ready form like the custom form, with the copy's questions", () => {
     const filled = state({
-      subject: "self",
+      subjects: ["self"],
       audienceMode: "squad", sprintIds: [9],
       squadIds: [1],
       startsOn: "2026-11-24",
@@ -916,7 +920,7 @@ describe("form card actions (054)", () => {
   });
 
   it("'Önizle' reads a copy's picked questions, else the ready form's bank questions (#212 loader)", () => {
-    const start = state({ subject: "each_other" });
+    const start = state({ subjects: ["each_other"] });
     expect(standaloneFormPreview(start, WITH_SOURCES, "self")).toEqual({
       typeKey: "self",
       label: "Öz değerlendirme",
@@ -947,7 +951,7 @@ describe("form card actions (054)", () => {
     });
     const noSubject = addCustomForm(state(), WITH_SOURCES, { name: "Sunum", questionIds: [Q1] });
     expect(standaloneFormPreview(noSubject, WITH_SOURCES, C1)?.picked).toEqual({ relation: null });
-    expect(standaloneFormPreview({ ...noSubject, subject: "program" }, WITH_SOURCES, C1)?.picked).toEqual({
+    expect(standaloneFormPreview({ ...noSubject, subjects: ["program"] }, WITH_SOURCES, C1)?.picked).toEqual({
       relation: null,
     });
     expect(standaloneFormPreview(removeStandaloneForm(start, "self"), WITH_SOURCES, "self")).toBeNull();
@@ -998,7 +1002,7 @@ describe("form card actions (054)", () => {
     const B = { name: "örnek 1", questionIds: [Q2, Q3] };
     const C = { name: "örnek 2", questionIds: [Q3] };
     const filled = state({
-      subject: "self",
+      subjects: ["self"],
       audienceMode: "squad", sprintIds: [9],
       squadIds: [1],
       startsOn: "2026-11-24",
@@ -1126,7 +1130,7 @@ describe("form card actions (054)", () => {
   });
   describe("several forms selected (075)", () => {
     const filled = state({
-      subject: "self",
+      subjects: ["self"],
       audienceMode: "squad", sprintIds: [9],
       squadIds: [1],
       startsOn: "2026-11-24",
@@ -1253,11 +1257,11 @@ describe("form card actions (054)", () => {
       expect(unfitFormWarnings(lead, WITH_SOURCES)).toEqual([]);
       expect(firstIncompleteStep(lead, WITH_SOURCES)).toBe(STANDALONE_STEPS.findIndex((step) => step.id === "relation"));
       // "Birbirleri" asks Q2 (teammate): the Öz form is not unfit, the Lead form is.
-      expect(unfitFormWarnings({ ...both, subject: "each_other" }, WITH_SOURCES)).toEqual([
+      expect(unfitFormWarnings({ ...both, subjects: ["each_other"] }, WITH_SOURCES)).toEqual([
         unfitFormWarning("Lead değerlendirmesi"),
       ]);
       // A relation the custom form does not save, or Ana Envanter: nothing to check here.
-      expect(standaloneStepMissing("relation", { ...lead, subject: "program" }, WITH_SOURCES)).toEqual([]);
+      expect(standaloneStepMissing("relation", { ...lead, subjects: ["program"] }, WITH_SOURCES)).toEqual([]);
       expect(unfitFormWarnings(pick(filled, INVENTORY_FORM_ID), WITH_SOURCES)).toEqual([]);
     });
 
@@ -1269,11 +1273,11 @@ describe("form card actions (054)", () => {
       // One form shows its count the same way.
       expect(standaloneSummary(pick(filled, "self"), WITH_SOURCES).form).toBe("Öz değerlendirme · 2 soru");
       // Not savable (no relation yet): the selected forms' questions together.
-      expect(standaloneSummary({ ...both, subject: null }, WITH_SOURCES).form).toBe(
+      expect(standaloneSummary({ ...both, subjects: [] }, WITH_SOURCES).form).toBe(
         "Öz değerlendirme, Lead değerlendirmesi · 3 soru",
       );
       // A type form without bank questions adds nothing (it used to add the sprint count).
-      expect(standaloneSummary({ ...pick(filled, "mentor", "self"), subject: null }, WITH_SOURCES).form).toBe(
+      expect(standaloneSummary({ ...pick(filled, "mentor", "self"), subjects: [] }, WITH_SOURCES).form).toBe(
         "Mentor değerlendirmesi, Öz değerlendirme · 2 soru",
       );
     });
@@ -1328,7 +1332,7 @@ describe("068 · questions of the chosen relation, past end, sprint squads", () 
   });
   const made = (questionIds: string[], subject: "self" | "each_other") =>
     addCustomForm(
-      state({ subject, audienceMode: "squad", sprintIds: [9], squadIds: [1], name: "Özel", startsOn: "2026-11-24", endsOn: "2026-11-26" }),
+      state({ subjects: [subject], audienceMode: "squad", sprintIds: [9], squadIds: [1], name: "Özel", startsOn: "2026-11-24", endsOn: "2026-11-26" }),
       BANKED,
       { name: "Özel form", questionIds },
     );
@@ -1383,7 +1387,7 @@ describe("068 · questions of the chosen relation, past end, sprint squads", () 
     });
     expect(NO_FITTING_QUESTION_MESSAGE).toBe("Seçilen ilişkiye uyan soru yok.");
     // Made with "Birbirleri", then switched to "Kendisi".
-    const switched = { ...made([PEER_Q], "each_other"), subject: "self" as const };
+    const switched = { ...made([PEER_Q], "each_other"), subjects: ["self" as const] };
     expect(standaloneSaveability(made([PEER_Q], "each_other"), BANKED).kind).toBe("custom");
     expect(standaloneSaveability(switched, BANKED).kind).toBe("incomplete");
 
@@ -1398,6 +1402,36 @@ describe("068 · questions of the chosen relation, past end, sprint squads", () 
       addQuestions,
     });
     expect(addQuestions).toHaveBeenCalledWith({ periodId: "p1", bankQuestionIds: [SELF_Q] });
+  });
+
+  it("077: with Öz and Akran together a question is asked where it fits; one fitting neither is left out", async () => {
+    const both = { ...made([SELF_Q, PEER_Q, BOTH_Q, LEAD_Q], "self"), subjects: ["self" as const, "each_other" as const] };
+    const target = standaloneSaveability(both, BANKED);
+    if (target.kind !== "custom") throw new Error(`expected custom, got ${target.kind}`);
+    expect(target.types).toEqual(["self", "teammate"]);
+    expect(target.questionIds).toEqual([SELF_Q, PEER_Q, BOTH_Q]);
+    expect(target.warnings).toEqual(["1 soru seçilen ilişkiye uymuyor ve sorulmayacak: “Lider yönlendirmesi”."]);
+
+    // One period asks both relations.
+    const created: PeriodFormValues[] = [];
+    const createPeriod = vi.fn(async (input: PeriodFormValues) => {
+      created.push(input);
+      return { ok: true, data: { id: "p1" } } as CreatePeriodResult;
+    });
+    await saveStandaloneCustomForm(both, target, "draft", {
+      createPeriod,
+      addQuestions: vi.fn(async (): Promise<ActionResult<unknown>> => ({ ok: true, data: null })),
+      generateAssignments: vi.fn(async (): Promise<ActionResult<unknown>> => ({ ok: true, data: null })),
+      startPeriod: vi.fn(async (): Promise<ActionResult<unknown>> => ({ ok: true, data: null })),
+    });
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({ relationGroups: ["self", "peer"] });
+
+    // Neither relation fits any question: nothing to save.
+    expect(standaloneSaveability({ ...both, ...made([LEAD_Q], "self"), subjects: ["self", "each_other"] }, BANKED)).toEqual({
+      kind: "incomplete",
+      missing: [NO_FITTING_QUESTION_MESSAGE],
+    });
   });
 
   it("refuses an end that is already past (Turkey time)", () => {
@@ -1641,8 +1675,83 @@ describe("072 steps", () => {
     expect(firstIncompleteStep(state(), DATA)).toBe(0);
     expect(restoredStandaloneStep(3, COMPLETE, DATA)).toBe(3);
     expect(restoredStandaloneStep(99, COMPLETE, DATA)).toBe(4);
-    expect(restoredStandaloneStep(4, { ...COMPLETE, subject: null }, DATA)).toBe(3);
-    expect(restoredStandaloneStep(2, { ...COMPLETE, subject: null }, DATA)).toBe(2);
+    expect(restoredStandaloneStep(4, { ...COMPLETE, subjects: [] }, DATA)).toBe(3);
+    expect(restoredStandaloneStep(2, { ...COMPLETE, subjects: [] }, DATA)).toBe(2);
+  });
+});
+
+describe("077 · several relations", () => {
+  it("keeps the relations in the options' order and toggles one on and off", () => {
+    expect(orderedSubjects(["program", "self", "program"])).toEqual(["self", "program"]);
+    expect(toggleSubject({ subjects: [], subjectPersonId: null }, "each_other")).toEqual({ subjects: ["each_other"], subjectPersonId: null });
+    expect(toggleSubject({ subjects: ["program"], subjectPersonId: null }, "self").subjects).toEqual(["self", "program"]);
+    expect(toggleSubject({ subjects: ["self", "program"], subjectPersonId: null }, "program").subjects).toEqual(["self"]);
+  });
+
+  it("clears the chosen person only when 'Belirli bir kişi' goes off", () => {
+    expect(toggleSubject({ subjects: ["self", "person"], subjectPersonId: "m1" }, "self")).toEqual({
+      subjects: ["person"],
+      subjectPersonId: "m1",
+    });
+    expect(toggleSubject({ subjects: ["self", "person"], subjectPersonId: "m1" }, "person")).toEqual({
+      subjects: ["self"],
+      subjectPersonId: null,
+    });
+  });
+
+  it("joins the types of Öz and Akran; anything else, or nothing, cannot be saved", () => {
+    expect(customSubjectTypes(["self"])).toEqual(["self"]);
+    expect(customSubjectTypes(["each_other"])).toEqual(["teammate"]);
+    expect(customSubjectTypes(["each_other", "self"])).toEqual(["self", "teammate"]);
+    expect(customSubjectTypes(["self", "person"])).toBeNull();
+    expect(customSubjectTypes(["program"])).toBeNull();
+    expect(customSubjectTypes([])).toBeNull();
+  });
+
+  it("starts the bank picker on the first chosen relation", () => {
+    expect(firstSubject(state())).toBeNull();
+    expect(firstSubject(state({ subjects: ["each_other", "program"] }))).toBe("each_other");
+    expect(formPickerRelation(null, firstSubject(state({ subjects: ["each_other", "program"] })))).toBe("teammate");
+    expect(formPickerRelation(null, firstSubject(state({ subjects: ["self", "each_other"] })))).toBe("self");
+  });
+
+  it("names every chosen relation in the summary, comma separated", () => {
+    const summary = standaloneSummary(state({ subjects: ["self", "each_other", "person"], subjectPersonId: "m1" }), DATA);
+    expect(summary.subject).toBe("Kendisi, Birbirleri, Belirli bir kişi: Mehmet Mentor");
+    expect(standaloneSummary(state({ subjects: ["each_other"] }), DATA).subject).toBe("Birbirleri");
+  });
+
+  it("asks for a relation, and for the person while 'Belirli bir kişi' is among them", () => {
+    expect(missingFields(state({ ...COMPLETE, subjects: [] }), DATA)).toEqual(["Değerlendirme ilişkisini seçin."]);
+    expect(missingFields(state({ ...COMPLETE, subjects: ["self", "person"] }), DATA)).toEqual(["Değerlendirilecek kişiyi seçin."]);
+    expect(missingFields(state({ ...COMPLETE, subjects: ["self", "person"], subjectPersonId: "m1" }), DATA)).toEqual([]);
+  });
+
+  it("is a preview when a relation that cannot be saved is among them", () => {
+    const custom = addCustomForm(
+      state({ subjects: ["self", "each_other"], audienceMode: "squad", sprintIds: [9], squadIds: [1], name: "Sunum", startsOn: "2026-11-24", endsOn: "2027-11-26" }),
+      DATA,
+      { name: "Sunum formu", questionIds: [Q1, Q2] },
+    );
+    const saved = standaloneSaveability(custom, DATA);
+    expect(saved).toMatchObject({ kind: "custom", types: ["self", "teammate"] });
+    expect(standaloneSaveability({ ...custom, subjects: ["self", "program"] }, DATA)).toEqual({
+      kind: "preview",
+      reason: CUSTOM_SUBJECT_NOTE,
+    });
+    expect(standaloneSaveability({ ...custom, subjects: ["each_other", "person"], subjectPersonId: "m1" }, DATA)).toEqual({
+      kind: "preview",
+      reason: CUSTOM_SUBJECT_NOTE,
+    });
+    expect(CUSTOM_SUBJECT_NOTE).toBe("Özel form yalnız Öz ve Akran ilişkileriyle kaydedilir.");
+  });
+
+  it("saves Ana Envanter only with Öz alone", () => {
+    expect(standaloneSaveability(COMPLETE, DATA).kind).toBe("inventory");
+    expect(standaloneSaveability({ ...COMPLETE, subjects: ["self", "each_other"] }, DATA)).toEqual({
+      kind: "preview",
+      reason: INVENTORY_SUBJECT_NOTE,
+    });
   });
 });
 
@@ -1682,7 +1791,7 @@ describe("076 · a sprint before the squads in 'Squad seç'", () => {
 
   it("pairs each chosen sprint with its chosen squads", () => {
     const custom = (patch: Partial<StandaloneState>) =>
-      addCustomForm(squadMode({ subject: "self", formIds: [], ...patch }), DATA, { name: "Sunum formu", questionIds: [Q1] });
+      addCustomForm(squadMode({ subjects: ["self"], formIds: [], ...patch }), DATA, { name: "Sunum formu", questionIds: [Q1] });
     const pairsOf = (patch: Partial<StandaloneState>) => {
       const target = standaloneSaveability(custom(patch), DATA);
       if (target.kind !== "custom") throw new Error(`expected custom, got ${target.kind}`);

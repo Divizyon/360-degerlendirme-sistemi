@@ -93,10 +93,10 @@ describe("StandaloneCreateView", () => {
     expect(html).not.toContain("/soru-havuzu/yeni");
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>.*Yeni form hazırla<\/button>/);
     expect(html).not.toContain('data-slot="custom-form-panel"');
-    // Groups are named by their card heading: the forms are check boxes (075), the relation radios.
-    expect(html.match(/role="radiogroup"/g)).toHaveLength(1);
+    // Groups are named by their card heading: the forms (075) and the relations (077) are check boxes.
+    expect(html).not.toContain('role="radiogroup"');
     expect(html).toMatch(/role="group" aria-labelledby="[^"]+"[^>]*class="grid gap-3 sm:grid-cols-2"/);
-    expect(html.match(/type="checkbox"/g)?.length).toBe(DATA.forms.length);
+    expect(html.match(/type="checkbox"/g)?.length).toBe(DATA.forms.length + 4);
     expect(html).toContain("Dönemin envanter soru seti · 53 soru");
     // 079: a type form counts the bank questions it is saved with (none loaded here).
     expect(html).toContain("Sprint ilerlemesini sorar · soru yok");
@@ -140,7 +140,7 @@ describe("StandaloneCreateView", () => {
           audienceMode: "squad",
           sprintIds: [9],
           squadIds: [1],
-          subject: "self",
+          subjects: ["self"],
           name: "Ana Envanter · Güz 2026",
           startsOn: "2026-11-24",
           endsOn: "2026-11-26",
@@ -164,7 +164,7 @@ describe("StandaloneCreateView", () => {
           ...INITIAL_STANDALONE_STATE,
           formIds: ["inventory"],
           audienceMode: "mentors",
-          subject: "program",
+          subjects: ["program"],
           name: "Ana Envanter · Güz 2026",
           startsOn: "2026-12-23",
           endsOn: "2026-12-25",
@@ -224,7 +224,7 @@ describe("StandaloneCreateView · 053", () => {
 
   it("enables 'Formu gönder' and 'Taslak kaydet' for a savable custom form", () => {
     const initialState = addCustomForm(
-      { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", sprintIds: [9], squadIds: [1], subject: "self", startsOn: "2026-11-24", endsOn: "2027-11-26" },
+      { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", sprintIds: [9], squadIds: [1], subjects: ["self"], startsOn: "2026-11-24", endsOn: "2027-11-26" },
       DATA,
       { name: "Sunum formu", questionIds: [Q1] },
     );
@@ -260,7 +260,7 @@ describe("StandaloneCreateView · 053", () => {
       audienceMode: "squad" as const,
       sprintIds: [9],
       squadIds: [1],
-      subject: "self" as const,
+      subjects: ["self" as const],
       startsOn: "2026-11-24",
       endsOn: "2027-11-26",
     };
@@ -604,7 +604,7 @@ describe("StandaloneCreateView · 067 several custom forms", () => {
 
 describe("StandaloneCreateView · 068 save lock and open evaluation warning", () => {
   const SAVABLE = addCustomForm(
-    { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", sprintIds: [9], squadIds: [1], subject: "self", startsOn: "2026-11-24", endsOn: "2027-11-26" },
+    { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", sprintIds: [9], squadIds: [1], subjects: ["self"], startsOn: "2026-11-24", endsOn: "2027-11-26" },
     DATA,
     { name: "Sunum formu", questionIds: [Q1] },
   );
@@ -714,7 +714,7 @@ describe("StandaloneCreateView · 071 question type filter", () => {
 
 describe("StandaloneCreateView · 072 steps", () => {
   const SAVABLE = addCustomForm(
-    { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", sprintIds: [9], squadIds: [1], subject: "self", startsOn: "2026-11-24", endsOn: "2027-11-26" },
+    { ...INITIAL_STANDALONE_STATE, audienceMode: "squad", sprintIds: [9], squadIds: [1], subjects: ["self"], startsOn: "2026-11-24", endsOn: "2027-11-26" },
     DATA,
     { name: "Sunum formu", questionIds: [Q1] },
   );
@@ -905,7 +905,7 @@ describe("StandaloneCreateView · 079 review fixes", () => {
     audienceMode: "squad" as const,
     sprintIds: [9],
     squadIds: [1],
-    subject: "self" as const,
+    subjects: ["self" as const],
     startsOn: "2026-11-24",
     endsOn: "2027-11-26",
   };

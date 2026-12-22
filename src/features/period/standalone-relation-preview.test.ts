@@ -14,8 +14,10 @@ import {
   RELATION_ORDER,
   relationPatch,
   relationPreview,
+  relationPreviews,
   relationTaskCount,
   sentenceText,
+  totalTaskLabel,
 } from "./standalone-relation-preview";
 
 // Squad 1 (6 people): above the all-to-all limit, so 4 peers each.
@@ -74,8 +76,27 @@ describe("relation options", () => {
     expect(RELATION_CARD_TEXT.subtitle).toBe("Kim kimi değerlendirecek?");
   });
 
-  it("changes only the relation (the chosen person stays)", () => {
-    expect(relationPatch("program")).toEqual({ subject: "program" });
+  it("turns a relation on and off, in the options' order (077)", () => {
+    expect(relationPatch({ subjects: [], subjectPersonId: null }, "program")).toEqual({ subjects: ["program"], subjectPersonId: null });
+    expect(relationPatch({ subjects: ["program"], subjectPersonId: null }, "self")).toEqual({
+      subjects: ["self", "program"],
+      subjectPersonId: null,
+    });
+    expect(relationPatch({ subjects: ["self", "program"], subjectPersonId: null }, "self")).toEqual({
+      subjects: ["program"],
+      subjectPersonId: null,
+    });
+  });
+
+  it("keeps the chosen person while 'Belirli bir kişi' stays on, clears it when it goes off (077)", () => {
+    expect(relationPatch({ subjects: ["person"], subjectPersonId: "a1" }, "self")).toEqual({
+      subjects: ["self", "person"],
+      subjectPersonId: "a1",
+    });
+    expect(relationPatch({ subjects: ["self", "person"], subjectPersonId: "a1" }, "person")).toEqual({
+      subjects: ["self"],
+      subjectPersonId: null,
+    });
   });
 });
 
@@ -89,12 +110,24 @@ describe("personInitials", () => {
 
 describe("relationPreview", () => {
   it("is empty until a relation is chosen", () => {
-    expect(relationPreview(state(BIG_SQUAD), DATA)).toBeNull();
-    expect(relationTaskCount(state(BIG_SQUAD), DATA)).toBe(0);
+    expect(relationPreviews(state(BIG_SQUAD), DATA)).toEqual([]);
+    expect(totalTaskLabel([])).toBe("Toplam 0 görev");
+  });
+
+  it("shows one block per chosen relation, in order, each counted alone, and the total (077)", () => {
+    const previews = relationPreviews(state({ ...BIG_SQUAD, subjects: ["self", "each_other", "program"] }), DATA);
+    expect(previews.map((preview) => preview.subject)).toEqual(["self", "each_other", "program"]);
+    expect(previews).toEqual([
+      relationPreview(state({ ...BIG_SQUAD, subjects: ["self"] }), DATA, "self"),
+      relationPreview(state({ ...BIG_SQUAD, subjects: ["each_other"] }), DATA, "each_other"),
+      relationPreview(state({ ...BIG_SQUAD, subjects: ["program"] }), DATA, "program"),
+    ]);
+    expect(previews.map((preview) => preview.taskCount)).toEqual([6, 24, 6]);
+    expect(totalTaskLabel(previews)).toBe("Toplam 36 görev");
   });
 
   it("self: one task per person, the first chosen person evaluates themself", () => {
-    const preview = relationPreview(state({ ...BIG_SQUAD, subject: "self" }), DATA)!;
+    const preview = relationPreview(state({ ...BIG_SQUAD, subjects: ["self"] }), DATA, "self");
     expect(sentenceText(preview.sentence)).toBe("Ada Kaya kendini değerlendirir. Herkes kendini değerlendirir.");
     expect(preview.from.people.map((p) => p.initials)).toEqual(["AK"]);
     expect(preview.to).toMatchObject({ label: "Kendisi", people: [{ id: "a1" }] });
@@ -103,14 +136,14 @@ describe("relationPreview", () => {
   });
 
   it("self with nobody chosen: general sentence, no made-up name", () => {
-    const preview = relationPreview(state({ ...NOBODY, subject: "self" }), DATA)!;
+    const preview = relationPreview(state({ ...NOBODY, subjects: ["self"] }), DATA, "self");
     expect(sentenceText(preview.sentence)).toBe("Herkes kendini değerlendirir.");
     expect(preview.from.people).toEqual([]);
     expect(preview.tags).toEqual(["0 görev", "Anonim değil"]);
   });
 
   it("peer, big squad: 4 given and 4 received each, anonymous with the 3-person threshold", () => {
-    const preview = relationPreview(state({ ...BIG_SQUAD, subject: "each_other" }), DATA)!;
+    const preview = relationPreview(state({ ...BIG_SQUAD, subjects: ["each_other"] }), DATA, "each_other");
     expect(sentenceText(preview.sentence)).toBe(
       "Ada Kaya, squad'ından 4 kişiyi değerlendirir. Onu da 4 kişi değerlendirir.",
     );
@@ -123,7 +156,7 @@ describe("relationPreview", () => {
   });
 
   it("peer, small squad: everyone evaluates everyone else", () => {
-    const preview = relationPreview(state({ ...SMALL_SQUAD, subject: "each_other" }), DATA)!;
+    const preview = relationPreview(state({ ...SMALL_SQUAD, subjects: ["each_other"] }), DATA, "each_other");
     expect(sentenceText(preview.sentence)).toBe(
       "İlker Öz, squad'ından 2 kişiyi değerlendirir. Onu da 2 kişi değerlendirir.",
     );
@@ -131,21 +164,21 @@ describe("relationPreview", () => {
   });
 
   it("peer, both squads of a sprint: peers stay inside each squad", () => {
-    expect(relationTaskCount(state({ audienceMode: "sprint", sprintIds: [9], subject: "each_other" }), DATA)).toBe(30);
+    expect(relationTaskCount(state({ audienceMode: "sprint", sprintIds: [9], subjects: ["each_other"] }), DATA, "each_other")).toBe(30);
   });
 
   it("peer, one person alone in the selection: nobody to evaluate", () => {
-    const preview = relationPreview(state({ audienceMode: "person", personIds: ["a1"], subject: "each_other" }), DATA)!;
+    const preview = relationPreview(state({ audienceMode: "person", personIds: ["a1"], subjects: ["each_other"] }), DATA, "each_other");
     expect(sentenceText(preview.sentence)).toBe("Ada Kaya için squad'da değerlendirecek başka kişi yok.");
     expect(preview.taskCount).toBe(0);
   });
 
   it("peer, mentors: no squad, no peer tasks", () => {
-    expect(relationTaskCount(state({ audienceMode: "mentors", subject: "each_other" }), DATA)).toBe(0);
+    expect(relationTaskCount(state({ audienceMode: "mentors", subjects: ["each_other"] }), DATA, "each_other")).toBe(0);
   });
 
   it("peer with nobody chosen: general sentence", () => {
-    const preview = relationPreview(state({ ...NOBODY, subject: "each_other" }), DATA)!;
+    const preview = relationPreview(state({ ...NOBODY, subjects: ["each_other"] }), DATA, "each_other");
     expect(sentenceText(preview.sentence)).toBe(
       "Herkes squad'ından en fazla 4 kişiyi değerlendirir. Onu da en fazla 4 kişi değerlendirir.",
     );
@@ -154,7 +187,7 @@ describe("relationPreview", () => {
   });
 
   it("person: the others evaluate the chosen person; they do not evaluate themself", () => {
-    const preview = relationPreview(state({ ...BIG_SQUAD, subject: "person", subjectPersonId: "a3" }), DATA)!;
+    const preview = relationPreview(state({ ...BIG_SQUAD, subjects: ["person"], subjectPersonId: "a3" }), DATA, "person");
     expect(sentenceText(preview.sentence)).toBe("5 kişi, Cem Ak hakkında yanıt verir.");
     expect(preview.from.people).toHaveLength(4);
     expect(preview.from.people.map((p) => p.id)).not.toContain("a3");
@@ -165,7 +198,7 @@ describe("relationPreview", () => {
   });
 
   it("person, nobody to evaluate chosen yet: general target", () => {
-    const preview = relationPreview(state({ ...SMALL_SQUAD, subject: "person" }), DATA)!;
+    const preview = relationPreview(state({ ...SMALL_SQUAD, subjects: ["person"] }), DATA, "person");
     expect(sentenceText(preview.sentence)).toBe("3 kişi, seçtiğin kişi hakkında yanıt verir.");
     expect(preview.to).toMatchObject({ label: "Seçtiğin kişi", people: [] });
     expect(preview.taskCount).toBe(3);
@@ -173,30 +206,30 @@ describe("relationPreview", () => {
   });
 
   it("person, participants evaluate a mentor: anonymous, no 3-person threshold (068-C)", () => {
-    const preview = relationPreview(state({ ...SMALL_SQUAD, subject: "person", subjectPersonId: "m1" }), DATA)!;
+    const preview = relationPreview(state({ ...SMALL_SQUAD, subjects: ["person"], subjectPersonId: "m1" }), DATA, "person");
     expect(sentenceText(preview.sentence)).toBe("3 kişi, Mehmet Mentor hakkında yanıt verir.");
     expect(preview.tags).toEqual(["3 görev", "Anonim"]);
   });
 
   it("person, mentors evaluate a participant: not anonymous (068-C)", () => {
-    const preview = relationPreview(state({ audienceMode: "mentors", subject: "person", subjectPersonId: "a1" }), DATA)!;
+    const preview = relationPreview(state({ audienceMode: "mentors", subjects: ["person"], subjectPersonId: "a1" }), DATA, "person");
     expect(sentenceText(preview.sentence)).toBe("1 kişi, Ada Kaya hakkında yanıt verir.");
     expect(preview.tags).toEqual(["1 görev", "Anonim değil"]);
   });
 
   it("person, a mentor evaluates themself among the mentors: no relation, no anonymity tag", () => {
-    const preview = relationPreview(state({ audienceMode: "mentors", subject: "person", subjectPersonId: "m1" }), DATA)!;
+    const preview = relationPreview(state({ audienceMode: "mentors", subjects: ["person"], subjectPersonId: "m1" }), DATA, "person");
     expect(preview.tags).toEqual(["0 görev"]);
   });
 
   it("person with nobody filling in: general sentence", () => {
-    const preview = relationPreview(state({ ...NOBODY, subject: "person" }), DATA)!;
+    const preview = relationPreview(state({ ...NOBODY, subjects: ["person"] }), DATA, "person");
     expect(sentenceText(preview.sentence)).toBe("Seçilen kişiler, seçtiğin kişi hakkında yanıt verir.");
     expect(preview.taskCount).toBe(0);
   });
 
   it("program: one task per person, the experience is evaluated", () => {
-    const preview = relationPreview(state({ ...SMALL_SQUAD, subject: "program" }), DATA)!;
+    const preview = relationPreview(state({ ...SMALL_SQUAD, subjects: ["program"] }), DATA, "program");
     expect(sentenceText(preview.sentence)).toBe(
       "3 kişi programı ya da etkinliği değerlendirir. Bir kişi değil, deneyim değerlendirilir.",
     );
@@ -206,7 +239,7 @@ describe("relationPreview", () => {
   });
 
   it("program with nobody chosen: general sentence", () => {
-    const preview = relationPreview(state({ ...NOBODY, subject: "program" }), DATA)!;
+    const preview = relationPreview(state({ ...NOBODY, subjects: ["program"] }), DATA, "program");
     expect(sentenceText(preview.sentence)).toBe(
       "Seçilen kişiler programı ya da etkinliği değerlendirir. Bir kişi değil, deneyim değerlendirilir.",
     );

@@ -229,6 +229,28 @@ export const SUBJECT_OPTIONS: Record<Subject, { title: string; description: stri
   program: { title: "Program ya da etkinlik", description: "Bir kişi değil, deneyim değerlendirilir" },
 };
 
+/** The relations in SUBJECTS order, each once (077: several can be chosen). */
+export function orderedSubjects(subjects: readonly Subject[]): Subject[] {
+  return SUBJECTS.filter((subject) => subjects.includes(subject));
+}
+
+/** Turns one relation on or off (077); taking "Belirli bir kişi" off clears its person. */
+export function toggleSubject(
+  state: Pick<StandaloneState, "subjects" | "subjectPersonId">,
+  subject: Subject,
+): Pick<StandaloneState, "subjects" | "subjectPersonId"> {
+  const on = state.subjects.includes(subject);
+  return {
+    subjects: orderedSubjects(on ? state.subjects.filter((item) => item !== subject) : [...state.subjects, subject]),
+    subjectPersonId: on && subject === "person" ? null : state.subjectPersonId,
+  };
+}
+
+/** The first chosen relation (077): where the bank picker starts; null when none. */
+export function firstSubject(state: Pick<StandaloneState, "subjects">): Subject | null {
+  return state.subjects[0] ?? null;
+}
+
 /** "Açılış" and "Bitiş" times a new screen (and an older draft) starts with (055). */
 export const DEFAULT_STARTS_TIME = "09:00";
 export const DEFAULT_ENDS_TIME = "18:00";
@@ -240,7 +262,8 @@ export type StandaloneState = {
   sprintIds: number[];
   squadIds: number[];
   personIds: string[];
-  subject: Subject | null;
+  /** The chosen relations in SUBJECTS order (077: several; older drafts had one `subject`). */
+  subjects: Subject[];
   subjectPersonId: string | null;
   name: string;
   /** False until the user edits the name; then the suggestion stops following the form. */
@@ -268,7 +291,7 @@ export const INITIAL_STANDALONE_STATE: StandaloneState = {
   sprintIds: [],
   squadIds: [],
   personIds: [],
-  subject: null,
+  subjects: [],
   subjectPersonId: null,
   name: "",
   nameEdited: false,
@@ -738,14 +761,14 @@ export function standaloneFormPreview(
 ): StandaloneFormPreviewTarget | null {
   const form = standaloneForms(state, data).find((item) => item.id === formId);
   if (!form) return null;
-  const typeKey = FORM_TYPE_KEYS[formId] ?? subjectTypeKey(state.subject) ?? "self";
+  const typeKey = FORM_TYPE_KEYS[formId] ?? subjectTypeKey(firstSubject(state)) ?? "self";
   const copy = formCopy(state, formId);
   const ids = copy ? copy.questionIds : FORM_TYPE_KEYS[formId] ? (form.bankQuestionIds ?? []) : [];
   return {
     typeKey,
     label: form.name,
     questionIds: ids.length > 0 ? [...ids] : null,
-    picked: copy ? { relation: customFormPickerRelation(state.subject) } : null,
+    picked: copy ? { relation: customFormPickerRelation(firstSubject(state)) } : null,
   };
 }
 
@@ -928,18 +951,23 @@ export function standaloneSummary(
 ): StandaloneSummary {
   const forms = selectedForms(state, data);
   const subjectPerson =
-    state.subject === "person" && state.subjectPersonId
+    state.subjects.includes("person") && state.subjectPersonId
       ? findPerson(state.subjectPersonId, data)?.name ?? null
       : null;
   return {
     form: selectedFormsLabel(state, data, forms, now),
     audience: `${audienceCount(state, data)} kişi`,
+    // 077: every chosen relation, comma separated; "Belirli bir kişi" with its person.
     subject:
-      state.subject === null
+      state.subjects.length === 0
         ? "Seçilmedi"
-        : subjectPerson
-          ? `${SUBJECT_OPTIONS.person.title}: ${subjectPerson}`
-          : SUBJECT_OPTIONS[state.subject].title,
+        : state.subjects
+            .map((subject) =>
+              subject === "person" && subjectPerson
+                ? `${SUBJECT_OPTIONS.person.title}: ${subjectPerson}`
+                : SUBJECT_OPTIONS[subject].title,
+            )
+            .join(", "),
     duration: durationLabel(state.startsOn, state.endsOn),
     viewers: RESULT_VIEWERS_LABEL,
   };
@@ -1057,8 +1085,8 @@ function audienceMissing(state: StandaloneState, data: StandaloneCreateData): st
 }
 
 function relationMissing(state: StandaloneState, data: StandaloneCreateData): string[] {
-  if (state.subject === null) return ["Değerlendirme ilişkisini seçin."];
-  if (state.subject === "person" && (state.subjectPersonId === null || !findPerson(state.subjectPersonId, data))) {
+  if (state.subjects.length === 0) return ["Değerlendirme ilişkisini seçin."];
+  if (state.subjects.includes("person") && (state.subjectPersonId === null || !findPerson(state.subjectPersonId, data))) {
     return ["Değerlendirilecek kişiyi seçin."];
   }
   // 079: no selected question is asked in the chosen relation: told on the İlişki step.
@@ -1072,7 +1100,7 @@ function relationMissing(state: StandaloneState, data: StandaloneCreateData): st
  * Ana Envanter, or a relation the custom form does not save).
  */
 function relationFit(state: StandaloneState, data: StandaloneCreateData): ReturnType<typeof customQuestionFit> | null {
-  const types = state.subject === null ? null : CUSTOM_SUBJECT_TYPES[state.subject];
+  const types = customSubjectTypes(state.subjects);
   const ids = combinedFormQuestionIds(state, data);
   if (types === null || ids === null || ids.length === 0) return null;
   return customQuestionFit(ids, types, data.bankQuestions);
@@ -1085,7 +1113,7 @@ function relationFit(state: StandaloneState, data: StandaloneCreateData): Return
  * says so). Shown on the İlişki step and in Kontrol, next to 068's per question warning.
  */
 export function unfitFormWarnings(state: StandaloneState, data: StandaloneCreateData): string[] {
-  const types = state.subject === null ? null : CUSTOM_SUBJECT_TYPES[state.subject];
+  const types = customSubjectTypes(state.subjects);
   const fit = relationFit(state, data);
   if (types === null || fit === null || fit.fitting.length === 0) return [];
   return selectedForms(state, data).flatMap((form) => {
@@ -1186,7 +1214,7 @@ export const PREVIEW_ONLY_HINT = "Yalnız önizleme";
 export const SEND_UNAVAILABLE_NOTE =
   "Envanter dönemi taslak olarak kaydedilir; cevaplar aktarılınca dönem sayfasından başlatılır.";
 
-export const CUSTOM_SUBJECT_NOTE = "Özel form “Kendisi” ya da “Birbirleri” konusuyla kaydedilir.";
+export const CUSTOM_SUBJECT_NOTE = "Özel form yalnız Öz ve Akran ilişkileriyle kaydedilir.";
 export const CUSTOM_AUDIENCE_NOTE =
   "Özel form squad'ların sprint dönemine yazılır: “Sprint seç” ya da “Squad seç” ile seçin.";
 
@@ -1237,6 +1265,21 @@ const CUSTOM_SUBJECT_TYPES: Record<Subject, EvaluationTypeKey[] | null> = {
   program: null,
 };
 
+/**
+ * The types a custom form's period opens for the chosen relations (077), in SUBJECTS
+ * order: Öz → self, Akran → teammate. Null when none is chosen or one cannot be saved.
+ */
+export function customSubjectTypes(subjects: readonly Subject[]): EvaluationTypeKey[] | null {
+  if (subjects.length === 0) return null;
+  const types: EvaluationTypeKey[] = [];
+  for (const subject of orderedSubjects(subjects)) {
+    const subjectTypes = CUSTOM_SUBJECT_TYPES[subject];
+    if (subjectTypes === null) return null;
+    for (const type of subjectTypes) if (!types.includes(type)) types.push(type);
+  }
+  return types;
+}
+
 /** Bank picker's starting relation for the subject ("Birbirleri" → Akran). */
 export function customFormPickerRelation(subject: Subject | null): "self" | "teammate" | null {
   if (subject === "self") return "self";
@@ -1262,7 +1305,8 @@ export function standaloneSaveability(
   const questionIds = combinedFormQuestionIds(state, data);
   if (questionIds === null) return { kind: "preview", reason: MULTI_FORM_NOTE };
   if (questionIds.length > 0) return customSaveability(state, data, questionIds);
-  if (state.subject !== "self") return { kind: "preview", reason: INVENTORY_SUBJECT_NOTE };
+  // Ana Envanter: only "Öz" alone, as before 077.
+  if (state.subjects.length !== 1 || state.subjects[0] !== "self") return { kind: "preview", reason: INVENTORY_SUBJECT_NOTE };
   const squadIds = chosenSquadIds(state, data);
   if (state.audienceMode !== "squad" || state.sprintIds.length !== 1 || squadIds.length !== 1) {
     return { kind: "preview", reason: INVENTORY_SCOPE_NOTE };
@@ -1292,7 +1336,9 @@ function customSaveability(
   data: StandaloneCreateData,
   questionIds: readonly string[],
 ): Saveability {
-  const types = state.subject === null ? null : CUSTOM_SUBJECT_TYPES[state.subject];
+  // 077: one period asks every chosen relation's type; a relation that cannot be saved
+  // (Belirli bir kişi, Program) keeps the whole choice a preview.
+  const types = customSubjectTypes(state.subjects);
   if (types === null) return { kind: "preview", reason: CUSTOM_SUBJECT_NOTE };
 
   let pairs: { sprint: StandaloneSprint; squad: StandaloneSquad }[];

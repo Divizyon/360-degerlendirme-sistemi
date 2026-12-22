@@ -11,6 +11,7 @@ import { DEFAULT_PEER_COUNT } from "./schemas";
 import {
   audienceIds,
   SUBJECTS,
+  toggleSubject,
   type StandaloneCreateData,
   type StandaloneState,
   type Subject,
@@ -40,9 +41,12 @@ export const RELATION_TAGS = {
   peerThreshold: `En az ${MIN_ANONYMOUS_RATER_COUNT} kişi eşiği`,
 } as const;
 
-/** Changing the relation; the chosen person stays (as on the old card). */
-export function relationPatch(subject: Subject): Pick<StandaloneState, "subject"> {
-  return { subject };
+/** Clicking a relation turns it on or off (077); taking "Belirli bir kişi" off clears its person. */
+export function relationPatch(
+  state: Pick<StandaloneState, "subjects" | "subjectPersonId">,
+  subject: Subject,
+): Pick<StandaloneState, "subjects" | "subjectPersonId"> {
+  return toggleSubject(state, subject);
 }
 
 /** Initials for an avatar: "Ayşe Nur Yılmaz" → "AY", "ilker" → "İ", "" → "?". */
@@ -144,12 +148,10 @@ export function anonymityTags(raterType: RaterType | null): string[] {
     : [RELATION_TAGS.anonymous];
 }
 
-/** Tasks that would be created for the chosen people and relation. */
-export function relationTaskCount(state: StandaloneState, data: StandaloneCreateData): number {
+/** Tasks that would be created for the chosen people and one relation. */
+export function relationTaskCount(state: StandaloneState, data: StandaloneCreateData, subject: Subject): number {
   const ids = audienceIds(state, data);
-  switch (state.subject) {
-    case null:
-      return 0;
+  switch (subject) {
     case "self":
     case "program":
       return ids.length;
@@ -165,16 +167,25 @@ export function taskCountLabel(count: number): string {
   return `${count} görev`;
 }
 
-/** The preview for the chosen relation; null until one is chosen. */
-export function relationPreview(state: StandaloneState, data: StandaloneCreateData): RelationPreview | null {
-  const subject = state.subject;
-  if (subject === null) return null;
+/** The previews of the chosen relations, in SUBJECTS order (077); empty until one is chosen. */
+export function relationPreviews(state: StandaloneState, data: StandaloneCreateData): RelationPreview[] {
+  return SUBJECTS.filter((subject) => state.subjects.includes(subject)).map((subject) =>
+    relationPreview(state, data, subject),
+  );
+}
 
+/** "Toplam 30 görev": the tasks of every chosen relation together (077). */
+export function totalTaskLabel(previews: readonly Pick<RelationPreview, "taskCount">[]): string {
+  return `Toplam ${previews.reduce((sum, preview) => sum + preview.taskCount, 0)} görev`;
+}
+
+/** The preview of one relation, counted as if it were the only one chosen. */
+export function relationPreview(state: StandaloneState, data: StandaloneCreateData, subject: Subject): RelationPreview {
   const people = lookupPeople(data);
   const ids = audienceIds(state, data);
   const known = (list: readonly string[]) => list.flatMap((id) => people.get(id) ?? []);
   const first = known(ids)[0] ?? null;
-  const taskCount = relationTaskCount(state, data);
+  const taskCount = relationTaskCount(state, data, subject);
   const countTag = taskCountLabel(taskCount);
 
   switch (subject) {
