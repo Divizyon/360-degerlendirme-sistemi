@@ -4,13 +4,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+
+import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import {
   formatEvaluationDeadline,
-  RATER_TYPE_LABELS,
 } from "@/features/evaluation/assigned-evaluations";
+import { RELATION_SHORT_LABELS } from "@/features/evaluation/assigned-evaluations-groups";
 import { anonymityNotice } from "@/features/period/anonymity-notice";
+import { EvaluationFormHeader } from "@/features/period/evaluation-form-header";
 import type { EvaluationFormResult } from "@/features/period/evaluation-form-data";
 import { getEvaluationForm } from "@/features/period/get-evaluation-form";
 
@@ -26,7 +28,7 @@ export default function EvaluationFormPage({
   params: Promise<{ assignmentId: string }>;
 }) {
   return (
-    <div className="w-full max-w-3xl space-y-4">
+    <div className="w-full max-w-4xl space-y-4">
       <Link
         href="/degerlendirmelerim"
         className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none"
@@ -66,9 +68,7 @@ async function EvaluationFormContent({
   if (!result.ok) {
     return (
       <MessageCard>
-        <StatusMessage variant="error">
-          {result.message}
-        </StatusMessage>
+        <StatusMessage variant="error">{result.message}</StatusMessage>
       </MessageCard>
     );
   }
@@ -76,46 +76,56 @@ async function EvaluationFormContent({
   const view = result.data;
   const readOnlyMessage =
     view.readOnlyReason === "submitted"
-      ? "Bu formu gönderdin."
+      ? "Bu değerlendirme gönderildi, değiştirilemez."
       : view.readOnlyReason === "notCompleted"
         ? "Bu değerlendirme tamamlanmadan kapandı."
         : view.readOnlyReason === "periodClosed"
           ? "Dönem kapandı."
           : null;
 
+  // Prototip `openTask` düzeni: etiket + değerlendirilen kartı, notlar, soru kartları, alt çubuk.
+  const header = {
+    relationLabel: RELATION_SHORT_LABELS[view.raterType],
+    raterType: view.raterType,
+    rateeName: view.rateeName,
+    periodTitle: view.periodTitle,
+    deadlineLabel: formatEvaluationDeadline(view.periodEndsAt),
+    deadlineIso: view.periodEndsAt,
+  };
+  const notices = (
+    <>
+      {/* Anonymity notice per relation: always shown, stays for the whole form (design-rules v4 §1.5, §6). */}
+      <StatusMessage variant="info" className="font-medium">
+        {anonymityNotice(view.raterType)}
+      </StatusMessage>
+
+      {view.readOnly && readOnlyMessage && (
+        <StatusMessage variant={view.readOnlyReason === "submitted" ? "success" : "info"} appearance="box">
+          {readOnlyMessage}
+        </StatusMessage>
+      )}
+    </>
+  );
+
   return (
     <Card className="w-full">
-      <CardHeader>
-        <h1>
-          {view.rateeName}
-        </h1>
-        <CardDescription>
-          {RATER_TYPE_LABELS[view.raterType]} · {view.periodTitle} · Bitiş:{" "}
-          <time dateTime={view.periodEndsAt}>{formatEvaluationDeadline(view.periodEndsAt)}</time>
-        </CardDescription>
-      </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        {/* Anonymity notice per relation: always shown, stays for the whole form (design-rules v4 §1.5, §6). */}
-        <StatusMessage variant="info" className="font-medium">
-          {anonymityNotice(view.raterType)}
-        </StatusMessage>
-
-        {view.readOnly && readOnlyMessage && (
-          <StatusMessage variant="info" appearance="box">
-            {readOnlyMessage}
-          </StatusMessage>
-        )}
-
         {view.questions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Bu dönem için henüz soru eklenmemiş.
-          </p>
+          <>
+            <EvaluationFormHeader {...header} answered={0} total={0} />
+            {notices}
+            <p className="text-sm text-muted-foreground">
+              Bu dönem için henüz soru eklenmemiş.
+            </p>
+          </>
         ) : (
           <EvaluationFormClient
             assignmentId={view.assignmentId}
             questions={view.questions}
             initialAnswers={view.initialAnswers}
             readOnly={view.readOnly}
+            header={header}
+            notices={notices}
           />
         )}
       </CardContent>

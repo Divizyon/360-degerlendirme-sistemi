@@ -53,6 +53,22 @@ describe("buildAssignedEvaluations", () => {
     expect(summary.items.map((item) => item.id)).toEqual(["mine"]);
   });
 
+  it("leaves out prototype relations, which have no form", () => {
+    const rows = [
+      makeRow({ id: "peer" }),
+      makeRow({ id: "survey", raterType: "progress_survey" }),
+      makeRow({ id: "to-lead", raterType: "member_to_lead" }),
+      makeRow({ id: "to-tech", raterType: "member_to_technical_lead" }),
+      makeRow({ id: "lead", raterType: "lead" }),
+      makeRow({ id: "tech", raterType: "technical_lead" }),
+    ];
+
+    const summary = buildAssignedEvaluations(rows, "user-1", NOW);
+
+    expect(summary.totalCount).toBe(1);
+    expect(summary.items.map((item) => item.id)).toEqual(["peer"]);
+  });
+
   it("excludes assignments from draft periods (AC5)", () => {
     const rows = [
       makeRow({ id: "active-task", periodStatus: "active" }),

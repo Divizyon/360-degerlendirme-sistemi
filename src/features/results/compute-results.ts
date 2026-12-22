@@ -2,9 +2,9 @@
 // Yalnızca kurallar: Supabase'e gereken her şey `deps` ile gelir, testte sahtesi verilir.
 // Gerçek `deps` actions.ts'dedir.
 //
-// Program ekibi dönem kapandıktan sonra sonuç ekranındaki butonla başlatır. Onaylanmış ya da
-// yayımlanmış dönem bu butonla yeniden hesaplanmaz; düzeltme sonrası güncelleme
-// recalculate-results.ts'dedir (T3.1.4-1).
+// Program ekibi dönem kapandıktan sonra sonuç ekranındaki butonla başlatır. Yayımlanmış dönem yeniden
+// hesaplanmaz. Onaylanmış dönem yeniden hesaplanabilir ve onayı korunur (Efe karar #93: ağırlıklar
+// yayıma kadar değişir, puanlar onlara uyar). Düzeltme sonrası güncelleme recalculate-results.ts'dedir (T3.1.4-1).
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -16,6 +16,16 @@ import {
   type PeriodResultInsert,
   type PeriodResults,
 } from "./build-period-results";
+import {
+  type ExternalTypeScore,
+  inventoryScores,
+  inventorySectionRowsSchema,
+  inventorySourceRowsSchema,
+  inventorySources,
+  isExternalEvaluationType,
+  technicalScoreRowsSchema,
+  technicalScores,
+} from "./external-type-scores";
 import { RESULT_MESSAGES } from "./messages";
 import type { PeriodScoreRow } from "./period-scores";
 import type { ParticipantResultInsert } from "./result-rows";
@@ -41,6 +51,21 @@ export interface ResultSourceDeps {
   listTypeWeights(periodId: string): Promise<unknown>;
   /** Dönemde değerlendirilen katılımcılar: kaldırılmamış atamaların ratee_id'si. */
   listParticipantIds(periodId: string): Promise<unknown>;
+  /**
+   * rev25b, yalnız "technical" ağırlıklıysa çağrılır: deg360.participant_technical_areas
+   * (participant_id, technical_score). Verilmezse teknik puan eksik sayılır.
+   */
+  listTechnicalScores?(periodId: string): Promise<unknown>;
+  /**
+   * rev25b (karar #94), yalnız envanter türü ağırlıklıysa çağrılır: dönemin envanter ağırlık satırları
+   * (evaluation_type, source_period_id). Verilmezse envanter puanı eksik sayılır.
+   */
+  listInventorySources?(periodId: string): Promise<unknown>;
+  /**
+   * rev25b: seçilen envanter döneminin bölüm puanları (deg360.get_inventory_section_progress,
+   * baseline_period_id ya da end_period_id = sourcePeriodId).
+   */
+  listInventorySectionScores?(sourcePeriodId: string): Promise<unknown>;
 }
 
 export interface ComputeResultsDeps extends ResultSourceDeps {
@@ -69,6 +94,8 @@ export type ComputeSummary = {
 export type ComputeResultsOptions = {
   /** Yalnız sonuç henüz hesaplanmamışsa hesaplar (ilk açılış otomatik hesabı). */
   onlyIfNotComputed?: boolean;
+  /** Yalnız sonuç daha önce hesaplanmışsa hesaplar (ağırlık değişince yeniden hesap, rev25b). */
+  onlyIfComputed?: boolean;
 };
 
 const periodIdSchema = z.guid();
@@ -135,15 +162,15 @@ export async function computeResults(
     const id = periodIdSchema.safeParse(periodId);
     if (!id.success) return { ok: false, message: RESULT_MESSAGES.periodNotFound };
 
-    // 2. Dönem kapanmış ve sonuçları henüz onaylanmamış olmalı.
+    // 2. Dönem kapanmış ve sonuçları yayımlanmamış olmalı (onaylı dönem de hesaplanır, onay korunur; karar #93).
     const periodRow = await deps.getPeriod(id.data);
     if (periodRow === null) return { ok: false, message: RESULT_MESSAGES.periodNotFound };
     const period = periodSchema.parse(periodRow);
     if (period.status !== "closed") return { ok: false, message: RESULT_MESSAGES.periodNotClosed };
-    if (period.result_status !== "pending") return { ok: false, message: RESULT_MESSAGES.resultsLocked };
+    if (period.result_status === "published") return { ok: false, message: RESULT_MESSAGES.resultsLocked };
 
-    // 3. Otomatik hesapta sonuç zaten varsa kilide gerek kalmadan çık.
-    if (options?.onlyIfNotComputed && deps.hasComputedResults && (await deps.hasComputedResults(id.data))) {
+    // 3. Otomatik hesapta sonuç zaten varsa, ağırlık sonrası hesapta hiç yoksa kilide gerek kalmadan çık.
+    if (await shouldSkip(id.data, deps, options)) {
       return { ok: true, data: { participantCount: 0, scoredCount: 0, skipped: true } };
     }
 
@@ -154,7 +181,7 @@ export async function computeResults(
 
     try {
       // Kilit beklerken başka oturum tamamladıysa yeniden hesaplama.
-      if (options?.onlyIfNotComputed && deps.hasComputedResults && (await deps.hasComputedResults(id.data))) {
+      if (options?.onlyIfNotComputed && (await shouldSkip(id.data, deps, options))) {
         return { ok: true, data: { participantCount: 0, scoredCount: 0, skipped: true } };
       }
 
@@ -190,6 +217,12 @@ export async function computeResults(
   }
 }
 
+async function shouldSkip(periodId: string, deps: ComputeResultsDeps, options?: ComputeResultsOptions) {
+  if (!deps.hasComputedResults || (!options?.onlyIfNotComputed && !options?.onlyIfComputed)) return false;
+  const computed = await deps.hasComputedResults(periodId);
+  return options.onlyIfNotComputed ? computed : !computed;
+}
+
 /**
  * Dönemin bütün kaynaklarını okuyup sonuçları hesaplar. Değerlendirme türü ağırlığı yoksa null döner
  * (genel puan hesaplanamaz). Okuma hatası fırlatılır; çağıran yakalar.
@@ -208,6 +241,8 @@ export async function buildResultsFromSources(periodId: string, deps: ResultSour
     .map((w) => ({ typeId: w.evaluation_type, weight: w.weight }));
   if (typeWeights.length === 0) return null;
 
+  const externalTypeScores = await readExternalTypeScores(periodId, typeWeights.map((w) => w.typeId), deps);
+
   return buildPeriodResults({
     periodId,
     participantIds: participantRowsSchema.parse(participantRows).map((r) => r.ratee_id),
@@ -217,5 +252,49 @@ export async function buildResultsFromSources(periodId: string, deps: ResultSour
       .parse(levelRows)
       .map((l) => ({ id: l.id, label: l.label, minScore: l.min_score, maxScore: l.max_score, raterType: l.rater_type })),
     typeWeights,
+    externalTypeScores,
   });
+}
+
+/** Teknik ve envanter puanları; yalnız ağırlığı olan türler okunur (yetki ve sorgu gereksiz yere istenmez). */
+async function readExternalTypeScores(
+  periodId: string,
+  weightedTypes: readonly string[],
+  deps: ResultSourceDeps,
+): Promise<ExternalTypeScore[]> {
+  const types = weightedTypes.filter(isExternalEvaluationType);
+  if (types.length === 0) return [];
+
+  const scores: ExternalTypeScore[] = [];
+  if (types.includes("technical") && deps.listTechnicalScores) {
+    scores.push(...technicalScores(technicalScoreRowsSchema.parse(await deps.listTechnicalScores(periodId))));
+  }
+  if (types.some((type) => type !== "technical") && deps.listInventorySources && deps.listInventorySectionScores) {
+    // Kaynak dönemi seçilmemiş envanter türü puansız kalır (karar #95: genel puan çıkmaz).
+    const sources = inventorySources(inventorySourceRowsSchema.parse(await deps.listInventorySources(periodId)));
+    for (const { kind, sourcePeriodId } of sources) {
+      if (!types.includes(kind)) continue;
+      const rows = inventorySectionRowsSchema.parse(await deps.listInventorySectionScores(sourcePeriodId));
+      scores.push(...inventoryScores(kind, sourcePeriodId, rows));
+    }
+  }
+  return scores;
+}
+
+/**
+ * After the type weights change (Efe rev25b, karar #90, #93): a closed, unpublished period whose
+ * results were already computed is computed again with the new weights; an approved one stays
+ * approved. A draft/active period, or one not computed yet, has nothing to update (the first
+ * computation reads the new weights). Published results never change (computeResults refuses).
+ */
+export async function recomputeAfterWeightChange(
+  periodId: string,
+  deps: ComputeResultsDeps,
+): Promise<ActionResult<{ recalculated: boolean }>> {
+  const result = await computeResults(periodId, deps, { onlyIfComputed: true });
+  if (!result.ok) {
+    if (result.message === RESULT_MESSAGES.periodNotClosed) return { ok: true, data: { recalculated: false } };
+    return result;
+  }
+  return { ok: true, data: { recalculated: !result.data.skipped } };
 }

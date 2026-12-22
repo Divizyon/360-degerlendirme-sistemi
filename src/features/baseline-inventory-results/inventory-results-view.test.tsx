@@ -2,20 +2,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { InventoryResultsPage, InventoryResultView } from "./inventory-results";
-import { InventoryResultsView } from "./inventory-results-view";
+import { averageSectionScore, InventoryResultsView, sectionPair } from "./inventory-results-view";
+import { filterPeople, personInitials } from "./people";
 
 const result: InventoryResultView = {
   kind: "baseline",
   sourceLabel: "Başlangıç envanteri",
   sentAt: "05.12.2026 14:00",
   sections: [
-    { name: "Öz yönetim", score: 3.5, reason: null },
-    { name: "Teknik", score: null, reason: "Bölümdeki 1 puanlı sorunun hiçbiri cevaplanmamış. Puan oluşmadı; bu 0 demek değildir." },
+    { name: "Öz yönetim", score: 3.5, reason: null, otherScore: null },
+    { name: "Teknik", score: null, reason: "Bölümdeki 1 puanlı sorunun hiçbiri cevaplanmamış. Puan oluşmadı; bu 0 demek değildir.", otherScore: null },
   ],
   unscoredSections: ["Tercihler"],
   answeredCount: 2,
   questionCount: 3,
   pairedScores: false,
+  latest360: null,
   answers: [
     { questionId: "q1", section: "Öz yönetim", body: "Plan yaparım.", answer: "Bazen", score: 3, status: "scored" },
     { questionId: "q2", section: "Teknik", body: "Test yazarım.", answer: null, score: null, status: "missing" },
@@ -34,7 +36,7 @@ function page(tab: InventoryResultsPage["query"]["tab"]): InventoryResultsPage {
     query: { iterationId: 2, squadId: 89, participantId: "11111111-1111-4111-8111-111111111111", tab },
     iterations: [{ value: 2, label: "T-3.5" }],
     squads: [{ value: 89, label: "Mobil" }],
-    participants: [{ value: "11111111-1111-4111-8111-111111111111", label: "Ada Yıldız" }],
+    participants: [{ value: "11111111-1111-4111-8111-111111111111", label: "Ada Yıldız", completed: true }],
     result: { ok: true, data: result },
   };
 }
@@ -101,5 +103,77 @@ describe("InventoryResultsView", () => {
     );
     expect(empty).toContain("Henüz envanter sonucu yok");
     expect(empty).not.toContain("İterasyon");
+  });
+});
+
+describe("prototype parts (ui4)", () => {
+  it("shows the empty state and person cards with badges when nobody is chosen", () => {
+    const base = page("baseline");
+    const html = renderToStaticMarkup(
+      <InventoryResultsView
+        page={{
+          ...base,
+          query: { ...base.query, participantId: null },
+          participants: [
+            { value: "a", label: "Ada Yıldız", completed: true },
+            { value: "c", label: "Can Demir", completed: false },
+          ],
+          result: null,
+        }}
+      />,
+    );
+    const text = textOf(html);
+    expect(text).toContain("Bir katılımcı seçerek başla");
+    expect(text).toContain("✓ Envanter");
+    expect(text).toContain("Bekliyor");
+    expect(html).toContain("katilimci=c");
+  });
+
+  it("shows the baseline score, a dash when there is no 360 score and the start → end card", () => {
+    const text = textOf(renderToStaticMarkup(<InventoryResultsView page={page("baseline")} />));
+    expect(text).toContain("Başlangıç puanı 3,5");
+    expect(text).toContain("Son 360 puanı —");
+    expect(text).toContain("Başlangıç → bitiş");
+    expect(text).toContain("Bitiş envanteri henüz yok");
+    expect(text).not.toContain("henüz bağlı değil");
+    expect(text).toContain("3,5 → —");
+    expect(text).toContain("Radar için en az 3 puanlı bölüm gerekir.");
+  });
+
+  it("averages scored sections and finds people by name", () => {
+    expect(averageSectionScore([{ score: 3 }, { score: null }, { score: 4 }])).toBe(3.5);
+    expect(averageSectionScore([{ score: null }])).toBeNull();
+    expect(personInitials("ada yıldız")).toBe("AY");
+    expect(filterPeople([{ name: "Çağla Işık" }, { name: "Ali" }], "çağ")).toEqual([{ name: "Çağla Işık" }]);
+  });
+
+  it("renders an active PDF print button for the selected participant", () => {
+    const html = renderToStaticMarkup(<InventoryResultsView page={page("baseline")} />);
+
+    expect(html).toContain("data-print-hidden");
+    expect(html).toContain("PDF");
+    expect(html).not.toContain('title="Yakında"');
+  });
+});
+
+describe("TV3 E2: last 360 score and paired section scores", () => {
+  it("shows the newest 360 score and the baseline → end values", () => {
+    const data: InventoryResultView = {
+      ...result,
+      sections: [{ name: "Öz yönetim", score: 1.67, reason: null, otherScore: 3.5 }],
+      latest360: { score: 4.8, periodTitle: "Sprint 3" },
+    };
+    const text = textOf(
+      renderToStaticMarkup(<InventoryResultsView page={{ ...page("baseline"), result: { ok: true, data } }} />),
+    );
+    expect(text).toContain("Son 360 puanı 4,8");
+    expect(text).toContain("Sprint 3");
+    expect(text).toContain("1,7 → 3,5");
+    expect(text).not.toContain("Bitiş envanteri henüz yok");
+  });
+
+  it("orders the pair baseline → end on both tabs", () => {
+    expect(sectionPair("baseline", { score: 2, otherScore: 3 })).toEqual({ from: 2, to: 3 });
+    expect(sectionPair("end", { score: 3, otherScore: 2 })).toEqual({ from: 2, to: 3 });
   });
 });

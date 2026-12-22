@@ -51,7 +51,10 @@ export type TeamCompetencyScore = {
 export type TeamScore = {
   periodId: string;
   teamId: number;
+  /** "Çınar"; aynı sprintte birden çok değerlendirmesi varsa "Çınar · 2. değerlendirme". */
   teamName: string;
+  /** deg360.periods.round; eski çağıranlarda yok (1 sayılır). */
+  round?: number;
   /** Ekip genel puanı; hesaplanamadıysa null (AC5). */
   overall: number | null;
   competencies: TeamCompetencyScore[];

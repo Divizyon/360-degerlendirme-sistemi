@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import type { Role } from "@/lib/auth/roles";
-import { RATER_TYPE_LABELS } from "@/lib/rater-types";
+import { ALL_RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { calculateCompetencyResults } from "./calculate-results";
 import {
@@ -44,6 +44,10 @@ export type BaselineComparisonPeriodRow = {
   createdAt?: string;
   /** Explicit scale identifier when known (e.g. "1-5"); null means incomparable. */
   scaleKey?: string | null;
+  /** Sprint, squad and round: tells apart several evaluations of one sprint (Efe, 21 Ara). */
+  sprintId?: number | null;
+  teamId?: number | null;
+  round?: number | null;
 };
 
 export type BaselineComparisonResultRow = {
@@ -252,7 +256,7 @@ function buildTrackPoint(input: {
     if (row.avgScore === null) continue;
 
     visibleScores.push(row.avgScore);
-    const relationText = row.raterType ? RATER_TYPE_LABELS[row.raterType] : null;
+    const relationText = row.raterType ? ALL_RATER_TYPE_LABELS[row.raterType] : null;
     sourceNames.add(
       relationText
         ? `${PERIOD_SOURCE_LABELS[input.period.source]} · ${relationText}`

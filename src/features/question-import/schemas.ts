@@ -65,7 +65,12 @@ function lookup<T extends string>(table: Record<string, T>): Map<string, T> {
 }
 
 const questionTypeByLabel = lookup<ImportQuestionType>(QUESTION_TYPES);
-const relationByLabel = lookup<RaterType>(RATER_TYPE_BY_LABEL);
+/** Older files used the AC wording "Program yürütücüsü"; still accepted, not listed in messages (Efe rev28). */
+const LEGACY_RATER_TYPE_LABELS: Record<string, RaterType> = {
+  "Program yürütücüsü → Üye": "program_team",
+  "Üye → Program yürütücüsü": "member_to_program_team",
+};
+const relationByLabel = lookup<RaterType>({ ...RATER_TYPE_BY_LABEL, ...LEGACY_RATER_TYPE_LABELS });
 
 const listOf = (labels: Record<string, string>) =>
   Object.keys(labels)

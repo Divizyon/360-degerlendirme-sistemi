@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch, type FieldError } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -20,24 +19,31 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { createPeriodAction, updatePeriodAction } from "./actions";
 import { defaultPeriodEndsAt } from "./date-time";
 import { selectClassName } from "./form-styles";
-import { inventoryImportHref } from "./inventory-answers";
 import type {
   SelectOption,
   SprintOption,
   TeamSelectOption,
 } from "./load-period-form-options";
-import { PERIOD_LIST_PATH, periodListHref } from "./period-list-filters";
+import { Field, FormFeedbackMessage } from "./period-form-fields";
+import {
+  createdPeriodFeedback,
+  EMPTY_PERIOD_FORM_VALUES,
+  type FormFeedback,
+  PERIOD_SOURCE_HINTS,
+  periodErrorFeedback,
+  serverFieldErrors,
+} from "./period-form-result";
+import { PERIOD_LIST_PATH } from "./period-list-filters";
 import {
   EDIT_MESSAGES,
   formatSmallTeamPeerWarning,
   MESSAGES,
 } from "./period-messages";
 import {
-  DEFAULT_PEER_COUNT,
-  isInventorySource,
   MAX_PEER_COUNT,
   MIN_PEER_COUNT,
   needsSmallTeamPeerWarning,
+  parsePeerCountText,
   PERIOD_FORM_SOURCES,
   PERIOD_RELATION_GROUP_LABELS,
   PERIOD_RELATION_GROUPS,
@@ -45,26 +51,8 @@ import {
   PERIOD_TITLE_MAX_LENGTH,
   periodFormSchema,
   type PeriodFormInput,
-  type PeriodFormSource,
   type PeriodFormValues,
 } from "./schemas";
-
-const PERIOD_FORM_FIELDS: readonly (keyof PeriodFormValues)[] = [
-  "source",
-  "title",
-  "sprintId",
-  "teamId",
-  "relationGroups",
-  "peerCount",
-  "startsAt",
-  "endsAt",
-];
-
-type FeedbackLink = { href: string; label: string };
-
-type FormFeedback =
-  | { type: "success"; message: string; links: readonly FeedbackLink[] }
-  | { type: "error"; message: string; links?: readonly FeedbackLink[] };
 
 type PeriodFormSprintOption = SelectOption & Partial<Pick<SprintOption, "endsOn">>;
 
@@ -73,28 +61,6 @@ type PeriodFormProps = {
   teams: TeamSelectOption[];
   /** Given: edit this draft period (US 1.1.3). Left out: create a new one. */
   period?: { id: string; values: PeriodFormValues; activeAssignmentCount?: number };
-};
-
-const INVENTORY_HINT =
-  "Ekibin envanter cevaplarının aktarılacağı dönem. Sorular iterasyonun envanter sorularından gelir; her sprint ve ekip için bir kez açılır.";
-
-const SOURCE_HINTS: Record<PeriodFormSource, string> = {
-  system: "Sprint ve ekip için uygulamada doldurulacak değerlendirme dönemi.",
-  baseline_inventory: INVENTORY_HINT,
-  end_inventory: INVENTORY_HINT,
-  peer_import:
-    "Geçmiş akran değerlendirmesi dosyasının aktarılacağı dönem. Değerlendirme görevleri aktarımla açılır.",
-};
-
-const EMPTY_VALUES: PeriodFormValues = {
-  source: "system",
-  title: "",
-  sprintId: "",
-  teamId: "",
-  relationGroups: [...PERIOD_RELATION_GROUPS],
-  peerCount: String(DEFAULT_PEER_COUNT),
-  startsAt: "",
-  endsAt: "",
 };
 
 export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
@@ -114,7 +80,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
     resolver: zodResolver(periodFormSchema),
     // Show a field's error after the user leaves it (US 1.1.5 AC1).
     mode: "onTouched",
-    defaultValues: period?.values ?? EMPTY_VALUES,
+    defaultValues: period?.values ?? EMPTY_PERIOD_FORM_VALUES,
   });
   const source = useWatch({ control, name: "source" }) ?? "system";
   // US 2.2.1: a peer import period has a title instead of sprint and team.
@@ -128,9 +94,11 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
     : [];
   const peerSelected = selectedRelationGroups.includes("peer");
   const selectedTeam = teams.find((team) => team.id === selectedTeamId);
+  const watchedPeerCount = useWatch({ control, name: "peerCount" });
+  const typedPeerCount = parsePeerCountText(watchedPeerCount ?? "");
   const showSmallTeamWarning =
     isSystem &&
-    needsSmallTeamPeerWarning(selectedTeam?.memberCount, peerSelected);
+    needsSmallTeamPeerWarning(selectedTeam?.memberCount, peerSelected, typedPeerCount);
   const relationGroupsError =
     errors.relationGroups?.message ?? errors.relationGroups?.root?.message;
 
@@ -167,89 +135,33 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
       if (result.ok) {
         setEndsAtManuallyEdited(false);
         reset();
-        setFeedback({
-          type: "success",
-          message: "Dönem taslak olarak oluşturuldu.",
-          // Next step after creating a period: adding its questions (US 1.2.1),
-          // followed by viewing the period list (US 1.1.2).
-          // An inventory's questions come from the iteration; its answers are imported.
-          links: [
-            isInventorySource(values.source)
-              ? {
-                  href: inventoryImportHref(values.source, result.data.id),
-                  label: "Cevapları aktar",
-                }
-              : {
-                  href: `/donemler/${result.data.id}/sorular`,
-                  label: "Soruları ekle",
-                },
-            { href: PERIOD_LIST_PATH, label: "Dönemleri gör" },
-          ],
+        setFeedback(createdPeriodFeedback(values.source, result.data.id));
+        return;
+      }
+
+      const fieldErrors = serverFieldErrors(
+        "fieldErrors" in result ? result.fieldErrors : undefined,
+      );
+      if (fieldErrors.length > 0) {
+        fieldErrors.forEach(({ field, message }, index) => {
+          setError(field, { type: "server", message }, { shouldFocus: index === 0 });
         });
         return;
       }
 
-      if ("fieldErrors" in result && result.fieldErrors) {
-        let hasFieldError = false;
-
-        for (const field of PERIOD_FORM_FIELDS) {
-          const fieldMessages = result.fieldErrors[field];
-          if (fieldMessages && fieldMessages.length > 0) {
-            setError(
-              field,
-              { type: "server", message: fieldMessages.join(" ") },
-              { shouldFocus: !hasFieldError },
-            );
-            hasFieldError = true;
-          }
-        }
-
-        if (hasFieldError) {
-          return;
-        }
-      }
-
-      // There is no period detail page yet, so a conflict links to the list
-      // filtered by the chosen sprint and team (US 1.1.1 AC4, US 1.1.5 AC4).
-      const isConflict =
-        "existingPeriodId" in result ||
-        result.message === MESSAGES.conflict ||
-        result.message === MESSAGES.inventoryConflict;
-      // Editing a period that was deleted or opened meanwhile: the form can
-      // no longer be saved, so offer the way back to the list.
-      const isGone =
-        isEdit &&
-        (result.message === EDIT_MESSAGES.notFoundOrNotDraft ||
-          result.message === EDIT_MESSAGES.notFound);
-      setFeedback({
-        type: "error",
-        message: result.message,
-        links: isConflict
-          ? [
-              {
-                href: periodListHref({
-                  sprintId: values.sprintId,
-                  teamId: values.teamId,
-                }),
-                label: "Mevcut dönemi gör",
-              },
-            ]
-          : isGone
-            ? [{ href: PERIOD_LIST_PATH, label: "Dönemlere dön" }]
-            : undefined,
-      });
+      setFeedback(periodErrorFeedback(result, values, { isEdit }));
     } catch {
       setFeedback({
         type: "error",
         message: isEdit
           ? EDIT_MESSAGES.unexpected
-          : "Dönem oluşturulamadı. Lütfen tekrar deneyin.",
+          : MESSAGES.unexpected,
       });
     }
   }
 
   return (
-    <Card className="w-full max-w-md">
+    <Card className="mx-auto w-full max-w-4xl">
       <CardHeader>
         <CardTitle as="h1">{isEdit ? "Dönemi düzenle" : "Yeni değerlendirme dönemi"}</CardTitle>
         <CardDescription>
@@ -287,7 +199,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               </select>
               {!errors.source && (
                 <p id="source-hint" className="text-sm text-muted-foreground">
-                  {SOURCE_HINTS[source]}
+                  {PERIOD_SOURCE_HINTS[source]}
                 </p>
               )}
             </Field>
@@ -416,7 +328,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
               />
               {!errors.peerCount && (
                 <p id="peerCount-hint" className="text-xs text-muted-foreground">
-                  5 veya daha az kişilik ekipte herkes herkesi değerlendirir; daha büyük ekipte en az 3 akran.
+                  5 veya daha az kişilik ekipte herkes herkesi değerlendirir.
                 </p>
               )}
             </Field>
@@ -424,7 +336,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
 
           {showSmallTeamWarning && selectedTeam?.memberCount !== undefined && (
             <StatusMessage variant="warning" appearance="box">
-              {formatSmallTeamPeerWarning(selectedTeam.memberCount)}
+              {formatSmallTeamPeerWarning(selectedTeam.memberCount, typedPeerCount ?? 0)}
             </StatusMessage>
           )}
 
@@ -476,58 +388,9 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
           >
             {isEdit ? "Değişiklikleri kaydet" : "Oluştur"}
           </Button>
-          {feedback?.type === "success" && (
-            <StatusMessage variant="success">
-              {feedback.message}
-              <FeedbackLinks links={feedback.links} />
-            </StatusMessage>
-          )}
-          {feedback?.type === "error" && (
-            <StatusMessage variant="error">
-              {feedback.message}
-              <FeedbackLinks links={feedback.links} />
-            </StatusMessage>
-          )}
+          <FormFeedbackMessage feedback={feedback} />
         </CardFooter>
       </form>
     </Card>
-  );
-}
-
-function FeedbackLinks({ links }: { links?: readonly FeedbackLink[] }) {
-  if (!links || links.length === 0) return null;
-  return links.map((link, index) => (
-    <span key={link.href}>
-      {index === 0 ? " " : " · "}
-      <Link
-        href={link.href}
-        className="font-medium text-foreground underline underline-offset-4"
-      >
-        {link.label}
-      </Link>
-    </span>
-  ));
-}
-
-type FieldProps = {
-  id: keyof PeriodFormValues;
-  label: string;
-  error?: FieldError;
-  children: React.ReactNode;
-};
-
-function Field({ id, label, error, children }: FieldProps) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {error && (
-        <StatusMessage variant="error" id={`${id}-error`}>
-          {error.message}
-        </StatusMessage>
-      )}
-    </div>
   );
 }

@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
+import { isRaterType, type RaterType } from "@/lib/rater-types";
 import type { Database } from "@/types/database";
 
 import {
@@ -29,7 +30,7 @@ export type EvaluationReadOnlyReason = "submitted" | "notCompleted" | "periodClo
 export type EvaluationFormView = {
   assignmentId: string;
   rateeName: string; // boşsa "Bilinmeyen katılımcı"
-  raterType: Enums["rater_type"];
+  raterType: RaterType;
   periodTitle: string; // boşsa "Değerlendirme dönemi"
   periodEndsAt: string; // ISO
   taskStatus: EvaluationTaskStatus;
@@ -66,7 +67,10 @@ export type FormPeriodRow = Pick<Tables["periods"]["Row"], "title" | "status" | 
 export type FormQuestionRow = Pick<
   Tables["period_questions"]["Row"],
   "id" | "body" | "position" | "question_type" | "rater_types"
->;
+> & {
+  /** competencies.name via competency_id (form tag only); absent when the reader does not join it. */
+  competency_name?: string | null;
+};
 export type FormOptionRow = Pick<
   Tables["question_options"]["Row"],
   "id" | "period_question_id" | "label" | "position" | "score" | "next_question_id" | "ends_form"
@@ -141,11 +145,17 @@ export function readSignedInUser(
   return { ok: true, userId: current.user.id };
 }
 
-export type RaterAssignment = { assignment: FormAssignmentRow; period: FormPeriodRow };
+export type RaterAssignment = {
+  /** Always one of the six relations: prototype relations have no form. */
+  assignment: FormAssignmentRow & { rater_type: RaterType };
+  period: FormPeriodRow;
+};
 
 /**
  * The assignment and its period, if the signed-in user may see them: the
  * assignment exists, is theirs, is not removed, and its period is not a draft.
+ * Prototype relations (progress survey, lead, technical lead; local database
+ * only) have no questions or form, so they count as not found too.
  * Otherwise null. Every "no" looks the same, so nothing leaks about whose
  * assignment an id is. A malformed id is not sent to the database.
  */
@@ -158,11 +168,12 @@ export async function findRaterAssignment(
 
   const assignment = await deps.fetchAssignment(assignmentId);
   if (!assignment || assignment.rater_id !== userId || assignment.removed_at !== null) return null;
+  if (!isRaterType(assignment.rater_type)) return null;
 
   const period = await deps.fetchPeriod(assignment.period_id);
   if (!period || period.status === "draft") return null;
 
-  return { assignment, period };
+  return { assignment: { ...assignment, rater_type: assignment.rater_type }, period };
 }
 
 /** Task status for the rater, straight from the database status. */
@@ -224,6 +235,7 @@ export function buildQuestions(
       body: question.body,
       position: question.position,
       question_type: question.question_type,
+      ...(question.competency_name !== undefined ? { competencyName: question.competency_name } : {}),
       options: (optionsByQuestion.get(question.id) ?? [])
         .sort((a, b) => a.position - b.position)
         .map(({ id, label, position, score, next_question_id, ends_form }) => ({

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -6,6 +7,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { saveScoringAction } from "@/features/question-scores/actions";
 import { getScoringPageData } from "@/features/question-scores/data";
 import { QuestionScoringForm } from "@/features/question-scores/question-scoring-form";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Soru puanlaması",
@@ -13,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function PeriodScoringPage({ params }: { params: Promise<{ periodId: string }> }) {
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full max-w-4xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -49,14 +51,23 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
 
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h1>{period.title ?? "Değerlendirme dönemi"} · Soru puanlaması</h1>
-        {!editable && (
-          <p className="text-sm text-muted-foreground">
-            Dönem taslak olmadığı için puanlar ve soru ağırlıkları değiştirilemez.
-          </p>
-        )}
-      </div>
+      <PageHeader
+        title={`${period.title ?? "Değerlendirme dönemi"} · Soru puanlaması`}
+        description={
+          editable
+            ? undefined
+            : "Dönem taslak olmadığı için puanlar ve soru ağırlıkları değiştirilemez."
+        }
+        actions={
+          // REV25: the type weights page is reachable from here too, not only from the period list.
+          <Link
+            href={`/donemler/${period.id}/agirliklar`}
+            className="text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+          >
+            Genel puan ağırlıkları →
+          </Link>
+        }
+      />
 
       {/* AC2: saving with missing scores is allowed; starting the period is not. */}
       {missingQuestionIds.length > 0 && (

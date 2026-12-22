@@ -22,8 +22,8 @@ export const RATER_TYPE_LABELS: Record<RaterType, string> = {
   teammate: "Akran",
   mentor: "Mentor → Üye",
   member_to_mentor: "Üye → Mentor",
-  program_team: "Program yürütücüsü → Üye",
-  member_to_program_team: "Üye → Program yürütücüsü",
+  program_team: "Program ekibi → Üye",
+  member_to_program_team: "Üye → Program ekibi",
 };
 
 export function isRaterType(value: string): value is RaterType {
@@ -57,3 +57,43 @@ export const ASSIGNMENT_RELATION_TO_RATER_TYPE = {
   directorate_to_member: "program_team",
   member_to_directorate: "member_to_program_team",
 } as const satisfies Record<string, RaterType>;
+
+// Prototype relations (local database only, not in the shared schema yet).
+// Assignments of these types exist for display and counting only: they have no
+// questions and no form. RATER_TYPES above stays the six relations that drive
+// questions, forms and assignment generation; code reading assignments from the
+// database must accept (or skip) these values instead of failing.
+
+export const PROTOTYPE_RATER_TYPES = [
+  "progress_survey",
+  "lead",
+  "member_to_lead",
+  "technical_lead",
+  "member_to_technical_lead",
+] as const;
+
+export type PrototypeRaterType = (typeof PROTOTYPE_RATER_TYPES)[number];
+
+/** Every value of `deg360.rater_type`: the six relations plus the prototype ones. */
+export const ALL_RATER_TYPES = [...RATER_TYPES, ...PROTOTYPE_RATER_TYPES] as const;
+
+export type AllRaterType = (typeof ALL_RATER_TYPES)[number];
+
+export function isPrototypeRaterType(value: string): value is PrototypeRaterType {
+  return (PROTOTYPE_RATER_TYPES as readonly string[]).includes(value);
+}
+
+/** True for any value the database can hold in `rater_type`. */
+export function isAnyRaterType(value: string): value is AllRaterType {
+  return (ALL_RATER_TYPES as readonly string[]).includes(value);
+}
+
+/** Turkish labels of every `rater_type` value. */
+export const ALL_RATER_TYPE_LABELS: Record<AllRaterType, string> = {
+  ...RATER_TYPE_LABELS,
+  progress_survey: "İlerleme anketi",
+  lead: "Lead → Üye",
+  member_to_lead: "Üye → Lead",
+  technical_lead: "Teknik liderlik → Üye",
+  member_to_technical_lead: "Üye → Teknik liderlik",
+};

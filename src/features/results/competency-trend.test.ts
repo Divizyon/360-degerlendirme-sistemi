@@ -9,6 +9,7 @@ import type {
 import {
   buildCompetencyTrend,
   loadCompetencyTrend,
+  periodsWithParticipantResults,
   type LoadCompetencyTrendDeps,
 } from "./competency-trend";
 import type { PeriodScoreRow } from "./period-scores";
@@ -552,5 +553,47 @@ describe("loadCompetencyTrend (US 2.3.4 AC2 & authorization)", () => {
     expect(points[2].mentor).toMatchObject({ score: 4, status: "comparable", deltaFromPrevious: 1 });
     expect(points[2].programTeam).toMatchObject({ score: 2, status: "comparable", deltaFromPrevious: null });
     expect(points[1].programTeam.status).toBe("missing");
+  });
+});
+
+describe("periodsWithParticipantResults (TV3 E3c)", () => {
+  it("keeps only periods where the participant has a competency result, in order", () => {
+    const periods = [{ id: "base" }, { id: "s1" }, { id: "other-team" }, { id: "s2" }];
+    const rows = [
+      { periodId: "s2", competencyId: "c1", raterType: "self" as const },
+      { periodId: "s1", competencyId: "c1", raterType: "teammate" as const },
+      // Envanter: yetkinliğe bağlı satır yok.
+      { periodId: "base", competencyId: null, raterType: "self" as const },
+      { periodId: "other-team", competencyId: "c1", raterType: null },
+    ];
+    expect(periodsWithParticipantResults(periods, rows).map((p) => p.id)).toEqual(["s1", "s2"]);
+  });
+});
+
+describe("buildCompetencyTrend: two evaluations of one sprint (Efe, 21 Ara)", () => {
+  it("keeps them as separate points and tells them apart by round", () => {
+    const period = (id: string, startsAt: string, round: number): BaselineComparisonPeriodRow => ({
+      id,
+      title: "Sprint 3 · Marketplace",
+      source: "system",
+      status: "closed",
+      resultStatus: "published",
+      startsAt,
+      endsAt: startsAt,
+      publishedAt: startsAt,
+      sprintId: 3,
+      teamId: 10,
+      round,
+    });
+    const points = buildCompetencyTrend({
+      periods: [period(P_MID, "2026-11-01T09:00:00.000Z", 1), period(P_LAST, "2026-11-20T09:00:00.000Z", 2)],
+      results: [],
+      competencyId: "c-1",
+      viewerRole: "program_ekibi",
+    });
+    expect(points.map((point) => [point.periodId, point.periodTitle])).toEqual([
+      [P_MID, "Sprint 3 · Marketplace · 1. değerlendirme"],
+      [P_LAST, "Sprint 3 · Marketplace · 2. değerlendirme"],
+    ]);
   });
 });

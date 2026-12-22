@@ -1,20 +1,24 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluations-list";
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
-import { getMyReminderNotifications } from "@/features/evaluation/get-my-notifications";
-import { ReminderNotificationsBanner } from "@/features/evaluation/notifications-banner";
+import { STATUS_FILTER_PARAM } from "@/features/evaluation/current-status-filter";
+import { PAST_PERIOD_PARAM } from "@/features/evaluation/past-periods";
+import { RoleSwitcherBar } from "@/features/demo-login/role-switcher";
+import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
   title: "Değerlendirme Görevlerim",
 };
 
-export default function AssignedEvaluationsPage() {
+export default function AssignedEvaluationsPage({ searchParams }: PageProps<"/degerlendirmelerim">) {
   return (
-    <div className="w-full max-w-3xl">
+    <div className="w-full">
+      <RoleSwitcherBar />
       {/* Per-request data (session + database) streams inside Suspense under cacheComponents. */}
       <Suspense
         fallback={
@@ -25,16 +29,22 @@ export default function AssignedEvaluationsPage() {
           </MessageCard>
         }
       >
-        <AssignedEvaluationsContent />
+        <AssignedEvaluationsContent searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function AssignedEvaluationsContent() {
-  const [result, notificationsResult] = await Promise.all([
+async function AssignedEvaluationsContent({
+  searchParams,
+}: Pick<PageProps<"/degerlendirmelerim">, "searchParams">) {
+  // getCurrentRole saati okur; cacheComponents altında önce gerçek isteği bekle.
+  await connection();
+  const params = await searchParams;
+  const [result, role] = await Promise.all([
     getAssignedEvaluations(),
-    getMyReminderNotifications(),
+    // Rol yalnız açıklama metnini seçer (prototip PAGES.kdeg / PAGES.mdeg); erişimi veri okuyucusu denetler.
+    getCurrentRole(),
   ]);
 
   // Read after the data: getAssignedEvaluations awaited connection(), so this is request time.
@@ -55,11 +65,9 @@ async function AssignedEvaluationsContent() {
     <AssignedEvaluationsList
       summary={result.data}
       serverNow={serverNow}
-      banner={
-        notificationsResult.ok ? (
-          <ReminderNotificationsBanner notifications={notificationsResult.data} />
-        ) : null
-      }
+      pastPeriodParam={params[PAST_PERIOD_PARAM] ?? null}
+      statusParam={params[STATUS_FILTER_PARAM] ?? null}
+      audience={role.status === "ok" && role.role === "mentor" ? "mentor" : "participant"}
     />
   );
 }

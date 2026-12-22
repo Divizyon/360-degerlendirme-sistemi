@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
+import type { RaterType } from "@/lib/rater-types";
 
 import {
   buildParticipantCompletionByTeam,
   calculateCompletionFromAssignments,
   calculateCompletionRate,
   calculateTeamCompletionRates,
+  countTeamParticipants,
   EMPTY_PARTICIPANT_FILTERS,
   filterParticipantCompletion,
   hasActiveParticipantFilters,
@@ -347,7 +349,7 @@ describe("buildParticipantCompletionByTeam (US 3.4.4, US 8.2.2 AC2)", () => {
       { raterType: "teammate", label: "Akran", completed: 2, total: 3 },
       {
         raterType: "member_to_program_team",
-        label: "Üye → Program yürütücüsü",
+        label: "Üye → Program ekibi",
         completed: 0,
         total: 1,
       },
@@ -376,6 +378,33 @@ describe("buildParticipantCompletionByTeam (US 3.4.4, US 8.2.2 AC2)", () => {
     );
     expect(group.participants.map((p) => p.userName)).toEqual(["Ada Yılmaz", "Deniz Kaya"]);
     expect(group.participants.some(hasUnsubmittedTasks)).toBe(false);
+  });
+});
+
+describe("countTeamParticipants (Efe rev38)", () => {
+  const person = (userId: string, types: RaterType[]) => ({
+    userId,
+    userName: userId,
+    completed: 0,
+    total: types.length,
+    lastRemindedAt: null,
+    byRaterType: types.map((raterType) => ({ raterType, label: raterType, completed: 0, total: 1 })),
+  });
+
+  it("counts only people with a self-evaluation task, not mentors or program team", () => {
+    const group = {
+      participants: [
+        person("member-1", ["self", "teammate", "member_to_mentor"]),
+        person("member-2", ["self"]),
+        person("mentor", ["mentor"]),
+        person("program-team", ["program_team"]),
+      ],
+    };
+    expect(countTeamParticipants(group)).toBe(2);
+  });
+
+  it("is 0 for a group without participants", () => {
+    expect(countTeamParticipants({ participants: [] })).toBe(0);
   });
 });
 

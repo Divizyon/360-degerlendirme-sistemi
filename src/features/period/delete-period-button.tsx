@@ -2,7 +2,9 @@
 
 // Delete button with a confirmation dialog for a draft period (US 1.1.3 AC2).
 // The server checks again that the period is still a draft (AC4); on success
-// the list refreshes through revalidatePath in deletePeriodAction.
+// the list refreshes through revalidatePath in deletePeriodAction. Other pages
+// (period page, sprint page; task 048) use DeletePeriodNavigateButton, which
+// passes `onDeleted` to move on or refresh.
 
 import { useState, useTransition } from "react";
 
@@ -18,23 +20,49 @@ import {
 } from "@/components/ui/dialog";
 import { StatusMessage } from "@/components/ui/status-message";
 
+import { cn } from "cn";
+
 import { deletePeriodAction } from "./actions";
+import type { ButtonTrigger } from "./button-trigger";
 import { DELETE_MESSAGES } from "./period-messages";
 
-type DeletePeriodButtonProps = {
+export type DeletePeriodButtonProps = {
   periodId: string;
   /** The period as a subject, e.g. "Sprint 3 – Ekip A dönemi" (periodNames in period-list.tsx). */
   periodName: string;
   /** The same as an object, e.g. "Sprint 3 – Ekip A dönemini"; used in the button's accessible name. */
   periodNameAccusative: string;
+  /**
+   * Controlled mode (the row's "⋯" menu opens the dialog): no trigger button is
+   * rendered; the parent owns the open state.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Other text, icon or variant for the trigger; the dialog stays the same. */
+  trigger?: ButtonTrigger;
+  /** Extra classes for the trigger (e.g. a 44px touch target on a card). */
+  triggerClassName?: string;
+  /** Called after a successful delete, once the dialog is closed. */
+  onDeleted?: () => void;
 };
 
 export function DeletePeriodButton({
   periodId,
   periodName,
   periodNameAccusative,
+  open: controlledOpen,
+  onOpenChange,
+  trigger,
+  triggerClassName,
+  onDeleted,
 }: DeletePeriodButtonProps) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -52,6 +80,7 @@ export function DeletePeriodButton({
         const result = await deletePeriodAction(periodId);
         if (result.ok) {
           setOpen(false);
+          onDeleted?.();
           return;
         }
         setError(result.message);
@@ -65,19 +94,21 @@ export function DeletePeriodButton({
     // A confirmation, so a click outside does not close it (only Vazgeç or
     // Escape do), like an alert dialog. Design Rules, section 5 "Onay penceresi".
     <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
-      <DialogTrigger
-        className={buttonVariants({ variant: "destructive", size: "sm" })}
-        aria-label={`${periodNameAccusative} sil`}
-      >
-        Sil
-      </DialogTrigger>
+      {isControlled ? null : (
+        <DialogTrigger
+          className={cn(buttonVariants({ variant: trigger?.variant ?? "destructive", size: "sm" }), triggerClassName)}
+          aria-label={`${periodNameAccusative} sil`}
+        >
+          {trigger?.icon}
+          {trigger?.label ?? "Sil"}
+        </DialogTrigger>
+      )}
       {/* No close icon: Vazgeç is the first button, so focus starts on the safe choice. */}
       <DialogPopup role="alertdialog" showCloseButton={false}>
         <DialogHeader className="pr-0">
-          <DialogTitle>Dönemi sil</DialogTitle>
+          <DialogTitle>{periodName} silinsin mi?</DialogTitle>
           <DialogDescription>
-            {periodName} silinecek. Döneme eklenmiş sorular ve atamalar da
-            silinir. Bu işlem geri alınamaz.
+            Soruları ve atamalarıyla birlikte kalıcı olarak silinir.
           </DialogDescription>
         </DialogHeader>
         {error && (

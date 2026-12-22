@@ -7,7 +7,7 @@
 //   steps that did not finish are listed in the result message.
 // After a close the period is no longer active and the button goes away, but the
 // component stays in the row (period list) so the result message is not lost.
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -23,6 +23,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { closePeriodAction, getCloseSummaryAction } from "./actions";
+import type { ButtonTrigger } from "./button-trigger";
 import { type CloseOutcome, closeOutcome, type OpenAssignmentSummary } from "./close-period";
 import { CLOSE_MESSAGES } from "./period-messages";
 import { isInventorySource } from "./schemas";
@@ -37,6 +38,20 @@ type ClosePeriodButtonProps = {
   isClosable: boolean;
   /** deg360.period_source. Import periods have no tasks to send; the dialog warns about missing answers instead. */
   source: string;
+  /**
+   * Controlled mode (the row's "⋯" menu opens the dialog): no trigger button is
+   * rendered; the parent owns the open state.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Called with the result message after a successful close (for controlled mode). */
+  onOutcome?: (outcome: CloseOutcome) => void;
+  /**
+   * Other text, icon or variant for the trigger (period page prototype:
+   * "Doldurmayı kapat"); the dialog and the action stay the same. The visible
+   * text is then the button's name (no aria-label), so the two never differ.
+   */
+  trigger?: ButtonTrigger;
 };
 
 export function ClosePeriodButton({
@@ -44,14 +59,26 @@ export function ClosePeriodButton({
   periodNameAccusative,
   isClosable,
   source,
+  open: controlledOpen,
+  onOpenChange,
+  onOutcome,
+  trigger,
 }: ClosePeriodButtonProps) {
   const isImport = source !== "system";
-  const [open, setOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
   const [summary, setSummary] = useState<OpenAssignmentSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [isLoadingSummary, startLoadingSummary] = useTransition();
   const [isClosing, startClosing] = useTransition();
+  const prevControlledOpenRef = useRef(false);
+
+  function setOpen(next: boolean) {
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  }
 
   function loadSummary() {
     setSummary(null);
@@ -67,16 +94,30 @@ export function ClosePeriodButton({
     });
   }
 
+  useEffect(() => {
+    if (!isControlled) return;
+    if (controlledOpen && !prevControlledOpenRef.current) {
+      setOutcome(null);
+      loadSummary();
+    } else if (!controlledOpen && prevControlledOpenRef.current) {
+      setError(null);
+    }
+    prevControlledOpenRef.current = Boolean(controlledOpen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isControlled, controlledOpen, periodId]);
+
   function handleOpenChange(nextOpen: boolean) {
     // The dialog stays open while the close is running (Esc, Vazgeç).
     if (isClosing) return;
     setOpen(nextOpen);
-    if (nextOpen) {
-      // AC2: counted when the dialog opens, not when the page was loaded.
-      setOutcome(null);
-      loadSummary();
-    } else {
-      setError(null);
+    if (!isControlled) {
+      if (nextOpen) {
+        // AC2: counted when the dialog opens, not when the page was loaded.
+        setOutcome(null);
+        loadSummary();
+      } else {
+        setError(null);
+      }
     }
   }
 
@@ -89,8 +130,10 @@ export function ClosePeriodButton({
           setError(result.message);
           return;
         }
+        const nextOutcome = closeOutcome(result.data);
         setOpen(false);
-        setOutcome(closeOutcome(result.data));
+        setOutcome(nextOutcome);
+        onOutcome?.(nextOutcome);
       } catch {
         setError(CLOSE_MESSAGES.unexpected);
       }
@@ -100,16 +143,19 @@ export function ClosePeriodButton({
   if (!isClosable && !outcome) return null;
 
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className={isControlled && !outcome ? "contents" : "flex flex-col items-start gap-2 whitespace-normal"}>
       {isClosable && (
         // Confirmation dialog: clicking outside does not close it, only Vazgeç or Esc (Design Rules, section 5).
         <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
-          <DialogTrigger
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-            aria-label={`${periodNameAccusative} kapat`}
-          >
-            Dönemi kapat
-          </DialogTrigger>
+          {isControlled ? null : (
+            <DialogTrigger
+              className={buttonVariants({ variant: trigger?.variant ?? "outline", size: "sm" })}
+              aria-label={trigger ? undefined : `${periodNameAccusative} kapat`}
+            >
+              {trigger?.icon}
+              {trigger?.label ?? "Dönemi kapat"}
+            </DialogTrigger>
+          )}
           {/* No close icon: the first button is Vazgeç, focus starts on the safe choice. */}
           <DialogPopup role="alertdialog" showCloseButton={false}>
             <DialogHeader className="pr-0">

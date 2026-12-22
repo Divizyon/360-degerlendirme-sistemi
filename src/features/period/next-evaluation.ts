@@ -3,6 +3,7 @@
 // list when there is none. Pure business logic: Supabase comes in through deps
 // (real deps in evaluation-actions.ts).
 
+import { isRaterType } from "@/lib/rater-types";
 import type { Database } from "@/types/database";
 
 type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
@@ -15,6 +16,8 @@ export type NextEvaluationCandidate = {
   removedAt: string | null;
   periodStatus: DbPeriodStatus;
   periodEndsAt: string;
+  /** deg360.rater_type. Prototype relations have no form, so they are never next. */
+  raterType?: string;
 };
 
 /** Data returned to the form after a successful send. */
@@ -41,6 +44,7 @@ export function pickNextEvaluation(
   const open = candidates.filter((candidate) => {
     if (candidate.id === currentAssignmentId) return false;
     if (candidate.removedAt != null) return false;
+    if (candidate.raterType !== undefined && !isRaterType(candidate.raterType)) return false;
     if (!WAITING_STATUSES.includes(candidate.status)) return false;
     if (candidate.periodStatus !== "active") return false;
     const endsAt = Date.parse(candidate.periodEndsAt);

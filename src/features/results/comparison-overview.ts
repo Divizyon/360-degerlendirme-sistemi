@@ -28,6 +28,29 @@ export function orderOlderFirst(
 }
 
 /**
+ * Options of one period picker (Efe rev29). Every period can be chosen except
+ * the one already chosen on the other side; the side the pick usually comes
+ * from is offered first without forcing it ("Karşılaştırılan dönem" = older
+ * than the other choice, "Dönem" = newer). Within each group the list stays
+ * newest first. The page orders the pair older first anyway (orderOlderFirst).
+ */
+export function orderPickerPeriods<T extends Pick<MyResultPeriodListItem, "id">>(
+  periods: readonly T[],
+  otherId: string | null,
+  side: "first" | "second",
+): { period: T; taken: boolean }[] {
+  const otherIndex = periods.findIndex((period) => period.id === otherId);
+  const isPreferred = (index: number) =>
+    otherIndex === -1 || (side === "first" ? index > otherIndex : index < otherIndex);
+  const rest = periods.map((period, index) => ({ period, index })).filter(({ index }) => index !== otherIndex);
+  return [
+    ...rest.filter(({ index }) => isPreferred(index)),
+    ...rest.filter(({ index }) => !isPreferred(index)),
+    ...(otherIndex === -1 ? [] : [{ period: periods[otherIndex]!, index: otherIndex }]),
+  ].map(({ period, index }) => ({ period, taken: index === otherIndex }));
+}
+
+/**
  * The two periods to compare, from the ids in the query (already checked to
  * be in the list, or null). `periods` is newest first and has at least two
  * items. The result is older first, so the difference is newer − older (AC3).

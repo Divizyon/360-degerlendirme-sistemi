@@ -3,36 +3,12 @@
 import "server-only";
 
 import { requirePermission } from "@/lib/auth/guard";
-import { createClient } from "@/lib/supabase/server";
+import type { SupabaseServerClient } from "@/lib/supabase/server-deps";
 
 import type { AuthorizePeerReviewResult } from "./grant-peer-review";
 import { PEER_REVIEW_GRANTS_RESOURCE } from "./rules";
 
-export type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
-
-export class DatabaseError extends Error {
-  readonly code?: string;
-
-  constructor(error: { message: string; code?: string }) {
-    super(error.message);
-    this.name = "DatabaseError";
-    this.code = error.code;
-  }
-}
-
-export function lazyClient() {
-  let client: Promise<SupabaseServerClient> | undefined;
-  return () => (client ??= createClient());
-}
-
-export function check<T>({ data, error }: { data: T; error: { message: string; code?: string } | null }): T {
-  if (error) throw new DatabaseError(error);
-  return data;
-}
-
-export function logTo(label: string) {
-  return (error: unknown) => console.error(`[${label}]`, error);
-}
+export { check, DatabaseError, lazyClient, logTo, type SupabaseServerClient } from "@/lib/supabase/server-deps";
 
 /** ortak.has_permission ile izin kontrolü; reddedilen istek audit_log'a bir kez yazılır (lib/auth/guard). */
 export async function authorizePeerReview(

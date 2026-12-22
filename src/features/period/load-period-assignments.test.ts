@@ -64,6 +64,22 @@ describe("toRawPeriodAssignmentRow", () => {
       completedAt: null,
     });
   });
+
+  it("keeps prototype relations for the viewing pages (task 031)", () => {
+    for (const raterType of ["progress_survey", "lead", "member_to_technical_lead"] as const) {
+      const row: PeriodAssignmentDbRow = {
+        id: "33333333-3333-4333-8333-333333333333",
+        rater_id: null,
+        ratee_id: "55555555-5555-4555-8555-555555555555",
+        rater_type: raterType,
+        status: "pending",
+        removed_at: null,
+        first_opened_at: null,
+        completed_at: null,
+      };
+      expect(toRawPeriodAssignmentRow(row)?.raterType).toBe(raterType);
+    }
+  });
 });
 
 function createPeriodHeader(
@@ -155,6 +171,61 @@ describe("parseRelationFilter", () => {
 });
 
 describe("loadPeriodAssignments", () => {
+  function prototypeRow(id: string, raterType: RawPeriodAssignmentRow["raterType"], status: RawPeriodAssignmentRow["status"]): RawPeriodAssignmentRow {
+    return { id, raterId: "u-1", rateeId: "u-2", raterType, status, removedAt: null, firstOpenedAt: null, completedAt: null };
+  }
+
+  it("keeps prototype relations by default, outside the six relation counts (task 031)", async () => {
+    const deps = createDeps({
+      listAssignments: vi.fn(async () => [
+        ...createSampleAssignments(),
+        prototypeRow("p-1", "progress_survey", "completed"),
+        prototypeRow("p-2", "member_to_lead", "pending"),
+        prototypeRow("p-3", "technical_lead", "draft"),
+      ]),
+    });
+
+    const result = await loadPeriodAssignments(PERIOD_ID, undefined, deps);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.totalCount).toBe(6);
+    expect(result.data.assignments.map((item) => item.raterType)).toEqual([
+      "self",
+      "teammate",
+      "mentor",
+      "progress_survey",
+      "member_to_lead",
+      "technical_lead",
+    ]);
+    expect(result.data.countsByRelation).toEqual({
+      self: 1,
+      teammate: 1,
+      mentor: 1,
+      member_to_mentor: 0,
+      program_team: 0,
+      member_to_program_team: 0,
+    });
+  });
+
+  it("leaves prototype relations out when asked (assignment management page)", async () => {
+    const deps = createDeps({
+      listAssignments: vi.fn(async () => [
+        ...createSampleAssignments(),
+        prototypeRow("p-1", "progress_survey", "completed"),
+      ]),
+    });
+
+    const result = await loadPeriodAssignments(PERIOD_ID, undefined, deps, {
+      includePrototypeRelations: false,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.totalCount).toBe(3);
+    expect(result.data.assignments.map((item) => item.id)).toEqual(["a-1", "a-2", "a-3"]);
+  });
+
   it("rejects unauthorized users", async () => {
     const deps = createDeps({
       authorize: vi.fn(async () => ({
@@ -475,7 +546,8 @@ describe("loadPeriodAssignments", () => {
     }
   });
 
-  it("shows smallTeamPeerWarning only when peer is open and active team size <= 3", async () => {
+  // Efe (21 Ara): warn when the period's peer count (default 4) is larger than the other members.
+  it("shows smallTeamPeerWarning only when peer is open and the peer count does not fit the team", async () => {
     const smallDeps = createDeps({
       countTeamMembers: vi.fn(async () => 3),
     });
@@ -483,12 +555,12 @@ describe("loadPeriodAssignments", () => {
     expect(smallResult.ok).toBe(true);
     if (smallResult.ok) {
       expect(smallResult.data.smallTeamPeerWarning).toBe(
-        "Bu ekipte 3 aktif üye var; 3 akran şartı sağlanamaz.",
+        "Bu ekipte 3 aktif üye var; kişi başına 4 ekip arkadaşı sağlanamaz. Bu ekipte herkes herkesi değerlendirir.",
       );
     }
 
     const largeDeps = createDeps({
-      countTeamMembers: vi.fn(async () => 4),
+      countTeamMembers: vi.fn(async () => 5),
     });
     const largeResult = await loadPeriodAssignments(PERIOD_ID, undefined, largeDeps);
     expect(largeResult.ok).toBe(true);

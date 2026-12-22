@@ -43,7 +43,11 @@ export async function getPeerReviewGrantsPageData(): Promise<ActionResult<PeerRe
 
     async listUsersByIds(userIds) {
       return check(
-        await (await supabase()).schema("ortak").from("users").select("id, name, surname").in("id", userIds),
+        await (await supabase())
+          .schema("ortak")
+          .from("users")
+          .select("id, name, surname, email")
+          .in("id", userIds),
       );
     },
 

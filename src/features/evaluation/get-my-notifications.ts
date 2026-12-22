@@ -9,6 +9,8 @@ import { requireRole } from "@/lib/auth/guard";
 import { ROLES } from "@/lib/auth/roles";
 import { PARTICIPANT_RATER_TYPES } from "@/lib/rater-types";
 import { createClient } from "@/lib/supabase/server";
+import { readRoundSiblings } from "@/features/period/period-round-data";
+import { parseRoundSiblings, withRound } from "@/features/period/period-round-siblings";
 
 import {
   formatNotificationPeriodTitle,
@@ -144,6 +146,15 @@ export async function getMyReminderNotifications(): Promise<
 
       const periodById = new Map(periods.map((period) => [period.id, period]));
 
+      // Several evaluations per sprint and squad (Efe, 21 Ara): "… · 2. değerlendirme"
+      // when the user sees more than one evaluation of the same sprint and squad.
+      const siblings = parseRoundSiblings(
+        await readRoundSiblings(
+          supabase,
+          [...new Set(periods.flatMap((period) => (period.sprint_id !== null ? [period.sprint_id] : [])))],
+        ),
+      );
+
       const mappedAssignments = (assignmentRows ?? []).map((assignment) => ({
         periodId: assignment.period_id,
         raterType: assignment.rater_type,
@@ -167,14 +178,18 @@ export async function getMyReminderNotifications(): Promise<
             id: row.id,
             periodId: row.period_id,
             periodTitle: period
-              ? formatNotificationPeriodTitle(
-                  period.title,
-                  period.sprint_id !== null
-                    ? sprintNameById.get(period.sprint_id)
-                    : null,
-                  period.team_id !== null
-                    ? teamNameById.get(period.team_id)
-                    : null,
+              ? withRound(
+                  formatNotificationPeriodTitle(
+                    period.title,
+                    period.sprint_id !== null
+                      ? sprintNameById.get(period.sprint_id)
+                      : null,
+                    period.team_id !== null
+                      ? teamNameById.get(period.team_id)
+                      : null,
+                  ),
+                  period.id,
+                  siblings,
                 )
               : null,
             kind: row.kind,

@@ -1,9 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CircleCheck, CircleX } from "lucide-react";
-import { Controller, useForm, useWatch, type FieldErrors, type Resolver } from "react-hook-form";
+import { CircleCheck, CircleX, Send } from "lucide-react";
+import {
+  Controller,
+  useForm,
+  useWatch,
+  type FieldErrors,
+  type Resolver,
+} from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -15,12 +21,25 @@ import {
   type Autosaver,
   type AutosaveStatus,
 } from "./evaluation-autosave";
-import { EVALUATION_ACTION_MESSAGES, MAX_SAVE_DURATION_MS } from "./evaluation-answer-save";
-import { buildAnswersSchema, missingQuestionsMessage } from "./evaluation-answer-schemas";
+import {
+  EVALUATION_ACTION_MESSAGES,
+  MAX_SAVE_DURATION_MS,
+} from "./evaluation-answer-save";
+import {
+  buildAnswersSchema,
+  missingQuestionsMessage,
+} from "./evaluation-answer-schemas";
 import { evaluationFormPath, shownAnswers } from "./evaluation-form-path";
-import type { EvaluationQuestion, FormAnswer, FormAnswers } from "./evaluation-form-types";
+import type {
+  EvaluationQuestion,
+  FormAnswer,
+  FormAnswers,
+} from "./evaluation-form-types";
 import { missingQuestionIds } from "./evaluation-missing-questions";
-import { isPeriodClosedFailure, PERIOD_CLOSED_MESSAGE } from "./evaluation-period-closed";
+import {
+  isPeriodClosedFailure,
+  PERIOD_CLOSED_MESSAGE,
+} from "./evaluation-period-closed";
 import { QuestionField } from "./evaluation-question-field";
 import type { SubmitEvaluationOutcome } from "./next-evaluation";
 import { EvaluationSubmitDialog } from "./evaluation-submit-dialog";
@@ -53,7 +72,28 @@ type EvaluationFormProps = {
     | void;
   /** When true, fields cannot be edited and submit/autosave are disabled. */
   readOnly?: boolean;
+  /** Top of the form (prototype: ratee card with "Yanıtlanan x/n"); gets the live counts. */
+  renderSummary?: (counts: { answered: number; total: number }) => ReactNode;
+  /**
+   * "Taslak olarak kaydet" (prototype): waiting answers are saved with the same
+   * autosave, then this is called (e.g. go back to the task list). No button when absent.
+   */
+  onDraftSaved?: () => void;
+  /**
+   * Preview of the form for the program team (sprint wizard, Efe 21 Ara): answers
+   * can be clicked, but nothing is saved or sent. No autosave, no timer, no draft
+   * button, "Gönder" is disabled and the bar says so. onAutosave / onSubmit are never called.
+   */
+  preview?: boolean;
+  /**
+   * Extra controls at the top of each question box (sprint wizard Kontrol step, Efe 21 Ara:
+   * move, take out and weight a question in the preview). Nothing extra when absent.
+   */
+  renderQuestionTools?: (question: EvaluationQuestion) => ReactNode;
 };
+
+/** Text in the bottom bar of a preview, in place of the autosave status. */
+export const PREVIEW_NOT_SENT_LABEL = "Önizleme — gönderilmez";
 
 /** Id of the box around one question; the target when moving to a missing question. */
 function questionBlockId(questionId: string): string {
@@ -76,10 +116,13 @@ function questionFocusTarget(questionId: string): HTMLElement | null {
 
 /** Scrolls the question into view; no animation if the user asked for less motion. */
 function scrollToQuestion(questionId: string) {
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document
-    .getElementById(questionBlockId(questionId))
-    ?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  const reduceMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+  document.getElementById(questionBlockId(questionId))?.scrollIntoView({
+    behavior: reduceMotion ? "auto" : "smooth",
+    block: "start",
+  });
 }
 
 /** Scrolls to the question and focuses it (US 4.5.2 AC2). */
@@ -100,6 +143,10 @@ export function EvaluationForm({
   onAutosave,
   onSubmit,
   readOnly = false,
+  renderSummary,
+  onDraftSaved,
+  preview = false,
+  renderQuestionTools,
 }: EvaluationFormProps) {
   const sortedQuestions = useMemo(
     () => [...questions].sort((a, b) => a.position - b.position),
@@ -109,7 +156,11 @@ export function EvaluationForm({
   const resolver = useCallback<Resolver<FormAnswers>>(
     (values, context, options) => {
       const { shown } = evaluationFormPath(sortedQuestions, values);
-      return zodResolver(buildAnswersSchema(shown))(shownAnswers(sortedQuestions, values), context, options);
+      return zodResolver(buildAnswersSchema(shown))(
+        shownAnswers(sortedQuestions, values),
+        context,
+        options,
+      );
     },
     [sortedQuestions],
   );
@@ -147,7 +198,8 @@ export function EvaluationForm({
   // active one (focused or clicked) and the tab is visible.
   const timerRef = useRef<QuestionTimer | null>(null);
   useEffect(() => {
-    if (readOnly) return;
+    // Preview: no autosaver and no timer, so an answer change saves nothing.
+    if (readOnly || preview) return;
     const timer = createQuestionTimer();
     timerRef.current = timer;
 
@@ -155,7 +207,10 @@ export function EvaluationForm({
       async save(questionId, answer) {
         // The server refuses more than 24 hours per save. Send at most that;
         // the rest is dropped, otherwise this question could never be saved.
-        const durationMs = Math.min(timer.takeElapsed(questionId), MAX_SAVE_DURATION_MS);
+        const durationMs = Math.min(
+          timer.takeElapsed(questionId),
+          MAX_SAVE_DURATION_MS,
+        );
         try {
           await onAutosaveRef.current(questionId, answer, durationMs);
         } catch (error) {
@@ -185,7 +240,7 @@ export function EvaluationForm({
       autosaverRef.current = null;
       timerRef.current = null;
     };
-  }, [readOnly]);
+  }, [readOnly, preview]);
 
   /** Starts counting again after a failed submit, if the tab is visible. */
   function resumeTimerAfterFailedSubmit() {
@@ -193,7 +248,9 @@ export function EvaluationForm({
   }
 
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [pendingAnswers, setPendingAnswers] = useState<FormAnswers | null>(null);
+  const [pendingAnswers, setPendingAnswers] = useState<FormAnswers | null>(
+    null,
+  );
   const [isConfirmSubmitting, setIsConfirmSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   // Next waiting evaluation returned by the send; null goes back to the task list.
@@ -205,7 +262,7 @@ export function EvaluationForm({
   const focusAfterDialogRef = useRef<string | null>(null);
 
   function openConfirmDialog(answers: FormAnswers) {
-    if (readOnly) return;
+    if (readOnly || preview) return;
     setSubmitError(null);
     // Answers of skipped questions are not sent (AC4).
     setPendingAnswers(shownAnswers(sortedQuestions, answers));
@@ -214,7 +271,10 @@ export function EvaluationForm({
 
   /** The browser check found errors: go to the first missing question (AC2). */
   function showFirstMissing(formErrors: FieldErrors<FormAnswers>) {
-    const [firstId] = missingQuestionIds(shownQuestions, (id) => formErrors[id]?.message);
+    const [firstId] = missingQuestionIds(
+      shownQuestions,
+      (id) => formErrors[id]?.message,
+    );
     if (firstId) moveToQuestion(firstId);
   }
 
@@ -248,14 +308,19 @@ export function EvaluationForm({
         }
         setSubmitError(result.message);
         if (result.fieldErrors) {
-          for (const [questionId, messages] of Object.entries(result.fieldErrors)) {
+          for (const [questionId, messages] of Object.entries(
+            result.fieldErrors,
+          )) {
             const message = messages[0];
             if (message) {
               setError(questionId, { message });
             }
           }
           const fieldErrors = result.fieldErrors;
-          const [firstId] = missingQuestionIds(shownQuestions, (id) => fieldErrors[id]?.[0]);
+          const [firstId] = missingQuestionIds(
+            shownQuestions,
+            (id) => fieldErrors[id]?.[0],
+          );
           // The dialog is closing: it focuses this question (finalFocus below).
           focusAfterDialogRef.current = firstId ?? null;
           if (firstId) scrollToQuestion(firstId);
@@ -263,7 +328,9 @@ export function EvaluationForm({
         return;
       }
       setConfirmOpen(false);
-      setNextAssignmentId(result && result.data ? result.data.nextAssignmentId : null);
+      setNextAssignmentId(
+        result && result.data ? result.data.nextAssignmentId : null,
+      );
       setSubmitted(true);
     } catch {
       resumeTimerAfterFailedSubmit();
@@ -271,6 +338,31 @@ export function EvaluationForm({
       setSubmitError("Form gönderilemedi. Lütfen tekrar dene.");
     } finally {
       setIsConfirmSubmitting(false);
+    }
+  }
+
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+
+  /** "Taslak olarak kaydet": sends waiting answers now; on success hands over to the page. */
+  async function saveDraft() {
+    if (readOnly || periodClosedRef.current || isSavingDraft) return;
+    setIsSavingDraft(true);
+    setSubmitError(null);
+    try {
+      await autosaverRef.current?.flush();
+      if (autosaverRef.current?.getStatus() === "error") {
+        setSubmitError(
+          periodClosedRef.current
+            ? PERIOD_CLOSED_MESSAGE
+            : "Bazı cevapların kaydedilemedi. Lütfen tekrar dene.",
+        );
+        return;
+      }
+      onDraftSaved?.();
+    } catch {
+      setSubmitError("Taslak kaydedilemedi. Lütfen tekrar dene.");
+    } finally {
+      setIsSavingDraft(false);
     }
   }
 
@@ -288,6 +380,10 @@ export function EvaluationForm({
     : missingQuestionIds(shownQuestions, (id) => errors[id]?.message).length;
   // The server's general "answer all required questions" message is replaced
   // by the count, and is not left behind once everything is answered.
+  // Yanıtlanan soru sayısı: gösterilen sorulardan cevabı olanlar (devam durumu sayacı).
+  const answeredCount = shownQuestions.filter(
+    (q) => (answers as FormAnswers)?.[q.id] !== undefined,
+  ).length;
   const errorMessage = periodClosed
     ? PERIOD_CLOSED_MESSAGE
     : missingCount > 0
@@ -300,7 +396,7 @@ export function EvaluationForm({
     <form
       noValidate
       onSubmit={(event) => {
-        if (locked) {
+        if (locked || preview) {
           event.preventDefault();
           return;
         }
@@ -308,7 +404,9 @@ export function EvaluationForm({
       }}
       className="flex flex-col gap-6"
     >
-      {!readOnly && (
+      {renderSummary?.({ answered: answeredCount, total: shownQuestions.length })}
+
+      {!readOnly && !preview && (
         <p className="rounded-sm border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
           Formun ilk açılış ve gönderim zamanı kaydedilir.
         </p>
@@ -322,10 +420,11 @@ export function EvaluationForm({
           key={question.id}
           id={questionBlockId(question.id)}
           tabIndex={-1}
-          className="scroll-mt-6 outline-none"
+          className="scroll-mt-6 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[18px] shadow-[var(--shadow-card)] outline-none"
           onFocusCapture={() => timerRef.current?.activate(question.id)}
           onPointerDownCapture={() => timerRef.current?.activate(question.id)}
         >
+          {renderQuestionTools?.(question)}
           <Controller
             control={control}
             name={question.id}
@@ -354,8 +453,22 @@ export function EvaluationForm({
 
       {!readOnly && (
         <>
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            {/* Duyuru bölgesi sabit kalır ki durum değişince ekran okuyucu okusun (§8). */}
+          <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-default)] bg-[var(--bg-page)] px-1 py-3">
+            {/* With a summary card the count is shown at the top (prototype); the bar keeps the space. */}
+            {renderSummary ? (
+              <span className="mr-auto" />
+            ) : (
+              <p className="mr-auto text-sm text-[var(--text-secondary)] tabular-nums">
+                Yanıtlanan:{" "}
+                <b className="text-[var(--text-primary)]">
+                  {answeredCount}/{shownQuestions.length}
+                </b>
+              </p>
+            )}
+            {preview ? (
+              <p className="text-sm text-[var(--text-secondary)]">{PREVIEW_NOT_SENT_LABEL}</p>
+            ) : (
+            /* Duyuru bölgesi sabit kalır ki durum değişince ekran okuyucu okusun (§8). */
             <p
               role="status"
               aria-live="polite"
@@ -367,20 +480,35 @@ export function EvaluationForm({
                     : "flex items-center gap-1.5 text-sm text-[var(--text-secondary)]"
               }
             >
-              {!periodClosed && autosaveStatus === "error" && <CircleX className="size-4 shrink-0" aria-hidden="true" />}
+              {!periodClosed && autosaveStatus === "error" && (
+                <CircleX className="size-4 shrink-0" aria-hidden="true" />
+              )}
               {!periodClosed && autosaveStatus === "saved" && (
                 <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
               )}
               {periodClosed ? "" : AUTOSAVE_STATUS_LABELS[autosaveStatus]}
             </p>
+            )}
+            {onDraftSaved && !preview && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void saveDraft()}
+                disabled={submitting || isSavingDraft || periodClosed}
+              >
+                {isSavingDraft ? "Kaydediliyor…" : "Taslak olarak kaydet"}
+              </Button>
+            )}
             <Button
               type="submit"
-              disabled={submitting || periodClosed}
-              aria-disabled={submitting || periodClosed || undefined}
+              disabled={submitting || isSavingDraft || periodClosed || preview}
+              aria-disabled={submitting || periodClosed || preview || undefined}
             >
+              <Send className="size-4" aria-hidden="true" />
               {submitting ? "Gönderiliyor…" : "Gönder"}
             </Button>
           </div>
+          {!preview && (
           <EvaluationSubmitDialog
             open={confirmOpen}
             onOpenChange={setConfirmOpen}
@@ -392,6 +520,7 @@ export function EvaluationForm({
               return questionId ? questionFocusTarget(questionId) : null;
             }}
           />
+          )}
         </>
       )}
     </form>

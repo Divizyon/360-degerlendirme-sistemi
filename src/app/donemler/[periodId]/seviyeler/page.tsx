@@ -7,6 +7,7 @@ import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav
 import { saveLevelSettingsAction } from "@/features/score-levels/level-settings-actions";
 import { getLevelSettingsPageData } from "@/features/score-levels/level-settings-data";
 import { LevelSettingsForm } from "@/features/score-levels/level-settings-form";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Puan seviyeleri",
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function PeriodScoreLevelsPage({ params }: { params: Promise<{ periodId: string }> }) {
   return (
-    <div className="flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full max-w-4xl flex-col gap-6">
       {/* Params, oturum ve veritabanı her istekte okunur; cacheComponents açıkken içerik Suspense arkasında gelir. */}
       <Suspense
         fallback={
@@ -49,12 +50,14 @@ async function PeriodScoreLevelsContent({ params }: { params: Promise<{ periodId
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1>{period.title ?? "Değerlendirme dönemi"} · Seviyeler</h1>
-        <Suspense fallback={null}>
-          <ProgramLevelNavLink />
-        </Suspense>
-      </div>
+      <PageHeader
+        title={`${period.title ?? "Değerlendirme dönemi"} · Seviyeler`}
+        actions={
+          <Suspense fallback={null}>
+            <ProgramLevelNavLink />
+          </Suspense>
+        }
+      />
       <LevelSettingsForm
         periodId={period.id}
         initialLevels={levels}

@@ -8,9 +8,11 @@ import { connection } from "next/server";
 import type { ActionResult } from "@/lib/action-result";
 import { requireRole, type ServerClient } from "@/lib/auth/guard";
 import { recordScopeDenied } from "@/lib/scope-denied";
+import { callCommentRpc } from "@/lib/comment-rpc";
 import { createClient } from "@/lib/supabase/server";
 
 import { loadMyFeedback, type MyFeedbackPageData } from "./load-my-feedback";
+import { readRoundSiblings } from "@/features/period/period-round-data";
 
 /** Wraps Supabase errors so their `code` is preserved in the server log. */
 export class MyFeedbackDatabaseError extends Error {
@@ -67,6 +69,10 @@ export async function getMyFeedbackPageData(periodParam: string | null): Promise
       return check(await (await supabase()).schema("ortak").from("sprints").select("id, name, starts_on").in("id", ids));
     },
 
+    async listRoundSiblings(ids) {
+      return readRoundSiblings(await supabase(), ids);
+    },
+
     async listTeams(ids) {
       return check(await (await supabase()).schema("ortak").from("squads").select("id, name").in("id", ids));
     },
@@ -80,7 +86,8 @@ export async function getMyFeedbackPageData(periodParam: string | null): Promise
     },
 
     async getFeedbackComments(periodId) {
-      return check(await (await supabase()).schema("deg360").rpc("get_my_feedback_comments", { p_period_id: periodId }));
+      // _v3: yetkinlik adı ve yorum türüyle (CU-z8r3fedk9n); kimlik alanı yok, anonimlik eskisiyle aynı.
+      return check(await callCommentRpc(await supabase(), "get_my_feedback_comments_v3", { p_period_id: periodId }));
     },
 
     async listCompetencies(ids) {

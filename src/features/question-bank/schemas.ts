@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { COMMENT_KINDS } from "@/lib/comment-kinds";
+
 import {
   CANNOT_EVALUATE_LABEL,
   checkOptions,
@@ -61,6 +63,9 @@ export const BANK_MESSAGES = {
 
 /** Address of the bank list page. */
 export const QUESTION_BANK_PATH = "/soru-havuzu";
+
+/** Address of the new question page ("+ Yeni soru"). */
+export const NEW_BANK_QUESTION_PATH = `${QUESTION_BANK_PATH}/yeni`;
 
 /** Address of the edit page of one bank question. */
 export function bankQuestionEditPath(id: string): string {
@@ -167,6 +172,11 @@ export const bankQuestionFormSchema = z
 
     // Only read for multiple choice questions (rules of US 1.2.1 AC4).
     options: z.array(optionField).default([]),
+
+    // UI 13: kind of an open-ended question (Güçlü yön / Gelişim önerisi / Belirtilmemiş).
+    // null and a missing value mean "unspecified": the form sends this schema's own
+    // output (null when no kind is stored), and the Server Action parses it again.
+    commentKind: z.enum(COMMENT_KINDS).nullish().transform((value) => value ?? "unspecified"),
   })
   .superRefine((values, ctx) => {
     if (values.questionType === "multiple_choice") checkOptions(values.options, ctx);
@@ -180,6 +190,9 @@ export const bankQuestionFormSchema = z
       values.questionType === "multiple_choice"
         ? values.options.map((option) => option.label.replace(/\s+/g, " ").trim())
         : [],
+    // The database allows a kind only on open-ended questions (23514); "unspecified" is stored as null.
+    commentKind:
+      values.questionType === "open_ended" && values.commentKind !== "unspecified" ? values.commentKind : null,
   }));
 
 export type BankQuestionFormInput = z.input<typeof bankQuestionFormSchema>;
@@ -200,6 +213,16 @@ export const setArchivedSchema = z.object({
 });
 
 export type SetArchivedInput = z.input<typeof setArchivedSchema>;
+
+// ---------------------------------------------------------------------------
+// Deleting (Efe, 21 Ara: archiving stays, deleting is added). The row leaves the
+// bank; period copies keep their text (period_questions.bank_question_id is set null).
+
+export const deleteBankQuestionSchema = z.object({
+  id: z.guid({ error: BANK_MESSAGES.questionInvalid }),
+});
+
+export type DeleteBankQuestionInput = z.input<typeof deleteBankQuestionSchema>;
 
 // ---------------------------------------------------------------------------
 // question_bank.options (jsonb). Saved as [{ label, score }]; score is null

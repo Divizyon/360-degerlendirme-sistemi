@@ -10,7 +10,7 @@ const PERIOD_ID = "00000000-0000-4000-8000-000000000101";
 type Deps = Required<DeletePeriodDeps>;
 type FakeDeps = { [K in keyof Deps]: Mock<Deps[K]> };
 
-/** Fake deps for an allowed user and a draft period. */
+/** Fake deps for an allowed user and a period that exists. */
 function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
   return {
     authorize: vi.fn<Deps["authorize"]>(async () => ({ ok: true, userId: "user-1" })),
@@ -63,7 +63,8 @@ describe("deletePeriod", () => {
     },
   );
 
-  it("deletes a draft period", async () => {
+  // Only a draft is deleted (US 1.1.3 AC4, PR #209 review); the status check is in the delete query.
+  it("deletes a draft period by id", async () => {
     const deps = fakeDeps();
 
     const result = await deletePeriod(PERIOD_ID, deps);
@@ -72,17 +73,15 @@ describe("deletePeriod", () => {
     expect(deps.deleteDraftPeriod).toHaveBeenCalledWith(PERIOD_ID);
   });
 
-  it("answers 'not found or no longer a draft' when no draft row was deleted", async () => {
+  it("refuses a period that is missing or no longer a draft (started, closed, published)", async () => {
     const deps = fakeDeps({
       deleteDraftPeriod: vi.fn<Deps["deleteDraftPeriod"]>(async () => false),
     });
 
     const result = await deletePeriod(PERIOD_ID, deps);
 
-    expect(result).toEqual({
-      ok: false,
-      message: "Dönem bulunamadı ya da artık taslak değil.",
-    });
+    expect(result).toEqual({ ok: false, message: DELETE_MESSAGES.notFoundOrNotDraft });
+    expect(result.ok ? "" : result.message).toContain("Yalnız taslak dönem silinebilir");
     expect(deps.logError).not.toHaveBeenCalled();
   });
 

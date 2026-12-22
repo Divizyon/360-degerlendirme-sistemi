@@ -570,6 +570,8 @@ describe("period start notifications (US 8.1.1 AC2)", () => {
       { periodId: "p-1", raterType: "self", status: "pending" },
       { periodId: "p-1", raterType: "self", status: "draft" },
       { periodId: "p-1", raterType: "unknown_type", status: "pending" },
+      { periodId: "p-1", raterType: "progress_survey", status: "pending" },
+      { periodId: "p-1", raterType: "member_to_lead", status: "draft" },
       { periodId: "p-2", raterType: "mentor", status: "draft" },
       { periodId: "p-2", raterType: "program_team", status: "pending" },
       { periodId: "p-3", raterType: "self", status: "completed" },

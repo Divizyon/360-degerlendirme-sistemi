@@ -20,6 +20,7 @@ import { getBankPicker } from "@/features/question-bank/data";
 import { QuestionOrderEditor } from "@/features/question-order/question-order-editor";
 import { QuestionPreview } from "@/features/question-order/question-preview";
 import { findStartProblems } from "@/features/question-order/start-readiness";
+import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   title: "Dönem soruları",
@@ -31,7 +32,7 @@ export default function PeriodQuestionsPage({
   params: Promise<{ periodId: string }>;
 }) {
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full max-w-4xl flex-col gap-6">
       {/* Params, session and database are read per request, so with
           cacheComponents the content streams in behind Suspense. */}
       <Suspense
@@ -69,7 +70,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
 
   return (
     <>
-      <h1>{period.title ?? "Değerlendirme dönemi"} · Sorular</h1>
+      <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Sorular`} />
 
       {isInventory && (
         <p className="text-sm text-muted-foreground">

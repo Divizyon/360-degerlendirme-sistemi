@@ -2,6 +2,7 @@
 // No direct database/Next.js imports so all rules and edge cases can be unit-tested.
 
 import type { ActionResult } from "@/lib/action-result";
+import { isRaterType, type RaterType } from "@/lib/rater-types";
 import {
   ASSIGNMENT_STATUS_META,
   assignmentStatusLabel,
@@ -13,6 +14,12 @@ import type { Database } from "@/types/database";
 export type DbAssignmentStatus = Database["deg360"]["Enums"]["assignment_status"];
 export type DbPeriodStatus = Database["deg360"]["Enums"]["period_status"];
 export type DbRaterType = Database["deg360"]["Enums"]["rater_type"];
+/**
+ * Relation of a task in the list: one of the six relations that have a form.
+ * Prototype relations in the local database (progress survey, lead, technical
+ * lead) have no form, so they never reach the list.
+ */
+export type TaskRelation = RaterType;
 
 export type EvaluationTaskStatus = "assigned" | "draft" | "submitted" | "not_completed";
 
@@ -24,7 +31,7 @@ export const EVALUATION_TASK_STATUS_LABELS: Record<EvaluationTaskStatus, string>
   not_completed: ASSIGNMENT_STATUS_META.not_completed.label,
 };
 
-export const RATER_TYPE_LABELS: Record<DbRaterType, string> = {
+export const RATER_TYPE_LABELS: Record<TaskRelation, string> = {
   self: "Öz değerlendirme",
   teammate: "Akran değerlendirmesi",
   mentor: "Mentor",
@@ -45,6 +52,9 @@ export type RawAssignmentRow = {
   periodTitle: string | null;
   periodStatus: DbPeriodStatus;
   periodEndsAt: string;
+  periodStartsAt?: string | null;
+  /** When the task was submitted (assignments.completed_at), if known. */
+  completedAt?: string | null;
   /** Answered / total questions of a task in progress, if known. */
   progress?: AssignmentProgress | null;
 };
@@ -52,14 +62,20 @@ export type RawAssignmentRow = {
 export type AssignedEvaluationItem = {
   id: string;
   rateeName: string;
-  relation: DbRaterType;
+  relation: TaskRelation;
   relationLabel: string;
   periodId: string;
   periodTitle: string;
   periodStatus: Exclude<DbPeriodStatus, "draft">;
   periodEndsAt: string;
+  /** Dönemin açılış zamanı; okunamadıysa null. */
+  periodStartsAt: string | null;
+  /** Gönderim zamanı; gönderilmediyse ya da okunamadıysa null. */
+  completedAt: string | null;
   status: EvaluationTaskStatus;
   statusLabel: string;
+  /** Yanıtlanan / toplam soru; okunamadıysa null. */
+  progress: AssignmentProgress | null;
 };
 
 export type AssignedEvaluationsSummary = {
@@ -96,6 +112,7 @@ export function deriveEvaluationTaskStatus(
  * Filters and transforms raw assignment rows for a signed-in user:
  * - AC1: Keeps only rows belonging to `currentUserId`
  * - AC5: Excludes rows whose period is in `"draft"` status
+ * - Excludes prototype relations (no form to fill in, see TaskRelation)
  * - AC2/AC3: Maps evaluatee name, relation label, period end date-time, and task status
  * - AC4: Computes `completedCount` and `totalCount`
  * - Tasarım Uyum 10 AC4: an unfinished task past its period's end time shows as
@@ -115,6 +132,9 @@ export function buildAssignedEvaluations(
     if (row.periodStatus === "draft") continue;
     // Soft-removed assignments must not appear in the participant's list or counts.
     if (row.removedAt != null) continue;
+    // Prototype relations have no form: nothing to fill in, not counted.
+    const relation = row.raterType;
+    if (!isRaterType(relation)) continue;
 
     const shownStatus = visibleAssignmentStatus(
       row.status,
@@ -128,14 +148,17 @@ export function buildAssignedEvaluations(
     items.push({
       id: row.id,
       rateeName,
-      relation: row.raterType,
-      relationLabel: RATER_TYPE_LABELS[row.raterType],
+      relation,
+      relationLabel: RATER_TYPE_LABELS[relation],
       periodId: row.periodId,
       periodTitle,
       periodStatus: row.periodStatus,
       periodEndsAt: row.periodEndsAt,
+      periodStartsAt: row.periodStartsAt ?? null,
+      completedAt: row.completedAt ?? null,
       status,
       statusLabel: assignmentStatusLabel(shownStatus, row.progress),
+      progress: row.progress ?? null,
     });
   }
 

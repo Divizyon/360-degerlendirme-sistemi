@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildTimeline,
+  currentMilestoneIndex,
+  istanbulToday,
+  milestoneDateLabel,
+  type PeriodMilestone,
+} from "./period-milestones";
+
+const stage = (title: string, startsOn: string | null, endsOn: string | null, subtitle: string | null = null) =>
+  ({ title, subtitle, startsOn, endsOn }) satisfies PeriodMilestone;
+
+// The local 2026 Güz rows (Opus 2): Ana Envanter has both a date and a subtitle.
+const STAGES = [
+  stage("Ana Envanter", "2026-11-19", null, "Program başı"),
+  stage("1. iterasyon", "2026-11-25", "2026-12-03"),
+  stage("Sprint geliştirme", "2026-12-03", "2026-12-18"),
+  stage("Showcase", "2026-12-19", null),
+  stage("Değerlendirmeler", "2026-12-14", "2026-12-25"),
+  stage("Ana Envanter", "2027-01-10", null, "Program sonu"),
+];
+
+describe("milestoneDateLabel", () => {
+  it("writes one day, a range in one month and a range across months", () => {
+    expect(milestoneDateLabel(stage("x", "2026-12-19", null))).toBe("19 Ara");
+    expect(milestoneDateLabel(stage("x", "2026-12-19", "2026-12-19"))).toBe("19 Ara");
+    expect(milestoneDateLabel(stage("x", "2026-12-03", "2026-12-18"))).toBe("3–18 Ara");
+    expect(milestoneDateLabel(stage("x", "2026-11-25", "2026-12-03"))).toBe("25 Kas – 3 Ara");
+  });
+
+  it("adds the years across years and falls back to the subtitle without dates", () => {
+    expect(milestoneDateLabel(stage("x", "2026-12-28", "2027-01-03"))).toBe("28 Ara 2026 – 3 Oca 2027");
+    expect(milestoneDateLabel(stage("x", null, null, "Program başı"))).toBe("Program başı");
+    // A subtitle wins over the dates (Ana Envanter shows "Program başı").
+    expect(milestoneDateLabel(stage("x", "2026-11-19", null, "Program başı"))).toBe("Program başı");
+    expect(milestoneDateLabel(stage("x", null, null))).toBeNull();
+  });
+});
+
+describe("istanbulToday", () => {
+  it("uses the Turkey calendar day (UTC+3)", () => {
+    expect(istanbulToday(new Date("2026-12-19T20:59:00Z"))).toBe("2026-12-19");
+    expect(istanbulToday(new Date("2026-12-19T21:00:00Z"))).toBe("2026-12-20");
+  });
+});
+
+describe("currentMilestoneIndex and buildTimeline", () => {
+  it("marks the stage today falls in; with several, the last matching one", () => {
+    expect(currentMilestoneIndex(STAGES, "2026-12-10")).toBe(2);
+    // 20 Ara (the local data day): Showcase (19 Ara) is over, Değerlendirmeler is current.
+    expect(currentMilestoneIndex(STAGES, "2026-12-20")).toBe(4);
+    // The subtitle stages still count with their date.
+    expect(currentMilestoneIndex(STAGES, "2026-11-19")).toBe(0);
+    // 19 Ara: Showcase and Değerlendirmeler both match → Değerlendirmeler.
+    expect(currentMilestoneIndex(STAGES, "2026-12-19")).toBe(4);
+    expect(currentMilestoneIndex(STAGES, "2027-01-05")).toBe(-1);
+    expect(currentMilestoneIndex(STAGES, "2027-01-10")).toBe(5);
+  });
+
+  it("splits the stages into past, current and future", () => {
+    const states = buildTimeline(STAGES, "2026-12-10").map((step) => step.state);
+    expect(states).toEqual(["past", "past", "current", "future", "future", "future"]);
+  });
+
+  it("without a current stage, stages up to the last one that ended are past", () => {
+    expect(buildTimeline(STAGES, "2026-11-20").map((step) => step.state)).toEqual([
+      "past", "future", "future", "future", "future", "future",
+    ]);
+    expect(buildTimeline(STAGES, "2027-01-05").map((step) => step.state)).toEqual([
+      "past", "past", "past", "past", "past", "future",
+    ]);
+    expect(buildTimeline(STAGES, "2026-11-01").map((step) => step.state)).toEqual([
+      "future", "future", "future", "future", "future", "future",
+    ]);
+  });
+
+  it("carries the date label of each stage", () => {
+    expect(buildTimeline(STAGES, "2026-12-10").map((step) => step.dateLabel)).toEqual([
+      "Program başı", "25 Kas – 3 Ara", "3–18 Ara", "19 Ara", "14–25 Ara", "Program sonu",
+    ]);
+  });
+});

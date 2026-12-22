@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
+import { ALL_RATER_TYPE_LABELS, RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 import { ASSIGNMENT_STATUS_META, getPeriodStatusMeta } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
@@ -194,6 +194,7 @@ function RelationFilterBar({
   return (
     <nav aria-label="İlişkiye göre süz" className="flex flex-wrap gap-2">
       <Link
+        scroll={false}
         href={basePath}
         aria-current={selectedRelation === null ? "page" : undefined}
         className={buttonVariants({
@@ -207,6 +208,7 @@ function RelationFilterBar({
         const isSelected = selectedRelation === type;
         return (
           <Link
+            scroll={false}
             key={type}
             href={`${basePath}?iliski=${type}`}
             aria-current={isSelected ? "page" : undefined}
@@ -253,13 +255,13 @@ function AssignmentsTable({
       <TableBody>
         {assignments.map((assignment) => {
           const statusMeta = ASSIGNMENT_STATUS_META[assignment.displayStatus];
-          const summary = `${assignment.raterName} → ${assignment.rateeName} (${RATER_TYPE_LABELS[assignment.raterType]})`;
+          const summary = `${assignment.raterName} → ${assignment.rateeName} (${ALL_RATER_TYPE_LABELS[assignment.raterType]})`;
           const showReopen = canReopen && assignment.status === "completed";
           return (
             <TableRow key={assignment.id}>
               <TableCell>{assignment.raterName}</TableCell>
               <TableCell>{assignment.rateeName}</TableCell>
-              <TableCell>{RATER_TYPE_LABELS[assignment.raterType]}</TableCell>
+              <TableCell>{ALL_RATER_TYPE_LABELS[assignment.raterType]}</TableCell>
               <TableCell>
                 <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
               </TableCell>

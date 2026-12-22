@@ -270,19 +270,15 @@ describe("approveResultsAction Supabase/auth wiring", () => {
 });
 
 /**
- * Yayın için sahte client: periods update'i, atama okumasını ve bildirim eklemesini kaydeder.
+ * Yayın için sahte client: periods update'ini ve başka tablolara erişimi kaydeder.
+ * Uygulama bildirim eklemez (tetikleyici yazar); insert çağrılırsa kaydedilir ki test yakalasın.
  */
-function fakePublishClient(options: {
-  row: { id: string } | null;
-  ratees?: string[];
-  insertError?: { message: string } | null;
-}) {
+function fakePublishClient(options: { row: { id: string } | null }) {
   resetRpc();
   const calls = {
     tables: [] as string[],
     payloads: [] as Record<string, unknown>[],
     updateEq: [] as [string, unknown][],
-    assignmentFilters: [] as [string, string, unknown][],
     inserted: [] as unknown[],
   };
   const updateChain = {
@@ -291,20 +287,6 @@ function fakePublishClient(options: {
       return updateChain;
     },
     select: () => ({ maybeSingle: async () => ({ data: options.row, error: null }) }),
-  };
-  const assignmentChain = {
-    eq: (col: string, val: unknown) => {
-      calls.assignmentFilters.push(["eq", col, val]);
-      return assignmentChain;
-    },
-    is: (col: string, val: unknown) => {
-      calls.assignmentFilters.push(["is", col, val]);
-      return assignmentChain;
-    },
-    in: async (col: string, val: unknown) => {
-      calls.assignmentFilters.push(["in", col, val]);
-      return { data: (options.ratees ?? []).map((id) => ({ ratee_id: id })), error: null };
-    },
   };
   const schema = vi.fn(() => ({
     rpc: recordRpc,
@@ -315,10 +297,9 @@ function fakePublishClient(options: {
           calls.payloads.push(changes);
           return updateChain;
         },
-        select: () => assignmentChain,
         insert: async (rows: unknown) => {
           calls.inserted.push(rows);
-          return { data: null, error: options.insertError ?? null };
+          return { data: null, error: null };
         },
       };
     },
@@ -349,15 +330,15 @@ describe("publishResultsAction Supabase/auth wiring", () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("publishes only a closed, approved period, notifies each participant once and revalidates", async () => {
-    const { client, calls } = fakePublishClient({ row: { id: PERIOD_ID }, ratees: ["p1", "p2", "p1"] });
+  it("publishes only a closed, approved period, inserts no notification (trigger does) and revalidates", async () => {
+    const { client, calls } = fakePublishClient({ row: { id: PERIOD_ID } });
     mocks.createClient.mockResolvedValue(client);
     allow(client);
 
     const result = await publishResultsAction(PERIOD_ID);
 
-    expect(result).toEqual({ ok: true, data: { id: PERIOD_ID, notifiedCount: 2, warning: null } });
-    expect(calls.tables).toEqual(["periods", "assignments", "notifications"]);
+    expect(result).toEqual({ ok: true, data: { id: PERIOD_ID } });
+    expect(calls.tables).toEqual(["periods"]);
     expect(calls.payloads).toStrictEqual([{ result_status: "published", published_at: expect.any(String) }]);
     expect(Number.isNaN(Date.parse(calls.payloads[0].published_at as string))).toBe(false);
     expect(calls.updateEq).toEqual([
@@ -365,44 +346,15 @@ describe("publishResultsAction Supabase/auth wiring", () => {
       ["status", "closed"],
       ["result_status", "approved"],
     ]);
-    expect(calls.assignmentFilters).toEqual([
-      ["eq", "period_id", PERIOD_ID],
-      ["is", "removed_at", null],
-      ["in", "rater_type", ["self", "teammate", "mentor", "program_team"]],
-    ]);
-    expect(calls.inserted).toEqual([
-      [
-        { user_id: "p1", period_id: PERIOD_ID, kind: "results_published" },
-        { user_id: "p2", period_id: PERIOD_ID, kind: "results_published" },
-      ],
-    ]);
+    expect(calls.inserted).toEqual([]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/sonuclar`);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/donemler");
     // Yetkili kullanıcıda red kaydı yok.
     expect(rpc.calls).toEqual([]);
   });
 
-  it("keeps the publication and warns when the notification insert fails", async () => {
-    const { client, calls } = fakePublishClient({
-      row: { id: PERIOD_ID },
-      ratees: ["p1"],
-      insertError: { message: "rls" },
-    });
-    mocks.createClient.mockResolvedValue(client);
-    allow(client);
-
-    const result = await publishResultsAction(PERIOD_ID);
-
-    expect(result).toEqual({
-      ok: true,
-      data: { id: PERIOD_ID, notifiedCount: null, warning: RESULT_MESSAGES.notificationsFailed },
-    });
-    expect(calls.payloads).toHaveLength(1);
-    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/donemler/${PERIOD_ID}/sonuclar`);
-  });
-
   it("refuses without notifying when the period is not approved, and refreshes the stale page", async () => {
-    const { client, calls } = fakePublishClient({ row: null, ratees: ["p1"] });
+    const { client, calls } = fakePublishClient({ row: null });
     mocks.createClient.mockResolvedValue(client);
     allow(client);
 

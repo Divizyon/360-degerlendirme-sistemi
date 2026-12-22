@@ -456,7 +456,9 @@ describe("generatePeriodAssignments", () => {
     );
   });
 
-  it("returns an explicit Turkish message when peer is open and legacy peer_count < 3", async () => {
+  // Efe (21 Ara) "sınır koymayalım": a count below 3 is generated, not rejected.
+  it("builds peer assignments with a peer_count below 3 when peer is open", async () => {
+    let capturedRows: readonly InsertAssignmentRow[] = [];
     const deps = createDeps({
       getPeriod: vi.fn(async () =>
         createPeriod({
@@ -464,17 +466,19 @@ describe("generatePeriodAssignments", () => {
           assignmentRaterTypes: ["self", "teammate"],
         }),
       ),
+      listSquadMembers: vi.fn(async () => createMembers(8)),
+      insertAssignments: vi.fn(async (_periodId: string, rows: readonly InsertAssignmentRow[]) => {
+        capturedRows = rows;
+        return rows.length;
+      }),
     });
 
     const result = await generatePeriodAssignments(PERIOD_ID, deps);
 
-    expect(result).toEqual({
-      ok: false,
-      message: ASSIGNMENT_MESSAGES.peerCountTooLow,
-    });
-    expect(deps.listSquadMembers).not.toHaveBeenCalled();
-    expect(deps.insertAssignments).not.toHaveBeenCalled();
-    expect(deps.logError).not.toHaveBeenCalled();
+    expect(result.ok).toBe(true);
+    // 8 members: everyone evaluates the next 2 → 16 peer rows, plus 8 self rows.
+    expect(capturedRows.filter((row) => row.rater_type === "teammate")).toHaveLength(16);
+    expect(capturedRows.filter((row) => row.rater_type === "self")).toHaveLength(8);
   });
 
   it("ignores legacy peer_count < 3 when peer relation is closed", async () => {

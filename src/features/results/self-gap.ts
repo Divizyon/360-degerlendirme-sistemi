@@ -93,8 +93,24 @@ export function calculateSelfGap(input: SelfGapInput): SelfGap | null {
 export function participantSelfGapLabel(
   input: SelfGapInput & { peerRaterCount: number; peerHidden: boolean },
 ): SelfGapLabel | null {
+  const status = participantSelfGapStatus(input);
+  return status === "aligned" ? null : status;
+}
+
+/** Ekranda "Uyumlu": fark hesaplandı ama eşiğin altında. */
+export const SELF_GAP_ALIGNED_LABEL = "Uyumlu";
+
+/**
+ * participantSelfGapLabel ile aynı kural; fark hesaplanıp eşiğin altında kaldığında "aligned" döner.
+ * null yalnız hesaplanamayan durumdur (akran < 3, akran gizli ya da geçerli dış puan yok).
+ */
+export function participantSelfGapStatus(
+  input: SelfGapInput & { peerRaterCount: number; peerHidden: boolean },
+): SelfGapLabel | "aligned" | null {
   if (input.peerHidden || input.peerRaterCount < MIN_ANONYMOUS_RATER_COUNT) return null;
-  return calculateSelfGap(input)?.label ?? null;
+  const gap = calculateSelfGap(input);
+  if (gap === null) return null;
+  return gap.label ?? "aligned";
 }
 
 /** Farkı işaretiyle, bir ondalıkla gösterir: 1.24 → "+1,2", -0.5 → "−0,5". */

@@ -77,19 +77,28 @@ export function QuestionField({
   const openEndedDescribedBy = error ? `${counterId} ${errorId}` : counterId;
 
   const heading = (
-    <span className="text-sm font-medium">
+    <span className="text-sm font-semibold">
       {number}. {question.body}
     </span>
   );
+  // Prototip: yetkinlik etiketi sorunun sağında.
+  const competencyTag = question.competencyName ? (
+    <span className="shrink-0 rounded-[var(--radius-button)] bg-[var(--accent-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-text)]">
+      {question.competencyName}
+    </span>
+  ) : null;
 
   return (
     <div className="flex flex-col gap-2">
       {question.question_type === "open_ended" ? (
         <>
-          <Label htmlFor={fieldId} id={labelId} className="leading-normal">
-            {heading}
-            <span className="font-normal text-muted-foreground">(isteğe bağlı)</span>
-          </Label>
+          <div className="flex items-start justify-between gap-2.5">
+            <Label htmlFor={fieldId} id={labelId} className="leading-normal">
+              {heading}
+              <span className="font-normal text-muted-foreground">(isteğe bağlı)</span>
+            </Label>
+            {competencyTag}
+          </div>
           <Textarea
             id={fieldId}
             readOnly={readOnly}
@@ -99,6 +108,7 @@ export function QuestionField({
               if (!readOnly) onChange({ kind: "text", text: event.target.value });
             }}
             onBlur={onBlur}
+            placeholder={readOnly ? undefined : "Düşüncelerini yaz…"}
             aria-invalid={invalid}
             aria-describedby={openEndedDescribedBy}
             className={cn(
@@ -122,9 +132,12 @@ export function QuestionField({
         </>
       ) : question.question_type === "scale" ? (
         <>
-          <p id={labelId} className="leading-normal">
-            {heading}
-          </p>
+          <div className="flex items-start justify-between gap-2.5">
+            <p id={labelId} className="leading-normal">
+              {heading}
+            </p>
+            {competencyTag}
+          </div>
           <EvaluationScalePicker
             value={value?.kind === "score" ? value.value : null}
             onChange={(score) => onChange({ kind: "score", value: score })}
@@ -166,9 +179,12 @@ export function QuestionField({
         </>
       ) : (
         <>
-          <p id={labelId} className="leading-normal">
-            {heading}
-          </p>
+          <div className="flex items-start justify-between gap-2.5">
+            <p id={labelId} className="leading-normal">
+              {heading}
+            </p>
+            {competencyTag}
+          </div>
           <RadioGroup
             aria-labelledby={labelId}
             aria-describedby={describedBy}

@@ -7,7 +7,7 @@ import { getCompetencyTrendData } from "@/features/results/competency-trend-data
 import { CompetencyTrendView } from "@/features/results/competency-trend-view";
 
 export const metadata: Metadata = {
-  title: "Dönemsel Yetkinlik Gelişimi",
+  title: "Gelişim karşılaştırması",
 };
 
 type CompetencyTrendPageProps = {
@@ -21,7 +21,7 @@ export default function CompetencyTrendPage({
   searchParams,
 }: CompetencyTrendPageProps) {
   return (
-    <div className="w-full max-w-4xl">
+    <div className="w-full">
       <Suspense
         fallback={
           <Card>

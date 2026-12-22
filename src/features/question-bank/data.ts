@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { STORED_COMMENT_KINDS } from "@/lib/comment-kinds";
 import { requirePermission, type ServerClient } from "@/lib/auth/guard";
 
 import {
@@ -17,8 +18,13 @@ import {
 } from "./add-to-period";
 import {
   loadBankQuestionForEdit,
+  loadNewBankQuestion,
   loadQuestionBank,
   type Authorize,
+  type BankQuestionInsert,
+  type CreateBankQuestionDeps,
+  type DeleteBankQuestionDeps,
+  type NewBankQuestion,
   type BankCompetency,
   type BankQuestionEdit,
   type BankQuestionRow,
@@ -29,7 +35,8 @@ import {
   type SetArchivedDeps,
   type UpdateBankQuestionDeps,
 } from "./question-bank";
-import { BANK_QUESTION_TYPES, type BankFilter } from "./schemas";
+import { BANK_QUESTION_TYPES, type BankFilter, type BankQuestionType } from "./schemas";
+import { countUsagePerQuestion, type QuestionBankStats } from "./summary";
 
 /**
  * Permission resource for the bank in ortak.role_permissions.
@@ -37,7 +44,7 @@ import { BANK_QUESTION_TYPES, type BankFilter } from "./schemas";
  */
 const BANK_RESOURCE = "question_bank";
 
-type Action = "read" | "create" | "update";
+type Action = "read" | "create" | "update" | "delete";
 
 /** Adding to a period writes period_questions, so it needs that permission (as US 1.2.1). */
 const PERIOD_QUESTIONS_RESOURCE = "period_questions";
@@ -47,6 +54,50 @@ export async function getQuestionBank(filter: BankFilter): Promise<ActionResult<
   // Per-request data (session + database): wait for a real request under cacheComponents.
   await connection();
   return loadQuestionBank(filter, createListDeps());
+}
+
+/**
+ * Reads active/archived totals and per-question period usage counts (read-only, existing RLS).
+ * Returns null if permission check or query fails so the list still renders.
+ */
+export async function getQuestionBankStats(): Promise<QuestionBankStats | null> {
+  await connection();
+  const { authorize, deg360 } = createSession("read");
+  const auth = await authorize();
+  if (!auth.ok) return null;
+
+  try {
+    const [bankRes, linksRes] = await Promise.all([
+      deg360().from("question_bank").select("archived_at"),
+      deg360()
+        .from("period_questions")
+        .select("bank_question_id, period_id")
+        .not("bank_question_id", "is", null),
+    ]);
+
+    let activeCount = 0;
+    let archivedCount = 0;
+    if (!bankRes.error && bankRes.data) {
+      for (const row of bankRes.data) {
+        if (row.archived_at === null) activeCount += 1;
+        else archivedCount += 1;
+      }
+    }
+
+    const usageByQuestionId =
+      !linksRes.error && linksRes.data
+        ? countUsagePerQuestion(
+            linksRes.data
+              .filter((r): r is { bank_question_id: string; period_id: string } => r.bank_question_id !== null)
+              .map((r) => ({ bankQuestionId: r.bank_question_id, periodId: r.period_id })),
+          )
+        : null;
+
+    return { activeCount, archivedCount, usageByQuestionId };
+  } catch (error) {
+    console.error("[getQuestionBankStats]", error);
+    return null;
+  }
 }
 
 /** Reads one bank question for the edit page. The caller sits in <Suspense>. */
@@ -121,6 +172,29 @@ async function listLinkedBankQuestionIds(deg360: Deg360, periodId: string): Prom
     .array(z.object({ bank_question_id: z.string() }))
     .parse(data)
     .map((row) => row.bank_question_id);
+}
+
+/** Bank questions with the same competency and type (archived too), to find a duplicate. */
+async function listSimilarBankQuestions(
+  deg360: Deg360,
+  competencyId: string,
+  questionType: BankQuestionType,
+): Promise<{ body: string; archivedAt: string | null }[]> {
+  const { data, error } = await deg360
+    .from("question_bank")
+    .select("body, archived_at")
+    .eq("competency_id", competencyId)
+    .eq("question_type", questionType);
+  if (error) throw new Error(`Could not read question bank: ${error.message}`);
+  return z
+    .array(z.object({ body: z.string(), archived_at: z.string().nullable() }))
+    .parse(data)
+    .map((row) => ({ body: row.body, archivedAt: row.archived_at }));
+}
+
+async function insertBankQuestion(deg360: Deg360, values: BankQuestionInsert): Promise<void> {
+  const { error } = await deg360.from("question_bank").insert(values);
+  if (error) throw new Error(`Could not save bank question: ${error.message}`);
 }
 
 function createListDeps(): LoadQuestionBankDeps {
@@ -210,28 +284,36 @@ export function createSaveToBankDeps(): SaveToBankDeps {
       return data === null ? null : periodQuestionSchema.parse(data);
     },
 
-    async listSimilarBankQuestions(competencyId, questionType) {
-      const { data, error } = await deg360()
-        .from("question_bank")
-        .select("body, archived_at")
-        .eq("competency_id", competencyId)
-        .eq("question_type", questionType);
-      if (error) throw new Error(`Could not read question bank: ${error.message}`);
-      return z
-        .array(z.object({ body: z.string(), archived_at: z.string().nullable() }))
-        .parse(data)
-        .map((row) => ({ body: row.body, archivedAt: row.archived_at }));
-    },
-
-    async insertBankQuestion(values) {
-      const { error } = await deg360().from("question_bank").insert(values);
-      if (error) throw new Error(`Could not save bank question: ${error.message}`);
-    },
+    listSimilarBankQuestions: (competencyId, questionType) =>
+      listSimilarBankQuestions(deg360(), competencyId, questionType),
+    insertBankQuestion: (values) => insertBankQuestion(deg360(), values),
 
     newId: () => crypto.randomUUID(),
 
     logError: (error) => console.error("[saveQuestionToBankAction]", error),
   };
+}
+
+/** Deps for the new question page and its Server Action ("+ Yeni soru"). */
+export function createNewBankQuestionDeps(logLabel: string): CreateBankQuestionDeps {
+  const { authorize, deg360 } = createSession("create");
+
+  return {
+    authorize,
+    listCompetencies: () => listCompetencies(deg360()),
+    listSimilarBankQuestions: (competencyId, questionType) =>
+      listSimilarBankQuestions(deg360(), competencyId, questionType),
+    insertBankQuestion: (values) => insertBankQuestion(deg360(), values),
+    newId: () => crypto.randomUUID(),
+    // Server log only (ADR-0013). Never sent to the browser.
+    logError: (error) => console.error(logLabel, error),
+  };
+}
+
+/** Reads the active competencies for the new question page. The caller sits in <Suspense>. */
+export async function getNewBankQuestion(): Promise<ActionResult<NewBankQuestion>> {
+  await connection();
+  return loadNewBankQuestion(createNewBankQuestionDeps("[getNewBankQuestion]"));
 }
 
 /** Deps for the archive / unarchive Server Action (AC4). */
@@ -255,6 +337,24 @@ export function createSetArchivedDeps(): SetArchivedDeps {
     now: () => new Date().toISOString(),
 
     logError: (error) => console.error("[setBankQuestionArchivedAction]", error),
+  };
+}
+
+/** Deps for "Sil" on a bank question. */
+export function createDeleteDeps(): DeleteBankQuestionDeps {
+  const { authorize, deg360 } = createSession("delete");
+
+  return {
+    authorize,
+
+    async deleteQuestion(id) {
+      // .select() returns the deleted rows: none means the row is gone or RLS hid it.
+      const { data, error } = await deg360().from("question_bank").delete().eq("id", id).select("id");
+      if (error) throw new Error(`Could not delete bank question: ${error.message}`);
+      return Array.isArray(data) && data.length > 0;
+    },
+
+    logError: (error) => console.error("[deleteBankQuestionAction]", error),
   };
 }
 
@@ -322,7 +422,7 @@ export function createAddToPeriodDeps(): AddToPeriodDeps {
 // The server client is not typed with src/types/database.ts, so each row's
 // shape is checked here. A wrong shape throws and ends as the generic message.
 
-const BANK_COLUMNS = "id, body, competency_id, question_type, rater_types, options, archived_at";
+const BANK_COLUMNS = "id, body, competency_id, question_type, rater_types, options, archived_at, comment_kind";
 
 const periodStatusSchema = z.object({
   status: z.enum(["draft", "active", "closed"] satisfies PeriodStatus[]),
@@ -343,6 +443,8 @@ const bankRowSchema = z
     rater_types: z.array(z.string()),
     options: z.unknown(),
     archived_at: z.string().nullable(),
+    // UI 13 (divizyon-veri 20261219100000): not in the generated types yet; missing reads as null.
+    comment_kind: z.enum(STORED_COMMENT_KINDS).nullable().optional(),
   })
   .transform(
     (row): BankQuestionRow => ({
@@ -353,6 +455,7 @@ const bankRowSchema = z
       raterTypes: row.rater_types,
       options: row.options,
       archivedAt: row.archived_at,
+      commentKind: row.comment_kind ?? null,
     }),
   );
 

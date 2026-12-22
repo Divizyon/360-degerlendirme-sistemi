@@ -161,3 +161,103 @@ describe("loadMentorTeamResults", () => {
     expect(logError).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("loadMentorTeamResults — üye satırları (US 7.3.1)", () => {
+  const MEMBER = "33333333-3333-4333-8333-333333333333";
+  const memberDeps = (overrides: Partial<LoadMentorTeamResultsDeps> = {}) =>
+    makeDeps({
+      listMentorMembers: vi.fn(async () => [
+        { participant_id: MEMBER, period_id: PERIOD_2 },
+        { participant_id: "44444444-4444-4444-8444-444444444444", period_id: PERIOD_1 },
+      ]),
+      getMemberScores: vi.fn(async () => [
+        { evaluation_type: null, score: "3.9", hidden: false },
+        { evaluation_type: "teammate", score: 3.8, hidden: false },
+      ]),
+      getMemberResults: vi.fn(async () => [
+        { competency_id: "c3", rater_type: "teammate", avg_score: 3.8, rater_count: 3, hidden_by_threshold: false },
+      ]),
+      listUsers: vi.fn(async () => [{ id: MEMBER, name: "Ada", surname: "Yıldız" }]),
+      listCompetencies: vi.fn(async (ids: string[]) =>
+        [
+          { id: "c1", name: "İletişim" },
+          { id: "c2", name: "Geri bildirim" },
+          { id: "c3", name: "Sahiplik" },
+        ].filter((c) => ids.includes(c.id)),
+      ),
+      ...overrides,
+    });
+
+  it("reads only the selected period's members and names them", async () => {
+    const deps = memberDeps();
+    const result = await loadMentorTeamResults(null, deps);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.members?.map((m) => m.name)).toEqual(["Ada Yıldız"]);
+    expect(result.data.members?.[0]).toMatchObject({ overall: 3.9, competencies: [{ name: "Sahiplik" }] });
+    expect(deps.getMemberScores).toHaveBeenCalledWith(MEMBER, PERIOD_2);
+    expect(deps.getMemberScores).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the period weights once and passes them to every member (REV23)", async () => {
+    const getPeriodWeights = vi.fn(async () => [
+      { evaluation_type: "teammate", weight: "50" },
+      { evaluation_type: "mentor", weight: 50 },
+    ]);
+    const deps = memberDeps({ getPeriodWeights });
+    const result = await loadMentorTeamResults(null, deps);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(getPeriodWeights).toHaveBeenCalledWith(PERIOD_2);
+    expect(getPeriodWeights).toHaveBeenCalledTimes(1);
+    expect(result.data.members?.[0].weightBreakdown?.rows[0]).toMatchObject({ type: "teammate", weight: 50 });
+  });
+
+  it("keeps the members when the weights fail (breakdown null, error logged)", async () => {
+    const deps = memberDeps({ getPeriodWeights: vi.fn(async () => Promise.reject(new Error("izin yok"))) });
+    const result = await loadMentorTeamResults(null, deps);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.members?.[0]).toMatchObject({ name: "Ada Yıldız", weightBreakdown: null });
+    expect(deps.logError).toHaveBeenCalled();
+  });
+
+  it("keeps the team page when the member reads fail (members null, error logged)", async () => {
+    const deps = memberDeps({ listMentorMembers: vi.fn(async () => Promise.reject(new Error("rpc yok"))) });
+    const result = await loadMentorTeamResults(null, deps);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.members).toBeNull();
+    expect(result.data.view).not.toBeNull();
+    expect(deps.logError).toHaveBeenCalled();
+  });
+});
+
+describe("several evaluations of one sprint and squad (Efe, 21 Ara)", () => {
+  const siblings = [
+    { id: PERIOD_1, sprint_id: 1, team_id: 10, source: "system", round: 1 },
+    { id: PERIOD_2, sprint_id: 1, team_id: 10, source: "system", round: 2 },
+  ];
+
+  it("adds the round to the label when the sprint and squad has two evaluations", async () => {
+    const deps = makeDeps({
+      listMentorTeamPeriods: vi.fn(async () => [
+        { period_id: PERIOD_1, sprint_id: 1, team_id: 10, published_at: "2026-12-01T10:00:00Z" },
+        { period_id: PERIOD_2, sprint_id: 1, team_id: 10, published_at: "2026-12-10T10:00:00Z" },
+      ]),
+      listRoundSiblings: vi.fn(async () => siblings),
+    });
+    const result = await loadMentorTeamResults(null, deps);
+    if (!result.ok) throw new Error(result.message);
+    const labels = new Map(result.data.periods.map((p) => [p.id, p.label]));
+    expect(labels.get(PERIOD_1)).toMatch(/ · 1\. değerlendirme$/);
+    expect(labels.get(PERIOD_2)).toMatch(/ · 2\. değerlendirme$/);
+    expect(deps.listRoundSiblings).toHaveBeenCalledWith([1]);
+  });
+
+  it("one evaluation per sprint (the default fixture): no round in the labels", async () => {
+    const result = await loadMentorTeamResults(null, makeDeps({ listRoundSiblings: vi.fn(async () => [siblings[0]]) }));
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.periods.every((p) => !p.label.includes("değerlendirme"))).toBe(true);
+  });
+});

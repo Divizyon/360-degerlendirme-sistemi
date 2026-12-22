@@ -9,12 +9,34 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/lib/action-result";
 
 import { addBankQuestionsToPeriod } from "./add-to-period";
-import { createAddToPeriodDeps, createEditDeps, createSaveToBankDeps, createSetArchivedDeps } from "./data";
-import { saveQuestionToBank, setBankQuestionArchived, updateBankQuestion } from "./question-bank";
+import {
+  createAddToPeriodDeps,
+  createEditDeps,
+  createNewBankQuestionDeps,
+  createDeleteDeps,
+  createSaveToBankDeps,
+  createSetArchivedDeps,
+} from "./data";
+import {
+  createBankQuestion,
+  deleteBankQuestion,
+  saveQuestionToBank,
+  setBankQuestionArchived,
+  updateBankQuestion,
+} from "./question-bank";
 import { QUESTION_BANK_PATH } from "./schemas";
 
 export async function updateBankQuestionAction(input: unknown): Promise<ActionResult> {
   const result = await updateBankQuestion(input, createEditDeps("[updateBankQuestionAction]"));
+  if (result.ok) revalidatePath(QUESTION_BANK_PATH);
+  return result;
+}
+
+/** "+ Yeni soru" on the bank list: one new bank question. */
+export async function createBankQuestionAction(
+  input: unknown,
+): Promise<ActionResult<{ bankQuestionId: string }>> {
+  const result = await createBankQuestion(input, createNewBankQuestionDeps("[createBankQuestionAction]"));
   if (result.ok) revalidatePath(QUESTION_BANK_PATH);
   return result;
 }
@@ -31,6 +53,13 @@ export async function saveQuestionToBankAction(
 /** "Arşivle" / "Arşivden çıkar" on a bank question (AC4). */
 export async function setBankQuestionArchivedAction(input: unknown): Promise<ActionResult> {
   const result = await setBankQuestionArchived(input, createSetArchivedDeps());
+  if (result.ok) revalidatePath(QUESTION_BANK_PATH);
+  return result;
+}
+
+/** "Sil" on a bank question; the list is refreshed so the row disappears. */
+export async function deleteBankQuestionAction(input: unknown): Promise<ActionResult> {
+  const result = await deleteBankQuestion(input, createDeleteDeps());
   if (result.ok) revalidatePath(QUESTION_BANK_PATH);
   return result;
 }

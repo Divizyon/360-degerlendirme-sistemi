@@ -27,7 +27,10 @@ export async function getProgramLevelsPageData(): Promise<ActionResult<ProgramLe
         await (await supabase())
           .schema("deg360")
           .from("periods")
-          .select("id, title, source, sprint_id, team_id, status, result_status, starts_at"),
+          // GEÇİCİ: round is not in src/types/database.ts yet; read with readRound.
+          .select(
+            "id, title, source, sprint_id, team_id, status, result_status, starts_at, round" as "id, title, source, sprint_id, team_id, status, result_status, starts_at",
+          ),
       );
     },
 
@@ -46,7 +49,7 @@ export async function getProgramLevelsPageData(): Promise<ActionResult<ProgramLe
         await (await supabase())
           .schema("deg360")
           .from("program_levels")
-          .select("period_id, level_id"),
+          .select("period_id, level_id, entered_by, updated_at"),
       );
     },
 
@@ -66,6 +69,10 @@ export async function getProgramLevelsPageData(): Promise<ActionResult<ProgramLe
           .from("squads")
           .select("id, name"),
       );
+    },
+
+    async listUsersByIds(ids) {
+      return check(await (await supabase()).schema("ortak").from("users").select("id, name, surname").in("id", ids));
     },
 
     logError: logTo("getProgramLevelsPageData"),

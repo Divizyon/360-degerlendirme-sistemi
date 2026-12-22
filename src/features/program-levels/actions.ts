@@ -37,7 +37,10 @@ export async function saveProgramLevelAction(
     logError: logTo("saveProgramLevelAction"),
   });
 
-  if (result.ok) revalidatePath("/program-seviyesi");
+  if (result.ok) {
+    revalidatePath("/program-seviyesi");
+    revalidatePath("/sonuclar/ekipler");
+  }
   return result;
 }
 
@@ -68,6 +71,9 @@ export async function deleteProgramLevelAction(
     logError: logTo("deleteProgramLevelAction"),
   });
 
-  if (result.ok) revalidatePath("/program-seviyesi");
+  if (result.ok) {
+    revalidatePath("/program-seviyesi");
+    revalidatePath("/sonuclar/ekipler");
+  }
   return result;
 }

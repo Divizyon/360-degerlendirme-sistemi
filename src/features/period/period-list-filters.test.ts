@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   hasPeriodListFilters,
   parsePeriodListFilters,
+  parsePeriodListView,
   periodListHref,
 } from "./period-list-filters";
 
@@ -73,5 +74,44 @@ describe("periodListHref", () => {
   it("links to the plain list when nothing is set", () => {
     expect(periodListHref({})).toBe("/donemler");
     expect(periodListHref({ sprintId: "", teamId: "" })).toBe("/donemler");
+  });
+
+  it("reads donem alongside sprint, team and status and ignores invalid donem", () => {
+    expect(
+      parsePeriodListFilters({ donem: "2", sprint: "12", team: "3", status: "active" }),
+    ).toEqual({ iterationId: 2, sprintId: 12, teamId: 3, status: "active" });
+
+    expect(parsePeriodListFilters({ donem: "0" })).toEqual({});
+    expect(parsePeriodListFilters({ donem: "abc" })).toEqual({});
+  });
+
+  it("preserves donem, gorunum=tablo and query alongside filters, omitting default kart", () => {
+    expect(periodListHref({ view: "tablo" })).toBe("/donemler?gorunum=tablo");
+    expect(periodListHref({ view: "kart" })).toBe("/donemler");
+    expect(
+      periodListHref({
+        iterationId: 2,
+        sprintId: 12,
+        teamId: 3,
+        status: "active",
+        query: "çınar",
+        view: "tablo",
+      }),
+    ).toBe("/donemler?donem=2&sprint=12&team=3&status=active&q=%C3%A7%C4%B1nar&gorunum=tablo");
+  });
+});
+
+describe("parsePeriodListView", () => {
+  it("defaults to kart when missing or invalid", () => {
+    expect(parsePeriodListView({})).toBe("kart");
+    expect(parsePeriodListView({ gorunum: "" })).toBe("kart");
+    expect(parsePeriodListView({ gorunum: "liste" })).toBe("kart");
+    expect(parsePeriodListView({ gorunum: "TABLO" })).toBe("kart");
+  });
+
+  it("reads kart and tablo and takes the first repeated value", () => {
+    expect(parsePeriodListView({ gorunum: "kart" })).toBe("kart");
+    expect(parsePeriodListView({ gorunum: "tablo" })).toBe("tablo");
+    expect(parsePeriodListView({ gorunum: ["tablo", "kart"] })).toBe("tablo");
   });
 });

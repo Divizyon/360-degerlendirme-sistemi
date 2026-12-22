@@ -10,7 +10,11 @@ import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { ApproveResultsButton } from "./approve-results-button";
 import { AutoComputeResults } from "./auto-compute-results";
 import { formatScore, RELATIONS } from "./calculate-results";
+import { HEAT_CHIP_CLASS, heatStyle } from "@/components/ui-kit/heat-cell";
 import { ComputeResultsButton } from "./compute-results-button";
+import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
+import { focusParticipants } from "./participant-focus";
+import { ParticipantFocusBar } from "./participant-focus-bar";
 import { PublishResultsButton } from "./publish-results-button";
 import { formatSelfGap, type SelfGap, SELF_GAP_LABELS } from "./self-gap";
 import { UnpublishResultsButton } from "./unpublish-results-button";
@@ -32,8 +36,39 @@ function formatDateTime(value: string): string {
   );
 }
 
-export function ResultsView({ data }: { data: ResultsPageData }) {
+export function ResultsView({
+  data,
+  focusParticipantId = null,
+  returnPath = null,
+}: {
+  data: ResultsPageData;
+  /** `?kisi=`: only this participant is shown (no team summary, no period actions). */
+  focusParticipantId?: string | null;
+  /** `?geri=`: page the single-participant view links back to. */
+  returnPath?: string | null;
+}) {
   const hasResults = data.computedAt !== null;
+  const { participants, focused } = focusParticipants(data.participants, focusParticipantId);
+
+  if (focused) {
+    return (
+      <>
+        <div className="flex flex-col gap-3">
+          <ParticipantFocusBar periodId={data.period.id} name={focused.name} returnPath={returnPath} />
+          <h1>{data.period.title ?? "Değerlendirme dönemi"} · Sonuçlar</h1>
+          {hasResults && (
+            <p className="text-sm text-[var(--text-secondary)]">Son hesaplama: {formatDateTime(data.computedAt!)}</p>
+          )}
+          {data.publishedAt && (
+            <StatusMessage variant="success">Yayımlandı — {formatDate(data.publishedAt)}</StatusMessage>
+          )}
+        </div>
+        {participants.map((participant) => (
+          <ParticipantSection key={participant.id} participant={participant} />
+        ))}
+      </>
+    );
+  }
 
   return (
     <>
@@ -251,7 +286,7 @@ function TypeScores({ typeScores }: { typeScores: TypeScoreView[] }) {
               {type.score === null ? (
                 <span className="text-sm">{SYSTEM_MESSAGES.noEvaluation}</span>
               ) : (
-                <span className="font-semibold tabular-nums">{formatScore(type.score)}</span>
+                <span className={HEAT_CHIP_CLASS} style={heatStyle(type.score)}>{formatScore(type.score)}</span>
               )}
             </TableCell>
           </TableRow>
@@ -284,7 +319,7 @@ function RelationScore({ cell }: { cell: RelationCell }) {
 
   return (
     <div className="flex flex-col gap-1 py-2">
-      <span className="font-semibold tabular-nums">{formatScore(cell.score)}</span>
+      <span className={`${HEAT_CHIP_CLASS} w-fit`} style={heatStyle(cell.score)}>{formatScore(cell.score)}</span>
       <span className="text-xs text-[var(--text-secondary)]">{cell.raterCount} değerlendirici</span>
       {cell.raters.length > 0 && (
         <ul className="text-xs">
@@ -299,32 +334,35 @@ function RelationScore({ cell }: { cell: RelationCell }) {
   );
 }
 
-/** AC6: açık uçlu cevaplar ve yorumlar yetkinlik ve ilişkiye göre gruplu. */
+const COMMENT_BORDER_COLORS: Record<string, string> = {
+  self: "var(--accent-default)",
+  teammate: "var(--status-success-fg)",
+  mentor: "var(--status-info-fg)",
+  program_team: "var(--status-warning-fg)",
+};
+
+/** AC6: açık uçlu cevaplar ve yorumlar tür sekmeleri ve yetkinlik etiketiyle. */
 function Comments({ participant }: { participant: ParticipantView }) {
   const withComments = participant.competencies.filter((c) => c.comments.length > 0);
   if (withComments.length === 0 && participant.inventoryTexts.length === 0) return null;
 
+  const items: MyCommentItem[] = withComments.flatMap((competency) =>
+    competency.comments.flatMap((group, groupIndex) =>
+      group.texts.map((text, textIndex) => ({
+        key: `${competency.id}-${group.relation}-${groupIndex}-${textIndex}`,
+        text,
+        kind: group.kind,
+        source: group.raterName ? `${RELATION_LABELS[group.relation]} · ${group.raterName}` : RELATION_LABELS[group.relation],
+        competencyName: competency.name,
+        borderColor: COMMENT_BORDER_COLORS[group.relation] ?? "var(--accent-default)",
+      })),
+    ),
+  );
+
   return (
     <div className="flex flex-col gap-3">
       <h3>Açık uçlu cevaplar ve yorumlar</h3>
-      {withComments.map((competency) => (
-        <div key={competency.id} className="flex flex-col gap-2">
-          <h4 className="text-sm font-semibold">{competency.name}</h4>
-          {competency.comments.map((group) => (
-            <div key={`${group.relation}-${group.raterName ?? ""}`} className="text-sm">
-              <p className="text-[var(--text-secondary)]">
-                {RELATION_LABELS[group.relation]}
-                {group.raterName && ` · ${group.raterName}`}
-              </p>
-              <ul className="list-disc pl-5">
-                {group.texts.map((text, index) => (
-                  <li key={index}>{text}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ))}
+      {items.length > 0 && <MyCommentTabs items={items} />}
       {participant.inventoryTexts.length > 0 && (
         <div className="flex flex-col gap-2 text-sm">
           <h4 className="font-semibold">Envanter soruları</h4>

@@ -1,5 +1,6 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirimleri yükler (US 6.2.1).
 // Yalnızca saf kurallar; Supabase bağlantısı data.ts'dedir.
+import type { CommentKind } from "@/lib/comment-kinds";
 import type { ActionResult } from "@/lib/action-result";
 
 import {
@@ -13,6 +14,7 @@ import {
   sprintRowsSchema,
   teamRowsSchema,
 } from "./schemas";
+import { parseRoundSiblings, withRound } from "@/features/period/period-round-siblings";
 
 export const MY_FEEDBACK_MESSAGES = {
   forbidden: "Erişim yetkiniz yok",
@@ -43,9 +45,11 @@ export type MyFeedbackPageData = {
   overallScore: number | null;
   /** Yetkinlik bazlı puanlar; puansız yetkinlikte score null kalır. */
   competencies: FeedbackCompetencyScore[];
-  /** RPC'den gelen deterministik karışık sırayı koruyan düz yorum listesi. */
-  comments: string[];
+  /** RPC'den gelen deterministik karışık sırayı koruyan yorum listesi; tür sekmeler için (türsüz = unspecified). */
+  comments: FeedbackComment[];
 };
+
+export type FeedbackComment = { text: string; kind: CommentKind; competencyName?: string | null };
 
 export type AuthorizeResult = { ok: true } | { ok: false; message: string };
 
@@ -58,6 +62,11 @@ export interface LoadMyFeedbackDeps {
   listPeriodMeta(periodIds: string[]): Promise<unknown>;
   listSprints(ids: number[]): Promise<unknown>;
   listTeams(ids: number[]): Promise<unknown>;
+  /**
+   * Visible periods of these sprints with their round (several evaluations per sprint,
+   * Efe 21 Ara). Optional: without it the labels have no round.
+   */
+  listRoundSiblings?(sprintIds: number[]): Promise<unknown>;
   getFeedbackSummary(periodId: string): Promise<unknown>;
   getFeedbackScores(periodId: string): Promise<unknown>;
   getFeedbackComments(periodId: string): Promise<unknown>;
@@ -127,10 +136,12 @@ export async function loadMyFeedback(
     const sprintIds = [...new Set(periodMeta.map((m) => m.sprint_id).filter((id): id is number => id !== null))];
     const teamIds = [...new Set(periodMeta.map((m) => m.team_id).filter((id): id is number => id !== null))];
 
-    const [rawSprints, rawTeams] = await Promise.all([
+    const [rawSprints, rawTeams, rawSiblings] = await Promise.all([
       sprintIds.length > 0 ? deps.listSprints(sprintIds) : Promise.resolve([]),
       teamIds.length > 0 ? deps.listTeams(teamIds) : Promise.resolve([]),
+      sprintIds.length > 0 && deps.listRoundSiblings ? deps.listRoundSiblings(sprintIds) : Promise.resolve([]),
     ]);
+    const siblings = parseRoundSiblings(rawSiblings);
 
     const sprintsById = new Map(sprintRowsSchema.parse(rawSprints).map((s) => [s.id, s]));
     const teamsById = new Map(teamRowsSchema.parse(rawTeams).map((t) => [t.id, t]));
@@ -142,7 +153,7 @@ export async function loadMyFeedback(
         const team = meta?.team_id != null ? teamsById.get(meta.team_id) : undefined;
         return {
           id,
-          label: buildPeriodLabel(sprint?.name, team?.name),
+          label: withRound(buildPeriodLabel(sprint?.name, team?.name), id, siblings),
           publishedMs: parseTimestamp(meta?.published_at),
           sprintStartMs: parseTimestamp(sprint?.starts_on),
         };
@@ -221,8 +232,15 @@ export async function loadMyFeedback(
 
     // Yorum sırası SQL'den gelen deterministik karışık sırayla korunur; yeniden sıralanmaz.
     const comments = commentRows
-      .map((row) => row.text_answer.trim())
-      .filter((text) => text.length > 0);
+      .map((row) => {
+        const competencyName = row.competency_name?.trim() || null;
+        return {
+          text: row.text_answer.trim(),
+          kind: row.comment_kind,
+          ...(competencyName ? { competencyName } : {}),
+        };
+      })
+      .filter((comment) => comment.text.length > 0);
 
     return {
       ok: true,

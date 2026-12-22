@@ -46,13 +46,13 @@ describe("MentorTeamResultsView", () => {
     const html = renderToStaticMarkup(<MentorTeamResultsView data={fullData} />);
 
     expect(html).toContain("Sprint 2 · Squad Alfa");
-    expect(html).toContain("Genel puan (1–5)");
+    expect(html).toContain("Ekip ortalaması (1–5)");
     expect(html).toContain("4,2");
-    expect(html).toContain("Öz (1–5)");
+    expect(html).toContain(">Öz<");
     expect(html).toContain("4,3");
-    expect(html).toContain("Akran (1–5)");
+    expect(html).toContain(">Akran<");
     expect(html).toContain("3,9");
-    expect(html).toContain("Mentor (1–5)");
+    expect(html).toContain("Mentor (sen)");
     expect(html).toContain("Geri bildirim");
     expect(html).toContain("4,4");
     expect(html).toContain("İletişim");
@@ -60,12 +60,10 @@ describe("MentorTeamResultsView", () => {
     expect(html).not.toMatch(/>0,0</);
     expect(html).toContain(MENTOR_TEAM_RESULTS_MESSAGES.peerThresholdNote);
 
-    expect(html).toMatch(
-      /<button type="submit"[^>]*aria-pressed="true"[^>]*value="p2" name="donem">Sprint 2 · Squad Alfa<\/button>/,
-    );
-    expect(html).toMatch(
-      /<button type="submit"[^>]*aria-pressed="false"[^>]*value="p1" name="donem">Sprint 1 · Squad Alfa<\/button>/,
-    );
+    // Dönem seçimi ortak açılır seçimle; seçili dönem işaretli, diğeri ?donem= bağlantısı.
+    expect(html).toContain('aria-haspopup="listbox"');
+    expect(html).toMatch(/<a href="\?donem=p2" aria-current="page"[^>]*>Sprint 2 · Squad Alfa/);
+    expect(html).toMatch(/<a href="\?donem=p1" class="underline">Sprint 1 · Squad Alfa/);
   });
 
   it("hiç yayımlanmış dönem yoksa boş durum gösterir", () => {
@@ -102,8 +100,35 @@ describe("MentorTeamResultsView", () => {
       />,
     );
 
-    expect(html.match(/—/g)).toHaveLength(4);
+    // 4 KPI kartı (ekip ortalaması, üye, kör nokta, gizli güç) + ekip satırında genel, öz, akran, mentor, öz farkı.
+    expect(html.match(/—/g)).toHaveLength(9);
     expect(html).not.toMatch(/>0,0</);
     expect(html).toContain("Bu dönem için yetkinlik sonucu yok.");
+  });
+});
+
+describe("MentorTeamResultsView — üye satırları", () => {
+  it("üye varsa üye tablosunu ve üye sayılarını gösterir", async () => {
+    const { buildMemberRow } = await import("./member-rows");
+    const member = buildMemberRow(
+      { id: "u1", name: "Ada Yıldız" },
+      [
+        { evaluation_type: null, score: 3.6, hidden: false },
+        { evaluation_type: "self", score: 4.6, hidden: false },
+        { evaluation_type: "teammate", score: 3.4, hidden: false },
+        { evaluation_type: "mentor", score: 3.4, hidden: false },
+      ],
+      [{ competency_id: "c1", rater_type: "teammate", avg_score: 3.4, rater_count: 3, hidden_by_threshold: false }],
+      new Map([["c1", "Geri bildirim"]]),
+    );
+    const html = renderToStaticMarkup(<MentorTeamResultsView data={{ ...fullData, members: [member] }} />);
+    expect(html).toContain("Ada Yıldız");
+    expect(html).toContain("Kör nokta · +1,2");
+    expect(html).not.toContain("Üye bazlı sonuç");
+  });
+
+  it("üye verisi okunamadıysa ekip ortalamasıyla açılır ve bunu söyler", () => {
+    const html = renderToStaticMarkup(<MentorTeamResultsView data={{ ...fullData, members: null }} />);
+    expect(html).toContain("Üye bazlı sonuçlar okunamadı");
   });
 });

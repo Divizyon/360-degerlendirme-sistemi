@@ -20,11 +20,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
+import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { formatScore, RELATIONS } from "./calculate-results";
 import { RELATION_LABELS } from "./load-results";
 import { MAX_PROGRESS_PERIODS, type MyCompetencyProgress } from "./my-competency-progress";
 import { DifferenceCell } from "./my-comparison-view";
+import { ChangeBars, ChangeKpis } from "./change-visuals";
 import { MyProgressChart } from "./my-progress-chart";
 import type { MyProgressPageData } from "./my-progress-data";
 
@@ -90,9 +92,8 @@ function SelectionForm({ data }: { data: MyProgressPageData }) {
       </CardHeader>
       <CardContent>
         {/* key: a new selection from the server resets the uncontrolled fields. */}
-        <form
+        <SoftGetForm
           key={`${data.selectedIds.join(",")}-${data.relation}`}
-          method="get"
           action={PROGRESS_PATH}
           className="flex flex-col gap-4"
         >
@@ -134,7 +135,7 @@ function SelectionForm({ data }: { data: MyProgressPageData }) {
             </Field>
             <Button type="submit">Göster</Button>
           </div>
-        </form>
+        </SoftGetForm>
       </CardContent>
     </Card>
   );
@@ -153,12 +154,19 @@ function ProgressResult({ progress }: { progress: MyCompetencyProgress }) {
 
   const titles = progress.periods.map((period) => period.title);
   const relationLabel = RELATION_LABELS[progress.relation];
+  const changeItems = progress.rows.map((row) => ({ label: row.competencyName, difference: row.difference }));
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="progress-result-heading">
       <h2 id="progress-result-heading">
         {relationLabel}: {titles.join(" → ")}
       </h2>
+      <ChangeKpis items={changeItems} />
+      <ChangeBars
+        title="Yetkinlik bazında değişim"
+        description={`${titles[0]} → ${titles[titles.length - 1]}`}
+        items={changeItems}
+      />
       <MyProgressChart
         periodTitles={titles}
         rows={progress.rows.map((row) => ({

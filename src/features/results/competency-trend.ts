@@ -27,6 +27,7 @@ import {
 } from "./comparison-shared";
 import type { PeriodScoreRow, QuestionWeights } from "./period-scores";
 import { ANONYMOUS_RELATIONS, MIN_ANONYMOUS_RATER_COUNT } from "./result-rows";
+import { labelPeriodRounds } from "@/features/period/period-round-label";
 
 export const INCOMPARABLE_BELOW_THRESHOLD_LABEL =
   "Karşılaştırılamaz (eşik altı)";
@@ -268,6 +269,12 @@ export function buildCompetencyTrend(input: {
   });
 
   const points: CompetencyTrendPeriodPoint[] = [];
+  // Two evaluations of one sprint and squad are two points: "… · 2. değerlendirme".
+  const titles = labelPeriodRounds(
+    chronologicalPeriods.map((period) => ({ ...period, sprintId: period.sprintId ?? null, teamId: period.teamId ?? null })),
+    (period) => period.title?.trim() || PERIOD_SOURCE_LABELS[period.source],
+  );
+  const titleById = new Map([...titles].map(([period, title]) => [period.id, title]));
 
   for (const period of chronologicalPeriods) {
     const periodRows = input.results.filter(
@@ -305,7 +312,7 @@ export function buildCompetencyTrend(input: {
     const dateIso = periodDateIso(period);
     points.push({
       periodId: period.id,
-      periodTitle: period.title?.trim() || PERIOD_SOURCE_LABELS[period.source],
+      periodTitle: titleById.get(period.id) ?? (period.title?.trim() || PERIOD_SOURCE_LABELS[period.source]),
       source: period.source,
       sourceLabel: PERIOD_SOURCE_LABELS[period.source],
       dateIso,
@@ -451,9 +458,13 @@ export async function loadCompetencyTrend(
       competencies[0] ??
       null;
 
+    // TV3 E3c: yalnız katılımcının en az bir yetkinlik sonucu olan dönemleri (başka ekibin dönemleri
+    // ve yetkinliğe bağlı puanı olmayan envanter dönemleri "—" sütunu olarak görünmesin).
+    const participantPeriods = periodsWithParticipantResults(visiblePeriods, results);
+
     const points = selectedCompetency
       ? buildCompetencyTrend({
-          periods: visiblePeriods,
+          periods: participantPeriods,
           results,
           competencyId: selectedCompetency.id,
           viewerRole,
@@ -480,4 +491,15 @@ export async function loadCompetencyTrend(
       message: "Yetkinlik gelişimi verileri yüklenemedi. Lütfen tekrar deneyin.",
     };
   }
+}
+
+/** Dönemler içinden katılımcının en az bir yetkinlik sonucu (gizli satır dahil) olanlar; sıra korunur. */
+export function periodsWithParticipantResults<T extends { id: string }>(
+  periods: readonly T[],
+  results: readonly Pick<BaselineComparisonResultRow, "periodId" | "competencyId" | "raterType">[],
+): T[] {
+  const withResults = new Set(
+    results.filter((row) => row.raterType !== null && row.competencyId !== null).map((row) => row.periodId),
+  );
+  return periods.filter((period) => withResults.has(period.id));
 }

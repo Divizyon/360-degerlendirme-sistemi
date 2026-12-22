@@ -5,6 +5,7 @@ import {
   createPeriodFormSchema,
   DEFAULT_PEER_COUNT,
   needsSmallTeamPeerWarning,
+  peerCountExceedsTeam,
   PERIOD_RELATION_GROUPS,
   periodIdSchema,
   raterTypesToRelationGroups,
@@ -98,8 +99,8 @@ describe("createPeriodFormSchema", () => {
 
   it.each([
     ["", "Akran sayısı zorunludur."],
-    ["2", "Akran sayısı en az 3 olmalıdır."],
-    ["0", "Akran sayısı en az 3 olmalıdır."],
+    ["0", "Akran sayısı en az 1 olmalıdır."],
+    ["-2", "Akran sayısı en az 1 olmalıdır."],
     ["21", "Akran sayısı en fazla 20 olabilir."],
     ["3.5", "Akran sayısı tam sayı olmalıdır."],
     ["abc", "Akran sayısı tam sayı olmalıdır."],
@@ -288,11 +289,20 @@ describe("relationGroups mapping & small team warning", () => {
     ]);
   });
 
-  it("flags small teams (<= 3) only when peer relation is enabled", () => {
-    expect(needsSmallTeamPeerWarning(3, true)).toBe(true);
-    expect(needsSmallTeamPeerWarning(0, true)).toBe(true);
-    expect(needsSmallTeamPeerWarning(4, true)).toBe(false);
-    expect(needsSmallTeamPeerWarning(2, false)).toBe(false);
-    expect(needsSmallTeamPeerWarning(null, true)).toBe(false);
+  // Efe (21 Ara): warn when the peer count is larger than the other members of the team.
+  it("flags a team whose size does not fit the peer count, only when peer relation is enabled", () => {
+    expect(needsSmallTeamPeerWarning(4, true, 4)).toBe(true);
+    expect(needsSmallTeamPeerWarning(5, true, 4)).toBe(false);
+    expect(needsSmallTeamPeerWarning(3, true, 2)).toBe(false);
+    expect(needsSmallTeamPeerWarning(0, true, 1)).toBe(true);
+    expect(needsSmallTeamPeerWarning(2, false, 4)).toBe(false);
+    expect(needsSmallTeamPeerWarning(null, true, 4)).toBe(false);
+    expect(needsSmallTeamPeerWarning(3, true, null)).toBe(false);
+  });
+
+  it("peerCountExceedsTeam compares the count with the other members", () => {
+    expect(peerCountExceedsTeam(6, 5)).toBe(false);
+    expect(peerCountExceedsTeam(6, 6)).toBe(true);
+    expect(peerCountExceedsTeam(1, 1)).toBe(true);
   });
 });

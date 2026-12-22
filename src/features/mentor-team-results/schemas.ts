@@ -64,3 +64,40 @@ export const competencyRowsSchema = z.array(
 );
 
 export const periodUuidSchema = z.guid();
+
+/** get_mentor_members satırları (üye × dönem). */
+export const mentorMemberRowsSchema = z.array(
+  z.object({
+    participant_id: z.string(),
+    period_id: z.string(),
+  }),
+);
+
+/** get_mentor_member_scores satırları; evaluation_type boş = genel puan. */
+export const memberScoreRowsSchema = z.array(
+  z.object({
+    evaluation_type: z.string().nullable(),
+    score: nullableScoreSchema,
+    hidden: z.boolean().nullable().transform((value) => value === true),
+  }),
+);
+
+/** get_mentor_member_results satırları; gizli hücrede puan boş gelir. */
+export const memberResultRowsSchema = z.array(
+  z.object({
+    competency_id: z.string().nullable(),
+    rater_type: z.string(),
+    avg_score: nullableScoreSchema,
+    rater_count: nullableIntSchema,
+    hidden_by_threshold: z.boolean().nullable().transform((value) => value === true),
+  }),
+);
+
+/** ortak.users ad satırları. */
+export const userNameRowsSchema = z.array(
+  z.object({
+    id: z.string(),
+    name: z.string().nullable(),
+    surname: z.string().nullable(),
+  }),
+);
