@@ -1,0 +1,53 @@
+// Katılımcının Değerlendirmelerim sayfası: formlar döneme göre toplanır, URL'deki ?donem= ile biri seçilir. Saf kod.
+import type { AssignedEvaluationItem, TaskRelation } from "./assigned-evaluations";
+import { filterCurrentTasks, type StatusFilter } from "./current-status-filter";
+import { groupPastPeriods, PAST_PERIOD_PARAM, type PastPeriod } from "./past-periods";
+
+export type TaskPeriod = PastPeriod & { isOpen: boolean };
+
+const canFill = (item: AssignedEvaluationItem) => item.status === "assigned" || item.status === "draft";
+
+/**
+ * Açık dönemler önce (doldurulacak formu olan ve en erken kapanan en üstte), sonra kapananlar yeniden eskiye.
+ * İlk dönem sayfanın varsayılanıdır; Genel bakış'taki sayaç da aynı dönemi gösterir.
+ */
+export function buildTaskPeriods(items: readonly AssignedEvaluationItem[]): TaskPeriod[] {
+  const open = groupPastPeriods(items.filter((item) => item.periodStatus === "active")).toSorted(
+    (a, b) =>
+      Number(b.items.some(canFill)) - Number(a.items.some(canFill)) || Date.parse(a.endsAt) - Date.parse(b.endsAt),
+  );
+  const closed = groupPastPeriods(items.filter((item) => item.periodStatus !== "active"));
+  return [
+    ...open.map((period) => ({ ...period, isOpen: true })),
+    ...closed.map((period) => ({ ...period, isOpen: false })),
+  ];
+}
+
+/** URL'deki dönem listedeyse o, değilse ilki; bozuk değer hata vermez. */
+export function selectTaskPeriod(
+  periods: readonly TaskPeriod[],
+  param: string | string[] | null | undefined,
+): TaskPeriod | null {
+  return periods.find((period) => period.periodId === param) ?? periods[0] ?? null;
+}
+
+export function taskPeriodHref(periodId: string): string {
+  return `/degerlendirmelerim?${new URLSearchParams({ [PAST_PERIOD_PARAM]: periodId }).toString()}`;
+}
+
+/** Kartta görünen ad; kişinin kendi formunda "Öz değerlendirme". */
+export function taskName(item: Pick<AssignedEvaluationItem, "relation" | "rateeName">): string {
+  return item.relation === "self" ? "Öz değerlendirme" : item.rateeName;
+}
+
+export function filterTasks(
+  items: readonly AssignedEvaluationItem[],
+  { status, relation, search }: { status: StatusFilter; relation: TaskRelation | ""; search: string },
+): AssignedEvaluationItem[] {
+  const wanted = search.trim().toLocaleLowerCase("tr");
+  return filterCurrentTasks(items, status).filter(
+    (item) =>
+      (relation === "" || item.relation === relation) &&
+      (wanted === "" || `${item.rateeName} ${taskName(item)}`.toLocaleLowerCase("tr").includes(wanted)),
+  );
+}
