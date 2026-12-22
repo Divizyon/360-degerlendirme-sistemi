@@ -16,7 +16,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { countCharacters } from "@/lib/answer-rules";
-import type { AllRaterType } from "@/lib/rater-types";
+import { RATER_TYPES, type AllRaterType, type RaterType } from "@/lib/rater-types";
 
 import { parseIstanbulDateTime, toIstanbulDateTimeLocal } from "./date-time";
 import type { QuestionType } from "./evaluation-form-types";
@@ -28,7 +28,7 @@ import { periodListHref, type SearchParams } from "./period-list-filters";
 import { DEFAULT_PEER_COUNT, type PeriodFormInput } from "./schemas";
 import { sprintDisplayName, sprintOrdinals } from "./sprint-ordinal";
 import type { WizardSprint, WizardSquad } from "./sprint-wizard";
-import { coversRaterTypes, MAX_SELECTED_QUESTIONS, TYPE_PICKER_RELATION } from "./sprint-wizard-forms";
+import { coversRaterTypes, MAX_SELECTED_QUESTIONS, pickerRelations } from "./sprint-wizard-forms";
 import { roundsOf } from "./sprint-wizard-load";
 import { saveSprintWizard, type SaveMode, type SaveOutcome, type SprintWizardSaveDeps } from "./sprint-wizard-save";
 
@@ -680,9 +680,20 @@ function subjectTypeKey(subject: Subject | null): EvaluationTypeKey | null {
 }
 
 /** Bank picker's starting relation in the panel: the ready form's type, else the subject. */
-export function formPickerRelation(formId: string | null, subject: Subject | null): "self" | "teammate" | "mentor" | null {
+export function formPickerRelation(formId: string | null, subject: Subject | null): RaterType | null {
   const typeKey = formId === null ? undefined : FORM_TYPE_KEYS[formId];
-  return typeKey ? TYPE_PICKER_RELATION[typeKey] : customFormPickerRelation(subject);
+  // The type's first relation a bank question can have (none for İlerleme anketi, Lead, Teknik).
+  return typeKey ? (pickerRelations(typeKey)[0] ?? null) : customFormPickerRelation(subject);
+}
+
+/**
+ * The relations given to the bank picker (QuestionBankPicker `relations`): every one,
+ * so the whole bank is offered as before, the starting relation first (its filter
+ * starts there). Without one the picker starts on the first relation; "Tüm ilişkiler"
+ * shows them all.
+ */
+export function bankPickerRelations(start: RaterType | null): RaterType[] {
+  return start === null ? [...RATER_TYPES] : [start, ...RATER_TYPES.filter((relation) => relation !== start)];
 }
 
 /** What "Önizle" shows: the form's name, its evaluation type and the bank questions in order. */
@@ -1214,7 +1225,12 @@ export function saveStandaloneCustomForm(
   target: Extract<Saveability, { kind: "custom" }>,
   mode: SaveMode,
   deps: SprintWizardSaveDeps,
-): Promise<SaveOutcome> {
+): Promise<SaveOutcome & { madeCount: number }> {
+  // The period is named as the user wrote it (the wizard's title adds the squad's name).
+  const title = target.sprints[0]?.displayName;
+  // Every period that exists after the save, also one left behind when its questions
+  // failed (not in `created`): the screen locks on it so a retry makes no second one.
+  const made = new Set<string>();
   return saveSprintWizard(
     {
       sprints: target.sprints,
@@ -1229,8 +1245,18 @@ export function saveStandaloneCustomForm(
       mode,
       questionIds: target.questionIds,
     },
-    deps,
-  );
+    {
+      ...deps,
+      createPeriod: (input) => deps.createPeriod(title ? { ...input, title } : input),
+      onCreated(pair, done) {
+        made.add(pair.periodId);
+        deps.onCreated?.(pair, done);
+      },
+    },
+  ).then((outcome) => {
+    for (const pair of outcome.created) made.add(pair.periodId);
+    return { ...outcome, madeCount: made.size };
+  });
 }
 
 /** Input for createPeriodAction: the chosen dates and times (Turkey time, 055). */

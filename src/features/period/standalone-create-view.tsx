@@ -33,6 +33,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
 import { QuestionBankPicker } from "@/features/question-bank/question-bank-picker";
+import type { RaterType } from "@/lib/rater-types";
 import { pillClass, SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 
 import { createPeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
@@ -68,6 +69,7 @@ import {
   filterPeople,
   formEditStart,
   formPickerRelation,
+  bankPickerRelations,
   INITIAL_STANDALONE_STATE,
   clampStandaloneStep,
   restoredStandaloneStep,
@@ -267,7 +269,7 @@ export function StandaloneCreateView({
         periodId: outcome.created[0]?.periodId,
         details: outcome.problems,
       };
-      if (locksAfterSave(outcome.created.length)) {
+      if (locksAfterSave(outcome.madeCount)) {
         // Periods were made: the half finished draft is done (best effort), and the
         // screen locks so the same form is not sent again (068).
         void drafts.complete().catch(() => {});
@@ -955,7 +957,7 @@ export function CustomFormPanel({
   /** Names of the list's other forms (067): "Bu adda bir form zaten var." */
   takenNames?: readonly string[];
   /** The bank picker's starting relation. */
-  pickerRelation: "self" | "teammate" | "mentor" | null;
+  pickerRelation: RaterType | null;
   onCancel(): void;
   onSubmit(form: StandaloneCustomForm): void;
 }) {
@@ -1041,7 +1043,7 @@ export function CustomFormPanel({
         <QuestionBankPicker
           open
           onOpenChange={setPickerOpen}
-          raterType={pickerRelation}
+          relations={bankPickerRelations(pickerRelation)}
           selectedIds={questionIds}
           onConfirm={(ids) => {
             setQuestionIds(ids);

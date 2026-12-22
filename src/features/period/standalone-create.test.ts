@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionResult } from "@/lib/action-result";
+import { RATER_TYPES } from "@/lib/rater-types";
 
 import type { CreatePeriodResult } from "./create-period";
 import type { PeriodFormValues } from "./schemas";
@@ -31,6 +32,7 @@ import {
   customFormPickerRelation,
   formEditStart,
   formPickerRelation,
+  bankPickerRelations,
   readyFormSources,
   removeCustomForm,
   removeStandaloneForm,
@@ -755,8 +757,15 @@ describe("saving a custom form", () => {
     const { deps } = saveDeps();
     deps.addQuestions.mockResolvedValueOnce({ ok: false, message: "Sorular döneme eklenemedi." });
     const outcome = await saveStandaloneCustomForm(CUSTOM, target, "send", deps);
-    expect(outcome.problems).toEqual(["Sprint 1 · Divizyon Günlüğü · Divizyon Günlüğü: Sorular döneme eklenemedi."]);
+    // The shared save's text (dev, K-2); no delete action is given, so the draft stays.
+    expect(outcome.problems).toEqual([
+      "Sprint 1 · Divizyon Günlüğü · Divizyon Günlüğü: sorular kopyalanamadı (Sorular döneme eklenemedi.); taslak dönem silinemedi, Değerlendirme dönemleri sayfasından silin.",
+    ]);
     expect(outcome.started).toHaveLength(1);
+    // That draft still exists: the screen locks on both periods, so a retry makes no second one.
+    expect(outcome.created).toHaveLength(1);
+    expect(outcome.madeCount).toBe(2);
+    expect(locksAfterSave(outcome.madeCount)).toBe(true);
   });
 });
 
@@ -912,6 +921,15 @@ describe("form card actions (054)", () => {
     expect(formPickerRelation("lead", "self")).toBeNull();
     expect(formPickerRelation(INVENTORY_FORM_ID, "each_other")).toBe("teammate");
     expect(formPickerRelation(null, "self")).toBe("self");
+    expect(formPickerRelation("progress_survey", "self")).toBeNull();
+    expect(formPickerRelation("technical_lead", null)).toBeNull();
+  });
+
+  it("offers the picker every relation, the starting one first (dev's QuestionBankPicker `relations`)", () => {
+    expect(bankPickerRelations("mentor")[0]).toBe("mentor");
+    expect([...bankPickerRelations("mentor")].sort()).toEqual([...RATER_TYPES].sort());
+    expect(new Set(bankPickerRelations("teammate")).size).toBe(RATER_TYPES.length);
+    expect(bankPickerRelations(null)).toEqual([...RATER_TYPES]);
   });
 
   it("the loader reads the form sources of the iteration's sprints", async () => {
