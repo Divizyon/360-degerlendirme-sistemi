@@ -29,7 +29,7 @@ import {
   type PlannedPeriod,
   type WizardSprint,
 } from "./sprint-wizard";
-import type { SprintWizardSchedule } from "./sprint-wizard-schedule";
+import type { PeriodScheduleDates } from "./sprint-wizard-schedule";
 import type { PeriodFormValues } from "./schemas";
 import type { SprintWizardWeightsInput } from "./sprint-wizard-weights";
 
@@ -109,7 +109,8 @@ export async function saveSprintWizard(
     sprints: readonly WizardSprint[];
     types: readonly EvaluationTypeKey[];
     peerCount: number;
-    schedule: Pick<SprintWizardSchedule, "startsOn" | "endsOn">;
+    /** Dates; the standalone screen (055) also gives the times. */
+    schedule: PeriodScheduleDates;
     mode: SaveMode;
     /** Bank questions to copy into every new period (questionIdsToCopy). */
     questionIds?: readonly string[];
