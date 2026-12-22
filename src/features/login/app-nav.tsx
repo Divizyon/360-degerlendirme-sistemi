@@ -64,8 +64,16 @@ const SIDEBAR_LINK_BASE =
   "relative flex items-center rounded-[var(--radius-button)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 const SIDEBAR_LINK_ACTIVE =
   "bg-[var(--sidebar-active)] font-semibold text-[var(--sidebar-active-text)] before:absolute before:inset-y-2.5 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)]";
-const SIDEBAR_LINK_IDLE =
-  "font-medium text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-active-text)]";
+// Efe (23 Ara): hover and keyboard focus are clearly visible but weaker than the selected item:
+// amber tint background, amber accent text and a half-opacity amber line on the left (the selected
+// item has the full line, its own background and bold text). Colours change in 150ms (kept with
+// reduced motion; there is no movement).
+const SIDEBAR_LINK_IDLE = [
+  "font-medium text-[var(--sidebar-foreground)]",
+  "before:absolute before:inset-y-2.5 before:-left-3 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)] before:opacity-0 before:transition-opacity before:duration-150",
+  "hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-text)] hover:before:opacity-50",
+  "focus-visible:bg-[var(--accent-subtle)] focus-visible:text-[var(--accent-text)] focus-visible:before:opacity-50",
+].join(" ");
 
 export const DESKTOP_SIDEBAR_ID = "desktop-sidebar";
 
