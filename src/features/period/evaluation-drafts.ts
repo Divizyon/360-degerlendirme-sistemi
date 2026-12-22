@@ -39,7 +39,8 @@ const KIND_CHOICE_PARAM: Record<DraftKind, string> = {
 
 /** Step names of each flow, as the flows show them (index = stored step). */
 const KIND_STEP_LABELS: Record<DraftKind, readonly string[]> = {
-  sprint: ["Sprint", "Türler", "Atamalar", "Formlar", "Takvim", "Kontrol"],
+  // Efe (22 Ara): Ekipler adımı Sprint ile Türler arasında.
+  sprint: ["Sprint", "Ekipler", "Türler", "Atamalar", "Formlar", "Takvim", "Kontrol"],
   // 072: the standalone screen in steps (STANDALONE_STEPS); older drafts are on step 0.
   standalone: ["Ad ve süre", "Form", "Kişiler", "İlişki", "Kontrol"],
   inventory: ["Sorular", "Katılımcılar", "Özet"],
@@ -93,6 +94,8 @@ export const sprintDraftPayloadSchema = z.object({
     sendReminders: z.boolean(),
   }),
   scheduleTouched: z.boolean(),
+  /** Ekipler (Efe, 22 Ara): kaldırılan "sprintId:teamId" anahtarları; eski taslaklarda yok (hepsi seçili, adım yok). */
+  excludedSquadKeys: z.array(z.string().max(40)).max(2000).optional(),
   /** Bank questions per type that differ from the bank default; absent in older drafts. */
   selectedQuestionIds: z.record(z.string().max(40), ids(500)).optional(),
   /** Typed scoring weights (Kontrol step); absent in older drafts, missing values show defaults. */

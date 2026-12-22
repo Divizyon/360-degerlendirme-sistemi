@@ -324,6 +324,7 @@ describe("sprint wizard draft", () => {
   const state = {
     stepIndex: 3,
     sprintIds: [12, 13],
+    excludedSquadKeys: [] as string[],
     types: ["self" as const, "teammate" as const],
     peerCount: 3,
     schedule: { startsOn: "2026-12-22", endsOn: "2026-12-29", autoSend: true, sendReminders: false },
