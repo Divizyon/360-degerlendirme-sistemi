@@ -8,7 +8,7 @@ import { z } from "zod";
 import { loadParticipants } from "@/features/baseline-inventory-import/load-context";
 import type { ActionResult } from "@/lib/action-result";
 import { requireRole, type ServerClient } from "@/lib/auth/guard";
-import { RATER_TYPES } from "@/lib/rater-types";
+import { isRaterType } from "@/lib/rater-types";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -26,7 +26,8 @@ const IDS_PER_REQUEST = 100;
 
 const periodScoreRowSchema = z.object({
   participant_id: z.string(),
-  rater_type: z.enum(RATER_TYPES),
+  // Any deg360.rater_type; rows of relations outside RATER_TYPES (lead, progress_survey, …) are skipped.
+  rater_type: z.string(),
   rater_key: z.string(),
   competency_id: z.string().nullable(),
   period_question_id: z.string(),
@@ -76,7 +77,10 @@ export async function listPeriodScores(
   if (error) {
     throw new Error(`Could not read period scores: ${error.message}`);
   }
-  return z.array(periodScoreRowSchema).parse(data ?? []);
+  return z
+    .array(periodScoreRowSchema)
+    .parse(data ?? [])
+    .flatMap(({ rater_type, ...row }) => (isRaterType(rater_type) ? [{ ...row, rater_type }] : []));
 }
 
 export async function listQuestionWeights(
@@ -141,7 +145,7 @@ export async function getBaselineComparisonData(request: {
         .schema("deg360")
         .from("periods")
         .select(
-          "id, title, source, status, result_status, starts_at, ends_at, published_at, created_at",
+          "id, title, source, status, result_status, starts_at, ends_at, published_at, created_at, period_type_weights!period_type_weights_period_id_fkey(evaluation_type, weight)",
         )
         .order("starts_at", { ascending: false });
       if (error) throw new Error(`Could not list periods: ${error.message}`);
@@ -155,6 +159,10 @@ export async function getBaselineComparisonData(request: {
         endsAt: row.ends_at,
         publishedAt: row.published_at,
         createdAt: row.created_at,
+        // The period's own type weights: the "Diğerleri" track is weighted with them.
+        typeWeights: Object.fromEntries(
+          (row.period_type_weights ?? []).map((w) => [w.evaluation_type, Number(w.weight)]),
+        ),
       }));
     },
 

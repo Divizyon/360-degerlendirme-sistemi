@@ -99,9 +99,24 @@ describe("computeIterationMilestones (Efe, 21 Ara)", () => {
     expect(computeIterationMilestones({ iteration: { startsOn: null, endsOn: null }, sprints: [], periods: [] })).toEqual([]);
   });
 
+  it("keeps stages that end or start after today out of past (test raporu E2, 21 Ara)", () => {
+    const source = { ...GUZ, sprints: [...GUZ.sprints, { startsOn: "2026-12-18", endsOn: "2027-01-10" }] };
+    const states = Object.fromEntries(
+      buildTimeline(computeIterationMilestones(source), "2026-12-21").map((step) => [step.title, step.state]),
+    );
+    expect(states["Sprint geliştirme"]).toBe("current");
+    expect(states["Showcase"]).toBe("future");
+    expect(states["Değerlendirmeler"]).toBe("current");
+    expect(states["1. iterasyon"]).toBe("past");
+  });
+
   it("still marks today's stage in the strip", () => {
     const steps = buildTimeline(computeIterationMilestones(GUZ), "2026-12-10");
-    expect(steps.find((step) => step.state === "current")?.title).toBe("Değerlendirmeler");
+    // Overlapping stages: the sprints and the evaluation window are both under way.
+    expect(steps.filter((step) => step.state === "current").map((step) => step.title)).toEqual([
+      "Sprint geliştirme",
+      "Değerlendirmeler",
+    ]);
     expect(buildTimeline(computeIterationMilestones(GUZ), "2027-01-10").at(-1)?.state).toBe("current");
   });
 });

@@ -40,9 +40,10 @@ async function OverviewContent({ searchParams }: OverviewPageProps) {
   const params = await searchParams;
   const requestedPeriodId = Array.isArray(params.donem) ? params.donem[0] : params.donem;
 
-  // Same program-team-only loader as /ilerleme (role check + audit inside). 049 (EK 1):
-  // `?donem=` is a program period (iteration); its evaluations are summed.
-  const result = await getIterationCompletion(requestedPeriodId);
+  // Same program-team-only loader and rule as /ilerleme (role check + audit inside). 049 (EK 1):
+  // `?donem=` is a program period (iteration); only its sprint evaluations are summed, so the cards
+  // match Değerlendirme takibi (Efe's decision; sprintless evaluations have their own view there).
+  const result = await getIterationCompletion(requestedPeriodId, { onlySprintPeriods: true });
 
   if (!result.ok) {
     return (

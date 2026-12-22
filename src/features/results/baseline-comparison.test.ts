@@ -9,6 +9,7 @@ import {
   type BaselineComparisonPeriodRow,
   type BaselineComparisonResultRow,
   type LoadBaselineComparisonDeps,
+  weightedTrackAverage,
 } from "./baseline-comparison";
 import {
   computeScoreDelta,
@@ -234,6 +235,33 @@ describe("buildBaselineComparison (US 2.3.1 AC1–AC5)", () => {
       delta: 0.3,
       isProgress: false,
     });
+  });
+
+  it("weights the 'Diğerleri' track with the period's type weights (Efe, 21 Ara)", () => {
+    const row = (raterType: "teammate" | "mentor" | "program_team", avgScore: number): BaselineComparisonResultRow => ({
+      periodId: CURRENT_PERIOD_ID,
+      participantId: USER_1,
+      competencyId: "c-1",
+      raterType,
+      raterId: null,
+      avgScore,
+      raterCount: 4,
+      hiddenByThreshold: false,
+      computedAt: "2026-12-06T09:00:00.000Z",
+    });
+    const build = (typeWeights: Record<string, number> | undefined) =>
+      buildBaselineComparison({
+        baselinePeriod: null,
+        currentPeriod: { ...CURRENT_PERIOD, typeWeights },
+        results: [row("teammate", 3), row("mentor", 5), row("program_team", 1)],
+        competencies: [{ id: "c-1", name: "İletişim" }],
+        viewerRole: "program_ekibi",
+      }).otherRows[0]?.current?.score;
+    // Akran 30, Mentor 40: (3·30 + 5·40) / 70; program team has no weight, no share.
+    expect(build({ self: 30, teammate: 30, mentor: 40 })).toBe(4.14);
+    // No weights (e.g. an imported period): the plain average stays.
+    expect(build(undefined)).toBe(3);
+    expect(build({})).toBe(3);
   });
 
   it("hides threshold-hidden teammate scores from participants but reveals them to program_ekibi", () => {
@@ -680,5 +708,13 @@ describe("loadBaselineComparison authorization & data sources", () => {
     expect(selfRows[0].current?.score).toBe(4.0);
     expect(selfRows[0].delta).toBe(1.0);
     expect(otherRows).toHaveLength(0);
+  });
+});
+
+describe("weightedTrackAverage", () => {
+  it("renormalises the weights over the given scores; no weight → plain average", () => {
+    expect(weightedTrackAverage([4, 2], [40, 40])).toBe(3);
+    expect(weightedTrackAverage([4, 2, 1], [30, 10, 0])).toBeCloseTo(3.5);
+    expect(weightedTrackAverage([4, 2], [0, 0])).toBe(3);
   });
 });

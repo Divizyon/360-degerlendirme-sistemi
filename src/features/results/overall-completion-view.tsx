@@ -204,7 +204,7 @@ export function OverallCompletionView({
 
         <PeriodClockCard
           isActive={selectedPeriod.status === "active"}
-          endsAt={data.scope ? (data.scope.primaryEndsAt ?? undefined) : selectedPeriod.endsAt}
+          endsAt={selectedPeriod.endsAt}
           remaining={completion.remaining}
           activity={activity}
         />
