@@ -6,7 +6,7 @@ import { formatScoreValue, formatSignedDelta, INCOMPARABLE_LABEL } from "@/featu
 import { cn } from "@/lib/utils";
 
 import type { SideValue } from "./comparison";
-import { MISSING_LABELS } from "./summary";
+import { MISSING_LABEL } from "./summary";
 import { SIDE_COLORS } from "./side-style";
 
 /**
@@ -64,7 +64,7 @@ export function SideLegend({ first, second }: { first: string; second: string })
 }
 
 export function sideValueText(value: SideValue): string {
-  return value.score === null ? MISSING_LABELS[value.reason] : formatScoreValue(value.score);
+  return value.score === null ? MISSING_LABEL : formatScoreValue(value.score);
 }
 
 /** "3,54 → 4,50" */

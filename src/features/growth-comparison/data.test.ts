@@ -69,7 +69,7 @@ function tables(periodCount: number) {
         rater_type,
         rater_id: null,
         avg_score: 3,
-        hidden_by_threshold: false,
+        hidden_by_threshold: true, // few peers: the person must still be listed and averaged (PO, 22 Aralık)
       })),
     ),
     users: [{ id: PERSON, name: "Ada", surname: "Örnek" }],

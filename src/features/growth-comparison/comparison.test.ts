@@ -19,7 +19,7 @@ function row(
   score: number | null,
   extra: Partial<CompetencyScoreRow> = {},
 ): CompetencyScoreRow {
-  return { periodId, participantId, competencyId, score, raterType: null, hidden: false, ...extra };
+  return { periodId, participantId, competencyId, score, raterType: null, ...extra };
 }
 const details = (rows: Partial<ComparisonDetailRows> = {}): ComparisonDetailRows => ({
   competencyScores: [],
@@ -63,13 +63,6 @@ describe("side summaries", () => {
     expect(result.second).toMatchObject({ title: "Güz", detail: "2 sprint", participantCount: 4 });
     expect(result.second.score).toBeCloseTo((3 + 3.05 + 4 + 3.5 + 2.5 + 4.2 + 3) / 7);
   });
-
-  it("flags a person whose score rests on fewer than three peers", () => {
-    const hidden = buildGrowthDataset(sampleRows({ hiddenPeers: [{ periodId: "s1-t1", participantId: ADA }] }));
-    const result = buildComparison(persons(ADA, 7, ADA, 4), hidden, details());
-    expect(result.first).toMatchObject({ title: "Ada", detail: "Bahar · SPR-1", score: 2, belowPeerThreshold: true });
-    expect(result.second.belowPeerThreshold).toBe(false);
-  });
 });
 
 describe("competencies", () => {
@@ -93,19 +86,19 @@ describe("competencies", () => {
       ["İletişim", 3.5, 3, -0.5],
       ["Çözüm", null, 5, null],
     ]);
-    expect(competencies[2].first.reason).toBe("missing");
+    expect(competencies[2].first.score).toBeNull();
   });
 
-  it("never averages a hidden score and says why the side is empty", () => {
+  it("never averages a missing score as zero", () => {
     const { competencies } = buildComparison(
       sprints(9, 4),
       dataset,
       details({
         competencyScores: [
-          row("s2-t1", ADA, "iletisim", 1, { hidden: true }),
+          row("s2-t1", ADA, "iletisim", null),
           row("s2-t1", BORA, "iletisim", 4),
           row("s3-t1", ADA, "iletisim", 5),
-          row("s2-t1", ADA, "takim", 1, { hidden: true }),
+          row("s2-t1", ADA, "takim", null),
           row("s3-t1", ADA, "takim", 4),
           row("s2-t1", ADA, "cozum", null),
           row("s3-t1", ADA, "cozum", null),
@@ -114,7 +107,7 @@ describe("competencies", () => {
     );
     expect(competencies).toHaveLength(2);
     expect(competencies[0]).toMatchObject({ name: "İletişim", first: { score: 4 }, delta: 1 });
-    expect(competencies[1]).toMatchObject({ first: { score: null, reason: "hidden" }, delta: null });
+    expect(competencies[1]).toMatchObject({ first: { score: null }, delta: null });
   });
 
   it("uses only the person's own rows and the chosen squad's rows", () => {
@@ -137,7 +130,7 @@ describe("competencies", () => {
 });
 
 describe("evaluator types", () => {
-  it("reads self, peer and mentor from the type scores and hides peers below the threshold", () => {
+  it("reads self, peer and mentor from the type scores", () => {
     const { types } = buildComparison(
       persons(ADA, 9, ADA, 4),
       dataset,
@@ -147,21 +140,21 @@ describe("evaluator types", () => {
           { periodId: "s2-t1", participantId: ADA, type: "teammate", score: 3 },
           { periodId: "s3-t1", participantId: ADA, type: "teammate", score: 3.5 },
         ],
-        competencyScores: [row("s2-t1", ADA, "iletisim", 3, { raterType: "teammate", hidden: true })],
+        competencyScores: [row("s2-t1", ADA, "iletisim", 3, { raterType: "teammate" })],
       }),
     );
     expect(types).toEqual([
-      { type: "self", first: { score: 4, reason: null }, second: { score: null, reason: "missing" } },
-      { type: "teammate", first: { score: null, reason: "hidden" }, second: { score: 3.5, reason: null } },
+      { type: "self", first: { score: 4 }, second: { score: null } },
+      { type: "teammate", first: { score: 3 }, second: { score: 3.5 } },
       {
         type: "mentor",
-        first: { score: null, reason: "missing" },
-        second: { score: null, reason: "missing" },
+        first: { score: null },
+        second: { score: null },
       },
       {
         type: "program_team",
-        first: { score: null, reason: "missing" },
-        second: { score: null, reason: "missing" },
+        first: { score: null },
+        second: { score: null },
       },
     ]);
   });
@@ -221,7 +214,7 @@ describe("journey", () => {
       details({
         competencyScores: [
           row("s2-t2", CEM, "iletisim", 4),
-          row("s3-t2", CEM, "iletisim", 3, { hidden: true }),
+          row("s3-t2", CEM, "iletisim", null),
           row("s3-t2", CEM, "takim", 2, { raterType: "mentor" }),
         ],
       }),

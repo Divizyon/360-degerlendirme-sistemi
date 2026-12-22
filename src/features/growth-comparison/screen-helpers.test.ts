@@ -82,8 +82,8 @@ describe("describeComparison", () => {
       competencies: deltas.map((delta, i) => ({
         id: `${i}`,
         name: `Y${i + 1}`,
-        first: { score: 3, reason: null },
-        second: { score: 3, reason: null },
+        first: { score: 3 },
+        second: { score: 3 },
         delta,
       })),
     });

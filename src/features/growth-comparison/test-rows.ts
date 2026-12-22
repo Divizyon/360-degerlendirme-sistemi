@@ -58,7 +58,6 @@ export function sampleRows(overrides: Partial<GrowthRows> = {}): GrowthRows {
       scoredCount: values.length,
     })),
     overallScores: scores.map(([periodId, participantId, score]) => ({ periodId, participantId, score })),
-    hiddenPeers: [],
     ...overrides,
   };
 }

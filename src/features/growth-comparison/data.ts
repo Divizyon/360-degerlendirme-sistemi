@@ -77,7 +77,7 @@ export async function getGrowthPageData(searchParams: GrowthSearchParams): Promi
       const periodIds = periods.map((period) => period.id);
 
       const program = await ortak();
-      const [iterations, sprints, teams, totals, overall, hiddenPeers] = await Promise.all([
+      const [iterations, sprints, teams, totals, overall] = await Promise.all([
         program.from("iterations").select("id, name, starts_on, ends_on").then(check),
         inChunks(unique(periods.map((period) => period.sprintId)), async (ids) =>
           check(await program.from("sprints").select("id, name, iteration_id, starts_on").in("id", ids)) ?? [],
@@ -97,22 +97,6 @@ export async function getGrowthPageData(searchParams: GrowthSearchParams): Promi
                   .select("period_id, participant_id, score")
                   .in("period_id", ids)
                   .is("evaluation_type", null)
-                  .order("id")
-                  .range(from, to),
-              ) ?? [],
-          ),
-        ),
-        inChunks(periodIds, (ids) =>
-          fetchAllPages(
-            async (from, to) =>
-              check(
-                await db
-                  .from("participant_results")
-                  .select("period_id, participant_id")
-                  .in("period_id", ids)
-                  .eq("rater_type", "teammate")
-                  .is("rater_id", null)
-                  .eq("hidden_by_threshold", true)
                   .order("id")
                   .range(from, to),
               ) ?? [],
@@ -149,7 +133,6 @@ export async function getGrowthPageData(searchParams: GrowthSearchParams): Promi
           participantId: row.participant_id,
           score: Number(row.score),
         })),
-        hiddenPeers: hiddenPeers.map((row) => ({ periodId: row.period_id, participantId: row.participant_id })),
       };
     },
 
@@ -159,7 +142,7 @@ export async function getGrowthPageData(searchParams: GrowthSearchParams): Promi
         fetchAllPages(async (from, to) => {
           let query = db
             .from("participant_results")
-            .select("period_id, participant_id, competency_id, rater_type, avg_score, hidden_by_threshold")
+            .select("period_id, participant_id, competency_id, rater_type, avg_score")
             .in("period_id", ids)
             .is("rater_id", null)
             .not("competency_id", "is", null);
@@ -176,7 +159,6 @@ export async function getGrowthPageData(searchParams: GrowthSearchParams): Promi
             competencyId: row.competency_id,
             raterType: row.rater_type,
             score: row.avg_score === null ? null : Number(row.avg_score),
-            hidden: row.hidden_by_threshold,
           },
         ];
       });

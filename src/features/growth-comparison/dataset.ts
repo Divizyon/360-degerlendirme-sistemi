@@ -5,8 +5,7 @@
 // - overall score of a person in a period: participant_type_scores, evaluation_type null;
 // - overall score of a sprint / squad / program term: period_results, Σ total_score ÷ Σ scored_count
 //   (the same rule as the sprint results page);
-// - period_results leaves out people with fewer than 3 peers (sprint-total.ts). The same people are
-//   left out of the per-person lists here, so the lists and the averages describe the same group.
+// - nobody is left out for having few peers (PO, 22 Aralık): everyone with a score is listed and averaged.
 import type { Role } from "@/lib/auth/roles";
 
 export const GROWTH_VIEWER_ROLES = ["program_ekibi"] as const satisfies readonly Role[];
@@ -20,8 +19,6 @@ export type PersonRow = { id: string; name: string };
 export type PeriodRow = { id: string; sprintId: number; teamId: number };
 export type PeriodTotalRow = { periodId: string; totalScore: number | null; scoredCount: number };
 export type OverallScoreRow = { periodId: string; participantId: string; score: number };
-/** People whose peer score is below the anonymity threshold (fewer than 3 peers) in the period. */
-export type HiddenPeerRow = { periodId: string; participantId: string };
 
 export type GrowthRows = {
   iterations: readonly IterationRow[];
@@ -31,12 +28,11 @@ export type GrowthRows = {
   periods: readonly PeriodRow[];
   periodTotals: readonly PeriodTotalRow[];
   overallScores: readonly OverallScoreRow[];
-  hiddenPeers: readonly HiddenPeerRow[];
 };
 
 export type GrowthSprint = SprintRow & { iterationName: string; label: string };
 
-export type PersonPeriodScore = OverallScoreRow & { teamId: number; sprintId: number; belowPeerThreshold: boolean };
+export type PersonPeriodScore = OverallScoreRow & { teamId: number; sprintId: number };
 
 export type GrowthDataset = {
   /** Terms with at least one published period, oldest first. */
@@ -122,18 +118,10 @@ export function buildGrowthDataset(rows: GrowthRows): GrowthDataset {
   const teamNames = new Map(rows.teams.map((team) => [team.id, team.name]));
   const personNames = new Map(rows.people.map((person) => [person.id, person.name]));
 
-  const hidden = new Set(rows.hiddenPeers.map((row) => `${row.periodId}|${row.participantId}`));
   const scores = rows.overallScores.flatMap((row) => {
     const period = periodById.get(row.periodId);
     if (!period || !Number.isFinite(row.score)) return [];
-    return [
-      {
-        ...row,
-        teamId: period.teamId,
-        sprintId: period.sprintId,
-        belowPeerThreshold: hidden.has(`${row.periodId}|${row.participantId}`),
-      },
-    ];
+    return [{ ...row, teamId: period.teamId, sprintId: period.sprintId }];
   });
 
   return {
@@ -166,7 +154,7 @@ export function peopleScores(dataset: GrowthDataset, periodIds: readonly string[
   const groups = new Map<string, { values: number[]; teamId: number; order: number }>();
 
   for (const row of dataset.scores) {
-    if (!wanted.has(row.periodId) || row.belowPeerThreshold) continue;
+    if (!wanted.has(row.periodId)) continue;
     const order = sprintOrder.get(row.sprintId) ?? -1;
     const group = groups.get(row.participantId) ?? { values: [], teamId: row.teamId, order };
     group.values.push(row.score);
@@ -189,15 +177,10 @@ export function peopleScores(dataset: GrowthDataset, periodIds: readonly string[
 }
 
 /** The person's overall score per sprint (mean of the rounds), oldest first; sprints without one are left out. */
-export function personSprintScores(
-  dataset: GrowthDataset,
-  participantId: string,
-): { sprintId: number; score: number; belowPeerThreshold: boolean }[] {
+export function personSprintScores(dataset: GrowthDataset, participantId: string): { sprintId: number; score: number }[] {
   return dataset.sprints.flatMap((sprint) => {
     const rows = dataset.scores.filter((row) => row.participantId === participantId && row.sprintId === sprint.id);
     const score = mean(rows.map((row) => row.score));
-    return score === null
-      ? []
-      : [{ sprintId: sprint.id, score, belowPeerThreshold: rows.some((row) => row.belowPeerThreshold) }];
+    return score === null ? [] : [{ sprintId: sprint.id, score }];
   });
 }

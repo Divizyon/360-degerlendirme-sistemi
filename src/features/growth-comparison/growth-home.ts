@@ -1,5 +1,5 @@
 // Landing page of the growth comparison: how each squad moved, and who improved most in the active term.
-import { mean, periodsAverage, peopleScores, shownDelta, type GrowthDataset, type IterationRow } from "./dataset";
+import { periodsAverage, peopleScores, shownDelta, type GrowthDataset, type IterationRow } from "./dataset";
 
 export const TOP_RISER_COUNT = 5;
 
@@ -105,9 +105,7 @@ export function buildGrowthHome(dataset: GrowthDataset, now: Date): GrowthHome {
   const scored = dataset.sprints.filter(
     (sprint) =>
       sprint.iterationId === active?.id &&
-      mean(
-        dataset.scores.filter((row) => row.sprintId === sprint.id && !row.belowPeerThreshold).map((row) => row.score),
-      ) !== null,
+      dataset.scores.some((row) => row.sprintId === sprint.id),
   );
   const [start, end, beforeEnd] = [scored.at(0), scored.at(-1), scored.at(-2)];
   return {

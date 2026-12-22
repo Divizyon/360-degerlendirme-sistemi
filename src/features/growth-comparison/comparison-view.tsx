@@ -2,7 +2,6 @@
 import { ArrowLeft, ChartLine } from "lucide-react";
 import Link from "next/link";
 
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -77,11 +76,6 @@ function SideScore({ side, summary }: { side: "first" | "second"; summary: SideS
         </div>
       </div>
       <p className="font-heading text-[3rem] leading-none font-semibold">{formatScoreValue(summary.score)}</p>
-      {summary.belowPeerThreshold ? (
-        <Badge variant="neutral" className="mt-2">
-          3’ten az akran değerlendirdi
-        </Badge>
-      ) : null}
     </div>
   );
 }

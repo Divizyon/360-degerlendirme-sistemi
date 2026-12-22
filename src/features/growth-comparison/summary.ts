@@ -1,12 +1,9 @@
-// The one-sentence reading of a comparison, and the texts for a missing value. Pure.
+// The one-sentence reading of a comparison, and the text for a missing value. Pure.
 import { formatSignedDelta } from "@/features/results/comparison-shared";
 
-import type { GrowthComparison, MissingReason } from "./comparison";
+import type { GrowthComparison } from "./comparison";
 
-export const MISSING_LABELS: Record<MissingReason, string> = {
-  missing: "Sonuç yok",
-  hidden: "Yeterli yanıt yok",
-};
+export const MISSING_LABEL = "Sonuç yok";
 
 export function describeComparison({ competencies, sameSubject, identical }: GrowthComparison): string {
   if (identical) return "İki tarafta da aynı seçim var. Farkı görmek için birini değiştir.";

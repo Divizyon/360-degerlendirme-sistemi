@@ -27,7 +27,6 @@ export type CompetencyScoreRow = {
   competencyId: string;
   raterType: ComparedRaterType | null;
   score: number | null;
-  hidden: boolean;
 };
 /** participant_type_scores row with a type. */
 export type TypeScoreRow = {
@@ -44,9 +43,8 @@ export type ComparisonDetailRows = {
   competencies: readonly CompetencyName[];
 };
 
-/** Why a side has no value: nothing was scored, or all of it is below the peer threshold. */
-export type MissingReason = "missing" | "hidden";
-export type SideValue = { score: number; reason: null } | { score: null; reason: MissingReason };
+/** null: nothing was scored on that side. */
+export type SideValue = { score: number | null };
 
 export type SideSummary = {
   title: string;
@@ -54,8 +52,6 @@ export type SideSummary = {
   score: number | null;
   /** People with a valid score; null for a single person. */
   participantCount: number | null;
-  /** A single person's score rests on fewer than 3 peers. */
-  belowPeerThreshold: boolean;
 };
 
 export type CompetencyComparison = { id: string; name: string; first: SideValue; second: SideValue; delta: number | null };
@@ -83,7 +79,7 @@ export type PeopleComparison = {
 export type JourneyPoint = {
   sprintId: number;
   overall: number | null;
-  /** Competency id → score; a hidden or missing one is absent. */
+  /** Competency id → score; a missing one is absent. */
   competencies: Record<string, number>;
 };
 export type Journey = {
@@ -115,11 +111,9 @@ export function changeDirection(delta: number): ChangeDirection {
   return delta > 0 ? "up" : "down";
 }
 
-/** Mean of the visible scores. Hidden scores never enter it and are never shown as zero. */
-function toSideValue(rows: readonly { score: number | null; hidden: boolean }[]): SideValue {
-  const score = mean(rows.flatMap((row) => (row.hidden || row.score === null ? [] : [row.score])));
-  if (score !== null) return { score, reason: null };
-  return { score: null, reason: rows.some((row) => row.hidden) ? "hidden" : "missing" };
+/** Mean of the scores. A missing score never enters it and is never shown as zero. */
+function toSideValue(rows: readonly { score: number | null }[]): SideValue {
+  return { score: mean(rows.flatMap((row) => (row.score === null ? [] : [row.score]))) };
 }
 
 function participantOf(side: ComparisonSide): string | null {
@@ -144,13 +138,11 @@ function summarize(side: ComparisonSide, periodIds: readonly string[], dataset: 
       detail: sprint?.label ?? "",
       score: own?.score ?? null,
       participantCount: null,
-      belowPeerThreshold: own?.belowPeerThreshold ?? false,
     };
   }
   const base = {
     score: periodsAverage(periodIds, dataset.totals).average,
     participantCount: peopleScores(dataset, periodIds).length,
-    belowPeerThreshold: false,
   };
   if (side.kind === "donem") {
     const sprintCount = dataset.sprints.filter((row) => row.iterationId === side.iterationId).length;
@@ -197,23 +189,14 @@ function typeValue(
   competencyRows: readonly CompetencyScoreRow[],
   typeRows: readonly TypeScoreRow[],
 ): SideValue {
-  const relation = competencyRows.filter((row) => row.raterType === type);
-  if (type !== "program_team") {
-    // The stored peer score is written even below the threshold; the relation rows carry the flag.
-    const hidden = new Set(relation.filter((row) => row.hidden).map((row) => `${row.periodId}|${row.participantId}`));
-    return toSideValue(
-      typeRows
-        .filter((row) => row.type === type)
-        .map((row) => ({ score: row.score, hidden: hidden.has(`${row.periodId}|${row.participantId}`) })),
-    );
-  }
+  if (type !== "program_team") return toSideValue(typeRows.filter((row) => row.type === type));
   // Mean per person first, so someone scored on more competencies does not weigh more.
   const perPerson = new Map<string, CompetencyScoreRow[]>();
-  for (const row of relation) {
+  for (const row of competencyRows.filter((candidate) => candidate.raterType === type)) {
     const key = `${row.periodId}|${row.participantId}`;
     perPerson.set(key, [...(perPerson.get(key) ?? []), row]);
   }
-  return toSideValue([...perPerson.values()].map((rows) => ({ score: toSideValue(rows).score, hidden: false })));
+  return toSideValue([...perPerson.values()].map(toSideValue));
 }
 
 function comparePeople(dataset: GrowthDataset, firstIds: readonly string[], secondIds: readonly string[]): PeopleComparison {

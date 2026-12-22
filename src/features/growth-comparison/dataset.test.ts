@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildGrowthDataset, peopleScores, periodsAverage, personSprintScores, shownDelta } from "./dataset";
-import { ADA, BORA, sampleRows } from "./test-rows";
+import { ADA, sampleRows } from "./test-rows";
 
 describe("buildGrowthDataset", () => {
   it("orders sprints by date, not by name or id, and drops sprints without a published period", () => {
@@ -36,7 +36,7 @@ describe("scores", () => {
       periods: [...rows.periods, { id: "s1-t1-2", sprintId: 7, teamId: 1 }],
       overallScores: [...rows.overallScores, { periodId: "s1-t1-2", participantId: ADA, score: 4 }],
     });
-    expect(personSprintScores(dataset, ADA)[0]).toEqual({ sprintId: 7, score: 3, belowPeerThreshold: false });
+    expect(personSprintScores(dataset, ADA)[0]).toEqual({ sprintId: 7, score: 3 });
   });
 
   it("uses the squad of the latest sprint for a person who changed squads", () => {
@@ -50,12 +50,6 @@ describe("scores", () => {
     });
     const ids = dataset.periods.map((period) => period.id);
     expect(peopleScores(dataset, ids).find((person) => person.id === ADA)?.teamName).toBe("Çınar");
-  });
-
-  it("leaves people below the peer threshold out of the lists, like period_results does", () => {
-    const dataset = buildGrowthDataset(sampleRows({ hiddenPeers: [{ periodId: "s1-t1", participantId: BORA }] }));
-    expect(peopleScores(dataset, ["s1-t1"]).map((person) => person.name)).toEqual(["Ada"]);
-    expect(personSprintScores(dataset, BORA)[0].belowPeerThreshold).toBe(true);
   });
 
   it("takes the difference of the shown scores and never treats a missing score as zero", () => {

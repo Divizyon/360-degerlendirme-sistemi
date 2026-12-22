@@ -12,7 +12,7 @@ import type { GrowthRows } from "./dataset";
 
 const NAMES = ["İletişim", "Takım çalışması", "Çözüm"].map((name, i) => ({ id: `c${i}`, name }));
 
-async function render(query: Record<string, string>, rows: GrowthRows = sampleRows(), hidden = false) {
+async function render(query: Record<string, string>, rows: GrowthRows = sampleRows(), score?: null) {
   const deps: LoadGrowthDeps = {
     authorize: async () => ({ ok: true }),
     readRows: async () => rows,
@@ -20,7 +20,12 @@ async function render(query: Record<string, string>, rows: GrowthRows = sampleRo
       rows.overallScores
         .filter((row) => periodIds.includes(row.periodId) && (!people || people.includes(row.participantId)))
         .flatMap((row) =>
-          NAMES.map((name): CompetencyScoreRow => ({ ...row, competencyId: name.id, raterType: null, hidden })),
+          NAMES.map((name): CompetencyScoreRow => ({
+            ...row,
+            score: score === null ? null : row.score,
+            competencyId: name.id,
+            raterType: null,
+          })),
         ),
     readTypeScores: async () => [],
     readCompetencies: async () => NAMES,
@@ -86,8 +91,8 @@ describe("GrowthComparisonView", () => {
     expect(html).toContain("Bahar · SPR-1 (sonuç yok)");
   });
 
-  it("says when a score is hidden instead of showing zero", async () => {
-    const html = await render({ tur: "sprint" }, sampleRows(), true);
+  it("says when there is no score instead of showing zero", async () => {
+    const html = await render({ tur: "sprint" }, sampleRows(), null);
     expect(html).toContain("Bu seçimde yetkinlik puanı yok.");
     expect(html).toContain("Sonuç yok");
     expect(html).not.toContain(">0,00<");

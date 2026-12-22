@@ -60,7 +60,7 @@ describe("buildGrowthHome", () => {
     expect(lastSprint).toEqual(sinceTermStart);
   });
 
-  it("keeps the top five and leaves out people below the peer threshold", () => {
+  it("keeps the top five", () => {
     const rows = sampleRows();
     const extra = Array.from({ length: 7 }, (_, i) => `00000000-0000-4000-8000-00000000010${i}`);
     const many = buildGrowthDataset({
@@ -73,11 +73,10 @@ describe("buildGrowthHome", () => {
           { periodId: "s3-t1", participantId: id, score: 2 + i / 10 },
         ]),
       ],
-      hiddenPeers: [{ periodId: "s3-t1", participantId: extra[6] }],
     });
     const people = buildGrowthHome(many, NOW).sinceTermStart?.people ?? [];
     expect(people).toHaveLength(TOP_RISER_COUNT);
-    expect(people.map((person) => person.name)).toEqual(["Kişi 5", "Kişi 4", "Kişi 3", "Kişi 2", "Kişi 1"]);
+    expect(people.map((person) => person.name)).toEqual(["Kişi 6", "Kişi 5", "Kişi 4", "Kişi 3", "Kişi 2"]);
     expect(people.some((person) => person.id === ADA || person.id === BORA)).toBe(false);
   });
 });
