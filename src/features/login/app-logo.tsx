@@ -131,32 +131,3 @@ export function AppLogo({
     </div>
   );
 }
-
-/** Sidebar logo height: was 22px, now ~18% larger (Efe, 21 Ara). Width follows the file's ratio (~104px). */
-export const SIDEBAR_LOGO_HEIGHT_PX = 26;
-
-/**
- * The full "Divizyon" logo at the top of the expanded sidebar (dark background), with the
- * "360° Değerlendirme" wordmark's lava lamp inside its letters (`sidebar-logo-lava`, globals.css).
- * The overlay's font size equals the logo height, so the em-sized blobs keep the wordmark's proportions.
- */
-export function SidebarLogo() {
-  return (
-    <span data-sidebar-logo="" className="relative inline-flex shrink-0 self-start">
-      <Image
-        src={LOGO_ASSETS.dark.src}
-        alt="Divizyon"
-        width={LOGO_ASSETS.dark.width}
-        height={LOGO_ASSETS.dark.height}
-        unoptimized
-        loading="eager"
-        className="h-[26px] w-auto"
-      />
-      <span
-        aria-hidden="true"
-        data-sidebar-logo-lava=""
-        className="sidebar-logo-lava pointer-events-none absolute inset-0 text-[26px]"
-      />
-    </span>
-  );
-}

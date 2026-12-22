@@ -585,8 +585,7 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
  * a layer over it, masked by the logo file (like .login-lava); blob sizes, colours and timings are the
  * wordmark's own (one shared rule). The logo underneath keeps its colours (white letters, amber dot).
  */
-.wordmark-lava,
-.sidebar-logo-lava {
+.wordmark-lava {
   background-image:
     radial-gradient(circle 0.95em at var(--wm-b1x) var(--wm-b1y), var(--accent-default) 0 38%, transparent 100%),
     radial-gradient(circle 0.8em at var(--wm-b2x) var(--wm-b2y), var(--accent-default) 0 38%, transparent 100%),
@@ -605,11 +604,6 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-}
-
-.sidebar-logo-lava {
-  -webkit-mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
-  mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
 }
 
 /*
@@ -642,7 +636,6 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
 
 @media (prefers-reduced-motion: reduce) {
   .wordmark-lava,
-  .sidebar-logo-lava,
   .login-lava,
   .wordmark-zero-slice,
   .wordmark-accent-pulse {

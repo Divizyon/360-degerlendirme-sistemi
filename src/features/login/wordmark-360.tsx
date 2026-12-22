@@ -2,6 +2,11 @@ import { cn } from "cn";
 
 type Wordmark360Props = {
   className?: string;
+  /**
+   * When "Değerlendirme" shows: from `lg` (default) or always. The side menu uses "always" and
+   * fades it with the menu's width (closed rail: "360°" only).
+   */
+  subtitle?: "lg" | "always";
 };
 
 /**
@@ -13,7 +18,7 @@ type Wordmark360Props = {
  * REV15: the letters are filled like a lava lamp: soft amber blobs keep drifting
  * inside the glyphs (`wordmark-lava`, background-clip: text, globals.css).
  */
-export function Wordmark360({ className }: Wordmark360Props) {
+export function Wordmark360({ className, subtitle = "lg" }: Wordmark360Props) {
   return (
     <span
       role="img"
@@ -49,7 +54,7 @@ export function Wordmark360({ className }: Wordmark360Props) {
       <span
         aria-hidden="true"
         data-wordmark-subtitle=""
-        className="ml-[0.34em] hidden items-baseline lg:inline-flex"
+        className={cn("ml-[0.34em] items-baseline", subtitle === "always" ? "inline-flex" : "hidden lg:inline-flex")}
       >
         <span>De</span>
         <span className="relative inline-block">

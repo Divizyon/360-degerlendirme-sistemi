@@ -95,7 +95,7 @@ describe("AppNav mobile bottom bar", () => {
 });
 
 describe("AppNav desktop shell", () => {
-  it("shows the menu group and page as a breadcrumb and the 360° wordmark in the top bar", () => {
+  it("keeps the breadcrumb for screen readers and no 360° wordmark in the top bar (Efe 22 Ara)", () => {
     const html = renderToStaticMarkup(
       <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
     );
@@ -106,8 +106,8 @@ describe("AppNav desktop shell", () => {
     expect(topBar).toContain(">Benim</li>");
     expect(topBar).toContain('aria-current="page"');
     expect(topBar).toContain(">Değerlendirmelerim</li>");
-    expect(topBar).toContain('data-wordmark="360"');
-    expect(topBar).toContain('aria-label="360° Değerlendirme"');
+    expect(topBar).not.toContain('data-wordmark="360"');
+    expect(topBar).not.toContain("360° Değerlendirme</");
   });
 
   it("shows the user button with name, initials and role in the top bar", () => {
@@ -161,19 +161,21 @@ describe("AppNav desktop shell", () => {
     expect(html).toContain("pointer-events-none opacity-0");
   });
 
-  it("shows only the Divizyon logo in the menu head, named for screen readers (Efe rev50)", () => {
+  it("shows the 360° wordmark in the menu head in place of the Divizyon logo (Efe 22 Ara)", () => {
     const html = renderToStaticMarkup(<AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />);
     const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const head = html.slice(asideStart, html.indexOf("</a>", asideStart));
-    expect(head).toContain('aria-label="Divizyon 360° Değerlendirme"');
-    // Visible text = the text between tags (collected, not stripped: no sanitizer-like replace).
-    const visibleText = Array.from(head.matchAll(/>([^<]*)</g), (match) => match[1]).join("");
-    expect(visibleText).not.toContain("360° Değerlendirme");
-    // Efe (21 Ara): the larger logo with the lava layer (SidebarLogo).
-    expect(head).toContain("data-sidebar-logo");
-    expect(head).toContain("sidebar-logo-lava");
-    expect(head).toContain('alt="Divizyon"');
-    expect(head).toContain("h-[26px]");
+    expect(head).toContain('aria-label="360° Değerlendirme"');
+    expect(head).toContain("data-sidebar-wordmark");
+    expect(head).toContain('data-wordmark="360"');
+    // Closed rail: "Değerlendirme" faded out; it fades in when the menu opens. White base on the dark menu.
+    expect(head).toContain("[&amp;_[data-wordmark-subtitle]]:opacity-0");
+    expect(head).toContain("[&amp;_[data-wordmark-subtitle]]:invisible");
+    expect(head).toContain("group-data-[expanded=true]/side:[&amp;_[data-wordmark-subtitle]]:visible");
+    expect(head).toContain("group-data-[expanded=true]/side:[&amp;_[data-wordmark-subtitle]]:opacity-100");
+    expect(head).toContain("[--text-primary:var(--sidebar-active-text)]");
+    expect(head).not.toContain('alt="Divizyon"');
+    expect(head).not.toContain("divizyon-stack-light");
   });
 
   it("opens only with the menu button, not on hover or focus (REV18)", () => {
