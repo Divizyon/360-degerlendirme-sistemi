@@ -1,7 +1,9 @@
 "use client";
 
 // Program (iterasyon) seviye tanımları düzenleyicisi (Efe, 21 Aralık 2026). /program-seviyesi sayfasının içeriği.
-// Program ekibi seviye adı, alt/üst sınır (2 ondalık, iki uç dahil) ve sırayı elle girer; ekler, siler, kaydeder.
+// Program ekibi seviye adı, alt/üst sınır (2 ondalık, iki uç dahil; sabit 1–5 aralığı yok) ve sırayı elle girer;
+// ekler, siler, kaydeder. Sınır alanlarında sayı gibi görünen placeholder yoktur (Efe, 22 Ara): boş alan dolu
+// sanılmasın; boş sınırı olan satır kendi uyarısını alır ve boşluk hesabına girmez.
 // React Hook Form 7 + ortak Zod şeması (ADR-0007); kayıt Server Action'a gider ve orada rol ile şema yeniden
 // denetlenir, çakışmayı veritabanı da reddeder. Boşluk kaydı engellemez, uyarılır.
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
@@ -82,6 +84,9 @@ export function IterationLevelsEditor({
   const formId = useId();
 
   const gaps = findGaps(toLevels(watched));
+  const incompleteRows = watched.flatMap((row, index) =>
+    row && (row.min.trim() === "" || row.max.trim() === "") ? [row.label.trim() || `${index + 1}. seviye`] : [],
+  );
 
   const submit = handleSubmit((values) => {
     setFeedback(null);
@@ -155,7 +160,6 @@ export function IterationLevelsEditor({
                         id={`${base}-min`}
                         inputMode="decimal"
                         disabled={!canEdit}
-                        placeholder="1,00"
                         className="text-right tabular-nums"
                         aria-invalid={errors.min ? true : undefined}
                         defaultValue={field.min}
@@ -170,7 +174,6 @@ export function IterationLevelsEditor({
                         id={`${base}-max`}
                         inputMode="decimal"
                         disabled={!canEdit}
-                        placeholder="5,00"
                         className="text-right tabular-nums"
                         aria-invalid={errors.max ? true : undefined}
                         defaultValue={field.max}
@@ -220,6 +223,10 @@ export function IterationLevelsEditor({
           </ol>
         )}
       </SectionCard>
+
+      {incompleteRows.length > 0 && (
+        <StatusMessage variant="warning">Alt ya da üst sınırı boş seviye var: {incompleteRows.join(", ")}.</StatusMessage>
+      )}
 
       {gaps.length > 0 && fields.length > 0 && (
         <StatusMessage variant="warning">
