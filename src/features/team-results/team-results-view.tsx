@@ -7,15 +7,14 @@ import type * as React from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatScore } from "@/features/results/calculate-results";
 import { rankStrengths, scorePercent } from "@/features/results/result-visuals-math";
-import { Gauge } from "@/components/ui-kit/gauge";
 import { heatStyle } from "@/components/ui-kit/heat-cell";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
-import { cn } from "@/lib/utils";
 
 import { TEAM_RESULTS_MESSAGES, type TeamResultsPageData } from "./load-team-results";
+import { ProgramCard, SprintComparison } from "./program-cards";
 
 export const SPRINT_PARAM = "sprint";
 /** Efe (22 Ara): sayfa sekmelere bölündü; varsayılan Genel bakış, ?sekme=kisiler Kişiler (yalnız program ekibi). */
@@ -55,115 +54,14 @@ function scopedLink(data: TeamResultsPageData, sprintId: number): TeamResultsLin
 /** Aynı sprintte birden çok değerlendirmesi olan ekipte hangi değerlendirme: ?sira=2. */
 export const ROUND_PARAM = "sira";
 
-const SCALE = "(1–5)";
-const BAR_COLORS = ["var(--accent-default)", "var(--chart-mentor)", "var(--status-success-fg)"] as const;
 
 export type TeamResultsAudience = "program" | "director";
-
-function signed(value: number): string {
-  return `${value >= 0 ? "+" : "−"}${formatScore(Math.abs(value))}`;
-}
 
 function InfoTip({ text }: { text: string }) {
   return (
     <span title={text} aria-label={text} className="ml-2 inline-flex align-middle text-[var(--text-secondary)]">
       <Info aria-hidden="true" className="size-4" />
     </span>
-  );
-}
-
-function ProgramCard({ data }: { data: TeamResultsPageData }) {
-  const overview = data.programOverview;
-  const average = overview?.overall.average ?? null;
-  const delta = data.previousSprintDelta ?? null;
-  return (
-    <SectionCard
-      title="Program geneli"
-      description={
-        overview ? (
-          <>
-            {overview.publishedTeamCount} / {overview.teamCount} ekip yayımlandı
-          </>
-        ) : undefined
-      }
-      className="text-center"
-    >
-      {average === null ? (
-        <p className="font-heading text-[2.4em] font-semibold text-[var(--text-secondary)]">—</p>
-      ) : (
-        <>
-          <Gauge value={average} label={`Program genel puanı ${SCALE}`} valueText={formatScore(average)} />
-          <p className="-mt-3 font-heading text-[2.4em] leading-none font-semibold tabular-nums">
-            {formatScore(average)}
-            <span className="text-base font-semibold text-[var(--text-secondary)]"> / 5</span>
-          </p>
-        </>
-      )}
-      {delta === null ? (
-        <p className="text-sm text-[var(--text-secondary)]">Önceki sprintle karşılaştırma yok</p>
-      ) : (
-        <p className="flex justify-center">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-[var(--radius-button)] px-2.5 py-0.5 text-xs font-semibold tabular-nums",
-              delta >= 0
-                ? "bg-[color-mix(in_srgb,var(--status-success-fg)_12%,var(--bg-surface))] text-[var(--status-success-fg)]"
-                : "bg-[color-mix(in_srgb,var(--status-error-fg)_12%,var(--bg-surface))] text-[var(--status-error-fg)]",
-            )}
-          >
-            {delta >= 0 ? "▲" : "▼"} {signed(delta)} önceki sprinte göre
-          </span>
-        </p>
-      )}
-    </SectionCard>
-  );
-}
-
-/**
- * "Sprint karşılaştırması" (Efe, 21 Ara; eski "Ekip karşılaştırması"nın yerinde, aynı kalıp): iterasyonun her
- * sprinti bir satır, "%katılım · puan" ve çubuk; kesikli çizgi bu sprintlerin ortalaması. Puan sprintin bütün
- * değerlendirmelerinin (turlar dahil) dönem ağırlıklarıyla hesaplanmış genel puan ortalaması (sprintScore).
- */
-function SprintComparison({ data }: { data: TeamResultsPageData }) {
-  const rows = data.sprintComparison?.rows ?? [];
-  const average = data.sprintComparison?.programAverage ?? null;
-  if (rows.length === 0) return null;
-  return (
-    <SectionCard title="Sprint karşılaştırması" description="Sprint genel puanı · kesikli çizgi program ortalaması">
-      <div className="relative flex flex-col gap-3.5">
-        {rows.map((row, index) => (
-          <div key={row.sprintId} className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="font-semibold">{row.name}</span>
-              <span className="tabular-nums">
-                {row.percent !== null && <span className="text-[var(--text-secondary)]">%{row.percent} katılım · </span>}
-                {row.average === null ? (
-                  <span className="text-[var(--text-secondary)]">—</span>
-                ) : (
-                  <b>{formatScore(row.average)}</b>
-                )}
-              </span>
-            </div>
-            {row.average === null ? (
-              <div
-                aria-hidden="true"
-                className="h-3 rounded-[var(--radius-button)] bg-[repeating-linear-gradient(135deg,var(--bg-muted)_0_5px,var(--bg-card)_5px_10px)]"
-              />
-            ) : (
-              <MeterBar percent={scorePercent(row.average)} size="lg" color={BAR_COLORS[index % BAR_COLORS.length]} />
-            )}
-          </div>
-        ))}
-        {average !== null && (
-          <div
-            aria-hidden="true"
-            title={`Program ortalaması: ${formatScore(average)}`}
-            className="pointer-events-none absolute inset-y-0 border-l-2 border-dashed border-[var(--border-strong)]"
-            style={{ left: `${scorePercent(average)}%` }}
-          />
-        )}
-      </div>
-    </SectionCard>
   );
 }
 
@@ -295,6 +193,7 @@ export function TeamResultsView({
   people,
   tab = "overview",
   topBar,
+  levelDistribution,
 }: {
   data: TeamResultsPageData;
   audience?: TeamResultsAudience;
@@ -306,6 +205,8 @@ export function TeamResultsView({
   tab?: TeamResultsTab;
   /** Efe (23 Ara): başlığın altındaki ortak üst bölüm (ResultsModeSwitch: sekmeler, seçiciler, işlemler). */
   topBar?: React.ReactNode;
+  /** "Program geneli" kartındaki kişi dağılımı; yalnız program ekibi rolüne sayfada üretilir. */
+  levelDistribution?: React.ReactNode;
 }) {
   const activeTab: TeamResultsTab = audience === "program" ? tab : "overview";
   // Efe (22 Ara): başlığın altındaki açıklama satırı kalktı; bilgi (i) ikonu başlıkta kalır.
@@ -341,7 +242,7 @@ export function TeamResultsView({
   // Efe (21 Ara): one grid for both audiences, no empty column. Sprint trendi card removed.
   const topRow = (
     <div className="grid gap-4 lg:grid-cols-3">
-      <ProgramCard data={data} />
+      <ProgramCard data={data} levelDistribution={audience === "program" ? levelDistribution : undefined} />
       {programLevel ?? (
         <SectionCard title="Program seviyesi" description={data.selectedSprint.name} tone="accent">
           <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>

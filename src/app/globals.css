@@ -338,6 +338,27 @@
 .overview-meter-rise > div {
   animation: overview-fill 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* Sonuçlar → Genel bakış: gösterge yayı ve ibresi sıfırdan, trend çizgisi soldan açılır. 346 = yay uzunluğu (π × 110). */
+@keyframes overview-gauge-arc {
+  from { stroke-dashoffset: 346; }
+}
+@keyframes overview-gauge-needle {
+  from { transform: rotate(var(--needle-from)); }
+}
+@keyframes overview-trend {
+  /* Yanlarda 1.25rem pay: ilk ve son sprintin adı kenarda kesilmesin. */
+  from { clip-path: inset(0 100% 0 -1.25rem); }
+  to { clip-path: inset(0 -1.25rem); }
+}
+.overview-gauge-arc {
+  animation: overview-gauge-arc 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.overview-gauge-needle {
+  animation: overview-gauge-needle 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.overview-trend-rise {
+  animation: overview-trend 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 .overview-day-rise {
   transform-origin: left center;
   animation: overview-day 600ms ease-out both;
@@ -347,6 +368,9 @@
   .overview-ring,
   .overview-ring-label,
   .overview-meter-rise > div,
+  .overview-gauge-arc,
+  .overview-gauge-needle,
+  .overview-trend-rise,
   .overview-day-rise {
     animation: none !important;
   }

@@ -49,7 +49,11 @@ export function buildSprintTrend(input: {
 export type SprintComparisonRow = {
   sprintId: number;
   name: string;
-  /** sprintScore; yayımlanmış puanı yoksa null ("—"). */
+  /** Yayımlanmış en az bir değerlendirmesi var mı. */
+  published?: boolean;
+  /** Sprintin bitiş tarihi, ör. "14 Oca". */
+  endsLabel?: string;
+  /** sprintScore; yayımlanmış puanı yoksa null. */
   average: number | null;
   /** Yayımlanmış dönemlerindeki tamamlanan görev yüzdesi; görev bilgisi yoksa null. */
   percent: number | null;
@@ -61,7 +65,7 @@ export type SprintComparisonRow = {
  * aynı formülle. Katılım: sprintin yayımlanmış dönemlerinde tamamlanan / atanan görev.
  */
 export function buildSprintComparison(input: {
-  sprintsOldestFirst: readonly { id: number; name: string }[];
+  sprintsOldestFirst: readonly { id: number; name: string; endsLabel?: string }[];
   periods: readonly { id: string; sprintId: number }[];
   totals: readonly PeriodTotal[];
   participation?: readonly { periodId: string; assignedCount: number; completedCount: number }[];
@@ -79,6 +83,8 @@ export function buildSprintComparison(input: {
     return {
       sprintId: sprint.id,
       name: sprint.name,
+      published: periodIds.size > 0,
+      ...(sprint.endsLabel ? { endsLabel: sprint.endsLabel } : {}),
       average: sprintScore(periodIds, input.totals).average,
       percent: assigned === 0 ? null : Math.round((completed * 100) / assigned),
     };
@@ -88,6 +94,26 @@ export function buildSprintComparison(input: {
     input.totals,
   ).average;
   return { rows, programAverage };
+}
+
+type TeamExtreme = { name: string; score: number };
+
+/**
+ * Sprintin en yüksek ve en düşük puanlı ekibi. Ekibin birden çok değerlendirmesi varsa puanı olan sonuncusu alınır. Puanlı
+ * ikiden az ekip varsa ya da hepsi aynı puandaysa null (karşılaştırma yok).
+ */
+export function teamExtremes(
+  teams: readonly { teamId: number; teamName: string; round?: number; overall: number | null }[],
+): { highest: TeamExtreme; lowest: TeamExtreme } | null {
+  const latest = new Map<number, { name: string; score: number; round: number }>();
+  for (const { teamId, teamName, round = 1, overall } of teams) {
+    if (overall === null || round < (latest.get(teamId)?.round ?? 0)) continue;
+    latest.set(teamId, { name: teamName, score: overall, round });
+  }
+  const sorted = [...latest.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "tr"));
+  const [highest, lowest] = [sorted.at(0), sorted.at(-1)];
+  if (!highest || !lowest || highest.score === lowest.score) return null;
+  return { highest: { name: highest.name, score: highest.score }, lowest: { name: lowest.name, score: lowest.score } };
 }
 
 /** Seçili sprintin bir önceki (daha eski) sprinte göre farkı; ikisinden biri yoksa null. */

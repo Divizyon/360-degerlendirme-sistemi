@@ -27,6 +27,8 @@ import { listIterationLevelsForCard } from "@/features/program-levels/iteration-
 import { LEVEL_PAGES, levelPageHref } from "@/features/program-levels/level-pages";
 import { canOpenProgramLevels } from "@/features/program-levels/program-level-nav-link";
 import { getSprintPeople } from "@/features/sprint-people/data";
+import type { SprintPeriodRef } from "@/features/sprint-people/build-sprint-people";
+import { LevelDistribution } from "@/features/sprint-people/level-distribution";
 import { SprintPeopleCard } from "@/features/sprint-people/sprint-people-card";
 import { getTeamResultsPageData } from "@/features/team-results/data";
 import { IMPORTS_HREF } from "@/features/team-results/imports-link";
@@ -62,6 +64,12 @@ async function ResultsActionMenu({ programLevelsHref, canImport }: { programLeve
     ...(canImport ? [{ label: "Aktarım", href: IMPORTS_HREF }] : []),
   ];
   return <ActionMenu items={items} />;
+}
+
+/** Kişilerin seviye dağılımı (yalnız program ekibi). Okunamazsa kart onsuz gösterilir. */
+async function PeopleLevelDistribution({ periods, iterationId }: { periods: SprintPeriodRef[]; iterationId: number }) {
+  const [people, levels] = await Promise.all([getSprintPeople(periods), listIterationLevelsForCard(iterationId, "person")]);
+  return people.ok && levels !== null ? <LevelDistribution people={people.data} levels={levels} /> : null;
 }
 
 async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/sonuclar/ekipler">["searchParams"] }) {
@@ -190,9 +198,10 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   const selectedSprint = result.data.selectedSprint;
   const isProgramTeam = role.status === "ok" && role.role === "program_ekibi";
   // Efe (22 Ara): kişiler ayrı sekmede; veri yalnız o sekme açıkken okunur.
+  const sprintPeriods = result.data.teams.map((team) => ({ periodId: team.periodId, teamName: team.teamName }));
   const peopleResult =
     isProgramTeam && tab === "people" && selectedSprint !== null
-      ? await getSprintPeople(result.data.teams.map((team) => ({ periodId: team.periodId, teamName: team.teamName })))
+      ? await getSprintPeople(sprintPeriods)
       : null;
   const peopleCard =
     peopleResult && selectedSprint ? (
@@ -212,6 +221,13 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       people={peopleCard}
       tab={tab}
       programLevel={programLevelCard}
+      levelDistribution={
+        isProgramTeam && tab === "overview" && iterationId !== null ? (
+          <Suspense fallback={null}>
+            <PeopleLevelDistribution periods={sprintPeriods} iterationId={iterationId} />
+          </Suspense>
+        ) : undefined
+      }
       topBar={
         <ResultsModeSwitch
           current="sprint"

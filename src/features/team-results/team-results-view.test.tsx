@@ -144,8 +144,9 @@ describe("TeamResultsView", () => {
           previousSprintDelta: 0.3,
           sprintComparison: {
             rows: [
-              { sprintId: 1, name: "Sprint 1", average: 3.2, percent: 90 },
-              { sprintId: 3, name: "Sprint 3", average: null, percent: null },
+              { sprintId: 1, name: "Sprint 1", published: true, average: 3.2, percent: 90 },
+              { sprintId: 2, name: "Sprint 2", published: true, average: 3.5, percent: 79 },
+              { sprintId: 3, name: "Sprint 3", published: false, endsLabel: "14 Oca", average: null, percent: null },
             ],
             programAverage: 3.2,
           },
@@ -156,7 +157,13 @@ describe("TeamResultsView", () => {
     // Efe (21 Ara): "Ekip karşılaştırması" kalktı, yerinde aynı kalıpta sprint satırları.
     expect(html).not.toContain("Ekip karşılaştırması");
     expect(html).toContain("Sprint karşılaştırması");
-    expect(html).toMatch(/%(<!-- -->)?90(<!-- -->)? katılım · /);
+    expect(html).toMatch(/%(<!-- -->)?90(<!-- -->)? katılım/);
+    // Efe (23 Ara): fark önceki sprinte göre; yayımlanmamış sprintte çubuk yerine durum ve bitiş; iki puanla trend çizgisi.
+    expect(html).toMatch(/\+(<!-- -->)?0,3/);
+    expect(html).toContain("Henüz yayımlanmadı");
+    expect(html).toMatch(/Sprint bitişi: (<!-- -->)?14 Oca/);
+    expect(html).toContain("Sprint puan trendi");
+    expect(html).toMatch(/Katılım<\/dt>.*?%79/);
     expect(html).toContain("Sprint 3");
     expect(html).toContain('title="Program ortalaması: 3,2"');
     // Efe (21 Ara): Sprint trendi kartı kalktı; fark Program geneli kartında kalır.
@@ -164,6 +171,12 @@ describe("TeamResultsView", () => {
     expect(html).toContain("önceki sprinte göre");
     expect(html).toContain("Güçlü yönler");
     expect(html).toContain("Gelişim alanları");
+  });
+
+  it("kişi dağılımı yalnız program ekibinde (Efe, 23 Ara)", () => {
+    const slot = <div data-slot="levels" />;
+    expect(renderToStaticMarkup(<TeamResultsView data={data} levelDistribution={slot} />)).toContain('data-slot="levels"');
+    expect(renderToStaticMarkup(<TeamResultsView data={data} audience="director" levelDistribution={slot} />)).not.toContain('data-slot="levels"');
   });
 
   it("direktöre yalnız ortalamalar ve yetkinlik × ekip haritası gösterilir (PAGES.dir)", () => {
@@ -188,10 +201,12 @@ describe("TeamResultsView", () => {
       />,
     );
     expect(withParticipation).toContain("Sprint karşılaştırması");
-    expect(withParticipation).toMatch(/%(<!-- -->)?92(<!-- -->)? katılım · /);
+    expect(withParticipation).toMatch(/%(<!-- -->)?92(<!-- -->)? katılım/);
+    // Tek sprintte trend ve fark yok.
+    expect(withParticipation).not.toContain("Sprint puan trendi");
 
     const without = renderToStaticMarkup(<TeamResultsView data={data} audience="director" />);
-    expect(without).not.toContain("katılım · ");
+    expect(without).not.toContain("katılım");
   });
 
   it("renders the provided programLevel card directly for both director and program audiences", () => {
