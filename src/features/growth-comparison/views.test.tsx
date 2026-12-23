@@ -59,6 +59,8 @@ describe("GrowthHomeView", () => {
     expect(html.indexOf(">Çınar<")).toBeLessThan(html.indexOf(">Ardıç<"));
     expect(html).toContain('data-rank="1"');
     expect(html).not.toContain("lucide-arrow-right");
+    // Efe (23 Ara): no "Neyi karşılaştırmak istiyorsun?" under the title.
+    expect(html).not.toContain("Neyi karşılaştırmak istiyorsun");
   });
 
   it("explains an empty page and a term with a single sprint", async () => {

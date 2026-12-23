@@ -158,7 +158,8 @@ function TeamRow({ team }: { team: TeamStatus }) {
 export function GrowthHomeView({ home }: { home: GrowthHome }) {
   return (
     <section className="space-y-5" aria-labelledby="growth-heading">
-      <PageHeader title="Gelişim karşılaştırması" titleId="growth-heading" description="Neyi karşılaştırmak istiyorsun?" />
+      {/* Efe (23 Ara): no description under the title; the choice cards start right below it. */}
+      <PageHeader title="Gelişim karşılaştırması" titleId="growth-heading" />
 
       {home.teams.length === 0 ? (
         <EmptyState
