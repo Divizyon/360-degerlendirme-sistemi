@@ -13,6 +13,17 @@ import type { PeriodListItem } from "./load-period-list";
 import { SprintPageView } from "./sprint-page-view";
 import { buildSprintSections } from "./sprint-sections";
 
+/** Visible text of the rendered markup: tags are dropped until none is left (one pass could leave a tag behind). */
+function textOf(html: string): string {
+  let text = html.replace(/<!-- -->/g, "");
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, "");
+  } while (text !== previous);
+  return text;
+}
+
 function item(overrides: Partial<PeriodListItem>): PeriodListItem {
   return {
     id: "p",
@@ -144,8 +155,12 @@ describe("SprintPageView with inventories", () => {
   });
 
   it("makes a filter change visible: highlighted menu, result line, redrawn sections (Efe 23 Ara)", () => {
-    const summary = (html: string) =>
-      html.match(/<p aria-live="polite" data-filter-summary=""[^>]*>([\s\S]*?)<\/p>/)?.[1].replace(/<[^>]+>/g, "").replace(/<!-- -->/g, "");
+    const summaryHtml = (html: string) =>
+      html.match(/<p aria-live="polite" data-filter-summary=""[^>]*>([\s\S]*?)<\/p>/)?.[1];
+    const summary = (html: string) => {
+      const raw = summaryHtml(html);
+      return raw === undefined ? undefined : textOf(raw);
+    };
     const plain = view();
     expect(plain).not.toContain('data-active="true"');
     expect(summary(plain)).toMatch(/^\d+ değerlendirme$/);
