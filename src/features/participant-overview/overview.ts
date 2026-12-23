@@ -151,12 +151,16 @@ export function pickComment(view: MyPeriodResultView | null): OverviewComment | 
   return first ? { text: first.text, author: first.author, competency: first.competency } : null;
 }
 
+const SPRINT_NAME = /\b(?:sprint|spr)[\s-]*\d+/i;
+
 /**
- * Çizginin altındaki kısa ad: "SPR-04 – Divizyon Günlüğü" → "SPR-04". Aynı sprintin birden çok
+ * Çizginin altındaki kısa ad, başlığın sprinti söyleyen parçasıdır: "SPR-04 – Divizyon Günlüğü" → "SPR-04",
+ * "Program İzleme · Sprint 1" → "Sprint 1". Sprint yazmıyorsa ilk parça kalır. Aynı sprintin birden çok
  * değerlendirmesi karışmasın diye sırası kalır: "SPR-04 · 2. değerlendirme" → "SPR-04 · 2.".
  */
 export function shortPeriodTitle(title: string): string {
-  const base = title.split(/\s+[–·-]\s+/)[0] || title;
+  const parts = title.split(/\s+[–·-]\s+/);
+  const base = parts.find((part) => SPRINT_NAME.test(part)) ?? (parts[0] || title);
   const round = /·\s+(\d+\.) değerlendirme$/.exec(title)?.[1];
   return round ? `${base} · ${round}` : base;
 }

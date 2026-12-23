@@ -7,13 +7,14 @@ import {
   formatNotificationRaterTypes,
   formatReminderNotification,
 } from "@/features/evaluation/reminder-notifications";
-import { MY_RESULTS_PERIOD_PARAM } from "@/features/results/my-results-period-param";
+import { myResultsPeriodLink } from "@/features/results/my-results-period-param";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
 import type { RaterType } from "@/lib/rater-types";
 
 import type { NotificationItem } from "./notifications";
 
 type PeriodForms = {
+  title: string;
   /** Dönem açık ve süresi geçmemiş; form doldurulabilir. */
   canFill: boolean;
   endsAt: string;
@@ -57,6 +58,7 @@ function collectPeriodForms(evaluations: readonly AssignedEvaluationItem[], now:
   const byPeriod = new Map<string, PeriodForms>();
   for (const item of evaluations) {
     const forms = byPeriod.get(item.periodId) ?? {
+      title: item.periodTitle,
       canFill: item.periodStatus === "active" && Date.parse(item.periodEndsAt) > now.getTime(),
       endsAt: item.periodEndsAt,
       total: 0,
@@ -80,7 +82,8 @@ function collectPeriodForms(evaluations: readonly AssignedEvaluationItem[], now:
 type Texts = Pick<ParticipantNotification, "emoji" | "title" | "message" | "deadline" | "actionLabel">;
 
 function textsOf(item: NotificationItem, forms: PeriodForms | undefined, now: Date): Texts {
-  const period = item.periodTitle ?? null;
+  // Envanter dönemlerinin başlığı boştur; adı ("Bitiş envanteri") görev listesinden gelir.
+  const period = item.periodTitle ?? forms?.title ?? null;
   const titled = (withPeriod: (name: string) => string) => (period ? withPeriod(period) : item.title);
   const base = { message: null, deadline: null, actionLabel: null };
 
@@ -158,7 +161,7 @@ function textsOf(item: NotificationItem, forms: PeriodForms | undefined, now: Da
 function hrefOf(item: NotificationItem): string | null {
   if (!item.periodId) return item.href;
   if (item.category === "results") {
-    return `/sonuclarim?${new URLSearchParams({ [MY_RESULTS_PERIOD_PARAM]: item.periodId }).toString()}`;
+    return myResultsPeriodLink(item.periodId);
   }
   return item.category === "period" || item.category === "reminder" ? taskPeriodHref(item.periodId) : item.href;
 }

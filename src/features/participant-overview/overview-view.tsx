@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { formatScore } from "@/features/results/calculate-results";
+import { myResultsPeriodLink } from "@/features/results/my-results-period-param";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -188,12 +189,13 @@ function TrendCard({ trend }: { trend: ActionResult<ScoreTrendPoint[]> }) {
               <ScoreSparkline
                 points={trend.data.map((point) => ({
                   id: point.periodId,
+                  title: point.title,
                   label: shortPeriodTitle(point.title),
                   score: point.score,
                 }))}
               />
             ) : null}
-            <Link href="/sonuclarim" className={buttonVariants({ variant: "ghost", className: "mt-auto" })}>
+            <Link href={myResultsPeriodLink(latest.periodId)} className={buttonVariants({ variant: "ghost", className: "mt-auto" })}>
               Sonuçlarımı gör
             </Link>
           </>

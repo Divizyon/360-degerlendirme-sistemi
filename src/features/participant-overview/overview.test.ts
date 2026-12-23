@@ -113,6 +113,9 @@ describe("labels", () => {
   it("shortens period titles and signs changes", () => {
     expect(shortPeriodTitle("SPR-04 – Divizyon Günlüğü")).toBe("SPR-04");
     expect(shortPeriodTitle("SPR-04 – Günlük · 2. değerlendirme")).toBe("SPR-04 · 2.");
+    expect(shortPeriodTitle("Program İzleme · Sprint 1")).toBe("Sprint 1");
+    expect(shortPeriodTitle("Program İzleme · Sprint 1 · 2. değerlendirme")).toBe("Sprint 1 · 2.");
+    expect(shortPeriodTitle("Bahar SPR-02 – Günlük")).toBe("Bahar SPR-02");
     expect(shortPeriodTitle("Ana Envanter")).toBe("Ana Envanter");
     expect([formatChange(0.2), formatChange(-0.3), formatChange(0)]).toEqual(["+0,2", "−0,3", "0,0"]);
   });

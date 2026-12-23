@@ -91,6 +91,15 @@ describe("buildNotificationGroups", () => {
     expect(late).toMatchObject({ message: "Bu dönemin süresi doldu.", actionLabel: null });
   });
 
+  it("names an inventory period, which has no title of its own, from the forms", () => {
+    const untitled = { ...item("7", "period_started", "p1", "2026-12-20T06:00:00Z"), periodTitle: null };
+    const [group] = buildNotificationGroups([untitled], {
+      ...context,
+      evaluations: [form("assigned", { periodTitle: "Bitiş envanteri", relation: "self" })],
+    });
+    expect(group.head.title).toBe("Bitiş envanteri dönemi başladı");
+  });
+
   it("adds the score and its change to a results notice", () => {
     const [group] = buildNotificationGroups([item("2", "results_published", "p1", "2026-12-22T06:00:00Z")], {
       ...context,

@@ -30,7 +30,9 @@ describe("OverviewView", () => {
     );
     expect(html).toContain("6 formun kaldı, 9 gün var");
     expect(html).toContain("1/3");
-    expect(html).toContain("Genel puanların: SPR-00 3,8, SPR-04 4,0");
+    expect(html).toContain("Genel puanların: SPR-00 – Günlük 3,8, SPR-04 – Günlük 4,0");
+    // Kartta puanı yazan dönem açılır (Sonuçlarım kendi başına en son yayımlananı açar).
+    expect(html).toContain('href="/sonuclarim?donem=SPR-04"');
     expect(html).toContain("+0,2");
     expect(html).toContain("Akran · anonim");
     expect(html).toContain('href="/sonuclarim?gorunum=yorumlar"');

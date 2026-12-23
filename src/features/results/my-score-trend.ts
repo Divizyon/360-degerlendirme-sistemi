@@ -20,7 +20,7 @@ export type ScoreTrendPoint = {
 const toTenths = (score: number) => Math.round((score + Number.EPSILON) * 10);
 
 /**
- * `periods` yeniden eskiye sıralıdır, `scores` aynı sıradadır. Sonuç eskiden yeniye döner;
+ * `periods` bitiş tarihine göre yeniden eskiye sıralıdır, `scores` aynı sıradadır. Sonuç eskiden yeniye döner;
  * puanı gösterilemeyen dönem noktalara girmez, ondan sonraki dönemin farkı da boş kalır.
  */
 export function buildScoreTrend(

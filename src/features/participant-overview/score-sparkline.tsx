@@ -3,7 +3,7 @@
 import { formatScore } from "@/features/results/calculate-results";
 import { cn } from "@/lib/utils";
 
-type Point = { id: string; label: string; score: number };
+type Point = { id: string; title: string; label: string; score: number };
 
 export function ScoreSparkline({ points }: { points: readonly Point[] }) {
   const x = (index: number) => ((index + 0.5) / points.length) * 100;
@@ -11,7 +11,7 @@ export function ScoreSparkline({ points }: { points: readonly Point[] }) {
   return (
     <div
       role="img"
-      aria-label={`Genel puanların: ${points.map((point) => `${point.label} ${formatScore(point.score)}`).join(", ")}`}
+      aria-label={`Genel puanların: ${points.map((point) => `${point.title} ${formatScore(point.score)}`).join(", ")}`}
       className="w-full max-w-[520px] pt-6 text-xs tabular-nums"
     >
       <div className="relative h-28 border-b border-[var(--border-default)]">
