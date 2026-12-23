@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { getResultsPageData } from "@/features/results/data";
 import type { SearchParams } from "@/features/period/period-list-filters";
 import { getInventoryResultsPageData } from "@/features/results/inventory-results-data";
@@ -37,6 +38,7 @@ export default function PeriodResultsPage({ params, searchParams }: PeriodResult
 }
 
 async function PeriodResultsContent({ params, searchParams }: PeriodResultsPageProps) {
+  await redirectDirector();
   const [{ periodId }, query] = await Promise.all([params, searchParams]);
   // `?kisi=<katılımcı id>`: yalnız o kişinin sonucu gösterilir.
   const focusParticipantId = readFocusParticipantId(query);

@@ -52,7 +52,7 @@ export function MyOverallScore({ overall, breakdown, errorMessage }: MyOverallSc
             </p>
           )}
           {errorMessage === undefined && breakdown ? (
-            <WeightBreakdown breakdown={breakdown} className="mt-5 border-t border-[var(--border-card)] pt-4" />
+            <WeightBreakdown breakdown={breakdown} className="mt-5 border-t border-[var(--border-default)] pt-4" />
           ) : null}
         </CardContent>
       </Card>

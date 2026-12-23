@@ -49,7 +49,7 @@ export function IterationLevelCard({
     <section
       aria-label={`Program seviyesi: ${sprintName}`}
       data-slot="program-level-card"
-      className="flex flex-col gap-1 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))] p-5"
+      className="flex flex-col gap-1 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
     >
       <div className="mb-2 min-w-0">
         <h3 className="text-h3">Program seviyesi</h3>
@@ -84,7 +84,7 @@ export function IterationLevelCard({
                 aria-current={current ? "true" : undefined}
                 className={cn(
                   "flex items-center justify-between gap-3 rounded-[var(--radius-button)] px-2.5 py-1.5",
-                  current ? "bg-[var(--bg-surface)] font-semibold shadow-[var(--shadow-rest)]" : "text-[var(--text-secondary)]",
+                  current ? "bg-[var(--bg-muted)] font-semibold" : "text-[var(--text-secondary)]",
                 )}
               >
                 <span className="min-w-0 truncate">{level.label}</span>

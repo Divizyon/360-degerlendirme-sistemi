@@ -1,16 +1,16 @@
 "use client";
 
 // "Yetkinlik profilin": two periods on one radar, for the overall score or one relation.
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RadarOrBars } from "@/components/ui-kit/radar-or-bars";
-import { selectClassName } from "@/features/period/form-styles";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 
 import { formatScore, RELATIONS, type Relation } from "./calculate-results";
 import { competencyChanges, type JourneyPeriod } from "./my-journey";
 import { profileSentence } from "./my-result-sentences";
-import { ChangeChip, Insight, Legend, PERIOD_COLORS, RELATION_SHORT_LABELS } from "./result-pieces";
+import { DeltaOrDash, Insight, Legend, PERIOD_COLORS, RELATION_SHORT_LABELS } from "./result-pieces";
 
 const text = (score: number | null) => (score === null ? "—" : formatScore(score));
 
@@ -24,7 +24,6 @@ export function CompetencyProfileCard({
   /** The second period is the newer one. */
   forward: boolean;
 }) {
-  const id = useId();
   const [relation, setRelation] = useState<Relation | null>(null);
   const changes = competencyChanges(first, second, relation);
   // A missing score would be drawn as 0, so only competencies with both scores are on the chart.
@@ -40,24 +39,16 @@ export function CompetencyProfileCard({
           <CardTitle as="h2">Yetkinlik profilin</CardTitle>
           <Legend items={series.map((item) => ({ label: item.name, color: item.color }))} />
         </div>
-        <div className="flex w-full flex-col gap-1 sm:w-56">
-          <label htmlFor={id} className="text-sm text-[var(--text-secondary)]">
-            Kimin puanı
-          </label>
-          <select
-            id={id}
-            value={relation ?? ""}
-            onChange={(event) => setRelation(RELATIONS.find((item) => item === event.target.value) ?? null)}
-            className={selectClassName}
-          >
-            <option value="">Genel</option>
-            {RELATIONS.map((item) => (
-              <option key={item} value={item}>
-                {RELATION_SHORT_LABELS[item]}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* UI/UX (23 Ara): inline label and menu (FilterSelect), only picks from the numbers on the page. */}
+        <FilterSelect
+          label="Kimin puanı"
+          selectedValue={relation ?? "genel"}
+          onSelect={(value) => setRelation(RELATIONS.find((item) => item === value) ?? null)}
+          options={[
+            { value: "genel", label: "Genel", href: "#" },
+            ...RELATIONS.map((item) => ({ value: item, label: RELATION_SHORT_LABELS[item], href: "#" })),
+          ]}
+        />
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -80,7 +71,7 @@ export function CompetencyProfileCard({
                 <span className="font-semibold">{item.name}</span>
                 <span className="flex items-center gap-2 font-semibold tabular-nums">
                   {text(item.first)} → {text(item.second)}
-                  <ChangeChip difference={item.difference} />
+                  <DeltaOrDash difference={item.difference} />
                 </span>
               </li>
             ))}

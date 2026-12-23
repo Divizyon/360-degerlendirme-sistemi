@@ -74,7 +74,7 @@ describe("TeamResultsView", () => {
     for (const audience of ["program", "director"] as const) {
       const html = renderToStaticMarkup(<TeamResultsView data={data} audience={audience} />);
       expect(html).not.toContain("Yayımlanmış ekiplerin");
-      expect(html).toMatch(/<h1[^>]*>Sprint sonuçları<span[^>]*title="[^"]+"/);
+      expect(html).toMatch(/<h1[^>]*>Sprint sonuçları<button[^>]*aria-label="[^"]+"/);
     }
   });
 
@@ -209,6 +209,10 @@ describe("TeamResultsView", () => {
 
     expect(html).not.toContain("yalnızca <b>ortalamalar</b>");
     expect(html).toContain("Yetkinlik × ekip");
+    // Efe (23 Ara): satırın tamamı o ekibi seçer; ekip seçiliyken bağlantı yok.
+    expect(html).toMatch(new RegExp(`data-slot="row-link"[^>]*href="[^"]*ekip=${data.teams[0].teamId}"|href="[^"]*ekip=${data.teams[0].teamId}"[^>]*data-slot="row-link"`));
+    const oneTeam = { ...data, selectedTeamId: data.teams[0].teamId };
+    expect(renderToStaticMarkup(<TeamResultsView data={oneTeam} audience="director" />)).not.toContain('data-slot="row-link"');
     // Efe (21 Ara): iki görünüm aynı ızgara; "En yüksek ekip" kartı kalktı.
     expect(html).not.toContain("En yüksek ekip");
     expect(html).not.toContain("Öz – diğerleri");

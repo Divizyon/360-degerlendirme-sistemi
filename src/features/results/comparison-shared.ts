@@ -29,6 +29,26 @@ export function roundTwoDecimals(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+/** What the comparison pages need to put periods in order. */
+type OrderedPeriod = { title: string | null; startsAt: string; endsAt?: string | null };
+
+/** The date a period stands at: its end, or its start when the end is missing. */
+export function periodEndIso(period: OrderedPeriod): string {
+  return period.endsAt || period.startsAt;
+}
+
+/**
+ * Oldest first: by end, then start, then name. Not by publication (Efe, 23 Ara): results of several
+ * sprints can be published on the same day, which showed a later sprint as the earlier one.
+ */
+export function comparePeriods(a: OrderedPeriod, b: OrderedPeriod): number {
+  return (
+    Date.parse(periodEndIso(a)) - Date.parse(periodEndIso(b)) ||
+    Date.parse(a.startsAt) - Date.parse(b.startsAt) ||
+    (a.title ?? "").localeCompare(b.title ?? "", "tr", { numeric: true })
+  );
+}
+
 export type DeltaComputation =
   | { comparable: true; delta: number; isProgress: boolean }
   | { comparable: false; delta: null; isProgress: false; reason: "missing" | "scale_mismatch" };
@@ -99,3 +119,8 @@ export function formatTurkishDate(isoString: string | null): string {
   if (Number.isNaN(date.getTime())) return isoString;
   return TR_DATE_FORMATTER.format(date);
 }
+
+/** The comparison pages. The peer and baseline pages are opened from "Gelişim karşılaştırması" and lead back to it. */
+export const GROWTH_COMPARISON_PATH = "/karsilastirma/gelisim";
+export const PEER_COMPARISON_PATH = "/karsilastirma/akran";
+export const BASELINE_COMPARISON_PATH = "/karsilastirma/baslangic";

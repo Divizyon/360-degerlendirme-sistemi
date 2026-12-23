@@ -2,7 +2,7 @@
 // Yalnız gösterim; sayılar TeamProgress'ten gelir. Ortak görseller src/components/ui-kit'tedir.
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChangeBars } from "@/components/ui-kit/change-bars";
-import { changeTint, Heatmap } from "@/components/ui-kit/heatmap";
+import { changeSolid, Heatmap } from "@/components/ui-kit/heatmap";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { formatScore } from "@/features/results/calculate-results";
 
@@ -44,7 +44,7 @@ export function TeamOverview({ progress }: { progress: TeamProgress }) {
           </CardContent>
         </Card>
 
-        <Card className="gap-3 bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))] p-[22px]">
+        <Card className="gap-3 p-[22px]">
           <p className="text-sm text-[var(--text-secondary)]">Bitiş envanterini dolduran</p>
           <p className="font-heading text-[2.5rem] leading-none font-semibold tabular-nums">
             {end.filled} / {end.total}
@@ -83,7 +83,7 @@ export function TeamOverview({ progress }: { progress: TeamProgress }) {
                 label: member.name,
                 cells: member.sections.map((cell) => ({
                   text: cell.gap === null ? EMPTY_CELL : formatGap(cell.gap),
-                  background: member.status === "no_end" ? WAITING_CELL_BACKGROUND : changeTint(cell.gap),
+                  ...(member.status === "no_end" ? { background: WAITING_CELL_BACKGROUND } : changeSolid(cell.gap)),
                   title:
                     member.status === "no_end"
                       ? "Bitiş envanteri bekleniyor"

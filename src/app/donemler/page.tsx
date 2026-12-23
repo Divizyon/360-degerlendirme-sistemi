@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import {
   PeriodList,
   PeriodListHeaderActions,
@@ -48,6 +49,7 @@ async function PeriodListSection({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  await redirectDirector();
   const params = await searchParams;
   const parsedFilters = parsePeriodListFilters(params);
   const { status, ...queryFilters } = parsedFilters;

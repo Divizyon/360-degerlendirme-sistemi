@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { saveIterationLevelsAction, savePersonLevelsAction } from "./iteration-levels-actions";
 import { getIterationLevelsPageData } from "./iteration-levels-data";
 import { IterationLevelsEditor } from "./iteration-levels-editor";
+import { IterationLevelsTable } from "./iteration-levels-table";
 import type { LevelScope } from "./iteration-levels-load";
 import { LEVEL_PAGES, levelPageHref, OTHER_SCOPE, type ResultsReturn, resultsBackHref } from "./level-pages";
 
@@ -49,20 +50,23 @@ export async function LevelsPageContent({
     );
   }
 
-  const { iteration } = result.data;
+  // Direktör yalnız okur: "belirleme" başlığı ve diğer listeye geçiş düğmesi düzenleme çağrıştırmasın (Efe, 23 Ara).
+  const { iteration, canEdit } = result.data;
   return (
     <>
       <BackToResults ret={resultsReturn} />
       <PageHeader
-        title={title}
-        description={iteration ? `${iteration.name} · seviye adları ve puan aralıkları` : undefined}
+        title={canEdit ? title : LEVEL_PAGES[scope].readOnlyTitle}
+        description={iteration ? iteration.name : undefined}
         actions={
-          <Link
-            href={levelPageHref(other, iteration?.id ?? null, resultsReturn)}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            {LEVEL_PAGES[other].title}
-          </Link>
+          canEdit ? (
+            <Link
+              href={levelPageHref(other, iteration?.id ?? null, resultsReturn)}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              {LEVEL_PAGES[other].title}
+            </Link>
+          ) : undefined
         }
       />
       {iteration === null ? (
@@ -71,13 +75,14 @@ export async function LevelsPageContent({
             <StatusMessage variant="info">Henüz tanımlı bir program dönemi (iterasyon) yok.</StatusMessage>
           </CardContent>
         </Card>
+      ) : !canEdit ? (
+        <IterationLevelsTable levels={result.data.levels} />
       ) : (
         <IterationLevelsEditor
           key={`${scope}-${iteration.id}-${result.data.updatedAt ?? ""}`}
           iterationId={iteration.id}
           levels={result.data.levels}
           updatedAt={result.data.updatedAt}
-          canEdit={result.data.canEdit}
           onSave={scope === "person" ? savePersonLevelsAction : saveIterationLevelsAction}
         />
       )}

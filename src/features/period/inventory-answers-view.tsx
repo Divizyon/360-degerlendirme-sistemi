@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { BackLink } from "@/components/ui-kit/back-link";
 import { getPeriodStatusMeta } from "@/lib/status-labels";
 
 import { formatIstanbulDateTime } from "./date-time";
@@ -36,9 +37,7 @@ export function InventoryAnswersView({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
-          <Link href={PERIOD_LIST_PATH} className="w-fit text-sm font-medium underline">
-            Dönemlere dön
-          </Link>
+          <BackLink href={PERIOD_LIST_PATH}>Dönemlere dön</BackLink>
           <div className="flex flex-wrap items-center gap-3">
             <h1>{name} · Cevaplar</h1>
             <Badge variant={statusMeta.variant} className={statusMeta.className}>

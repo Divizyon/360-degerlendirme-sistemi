@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Bell } from "lucide-react";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/ui-kit/back-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { parsePeriodDetailTab, PERIOD_DETAIL_TAB_PARAM } from "@/features/period/period-detail";
 import { inventoryScopeCount } from "@/features/period/inventory-period";
 import { getInventoryPeriodExtras } from "@/features/period/inventory-period-data";
@@ -45,6 +46,7 @@ export default function PeriodDetailPage({ params, searchParams }: PageProps) {
 }
 
 async function PeriodDetailContent({ params, searchParams }: PageProps) {
+  await redirectDirector();
   const [{ periodId }, resolvedSearchParams] = await Promise.all([params, searchParams]);
   const tab = parsePeriodDetailTab(resolvedSearchParams[PERIOD_DETAIL_TAB_PARAM]);
   // The period loader checks session, role and the period id first.
@@ -55,9 +57,7 @@ async function PeriodDetailContent({ params, searchParams }: PageProps) {
       <Card>
         <CardContent className="flex flex-col gap-3">
           <StatusMessage variant="error">{result.message}</StatusMessage>
-          <Link href={PERIOD_LIST_PATH} className="w-fit text-sm font-medium underline">
-            Dönemlere dön
-          </Link>
+          <BackLink href={PERIOD_LIST_PATH}>Dönemlere dön</BackLink>
         </CardContent>
       </Card>
     );
@@ -110,9 +110,7 @@ async function InventoryPeriodContent({ data }: { data: PeriodDetailData }) {
       <Card>
         <CardContent className="flex flex-col gap-3">
           <StatusMessage variant="error">{extras.message}</StatusMessage>
-          <Link href={PERIOD_LIST_PATH} className="w-fit text-sm font-medium underline">
-            Dönemlere dön
-          </Link>
+          <BackLink href={PERIOD_LIST_PATH}>Dönemlere dön</BackLink>
         </CardContent>
       </Card>
     );

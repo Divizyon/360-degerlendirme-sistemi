@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/ui-kit/back-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { PeriodAssignmentList } from "@/features/period/period-assignment-list";
 import { getPeriodAssignmentsData } from "@/features/period/period-assignments-data";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
@@ -43,6 +44,7 @@ async function PeriodAssignmentsContent({
   params: Promise<{ periodId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await redirectDirector();
   const [{ periodId }, resolvedSearchParams] = await Promise.all([
     params,
     searchParams,
@@ -62,12 +64,7 @@ async function PeriodAssignmentsContent({
           <StatusMessage variant="error">
             {result.message}
           </StatusMessage>
-          <Link
-            href={PERIOD_LIST_PATH}
-            className="w-fit text-sm font-medium underline"
-          >
-            Dönemlere dön
-          </Link>
+          <BackLink href={PERIOD_LIST_PATH}>Dönemlere dön</BackLink>
         </CardContent>
       </Card>
     );

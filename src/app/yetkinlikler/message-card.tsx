@@ -1,8 +1,7 @@
-import Link from "next/link";
 
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { BackLink } from "@/components/ui-kit/back-link";
 import { COMPETENCIES_PATH } from "@/features/competencies/paths";
 
 /** Loading or error card of the competency sub-pages. */
@@ -17,9 +16,7 @@ export function CompetencyMessageCard({ message, loading = false }: { message?: 
         ) : (
           <>
             <StatusMessage variant="error">{message}</StatusMessage>
-            <Link href={COMPETENCIES_PATH} className={buttonVariants({ variant: "link" })}>
-              Yetkinliklere dön
-            </Link>
+            <BackLink href={COMPETENCIES_PATH}>Yetkinliklere dön</BackLink>
           </>
         )}
       </CardContent>

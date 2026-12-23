@@ -131,6 +131,14 @@ describe("MyFeedbackView", () => {
   });
 });
 
+describe("MyFeedbackView kelime bulutu", () => {
+  it("tek renktir (--text-primary); değerlendirici türü renkleri kullanılmaz (Efe 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MyFeedbackView data={fullData} />);
+    expect(html).toContain("Seni anlatan kelimeler");
+    expect(html).not.toMatch(/--chart-mentor|--chart-self|--status-success-fg|--accent-text/);
+  });
+});
+
 describe("MyFeedbackView yorum türü (UI 13)", () => {
   it("sekmeleri sayılarla gösterir, Tümü türsüz yorumu da içerir, Faydalı düğmesi yok", () => {
     const html = renderToStaticMarkup(<MyFeedbackView data={fullData} />);
@@ -155,6 +163,21 @@ describe("MyFeedbackView yorum türü (UI 13)", () => {
     expect(html).toContain("Liderlik");
     expect(html).toContain("Çok açık iletişim kuruyor.");
     expect(html).toContain("Güçlü yön");
+  });
+
+  it("aynı yorumu tek kartta ×N sayısıyla gösterir; kartlarda 'Üye · anonim' yazmaz (Efe 23 Ara)", () => {
+    const same = { text: "Haftalık birebir daha düzenli olabilir.", kind: "improvement" as const, competencyName: "İletişim" };
+    const html = renderToStaticMarkup(
+      <MyFeedbackView data={{ ...fullData, comments: [same, same, same, { text: "Tek yorum.", kind: "strength" }] }} />,
+    );
+    expect(html.match(/Haftalık birebir daha düzenli olabilir\./g)).toHaveLength(1);
+    expect(html).toContain("×3");
+    expect(html).toContain("3 kez yazıldı");
+    expect(html.match(/data-slot="comment-count"/g)).toHaveLength(1);
+    // Sekme sayıları yorum başınadır.
+    expect(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("Tümü · 4");
+    expect(html).not.toContain("Üye · anonim");
+    expect(html).toContain("Yorumlar anonimdir");
   });
 });
 

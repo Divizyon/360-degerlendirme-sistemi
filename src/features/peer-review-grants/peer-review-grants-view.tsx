@@ -137,7 +137,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
           </CardContent>
         </Card>
 
-        <Card className="border-[var(--border-card)] bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))] py-0">
+        <Card className="border-[var(--border-card)] py-0">
           <CardContent className="flex h-full flex-col justify-between gap-3 p-[22px]">
             <div>
               <p className="text-xs font-medium text-[var(--text-secondary)]">Yetkili kişiler</p>

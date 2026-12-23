@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 
+import { redirectDirector } from "@/features/period/director-gate";
 import { getWeightsPageData } from "@/features/evaluation-weights/data";
 import { WeightsForm } from "@/features/evaluation-weights/weights-form";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -33,6 +34,7 @@ export default function PeriodWeightsPage({ params }: { params: Promise<{ period
 }
 
 async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: string }> }) {
+  await redirectDirector();
   const { periodId } = await params;
   const result = await getWeightsPageData(periodId);
 

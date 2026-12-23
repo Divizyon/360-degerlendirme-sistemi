@@ -18,8 +18,8 @@ export async function RoleSwitcher({ className }: { className?: string } = {}) {
   const current = await getCurrentRole();
   const selected = selectedSwitcherRole(current.status === "ok" ? current.role : null);
   // Keyed by role: after a switch the buttons start fresh (unlocked, no old error),
-  // also when both roles open the same page (mentor ↔ katılımcı: /degerlendirmelerim),
-  // where the page does not change and only the refresh brings the new role.
+  // also when two roles open the same page (the page then does not change),
+  // where only the refresh brings the new role.
   return <RoleSwitcherButtons key={selected ?? "none"} currentRole={selected} className={className} />;
 }
 

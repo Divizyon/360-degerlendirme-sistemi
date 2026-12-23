@@ -19,7 +19,8 @@ import type { ActionResult } from "@/lib/action-result";
 
 import { formatBound } from "./iteration-level-card";
 import type { SaveIterationLevelsResult, StoredIterationLevel } from "./iteration-levels-load";
-import { findGaps, type IterationLevel, ITERATION_LEVEL_MESSAGES, iterationLevelsSchema } from "./iteration-levels-rules";
+import { type IterationLevel, ITERATION_LEVEL_MESSAGES, iterationLevelsSchema } from "./iteration-levels-rules";
+import { LevelGapsWarning } from "./iteration-levels-table";
 
 type Row = { label: string; min: string; max: string };
 type FormValues = { levels: Row[] };
@@ -64,13 +65,11 @@ export function IterationLevelsEditor({
   iterationId,
   levels,
   updatedAt,
-  canEdit,
   onSave,
 }: {
   iterationId: number;
   levels: readonly StoredIterationLevel[];
   updatedAt: string | null;
-  canEdit: boolean;
   onSave: (input: unknown) => Promise<ActionResult<SaveIterationLevelsResult>>;
 }) {
   const { control, register, handleSubmit } = useForm<FormValues>({ defaultValues: { levels: levels.map(toRow) } });
@@ -83,7 +82,6 @@ export function IterationLevelsEditor({
   // Satır kimliği (field.id) rastgele üretilir; sunucu ve tarayıcı aynı id'yi versin diye useId + sıra.
   const formId = useId();
 
-  const gaps = findGaps(toLevels(watched));
   const incompleteRows = watched.flatMap((row, index) =>
     row && (row.min.trim() === "" || row.max.trim() === "") ? [row.label.trim() || `${index + 1}. seviye`] : [],
   );
@@ -114,17 +112,15 @@ export function IterationLevelsEditor({
         title="Seviyeler"
         description="Sınırlar herhangi bir sayı olabilir (en fazla 2 ondalık). Puan 2 ondalığa yuvarlanır; alt ≤ puan ≤ üst olan seviye seçilir. Aralıklar çakışamaz."
         action={
-          canEdit ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={fields.length >= 20}
-              onClick={() => append({ label: "", min: "", max: "" })}
-            >
-              <Plus aria-hidden="true" className="size-4" /> Seviye ekle
-            </Button>
-          ) : undefined
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={fields.length >= 20}
+            onClick={() => append({ label: "", min: "", max: "" })}
+          >
+            <Plus aria-hidden="true" className="size-4" /> Seviye ekle
+          </Button>
         }
       >
         {fields.length === 0 ? (
@@ -145,7 +141,6 @@ export function IterationLevelsEditor({
                       </label>
                       <Input
                         id={`${base}-label`}
-                        disabled={!canEdit}
                         placeholder="Örn. Yetkin"
                         aria-invalid={errors.label ? true : undefined}
                         defaultValue={field.label}
@@ -159,7 +154,6 @@ export function IterationLevelsEditor({
                       <Input
                         id={`${base}-min`}
                         inputMode="decimal"
-                        disabled={!canEdit}
                         className="text-right tabular-nums"
                         aria-invalid={errors.min ? true : undefined}
                         defaultValue={field.min}
@@ -173,46 +167,43 @@ export function IterationLevelsEditor({
                       <Input
                         id={`${base}-max`}
                         inputMode="decimal"
-                        disabled={!canEdit}
                         className="text-right tabular-nums"
                         aria-invalid={errors.max ? true : undefined}
                         defaultValue={field.max}
                         {...register(`levels.${index}.max`)}
                       />
                     </div>
-                    {canEdit && (
-                      <div className="col-start-2 flex gap-1 sm:col-start-auto">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`${name} yukarı taşı`}
-                          disabled={index === 0}
-                          onClick={() => move(index, index - 1)}
-                        >
-                          <ArrowUp aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`${name} aşağı taşı`}
-                          disabled={index === fields.length - 1}
-                          onClick={() => move(index, index + 1)}
-                        >
-                          <ArrowDown aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`${name} sil`}
-                          onClick={() => (remove(index), setRowErrors([]))}
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </div>
-                    )}
+                    <div className="col-start-2 flex gap-1 sm:col-start-auto">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`${name} yukarı taşı`}
+                        disabled={index === 0}
+                        onClick={() => move(index, index - 1)}
+                      >
+                        <ArrowUp aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`${name} aşağı taşı`}
+                        disabled={index === fields.length - 1}
+                        onClick={() => move(index, index + 1)}
+                      >
+                        <ArrowDown aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`${name} sil`}
+                        onClick={() => (remove(index), setRowErrors([]))}
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </div>
                   </div>
                   {errors.label && <FieldError>{errors.label}</FieldError>}
                   {errors.min && <FieldError>{errors.min}</FieldError>}
@@ -228,26 +219,16 @@ export function IterationLevelsEditor({
         <StatusMessage variant="warning">Alt ya da üst sınırı boş seviye var: {incompleteRows.join(", ")}.</StatusMessage>
       )}
 
-      {gaps.length > 0 && fields.length > 0 && (
-        <StatusMessage variant="warning">
-          Hiçbir seviyenin kapsamadığı puanlar var:{" "}
-          {gaps.map((gap) => `${formatBound(gap.from)} – ${formatBound(gap.to)}`).join(", ")}. Bu aralığa düşen sprint
-          puanında kartta &quot;{ITERATION_LEVEL_MESSAGES.outOfRange}&quot; yazar.
-        </StatusMessage>
-      )}
+      <LevelGapsWarning levels={toLevels(watched)} />
 
-      {canEdit ? (
-        <div className="flex flex-col items-start gap-3">
-          <Button type="submit" disabled={isPending || fields.length === 0}>
-            {isPending ? "Kaydediliyor…" : "Kaydet"}
-          </Button>
-          {feedback && (
-            <StatusMessage variant={feedback.type === "error" ? "error" : "success"}>{feedback.message}</StatusMessage>
-          )}
-        </div>
-      ) : (
-        <StatusMessage variant="info">Seviyeleri program ekibi düzenler.</StatusMessage>
-      )}
+      <div className="flex flex-col items-start gap-3">
+        <Button type="submit" disabled={isPending || fields.length === 0}>
+          {isPending ? "Kaydediliyor…" : "Kaydet"}
+        </Button>
+        {feedback && (
+          <StatusMessage variant={feedback.type === "error" ? "error" : "success"}>{feedback.message}</StatusMessage>
+        )}
+      </div>
     </form>
   );
 }

@@ -1,9 +1,7 @@
 // One page report card of the selected period; saved as PDF from the browser's print window.
 // Comments are not part of it.
-import Link from "next/link";
-
+import { BackLink } from "@/components/ui-kit/back-link";
 import { PrintButton } from "@/components/print-button";
-import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import { formatScore, RELATIONS } from "./calculate-results";
@@ -21,9 +19,7 @@ export function MyReportCard({ period, fullName }: { period: JourneyPeriod; full
     <div className="flex max-w-3xl flex-col gap-5">
       <LightPrint />
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <Link href={myResultsHref({ periodId: period.id })} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-          ← Sonuçlarıma dön
-        </Link>
+        <BackLink href={myResultsHref({ periodId: period.id })}>Sonuçlarıma dön</BackLink>
         <PrintButton label="PDF olarak kaydet" />
         <p className="text-sm text-[var(--text-secondary)]">Açılan pencerede hedef olarak “PDF olarak kaydet”i seç.</p>
       </div>

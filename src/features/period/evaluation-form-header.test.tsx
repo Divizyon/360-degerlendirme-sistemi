@@ -34,7 +34,8 @@ describe("EvaluationFormHeader", () => {
     const html = renderToStaticMarkup(<EvaluationFormHeader {...base} />);
     expect(html).toContain("Akran değerlendirmesi");
     expect(html).toContain("Anonim");
-    expect(html).toContain("Değerlendirilen");
+    // The relation chip names the relation; no separate "Değerlendirilen" caption above the name.
+    expect(html).not.toContain(">Değerlendirilen<");
     expect(html).toContain(">Ece Tan</h1>");
     expect(html).toContain("3/8");
     expect(html).toContain('aria-valuenow="38"');
@@ -45,6 +46,6 @@ describe("EvaluationFormHeader", () => {
     expect(renderToStaticMarkup(<EvaluationFormHeader {...base} raterType="mentor" />)).not.toContain("Anonim");
     const self = renderToStaticMarkup(<EvaluationFormHeader {...base} raterType="self" />);
     expect(self).toContain(">Kendin</h1>");
-    expect(self).toContain("Öz değerlendirme");
+    expect(self).not.toContain(">Öz değerlendirme<");
   });
 });

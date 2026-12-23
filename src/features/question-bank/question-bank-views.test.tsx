@@ -137,24 +137,27 @@ describe("QuestionBankList — toolbar (Efe, 21 Ara)", () => {
       <QuestionBankList page={{ ...page, competencies: [...competencies, inactive] }} />,
     );
     expect(html).not.toContain('aria-label="Yetkinlik filtresi"');
-    expect(html).not.toContain('href="/soru-havuzu?yetkinlik=');
-    const form = html.match(/<form[^>]*aria-label="Yetkinlik, tür ve ilişki filtresi"[\s\S]*?<\/form>/)?.[0] ?? "";
-    const selects = form.match(/<select[^>]*aria-label="([^"]+)"[^>]*name="([^"]+)"/g) ?? [];
-    expect(selects.map((tag) => tag.match(/name="([^"]+)"/)?.[1])).toEqual(["yetkinlik", "tur", "iliski"]);
-    expect(form).toContain('<option value="" selected="">Tüm yetkinlikler</option>');
-    expect(form).toContain(`<option value="${competencies[0].id}">İletişim</option>`);
-    expect(form).toContain(`<option value="${inactive.id}">Eski yetkinlik (kullanılmıyor)</option>`);
-    // The same look as the other two selects.
-    const classes = form.match(/<select[^>]*class="([^"]+)"/g)?.map((tag) => tag.match(/class="([^"]+)"/)?.[1]);
-    expect(new Set(classes).size).toBe(1);
+    // Efe (23 Ara): the shared selects; every choice is an address, applied at once.
+    expect(html).not.toContain("<select");
+    expect(html).not.toContain("Uygula");
+    expect(html).toMatch(/<a href="\/soru-havuzu"[^>]*aria-current="true"[^>]*>Tüm yetkinlikler<\/a>/);
+    expect(html).toContain(`href="/soru-havuzu?yetkinlik=${competencies[0].id}"`);
+    expect(html).toMatch(/>Eski yetkinlik \(kullanılmıyor\)<\/a>/);
+    expect(html).toContain('href="/soru-havuzu?tur=scale"');
+    expect(html).toContain('href="/soru-havuzu?iliski=self"');
   });
 
-  it("keeps the chosen competency selected and lets Temizle clear it", () => {
+  it("keeps the other choices in the address, counts and lets Filtreleri temizle clear them", () => {
     const filter = { ...EMPTY_BANK_FILTER, competencyId: competencies[0].id };
-    const html = renderToStaticMarkup(<QuestionBankList page={{ ...page, filter }} />);
-    expect(html).toContain(`<option value="${competencies[0].id}" selected="">İletişim</option>`);
-    expect(html).not.toContain('type="hidden" name="yetkinlik"');
-    expect(html).toMatch(/<a [^>]*href="\/soru-havuzu"[^>]*>Temizle<\/a>/);
+    const stats = { activeCount: 17, archivedCount: 0, usageByQuestionId: null };
+    const html = renderToStaticMarkup(<QuestionBankList page={{ ...page, filter }} stats={stats} />);
+    expect(html).toContain(`href="/soru-havuzu?yetkinlik=${competencies[0].id}&amp;tur=scale"`);
+    expect(html).toContain("1 / 17 soru gösteriliyor");
+    // The charts above are filtered too, and say so.
+    expect(html.match(/Süzülen sorular · 1\/17/g)).toHaveLength(2);
+    expect(html).not.toContain("Havuzdaki aktif");
+    expect(html).toMatch(/<a [^>]*href="\/soru-havuzu"[^>]*>Filtreleri temizle<\/a>/);
+    expect(renderToStaticMarkup(<QuestionBankList page={page} stats={stats} />)).not.toContain("Filtreleri temizle");
   });
 });
 

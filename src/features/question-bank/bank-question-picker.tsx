@@ -5,7 +5,6 @@
 // the draft period. The Server Action refreshes the page, so added questions
 // show up in the period list and are marked "Eklendi" here.
 import { useState, useTransition } from "react";
-import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +16,7 @@ import { LongText } from "@/components/ui-kit/long-text";
 import { addBankQuestionsToPeriodAction } from "./actions";
 import type { BankPicker } from "./add-to-period";
 import { QUESTION_BANK_PATH } from "./schemas";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { selectClassName } from "@/features/period/form-styles";
 
 type Feedback = { type: "added"; count: number } | { type: "error"; message: string };
@@ -65,12 +65,12 @@ export function BankQuestionPicker({ periodId, picker }: { periodId: string; pic
 
       <CardContent className="flex flex-col gap-4">
         {picker.questions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Havuzda eklenebilecek soru yok.{" "}
-            <Link href={QUESTION_BANK_PATH} className="underline">
+          <div className="flex flex-col items-start gap-2.5">
+            <p className="text-sm text-muted-foreground">Havuzda eklenebilecek soru yok.</p>
+            <LinkButton href={QUESTION_BANK_PATH} arrow>
               Soru havuzuna git
-            </Link>
-          </p>
+            </LinkButton>
+          </div>
         ) : (
           <>
             {picker.competencies.length > 1 && (

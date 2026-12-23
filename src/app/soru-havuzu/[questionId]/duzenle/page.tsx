@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { BankQuestionForm } from "@/features/question-bank/bank-question-form";
 import { getBankQuestionForEdit } from "@/features/question-bank/data";
+import { BackLink } from "@/components/ui-kit/back-link";
 import { QUESTION_BANK_PATH } from "@/features/question-bank/schemas";
 
 export const metadata: Metadata = {
@@ -49,9 +48,7 @@ async function EditBankQuestionContent({
         <StatusMessage variant="error">
           {result.message}
         </StatusMessage>
-        <Link href={QUESTION_BANK_PATH} className={buttonVariants({ variant: "link" })}>
-          Soru havuzuna dön
-        </Link>
+        <BackLink href={QUESTION_BANK_PATH}>Soru havuzuna dön</BackLink>
       </MessageCard>
     );
   }

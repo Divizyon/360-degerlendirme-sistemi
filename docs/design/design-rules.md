@@ -27,7 +27,7 @@ PO kararları (14 Aralık) ve Tech Lead kararları (15 Aralık) işlendi.
 | Bileşen kalıbı | buton **dolu** · orta boy · çip **köşeli** · rozet **köşeli** · alan **dolgulu** · tablo **satır çizgili** (bileşen stili: özel ayar) |
 | Köşeler | kart 4px · alan 4px · buton 4px (köşeli) |
 | Yoğunluk | normal (boşluk 20px, buton yüksekliği 46px) |
-| Grafik renkleri | Temadan: öz #83653a · ekip #212121 · mentor #175cd3 · yürütücü #888f9c |
+| Grafik renkleri | Temadan: öz #83653a · ekip `--type-peer` · mentor #175cd3 · yürütücü #888f9c |
 | Kaynak | Tema stüdyosu → Kod sekmesi ve PO özeti (CSS bloğu 9. bölümde). Canlı önizleme: https://claude.ai/artifact/BfBbgaXZFxSWPfhC54eHsZ |
 
 > Bu dosyadaki değerler stüdyoda seçilenlerdir. Stüdyo çıktısında olmayan ve henüz onaylanmamış yerler **[öneri]** diye işaretlendi. PO onayı gerekir, 10. bölümde toplandı.
@@ -61,8 +61,8 @@ PO kararları (14 Aralık) ve Tech Lead kararları (15 Aralık) işlendi.
 
 | Token | Hex | Kullanım |
 |---|---|---|
-| `--text-primary` | #212121 | Başlık ve gövde |
-| `--text-secondary` | #60697b | Yardımcı metin, etiket, tarih |
+| `--text-primary` | #12100e | Başlık ve gövde (Efe, 23 Ara: açık temada yazılar koyulaştı) |
+| `--text-secondary` | #5e564b | Yardımcı metin, etiket, tarih |
 | `--text-on-inverse` | #ffffff | Koyu zemin üstündeki yazı |
 | `--text-on-accent` | #111111 | Turuncu zemin üstündeki yazı |
 | `--accent-text` | #83653a | Turuncu tonunda yazı gerektiğinde (üst başlık etiketi) |
@@ -100,15 +100,15 @@ Metin için en az **4,5:1**, kenar ve ikon gibi metin dışı öğeler için en 
 
 | Çift | Oran | Sonuç |
 |---|---|---|
-| Metin / sayfa | 16,1:1 | Geçti |
-| Metin / kart (`--bg-surface`) | 15,9:1 | Geçti |
-| Metin / form alanı (`--bg-card`) | 14,2:1 | Geçti |
-| Metin / soluk dolgu | 12,9:1 | Geçti |
-| İkincil metin / sayfa | 5,5:1 | Geçti |
-| İkincil metin / yüzey | 5,4:1 | Geçti |
-| İkincil metin / kart (`--bg-surface`) | 5,4:1 | Geçti |
-| İkincil metin / form alanı (`--bg-card`) | 4,9:1 | Geçti |
-| **İkincil metin / soluk dolgu** | **4,4:1** | **Kaldı** (aşağıdaki not) |
+| Metin / sayfa | 17,0:1 | Geçti |
+| Metin / kart (`--bg-surface`) | 17,8:1 | Geçti |
+| Metin / form alanı (`--bg-card`) | 16,2:1 | Geçti |
+| Metin / soluk dolgu | 15,2:1 | Geçti |
+| İkincil metin / sayfa | 6,5:1 | Geçti |
+| İkincil metin / yüzey | 6,8:1 | Geçti |
+| İkincil metin / kart (`--bg-surface`) | 6,8:1 | Geçti |
+| İkincil metin / form alanı (`--bg-card`) | 6,2:1 | Geçti |
+| İkincil metin / soluk dolgu | 5,8:1 | Geçti |
 | Buton yazısı / turuncu | 10,8:1 | Geçti |
 | Vurgu metni / sayfa | 5,4:1 | Geçti |
 | Vurgu metni / kart (`--bg-surface`) | 5,3:1 | Geçti |
@@ -124,7 +124,7 @@ Metin için en az **4,5:1**, kenar ve ikon gibi metin dışı öğeler için en 
 | Varsayılan çizgi / sayfa | 1,3:1 | Sadece süs, bilgi taşımaz |
 
 **Kurallar**
-- İkincil metin soluk dolgu (`--bg-muted`) üstüne konmaz. Gerekirse `--text-primary` kullan.
+- İkincil metin soluk dolgu (`--bg-muted`) üstünde de AA'yı geçer (5,8:1); yine de rozet ve etikette `--text-primary` kullan.
 - Başarı yeşili (`--status-success-fg`, `#15803d`) yeni kart zemini `--bg-surface` üstünde `4,9:1` ile WCAG AA'yı geçer; yine de durum bilgisinde metin yanında ikon kullanılır.
 - Form alanının zemini hem sayfa (`--bg-page`) hem kart (`--bg-surface`) üstünde `--bg-card` olur; böylece kartla aynı renkte birleşmez. Alan kenarsız olduğu için kenar kontrastı sorun çıkarmaz, alanın zeminle ayrışması yeter.
 - `--border-default` bilgi taşıyan kenar olarak kullanılmaz (3:1 sağlamaz).
@@ -253,6 +253,7 @@ Küçük boy (`sm`, 36px) sadece tablo satırı ve kart içi eylemde kullanılı
 **Kurallar**
 - Bir bölümde en fazla **bir** birincil buton olur.
 - Kartları birbirinden bağımsız kaydedilen listelerde (ör. veri aktarımı) her kartta bir birincil buton olabilir. Birlikte doğrulanması gereken alanlar (ör. puanlama ağırlıkları) tek birincil butonla kaydedilir: puanlama ekranında sayfanın altında tek "Tümünü kaydet" butonu olur (PO kararı, 14 Aralık).
+- **Yazı-link değil buton** (Efe, 23 Ara): eylem yapan ya da başka sayfaya / görünüme götüren öğe altı çizili ya da renkli yazı olmaz. İkincil eylem küçük outline buton (`LinkButton`, `src/components/ui-kit/link-button.tsx`; geçişte sağ ok), geri dönüş `BackLink`, açılır içerik outline buton + aşağı ok (`ChevronDown`), birincil eylem dolu sarı. Yalnız cümlenin ortasındaki metin linki yazı kalır; satırın ya da kartın adı `RowLink`'tir.
 - Buton yazısı eylemi söyler: "Gönder", "Değerlendirmeyi tamamla". "Tamam", "Evet" tek başına kullanılmaz.
 - Butonlar sağa hizalanır (diyalog, form altı). Mobilde tam genişlik, birincil üstte.
 - **Dokunma hedefi:** Küçük buton (`sm`, 36px) ve çip (34px) görünür yüksekliğini korur, tıklanabilir alan en az 44px olur. `min-h-11` butonun ya da çipin kendisine verilmez (görünür boy da 44px olur); alan görünmez bir `::after` katmanıyla büyütülür: `relative after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2`. Aynı yöntem `src/components/ui/radio-group.tsx`'te kullanılır.
@@ -364,7 +365,7 @@ Form alanı (input, textarea, select) `border-input` kullanmaz; ortak `Input` bi
 
 Krem `--bg-card` (#f8f0e2) artık kart zemini olarak kullanılmaz. Form alanları ve soluk yüzeyler için kalır; sekme grubu ve seçili olmayan çip zemini `--bg-muted` kullanır.
 
-Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak halkası butonla aynı.
+**Kart zemini tek:** `--bg-surface`; renkli, koyu ya da gradyan zeminli kart olmaz, renk içerikte kullanılır (Efe, 23 Ara). Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak halkası butonla aynı.
 
 ### Diğer bileşenler
 
@@ -443,14 +444,18 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
 | Kaynak | Token | Hex |
 |---|---|---|
 | Öz değerlendirme | `--chart-self` | #83653a |
-| Ekip arkadaşları | `--chart-peer` | #212121 |
+| Ekip arkadaşları | `--chart-peer` | `var(--type-peer)`: açık #00b894, koyu #00a888 (Efe, 23 Ara: chart-peer = type-peer) |
 | Mentor | `--chart-mentor` | #175cd3 (`var(--status-info-fg)`) |
 | Program yürütücüleri | `--chart-lead` | #888f9c (kenar + saydam dolgu) |
 | Tek seri | `--chart-single` | #212121 |
 
-- Renkler türe göre **sabittir**, bir ekranda öz değerlendirme kahve, ekip siyah ise her ekranda öyledir.
+- **Tek kaynak `src/lib/ui-kit/chart-colors.ts`** (Efe, 23 Ara). Grafik rengi bileşende yazılmaz, buradan alınır: değerlendirme türü `RATER_COLORS` (tür ikonları ve ilerleme çubukları dahil); ekip, yetkinlik, sprint gibi sabit rengi olmayan kategoriler `SERIES_COLORS`; iki dönem/sprint/kişi karşılaştırması `COMPARE_COLORS`; artış ve düşüş `DELTA_COLORS`.
+- **Değişim işareti** (Efe, 23 Ara): puan değişimi her yerde ↑ / ↓ (ortak `Delta`, ya da lucide `ArrowUp` / `ArrowDown`) ve `DELTA_COLORS`; ▲ / ▼ yalnız sıralamada kazanılan ya da kaybedilen sıradır.
+- **Yazı rengi:** seri ve tür renkleri yalnız şekillerde kullanılır; değer etiketleri `--text-primary` yazılır. Turuncu yazı rengi olmaz: uyarı rozetinde (`Badge` `warning`) yazı `--text-primary`, uyarı rengi nokta ve zemindedir (`globals.css`).
+- **Izgara çizgisi** ince (1px) `--border-default` olur; `--border-card` açık temada yazı siyahıdır, grafikte kullanılmaz.
+- Renkler türe göre **sabittir**, bir ekranda öz değerlendirme kahve, ekip yeşil-turkuaz ise her ekranda öyledir.
 - **Mentor rengi:** Mentor ve program yürütücüsü farklı renkte gösterilir, mentor tüm grafiklerde mavidir (PO kararı, 14 Aralık). Yeni hex eklenmedi; tasarımdaki mevcut mavi `--status-info-fg` (#175cd3) kullanıldı (Tech Lead kararı, 15 Aralık). Kontrast sayfa üstünde 6,0:1, kart üstünde 5,9:1. Bu renk bilgi mesajlarıyla aynıdır; grafikte legend ve sayısal değer, mesajda ⓘ ikonu ve metin ayrımı sağlar. Mentor rengini değiştirmek gerekirse yalnızca `--chart-mentor` değiştirilir, `--status-info-fg` değişmez.
-- Yürütücü sütunu çizgili kenar gösterir ki gri ile siyah yan yana ayırt edilsin (renk tek ayrım değil).
+- Yürütücü sütunu çizgili kenar gösterir ki yan yana duran sütunlar renksiz de ayırt edilsin (renk tek ayrım değil).
 - Her grafikte legend (renk açıklaması) görünür, grafiğin üstünde yer alır.
 - Her sütunun yanında sayısal değer yazılır, renk kontrastı yetmediği için değer okunur kalmalı.
 - Sütun yüksekliği 12px, uç 4px, sütunlar arası 3px, grup arası 14px.
@@ -490,8 +495,8 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
   --bg-card: #f8f0e2;
   --bg-muted: #f5e4c8;
   --bg-inverse: #212121;
-  --text-primary: #212121;
-  --text-secondary: #60697b;
+  --text-primary: #12100e;
+  --text-secondary: #5e564b;
   --text-on-inverse: #ffffff;
   --text-on-accent: #111111;
   --accent-default: #fab758;
@@ -506,7 +511,7 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
   --status-error-fg: #b42318;
   --status-info-fg: #175cd3;
   --chart-self: #83653a;
-  --chart-peer: #212121;
+  --chart-peer: var(--type-peer);
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #888f9c;
   --chart-single: #212121;
@@ -567,7 +572,7 @@ Fontlar: Manrope (600) ve Inter (400, 600) `next/font` ile yüklenir, `font-disp
 
 | # | Konu | Durum | Öneri |
 |---|---|---|---|
-| 1 | İkincil metin soluk dolgu üstünde 4,4:1 | WCAG AA'nın biraz altında | Soluk dolgu üstünde ikincil metin yerine birincil metin kullan (kural olarak yazıldı) |
+| 1 | İkincil metin soluk dolgu üstünde 4,4:1 idi | Çözüldü: açık temada yazı koyulaştı, 5,8:1 (Efe, 23 Ara) | — |
 | 2 | Başarı yeşili (`#15803d`) kart üstünde | Çözüldü (4,9:1, WCAG AA geçti) | Kart zemini `--bg-surface` olunca kontrast `4,9:1`'e çıktı; ek koyulaştırma gerekmiyor |
 | 3 | Kart stili | PO krem zemini beğenmedi | Beyazımsı (#fffdf9) zemin + 1px #d6c6a8 kenar, 4px köşe |
 | 4 | Yan menü rengi | Çözüldü (14 Aralık, PO: koyu yan menü ve mobil alt menü onaylandı; menü rollere ve var olan sayfalara göre düzenlenir) | 4. bölüm, Yerleşim |

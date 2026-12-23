@@ -2,7 +2,6 @@
 // Server Component; puanlar kayıtlıdır (person-scores.ts). Başlıkta değerlendirme, sağda genel puan ve seviye;
 // altında tür özeti çipleri ve yetkinlik × ilişki tablosu. Seviye, Sonuçlar'daki "Program seviyesi" kartıyla aynı
 // kuralla seçilir: genel puan 2 ondalığa yuvarlanır, iteration_levels'ta alt ≤ puan ≤ üst olan seviye.
-import Link from "next/link";
 
 import { HeatCell } from "@/components/ui-kit/heat-cell";
 import { formatBound, levelStars } from "@/features/program-levels/iteration-level-card";
@@ -14,6 +13,7 @@ import {
 } from "@/features/program-levels/iteration-levels-rules";
 import { EVALUATION_TYPE_LABELS } from "@/features/results/load-results";
 import { participantResultsHref } from "@/features/results/participant-focus";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { RATER_TYPE_LABELS, type RaterType } from "@/lib/rater-types";
 
 import type { PersonPeriod } from "./data";
@@ -63,14 +63,15 @@ export function PersonScoresSection({
             {evaluationLabel(period.title, period.teamName)}
           </h2>
           <p className="text-sm text-[var(--text-secondary)]">
-            {period.teamName} · {period.round}. değerlendirme ·{" "}
-            <Link
-              href={participantResultsHref(`/donemler/${encodeURIComponent(period.periodId)}`, participantId)}
-              className="font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
-            >
-              Dönem sonuçlarında gör
-            </Link>
+            {period.teamName} · {period.round}. değerlendirme
           </p>
+          <LinkButton
+            href={participantResultsHref(`/donemler/${encodeURIComponent(period.periodId)}`, participantId)}
+            className="mt-2.5"
+            arrow
+          >
+            Dönem sonuçlarında gör
+          </LinkButton>
         </div>
         <div className="flex flex-col items-end gap-0.5" data-slot="person-overall">
           <span className="font-heading text-2xl font-extrabold tabular-nums">

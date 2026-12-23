@@ -1,8 +1,8 @@
 // Kişi sayfası 2. bölüm "Envanter testi sonuçları" (Efe, 22 Aralık 2026). Server Component; veri person-inventory.ts.
 // Program ekibi başka bir kişinin sonucuna baktığı için metinler üçüncü kişidir (kişinin kendi ekranından farklı).
+import { Delta } from "@/components/ui-kit/change-bars";
 import { SectionCard } from "@/components/ui-kit/section-card";
-import { formatGap, type MemberStatus } from "@/features/mentor-inventory-progress/inventory-progress";
-import { inventoryChangeLabel } from "@/features/results/my-inventory-progress";
+import type { MemberStatus } from "@/features/mentor-inventory-progress/inventory-progress";
 
 import type { PersonInventory } from "./person-inventory";
 
@@ -67,7 +67,7 @@ export function PersonInventorySection({ inventory }: { inventory: PersonInvento
                         <td className="py-1.5 pr-3 tabular-nums">{one(cell.baseline)}</td>
                         <td className="py-1.5 pr-3 tabular-nums">{one(cell.end)}</td>
                         <td className="py-1.5 pr-3 tabular-nums">
-                          {cell.gap === null ? "—" : `${formatGap(cell.gap)} · ${inventoryChangeLabel(cell.gap)}`}
+                          {cell.gap === null ? "—" : <Delta value={cell.gap} />}
                         </td>
                       </tr>
                     ))}

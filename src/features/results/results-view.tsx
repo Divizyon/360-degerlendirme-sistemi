@@ -1,6 +1,5 @@
 // Program ekibi sonuç ekranı (US 3.1.2, T3.1.2-2; düzeltme sonrası güncelleme US 3.1.4; onay US 3.1.5; yayın US 3.1.6; yayından kaldırma US 3.1.7). Yalnızca gösterir; veri load-results.ts'den gelir.
 import { ChartColumn, Info } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -11,6 +10,7 @@ import { ApproveResultsButton } from "./approve-results-button";
 import { AutoComputeResults } from "./auto-compute-results";
 import { formatScore, RELATIONS } from "./calculate-results";
 import { HEAT_CHIP_CLASS, heatStyle } from "@/components/ui-kit/heat-cell";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 import { ComputeResultsButton } from "./compute-results-button";
 import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { focusParticipants } from "./participant-focus";
@@ -18,7 +18,8 @@ import { ParticipantFocusBar } from "./participant-focus-bar";
 import { PublishResultsButton } from "./publish-results-button";
 import { ResultsPeopleList, type ResultsPerson } from "./results-people-list";
 import { ResultsStatusStepper, type ResultStep } from "./results-status-stepper";
-import { formatSelfGap, type SelfGap, SELF_GAP_LABELS } from "./self-gap";
+import { SelfGapBadge } from "./result-pieces";
+import { formatSelfGap, type SelfGap } from "./self-gap";
 import { UnpublishResultsButton } from "./unpublish-results-button";
 import {
   EVALUATION_TYPE_LABELS,
@@ -363,7 +364,7 @@ function SelfGapCell({ selfGap }: { selfGap: SelfGap | null }) {
     <div className="flex flex-col items-start gap-1 py-2">
       <span className="font-semibold tabular-nums">{formatSelfGap(selfGap.gap)}</span>
       {selfGap.label && (
-        <Badge variant={selfGap.label === "blindSpot" ? "warning" : "info"}>{SELF_GAP_LABELS[selfGap.label]}</Badge>
+        <SelfGapBadge label={selfGap.label} />
       )}
     </div>
   );
@@ -390,13 +391,6 @@ function RelationScore({ cell }: { cell: RelationCell }) {
   );
 }
 
-const COMMENT_BORDER_COLORS: Record<string, string> = {
-  self: "var(--accent-default)",
-  teammate: "var(--status-success-fg)",
-  mentor: "var(--status-info-fg)",
-  program_team: "var(--status-warning-fg)",
-};
-
 /** AC6: açık uçlu cevaplar ve yorumlar tür sekmeleri ve yetkinlik etiketiyle. */
 function Comments({ participant }: { participant: ParticipantView }) {
   const withComments = participant.competencies.filter((c) => c.comments.length > 0);
@@ -410,7 +404,7 @@ function Comments({ participant }: { participant: ParticipantView }) {
         kind: group.kind,
         source: group.raterName ? `${RELATION_LABELS[group.relation]} · ${group.raterName}` : RELATION_LABELS[group.relation],
         competencyName: competency.name,
-        borderColor: COMMENT_BORDER_COLORS[group.relation] ?? "var(--accent-default)",
+        borderColor: RATER_COLORS[group.relation],
       })),
     ),
   );

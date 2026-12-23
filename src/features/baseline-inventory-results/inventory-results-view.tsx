@@ -242,7 +242,7 @@ function SelectField<T extends string | number>({
   );
 }
 
-/** Summary card, light accent gradient (CU-z8r3fedk9n prototype; was `--bg-inverse`): who, which form, and the counts. */
+/** Summary card: who, which form, and the counts. */
 function SummaryCard({ page, result }: { page: InventoryResultsPage; result: InventoryResultView }) {
   const { query } = page;
   const name = labelOf(page.participants, query.participantId) ?? "Katılımcı";
@@ -260,7 +260,7 @@ function SummaryCard({ page, result }: { page: InventoryResultsPage; result: Inv
   return (
     <section
       aria-labelledby="inventory-participant-name"
-      className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[linear-gradient(120deg,var(--bg-surface),var(--accent-subtle))] p-5 text-[var(--text-primary)] sm:p-6"
+      className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">

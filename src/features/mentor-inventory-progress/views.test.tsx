@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/envanter-gelisimi" }));
 
 import { buildTeamProgress } from "./inventory-progress";
 import { InventoryProgressView } from "./inventory-progress-view";
@@ -56,7 +56,11 @@ describe("InventoryProgressView", () => {
 
   it("lists every member with a link to the detail page", () => {
     const html = renderToStaticMarkup(<InventoryProgressView data={pageData} view="members" sectionParam={null} />);
-    expect(html).toContain("Mobil ekip · 2026 Güz");
+    // Efe (23 Ara): period and team in the "Dönem" select (no description), views as browser tabs, note as (i).
+    expect(html).toContain("2026 Güz");
+    expect(html).toContain("Mobil ekip");
+    expect(html).toContain('data-browser-tab="active"');
+    expect(html).toMatch(/<button[^>]*aria-label="Yalnızca sonucu yayımlanmış envanterler gösterilir/);
     expect(html).toContain("2 / 3");
     for (const name of ["Deniz Arslan", "Mert Doğan", "Ece Yıldız"]) expect(html).toContain(name);
     expect(html).toContain(`/envanter-gelisimi/${A}?grup=2-10`);
@@ -77,6 +81,14 @@ describe("InventoryProgressView", () => {
     expect(html).toContain("Bitiş envanteri sonucu yok");
     expect(html.indexOf("Deniz Arslan")).toBeLessThan(html.lastIndexOf("Mert Doğan"));
   });
+
+  it("opens a member from the whole ranked row (RowLink), not an underlined name", () => {
+    const html = renderToStaticMarkup(
+      <InventoryProgressView data={pageData} view="sections" sectionParam="Problem çözme" />,
+    );
+    expect(html).toMatch(/data-slot="row-link"[^>]*>Deniz Arslan</);
+    expect(html).not.toContain("underline underline-offset-4");
+  });
 });
 
 describe("MemberDetailView", () => {
@@ -96,18 +108,32 @@ describe("MemberDetailView", () => {
 
   it("shows the member's scores, the team average and the answers", () => {
     const html = renderToStaticMarkup(<MemberDetailView data={detail} onlyChanged={false} />);
-    expect(html).toContain("<h1>Deniz Arslan</h1>");
+    expect(html).toMatch(/<h1>Deniz Arslan<button[^>]*aria-label="/);
     expect(html).toContain("Ekip ortalaması farkı");
     expect(html).toContain("Tümü (2)");
     expect(html).toContain("Değişenler (1)");
     expect(html).toContain("Frontend");
     expect(html).toContain("Geliştirici");
-    expect(html).toContain("Başka bir üyeye geç");
+    // Member switch in the shared select look ("Üye"); the answer filter is a segment.
+    expect(html).toMatch(/>Üye<\/span>/);
+    expect(html).toMatch(/aria-current="page" class="[^"]*bg-\[var\(--accent-default\)\][^"]*"[^>]*>Tümü \(2\)/);
   });
 
   it("shows only changed answers with the filter", () => {
     const html = renderToStaticMarkup(<MemberDetailView data={detail} onlyChanged />);
     expect(html).toContain("Mobil");
     expect(html).not.toContain("Rol?");
+  });
+
+  it("puts nothing before the h1 in the header, so the title lines up with other pages (UI/UX, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MemberDetailView data={detail} onlyChanged={false} />);
+    expect(html).toMatch(/<header[^>]*><h1>Deniz Arslan/);
+  });
+
+  it("hides the Tümü / Değişenler segment without answers and keeps the empty text", () => {
+    const html = renderToStaticMarkup(<MemberDetailView data={{ ...detail, answers: [] }} onlyChanged={false} />);
+    expect(html).not.toContain("Tümü (0)");
+    expect(html).not.toContain('aria-label="Cevap süzgeci"');
+    expect(html).toContain("Bu envanterde puanlanmayan soru yok.");
   });
 });

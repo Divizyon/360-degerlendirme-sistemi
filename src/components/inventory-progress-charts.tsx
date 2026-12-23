@@ -5,8 +5,8 @@
 // tabloda da var, bu yüzden grafik ekran okuyucuya tek bir görsel olarak sunulur.
 // Tasarım kuralları §7: yatay sütun, legend üstte, her sütunun yanında değer,
 // 0–5 ekseni, ipucu (tooltip) yok.
-// Başlangıç/bitiş tek renkle (--chart-single) gösterilir; başlangıç saydam ve kenarlı,
-// bitiş dolu (Sonuçlarım > Gelişim grafiğindeki dönem ayrımıyla aynı yöntem).
+// Efe (23 Ara, rol revizesi): başlangıç ve bitiş, Gelişim karşılaştırmasındaki iki dönem renkleri
+// (COMPARE_COLORS.first / .second, lib/ui-kit/chart-colors.ts); her çubuğun yanında değeri yazar.
 // Dar ekran (US 9.2.1, PR #189): grafik kendi genişliğini ölçer. Ad sütunu çubuklara
 // yeterli yer bırakmıyorsa (chartLayout) bölüm adı çubuğun üstüne yazılır ve yan
 // boşluklar küçülür; geniş ekranda görünüm eskisiyle aynıdır.
@@ -20,6 +20,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, type ChartConfig } fro
 import { formatScore } from "@/features/results/calculate-results";
 
 import { formatGap, gapDirection } from "@/features/mentor-inventory-progress/inventory-progress";
+import { COMPARE_COLORS, DELTA_COLORS } from "@/lib/ui-kit/chart-colors";
 
 const BAR_SIZE = 12;
 const BAR_GAP = 3;
@@ -136,8 +137,8 @@ function ChartPlaceholder({ height }: { height: number }) {
 }
 
 const PAIR_STYLE = {
-  baseline: { fill: COLOR, fillOpacity: 0.3, stroke: COLOR, strokeWidth: 1.5 },
-  end: { fill: COLOR, fillOpacity: 1, stroke: COLOR, strokeWidth: 1.5 },
+  baseline: { fill: COMPARE_COLORS.first, fillOpacity: 1, stroke: COMPARE_COLORS.first, strokeWidth: 1.5 },
+  end: { fill: COMPARE_COLORS.second, fillOpacity: 1, stroke: COMPARE_COLORS.second, strokeWidth: 1.5 },
 } as const;
 
 type PairKey = keyof typeof PAIR_STYLE;
@@ -151,8 +152,8 @@ function LegendIcon({ kind }: { kind: PairKey }) {
 }
 
 const PAIR_CONFIG: ChartConfig = {
-  baseline: { label: "Başlangıç", color: COLOR, icon: () => <LegendIcon kind="baseline" /> },
-  end: { label: "Bitiş", color: COLOR, icon: () => <LegendIcon kind="end" /> },
+  baseline: { label: "Başlangıç", color: COMPARE_COLORS.first, icon: () => <LegendIcon kind="baseline" /> },
+  end: { label: "Bitiş", color: COMPARE_COLORS.second, icon: () => <LegendIcon kind="end" /> },
 };
 
 export type PairChartRow = { name: string; baseline: number | null; end: number | null };
@@ -226,7 +227,7 @@ export function ScorePairChartBody({
             key={kind}
             dataKey={kind}
             name={kind}
-            fill={COLOR}
+            fill={PAIR_STYLE[kind].fill}
             barSize={BAR_SIZE}
             isAnimationActive={false}
             shape={(props: BarShapeProps) => (
@@ -367,12 +368,6 @@ export function GapChartBody({ rows, label, width }: GapChartProps & { width: nu
   );
 }
 
-const DIRECTION_COLOR = {
-  up: "var(--status-success-fg)",
-  down: "var(--status-error-fg)",
-  same: "var(--text-secondary)",
-} as const;
-
 const DIRECTION_ARROW = { up: " ↑", down: " ↓", same: "" } as const;
 
 /** `nameAbove`: dar düzende grafiğin genişliği (bölüm adı çubuğun üstüne); yoksa null. */
@@ -394,7 +389,7 @@ function GapBar({ nameAbove, ...props }: BarShapeProps & { nameAbove: number | n
     <g>
       {nameAbove !== null ? <NameAbove name={payload?.name ?? ""} y={y} chartWidth={nameAbove} /> : null}
       {width > 0 && (
-        <Rectangle x={x} y={y} width={width} height={height} radius={radius} fill={DIRECTION_COLOR[direction]} />
+        <Rectangle x={x} y={y} width={width} height={height} radius={radius} fill={DELTA_COLORS[direction]} />
       )}
       <text
         x={isNegative ? x - 6 : x + width + 6}
@@ -403,7 +398,7 @@ function GapBar({ nameAbove, ...props }: BarShapeProps & { nameAbove: number | n
         textAnchor={isNegative ? "end" : "start"}
         fontSize={12}
         fontWeight={600}
-        fill={DIRECTION_COLOR[direction]}
+        fill={DELTA_COLORS[direction]}
         className="tabular-nums"
       >
         {formatGap(gap)}

@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 import { cn } from "cn";
 
 import { isClosablePeriod } from "./close-period";
@@ -360,16 +361,15 @@ function AssignmentsTab({
   );
 }
 
-/** Icon and colour of each group: the evaluation type tokens and icons (evaluation-types.ts) where one fits. */
+/** Icon and colour of each group: the relation's fixed colour (lib/ui-kit/chart-colors.ts) on tile and bar. */
 const ASSIGNMENT_GROUP_LOOK: Record<AssignmentGroupKey, { icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>; tile: string; color: string }> = {
-  self: { icon: CircleUser, tile: evaluationTypeIconClass("self"), color: "var(--type-self)" },
-  teammate: { icon: Users, tile: evaluationTypeIconClass("teammate"), color: "var(--type-peer)" },
-  mentor: { icon: GraduationCap, tile: evaluationTypeIconClass("mentor"), color: "var(--type-mentor)" },
-  // The program team has no evaluation type of its own; an existing type token with its own icon.
+  self: { icon: CircleUser, tile: evaluationTypeIconClass("self"), color: RATER_COLORS.self },
+  teammate: { icon: Users, tile: evaluationTypeIconClass("teammate"), color: RATER_COLORS.teammate },
+  mentor: { icon: GraduationCap, tile: evaluationTypeIconClass("mentor"), color: RATER_COLORS.mentor },
   program_team: {
     icon: Briefcase,
-    tile: "bg-[color-mix(in_srgb,var(--type-technical)_16%,transparent)] text-[var(--type-technical)]",
-    color: "var(--type-technical)",
+    tile: "bg-[color-mix(in_srgb,var(--chart-lead)_16%,transparent)] text-[var(--chart-lead)]",
+    color: RATER_COLORS.program_team,
   },
 };
 

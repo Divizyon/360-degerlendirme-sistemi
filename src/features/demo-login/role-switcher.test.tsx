@@ -40,7 +40,7 @@ describe("role switcher options (034)", () => {
     expect(ROLE_SWITCHER_TARGETS).toEqual({
       program_ekibi: "/genel-bakis",
       katilimci: "/ozetim",
-      mentor: "/degerlendirmelerim",
+      mentor: "/mentor-genel-bakis",
     });
     // Every segment is a role the existing demo action accepts.
     for (const option of ROLE_SWITCHER_OPTIONS) {
@@ -61,7 +61,7 @@ describe("runRoleSwitch (034)", () => {
     const navigate = vi.fn();
     expect(await runRoleSwitch("mentor", { login, navigate })).toBeNull();
     expect(login).toHaveBeenCalledWith("mentor");
-    expect(navigate).toHaveBeenCalledWith("/degerlendirmelerim");
+    expect(navigate).toHaveBeenCalledWith("/mentor-genel-bakis");
   });
 
   it("returns the action's message, or the generic one on a thrown error, and stays", async () => {

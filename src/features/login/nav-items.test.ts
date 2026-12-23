@@ -56,8 +56,10 @@ describe("getNavGroupsForRole", () => {
     ]);
 
     const mentorGroups = getNavGroupsForRole("mentor");
-    expect(mentorGroups.map((group) => group.label)).toEqual(["Değerlendirme", "Sonuçlar"]);
+    // "Genel bakış" on top in its own group without a heading, as for the program team.
+    expect(mentorGroups.map((group) => group.label)).toEqual([null, "Değerlendirme", "Sonuçlar"]);
     expect(mentorGroups.map((group) => group.items.map((item) => item.href))).toEqual([
+      ["/mentor-genel-bakis"],
       ["/degerlendirmelerim"],
       ["/sonuclarim", "/ekip-sonuclarim", "/envanter-gelisimi", "/geri-bildirimler"],
     ]);

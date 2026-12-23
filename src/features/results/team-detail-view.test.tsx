@@ -306,7 +306,7 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
   it("has only the title and the selects at the top: no description, period line or status badge (Efe, 23 Ara)", () => {
     const shown = text(renderToStaticMarkup(<TeamOverviewView data={DATA} />));
     // Title, the select label(s), then straight the cards.
-    expect(shown).toMatch(/^ Genel bakış Dönem Tamamlanan görev/);
+    expect(shown).toMatch(/^ Genel bakış Dönem Dönem seç Tamamlanan görev/);
     expect(shown).not.toContain("ne kadar tamamladığı");
     expect(shown).not.toMatch(/Açık(?! değil)/);
   });

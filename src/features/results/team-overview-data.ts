@@ -66,10 +66,11 @@ export function finishedTeamCount(teams: readonly TeamCompletionSummary[]): { fi
   return { finished: real.filter((team) => (team.completion.percent ?? 0) >= 100).length, total: real.length };
 }
 
-export type TeamBar = { name: string; completed: number; remaining: number; percent: number | null };
+export type TeamBar = { teamId: number | null; name: string; completed: number; remaining: number; percent: number | null };
 
 export function teamBars(teams: readonly TeamCompletionSummary[]): TeamBar[] {
   return teams.map((team) => ({
+    teamId: team.teamId,
     name: team.teamName,
     completed: team.completion.completed,
     remaining: team.completion.remaining,

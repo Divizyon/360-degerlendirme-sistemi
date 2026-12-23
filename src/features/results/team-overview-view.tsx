@@ -2,16 +2,15 @@
 
 import { Bell, ListChecks } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { selectClassName } from "@/features/period/form-styles";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { enterDelay } from "@/lib/ui-kit/chart-enter";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +24,7 @@ import {
   type TeamCompletionSummary,
 } from "./completion";
 import { bulkReminderPeriodIds, EMPTY_ITERATION_DESCRIPTION, EMPTY_ITERATION_MESSAGE } from "./iteration-completion";
-import { teamRateBadgeVariant, teamRateLabel } from "./overall-completion-view";
+import { TeamRateBadge } from "./overall-completion-view";
 import type { TimelineStep } from "./period-milestones";
 import { PeriodTimelineCard } from "./period-timeline-card";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
@@ -251,7 +250,7 @@ export function TeamOverviewView({
                               {team.completion.completed}/{team.completion.assigned}
                             </TableCell>
                             <TableCell className="text-right">
-                              <RateBadge percent={team.completion.percent} />
+                              <RateBadge percent={team.completion.percent} lagging={team.teamId === lagging?.teamId} />
                             </TableCell>
                             {canRemind && (
                               <TableCell className="text-right">
@@ -283,7 +282,7 @@ export function TeamOverviewView({
                           <span>
                             Tamamlanan {team.completion.completed}/{team.completion.assigned}
                           </span>
-                          <RateBadge percent={team.completion.percent} />
+                          <RateBadge percent={team.completion.percent} lagging={team.teamId === lagging?.teamId} />
                         </div>
                         <div data-slot="row-action" className="relative z-10 w-fit">
                           {remindButton(team, "Hatırlat", "outline")}
@@ -303,7 +302,7 @@ export function TeamOverviewView({
   );
 }
 
-/** "Dönem" select; 049 (EK 1): program periods, e.g. "Güz 2026 Dönemi (Açık)". */
+/** "Dönem" and "Sprint" with the shared select (label on the left, status under the name), as on "Sonuçlar". */
 function OverviewPeriodSelect({
   periods,
   selectedId,
@@ -311,29 +310,21 @@ function OverviewPeriodSelect({
   periods: OverallCompletionData["periods"];
   selectedId: string;
 }) {
-  const router = useRouter();
   return (
-    <div className="space-y-1.5">
-      <label htmlFor="overview-period-select" className="block text-sm font-medium">
-        Dönem
-      </label>
-      <select
-        id="overview-period-select"
-        value={selectedId}
-        onChange={(event) => router.push(`/genel-bakis?donem=${encodeURIComponent(event.target.value)}`)}
-        className={cn(selectClassName, "min-w-56")}
-      >
-        {periods.map((period) => (
-          <option key={period.id} value={period.id}>
-            {period.title} ({period.statusLabel})
-          </option>
-        ))}
-      </select>
-    </div>
+    <PeriodSelect
+      label="Dönem"
+      selectedId={selectedId}
+      options={periods.map((period) => ({
+        id: period.id,
+        label: period.title,
+        description: period.statusLabel,
+        href: `/genel-bakis?${new URLSearchParams({ donem: period.id })}`,
+      }))}
+    />
   );
 }
 
-/** "Sprint" select beside "Dönem": the sprints of the selected program period. */
+/** The sprints of the selected program period. */
 function OverviewSprintSelect({
   sprints,
   selectedId,
@@ -343,28 +334,17 @@ function OverviewSprintSelect({
   selectedId: string | null;
   periodId: string;
 }) {
-  const router = useRouter();
   return (
-    <div className="space-y-1.5">
-      <label htmlFor="overview-sprint-select" className="block text-sm font-medium">
-        Sprint
-      </label>
-      <select
-        id="overview-sprint-select"
-        value={selectedId ?? undefined}
-        onChange={(event) => {
-          const params = new URLSearchParams({ donem: periodId, sprint: event.target.value });
-          router.push(`/genel-bakis?${params}`);
-        }}
-        className={cn(selectClassName, "min-w-56")}
-      >
-        {sprints.map((sprint) => (
-          <option key={sprint.id} value={sprint.id}>
-            {sprint.title} ({sprint.statusLabel})
-          </option>
-        ))}
-      </select>
-    </div>
+    <PeriodSelect
+      label="Sprint"
+      selectedId={selectedId}
+      options={sprints.map((sprint) => ({
+        id: sprint.id,
+        label: sprint.title,
+        description: sprint.statusLabel,
+        href: `/genel-bakis?${new URLSearchParams({ donem: periodId, sprint: sprint.id })}`,
+      }))}
+    />
   );
 }
 
@@ -527,12 +507,8 @@ function TeamNameLink({ team, href, participants }: { team: TeamCompletionSummar
   );
 }
 
-function RateBadge({ percent }: { percent: number | null }) {
+function RateBadge({ percent, lagging }: { percent: number | null; lagging: boolean }) {
   if (percent === null) return <span className="text-sm text-muted-foreground">—</span>;
-  return (
-    <Badge variant={teamRateBadgeVariant(percent)} title={teamRateLabel(percent)}>
-      %{percent}
-    </Badge>
-  );
+  return <TeamRateBadge percent={percent} lagging={lagging} />;
 }
 

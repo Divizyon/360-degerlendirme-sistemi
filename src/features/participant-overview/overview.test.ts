@@ -38,13 +38,16 @@ describe("buildFormsSummary", () => {
       NOW,
     );
     expect(summary).toMatchObject({ total: 4, done: 2, left: 2, expired: 0, percent: 50 });
-    expect(summary?.headline).toBe("2 formun kaldı, 9 gün var");
-    expect(summary?.description).toBe("SPR-01 – Günlük · Son gün: 31 Aralık, 23:59");
+    expect(summary).toMatchObject({
+      headline: "2 formun kaldı",
+      periodTitle: "SPR-01 – Günlük",
+      daysLabel: "9 gün var",
+      deadlineLabel: "Son gün: 31 Aralık, 23:59",
+    });
     expect(summary?.types.map(({ label, done, total }) => [label, done, total])).toEqual([
       ["Öz değerlendirme", 1, 1],
       ["Akran", 1, 3],
     ]);
-    expect(summary?.calendar).toMatchObject({ todayLabel: "Bugün, 22 Ara", startLabel: "20 Ara başladı", endLabel: "31 Ara kapanıyor" });
   });
 
   it("summarises the period the list opens and counts the other open ones apart", () => {
@@ -52,21 +55,19 @@ describe("buildFormsSummary", () => {
       [form(), form({ periodId: "p2", periodTitle: "SPR-02", periodEndsAt: "2026-12-22T20:59:00Z" })],
       NOW,
     );
-    expect(summary).toMatchObject({ total: 1, left: 1, otherLeft: 1, headline: "1 formun kaldı, bugün son gün" });
-    expect(summary?.description).toContain("SPR-02");
+    expect(summary).toMatchObject({ total: 1, left: 1, otherLeft: 1, headline: "1 formun kaldı", daysLabel: "Bugün son gün" });
+    expect(summary?.periodTitle).toBe("SPR-02");
   });
 
   it("gives one last day when the period ends at midnight", () => {
     const summary = buildFormsSummary([form({ periodEndsAt: "2026-12-31T21:00:00Z" })], Date.parse("2026-12-31T09:00:00Z"));
-    expect(summary?.headline).toContain("bugün son gün");
-    expect(summary?.description).toContain("Son gün: 31 Aralık, 23:59");
-    expect(summary?.calendar?.endLabel).toBe("31 Ara kapanıyor");
+    expect(summary).toMatchObject({ daysLabel: "Bugün son gün", deadlineLabel: "Son gün: 31 Aralık, 23:59" });
   });
 
   it("does not say all done when forms expired", () => {
     const summary = buildFormsSummary([form({ status: "not_completed" }), form({ status: "submitted" })], NOW);
-    expect(summary).toMatchObject({ left: 0, expired: 1, headline: "Doldurabileceğin form kalmadı", calendar: null });
-    expect(buildFormsSummary([form({ status: "submitted" })], NOW)?.headline).toBe("Bütün formların bitti");
+    expect(summary).toMatchObject({ left: 0, expired: 1, headline: "Doldurabileceğin form kalmadı" });
+    expect(buildFormsSummary([form({ status: "submitted" })], NOW)?.headline).toBe("Bütün formların tamam");
   });
 });
 

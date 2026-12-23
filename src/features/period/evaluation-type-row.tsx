@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ClipboardCheck, type LucideIcon } from "lucide-react";
 
 import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { cn } from "cn";
 
@@ -35,10 +36,19 @@ function iconOf(key: EvaluationTypeKey): LucideIcon {
   return EVALUATION_TYPES.find((type) => type.key === key)?.icon ?? ClipboardCheck;
 }
 
+/** The types that are an evaluator relation; the same colours as in the charts. */
+const BAR_COLORS: Partial<Record<EvaluationTypeKey, string>> = {
+  self: RATER_COLORS.self,
+  teammate: RATER_COLORS.teammate,
+  mentor: RATER_COLORS.mentor,
+};
+
 export type EvaluationTypeRowProps = {
   icon: LucideIcon;
   /** Icon tile colour classes (`evaluationTypeIconClass`); a neutral tile without it. */
   iconClassName?: string;
+  /** Bar colour: the type's fixed chart colour; types without one keep the text colour. */
+  color?: string;
   label: string;
   description: string;
   completed: number;
@@ -49,6 +59,7 @@ export type EvaluationTypeRowProps = {
 export function EvaluationTypeRow({
   icon: Icon,
   iconClassName,
+  color = "var(--text-primary)",
   label,
   description,
   completed,
@@ -77,7 +88,7 @@ export function EvaluationTypeRow({
       </span>
       <span className="flex w-[120px] shrink-0 flex-col items-end gap-1.5">
         {/* Decorative: the numbers next to it carry the same information. */}
-        <MeterBar size="sm" percent={percent} color="var(--text-primary)" />
+        <MeterBar size="sm" percent={percent} color={color} />
         <span className="text-sm text-[var(--text-secondary)] tabular-nums">
           {completed} / {assigned}
           <span className="sr-only"> tamamlandı</span>
@@ -102,6 +113,7 @@ export function EvaluationTypeList({
           <EvaluationTypeRow
             icon={iconOf(row.key)}
             iconClassName={evaluationTypeIconClass(row.key)}
+            color={BAR_COLORS[row.key]}
             label={row.label}
             description={row.description}
             completed={row.completed}

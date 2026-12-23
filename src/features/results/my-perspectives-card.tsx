@@ -4,7 +4,6 @@
 // sıralama gösterilmez (US 3.1.3 AC4).
 import Link from "next/link";
 
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -14,6 +13,7 @@ import type { MyPeriodResultView } from "./load-my-results";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
 import { MyCompetencyMap } from "./my-competency-map";
 import { PERSPECTIVE_LABELS, type PerspectiveRow, PerspectiveScore, RELATION_COLOR } from "./perspective-shared";
+import { SelfGapBadge } from "./result-pieces";
 import { SELF_GAP_LABELS, type SelfGapLabel } from "./self-gap";
 
 const SELF_GAP_HELP: Record<SelfGapLabel, string> = {
@@ -75,9 +75,7 @@ function PerspectiveBars({ rows }: { rows: readonly PerspectiveRow[] }) {
           <div className="flex flex-wrap items-center gap-3">
             <h3>{row.name}</h3>
             {row.selfGapLabel && (
-              <Badge variant={row.selfGapLabel === "blindSpot" ? "warning" : "info"}>
-                {SELF_GAP_LABELS[row.selfGapLabel]}
-              </Badge>
+              <SelfGapBadge label={row.selfGapLabel} />
             )}
           </div>
           <dl className="flex flex-col gap-3">

@@ -30,7 +30,8 @@ export function PageHeader({ title, description, actions, titleId, className }: 
     return (
       <div className={cn("flex flex-wrap items-end gap-4", className)}>
         <h1 id={titleId}>{title}</h1>
-        <div className="ml-auto flex flex-wrap items-end gap-2.5 group-has-[[data-app-nav=sidebar]]/shell:sm:ml-0">
+        {/* min-w-0 + max-w-full: a long choice in a select (e.g. a period name) shrinks instead of widening the page. */}
+        <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-end gap-2.5 group-has-[[data-app-nav=sidebar]]/shell:sm:ml-0">
           {actions}
         </div>
       </div>
@@ -45,7 +46,7 @@ export function PageHeader({ title, description, actions, titleId, className }: 
         ) : null}
       </div>
       {actions ? (
-        <div className="ml-auto flex flex-wrap items-center gap-2.5">{actions}</div>
+        <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center gap-2.5">{actions}</div>
       ) : null}
     </div>
   );

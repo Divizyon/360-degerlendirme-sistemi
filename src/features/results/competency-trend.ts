@@ -17,10 +17,12 @@ import {
   type ParticipantOption,
 } from "./baseline-comparison";
 import {
+  comparePeriods,
   computeScoreDelta,
   DEFAULT_SCALE_KEY,
   formatTurkishDate,
   PERIOD_SOURCE_LABELS,
+  periodEndIso,
   roundTwoDecimals,
   type DbPeriodSource,
   type DbRaterType,
@@ -82,10 +84,6 @@ export interface LoadCompetencyTrendDeps {
 }
 
 const uuidSchema = z.uuid();
-
-function periodDateIso(period: BaselineComparisonPeriodRow): string {
-  return period.publishedAt ?? period.endsAt ?? period.startsAt;
-}
 
 type RawSeriesBucket = {
   score: number | null;
@@ -195,16 +193,16 @@ export function buildCompetencyTrend(input: {
 
   // AC1: chronological order (oldest → newest), baseline_inventory naturally first when earliest.
   const chronologicalPeriods = [...input.periods].sort((a, b) => {
-    const diff = Date.parse(periodDateIso(a)) - Date.parse(periodDateIso(b));
-    if (!Number.isNaN(diff) && diff !== 0) return diff;
-    // Tie-breaker: baseline_inventory before other sources.
+    // Same end date: the baseline inventory comes before other sources.
+    const sameEnd = periodEndIso(a) === periodEndIso(b);
+    if (!sameEnd) return comparePeriods(a, b) || a.id.localeCompare(b.id);
     if (a.source === "baseline_inventory" && b.source !== "baseline_inventory") {
       return -1;
     }
     if (b.source === "baseline_inventory" && a.source !== "baseline_inventory") {
       return 1;
     }
-    return a.id.localeCompare(b.id);
+    return comparePeriods(a, b) || a.id.localeCompare(b.id);
   });
 
   const points: CompetencyTrendPeriodPoint[] = [];
@@ -244,7 +242,7 @@ export function buildCompetencyTrend(input: {
       raterType: "program_team",
     });
 
-    const dateIso = periodDateIso(period);
+    const dateIso = periodEndIso(period);
     points.push({
       periodId: period.id,
       periodTitle: titleById.get(period.id) ?? (period.title?.trim() || PERIOD_SOURCE_LABELS[period.source]),

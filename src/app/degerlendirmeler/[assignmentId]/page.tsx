@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { BackLink } from "@/components/ui-kit/back-link";
 
@@ -56,6 +57,9 @@ export default function EvaluationFormPage({ params, searchParams }: EvaluationF
 
 /** The list the form was opened from (`?geri=`), or the role's own list. */
 async function getFormReturn(searchParams: EvaluationFormPageProps["searchParams"]): Promise<FormReturn> {
+  // getCurrentRole and the deadline text read the clock; under cacheComponents wait for the real request first
+  // (otherwise "Next.js encountered the unstable value new Date()", as on Değerlendirmelerim).
+  await connection();
   const returnPath = readFormReturnPath((await searchParams)[FORM_RETURN_PARAM]);
   if (returnPath) return resolveFormReturn(returnPath, null);
   const current = await getCurrentRole();
@@ -70,6 +74,7 @@ async function FormBackLink({ searchParams }: Pick<EvaluationFormPageProps, "sea
 }
 
 async function EvaluationFormContent({ params, searchParams }: EvaluationFormPageProps) {
+  await connection();
   const { assignmentId } = await params;
   const [result, back]: [EvaluationFormResult, FormReturn] = await Promise.all([
     getEvaluationForm(assignmentId),
@@ -123,7 +128,9 @@ async function EvaluationFormContent({ params, searchParams }: EvaluationFormPag
   );
 
   return (
-    <Card className="w-full">
+    // Efe (23 Ara, form görünümü): the card does not clip, so the Kaydet / Gönder bar can stay at the bottom
+    // of the screen while scrolling (sticky does not work inside overflow-hidden).
+    <Card className="w-full overflow-visible">
       <CardContent className="flex flex-col gap-6">
         {view.questions.length === 0 ? (
           <>

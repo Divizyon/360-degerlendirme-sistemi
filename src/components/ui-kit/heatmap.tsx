@@ -1,12 +1,19 @@
 import type * as React from "react";
 import { cn } from "cn";
+import { DELTA_COLORS } from "@/lib/ui-kit/chart-colors";
 
 /** Background for a signed change cell: green up, red down, neutral for none/zero. `full` saturates. */
 export function changeTint(value: number | null, full = 0.6): string {
   if (value === null || value === 0) return "var(--bg-card)";
   const share = Math.round(Math.min(Math.abs(value) / full, 1) * 40) + 12;
-  const tone = value > 0 ? "var(--status-success-fg)" : "var(--status-error-fg)";
+  const tone = value > 0 ? DELTA_COLORS.up : DELTA_COLORS.down;
   return `color-mix(in srgb, ${tone} ${share}%, var(--bg-surface))`;
+}
+
+/** Full-tone change cell (Efe, 23 Ara: no pastel): the size of the change is the number, the colour its direction. */
+export function changeSolid(value: number | null): { background: string; color?: string } {
+  if (value === null || value === 0) return { background: "var(--bg-card)" };
+  return { background: value > 0 ? DELTA_COLORS.up : DELTA_COLORS.down, color: "var(--text-on-inverse)" };
 }
 
 /** Background for a 1–5 score cell: accent, stronger for higher scores. */
@@ -19,8 +26,8 @@ export function scoreTint(value: number | null, min = 2.5, max = 4.5): string {
 export type HeatmapRow = {
   key: string;
   label: React.ReactNode;
-  /** One cell per column: text shown and background colour. */
-  cells: readonly { text: React.ReactNode; background: string; title?: string }[];
+  /** One cell per column: text shown, background and, on a full tone, the text colour. */
+  cells: readonly { text: React.ReactNode; background: string; color?: string; title?: string }[];
 };
 
 /** Grid of coloured cells with row and column headers (prototype `.heat`), as a real table. */
@@ -60,7 +67,7 @@ export function Heatmap({
                   key={index}
                   title={cell.title}
                   className="rounded-lg p-2.5 text-center font-bold tabular-nums"
-                  style={{ background: cell.background }}
+                  style={{ background: cell.background, color: cell.color }}
                 >
                   {cell.text}
                 </td>

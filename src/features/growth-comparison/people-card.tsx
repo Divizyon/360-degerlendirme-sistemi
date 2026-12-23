@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Minus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
 import { formatScoreValue, formatSignedDelta } from "@/features/results/comparison-shared";
+import { DELTA_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import type { ChangeDirection, PeopleComparison, PersonChange } from "./comparison";
 import { Delta, ScoreChange, SectionNote, SideLegend } from "./parts";
@@ -20,9 +21,9 @@ import { layoutSwarm } from "./swarm";
 import { tip, TipArea } from "./tip-area";
 
 const DIRECTIONS: { id: ChangeDirection; count: string; chip: string; color: string; Icon: typeof Minus }[] = [
-  { id: "up", count: "kişinin puanı arttı", chip: "Artan", color: "var(--status-success-fg)", Icon: ArrowUpRight },
-  { id: "same", count: "kişi aynı kaldı", chip: "Aynı", color: "var(--text-secondary)", Icon: Minus },
-  { id: "down", count: "kişinin puanı düştü", chip: "Düşen", color: "var(--status-error-fg)", Icon: ArrowDownRight },
+  { id: "up", count: "kişinin puanı arttı", chip: "Artan", color: DELTA_COLORS.up, Icon: ArrowUp },
+  { id: "same", count: "kişi aynı kaldı", chip: "Aynı", color: DELTA_COLORS.same, Icon: Minus },
+  { id: "down", count: "kişinin puanı düştü", chip: "Düşen", color: DELTA_COLORS.down, Icon: ArrowDown },
 ];
 const COLOR = Object.fromEntries(DIRECTIONS.map(({ id, color }) => [id, color])) as Record<ChangeDirection, string>;
 

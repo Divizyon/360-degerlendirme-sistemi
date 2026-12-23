@@ -47,8 +47,9 @@ type EvaluationTypeSpec = {
   /** Prototype icon (CircleUser is lucide's current name of UserCircle). */
   icon: LucideIcon;
   /**
-   * Icon tile colour (032 EK 2): the type's token (globals.css `--type-*`) at
-   * 16% as background, the token itself for the icon. Written out in full so
+   * Icon tile colour (032 EK 2): the type's colour at 16% as background, the
+   * colour itself for the icon. Öz, Akran and Mentor have the chart colours (RATER_COLORS in
+   * lib/ui-kit/chart-colors.ts), so a type looks the same everywhere; the others have a `--type-*` token. Written out in full so
    * Tailwind finds the classes; text never takes this colour.
    */
   iconClass: string;
@@ -75,7 +76,7 @@ export const EVALUATION_TYPES = [
     label: "Öz",
     description: "Katılımcı → kendisi",
     icon: CircleUser,
-    iconClass: "bg-[color-mix(in_srgb,var(--type-self)_16%,transparent)] text-[var(--type-self)]",
+    iconClass: "bg-[color-mix(in_srgb,var(--chart-self)_16%,transparent)] text-[var(--chart-self)]",
     raterTypes: ["self"],
   },
   {
@@ -83,7 +84,7 @@ export const EVALUATION_TYPES = [
     label: "Akran",
     description: "Katılımcı ↔ katılımcı",
     icon: Users,
-    iconClass: "bg-[color-mix(in_srgb,var(--type-peer)_16%,transparent)] text-[var(--type-peer)]",
+    iconClass: "bg-[color-mix(in_srgb,var(--chart-peer)_16%,transparent)] text-[var(--chart-peer)]",
     raterTypes: ["teammate"],
   },
   {
@@ -107,7 +108,7 @@ export const EVALUATION_TYPES = [
     label: "Mentor",
     description: "Mentor ↔ katılımcı",
     icon: GraduationCap,
-    iconClass: "bg-[color-mix(in_srgb,var(--type-mentor)_16%,transparent)] text-[var(--type-mentor)]",
+    iconClass: "bg-[color-mix(in_srgb,var(--chart-mentor)_16%,transparent)] text-[var(--chart-mentor)]",
     raterTypes: ["mentor", "member_to_mentor"],
   },
 ] as const satisfies readonly EvaluationTypeSpec[];

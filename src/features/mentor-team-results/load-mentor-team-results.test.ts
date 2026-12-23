@@ -119,7 +119,7 @@ describe("loadMentorTeamResults", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.periods.map((p) => p.id)).toEqual([PERIOD_2, PERIOD_1]);
-    expect(result.data.selectedPeriod).toEqual({ id: PERIOD_2, label: "Sprint 2 · Squad Alfa" });
+    expect(result.data.selectedPeriod).toMatchObject({ id: PERIOD_2, label: "Sprint 2 · Squad Alfa", teamName: "Squad Alfa" });
     expect(result.data.view?.overall).toEqual({ score: 4.15, participantCount: 5 });
     expect(result.data.view?.byType).toEqual({
       self: { score: 4.3, participantCount: 5 },
