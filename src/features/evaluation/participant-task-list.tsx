@@ -1,8 +1,8 @@
 "use client";
 
 // Katılımcının Değerlendirmelerim sayfası (PO'nun kart tasarımı, 23 Aralık): dönem seçimi, süzgeçler ve form kartları.
-// Mentor assigned-evaluations-list.tsx'i görür. Efe (23 Ara, program ekibi düzeni): açıklama satırı yok; üstte Dönem, altında Durum, Kişi ve
-// Tür tek satırda (satır içi etiket, FilterSelect), yanında "3 / 10 form gösteriliyor" ve Filtreleri temizle; süzgeçler
+// Mentor da bu listeyi görür (a8fdf1a). Efe (23 Ara, program ekibi düzeni): açıklama satırı yok; Dönem, Durum, Kişi ve
+// Tür tek satırda (satır içi etiket, FilterSelect), altında "3 / 10 form gösteriliyor" ve Filtreleri temizle; süzgeçler
 // adreste (?durum=, ?tur=, ?ara=; history.replaceState). Kartın tamamı forma bağlantıdır (RowLink, düğme yok); durum
 // kartta küçük bir rozetle yazar.
 import { Crown, GraduationCap, Lock, User, Users, type LucideIcon } from "lucide-react";
@@ -90,8 +90,8 @@ const ALL = "tum";
 const FILTER_BASE =
   "w-full sm:w-auto [&>div]:w-full sm:[&>div]:w-auto [&>div>span:first-child]:w-14 sm:[&>div>span:first-child]:w-auto [&_[data-filter-trigger]]:min-w-0 [&_[data-filter-trigger]]:flex-1 sm:[&_[data-filter-trigger]]:min-w-44 sm:[&_[data-filter-trigger]]:flex-none";
 const FILTER_CLASS = `${FILTER_BASE} sm:[&_[data-filter-trigger]]:max-w-72`;
-// Dönem has its own row, so a long period name is not cut short.
-const PERIOD_FILTER_CLASS = `${FILTER_BASE} sm:[&_[data-filter-trigger]]:max-w-[36rem]`;
+// Dönem may be a little wider (long period names); with Durum, Kişi and Tür it still fits one line at 1440.
+const PERIOD_FILTER_CLASS = `${FILTER_BASE} sm:[&_[data-filter-trigger]]:max-w-64`;
 
 function PeriodTasks({
   period,
@@ -147,21 +147,22 @@ function PeriodTasks({
       <h2 className="sr-only">{period.title}</h2>
       <CardContent className="flex flex-col gap-4">
         <div role="group" aria-label="Formları süz" className="flex flex-col gap-3">
-          {/* Another period is another page: its forms come from the server. */}
-          <div className={PERIOD_FILTER_CLASS}>
-            <FilterSelect
-              label="Dönem"
-              navigation="page"
-              selectedValue={period.periodId}
-              options={periods.map((item) => ({
-                value: item.periodId,
-                label: item.title,
-                description: `${item.isOpen ? "Açık, son gün" : "Kapandı,"} ${formatShortDateTime(item.endsAt)}`,
-                href: taskPeriodHref(item.periodId),
-              }))}
-            />
-          </div>
+          {/* Row 1: the selects (Dönem, Durum, Kişi, Tür) on one line at 1440. Row 2: counter and Filtreleri temizle. */}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            {/* Another period is another page: its forms come from the server. */}
+            <div className={PERIOD_FILTER_CLASS}>
+              <FilterSelect
+                label="Dönem"
+                navigation="page"
+                selectedValue={period.periodId}
+                options={periods.map((item) => ({
+                  value: item.periodId,
+                  label: item.title,
+                  description: `${item.isOpen ? "Açık, son gün" : "Kapandı,"} ${formatShortDateTime(item.endsAt)}`,
+                  href: taskPeriodHref(item.periodId),
+                }))}
+              />
+            </div>
             <div className={FILTER_CLASS}>
               <FilterSelect
                 label="Durum"
@@ -205,22 +206,22 @@ function PeriodTasks({
                 />
               </div>
             )}
-            {/* Phones: the counter and Filtreleri temizle sit together under the selects; one row from sm up. */}
-            <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start sm:gap-5">
-              <p
-                role="status"
-                aria-live="polite"
-                data-task-summary=""
-                className="text-sm text-[var(--text-secondary)] tabular-nums"
-              >
-                {filtered ? `${shown.length} / ${period.items.length} form gösteriliyor` : `${period.items.length} form`}
-              </p>
-              {filtered && (
-                <a href={clearHref} onClick={onClear} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                  Filtreleri temizle
-                </a>
-              )}
-            </div>
+          </div>
+          {/* The counter and Filtreleri temizle sit together under the selects (like Sonuçlar), so nothing wraps alone. */}
+          <div className="flex items-center justify-between gap-3 sm:justify-start sm:gap-5">
+            <p
+              role="status"
+              aria-live="polite"
+              data-task-summary=""
+              className="text-sm text-[var(--text-secondary)] tabular-nums"
+            >
+              {filtered ? `${shown.length} / ${period.items.length} form gösteriliyor` : `${period.items.length} form`}
+            </p>
+            {filtered && (
+              <a href={clearHref} onClick={onClear} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Filtreleri temizle
+              </a>
+            )}
           </div>
         </div>
 
