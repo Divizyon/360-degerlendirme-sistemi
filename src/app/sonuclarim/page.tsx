@@ -23,6 +23,8 @@ import { NoResultsYet } from "@/features/results/result-pieces";
 import { getMentorResultsData } from "@/features/mentor-results/data";
 import { parseMentorPeriodParam } from "@/features/mentor-results/load-mentor-results";
 import { MentorResultsView } from "@/features/mentor-results/mentor-results-view";
+import { getMyFeedbackPageData } from "@/features/my-feedback/data";
+import { FeedbackComments } from "@/features/my-feedback/feedback-comments";
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
@@ -126,5 +128,22 @@ async function MentorResultsContent({ searchParams }: { searchParams: PageProps<
   if (!result.ok) {
     return <ErrorCard message={result.message} />;
   }
-  return <MentorResultsView data={result.data} />;
+  const view = parseMyResultsView(params[MY_RESULTS_VIEW_PARAM]);
+  // The Geri bildirimler reader, for the count on the tab and the comments themselves.
+  const feedback = result.data.selectedPeriod ? await getMyFeedbackPageData(result.data.selectedPeriod.id) : null;
+  return (
+    <MentorResultsView
+      data={result.data}
+      view={view === "karne" ? "ozet" : view}
+      commentCount={feedback?.ok ? feedback.data.comments.length : null}
+      comments={
+        feedback?.ok ? (
+          // key: the kind filter starts over for another period.
+          <FeedbackComments key={result.data.selectedPeriod?.id} comments={feedback.data.comments} />
+        ) : feedback ? (
+          <StatusMessage variant="error">{feedback.message}</StatusMessage>
+        ) : null
+      }
+    />
+  );
 }

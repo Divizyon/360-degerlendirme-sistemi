@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import type { MentorResultsData } from "./load-mentor-results";
 import { MentorResultsView } from "./mentor-results-view";
 
 describe("MentorResultsView", () => {
@@ -43,7 +44,7 @@ describe("MentorResultsView", () => {
     expect(html).toMatch(/En yüksek[\s\S]*?4,3[\s\S]*?Teknik kararlar[\s\S]*?En düşük[\s\S]*?3,7[\s\S]*?Ürün kararları/);
     // Two teams, one iteration: only the team can be chosen; it opens that team's newest period.
     expect(html).toContain(">Ekip<");
-    expect(html).toContain('href="?donem=p9"');
+    expect(html).toContain('href="/sonuclarim?donem=p9"');
     expect(html).not.toContain("İterasyon");
     expect(html).toContain("2 dönemde 17 değerlendirme");
     expect(html).toContain("S1 – S2");
@@ -56,7 +57,36 @@ describe("MentorResultsView", () => {
     expect(html).toContain("İletişim");
     // Dönem seçimi ortak açılır seçimle (?donem=).
     expect(html).toContain('aria-haspopup="listbox"');
-    expect(html).toMatch(/href="\?donem=[^"]*"/);
+    expect(html).toContain('href="/sonuclarim?donem=p1"');
+  });
+
+  it("has the three tabs, keeps the period and shows only the chosen one", () => {
+    const data: MentorResultsData = {
+      periods: [{ id: "p1", label: "Sprint 1" }],
+      selectedPeriod: { id: "p1", label: "Sprint 1" },
+      overallScore: 3.8,
+      overallDelta: null,
+      competencies: [],
+      scope: null,
+      journey: {
+        points: [
+          { periodId: "p0", label: "Sprint 1", overall: 3.5, byCompetency: { c1: 3.5 }, evaluatorCount: 4 },
+          { periodId: "p1", label: "Sprint 2", overall: 3.8, byCompetency: { c1: 3.9 }, evaluatorCount: 4 },
+        ],
+        competencies: [{ id: "c1", name: "İletişim" }],
+      },
+    };
+    const growth = renderToStaticMarkup(<MentorResultsView data={data} view="gelisim" commentCount={6} comments={<p>yorum metni</p>} />);
+    expect(growth).toContain("Yorumlar (6)");
+    expect(growth).toContain('href="/sonuclarim?donem=p1&amp;gorunum=yorumlar"');
+    expect(growth).toMatch(/Yetkinlikler zaman içinde[\s\S]*İletişim[\s\S]*3,5[\s\S]*3,9[\s\S]*\+0,4/);
+    expect(growth).not.toContain("yorum metni");
+    expect(growth).not.toContain("Yetkinlik bazında");
+    const comments = renderToStaticMarkup(<MentorResultsView data={data} view="yorumlar" comments={<p>yorum metni</p>} />);
+    expect(comments).toContain("yorum metni");
+    expect(comments).not.toContain("Genel ortalama");
+    // Unread comments have no count.
+    expect(comments).toContain(">Yorumlar<");
   });
 
   it("leaves the evaluator count out when it is unknown", () => {
