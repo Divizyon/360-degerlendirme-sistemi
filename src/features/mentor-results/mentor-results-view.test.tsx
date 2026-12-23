@@ -21,7 +21,8 @@ describe("MentorResultsView", () => {
       />,
     );
     expect(html).toContain("Sonuçlarım");
-    expect(html).toContain("Ekibindeki üyelerin sana yaptığı değerlendirmenin özeti · Seed Sprint 2");
+    // Efe (23 Ara): no description under the title (the period is in the select).
+    expect(html).not.toContain("Ekibindeki üyelerin sana yaptığı değerlendirmenin özeti");
     expect(html).toContain("<b>anonimdir</b>");
     expect(html).toContain("Genel puan");
     expect(html).toContain("önceki döneme göre");

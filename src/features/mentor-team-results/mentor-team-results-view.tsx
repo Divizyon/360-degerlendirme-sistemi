@@ -69,7 +69,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
   if (data.selectedPeriod === null || data.view === null) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title={TITLE} description="Mentorluğunu yaptığın ekibin yayımlanmış sonuçları." />
+        <PageHeader title={TITLE} />
         <EmptyState
           icon={<Users />}
           role="status"
@@ -92,12 +92,11 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
     <div className="flex flex-col gap-6">
       <PageHeader
         title={TITLE}
-        description={`Mentorluğunu yaptığın ekibin yayımlanmış sonuçları · ${data.selectedPeriod.label}`}
+        // Efe (23 Ara, rol revizesi): no description; the chosen period shows in the "Dönem" select.
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <PeriodSelect
-              label="Değerlendirme dönemi"
-              hideLabel
+              label="Dönem"
               selectedId={selectedId}
               options={data.periods.map((period) => ({
                 id: period.id,

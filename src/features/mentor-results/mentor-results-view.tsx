@@ -15,8 +15,6 @@ import { ScoreBar } from "@/components/ui-kit/score-bar";
 
 import { MENTOR_RESULTS_PERIOD_PARAM, type MentorResultsData } from "./load-mentor-results";
 
-const DESCRIPTION = "Ekibindeki üyelerin sana yaptığı değerlendirmenin özeti";
-
 export function MentorResultsView({ data }: { data: MentorResultsData }) {
   const selected = data.selectedPeriod;
   const note = (
@@ -32,7 +30,7 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
   if (!selected) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Sonuçlarım" description={DESCRIPTION} />
+        <PageHeader title="Sonuçlarım" />
         {note}
         <EmptyState
           icon={<BarChart3 />}
@@ -55,12 +53,11 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Sonuçlarım"
-        description={`${DESCRIPTION} · ${selected.label}`}
+        // Efe (23 Ara, rol revizesi): no description; the chosen period shows in the "Dönem" select.
         actions={
           data.periods.length > 1 ? (
             <PeriodSelect
-              label="Değerlendirme dönemi"
-              hideLabel
+              label="Dönem"
               selectedId={selected.id}
               options={data.periods.map((period) => ({
                 id: period.id,
