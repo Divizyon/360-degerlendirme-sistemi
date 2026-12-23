@@ -1,7 +1,7 @@
 // Ekip sonuçları ekranı (US 6.3.1; görünüm CU-z8r3fedk9n: prototip `PAGES.ekip` program ekibi için,
 // `PAGES.dir` direktör için). Server Component: sprint ve ekip düz GET bağlantılarıyla seçilir
 // (?sprint=<id>&ekip=<teamId>); JavaScript gerekmez. Puan kuralı yok; veriler load-team-results.ts'den.
-import { Info, Sprout, Star, Users } from "lucide-react";
+import { Sprout, Star, Users } from "lucide-react";
 import type * as React from "react";
 
 import { PrintButton } from "@/components/print-button";
