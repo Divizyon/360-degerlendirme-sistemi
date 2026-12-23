@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   feedDateLabel,
   feedTimeLabel,
-  SAMPLE_NOTIFICATIONS,
   senderLabel,
   SYSTEM_SENDER_LABEL,
   toFeedItem,
@@ -87,18 +86,5 @@ describe("date and time labels", () => {
   it("returns empty text for an unreadable date", () => {
     expect(feedDateLabel("bozuk")).toBe("");
     expect(feedTimeLabel("bozuk")).toBe("");
-  });
-});
-
-describe("SAMPLE_NOTIFICATIONS", () => {
-  it("has the five screenshot rows in order, none of them links", () => {
-    expect(SAMPLE_NOTIFICATIONS.map((item) => [item.message, senderLabel(item.sender), feedDateLabel(item.createdAt), feedTimeLabel(item.createdAt)])).toEqual([
-      ["Günlük sprintinin puanı düştü.", "Sistem", "23 Aralık 2026", "09:12"],
-      ["Marketplace sonuçlarını görmek için yetki istedi.", "Ayşe Kaya · Ürün Yöneticisi", "23 Aralık 2026", "10:40"],
-      ["Günlük sprintinde 3 form eksik.", "Sistem", "23 Aralık 2026", "11:05"],
-      ["Aralık sonuçları yayınlandı.", "Selin Arslan · İnsan Kaynakları", "22 Aralık 2026", "17:30"],
-      ["Aralık dönemi 31 Aralık'ta kapanıyor.", "Sistem", "21 Aralık 2026", "09:00"],
-    ]);
-    expect(SAMPLE_NOTIFICATIONS.every((item) => item.href === null)).toBe(true);
   });
 });

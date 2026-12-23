@@ -3,7 +3,7 @@
 // Bildirimler sayfası (Efe, 23 Ara ekran görüntüsü): büyük başlık ve kartsız, ince çizgilerle ayrılmış düz liste.
 // Satırda solda mesaj ve gönderen ("Sistem" ya da "Ad Soyad · Unvan"), sağda tarih ve saat; en yeni üstte.
 // Okunmamış bildirim küçük sarı noktayla gösterilir; tıklanınca okundu işaretlenir (Server Action).
-// Hiç bildirim yokken ekran örnek veriyle, "Örnek veri" rozetiyle gösterilir (notification-feed.ts).
+// Hiç bildirim yokken ya da filtre boş kalınca boş durum (EmptyState) gösterilir.
 import { BellOff, CheckCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,8 +19,6 @@ import { markAllNotificationsReadAction, markNotificationReadAction } from "./ac
 import {
   feedDateLabel,
   feedTimeLabel,
-  NOTIFICATIONS_SAMPLE_NOTE,
-  SAMPLE_NOTIFICATIONS,
   senderLabel,
   toFeedItems,
   type NotificationFeedItem,
@@ -29,19 +27,6 @@ import type { NotificationsPageData } from "./notification-service";
 import { NOTIFICATION_MESSAGES as M } from "./notifications";
 
 type Feedback = { kind: "success" | "error"; message: string } | null;
-
-/** "Örnek veri" rozeti: başlığın yanında, yalnız liste örnek veriyle gösterilirken. */
-function SampleDataBadge() {
-  return (
-    <span
-      data-slot="sample-data-badge"
-      title={NOTIFICATIONS_SAMPLE_NOTE}
-      className="ml-3 inline-flex items-center rounded-full bg-[var(--accent-subtle)] px-2.5 py-0.5 align-middle font-sans text-xs font-semibold tracking-normal text-[var(--status-warning-fg)]"
-    >
-      Örnek veri
-    </span>
-  );
-}
 
 function FeedRowContent({ item }: { item: NotificationFeedItem }) {
   return (
@@ -121,7 +106,7 @@ export function NotificationsView({ data }: { data: NotificationsPageData; nowIs
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const sampleMode = data.totalCount === 0;
+  const hasNoNotifications = data.totalCount === 0;
   const items = toFeedItems(data.items);
 
   function handleOpen(item: NotificationFeedItem) {
@@ -145,14 +130,9 @@ export function NotificationsView({ data }: { data: NotificationsPageData; nowIs
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title={
-          <>
-            Bildirimler
-            {sampleMode && <SampleDataBadge />}
-          </>
-        }
+        title="Bildirimler"
         actions={
-          !sampleMode && data.unreadCount > 0 ? (
+          data.unreadCount > 0 ? (
             <Button type="button" variant="ghost" size="sm" onClick={handleMarkAll} disabled={isPending}>
               <CheckCheck aria-hidden="true" className="size-4" />
               Tümünü okundu işaretle
@@ -161,16 +141,10 @@ export function NotificationsView({ data }: { data: NotificationsPageData; nowIs
         }
       />
 
-      {sampleMode && (
-        <p role="status" data-slot="sample-data-note" className="-mt-2 text-sm text-[var(--text-secondary)]">
-          {NOTIFICATIONS_SAMPLE_NOTE}
-        </p>
-      )}
-
       {feedback && <StatusMessage variant={feedback.kind}>{feedback.message}</StatusMessage>}
 
-      {sampleMode ? (
-        <FeedList items={SAMPLE_NOTIFICATIONS} />
+      {hasNoNotifications ? (
+        <EmptyState icon={<BellOff />} title="Henüz bildirim yok" description="Yeni bildirimler geldiğinde burada görünür." />
       ) : items.length === 0 ? (
         // Filtre yalnız adresle gelir (?filtre=…); bildirim var ama bu filtrede yoksa tümüne dönüş bağlantısı.
         <div className="flex flex-col items-center gap-3">

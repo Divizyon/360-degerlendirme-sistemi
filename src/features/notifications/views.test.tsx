@@ -13,7 +13,6 @@ vi.mock("./actions", () => ({
   savePreferencesAction: vi.fn(),
 }));
 
-import { NOTIFICATIONS_SAMPLE_NOTE } from "./notification-feed";
 import { toNotificationItem } from "./notifications";
 import { NotificationsView } from "./notifications-view";
 import { SettingsView } from "./settings-view";
@@ -53,31 +52,22 @@ describe("NotificationsView", () => {
     expect(html).not.toContain('aria-label="Bildirim filtresi"');
   });
 
-  it("shows the sample list with the badge and note when there are no notifications", () => {
+  it("shows an empty state, no list and no sample data, when there are no notifications", () => {
     const html = renderToStaticMarkup(
       <NotificationsView data={{ filter: "all", items: [], totalCount: 0, unreadCount: 0 }} nowIso="2026-12-23T12:00:00Z" />,
     );
-    expect(html).toContain('data-slot="sample-data-badge"');
-    expect(html).toMatch(new RegExp(`<p role="status"[^>]*>${NOTIFICATIONS_SAMPLE_NOTE}</p>`));
+    expect(html).toContain(">Bildirimler</h1>");
+    expect(html).toContain('data-slot="empty-state"');
+    expect(html).toContain("Henüz bildirim yok");
+    expect(html).not.toContain("Bu filtrede bildirim yok");
+    expect(html).not.toContain("Örnek veri");
+    expect(html).not.toContain('data-slot="notification-message"');
+    expect(html).not.toMatch(/<ul[^>]*aria-label="Bildirimler"/);
     expect(html).not.toContain("Tümünü okundu işaretle");
     expect(html).not.toContain("<a ");
-    const messages = [...html.matchAll(/data-slot="notification-message"[^>]*>([^<]+)</g)].map((m) => m[1]);
-    expect(messages).toEqual([
-      "Günlük sprintinin puanı düştü.",
-      "Marketplace sonuçlarını görmek için yetki istedi.",
-      "Günlük sprintinde 3 form eksik.",
-      "Aralık sonuçları yayınlandı.",
-      "Aralık dönemi 31 Aralık&#x27;ta kapanıyor.",
-    ]);
-    const senders = [...html.matchAll(/data-slot="notification-sender"[^>]*>([^<]+)</g)].map((m) => m[1]);
-    expect(senders).toEqual(["Sistem", "Ayşe Kaya · Ürün Yöneticisi", "Sistem", "Selin Arslan · İnsan Kaynakları", "Sistem"]);
-    const dates = [...html.matchAll(/data-slot="notification-date"[^>]*>([^<]+)</g)].map((m) => m[1]);
-    expect(dates).toEqual(["23 Aralık 2026", "23 Aralık 2026", "23 Aralık 2026", "22 Aralık 2026", "21 Aralık 2026"]);
-    const times = [...html.matchAll(/data-slot="notification-time"[^>]*>([^<]+)</g)].map((m) => m[1]);
-    expect(times).toEqual(["09:12", "10:40", "11:05", "17:30", "09:00"]);
   });
 
-  it("shows an empty state, not sample data, when only the filter is empty", () => {
+  it("shows the filter empty state with a link back to all notifications when only the filter is empty", () => {
     const filtered = renderToStaticMarkup(
       <NotificationsView data={{ filter: "access", items: [], totalCount: 4, unreadCount: 0 }} nowIso="2026-12-19T12:00:00Z" />,
     );
