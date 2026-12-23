@@ -5,7 +5,6 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluations-list";
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { STATUS_FILTER_PARAM } from "@/features/evaluation/current-status-filter";
 import { GIVEN_FEEDBACK_PATH } from "@/features/evaluation/form-return";
@@ -62,26 +61,14 @@ async function AssignedEvaluationsContent({
     );
   }
 
-  // Efe (23 Ara, rol revizesi + UI/UX incelemesi): the mentor gets the same task list as the participant
+  // Efe (23 Ara, rol revizesi + UI/UX incelemesi): every role that reaches this page gets the same task list
   // (Dönem / Durum / Kişi in one row, counter, "Filtreleri temizle", the whole card opens the form).
-  if (role.status === "ok" && (role.role === "katilimci" || role.role === "mentor")) {
-    return (
-      <ParticipantTaskList
-        items={result.data.items}
-        serverNow={serverNow}
-        periodParam={params[PAST_PERIOD_PARAM] ?? null}
-        statusParam={params[STATUS_FILTER_PARAM] ?? null}
-      />
-    );
-  }
-
   return (
-    <AssignedEvaluationsList
-      summary={result.data}
+    <ParticipantTaskList
+      items={result.data.items}
       serverNow={serverNow}
-      pastPeriodParam={params[PAST_PERIOD_PARAM] ?? null}
+      periodParam={params[PAST_PERIOD_PARAM] ?? null}
       statusParam={params[STATUS_FILTER_PARAM] ?? null}
-      audience={role.status === "ok" && role.role === "mentor" ? "mentor" : "participant"}
     />
   );
 }
