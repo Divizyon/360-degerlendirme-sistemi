@@ -62,7 +62,9 @@ async function AssignedEvaluationsContent({
     );
   }
 
-  if (role.status === "ok" && role.role === "katilimci") {
+  // Efe (23 Ara, rol revizesi + UI/UX incelemesi): the mentor gets the same task list as the participant
+  // (Dönem / Durum / Kişi in one row, counter, "Filtreleri temizle", the whole card opens the form).
+  if (role.status === "ok" && (role.role === "katilimci" || role.role === "mentor")) {
     return (
       <ParticipantTaskList
         items={result.data.items}
