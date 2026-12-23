@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { selectClassName } from "@/features/period/form-styles";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { formatScoreValue } from "@/features/results/comparison-shared";
 
 import type { Journey } from "./comparison";
@@ -69,19 +69,21 @@ export function JourneyCard({ journey, competencies, firstSprintId, secondSprint
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle as="h2">Bütün sprintlerdeki yolculuk</CardTitle>
-        <CardDescription>Büyük noktalar karşılaştırılan sprintler</CardDescription>
-        <CardAction>
-          <select aria-label="Gösterilen puan" value={shown} onChange={(event) => setMeasure(event.target.value)} className={selectClassName}>
-            <option value={OVERALL}>Genel puan</option>
-            {competencies.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </select>
-        </CardAction>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <CardTitle as="h2">Bütün sprintlerdeki yolculuk</CardTitle>
+          <CardDescription>Büyük noktalar karşılaştırılan sprintler</CardDescription>
+        </div>
+        {/* Only picks from the numbers already on the page, so the address does not change. */}
+        <FilterSelect
+          label="Puan"
+          selectedValue={shown}
+          onSelect={setMeasure}
+          options={[
+            { value: OVERALL, label: "Genel puan", href: "#" },
+            ...competencies.map((row) => ({ value: row.id, label: row.name, href: "#" })),
+          ]}
+        />
       </CardHeader>
       <CardContent className="space-y-3">
         {same ? null : <SideLegend first={people[0].name} second={people[1].name} />}

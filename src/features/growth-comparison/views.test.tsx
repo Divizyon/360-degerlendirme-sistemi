@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/karsilastirma/gelisim", useRouter: () => ({ push: vi.fn() }) }));
 
 import type { CompetencyScoreRow } from "./comparison";
 import { GrowthComparisonView } from "./comparison-view";
@@ -100,7 +100,9 @@ describe("GrowthComparisonView", () => {
     const html = await render({ tur: "katilimci", akisi: ADA, a: "7", bkisi: CEM, b: "4" });
     expect(html).toContain("Bütün sprintlerdeki yolculuk");
     expect(html).not.toContain("Kişiler nasıl değişti?");
-    expect(html).toContain("Bahar · SPR-1 (sonuç yok)");
+    // The shared select: a sprint without this person's result cannot be chosen (no link).
+    expect(html).toMatch(/<span aria-disabled="true"[^>]*>SPR-1<\/span>/);
+    expect(html).not.toContain("<select");
   });
 
   it("says when there is no score instead of showing zero", async () => {

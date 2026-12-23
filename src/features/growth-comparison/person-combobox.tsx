@@ -1,10 +1,9 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { Input } from "@/components/ui/input";
-import { selectClassName } from "@/features/period/form-styles";
 import { cn } from "@/lib/utils";
 
 import { matchesName } from "./search";
@@ -16,7 +15,7 @@ type PersonComboboxProps = {
   onSelect: (id: string) => void;
 };
 
-/** Person picker with a search box: a plain list of 50+ names is too long to scan (Yusuf, 22 Aralık). */
+/** Person picker with a search box, looking like the shared selects (label on the left): a plain list of 50+ names is too long to scan (Yusuf, 22 Aralık). */
 export function PersonCombobox({ label, people, value, onSelect }: PersonComboboxProps) {
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -69,65 +68,67 @@ export function PersonCombobox({ label, people, value, onSelect }: PersonCombobo
   }
 
   return (
-    <div ref={rootRef} className="relative min-w-0 space-y-1.5">
-      <span id={`${id}-label`} className="block text-sm font-medium">
+    <div ref={rootRef} className="flex min-w-0 items-center gap-2">
+      <span id={`${id}-label`} className="w-20 shrink-0 text-sm font-semibold text-[var(--text-secondary)]">
         {label}
       </span>
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-labelledby={`${id}-label ${id}-value`}
-        onClick={toggle}
-        className={cn(selectClassName, "flex cursor-pointer items-center justify-between gap-2 text-left")}
-      >
-        <span id={`${id}-value`} className="truncate">
-          {people.find((person) => person.id === value)?.name ?? "Katılımcı seç"}
-        </span>
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-      </button>
-      {open ? (
-        <div className="absolute inset-x-0 top-full z-30 mt-1.5 min-w-64 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-2 shadow-[var(--shadow-pop)]">
-          <Input
-            autoFocus
-            role="combobox"
-            aria-expanded="true"
-            aria-controls={`${id}-list`}
-            aria-activedescendant={matches[active] ? `${id}-option-${active}` : undefined}
-            aria-label={`${label} ara`}
-            placeholder="İsim yaz…"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-            }}
-            onKeyDown={onKeyDown}
-          />
-          <ul id={`${id}-list`} role="listbox" aria-label={label} className="mt-2 max-h-72 overflow-y-auto">
-            {matches.map((person, index) => (
-              <li
-                key={person.id}
-                id={`${id}-option-${index}`}
-                role="option"
-                aria-selected={person.id === value}
-                onPointerMove={() => setActive(index)}
-                onClick={() => select(person.id)}
-                className={cn(
-                  "flex min-h-11 cursor-pointer items-center rounded-[var(--radius-button)] px-3 text-[15px]",
-                  index === active && "bg-[var(--bg-muted)]",
-                  person.id === value && "font-semibold",
-                )}
-              >
-                {person.name}
-              </li>
-            ))}
-          </ul>
-          <p role="status" className={matches.length === 0 ? "px-3 py-2 text-sm text-[var(--text-secondary)]" : "sr-only"}>
-            {matches.length === 0 ? "Bu isimde katılımcı yok." : `${matches.length} katılımcı`}
-          </p>
-        </div>
-      ) : null}
+      <div className="relative min-w-0 flex-1">
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-labelledby={`${id}-label ${id}-value`}
+          onClick={toggle}
+          className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-left text-sm font-semibold shadow-[var(--shadow-rest)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+        >
+          <span id={`${id}-value`} className="truncate">
+            {people.find((person) => person.id === value)?.name ?? "Katılımcı seç"}
+          </span>
+          <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-[var(--text-secondary)]" />
+        </button>
+        {open ? (
+          <div className="absolute inset-x-0 top-full z-30 mt-1.5 min-w-56 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-2 shadow-[var(--shadow-pop)]">
+            <Input
+              autoFocus
+              role="combobox"
+              aria-expanded="true"
+              aria-controls={`${id}-list`}
+              aria-activedescendant={matches[active] ? `${id}-option-${active}` : undefined}
+              aria-label={`${label} ara`}
+              placeholder="İsim yaz…"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActive(0);
+              }}
+              onKeyDown={onKeyDown}
+            />
+            <ul id={`${id}-list`} role="listbox" aria-label={label} className="mt-2 max-h-72 overflow-y-auto">
+              {matches.map((person, index) => (
+                <li
+                  key={person.id}
+                  id={`${id}-option-${index}`}
+                  role="option"
+                  aria-selected={person.id === value}
+                  onPointerMove={() => setActive(index)}
+                  onClick={() => select(person.id)}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center rounded-[var(--radius-button)] px-3 text-[15px]",
+                    index === active && "bg-[var(--bg-muted)]",
+                    person.id === value && "font-semibold",
+                  )}
+                >
+                  {person.name}
+                </li>
+              ))}
+            </ul>
+            <p role="status" className={matches.length === 0 ? "px-3 py-2 text-sm text-[var(--text-secondary)]" : "sr-only"}>
+              {matches.length === 0 ? "Bu isimde katılımcı yok." : `${matches.length} katılımcı`}
+            </p>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
