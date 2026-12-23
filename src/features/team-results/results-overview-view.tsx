@@ -76,7 +76,9 @@ export function SprintSummaryCard({ model }: { model: ResultsSummaryModel }) {
   return (
     <section
       aria-labelledby="sprint-summary-title"
-      className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
+      data-slot="card"
+      // overflow-clip (hidden değil): yazdırmada globals.css .overflow-hidden'ı açar; sütun çizgisi kırpması bozulmasın.
+      className="overflow-clip rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
     >
       <div className="flex flex-col gap-1.5 px-5 pt-5 pb-4 sm:px-6">
         <h2 id="sprint-summary-title" className="text-h2">
@@ -85,7 +87,7 @@ export function SprintSummaryCard({ model }: { model: ResultsSummaryModel }) {
         <p className="text-[var(--text-secondary)]">{model.subtitle}</p>
       </div>
       {columns.length > 0 && (
-        <div className="overflow-hidden border-t border-[var(--border-default)]">
+        <div className="overflow-clip border-t border-[var(--border-default)]">
           {/* Sütunların sol ve üst çizgisi; ilk sütun ve ilk satırınki -1px kaydırmayla kartın dışında kalır. */}
           <ul aria-label="Sprintler" className="-mt-px -ml-px grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             {columns.map((column) => (

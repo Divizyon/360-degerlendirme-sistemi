@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { OverviewPeriod, OverviewRow, ResultsOverviewData } from "./overview-rows";
+import { buildOverviewData, type OverviewPeriod, type OverviewRow, type ResultsOverviewData } from "./overview-rows";
 import {
-  axisRange,
   buildResultsSummaryModel,
   formatScore,
   formatSignedDelta,
@@ -11,6 +10,7 @@ import {
   participation,
   scoreDelta,
   sprintDetailHref,
+  sprintPreviousCaption,
   subtitle,
   toDative,
   toLocative,
@@ -96,34 +96,6 @@ describe("scoreDelta", () => {
   });
 });
 
-
-describe("axisRange", () => {
-  it("min-0,1 ve max+0,1'i 0,2 adımına yuvarlar ve yakınlaştırır", () => {
-    expect(axisRange([3.95, 4.27])).toEqual({ min: 3.8, max: 4.4, zoomed: true });
-    expect(axisRange([3.95, 4.31])).toEqual({ min: 3.8, max: 4.6, zoomed: true });
-  });
-
-  it("kayan nokta gürültüsü bırakmaz", () => {
-    expect(axisRange([3.9, 4.3])).toEqual({ min: 3.8, max: 4.4, zoomed: true });
-    expect(axisRange([4.1])).toEqual({ min: 4, max: 4.2, zoomed: true });
-    expect(axisRange([4])).toEqual({ min: 3.8, max: 4.2, zoomed: true });
-  });
-
-  it("0–5 aralığına sıkıştırır", () => {
-    expect(axisRange([0.05, 4.95])).toEqual({ min: 0, max: 5, zoomed: false });
-    expect(axisRange([4.95])).toEqual({ min: 4.8, max: 5, zoomed: true });
-    expect(axisRange([0])).toEqual({ min: 0, max: 0.2, zoomed: true });
-  });
-
-  it("NaN değerleri yok sayar", () => {
-    expect(axisRange([Number.NaN, 4])).toEqual({ min: 3.8, max: 4.2, zoomed: true });
-  });
-
-  it("boş girişte 0–5 döner", () => {
-    expect(axisRange([])).toEqual({ min: 0, max: 5, zoomed: false });
-    expect(axisRange([Number.NaN])).toEqual({ min: 0, max: 5, zoomed: false });
-  });
-});
 
 describe("formatScore / formatSignedDelta", () => {
   it("Türkçe virgülle 2 basamak yazar", () => {
@@ -248,9 +220,7 @@ describe("buildResultsSummaryModel", () => {
     iterationId: 12,
     iterationName: "Aralık 2026 dönemi",
     periods,
-    iterations: periods.toReversed().map((p) => ({ iterationId: p.iterationId, name: p.name })),
     rows,
-    selectedSprintId: null,
     peopleCount: 23,
   };
 
@@ -259,15 +229,12 @@ describe("buildResultsSummaryModel", () => {
     expect(model.average).toBe(4.13);
     expect(model.previousAverage).toBe(4.09);
     expect(model.averageDelta).toBe(0.04);
-    expect(model.previousLabel).toBe("Kasım");
     expect(model.previousCaption).toBe("Kasım'da 4,09");
     expect(model.participation).toEqual({ percent: 88, submitted: 98, expected: 112 });
     expect(model.headline).toBe("Üç sprint yükseldi, Günlük geriledi");
     expect(model.subtitle).toBe("Sprintlerin genel puanı, Kasım'a göre Aralık'taki değişim. Ayrıntı için sprinte tıklayın.");
     expect(model.sprintCount).toBe(4);
     expect(model.peopleCount).toBe(23);
-    expect(model.iterationId).toBe(12);
-    expect(model.periods[0]).toEqual({ iterationId: 12, name: "Aralık 2026" });
   });
 
   it("sütunlar değişime göre büyükten küçüğe; son 4 dönem kısa ay adıyla", () => {
@@ -329,11 +296,10 @@ describe("buildResultsSummaryModel", () => {
     const model = buildResultsSummaryModel({
       ...data,
       periods: [periods[4]],
-      iterations: [{ iterationId: 12, name: "Aralık 2026" }],
       rows: rows.filter((r) => r.iterationId === 12),
     });
     expect(model.averageDelta).toBeNull();
-    expect(model.previousLabel).toBeNull();
+    expect(model.previousAverage).toBeNull();
     expect(model.previousCaption).toBeNull();
     expect(model.headline).toBe("Sprintlerin genel puanı");
     expect(model.subtitle).toBe("Sprintlerin genel puanı. Ayrıntı için sprinte tıklayın.");
@@ -345,7 +311,7 @@ describe("buildResultsSummaryModel", () => {
 
   it("geçmiş bir dönem gösterilirse önceki dönem ondan bir önceki; sonraki dönemler seyre girmez", () => {
     const model = buildResultsSummaryModel({ ...data, iterationId: 11 });
-    expect(model.previousLabel).toBe("Ekim");
+    expect(model.previousCaption).toMatch(/^Ekim'de /);
     expect(model.columns.find((c) => c.name === "Kod")?.points.map((p) => p.label)).toEqual(["Ağu", "Eyl", "Eki", "Kas"]);
     expect(model.subtitle).toContain("Ekim'e göre Kasım'daki");
   });
@@ -361,5 +327,77 @@ describe("buildResultsSummaryModel", () => {
       ["Boş", null],
     ]);
     expect(model.average).toBe(4);
+  });
+
+  describe("önceki dönemin ortalaması bütün yayımlanmış sprintlerinden (Kasım A,B,C / Aralık A,B,D)", () => {
+    const sprint = (id: number, name: string, iterationId: number, startsOn: string) => ({ id, name, iterationId, startsOn });
+    const overview = (sprints: ReturnType<typeof sprint>[], totals: { periodId: string; totalScore: number; scoredCount: number }[]) => {
+      const built = buildOverviewData({
+        iterationId: 12,
+        iterationNames: new Map([
+          [11, "Kasım 2026 dönemi"],
+          [12, "Aralık 2026 dönemi"],
+        ]),
+        sprints,
+        periods: sprints.map((item) => ({ id: `p${item.id}`, sprintId: item.id })),
+        totals,
+      });
+      if (built === null) throw new Error("özet kurulamadı");
+      return built;
+    };
+
+    it("Kasım'da X ve fark gerçek dönem ortalamalarından; sprint farkları ada göre eşleşir", () => {
+      const model = buildResultsSummaryModel(
+        overview(
+          [
+            sprint(1, "A", 11, "2026-11-01"),
+            sprint(2, "B", 11, "2026-11-08"),
+            sprint(3, "C", 11, "2026-11-15"),
+            sprint(4, "A", 12, "2026-12-01"),
+            sprint(5, "B", 12, "2026-12-08"),
+            sprint(6, "D", 12, "2026-12-15"),
+          ],
+          [
+            { periodId: "p1", totalScore: 8, scoredCount: 2 }, // A Kasım 4
+            { periodId: "p2", totalScore: 9, scoredCount: 3 }, // B Kasım 3
+            { periodId: "p3", totalScore: 10, scoredCount: 2 }, // C Kasım 5 (Aralık'ta yok)
+            { periodId: "p4", totalScore: 9, scoredCount: 2 }, // A Aralık 4,5
+            { periodId: "p5", totalScore: 12, scoredCount: 3 }, // B Aralık 4
+            { periodId: "p6", totalScore: 4, scoredCount: 1 }, // D Aralık 4 (Kasım'da yok)
+          ],
+        ),
+      );
+      // Kasım: (8 + 9 + 10) / 7 = 3,857 → 3,86 (yalnız A ve B olsaydı 3,40). Aralık: 25 / 6 = 4,17.
+      expect(model.previousAverage).toBe(3.86);
+      expect(model.average).toBe(4.17);
+      expect(model.averageDelta).toBe(0.31);
+      expect(model.previousCaption).toBe("Kasım'da 3,86");
+      expect(model.cards.map((card) => [card.name, card.delta])).toEqual([
+        ["A", 0.5],
+        ["B", 1],
+        ["D", null],
+      ]);
+      // Yetkinlik tablosu başlığındaki "Kasım'da" kartlardan: sprintin kendi Kasım puanı (dönem ortalaması değil).
+      expect(sprintPreviousCaption(model.cards[0], "Kasım")).toBe("Kasım'da 4,00");
+      expect(model.subtitle).toBe("Sprintlerin genel puanı, Kasım'a göre Aralık'taki değişim. Ayrıntı için sprinte tıklayın.");
+    });
+
+    it("hiçbir sprint önceki dönemle eşleşmezse alt yazı kısa biçime düşer", () => {
+      const model = buildResultsSummaryModel(
+        overview(
+          [sprint(1, "C", 11, "2026-11-15"), sprint(2, "D", 12, "2026-12-15")],
+          [
+            { periodId: "p1", totalScore: 5, scoredCount: 1 },
+            { periodId: "p2", totalScore: 4, scoredCount: 1 },
+          ],
+        ),
+      );
+      expect(model.columns.every((column) => column.delta === null)).toBe(true);
+      expect(model.subtitle).toBe("Sprintlerin genel puanı. Ayrıntı için sprinte tıklayın.");
+      expect(model.headline).toBe("Sprintlerin genel puanı");
+      // Dönem ortalamaları yine karşılaştırılır.
+      expect(model.previousCaption).toBe("Kasım'da 5,00");
+      expect(model.averageDelta).toBe(-1);
+    });
   });
 });

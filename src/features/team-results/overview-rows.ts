@@ -47,16 +47,20 @@ export type OverviewPeriod = {
   shortLabel: string;
 };
 
+/**
+ * Bir dönemin genel puanı: dönemin BÜTÜN yayımlanmış sprintlerinden (sprintScore), yalnız gösterilen dönemle aynı
+ * adlı sprintlerden değil. Özetteki ortalama ve "Kasım'da 4,08" bundan hesaplanır.
+ */
+export type OverviewPeriodScore = Pick<OverviewRow, "iterationId" | "average" | "people">;
+
 export type ResultsOverviewData = {
   iterationId: number;
   iterationName: string;
   /** Eskiden yeniye, gösterilen döneme kadar (o dahil) sonucu olan dönemler; sonuncusu gösterilen dönemdir. */
   periods: OverviewPeriod[];
-  /** Sonucu yayımlanmış bütün dönemler, yeniden eskiye (Dönem seçicisi). */
-  iterations: { iterationId: number; name: string }[];
   rows: OverviewRow[];
-  /** ?sprint= ile seçilmiş sprint; "Tüm sprintler" ise null. Özet bütün sprintleri gösterir. */
-  selectedSprintId: number | null;
+  /** Dönem başına genel puan (`periods` sırasıyla). Yoksa (örnek veri) dönemin satırlarından hesaplanır. */
+  periodScores?: OverviewPeriodScore[];
   /** Gösterilen dönemdeki farklı kişi sayısı; kişi verisi okunamadıysa null. */
   peopleCount: number | null;
   /** Yetkinlik puanları (dönem × çizgi × yetkinlik); okunmadıysa yok, tablo gösterilmez. */
@@ -103,6 +107,15 @@ function overviewPeriod(iterationId: number, rawName: string): OverviewPeriod {
 
 const nameKey = (name: string) => lower(name.trim());
 
+/**
+ * Başlangıç tarihine göre sıralama, eşitse kimlik. İki taraftan birinin başlangıcı yoksa kimliğe göre: boş tarih
+ * ("") bütün tarihlerden önce gelip sprinti ya da dönemi en başa atmasın.
+ */
+export function compareByStart(a: { id: number; startsOn: string }, b: { id: number; startsOn: string }): number {
+  if (a.startsOn === "" || b.startsOn === "") return a.id - b.id;
+  return a.startsOn.localeCompare(b.startsOn) || a.id - b.id;
+}
+
 export function buildOverviewData(input: {
   iterationId: number;
   iterationNames: ReadonlyMap<number, string>;
@@ -119,7 +132,6 @@ export function buildOverviewData(input: {
   competencyScores?: readonly { periodId: string; competencyId: string; score: number | null }[];
   /** Yetkinlik adları; adı bulunamayan yetkinlik "Adı bulunamayan yetkinlik" olur. */
   competencies?: readonly { id: string; name: string }[];
-  selectedSprintId: number | null;
 }): ResultsOverviewData | null {
   const periodsBySprint = new Map<number, string[]>();
   for (const period of input.periods) {
@@ -129,25 +141,25 @@ export function buildOverviewData(input: {
     sprint.iterationId !== null && periodsBySprint.has(sprint.id) ? [{ ...sprint, iterationId: sprint.iterationId }] : [],
   );
 
-  // Dönem sırası: dönemin en erken sprint başlangıcı (eşitse kimlik).
+  // Dönem sırası: dönemin tarihi olan en erken sprint başlangıcı (compareByStart; tarihli sprinti yoksa kimlik).
   const iterationStart = new Map<number, string>();
   for (const sprint of sprints) {
     const start = iterationStart.get(sprint.iterationId);
-    if (start === undefined || sprint.startsOn < start) iterationStart.set(sprint.iterationId, sprint.startsOn);
+    if (start === undefined || (sprint.startsOn !== "" && (start === "" || sprint.startsOn < start))) {
+      iterationStart.set(sprint.iterationId, sprint.startsOn);
+    }
   }
   if (!iterationStart.has(input.iterationId)) return null;
   const rawName = (id: number) => input.iterationNames.get(id) ?? `Dönem ${id}`;
-  const allIterationIds = [...iterationStart.keys()].toSorted(
-    (a, b) => (iterationStart.get(a) ?? "").localeCompare(iterationStart.get(b) ?? "") || a - b,
+  const allIterationIds = [...iterationStart.keys()].toSorted((a, b) =>
+    compareByStart({ id: a, startsOn: iterationStart.get(a) ?? "" }, { id: b, startsOn: iterationStart.get(b) ?? "" }),
   );
   const currentIndex = allIterationIds.indexOf(input.iterationId);
   const periods = allIterationIds.slice(0, currentIndex + 1).map((id) => overviewPeriod(id, rawName(id)));
 
   // Çizgiler: gösterilen dönemin sprintleri, başlangıca göre; aynı adlı ikinci sprint aynı çizgiye girer.
   const lines: { sprintId: number; name: string }[] = [];
-  for (const sprint of sprints
-    .filter((item) => item.iterationId === input.iterationId)
-    .toSorted((a, b) => a.startsOn.localeCompare(b.startsOn) || a.id - b.id)) {
+  for (const sprint of sprints.filter((item) => item.iterationId === input.iterationId).toSorted(compareByStart)) {
     if (!lines.some((line) => nameKey(line.name) === nameKey(sprint.name))) lines.push({ sprintId: sprint.id, name: sprint.name });
   }
 
@@ -190,9 +202,14 @@ export function buildOverviewData(input: {
     }),
   );
 
-  const currentPeriodIds = sprints
-    .filter((sprint) => sprint.iterationId === input.iterationId)
-    .flatMap((sprint) => periodsBySprint.get(sprint.id) ?? []);
+  /** Bir dönemin bütün yayımlanmış sprint dönemleri (çizgiyle eşleşsin eşleşmesin). */
+  const iterationPeriodIds = (iterationId: number) =>
+    sprints.filter((sprint) => sprint.iterationId === iterationId).flatMap((sprint) => periodsBySprint.get(sprint.id) ?? []);
+  const currentPeriodIds = iterationPeriodIds(input.iterationId);
+  const periodScores = periods.map((period): OverviewPeriodScore => {
+    const score = sprintScore(iterationPeriodIds(period.iterationId), input.totals);
+    return { iterationId: period.iterationId, average: score.average, people: score.count };
+  });
 
   // Yetkinlik puanları: OverviewRow'larla aynı dönem × çizgi gruplarından; yetkinlikler ada göre.
   let competencyRows: OverviewCompetencyRow[] | undefined;
@@ -223,9 +240,8 @@ export function buildOverviewData(input: {
     iterationId: input.iterationId,
     iterationName: rawName(input.iterationId),
     periods,
-    iterations: allIterationIds.toReversed().map((id) => ({ iterationId: id, name: periodDisplayName(rawName(id)) })),
     rows,
-    selectedSprintId: lines.some((line) => line.sprintId === input.selectedSprintId) ? input.selectedSprintId : null,
+    periodScores,
     peopleCount: input.participants ? distinctPeople(currentPeriodIds) : null,
     ...(competencyRows === undefined ? {} : { competencyRows }),
   };

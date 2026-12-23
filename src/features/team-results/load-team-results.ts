@@ -245,13 +245,16 @@ export async function loadTeamResults(
       });
 
     const selectedSprint = sprints.find((s) => s.id === sprintParam) ?? sprints[0];
+    // Ekip yalnız adresteki sprint gerçekten seçildiyse geçerlidir: sprint dönemde yoksa (eski bağlantı) sayfa dönemin
+    // en son sprintine düşer ve ekip seçici görünmez; ekip filtresi de gizlice uygulanmamalı.
+    const teamFilter = sprintParam !== null && selectedSprint.id === sprintParam ? teamParam : null;
     const sprintPeriodsAllTeams = periods.filter((p) => p.sprintId === selectedSprint.id);
     const rawTeams = await deps.listTeams([...new Set(sprintPeriodsAllTeams.map((p) => p.teamId))]);
     const teamNameById = new Map(teamRowsSchema.parse(rawTeams).map((t) => [t.id, t.name]));
     const teamOptions: TeamOption[] = [...new Set(sprintPeriodsAllTeams.map((p) => p.teamId))]
       .map((id) => ({ id, name: teamNameById.get(id) ?? `Ekip ${id}` }))
       .toSorted((a, b) => a.name.localeCompare(b.name, "tr"));
-    const selectedTeamId = teamOptions.some((t) => t.id === teamParam) ? teamParam : null;
+    const selectedTeamId = teamOptions.some((t) => t.id === teamFilter) ? teamFilter : null;
     const inTeam = <T extends { teamId: number }>(p: T) => selectedTeamId === null || p.teamId === selectedTeamId;
     const selectedPeriods = sprintPeriodsAllTeams.filter(inTeam);
     const periodIds = selectedPeriods.map((p) => p.id);
@@ -410,7 +413,6 @@ export async function loadTeamResults(
             : periodParticipantRowsSchema
                 .parse(rawParticipants ?? [])
                 .map((row) => ({ periodId: row.period_id, participantId: row.participant_id })),
-        selectedSprintId: sprintParam !== null && selectedSprint.id === sprintParam ? sprintParam : null,
       };
       overview = buildOverviewData(overviewInput);
       // Yetkinlik değişimi tablosu: gösterilen ve önceki dönemin birleşik yetkinlik puanları.

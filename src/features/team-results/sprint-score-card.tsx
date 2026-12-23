@@ -49,6 +49,7 @@ export function SprintScoreCard({ card }: { card: SprintCard }) {
   return (
     <article
       aria-label={card.name}
+      data-slot="card"
       className="flex min-w-0 flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
     >
       <p className="flex items-baseline justify-between gap-2">

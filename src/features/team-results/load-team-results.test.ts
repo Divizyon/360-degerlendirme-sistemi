@@ -113,7 +113,7 @@ describe("findSelectedTeam (birden çok değerlendirme)", () => {
 describe("loadTeamResults kapsamı: dönem → sprint → ekip (Efe, 22 Ara)", () => {
   it("ekip seçiliyse satırlar, Program geneli ve sprint karşılaştırması yalnız o ekipten; seçici bütün ekipleri listeler", async () => {
     const deps = makeDeps();
-    const result = await loadTeamResults(null, deps, { teamId: 20 });
+    const result = await loadTeamResults(2, deps, { teamId: 20 });
     if (!result.ok) throw new Error(result.message);
     expect(result.data.selectedSprint?.id).toBe(2);
     expect(result.data.teamOptions).toEqual([
@@ -137,6 +137,32 @@ describe("loadTeamResults kapsamı: dönem → sprint → ekip (Efe, 22 Ara)", (
     if (!result.ok) throw new Error(result.message);
     expect(result.data.selectedTeamId).toBeNull();
     expect(result.data.teams.map((t) => t.periodId).toSorted()).toEqual(["p-new-a", "p-new-b"]);
+  });
+
+  it("ekip yalnız adresteki sprint seçildiyse uygulanır: sprint yok ya da dönemde değilse (eski bağlantı) gizli filtre yok", async () => {
+    // ?sprint= yok: sayfa en son sprinte düşer, ekip seçici görünmez.
+    const noSprint = await loadTeamResults(null, makeDeps(), { teamId: 20 });
+    if (!noSprint.ok) throw new Error(noSprint.message);
+    expect(noSprint.data.selectedSprint?.id).toBe(2);
+    expect(noSprint.data.selectedTeamId).toBeNull();
+    expect(noSprint.data.teams.map((t) => t.periodId).toSorted()).toEqual(["p-new-a", "p-new-b"]);
+
+    // Eski bağlantı: sprint 2 seçili dönemde (7) değil; sayfa dönemin sprintine (1) düşer, ekip 10 uygulanmaz.
+    const listSprints = vi.fn(async (): Promise<unknown> => [
+      { id: 1, name: "Sprint 1", starts_on: "2026-11-02", iteration_id: 7 },
+      { id: 2, name: "Sprint 2", starts_on: "2026-11-16", iteration_id: 8 },
+    ]);
+    const listSprintPeriods = vi.fn(async (): Promise<unknown> => [
+      { id: "p-old-a", source: "system", team_id: 10, result_status: "published", published_at: null },
+      { id: "p-old-b", source: "system", team_id: 20, result_status: "published", published_at: null },
+    ]);
+    const deps = makeDeps({ listSprints, listSprintPeriods });
+    const stale = await loadTeamResults(2, deps, { iterationId: 7, teamId: 10 });
+    if (!stale.ok) throw new Error(stale.message);
+    expect(stale.data.selectedSprint?.id).toBe(1);
+    expect(stale.data.selectedTeamId).toBeNull();
+    // Program geneli sprintin bütün ekiplerinden (ekip 10'la süzülmedi).
+    expect(deps.listPeriodTotals).toHaveBeenCalledWith(["p-old-a", "p-old-b"]);
   });
 
   it("dönem seçiliyse yalnız o iterasyonun sprintleri; sprinti olmayan dönem boş döner", async () => {
@@ -432,10 +458,6 @@ describe("loadTeamResults özet verisi (086)", () => {
     const overview = result.data.overview;
     expect(overview?.iterationId).toBe(11);
     expect(overview?.periods.map((p) => p.label)).toEqual(["Kasım", "Aralık"]);
-    expect(overview?.iterations).toEqual([
-      { iterationId: 11, name: "Aralık 2026" },
-      { iterationId: 10, name: "Kasım 2026" },
-    ]);
     expect(overview?.rows).toEqual([
       { sprintId: 2, sprintName: "Sprint 1", iterationId: 10, average: 4, people: 2, distinctPeople: null, submitted: 0, expected: 0 },
       { sprintId: 2, sprintName: "Sprint 1", iterationId: 11, average: 4.25, people: 2, distinctPeople: 2, submitted: 7, expected: 8 },

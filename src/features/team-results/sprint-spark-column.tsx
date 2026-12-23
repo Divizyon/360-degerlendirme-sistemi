@@ -61,7 +61,7 @@ export function SprintSparkColumn({ column }: { column: SprintColumn }) {
           href={column.href}
           className={cn(
             boxClass,
-            "transition-colors hover:bg-[var(--bg-muted)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+            "transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-default)]",
           )}
           data-falling={falling || undefined}
         >

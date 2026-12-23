@@ -141,6 +141,7 @@ export function CompetencyChangeTableCard({ table }: { table: CompetencyChangeTa
   return (
     <section
       aria-label="Yetkinlik değişimi"
+      data-slot="card"
       className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
     >
       <div className="overflow-x-auto">

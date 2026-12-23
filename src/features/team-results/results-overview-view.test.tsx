@@ -34,7 +34,6 @@ const card = (overrides: Partial<SprintCard>): SprintCard => ({
 const model: ResultsSummaryModel = {
   average: 4.15,
   averageDelta: 0.07,
-  previousLabel: "Kasım",
   previousAverage: 4.08,
   previousCaption: "Kasım'da 4,08",
   participation: { percent: 88, submitted: 98, expected: 112 },
@@ -58,8 +57,6 @@ const model: ResultsSummaryModel = {
   ],
   cards: [],
   competencyChanges: null,
-  periods: [{ iterationId: 7, name: "Aralık 2026" }],
-  iterationId: 7,
 };
 
 describe("ResultsSummarySection", () => {
@@ -84,7 +81,7 @@ describe("ResultsSummarySection", () => {
 
   it("without a previous period the second line is hidden", () => {
     const html = renderToStaticMarkup(
-      <ResultsSummarySection model={{ ...model, averageDelta: null, previousAverage: null, previousLabel: null, previousCaption: null }} />,
+      <ResultsSummarySection model={{ ...model, averageDelta: null, previousAverage: null, previousCaption: null }} />,
     );
     expect(html).toContain("Genel puan ortalaması, 5 üzerinden");
     expect(html).not.toContain("Kasım&#x27;da");
@@ -101,6 +98,18 @@ describe("ResultsSummarySection", () => {
     const hrefs = [...html.matchAll(/href="(\/donemler\/sprint\/\d)/g)].map((match) => match[1]);
     expect(hrefs).toEqual(["/donemler/sprint/1", "/donemler/sprint/2", "/donemler/sprint/3", "/donemler/sprint/4"]);
     expect(html.match(/<li /g)).toHaveLength(4);
+  });
+
+  it("print: new cards are data-slot=card (break-inside); column line clipping uses overflow-clip, not overflow-hidden", () => {
+    const cards = [card({ sprintId: 2 })];
+    const html = renderToStaticMarkup(<ResultsSummarySection model={{ ...model, cards, competencyChanges: competencyTable }} />);
+    expect(html).toMatch(/<section aria-labelledby="sprint-summary-title" data-slot="card"/);
+    expect(html).toMatch(/<article aria-label="[^"]+" data-slot="card"/);
+    expect(html).toMatch(/<section aria-label="Yetkinlik değişimi" data-slot="card"/);
+    // globals.css yazdırmada .overflow-hidden'ı açar; sütunların -1px çizgi kırpması overflow-clip ile korunur.
+    const bigCard = html.slice(html.indexOf('aria-labelledby="sprint-summary-title"'), html.indexOf('aria-label="Sprint puanları"'));
+    expect(bigCard).toContain("overflow-clip border-t");
+    expect(bigCard).not.toContain("overflow-hidden");
   });
 
   it("no columns: no empty grid", () => {
@@ -184,6 +193,9 @@ describe("SprintSparkColumn", () => {
     expect(html.match(/<a /g)).toHaveLength(1);
     expect(html).toContain('aria-label="Genel puan seyri: Eyl 3,98, Eki 4,02, Kas 4,05, Ara 4,19"');
     expect(html).not.toContain("data-falling");
+    // Hover zemini --accent-subtle: ikincil metin --bg-muted üstüne düşmez (design-rules §2).
+    expect(html).toContain("hover:bg-[var(--accent-subtle)]");
+    expect(html).not.toContain("hover:bg-[var(--bg-muted)]");
   });
 
   it("falling: red −delta, 'azaldı', orange top border and a lighter background", () => {

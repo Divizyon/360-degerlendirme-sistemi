@@ -1,10 +1,11 @@
 // Sonuçlar sayfasının Sprint sonuçları özeti (086): genel puan ortalaması, katılım, başlık cümlesi ve sprint sütunları
 // (değişim + son ≤4 dönemin mini grafiği). Saf fonksiyonlar: veritabanına bağlanmaz. Satırlar overview-rows.ts'de.
 import { resultsModeHref } from "@/features/inventory-results/results-mode";
+import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
 import { sprintPageHref } from "@/features/period/sprint-page";
 
 import { buildCompetencyChangeTable, type CompetencyChangeTable } from "./competency-changes";
-import type { OverviewRow, ResultsOverviewData } from "./overview-rows";
+import type { OverviewPeriodScore, OverviewRow, ResultsOverviewData } from "./overview-rows";
 
 /** Ortalamaya giren satır: puan ve ağırlığı (kişi), formlar. */
 type ScoreRow = Pick<OverviewRow, "average" | "people" | "submitted" | "expected">;
@@ -38,8 +39,7 @@ export type SprintCard = SprintColumn & { participation: Participation };
 export type ResultsSummaryModel = {
   average: number | null;
   averageDelta: number | null;
-  /** Önceki dönemin cümledeki adı ("Kasım"); önceki dönem yoksa null. */
-  previousLabel: string | null;
+  /** Önceki dönemin genel puanı: o dönemin bütün yayımlanmış sprintlerinden (eşleşen sprintlerle sınırlı değil). */
   previousAverage: number | null;
   /** "Kasım'da 4,08": özet satırındaki gri yazı (ek ünlü uyumuyla); önceki puan yoksa null. */
   previousCaption: string | null;
@@ -56,9 +56,6 @@ export type ResultsSummaryModel = {
    * Yetkinlik puanı yoksa ya da önceki dönem yoksa null (tablo gösterilmez).
    */
   competencyChanges: CompetencyChangeTable | null;
-  /** Dönem seçicisi: sonucu yayımlanmış dönemler, yeniden eskiye ("Aralık 2026"). */
-  periods: { iterationId: number; name: string }[];
-  iterationId: number;
 };
 
 export type SummaryOptions = {
@@ -67,10 +64,6 @@ export type SummaryOptions = {
 };
 
 const MAX_SPARK_PERIODS = 4;
-const AXIS_STEP = 0.2;
-const AXIS_PADDING = 0.1;
-const SCORE_MIN = 0;
-const SCORE_MAX = 5;
 const MINUS = "\u2212";
 
 function round(value: number, digits: number): number {
@@ -209,7 +202,8 @@ export function headline(columns: readonly Pick<SprintColumn, "name" | "delta">[
 
 /**
  * Kartın alt yazısı: "Sprintlerin genel puanı, Kasım'a göre Aralık'taki değişim. Ayrıntı için sprinte tıklayın."
- * Önceki dönem yoksa: "Sprintlerin genel puanı. Ayrıntı için sprinte tıklayın."
+ * Önceki dönem yoksa (ya da hiçbir sprint önceki dönemle eşleşmediyse; previousLabel null verilir): "Sprintlerin
+ * genel puanı. Ayrıntı için sprinte tıklayın."
  */
 export function subtitle(previousLabel: string | null, currentLabel: string): string {
   const action = "Ayrıntı için sprinte tıklayın.";
@@ -220,11 +214,15 @@ export function subtitle(previousLabel: string | null, currentLabel: string): st
 // --- Sütunlar ve model ---------------------------------------------------------------------------------------------
 
 /**
- * Sprint sütununun bağlantısı. Program ekibi sprint değerlendirmeleri sayfasına gider ("/donemler/sprint/11?donem=7",
- * sprintPageHref); diğer roller o sayfayı açamadığından Sonuçlar sayfasında o sprinti seçer
- * ("/sonuclar/ekipler?iterasyon=7&sprint=11").
+ * Sprint ayrıntısı bağlantısı: bu ekrandaki BÜTÜN "sprint detayı" bağlantıları (sütunlar ve kartlar, gerçek ve örnek
+ * veri) buradan kurulur; hedef sayfa değişirse yalnız burası değişir.
+ * - Program ekibi sprint değerlendirmeleri sayfasına gider ("/donemler/sprint/11?donem=7", sprintPageHref); diğer
+ *   roller o sayfayı açamadığından Sonuçlar sayfasında o sprinti seçer ("/sonuclar/ekipler?iterasyon=7&sprint=11").
+ * - Sprint bilinmiyorsa (sprintId null: örnek sprintle eşleşen gerçek sprint yok) program ekibi sprint listesine
+ *   ("/donemler"), diğer roller Sonuçlar sayfasına ("/sonuclar/ekipler") gider.
  */
-export function sprintDetailHref(sprintId: number, iterationId: number, canOpenSprintPage = false): string {
+export function sprintDetailHref(sprintId: number | null, iterationId: number | null, canOpenSprintPage = false): string {
+  if (sprintId === null) return canOpenSprintPage ? PERIOD_LIST_PATH : resultsModeHref("sprint");
   return canOpenSprintPage ? sprintPageHref(sprintId, iterationId) : resultsModeHref("sprint", { iterationId, sprintId });
 }
 
@@ -266,10 +264,14 @@ export function buildResultsSummaryModel(data: ResultsOverviewData, options: Sum
   const current = periods[currentIndex] ?? { iterationId: data.iterationId, label: data.iterationName, shortLabel: data.iterationName };
   const previous = currentIndex > 0 ? periods[currentIndex - 1] : null;
   const rowsOf = (iterationId: number) => data.rows.filter((row) => row.iterationId === iterationId);
+  // Dönemin genel puanı bütün yayımlanmış sprintlerinden (periodScores); yoksa (örnek veri) dönemin satırlarından.
+  // İkisi de kişi sayısına göre ağırlıklı (overallAverage = Σ toplam ÷ Σ sayı, sprintScore ile aynı kural).
+  const scoresOf = (iterationId: number): readonly Pick<OverviewPeriodScore, "average" | "people">[] =>
+    data.periodScores?.filter((score) => score.iterationId === iterationId) ?? rowsOf(iterationId);
 
   const currentRows = rowsOf(current.iterationId);
-  const average = overallAverage(currentRows);
-  const previousAverage = previous ? overallAverage(rowsOf(previous.iterationId)) : null;
+  const average = overallAverage(scoresOf(current.iterationId));
+  const previousAverage = previous ? overallAverage(scoresOf(previous.iterationId)) : null;
 
   const kept = periods.slice(Math.max(0, currentIndex + 1 - MAX_SPARK_PERIODS), currentIndex + 1);
   const previousPointIndex = previous ? kept.length - 2 : null;
@@ -296,6 +298,8 @@ export function buildResultsSummaryModel(data: ResultsOverviewData, options: Sum
     };
   });
   const columns = unsorted.toSorted(compareColumns);
+  // Hiçbir sprint önceki dönemle eşleşmediyse (bütün farklar boş) alt yazı karşılaştırma söylemez.
+  const compared = columns.some((column) => column.delta !== null);
   const cards = unsorted.map((column, index): SprintCard => ({ ...column, participation: participation([currentRows[index]]) }));
   const competencyChanges = buildCompetencyChangeTable({
     sprints: cards.map((card) => ({
@@ -313,48 +317,15 @@ export function buildResultsSummaryModel(data: ResultsOverviewData, options: Sum
   return {
     average,
     averageDelta: scoreDelta(average, previousAverage),
-    previousLabel: previous?.label ?? null,
     previousAverage,
     previousCaption: previous && previousAverage !== null ? `${toLocative(previous.label)} ${formatScore(previousAverage)}` : null,
     participation: participation(currentRows),
     headline: headline(columns, previous !== null),
-    subtitle: subtitle(previous?.label ?? null, current.label),
+    subtitle: subtitle(previous && compared ? previous.label : null, current.label),
     sprintCount: columns.length,
     peopleCount: data.peopleCount,
     columns,
     cards,
     competencyChanges,
-    periods: data.iterations,
-    iterationId: data.iterationId,
   };
-}
-
-// --- Mini grafik ekseni ----------------------------------------------------------------------------------------------
-
-export type AxisRange = { min: number; max: number; zoomed: boolean };
-
-/** Kayan nokta gürültüsünü bastırıp 0,2 adımına aşağı/yukarı yuvarlar. */
-function snapToStep(value: number, direction: "floor" | "ceil"): number {
-  const steps = round(value / AXIS_STEP, 6);
-  const snapped = direction === "floor" ? Math.floor(steps) : Math.ceil(steps);
-  return round(snapped * AXIS_STEP, 1);
-}
-
-function clamp(value: number): number {
-  return Math.min(SCORE_MAX, Math.max(SCORE_MIN, value));
-}
-
-/**
- * Y ekseni aralığı (sütun kendi aralığına yakınlaşır): en küçük değer - 0,1 aşağı, en büyük değer + 0,1 yukarı 0,2
- * adımına yuvarlanır, 0–5'e sıkıştırılır. Aralık 0–5 değilse `zoomed` true. Boş girişte 0–5.
- */
-export function axisRange(values: readonly (number | null)[]): AxisRange {
-  const valid = values.filter(isScore);
-  if (valid.length === 0) return { min: SCORE_MIN, max: SCORE_MAX, zoomed: false };
-
-  const min = clamp(snapToStep(Math.min(...valid) - AXIS_PADDING, "floor"));
-  const max = clamp(snapToStep(Math.max(...valid) + AXIS_PADDING, "ceil"));
-  if (min >= max) return { min: SCORE_MIN, max: SCORE_MAX, zoomed: false };
-
-  return { min, max, zoomed: min !== SCORE_MIN || max !== SCORE_MAX };
 }

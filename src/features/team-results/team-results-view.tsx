@@ -82,12 +82,15 @@ function SprintSwitch({ data, tab }: { data: TeamResultsPageData; tab: TeamResul
   );
 }
 
+/** Örnek veri modunda başlığın altındaki görünür açıklama (role="status"); rozetin title'ı da aynı metin. */
+export const SAMPLE_DATA_NOTE = "Henüz yayımlanmış sonuç yok; ekran örnek veriyle gösteriliyor.";
+
 /** "Örnek veri" rozeti: başlığın yanında, yalnız özet örnek veriyle gösterilirken (sample-overview.ts). */
 function SampleDataBadge() {
   return (
     <span
       data-slot="sample-data-badge"
-      title="Henüz yayımlanmış sonuç yok; özet örnek veriyle gösteriliyor."
+      title={SAMPLE_DATA_NOTE}
       className="ml-3 inline-flex items-center rounded-full bg-[var(--accent-subtle)] px-2.5 py-0.5 align-middle font-sans text-xs font-semibold tracking-normal text-[var(--status-warning-fg)]"
     >
       Örnek veri
@@ -332,6 +335,7 @@ export function TeamResultsView({
   periodSelect,
   overview,
   sampleData = false,
+  latestSprintName,
 }: {
   data: TeamResultsPageData;
   audience?: TeamResultsAudience;
@@ -361,6 +365,11 @@ export function TeamResultsView({
    * çizilir ve boş durum mesajının yerine özet gösterilir. Gerçek veride false kalır.
    */
   sampleData?: boolean;
+  /**
+   * Adreste ?sprint= yokken alt bölümler dönemin en son sprintini gösterir; verilirse alt bloğun başına
+   * "Son sprint: <ad>" yazılır. Sprint açıkça seçildiyse verilmez (bar o sprinti gösterir).
+   */
+  latestSprintName?: string;
 }) {
   const activeTab: TeamResultsTab = audience === "program" ? tab : "overview";
   // Efe (22 Ara): başlığın altındaki açıklama satırı kalktı; bilgi (i) ikonu başlıkta kalır.
@@ -398,7 +407,12 @@ export function TeamResultsView({
       <div className="flex flex-col gap-5">
         {header}
         {sampleData && overview ? (
-          overview
+          <>
+            <p role="status" data-slot="sample-data-note" className="-mt-2 text-sm text-[var(--text-secondary)]">
+              {SAMPLE_DATA_NOTE}
+            </p>
+            {overview}
+          </>
         ) : (
           <EmptyState icon={<Users />} role="status" title="Gösterilecek ekip sonucu yok" description={TEAM_RESULTS_MESSAGES.noPublished} />
         )}
@@ -428,11 +442,18 @@ export function TeamResultsView({
     </div>
   );
 
+  const latestSprintLabel = latestSprintName ? (
+    <p data-slot="latest-sprint-label" className="mt-2 text-sm text-[var(--text-secondary)]">
+      Son sprint: <b className="font-semibold text-[var(--text-primary)]">{latestSprintName}</b>
+    </p>
+  ) : null;
+
   if (audience === "director") {
     return (
       <div className="flex flex-col gap-4">
         {header}
         {overview}
+        {latestSprintLabel}
         <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />
           <span>
@@ -452,6 +473,7 @@ export function TeamResultsView({
     <div className="flex flex-col gap-4">
       {header}
       {overview}
+      {latestSprintLabel}
       <TeamResultsTabs link={scopedLink(data, sprintId)} current={activeTab} />
       {activeTab === "people" ? (
         (people ?? <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>)

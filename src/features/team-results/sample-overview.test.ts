@@ -2,7 +2,12 @@
 import { describe, expect, it } from "vitest";
 
 import { formatScore, formatSignedDelta, scoreDelta } from "./results-overview";
-import { SAMPLE_RESULTS_SUMMARY as sample } from "./sample-overview";
+import {
+  matchSampleSprint,
+  SAMPLE_RESULTS_SUMMARY as sample,
+  sampleResultsSummary,
+  sampleSprintHref,
+} from "./sample-overview";
 
 describe("SAMPLE_RESULTS_SUMMARY", () => {
   it("average, previous period, participation and counts match the design", () => {
@@ -10,12 +15,10 @@ describe("SAMPLE_RESULTS_SUMMARY", () => {
     expect(sample.previousAverage).toBe(4.08);
     expect(sample.averageDelta).toBe(0.07);
     expect(sample.averageDelta).toBe(scoreDelta(sample.average, sample.previousAverage));
-    expect(sample.previousLabel).toBe("Kasım");
     expect(sample.previousCaption).toBe("Kasım'da 4,08");
     expect(sample.participation).toEqual({ percent: 88, submitted: 98, expected: 112 });
     expect(sample.sprintCount).toBe(4);
     expect(sample.peopleCount).toBe(23);
-    expect(sample.periods.map((period) => period.name)).toEqual(["Aralık 2026", "Kasım 2026", "Ekim 2026", "Eylül 2026"]);
   });
 
   it("headline and subtitle come from the columns", () => {
@@ -30,8 +33,8 @@ describe("SAMPLE_RESULTS_SUMMARY", () => {
       sample.columns.map((column) => [column.name, column.people, formatSignedDelta(column.delta ?? 0), column.trend]),
     ).toEqual([
       ["Marketplace", 8, "+0,14", "up"],
-      ["360 Programı", 6, "+0,11", "up"],
-      ["İzleme", 5, "+0,05", "up"],
+      ["360 Değerlendirme", 6, "+0,11", "up"],
+      ["Program İzleme", 5, "+0,05", "up"],
       ["Günlük", 4, "\u22120,10", "down"],
     ]);
     for (const column of sample.columns) {
@@ -54,9 +57,9 @@ describe("SAMPLE_RESULTS_SUMMARY", () => {
         `${card.participation.submitted}/${card.participation.expected}`,
       ]),
     ).toEqual([
-      ["360 Programı", 6, "4,31", 92, "24/26"],
-      ["İzleme", 5, "4,08", 85, "17/20"],
+      ["360 Değerlendirme", 6, "4,31", 92, "24/26"],
       ["Marketplace", 8, "4,19", 88, "46/52"],
+      ["Program İzleme", 5, "4,08", 85, "17/20"],
       ["Günlük", 4, "3,94", 79, "11/14"],
     ]);
     for (const card of sample.cards) {
@@ -69,26 +72,26 @@ describe("SAMPLE_RESULTS_SUMMARY", () => {
     const table = sample.competencyChanges;
     expect(table).not.toBeNull();
     if (table === null) return;
-    expect(table.sprints.map((sprint) => sprint.name)).toEqual(["360 Programı", "İzleme", "Marketplace", "Günlük"]);
+    expect(table.sprints.map((sprint) => sprint.name)).toEqual(["360 Değerlendirme", "Marketplace", "Program İzleme", "Günlük"]);
     expect(table.rows.map((row) => [row.name, ...row.changes.map((change) => formatSignedDelta(change ?? Number.NaN))])).toEqual([
-      ["Problem çözme", "+0,22", "+0,10", "+0,25", "+0,05"],
-      ["İletişim", "+0,20", "+0,05", "+0,22", "\u22120,10"],
-      ["Takım çalışması", "+0,15", "+0,08", "+0,18", "\u22120,05"],
-      ["Sorumluluk alma", "+0,10", "+0,12", "+0,09", "\u22120,15"],
-      ["Teknik yetkinlik", "+0,05", "\u22120,02", "+0,08", "\u22120,04"],
-      ["Geri bildirime açıklık", "\u22120,05", "\u22120,04", "+0,02", "\u22120,31"],
+      ["Problem çözme", "+0,22", "+0,25", "+0,10", "+0,05"],
+      ["İletişim", "+0,20", "+0,22", "+0,05", "\u22120,10"],
+      ["Takım çalışması", "+0,15", "+0,18", "+0,08", "\u22120,05"],
+      ["Sorumluluk alma", "+0,10", "+0,09", "+0,12", "\u22120,15"],
+      ["Teknik yetkinlik", "+0,05", "+0,08", "\u22120,02", "\u22120,04"],
+      ["Geri bildirime açıklık", "\u22120,05", "+0,02", "\u22120,04", "\u22120,31"],
     ]);
     expect(table.sprints.map((sprint) => sprint.summary)).toEqual([
       "5 arttı, 1 azaldı",
-      "4 arttı, 2 azaldı",
       "6 yetkinlik arttı",
+      "4 arttı, 2 azaldı",
       "1 arttı, 5 azaldı",
     ]);
     expect(table.maxChange).toBe(0.31);
     expect(table.sprints.map((sprint) => [formatScore(sprint.score ?? 0), sprint.previousCaption, sprint.falling])).toEqual([
       ["4,31", "Kasım'da 4,20", false],
-      ["4,08", "Kasım'da 4,03", false],
       ["4,19", "Kasım'da 4,05", false],
+      ["4,08", "Kasım'da 4,03", false],
       ["3,94", "Kasım'da 4,04", true],
     ]);
     sample.cards.forEach((card, index) => {
@@ -98,12 +101,47 @@ describe("SAMPLE_RESULTS_SUMMARY", () => {
     });
   });
 
-  it("does not point at real sprints or periods", () => {
+  it("base model has no links and uses no real ids", () => {
     for (const column of [...sample.columns, ...sample.cards]) {
       expect(column.href).toBeNull();
       expect(column.sprintId).toBeLessThan(0);
     }
-    expect(sample.iterationId).toBeLessThan(0);
-    expect(sample.periods.every((period) => period.iterationId < 0)).toBe(true);
+  });
+});
+
+describe("örnek veride gerçek bağlantılar", () => {
+  // Kapsamdaki gerçek sprintler, yeniden eskiye (getResultScope().sprints sırası).
+  const sprints = [
+    { id: 41, name: "  marketplace ", iterationId: 9 },
+    { id: 40, name: "360 DEĞERLENDİRME", iterationId: 9 },
+    { id: 30, name: "Marketplace", iterationId: 8 },
+  ];
+
+  it("ad eşleşmesi: boşluk ve büyük/küçük harf yok sayılır, en son sprint seçilir", () => {
+    expect(matchSampleSprint("Marketplace", sprints)?.id).toBe(41);
+    expect(matchSampleSprint("360 Değerlendirme", sprints)?.id).toBe(40);
+    expect(matchSampleSprint("Günlük", sprints)).toBeUndefined();
+  });
+
+  it("eşleşen sprintin ayrıntısı; eşleşen yoksa program ekibine sprint listesi, diğerlerine Sonuçlar", () => {
+    expect(sampleSprintHref("Marketplace", sprints, true)).toBe("/donemler/sprint/41?donem=9");
+    expect(sampleSprintHref("Marketplace", sprints, false)).toBe("/sonuclar/ekipler?iterasyon=9&sprint=41");
+    expect(sampleSprintHref("Günlük", sprints, true)).toBe("/donemler");
+    expect(sampleSprintHref("Günlük", sprints, false)).toBe("/sonuclar/ekipler");
+    expect(sampleSprintHref("Günlük", [], true)).toBe("/donemler");
+  });
+
+  it("örnek özetin bütün sütun ve kartları bağlantılı; puanlar örnek kalır", () => {
+    const linked = sampleResultsSummary(sprints, { canOpenSprintPage: true });
+    for (const item of [...linked.columns, ...linked.cards]) expect(item.href).not.toBeNull();
+    expect(linked.cards.map((card) => card.href)).toEqual([
+      "/donemler/sprint/40?donem=9",
+      "/donemler/sprint/41?donem=9",
+      "/donemler",
+      "/donemler",
+    ]);
+    expect(linked.cards.map((card) => [card.sprintId, card.score])).toEqual(sample.cards.map((card) => [card.sprintId, card.score]));
+    expect(linked.average).toBe(sample.average);
+    expect(linked.competencyChanges).toEqual(sample.competencyChanges);
   });
 });
