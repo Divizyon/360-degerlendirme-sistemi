@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type MentorJourney, metricValues, OVERALL_METRIC, summarizeJourney, totalChange } from "./mentor-journey";
+import { type MentorJourney, metricValues, OVERALL_METRIC, shortSprintLabels, summarizeJourney, totalChange } from "./mentor-journey";
 
 const point = (n: number, overall: number | null, byCompetency: Record<string, number | null>, evaluatorCount: number | null = 8) => ({
   periodId: `p${n}`,
@@ -31,6 +31,12 @@ describe("mentor journey", () => {
     const summary = summarizeJourney({ points: [point(1, 4, { a: 4 }, null)], competencies: [journey.competencies[0]!] });
     expect([summary.lowest, summary.evaluationCount]).toEqual([null, null]);
     expect(summarizeJourney({ points: [], competencies: [] }).average).toBeNull();
+  });
+
+  it("labels every period by its sprint only", () => {
+    expect(
+      shortSprintLabels(["Bahar · Sprint 1 sonu değerlendirme", "Program İzleme · Sprint 1 sonu değerlendirme", "360° Değerlendirme · Sprint 2 ara değerlendirme"]),
+    ).toEqual(["S1 sonu", "S1 sonu", "S2 ara"]);
   });
 
   it("reads the chosen score and its change from the shown decimals", () => {

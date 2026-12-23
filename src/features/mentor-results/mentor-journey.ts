@@ -1,5 +1,6 @@
 // The mentor's scores over all published periods ("Sonuçlarım", Efe 23 Ara). Pure: no database, no React.
 // Only averages: a member's own score never reaches this file (anonymity, AGENTS.md §6).
+import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 
 export type MentorJourneyPoint = {
   periodId: string;
@@ -33,6 +34,14 @@ export type MentorJourneySummary = {
 };
 
 export const OVERALL_METRIC = "genel";
+
+/**
+ * Chart labels with the sprint only: "Bahar S1 sonu" and "Program İzleme S1 sonu" are both "S1 sonu"; the full
+ * title is the label's tooltip. A title without a sprint keeps its compact name.
+ */
+export function shortSprintLabels(titles: readonly string[]): string[] {
+  return compactPeriodLabels(titles).map((label) => /\bS\d.*$/.exec(label)?.[0] ?? label);
+}
 
 const mean = (values: readonly number[]) => (values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length);
 const known = (values: readonly (number | null | undefined)[]) => values.filter((value): value is number => typeof value === "number");

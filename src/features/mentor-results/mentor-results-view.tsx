@@ -8,7 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatScore } from "@/features/results/calculate-results";
-import { compactPeriodLabels, withoutProgramName } from "@/features/results/period-axis-labels";
+import { withoutProgramName } from "@/features/results/period-axis-labels";
 import { Delta } from "@/components/ui-kit/change-bars";
 import { Gauge } from "@/components/ui-kit/gauge";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -16,7 +16,7 @@ import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { ScoreBar } from "@/components/ui-kit/score-bar";
 
 import { MENTOR_RESULTS_PERIOD_PARAM, type MentorResultsData } from "./load-mentor-results";
-import { type CompetencyAverage, type MentorJourney, summarizeJourney } from "./mentor-journey";
+import { type CompetencyAverage, type MentorJourney, shortSprintLabels, summarizeJourney } from "./mentor-journey";
 import { MentorJourneyCard } from "./mentor-journey-card";
 
 export function MentorResultsView({ data }: { data: MentorResultsData }) {
@@ -115,7 +115,7 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
 
 function AverageCard({ journey }: { journey: MentorJourney }) {
   const { average, highest, lowest, scoredCount, evaluationCount } = summarizeJourney(journey);
-  const labels = compactPeriodLabels(journey.points.map((point) => point.label));
+  const labels = shortSprintLabels(journey.points.map((point) => point.label));
   const scored = labels.filter((_, index) => journey.points[index]!.overall !== null);
   return (
     <Card className="flex h-full flex-col gap-4 p-[22px]">
