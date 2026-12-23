@@ -18,18 +18,14 @@ import {
   PERIOD_PARAM,
   type MentorTeamOverview,
 } from "@/features/mentor-overview/mentor-overview-view";
-import { MentorNewsList } from "@/features/mentor-overview/mentor-news-list";
 import { getMentorTeamResultsPageData } from "@/features/mentor-team-results/data";
 import { parsePeriodParam } from "@/features/mentor-team-results/load-mentor-team-results";
-import { getNotificationsPageData } from "@/features/notifications/data";
 import { buildFormsSummary } from "@/features/participant-overview/overview";
 import type { ActionResult } from "@/lib/action-result";
 
 export const metadata: Metadata = {
   title: "Genel bakış",
 };
-
-const NEWS_LIMIT = 6;
 
 export default function MentorOverviewPage({
   searchParams,
@@ -70,17 +66,13 @@ async function MentorOverviewContent({
     );
   }
 
-  const [evaluations, inventory, notifications, team] = await Promise.all([
+  const [evaluations, inventory, team] = await Promise.all([
     getAssignedEvaluations(),
     getInventoryProgressPageData(null),
-    getNotificationsPageData("all"),
     loadTeamOverview(teamResult.data),
   ]);
 
   const now = new Date();
-  const items = notifications.ok
-    ? notifications.data.items.slice(0, NEWS_LIMIT)
-    : [];
 
   return (
     <MentorOverviewView
@@ -108,13 +100,6 @@ async function MentorOverviewContent({
               ),
             }
           : { ok: false, message: inventory.message }
-      }
-      news={
-        !notifications.ok ? (
-          <StatusMessage variant="error">{notifications.message}</StatusMessage>
-        ) : items.length > 0 ? (
-          <MentorNewsList items={items} nowIso={now.toISOString()} />
-        ) : null
       }
     />
   );

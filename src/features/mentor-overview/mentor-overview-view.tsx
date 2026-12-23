@@ -68,8 +68,6 @@ export type MentorOverviewProps = {
   next: ActionResult<{ forms: NextForm[]; more: number }>;
   team: ActionResult<MentorTeamOverview>;
   inventory: ActionResult<InventorySummary | null>;
-  /** Latest notifications, drawn by the notifications feature (the page composes it); null when none. */
-  news: React.ReactNode;
 };
 
 const TYPE_ROWS = [
@@ -83,7 +81,6 @@ export function MentorOverviewView({
   next,
   team,
   inventory,
-  news,
 }: MentorOverviewProps) {
   const teamData = team.ok ? team.data : null;
   const current = teamData?.current ?? null;
@@ -136,25 +133,23 @@ export function MentorOverviewView({
         <InventoryCard inventory={inventory} />
       </div>
 
+      {/* Efe (23 Ara): "Yeni ne var?" left the page (the bell has the notifications). The team's line and the
+          types on the left, the members table on the right: the two columns are about the same height. */}
       {current ? (
         <div className="grid gap-5 lg:grid-cols-2">
-          <TeamTrendCard
-            teamPicker={teamPicker}
-            trend={teamTrend(teamData?.trend ?? [])}
-            teamResultsHref={`/ekip-sonuclarim?${new URLSearchParams({ [PERIOD_PARAM]: current.periodId })}`}
-          />
-          <TypesCard current={current} previous={previous} />
-        </div>
-      ) : null}
-
-      <div className="flex flex-col gap-4">
-        <h2 className="text-h3">Ayrıntılar</h2>
-        {/* The news card is as tall as its list (items-start), not stretched to the members table. */}
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
+          <div className="flex min-w-0 flex-col gap-5">
+            <TeamTrendCard
+              teamPicker={teamPicker}
+              trend={teamTrend(teamData?.trend ?? [])}
+              teamResultsHref={`/ekip-sonuclarim?${new URLSearchParams({ [PERIOD_PARAM]: current.periodId })}`}
+            />
+            <TypesCard current={current} previous={previous} />
+          </div>
           <MembersCard current={current} previous={previous} />
-          <NewsCard news={news} />
         </div>
-      </div>
+      ) : (
+        <MembersCard current={current} previous={previous} />
+      )}
     </section>
   );
 }
@@ -168,9 +163,8 @@ function FormsCard({ forms }: { forms: ActionResult<FormsSummary | null> }) {
   const days = summary?.daysLabel?.replace(/ gün var$/, " gün kaldı") ?? null;
   // Participant A4 pattern (Efe, 23 Ara): the headline is the title, a thin bar and the big percent on one
   // line, then "9/10 form tamam · 18 gün kaldı"; nothing empty in the middle.
-  // Content height: stretched to the taller cards of the row it left an empty middle.
   return (
-    <Card className="min-w-0 gap-3 sm:self-start">
+    <Card className="min-w-0 gap-3">
       <CardHeader>
         <CardTitle as="h2" className="text-base">
           {summary ? summary.headline : "Değerlendirmelerim"}
@@ -196,13 +190,36 @@ function FormsCard({ forms }: { forms: ActionResult<FormsSummary | null> }) {
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {/* Per type, as on the participant's card: the row's height is used for something. */}
+            {summary.types.length > 0 ? (
+              <ul className="flex flex-col gap-2 border-t border-[var(--border-default)] pt-3">
+                {summary.types.map((type) => (
+                  <li
+                    key={type.relation}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ background: RATER_COLORS[type.relation] }}
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {type.label}
+                    </span>
+                    <span className="text-[var(--text-secondary)] tabular-nums">
+                      {type.done}/{type.total}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </>
         ) : (
           <p className="text-sm text-[var(--text-secondary)]">
             Şu an doldurman gereken form yok.
           </p>
         )}
-        <div className="pt-1">
+        <div className="mt-auto pt-1">
           <LinkButton href="/degerlendirmelerim" arrow>
             Formlara git
           </LinkButton>
@@ -265,8 +282,7 @@ function TypesCard({
   previous: TeamSnapshot | null;
 }) {
   return (
-    // Content height (lg:self-start): stretched to the trend card, the bars had big gaps between them.
-    <Card className="min-w-0 lg:self-start">
+    <Card className="min-w-0">
       <CardHeader>
         <CardTitle as="h2">Değerlendirme türleri</CardTitle>
         <CardDescription>
@@ -380,31 +396,6 @@ function MembersCard({
             </TableBody>
           </Table>
         )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function NewsCard({ news }: { news: React.ReactNode }) {
-  return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle as="h2">Yeni ne var?</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-4">
-        {news ?? (
-          <p className="text-sm text-[var(--text-secondary)]">
-            Yeni bir bildirim yok.
-          </p>
-        )}
-        <div className="mt-auto flex flex-wrap gap-3">
-          <LinkButton href="/geri-bildirimler" arrow>
-            Geri bildirimler
-          </LinkButton>
-          <LinkButton href="/bildirimler" arrow>
-            Tüm bildirimler
-          </LinkButton>
-        </div>
       </CardContent>
     </Card>
   );

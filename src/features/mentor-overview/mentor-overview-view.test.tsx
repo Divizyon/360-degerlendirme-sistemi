@@ -107,7 +107,6 @@ const props = (
       bestSections: [],
     },
   },
-  news: null,
   ...overrides,
 });
 
