@@ -55,6 +55,8 @@ function optionChoicesFor(question: EvaluationQuestion): Choice[] {
   return [...choices, { value: CANNOT_EVALUATE_VALUE, label: CANNOT_EVALUATE_LABEL }];
 }
 
+const HEADING_ROW = "flex flex-col-reverse items-start gap-1.5 sm:flex-row sm:justify-between sm:gap-2.5";
+
 /** Draws one question by its type. Scored questions get "Değerlendiremiyorum". */
 export function QuestionField({
   question,
@@ -77,13 +79,13 @@ export function QuestionField({
   const openEndedDescribedBy = error ? `${counterId} ${errorId}` : counterId;
 
   const heading = (
-    <span className="text-sm font-semibold">
+    <span className="text-sm font-semibold wrap-anywhere">
       {number}. {question.body}
     </span>
   );
-  // Prototip: yetkinlik etiketi sorunun sağında.
+  // Prototip: yetkinlik etiketi sorunun sağında; telefonda üstünde, uzun ad soruyu daraltmasın.
   const competencyTag = question.competencyName ? (
-    <span className="shrink-0 rounded-[var(--radius-button)] bg-[var(--accent-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-text)]">
+    <span className="shrink-0 rounded-[var(--radius-button)] bg-[var(--accent-subtle)] wrap-anywhere sm:max-w-56 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-text)]">
       {question.competencyName}
     </span>
   ) : null;
@@ -92,9 +94,9 @@ export function QuestionField({
     <div className="flex flex-col gap-2">
       {question.question_type === "open_ended" ? (
         <>
-          <div className="flex items-start justify-between gap-2.5">
-            <Label htmlFor={fieldId} id={labelId} className="leading-normal">
-              {heading}
+          <div className={HEADING_ROW}>
+            <Label htmlFor={fieldId} id={labelId} className="block min-w-0 leading-normal">
+              {heading}{" "}
               <span className="font-normal text-muted-foreground">(isteğe bağlı)</span>
             </Label>
             {competencyTag}
@@ -132,8 +134,8 @@ export function QuestionField({
         </>
       ) : question.question_type === "scale" ? (
         <>
-          <div className="flex items-start justify-between gap-2.5">
-            <p id={labelId} className="leading-normal">
+          <div className={HEADING_ROW}>
+            <p id={labelId} className="min-w-0 leading-normal">
               {heading}
             </p>
             {competencyTag}
@@ -179,8 +181,8 @@ export function QuestionField({
         </>
       ) : (
         <>
-          <div className="flex items-start justify-between gap-2.5">
-            <p id={labelId} className="leading-normal">
+          <div className={HEADING_ROW}>
+            <p id={labelId} className="min-w-0 leading-normal">
               {heading}
             </p>
             {competencyTag}

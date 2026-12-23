@@ -99,6 +99,25 @@ describe("QuestionBankList — Yeni soru", () => {
   });
 });
 
+describe("QuestionBankList — long questions (Efe, 23 Ara)", () => {
+  it("keeps the columns fixed, cuts the question and does not list its options", () => {
+    const body = "Uzun soru metni ".repeat(25).trim();
+    const question = {
+      ...page.questions[0],
+      body,
+      questionType: "multiple_choice" as const,
+      questionTypeLabel: "Çoktan seçmeli",
+      optionLabels: ["Her zaman", "Bazen"],
+    };
+    const html = renderToStaticMarkup(<QuestionBankList page={{ ...page, questions: [question] }} />);
+    expect(html).toMatch(/<table[^>]*table-fixed/);
+    expect(html).toMatch(/line-clamp-3[^>]*>Uzun soru metni/);
+    expect(html).toContain(body);
+    expect(html).not.toContain("Seçenekler:");
+    expect(html).not.toContain("Her zaman");
+  });
+});
+
 describe("QuestionBankList — toolbar (Efe, 21 Ara)", () => {
   it("has no Aktif/Arşiv tabs and no search box, but keeps the type and relation filters", () => {
     const html = renderToStaticMarkup(

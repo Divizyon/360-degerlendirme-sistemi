@@ -21,6 +21,7 @@ import {
 import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
+import { LongText } from "@/components/ui-kit/long-text";
 import { participantResultsHref } from "@/features/results/participant-focus";
 import { cn } from "cn";
 
@@ -141,8 +142,8 @@ function AverageBars({ items }: { items: readonly QuestionAverage[] }) {
       {items.map((item) => (
         <li key={item.questionId} className="flex flex-col gap-1.5">
           <div className="flex items-start justify-between gap-3 text-sm">
-            <span>{item.body}</span>
-            <span className="font-semibold tabular-nums">{formatAverage(item.average)}</span>
+            <LongText text={item.body} lines={2} />
+            <span className="shrink-0 font-semibold tabular-nums">{formatAverage(item.average)}</span>
           </div>
           <div aria-hidden="true" className="h-3 rounded-[4px] bg-[var(--bg-muted)]">
             <div

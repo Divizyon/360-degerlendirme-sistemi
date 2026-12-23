@@ -82,7 +82,7 @@ describe("InventoryResultsView", () => {
     expect(text).toContain("1 puanlanmaz");
     expect(text).toContain("1 eksik");
     // Narrow screens get a second table with the question as the sticky row header.
-    expect(all).toMatch(/<th scope="row"[^>]*sticky[^>]*>Plan yaparım\.<\/th>/);
+    expect(all).toMatch(/<th scope="row"[^>]*sticky[^>]*>(?:<[^>]+>)*Plan yaparım\.(?:<[^>]+>)*<\/th>/);
     expect(all).toContain("Eksik cevap");
     expect(all).toContain("Puanlanmayan bölüm");
 

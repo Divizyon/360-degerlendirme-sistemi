@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { LongText } from "@/components/ui-kit/long-text";
 import {
   bankFilterQuery,
   bankQuestionEditPath,
@@ -111,7 +112,9 @@ export function CompetencyDetail({ detail }: { detail: CompetencyDetailData }) {
             <ul className="flex flex-col divide-y divide-[var(--border-default)]">
               {questions.map((question) => (
                 <li key={question.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <span className="min-w-0 flex-1">{question.body}</span>
+                  <div className="min-w-0 flex-1 max-sm:basis-full">
+                    <LongText text={question.body} />
+                  </div>
                   <Badge>{questionTypeLabel(question.questionType)}</Badge>
                   <Link href={bankQuestionEditPath(question.id)} className="text-sm font-semibold">
                     Soruyu aç

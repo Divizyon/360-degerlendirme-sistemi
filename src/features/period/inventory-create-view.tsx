@@ -480,12 +480,12 @@ function QuestionsStep({
 function QuestionText({ question, number }: { question: InventoryQuestion; number?: number }) {
   return (
     <span className="flex min-w-0 flex-col gap-1">
-      <span className="text-sm font-semibold whitespace-pre-line text-[var(--text-primary)]">
+      <span className="text-sm font-semibold whitespace-pre-line wrap-anywhere text-[var(--text-primary)]">
         {number === undefined ? null : `${number}. `}
         {question.body}
       </span>
       <span className="text-xs text-[var(--text-secondary)]">
-        {[question.section, question.kindLabel, question.options.join(" / ")].filter(Boolean).join(" · ")}
+        {[question.section, question.kindLabel].filter(Boolean).join(" · ")}
       </span>
       {question.answerable ? null : (
         <span className="text-xs font-medium text-[var(--text-secondary)]">

@@ -31,6 +31,7 @@ import {
 import { selectClassName } from "@/features/period/form-styles";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { Stepper } from "@/components/ui-kit/stepper";
+import { LongText } from "@/components/ui-kit/long-text";
 
 import {
   previewQuestionImportAction,
@@ -503,10 +504,10 @@ function PreviewStep({ file, view, onRestart, onSaved }: PreviewStepProps) {
                   {view.rows.map((row) => (
                     <TableRow key={row.rowNumber} className="align-top">
                       <TableCell className="tabular-nums">{row.rowNumber}</TableCell>
-                      <TableCell className="whitespace-normal">
-                        {row.body}
+                      <TableCell className="min-w-64 whitespace-normal">
+                        <LongText text={row.body} />
                         {row.options.length > 0 && (
-                          <span className="block text-sm text-[var(--text-secondary)]">
+                          <span className="block text-sm wrap-anywhere text-[var(--text-secondary)]">
                             {row.options.join(" · ")}
                           </span>
                         )}
