@@ -52,7 +52,7 @@ describe("SegmentTabs", () => {
       />,
     );
     expect(html).toContain('aria-label="Bölümler"');
-    expect(html).toMatch(/<a(?=[^>]*href="\?x=b")(?=[^>]*aria-current="page")(?=[^>]*bg-\[var\(--bg-inverse\)\])/);
+    expect(html).toMatch(/<a(?=[^>]*href="\?x=b")(?=[^>]*aria-current="page")(?=[^>]*bg-\[var\(--accent-default\)\])(?=[^>]*text-\[var\(--text-on-accent\)\])/);
     expect(html.match(/aria-current/g)).toHaveLength(1);
   });
 });
