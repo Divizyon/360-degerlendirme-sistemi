@@ -11,6 +11,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
+import { InfoTip } from "@/components/ui-kit/info-tip";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { ROW_ACTION, ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
@@ -39,7 +41,6 @@ const STATUS_NOTES: Record<Exclude<MemberProgress["status"], "compared">, string
 type View = "members" | "sections";
 
 const TITLE = "Envanter gelişimi";
-const DESCRIPTION = "Ekibindeki üyelerin başlangıç ve bitiş envanteri arasındaki fark, form bölümü bazında";
 
 export function InventoryProgressView({
   data,
@@ -53,7 +54,7 @@ export function InventoryProgressView({
   if (data.selected === null || data.progress === null) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title={TITLE} description={DESCRIPTION} />
+        <PageHeader title={TITLE} />
         <EmptyState
           icon={<ClipboardList />}
           role="status"
@@ -68,76 +69,53 @@ export function InventoryProgressView({
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Efe (23 Ara, rol revizesi): no description; the team and period show in the "Dönem" select, the score
+          note in the (i) next to the title, the two views as browser tabs at the top. */}
       <PageHeader
-        title={TITLE}
-        description={`${DESCRIPTION} · ${[selected.teamName, selected.iterationName].filter(Boolean).join(" · ")}`}
+        title={
+          <>
+            {TITLE}
+            <InfoTip text={SCORE_NOTE} />
+          </>
+        }
+        actions={<GroupPicker groups={data.groups} selected={selected} view={view} />}
       />
-      {data.groups.length > 1 ? <GroupPicker groups={data.groups} selected={selected} view={view} /> : null}
-      <TeamOverview progress={progress} />
-      <StatusMessage variant="info">{SCORE_NOTE}</StatusMessage>
-      <ViewTabs groupKey={selected.key} view={view} />
-      {view === "members" ? (
-        <MemberCards progress={progress} groupKey={selected.key} />
-      ) : (
-        <SectionComparisonPanel progress={progress} groupKey={selected.key} sectionParam={sectionParam} />
-      )}
+      <BrowserTabs label="Görünüm" current={view} tabs={viewTabs(selected.key)}>
+        <div className="flex flex-col gap-6">
+          <TeamOverview progress={progress} />
+          {view === "members" ? (
+            <MemberCards progress={progress} groupKey={selected.key} />
+          ) : (
+            <SectionComparisonPanel progress={progress} groupKey={selected.key} sectionParam={sectionParam} />
+          )}
+        </div>
+      </BrowserTabs>
     </div>
   );
 }
 
 function GroupPicker({ groups, selected, view }: { groups: GroupOption[]; selected: GroupOption; view: View }) {
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="inventory-progress-group">
-      <h2 id="inventory-progress-group" className="text-h3">
-        İterasyon
-      </h2>
-      <PeriodSelect
-        label="İterasyon"
-        hideLabel
-        selectedId={selected.key}
-        options={groups.map((group) => ({
-          id: group.key,
-          label: group.label,
-          href: teamProgressHref(group.key, { sectionView: view === "sections" }),
-        }))}
-      />
-    </section>
+    <PeriodSelect
+      label="Dönem"
+      selectedId={selected.key}
+      options={groups.map((group) => ({
+        id: group.key,
+        label: group.label,
+        // The team (left out of the label when there is one team) as the second line.
+        description: group.teamName,
+        href: teamProgressHref(group.key, { sectionView: view === "sections" }),
+      }))}
+    />
   );
 }
 
-function ViewTabs({ groupKey, view }: { groupKey: string; view: View }) {
-  const tabs = [
-    { id: "members" as const, label: "Üye bazında", href: teamProgressHref(groupKey) },
-    { id: "sections" as const, label: "Bölüm karşılaştırması", href: teamProgressHref(groupKey, { sectionView: true }) },
+/** "Üye bazında" / "Bölüm karşılaştırması" as browser tabs at the top (UI/UX review, Efe 23 Ara). */
+function viewTabs(groupKey: string) {
+  return [
+    { key: "members", label: "Üye bazında", href: teamProgressHref(groupKey) },
+    { key: "sections", label: "Bölüm karşılaştırması", href: teamProgressHref(groupKey, { sectionView: true }) },
   ];
-  return (
-    <nav
-      aria-label="Görünüm"
-      className="inline-flex w-fit flex-wrap gap-0.5 rounded-[var(--radius-card)] bg-[var(--bg-muted)] p-1"
-    >
-      {tabs.map((tab) => {
-        const active = tab.id === view;
-        return (
-          <Link
-            scroll={false}
-            key={tab.id}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative inline-flex min-h-9 items-center rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold transition-colors",
-              "after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-              active
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-            )}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
 }
 
 function MemberCards({ progress, groupKey }: { progress: TeamProgress; groupKey: string }) {
