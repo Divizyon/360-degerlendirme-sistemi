@@ -10,6 +10,7 @@ import { requirePermission } from "@/lib/auth/guard";
 
 import { keepComputedAt } from "./keep-computed-at";
 import type { RecalculateResultsDeps } from "./recalculate-results";
+import { competencyWeightDeps } from "./competency-weights-supabase";
 import { externalScoreSourceDeps } from "./external-type-scores-supabase";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 import { replaceTeamResults } from "./write-team-results";
@@ -22,6 +23,7 @@ export function recalculateResultsDeps(): RecalculateResultsDeps {
   return {
     // rev25b: technical and inventory type scores, read only when those types have a weight.
     ...externalScoreSourceDeps(deg360),
+    ...competencyWeightDeps(deg360),
     getUserId: session.getUserId,
     canWriteResults: async (periodId) =>
       (

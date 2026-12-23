@@ -195,7 +195,7 @@ describe("toQuestionPool", () => {
       ],
     );
     expect(pool).toEqual([
-      { id: "q1", raterTypes: ["self"], questionType: "scale", competencyName: "İletişim", body: "Soru q1" },
+      { id: "q1", raterTypes: ["self"], questionType: "scale", competencyId: "active", competencyName: "İletişim", body: "Soru q1" },
     ]);
   });
 });

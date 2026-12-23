@@ -73,6 +73,48 @@ describe("buildPeriodResults", () => {
     expect(typeScores.find((t) => t.evaluation_type === "teammate")?.score).toBe(3.5);
   });
 
+  describe("competency weights (PO, 23 Aralık 2026)", () => {
+    const teammate = (rows: PeriodScoreRow[], competencyWeights?: Map<string, number>) =>
+      buildPeriodResults(input({ scoreRows: rows, competencyWeights })).typeScores.find(
+        (t) => t.evaluation_type === "teammate",
+      )?.score;
+    // c1: üç soru, hepsi 5 · c2: bir soru, 1
+    const rows = [
+      row({ competency_id: "c1", period_question_id: "q1", score: 5 }),
+      row({ competency_id: "c1", period_question_id: "q2", score: 5 }),
+      row({ competency_id: "c1", period_question_id: "q3", score: 5 }),
+      row({ competency_id: "c2", period_question_id: "q4", score: 1 }),
+    ];
+
+    it("counts each competency by its weight, not by its number of questions", () => {
+      expect(teammate(rows, new Map([["c1", 50], ["c2", 50]]))).toBeCloseTo(3, 10);
+      // 5×0,25 + 1×0,75 = 2
+      expect(teammate(rows, new Map([["c1", 25], ["c2", 75]]))).toBeCloseTo(2, 10);
+    });
+
+    it("keeps the average of all questions when the period has no competency weights", () => {
+      expect(teammate(rows)).toBe(4);
+      expect(teammate(rows, new Map())).toBe(4);
+    });
+
+    it("shares out the weight of a competency without a score in the type", () => {
+      // c3 (50) sorulmadı: c1 30 / 40, c2 10 / 40 → 5×0,75 + 1×0,25 = 4
+      expect(teammate(rows, new Map([["c1", 30], ["c2", 10], ["c3", 60]]))).toBeCloseTo(4, 10);
+    });
+
+    it("counts a competency without a weight row with the average weight", () => {
+      // c1 40, c9 60 → ortalama 50; c2'nin satırı yok: (5×40 + 1×50) / 90 = 2,777…
+      expect(teammate(rows, new Map([["c1", 40], ["c9", 60]]))).toBeCloseTo(250 / 90, 10);
+    });
+
+    it("goes into the overall score", () => {
+      const { overall } = buildPeriodResults(
+        input({ scoreRows: rows, typeWeights: [{ typeId: "teammate", weight: 100 }], competencyWeights: new Map([["c1", 25], ["c2", 75]]) }),
+      );
+      expect(overall[0].overall).toEqual({ status: "scored", score: expect.closeTo(2, 10) });
+    });
+  });
+
   it("writes no overall row when a weighted type has no score, and lists what is missing", () => {
     const { typeScores, overall, periodResult } = buildPeriodResults(
       input({ scoreRows: [row({ rater_type: "teammate", score: 4 })] }),

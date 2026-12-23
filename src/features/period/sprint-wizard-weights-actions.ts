@@ -13,12 +13,12 @@ import { saveSprintWizardWeights } from "./sprint-wizard-weights";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
-/** Rows with the same value go in one request; a row not updated is an error. */
-function groupIds(rows: readonly { id: string; weight: number }[]): Map<number, string[]> {
-  const groups = new Map<number, string[]>();
-  for (const row of rows) groups.set(row.weight, [...(groups.get(row.weight) ?? []), row.id]);
-  return groups;
-}
+// deg360.period_competency_weights is not in the generated types yet (database.ts is not edited by hand).
+type UntypedCompetencyWeights = {
+  from(table: "period_competency_weights"): {
+    insert(rows: readonly object[]): PromiseLike<{ error: { message: string } | null }>;
+  };
+};
 
 export async function saveSprintWizardWeightsAction(periodId: string, input: unknown): Promise<ActionResult> {
   let client: Promise<SupabaseServerClient> | undefined;
@@ -28,14 +28,8 @@ export async function saveSprintWizardWeightsAction(periodId: string, input: unk
   return saveSprintWizardWeights(periodId, input, {
     async authorize() {
       const db = await supabase();
-      const checks = [
-        ["period_questions", "update"],
-        ["period_type_weights", "create"],
-      ] as const;
-      for (const [resource, action] of checks) {
-        const auth = await requirePermission(resource, action, { supabase: db });
-        if (!auth.ok) return { ok: false, message: auth.message };
-      }
+      const auth = await requirePermission("period_type_weights", "create", { supabase: db });
+      if (!auth.ok) return { ok: false, message: auth.message };
       return { ok: true };
     },
 
@@ -43,24 +37,23 @@ export async function saveSprintWizardWeightsAction(periodId: string, input: unk
       const db = await deg360();
       const [period, questions] = await Promise.all([
         db.from("periods").select("status").eq("id", id).maybeSingle(),
-        db.from("period_questions").select("id, bank_question_id").eq("period_id", id),
+        db.from("period_questions").select("competency_id").eq("period_id", id),
       ]);
       if (period.error) throw new Error(period.error.message);
       if (questions.error) throw new Error(questions.error.message);
       if (!period.data) return null;
       return {
         status: period.data.status,
-        questions: questions.data.map((row) => ({ id: row.id, bankQuestionId: row.bank_question_id })),
+        competencyIds: questions.data.flatMap((row) => (row.competency_id ? [row.competency_id] : [])),
       };
     },
 
-    async writeQuestionWeights(rows) {
-      const db = await deg360();
-      for (const [weight, ids] of groupIds(rows)) {
-        const { data, error } = await db.from("period_questions").update({ weight }).in("id", ids).select("id");
-        if (error) throw new Error(error.message);
-        if ((data?.length ?? 0) !== ids.length) throw new Error(`weights: ${data?.length ?? 0} of ${ids.length} rows updated`);
-      }
+    async writeCompetencyWeights(id, rows) {
+      const db = (await deg360()) as unknown as UntypedCompetencyWeights;
+      const { error } = await db
+        .from("period_competency_weights")
+        .insert(rows.map((row) => ({ period_id: id, competency_id: row.competencyId, weight: row.weight })));
+      if (error) throw new Error(error.message);
     },
 
     async writeTypeWeights(id, rows) {

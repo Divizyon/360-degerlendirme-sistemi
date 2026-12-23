@@ -98,9 +98,12 @@ export const sprintDraftPayloadSchema = z.object({
   excludedSquadKeys: z.array(z.string().max(40)).max(2000).optional(),
   /** Bank questions per type that differ from the bank default; absent in older drafts. */
   selectedQuestionIds: z.record(z.string().max(40), ids(500)).optional(),
-  /** Typed scoring weights (Kontrol step); absent in older drafts, missing values show defaults. */
+  /**
+   * Typed scoring weights (Kontrol step); absent in older drafts, missing values show defaults.
+   * Older drafts may also hold `questionWeights` (before 23 Ara): not read any more.
+   */
   typeWeights: z.record(z.string().max(40), z.string().max(12)).optional(),
-  questionWeights: z
+  competencyWeights: z
     .record(z.string().max(64), z.string().max(12))
     .refine((value) => Object.keys(value).length <= 500)
     .optional(),

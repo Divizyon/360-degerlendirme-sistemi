@@ -27,6 +27,7 @@ function makeDeps(overrides: Partial<ComputeResultsDeps> = {}) {
       { id: "lv", label: "Güçlü", min_score: "4", max_score: "5" },
     ]),
     listTypeWeights: vi.fn(async (): Promise<unknown> => [{ evaluation_type: "teammate", weight: "100" }]),
+    listCompetencyWeights: vi.fn(async (): Promise<unknown> => []),
     listParticipantIds: vi.fn(async (): Promise<unknown> => [{ ratee_id: "p1" }, { ratee_id: "p2" }]),
     startComputation: vi.fn(async () => true),
     finishComputation: vi.fn(async () => {}),
@@ -139,6 +140,26 @@ describe("computeResults", () => {
 
     expect(await computeResults(PERIOD_ID, deps)).toEqual({ ok: false, message: RESULT_MESSAGES.resultsLocked });
     expect(deps.replaceResults).not.toHaveBeenCalled();
+  });
+
+  it("reads the period's competency weights into the type score", async () => {
+    const replaceResults = vi.fn<ComputeResultsDeps["replaceResults"]>(async () => {});
+    const answer = (competency_id: string, period_question_id: string, score: number) => ({
+      participant_id: "p1", rater_type: "teammate", rater_key: "k", competency_id, period_question_id, score,
+    });
+    const deps = makeDeps({
+      replaceResults,
+      listScores: vi.fn(async (): Promise<unknown> => [answer("c1", "q1", 5), answer("c2", "q2", 1)]),
+      listQuestionWeights: vi.fn(async (): Promise<unknown> => []),
+      listCompetencyWeights: vi.fn(async (): Promise<unknown> => [
+        { competency_id: "c1", weight: "25" },
+        { competency_id: "c2", weight: "75" },
+      ]),
+    });
+
+    expect(await computeResults(PERIOD_ID, deps)).toMatchObject({ ok: true });
+    expect(deps.listCompetencyWeights).toHaveBeenCalledWith(PERIOD_ID);
+    expect(replaceResults.mock.calls[0][1].typeScores[0]).toMatchObject({ evaluation_type: "teammate", score: 2 });
   });
 
   it("asks for type weights when the period has none", async () => {
