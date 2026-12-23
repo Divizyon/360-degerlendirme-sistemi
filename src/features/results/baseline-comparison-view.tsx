@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowDown, ArrowUp, GitCompareArrows, Minus, TrendingUp } from "lucide-react";
-import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -21,8 +20,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { selectClassName } from "@/features/period/form-styles";
-import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 
 import type {
   BaselineComparisonData,
@@ -42,7 +41,6 @@ export function BaselineComparisonView({
 }: {
   data: BaselineComparisonData;
 }) {
-  const router = useRouter();
   const {
     canSelectParticipant,
     participants,
@@ -54,7 +52,8 @@ export function BaselineComparisonView({
     otherRows,
   } = data;
 
-  function navigate(nextParticipantId: string, nextPeriodId: string) {
+  /** Address with the given person and period. */
+  function hrefFor(nextParticipantId: string, nextPeriodId: string) {
     const params = new URLSearchParams();
     if (canSelectParticipant && nextParticipantId) {
       params.set("katilimci", nextParticipantId);
@@ -63,9 +62,7 @@ export function BaselineComparisonView({
       params.set("donem", nextPeriodId);
     }
     const query = params.toString();
-    router.push(
-      query ? `/karsilastirma/baslangic?${query}` : "/karsilastirma/baslangic",
-    );
+    return query ? `/karsilastirma/baslangic?${query}` : "/karsilastirma/baslangic";
   }
 
   return (
@@ -73,68 +70,37 @@ export function BaselineComparisonView({
       className="space-y-6"
       aria-labelledby="baseline-comparison-heading"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 id="baseline-comparison-heading">
-            Başlangıç ve Güncel Sonuç Karşılaştırması
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {selectedParticipant.name} için başlangıç envanteri ile güncel dönem yetkinlik puanları.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-end gap-3">
-          {canSelectParticipant && participants.length > 0 && (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="baseline-participant-select"
-                className="block text-sm font-medium"
-              >
-                Katılımcı
-              </label>
-              <select
-                id="baseline-participant-select"
-                value={selectedParticipant.id}
-                onChange={(e) =>
-                  navigate(e.target.value, selectedCurrentPeriod?.id ?? "")
-                }
-                className={cn(selectClassName, "min-w-48")}
-              >
-                {participants.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {availableCurrentPeriods.length > 0 && (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="baseline-period-select"
-                className="block text-sm font-medium"
-              >
-                Güncel dönem
-              </label>
-              <select
-                id="baseline-period-select"
-                value={selectedCurrentPeriod?.id ?? ""}
-                onChange={(e) =>
-                  navigate(selectedParticipant.id, e.target.value)
-                }
-                className={cn(selectClassName, "min-w-52")}
-              >
-                {availableCurrentPeriods.map((period) => (
-                  <option key={period.id} value={period.id}>
-                    {period.title} ({formatTurkishDate(period.dateIso)})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Başlangıç ve güncel sonuç karşılaştırması"
+        titleId="baseline-comparison-heading"
+        actions={
+          <>
+            {canSelectParticipant && participants.length > 0 && (
+              <PeriodSelect
+                label="Katılımcı"
+                selectedId={selectedParticipant.id}
+                options={participants.map((person) => ({
+                  id: person.id,
+                  label: person.name,
+                  href: hrefFor(person.id, selectedCurrentPeriod?.id ?? ""),
+                }))}
+              />
+            )}
+            {availableCurrentPeriods.length > 0 && (
+              <PeriodSelect
+                label="Güncel dönem"
+                selectedId={selectedCurrentPeriod?.id ?? null}
+                options={availableCurrentPeriods.map((period) => ({
+                  id: period.id,
+                  label: period.title,
+                  description: formatTurkishDate(period.dateIso),
+                  href: hrefFor(selectedParticipant.id, period.id),
+                }))}
+              />
+            )}
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>

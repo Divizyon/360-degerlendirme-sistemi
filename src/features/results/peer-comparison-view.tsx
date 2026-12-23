@@ -1,7 +1,6 @@
 "use client";
 
 import { AlertTriangle, ArrowDown, ArrowUp, GitCompareArrows, Minus, UsersRound } from "lucide-react";
-import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -21,8 +20,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { selectClassName } from "@/features/period/form-styles";
-import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 
 import {
   formatScoreValue,
@@ -38,7 +37,6 @@ import {
 } from "./peer-comparison";
 
 export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
-  const router = useRouter();
   const {
     canSelectParticipant,
     participants,
@@ -50,7 +48,8 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
     rows,
   } = data;
 
-  function navigate(next: {
+  /** Address with one choice changed; the other two are kept. */
+  function hrefFor(next: {
     participantId?: string;
     firstPeriodId?: string;
     secondPeriodId?: string;
@@ -63,94 +62,52 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
     if (d1) params.set("donem1", d1);
     if (d2) params.set("donem2", d2);
     const query = params.toString();
-    router.push(query ? `/karsilastirma/akran?${query}` : "/karsilastirma/akran");
+    return query ? `/karsilastirma/akran?${query}` : "/karsilastirma/akran";
   }
+
+  const periodOptions = (hrefOf: (periodId: string) => string) =>
+    availablePeriods.map((period) => ({
+      id: period.id,
+      label: period.title,
+      description: `${period.sourceLabel} · ${formatTurkishDate(period.dateIso)}`,
+      href: hrefOf(period.id),
+    }));
 
   return (
     <section className="space-y-6" aria-labelledby="peer-comparison-heading">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 id="peer-comparison-heading">
-            Akran Değerlendirmeleri Karşılaştırması
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {selectedParticipant.name} için seçilen iki dönemin akran sonuçları (aktarılan Google Forms dönemleri dahil).
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-end gap-3">
-          {canSelectParticipant && participants.length > 0 && (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="peer-participant-select"
-                className="block text-sm font-medium"
-              >
-                Katılımcı
-              </label>
-              <select
-                id="peer-participant-select"
-                value={selectedParticipant.id}
-                onChange={(e) => navigate({ participantId: e.target.value })}
-                className={cn(selectClassName, "min-w-44")}
-              >
-                {participants.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {availablePeriods.length > 0 && (
-            <>
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="peer-first-period"
-                  className="block text-sm font-medium"
-                >
-                  Önceki dönem
-                </label>
-                <select
-                  id="peer-first-period"
-                  value={firstPeriod?.id ?? ""}
-                  onChange={(e) => navigate({ firstPeriodId: e.target.value })}
-                  className={cn(selectClassName, "min-w-48")}
-                >
-                  {availablePeriods.map((period) => (
-                    <option key={period.id} value={period.id}>
-                      {period.title} · {period.sourceLabel} (
-                      {formatTurkishDate(period.dateIso)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="peer-second-period"
-                  className="block text-sm font-medium"
-                >
-                  Güncel dönem
-                </label>
-                <select
-                  id="peer-second-period"
-                  value={secondPeriod?.id ?? ""}
-                  onChange={(e) => navigate({ secondPeriodId: e.target.value })}
-                  className={cn(selectClassName, "min-w-48")}
-                >
-                  {availablePeriods.map((period) => (
-                    <option key={period.id} value={period.id}>
-                      {period.title} · {period.sourceLabel} (
-                      {formatTurkishDate(period.dateIso)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Akran değerlendirmeleri karşılaştırması"
+        titleId="peer-comparison-heading"
+        actions={
+          <>
+            {canSelectParticipant && participants.length > 0 && (
+              <PeriodSelect
+                label="Katılımcı"
+                selectedId={selectedParticipant.id}
+                options={participants.map((person) => ({
+                  id: person.id,
+                  label: person.name,
+                  href: hrefFor({ participantId: person.id }),
+                }))}
+              />
+            )}
+            {availablePeriods.length > 0 && (
+              <>
+                <PeriodSelect
+                  label="Önceki dönem"
+                  selectedId={firstPeriod?.id ?? null}
+                  options={periodOptions((firstPeriodId) => hrefFor({ firstPeriodId }))}
+                />
+                <PeriodSelect
+                  label="Güncel dönem"
+                  selectedId={secondPeriod?.id ?? null}
+                  options={periodOptions((secondPeriodId) => hrefFor({ secondPeriodId }))}
+                />
+              </>
+            )}
+          </>
+        }
+      />
 
       {warnings.length > 0 && (
         <Card role="status">
@@ -200,10 +157,10 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
                 <TableRow>
                   <TableHead scope="col">Yetkinlik</TableHead>
                   <TableHead scope="col" numeric>
-                    {firstPeriod.title} (1–5)
+                    Önceki (1–5)
                   </TableHead>
                   <TableHead scope="col" numeric>
-                    {secondPeriod.title} (1–5)
+                    Güncel (1–5)
                   </TableHead>
                   <TableHead scope="col" numeric>
                     Fark
