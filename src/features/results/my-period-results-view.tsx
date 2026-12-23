@@ -35,7 +35,7 @@ import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
 import { SELF_GAP_ALIGNED_LABEL, SELF_GAP_LABELS } from "./self-gap";
 
-function formatUpdatedAt(value: string): string {
+export function formatUpdatedAt(value: string): string {
   return new Intl.DateTimeFormat("tr-TR", {
     dateStyle: "long",
     timeStyle: "short",
@@ -118,61 +118,7 @@ export function MyPeriodResultsBody({
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="flex flex-col gap-5">{summary}</div>
         {data.competencies.length > 0 && (
-          <section
-            aria-labelledby="raters-radar-heading"
-            className="flex flex-col rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)] lg:col-span-2"
-          >
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 id="raters-radar-heading" className="text-h3">
-                  Sen ve değerlendirenler
-                </h2>
-                <p className="text-sm text-[var(--text-secondary)]">İlişki türüne göre yetkinlik puanların</p>
-              </div>
-              <RadarLegend series={radarSeries(data)} />
-            </div>
-            {/* REV6: the radar takes the larger column and the card's free height; the notes sit centred beside it. */}
-            <div className="grid flex-1 items-center gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              {/* KAT 4: with fewer than 3 competencies the radar falls back to bars. */}
-              <RadarOrBars
-                axes={data.competencies.map((c) => c.name)}
-                series={radarSeries(data)}
-                size={460}
-                label="İlişki türüne göre yetkinlik puanları; değerler aşağıdaki tabloda"
-              />
-              <ul className="grid content-center gap-2.5">
-                {data.competencies
-                  .filter((c) => c.selfGapLabel)
-                  .map((c) => (
-                    <li
-                      key={c.id}
-                      className={
-                        c.selfGapLabel === "blindSpot"
-                          ? "flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--accent-subtle)] px-3 py-2.5"
-                          : "flex items-center gap-3 rounded-[var(--radius-card)] bg-[color-mix(in_srgb,var(--status-success-fg)_10%,var(--bg-surface))] px-3 py-2.5"
-                      }
-                    >
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold">{c.name}</p>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          {c.selfGapLabel === "blindSpot"
-                            ? "Kendini akran ve mentordan yüksek görüyorsun"
-                            : "Akran ve mentor seni daha güçlü görüyor"}
-                        </p>
-                      </div>
-                      <Badge variant={c.selfGapLabel === "blindSpot" ? "warning" : "info"}>
-                        {SELF_GAP_LABELS[c.selfGapLabel!]}
-                      </Badge>
-                    </li>
-                  ))}
-                {data.competencies.every((c) => !c.selfGapLabel) && (
-                  <li className="rounded-[var(--radius-card)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--text-secondary)]">
-                    Öz değerlendirmen diğerleriyle uyumlu.
-                  </li>
-                )}
-              </ul>
-            </div>
-          </section>
+          <RatersRadarCard data={data} className="lg:col-span-2" />
         )}
       </div>
 
@@ -255,6 +201,70 @@ export function MyPeriodResultsBody({
   );
 }
 
+/** Radar of the four relations with the self-gap labels; also on the summary tab of a single period. */
+export function RatersRadarCard({ data, className }: { data: MyPeriodResultView; className?: string }) {
+  return (
+    <section
+      aria-labelledby="raters-radar-heading"
+      className={cn(
+        "flex flex-col rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)]",
+        className,
+      )}
+    >
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="raters-radar-heading" className="text-h3">
+            Sen ve değerlendirenler
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)]">İlişki türüne göre yetkinlik puanların</p>
+        </div>
+        <RadarLegend series={radarSeries(data)} />
+      </div>
+      {/* REV6: the radar takes the larger column and the card's free height; the notes sit centred beside it. */}
+      <div className="grid flex-1 items-center gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        {/* KAT 4: with fewer than 3 competencies the radar falls back to bars. */}
+        <RadarOrBars
+          axes={data.competencies.map((c) => c.name)}
+          series={radarSeries(data)}
+          size={460}
+          label="İlişki türüne göre yetkinlik puanları; değerler aşağıdaki tabloda"
+        />
+        <ul className="grid content-center gap-2.5">
+          {data.competencies
+            .filter((c) => c.selfGapLabel)
+            .map((c) => (
+              <li
+                key={c.id}
+                className={
+                  c.selfGapLabel === "blindSpot"
+                    ? "flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--accent-subtle)] px-3 py-2.5"
+                    : "flex items-center gap-3 rounded-[var(--radius-card)] bg-[color-mix(in_srgb,var(--status-success-fg)_10%,var(--bg-surface))] px-3 py-2.5"
+                }
+              >
+                <div className="flex-1">
+                  <p className="text-sm font-semibold">{c.name}</p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {c.selfGapLabel === "blindSpot"
+                      ? "Kendini akran ve mentordan yüksek görüyorsun"
+                      : "Akran ve mentor seni daha güçlü görüyor"}
+                  </p>
+                </div>
+                <Badge variant={c.selfGapLabel === "blindSpot" ? "warning" : "info"}>
+                  {SELF_GAP_LABELS[c.selfGapLabel!]}
+                </Badge>
+              </li>
+            ))}
+          {data.competencies.every((c) => !c.selfGapLabel) && (
+            <li className="rounded-[var(--radius-card)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--text-secondary)]">
+              Öz değerlendirmen diğerleriyle uyumlu.
+            </li>
+          )}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 function MyRelationScoreCell({ cell }: { cell: MyRelationCell }) {
   if (cell.status === "insufficient_responses") {
     return (
@@ -332,7 +342,7 @@ function MyCommentsSection({
 }
 
 /** Flat, serialisable comment cards for the tabs (sources are already masked on the server). */
-function commentItems(competencies: readonly MyCompetencyResultView[]): MyCommentItem[] {
+export function commentItems(competencies: readonly MyCompetencyResultView[]): MyCommentItem[] {
   return competencies.flatMap((competency) =>
     competency.comments.flatMap((group, groupIndex) =>
       group.texts.map((text, textIndex) => ({
