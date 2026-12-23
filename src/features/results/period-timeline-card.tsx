@@ -20,7 +20,17 @@ const STATE_LABEL: Record<MilestoneState, string> = {
   future: "Gelecek",
 };
 
-export function PeriodTimelineCard({ periodTitle, steps }: { periodTitle: string; steps: readonly TimelineStep[] }) {
+export function PeriodTimelineCard({
+  periodTitle,
+  steps,
+  orientation = "strip",
+}: {
+  periodTitle: string;
+  steps: readonly TimelineStep[];
+  /** Efe (22 Ara, UI/UX revizesi): "vertical" keeps the stages one under the other at every width (overview side column). */
+  orientation?: "strip" | "vertical";
+}) {
+  const vertical = orientation === "vertical";
   if (steps.length === 0) return null;
 
   return (
@@ -29,16 +39,16 @@ export function PeriodTimelineCard({ periodTitle, steps }: { periodTitle: string
         <CardTitle as="h2">{periodTitle} takvimi</CardTitle>
       </CardHeader>
       <CardContent>
-        <ol className="grid gap-4 md:auto-cols-fr md:grid-flow-col md:gap-1.5">
+        <ol className={cn("grid gap-4", !vertical && "md:auto-cols-fr md:grid-flow-col md:gap-1.5")}>
           {steps.map((step, index) => (
             <li
               key={`${index}-${step.title}`}
               aria-current={step.state === "current" ? "step" : undefined}
-              className="flex gap-3 md:flex-col md:gap-2.5"
+              className={cn("flex gap-3", !vertical && "md:flex-col md:gap-2.5")}
             >
               <span
                 aria-hidden="true"
-                className={cn("w-1.5 shrink-0 rounded-full md:h-2 md:w-full", BAR_CLASS[step.state])}
+                className={cn("w-1.5 shrink-0 rounded-full", !vertical && "md:h-2 md:w-full", BAR_CLASS[step.state])}
               />
               <div className="min-w-0">
                 <p

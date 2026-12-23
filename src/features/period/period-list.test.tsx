@@ -251,7 +251,8 @@ describe("squad cards of a sprint (026 EK 1, on the sprint page since 038 EK 2)"
 
     expect(html).not.toContain("<table");
     expect(html).not.toContain("Ekipler:");
-    expect(html).toContain("md:grid-cols-2");
+    // Efe (23 Ara): as many columns as fit, filling the content's width.
+    expect(html).toContain("grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]");
 
     // Sprint 3: its four squads, in squad order; Sprint 2's period is not shown.
     const order = ["Divizyon Günlüğü", "360° Değerlendirme", "Marketplace", "Program İzleme"].map((name) =>

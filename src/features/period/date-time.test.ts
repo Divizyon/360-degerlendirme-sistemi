@@ -4,6 +4,8 @@ import {
   addIstanbulBusinessDays,
   defaultPeriodEndsAt,
   formatIstanbulDateTime,
+  formatIstanbulLongDate,
+  formatIstanbulLongDateTime,
   nextIstanbulMinuteLocal,
   parseIstanbulDateTime,
   toIstanbulDateTimeLocal,
@@ -176,4 +178,13 @@ describe("defaultPeriodEndsAt", () => {
       expect(defaultPeriodEndsAt(value)).toBeNull();
     },
   );
+});
+
+describe("formatIstanbulLongDate(Time)", () => {
+  it("ay adıyla, Türkiye saatine göre yazar", () => {
+    expect(formatIstanbulLongDateTime("2026-11-30T21:00:00Z")).toBe("1 Ara 2026, 00:00");
+    expect(formatIstanbulLongDate("2027-01-10T20:59:00Z")).toBe("10 Oca 2027");
+    expect(formatIstanbulLongDateTime("x")).toBe("—");
+    expect(formatIstanbulLongDate("x")).toBe("—");
+  });
 });

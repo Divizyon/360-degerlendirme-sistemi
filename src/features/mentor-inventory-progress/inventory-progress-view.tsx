@@ -2,7 +2,7 @@
 // Server Component: iterasyon, görünüm ve bölüm seçimi bağlantı ve GET formuyla yapılır.
 // Tasarım: ekran taslağı (US 9.2.2 tuvali, PO onayı 17 Aralık) ve docs/design/design-rules.md.
 import Link from "next/link";
-import { ArrowRight, ClipboardList, TrendingDown, TrendingUp } from "lucide-react";
+import { ClipboardList, TrendingDown, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { GapChart, ScorePairChart } from "@/components/inventory-progress-charts";
@@ -12,6 +12,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ROW_ACTION, ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { cn } from "@/lib/utils";
 
@@ -159,12 +160,15 @@ function MemberCards({ progress, groupKey }: { progress: TeamProgress; groupKey:
 function MemberCard({ member, groupKey }: { member: MemberProgress; groupKey: string }) {
   const headingId = `member-${member.participantId}`;
   return (
-    <Card className="h-full">
+    // Efe (23 Ara): the whole card opens the member's detail; no "Ayrıntıyı gör →".
+    <Card className={cn("h-full transition-colors hover:border-[var(--accent-default)]", ROW_LINK_ROW)}>
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <MemberAvatar initials={member.initials} />
           <CardTitle as="h3" id={headingId}>
-            {member.name}
+            <RowLink href={memberDetailHref(member.participantId, groupKey)} aria-label={`${member.name}: ayrıntı`}>
+              {member.name}
+            </RowLink>
           </CardTitle>
         </div>
         {member.status === "compared" ? (
@@ -180,22 +184,12 @@ function MemberCard({ member, groupKey }: { member: MemberProgress; groupKey: st
           label={`${member.name} için bölüm bazında başlangıç ve bitiş puanları; ayrıntılar tabloda`}
           rows={member.sections.map((cell) => ({ name: cell.section, baseline: cell.baseline, end: cell.end }))}
         />
-        <details className="group">
+        <details className={cn(ROW_ACTION, "group")}>
           <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold underline-offset-4 hover:underline">
             Tablo olarak göster
           </summary>
           <MemberTable member={member} />
         </details>
-        <div className="flex justify-end">
-          <Link
-            href={memberDetailHref(member.participantId, groupKey)}
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
-          >
-            Ayrıntıyı gör
-            <span className="sr-only">: {member.name}</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
       </CardContent>
     </Card>
   );

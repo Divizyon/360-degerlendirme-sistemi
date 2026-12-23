@@ -30,6 +30,20 @@ describe("bileşenler", () => {
     expect(html).not.toContain("width:");
   });
 
+  it("ScoreBar ortalama işaretini ve farkı yalnız ortalama verilince gösterir", () => {
+    const reference = { value: 3.2, label: "Yetkinlik ortalaması" };
+    const above = renderToStaticMarkup(<ScoreBar label="İletişim" score={3.4} reference={reference} layout="stacked" rise />);
+    expect(above).toContain("+0,2");
+    expect(above).toContain('title="Yetkinlik ortalaması: 3,2"');
+    expect(above).toContain("overview-meter-rise");
+    expect(renderToStaticMarkup(<ScoreBar label="İletişim" score={3} reference={reference} />)).toContain("−0,2");
+    expect(renderToStaticMarkup(<ScoreBar label="İletişim" score={3.21} reference={reference} />)).toContain(">0,0<");
+    const plain = renderToStaticMarkup(<ScoreBar label="İletişim" score={3.4} />);
+    expect(plain).not.toContain("ile fark");
+    expect(plain).not.toContain("overview-meter-rise");
+    expect(plain).toContain('title="İletişim"');
+  });
+
   it("ChangeBars farkı olmayanı atlar", () => {
     const html = renderToStaticMarkup(
       <ChangeBars items={[{ label: "A", difference: 0.5 }, { label: "B", difference: null }]} />,

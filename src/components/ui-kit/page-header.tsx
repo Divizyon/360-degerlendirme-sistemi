@@ -11,8 +11,31 @@ type PageHeaderProps = {
   className?: string;
 };
 
-/** Page title row (prototype `.ph`): h1 + short description, actions on the right. */
+/**
+ * Page title row (prototype `.ph`): h1 + short description, actions on the right.
+ * Efe (23 Ara): with the side menu the h1 is placed in the top band (layout.tsx); with neither a
+ * description nor actions only the h1 is rendered, so no empty row is left above the content.
+ * Without a description the actions (e.g. the Dönem/Sprint selects) start at the content's left
+ * edge once the title is in the band (no empty title box before them), and stay right on phones.
+ */
 export function PageHeader({ title, description, actions, titleId, className }: PageHeaderProps) {
+  if (!description && !actions) {
+    return (
+      <h1 id={titleId} className={className}>
+        {title}
+      </h1>
+    );
+  }
+  if (!description) {
+    return (
+      <div className={cn("flex flex-wrap items-end gap-4", className)}>
+        <h1 id={titleId}>{title}</h1>
+        <div className="ml-auto flex flex-wrap items-end gap-2.5 group-has-[[data-app-nav=sidebar]]/shell:sm:ml-0">
+          {actions}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cn("flex flex-wrap items-end gap-4", className)}>
       <div className="min-w-0">

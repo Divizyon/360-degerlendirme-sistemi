@@ -1,7 +1,7 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirim ekranı (US 6.2.1).
 // Prototip: PAGES.msonuc (puan özeti) + PAGES.mgeri (yorumlar) tek sayfada.
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
-import { MessageSquare, VenetianMask } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -37,16 +37,8 @@ export function MyFeedbackView({
   if (data.selectedPeriod === null) {
     return (
       <div className="flex flex-col gap-6">
-        {embedded ? (
-          <div className="space-y-1">
-            <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
-              Gelen geri bildirimler
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)]">{DESCRIPTION}</p>
-          </div>
-        ) : (
-          <PageHeader title="Geri bildirimlerim" description={DESCRIPTION} />
-        )}
+        {/* Embedded in Geri bildirimler: the "Gelen geri bildirimler" tab names it (Efe 23 Ara). */}
+        {!embedded && <PageHeader title="Geri bildirimlerim" description={DESCRIPTION} />}
         <EmptyState
           icon={<MessageSquare />}
           role="status"
@@ -77,17 +69,8 @@ export function MyFeedbackView({
 
   return (
     <div className="flex flex-col gap-6">
-      {embedded ? (
-        // The page's top bar has the Dönem → Sprint → Ekip choice.
-        <div className="space-y-1">
-          <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
-            Gelen geri bildirimler
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)]">
-            {`${DESCRIPTION} · ${data.selectedPeriod.label}`}
-          </p>
-        </div>
-      ) : (
+      {/* Embedded in Geri bildirimler: the tab and the Dönem → Sprint → Ekip toolbar say what is shown (Efe 23 Ara). */}
+      {!embedded && (
         <PageHeader
           title="Geri bildirimlerim"
           description={`${DESCRIPTION} · ${data.selectedPeriod.label}`}
@@ -95,11 +78,7 @@ export function MyFeedbackView({
         />
       )}
 
-      <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
-        <VenetianMask className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" aria-hidden="true" />
-        <span className="max-w-[65ch]">{MY_FEEDBACK_MESSAGES.anonymityNote}</span>
-      </p>
-
+      {/* Efe (23 Ara): no separate anonymity box; the "Yorumlar anonimdir" badge of the comments says it. */}
       {!data.hasFeedback ? (
         <EmptyState
           icon={<MessageSquare />}

@@ -15,7 +15,6 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   QUESTION_TYPE_LABELS,
   RELATION_LABELS,
-  parseStoredOptions,
   readBehaviorLevels,
   readRelations,
   type BehaviorLevel,
@@ -49,8 +48,6 @@ export type FrameworkCriterion = {
   relationLabels: string[];
   /** Scale questions: what each score 1–5 means, shown only. Empty when not defined. */
   behaviorLevels: BehaviorLevel[];
-  /** Multiple choice questions: the answer options. */
-  optionLabels: string[];
   /** Already in this period (AC3). */
   isAdded: boolean;
   /** Why it cannot be added, or null. */
@@ -136,8 +133,6 @@ function toCriterion(row: BankQuestionRow, linked: Set<string>): FrameworkCriter
     questionTypeLabel: QUESTION_TYPE_LABELS[row.questionType],
     relationLabels: relations.map((relation) => RELATION_LABELS[relation]),
     behaviorLevels: row.questionType === "scale" ? (readBehaviorLevels(row.options) ?? []) : [],
-    optionLabels:
-      row.questionType === "multiple_choice" ? parseStoredOptions(row.options).map((option) => option.label) : [],
     isAdded: linked.has(row.id),
     problem: relations.length === 0 ? FRAMEWORK_MESSAGES.noRelations : null,
   };

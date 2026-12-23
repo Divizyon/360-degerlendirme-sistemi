@@ -103,12 +103,12 @@ function AnswerItem({
   const [notice, setNotice] = useState<Notice>(null);
   return (
     <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-sm font-medium">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="text-sm font-medium wrap-anywhere">
             {answer.questionPosition}. {answer.questionBody}
           </p>
-          <p className="text-sm break-words text-muted-foreground">{answer.displayValue ?? "Cevap yok"}</p>
+          <p className="text-sm wrap-anywhere text-muted-foreground">{answer.displayValue ?? "Cevap yok"}</p>
           {answer.lastCorrectedAt && (
             <Badge variant="info" className="w-fit">
               Düzeltildi · {dateTimeFormat.format(new Date(answer.lastCorrectedAt))}
@@ -116,7 +116,7 @@ function AnswerItem({
           )}
         </div>
         {editable && !open && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+          <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setOpen(true)}>
             Düzelt
           </Button>
         )}

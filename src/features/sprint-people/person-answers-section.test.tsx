@@ -131,7 +131,7 @@ describe("PersonAnswersSection", () => {
     const text = textOf(html);
     expect(text).toContain("Öz 4 · Akran 3 · 12 sn, 5 · 30+ dk, 4 · Mentor 5");
     expect(html).toContain("4,2");
-    expect(html).toContain("<li class=\"whitespace-pre-line\">Net konuşuyor<span");
+    expect(html).toContain("<li class=\"whitespace-pre-line wrap-anywhere\">Net konuşuyor<span");
     expect(html).toContain("İletişim");
   });
 

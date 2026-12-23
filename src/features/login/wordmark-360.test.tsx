@@ -30,11 +30,14 @@ describe("Wordmark360", () => {
     expect(html).toContain("wordmark-accent-pulse");
   });
 
-  it("hides the second word on narrow screens so top-bar tools stay uncluttered", () => {
+  it("hides the second word below lg by default, shows it always with subtitle=\"always\" (side menu)", () => {
     const html = renderToStaticMarkup(<Wordmark360 />);
 
     expect(html).toContain('data-wordmark-subtitle=""');
-    expect(html).toContain("hidden items-baseline lg:inline-flex");
+    expect(html).toContain("ml-[0.34em] items-baseline hidden lg:inline-flex");
+    const always = renderToStaticMarkup(<Wordmark360 subtitle="always" />);
+    expect(always).toContain("ml-[0.34em] items-baseline inline-flex");
+    expect(always).not.toContain("lg:inline-flex");
   });
 
   it("is large enough for the top bar (REV15: ~30–34px)", () => {

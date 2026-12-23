@@ -45,14 +45,10 @@ const data: TeamResultsPageData = {
 };
 
 describe("TeamResultsView", () => {
-  it("program yetkinlik puanlarını ve sprint seçimini gösterir (AC2, AC3)", () => {
+  it("program yetkinlik puanlarını gösterir (AC2, AC3)", () => {
     const html = renderToStaticMarkup(<TeamResultsView data={data} />);
 
     expect(html).toContain("İletişim");
-    // Sprint seçimi bağlantılarla; seçili olan aria-current taşır.
-    expect(html).toMatch(/href="\?sprint=2"/);
-    expect(html).toContain('aria-current="page"');
-    expect(html).toMatch(/href="\?sprint=1"/);
   });
 
   it("Ekip detayı bölümü yok; kişiler kartı Kişiler sekmesinde gösterilir (Efe, 21-22 Ara)", () => {
@@ -84,25 +80,22 @@ describe("TeamResultsView", () => {
     }
   });
 
-  it("hideSprintSwitch: başlıkta sprint seçici yok, PDF ve program seviyesi bağlantısı kalır (Efe, 22 Ara)", () => {
-    const shown = renderToStaticMarkup(<TeamResultsView data={data} />);
-    const hidden = renderToStaticMarkup(
-      <TeamResultsView data={data} hideSprintSwitch programLevelLink={<a href="/program-seviyesi">Program seviyesi belirleme</a>} />,
+  it("işlemler (İşlemler menüsü) başlık satırında, sekmelerin üstünde; boş sonuçta da kalır (Efe, 23 Ara; #236)", () => {
+    // Efe (23 Ara): "Sonuç türü" sekmeleri (#236'nın ortak üst bölümü) kalktı; işlemler başlık satırına taşındı.
+    const actions = <div data-slot="actions" />;
+    const html = renderToStaticMarkup(
+      <TeamResultsView data={data} periodSelect={<div data-slot="period-select-test" />} actions={actions} />,
     );
-    const switchMarker = 'href="?sprint=1"';
-    expect(shown).toContain(switchMarker);
-    expect(hidden).not.toContain(switchMarker);
-    expect(hidden).toContain("PDF");
-    expect(hidden).toContain('href="/program-seviyesi"');
+    expect(html.indexOf("</h1>")).toBeLessThan(html.indexOf('data-slot="actions"'));
+    expect(html.indexOf('data-slot="period-select-test"')).toBeLessThan(html.indexOf('data-slot="actions"'));
+    expect(html.indexOf('data-slot="actions"')).toBeLessThan(html.indexOf("PDF olarak indir"));
+    expect(html.indexOf('data-slot="actions"')).toBeLessThan(html.indexOf('aria-label="Sonuçlar bölümleri"'));
+    expect(html).not.toContain("Sonuç türü");
+    const empty = renderToStaticMarkup(<TeamResultsView data={{ ...data, selectedSprint: null }} actions={actions} />);
+    expect(empty).toContain('data-slot="actions"');
   });
 
-  it("Aktarım butonu program ekibi başlığında, direktörde yok (Efe, 22 Ara)", () => {
-    const link = <span data-slot="imports-link">Aktarım</span>;
-    expect(renderToStaticMarkup(<TeamResultsView data={data} importsLink={link} />)).toContain("imports-link");
-    expect(renderToStaticMarkup(<TeamResultsView data={data} audience="director" importsLink={link} />)).not.toContain("imports-link");
-  });
-
-  it("sekmeler: Genel bakış varsayılan; bağlantılar sprinti, sprint seçici sekmeyi korur (Efe, 22 Ara)", () => {
+  it("sekmeler: Genel bakış varsayılan; bağlantılar sprinti korur (Efe, 22 Ara)", () => {
     const overview = renderToStaticMarkup(
       <TeamResultsView data={data} people={<section data-slot="sprint-people" />} />,
     );
@@ -113,7 +106,7 @@ describe("TeamResultsView", () => {
     expect(overview).not.toContain('data-slot="sprint-people"');
 
     const people = renderToStaticMarkup(<TeamResultsView data={data} tab="people" people={<section />} />);
-    expect(people).toMatch(/href="\?sprint=1&amp;sekme=kisiler"/);
+    expect(people).toMatch(/aria-current="page" class="[^"]*" href="\?sprint=2&amp;sekme=kisiler">Kişiler</);
     expect(teamResultsHref(5)).toBe("?sprint=5");
     expect(teamResultsHref(5, "people")).toBe("?sprint=5&sekme=kisiler");
     expect(teamResultsHref({ iterationId: 97, sprintId: 5, teamId: 20 }, "people")).toBe(
@@ -160,8 +153,9 @@ describe("TeamResultsView", () => {
           previousSprintDelta: 0.3,
           sprintComparison: {
             rows: [
-              { sprintId: 1, name: "Sprint 1", average: 3.2, percent: 90 },
-              { sprintId: 3, name: "Sprint 3", average: null, percent: null },
+              { sprintId: 1, name: "Sprint 1", published: true, average: 3.2, percent: 90 },
+              { sprintId: 2, name: "Sprint 2", published: true, average: 3.5, percent: 79 },
+              { sprintId: 3, name: "Sprint 3", published: false, endsLabel: "14 Oca", average: null, percent: null },
             ],
             programAverage: 3.2,
           },
@@ -172,7 +166,13 @@ describe("TeamResultsView", () => {
     // Efe (21 Ara): "Ekip karşılaştırması" kalktı, yerinde aynı kalıpta sprint satırları.
     expect(html).not.toContain("Ekip karşılaştırması");
     expect(html).toContain("Sprint karşılaştırması");
-    expect(html).toMatch(/%(<!-- -->)?90(<!-- -->)? katılım · /);
+    expect(html).toMatch(/%(<!-- -->)?90(<!-- -->)? katılım/);
+    // Efe (23 Ara): fark önceki sprinte göre; yayımlanmamış sprintte çubuk yerine durum ve bitiş; iki puanla trend çizgisi.
+    expect(html).toMatch(/\+(<!-- -->)?0,3/);
+    expect(html).toContain("Henüz yayımlanmadı");
+    expect(html).toMatch(/Sprint bitişi: (<!-- -->)?14 Oca/);
+    expect(html).toContain("Sprint puan trendi");
+    expect(html).toMatch(/Katılım<\/dt>.*?%79/);
     expect(html).toContain("Sprint 3");
     expect(html).toContain('title="Program ortalaması: 3,2"');
     // Efe (21 Ara): Sprint trendi kartı kalktı; fark Program geneli kartında kalır.
@@ -180,6 +180,30 @@ describe("TeamResultsView", () => {
     expect(html).toContain("önceki sprinte göre");
     expect(html).toContain("Güçlü yönler");
     expect(html).toContain("Gelişim alanları");
+  });
+
+  it("güçlü yönler ve gelişim alanları çubuk, yetkinlik ortalaması ve farkla gösterilir (Efe, 23 Ara)", () => {
+    const competency = (competencyId: string, name: string, average: number | null) => ({ competencyId, name, average, count: 1 });
+    const withScores = (competencies: ReturnType<typeof competency>[]) =>
+      renderToStaticMarkup(
+        <TeamResultsView data={{ ...data, programOverview: { ...data.programOverview!, competencies } }} />,
+      );
+    const html = withScores([competency("a", "A", 3.8), competency("b", "B", 3.0), competency("c", "C", null)]);
+    const strengths = html.slice(html.indexOf("Güçlü yönler"), html.indexOf("Gelişim alanları"));
+    const growth = html.slice(html.indexOf("Gelişim alanları"));
+    expect(strengths).toContain("yetkinlik ortalaması (3,4)");
+    expect(strengths).toContain("+0,4");
+    expect(strengths).toContain("background:var(--status-success-fg)");
+    expect(growth).toContain("−0,4");
+    expect(growth).toContain("background:var(--accent-default)");
+    // Tek puanlı yetkinlikte ortalama ve fark yazılmaz.
+    expect(withScores([competency("a", "A", 3.8)])).not.toContain("yetkinlik ortalaması");
+  });
+
+  it("kişi dağılımı yalnız program ekibinde (Efe, 23 Ara)", () => {
+    const slot = <div data-slot="levels" />;
+    expect(renderToStaticMarkup(<TeamResultsView data={data} levelDistribution={slot} />)).toContain('data-slot="levels"');
+    expect(renderToStaticMarkup(<TeamResultsView data={data} audience="director" levelDistribution={slot} />)).not.toContain('data-slot="levels"');
   });
 
   it("direktöre yalnız ortalamalar ve yetkinlik × ekip haritası gösterilir (PAGES.dir)", () => {
@@ -204,18 +228,12 @@ describe("TeamResultsView", () => {
       />,
     );
     expect(withParticipation).toContain("Sprint karşılaştırması");
-    expect(withParticipation).toMatch(/%(<!-- -->)?92(<!-- -->)? katılım · /);
+    expect(withParticipation).toMatch(/%(<!-- -->)?92(<!-- -->)? katılım/);
+    // Tek sprintte trend ve fark yok.
+    expect(withParticipation).not.toContain("Sprint puan trendi");
 
     const without = renderToStaticMarkup(<TeamResultsView data={data} audience="director" />);
-    expect(without).not.toContain("katılım · ");
-  });
-
-  it("renders an active PDF print button when a sprint is selected", () => {
-    const html = renderToStaticMarkup(<TeamResultsView data={data} />);
-
-    expect(html).toContain("data-print-hidden");
-    expect(html).toContain("> PDF</button>");
-    expect(html).not.toContain('disabled=""');
+    expect(without).not.toContain("katılım");
   });
 
   it("renders the provided programLevel card directly for both director and program audiences", () => {
@@ -239,13 +257,11 @@ describe("TeamResultsView", () => {
         data={data}
         audience="program"
         programLevel={card}
-        programLevelLink={<a href="/program-seviyesi">Program düzeyi seviye</a>}
       />,
     );
     expect(progHtml).toContain('data-slot="program-level-card"');
     expect(progHtml).toContain("Yetkin");
     expect(progHtml).toContain("★★★☆");
-    expect(progHtml).toContain('href="/program-seviyesi"');
   });
 
   it("086: başlık altında gri alt yazı, sağda Dönem seçici ve turuncu PDF olarak indir; özet sekmelerin üstünde", () => {
@@ -254,7 +270,6 @@ describe("TeamResultsView", () => {
         <TeamResultsView
           data={data}
           audience={audience}
-          hideSprintSwitch
           subtitle="360° Değerlendirme · 4 sprint, 23 kişi"
           periodSelect={<div data-slot="period-select-test">Dönem</div>}
           overview={<section data-slot="summary-test">Özet</section>}

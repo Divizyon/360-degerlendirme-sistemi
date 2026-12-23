@@ -3,18 +3,10 @@
 // US 1.2.6 – bulk question upload: choose a file, upload it, check the
 // preview, save. The file is checked on the server only; the browser just
 // sends it to Storage with the one-time address the Server Action gives.
-import {
-  ArrowLeft,
-  Check,
-  Download,
-  FileSpreadsheet,
-  Info,
-  Layers,
-  Upload,
-  X,
-} from "lucide-react";
+import { Check, Download, FileSpreadsheet, Info, Layers, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { ImportIssueList } from "@/components/import-issue-list";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -39,6 +31,7 @@ import {
 import { selectClassName } from "@/features/period/form-styles";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { Stepper } from "@/components/ui-kit/stepper";
+import { LongText } from "@/components/ui-kit/long-text";
 
 import {
   previewQuestionImportAction,
@@ -82,13 +75,7 @@ export function QuestionImportForm({ periods, exampleCompetency }: QuestionImpor
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link
-          href="/soru-havuzu"
-          className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Soru havuzuna dön
-        </Link>
+        <BackLink href="/soru-havuzu">Soru havuzuna dön</BackLink>
         <PageHeader
           title="Toplu soru yükleme"
           description="Soruları şablondaki sütunlarla bir CSV ya da Excel dosyasına yazın. Dosya kontrol edilir, eklenmeden önce önizlemesini görürsünüz."
@@ -517,10 +504,10 @@ function PreviewStep({ file, view, onRestart, onSaved }: PreviewStepProps) {
                   {view.rows.map((row) => (
                     <TableRow key={row.rowNumber} className="align-top">
                       <TableCell className="tabular-nums">{row.rowNumber}</TableCell>
-                      <TableCell className="whitespace-normal">
-                        {row.body}
+                      <TableCell className="min-w-64 whitespace-normal">
+                        <LongText text={row.body} />
                         {row.options.length > 0 && (
-                          <span className="block text-sm text-[var(--text-secondary)]">
+                          <span className="block text-sm wrap-anywhere text-[var(--text-secondary)]">
                             {row.options.join(" · ")}
                           </span>
                         )}

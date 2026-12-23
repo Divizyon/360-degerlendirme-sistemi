@@ -4,7 +4,8 @@
 
 import type * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, Lock } from "lucide-react";
+import { ExternalLink, Lock } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import {
   INVENTORY_BACK_LABEL,
   INVENTORY_RECORD_TEXT,
   inventoryBackHref,
-  inventoryFormVersion,
   inventoryPeriodAction,
   inventoryPeriodSubtitle,
   inventoryPeriodTitle,
@@ -38,7 +38,6 @@ export type InventoryPeriodViewProps = {
   };
   /** "Kapsam": distinct participants (inventoryScopeCount). */
   participantCount: number;
-  hasQuestionSet: boolean;
   canUpdatePeriods: boolean;
   /**
    * "Yayından kaldır" button from the results feature, rendered by the page
@@ -48,27 +47,19 @@ export type InventoryPeriodViewProps = {
   unpublishButton?: React.ReactNode;
 };
 
-const BACK_LINK_CLASS =
-  "inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
-
 export function InventoryPeriodView({
   period,
   participantCount,
-  hasQuestionSet,
   canUpdatePeriods,
   unpublishButton,
 }: InventoryPeriodViewProps) {
   const title = inventoryPeriodTitle(period.source);
   const starts = splitIstanbulDateTime(period.startsAt);
   const ends = splitIstanbulDateTime(period.endsAt);
-  const version = inventoryFormVersion(hasQuestionSet, period.iteration?.name ?? null);
 
   return (
     <>
-      <Link href={inventoryBackHref(period.iteration?.id ?? null)} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {INVENTORY_BACK_LABEL}
-      </Link>
+      <BackLink href={inventoryBackHref(period.iteration?.id ?? null)}>{INVENTORY_BACK_LABEL}</BackLink>
 
       <PageHeader
         title={<span className="font-extrabold">{title}</span>}
@@ -86,11 +77,11 @@ export function InventoryPeriodView({
         }
       />
 
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {/* Efe (23 Ara): no "Form sürümü" card; the three cards fill the row (stacked on phones). */}
+      <dl className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Başlangıç" value={starts.date} caption={starts.time} />
         <StatCard label="Bitiş" value={ends.date} caption={ends.time} />
         <StatCard label="Kapsam" value={String(participantCount)} caption="program katılımcısı" />
-        <StatCard label="Form sürümü" value={version.value} caption={version.caption} />
       </dl>
 
       <SectionCard

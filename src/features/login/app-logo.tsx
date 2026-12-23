@@ -132,17 +132,23 @@ export function AppLogo({
   );
 }
 
-/** Sidebar logo height: was 22px, now ~18% larger (Efe, 21 Ara). Width follows the file's ratio (~104px). */
-export const SIDEBAR_LOGO_HEIGHT_PX = 26;
-
 /**
- * The full "Divizyon" logo at the top of the expanded sidebar (dark background), with the
- * "360° Değerlendirme" wordmark's lava lamp inside its letters (`sidebar-logo-lava`, globals.css).
- * The overlay's font size equals the logo height, so the em-sized blobs keep the wordmark's proportions.
+ * The full "Divizyon" logo at the head of the open desktop menu, with the "360° Değerlendirme"
+ * wordmark under it (Efe, 23 Ara). Since #236 the menu follows the theme (light menu in the light
+ * theme), so the logo does too: dark letters on the light menu, light letters on the dark one.
  */
 export function SidebarLogo() {
   return (
-    <span data-sidebar-logo="" className="relative inline-flex shrink-0 self-start">
+    <span data-sidebar-logo="" className="inline-flex shrink-0 self-start">
+      <Image
+        src={LOGO_ASSETS.light.src}
+        alt="Divizyon"
+        width={LOGO_ASSETS.light.width}
+        height={LOGO_ASSETS.light.height}
+        unoptimized
+        loading="eager"
+        className="h-[22px] w-auto dark:hidden"
+      />
       <Image
         src={LOGO_ASSETS.dark.src}
         alt="Divizyon"
@@ -150,12 +156,7 @@ export function SidebarLogo() {
         height={LOGO_ASSETS.dark.height}
         unoptimized
         loading="eager"
-        className="h-[26px] w-auto"
-      />
-      <span
-        aria-hidden="true"
-        data-sidebar-logo-lava=""
-        className="sidebar-logo-lava pointer-events-none absolute inset-0 text-[26px]"
+        className="hidden h-[22px] w-auto dark:block"
       />
     </span>
   );

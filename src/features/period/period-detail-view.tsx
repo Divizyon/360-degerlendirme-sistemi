@@ -5,21 +5,25 @@
 // Server component; the buttons are the existing client components.
 import type * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarPlus, ClipboardList, Lock, Trash2, Users } from "lucide-react";
+import { Briefcase, CalendarPlus, CircleUser, ClipboardList, GraduationCap, Lock, Trash2, Users } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { cn } from "cn";
 
 import { isClosablePeriod } from "./close-period";
+import { assignmentGroups, type AssignmentGroupKey } from "./assignment-groups";
 import { ClosePeriodButton } from "./close-period-button";
 import { DeletePeriodNavigateButton } from "./delete-period-navigate-button";
 import { DetailTabs } from "./detail-tabs";
 import { EvaluationTypeList } from "./evaluation-type-row";
 import {
   evaluationTypeHref,
+  evaluationTypeIconClass,
   relationPartnerNames,
   summarizeEvaluationTypes,
 } from "./evaluation-types";
@@ -46,9 +50,6 @@ import { isInventorySource } from "./schemas";
 
 const RESULT_STATUSES = new Set(["closed", "approved", "published"]);
 
-const BACK_LINK_CLASS =
-  "inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
-
 export type PeriodDetailViewProps = PeriodDetailData & {
   tab: PeriodDetailTab;
   /** Bulk reminder button (results feature), given by the page for an active period. */
@@ -73,10 +74,7 @@ export function PeriodDetailView({
 
   return (
     <>
-      <Link href={back.href} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {back.label}
-      </Link>
+      <BackLink href={back.href}>{back.label}</BackLink>
       <PageHeader
         title={<span className="font-extrabold">{periodDetailHeading(period)}</span>}
         description={
@@ -97,15 +95,17 @@ export function PeriodDetailView({
         }
       />
 
-      <DetailTabs basePath={periodDetailPath(period.id)} current={tab} label="Dönem bölümleri" />
-
-      {tab === "degerlendirmeler" && (
-        <EvaluationsTab period={period} assignments={assignments} />
-      )}
-      {tab === "atamalar" && <AssignmentsTab period={period} assignments={assignments} />}
-      {tab === "formlar" && <FormsTab periodId={period.id} questionCount={questionCount} />}
-      {tab === "tamamlanma" && <CompletionTab period={period} assignments={assignments} />}
-      {tab === "kurallar" && <PeriodRulesCard />}
+      <DetailTabs basePath={periodDetailPath(period.id)} current={tab} label="Dönem bölümleri">
+        <div className="flex flex-col gap-6">
+          {tab === "degerlendirmeler" && (
+            <EvaluationsTab period={period} assignments={assignments} />
+          )}
+          {tab === "atamalar" && <AssignmentsTab period={period} assignments={assignments} />}
+          {tab === "formlar" && <FormsTab periodId={period.id} questionCount={questionCount} />}
+          {tab === "tamamlanma" && <CompletionTab period={period} assignments={assignments} />}
+          {tab === "kurallar" && <PeriodRulesCard />}
+        </div>
+      </DetailTabs>
     </>
   );
 }
@@ -235,7 +235,7 @@ function EvaluationsTab({
   ];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <SectionCard as="h2" title="Bu sprintin değerlendirmeleri">
         {summary.rows.length === 0 ? (
           <EmptyState
@@ -273,34 +273,105 @@ function AssignmentsTab({
   period: PeriodDetailData["period"];
   assignments: Assignments;
 }) {
-  const relations = countByRelation(assignments);
+  // Efe (23 Ara): a big total, then the relations as small cards (pairs together) with their share,
+  // completion and directions. Only the tab's own data; the manage button stays prominent.
+  const groups = assignmentGroups(countByRelation(assignments));
+  const totals = totalProgress(assignments);
   const inventory = isInventorySource(period.source);
   const href = inventory ? inventoryAnswersHref(period.id) : `${periodDetailPath(period.id)}/atamalar`;
+  const manage = (
+    <Link href={href} className={buttonVariants({ variant: "default", size: "sm" })}>
+      {inventory ? "Cevapları görüntüle" : "Atamaları yönet"}
+    </Link>
+  );
+
+  if (assignments.length === 0) {
+    return (
+      <EmptyState
+        icon={<Users aria-hidden="true" />}
+        title="Henüz atama yok"
+        description="Bu dönemde etkin atama yok. Atama yapılınca ilişki türleri burada görünür."
+        action={manage}
+      />
+    );
+  }
 
   return (
-    <SectionCard
-      as="h2"
-      title="Atamalar"
-      description={`Bu dönemde ${assignments.length} etkin atama var.`}
-      action={
-        <Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          {inventory ? "Cevapları görüntüle" : "Atamaları yönet"}
-        </Link>
-      }
-    >
-      {relations.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm">
-          {relations.map((row) => (
-            <li key={row.raterType} className="flex justify-between gap-3">
-              <span>{row.label}</span>
-              <span className="tabular-nums">{row.assigned}</span>
-            </li>
-          ))}
+    <SectionCard as="h2" title="Atamalar" action={manage}>
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+          <p className="flex items-baseline gap-2">
+            <span className="font-heading text-4xl font-semibold tabular-nums">{totals.assigned}</span>
+            <span className="text-[var(--text-secondary)]">etkin atama</span>
+          </p>
+          <p className="text-sm text-[var(--text-secondary)] tabular-nums">
+            {totals.completed}/{totals.assigned} tamamlandı · %{totals.percent}
+          </p>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2" aria-label="İlişki türlerine göre atamalar">
+          {groups.map((group) => {
+            const look = ASSIGNMENT_GROUP_LOOK[group.key];
+            const Icon = look.icon;
+            return (
+              <li
+                key={group.key}
+                data-group={group.key}
+                className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-default)] p-4"
+              >
+                <div className="flex items-start gap-3">
+                  <span className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-button)]", look.tile)}>
+                    <Icon aria-hidden="true" className="size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{group.label}</p>
+                    <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                      Toplam içinde %{group.share}
+                    </p>
+                  </div>
+                  <p className="text-2xl font-semibold tabular-nums">
+                    {group.directions.length > 1 ? group.directions.map((d) => d.assigned).join(" / ") : group.assigned}
+                  </p>
+                </div>
+                {group.directions.length > 1 && (
+                  <ul className="flex flex-col gap-0.5 text-sm text-[var(--text-secondary)]">
+                    {group.directions.map((direction) => (
+                      <li key={direction.raterType} className="flex justify-between gap-3">
+                        <span>{direction.label}</span>
+                        <span className="tabular-nums">{direction.assigned}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex flex-col gap-1">
+                  <div className="flex justify-between text-xs text-[var(--text-secondary)] tabular-nums">
+                    <span>Tamamlanan</span>
+                    <span>
+                      {group.completed}/{group.assigned} · %{group.percent}
+                    </span>
+                  </div>
+                  <MeterBar percent={group.percent} size="sm" color={look.color} label={`${group.label} tamamlanan`} />
+                </div>
+              </li>
+            );
+          })}
         </ul>
-      )}
+      </div>
     </SectionCard>
   );
 }
+
+/** Icon and colour of each group: the evaluation type tokens and icons (evaluation-types.ts) where one fits. */
+const ASSIGNMENT_GROUP_LOOK: Record<AssignmentGroupKey, { icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>; tile: string; color: string }> = {
+  self: { icon: CircleUser, tile: evaluationTypeIconClass("self"), color: "var(--type-self)" },
+  teammate: { icon: Users, tile: evaluationTypeIconClass("teammate"), color: "var(--type-peer)" },
+  mentor: { icon: GraduationCap, tile: evaluationTypeIconClass("mentor"), color: "var(--type-mentor)" },
+  // The program team has no evaluation type of its own; an existing type token with its own icon.
+  program_team: {
+    icon: Briefcase,
+    tile: "bg-[color-mix(in_srgb,var(--type-technical)_16%,transparent)] text-[var(--type-technical)]",
+    color: "var(--type-technical)",
+  },
+};
 
 function FormsTab({ periodId, questionCount }: { periodId: string; questionCount: number | null }) {
   return (

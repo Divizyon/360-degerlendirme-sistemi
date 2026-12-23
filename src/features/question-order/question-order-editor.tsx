@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
+import { LongText } from "@/components/ui-kit/long-text";
 
 import { saveOrderAction } from "./actions";
 import { moveItem, ORDER_MESSAGES } from "./save-order";
@@ -90,9 +91,9 @@ export function QuestionOrderEditor({ periodId, questions }: QuestionOrderEditor
                 <span aria-hidden className="text-muted-foreground">
                   ⋮⋮
                 </span>
-                <span className="flex-1 truncate">
-                  {index + 1}. {question.body}
-                </span>
+                <div className="min-w-0 flex-1 py-1">
+                  <LongText text={`${index + 1}. ${question.body}`} lines={2} />
+                </div>
                 <Button
                   type="button"
                   variant="outline"

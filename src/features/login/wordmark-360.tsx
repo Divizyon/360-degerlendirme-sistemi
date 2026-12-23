@@ -3,8 +3,8 @@ import { cn } from "cn";
 /**
  * Where the wordmark sits:
  * - `topbar`: the old large top-bar size; the second word shows from `lg` up.
- * - `sidebar`: product name under the "Divizyon" logo in the open desktop menu (dark
- *   background); small, one line, both words always shown, light letter fill.
+ * - `sidebar`: product name under the "Divizyon" logo in the open desktop menu; small, one
+ *   line, both words always shown, letter fill from the menu's text token.
  * - `compact`: only "360°", for the narrow top bars (tablet and phone) where the menu is a rail or hidden.
  */
 export type Wordmark360Variant = "topbar" | "sidebar" | "compact";
@@ -12,21 +12,27 @@ export type Wordmark360Variant = "topbar" | "sidebar" | "compact";
 type Wordmark360Props = {
   className?: string;
   variant?: Wordmark360Variant;
+  /**
+   * `topbar` variant only: when "Değerlendirme" shows, from `lg` (default) or always (the phone
+   * "Diğer" sheet). The `sidebar` variant always shows it, `compact` never.
+   */
+  subtitle?: "lg" | "always";
 };
 
 const VARIANT_CLASSES: Record<Wordmark360Variant, string> = {
   topbar: "text-[28px] leading-[1.35] lg:text-[32px] text-[var(--text-primary)]",
   // Efe (23 Ara): moved from the top bar into the menu under the logo. The letter fill is the
-  // sidebar text colour (the menu is dark in both themes), read by .wordmark-lava in globals.css.
+  // menu's text colour (#236: light menu in the light theme, dark in the dark one), read by
+  // .wordmark-lava in globals.css.
   sidebar:
     "text-[15px] leading-[1.3] whitespace-nowrap text-[var(--sidebar-foreground)] [--wordmark-fill:var(--sidebar-foreground)]",
   compact: "text-[20px] leading-[1.3] text-[var(--text-primary)]",
 };
 
-const SUBTITLE_CLASSES: Record<Exclude<Wordmark360Variant, "compact">, string> = {
-  topbar: "hidden items-baseline lg:inline-flex",
-  sidebar: "inline-flex items-baseline",
-};
+function subtitleClasses(variant: Exclude<Wordmark360Variant, "compact">, subtitle: "lg" | "always"): string {
+  if (variant === "sidebar") return "inline-flex items-baseline";
+  return cn("items-baseline", subtitle === "always" ? "inline-flex" : "hidden lg:inline-flex");
+}
 
 /**
  * "360° Değerlendirme" brand wordmark built in code (no raster image).
@@ -36,7 +42,7 @@ const SUBTITLE_CLASSES: Record<Exclude<Wordmark360Variant, "compact">, string> =
  * REV15: the letters are filled like a lava lamp: soft amber blobs keep drifting
  * inside the glyphs (`wordmark-lava`, background-clip: text, globals.css).
  */
-export function Wordmark360({ className, variant = "topbar" }: Wordmark360Props) {
+export function Wordmark360({ className, variant = "topbar", subtitle = "lg" }: Wordmark360Props) {
   return (
     <span
       role="img"
@@ -75,7 +81,7 @@ export function Wordmark360({ className, variant = "topbar" }: Wordmark360Props)
         <span
           aria-hidden="true"
           data-wordmark-subtitle=""
-          className={cn("ml-[0.34em]", SUBTITLE_CLASSES[variant])}
+          className={cn("ml-[0.34em]", subtitleClasses(variant, subtitle))}
         >
           <span>De</span>
           <span className="relative inline-block">

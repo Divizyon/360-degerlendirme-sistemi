@@ -9,7 +9,7 @@ import { formatScoreValue, formatSignedDelta } from "@/features/results/comparis
 
 import type { CompetencyComparison } from "./comparison";
 import { Delta, SectionNote, SideLegend, sideValueText } from "./parts";
-import { BOTH_SIDES, SCORE_TICKS, scorePercent, SIDE_COLORS } from "./side-style";
+import { BOTH_SIDES, changeLineColor, formatScaleTick, pairLefts, scoreScale, SIDE_COLORS, type ScoreScale } from "./side-style";
 import { tip, TipArea } from "./tip-area";
 
 type CompetencyCardProps = {
@@ -20,43 +20,64 @@ type CompetencyCardProps = {
   judged: boolean;
 };
 
-/** Label sides so that the two numbers never sit on each other: the lower score on the left. */
-function Dumbbell({ row, firstLabel, secondLabel }: { row: CompetencyComparison; firstLabel: string; secondLabel: string }) {
+/**
+ * Label sides so that the two numbers never sit on each other: the lower score on the left.
+ * Efe (23 Ara): one zoomed axis for all rows (scoreScale), the dots at least 24px apart, the line between
+ * them thick and coloured by the direction of the change when it is progress (same person or squad).
+ */
+function Dumbbell({
+  row,
+  firstLabel,
+  secondLabel,
+  scale,
+  judged,
+}: {
+  row: CompetencyComparison;
+  firstLabel: string;
+  secondLabel: string;
+  scale: ScoreScale;
+  judged: boolean;
+}) {
   const points = [
     { score: row.first.score, color: SIDE_COLORS.first },
     { score: row.second.score, color: SIDE_COLORS.second },
   ].flatMap((point) => (point.score === null ? [] : [{ ...point, score: point.score }]));
   const low = Math.min(...points.map((point) => point.score));
   const high = Math.max(...points.map((point) => point.score));
+  const pair = points.length === 2 && low !== high;
+  const lefts = pair ? pairLefts(scale, low, high) : { low: `${scale.percent(low)}%`, high: `${scale.percent(high)}%` };
   return (
     <div
       className="relative mx-12 h-11 xl:mx-9"
       {...tip(row.name, `${firstLabel}: ${sideValueText(row.first)}`, `${secondLabel}: ${sideValueText(row.second)}`, `Fark: ${formatSignedDelta(row.delta)}`)}
     >
-      {SCORE_TICKS.map((tick) => (
-        <span key={tick} className="absolute inset-y-0 w-px bg-[var(--border-default)]" style={{ left: `${scorePercent(tick)}%` }} />
+      {scale.ticks.map((tick) => (
+        <span key={tick} className="absolute inset-y-0 w-px bg-[var(--border-default)]" style={{ left: `${scale.percent(tick)}%` }} />
       ))}
-      <span
-        className="absolute top-1/2 h-1.5 -translate-y-1/2 bg-[var(--text-secondary)] opacity-50"
-        style={{ left: `${scorePercent(low)}%`, width: `${scorePercent(high) - scorePercent(low)}%` }}
-      />
+      {pair ? (
+        <span
+          data-slot="change-line"
+          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full"
+          style={{ left: lefts.low, right: `calc(100% - ${lefts.high})`, background: changeLineColor(row.first.score, row.second.score, judged) }}
+        />
+      ) : null}
       {(points.length === 2 && low === high ? [{ score: low, color: BOTH_SIDES }] : points).map((point) => (
         <span
           key={point.color}
           className="absolute top-1/2 size-4 -translate-1/2 rounded-full border-2 border-[var(--bg-surface)]"
-          style={{ left: `${scorePercent(point.score)}%`, background: point.color }}
+          style={{ left: !pair ? `${scale.percent(point.score)}%` : point.score === low ? lefts.low : lefts.high, background: point.color }}
         />
       ))}
       <span
         className="absolute top-1/2 -translate-y-1/2 pr-3 text-[13px] font-semibold tabular-nums"
-        style={{ right: `${100 - scorePercent(low)}%` }}
+        style={{ right: `calc(100% - ${lefts.low})` }}
       >
         {formatScoreValue(low)}
       </span>
-      {points.length === 2 && low !== high ? (
+      {pair ? (
         <span
           className="absolute top-1/2 -translate-y-1/2 pl-3 text-[13px] font-semibold tabular-nums"
-          style={{ left: `${scorePercent(high)}%` }}
+          style={{ left: lefts.high }}
         >
           {formatScoreValue(high)}
         </span>
@@ -67,12 +88,16 @@ function Dumbbell({ row, firstLabel, secondLabel }: { row: CompetencyComparison;
 
 export function CompetencyCard({ rows, firstLabel, secondLabel, judged }: CompetencyCardProps) {
   const [asTable, setAsTable] = useState(false);
+  // One axis for every row, so the rows stay comparable.
+  const scale = scoreScale(rows.flatMap((row) => [row.first.score, row.second.score]));
 
   return (
     <Card>
       <CardHeader>
         <CardTitle as="h2">Yetkinlikler</CardTitle>
-        <CardDescription>{judged ? "Değişime" : "Farka"} göre sıralı · puan 0–5</CardDescription>
+        <CardDescription>
+          {judged ? "Değişime" : "Farka"} göre sıralı · {scale.zoomed ? `ölçek ${scale.label} (yakınlaştırılmış)` : "puan 0–5"}
+        </CardDescription>
         {rows.length > 0 ? (
           <CardAction>
             <Button variant="ghost" size="sm" onClick={() => setAsTable((current) => !current)}>
@@ -122,7 +147,7 @@ export function CompetencyCard({ rows, firstLabel, secondLabel, judged }: Compet
                       {firstLabel}: {sideValueText(row.first)}, {secondLabel}: {sideValueText(row.second)}
                     </span>
                     <div aria-hidden="true" className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
-                      <Dumbbell row={row} firstLabel={firstLabel} secondLabel={secondLabel} />
+                      <Dumbbell row={row} firstLabel={firstLabel} secondLabel={secondLabel} scale={scale} judged={judged} />
                     </div>
                     <Delta value={row.delta} judged={judged} className="justify-self-end" />
                   </li>
@@ -130,13 +155,13 @@ export function CompetencyCard({ rows, firstLabel, secondLabel, judged }: Compet
               </ul>
               <div aria-hidden="true" className="sm:grid sm:grid-cols-[8.5rem_minmax(0,1fr)_4.75rem] sm:gap-x-3">
                 <div className="relative mx-12 h-5 sm:col-start-2 xl:mx-9">
-                  {SCORE_TICKS.map((tick) => (
+                  {scale.ticks.map((tick) => (
                     <span
                       key={tick}
                       className="absolute -translate-x-1/2 text-xs text-[var(--text-secondary)] tabular-nums"
-                      style={{ left: `${scorePercent(tick)}%` }}
+                      style={{ left: `${scale.percent(tick)}%` }}
                     >
-                      {tick}
+                      {formatScaleTick(tick)}
                     </span>
                   ))}
                 </div>

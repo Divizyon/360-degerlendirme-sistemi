@@ -12,8 +12,9 @@
 // wizard's preview), Sil takes it off this page's list.
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, Eye, Flag, Pencil, Play, Plus, Send, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronDown, Eye, Flag, Pencil, Play, Plus, Send, Trash2, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import {
   AlertDialog,
@@ -122,9 +123,6 @@ import { SprintWizardStepBar, WizardFooter } from "./sprint-wizard-parts";
 
 export const STANDALONE_TITLE = "Sprintten bağımsız değerlendirme";
 export const NEW_FORM_LABEL = "Yeni form hazırla";
-
-const BACK_LINK_CLASS =
-  "inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 
 const CARD_CLASS =
   "flex min-w-0 flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]";
@@ -458,10 +456,7 @@ export function StandaloneCreateView({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href={back.href} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {back.label}
-      </Link>
+      <BackLink href={back.href}>{back.label}</BackLink>
 
       <PageHeader
         title={STANDALONE_TITLE}

@@ -4,9 +4,9 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Donut } from "@/components/ui-kit/donut";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { Pie } from "@/components/ui-kit/pie";
 
 import { QuestionBankTable } from "./question-bank-table";
 import type { QuestionBankPage } from "./question-bank";
@@ -16,6 +16,7 @@ import {
   buildCompetencyDistribution,
   buildQuestionTypeDistribution,
   type QuestionBankStats,
+  separateShownColors,
 } from "./summary";
 
 export function QuestionBankList({
@@ -44,7 +45,10 @@ export function QuestionBankList({
   // null: usage could not be read, so it is shown as "—" (not 0).
   const usageByQuestionId = stats?.usageByQuestionId ?? null;
 
-  const competencyColors = buildCompetencyColorMap(competencies, questions);
+  const competencyColors = separateShownColors(
+    buildCompetencyColorMap(competencies, questions),
+    buildCompetencyDistribution(questions).map((item) => item.name),
+  );
   const competencyDist = buildCompetencyDistribution(questions, competencyColors);
   const typeDist = buildQuestionTypeDistribution(questions);
 
@@ -52,7 +56,7 @@ export function QuestionBankList({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Soru havuzu"
-        description="Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek geçmiş dönemleri değiştirmez."
+        // Efe (23 Ara): no description; without it the buttons start at the left (PageHeader).
         actions={
           <>
             {competenciesAction}
@@ -77,11 +81,9 @@ export function QuestionBankList({
       {questions.length > 0 && (
         // Efe (21 Ara): the "Dikkat · Havuz dengesi önerileri" card was removed; the two cards share the row.
         <div data-bank-summary="" className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {/* Card 1: total questions with the competency donut. Efe (21 Ara, "orantıla"): same header and
-              padding as "Soru türleri", no inner heading; "büyült": a large donut that fills the card height,
-              a narrow legend next to it (count close to the name). Narrow screens: donut on top, legend below. */}
-          {/* Efe (21 Ara, "yazıyı yukarı taşı"): Card already pads the top (--card-spacing), so the content
-              adds none on top (pt-0); both summary cards use the same, so their titles stay aligned. */}
+          {/* Card 1: total questions with the competency pie (Efe, 23 Ara; it was a ring): larger slices reach
+              further out, the total and the legend are next to it (narrow screens: pie on top). Same header
+              and padding as "Soru türleri": Card already pads the top, so the content adds none (pt-0). */}
           <Card>
             <CardContent data-bank-summary-card="" className="flex flex-1 flex-col gap-2 px-5 pt-0 pb-5">
               <div>
@@ -92,39 +94,34 @@ export function QuestionBankList({
                 data-bank-competency-chart=""
                 className="flex flex-1 flex-col items-center justify-center gap-5 sm:flex-row sm:gap-6"
               >
-                <Donut
-                  segments={competencyDist.map((c) => ({
-                    label: c.name,
-                    value: c.count,
-                    color: c.colorVar,
-                  }))}
-                  size={200}
-                  strokeWidth={24}
+                <Pie
+                  segments={competencyDist.map((c) => ({ label: c.name, value: c.count, color: c.colorVar }))}
                   label="Yetkinlik dağılımı"
-                >
-                  <div>
-                    <div className="font-heading text-4xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+                  unit="soru"
+                  colorScope="dark"
+                  className="max-w-60 shrink-0"
+                />
+                <div className="flex w-full max-w-60 min-w-0 flex-col gap-3">
+                  <p className="flex items-baseline gap-2">
+                    <span className="font-heading text-4xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
                       {questions.length}
-                    </div>
-                    <div className="mt-1 text-sm text-[var(--text-secondary)]">soru</div>
-                  </div>
-                </Donut>
-                <ul
-                  aria-label="Yetkinlik dağılımı"
-                  className="flex max-h-52 w-full max-w-48 min-w-0 flex-col gap-2 overflow-y-auto"
-                >
-                  {competencyDist.map((item) => (
-                    <li key={item.name} className="flex items-center gap-2 text-xs">
-                      <span
-                        aria-hidden="true"
-                        className="size-2.5 shrink-0 rounded-[2px]"
-                        style={{ backgroundColor: item.colorVar }}
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">{item.name}</span>
-                      <span className="font-semibold text-[var(--text-primary)] tabular-nums">{item.count}</span>
-                    </li>
-                  ))}
-                </ul>
+                    </span>
+                    <span className="text-sm text-[var(--text-secondary)]">soru</span>
+                  </p>
+                  <ul aria-label="Yetkinlik dağılımı" className="flex max-h-52 flex-col gap-2 overflow-y-auto">
+                    {competencyDist.map((item) => (
+                      <li key={item.name} className="flex items-start gap-2 text-xs">
+                        <span
+                          aria-hidden="true"
+                          className="dark mt-0.5 size-2.5 shrink-0 rounded-[2px]"
+                          style={{ backgroundColor: item.colorVar }}
+                        />
+                        <span className="min-w-0 flex-1 break-words text-[var(--text-primary)]">{item.name}</span>
+                        <span className="font-semibold text-[var(--text-primary)] tabular-nums">{item.count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </CardContent>
           </Card>

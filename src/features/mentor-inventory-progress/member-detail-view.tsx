@@ -1,7 +1,8 @@
 // US 9.2.2: kişi detayı. Mentor bir üyenin bölüm puanlarını ekip ortalamasıyla ve
 // puanlanmayan soruların cevap değişimlerini görür (ekran taslağı, PO onayı 17 Aralık).
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { ScorePairChart } from "@/components/inventory-progress-charts";
 import { Badge } from "@/components/ui/badge";
@@ -31,13 +32,7 @@ export function MemberDetailView({ data, onlyChanged }: { data: MemberDetailData
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        href={teamProgressHref(group.key)}
-        className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Ekip envanter gelişimine dön
-      </Link>
+      <BackLink href={teamProgressHref(group.key)}>Ekip envanter gelişimine dön</BackLink>
 
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex items-center gap-4">

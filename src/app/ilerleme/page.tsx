@@ -3,10 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import {
-  CompletionViewTabs,
-  parseCompletionViewMode,
-} from "@/features/results/completion-view-tabs";
+import { parseCompletionViewMode } from "@/features/results/completion-view-tabs";
 import { getIterationCompletion } from "@/features/results/get-overall-completion";
 import { getStandaloneCompletion } from "@/features/results/get-standalone-completion";
 import { OverallCompletionView } from "@/features/results/overall-completion-view";
@@ -68,16 +65,9 @@ async function ProgressContent({ searchParams }: ProgressPageProps) {
       );
     }
 
-    const selectedIterationId = result.data.selectedIteration?.id ?? null;
     return (
       <StandaloneCompletionView
         data={result.data}
-        viewTabs={
-          <CompletionViewTabs
-            activeView="bagimsiz"
-            selectedIterationId={selectedIterationId}
-          />
-        }
       />
     );
   }
@@ -99,16 +89,9 @@ async function ProgressContent({ searchParams }: ProgressPageProps) {
     );
   }
 
-  const selectedIterationId = result.data.selectedPeriod?.id ?? null;
   return (
     <OverallCompletionView
       data={result.data}
-      viewTabs={
-        <CompletionViewTabs
-          activeView="sprint"
-          selectedIterationId={selectedIterationId}
-        />
-      }
     />
   );
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Check, Clock, Eye, Lock, Pencil, VenetianMask } from "lucide-react";
+import { Check, Clock, Lock, Pencil, VenetianMask } from "lucide-react";
 import { cn } from "cn";
 
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { ProgressRing } from "@/components/ui-kit/progress-ring";
+import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { TONE_ICON_CLASSES, type Tone } from "@/lib/ui-kit/tones";
 
@@ -225,11 +226,18 @@ export function AssignedEvaluationsList({
                 </TableHeader>
                 <TableBody>
                   {selectedPast.items.map((item) => (
-                    <TableRow key={item.id}>
+                    // Efe (23 Ara): a submitted evaluation's whole row opens it; no "Görüntüle".
+                    <TableRow key={item.id} className={item.status === "submitted" ? ROW_LINK_ROW : undefined}>
                       <TableCell>
                         <span className="flex items-center gap-2.5">
                           <Avatar name={item.rateeName} small />
-                          <b className="font-semibold">{rateeLabel(item)}</b>
+                          {item.status === "submitted" ? (
+                            <RowLink href={`/degerlendirmeler/${item.id}`} aria-label={`${rateeLabel(item)}: değerlendirmeyi görüntüle`} className="font-semibold">
+                              {rateeLabel(item)}
+                            </RowLink>
+                          ) : (
+                            <b className="font-semibold">{rateeLabel(item)}</b>
+                          )}
                         </span>
                       </TableCell>
                       <TableCell>
@@ -240,16 +248,6 @@ export function AssignedEvaluationsList({
                       </TableCell>
                       <TableCell className="text-[var(--text-secondary)] tabular-nums">
                         {item.completedAt ? formatShortDateTime(item.completedAt) : "—"}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {item.status === "submitted" ? (
-                          <Link
-                            href={`/degerlendirmeler/${item.id}`}
-                            className={buttonVariants({ variant: "outline", size: "sm" })}
-                          >
-                            <Eye aria-hidden="true" /> Görüntüle
-                          </Link>
-                        ) : null}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -363,8 +361,16 @@ function Avatar({ name, small = false }: { name: string; small?: boolean }) {
 function TaskCard({ item }: { item: AssignedEvaluationItem }) {
   const percent = taskPercent(item);
   const href = `/degerlendirmeler/${item.id}`;
+  // Efe (23 Ara): the whole card opens the form (not a locked one); no separate Görüntüle / arrow.
+  const opens = item.status !== "not_completed";
+  const action = item.status === "submitted" ? "Görüntüle" : item.status === "draft" ? "Devam et" : "Başla";
   return (
-    <li className="flex flex-col gap-3.5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[18px] shadow-[var(--shadow-card)]">
+    <li
+      className={cn(
+        "flex flex-col gap-3.5 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[18px] shadow-[var(--shadow-card)]",
+        opens && cn(ROW_LINK_ROW, "transition-colors hover:border-[var(--accent-default)]"),
+      )}
+    >
       <div className="flex items-center justify-between gap-2">
         <RelationTag relation={item.relation} />
         {isAnonymousRelation(item.relation) ? (
@@ -379,7 +385,15 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
       <div className="flex items-center gap-3">
         <Avatar name={item.rateeName} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-sans text-base font-semibold">{rateeLabel(item)}</h3>
+          <h3 className="truncate font-sans text-base font-semibold">
+            {opens ? (
+              <RowLink href={href} aria-label={`${rateeLabel(item)}: ${action}`} className="rounded-[var(--radius-card)]">
+                {rateeLabel(item)}
+              </RowLink>
+            ) : (
+              rateeLabel(item)
+            )}
+          </h3>
           <p className="text-xs text-[var(--text-secondary)] tabular-nums">
             {item.progress ? `${item.progress.total} soru` : "—"}
           </p>
@@ -391,11 +405,7 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
       />
       <div className="flex items-center justify-between gap-2">
         <Badge variant={STATUS_BADGE_VARIANTS[item.status]}>{item.statusLabel}</Badge>
-        {item.status === "submitted" ? (
-          <Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Eye aria-hidden="true" /> Görüntüle
-          </Link>
-        ) : item.status === "not_completed" ? (
+        {item.status === "submitted" ? null : item.status === "not_completed" ? (
           <span
             aria-disabled="true"
             className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "pointer-events-none opacity-50")}
@@ -403,12 +413,10 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
             <Lock aria-hidden="true" /> Kilitli
           </span>
         ) : (
-          <Link
-            href={href}
-            className={buttonVariants({ variant: item.status === "draft" ? "default" : "ghost", size: "sm" })}
-          >
-            {item.status === "draft" ? "Devam et" : "Başla"} <ArrowRight aria-hidden="true" />
-          </Link>
+          // A cue only: the card's link opens the form.
+          <span aria-hidden="true" className={buttonVariants({ variant: item.status === "draft" ? "default" : "ghost", size: "sm" })}>
+            {action}
+          </span>
         )}
       </div>
     </li>

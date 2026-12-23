@@ -4,8 +4,7 @@
 // flows the program team saved (deg360.evaluation_drafts). One row per draft: kind,
 // name, step, who changed it last and when (Turkey time), "Devam et" and "Sil".
 // Deleting always asks first; the Server Action refreshes the page, so the row goes.
-import Link from "next/link";
-import { ArrowRight, ClipboardList, Trash2 } from "lucide-react";
+import { ClipboardList, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import {
@@ -19,10 +18,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ROW_ACTION, RowLink } from "@/components/ui-kit/row-link";
 
 import { WizardBackLink } from "./create-choice-view";
 import {
@@ -86,27 +86,23 @@ export function EvaluationDraftsView({ drafts }: { drafts: readonly EvaluationDr
               <li
                 key={draft.id}
                 data-slot="evaluation-draft"
-                className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4 sm:flex-row sm:items-center"
+                className="relative cursor-pointer transition-colors hover:border-[var(--accent-default)] flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4 sm:flex-row sm:items-center"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="neutral">{draft.kindLabel}</Badge>
-                    <h2 className="min-w-0 truncate text-base font-semibold text-[var(--text-primary)]">{name}</h2>
+                    <h2 className="min-w-0 truncate text-base font-semibold text-[var(--text-primary)]">
+                      <RowLink href={draft.href} aria-label={`Devam et: ${name}`} className="rounded-[var(--radius-card)]">
+                        {name}
+                      </RowLink>
+                    </h2>
                   </div>
                   <p className="text-sm text-[var(--text-secondary)]">
                     {/* One plain text (test, 21 Ara: a hidden ". Son düzenleyen:" read as a stray piece). */}
                     {`${draft.stepLabel} · ${draftLastEditText(draft)}`}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-start gap-2 sm:items-center">
-                  <Link
-                    href={draft.href}
-                    className={buttonVariants({ size: "sm" })}
-                    aria-label={`Devam et: ${name}`}
-                  >
-                    Devam et
-                    <ArrowRight aria-hidden="true" className="size-4" />
-                  </Link>
+                <div className={`${ROW_ACTION} flex shrink-0 items-start gap-2 sm:items-center`}>
                   <DeleteDraftButton
                     draftId={draft.id}
                     draftName={name}

@@ -7,7 +7,7 @@
 // URL parameters: the page's own `donem`, `sprint` and `status` are reused, so
 // the whole page follows the one program period picker.
 import Link from "next/link";
-import { ChevronRight, Users } from "lucide-react";
+import { Users } from "lucide-react";
 
 import { badgeVariants } from "@/components/ui/badge";
 import type { PeriodDisplayStatus } from "@/lib/status-labels";
@@ -22,7 +22,6 @@ import type {
 import { shortIterationName } from "./period-detail";
 import {
   DEFAULT_PERIOD_LIST_VIEW,
-  periodListHref,
   type PeriodListView,
 } from "./period-list-filters";
 import {
@@ -34,7 +33,6 @@ import {
   formatDayRange,
   formatTimeRange,
   overviewAction,
-  overviewSelectionHref,
   overviewSelectionKey,
   overviewTone,
   pickSelectedOverviewKey,
@@ -95,15 +93,6 @@ export function PeriodOverviewTable({
   );
 
   const selectedKey = pickSelectedOverviewKey(rows, selection, now);
-  // Selecting a card keeps every other parameter of the page.
-  const listHref = periodListHref({
-    iterationId: selectedIterationId ?? undefined,
-    sprintId,
-    teamId,
-    status,
-    query,
-    view,
-  });
 
   const hidden: Record<string, string> = {};
   if (query.trim()) hidden.q = query.trim();
@@ -151,21 +140,13 @@ export function PeriodOverviewTable({
           </p>
         ) : (
           <ol className="relative flex flex-col gap-4">
-            {/* The timeline line, behind the nodes. */}
-            <span
-              aria-hidden="true"
-              className="absolute top-6 bottom-6 left-[11px] w-px bg-[var(--border-card)]"
-            />
-            {rows.map((row) => (
+            {rows.map((row, index) => (
               <TimelineItem
                 key={row.key}
                 row={row}
                 now={now}
                 selected={overviewSelectionKey(row) === selectedKey}
-                selectHref={overviewSelectionHref(
-                  listHref,
-                  overviewSelectionKey(row),
-                )}
+                last={index === rows.length - 1}
               />
             ))}
           </ol>
@@ -183,12 +164,12 @@ function TimelineItem({
   row,
   now,
   selected,
-  selectHref,
+  last = false,
 }: {
   row: OverviewRow;
   now: Date;
   selected: boolean;
-  selectHref: string;
+  last?: boolean;
 }) {
   const tone = overviewTone(row.status);
   const open = tone === "open";
@@ -198,34 +179,39 @@ function TimelineItem({
 
   return (
     <li className="relative flex items-start gap-4">
-      {/* Same ring as the legend (040); an opaque fill hides the line behind it. */}
-      <OverviewNodeRing
-        tone={tone}
-        className="relative z-10 mt-6 size-6 bg-[var(--bg-surface)]"
-      />
-      {/* 038 EK 5: the amber frame marks the SELECTED card, not the open one.
-          A click anywhere on the card selects it (its own stretched link to
-          ?secim=, below); the action link on the right navigates and sits on
-          top. Two sibling links, none nested. The node keeps showing the status. */}
+      {/* Efe (23 Ara): the line to the next node, from this node's centre to the next one's (gap 16px +
+          node centre 36px); green after a closed item, neutral otherwise. */}
+      {!last && (
+        <span
+          aria-hidden="true"
+          data-slot="timeline-line"
+          className={cn(
+            "absolute top-9 -bottom-[52px] left-[11px] w-px",
+            tone === "done" ? "bg-[var(--status-success-fg)]" : "bg-[var(--border-card)]",
+          )}
+        />
+      )}
+      {/* Same node as the legend (check / pulse / dashed pencil); it names the status for screen readers. */}
+      <OverviewNodeRing tone={tone} labelled className="z-10 mt-6 size-6" />
+      {/* Efe (23 Ara): a click anywhere on the card opens it (the sprint page, or the inventory's
+          page / edit page), through one real stretched link; the separate "Takip et ›" link is gone.
+          The amber frame shows on hover (User, 20 Ara). The node keeps showing the status. */}
       <div
         data-slot="timeline-card"
         data-selected={selected ? "true" : undefined}
         className={cn(
-          "relative grid min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-[var(--radius-card)] border p-4 transition-colors duration-150 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_auto_auto]",
-          "has-[a[data-slot=select-card]:focus-visible]:outline-2 has-[a[data-slot=select-card]:focus-visible]:outline-offset-2 has-[a[data-slot=select-card]:focus-visible]:outline-[var(--accent-default)]",
+          "relative grid min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-[var(--radius-card)] border p-4 transition-colors duration-150 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_auto]",
+          "has-[a[data-slot=row-link]:focus-visible]:outline-2 has-[a[data-slot=row-link]:focus-visible]:outline-offset-2 has-[a[data-slot=row-link]:focus-visible]:outline-[var(--accent-default)]",
           // User (20 Ara): the amber frame shows on HOVER, not on click/selection.
           "border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--accent-default)] hover:bg-[color-mix(in_srgb,var(--accent-default)_8%,var(--bg-surface))]",
         )}
       >
         <Link
-          href={selectHref}
-          scroll={false}
-          data-slot="select-card"
-          aria-current={selected ? "true" : undefined}
+          href={action.href}
+          data-slot="row-link"
+          aria-label={`${row.title}: ${action.label}`}
           className="absolute inset-0 z-0 rounded-[var(--radius-card)] focus-visible:outline-none"
-        >
-          <span className="sr-only">Seç: {row.title}</span>
-        </Link>
+        />
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-[var(--text-primary)]">
@@ -280,19 +266,6 @@ function TimelineItem({
           {row.scopeText}
         </span>
 
-        <Link
-          href={action.href}
-          aria-label={`${row.title}: ${action.label}`}
-          className={cn(
-            // Above the card's select link, so it navigates instead of selecting.
-            "relative z-10 inline-flex min-h-11 items-center gap-1 justify-self-start text-sm font-semibold md:justify-self-end",
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-            open ? "text-[var(--accent-text)]" : "text-[var(--text-primary)]",
-          )}
-        >
-          {action.label}
-          <ChevronRight aria-hidden="true" className="size-4" />
-        </Link>
       </div>
     </li>
   );
@@ -344,7 +317,8 @@ function OverviewSummaryCard({ text }: { text: string }) {
       aria-live="polite"
       aria-label={text}
       data-slot="overview-summary-card"
-      className="ml-auto flex shrink-0 items-center gap-4 rounded-[var(--radius-card)] border border-l-[3px] border-[var(--border-card)] border-l-[var(--accent-default)] bg-[var(--bg-muted)] px-5 py-3 text-sm text-[var(--text-secondary)] shadow-[var(--shadow-card)]"
+      // Efe (23 Ara): wraps on a phone instead of running past the screen (392px at 390).
+      className="ml-auto flex max-w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius-card)] border border-l-[3px] border-[var(--border-card)] border-l-[var(--accent-default)] bg-[var(--bg-muted)] px-4 py-3 sm:px-5 text-sm text-[var(--text-secondary)] shadow-[var(--shadow-card)]"
     >
       {parts.map((part, index) => {
         const match = /^(\d+)\s+(.*)$/.exec(part);

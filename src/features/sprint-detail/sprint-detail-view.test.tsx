@@ -78,7 +78,9 @@ const render = (overrides: Partial<SprintDetailModel> = {}) =>
 describe("SprintDetailView", () => {
   it("draws the back link to the results page first", () => {
     const html = render();
-    expect(html).toMatch(/<a data-slot="back-link"[^>]*href="\/sonuclar\/ekipler\?iterasyon=7"/);
+    // #236: the shared ui-kit BackLink (outline button look), attribute order is not fixed.
+    const link = html.slice(html.lastIndexOf("<a", html.indexOf('data-slot="back-link"')), html.indexOf("</a>"));
+    expect(link).toContain('href="/sonuclar/ekipler?iterasyon=7"');
     expect(html).toContain(BACK_LINK_LABEL);
     expect(html.indexOf(BACK_LINK_LABEL)).toBeLessThan(html.indexOf("<h1"));
   });

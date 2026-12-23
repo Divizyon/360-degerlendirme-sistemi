@@ -3,7 +3,9 @@
 // sprint and completion line, "Formu gör", underlined type tabs, then the
 // type's content. Server component; no rater name is ever shown.
 import Link from "next/link";
-import { ArrowLeft, FileText, MessageSquare } from "lucide-react";
+import { FileText, MessageSquare } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
+import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,8 +18,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
+import { LongText } from "@/components/ui-kit/long-text";
 import { participantResultsHref } from "@/features/results/participant-focus";
 import { cn } from "cn";
 
@@ -42,9 +46,6 @@ import {
 import type { EvaluationTypePageData } from "./evaluation-type-page-data";
 import { evaluationTypeHref, evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
 import { periodDetailHeading, periodDetailPath } from "./period-detail";
-
-const BACK_LINK_CLASS =
-  "inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 
 const FOCUS_CLASS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
@@ -74,10 +75,7 @@ export function EvaluationTypePageView({
 
   return (
     <>
-      <Link href={periodDetailPath(period.id)} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {periodDetailHeading(period)}
-      </Link>
+      <BackLink href={periodDetailPath(period.id)}>{periodDetailHeading(period)}</BackLink>
       <PageHeader
         title={type.label}
         description={<span className="tabular-nums">{typePageSubtitle(period, current)}</span>}
@@ -89,58 +87,40 @@ export function EvaluationTypePageView({
         }
       />
 
-      <nav aria-label="Değerlendirme türleri" className="overflow-x-auto border-b border-[var(--border-default)]">
-        <ul className="flex min-w-max gap-6">
-          {tabs.map((tab) => {
-            const active = tab.key === typeKey;
-            const Icon = tab.icon;
-            return (
-              <li key={tab.key}>
-                <Link
-                  href={evaluationTypeHref(period.id, tab.key)}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 text-sm font-semibold transition-colors",
-                    FOCUS_CLASS,
-                    active
-                      ? "border-[var(--text-primary)] text-[var(--text-primary)]"
-                      : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-                  )}
-                >
-                  <Icon aria-hidden="true" className="size-4" />
-                  {tab.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <BrowserTabs
+        label="Değerlendirme türleri"
+        current={typeKey}
+        tabs={tabs.map((tab) => ({ key: tab.key, label: tab.label, href: evaluationTypeHref(period.id, tab.key), icon: tab.icon }))}
+      >
+        <div className="flex flex-col gap-6">
 
-      {typeKey === "progress_survey" ? (
-        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-          <QuestionAveragesCard
-            averages={questionAverages(questions, scores, forward)}
-            hasResponses={scores.some((row) => row.raterType === forward)}
-          />
-          <SuggestionsCard texts={suggestionTexts(comments, forward)} />
-        </div>
-      ) : (
-        <>
-          {isTwoWayType(typeKey) && reverse !== undefined && (
-            <DirectionSwitch periodId={period.id} typeKey={typeKey} current={direction} />
-          )}
-          {isTwoWayType(typeKey) && reverse !== undefined && direction === "den" ? (
-            <PartnerCards cards={partnerCards(assignments, scores, questions, reverse)} />
+          {typeKey === "progress_survey" ? (
+            <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+              <QuestionAveragesCard
+                averages={questionAverages(questions, scores, forward)}
+                hasResponses={scores.some((row) => row.raterType === forward)}
+              />
+              <SuggestionsCard texts={suggestionTexts(comments, forward)} />
+            </div>
           ) : (
-            <RateeTable
-              periodId={period.id}
-              label={type.label}
-              rows={rateeRows(assignments, scores, forward)}
-              backHref={typeDirectionHref(period.id, typeKey, direction)}
-            />
+            <>
+              {isTwoWayType(typeKey) && reverse !== undefined && (
+                <DirectionSwitch periodId={period.id} typeKey={typeKey} current={direction} />
+              )}
+              {isTwoWayType(typeKey) && reverse !== undefined && direction === "den" ? (
+                <PartnerCards cards={partnerCards(assignments, scores, questions, reverse)} />
+              ) : (
+                <RateeTable
+                  periodId={period.id}
+                  label={type.label}
+                  rows={rateeRows(assignments, scores, forward)}
+                  backHref={typeDirectionHref(period.id, typeKey, direction)}
+                />
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </BrowserTabs>
     </>
   );
 }
@@ -162,8 +142,8 @@ function AverageBars({ items }: { items: readonly QuestionAverage[] }) {
       {items.map((item) => (
         <li key={item.questionId} className="flex flex-col gap-1.5">
           <div className="flex items-start justify-between gap-3 text-sm">
-            <span>{item.body}</span>
-            <span className="font-semibold tabular-nums">{formatAverage(item.average)}</span>
+            <LongText text={item.body} lines={2} />
+            <span className="shrink-0 font-semibold tabular-nums">{formatAverage(item.average)}</span>
           </div>
           <div aria-hidden="true" className="h-3 rounded-[4px] bg-[var(--bg-muted)]">
             <div
@@ -269,17 +249,21 @@ function RateeTable({
               <TableHead>Değerlendirilen</TableHead>
               <TableHead>Yanıt</TableHead>
               <TableHead className="text-right">Ortalama</TableHead>
-              <TableHead>
-                <span className="sr-only">İşlem</span>
-              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={row.rateeId}>
+              // Efe (23 Ara): the whole row opens the participant's answers; no "Görüntüle" button.
+              <TableRow key={row.rateeId} className={ROW_LINK_ROW}>
                 <TableCell>
                   <div className="flex flex-col">
-                    <span className="font-semibold">{row.name}</span>
+                    <RowLink
+                      href={participantResultsHref(periodDetailPath(periodId), row.rateeId, backHref)}
+                      aria-label={`${row.name}: yanıtlar`}
+                      className="font-semibold"
+                    >
+                      {row.name}
+                    </RowLink>
                     <span className="text-sm text-[var(--text-secondary)]">Katılımcı</span>
                   </div>
                 </TableCell>
@@ -288,15 +272,6 @@ function RateeTable({
                   <div className="flex flex-col items-end">
                     <span className="font-semibold">{formatAverage(row.average)}</span>
                   </div>
-                </TableCell>
-                <TableCell className="text-right">
-                  <Link
-                    href={participantResultsHref(periodDetailPath(periodId), row.rateeId, backHref)}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                    aria-label={`${row.name}: Görüntüle`}
-                  >
-                    Görüntüle
-                  </Link>
                 </TableCell>
               </TableRow>
             ))}

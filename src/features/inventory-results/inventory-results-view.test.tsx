@@ -169,4 +169,12 @@ describe("ResultsScopeSelectors", () => {
     // Görünüm geçişi (Sonuç türü sekmeleri) artık yok.
     expect(html).not.toContain("gorunum=envanter");
   });
+
+  it("#236'nın tarayıcı sekmeleri (Sonuç türü) yok; yalnız seçiciler, seçici yoksa hiçbir şey çizilmez (Efe, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<ResultsScopeSelectors current="sprint" iterations={iterations} iterationId={97} />);
+    expect(html).toContain('data-slot="results-scope-selectors"');
+    expect(html).not.toContain("data-browser-tab");
+    expect(html).not.toContain("Sonuç türü");
+    expect(renderToStaticMarkup(<ResultsScopeSelectors current="envanter" />)).toBe("");
+  });
 });

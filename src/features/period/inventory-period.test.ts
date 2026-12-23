@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   inventoryBackHref,
-  inventoryFormVersion,
   inventoryPeriodAction,
   inventoryPeriodSubtitle,
   inventoryPeriodTitle,
@@ -59,17 +58,6 @@ describe("inventoryScopeCount", () => {
 
   it("is zero without any task", () => {
     expect(inventoryScopeCount([], [])).toBe(0);
-  });
-});
-
-describe("inventoryFormVersion", () => {
-  it("shows v1 with the iteration name when the set exists", () => {
-    expect(inventoryFormVersion(true, "Güz 2026")).toEqual({ value: "v1", caption: "Envanter Güz 2026 • v1" });
-    expect(inventoryFormVersion(true, null)).toEqual({ value: "v1", caption: "Envanter • v1" });
-  });
-
-  it("shows a dash without a question set", () => {
-    expect(inventoryFormVersion(false, "Güz 2026").value).toBe("—");
   });
 });
 

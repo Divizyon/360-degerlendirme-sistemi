@@ -3,7 +3,6 @@
 // Team detail page under "Değerlendirme takibi" (Efe rev35, 21 Ara): one team of the selected period, in tabs.
 // The tabs change the address (?sekme=) without reloading the page.
 import {
-  ArrowLeft,
   ChevronDown,
   ClipboardCheck,
   ExternalLink,
@@ -15,12 +14,15 @@ import {
   UsersRound,
 } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { Fragment, useId, useState, type MouseEvent, type ReactNode } from "react";
+import { BackLink } from "@/components/ui-kit/back-link";
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
@@ -33,9 +35,7 @@ import {
 } from "@/components/ui/table";
 import { ANONYMOUS_RATER_TYPES, ANONYMITY_NOTICES } from "@/features/period/anonymity-notice";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
-import { selectClassName } from "@/features/period/form-styles";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
@@ -49,6 +49,7 @@ import {
   toAssignmentRows,
   type AssignmentStatusFilter,
 } from "./team-assignments";
+import { PeriodTimeCard } from "./period-time-card";
 import { personDetailRelations, type RaterTasksByUser } from "./rater-tasks";
 import { isSquadRole, SQUAD_ROLE_LABELS, SQUAD_ROLES, type SquadRole } from "./squad-roles";
 import {
@@ -76,6 +77,8 @@ type TeamDetailViewProps = {
   initialTab: TeamDetailTab;
   /** Whole days left while the period is open; null otherwise. */
   daysLeft: number | null;
+  /** The server's Turkey day (YYYY-MM-DD) for the "Süre" card. */
+  today?: string | null;
   /** Period-wide actions (reminder, extend, close), built by the page. */
   actions?: ReactNode;
   /** Participant id → squad role (rev41); empty when the column is not in the database. */
@@ -88,6 +91,7 @@ export function TeamDetailView({
   detail,
   initialTab,
   daysLeft,
+  today = null,
   actions,
   squadRoles,
   raterTasks,
@@ -100,69 +104,54 @@ export function TeamDetailView({
   function selectTab(next: TeamDetailTab) {
     setTab(next);
     // Address only: the data is already on the page, so nothing is fetched again.
-    window.history.replaceState(null, "", teamDetailPath(teamKey, period.id, next, detail.sprintId));
+    window.history.replaceState(null, "", tabHref(next));
   }
 
-  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const index = TEAM_DETAIL_TABS.indexOf(tab);
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (step === 0) return;
+  // Efe (23 Ara): browser tabs (BrowserTabs, links with ?sekme=). The data is already on the page, so a
+  // plain click only switches here and rewrites the address, as before; ctrl/cmd-click still opens a tab.
+  function onTabsClick(event: MouseEvent<HTMLDivElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[data-browser-tab]");
+    if (!link) return;
+    const next = TEAM_DETAIL_TABS.find((key) => link.getAttribute("href") === tabHref(key));
+    if (!next) return;
     event.preventDefault();
-    const next = TEAM_DETAIL_TABS[(index + step + TEAM_DETAIL_TABS.length) % TEAM_DETAIL_TABS.length]!;
     selectTab(next);
-    document.getElementById(`${baseId}-tab-${next}`)?.focus();
   }
+  const tabHref = (key: TeamDetailTab) => teamDetailPath(teamKey, period.id, key, detail.sprintId);
 
   return (
     <section className="space-y-6" aria-labelledby={`${baseId}-title`}>
-      <div className="space-y-3">
-        <Link
-          href={backLink.href}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+      {/* From sm up the title is in the top band (out of the flow), so no gap is left for it under the back link. */}
+      <div className="space-y-3 sm:space-y-0">
+        <BackLink href={backLink.href}>{backLink.label}</BackLink>
+        <h1 id={`${baseId}-title`}>{team.teamName}</h1>
+      </div>
+
+      {/* Efe (23 Ara): tabs at the top; their panel is one toolbar: the sprint and its status on the left (the
+          dates are in Süre ve kurallar), Eksiklere hatırlat on the right. The cards stay below the panel. */}
+      <div onClickCapture={onTabsClick} data-print-hidden>
+        <BrowserTabs
+          label="Ekip detayı"
+          current={tab}
+          tabs={TEAM_DETAIL_TABS.map((key) => ({ key, label: TEAM_DETAIL_TAB_LABELS[key], href: tabHref(key) }))}
+          className="[&>[data-browser-tab-panel]]:p-3"
         >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          {backLink.label}
-        </Link>
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-0">
-            <h1 id={`${baseId}-title`}>{team.teamName}</h1>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center gap-3">
+            <p data-team-detail-meta="" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--text-secondary)]">
               <span>{period.title}</span>
               <span aria-hidden="true">·</span>
-              <span>
-                {formatIstanbulDateTime(period.startsAt)}
-                {period.endsAt ? ` → ${formatIstanbulDateTime(period.endsAt)}` : ""}
-              </span>
               <Badge variant={period.status === "active" ? "info" : "neutral"}>{period.statusLabel}</Badge>
             </p>
+            {actions ? <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
           </div>
-          {actions ? <div className="ml-auto flex flex-col items-end gap-1.5">{actions}</div> : null}
-        </div>
+        </BrowserTabs>
       </div>
 
-      <div role="tablist" aria-label="Ekip detayı" className={`${SEGMENTED_RAIL_CLASS} max-w-full flex-wrap`}>
-        {TEAM_DETAIL_TABS.map((key) => (
-          <button
-            key={key}
-            id={`${baseId}-tab-${key}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            aria-controls={`${baseId}-panel`}
-            tabIndex={tab === key ? 0 : -1}
-            onClick={() => selectTab(key)}
-            onKeyDown={onTabKeyDown}
-            className={segmentedButtonClass(tab === key)}
-          >
-            {TEAM_DETAIL_TAB_LABELS[key]}
-          </button>
-        ))}
-      </div>
-
-      <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${tab}`}>
+      <div id={`${baseId}-panel`} data-team-detail-content="">
         {tab === "degerlendirmeler" && <EvaluationsTab detail={detail} daysLeft={daysLeft} />}
         {tab === "atamalar" && <AssignmentsTab detail={detail} squadRoles={squadRoles} raterTasks={raterTasks} />}
-        {tab === "sure" && <TimeAndRulesTab detail={detail} daysLeft={daysLeft} />}
+        {tab === "sure" && <TimeAndRulesTab detail={detail} today={today} />}
       </div>
     </section>
   );
@@ -175,11 +164,9 @@ function EvaluationsTab({ detail, daysLeft }: { detail: TeamDetail; daysLeft: nu
 
   return (
     <div className="grid gap-5 lg:grid-cols-3 lg:items-start">
+      {/* Efe (23 Ara): no title or description repeating the tab ("Değerlendirmeler"). */}
       <Card className="lg:col-span-2">
-        <CardHeader>
-          <CardTitle as="h2">Bu dönemin değerlendirmeleri</CardTitle>
-          <CardDescription>Bu ekibin görevleri, ilişki türüne göre: tamamlanan / atanan</CardDescription>
-        </CardHeader>
+        <h2 className="sr-only">Değerlendirmeler</h2>
         <CardContent>
           {byRaterType.length === 0 ? (
             <p className="text-sm text-muted-foreground">{SYSTEM_MESSAGES.noAssignments}</p>
@@ -256,6 +243,21 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
+/** Address parameters of the Atamalar filters (Efe 23 Ara). */
+export const ASSIGNMENT_FILTER_PARAMS = { role: "rol", status: "durum" } as const;
+const STATUS_PARAM_VALUES: Record<Exclude<AssignmentStatusFilter, "all">, string> & { all: string } = {
+  all: "",
+  done: "bitirenler",
+  pending: "bekleyenler",
+};
+const ALL_ROLES = "tum";
+
+function parseAssignmentStatus(value: string | null): AssignmentStatusFilter {
+  if (value === STATUS_PARAM_VALUES.done) return "done";
+  if (value === STATUS_PARAM_VALUES.pending) return "pending";
+  return "all";
+}
+
 function AssignmentsTab({
   detail,
   squadRoles = {},
@@ -269,80 +271,93 @@ function AssignmentsTab({
   // One person open at a time (rev43); clicking the open one closes it.
   const [openId, setOpenId] = useState<string | null>(null);
   const people = new Map((group?.participants ?? []).map((person) => [person.userId, person]));
-  const [status, setStatus] = useState<AssignmentStatusFilter>("all");
+  // Efe (23 Ara): the filters live in the address (?rol=, ?durum=; history.replaceState, like the sprint
+  // page), so a reload keeps them; the data is already on the page.
+  const params = new URLSearchParams(useSearchParams()?.toString() ?? "");
+  const status = parseAssignmentStatus(params.get(ASSIGNMENT_FILTER_PARAMS.status));
+  const roleParam = params.get(ASSIGNMENT_FILTER_PARAMS.role);
+  const squadRole: SquadRole | null = isSquadRole(roleParam) ? roleParam : null;
+  const filterHref = (next: { role?: SquadRole | null; status?: AssignmentStatusFilter }) => {
+    const out = new URLSearchParams(params);
+    if ("role" in next) {
+      if (next.role) out.set(ASSIGNMENT_FILTER_PARAMS.role, next.role);
+      else out.delete(ASSIGNMENT_FILTER_PARAMS.role);
+    }
+    if (next.status !== undefined) {
+      if (next.status === "all") out.delete(ASSIGNMENT_FILTER_PARAMS.status);
+      else out.set(ASSIGNMENT_FILTER_PARAMS.status, STATUS_PARAM_VALUES[next.status]);
+    }
+    return `?${out}`;
+  };
   const fieldId = useId();
-  const [squadRole, setSquadRole] = useState<SquadRole | null>(null);
   const allRows = toAssignmentRows(group?.participants ?? [], squadRoles);
   const roleOptions = squadRolesIn(allRows, SQUAD_ROLES);
   const rows = filterAssignmentRows(allRows, { status, squadRole });
+  const filtered = status !== "all" || squadRole !== null;
+  const assignmentsLink = (
+    <Link href={detail.assignmentsLink.href} className={buttonVariants({ variant: "outline", size: "sm" })}>
+      <ExternalLink aria-hidden="true" />
+      {detail.assignmentsLink.label}
+    </Link>
+  );
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div>
-          <CardTitle as="h2">Atamalar</CardTitle>
-          <CardDescription>
-            {team.teamName} ekibindeki katılımcıların görevleri: kaç görev atandı, kaçı bitti.
-            Görev eklemek ya da kaldırmak için dönemin atama sayfasını aç (tüm dönem).
-          </CardDescription>
-        </div>
-        <Link
-          href={detail.assignmentsLink.href}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <ExternalLink aria-hidden="true" />
-          {detail.assignmentsLink.label}
-        </Link>
-      </CardHeader>
+      {/* Efe (23 Ara): no title or description repeating the tab ("Atamalar"). */}
+      <h2 className="sr-only">Atamalar</h2>
       <CardContent className="space-y-5">
         {allRows.length === 0 ? (
+          <>
+          {assignmentsLink}
           <EmptyState
             icon={<UsersRound />}
             titleAs="h3"
             title="Atanmış görev yok"
             description="Bu ekipte bu dönem için değerlendirme görevi atanmış katılımcı bulunmuyor."
           />
+          </>
         ) : (
           <>
-            <div role="group" aria-label="Atama filtreleri" className="flex flex-wrap items-end gap-4">
+            {/* Efe (23 Ara): one row like the results page: Rol and Durum menus (inline labels), the count,
+                Filtreleri temizle when filtered, and the period's assignments link on the right. */}
+            <div role="group" aria-label="Atama filtreleri" className="flex flex-wrap items-center gap-x-5 gap-y-3">
               {roleOptions.length > 0 && (
-                <div className="space-y-1.5">
-                  <label htmlFor={`${fieldId}-role`} className="block text-sm font-semibold">
-                    Rol
-                  </label>
-                  <select
-                    id={`${fieldId}-role`}
-                    value={squadRole ?? ""}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setSquadRole(isSquadRole(value) ? value : null);
-                    }}
-                    className={selectClassName}
-                  >
-                    <option value="">Tüm roller</option>
-                    {roleOptions.map((role) => (
-                      <option key={role} value={role}>
-                        {SQUAD_ROLE_LABELS[role]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <FilterSelect
+                  label="Rol"
+                  selectedValue={squadRole ?? ALL_ROLES}
+                  options={[
+                    { value: ALL_ROLES, label: "Tüm roller", href: filterHref({ role: null }) },
+                    ...roleOptions.map((role) => ({ value: role, label: SQUAD_ROLE_LABELS[role], href: filterHref({ role }) })),
+                  ]}
+                />
               )}
-              <fieldset className="space-y-1.5">
-                <legend className="mb-1.5 text-sm font-semibold">Durum</legend>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(ASSIGNMENT_STATUS_FILTER_LABELS) as AssignmentStatusFilter[]).map((key) => (
-                    <Chip key={key} selected={status === key} onClick={() => setStatus(key)}>
-                      {ASSIGNMENT_STATUS_FILTER_LABELS[key]}
-                    </Chip>
-                  ))}
-                </div>
-              </fieldset>
+              <FilterSelect
+                label="Durum"
+                selectedValue={status}
+                options={(Object.keys(ASSIGNMENT_STATUS_FILTER_LABELS) as AssignmentStatusFilter[]).map((key) => ({
+                  value: key,
+                  label: ASSIGNMENT_STATUS_FILTER_LABELS[key],
+                  href: filterHref({ status: key }),
+                }))}
+              />
+              <p role="status" data-assignments-summary="" className="text-sm text-muted-foreground tabular-nums">
+                {filtered ? `${rows.length} / ${allRows.length} katılımcı gösteriliyor` : `${rows.length} katılımcı gösteriliyor`}
+              </p>
+              {filtered && (
+                <a
+                  href={filterHref({ role: null, status: "all" })}
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    window.history.replaceState(null, "", filterHref({ role: null, status: "all" }));
+                  }}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Filtreleri temizle
+                </a>
+              )}
+              <div className="ml-auto">{assignmentsLink}</div>
             </div>
-
-            <p role="status" className="text-sm text-muted-foreground tabular-nums">
-              {rows.length} katılımcı gösteriliyor
-            </p>
 
             {rows.length === 0 ? (
               <EmptyState
@@ -498,34 +513,14 @@ export function PersonDetail({ name, relations }: { name: string; relations: Ret
   );
 }
 
-function TimeAndRulesTab({ detail, daysLeft }: { detail: TeamDetail; daysLeft: number | null }) {
-  const { period } = detail;
-  const lengthDays = periodLengthDays(period.startsAt, period.endsAt);
-
+function TimeAndRulesTab({ detail, today }: { detail: TeamDetail; today: string | null }) {
   return (
-    <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-      <Card>
-        <CardHeader>
-          <CardTitle as="h2">Süre</CardTitle>
-          <CardDescription>Türkiye saatiyle</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="divide-y divide-[var(--border-default)] text-sm">
-            <InfoRow label="Başlangıç" value={formatIstanbulDateTime(period.startsAt)} />
-            {period.endsAt && <InfoRow label="Bitiş" value={formatIstanbulDateTime(period.endsAt)} />}
-            {lengthDays !== null && <InfoRow label="Süre" value={`${lengthDays} gün`} />}
-            <InfoRow
-              label="Kalan süre"
-              value={daysLeft === null ? "Dönem açık değil" : daysLeft === 0 ? "Bugün bitiyor" : `${daysLeft} gün`}
-            />
-          </dl>
-        </CardContent>
-      </Card>
+    <div className="grid gap-5 lg:grid-cols-2">
+      <PeriodTimeCard period={detail.period} today={today} />
 
       <Card>
         <CardHeader>
           <CardTitle as="h2">Anonimlik kuralları</CardTitle>
-          <CardDescription>Değerlendirme formunda her ilişki için gösterilen metin</CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="space-y-3 text-sm">

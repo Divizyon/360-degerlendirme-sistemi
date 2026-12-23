@@ -77,7 +77,7 @@ export interface LoadTeamResultsDeps {
   /** Sonucu yayımlanmış, sprinti ve ekibi olan dönemler. */
   listPublishedPeriods(): Promise<unknown>;
   listSprints(ids: number[]): Promise<unknown>;
-  /** Bir iterasyonun bütün sprintleri (id, name, starts_on); Sprint karşılaştırması satırları. */
+  /** Bir iterasyonun bütün sprintleri (id, name, starts_on, ends_on); Sprint karşılaştırması satırları. */
   listIterationSprints?(iterationId: number): Promise<unknown>;
   listTeams(ids: number[]): Promise<unknown>;
   listPeriodResults(periodIds: string[]): Promise<unknown>;
@@ -149,6 +149,7 @@ const sprintRowsSchema = z.array(
     id: z.number(),
     name: z.string(),
     starts_on: z.string().nullable().optional(),
+    ends_on: z.string().nullable().optional(),
     iteration_id: z.number().nullable().optional(),
   }),
 );
@@ -358,7 +359,7 @@ export async function loadTeamResults(
         : sprintRowsSchema
             .parse(rawIterationSprints ?? [])
             .toSorted((a, b) => (a.starts_on ?? "").localeCompare(b.starts_on ?? "") || a.id - b.id)
-            .map((s) => ({ id: s.id, name: s.name }));
+            .map((s) => ({ id: s.id, name: s.name, endsLabel: sprintDateLabel(s.ends_on ?? "") }));
     const sprintComparison = buildSprintComparison({
       sprintsOldestFirst: iterationSprints,
       periods: sprintPeriods,

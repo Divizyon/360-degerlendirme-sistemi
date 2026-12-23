@@ -6,6 +6,7 @@ import {
   buildTeamCompetencyAverages,
   previousSprintDelta,
   sprintScore,
+  teamExtremes,
 } from "./team-results-extras";
 
 describe("buildSprintTrend", () => {
@@ -55,7 +56,7 @@ describe("buildSprintComparison", () => {
     const result = buildSprintComparison({
       sprintsOldestFirst: [
         { id: 1, name: "Sprint 1" },
-        { id: 2, name: "Sprint 2" },
+        { id: 2, name: "Sprint 2", endsLabel: "14 Oca" },
       ],
       periods: [
         { id: "a", sprintId: 1 },
@@ -72,10 +73,27 @@ describe("buildSprintComparison", () => {
       ],
     });
     expect(result.rows).toEqual([
-      { sprintId: 1, name: "Sprint 1", average: 11 / 3, percent: 75 },
-      { sprintId: 2, name: "Sprint 2", average: null, percent: null },
+      { sprintId: 1, name: "Sprint 1", published: true, average: 11 / 3, percent: 75 },
+      { sprintId: 2, name: "Sprint 2", published: false, endsLabel: "14 Oca", average: null, percent: null },
     ]);
     expect(result.programAverage).toBeCloseTo(11 / 3);
+  });
+});
+
+describe("teamExtremes", () => {
+  const team = (teamId: number, overall: number | null, round = 1) => ({ teamId, teamName: `T${teamId}`, round, overall });
+
+  it("en yüksek ve en düşük ekip; puansız ekip girmez, ekibin puanlı son değerlendirmesi sayılır", () => {
+    expect(teamExtremes([team(1, 3.4), team(2, 5, 1), team(2, 3.7, 2), team(2, null, 3), team(3, null)])).toEqual({
+      highest: { name: "T2", score: 3.7 },
+      lowest: { name: "T1", score: 3.4 },
+    });
+  });
+
+  it("karşılaştıracak iki farklı puan yoksa null", () => {
+    expect(teamExtremes([])).toBeNull();
+    expect(teamExtremes([team(1, 3), team(2, null)])).toBeNull();
+    expect(teamExtremes([team(1, 3), team(2, 3)])).toBeNull();
   });
 });
 

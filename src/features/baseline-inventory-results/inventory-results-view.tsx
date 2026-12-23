@@ -23,6 +23,7 @@ import { rankStrengths } from "@/features/results/result-visuals-math";
 import { Radar } from "@/components/ui-kit/radar";
 import { cn } from "@/lib/utils";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
+import { LongText } from "@/components/ui-kit/long-text";
 
 import {
   ANSWER_STATUS_LABELS,
@@ -755,17 +756,19 @@ function AnswersTable({ rows, questionFirst = false }: { rows: AnswerRowView[]; 
               {questionFirst ? (
                 <>
                   <th scope="row" className={cn(sticky, "bg-[var(--bg-surface)] px-4 py-2.5 text-left font-normal")}>
-                    {row.body}
+                    <LongText text={row.body} />
                   </th>
                   {section}
                 </>
               ) : (
                 <>
                   {section}
-                  <TableCell className="min-w-56 whitespace-normal">{row.body}</TableCell>
+                  <TableCell className="min-w-56 whitespace-normal">
+                    <LongText text={row.body} />
+                  </TableCell>
                 </>
               )}
-              <TableCell className="whitespace-normal">{row.answer ?? EMPTY}</TableCell>
+              <TableCell className="min-w-36 whitespace-normal wrap-anywhere">{row.answer ?? EMPTY}</TableCell>
               <TableCell numeric className="font-semibold">
                 {row.score === null ? EMPTY : formatScore(row.score)}
               </TableCell>

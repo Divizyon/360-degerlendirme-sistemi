@@ -6,6 +6,7 @@ import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { ActionMenu } from "@/components/ui-kit/action-menu";
 import { getInventoryResults, getResultScope } from "@/features/inventory-results/data";
 import { InventoryPersonDetail } from "@/features/inventory-results/inventory-person-detail";
 import { InventoryResultsView } from "@/features/inventory-results/inventory-results-view";
@@ -26,12 +27,14 @@ import {
 import { ResultsScopeSelectors, SprintResultsLink } from "@/features/inventory-results/results-mode-switch";
 import { IterationLevelCard } from "@/features/program-levels/iteration-level-card";
 import { listIterationLevelsForCard } from "@/features/program-levels/iteration-levels-data";
-import { levelPageHref } from "@/features/program-levels/level-pages";
-import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
+import { LEVEL_PAGES, levelPageHref } from "@/features/program-levels/level-pages";
+import { canOpenProgramLevels } from "@/features/program-levels/program-level-nav-link";
 import { getSprintPeople } from "@/features/sprint-people/data";
+import type { SprintPeriodRef } from "@/features/sprint-people/build-sprint-people";
+import { LevelDistribution } from "@/features/sprint-people/level-distribution";
 import { SprintPeopleCard } from "@/features/sprint-people/sprint-people-card";
 import { getTeamResultsPageData } from "@/features/team-results/data";
-import { ImportsLink } from "@/features/team-results/imports-link";
+import { IMPORTS_HREF } from "@/features/team-results/imports-link";
 import { buildResultsSummaryModel } from "@/features/team-results/results-overview";
 import { ResultsSummarySection, resultsSubtitle } from "@/features/team-results/results-overview-view";
 import { SAMPLE_RESULTS_SUMMARY } from "@/features/team-results/sample-overview";
@@ -60,6 +63,22 @@ export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/e
       </Suspense>
     </div>
   );
+}
+
+/** Araç çubuğundaki "İşlemler" menüsü: her bağlantı yalnız açabilecek role; hiçbiri yoksa menü çizilmez. */
+async function ResultsActionMenu({ programLevelsHref, canImport }: { programLevelsHref: string; canImport: boolean }) {
+  const items = [
+    ...((await canOpenProgramLevels()) ? [{ label: LEVEL_PAGES.program.title, href: programLevelsHref }] : []),
+    // Efe (22 Ara): aktarım sayfaları yalnız program ekibi rolüne açık (requireRole).
+    ...(canImport ? [{ label: "Aktarım", href: IMPORTS_HREF }] : []),
+  ];
+  return <ActionMenu items={items} />;
+}
+
+/** Kişilerin seviye dağılımı (yalnız program ekibi). Okunamazsa kart onsuz gösterilir. */
+async function PeopleLevelDistribution({ periods, iterationId }: { periods: SprintPeriodRef[]; iterationId: number }) {
+  const [people, levels] = await Promise.all([getSprintPeople(periods), listIterationLevelsForCard(iterationId, "person")]);
+  return people.ok && levels !== null ? <LevelDistribution people={people.data} levels={levels} /> : null;
 }
 
 async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/sonuclar/ekipler">["searchParams"] }) {
@@ -205,9 +224,10 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   const selectedSprint = result.data.selectedSprint;
   const isProgramTeam = role.status === "ok" && role.role === "program_ekibi";
   // Efe (22 Ara): kişiler ayrı sekmede; veri yalnız o sekme açıkken okunur.
+  const sprintPeriods = result.data.teams.map((team) => ({ periodId: team.periodId, teamName: team.teamName }));
   const peopleResult =
     isProgramTeam && tab === "people" && selectedSprint !== null
-      ? await getSprintPeople(result.data.teams.map((team) => ({ periodId: team.periodId, teamName: team.teamName })))
+      ? await getSprintPeople(sprintPeriods)
       : null;
   const peopleCard =
     peopleResult && selectedSprint ? (
@@ -271,18 +291,26 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       overview={summarySection}
       sampleData={sampleData}
       data={result.data}
-      hideSprintSwitch
       audience={audience}
       people={peopleCard}
       tab={tab}
       programLevel={programLevelCard}
-      programLevelLink={
-        <Suspense fallback={null}>
-          <ProgramLevelNavLink href={programLevelsHref} />
-        </Suspense>
+      levelDistribution={
+        isProgramTeam && tab === "overview" && iterationId !== null ? (
+          <Suspense fallback={null}>
+            <PeopleLevelDistribution periods={sprintPeriods} iterationId={iterationId} />
+          </Suspense>
+        ) : undefined
       }
-      // Efe (22 Ara): aktarım sayfaları yalnız program ekibi rolüne açık (requireRole); buton da yalnız ona.
-      importsLink={isProgramTeam ? <ImportsLink /> : undefined}
+      // #236: "İşlemler" menüsü (program seviyesi, aktarım); her bağlantı yalnız açabilecek role. Efe (23 Ara):
+      // "Sonuç türü" sekmeleri kalktığı için başlık satırında, seçicilerin yanında.
+      actions={
+        audience === "program" ? (
+          <Suspense fallback={null}>
+            <ResultsActionMenu programLevelsHref={programLevelsHref} canImport={isProgramTeam} />
+          </Suspense>
+        ) : undefined
+      }
       // ?sprint= yoksa alt bölümler dönemin en son sprintini gösterir; bunu başlarında yazar.
       latestSprintName={explicitSprint || selectedSprint === null ? undefined : selectedSprint.name}
     />

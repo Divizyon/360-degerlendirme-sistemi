@@ -114,11 +114,10 @@ describe("loadFrameworkPicker", () => {
       questionTypeLabel: QUESTION_TYPE_LABELS.scale,
       relationLabels: [RELATION_LABELS.self, RELATION_LABELS.teammate],
       behaviorLevels: behaviorOptions,
-      optionLabels: [],
       isAdded: false,
       problem: null,
     });
-    expect(domain?.criteria[0]?.optionLabels).toEqual(["Her zaman", "Bazen"]);
+    expect(domain?.criteria[0]?.questionTypeLabel).toBe(QUESTION_TYPE_LABELS.multiple_choice);
   });
 
   it("marks criteria already in the period (AC3) and those without relations", async () => {

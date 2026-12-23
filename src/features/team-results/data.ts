@@ -60,7 +60,7 @@ export async function getTeamResultsPageData(
     },
 
     async listIterationSprints(iterationId) {
-      return check(await (await ortak()).from("sprints").select("id, name, starts_on").eq("iteration_id", iterationId));
+      return check(await (await ortak()).from("sprints").select("id, name, starts_on, ends_on").eq("iteration_id", iterationId));
     },
 
     async listTeams(ids) {

@@ -90,7 +90,7 @@ export function InventoryResultsView({
   if (inventory === null) {
     return (
       <div className="flex flex-col gap-5">
-          {header}
+        {header}
         <EmptyState
           icon={<ClipboardList />}
           role="status"

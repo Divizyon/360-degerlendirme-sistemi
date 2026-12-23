@@ -87,7 +87,7 @@ export function QuestionPreview({ questions, problems }: QuestionPreviewProps) {
             if (!view) return null;
             return (
               <li key={question.id} className="flex flex-col gap-2 rounded-[var(--radius-card)] border p-3 text-sm">
-                <p className="font-semibold">
+                <p className="font-semibold wrap-anywhere">
                   {index + 1}. {view.body}
                 </p>
                 {view.allowMultiple && (

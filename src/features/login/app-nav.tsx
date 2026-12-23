@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
@@ -27,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Tone } from "@/lib/ui-kit/tones";
 import type { Role } from "@/lib/auth/roles";
-import { PINNED_SIDEBAR_WIDTH, SIDEBAR_RAIL_WIDTH_VAR } from "@/lib/sidebar-mode";
+import { PINNED_SIDEBAR_WIDTH, RAIL_SIDEBAR_WIDTH, SIDEBAR_RAIL_WIDTH_VAR, sidebarCloseScript } from "@/lib/sidebar-mode";
 import { useSidebarMode } from "@/lib/sidebar-preference";
 
 import { AppLogo, SidebarLogo } from "./app-logo";
@@ -47,79 +46,45 @@ import { ThemeToggle } from "./theme-toggle";
 import { Wordmark360 } from "./wordmark-360";
 
 // Shared sidebar link look (desktop list and tablet rail): rounded row, amber bar on the left when active.
+/**
+ * Efe (22-23 Ara): the "360° Değerlendirme" wordmark lives only in the side menu (it was in the
+ * top bar and read like a page title): under the "Divizyon" logo in the open desktop menu, "360°"
+ * on the closed rail and the tablet rail. Its base fill is the menu's own active text token:
+ * white on the dark menu (dark theme), ink on the light menu (light theme, Efe 23 Ara).
+ */
+/**
+ * Efe (23 Ara): one height for the head of the side menu (desktop and tablet) and the top bar,
+ * so the menu's head line and the top bar's bottom line are one line, and the page title starts
+ * right below it (no empty band above the title).
+ */
+export const HEAD_BAND_HEIGHT = "h-16";
+const MENU_WORDMARK_BASE = "[--text-primary:var(--sidebar-active-text)]";
 const SIDEBAR_MOTION =
   "duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none";
 const SIDEBAR_LINK_BASE =
   "relative flex items-center rounded-[var(--radius-button)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 const SIDEBAR_LINK_ACTIVE =
   "bg-[var(--sidebar-active)] font-semibold text-[var(--sidebar-active-text)] before:absolute before:inset-y-2.5 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)]";
-const SIDEBAR_LINK_IDLE =
-  "font-medium text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-active-text)]";
+// Efe (23 Ara): hover and keyboard focus are clearly visible but weaker than the selected item:
+// amber tint background, amber accent text and a half-opacity amber line on the left (the selected
+// item has the full line, its own background and bold text). Colours change in 150ms (kept with
+// reduced motion; there is no movement).
+const SIDEBAR_LINK_IDLE = [
+  "font-medium text-[var(--sidebar-foreground)]",
+  "before:absolute before:inset-y-2.5 before:-left-3 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)] before:opacity-0 before:transition-opacity before:duration-150",
+  "hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-text)] hover:before:opacity-50",
+  "focus-visible:bg-[var(--accent-subtle)] focus-visible:text-[var(--accent-text)] focus-visible:before:opacity-50",
+].join(" ");
 
 export const DESKTOP_SIDEBAR_ID = "desktop-sidebar";
 
 /**
- * Whether the desktop menu is open (REV22). Preference off: only the menu button opens it.
- * Preference on: the button is hidden and hover/focus open it. Either way, after a deliberate
- * close (Esc, backdrop, link) it stays closed until the pointer or focus leaves.
- * Efe rev48: "Her zaman açık" (pinned) keeps it open whatever happens.
+ * Whether the desktop menu is open. "Her zaman açık" (pinned, the default since Efe 22 Ara)
+ * keeps it open whatever happens; in the button mode only the menu button opens it (REV18).
+ * Efe (22 Ara): the hover/focus mode ("Fareyle aç") is gone.
  */
-export function sidebarExpanded(state: {
-  pinned?: boolean;
-  autoOpen: boolean;
-  buttonOpen: boolean;
-  hoverOpen: boolean;
-  focusOpen: boolean;
-  dismissed: boolean;
-}): boolean {
-  if (state.pinned) return true;
-  if (state.dismissed) return false;
-  if (state.autoOpen) return state.hoverOpen || state.focusOpen;
-  return state.buttonOpen;
-}
-
-export type SidebarPresence = { hoverOpen: boolean; focusOpen: boolean; dismissed: boolean };
-
-export type SidebarPresenceEvent =
-  | { type: "pointerEnter" }
-  | { type: "pointerLeave" }
-  /** `keyboard`: the focused element matches :focus-visible (Tab), not focus left behind by a mouse click. */
-  | { type: "focusIn"; keyboard: boolean }
-  | { type: "focusOut" }
-  | { type: "dismiss" }
-  | { type: "reopen" };
-
-export const INITIAL_SIDEBAR_PRESENCE: SidebarPresence = { hoverOpen: false, focusOpen: false, dismissed: false };
-
-/**
- * Pointer and focus inputs of the auto-open menu. Only keyboard focus keeps the menu open after
- * the pointer leaves; a link or item focused by a click does not, so the menu does not stick open (Efe).
- */
-export function nextSidebarPresence(state: SidebarPresence, event: SidebarPresenceEvent): SidebarPresence {
-  switch (event.type) {
-    case "pointerEnter":
-      return { ...state, hoverOpen: true };
-    case "pointerLeave":
-      return { ...state, hoverOpen: false, dismissed: false };
-    case "focusIn":
-      return { ...state, focusOpen: event.keyboard };
-    case "focusOut":
-      return { ...state, focusOpen: false, dismissed: false };
-    case "dismiss":
-      return { ...state, dismissed: true };
-    case "reopen":
-      return { ...state, dismissed: false };
-  }
-}
-
-function isKeyboardFocus(element: EventTarget): boolean {
-  if (!(element instanceof Element)) return false;
-  try {
-    return element.matches(":focus-visible");
-  } catch {
-    // Very old browsers without :focus-visible: treat focus as keyboard focus, as before.
-    return true;
-  }
+export function sidebarExpanded(state: { pinned: boolean; buttonOpen: boolean }): boolean {
+  return state.pinned || state.buttonOpen;
 }
 
 /** Menu button of the desktop rail (REV18): the only way to open the menu; same place when open, then it closes. */
@@ -167,8 +132,6 @@ type AppNavProps = {
   /** "Ad Soyad" for the user button; null/undefined shows the role only. */
   userName?: string | null;
   pendingEvaluationCountPromise: Promise<number> | null;
-  /** Unread notification count for the sidebar Bildirimler badge; null/undefined shows no badge. */
-  unreadNotificationCountPromise?: Promise<number> | null;
   /** Top-bar bell with its panel (passed in from the layout); undefined shows the disabled bell. */
   notificationBell?: ReactNode;
 };
@@ -177,7 +140,6 @@ export function AppNav({
   role,
   userName,
   pendingEvaluationCountPromise,
-  unreadNotificationCountPromise,
   notificationBell,
 }: AppNavProps) {
   const pathname = usePathname() ?? "/";
@@ -185,41 +147,31 @@ export function AppNav({
   const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
   const asideRef = useRef<HTMLElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
-  // REV18: the menu button opens and closes the menu. REV22: with "Menü ayarları" on
-  // (device preference, default off) hover/focus opens it too, as before REV18.
-  // Efe rev48: one three-way setting; "pinned" keeps the desktop menu open beside the content.
+  // Efe rev48 / 22 Ara: "pinned" (default) keeps the desktop menu open beside the content;
+  // "button": only the menu button opens and closes it.
   const sidebarMode = useSidebarMode();
-  const autoOpen = sidebarMode === "hover";
   const pinned = sidebarMode === "pinned";
   const [buttonOpen, setButtonOpen] = useState(false);
-  // Pointer/focus inputs; `dismissed`: closed on purpose (Esc, backdrop, link, button) while still inside.
-  const [presence, updatePresence] = useReducer(nextSidebarPresence, INITIAL_SIDEBAR_PRESENCE);
-  const isSidebarExpanded = sidebarExpanded({ pinned, autoOpen, buttonOpen, ...presence });
+  const isSidebarExpanded = sidebarExpanded({ pinned, buttonOpen });
 
-  // Pinned: links, Esc and page changes never close it, so nothing is left "dismissed" either.
+  // Pinned: links, Esc and page changes never close it.
   const collapseSidebar = useCallback(() => {
     if (pinned) return;
     setButtonOpen(false);
-    updatePresence({ type: "dismiss" });
   }, [pinned]);
 
-  // Pinned: the content sits beside the open menu (layout.tsx reads the width; desktop only).
+  // The content sits beside the menu: the open menu's width when pinned, the rail's otherwise
+  // (layout.tsx reads the width; desktop only). The fallback width is the pinned one (default).
   useEffect(() => {
     const root = document.documentElement;
-    if (pinned) root.style.setProperty(SIDEBAR_RAIL_WIDTH_VAR, PINNED_SIDEBAR_WIDTH);
-    else root.style.removeProperty(SIDEBAR_RAIL_WIDTH_VAR);
+    root.style.setProperty(SIDEBAR_RAIL_WIDTH_VAR, pinned ? PINNED_SIDEBAR_WIDTH : RAIL_SIDEBAR_WIDTH);
     return () => {
       root.style.removeProperty(SIDEBAR_RAIL_WIDTH_VAR);
     };
   }, [pinned]);
 
   function toggleSidebar() {
-    if (isSidebarExpanded) {
-      collapseSidebar();
-    } else {
-      updatePresence({ type: "reopen" });
-      setButtonOpen(true);
-    }
+    setButtonOpen((open) => !open);
   }
 
   useEffect(() => {
@@ -255,20 +207,19 @@ export function AppNav({
       className="contents"
     >
       {/* Blurred backdrop behind the expanded desktop sidebar; fades in lockstep with sidebar motion.
-          Not with the pinned menu: it sits beside the content, nothing to cover or click away (rev48). */}
-      {!pinned && (
+          Never with the pinned menu: it sits beside the content, nothing to cover or click away (rev48).
+          Always rendered, so a device in the button mode gets the same markup before hydration. */}
       <div
         aria-hidden="true"
         data-sidebar-backdrop=""
-        data-visible={isSidebarExpanded ? "true" : "false"}
+        data-visible={isSidebarExpanded && !pinned ? "true" : "false"}
         onClick={collapseSidebar}
         className={cn(
           "fixed inset-0 z-[25] hidden bg-[var(--sidebar-backdrop)] backdrop-blur-[4px] transition-opacity lg:block",
           SIDEBAR_MOTION,
-          isSidebarExpanded ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
+          isSidebarExpanded && !pinned ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
         )}
       />
-      )}
 
       {/* Desktop sidebar (>=1024px): 72px icon rail, opens smoothly to 272px (Efe rev50: was 312px); a long label wraps instead of being cut */}
       <aside
@@ -276,21 +227,16 @@ export function AppNav({
         id={DESKTOP_SIDEBAR_ID}
         aria-label="Yan menü"
         data-expanded={isSidebarExpanded ? "true" : "false"}
-        data-auto-open={autoOpen ? "true" : "false"}
         data-pinned={pinned ? "true" : "false"}
-        onMouseEnter={() => updatePresence({ type: "pointerEnter" })}
-        onMouseLeave={() => updatePresence({ type: "pointerLeave" })}
-        onFocus={(event) => updatePresence({ type: "focusIn", keyboard: isKeyboardFocus(event.target) })}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) updatePresence({ type: "focusOut" });
-        }}
+        // The inline script after the menu may close it before hydration (button mode).
+        suppressHydrationWarning
         className={cn(
           "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[272px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)] lg:data-[pinned=true]:shadow-none",
           SIDEBAR_MOTION,
         )}
       >
-        {/* Efe (23 Ara): a bit taller (was 76px) so the "360° Değerlendirme" wordmark fits under the logo. */}
-        <div className="relative flex h-[84px] shrink-0 items-center border-b border-[var(--sidebar-hover)]">
+        {/* #236: the head is as high as the top bar (HEAD_BAND_HEIGHT), so their bottom lines meet. */}
+        <div className={cn("relative flex shrink-0 items-center border-b border-[var(--sidebar-hover)]", HEAD_BAND_HEIGHT)}>
           <Link
             href={homePath}
             onClick={collapseSidebar}
@@ -298,44 +244,39 @@ export function AppNav({
             aria-label="Divizyon 360° Değerlendirme"
             className="relative flex h-full w-full items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
           >
+            {/* Closed rail (#236): the short "360°" centred; it fades out as the menu opens. */}
             <span
               aria-hidden="true"
+              data-sidebar-wordmark="rail"
               className={cn(
-                "pointer-events-none absolute top-[19px] left-[21px] inline-flex transition-[opacity,transform] group-data-[expanded=true]/side:scale-90 group-data-[expanded=true]/side:opacity-0",
+                "pointer-events-none absolute top-1/2 left-[11px] inline-flex -translate-y-1/2 whitespace-nowrap transition-opacity group-data-[expanded=true]/side:opacity-0",
+                MENU_WORDMARK_BASE,
                 SIDEBAR_MOTION,
               )}
             >
-              <Image
-                src="/brand/divizyon-stack-light.svg"
-                alt=""
-                width={30}
-                height={46}
-                unoptimized
-                loading="eager"
-                className="h-[46px] w-[30px] shrink-0"
-              />
+              <Wordmark360 variant="compact" className="text-[22px]" />
             </span>
+            {/* Open menu: the "Divizyon" logo with the "360° Değerlendirme" wordmark under it
+                (Efe, 23 Ara: the wordmark left the top bar and became the logo's subtitle). */}
             <span
+              aria-hidden="true"
+              data-sidebar-wordmark=""
               className={cn(
                 "flex w-[272px] shrink-0 -translate-x-1.5 flex-col items-start gap-1 pl-[26px] whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                 SIDEBAR_MOTION,
               )}
             >
-              {/* Efe (21 Ara): a bit larger, with the 360° wordmark's lava inside the letters. */}
               <SidebarLogo />
-              {/* Efe (23 Ara): the product wordmark moved here from the top bar, as the logo's subtitle. */}
               <Wordmark360 variant="sidebar" />
             </span>
           </Link>
         </div>
 
-        {/* REV22: with auto open on the menu opens on hover/focus only, so the button is hidden.
-            rev48: the pinned menu is always open, so no button either. */}
-        {sidebarMode === "button" && (
-          <div className="shrink-0 px-3 pt-3">
-            <SidebarToggle ref={toggleRef} expanded={isSidebarExpanded} onToggle={toggleSidebar} />
-          </div>
-        )}
+        {/* rev48: the pinned menu is always open, so no button. Hidden by CSS (not left out), so the
+            pre-paint script can switch a button-mode device without the links jumping. */}
+        <div className="shrink-0 px-3 pt-3 group-data-[pinned=true]/side:hidden">
+          <SidebarToggle ref={toggleRef} expanded={isSidebarExpanded} onToggle={toggleSidebar} />
+        </div>
 
         <nav aria-label="Ana menü" className="scrollbar-none flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 py-3">
           <div className="flex flex-col">
@@ -373,9 +314,6 @@ export function AppNav({
                   const showPendingBadge = Boolean(
                     item.showPendingBadge && pendingEvaluationCountPromise,
                   );
-                  const showUnreadBadge = Boolean(
-                    item.showUnreadBadge && unreadNotificationCountPromise,
-                  );
 
                   return (
                     <Link
@@ -412,13 +350,6 @@ export function AppNav({
                               variant="sidebar"
                             />
                           ) : null}
-                          {showUnreadBadge && unreadNotificationCountPromise ? (
-                            <PendingCountBadge
-                              countPromise={unreadNotificationCountPromise}
-                              variant="sidebar"
-                              kind="unread"
-                            />
-                          ) : null}
                         </span>
                       </span>
                     </Link>
@@ -430,6 +361,9 @@ export function AppNav({
         </nav>
 
       </aside>
+      {/* Efe (22 Ara): before the first paint, a device in the button mode closes the menu the server
+          rendered open (the default), so it does not flash open until hydration. */}
+      <script dangerouslySetInnerHTML={{ __html: sidebarCloseScript(DESKTOP_SIDEBAR_ID) }} />
 
       {/* Tablet collapsed icon rail (640-1023px) */}
       <Tooltip.Provider delay={200}>
@@ -437,13 +371,19 @@ export function AppNav({
           aria-label="Yan menü"
           className="hidden bg-[var(--sidebar)] text-[var(--sidebar-foreground)] sm:fixed sm:inset-y-0 sm:left-0 sm:z-30 sm:flex sm:w-[72px] sm:flex-col lg:hidden"
         >
-          <div className="flex items-center justify-center py-6">
+          <div className={cn("flex shrink-0 items-center justify-center border-b border-[var(--sidebar-hover)]", HEAD_BAND_HEIGHT)}>
             <Link
               href={homePath}
               aria-label="360° Değerlendirme"
-              className="inline-flex size-11 items-center justify-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+              className={cn(
+                "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+                MENU_WORDMARK_BASE,
+              )}
             >
-              <AppLogo variant="dark" compact />
+              {/* Efe (22 Ara): the short wordmark ("360°") in place of the Divizyon mark. */}
+              <span aria-hidden="true" data-sidebar-wordmark="" className="inline-flex">
+                <Wordmark360 className="text-[20px] lg:text-[20px]" />
+              </span>
             </Link>
           </div>
 
@@ -464,9 +404,6 @@ export function AppNav({
                   const isActive = activeHref === item.href;
                   const showPendingBadge = Boolean(
                     item.showPendingBadge && pendingEvaluationCountPromise,
-                  );
-                  const showUnreadBadge = Boolean(
-                    item.showUnreadBadge && unreadNotificationCountPromise,
                   );
 
                   return (
@@ -492,13 +429,6 @@ export function AppNav({
                                 variant="rail"
                               />
                             ) : null}
-                            {showUnreadBadge && unreadNotificationCountPromise ? (
-                              <PendingCountBadge
-                                countPromise={unreadNotificationCountPromise}
-                                variant="rail"
-                                kind="unread"
-                              />
-                            ) : null}
                           </Link>
                         }
                       />
@@ -510,13 +440,6 @@ export function AppNav({
                               <PendingCountBadge
                                 countPromise={pendingEvaluationCountPromise}
                                 variant="tooltip-suffix"
-                              />
-                            ) : null}
-                            {showUnreadBadge && unreadNotificationCountPromise ? (
-                              <PendingCountBadge
-                                countPromise={unreadNotificationCountPromise}
-                                variant="tooltip-suffix"
-                                kind="unread"
                               />
                             ) : null}
                           </Tooltip.Popup>
@@ -563,6 +486,7 @@ export function AppNav({
 
         <div className="flex shrink-0 items-center gap-1">
           <ThemeToggle />
+          {notificationBell}
           <Popover.Root open={mobileProfileOpen} onOpenChange={setMobileProfileOpen}>
           <Popover.Trigger
             aria-label="Profil menüsü"
@@ -589,13 +513,6 @@ export function AppNav({
                   <UserRound className="size-4" aria-hidden="true" /> Profilim
                 </Link>
                 <Link
-                  href="/bildirimler"
-                  onClick={() => setMobileProfileOpen(false)}
-                  className="flex min-h-11 items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
-                >
-                  <Bell className="size-4" aria-hidden="true" /> Bildirimler
-                </Link>
-                <Link
                   href="/ayarlar"
                   onClick={() => setMobileProfileOpen(false)}
                   className="flex min-h-11 items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
@@ -610,19 +527,22 @@ export function AppNav({
         </div>
       </header>
 
-      {/* Top bar (>=640px): theme, notifications and user menu on the right. Efe (23 Ara): the big
-          wordmark moved into the desktop menu; only the tablet rail (640-1023px) keeps a compact "360°" here. */}
+      {/* Top bar (>=640px): theme, bell and profile on the right, breadcrumb for screen readers.
+          Efe (23 Ara): as high as the side menu's head, with its bottom line on the same line. The
+          wordmark is not here: it is under the logo in the desktop menu and "360°" heads the tablet rail. */}
       <header
         data-app-topbar
         className={cn(
-          "relative z-20 hidden w-full sm:block sm:pl-[72px] lg:pl-[var(--sidebar-rail-width,72px)] lg:transition-[padding-left]",
+          "relative z-20 hidden w-full border-b border-[var(--border-default)] sm:block sm:pl-[72px] lg:pl-[var(--sidebar-rail-width,272px)] lg:transition-[padding-left]",
+          // The line is inside the band (border-box), like the side menu's head.
+          HEAD_BAND_HEIGHT,
           SIDEBAR_MOTION,
         )}
       >
         {/* Same box as <main> (layout.tsx): centred 1440px column right of the 72px rail (Efe rev19). */}
         <div
           data-app-topbar-row=""
-          className="mx-auto flex w-full max-w-[1440px] items-center gap-4 px-6 pt-3 lg:px-10"
+          className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-4 px-6 lg:px-10"
       >
         {/* Prototype has no visible breadcrumb; kept for screen readers. */}
         <nav aria-label="Konum" className="sr-only">
@@ -640,13 +560,8 @@ export function AppNav({
             </li>
           </ol>
         </nav>
-        <Link
-          href={homePath}
-          data-topbar-wordmark=""
-          className="inline-flex shrink-0 items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-default)] lg:hidden"
-        >
-          <Wordmark360 variant="compact" />
-        </Link>
+        {/* Efe (22-23 Ara): no wordmark here any more; the page title (h1) sits in this band on the
+            left (layout.tsx). Bell, theme and profile stay on the right. */}
         {/* The bell comes from the layout; without it the disabled prototype bell shows.
             Efe (21 Ara): the top-bar search box was removed. */}
         <div className="ml-auto flex items-center gap-1.5">
@@ -737,6 +652,10 @@ export function AppNav({
         <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
           <DialogPopup placement="bottom">
             <DialogHeader>
+              {/* Efe (22 Ara): on phones the wordmark shows when this menu opens (no side menu there). */}
+              <span aria-hidden="true" data-sheet-wordmark="" className="inline-flex">
+                <Wordmark360 subtitle="always" className="text-[22px] lg:text-[22px]" />
+              </span>
               <DialogTitle>Diğer sayfalar</DialogTitle>
             </DialogHeader>
             <nav aria-label="Diğer menü öğeleri" className="mt-4 flex flex-col gap-1">

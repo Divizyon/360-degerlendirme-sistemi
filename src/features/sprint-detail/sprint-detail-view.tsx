@@ -4,7 +4,7 @@
 // istatistik kartları; yetkinlik değişim kartı; "Yetkinlik puanları" tablosu; "Direktör için öneriler".
 // Modelde boş (null ya da boş liste) gelen bölümün kartı çizilmez. Server Component; hesap yok, her şey
 // SprintDetailModel'den (sample.ts / data.ts) hazır gelir.
-import Link from "next/link";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { cn } from "@/lib/utils";
 import { formatScore } from "@/features/team-results/results-overview";
@@ -39,22 +39,6 @@ function SampleDataBadge() {
     >
       Örnek veri
     </span>
-  );
-}
-
-function BackLink({ href }: { href: string }) {
-  return (
-    <Link
-      href={href}
-      data-slot="back-link"
-      className={cn(
-        "inline-flex w-fit items-center gap-1 text-sm font-semibold text-[var(--accent-text)] hover:underline",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-      )}
-    >
-      <span aria-hidden="true">‹</span>
-      {BACK_LINK_LABEL}
-    </Link>
   );
 }
 
@@ -177,7 +161,8 @@ function SprintHeroCard({ model }: { model: SprintDetailModel }) {
 export function SprintDetailView({ model }: { model: SprintDetailModel }) {
   return (
     <div className="flex flex-col gap-6">
-      <BackLink href={model.backHref} />
+      {/* #236: ortak geri bağlantısı (ui-kit BackLink). */}
+      <BackLink href={model.backHref}>{BACK_LINK_LABEL}</BackLink>
       <header className="flex flex-col gap-2 border-b border-[var(--border-default)] pb-5">
         <h1>
           {model.sprintName}
