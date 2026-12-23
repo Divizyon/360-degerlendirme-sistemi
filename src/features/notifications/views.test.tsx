@@ -13,6 +13,7 @@ vi.mock("./actions", () => ({
   savePreferencesAction: vi.fn(),
 }));
 
+import { NOTIFICATIONS_SAMPLE_NOTE } from "./notification-feed";
 import { toNotificationItem } from "./notifications";
 import { NotificationsView } from "./notifications-view";
 import { SettingsView } from "./settings-view";
@@ -29,32 +30,60 @@ const item = toNotificationItem({
 });
 
 describe("NotificationsView", () => {
-  it("shows filter pills, the unread count and linked rows", () => {
+  it("lists real notifications as plain rows: message, sender, date and time, unread dot and link", () => {
     const html = renderToStaticMarkup(
       <NotificationsView
-        data={{ filter: "unread", items: [item], totalCount: 3, unreadCount: 1 }}
+        data={{ filter: "all", items: [item], totalCount: 3, unreadCount: 1 }}
         nowIso="2026-12-19T12:00:00Z"
       />,
     );
     expect(html).toContain(">Bildirimler</h1>");
-    expect(html).toContain('href="/bildirimler?filtre=okunmamis"');
-    expect(html).toContain('aria-current="page"');
-    expect(html).toContain("Değerlendirme hatırlatması");
-    expect(html).toContain("Sprint 5 · 2 görev bekliyor");
-    expect(html).toContain("2 saat önce");
+    expect(html).not.toContain("Örnek veri");
+    expect(html).toMatch(/<ul[^>]*aria-label="Bildirimler"/);
+    expect(html).toContain("Değerlendirme hatırlatması · Sprint 5 · 2 görev bekliyor");
+    expect(html).toContain('data-slot="notification-sender"');
+    expect(html).toMatch(/data-slot="notification-sender"[^>]*>Sistem</);
+    expect(html).toContain('<time dateTime="2026-12-19T10:00:00Z"');
+    expect(html).toMatch(/data-slot="notification-date"[^>]*>19 Aralık 2026</);
+    expect(html).toMatch(/data-slot="notification-time"[^>]*>13:00</);
     expect(html).toContain('href="/degerlendirmelerim"');
     expect(html).toContain("Okunmadı");
+    expect(html).toContain("Tümünü okundu işaretle");
+    // No filter pills or card list any more (Efe, 23 Ara).
+    expect(html).not.toContain('aria-label="Bildirim filtresi"');
   });
 
-  it("distinguishes no notifications from an empty filter", () => {
-    const empty = renderToStaticMarkup(
-      <NotificationsView data={{ filter: "all", items: [], totalCount: 0, unreadCount: 0 }} nowIso="2026-12-19T12:00:00Z" />,
+  it("shows the sample list with the badge and note when there are no notifications", () => {
+    const html = renderToStaticMarkup(
+      <NotificationsView data={{ filter: "all", items: [], totalCount: 0, unreadCount: 0 }} nowIso="2026-12-23T12:00:00Z" />,
     );
-    expect(empty).toContain("Henüz bildirim yok");
+    expect(html).toContain('data-slot="sample-data-badge"');
+    expect(html).toMatch(new RegExp(`<p role="status"[^>]*>${NOTIFICATIONS_SAMPLE_NOTE}</p>`));
+    expect(html).not.toContain("Tümünü okundu işaretle");
+    expect(html).not.toContain("<a ");
+    const messages = [...html.matchAll(/data-slot="notification-message"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    expect(messages).toEqual([
+      "Günlük sprintinin puanı düştü.",
+      "Marketplace sonuçlarını görmek için yetki istedi.",
+      "Günlük sprintinde 3 form eksik.",
+      "Aralık sonuçları yayınlandı.",
+      "Aralık dönemi 31 Aralık&#x27;ta kapanıyor.",
+    ]);
+    const senders = [...html.matchAll(/data-slot="notification-sender"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    expect(senders).toEqual(["Sistem", "Ayşe Kaya · Ürün Yöneticisi", "Sistem", "Selin Arslan · İnsan Kaynakları", "Sistem"]);
+    const dates = [...html.matchAll(/data-slot="notification-date"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    expect(dates).toEqual(["23 Aralık 2026", "23 Aralık 2026", "23 Aralık 2026", "22 Aralık 2026", "21 Aralık 2026"]);
+    const times = [...html.matchAll(/data-slot="notification-time"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    expect(times).toEqual(["09:12", "10:40", "11:05", "17:30", "09:00"]);
+  });
+
+  it("shows an empty state, not sample data, when only the filter is empty", () => {
     const filtered = renderToStaticMarkup(
       <NotificationsView data={{ filter: "access", items: [], totalCount: 4, unreadCount: 0 }} nowIso="2026-12-19T12:00:00Z" />,
     );
     expect(filtered).toContain("Bu filtrede bildirim yok");
+    expect(filtered).not.toContain("Örnek veri");
+    expect(filtered).toContain('href="/bildirimler"');
   });
 });
 
