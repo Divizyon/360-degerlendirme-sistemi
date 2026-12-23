@@ -153,14 +153,14 @@ describe("ResultsModeSwitch", () => {
     expect(html).toContain('href="/sonuclar/ekipler?gorunum=envanter&amp;iterasyon=97&amp;sprint=122&amp;ekip=1"');
   });
 
-  it("sekmeler tarayıcı sekmesi; işlemler araç çubuğunda, seçici ve işlem yoksa boş panel gizli (Efe, 23 Ara)", () => {
+  it("sekmeler tarayıcı sekmesi; işlemler araç çubuğunda, seçici ve işlem yoksa yalnız çizgi kalır (Efe, 23 Ara)", () => {
     const html = renderToStaticMarkup(
       <ResultsModeSwitch current="sprint" iterations={iterations} iterationId={97} actions={<span data-slot="actions" />} />,
     );
     expect(html).toContain('data-browser-tab="active"');
     expect(html).not.toContain(">Sonuç türü<");
     expect(html.indexOf("data-browser-tab-panel")).toBeLessThan(html.indexOf('data-slot="actions"'));
-    const hiddenPanel = "[data-browser-tab-panel]]:hidden";
+    const hiddenPanel = "[data-browser-tab-panel]]:border-b-0";
     expect(html).not.toContain(hiddenPanel);
     expect(renderToStaticMarkup(<ResultsModeSwitch current="envanter" />)).toContain(hiddenPanel);
   });

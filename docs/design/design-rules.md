@@ -373,6 +373,7 @@ Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak ha
 | İlerleme çubuğu | Yükseklik 12px, uç 4px, zemin `--bg-muted`, dolgu `--text-primary` (turuncu değil), yanında yüzde yazısı |
 | Avatar | 40px daire, zemin `--bg-inverse`, baş harfler `--text-on-inverse` 600 |
 | Sekmeler | Köşeli (4px) grup, zemin `--bg-muted`, seçili sekme `--bg-surface` + `--text-primary` |
+| Tarayıcı sekmeleri (`BrowserTabs`; Efe, 23 Ara) | Sayfanın ana bölümleri. Seçili sekme panelle aynı zemin ve kenarda, üst köşeleri ve panel köşeleri 11px (4px kuralının istisnası), altta panele dışa kavisle bağlanır; pasif sekmede hover zemini 8px |
 | Boş durum | Kesikli kenar (1.5px `--border-strong`), ortada ikon, başlık, 1 cümle açıklama, en fazla 1 eylem düğmesi |
 | Onay penceresi | Merkezde, 4px köşe, arka plan %55 siyah, odak pencereye hapsolur, Esc kapatır, birincil eylem sağda |
 | Toast | Sağ altta 4 sn, `--bg-inverse` zemin, `--text-on-inverse` yazı, kapatılabilir |

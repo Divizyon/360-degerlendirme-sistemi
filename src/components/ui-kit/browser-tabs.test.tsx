@@ -14,10 +14,24 @@ describe("BrowserTabs (Efe 23 Ara: Chrome-like tabs joined to the panel)", () =>
     );
     expect(html).toContain('aria-label="Dönem bölümleri"');
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html).toMatch(/<a aria-current="page" data-browser-tab="active" class="[^"]*rounded-t-lg[^"]*border-b-0[^"]*bg-\[var\(--bg-surface\)\][^"]*" href="\?sekme=c">/);
-    // The content sits in the panel right under the tabs; the panel has no top border (the strip draws it).
-    expect(html).toMatch(/data-browser-tab-panel="" class="[^"]*border-t-0[^"]*bg-\[var\(--bg-surface\)\][^"]*"><p>İçerik<\/p>/);
+    expect(html).toMatch(/<a aria-current="page" data-browser-tab="active" class="[^"]*rounded-t-\[11px\][^"]*border-b-0[^"]*bg-\[var\(--bg-surface\)\][^"]*" href="\?sekme=c">/);
+    // The content sits in the panel right under the tabs; the strip overlaps its top line.
+    expect(html).toMatch(/<nav[^>]*class="[^"]*-mb-px/);
+    expect(html).toMatch(/data-browser-tab-panel="" class="[^"]*bg-\[var\(--bg-surface\)\][^"]*"><p>İçerik<\/p>/);
     for (const tab of TABS) expect(html).toContain(`href="${tab.href}"`);
+  });
+
+  it("curves outwards into the panel; the first tab runs straight down the panel's left edge", () => {
+    const render = (current: string) =>
+      renderToStaticMarkup(
+        <BrowserTabs label="x" tabs={TABS} current={current}>
+          <p />
+        </BrowserTabs>,
+      );
+    expect(render("c").match(/data-browser-tab-curve="[a-z]+"/g)).toEqual(['data-browser-tab-curve="left"', 'data-browser-tab-curve="right"']);
+    expect(render("c")).not.toContain("rounded-tl-none");
+    expect(render("a").match(/data-browser-tab-curve="[a-z]+"/g)).toEqual(['data-browser-tab-curve="right"']);
+    expect(render("a")).toContain("rounded-tl-none");
   });
 
   it("puts separators between the other tabs, none next to the chosen one", () => {

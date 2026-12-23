@@ -8,7 +8,6 @@ import type * as React from "react";
 
 import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
-import { cn } from "@/lib/utils";
 
 import { ALL_TEAMS_ID, ALL_TEAMS_LABEL, RESULTS_MODES, resultsModeHref, type ResultsMode } from "./results-mode";
 
@@ -79,7 +78,7 @@ export function ResultsModeSwitch({
       ]
     : [];
 
-  // Hata durumunda seçici de işlem de yoksa boş panel çizilmez.
+  // Hata durumunda seçici de işlem de yoksa panelden yalnız sekmelerin altındaki çizgi kalır.
   const emptyToolbar = iterationOptions.length + sprintOptions.length + teamOptions.length === 0 && !actions;
 
   return (
@@ -92,7 +91,11 @@ export function ResultsModeSwitch({
           label: mode.label,
           href: resultsModeHref(mode.id, { iterationId, sprintId, teamId }),
         }))}
-        className={cn("[&>[data-browser-tab-panel]]:p-3", emptyToolbar && "[&>[data-browser-tab-panel]]:hidden")}
+        className={
+          emptyToolbar
+            ? "[&>[data-browser-tab-panel]]:rounded-none [&>[data-browser-tab-panel]]:border-x-0 [&>[data-browser-tab-panel]]:border-b-0 [&>[data-browser-tab-panel]]:p-0"
+            : "[&>[data-browser-tab-panel]]:p-3"
+        }
       >
         <div className="flex flex-wrap items-center gap-3">
           {iterationOptions.length > 0 && (
