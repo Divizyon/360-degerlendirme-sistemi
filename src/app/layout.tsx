@@ -6,7 +6,6 @@ import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evalu
 import { AppShellFallback } from "@/features/login/app-shell-fallback";
 import { THEME_INIT_SCRIPT } from "@/features/login/theme";
 import { AppShell } from "@/features/login/top-nav";
-import { getUnreadNotificationCount } from "@/features/notifications/data";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { SIDEBAR_INIT_SCRIPT } from "@/lib/sidebar-mode";
 import { cn } from "@/lib/utils";
@@ -79,7 +78,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={<AppShellFallback />}>
             <AppShell
               loadAssignedEvaluations={getAssignedEvaluations}
-              loadUnreadNotificationCount={getUnreadNotificationCount}
               notificationBell={<NotificationBell />}
             />
           </Suspense>

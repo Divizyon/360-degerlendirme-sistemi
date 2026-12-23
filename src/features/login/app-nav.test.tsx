@@ -1,4 +1,3 @@
-import { prerender } from "react-dom/static";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -239,27 +238,20 @@ describe("AppNav desktop shell", () => {
     expect(closed).toContain(`type="button"`);
   });
 
-  it("renders Bildirimler in the desktop sidebar with unread count badge for all 4 roles while keeping top-bar bell", async () => {
+  it("has no Bildirimler link in the menus; the bell is in the phone and the desktop top bar (Efe, 23 Ara)", () => {
     for (const role of ROLES) {
-      const { prelude } = await prerender(
+      const html = renderToStaticMarkup(
         <AppNav
           role={role}
           pendingEvaluationCountPromise={null}
-          unreadNotificationCountPromise={Promise.resolve(4)}
           notificationBell={<button type="button" data-testid="top-bell">Zil</button>}
         />,
       );
-      const html = await new Response(prelude).text();
-      const asideStart = html.indexOf('<aside aria-label="Yan menü"');
-      const asideEnd = html.indexOf("</aside>", asideStart);
-      const desktopAside = html.slice(asideStart, asideEnd);
-
-      expect(desktopAside).toContain('href="/bildirimler"');
-      expect(desktopAside).toContain(">Bildirimler</span>");
-      expect(desktopAside).toContain("lucide-bell");
-      expect(html).toContain('data-unread-badge="sidebar"');
-      expect(html).toContain(">4<span");
-      expect(html).toContain('data-testid="top-bell"');
+      expect(html).not.toContain('href="/bildirimler"');
+      expect(html).not.toContain(">Hesap</p>");
+      const [phone, desktop] = html.split("<header").slice(1);
+      expect(phone).toContain('data-testid="top-bell"');
+      expect(desktop).toContain('data-testid="top-bell"');
     }
   });
 

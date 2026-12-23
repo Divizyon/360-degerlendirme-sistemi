@@ -131,8 +131,6 @@ type AppNavProps = {
   /** "Ad Soyad" for the user button; null/undefined shows the role only. */
   userName?: string | null;
   pendingEvaluationCountPromise: Promise<number> | null;
-  /** Unread notification count for the sidebar Bildirimler badge; null/undefined shows no badge. */
-  unreadNotificationCountPromise?: Promise<number> | null;
   /** Top-bar bell with its panel (passed in from the layout); undefined shows the disabled bell. */
   notificationBell?: ReactNode;
 };
@@ -141,7 +139,6 @@ export function AppNav({
   role,
   userName,
   pendingEvaluationCountPromise,
-  unreadNotificationCountPromise,
   notificationBell,
 }: AppNavProps) {
   const pathname = usePathname() ?? "/";
@@ -305,9 +302,6 @@ export function AppNav({
                   const showPendingBadge = Boolean(
                     item.showPendingBadge && pendingEvaluationCountPromise,
                   );
-                  const showUnreadBadge = Boolean(
-                    item.showUnreadBadge && unreadNotificationCountPromise,
-                  );
 
                   return (
                     <Link
@@ -342,13 +336,6 @@ export function AppNav({
                             <PendingCountBadge
                               countPromise={pendingEvaluationCountPromise}
                               variant="sidebar"
-                            />
-                          ) : null}
-                          {showUnreadBadge && unreadNotificationCountPromise ? (
-                            <PendingCountBadge
-                              countPromise={unreadNotificationCountPromise}
-                              variant="sidebar"
-                              kind="unread"
                             />
                           ) : null}
                         </span>
@@ -406,9 +393,6 @@ export function AppNav({
                   const showPendingBadge = Boolean(
                     item.showPendingBadge && pendingEvaluationCountPromise,
                   );
-                  const showUnreadBadge = Boolean(
-                    item.showUnreadBadge && unreadNotificationCountPromise,
-                  );
 
                   return (
                     <Tooltip.Root key={item.href}>
@@ -433,13 +417,6 @@ export function AppNav({
                                 variant="rail"
                               />
                             ) : null}
-                            {showUnreadBadge && unreadNotificationCountPromise ? (
-                              <PendingCountBadge
-                                countPromise={unreadNotificationCountPromise}
-                                variant="rail"
-                                kind="unread"
-                              />
-                            ) : null}
                           </Link>
                         }
                       />
@@ -451,13 +428,6 @@ export function AppNav({
                               <PendingCountBadge
                                 countPromise={pendingEvaluationCountPromise}
                                 variant="tooltip-suffix"
-                              />
-                            ) : null}
-                            {showUnreadBadge && unreadNotificationCountPromise ? (
-                              <PendingCountBadge
-                                countPromise={unreadNotificationCountPromise}
-                                variant="tooltip-suffix"
-                                kind="unread"
                               />
                             ) : null}
                           </Tooltip.Popup>
@@ -502,6 +472,7 @@ export function AppNav({
 
         <div className="flex shrink-0 items-center gap-1">
           <ThemeToggle />
+          {notificationBell}
           <Popover.Root open={mobileProfileOpen} onOpenChange={setMobileProfileOpen}>
           <Popover.Trigger
             aria-label="Profil menüsü"
@@ -526,13 +497,6 @@ export function AppNav({
                   className="flex min-h-11 items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
                 >
                   <UserRound className="size-4" aria-hidden="true" /> Profilim
-                </Link>
-                <Link
-                  href="/bildirimler"
-                  onClick={() => setMobileProfileOpen(false)}
-                  className="flex min-h-11 items-center gap-2.5 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
-                >
-                  <Bell className="size-4" aria-hidden="true" /> Bildirimler
                 </Link>
                 <Link
                   href="/ayarlar"

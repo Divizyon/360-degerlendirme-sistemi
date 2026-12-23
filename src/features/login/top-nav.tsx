@@ -20,15 +20,12 @@ import { ThemeToggle } from "./theme-toggle";
 
 type AppShellProps = {
   loadAssignedEvaluations: () => Promise<ActionResult<AssignedEvaluationsForBadge>>;
-  /** Unread notification count for the sidebar Bildirimler badge (same RPC as the top-bar bell). */
-  loadUnreadNotificationCount?: () => Promise<ActionResult<number>>;
   /** Top-bar bell (notifications feature), rendered only for a signed-in user with a role. */
   notificationBell?: ReactNode;
 };
 
 export async function AppShell({
   loadAssignedEvaluations,
-  loadUnreadNotificationCount,
   notificationBell,
 }: AppShellProps) {
   // Per-request session read: stop build prerender here under cacheComponents.
@@ -60,21 +57,12 @@ export async function AppShell({
       current.role,
       loadAssignedEvaluations,
     );
-    const unreadNotificationCountPromise = loadUnreadNotificationCount
-      ? loadUnreadNotificationCount()
-          .then((result) => (result.ok && result.data > 0 ? result.data : 0))
-          .catch((error: unknown) => {
-            console.error("[AppShell] unread notifications", error);
-            return 0;
-          })
-      : null;
 
     return (
       <AppNav
         role={current.role}
         userName={current.userName}
         pendingEvaluationCountPromise={pendingEvaluationCountPromise}
-        unreadNotificationCountPromise={unreadNotificationCountPromise}
         notificationBell={notificationBell}
       />
     );
