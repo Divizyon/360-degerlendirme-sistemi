@@ -4,7 +4,6 @@
 // "Tümü" türsüz yorumları da gösterir. Yorumlar anonimdir: yalnız metin ve tür gelir.
 import { useState } from "react";
 import { Info } from "lucide-react";
-import { cn } from "cn";
 
 import {
   COMMENT_KIND_LABELS,
@@ -13,6 +12,7 @@ import {
   filterByCommentKind,
   type CommentKindTab,
 } from "@/lib/comment-kinds";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 
 import type { FeedbackComment } from "./load-my-feedback";
 
@@ -29,23 +29,15 @@ export function FeedbackComments({ comments }: { comments: readonly FeedbackComm
         <h2 id="my-feedback-comments" className="text-h3">
           Açık uçlu geri bildirimler
         </h2>
-        <div
-          className="inline-flex gap-0.5 rounded-[var(--radius-card)] bg-[var(--bg-muted)] p-1"
-          role="group"
-          aria-label="Yorum türü"
-        >
+        {/* Efe (23 Ara): the shared segmented look (chosen = accent), like the other choices. */}
+        <div className={SEGMENTED_RAIL_CLASS} role="group" aria-label="Yorum türü">
           {TABS.map((key) => (
             <button
               key={key}
               type="button"
               aria-pressed={tab === key}
               onClick={() => setTab(key)}
-              className={cn(
-                "cursor-pointer rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-                tab === key
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-              )}
+              className={segmentedButtonClass(tab === key)}
             >
               {COMMENT_KIND_TAB_LABELS[key]} · {counts[key]}
             </button>

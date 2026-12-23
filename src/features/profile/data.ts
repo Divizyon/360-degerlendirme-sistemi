@@ -50,28 +50,16 @@ export async function getProfilePageData(): Promise<ActionResult<ProfilePageData
       };
     },
 
-    async getTeamId(userId) {
-      const row = check(
-        await (await supabase())
-          .schema("deg360")
-          .from("profiles")
-          .select("team_id")
-          .eq("user_id", userId)
-          .maybeSingle(),
+    async getTeamNames(userId) {
+      // Ekip ortak şemadan okunur (AGENTS.md §6); deg360.profiles.team_id doldurulmadığı için "Atanmamış" görünüyordu.
+      const ortak = (await supabase()).schema("ortak");
+      const members = check(
+        await ortak.from("squad_members").select("squad_id").eq("user_id", userId).is("left_on", null),
       );
-      return row?.team_id ?? null;
-    },
-
-    async getTeamName(teamId) {
-      const row = check(
-        await (await supabase())
-          .schema("ortak")
-          .from("squads")
-          .select("name")
-          .eq("id", teamId)
-          .maybeSingle(),
-      );
-      return row?.name ?? null;
+      const ids = [...new Set((members ?? []).map((row) => row.squad_id))];
+      if (ids.length === 0) return [];
+      const squads = check(await ortak.from("squads").select("name").in("id", ids).order("name"));
+      return (squads ?? []).map((row) => row.name);
     },
 
     async hasPeerReviewAccess() {

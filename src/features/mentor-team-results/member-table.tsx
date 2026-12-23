@@ -2,7 +2,7 @@
 
 // Mentorun ekip sonuçlarında üye tablosu ve satır çekmecesi (prototip PAGES.mekip + memberDrawer).
 // Veri sunucuda kurulur (member-rows.ts). Değerlendirici sayısına göre puan gizlenmez (PO, 22 Aralık 2026).
-import { ChevronRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { formatScore } from "@/features/results/calculate-results";
 import { formatSelfGap, SELF_GAP_LABELS } from "@/features/results/self-gap";
 import { WeightBreakdown } from "@/features/results/weight-breakdown";
 import { Radar, RadarLegend, type RadarSeries } from "@/components/ui-kit/radar";
+import { ROW_LINK_ROW, ROW_STRETCH } from "@/components/ui-kit/row-link";
 import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
 
 import type { MentorMemberRow, MemberPeer } from "./member-rows";
@@ -84,14 +85,12 @@ export function MemberTable({ members, periodLabel }: { members: readonly Mentor
             <TableHead>Akran</TableHead>
             <TableHead>Mentor (sen)</TableHead>
             <TableHead>Öz farkı</TableHead>
-            <TableHead>
-              <span className="sr-only">Ayrıntı</span>
-            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {members.map((row) => (
-            <TableRow key={row.id} className="cursor-pointer" onClick={() => setOpenId(row.id)}>
+            // Efe (23 Ara): the whole row opens the member's drawer through the name button; no chevron.
+            <TableRow key={row.id} className={ROW_LINK_ROW}>
               <TableCell className="font-semibold">
                 <span className="flex items-center gap-2.5">
                   <span
@@ -100,7 +99,14 @@ export function MemberTable({ members, periodLabel }: { members: readonly Mentor
                   >
                     {memberInitials(row.name)}
                   </span>
-                  <span>{row.name}</span>
+                  <button
+                    type="button"
+                    className={`${ROW_STRETCH} cursor-pointer text-left font-semibold`}
+                    aria-label={`${row.name} ayrıntısı`}
+                    onClick={() => setOpenId(row.id)}
+                  >
+                    {row.name}
+                  </button>
                 </span>
               </TableCell>
               <TableCell numeric>
@@ -113,20 +119,6 @@ export function MemberTable({ members, periodLabel }: { members: readonly Mentor
               <TableCell>{score(row.mentor)}</TableCell>
               <TableCell>
                 <GapCell row={row} />
-              </TableCell>
-              <TableCell numeric>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`${row.name} ayrıntısı`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setOpenId(row.id);
-                  }}
-                >
-                  <ChevronRight aria-hidden="true" />
-                </Button>
               </TableCell>
             </TableRow>
           ))}

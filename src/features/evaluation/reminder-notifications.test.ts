@@ -759,3 +759,18 @@ describe("period start notifications (US 8.1.1 AC2)", () => {
     ).toBe("Değerlendirme dönemi için hatırlatma");
   });
 });
+
+describe("a period that ends at midnight", () => {
+  it("is due on the day before, at 23:59", () => {
+    const text = formatReminderNotification({
+      periodTitle: "SPR-01",
+      raterTypes: ["teammate"],
+      pendingCount: 1,
+      endsAt: "2026-12-31T21:00:00Z",
+      now: new Date("2026-12-31T09:00:00Z"),
+    });
+    expect(text.title).toBe("SPR-01 için bugün son gün");
+    expect(text.deadlineText).toBe("Son saat: 23:59");
+    expect(formatNotificationDeadline("2026-12-31T21:00:00Z")).toBe("Son gün: 31 Aralık, 23:59");
+  });
+});

@@ -4,6 +4,7 @@ import { BACK_TO_TASKS_LABEL, resolveFormReturn } from "@/features/evaluation/fo
 
 import {
   NEXT_EVALUATION_LABEL,
+  submittedMessage,
   submittedNextStep,
 } from "./evaluation-submitted";
 
@@ -29,5 +30,13 @@ describe("submittedNextStep", () => {
     const next = new URL(submittedNextStep("a1", back).href, "http://localhost");
     expect(next.pathname).toBe("/degerlendirmeler/a1");
     expect(next.searchParams.get("geri")).toBe(back.href);
+  });
+});
+
+describe("submittedMessage", () => {
+  it("says how many forms are left, or that none is waiting", () => {
+    expect(submittedMessage(2)).toBe("Gönderildi, 2 form kaldı");
+    expect(submittedMessage(0)).toBe("Gönderildi, bekleyen formun kalmadı");
+    expect(submittedMessage(null)).toBe("Değerlendirmen gönderildi.");
   });
 });

@@ -31,7 +31,9 @@ describe("MyFeedbackView", () => {
     expect(html).toContain("Genel puan");
     expect(html).toContain("4,3");
     expect(html).not.toContain("Yetkinlik bazında");
-    expect(html).toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
+    // Efe (23 Ara): no separate anonymity box; the comments' badge says it.
+    expect(html).not.toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
+    expect(html).toContain("Yorumlar anonimdir");
 
     // Kelime bulutu tek yerde ve açık uçlu yorumların üstünde yer alır.
     const cloudMatches = html.match(/Seni anlatan kelimeler/g) ?? [];
@@ -73,7 +75,7 @@ describe("MyFeedbackView", () => {
     );
 
     expect(html).toContain(MY_FEEDBACK_MESSAGES.noFeedback);
-    expect(html).toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
+    expect(html).not.toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
     expect(html).toContain("Sprint 2 · Squad Alfa");
     expect(html.toLocaleLowerCase("tr")).not.toContain("yeterli");
   });
@@ -185,18 +187,18 @@ describe("MyFeedbackView önceki dönem farkı", () => {
 });
 
 describe("MyFeedbackView embedded modu", () => {
-  it("h1 yerine h2 başlığı çizer; dönem seçimi sayfanın üst barındadır", () => {
+  it("gömülüyken başlık çizmez (sekme adı söyler, Efe 23 Ara); dönem seçimi sayfanın üst barındadır", () => {
     const html = renderToStaticMarkup(
       <MyFeedbackView data={fullData} embedded />,
     );
 
     expect(html).not.toContain("<h1");
-    expect(html).toContain("<h2");
-    expect(html).toContain("Gelen geri bildirimler");
+    expect(html).not.toContain("Gelen geri bildirimler");
+    expect(html).not.toContain("Seninle ilgili yayımlanmış");
     expect(html).not.toContain("?donem=p1");
   });
 
-  it("dönem yokken embedded modda h1 yerine h2 gösterir", () => {
+  it("dönem yokken embedded modda da başlık çizmez, boş durumu gösterir", () => {
     const html = renderToStaticMarkup(
       <MyFeedbackView
         data={{
@@ -212,7 +214,8 @@ describe("MyFeedbackView embedded modu", () => {
     );
 
     expect(html).not.toContain("<h1");
-    expect(html).toContain("Gelen geri bildirimler");
+    expect(html).not.toContain("Gelen geri bildirimler");
+    expect(html).toContain('data-slot="empty-state"');
     expect(html).toContain(MY_FEEDBACK_MESSAGES.noFeedback);
   });
 });

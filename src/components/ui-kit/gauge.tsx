@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { cn } from "cn";
 
 import { gaugeFraction, gaugeNeedleAngle, gaugePoint } from "@/lib/ui-kit/geometry";
@@ -10,6 +11,8 @@ type GaugeProps = {
   label: string;
   /** Text for screen readers and the tooltip; defaults to the value with a Turkish comma. */
   valueText?: string;
+  /** Fill from zero when first drawn (globals.css .overview-gauge-*; none with reduced motion). */
+  rise?: boolean;
   className?: string;
 };
 
@@ -21,7 +24,7 @@ const R = 110;
 const STROKE = 20;
 
 /** Half-circle meter with a needle (prototype `gauge`), default scale 1–5. */
-export function Gauge({ value, min = 1, max = 5, label, valueText, className }: GaugeProps) {
+export function Gauge({ value, min = 1, max = 5, label, valueText, rise = false, className }: GaugeProps) {
   const fraction = gaugeFraction(value, min, max);
   const arcLength = Math.PI * R;
   const angle = gaugeNeedleAngle(value, min, max);
@@ -48,6 +51,7 @@ export function Gauge({ value, min = 1, max = 5, label, valueText, className }: 
           strokeLinecap="round"
           strokeDasharray={arcLength}
           strokeDashoffset={arcLength * (1 - fraction)}
+          className={rise ? "overview-gauge-arc" : undefined}
         />
       )}
       {ticks.map((tick) => {
@@ -66,7 +70,16 @@ export function Gauge({ value, min = 1, max = 5, label, valueText, className }: 
         );
       })}
       <g transform={`rotate(${angle} ${CX} ${CY})`}>
-        <path d={`M${CX - 5} ${CY} L${CX} ${CY - R + 18} L${CX + 5} ${CY}Z`} fill="var(--text-primary)" />
+        <path
+          d={`M${CX - 5} ${CY} L${CX} ${CY - R + 18} L${CX + 5} ${CY}Z`}
+          fill="var(--text-primary)"
+          className={rise ? "overview-gauge-needle" : undefined}
+          style={
+            rise
+              ? ({ "--needle-from": `${-90 - angle}deg`, transformOrigin: `${CX}px ${CY}px` } as React.CSSProperties)
+              : undefined
+          }
+        />
       </g>
       <circle cx={CX} cy={CY} r={9} fill="var(--text-primary)" />
       <circle cx={CX} cy={CY} r={3.5} fill="var(--accent-default)" />

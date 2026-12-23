@@ -1,6 +1,7 @@
 import { cn } from "cn";
 
-// Prototype `.seg`: sunken cream rail, the selected button raised on a light tile.
+// Prototype `.seg`: sunken cream rail. Efe (23 Ara): the selected button is amber (--accent-default with
+// --text-on-accent, bold) in every segment of the project; unselected ones stay plain.
 // Class helpers (not a component) so each screen keeps its own buttons, roles and handlers.
 
 /** Rail around the buttons (put `role="group"` and an aria-label on it). */
@@ -12,7 +13,7 @@ export function segmentedButtonClass(selected: boolean, className?: string): str
   return cn(
     "inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-button)] px-3.5 py-[7px] text-left text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
     selected
-      ? "bg-[var(--bg-seg-active)] text-[var(--text-primary)] shadow-[var(--shadow-seg-active)]"
+      ? "bg-[var(--accent-default)] font-bold text-[var(--text-on-accent)] shadow-[var(--shadow-rest)]"
       : "text-[var(--text-secondary)] hover:bg-[color-mix(in_srgb,var(--accent-default)_18%,transparent)] hover:text-[var(--text-primary)]",
     className,
   );

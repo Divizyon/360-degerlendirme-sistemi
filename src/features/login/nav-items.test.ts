@@ -13,7 +13,7 @@ import {
 } from "./nav-items";
 
 describe("getNavGroupsForRole", () => {
-  it("organizes program team navigation into Genel bakış on top (no heading), the five prototype groups and bottom Hesap (Bildirimler) without program-seviyesi", () => {
+  it("organizes program team navigation into Genel bakış on top (no heading), the five prototype groups, without program-seviyesi", () => {
     const groups = getNavGroupsForRole("program_ekibi");
 
     expect(groups.map((group) => group.label)).toEqual([
@@ -23,7 +23,6 @@ describe("getNavGroupsForRole", () => {
       "Sonuçlar",
       "Benim",
       "Yönetim",
-      "Hesap",
     ]);
     expect(groups.map((group) => group.items.map((item) => item.href))).toEqual([
       ["/genel-bakis"],
@@ -32,7 +31,6 @@ describe("getNavGroupsForRole", () => {
       ["/sonuclar/ekipler", "/karsilastirma/gelisim"],
       ["/geri-bildirimler"],
       ["/akran-inceleme-yetkisi"],
-      ["/bildirimler"],
     ]);
 
     const flatHrefs = getNavItemsForRole("program_ekibi").map((item) => item.href);
@@ -50,40 +48,38 @@ describe("getNavGroupsForRole", () => {
     }
   });
 
-  it("organizes participant and mentor groups per design-rules v4 with Bildirimler at the bottom", () => {
+  it("organizes participant and mentor groups per design-rules v4", () => {
     const participantGroups = getNavGroupsForRole("katilimci");
-    expect(participantGroups.map((group) => group.label)).toEqual(["Benim", "Hesap"]);
+    expect(participantGroups.map((group) => group.label)).toEqual(["Benim"]);
     expect(participantGroups.map((group) => group.items.map((item) => item.href))).toEqual([
-      ["/degerlendirmelerim", "/sonuclarim", "/sonuclarim/karsilastir"],
-      ["/bildirimler"],
+      ["/ozetim", "/degerlendirmelerim", "/sonuclarim", "/sonuclarim/karsilastir"],
     ]);
 
     const mentorGroups = getNavGroupsForRole("mentor");
-    expect(mentorGroups.map((group) => group.label)).toEqual(["Değerlendirme", "Sonuçlar", "Hesap"]);
+    expect(mentorGroups.map((group) => group.label)).toEqual(["Değerlendirme", "Sonuçlar"]);
     expect(mentorGroups.map((group) => group.items.map((item) => item.href))).toEqual([
       ["/degerlendirmelerim"],
       ["/sonuclarim", "/ekip-sonuclarim", "/envanter-gelisimi", "/geri-bildirimler"],
-      ["/bildirimler"],
     ]);
   });
 
-  it("gives direktor only the aggregate team results link plus bottom Bildirimler, without program-seviyesi", () => {
+  it("gives direktor only the aggregate team results link, without program-seviyesi", () => {
     const groups = getNavGroupsForRole("direktor");
-    expect(groups.map((group) => group.label)).toEqual(["Sonuçlar", "Hesap"]);
+    expect(groups.map((group) => group.label)).toEqual(["Sonuçlar"]);
     expect(groups.map((group) => group.items.map((item) => ({ href: item.href, label: item.label })))).toEqual([
       [{ href: "/sonuclar/ekipler", label: "Sonuçlar" }],
-      [{ href: "/bildirimler", label: "Bildirimler" }],
     ]);
   });
 
-  it("includes Bildirimler with unread badge at the bottom of the sidebar for all 4 roles", () => {
+  it("has no Bildirimler item in any menu: the top-bar bell opens it (Efe, 23 Ara)", () => {
     for (const role of ROLES) {
-      const groups = getNavGroupsForRole(role);
-      const lastGroup = groups[groups.length - 1];
-      const notificationsItem = lastGroup.items.find((item) => item.href === "/bildirimler");
-      expect(notificationsItem).toBeDefined();
-      expect(notificationsItem?.label).toBe("Bildirimler");
-      expect(notificationsItem?.showUnreadBadge).toBe(true);
+      const mobile = getMobileNavForRole(role);
+      const hrefs = [...getNavItemsForRole(role), ...mobile.tabs, ...mobile.moreItems].map((item) => item.href);
+      expect(hrefs).not.toContain("/bildirimler");
+      expect(getNavGroupsForRole(role).every((group) => group.items.length > 0)).toBe(true);
+      // The page itself stays, with its title.
+      expect(getMobilePageTitle("/bildirimler", getNavItemsForRole(role))).toBe("Bildirimler");
+      expect(getBreadcrumb("/bildirimler", getNavGroupsForRole(role))?.page).toBe("Bildirimler");
     }
   });
 

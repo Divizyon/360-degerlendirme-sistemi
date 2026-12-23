@@ -1,7 +1,7 @@
 "use client";
 
-// Efe rev22: "Menü ayarları". Efe rev48: one three-way choice for the desktop side menu:
-// open with its button (default), on hover, or always open. Device preference
+// Efe rev22: "Menü ayarları". Efe rev48: one choice for the desktop side menu. Efe (22 Ara):
+// two options, always open (default) or open with its button; "Fareyle aç" is gone. Device preference
 // (localStorage, like the theme); applied at once, no save button. Native radio
 // buttons in a fieldset, so arrow keys and screen readers work as expected.
 import { cn } from "@/lib/utils";
@@ -15,11 +15,6 @@ export const MENU_MODE_OPTIONS: readonly { mode: SidebarMode; label: string; des
     mode: "button",
     label: "Menü düğmesiyle aç",
     description: "Menü yalnız menü düğmesiyle açılır ve kapanır.",
-  },
-  {
-    mode: "hover",
-    label: "Fareyle üzerine gelince aç",
-    description: "Fare ya da klavye odağı menüye gelince açılır, çıkınca kapanır.",
   },
   {
     mode: "pinned",

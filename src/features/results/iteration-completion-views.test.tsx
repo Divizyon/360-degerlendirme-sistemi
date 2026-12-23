@@ -64,18 +64,20 @@ describe("program period select (049 EK 1)", () => {
     );
     expect(html).not.toContain("Tüm sprintler");
     expect(html).toContain('<option value="10" selected="">Sprint 1 (Geçmiş)</option>');
-    expect(html).toContain("Güz 2026 Dönemi · Sprint 1");
+    // Efe (23 Ara): no "Dönem · Sprint" line under the title; the selects show the choice.
     expect(html).toContain('href="/ilerleme/ekip/1?donem=8&amp;sprint=10"');
   });
 
-  it("Değerlendirme takibi: sprint buttons in the Sprint bazlı view; name, dates and links follow the sprint", async () => {
+  it("Değerlendirme takibi: a Sprint select in the Sprint bazlı toolbar; name, dates and links follow the sprint", async () => {
     const one = { id: "10", title: "Sprint 1", status: "closed" as const, statusLabel: "Geçmiş", startsAt: "2026-11-10T09:00:00Z", endsAt: "2026-11-28T18:00:00Z" };
     const two = { ...one, id: "11", title: "Sprint 2", status: "active" as const, statusLabel: "Açık" };
     const data = { ...(await load("8")), sprints: [two, one], selectedSprint: one };
     const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
-    expect(html).toContain('aria-label="Sprint"');
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Sprint 1/);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>Sprint 2/);
+    // Efe (23 Ara): the sprint is a select (inline label) with its status under each choice, not a button row.
+    expect(html).toContain(">Sprint</span>");
+    expect(html).not.toContain('role="group" aria-label="Sprint"');
+    expect(html).toMatch(/<a href="\/ilerleme\?donem=8&amp;sprint=10" aria-current="page"[^>]*>Sprint 1 · Geçmiş<\/a>/);
+    expect(html).toContain('href="/ilerleme?donem=8&amp;sprint=11"');
     expect(html).toContain("10.11.2026 12:00 → 28.11.2026 21:00");
     expect(html).toContain("Değerlendirme tamamlandı");
 
@@ -92,7 +94,7 @@ describe("program period select (049 EK 1)", () => {
   });
 
   it("İlerleme: one list for the program periods, the view tabs in the header; the period-wide reminder", async () => {
-    const html = renderToStaticMarkup(<OverallCompletionView data={await load("8")} viewTabs={<p>sekmeler</p>} />);
+    const html = renderToStaticMarkup(<OverallCompletionView data={await load("8")} />);
     expect(html).toContain("Güz 2026 Dönemi");
     expect(html).toContain("Bahar 2027 Dönemi");
     // Efe (21 Ara): no per-person reminder list (the Bekleyenler card left).
@@ -101,8 +103,12 @@ describe("program period select (049 EK 1)", () => {
     expect(html).toContain('aria-haspopup="listbox"');
     expect(html).toContain('href="/ilerleme?donem=9"');
     // Tabs beside the reminder, the period list below them.
-    expect(html.indexOf("sekmeler")).toBeLessThan(html.indexOf("Hepsine hatırlat"));
-    expect(html.indexOf("Hepsine hatırlat")).toBeLessThan(html.indexOf(">Dönem</span>"));
+    // Efe (23 Ara): the view tabs at the top, then one toolbar: Dönem on the left, Hepsine hatırlat on the right.
+    expect(html.indexOf("Sprint bazlı")).toBeLessThan(html.indexOf(">Dönem</span>"));
+    expect(html.indexOf(">Dönem</span>")).toBeLessThan(html.indexOf("Hepsine hatırlat"));
+    expect(html).not.toContain("anlık tamamlanma durumu");
+    // Hepsine hatırlat: the primary (filled accent) button with a bell.
+    expect(html).toMatch(/lucide-bell[\s\S]{0,400}Hepsine hatırlat/);
   });
 
   it("İlerleme: a program period without evaluations shows the empty state", async () => {

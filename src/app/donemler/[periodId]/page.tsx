@@ -122,7 +122,6 @@ async function InventoryPeriodContent({ data }: { data: PeriodDetailData }) {
     <InventoryPeriodView
       period={{ ...period, source: period.source }}
       participantCount={inventoryScopeCount(ownRows, extras.data.squadPeriodRows)}
-      hasQuestionSet={extras.data.hasQuestionSet}
       canUpdatePeriods={canUpdatePeriods}
       unpublishButton={
         // Same rule as the inventory results page: published and periods:update; the action checks again.

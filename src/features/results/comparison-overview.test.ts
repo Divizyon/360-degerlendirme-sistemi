@@ -29,9 +29,9 @@ describe("choosePeriodPair", () => {
     expect(choosePeriodPair(periods, null, null)).toEqual(pair("p4", "p5"));
   });
 
-  it("keeps an older-first pair and swaps a newer-first one (difference = newer − older)", () => {
+  it("keeps the sides the user chose, also when the newer period is first (swap button)", () => {
     expect(choosePeriodPair(periods, "p3", "p5")).toEqual(pair("p3", "p5"));
-    expect(choosePeriodPair(periods, "p5", "p3")).toEqual(pair("p3", "p5"));
+    expect(choosePeriodPair(periods, "p5", "p3")).toEqual(pair("p5", "p3"));
   });
 
   it("marks the same period twice", () => {

@@ -21,7 +21,8 @@ type PageProps = {
 
 export default function SprintPage({ params, searchParams }: PageProps) {
   return (
-    <div className="flex w-full max-w-5xl flex-col gap-6">
+    // Efe (23 Ara): the content's full width, like the overview (no 1024px cap leaving the right empty).
+    <div className="flex w-full flex-col gap-6">
       {/* Params, search params, session and database are read per request, so
           with cacheComponents the content streams in behind Suspense. */}
       <Suspense

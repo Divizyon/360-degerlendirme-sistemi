@@ -2,7 +2,6 @@ import {
   Activity,
   ArrowLeftRight,
   BarChart3,
-  Bell,
   BookOpen,
   CalendarRange,
   ClipboardCheck,
@@ -23,7 +22,6 @@ export type NavItem = {
   icon: LucideIcon;
   matchPrefixes?: readonly string[];
   showPendingBadge?: boolean;
-  showUnreadBadge?: boolean;
 };
 
 export type NavGroup = {
@@ -45,6 +43,12 @@ export const ROLE_DISPLAY_LABELS: Record<Role, string> = {
 };
 
 const NAV_ITEMS = {
+  // Katılımcının açılış sayfası; program ekibinin aynı adlı sayfası ayrıdır (/genel-bakis).
+  participantOverview: {
+    href: "/ozetim",
+    label: "Genel bakış",
+    icon: LayoutDashboard,
+  },
   myEvaluations: {
     href: "/degerlendirmelerim",
     label: "Değerlendirmelerim",
@@ -120,28 +124,15 @@ const NAV_ITEMS = {
     label: "Hesap yetkisi",
     icon: UserCheck,
   },
-  notifications: {
-    href: "/bildirimler",
-    label: "Bildirimler",
-    icon: Bell,
-    showUnreadBadge: true,
-  },
 } as const satisfies Record<string, NavItem>;
-
-const ACCOUNT_NAV_GROUP: NavGroup = {
-  id: "account",
-  label: "Hesap",
-  items: [NAV_ITEMS.notifications],
-};
 
 const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
   katilimci: [
     {
       id: "main",
       label: "Benim",
-      items: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
+      items: [NAV_ITEMS.participantOverview, NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     },
-    ACCOUNT_NAV_GROUP,
   ],
   mentor: [
     {
@@ -159,7 +150,6 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
         NAV_ITEMS.myFeedbacks,
       ],
     },
-    ACCOUNT_NAV_GROUP,
   ],
   program_ekibi: [
     // Efe rev34: "Genel bakış" sits at the very top, in its own group without a heading.
@@ -191,7 +181,6 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
       items: [NAV_ITEMS.peerReviewGrants],
     },
     // Efe (22 Ara): "Aktarım" is no longer in the menu; the "Aktarım" button on Sonuçlar opens /aktarim.
-    ACCOUNT_NAV_GROUP,
   ],
   // Direktörlük yalnızca toplu sonucu görür (ADR-0005): ekip ve program ortalamaları.
   direktor: [
@@ -200,13 +189,12 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
       label: "Sonuçlar",
       items: [NAV_ITEMS.teamResults],
     },
-    ACCOUNT_NAV_GROUP,
   ],
 };
 
 const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
   katilimci: {
-    tabs: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
+    tabs: [NAV_ITEMS.participantOverview, NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     moreItems: [],
   },
   mentor: {
@@ -301,6 +289,7 @@ export function findActiveNavHref(pathname: string, items: readonly NavItem[]): 
 const STANDALONE_BREADCRUMBS: Record<string, Breadcrumb> = {
   "/profilim": { group: "Hesap", page: "Profilim" },
   "/ayarlar": { group: "Hesap", page: "Ayarlar" },
+  // Efe (23 Ara): out of the menu, opened from the top-bar bell ("Tüm bildirimler").
   "/bildirimler": { group: "Hesap", page: "Bildirimler" },
   // Efe (22 Ara): out of the menu, opened from the Sonuçlar button; title and breadcrumb stay "Aktarım".
   "/aktarim": { group: null, page: "Aktarım" },

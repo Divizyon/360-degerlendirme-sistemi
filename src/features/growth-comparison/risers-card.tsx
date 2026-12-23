@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 
 import type { RiserList } from "./growth-home";
-import { Avatar, Delta, ScoreChange, SectionNote } from "./parts";
+import { Avatar, Delta, RankBadge, ScoreChange, SectionNote } from "./parts";
 import { buildGrowthHref } from "./selection";
 
 const SPANS = [
@@ -59,12 +59,13 @@ export function RisersCard({ iterationName, ...lists }: RisersCardProps) {
                   })}
                   className="flex min-h-11 items-center gap-3 border-t border-[var(--border-default)] px-2 py-2.5 outline-none hover:bg-[var(--bg-row-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
                 >
+                  <RankBadge rank={person.rank} />
                   <Avatar name={person.name} />
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block text-[15px] font-semibold">{person.name}</span>
                     <span className="block text-[13px] text-[var(--text-secondary)]">{person.teamName}</span>
                   </span>
-                  <span className="flex flex-col items-end gap-x-3 sm:flex-row">
+                  <span className="flex shrink-0 flex-col items-end gap-x-3 sm:flex-row xl:flex-col">
                     <ScoreChange from={person.from} to={person.to} />
                     <Delta value={person.delta} />
                   </span>

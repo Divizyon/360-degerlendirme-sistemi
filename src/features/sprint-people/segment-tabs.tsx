@@ -33,7 +33,8 @@ export function SegmentTabs({
                   "inline-flex min-h-11 items-center rounded-[var(--radius-button)] font-bold transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
                   size === "md" ? "px-5 text-base" : "px-4 text-sm",
                   active
-                    ? "bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] shadow-[var(--shadow-rest)]"
+                    ? // Efe (23 Ara): the selected segment is amber everywhere (segmented.ts).
+                      "bg-[var(--accent-default)] text-[var(--text-on-accent)] shadow-[var(--shadow-rest)]"
                     : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]",
                 )}
               >

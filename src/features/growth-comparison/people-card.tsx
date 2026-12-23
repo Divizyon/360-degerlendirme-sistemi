@@ -44,12 +44,15 @@ function PersonRow({ person, href, showTeam = false }: { person: PersonChange; h
     "flex min-h-11 items-center gap-3 border-t border-[var(--border-default)] px-2 py-2 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-default)]";
   const body = (
     <>
-      <span className="min-w-0 flex-1 text-[15px] leading-tight font-semibold">
+      <span className="min-w-0 flex-1 text-[15px] leading-tight font-semibold wrap-anywhere">
         {person.name}
         {showTeam ? <span className="block text-[13px] font-normal text-[var(--text-secondary)]">{person.teamName}</span> : null}
       </span>
-      <ScoreChange from={person.from} to={person.to} />
-      <span className="flex w-18 justify-end">
+      {/* Fixed score columns: a long name wraps in its own column and never runs into them. */}
+      <span className="flex w-22 shrink-0 justify-end">
+        <ScoreChange from={person.from} to={person.to} />
+      </span>
+      <span className="flex w-18 shrink-0 justify-end">
         <Delta value={person.delta} />
       </span>
     </>
@@ -274,19 +277,22 @@ export function PeopleCard(props: PeopleCardProps) {
         {changed ? (
           <>
             <SwarmChart {...props} />
-            <div className="grid gap-5 md:grid-cols-2">
-              <ShortList
-                title="En çok artan 3"
-                empty="Puanı artan katılımcı yok."
-                people={people.changes.filter((p) => p.direction === "up").slice(0, SHORT_LIST)}
-                hrefs={hrefs}
-              />
-              <ShortList
-                title="En çok düşen 3"
-                empty="Puanı düşen katılımcı yok."
-                people={people.changes.filter((p) => p.direction === "down").slice(-SHORT_LIST).reverse()}
-                hrefs={hrefs}
-              />
+            {/* Side by side only when the card itself is wide enough for name, scores and difference. */}
+            <div className="@container">
+              <div className="grid gap-5 @2xl:grid-cols-2">
+                <ShortList
+                  title="En çok artan 3"
+                  empty="Puanı artan katılımcı yok."
+                  people={people.changes.filter((p) => p.direction === "up").slice(0, SHORT_LIST)}
+                  hrefs={hrefs}
+                />
+                <ShortList
+                  title="En çok düşen 3"
+                  empty="Puanı düşen katılımcı yok."
+                  people={people.changes.filter((p) => p.direction === "down").slice(-SHORT_LIST).reverse()}
+                  hrefs={hrefs}
+                />
+              </div>
             </div>
           </>
         ) : (

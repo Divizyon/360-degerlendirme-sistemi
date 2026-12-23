@@ -9,13 +9,15 @@ Kabul edildi
 
 Güncelleme: 2026-12-12 (font ve renkler `docs/design/design-rules.md` ile belirlendi)
 
-Güncelleme: 2026-12-19 (koyu tema eklendi; Tech Lead onayı bekliyor, CU-z8r3fedk9n)
+Güncelleme: 2026-12-19 (koyu tema eklendi, CU-z8r3fedk9n)
+
+Güncelleme: 2026-12-23 (koyu tema Tech Lead tarafından onaylandı; `cn` paketi karara eklendi)
 
 ## Bağlam
 Ekranların hızlı ve tutarlı yapılması gerekiyor. Yapay zekâ araçlarının yaygın arayüz kütüphanelerinde daha iyi kod ürettiği biliniyor. Sonuç ekranları grafik ve tamamlama oranı gösterecek.
 
 ## Karar
-Stil için Tailwind CSS v4, bileşenler için shadcn/ui (Base UI altyapısı, lucide-react ikonlar) kullanılır. Açık ve koyu tema vardır (2026-12-19 güncellemesi). Grafikler shadcn Chart (Recharts v3 tabanlı), tamamlama oranı Progress bileşeni ile gösterilir.
+Stil için Tailwind CSS v4, bileşenler için shadcn/ui (Base UI altyapısı, lucide-react ikonlar) kullanılır. Açık ve koyu tema vardır (2026-12-19 güncellemesi). Grafikler shadcn Chart (Recharts v3 tabanlı), tamamlama oranı Progress bileşeni ile gösterilir. Tailwind sınıflarını birleştirmek için shadcn'in kendi `cn` paketi kullanılır; `src/lib/utils.ts` onu dışa aktarır (2026-12-23 güncellemesi, Tech Lead onayı).
 
 Font ve renkler `docs/design/design-rules.md` (v3, Divizyon teması) ile belirlendi: başlıklar Manrope, gövde Inter; ikisi de `next/font` ile `app/layout.tsx`'te yüklenir. Renk, boşluk ve köşe değerleri `app/globals.css`'teki token'lardan verilir, kodda ham hex yazılmaz. Koyu tema `.dark` sınıfı ile açılır: `app/globals.css`'te `@custom-variant dark` tanımlı, koyu renk token'ları `.dark` bloğunda ezilir. Seçim `src/features/login/theme-toggle.tsx` ile yapılır ve tarayıcıda saklanır; kayıt yoksa işletim sisteminin tercihi kullanılır. Sayfa açılmadan önce çalışan küçük bir script (`theme.ts`) temayı uygular, böylece açılışta renk yanıp sönmez. Bileşenler yine yalnız token kullanır, ham renk yazılmaz. Yeni paket eklenmedi.
 

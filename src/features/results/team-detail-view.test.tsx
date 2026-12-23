@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+const address = { query: "" };
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(address.query),
+  usePathname: () => "/ilerleme/ekip/7",
 }));
 
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
@@ -60,11 +63,16 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(text(html)).toContain("Çınar");
     expect(text(html)).toContain("Sprint 3");
     expect(text(html)).toContain("Açık");
+    // Efe (23 Ara): the meta line is the period and its status only; the dates are in Süre ve kurallar.
+    const meta = html.match(/data-team-detail-meta=""[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+    expect(text(meta)).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
   });
 
   it("opens Değerlendirmeler with the team's relations and the sprint info card", () => {
     const shown = text(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="degerlendirmeler" daysLeft={2} />));
-    expect(shown).toContain("Bu dönemin değerlendirmeleri");
+    // Efe (23 Ara): no card title or description repeating the tab.
+    expect(shown).not.toContain("Bu dönemin değerlendirmeleri");
+    expect(shown).not.toContain("tamamlanan / atanan");
     expect(shown).toContain("Öz Katılımcı → kendisi");
     expect(shown).toContain("Akran Katılımcı → ekip arkadaşı");
     expect(shown).toContain("0/2");
@@ -76,10 +84,30 @@ describe("TeamDetailView (Efe rev35)", () => {
 
   it("marks the open tab and opens the tab from the address", () => {
     const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="sure" daysLeft={null} />);
-    expect(html.match(/<button[^>]*aria-selected="true"[^>]*>[^<]*<\/button>/)?.[0]).toContain("Süre ve kurallar");
+    // Efe (23 Ara): browser tabs (links with ?sekme=); the chosen one has aria-current.
+    expect(html.match(/<a[^>]*aria-current="page"[^>]*>[^<]*/)?.[0]).toContain("Süre ve kurallar");
     // Three tabs; Tamamlanma (Efe rev44) and Formlar (Efe rev49) were removed.
-    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]);
+    const tabs = [...html.matchAll(/<a[^>]*data-browser-tab="[^"]*"[^>]*>([^<]*)/g)].map((match) => match[1]);
     expect(tabs).toEqual(["Değerlendirmeler", "Atamalar", "Süre ve kurallar"]);
+    expect(html).toContain('href="/ilerleme/ekip/7?donem=p1&amp;sekme=sure"');
+  });
+
+  it("Atamalar filters: Rol and Durum menus, count and Filtreleri temizle from the address (Efe 23 Ara)", () => {
+    const trig = (html: string) => [...html.matchAll(/data-filter-trigger=""[^>]*>[\s\S]*?<span class="truncate[^"]*">([^<]*)</g)].map((m) => m[1]);
+    const plain = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
+    expect(trig(plain)).toEqual(["Tümü"]);
+    expect(plain).not.toContain("<select");
+    expect(plain).not.toContain("Filtreleri temizle");
+    expect(plain).toMatch(/data-assignments-summary=""[^>]*>\d+ katılımcı gösteriliyor</);
+    address.query = "sekme=atamalar&durum=bekleyenler";
+    const pending = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
+    address.query = "";
+    expect(trig(pending)).toEqual(["Bekleyenler"]);
+    expect(pending).toContain('data-active="true"');
+    expect(pending).toMatch(/data-assignments-summary=""[^>]*>\d+ \/ \d+ katılımcı gösteriliyor</);
+    expect(pending).toContain("Filtreleri temizle");
+    // The clear address keeps the tab, drops the filters.
+    expect(pending).toMatch(/href="\?sekme=atamalar"[^>]*>Filtreleri temizle/);
   });
 
   it("links Atamalar to the period page", () => {
@@ -128,7 +156,9 @@ describe("TeamDetailView (Efe rev35)", () => {
     );
     const table = text(withRole.slice(withRole.indexOf("<table"), withRole.indexOf("</table>")));
     expect(table).toContain("Zeynep Kaya , detayı aç Tech Lead");
-    expect(text(withRole)).toContain("Rol Tüm roller Tech Lead");
+    // Efe (23 Ara): the role filter is a menu (FilterSelect) with "Tüm roller" and the known roles.
+    expect(text(withRole)).toContain("Rol Tüm roller");
+    expect(withRole).toMatch(/href="\?rol=tech_lead"[^>]*>Tech Lead</);
 
     const without = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
     expect(text(without)).not.toContain("Tüm roller");
@@ -172,13 +202,34 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(shown).toContain("Atanmış görev yok");
   });
 
-  it("lists the dates and the anonymity rules under Süre ve kurallar", () => {
-    const shown = text(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="sure" daysLeft={null} />));
-    expect(shown).toContain("Başlangıç");
-    expect(shown).toContain("Süre 8 gün");
-    expect(shown).toContain("Kalan süre Dönem açık değil");
-    expect(shown).toContain("Akran Anonim");
-    expect(shown).toContain("Öz Anonim değil");
+  it("shows the countdown, the dates and the anonymity rules under Süre ve kurallar", () => {
+    const show = (today: string | null, status: "active" | "closed" = "active") =>
+      text(
+        renderToStaticMarkup(
+          <TeamDetailView
+            detail={{ ...detail, period: { ...detail.period, status } }}
+            initialTab="sure"
+            daysLeft={null}
+            today={today}
+          />,
+        ),
+      );
+    const open = show("2026-12-16");
+    expect(open).toContain("5 gün kaldı");
+    expect(open).toContain("Bugün");
+    expect(open).toContain("Başlangıç 14 Ara 2026, 10:00");
+    expect(open).toContain("Bitiş 21 Ara 2026, 18:00");
+    expect(open).toMatch(/Sürenin % ?38 kadarı geçti/);
+    expect(open).toContain("Toplam 8 gün Geçen 3 gün Kalan 5 gün");
+    expect(open).toContain("Akran Anonim");
+    expect(open).toContain("Öz Anonim değil");
+    expect(show("2026-12-21")).toContain("Bugün bitiyor");
+    expect(show("2026-12-11")).toContain("3 gün sonra başlıyor");
+    expect(show("2026-12-22")).toContain("Süresi doldu");
+    expect(show("2026-12-22", "closed")).toContain("Kapandı · 21 Ara 2026");
+    // Without the server's day only the dates are shown.
+    expect(show(null)).toContain("Başlangıç 14 Ara 2026, 10:00");
+    expect(show(null)).not.toContain("kaldı");
   });
 });
 
@@ -187,29 +238,84 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
     const html = renderToStaticMarkup(<TeamOverviewView data={DATA} />);
     expect(html).toContain('href="/ilerleme/ekip/7?donem=p1"');
   });
-  it("shows the program-wide completion as a summary card with four KPIs (Efe rev36)", () => {
+  // Efe (22 Ara, UI/UX revizesi): KPI cards, two charts, the teams table and the calendar.
+  it("shows the KPI cards: completed with rate and total, remaining, days to close, the team behind", () => {
     const shown = text(renderToStaticMarkup(<TeamOverviewView data={DATA} />));
-    expect(shown).toContain("%33 1/3 görev Program geneli Sprint 3 Açık");
-    // Efe (21 Ara): the counts say they are tasks.
-    expect(shown).toContain("Atanan görev 3");
-    expect(shown).toContain("Tamamlanan görev 1");
-    expect(shown).toContain("Kalan görev 2");
+    expect(shown).toContain("Tamamlanan görev %33 1 Toplam 3 görev");
+    expect(shown).toContain("Kalan görev 2 Görevlerin %67 kadarı");
+    expect(shown).toContain("Kapanışa kalan Açık değil");
+    expect(shown).toContain("Çınar geride %33 tamamlandı, 2 görev kalan.");
+    // The program-wide numbers and "Tamamlayan ekip" stay (chart card).
+    expect(shown).toContain("%33 program geneli · 1/3 görev");
     expect(shown).toContain("Tamamlayan ekip 0/1");
-    expect(shown).not.toContain("Program geneli:");
     expect(shown).not.toContain(" soru");
   });
 
-  it("shows the question set size of the evaluations next to the period (Efe, 21 Ara)", () => {
-    const one = text(renderToStaticMarkup(<TeamOverviewView data={DATA} questionSetLabel="13 soru" />));
-    expect(one).toContain("Program geneli Sprint 3 · 13 soru Açık");
-    const range = text(renderToStaticMarkup(<TeamOverviewView data={DATA} questionSetLabel="13–15 soru" />));
-    expect(range).toContain("Sprint 3 · 13–15 soru");
+  it("draws the trend and the closing days from activity only", () => {
+    const activity = {
+      daysLeft: 3,
+      lastSevenDays: Array.from({ length: 7 }, (_, index) => ({ date: `2026-12-${15 + index}`, count: index === 6 ? 1 : 0 })),
+    };
+    const shown = text(renderToStaticMarkup(<TeamOverviewView data={{ ...DATA, activity }} />));
+    expect(shown).toContain("Kapanışa kalan 3 gün");
+    expect(shown).toContain("Geçen gün 8/8");
+    expect(shown).toContain("Tamamlanan görevler 1 bugün +1 Toplam, son 7 günün sonunda");
+    expect(text(renderToStaticMarkup(<TeamOverviewView data={DATA} />))).toContain("Günlük tamamlama verisi yok.");
   });
 
-  it("shows a dash and the no-assignment message when nothing is assigned", () => {
+  it("fills the passed days and the remaining bar from 0 on first load (Efe 23 Ara); the final values stay in the DOM", () => {
+    const activity = {
+      daysLeft: 3,
+      lastSevenDays: Array.from({ length: 7 }, (_, index) => ({ date: `2026-12-${15 + index}`, count: index === 6 ? 1 : 0 })),
+    };
+    const html = renderToStaticMarkup(<TeamOverviewView data={{ ...DATA, activity }} />);
+    // Today is the last day, so all 8 days count as passed; they animate one after the other.
+    expect(html.match(/overview-day-rise/g)).toHaveLength(8);
+    expect(html).toContain("animation-delay:calc(var(--chart-enter-duration) * 0.28)");
+    expect(html).not.toContain("animation-delay:calc(var(--chart-enter-duration) * 0.32)");
+    expect(html).toContain("overview-meter-rise");
+    expect(text(html)).toContain("Geçen gün 8/8");
+  });
+
+  it("lists the teams with the team and page-wide reminders while the period is open", () => {
+    const html = renderToStaticMarkup(<TeamOverviewView data={DATA} />);
+    expect(text(html)).toContain("Çınar 1 katılımcı");
+    expect(html).toContain("Hepsine hatırlat");
+    expect(html).toContain('aria-label="Hatırlat: Çınar ekibinde bekleyen görevi olanlara"');
+    expect(html).toContain('aria-label="Ekibe hatırlat: Çınar ekibinde bekleyen görevi olanlara"');
+    const closed = renderToStaticMarkup(
+      <TeamOverviewView data={{ ...DATA, selectedPeriod: { ...DATA.selectedPeriod!, status: "closed", statusLabel: "Geçmiş" } }} />,
+    );
+    expect(closed).not.toContain("hatırlat");
+  });
+
+  it("makes the whole team row and phone block one stretched link; the reminder sits above it (Efe, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<TeamOverviewView data={DATA} />);
+    // One real link per layout (table + phone list), each stretched over its row/block.
+    const links = html.match(/<a [^>]*href="\/ilerleme\/ekip\/7\?donem=p1"[^>]*>/g) ?? [];
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toContain("after:absolute after:inset-0");
+    expect(html).toMatch(/<tr[^>]*class="[^"]*relative cursor-pointer/);
+    expect(html).toMatch(/<li[^>]*class="[^"]*relative cursor-pointer/);
+    // The reminder buttons are raised above the link and never inside it (no nested <a>/<button>).
+    const actions = html.match(/data-slot="row-action" class="relative z-10[^"]*"/g) ?? [];
+    expect(actions).toHaveLength(2);
+    for (const anchor of html.match(/<a [\s\S]*?<\/a>/g) ?? []) expect(anchor).not.toContain("<button");
+  });
+
+  it("has only the title and the selects at the top: no description, period line or status badge (Efe, 23 Ara)", () => {
+    const shown = text(renderToStaticMarkup(<TeamOverviewView data={DATA} />));
+    // Title, the select label(s), then straight the cards.
+    expect(shown).toMatch(/^ Genel bakış Dönem Tamamlanan görev/);
+    expect(shown).not.toContain("ne kadar tamamladığı");
+    expect(shown).not.toMatch(/Açık(?! değil)/);
+  });
+
+  it("shows the no-assignment message and no charts when nothing is assigned", () => {
     const empty = { assigned: 0, completed: 0, remaining: 0, percent: null };
     const shown = text(renderToStaticMarkup(<TeamOverviewView data={{ ...DATA, completion: empty }} />));
-    expect(shown).toContain("— 0/0 görev Program geneli");
+    expect(shown).toContain("Atanan görev yok");
     expect(shown).toContain(SYSTEM_MESSAGES.noAssignments);
+    expect(shown).not.toContain("Ekiplerin görevleri");
   });
 });

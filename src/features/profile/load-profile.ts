@@ -43,8 +43,8 @@ export type ProfilePageData = {
 export type ProfileDeps = {
   authorize: () => Promise<ActionResult<{ userId: string; role: Role }>>;
   getUser: (userId: string) => Promise<ProfileUserRow | null>;
-  getTeamId: (userId: string) => Promise<number | null>;
-  getTeamName: (teamId: number) => Promise<string | null>;
+  /** Kişinin şu an üyesi (ya da mentoru) olduğu ekiplerin adları. */
+  getTeamNames: (userId: string) => Promise<string[]>;
   hasPeerReviewAccess: () => Promise<boolean>;
   logError: (error: unknown) => void;
 };
@@ -89,10 +89,8 @@ export async function loadProfile(deps: ProfileDeps): Promise<ActionResult<Profi
 
 async function readTeamName(deps: ProfileDeps, userId: string): Promise<string | null> {
   try {
-    const teamId = await deps.getTeamId(userId);
-    if (teamId === null) return null;
-    const name = await deps.getTeamName(teamId);
-    return name?.trim() || null;
+    const names = await deps.getTeamNames(userId);
+    return names.map((name) => name.trim()).filter(Boolean).join(", ") || null;
   } catch (error) {
     deps.logError(error);
     return null;

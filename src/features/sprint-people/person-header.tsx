@@ -1,7 +1,7 @@
 // Kişi sayfasının kompakt üst kısmı (Efe, 22 Aralık 2026 revize): geri bağlantı (Sonuçlar → Kişiler sekmesi),
 // ad, ekip ve tek satırda özet (sprint genel puanı + seviye yıldızı), tek satırlık gizlilik notu.
-import { ArrowLeft, Eye } from "lucide-react";
-import Link from "next/link";
+import { Eye } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { formatBound, levelStars } from "@/features/program-levels/iteration-level-card";
 import {
@@ -51,13 +51,7 @@ export function PersonHeader({
 
   return (
     <header className="flex flex-col gap-2">
-      <Link
-        href={personBackHref(sprintId, teamId)}
-        className="inline-flex w-fit min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        Sonuçlara dön
-      </Link>
+      <BackLink href={personBackHref(sprintId, teamId)}>Sonuçlara dön</BackLink>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
           <h1 className="truncate">{name}</h1>

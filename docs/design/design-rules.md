@@ -199,12 +199,12 @@ Bu temada hap/yuvarlak biçim yoktur; yukarıdaki üç istisna dışında her yu
 
 | Rol | Yan menü (grup başlığı: öğeler) | Mobil alt menü |
 |---|---|---|
-| Katılımcı | BENİM: Değerlendirmelerim, Sonuçlarım, Karşılaştırma (BUGRA-UI-01, 18 Aralık) | Değerlendirmelerim · Sonuçlarım · Karşılaştırma |
+| Katılımcı | BENİM: Genel bakış, Değerlendirmelerim, Sonuçlarım, Karşılaştırma (23 Aralık) | Genel bakış · Değerlendirmelerim · Sonuçlarım · Karşılaştırma |
 | Mentor | DEĞERLENDİRME: Değerlendirmelerim · SONUÇLAR: Sonuçlarım, Ekip sonuçları, Geri bildirimlerim | Değerlendirmelerim · Sonuçlarım · Ekip sonuçları · Geri bildirimlerim |
 | Program ekibi | DÖNEM: Dönemler, Soru havuzu · İZLEME: İlerleme · SONUÇLAR: Sonuçlar, Envanter sonuçları, Karşılaştırma · BENİM: Geri bildirimlerim · YÖNETİM: Hesap yetkisi (adres /akran-inceleme-yetkisi) | Dönemler · İlerleme · Sonuçlar · Diğer |
 | Direktör | Grup başlığı yok: Sonuçlar | Alt menü yok; üst çubukta logo ve sayfa adı |
 
-- **Aktarım (Efe, 22 Ara):** Menüde yer almaz. Program ekibi aktarım sayfalarına (/aktarim/*) Sonuçlar başlığındaki "Aktarım" butonuyla gider ("Program seviyesi belirleme" gibi outline, sm); direktörde buton yoktur. Aktarım sayfalarının üstünde "← Sonuçlara dön" bağlantısı vardır.
+- **Aktarım (Efe, 22 Ara):** Menüde yer almaz. Program ekibi aktarım sayfalarına (/aktarim/*) Sonuçlar araç çubuğundaki "İşlemler" menüsünden gider ("Program seviyesi belirleme" de oradadır; Efe, 23 Ara); direktörde menü yoktur. Aktarım sayfalarının üstünde "← Sonuçlara dön" bağlantısı vardır.
 - **"Diğer" sekmesi:** Yeni bir sayfa değildir. Alt menüye sığmayan öğeleri (Soru havuzu, Envanter sonuçları, Karşılaştırma, Geri bildirimlerim) aşağıdan açılan bir panelde listeler.
 - **Menü rozeti:** Bekleyen değerlendirme sayısını gösterir, "Değerlendirmelerim" öğesinde durur (örn. Değerlendirmelerim 3). Zemin `--bg-muted`, yazı `--text-primary`.
 - **Logo:** Divizyon logosunun SVG sürümü kullanılır; açık zeminde koyu yazılı, koyu zeminde beyaz yazılı sürüm. Logonun çevresinde logo yüksekliği kadar boşluk bırakılır. Ürün adı ("360° Değerlendirme") logonun altında 12px, `--text-secondary` ya da koyu zeminde %70 beyaz.
@@ -372,7 +372,10 @@ Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak ha
 |---|---|
 | İlerleme çubuğu | Yükseklik 12px, uç 4px, zemin `--bg-muted`, dolgu `--text-primary` (turuncu değil), yanında yüzde yazısı |
 | Avatar | 40px daire, zemin `--bg-inverse`, baş harfler `--text-on-inverse` 600 |
-| Sekmeler | Köşeli (4px) grup, zemin `--bg-muted`, seçili sekme `--bg-surface` + `--text-primary` |
+| Sekmeler (segment) | Köşeli (4px) grup, zemin `--bg-muted`; seçili öğe `--accent-default` zemin, `--text-on-accent` yazı, kalın (Efe, 23 Ara; `segmentedButtonClass`, `SegmentTabs`) |
+| Tarayıcı sekmeleri (`BrowserTabs`; Efe, 23 Ara) | Sayfanın ana bölümleri. Seçili sekme panelle aynı zemin ve kenarda, üst köşeleri ve panel köşeleri 11px (4px kuralının istisnası), altta panele dışa kavisle bağlanır; pasif sekmede hover zemini 8px |
+| Tıklanabilir satır (`RowLink`; Efe, 23 Ara) | Satırın ya da kartın tamamı tek gerçek link (`RowLink`, ::after ile satırı kaplar; satır `ROW_LINK_ROW`). Satır sonunda ok, chevron, "Görüntüle", "Detay", "Takip et" gibi gezinme düğmesi olmaz. Satır içindeki gerçek işlemler (Hatırlat, Sil, Düzenle…) `ROW_ACTION` ile üstte kalır. Hover vurgusu ve `cursor-pointer`; klavye, ctrl+tık ve erişilebilir ad link gibi çalışır |
+| Geri bağlantısı (`BackLink`; Efe, 23 Ara) | Sayfa başındaki "← …" geri bağlantıları ortak `BackLink`: küçük outline buton görünümünde gerçek link, sol ok + metin; ok üzerine gelince 2px sola kayar |
 | Boş durum | Kesikli kenar (1.5px `--border-strong`), ortada ikon, başlık, 1 cümle açıklama, en fazla 1 eylem düğmesi |
 | Onay penceresi | Merkezde, 4px köşe, arka plan %55 siyah, odak pencereye hapsolur, Esc kapatır, birincil eylem sağda |
 | Toast | Sağ altta 4 sn, `--bg-inverse` zemin, `--text-on-inverse` yazı, kapatılabilir |

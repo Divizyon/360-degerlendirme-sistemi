@@ -1,0 +1,83 @@
+// Efe (22 Ara, UI/UX revizesi "Genel bakış"): the overview's charts and cards are drawn only from
+// the data the page already loads (OverallCompletionData). Nothing here reads the database.
+import type { CompletionActivity, CompletionRate, TeamCompletionSummary } from "./completion";
+import { type PeriodDays, periodDays } from "./team-detail";
+
+const WEEKDAY = new Intl.DateTimeFormat("tr-TR", { weekday: "short", timeZone: "UTC" });
+
+export type CumulativePoint = { date: string; day: string; total: number; added: number };
+
+/**
+ * Completed tasks to date at the end of each of the last seven days. `activity` counts the
+ * completions of each day; what was completed earlier (or without a date) is the starting
+ * point, so the last value always equals the "Tamamlanan görev" total.
+ */
+export function cumulativeCompleted(activity: CompletionActivity | undefined, completedTotal: number): CumulativePoint[] {
+  if (!activity || activity.lastSevenDays.length === 0) return [];
+  const inWindow = activity.lastSevenDays.reduce((sum, day) => sum + day.count, 0);
+  let total = Math.max(0, completedTotal - inWindow);
+  return activity.lastSevenDays.map((day) => {
+    total += day.count;
+    return { date: day.date, day: weekdayLabel(day.date), total, added: day.count };
+  });
+}
+
+/** "Çar", "Per" … for a "YYYY-MM-DD" day. */
+export function weekdayLabel(date: string): string {
+  const ms = Date.parse(`${date}T00:00:00Z`);
+  return Number.isNaN(ms) ? date : WEEKDAY.format(new Date(ms)).replace(".", "");
+}
+
+/**
+ * Days of the shown sprint (or period), the same count as the "Süre" card (periodDays). "Today" is the
+ * last day of `activity` (the server's Turkey day), so the client never reads its own clock.
+ */
+export function closingDays(
+  range: { startsAt: string; endsAt: string },
+  activity: CompletionActivity | undefined,
+): PeriodDays | null {
+  return periodDays(range.startsAt, range.endsAt, activity?.lastSevenDays.at(-1)?.date ?? null);
+}
+
+/** Teams from the furthest behind (lowest rate; no tasks last), the order of the table and the chart. */
+export function teamsFromBehind(teams: readonly TeamCompletionSummary[]): TeamCompletionSummary[] {
+  return [...teams].sort((a, b) => {
+    const pa = a.completion.percent ?? Number.POSITIVE_INFINITY;
+    const pb = b.completion.percent ?? Number.POSITIVE_INFINITY;
+    return pa - pb || b.completion.remaining - a.completion.remaining || a.teamName.localeCompare(b.teamName, "tr");
+  });
+}
+
+/**
+ * The team furthest behind for the highlighted card: lowest rate among real teams ("Ekipsiz"
+ * mentor tasks are not a team) that still have something left. Null when every team is done.
+ */
+export function laggingTeam(teams: readonly TeamCompletionSummary[]): TeamCompletionSummary | null {
+  return (
+    teamsFromBehind(teams).find(
+      (team) => team.teamId !== null && team.completion.assigned > 0 && team.completion.remaining > 0,
+    ) ?? null
+  );
+}
+
+/** Real teams and how many finished everything ("Tamamlayan ekip"). */
+export function finishedTeamCount(teams: readonly TeamCompletionSummary[]): { finished: number; total: number } {
+  const real = teams.filter((team) => team.teamId !== null);
+  return { finished: real.filter((team) => (team.completion.percent ?? 0) >= 100).length, total: real.length };
+}
+
+export type TeamBar = { name: string; completed: number; remaining: number; percent: number | null };
+
+export function teamBars(teams: readonly TeamCompletionSummary[]): TeamBar[] {
+  return teams.map((team) => ({
+    name: team.teamName,
+    completed: team.completion.completed,
+    remaining: team.completion.remaining,
+    percent: team.completion.percent,
+  }));
+}
+
+/** "%52" or "—". */
+export function percentText(rate: Pick<CompletionRate, "percent">): string {
+  return rate.percent === null ? "—" : `%${rate.percent}`;
+}

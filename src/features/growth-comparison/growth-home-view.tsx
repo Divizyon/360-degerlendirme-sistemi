@@ -1,17 +1,19 @@
 // Landing page of the growth comparison (approved draft v5, 22 Aralık): three ways to compare, how the
 // squads moved, and who improved most in the active term.
-import { ArrowRight, ChartLine } from "lucide-react";
+import { ChartLine } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
+import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { formatScoreValue } from "@/features/results/comparison-shared";
+import { scorePercent } from "@/features/results/result-visuals-math";
 
 import type { GrowthHome, TeamStatus } from "./growth-home";
-import { Delta, SectionNote } from "./parts";
+import { Delta, RankBadge, RankChange, SectionNote } from "./parts";
 import { RisersCard } from "./risers-card";
 import { buildGrowthHref, GROWTH_PATH, type ComparisonKind } from "./selection";
 import { SIDE_COLORS } from "./side-style";
@@ -77,18 +79,12 @@ function KindCard({ kind, title, description, art }: (typeof KINDS)[number]) {
     <li>
       <Link
         href={`${GROWTH_PATH}?tur=${kind}`}
-        className={`group flex h-full flex-col rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 transition-colors hover:border-[var(--accent-default)] ${FOCUS}`}
+        className={`flex h-full flex-col rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 transition-colors hover:border-[var(--accent-default)] ${FOCUS}`}
       >
         <svg viewBox="0 0 330 104" aria-hidden="true" className="mb-3 h-26 w-full">
           <g transform="translate(15 0)">{art}</g>
         </svg>
-        <h2 className="flex items-center justify-between gap-2 font-heading text-h3 font-semibold">
-          {title}
-          <ArrowRight
-            aria-hidden="true"
-            className="size-5 text-[var(--accent-text)] transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
-          />
-        </h2>
+        <h2 className="font-heading text-h3 font-semibold">{title}</h2>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>
       </Link>
     </li>
@@ -119,29 +115,32 @@ function Sparkline({ points }: { points: TeamStatus["points"] }) {
 function TeamRow({ team }: { team: TeamStatus }) {
   const body = (
     <>
+      <RankBadge rank={team.rank} />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold text-[var(--text-primary)]">{team.name}</span>
         <span className="block text-sm text-[var(--text-secondary)]">
           {team.participantCount} katılımcı · {team.latest.label}
         </span>
+        <MeterBar
+          percent={scorePercent(team.latest.average)}
+          size="sm"
+          color={team.rank === 1 ? undefined : "var(--border-strong)"}
+          className="mt-2 max-w-72"
+        />
       </span>
       <Sparkline points={team.points} />
-      <span className="w-16 text-right font-heading text-h2 font-semibold tabular-nums">
-        {formatScoreValue(team.latest.average)}
-      </span>
-      <span className="w-20">
-        {team.delta === null ? <span className="text-sm text-[var(--text-secondary)]">İlk sprint</span> : <Delta value={team.delta} />}
+      <span className="flex shrink-0 flex-col items-end gap-x-4 sm:flex-row sm:items-center">
+        <span className="font-heading text-h2 font-semibold tabular-nums">{formatScoreValue(team.latest.average)}</span>
+        <span className="flex items-center gap-2 sm:w-28">
+          {team.delta === null ? <span className="text-sm text-[var(--text-secondary)]">İlk sprint</span> : <Delta value={team.delta} />}
+          {team.rankChange !== null && <RankChange value={team.rankChange} />}
+        </span>
       </span>
     </>
   );
   const rowClass = "flex min-h-11 items-center gap-3 border-t border-[var(--border-default)] px-2 py-3.5 sm:gap-4";
   if (!team.previous) {
-    return (
-      <li className={rowClass}>
-        {body}
-        <span aria-hidden="true" className="hidden w-5 sm:block" />
-      </li>
-    );
+    return <li className={rowClass}>{body}</li>;
   }
   const side = (sprintId: number) => ({ kind: "sprint" as const, sprintId, teamId: team.teamId });
   return (
@@ -151,7 +150,6 @@ function TeamRow({ team }: { team: TeamStatus }) {
         className={`${rowClass} hover:bg-[var(--bg-row-hover)] ${FOCUS}`}
       >
         {body}
-        <ArrowRight aria-hidden="true" className="hidden size-5 text-[var(--accent-text)] sm:block" />
       </Link>
     </li>
   );
@@ -186,16 +184,16 @@ export function GrowthHomeView({ home }: { home: GrowthHome }) {
                 <CardTitle as="h2">Ekipler ne durumda?</CardTitle>
                 <CardDescription>
                   {home.teams.some((team) => team.previous)
-                    ? "Son sprint puanı ve bir önceki sprinte göre değişim. Karşılaştırmak için ekibe tıkla."
-                    : "Son sprint puanı. Değişim, ikinci sprintin sonucu yayımlanınca görünür."}
+                    ? "Son sprint puanına göre sıralı; puan ve sıra değişimi bir önceki sprinte göre. Karşılaştırmak için ekibe tıkla."
+                    : "Son sprint puanına göre sıralı. Değişim, ikinci sprintin sonucu yayımlanınca görünür."}
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <ul>
+                <ol>
                   {home.teams.map((team) => (
                     <TeamRow key={team.teamId} team={team} />
                   ))}
-                </ul>
+                </ol>
               </CardContent>
             </Card>
             {home.activeIteration && home.sinceTermStart && home.lastSprint ? (

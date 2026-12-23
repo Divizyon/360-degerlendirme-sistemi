@@ -1,13 +1,19 @@
-// Sonuçlar sayfasının en üstündeki ortak bar (Efe, 22 Aralık 2026): solda "Sprint sonuçları" | "Envanter sonuçları",
-// sağda iki görünümü birlikte etkileyen Dönem → Sprint → Ekip seçicileri (ortak PeriodSelect). SegmentTabs kalıbı, yeni
-// renk yok. "Sonuç türü" etiketi ve alt çizgiyle sayfanın geri kalanından ayrılır. ?iterasyon=, ?sprint= ve ?ekip= iki
-// görünümde ortaktır, görünüm değişince korunur. Üstteki seçici değişince alttakiler o kapsama göre süzülür: dönem
-// değişince sprint ve ekip düşer (dönemin en son sprinti, Tüm ekipler), sprint değişince ekip yeni sprintte de varsa
-// korunur.
+// Sonuçlar sayfasının üst bölümü (Efe, 23 Aralık 2026): tarayıcı penceresi gibi. En üstte "Sprint sonuçları" | "Envanter
+// sonuçları" sekmeleri (ortak BrowserTabs), sekmenin açıldığı panel tek araç çubuğu: solda iki görünümü birlikte etkileyen
+// Dönem → Sprint → Ekip seçicileri (ortak PeriodSelect), sağda sayfanın işlemleri (`actions`: İşlemler menüsü, PDF).
+// Kartlar panelin dışında, altta durur (kart içinde kart olmasın). ?iterasyon=, ?sprint= ve ?ekip= iki görünümde ortaktır,
+// görünüm değişince korunur. Üstteki seçici değişince alttakiler o kapsama göre süzülür: dönem değişince sprint ve ekip
+// düşer (dönemin en son sprinti, Tüm ekipler), sprint değişince ekip yeni sprintte de varsa korunur.
+import type * as React from "react";
+
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
-import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
 
 import { ALL_TEAMS_ID, ALL_TEAMS_LABEL, RESULTS_MODES, resultsModeHref, type ResultsMode } from "./results-mode";
+
+// Telefonda etiketler aynı genişlikte, seçiciler satırı doldurur; geniş ekranda üçü ve işlemler tek satıra sığar.
+const SELECT_CLASS =
+  "w-full sm:w-auto [&>span]:w-14 sm:[&>span]:w-auto [&_button]:min-w-0 [&_button]:flex-1 sm:[&_button]:min-w-40 sm:[&_button]:max-w-60 sm:[&_button]:flex-none";
 
 export type TopBarIteration = { id: number; name: string };
 export type TopBarSprint = { id: number; name: string; dateLabel?: string; iterationId: number | null; teamIds: number[] };
@@ -22,6 +28,7 @@ export function ResultsModeSwitch({
   sprintId = null,
   teamId = null,
   extra,
+  actions,
 }: {
   current: ResultsMode;
   /** Dönemler (iterasyon), yeniden eskiye. Boşsa dönem seçici çizilmez. */
@@ -36,6 +43,8 @@ export function ResultsModeSwitch({
   teamId?: number | null;
   /** Bu görünümün seçici bağlantılarında korunacak ek parametreler (ör. sprint görünümünde sekme). */
   extra?: readonly [string, string][];
+  /** Araç çubuğunun sağındaki işlemler (İşlemler menüsü, PDF). */
+  actions?: React.ReactNode;
 }) {
   const href = (state: { iterationId?: number | null; sprintId?: number | null; teamId?: number | null }) =>
     resultsModeHref(current, { ...state, extra });
@@ -69,31 +78,53 @@ export function ResultsModeSwitch({
       ]
     : [];
 
+  // Hata durumunda seçici de işlem de yoksa panelden yalnız sekmelerin altındaki çizgi kalır.
+  const emptyToolbar = iterationOptions.length + sprintOptions.length + teamOptions.length === 0 && !actions;
+
   return (
-    <div className="flex flex-col gap-2 border-b border-[var(--border-default)] pb-4" data-print-hidden>
-      <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">Sonuç türü</span>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentTabs
-          ariaLabel="Sonuç türü"
-          current={current}
-          items={RESULTS_MODES.map((mode) => ({ ...mode, href: resultsModeHref(mode.id, { iterationId, sprintId, teamId }) }))}
-        />
+    <div data-print-hidden>
+      <BrowserTabs
+        label="Sonuç türü"
+        current={current}
+        tabs={RESULTS_MODES.map((mode) => ({
+          key: mode.id,
+          label: mode.label,
+          href: resultsModeHref(mode.id, { iterationId, sprintId, teamId }),
+        }))}
+        className={
+          emptyToolbar
+            ? "[&>[data-browser-tab-panel]]:rounded-none [&>[data-browser-tab-panel]]:border-x-0 [&>[data-browser-tab-panel]]:border-b-0 [&>[data-browser-tab-panel]]:p-0"
+            : "[&>[data-browser-tab-panel]]:p-3"
+        }
+      >
         <div className="flex flex-wrap items-center gap-3">
           {iterationOptions.length > 0 && (
             <PeriodSelect
               label="Dönem"
               options={iterationOptions}
               selectedId={iterationId !== null ? String(iterationId) : null}
+              className={SELECT_CLASS}
             />
           )}
           {sprintOptions.length > 0 && (
-            <PeriodSelect label="Sprint" options={sprintOptions} selectedId={selectedSprint ? String(selectedSprint.id) : null} />
+            <PeriodSelect
+              label="Sprint"
+              options={sprintOptions}
+              selectedId={selectedSprint ? String(selectedSprint.id) : null}
+              className={SELECT_CLASS}
+            />
           )}
           {teamOptions.length > 0 && (
-            <PeriodSelect label="Ekip" options={teamOptions} selectedId={teamId !== null ? String(teamId) : ALL_TEAMS_ID} />
+            <PeriodSelect
+              label="Ekip"
+              options={teamOptions}
+              selectedId={teamId !== null ? String(teamId) : ALL_TEAMS_ID}
+              className={SELECT_CLASS}
+            />
           )}
+          {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
-      </div>
+      </BrowserTabs>
     </div>
   );
 }

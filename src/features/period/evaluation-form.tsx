@@ -42,9 +42,9 @@ import {
   PERIOD_CLOSED_MESSAGE,
 } from "./evaluation-period-closed";
 import { QuestionField } from "./evaluation-question-field";
-import type { SubmitEvaluationOutcome } from "./next-evaluation";
 import { EvaluationSubmitDialog } from "./evaluation-submit-dialog";
 import { EvaluationSubmitted } from "./evaluation-submitted";
+import type { SubmitEvaluationOutcome } from "./next-evaluation";
 import { createQuestionTimer, type QuestionTimer } from "./question-timer";
 
 /** Saves one answer with the time spent on the question since its last save (US 3.1.8). */
@@ -257,8 +257,8 @@ export function EvaluationForm({
   );
   const [isConfirmSubmitting, setIsConfirmSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  // Next waiting evaluation returned by the send; null goes back to the task list.
-  const [nextAssignmentId, setNextAssignmentId] = useState<string | null>(null);
+  // Next waiting evaluation and how many are left, returned by the send; null goes back to the task list.
+  const [outcome, setOutcome] = useState<SubmitEvaluationOutcome | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   // After the server refuses the send for missing answers, the dialog gives
@@ -332,9 +332,7 @@ export function EvaluationForm({
         return;
       }
       setConfirmOpen(false);
-      setNextAssignmentId(
-        result && result.data ? result.data.nextAssignmentId : null,
-      );
+      setOutcome(result?.data ?? null);
       setSubmitted(true);
     } catch {
       resumeTimerAfterFailedSubmit();
@@ -371,7 +369,13 @@ export function EvaluationForm({
   }
 
   if (submitted) {
-    return <EvaluationSubmitted nextAssignmentId={nextAssignmentId} back={back} />;
+    return (
+      <EvaluationSubmitted
+        nextAssignmentId={outcome?.nextAssignmentId ?? null}
+        remainingCount={outcome?.remainingCount ?? null}
+        back={back}
+      />
+    );
   }
 
   const submitting = isSubmitting || isConfirmSubmitting;

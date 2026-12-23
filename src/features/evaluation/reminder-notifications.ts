@@ -182,6 +182,16 @@ export function formatNotificationPeriodTitle(
   return "Değerlendirme dönemi";
 }
 
+/**
+ * The last minute people can still fill in the form. An end at exactly 00:00 (Turkey) is the end of the
+ * day before, so "1 Ocak 00:00" is written as "31 Aralık, 23:59". Other times stay as they are.
+ */
+function lastFillableMoment(endsAt: string): Date {
+  const date = new Date(endsAt);
+  if (Number.isNaN(date.getTime()) || NOTIFICATION_TIME_FORMATTER.format(date) !== "00:00") return date;
+  return new Date(date.getTime() - 60_000);
+}
+
 export function formatReminderNotification(input: {
   periodTitle: string | null;
   raterTypes: readonly RaterType[];
@@ -197,7 +207,7 @@ export function formatReminderNotification(input: {
 } {
   const now = input.now ?? new Date();
   const nowDay = toIstanbulDayNumber(now);
-  const endDate = input.endsAt ? new Date(input.endsAt) : null;
+  const endDate = input.endsAt ? lastFillableMoment(input.endsAt) : null;
   const endDay = endDate ? toIstanbulDayNumber(endDate) : null;
   const isDueToday = nowDay !== null && endDay !== null && nowDay === endDay;
 
@@ -244,7 +254,7 @@ export function formatNotificationRaterTypes(
 
 export function formatNotificationDeadline(endsAt: string | null): string | null {
   if (!endsAt) return null;
-  const date = new Date(endsAt);
+  const date = lastFillableMoment(endsAt);
   if (Number.isNaN(date.getTime())) return null;
 
   return `Son gün: ${NOTIFICATION_DAY_MONTH_FORMATTER.format(date)}, ${NOTIFICATION_TIME_FORMATTER.format(date)}`;

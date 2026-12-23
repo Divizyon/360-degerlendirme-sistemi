@@ -6,7 +6,9 @@ import {
   buildCompetencyColorMap,
   buildCompetencyDistribution,
   buildQuestionTypeDistribution,
+  COMPETENCY_COLORS,
   countUsagePerQuestion,
+  separateShownColors,
 } from "./summary";
 
 function makeQuestion(overrides: Partial<BankQuestionView> = {}): BankQuestionView {
@@ -62,6 +64,25 @@ describe("buildCompetencyColorMap", () => {
     expect(map["İletişim"]).toBeTruthy();
     expect(map["İş birliği"]).toBeTruthy();
     expect(map["İletişim"]).not.toBe(map["İş birliği"]);
+  });
+});
+
+describe("separateShownColors", () => {
+  const [first, second, third] = COMPETENCY_COLORS;
+
+  it("gives the later of two shown competencies with the same colour an unused one", () => {
+    expect(separateShownColors({ A: first, B: second, C: first, Hidden: first }, ["A", "B", "C"])).toEqual({
+      A: first,
+      B: second,
+      C: third,
+      Hidden: first,
+    });
+  });
+
+  it("keeps the colours when every one is used", () => {
+    const names = [...COMPETENCY_COLORS, "x"].map((_, i) => `N${i}`);
+    const colors = Object.fromEntries(names.map((name, i) => [name, COMPETENCY_COLORS[i % COMPETENCY_COLORS.length]]));
+    expect(separateShownColors(colors, names)).toEqual(colors);
   });
 });
 

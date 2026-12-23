@@ -6,14 +6,20 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { RESULT_MESSAGES } from "@/features/results/messages";
-import { MyOverallScore } from "@/features/results/my-overall-score";
-import { MyPeriodResultsBody } from "@/features/results/my-period-results-view";
-import { getMyOverallScoresData, getMyScoreSummaryData } from "@/features/results/my-period-scores-data";
-import { getMyPeriodResultsData, getMyResultPeriodsData } from "@/features/results/my-results-data";
-import { MyResultsListView } from "@/features/results/my-results-list-view";
+import { MyCommentsView } from "@/features/results/my-comments-view";
+import { MyGrowthView } from "@/features/results/my-growth-view";
+import { getMyInventoryProgressData } from "@/features/results/my-inventory-progress-data";
+import { getMyFullName, getMyPeriodsByEnd, loadMyPeriods } from "@/features/results/my-journey-data";
+import { MyReportCard } from "@/features/results/my-report-card";
+import {
+  MY_RESULTS_COMPETENCY_PARAM,
+  MY_RESULTS_VIEW_PARAM,
+  parseMyResultsView,
+} from "@/features/results/my-results-nav";
 import { MY_RESULTS_PERIOD_PARAM, selectMyResultsPeriod } from "@/features/results/my-results-period-param";
-import { MyTypeScores } from "@/features/results/my-type-scores";
-import { getMyResultNotifications } from "@/features/results/result-notifications-data";
+import { MyResultsHeader } from "@/features/results/my-results-tabs";
+import { MySummaryView } from "@/features/results/my-summary-view";
+import { NoResultsYet } from "@/features/results/result-pieces";
 import { getMentorResultsData } from "@/features/mentor-results/data";
 import { parseMentorPeriodParam } from "@/features/mentor-results/load-mentor-results";
 import { MentorResultsView } from "@/features/mentor-results/mentor-results-view";
@@ -53,84 +59,67 @@ async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/so
     return <MentorResultsContent searchParams={searchParams} />;
   }
 
-  const [result, params] = await Promise.all([getMyResultPeriodsData(), searchParams]);
+  const [periods, params] = await Promise.all([getMyPeriodsByEnd(), searchParams]);
+  if (!periods.ok) return <ErrorCard message={periods.message} />;
 
-  if (!result.ok) {
+  // Only one of the user's own published periods can be selected (otherwise the newest).
+  const selected = selectMyResultsPeriod(periods.data, params[MY_RESULTS_PERIOD_PARAM]);
+  const view = parseMyResultsView(params[MY_RESULTS_VIEW_PARAM]);
+  if (!selected) {
     return (
-      <Card>
-        <CardContent>
-          <StatusMessage variant="error">
-            {result.message}
-          </StatusMessage>
-        </CardContent>
-      </Card>
+      <>
+        <MyResultsHeader periods={[]} selectedId={null} view={view} />
+        <NoResultsYet title="Henüz yayımlanmış sonucun yok" />
+        {/* Inventories are published apart from the sprints, so their result may already be there. */}
+        <Link
+          href="/sonuclarim/envanter-gelisimi"
+          className="w-fit text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
+        >
+          Envanter gelişimin
+        </Link>
+      </>
     );
   }
 
-  // Only one of the user's own published periods can be selected (otherwise the newest).
-  const selected = selectMyResultsPeriod(result.data, params[MY_RESULTS_PERIOD_PARAM]);
-  // Puan, yetkinlik ya da bildirim okunamazsa dönem listesi yine gösterilir; hata sunucu günlüğüne yazılır.
-  const [notifications, selectedResults, selectedScores, ...overallResults] = await Promise.all([
-    getMyResultNotifications(result.data),
-    selected ? getMyPeriodResultsData(selected.id) : null,
-    selected ? getMyScoreSummaryData(selected.id) : null,
-    ...result.data.map((period) => getMyOverallScoresData(period.id)),
+  // The newest periods are always loaded; an older choice also needs the one before it.
+  const previousId = periods.data[periods.data.findIndex(({ id }) => id === selected.id) + 1]?.id ?? null;
+  const [loaded, inventory, fullName] = await Promise.all([
+    loadMyPeriods(periods.data, [selected.id, previousId]),
+    view === "gelisim" ? getMyInventoryProgressData(undefined) : null,
+    view === "karne" ? getMyFullName() : null,
   ]);
-  const scores = new Map(
-    result.data.flatMap((period, index) => {
-      const overall = overallResults[index];
-      return overall.ok ? [[period.id, overall.data] as const] : [];
-    }),
-  );
+  if (!loaded.ok) return <ErrorCard message={loaded.message} />;
+  const current = loaded.data.find((period) => period.view.period.id === selected.id);
+  if (!current) return <ErrorCard message={RESULT_MESSAGES.loadFailed} />;
 
+  if (view === "karne") return <MyReportCard period={current.journey} fullName={fullName} />;
   return (
-    <MyResultsListView
-      periods={result.data}
-      scores={scores}
-      selectedPeriodId={selected?.id ?? null}
-      selectedContent={
-        selected && selectedResults ? (
-          selectedResults.ok ? (
-            <div className="flex flex-col gap-3">
-              <MyPeriodResultsBody
-                data={selectedResults.data}
-                summary={
-                  selectedScores?.ok ? (
-                    <>
-                      <MyOverallScore
-                        overall={selectedScores.data.overall}
-                        breakdown={selectedScores.data.weightBreakdown}
-                      />
-                      <MyTypeScores typeScores={selectedScores.data.typeScores} />
-                    </>
-                  ) : (
-                    <MyOverallScore
-                      errorMessage={
-                        selectedScores && !selectedScores.ok ? selectedScores.message : RESULT_MESSAGES.loadFailed
-                      }
-                    />
-                  )
-                }
-              />
-              <Link
-                href={`/sonuclarim/${selected.id}`}
-                className="w-fit text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
-              >
-                Soru bazında ayrıntılar
-              </Link>
-            </div>
-          ) : (
-            <Card>
-              <CardContent>
-                <StatusMessage variant="error">{selectedResults.message}</StatusMessage>
-              </CardContent>
-            </Card>
-          )
-        ) : null
-      }
-      latestResults={selectedResults?.ok ? selectedResults.data : null}
-      notifications={notifications.ok ? notifications.data : []}
-    />
+    <>
+      <MyResultsHeader periods={periods.data} selectedId={selected.id} view={view} />
+      {view === "yorumlar" ? (
+        <MyCommentsView data={current.view} competencyId={firstValue(params[MY_RESULTS_COMPETENCY_PARAM])} />
+      ) : view === "gelisim" && inventory ? (
+        <MyGrowthView periods={loaded.data} inventory={inventory} />
+      ) : (
+        <MySummaryView
+          selected={current}
+          previous={loaded.data.find((period) => period.view.period.id === previousId)?.journey ?? null}
+          journey={loaded.data.map((period) => period.journey)}
+        />
+      )}
+    </>
+  );
+}
+
+const firstValue = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? null;
+
+function ErrorCard({ message }: { message: string }) {
+  return (
+    <Card>
+      <CardContent>
+        <StatusMessage variant="error">{message}</StatusMessage>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -138,13 +127,7 @@ async function MentorResultsContent({ searchParams }: { searchParams: PageProps<
   const params = await searchParams;
   const result = await getMentorResultsData(parseMentorPeriodParam(params.donem));
   if (!result.ok) {
-    return (
-      <Card>
-        <CardContent>
-          <StatusMessage variant="error">{result.message}</StatusMessage>
-        </CardContent>
-      </Card>
-    );
+    return <ErrorCard message={result.message} />;
   }
   return <MentorResultsView data={result.data} />;
 }

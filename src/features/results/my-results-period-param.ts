@@ -18,6 +18,11 @@ export function selectMyResultsPeriod(
   return periods.find((period) => period.id === wanted) ?? periods[0] ?? null;
 }
 
+/** Link to "/sonuclarim" with this period selected, when the caller does not have the list. */
+export function myResultsPeriodLink(periodId: string): string {
+  return `/sonuclarim?${new URLSearchParams({ [MY_RESULTS_PERIOD_PARAM]: periodId }).toString()}`;
+}
+
 /** Link to "/sonuclarim" with one period selected; the newest needs no parameter. */
 export function myResultsPeriodHref(
   periods: readonly MyResultPeriodListItem[],

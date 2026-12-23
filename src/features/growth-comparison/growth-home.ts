@@ -14,9 +14,13 @@ export type TeamStatus = {
   latest: SprintPoint;
   previous: SprintPoint | null;
   delta: number | null;
+  /** 1 = highest last sprint score; squads with the same shown score share a rank. */
+  rank: number;
+  /** Places gained (+) or lost (−) since the previous sprint, among the squads that have one; null without one. */
+  rankChange: number | null;
 };
 
-export type Riser = { id: string; name: string; teamName: string; from: number; to: number; delta: number };
+export type Riser = { rank: number; id: string; name: string; teamName: string; from: number; to: number; delta: number };
 export type RiserList = { fromSprintId: number; toSprintId: number; fromName: string; toName: string; people: Riser[] };
 
 export type GrowthHome = {
@@ -48,7 +52,30 @@ export function findActiveIteration(dataset: GrowthDataset, now: Date): Iteratio
   );
 }
 
-function teamStatuses(dataset: GrowthDataset): TeamStatus[] {
+/**
+ * Rank of each value, highest first: 1, 2, 2, 4. Compared as shown (two decimals), so two squads that
+ * both read "3,50" share a rank.
+ */
+export function ranksOf(values: readonly number[]): number[] {
+  const shown = values.map((value) => Math.round(value * 100));
+  return shown.map((value) => 1 + shown.filter((other) => other > value).length);
+}
+
+/** Orders the squads by their last sprint score and adds the rank and its change. */
+function rankTeams(teams: readonly Omit<TeamStatus, "rank" | "rankChange">[]): TeamStatus[] {
+  const ranks = ranksOf(teams.map((team) => team.latest.average));
+  // A squad's first result must not look like the others losing a place: compare only squads with both sprints.
+  const compared = teams.flatMap((team) => (team.previous ? [{ id: team.teamId, now: team.latest.average, before: team.previous.average }] : []));
+  const now = ranksOf(compared.map((team) => team.now));
+  const before = ranksOf(compared.map((team) => team.before));
+  const change = new Map(compared.map((team, index) => [team.id, before[index] - now[index]]));
+  // dataset.teams is ordered by name and sort is stable, so ties stay alphabetical.
+  return teams
+    .map((team, index) => ({ ...team, rank: ranks[index], rankChange: change.get(team.teamId) ?? null }))
+    .sort((a, b) => a.rank - b.rank);
+}
+
+function teamStatuses(dataset: GrowthDataset): Omit<TeamStatus, "rank" | "rankChange">[] {
   return dataset.teams.flatMap((team) => {
     const points = dataset.sprints.flatMap((sprint) => {
       const ids = dataset.periods
@@ -89,14 +116,16 @@ function risers(dataset: GrowthDataset, fromSprintId: number, toSprintId: number
       ? []
       : [{ id: person.id, name: person.name, teamName: person.teamName, from, to: person.score, delta }];
   });
+  // peopleScores is ordered by name and sort is stable, so ties stay alphabetical.
+  const top = people.sort((a, b) => b.delta - a.delta).slice(0, TOP_RISER_COUNT);
+  const ranks = ranksOf(top.map((person) => person.delta));
   const name = (id: number) => dataset.sprints.find((sprint) => sprint.id === id)?.name ?? "";
   return {
     fromSprintId,
     toSprintId,
     fromName: name(fromSprintId),
     toName: name(toSprintId),
-    // peopleScores is ordered by name and sort is stable, so ties stay alphabetical.
-    people: people.sort((a, b) => b.delta - a.delta).slice(0, TOP_RISER_COUNT),
+    people: top.map((person, index) => ({ rank: ranks[index], ...person })),
   };
 }
 
@@ -109,7 +138,7 @@ export function buildGrowthHome(dataset: GrowthDataset, now: Date): GrowthHome {
   );
   const [start, end, beforeEnd] = [scored.at(0), scored.at(-1), scored.at(-2)];
   return {
-    teams: teamStatuses(dataset),
+    teams: rankTeams(teamStatuses(dataset)),
     activeIteration: active && { id: active.id, name: active.name },
     sinceTermStart: start && end && start.id !== end.id ? risers(dataset, start.id, end.id) : null,
     lastSprint: beforeEnd && end ? risers(dataset, beforeEnd.id, end.id) : null,

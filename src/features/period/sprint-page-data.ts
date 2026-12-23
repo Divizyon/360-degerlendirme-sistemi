@@ -1,7 +1,7 @@
 // Reads the sprint page (/donemler/sprint/[sprintId], 038 EK 2). Read only.
 // Role check first (`program_ekibi`, the same as the period page), then the
 // period list loader of /donemler for the sprint's program period; no new
-// query. The squad sections, inventories and the summary row are built from that list.
+// query. The squad sections and inventories are built from that list.
 import "server-only";
 
 import { connection } from "next/server";
@@ -11,14 +11,11 @@ import { checkPermission, requireRole } from "@/lib/auth/guard";
 
 import { getPeriodList } from "./period-list-data";
 import { sprintPageSprint } from "./sprint-page";
-import { buildOverviewRows, type OverviewRow } from "./period-overview-table";
 import { buildSprintSections, type SprintSections } from "./sprint-sections";
 
 export type SprintPageData = {
   sprint: { id: number; name: string };
   iteration: { id: number; name: string } | null;
-  /** The sprint's row of the summary table: dates, "4 squad • 46 kişi", shared status. */
-  row: OverviewRow | null;
   /** Every squad and inventory of the sprint; the view applies the filters. */
   sections: SprintSections;
   /** periods:update, as on /donemler ("Sprinti yönet" menu actions). */
@@ -52,7 +49,6 @@ export async function getSprintPageData(
   if (!sprint) return { ok: true, data: null };
 
   const iterationName = iterations.find((item) => item.id === String(selectedIterationId))?.name ?? null;
-  const sprintPeriods = periods.filter((period) => period.sprintId === sprintId);
 
   const sections = buildSprintSections(periods, sprintId, participationByPeriodId);
 
@@ -65,10 +61,6 @@ export async function getSprintPageData(
         selectedIterationId === null || iterationName === null
           ? null
           : { id: selectedIterationId, name: iterationName },
-      row:
-        buildOverviewRows(sprintPeriods, iterationSprints, selectedIterationId, participationByPeriodId).find(
-          (item) => item.sprintId === sprintId,
-        ) ?? null,
       sections,
       canManage: list.data.canUpdatePeriods,
       canDeletePeriods,

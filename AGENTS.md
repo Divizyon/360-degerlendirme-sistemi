@@ -209,6 +209,8 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Kör nokta / Gizli güç (öz farkı etiketleri) | `blindSpot` / `hiddenStrength` |
 | Ekip | `team` |
 | Sprint | `sprint` |
+| Yolculuk (katılımcının bütün yayımlanmış sprintlerdeki puanları) | `journey` |
+| Karne (tek sprintin yazdırılan özeti) | `reportCard` |
 | Seviye (puan aralığı) | `scoreLevel` (veritabanında `score_levels`; tür listesi `rater_type`, genel liste `rater_type` boş) |
 | Seviye listesi (program / kişi) | `iterationLevels` (veritabanında `iteration_levels`; kapsam `scope`: `program`, `person`; kodda `LevelScope`) |
 | Program düzeyi seviye | `programLevel` (seçili sprintin puanı, `scope = program` listesine göre; eski `program_levels` tablosu yalnız Program İzleme için) |

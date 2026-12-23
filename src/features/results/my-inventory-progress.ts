@@ -37,16 +37,16 @@ export const myAnswerChangeRowsSchema = z.array(
 export type MyAnswerChangeRow = z.infer<typeof myAnswerChangeRowsSchema>[number];
 
 export const MY_INVENTORY_MESSAGES = {
-  noResults: "Sonucu yayımlanmış bir başlangıç veya bitiş envanteriniz henüz yok.",
+  noResults: "Sonucu yayımlanmış bir başlangıç veya bitiş envanterin henüz yok.",
   scoreNote:
-    "Envanter puanları genel sprint puanınızdan ayrıdır ve ona eklenmez. Puanlar 1–5 ölçeğindedir; fark, bitiş puanı eksi başlangıç puanıdır ve yalnızca iki envanterde de cevaplanan puanlı sorulardan hesaplanır.",
+    "Envanter puanları genel sprint puanından ayrıdır ve ona eklenmez. Puanlar 1–5 ölçeğindedir; fark, bitiş puanı eksi başlangıç puanıdır ve yalnızca iki envanterde de cevaplanan puanlı sorulardan hesaplanır.",
 } as const;
 
 /** Why no difference could be worked out (AC4: no difference, no zero). */
 export const MY_INVENTORY_STATUS_NOTES: Record<Exclude<MemberStatus, "compared">, string> = {
-  no_end: "Bitiş envanteri sonucunuz yok; fark hesaplanamadı.",
-  no_baseline: "Başlangıç envanteri sonucunuz yok; fark hesaplanamadı.",
-  not_comparable: "İki envanterde de cevapladığınız puanlı soru yok; fark hesaplanamadı.",
+  no_end: "Bitiş envanteri sonucun yok; fark hesaplanamadı.",
+  no_baseline: "Başlangıç envanteri sonucun yok; fark hesaplanamadı.",
+  not_comparable: "İki envanterde de cevapladığın puanlı soru yok; fark hesaplanamadı.",
 };
 
 /** One iteration × team × inventory pair (each sprint has its own) the participant has a result in. */

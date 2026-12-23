@@ -159,8 +159,8 @@ function QuestionView({ period, competencyName }: { period: ReceivedPeriod; comp
           key={q.questionId}
           className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4"
         >
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+            <div className="min-w-0 wrap-anywhere">
               <p className="text-sm font-semibold">
                 {index + 1}. {q.question}
               </p>
@@ -169,7 +169,7 @@ function QuestionView({ period, competencyName }: { period: ReceivedPeriod; comp
               )}
             </div>
             {(q.average !== null || q.averageDurationMs !== null) && (
-              <span className="flex flex-wrap gap-x-3 text-sm tabular-nums">
+              <span className="flex shrink-0 flex-wrap gap-x-3 text-sm tabular-nums">
                 {q.average !== null && (
                   <span>
                     <span className="text-[var(--text-secondary)]">Ort. </span>
@@ -192,7 +192,7 @@ function QuestionView({ period, competencyName }: { period: ReceivedPeriod; comp
                   <p className="text-xs font-semibold text-[var(--text-secondary)]">{relationLabel(group.raterType)}</p>
                   <ul className="list-disc pl-5">
                     {group.answers.map((answer, i) => (
-                      <li key={i} className="whitespace-pre-line">
+                      <li key={i} className="whitespace-pre-line wrap-anywhere">
                         {answer.text}
                         <DurationNote ms={answer.durationMs} />
                       </li>
@@ -243,14 +243,14 @@ function FormView({ relations }: { relations: readonly ReceivedRelation[] }) {
           </summary>
           <div className="grid gap-3 px-4 pb-4 lg:grid-cols-2">
             {relation.forms.map((form) => (
-              <div key={form.formNo} className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-[var(--border-default)] p-3">
+              <div key={form.formNo} className="flex min-w-0 flex-col gap-2 rounded-[var(--radius-card)] border border-[var(--border-default)] p-3">
                 <p className="text-xs font-semibold text-[var(--text-secondary)]">
                   {relationLabel(relation.raterType)} · Form {form.formNo}
                   {formatDuration(form.durationMs) && <span className="font-normal"> · Toplam süre {formatDuration(form.durationMs)}</span>}
                 </p>
                 <ol className="flex flex-col gap-2.5">
                   {form.answers.map((answer) => (
-                    <li key={answer.questionId} className="flex flex-col gap-0.5 text-sm">
+                    <li key={answer.questionId} className="flex flex-col gap-0.5 text-sm wrap-anywhere">
                       <span className="text-[var(--text-secondary)]">
                         {answer.position}. {answer.question}
                       </span>

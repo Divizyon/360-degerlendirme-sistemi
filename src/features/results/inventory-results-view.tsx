@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LongText } from "@/components/ui-kit/long-text";
 
 import { ApproveResultsButton } from "./approve-results-button";
 import { formatScore } from "./calculate-results";
@@ -140,9 +141,11 @@ function AnswerTable({ answers }: { answers: InventoryAnswerView[] }) {
         <TableBody>
           {answers.map((row) => (
             <TableRow key={row.questionId} className="h-auto align-top">
-              <TableCell className="py-2 font-medium whitespace-normal">{row.questionText}</TableCell>
-              <TableCell className="py-2 whitespace-normal">{answerText(row.baselineAnswers)}</TableCell>
-              <TableCell className="py-2 whitespace-normal">{answerText(row.endAnswers)}</TableCell>
+              <TableCell className="min-w-52 py-2 whitespace-normal">
+                <LongText text={row.questionText} className="font-medium" />
+              </TableCell>
+              <TableCell className="min-w-36 py-2 whitespace-normal wrap-anywhere">{answerText(row.baselineAnswers)}</TableCell>
+              <TableCell className="min-w-36 py-2 whitespace-normal wrap-anywhere">{answerText(row.endAnswers)}</TableCell>
               <TableCell className="py-2">
                 {row.isChanged === null ? (
                   "—"

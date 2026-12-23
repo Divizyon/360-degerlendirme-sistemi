@@ -44,6 +44,7 @@ type GrantAction = (input: unknown) => Promise<ActionResult<{ userId: string }>>
 
 type Feedback = { type: "success" | "error"; message: string };
 
+
 type PeerReviewGrantsViewProps = {
   data: PeerReviewGrantsPageData;
   onGrant: GrantAction;
@@ -90,12 +91,10 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
   const auditEvents = buildGrantAuditTimeline(data);
 
   const normalizedQuery = query.trim().toLocaleLowerCase("tr");
-  const visibleMembers = data.members.filter((m) => {
-    if (normalizedQuery) {
-      if (!m.fullName.toLocaleLowerCase("tr").includes(normalizedQuery)) return false;
-    }
-    return true;
-  });
+  // Efe (23 Ara): no Tümü / Yetkili / Yetkisiz filter; the list always has everyone, the search narrows it.
+  const visibleMembers = normalizedQuery
+    ? data.members.filter((m) => m.fullName.toLocaleLowerCase("tr").includes(normalizedQuery))
+    : data.members;
 
   return (
     <div className="flex flex-col gap-6">

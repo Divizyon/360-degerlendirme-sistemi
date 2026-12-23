@@ -5,9 +5,7 @@
 
 import Link from "next/link";
 import {
-  ArrowRight,
   Check,
-  ChevronRight,
   ClipboardList,
   Clock,
   Flag,
@@ -720,7 +718,12 @@ function SquadCardGrid({
   canDelete,
 }: { cards: readonly SquadCard[]; canManage: boolean } & CardDeleteProps) {
   return (
-    <div className={cn("grid grid-cols-1 items-stretch gap-5", cards.length > 1 && "md:grid-cols-2")}>
+    // Efe (23 Ara): as many columns as fit (at least 22rem each: 3 at 1440, 2 at 1280, 1 on phones), so
+    // the cards fill the content's width; every squad's cards line up in the same columns.
+    <div
+      data-squad-card-grid=""
+      className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-stretch gap-5"
+    >
       {cards.map((card) => (
         <SquadPeriodCard
           key={card.periodId}
@@ -853,14 +856,15 @@ function StandaloneEvaluations({ rows }: { rows: readonly StandalonePeriodRow[] 
                   >
                     <ClipboardList />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{row.title}</div>
+                  {/* Efe (23 Ara): on a phone the title takes the row beside the icon (no "TE…"); progress and status go below. */}
+                  <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
+                    <div className="text-sm font-semibold text-[var(--text-primary)] sm:truncate">{row.title}</div>
                     <div className="text-xs text-[var(--text-secondary)] tabular-nums">
                       Kaynak: {PERIOD_SOURCE_LABELS[row.source]}
                       {row.dateRange ? ` · ${row.dateRange}` : ""}
                     </div>
                   </div>
-                  <div className="flex w-28 shrink-0 flex-col items-end gap-1">
+                  <div className="ml-12 flex w-28 shrink-0 flex-col items-start gap-1 sm:ml-0 sm:items-end">
                     {row.progress ? (
                       <>
                         <MeterBar
@@ -877,10 +881,6 @@ function StandaloneEvaluations({ rows }: { rows: readonly StandalonePeriodRow[] 
                     )}
                   </div>
                   <SprintStatusPill status={row.status} />
-                  <ChevronRight
-                    className="size-4 shrink-0 text-[var(--text-secondary)] transition-transform group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
                 </Link>
               </li>
             ))}
@@ -1062,7 +1062,6 @@ function PeriodActions({
       >
         Sprinti yönet
         <span className="sr-only"> ({names.nominative})</span>
-        <ArrowRight aria-hidden="true" />
       </Link>
       <Link href={`${base}/sorular`} className={linkClass} aria-label={`${names.genitive} soruları`}>
         Sorular

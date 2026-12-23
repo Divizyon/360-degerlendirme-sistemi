@@ -2,7 +2,8 @@
 // heading, then three large link cards: sprint, standalone and "Envanter
 // testi" (042 EK 7). Server component.
 import Link from "next/link";
-import { ArrowLeft, ClipboardList, History, RefreshCw, TextCursorInput, type LucideIcon } from "lucide-react";
+import { ClipboardList, History, RefreshCw, TextCursorInput, type LucideIcon } from "lucide-react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -16,9 +17,6 @@ import {
 } from "./create-choice";
 import { DRAFTS_BUTTON_LABEL, DRAFTS_PATH } from "./evaluation-drafts";
 import type { IterationRow } from "./load-period-list";
-
-const BACK_LINK_CLASS =
-  "inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]";
 
 const CARD_ICONS: Record<CreateChoice, LucideIcon> = {
   sprint: RefreshCw,
@@ -39,10 +37,7 @@ export function CreateChoiceView({ iteration }: CreateChoiceViewProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href={back.href} className={BACK_LINK_CLASS}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {back.label}
-      </Link>
+      <BackLink href={back.href}>{back.label}</BackLink>
 
       <PageHeader
         title={CREATE_CHOICE_TITLE}
@@ -84,9 +79,6 @@ export function CreateChoiceView({ iteration }: CreateChoiceViewProps) {
 /** "← Değerlendirme oluştur" above the wizard: back to the choice screen. */
 export function WizardBackLink() {
   return (
-    <Link href={WIZARD_BACK_LINK.href} className={BACK_LINK_CLASS}>
-      <ArrowLeft aria-hidden="true" className="size-4" />
-      {WIZARD_BACK_LINK.label}
-    </Link>
+    <BackLink href={WIZARD_BACK_LINK.href}>{WIZARD_BACK_LINK.label}</BackLink>
   );
 }

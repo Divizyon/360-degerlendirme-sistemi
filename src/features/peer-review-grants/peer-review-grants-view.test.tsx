@@ -39,4 +39,13 @@ describe("PeerReviewGrantsView · no contact addresses (084 G2)", () => {
     // The page source carries no address-like text.
     expect(html).not.toMatch(/[^\s"'<>]+@[^\s"'<>]+\.[a-z]{2,}/i);
   });
+
+  // Efe (23 Ara): "bunları sil": no Tümü / Yetkili / Yetkisiz filter; every member is listed.
+  it("has no grant status filter and lists everyone", () => {
+    const html = render();
+    expect(html).not.toContain('aria-label="Yetki durumu filtresi"');
+    expect(html).not.toMatch(/>Tümü<|>Yetkisiz</);
+    expect(html).toContain("İsim eksik");
+    expect(html).toContain("Profil eksik");
+  });
 });

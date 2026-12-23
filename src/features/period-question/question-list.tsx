@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { LongText } from "@/components/ui-kit/long-text";
 import { SaveToBankButton } from "@/features/question-bank/save-to-bank-button";
 import { INVALID_ROUTES_WARNING, ROUTE_PROBLEM_MESSAGES } from "@/features/question-routing/messages";
 import { RouteEditor } from "@/features/question-routing/route-editor";
@@ -65,11 +66,11 @@ export function QuestionList({ periodId, questions, competencies, canEdit }: Que
               <CardHeader>
                 <CardTitle>
                   {/* Shown as 1..n: removing a question leaves a gap in position. */}
-                  {index + 1}. {question.body}
+                  <LongText text={`${index + 1}. ${question.body}`} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-2 text-sm">
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 wrap-anywhere">
                   <dt className="text-muted-foreground">Tür</dt>
                   <dd>{typeLabel}</dd>
                   <dt className="text-muted-foreground">Yetkinlik</dt>
@@ -79,7 +80,7 @@ export function QuestionList({ periodId, questions, competencies, canEdit }: Que
                 </dl>
 
                 {question.questionType === "multiple_choice" && (
-                  <ul className="list-disc pl-5">
+                  <ul className="list-disc pl-5 wrap-anywhere">
                     {question.options.map((option) => {
                       const summary = routeSummary(routing, option);
                       const problem = invalidOptions.get(option.id);

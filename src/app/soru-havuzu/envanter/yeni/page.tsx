@@ -1,7 +1,7 @@
-import { ArrowLeft, ListChecksIcon } from "lucide-react";
+import { ListChecksIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -44,13 +44,7 @@ async function NewInventoryQuestionContent({
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link
-          href={returnPath}
-          className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Soru havuzuna dön
-        </Link>
+        <BackLink href={returnPath}>Soru havuzuna dön</BackLink>
         <h1>Yeni envanter sorusu</h1>
       </div>
 

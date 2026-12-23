@@ -73,7 +73,7 @@ export function MyInventoryProgressView({ data }: { data: MyInventoryPageData })
         <EmptyState
           icon={<ClipboardList />}
           title={MY_INVENTORY_MESSAGES.noResults}
-          description="Başlangıç ve bitiş envanterinizin sonucu yayımlandığında gelişiminizi burada görebilirsiniz."
+          description="Başlangıç ve bitiş envanterinin sonucu yayımlandığında gelişimini burada görebilirsin."
         />
       ) : (
         <ProgressContent progress={progress} />

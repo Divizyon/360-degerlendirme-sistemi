@@ -1,16 +1,20 @@
-// Legend under the "Dönem özeti" timeline (038 EK 3, item 4): which node
-// colour means which status. Closed = success ring, open = accent ring,
-// draft = gray empty ring. Colours are tokens only.
-
+// Legend under the "Dönem özeti" timeline (038 EK 3, item 4) and the timeline's status nodes.
+// Efe (23 Ara): the three statuses no longer look alike (all were empty rings):
+// - Kapandı: a filled success circle with a check.
+// - Açık: a filled accent circle with a dot in the middle and a soft pulse around it (no pulse
+//   with reduced motion; a still halo stays).
+// - Taslak: a dashed neutral circle with a small pencil, faded.
+// Colours are existing tokens only; lucide icons (no new package).
+import { Check, PencilLine } from "lucide-react";
 import { cn } from "cn";
 
 export type OverviewLegendTone = "done" | "open" | "draft";
 
-/** Ring classes of a timeline node; the timeline cards can use the same ones. */
-export const OVERVIEW_NODE_RING_CLASSES: Record<OverviewLegendTone, string> = {
-  done: "border-[var(--status-success-fg)]",
-  open: "border-[var(--accent-default)]",
-  draft: "border-[var(--border-strong)]",
+/** Look of each status node; the legend and the timeline use the same. */
+export const OVERVIEW_NODE_CLASSES: Record<OverviewLegendTone, string> = {
+  done: "border-[var(--status-success-fg)] bg-[var(--status-success-fg)] text-[var(--bg-surface)]",
+  open: "border-[var(--accent-default)] bg-[var(--accent-default)] ring-2 ring-[var(--accent-subtle)]",
+  draft: "border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] opacity-80",
 };
 
 export const OVERVIEW_LEGEND_ITEMS: readonly { tone: OverviewLegendTone; label: string }[] = [
@@ -19,18 +23,43 @@ export const OVERVIEW_LEGEND_ITEMS: readonly { tone: OverviewLegendTone; label: 
   { tone: "draft", label: "Taslak" },
 ];
 
-/** Empty ring of the given tone (decorative; the status is also written as text). */
-export function OverviewNodeRing({ tone, className }: { tone: OverviewLegendTone; className?: string }) {
+const STATUS_LABEL: Record<OverviewLegendTone, string> = { done: "Kapandı", open: "Açık", draft: "Taslak" };
+
+/**
+ * Status node of the given tone. With `labelled` it says the status to screen readers
+ * ("Durum: Açık"); in the legend the text sits next to it, so it stays decorative.
+ */
+export function OverviewNodeRing({
+  tone,
+  className,
+  labelled = false,
+}: {
+  tone: OverviewLegendTone;
+  className?: string;
+  labelled?: boolean;
+}) {
   return (
     <span
-      aria-hidden="true"
+      {...(labelled ? { role: "img", "aria-label": `Durum: ${STATUS_LABEL[tone]}` } : { "aria-hidden": true })}
       data-tone={tone}
       className={cn(
-        "inline-block size-3 shrink-0 rounded-full border-2 bg-transparent",
-        OVERVIEW_NODE_RING_CLASSES[tone],
+        "relative inline-flex size-4 shrink-0 items-center justify-center rounded-full border-2 [&>svg]:size-[65%]",
+        OVERVIEW_NODE_CLASSES[tone],
         className,
       )}
-    />
+    >
+      {tone === "done" && <Check aria-hidden="true" strokeWidth={3} />}
+      {tone === "open" && (
+        <>
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full bg-[var(--accent-default)] opacity-50 motion-safe:animate-ping motion-reduce:hidden"
+          />
+          <span aria-hidden="true" className="relative size-[35%] rounded-full bg-[var(--bg-surface)]" />
+        </>
+      )}
+      {tone === "draft" && <PencilLine aria-hidden="true" strokeWidth={2.5} />}
+    </span>
   );
 }
 
