@@ -1,7 +1,7 @@
 // Ekip sonuçları ekranı (US 6.3.1; görünüm CU-z8r3fedk9n: prototip `PAGES.ekip` program ekibi için,
 // `PAGES.dir` direktör için). Server Component: sprint ve ekip düz GET bağlantılarıyla seçilir
 // (?sprint=<id>&ekip=<teamId>); JavaScript gerekmez. Puan kuralı yok; veriler load-team-results.ts'den.
-import { Info, ShieldCheck, Sprout, Star, Users } from "lucide-react";
+import { Info, Sprout, Star, Users } from "lucide-react";
 import type * as React from "react";
 
 import { PrintButton } from "@/components/print-button";
@@ -351,13 +351,6 @@ export function TeamResultsView({
         {header}
         {overview}
         {latestSprintLabel}
-        <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />
-          <span>
-            Bu ekranda yalnızca <b>ortalamalar</b> var. Kişi sonuçları, yorumlar ve kimin kimi değerlendirdiği direktörlüğe
-            gösterilmez.
-          </span>
-        </p>
         {topRow}
         {secondRow}
         <CompetencyTeamHeatmap data={data} />

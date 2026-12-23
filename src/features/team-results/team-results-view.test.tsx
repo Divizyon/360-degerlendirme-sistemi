@@ -209,7 +209,7 @@ describe("TeamResultsView", () => {
   it("direktöre yalnız ortalamalar ve yetkinlik × ekip haritası gösterilir (PAGES.dir)", () => {
     const html = renderToStaticMarkup(<TeamResultsView data={data} audience="director" />);
 
-    expect(html).toContain("yalnızca <b>ortalamalar</b>");
+    expect(html).not.toContain("yalnızca <b>ortalamalar</b>");
     expect(html).toContain("Yetkinlik × ekip");
     // Efe (21 Ara): iki görünüm aynı ızgara; "En yüksek ekip" kartı kalktı.
     expect(html).not.toContain("En yüksek ekip");
