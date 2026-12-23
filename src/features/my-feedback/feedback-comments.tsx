@@ -31,19 +31,22 @@ export function FeedbackComments({ comments }: { comments: readonly FeedbackComm
         <h2 id="my-feedback-comments" className="text-h3">
           Açık uçlu geri bildirimler
         </h2>
-        {/* Efe (23 Ara): the shared segmented look (chosen = accent), like the other choices. */}
-        <div className={SEGMENTED_RAIL_CLASS} role="group" aria-label="Yorum türü">
-          {TABS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={tab === key}
-              onClick={() => setTab(key)}
-              className={segmentedButtonClass(tab === key)}
-            >
-              {COMMENT_KIND_TAB_LABELS[key]} · {counts[key]}
-            </button>
-          ))}
+        {/* Efe (23 Ara): the shared segmented look (chosen = accent), like the other choices. On a phone the
+            rail scrolls sideways inside its own box instead of widening the page. */}
+        <div className="max-w-full overflow-x-auto p-0.5">
+          <div className={SEGMENTED_RAIL_CLASS} role="group" aria-label="Yorum türü">
+            {TABS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={tab === key}
+                onClick={() => setTab(key)}
+                className={segmentedButtonClass(tab === key)}
+              >
+                {COMMENT_KIND_TAB_LABELS[key]} · {counts[key]}
+              </button>
+            ))}
+          </div>
         </div>
         <span className="ml-auto inline-flex items-center gap-1.5 rounded-[var(--radius-button)] bg-[color-mix(in_srgb,var(--status-info-fg)_10%,transparent)] px-3 py-2 text-xs font-semibold text-[var(--status-info-fg)]">
           <Info className="size-3.5" aria-hidden="true" />
