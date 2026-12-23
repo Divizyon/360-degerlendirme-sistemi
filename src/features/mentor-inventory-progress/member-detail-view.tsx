@@ -37,23 +37,25 @@ export function MemberDetailView({ data, onlyChanged }: { data: MemberDetailData
     <div className="flex flex-col gap-6">
       <BackLink href={teamProgressHref(group.key)}>Ekip envanter gelişimine dön</BackLink>
 
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div className="flex items-center gap-4">
-          <MemberAvatar initials={member.initials} size="lg" />
-          <div className="flex flex-col gap-1.5">
+      {/* UI/UX review (23 Ara): the h1 comes first, with nothing before it, so in the top band it starts at
+          the same left edge as every other page's title (the avatar before it pushed it ~70px right). */}
+      <header className="flex flex-col gap-3">
+        <h1>
+          {member.name}
+          {/* The team page's score note, here as an (i) (Efe, 23 Ara). */}
+          <InfoTip text={SCORE_NOTE} />
+        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <MemberAvatar initials={member.initials} />
             <p className="text-sm font-semibold text-[var(--accent-text)]">
               {[group.teamName, group.iterationName].filter(Boolean).join(" · ")}
             </p>
-            <h1>
-              {member.name}
-              {/* The team page's score note, here as an (i) (Efe, 23 Ara). */}
-              <InfoTip text={SCORE_NOTE} />
-            </h1>
           </div>
+          {data.members.length > 1 ? (
+            <MemberSwitcher members={data.members} selectedId={member.participantId} groupKey={group.key} />
+          ) : null}
         </div>
-        {data.members.length > 1 ? (
-          <MemberSwitcher members={data.members} selectedId={member.participantId} groupKey={group.key} />
-        ) : null}
       </header>
 
       {/* Efe (23 Ara): the score note stays on the team page only (it was repeated here). */}

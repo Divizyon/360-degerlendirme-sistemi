@@ -116,4 +116,9 @@ describe("MemberDetailView", () => {
     expect(html).toContain("Mobil");
     expect(html).not.toContain("Rol?");
   });
+
+  it("puts nothing before the h1 in the header, so the title lines up with other pages (UI/UX, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MemberDetailView data={detail} onlyChanged={false} />);
+    expect(html).toMatch(/<header[^>]*><h1>Deniz Arslan/);
+  });
 });
