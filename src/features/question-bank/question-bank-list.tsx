@@ -157,6 +157,7 @@ export function QuestionBankList({
         questions={questions}
         competencyColors={competencyColors}
         usageByQuestionId={usageByQuestionId}
+        totalCount={stats?.activeCount ?? null}
         canDelete={canDelete}
       />
     </div>
