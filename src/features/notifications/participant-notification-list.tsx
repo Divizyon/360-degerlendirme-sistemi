@@ -9,6 +9,7 @@ import { useState, useTransition } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 import { formatScore } from "@/features/results/calculate-results";
+import { sprintChoiceLabel } from "@/features/results/program-name";
 import { cn } from "@/lib/utils";
 
 import { markNotificationReadAction } from "./actions";
@@ -90,14 +91,14 @@ function Row({
               "underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
             )}
           >
-            {head.title}
+            {sprintChoiceLabel(head.title)}
           </Link>
         ) : unread ? (
           <button type="button" onClick={onOpen} className={cn(titleClass, "cursor-pointer underline-offset-4 hover:underline")}>
-            {head.title}
+            {sprintChoiceLabel(head.title)}
           </button>
         ) : (
-          <p className={titleClass}>{head.title}</p>
+          <p className={titleClass}>{sprintChoiceLabel(head.title)}</p>
         )}
         {head.message ? <p className="mt-0.5 text-sm">{head.message}</p> : null}
         {!compact && head.score ? <Score score={head.score} /> : null}
@@ -156,7 +157,7 @@ function Older({ items, now }: { items: readonly ParticipantNotification[]; now:
       <ul className="mt-2 list-disc space-y-1 pl-5 text-[var(--text-secondary)]">
         {items.map((item) => (
           <li key={item.id}>
-            {item.title}, {relativeTimeLabel(item.createdAt, now)}
+            {sprintChoiceLabel(item.title)}, {relativeTimeLabel(item.createdAt, now)}
           </li>
         ))}
       </ul>

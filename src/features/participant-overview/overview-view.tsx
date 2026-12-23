@@ -12,7 +12,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { TASKS_PATH } from "@/features/evaluation/form-return";
 import { formatScore } from "@/features/results/calculate-results";
 import { myResultsPeriodLink } from "@/features/results/my-results-period-param";
-import { sprintChoiceLabel } from "@/features/results/my-results-tabs";
+import { sprintChoiceLabel } from "@/features/results/program-name";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
 import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 import type { ActionResult } from "@/lib/action-result";

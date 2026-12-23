@@ -15,6 +15,7 @@ import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { cn } from "@/lib/utils";
 
 import type { MyResultPeriodListItem } from "./load-my-results";
+import { sprintChoiceLabel } from "./program-name";
 import {
   MY_RESULTS_TABS,
   myResultsHref,
@@ -25,14 +26,7 @@ import {
 const SELECT_CLASS =
   "w-full min-w-0 sm:w-auto [&_button]:min-w-0 [&_button]:flex-1 sm:[&_button]:min-w-48 sm:[&_button]:max-w-96 sm:[&_button]:flex-none";
 
-/**
- * The sprint's name without the program's ("360° Değerlendirme · "), which cut the rest off in the select
- * (UI/UX review, 23 Ara). Nothing else is dropped, so the full meaning stays.
- */
-export function sprintChoiceLabel(title: string): string {
-  const parts = title.split(/\s+·\s+/).filter((part) => !/^360\s*°?\s*değerlendirme$/i.test(part.trim()));
-  return parts.join(" · ").trim() || title;
-}
+export { sprintChoiceLabel };
 
 export function MyResultsHeader({
   periods,

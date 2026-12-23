@@ -11,7 +11,6 @@ import { pickRecentNews } from "@/features/notifications/participant-notificatio
 import { buildFormsSummary, pickComment } from "@/features/participant-overview/overview";
 import { OverviewView } from "@/features/participant-overview/overview-view";
 import { getMyPeriodResultsData } from "@/features/results/my-results-data";
-import { sprintChoiceLabel } from "@/features/results/my-results-tabs";
 import { getMyScoreTrendData } from "@/features/results/my-score-trend-data";
 import { requireRole } from "@/lib/auth/guard";
 
@@ -58,13 +57,12 @@ async function OverviewContent() {
   const latest = latestPeriodId ? await getMyPeriodResultsData(latestPeriodId) : null;
 
   const now = new Date();
-  // Efe (23 Ara): the news titles without the program name ("360° Değerlendirme · "), which made them long.
   const news = notifications.ok
     ? pickRecentNews(notifications.data.items, NEWS_LIMIT, {
         evaluations: evaluations.ok ? evaluations.data.items : [],
         scores: trend.ok ? trend.data.points : [],
         now,
-      }).map((group) => ({ ...group, head: { ...group.head, title: sprintChoiceLabel(group.head.title) } }))
+      })
     : [];
 
   return (

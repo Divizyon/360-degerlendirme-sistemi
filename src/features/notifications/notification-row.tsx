@@ -2,6 +2,7 @@
 import { Bell, CalendarDays, ChartColumn, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
+import { sprintChoiceLabel } from "@/features/results/program-name";
 import { cn } from "@/lib/utils";
 
 import { relativeTimeLabel, type NotificationCategory, type NotificationItem } from "./notifications";
@@ -46,7 +47,8 @@ export function NotificationRow({ item, now, compact = false, onOpen }: Notifica
             compact && "truncate",
           )}
         >
-          {item.title}
+          {/* UI/UX review (23 Ara): no "360° Değerlendirme · " prefix; display only. */}
+          {sprintChoiceLabel(item.title)}
         </span>
         {item.detail && (
           <span className={cn("block text-xs text-[var(--text-secondary)]", compact && "truncate")}>{item.detail}</span>
