@@ -168,8 +168,8 @@ function FormsCard({ forms }: { forms: ActionResult<FormsSummary | null> }) {
   const days = summary?.daysLabel?.replace(/ gün var$/, " gün kaldı") ?? null;
   // Participant A4 pattern (Efe, 23 Ara): the headline is the title, a thin bar and the big percent on one
   // line, then "9/10 form tamam · 18 gün kaldı"; nothing empty in the middle.
+  // Content height: stretched to the taller cards of the row it left an empty middle.
   return (
-    {/* Content height: stretched to the taller cards of the row it left an empty middle. */}
     <Card className="min-w-0 gap-3 sm:self-start">
       <CardHeader>
         <CardTitle as="h2" className="text-base">
