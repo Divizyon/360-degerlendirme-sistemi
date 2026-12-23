@@ -1,11 +1,12 @@
 import type * as React from "react";
 import { cn } from "cn";
+import { DELTA_COLORS } from "@/lib/ui-kit/chart-colors";
 
 /** Background for a signed change cell: green up, red down, neutral for none/zero. `full` saturates. */
 export function changeTint(value: number | null, full = 0.6): string {
   if (value === null || value === 0) return "var(--bg-card)";
   const share = Math.round(Math.min(Math.abs(value) / full, 1) * 40) + 12;
-  const tone = value > 0 ? "var(--status-success-fg)" : "var(--status-error-fg)";
+  const tone = value > 0 ? DELTA_COLORS.up : DELTA_COLORS.down;
   return `color-mix(in srgb, ${tone} ${share}%, var(--bg-surface))`;
 }
 

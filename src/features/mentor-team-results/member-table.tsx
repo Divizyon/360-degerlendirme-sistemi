@@ -13,6 +13,7 @@ import { WeightBreakdown } from "@/features/results/weight-breakdown";
 import { Radar, RadarLegend, type RadarSeries } from "@/components/ui-kit/radar";
 import { ROW_LINK_ROW, ROW_STRETCH } from "@/components/ui-kit/row-link";
 import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import type { MentorMemberRow, MemberPeer } from "./member-rows";
 
@@ -64,9 +65,9 @@ function GapCell({ row }: { row: MentorMemberRow }) {
 /** Çekmecedeki radar: Öz (kesikli), akran, mentor. */
 export function memberRadarSeries(row: MentorMemberRow): RadarSeries[] {
   return [
-    { name: "Öz", color: "var(--accent-default)", dashed: true, values: row.competencies.map((c) => c.self) },
-    { name: "Akran", color: "var(--status-success-fg)", values: row.competencies.map((c) => c.teammate) },
-    { name: "Mentor", color: "var(--status-info-fg)", values: row.competencies.map((c) => c.mentor) },
+    { name: "Öz", color: RATER_COLORS.self, dashed: true, values: row.competencies.map((c) => c.self) },
+    { name: "Akran", color: RATER_COLORS.teammate, values: row.competencies.map((c) => c.teammate) },
+    { name: "Mentor", color: RATER_COLORS.mentor, values: row.competencies.map((c) => c.mentor) },
   ];
 }
 

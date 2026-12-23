@@ -448,6 +448,7 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
 | Program yürütücüleri | `--chart-lead` | #888f9c (kenar + saydam dolgu) |
 | Tek seri | `--chart-single` | #212121 |
 
+- **Tek kaynak `src/lib/ui-kit/chart-colors.ts`** (Efe, 23 Ara). Grafik rengi bileşende yazılmaz, buradan alınır: değerlendirme türü `RATER_COLORS`; ekip, yetkinlik, sprint gibi sabit rengi olmayan kategoriler `SERIES_COLORS`; iki dönem/sprint/kişi karşılaştırması `COMPARE_COLORS`; artış ve düşüş `DELTA_COLORS`.
 - Renkler türe göre **sabittir**, bir ekranda öz değerlendirme kahve, ekip siyah ise her ekranda öyledir.
 - **Mentor rengi:** Mentor ve program yürütücüsü farklı renkte gösterilir, mentor tüm grafiklerde mavidir (PO kararı, 14 Aralık). Yeni hex eklenmedi; tasarımdaki mevcut mavi `--status-info-fg` (#175cd3) kullanıldı (Tech Lead kararı, 15 Aralık). Kontrast sayfa üstünde 6,0:1, kart üstünde 5,9:1. Bu renk bilgi mesajlarıyla aynıdır; grafikte legend ve sayısal değer, mesajda ⓘ ikonu ve metin ayrımı sağlar. Mentor rengini değiştirmek gerekirse yalnızca `--chart-mentor` değiştirilir, `--status-info-fg` değişmez.
 - Yürütücü sütunu çizgili kenar gösterir ki gri ile siyah yan yana ayırt edilsin (renk tek ayrım değil).

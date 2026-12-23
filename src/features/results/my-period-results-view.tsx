@@ -29,6 +29,7 @@ import type {
 import { RELATION_LABELS } from "./load-results";
 import { RadarLegend, type RadarSeries } from "@/components/ui-kit/radar";
 import { RadarOrBars } from "@/components/ui-kit/radar-or-bars";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { MyCompetencyChart } from "./my-competency-chart";
@@ -351,7 +352,7 @@ export function commentItems(competencies: readonly MyCompetencyResultView[]): M
         kind: group.kind,
         source: commentSource(group),
         competencyName: competency.name,
-        borderColor: RADAR_COLORS[group.relation] ?? "var(--accent-default)",
+        borderColor: RATER_COLORS[group.relation],
       })),
     ),
   );
@@ -364,20 +365,11 @@ export function commentSource(group: Pick<MyCommentGroup, "relation" | "raterNam
   return group.raterName ? `${label} · ${group.raterName}` : label;
 }
 
-const RADAR_COLORS: Record<string, string> = {
-  self: "var(--accent-default)",
-  teammate: "var(--status-success-fg)",
-  mentor: "var(--status-info-fg)",
-  // REV6: --status-warning-fg equals --accent-default in the dark theme, so "Öz" and
-  // "Program yürütücüsü" looked the same; the chart token for the program team is used instead.
-  program_team: "var(--chart-lead)",
-};
-
 /** Radar serileri: her ilişki için yetkinlik puanları; gizli/eksik puan null. */
 function radarSeries(data: MyPeriodResultView): RadarSeries[] {
   return RELATIONS.map((relation) => ({
     name: RELATION_LABELS[relation],
-    color: RADAR_COLORS[relation],
+    color: RATER_COLORS[relation],
     dashed: relation === "self",
     values: data.competencies.map((c) => {
       const cell = c.relations.find((r) => r.relation === relation);

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { COMPARE_COLORS } from "@/lib/ui-kit/chart-colors";
 import Link from "next/link";
 
 import { formatScore, RELATIONS, type Relation } from "./calculate-results";
@@ -12,7 +13,7 @@ import { CHANGE_LABELS, changeDirection, formatDifference } from "./compare-my-p
 import type { RelationScores } from "./my-journey";
 
 /** Colours of the two compared periods; the second is not a relation colour, so nobody is implied. */
-export const PERIOD_COLORS = { first: "var(--chart-self)", second: "var(--type-progress)" } as const;
+export const PERIOD_COLORS = COMPARE_COLORS;
 
 /** "Sen" form of the relation names on the participant's screens. */
 export const RELATION_SHORT_LABELS: Record<Relation, string> = {
@@ -120,14 +121,14 @@ export function ChangeRow({
         )}
         {first !== null && (
           <span
-            className="absolute top-1/2 size-5 -translate-1/2 rounded-full border-2 border-[var(--text-primary)] bg-[var(--bg-surface)]"
-            style={{ left: position(first) }}
+            className="absolute top-1/2 size-5 -translate-1/2 rounded-full border-2 bg-[var(--bg-surface)]"
+            style={{ left: position(first), borderColor: PERIOD_COLORS.first }}
           />
         )}
         {second !== null && (
           <span
-            className="absolute top-1/2 size-3 -translate-1/2 rounded-full bg-[var(--accent-default)] ring-1 ring-[var(--text-primary)]"
-            style={{ left: position(second) }}
+            className="absolute top-1/2 size-3 -translate-1/2 rounded-full"
+            style={{ left: position(second), background: PERIOD_COLORS.second }}
           />
         )}
       </span>
@@ -143,8 +144,8 @@ export function ChangeRowLegend({ first, second }: { first: string; second: stri
   return (
     <Legend
       items={[
-        { label: first, color: "var(--text-primary)", hollow: true },
-        { label: second, color: "var(--accent-default)" },
+        { label: first, color: PERIOD_COLORS.first, hollow: true },
+        { label: second, color: PERIOD_COLORS.second },
       ]}
     />
   );

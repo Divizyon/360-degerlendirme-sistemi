@@ -11,6 +11,7 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 
 import { enterDelay } from "@/lib/ui-kit/chart-enter";
+import { SERIES_COLOR_SCOPE, SERIES_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import type { CumulativePoint, TeamBar } from "./team-overview-data";
 
@@ -86,21 +87,10 @@ const SWEEP = 270;
  * colours come from the existing .dark values (no new token or hex); the track, the percent labels
  * and the legend text keep the page's own theme and stay readable.
  */
-export const RING_COLOR_SCOPE = "dark";
+export const RING_COLOR_SCOPE = SERIES_COLOR_SCOPE;
 
-// Eight distinct colours, each visible on the cream (light) and the dark card (dark theme values,
-// >= 2.2:1 on both). Not --chart-peer (almost white in .dark), --status-warning-fg (= the accent in
-// .dark) or --chart-self (almost the accent).
-export const RING_COLORS = [
-  "var(--accent-default)",
-  "var(--status-info-fg)",
-  "var(--status-success-fg)",
-  "var(--status-error-fg)",
-  "var(--type-technical)",
-  "var(--type-peer)",
-  "var(--chart-lead)",
-  "var(--type-self)",
-] as const;
+/** The shared category palette (lib/ui-kit/chart-colors.ts). */
+export const RING_COLORS = SERIES_COLORS;
 
 export type Ring = {
   name: string;

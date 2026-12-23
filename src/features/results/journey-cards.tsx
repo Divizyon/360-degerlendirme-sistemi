@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { selectClassName } from "@/features/period/form-styles";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { JourneyLineChart } from "./journey-line-chart";
 import { journeyCompetencies, type JourneyPeriod, metricOf, OVERALL_METRIC, shortPeriodLabels } from "./my-journey";
@@ -110,15 +111,15 @@ export function SelfOthersCard({ periods }: { periods: readonly JourneyPeriod[] 
       <CardContent className="flex min-w-0 flex-col gap-4">
         <Legend
           items={[
-            { label: SELF_LABEL, color: "var(--chart-self)" },
-            { label: OTHERS_LABEL, color: "var(--chart-peer)" },
+            { label: SELF_LABEL, color: RATER_COLORS.self },
+            { label: OTHERS_LABEL, color: RATER_COLORS.teammate },
           ]}
         />
         <JourneyLineChart
           labels={labels}
           series={[
-            { key: "self", name: SELF_LABEL, color: "var(--chart-self)", dashed: true, values: points.map((point) => point.self) },
-            { key: "others", name: OTHERS_LABEL, color: "var(--chart-peer)", values: points.map((point) => point.others) },
+            { key: "self", name: SELF_LABEL, color: RATER_COLORS.self, dashed: true, values: points.map((point) => point.self) },
+            { key: "others", name: OTHERS_LABEL, color: RATER_COLORS.teammate, values: points.map((point) => point.others) },
           ]}
           ariaLabel="Sprintlere göre kendi puanın ve çevrenin puanı"
           height={280}

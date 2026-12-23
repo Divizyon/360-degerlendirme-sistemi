@@ -11,6 +11,7 @@ import { ApproveResultsButton } from "./approve-results-button";
 import { AutoComputeResults } from "./auto-compute-results";
 import { formatScore, RELATIONS } from "./calculate-results";
 import { HEAT_CHIP_CLASS, heatStyle } from "@/components/ui-kit/heat-cell";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 import { ComputeResultsButton } from "./compute-results-button";
 import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { focusParticipants } from "./participant-focus";
@@ -390,13 +391,6 @@ function RelationScore({ cell }: { cell: RelationCell }) {
   );
 }
 
-const COMMENT_BORDER_COLORS: Record<string, string> = {
-  self: "var(--accent-default)",
-  teammate: "var(--status-success-fg)",
-  mentor: "var(--status-info-fg)",
-  program_team: "var(--status-warning-fg)",
-};
-
 /** AC6: açık uçlu cevaplar ve yorumlar tür sekmeleri ve yetkinlik etiketiyle. */
 function Comments({ participant }: { participant: ParticipantView }) {
   const withComments = participant.competencies.filter((c) => c.comments.length > 0);
@@ -410,7 +404,7 @@ function Comments({ participant }: { participant: ParticipantView }) {
         kind: group.kind,
         source: group.raterName ? `${RELATION_LABELS[group.relation]} · ${group.raterName}` : RELATION_LABELS[group.relation],
         competencyName: competency.name,
-        borderColor: COMMENT_BORDER_COLORS[group.relation] ?? "var(--accent-default)",
+        borderColor: RATER_COLORS[group.relation],
       })),
     ),
   );

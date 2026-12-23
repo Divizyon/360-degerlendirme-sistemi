@@ -2,6 +2,7 @@ import type * as React from "react";
 import { cn } from "cn";
 
 import { clampPercent } from "@/lib/ui-kit/geometry";
+import { DELTA_COLORS } from "@/lib/ui-kit/chart-colors";
 
 export type ChangeBarItem = { label: string; difference: number | null };
 
@@ -47,7 +48,7 @@ export function ChangeBars({ items, full = 1 }: { items: readonly ChangeBarItem[
               className="absolute top-[3px] bottom-[3px] left-0 rounded-md"
               style={{
                 width: `${clampPercent((Math.abs(item.difference) / full) * 100)}%`,
-                background: `color-mix(in srgb, ${item.difference < 0 ? "var(--status-error-fg)" : "var(--status-success-fg)"} 55%, transparent)`,
+                background: `color-mix(in srgb, ${item.difference < 0 ? DELTA_COLORS.down : DELTA_COLORS.up} 55%, transparent)`,
               }}
             />
           </div>

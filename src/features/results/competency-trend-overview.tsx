@@ -8,6 +8,7 @@ import { ChangeBars, Delta } from "@/components/ui-kit/change-bars";
 import { Heatmap, scoreTint } from "@/components/ui-kit/heatmap";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { Radar, RadarLegend } from "@/components/ui-kit/radar";
+import { COMPARE_COLORS, RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { formatScore } from "./calculate-results";
 import { summarizeChanges } from "./change-summary";
@@ -15,10 +16,10 @@ import type { CompetencyTrendData } from "./competency-trend";
 import { seriesChange, type TrendSeriesKey } from "./competency-trend-change";
 
 export const TREND_SERIES: readonly { key: TrendSeriesKey; label: string; color: string }[] = [
-  { key: "self", label: "Öz değerlendirme", color: "var(--chart-self)" },
-  { key: "peer", label: "Akran", color: "var(--chart-peer)" },
-  { key: "mentor", label: "Mentor", color: "var(--chart-mentor)" },
-  { key: "programTeam", label: "Program ekibi", color: "var(--chart-lead)" },
+  { key: "self", label: "Öz değerlendirme", color: RATER_COLORS.self },
+  { key: "peer", label: "Akran", color: RATER_COLORS.teammate },
+  { key: "mentor", label: "Mentor", color: RATER_COLORS.mentor },
+  { key: "programTeam", label: "Program ekibi", color: RATER_COLORS.program_team },
 ];
 
 type Points = CompetencyTrendData["points"];
@@ -74,8 +75,8 @@ export function TrendDetailCards({ points, pair = points }: { points: Points; pa
   const first = pair[0];
   const last = pair[pair.length - 1];
   const radarSeries = [
-    { name: first.periodTitle, color: "var(--border-strong)", values: TREND_SERIES.map((s) => first[s.key].score), dashed: true },
-    { name: last.periodTitle, color: "var(--accent-default)", values: TREND_SERIES.map((s) => last[s.key].score) },
+    { name: first.periodTitle, color: COMPARE_COLORS.first, values: TREND_SERIES.map((s) => first[s.key].score), dashed: true },
+    { name: last.periodTitle, color: COMPARE_COLORS.second, values: TREND_SERIES.map((s) => last[s.key].score) },
   ];
 
   return (

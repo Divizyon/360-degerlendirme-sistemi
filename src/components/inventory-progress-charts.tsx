@@ -20,6 +20,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, type ChartConfig } fro
 import { formatScore } from "@/features/results/calculate-results";
 
 import { formatGap, gapDirection } from "@/features/mentor-inventory-progress/inventory-progress";
+import { DELTA_COLORS } from "@/lib/ui-kit/chart-colors";
 
 const BAR_SIZE = 12;
 const BAR_GAP = 3;
@@ -367,12 +368,6 @@ export function GapChartBody({ rows, label, width }: GapChartProps & { width: nu
   );
 }
 
-const DIRECTION_COLOR = {
-  up: "var(--status-success-fg)",
-  down: "var(--status-error-fg)",
-  same: "var(--text-secondary)",
-} as const;
-
 const DIRECTION_ARROW = { up: " ↑", down: " ↓", same: "" } as const;
 
 /** `nameAbove`: dar düzende grafiğin genişliği (bölüm adı çubuğun üstüne); yoksa null. */
@@ -394,7 +389,7 @@ function GapBar({ nameAbove, ...props }: BarShapeProps & { nameAbove: number | n
     <g>
       {nameAbove !== null ? <NameAbove name={payload?.name ?? ""} y={y} chartWidth={nameAbove} /> : null}
       {width > 0 && (
-        <Rectangle x={x} y={y} width={width} height={height} radius={radius} fill={DIRECTION_COLOR[direction]} />
+        <Rectangle x={x} y={y} width={width} height={height} radius={radius} fill={DELTA_COLORS[direction]} />
       )}
       <text
         x={isNegative ? x - 6 : x + width + 6}
@@ -403,7 +398,7 @@ function GapBar({ nameAbove, ...props }: BarShapeProps & { nameAbove: number | n
         textAnchor={isNegative ? "end" : "start"}
         fontSize={12}
         fontWeight={600}
-        fill={DIRECTION_COLOR[direction]}
+        fill={DELTA_COLORS[direction]}
         className="tabular-nums"
       >
         {formatGap(gap)}

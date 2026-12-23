@@ -11,11 +11,10 @@ import { SectionCard } from "@/components/ui-kit/section-card";
 import { formatScore } from "@/features/results/calculate-results";
 import { scorePercent } from "@/features/results/result-visuals-math";
 import { cn } from "@/lib/utils";
+import { SERIES_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import type { TeamResultsPageData } from "./load-team-results";
 import { type SprintComparisonRow, teamExtremes } from "./team-results-extras";
-
-const BAR_COLORS = ["var(--accent-default)", "var(--chart-mentor)", "var(--status-success-fg)"] as const;
 
 /** "+0,2 ↑" / "−0,1 ↓"; gösterilen fark 0,0 ise nötr. */
 function ChangeBadge({ value, suffix }: { value: number; suffix?: string }) {
@@ -195,7 +194,7 @@ export function SprintComparison({ data }: { data: TeamResultsPageData }) {
             row={row}
             previousAverage={rows.slice(0, index).findLast((item) => item.average !== null)?.average ?? null}
             programAverage={average}
-            color={BAR_COLORS[index % BAR_COLORS.length]}
+            color={SERIES_COLORS[index % SERIES_COLORS.length]}
           />
         ))}
       </ul>

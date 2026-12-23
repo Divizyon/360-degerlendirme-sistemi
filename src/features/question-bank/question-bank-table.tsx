@@ -20,6 +20,7 @@ import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 import { LongText } from "@/components/ui-kit/long-text";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { ArchiveButton } from "./archive-button";
 import { DeleteButton } from "./delete-button";
@@ -50,19 +51,13 @@ type QuestionBankTableProps = {
   canDelete?: boolean;
 };
 
-const RELATION_TONES = [
-  "var(--accent-default)",
-  "var(--status-success-fg)",
-  "var(--status-info-fg)",
-  "var(--chart-self)",
-  "var(--status-warning-fg)",
-  "var(--chart-lead)",
-] as const;
+const RELATION_TONES: ReadonlyMap<string, string> = new Map(
+  RELATIONS.map((relation) => [RELATION_LABELS[relation], RATER_COLORS[relation]]),
+);
 
+/** The relation's fixed chart colour (lib/ui-kit/chart-colors.ts), found by its label. */
 function relationColor(label: string): string {
-  let hash = 0;
-  for (let i = 0; i < label.length; i += 1) hash = (hash * 31 + label.charCodeAt(i)) % 997;
-  return RELATION_TONES[Math.abs(hash) % RELATION_TONES.length];
+  return RELATION_TONES.get(label) ?? "var(--text-secondary)";
 }
 
 export function QuestionBankTable({

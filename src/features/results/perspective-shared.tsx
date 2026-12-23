@@ -1,5 +1,6 @@
 // "Sizin gözünüzden, çevrenizin gözünden" bölümünün haritası ve çubukları için ortak ad, renk ve puan yazımı.
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { formatScore, type Relation } from "./calculate-results";
 import type { CompetencyChartRow } from "./my-competency-chart-data";
@@ -15,12 +16,7 @@ export const PERSPECTIVE_LABELS: Record<Relation, string> = {
 };
 
 /** Renkler design-rules §7'de ilişkiye göre sabittir. */
-export const RELATION_COLOR: Record<Relation, string> = {
-  self: "var(--chart-self)",
-  teammate: "var(--chart-peer)",
-  mentor: "var(--chart-mentor)",
-  program_team: "var(--chart-lead)",
-};
+export const RELATION_COLOR: Record<Relation, string> = RATER_COLORS;
 
 /** Puan; yoksa nedeni. Gizli puan satırda zaten null'dur. */
 export function PerspectiveScore({ row, relation }: { row: CompetencyChartRow; relation: Relation }) {

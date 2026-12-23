@@ -3,6 +3,7 @@
 // Pure functions over data the page already loads (completion.ts); no new queries.
 
 import { RATER_TYPES, RATER_TYPE_LABELS, type RaterType } from "@/lib/rater-types";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import {
   type ParticipantTeamGroup,
@@ -36,12 +37,5 @@ export function sumCompletionByRaterType(
   });
 }
 
-/** Chart colour per relation, from the chart tokens (lighter shade for the reverse relation). */
-export const RATER_TYPE_CHART_COLORS: Record<RaterType, string> = {
-  self: "var(--chart-self)",
-  teammate: "var(--chart-peer)",
-  mentor: "var(--chart-mentor)",
-  member_to_mentor: "color-mix(in srgb, var(--chart-mentor) 50%, var(--bg-page))",
-  program_team: "var(--chart-lead)",
-  member_to_program_team: "color-mix(in srgb, var(--chart-lead) 50%, var(--bg-page))",
-};
+/** Chart colour per relation (lib/ui-kit/chart-colors.ts). */
+export const RATER_TYPE_CHART_COLORS: Record<RaterType, string> = RATER_COLORS;
