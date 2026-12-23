@@ -1,12 +1,12 @@
 "use client";
 
 // "Yetkinlik puanlarım": competencies × sprints, each competency opens to who gave which score.
-import { ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InfoTip } from "@/components/ui-kit/info-tip";
 import { cn } from "@/lib/utils";
@@ -145,9 +145,10 @@ export function MyCompetencyHeatTable({
                           {comments && (
                             <Link
                               href={comments.href}
-                              className="font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
+                              // Efe (23 Ara): a link that changes the page is a button (outline, ArrowRight).
+                              className={buttonVariants({ variant: "outline", size: "sm" })}
                             >
-                              {labels.at(-1)}: {comments.count} yorumu gör
+                              {labels.at(-1)}: {comments.count} yorumu gör <ArrowRight aria-hidden="true" />
                             </Link>
                           )}
                         </span>
