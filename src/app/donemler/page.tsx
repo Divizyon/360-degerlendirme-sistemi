@@ -6,6 +6,7 @@ import {
   PeriodList,
   PeriodListHeaderActions,
 } from "@/features/period/period-list";
+import { requireNonDirector } from "@/features/period/director-gate";
 import { getPeriodList } from "@/features/period/period-list-data";
 import { parseOverviewSelection } from "@/features/period/period-overview-table";
 import {
@@ -54,7 +55,9 @@ async function PeriodListSection({
   const view = parsePeriodListView(params);
   const query = (Array.isArray(params.q) ? params.q[0] : params.q) ?? "";
   // The status is filtered in the view, so the KPI cards and pill counts see every status.
-  const result = await getPeriodList(queryFilters);
+  // The directorate sees only averages, on its own "Sonuçlar" screen.
+  const access = await requireNonDirector("periods_page");
+  const result = access.ok ? await getPeriodList(queryFilters) : access;
   // Read after the request data above, so it is request time, not build time.
   const now = new Date();
 
