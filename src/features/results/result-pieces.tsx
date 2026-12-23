@@ -258,14 +258,8 @@ export function NoResultsYet({ title }: { title: string }) {
   );
 }
 
-/** "Kör nokta" / "Gizli güç". Orange is never a text colour (design-rules §7): the warning is the dot and the background. */
+/** "Kör nokta" / "Gizli güç". The warning badge's text is --text-primary in the whole project (globals.css). */
 export function SelfGapBadge({ label }: { label: SelfGapLabel | null }) {
   if (!label) return null;
-  return label === "blindSpot" ? (
-    <Badge variant="warning" className="text-[var(--text-primary)] [&>span:first-child]:text-[var(--status-warning-fg)]">
-      {SELF_GAP_LABELS.blindSpot}
-    </Badge>
-  ) : (
-    <Badge variant="info">{SELF_GAP_LABELS.hiddenStrength}</Badge>
-  );
+  return <Badge variant={label === "blindSpot" ? "warning" : "info"}>{SELF_GAP_LABELS[label]}</Badge>;
 }

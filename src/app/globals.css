@@ -538,6 +538,12 @@
   font-size: 13px;
 }
 
+/* Uyarı rozeti (Badge variant="warning"): turuncu yazı açık temada 4,1:1 idi (AA 4,5). Yazı --text-primary, uyarı
+   rengi nokta ve zeminde kalır (Efe, 23 Ara). Seçici badge.tsx'teki sınıf adını arar: testi badge-contrast.test.tsx. */
+[data-slot="badge"][class*="text-[var(--status-warning-fg)]"] > span:last-child {
+  color: var(--text-primary);
+}
+
 /* Tablo: krem başlık bandı, küçük büyük harf başlık, geniş satır, sıcak hover */
 [data-slot="table-header"] {
   background: var(--bg-card);
