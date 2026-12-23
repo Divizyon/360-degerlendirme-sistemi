@@ -168,7 +168,7 @@ export function MyPeriodResultsBody({
                         {RELATION_LABELS[relation]} (1–5)
                       </TableHead>
                     ))}
-                    <TableHead>Öz farkı</TableHead>
+                    <TableHead>Kendi puanın ve diğerleri</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

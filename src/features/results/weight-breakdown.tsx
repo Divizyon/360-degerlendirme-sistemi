@@ -10,7 +10,7 @@ import { formatWeight, type WeightBreakdown as WeightBreakdownValue } from "./we
 
 export const WEIGHT_BREAKDOWN_TEXT = {
   title: "Genel puanı oluşturan türler",
-  formula: "Genel puan = Σ (tür puanı × ağırlık)",
+  formula: "Türlerin ağırlıklı ortalaması",
   excluded: "Genel puana katılmaz",
   hidden: "gösterilmiyor",
   missing: "puan yok",
