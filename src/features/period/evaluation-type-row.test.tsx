@@ -56,14 +56,14 @@ describe("EvaluationTypeList", () => {
 describe("type colours (032 EK 2)", () => {
   const tokens = {
     progress_survey: "--type-progress",
-    self: "--type-self",
-    teammate: "--type-peer",
+    self: "--chart-self",
+    teammate: "--chart-peer",
     lead: "--type-lead",
     technical: "--type-technical",
-    mentor: "--type-mentor",
+    mentor: "--chart-mentor",
   } as const;
 
-  it("colours each type's icon tile with its own token, never the text", () => {
+  it("colours each type's icon tile with its own token, the bar only for evaluator relations, never the text", () => {
     const html = renderToStaticMarkup(
       <EvaluationTypeList
         rows={EVALUATION_TYPES.map((type) => ({
@@ -83,8 +83,9 @@ describe("type colours (032 EK 2)", () => {
       const token = tokens[type.key];
       expect(items[index]).toContain(`bg-[color-mix(in_srgb,var(${token})_16%,transparent)]`);
       expect(items[index]).toContain(`text-[var(${token})]`);
-      // Only the icon tile uses the token: one background and one icon class.
-      expect(items[index].split(`var(${token})`)).toHaveLength(3);
+      // The tile uses the token twice (background and icon); the bar too for the evaluator relations (RATER_COLORS).
+      const isRelation = token.startsWith("--chart-");
+      expect(items[index].split(`var(${token})`)).toHaveLength(isRelation ? 4 : 3);
     });
   });
 
