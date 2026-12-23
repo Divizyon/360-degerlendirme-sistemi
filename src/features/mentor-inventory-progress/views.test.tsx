@@ -60,7 +60,7 @@ describe("InventoryProgressView", () => {
     expect(html).toContain("2026 Güz");
     expect(html).toContain("Mobil ekip");
     expect(html).toContain('data-browser-tab="active"');
-    expect(html).toMatch(/role="img"[^>]*aria-label="Yalnızca sonucu yayımlanmış envanterler gösterilir/);
+    expect(html).toMatch(/<button[^>]*aria-label="Yalnızca sonucu yayımlanmış envanterler gösterilir/);
     expect(html).toContain("2 / 3");
     for (const name of ["Deniz Arslan", "Mert Doğan", "Ece Yıldız"]) expect(html).toContain(name);
     expect(html).toContain(`/envanter-gelisimi/${A}?grup=2-10`);
@@ -100,7 +100,7 @@ describe("MemberDetailView", () => {
 
   it("shows the member's scores, the team average and the answers", () => {
     const html = renderToStaticMarkup(<MemberDetailView data={detail} onlyChanged={false} />);
-    expect(html).toMatch(/<h1>Deniz Arslan<span role="img"/);
+    expect(html).toMatch(/<h1>Deniz Arslan<button[^>]*aria-label="/);
     expect(html).toContain("Ekip ortalaması farkı");
     expect(html).toContain("Tümü (2)");
     expect(html).toContain("Değişenler (1)");
