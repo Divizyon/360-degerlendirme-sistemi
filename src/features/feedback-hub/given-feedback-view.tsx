@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
 import {
@@ -187,15 +188,12 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
                   />
                 </TableHead>
                 <TableHead scope="col">Durum</TableHead>
-                <TableHead scope="col" numeric className="w-px whitespace-nowrap">
-                  İşlem
-                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-8">
+                  <TableCell colSpan={4} className="py-8">
                     <EmptyState
                       icon={<SearchX />}
                       titleAs="h3"
@@ -206,7 +204,8 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
                 </TableRow>
               ) : (
                 items.map((item) => (
-                  <TableRow key={item.id}>
+                  // Efe (23 Ara): the whole row is the link (Değerlendir / Devam et / Gönderdiğimi gör), no button.
+                  <TableRow key={item.id} className={item.href ? ROW_LINK_ROW : undefined}>
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <span
@@ -215,9 +214,19 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
                         >
                           {item.rateeInitials}
                         </span>
-                        <span className="font-medium text-[var(--text-primary)]">
-                          {item.rateeName}
-                        </span>
+                        {item.href ? (
+                          <RowLink
+                            href={item.href}
+                            aria-label={`${item.rateeName}: ${item.actionLabel.replace(/\s*→\s*$/, "")}`}
+                            className="font-medium text-[var(--text-primary)]"
+                          >
+                            {item.rateeName}
+                          </RowLink>
+                        ) : (
+                          <span className="font-medium text-[var(--text-primary)]">
+                            {item.rateeName}
+                          </span>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-[var(--text-secondary)]">
@@ -231,23 +240,6 @@ export function GivenFeedbackView({ data }: { data: GivenFeedbackData }) {
                       >
                         {item.statusLabel}
                       </Badge>
-                    </TableCell>
-                    <TableCell numeric className="w-px whitespace-nowrap">
-                      {item.href ? (
-                        <Link
-                          href={item.href}
-                          className={buttonVariants({
-                            variant: item.actionKind === "view" ? "outline" : "default",
-                            size: "sm",
-                          })}
-                        >
-                          {item.actionLabel}
-                        </Link>
-                      ) : (
-                        <span className="text-sm text-[var(--text-secondary)]">
-                          {item.actionLabel}
-                        </span>
-                      )}
                     </TableCell>
                   </TableRow>
                 ))

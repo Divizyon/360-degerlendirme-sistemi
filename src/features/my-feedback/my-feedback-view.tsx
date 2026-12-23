@@ -37,16 +37,8 @@ export function MyFeedbackView({
   if (data.selectedPeriod === null) {
     return (
       <div className="flex flex-col gap-6">
-        {embedded ? (
-          <div className="space-y-1">
-            <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
-              Gelen geri bildirimler
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)]">{DESCRIPTION}</p>
-          </div>
-        ) : (
-          <PageHeader title="Geri bildirimlerim" description={DESCRIPTION} />
-        )}
+        {/* Embedded in Geri bildirimler: the "Gelen geri bildirimler" tab names it (Efe 23 Ara). */}
+        {!embedded && <PageHeader title="Geri bildirimlerim" description={DESCRIPTION} />}
         <EmptyState
           icon={<MessageSquare />}
           role="status"
@@ -77,17 +69,8 @@ export function MyFeedbackView({
 
   return (
     <div className="flex flex-col gap-6">
-      {embedded ? (
-        // The page's top bar has the Dönem → Sprint → Ekip choice.
-        <div className="space-y-1">
-          <h2 className="font-heading text-h2 font-semibold text-[var(--text-primary)]">
-            Gelen geri bildirimler
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)]">
-            {`${DESCRIPTION} · ${data.selectedPeriod.label}`}
-          </p>
-        </div>
-      ) : (
+      {/* Embedded in Geri bildirimler: the tab and the Dönem → Sprint → Ekip toolbar say what is shown (Efe 23 Ara). */}
+      {!embedded && (
         <PageHeader
           title="Geri bildirimlerim"
           description={`${DESCRIPTION} · ${data.selectedPeriod.label}`}

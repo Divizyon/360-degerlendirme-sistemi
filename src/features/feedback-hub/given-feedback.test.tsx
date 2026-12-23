@@ -245,9 +245,13 @@ describe("GivenFeedbackView", () => {
     expect(html).toContain("Bekliyor (1)");
     expect(html).toContain("Devam ediyor (1)");
     expect(html).toContain("Tamamlandı (1)");
-    expect(html).toContain("Değerlendir →");
-    expect(html).toContain("Devam et →");
-    expect(html).toContain("Gönderdiğimi gör →");
+    // Efe (23 Ara): the whole row is the link; its name says the action, no button or arrow.
+    expect(html.match(/data-slot="row-link"/g)).toHaveLength(3);
+    expect(html).toMatch(/aria-label="[^"]+: Değerlendir"/);
+    expect(html).toMatch(/aria-label="[^"]+: Devam et"/);
+    expect(html).toMatch(/aria-label="[^"]+: Gönderdiğimi gör"/);
+    expect(html).not.toContain("→");
+    expect(html).not.toContain(">İşlem<");
     expect(html).not.toContain("Deniz Aydın");
     expect(html).not.toContain("Gizli Kişi");
     expect(html).not.toContain('id="given-type-filter"');
