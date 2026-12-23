@@ -158,8 +158,12 @@ describe("MyComparisonView", () => {
   it("keeps all scores in the details table; opened when a relation is chosen", () => {
     const html = render(page());
     const shown = text(html);
-    expect(shown).toContain("Sorumluluk Öz 3,9 3,9 0,0 Değişmedi");
-    expect(shown).toContain(`Problem çözme Öz — 3,5 — Karşılaştırılamaz ${COMPARISON_REASONS.noData}`);
+    // Efe (23 Ara): one row per competency × relation with a dumbbell and the change; the plain table is a button.
+    expect(shown).toContain("Sorumluluk Öz S3: 3,9, S5: 3,9 3,9 — Değişmedi Akran S3: 3,6, S5: 4,1 3,6 4,1 +0,5");
+    expect(shown).toContain(`Problem çözme Öz S3: —, S5: 3,5 3,5 Karşılaştırılamaz ${COMPARISON_REASONS.noData}`);
+    expect(shown).toContain("Tablo olarak göster");
+    expect(html).not.toContain("Fark = ikinci − birinci");
+    expect(html).toContain(">İlişki</span>");
     expect(html).not.toMatch(/<details[^>]* open/);
     expect(render(page({ relation: "self" }))).toMatch(/<details[^>]* open/);
   });

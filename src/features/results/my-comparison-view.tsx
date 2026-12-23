@@ -187,7 +187,7 @@ function Comparison({
       <details className="group" open={data.relation !== null}>
         <summary
           className={cn(
-            buttonVariants({ variant: "ghost", size: "sm" }),
+            buttonVariants({ variant: "outline", size: "sm" }),
             "w-fit cursor-pointer list-none gap-2 [&::-webkit-details-marker]:hidden",
           )}
         >
