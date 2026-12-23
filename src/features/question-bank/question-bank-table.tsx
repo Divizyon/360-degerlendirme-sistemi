@@ -27,7 +27,6 @@ import {
   bankFilterQuery,
   bankQuestionEditPath,
   EDITABLE_QUESTION_TYPES,
-  FILTER_PARAMS,
   isFiltered as hasFilter,
   QUESTION_BANK_PATH,
   QUESTION_TYPE_LABELS,

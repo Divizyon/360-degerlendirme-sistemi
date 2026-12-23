@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,6 +7,7 @@ import { redirectDirector } from "@/features/period/director-gate";
 import { saveScoringAction } from "@/features/question-scores/actions";
 import { getScoringPageData } from "@/features/question-scores/data";
 import { QuestionScoringForm } from "@/features/question-scores/question-scoring-form";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
@@ -62,12 +62,9 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
         }
         actions={
           // REV25: the type weights page is reachable from here too, not only from the period list.
-          <Link
-            href={`/donemler/${period.id}/agirliklar`}
-            className="text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
-          >
-            Genel puan ağırlıkları →
-          </Link>
+          <LinkButton href={`/donemler/${period.id}/agirliklar`} arrow>
+            Genel puan ağırlıkları
+          </LinkButton>
         }
       />
 

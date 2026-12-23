@@ -297,11 +297,11 @@ function CodeStep({
         </Field>
 
         <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              variant="link"
-              className="h-auto px-0"
+              variant="outline"
+              size="sm"
               disabled={busy || cooldown > 0}
               onClick={onResend}
             >
@@ -311,8 +311,8 @@ function CodeStep({
             </Button>
             <Button
               type="button"
-              variant="link"
-              className="h-auto px-0"
+              variant="outline"
+              size="sm"
               disabled={busy}
               onClick={onChangeEmail}
             >

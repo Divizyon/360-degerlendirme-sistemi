@@ -4,7 +4,6 @@
 // Burada yalnız arama ve sıralama yapılır. Kişiye tıklayınca kişi sayfasının Envanter sekmesi açılır; "Cevaplar"
 // envanter görünümündeki kişi ayrıntısını (profil ve ham cevaplar; eski Başlangıç envanteri sonuçları sayfası) açar.
 import { ListChecks, Search, Users } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 
 import { Chip } from "@/components/ui/chip";
@@ -16,6 +15,7 @@ import { ROW_ACTION, ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link"
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { EXCLUSION_REASONS } from "@/features/mentor-inventory-progress/inventory-progress";
 import { inventoryResultsHref } from "@/features/baseline-inventory-results/params";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { personPageHref } from "@/features/sprint-people/person-view-state";
 
 import { filterAndSortInventoryPeople, type InventoryPeopleSort, type InventoryPerson } from "./program-inventory";
@@ -145,14 +145,13 @@ export function InventoryPeopleCard({
                         </TableCell>
                         <TableCell className="text-right">
                           <div className={`${ROW_ACTION} flex items-center justify-end gap-3`}>
-                          <Link
+                          <LinkButton
                             href={inventoryAnswersHref(person, iterationId, sprintId, teamId)}
                             aria-label={`${person.name}: envanter profili ve cevapları`}
-                            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold whitespace-nowrap text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
                           >
-                            <ListChecks aria-hidden="true" className="size-4" />
+                            <ListChecks aria-hidden="true" />
                             Cevaplar
-                          </Link>
+                          </LinkButton>
                           </div>
                         </TableCell>
                       </TableRow>

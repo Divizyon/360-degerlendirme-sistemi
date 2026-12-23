@@ -10,7 +10,6 @@
 // A selected form card has a "Düzenle · Önizle · Sil" strip (054): Düzenle copies the
 // form for this evaluation only, Önizle shows the participant's form (the sprint
 // wizard's preview), Sil takes it off this page's list.
-import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, CalendarDays, Check, ChevronDown, Eye, Flag, Pencil, Play, Plus, Send, Trash2, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
@@ -26,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -35,6 +34,7 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
 import { QuestionBankPicker } from "@/features/question-bank/question-bank-picker";
 import type { RaterType } from "@/lib/rater-types";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { pillClass, SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 
 import { createPeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
@@ -432,7 +432,7 @@ export function StandaloneCreateView({
 
             {shownFeedback ? (
               <StatusMessage variant={shownFeedback.type} appearance="box">
-                <span className="flex flex-col gap-1">
+                <span className="flex flex-col items-start gap-2">
                   <span>{shownFeedback.message}</span>
                   {shownFeedback.details && shownFeedback.details.length > 0 ? (
                     <ul className="flex list-disc flex-col gap-0.5 pl-5">
@@ -442,9 +442,9 @@ export function StandaloneCreateView({
                     </ul>
                   ) : null}
                   {shownFeedback.periodId ? (
-                    <Link href={`${PERIOD_LIST_PATH}/${shownFeedback.periodId}`} className="font-semibold underline">
+                    <LinkButton href={`${PERIOD_LIST_PATH}/${shownFeedback.periodId}`} arrow>
                       Döneme git
-                    </Link>
+                    </LinkButton>
                   ) : null}
                 </span>
               </StatusMessage>
@@ -649,10 +649,7 @@ export function FormFilterNotice({
           <button
             type="button"
             onClick={onShowAll}
-            className={cn(
-              SMALL_HIT_AREA,
-              "cursor-pointer font-semibold text-[var(--text-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-            )}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), SMALL_HIT_AREA)}
           >
             {QUESTION_TYPE_FILTER_MESSAGES.showAll}
           </button>

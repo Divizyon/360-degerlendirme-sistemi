@@ -44,6 +44,7 @@ import {
   PERIOD_DISPLAY_STATUSES,
   type PeriodDisplayStatus,
 } from "@/lib/status-labels";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
 import { formatIstanbulDateTime } from "./date-time";
@@ -646,12 +647,7 @@ function ClearFiltersLink({
   view: PeriodListView;
 }) {
   return (
-    <Link
-      href={periodListHref({ iterationId: filters.iterationId, view })}
-      className="text-sm font-medium underline"
-    >
-      Temizle
-    </Link>
+    <LinkButton href={periodListHref({ iterationId: filters.iterationId, view })}>Filtreleri temizle</LinkButton>
   );
 }
 

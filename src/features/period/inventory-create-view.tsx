@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { InventoryQuestionForm } from "@/features/inventory-questions/inventory-question-form";
 
 import { assignInventoryAction, createPeriodAction, startPeriodAction, updatePeriodAction } from "./actions";
@@ -698,10 +699,12 @@ function ReviewStep({
 
         {notice === "draftSaved" ? (
           <StatusMessage variant="success" appearance="box">
-            Taslak kaydedildi.{" "}
-            <Link href={DRAFTS_PATH} className="font-semibold underline">
-              Taslak değerlendirmelere git
-            </Link>
+            <span className="flex flex-col items-start gap-2">
+              <span>Taslak kaydedildi.</span>
+              <LinkButton href={DRAFTS_PATH} arrow>
+                Taslak değerlendirmelere git
+              </LinkButton>
+            </span>
           </StatusMessage>
         ) : null}
         {notice === "draftFailed" || notice === "sendFailed" ? (
@@ -761,11 +764,11 @@ function SendOutcomeMessage({ outcome, sprintHref }: { outcome: InventorySendOut
     <div className="flex flex-col gap-2">
       {outcome.sent.length > 0 ? (
         <StatusMessage variant="success" appearance="box">
-          <span className="flex flex-col gap-1">
+          <span className="flex flex-col items-start gap-2">
             <span>Envanter açıldı; form {people} katılımcıya gönderildi.</span>
-            <Link href={sprintHref} className="font-semibold underline">
+            <LinkButton href={sprintHref} arrow>
               Sprint sayfasında gör
-            </Link>
+            </LinkButton>
           </span>
         </StatusMessage>
       ) : null}
@@ -773,12 +776,14 @@ function SendOutcomeMessage({ outcome, sprintHref }: { outcome: InventorySendOut
         <StatusMessage variant="error" appearance="box">
           <span className="flex flex-col gap-1">
             {outcome.problems.map((problem) => (
-              <span key={problem.squadName}>
-                {problem.squadName}: {problem.message}{" "}
+              <span key={problem.squadName} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span>
+                  {problem.squadName}: {problem.message}
+                </span>
                 {problem.periodId ? (
-                  <Link href={`${PERIOD_LIST_PATH}/${problem.periodId}`} className="font-semibold underline">
+                  <LinkButton href={`${PERIOD_LIST_PATH}/${problem.periodId}`} arrow>
                     Döneme git
-                  </Link>
+                  </LinkButton>
                 ) : null}
               </span>
             ))}

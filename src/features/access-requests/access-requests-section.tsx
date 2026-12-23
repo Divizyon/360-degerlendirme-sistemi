@@ -2,13 +2,15 @@
 
 // Akran inceleme yetkisi sayfasında "Bekleyen talepler" (CU-z8r3fedk9n; plan §1.6, onaylayan yüzü).
 // Onay aynı işlemde yetkiyi verir (karar #83 S1). Kendi talebine karar düğmesi gösterilmez; sunucu ve veritabanı ayrıca reddeder.
-import { Check, Inbox, X } from "lucide-react";
+import { Check, Inbox, X, ChevronDown } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { cn } from "@/lib/utils";
+import { HIT_AREA } from "@/components/ui-kit/link-button";
 import type { ActionResult } from "@/lib/action-result";
 
 import { NoteDialog } from "./note-dialog";
@@ -136,8 +138,11 @@ export function AccessRequestsSection({
       )}
 
       {decided.length > 0 && (
-        <details className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] px-5 py-3 text-sm">
-          <summary className="cursor-pointer font-semibold">Karar verilen talepler ({decided.length})</summary>
+        <details className="group rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] px-5 py-3 text-sm">
+          <summary className={cn(buttonVariants({ variant: "outline", size: "sm" }), HIT_AREA, "list-none [&::-webkit-details-marker]:hidden")}>
+            Karar verilen talepler ({decided.length})
+            <ChevronDown aria-hidden="true" className="transition-transform group-open:rotate-180" />
+          </summary>
           <ul className="mt-3 flex flex-col gap-2">
             {decided.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center gap-2">

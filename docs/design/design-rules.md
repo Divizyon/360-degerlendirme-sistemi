@@ -253,6 +253,7 @@ Küçük boy (`sm`, 36px) sadece tablo satırı ve kart içi eylemde kullanılı
 **Kurallar**
 - Bir bölümde en fazla **bir** birincil buton olur.
 - Kartları birbirinden bağımsız kaydedilen listelerde (ör. veri aktarımı) her kartta bir birincil buton olabilir. Birlikte doğrulanması gereken alanlar (ör. puanlama ağırlıkları) tek birincil butonla kaydedilir: puanlama ekranında sayfanın altında tek "Tümünü kaydet" butonu olur (PO kararı, 14 Aralık).
+- **Yazı-link değil buton** (Efe, 23 Ara): eylem yapan ya da başka sayfaya / görünüme götüren öğe altı çizili ya da renkli yazı olmaz. İkincil eylem küçük outline buton (`LinkButton`, `src/components/ui-kit/link-button.tsx`; geçişte sağ ok), geri dönüş `BackLink`, açılır içerik outline buton + aşağı ok (`ChevronDown`), birincil eylem dolu sarı. Yalnız cümlenin ortasındaki metin linki yazı kalır; satırın ya da kartın adı `RowLink`'tir.
 - Buton yazısı eylemi söyler: "Gönder", "Değerlendirmeyi tamamla". "Tamam", "Evet" tek başına kullanılmaz.
 - Butonlar sağa hizalanır (diyalog, form altı). Mobilde tam genişlik, birincil üstte.
 - **Dokunma hedefi:** Küçük buton (`sm`, 36px) ve çip (34px) görünür yüksekliğini korur, tıklanabilir alan en az 44px olur. `min-h-11` butonun ya da çipin kendisine verilmez (görünür boy da 44px olur); alan görünmez bir `::after` katmanıyla büyütülür: `relative after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2`. Aynı yöntem `src/components/ui/radio-group.tsx`'te kullanılır.

@@ -4,7 +4,6 @@
 // tanımlar (US 5.2.2, CU-z8r3feb5yk). React Hook Form 7 + ortak Zod şeması kullanılır
 // (ADR-0007); kayıt Server Action'a gider ve orada oturum, rol, şema ve kilit kuralı tekrar denetlenir.
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
@@ -23,6 +22,7 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 import { SCORE_MAX, SCORE_MIN } from "@/features/question-scores/schemas";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import type { ActionResult } from "@/lib/action-result";
 
 import { type ExistingScoreLevel, LEVEL_SETTINGS_MESSAGES } from "./level-settings-rules";
@@ -353,10 +353,12 @@ export function LevelSettingsForm({
 
           {needsRecompute && (
             <StatusMessage variant="info">
-              {LEVEL_SETTINGS_MESSAGES.recomputeHint}{" "}
-              <Link href={`/donemler/${periodId}/sonuclar`} className="font-medium underline">
-                Sonuçlar sayfasına git
-              </Link>
+              <span className="flex flex-col items-start gap-2">
+                <span>{LEVEL_SETTINGS_MESSAGES.recomputeHint}</span>
+                <LinkButton href={`/donemler/${periodId}/sonuclar`} arrow>
+                  Sonuçlar sayfasına git
+                </LinkButton>
+              </span>
             </StatusMessage>
           )}
         </div>
