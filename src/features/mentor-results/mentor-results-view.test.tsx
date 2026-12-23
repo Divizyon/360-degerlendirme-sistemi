@@ -19,8 +19,8 @@ describe("MentorResultsView", () => {
           competencies: [{ competencyId: "c1", name: "İletişim", score: 3.9, delta: -0.1 }],
           journey: {
             points: [
-              { periodId: "p1", label: "Sprint 1", overall: 3.9, byCompetency: { c1: 4.1, c2: 3.6 }, evaluatorCount: 8 },
-              { periodId: "p2", label: "Sprint 2", overall: 4.1, byCompetency: { c1: 4.5, c2: 3.8 }, evaluatorCount: 9 },
+              { periodId: "p1", label: "Sprint 1", iterationId: 1, startsAt: null, endsAt: null, overall: 3.9, byCompetency: { c1: 4.1, c2: 3.6 }, evaluatorCount: 8 },
+              { periodId: "p2", label: "Sprint 2", iterationId: 1, startsAt: null, endsAt: null, overall: 4.1, byCompetency: { c1: 4.5, c2: 3.8 }, evaluatorCount: 9 },
             ],
             competencies: [
               { id: "c1", name: "Teknik kararlar" },
@@ -37,6 +37,8 @@ describe("MentorResultsView", () => {
     // Every period: mean of 3,9 and 4,1; best and weakest competency; 8 + 9 evaluations.
     expect(html).toContain("Genel ortalama: 4,0");
     expect(html).toMatch(/En yüksek[\s\S]*?4,3[\s\S]*?Teknik kararlar[\s\S]*?En düşük[\s\S]*?3,7[\s\S]*?Ürün kararları/);
+    // One iteration: nothing to choose.
+    expect(html).not.toContain("İterasyon");
     expect(html).toContain("2 dönemde 17 değerlendirme");
     expect(html).toContain("S1 – S2");
     expect(html).toContain("İlk sprintten bu yana toplam");

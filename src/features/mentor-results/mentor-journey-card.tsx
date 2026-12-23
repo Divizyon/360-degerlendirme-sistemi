@@ -13,20 +13,36 @@ import { formatScore } from "@/features/results/calculate-results";
 import { DELTA_COLORS } from "@/lib/ui-kit/chart-colors";
 import { enterDelay } from "@/lib/ui-kit/chart-enter";
 
-import { type MentorJourney, metricValues, OVERALL_METRIC, shortSprintLabels, shownDifference, totalChange } from "./mentor-journey";
+import { type JourneyIteration, type MentorJourney, metricValues, OVERALL_METRIC, shortSprintLabels, shownDifference, teamLabels, totalChange } from "./mentor-journey";
 
 /** Drawn in real pixels: the chart fills its card, and only a narrow one scrolls sideways. */
 const DEFAULT_SIZE = { width: 640, height: 320 };
 const AXIS_WIDTH = 34;
 const TOP = 44;
-const SIDE = 34;
+const SIDE = 42;
 const LABEL_ROOM = 34;
 /** Least room between two periods; nine periods fit the card at 1440. */
 const MIN_STEP = 62;
+/** With the team under the sprint name, one word a line. */
+const TEAM_STEP = 80;
+const TEAM_LINE = 13;
 const SCROLLBAR_ROOM = 14;
 
-export function MentorJourneyCard({ journey }: { journey: MentorJourney }) {
-  const [metric, setMetric] = useState(OVERALL_METRIC);
+export function MentorJourneyCard({
+  journey,
+  iterations,
+  selectedIteration,
+  onIteration,
+}: {
+  journey: MentorJourney;
+  /** Empty when there is nothing to choose. */
+  iterations: readonly JourneyIteration[];
+  selectedIteration: string;
+  onIteration: (key: string) => void;
+}) {
+  const [chosenMetric, setMetric] = useState(OVERALL_METRIC);
+  // A competency that this iteration did not ask falls back to the overall score.
+  const metric = journey.competencies.some(({ id }) => id === chosenMetric) ? chosenMetric : OVERALL_METRIC;
   const values = metricValues(journey, metric);
   const change = totalChange(values);
   const scale = scoreScale(values);
@@ -47,6 +63,15 @@ export function MentorJourneyCard({ journey }: { journey: MentorJourney }) {
             </p>
           )}
         </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {iterations.length > 0 && (
+          <FilterSelect
+            label="İterasyon"
+            selectedValue={selectedIteration}
+            onSelect={onIteration}
+            options={iterations.map(({ key, label }) => ({ value: key, label, href: "#" }))}
+          />
+        )}
         {journey.competencies.length > 0 && (
           <FilterSelect
             label="Puan"
@@ -58,15 +83,16 @@ export function MentorJourneyCard({ journey }: { journey: MentorJourney }) {
             ]}
           />
         )}
+        </div>
       </CardHeader>
       <CardContent className="flex min-w-0 flex-1 flex-col gap-2">
         {values.every((value) => value === null) ? (
           <p className="text-sm text-[var(--text-secondary)]">Bu puanda gösterilecek sonuç yok.</p>
         ) : (
           <>
-            {/* key: the line is drawn again for another score. */}
+            {/* key: the line is drawn again for another score or iteration. */}
             <div ref={measure} className="relative min-h-80 flex-1">
-              <JourneyChart key={metric} labels={journey.points.map((point) => point.label)} values={values} scale={scale} size={size} />
+              <JourneyChart key={`${selectedIteration}-${metric}`} labels={journey.points.map((point) => point.label)} values={values} scale={scale} size={size} />
             </div>
             {scale.zoomed && (
               <p className="text-xs text-[var(--text-secondary)]">Eksen {scale.label} aralığında yakınlaştırılmıştır.</p>
@@ -96,11 +122,14 @@ function JourneyChart({
     const element = scroller.current;
     if (element) element.scrollLeft = element.scrollWidth;
   }, [size.width]);
+  const teams = teamLabels(labels).map((team) => team?.split(/\s+/) ?? []);
+  const teamLines = Math.max(0, ...teams.map((words) => words.length));
   const room = Math.max(0, size.width - AXIS_WIDTH);
-  const width = Math.max(room, SIDE * 2 + (labels.length - 1) * MIN_STEP);
+  const width = Math.max(room, SIDE * 2 + (labels.length - 1) * (teamLines > 0 ? TEAM_STEP : MIN_STEP));
   const height = size.height - (width > room ? SCROLLBAR_ROOM : 0);
   const right = width - SIDE;
-  const bottom = height - LABEL_ROOM;
+  const labelY = height - 8 - teamLines * TEAM_LINE;
+  const bottom = height - LABEL_ROOM - teamLines * TEAM_LINE;
   const axis = shortSprintLabels(labels);
   const step = labels.length > 1 ? (right - SIDE) / (labels.length - 1) : 0;
   const x = (index: number) => (labels.length > 1 ? SIDE + index * step : (SIDE + right) / 2);
@@ -178,9 +207,14 @@ function JourneyChart({
           );
         })}
         {axis.map((label, index) => (
-          <text key={index} x={x(index)} y={height - 8} textAnchor="middle" fontSize={13} fontWeight={index === last.index ? 700 : 400} fill={index === last.index ? "var(--text-primary)" : "var(--text-secondary)"}>
+          <text key={index} x={x(index)} y={labelY} textAnchor="middle" fontSize={13} fontWeight={index === last.index ? 700 : 400} fill={index === last.index ? "var(--text-primary)" : "var(--text-secondary)"}>
             <title>{labels[index]}</title>
             {label}
+            {teams[index]!.map((word, line) => (
+              <tspan key={line} x={x(index)} dy={line === 0 ? TEAM_LINE + 2 : TEAM_LINE} fontSize={11} fontWeight={400} fill="var(--text-secondary)">
+                {word}
+              </tspan>
+            ))}
           </text>
         ))}
       </svg>

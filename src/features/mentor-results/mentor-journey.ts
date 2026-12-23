@@ -5,6 +5,9 @@ import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 export type MentorJourneyPoint = {
   periodId: string;
   label: string;
+  iterationId: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
   overall: number | null;
   /** Competency id → average in this period; a competency that was not asked is absent. */
   byCompetency: Readonly<Record<string, number | null>>;
@@ -18,6 +21,8 @@ export type MentorJourney = {
   /** Every competency with a score in some period, by name. */
   competencies: { id: string; name: string }[];
 };
+
+export type JourneyIteration = { key: string; label: string };
 
 export type CompetencyAverage = { name: string; score: number };
 
@@ -41,6 +46,43 @@ export const OVERALL_METRIC = "genel";
  */
 export function shortSprintLabels(titles: readonly string[]): string[] {
   return compactPeriodLabels(titles).map((label) => /\bS\d.*$/.exec(label)?.[0] ?? label);
+}
+
+const iterationKey = (point: MentorJourneyPoint) => String(point.iterationId ?? "none");
+const month = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "Europe/Istanbul" });
+
+/**
+ * The iterations in the journey, newest first. Their names live in `ortak` and are not read here, so an iteration
+ * is called by its months: "Ekim 2026 – Ocak 2027".
+ */
+export function journeyIterations(points: readonly MentorJourneyPoint[]): JourneyIteration[] {
+  return [...Map.groupBy(points, iterationKey)]
+    .map(([key, own]) => {
+      const dates = own.flatMap((point) => [point.startsAt, point.endsAt]).flatMap((value) => (value ? [Date.parse(value)] : []));
+      const [from, to] = [Math.min(...dates), Math.max(...dates)];
+      const label = dates.length === 0 ? "Diğer dönemler" : [...new Set([month.format(from), month.format(to)])].join(" – ");
+      return { key, label, to: dates.length === 0 ? -Infinity : to };
+    })
+    .sort((a, b) => b.to - a.to)
+    .map(({ key, label }) => ({ key, label }));
+}
+
+/** Only that iteration's periods and the competencies scored in them. */
+export function iterationJourney({ points, competencies }: MentorJourney, key: string): MentorJourney {
+  const own = points.filter((point) => iterationKey(point) === key);
+  return { points: own, competencies: competencies.filter(({ id }) => own.some((point) => point.byCompetency[id] != null)) };
+}
+
+/**
+ * The team in each title ("Program İzleme · Sprint 1 ara değerlendirme"), or null for all when the periods are
+ * of one team. A mentor of two teams has the same sprint twice; the chart then writes the team under the sprint.
+ */
+export function teamLabels(titles: readonly string[]): (string | null)[] {
+  const teams = titles.map((title) => {
+    const parts = title.split(/\s+·\s+/);
+    return parts.length > 1 && !/\bsprint\b/i.test(parts[0]!) ? parts[0]!.trim() : null;
+  });
+  return new Set(teams).size > 1 ? teams : titles.map(() => null);
 }
 
 const mean = (values: readonly number[]) => (values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length);

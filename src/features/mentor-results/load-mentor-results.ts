@@ -67,6 +67,7 @@ const periodMetaSchema = z.array(
   z.object({
     id: z.string(),
     title: z.string().nullable(),
+    iteration_id: z.number().nullish(),
     starts_at: z.string().nullish(),
     ends_at: z.string().nullish(),
     published_at: z.string().nullable(),
@@ -134,7 +135,9 @@ export async function loadMentorResults(
     const ids = [...new Set(rows.filter((row) => row.rater_type === "member_to_mentor").map((row) => row.period_id))];
     if (ids.length === 0) return { ok: true, data: EMPTY };
 
-    const periods = sortMentorPeriods(ids, periodMetaSchema.parse((await deps.listPeriodMeta(ids)) ?? []));
+    const meta = periodMetaSchema.parse((await deps.listPeriodMeta(ids)) ?? []);
+    const metaById = new Map(meta.map((row) => [row.id, row]));
+    const periods = sortMentorPeriods(ids, meta);
     const selectedPeriod = periodParam === null ? periods[0] : periods.find((period) => period.id === periodParam);
     if (!selectedPeriod) return { ok: false, message: MENTOR_RESULTS_MESSAGES.periodNotFound };
 
@@ -184,6 +187,9 @@ export async function loadMentorResults(
           points: all.toReversed().map(({ period, scores, evaluatorCount: count }) => ({
             periodId: period.id,
             label: period.label,
+            iterationId: metaById.get(period.id)?.iteration_id ?? null,
+            startsAt: metaById.get(period.id)?.starts_at ?? null,
+            endsAt: metaById.get(period.id)?.ends_at ?? null,
             overall: scores.overall,
             byCompetency: Object.fromEntries(scores.byCompetency.map((item) => [item.competencyId, item.score])),
             evaluatorCount: count ?? null,
