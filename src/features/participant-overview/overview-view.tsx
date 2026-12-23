@@ -18,8 +18,10 @@ import type { ActionResult } from "@/lib/action-result";
 import { formatChange, shortPeriodTitle, type FormsSummary, type OverviewComment } from "./overview";
 import { ScoreSparkline } from "./score-sparkline";
 
-/** "Yorumları gör" bağlantısı; Sonuçlarım sayfası bu görünümü bilmiyorsa sayfanın kendisi açılır. */
-export const COMMENTS_PATH = "/sonuclarim?gorunum=yorumlar";
+/** Yorumun geldiği dönemin yorumları; Sonuçlarım bu görünümü bilmiyorsa o dönemin sonucu açılır. */
+function commentsHref(periodId: string): string {
+  return `${myResultsPeriodLink(periodId)}&gorunum=yorumlar`;
+}
 
 type OverviewViewProps = {
   forms: ActionResult<FormsSummary | null>;
@@ -249,7 +251,7 @@ function NewsCard({ news, comment }: { news: React.ReactNode; comment: OverviewC
         ) : null}
         <div className="mt-auto flex flex-wrap gap-3">
           {comment ? (
-            <Link href={COMMENTS_PATH} className={buttonVariants({ variant: "ghost" })}>
+            <Link href={commentsHref(comment.periodId)} className={buttonVariants({ variant: "ghost" })}>
               Yorumları gör
             </Link>
           ) : null}

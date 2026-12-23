@@ -119,7 +119,13 @@ export function buildFormsSummary(items: readonly AssignedEvaluationItem[], nowM
   };
 }
 
-export type OverviewComment = { text: string; author: string; competency: string };
+export type OverviewComment = {
+  /** Yorumun geldiği dönem; "Yorumları gör" onu açar. */
+  periodId: string;
+  text: string;
+  author: string;
+  competency: string;
+};
 
 /**
  * Son sonuçlardan bir yorum. Kişinin kendi yazdığı (öz) yorum gösterilmez; akran yorumu her zaman
@@ -148,7 +154,7 @@ export function pickComment(view: MyPeriodResultView | null): OverviewComment | 
   );
   const pool = all.some((comment) => comment.strength) ? all.filter((comment) => comment.strength) : all;
   const first = pool.toSorted((a, b) => a.text.localeCompare(b.text, "tr"))[0];
-  return first ? { text: first.text, author: first.author, competency: first.competency } : null;
+  return first ? { periodId: view.period.id, text: first.text, author: first.author, competency: first.competency } : null;
 }
 
 const SPRINT_NAME = /\b(?:sprint|spr)[\s-]*\d+/i;

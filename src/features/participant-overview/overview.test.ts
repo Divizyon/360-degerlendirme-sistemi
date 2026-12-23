@@ -88,6 +88,7 @@ describe("pickComment", () => {
     expect(pickComment(view([{ relation: "self", raterName: null, kind: "strength", texts: ["Benim"] }]))).toBeNull();
     // Beklenmedik bir ad gelse bile akran yorumunda yazılmaz.
     expect(pickComment(view([{ relation: "teammate", raterName: "Elif Şahin", kind: "strength", texts: ["İyi"] }]))).toEqual({
+      periodId: "p",
       text: "İyi",
       author: "Akran · anonim",
       competency: "Kendi işin",

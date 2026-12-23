@@ -24,7 +24,7 @@ describe("OverviewView", () => {
       <OverviewView
         forms={{ ok: true, data: forms }}
         trend={{ ok: true, data: [point("SPR-00", 3.8, null), point("SPR-04", 4, 0.2)] }}
-        comment={{ text: "Net anlatıyor", author: "Akran · anonim", competency: "Kendi işin" }}
+        comment={{ periodId: "SPR-04", text: "Net anlatıyor", author: "Akran · anonim", competency: "Kendi işin" }}
         news={<p>Haber</p>}
       />,
     );
@@ -35,7 +35,7 @@ describe("OverviewView", () => {
     expect(html).toContain('href="/sonuclarim?donem=SPR-04"');
     expect(html).toContain("+0,2");
     expect(html).toContain("Akran · anonim");
-    expect(html).toContain('href="/sonuclarim?gorunum=yorumlar"');
+    expect(html).toContain('href="/sonuclarim?donem=SPR-04&amp;gorunum=yorumlar"');
     expect(html.match(/<h1/g)).toHaveLength(1);
   });
 
