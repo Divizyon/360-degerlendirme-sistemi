@@ -27,6 +27,8 @@ export function SectionCard({
       data-slot="section-card"
       className={cn(
         "flex flex-col gap-[18px] rounded-[var(--radius-card)] border border-[var(--border-card)] p-[22px] shadow-[var(--shadow-card)]",
+        // The table keeps its first column in place on phones with an opaque background: the card's, not the page's.
+        "[&_[data-slot=table-body]_tr:not(:hover,[data-selected])]:[--table-row-bg:var(--bg-surface)]",
         tone === "plain" && "bg-[var(--bg-surface)]",
         tone === "accent" && "bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))]",
         tone === "success" &&
