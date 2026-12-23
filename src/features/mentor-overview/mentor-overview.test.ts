@@ -11,6 +11,7 @@ import {
   memberChanges,
   nextForms,
   scoreChange,
+  teamOptions,
   teamSnapshot,
   teamTrend,
   trendPeriodIds,
@@ -274,5 +275,26 @@ describe("nextForms", () => {
     expect(nextForms([item("b", "submitted", "2027-01-10T20:59:00Z")])).toEqual(
       { forms: [], more: 0 },
     );
+  });
+});
+
+describe("teams", () => {
+  const periods = [
+    { id: "a3", teamId: 1, teamName: "Ekip A" },
+    { id: "b2", teamId: 2, teamName: "Ekip B" },
+    { id: "a2", teamId: 1, teamName: "Ekip A" },
+    { id: "a1", teamId: 1, teamName: "Ekip A" },
+  ];
+
+  it("keeps the trend to the selected period's team", () => {
+    expect(trendPeriodIds(periods, "a3")).toEqual(["a1", "a2", "a3"]);
+    expect(trendPeriodIds(periods, "b2")).toEqual(["b2"]);
+  });
+
+  it("lists each team once with its newest period", () => {
+    expect(teamOptions(periods)).toEqual([
+      { teamId: 1, name: "Ekip A", newestPeriodId: "a3" },
+      { teamId: 2, name: "Ekip B", newestPeriodId: "b2" },
+    ]);
   });
 });

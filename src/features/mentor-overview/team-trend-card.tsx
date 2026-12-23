@@ -3,6 +3,8 @@
 // "Ekip ortalaması" card and the sprint line on the mentor's Genel bakış, so nothing is shown twice.
 // The chart is an SVG line and area (stretched to the box) with HTML dots and labels placed in percent, so the
 // text never stretches; on first load it draws in from the left (globals.css overview-trend-rise).
+import type * as React from "react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Delta, formatSignedOne } from "@/components/ui-kit/change-bars";
 import { LinkButton } from "@/components/ui-kit/link-button";
@@ -19,15 +21,19 @@ const EDGE = 6;
 export function TeamTrendCard({
   trend,
   teamResultsHref,
+  teamPicker = null,
 }: {
   trend: TeamTrend;
   teamResultsHref: string | null;
+  /** Team choice (only when the mentor has more than one team): the line is always one team. */
+  teamPicker?: React.ReactNode;
 }) {
   const last = trend.points.at(-1) ?? null;
   return (
     <Card className="min-w-0 gap-4">
-      <CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle as="h2">Ekibin nasıl gidiyor?</CardTitle>
+        {teamPicker}
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
         {last === null ? (

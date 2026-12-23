@@ -45,15 +45,45 @@ export function teamSnapshot(
  * first (as the loader gives it); at most TREND_PERIODS ids.
  */
 export function trendPeriodIds(
-  periods: readonly { id: string }[],
+  periods: readonly { id: string; teamId?: number | null }[],
   selectedId: string,
 ): string[] {
-  const start = periods.findIndex((period) => period.id === selectedId);
-  if (start < 0) return [];
-  return periods
+  const selected = periods.find((period) => period.id === selectedId);
+  if (!selected) return [];
+  // Only the selected period's team (Efe, 23 Ara): two teams' sprints on one line mixed up the axis.
+  const sameTeam = periods.filter(
+    (period) => (period.teamId ?? null) === (selected.teamId ?? null),
+  );
+  const start = sameTeam.indexOf(selected);
+  return sameTeam
     .slice(start, start + TREND_PERIODS)
     .map((period) => period.id)
     .reverse();
+}
+
+/** The mentor's teams, in the order of their newest period; each opens that team's newest period. */
+export function teamOptions(
+  periods: readonly {
+    id: string;
+    teamId?: number | null;
+    teamName?: string | null;
+  }[],
+): { teamId: number | null; name: string; newestPeriodId: string }[] {
+  const teams: {
+    teamId: number | null;
+    name: string;
+    newestPeriodId: string;
+  }[] = [];
+  for (const period of periods) {
+    const teamId = period.teamId ?? null;
+    if (teams.some((team) => team.teamId === teamId)) continue;
+    teams.push({
+      teamId,
+      name: period.teamName ?? "Ekip",
+      newestPeriodId: period.id,
+    });
+  }
+  return teams;
 }
 
 /**

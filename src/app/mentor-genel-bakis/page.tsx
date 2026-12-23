@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   title: "Genel bakış",
 };
 
-const NEWS_LIMIT = 4;
+const NEWS_LIMIT = 6;
 
 export default function MentorOverviewPage({
   searchParams,

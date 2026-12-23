@@ -20,6 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Delta } from "@/components/ui-kit/change-bars";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { LinkButton } from "@/components/ui-kit/link-button";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -34,6 +35,7 @@ import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 import {
   memberChanges,
   scoreChange,
+  teamOptions,
   teamTrend,
   type InventorySummary,
   type NextForm,
@@ -47,7 +49,12 @@ export const PERIOD_PARAM = "donem";
 
 export type MentorTeamOverview = {
   /** Published team periods, newest first. */
-  periods: readonly { id: string; label: string }[];
+  periods: readonly {
+    id: string;
+    label: string;
+    teamId?: number | null;
+    teamName?: string | null;
+  }[];
   /** The selected period first in `trend`'s last place; null without a published period. */
   current: TeamSnapshot | null;
   previous: TeamSnapshot | null;
@@ -94,6 +101,23 @@ export function MentorOverviewView({
       />
     ) : null;
 
+  const teams = teamData ? teamOptions(teamData.periods) : [];
+  const currentTeamId =
+    teamData?.periods.find((period) => period.id === current?.periodId)
+      ?.teamId ?? null;
+  const teamPicker =
+    teams.length > 1 ? (
+      <FilterSelect
+        label="Ekip"
+        selectedValue={String(currentTeamId)}
+        options={teams.map((team) => ({
+          value: String(team.teamId),
+          label: team.name,
+          href: `?${new URLSearchParams({ [PERIOD_PARAM]: team.newestPeriodId })}`,
+        }))}
+      />
+    ) : null;
+
   return (
     <section
       className="flex w-full flex-col gap-6"
@@ -115,6 +139,7 @@ export function MentorOverviewView({
       {current ? (
         <div className="grid gap-5 lg:grid-cols-2">
           <TeamTrendCard
+            teamPicker={teamPicker}
             trend={teamTrend(teamData?.trend ?? [])}
             teamResultsHref={`/ekip-sonuclarim?${new URLSearchParams({ [PERIOD_PARAM]: current.periodId })}`}
           />
@@ -124,7 +149,8 @@ export function MentorOverviewView({
 
       <div className="flex flex-col gap-4">
         <h2 className="text-h3">Ayrıntılar</h2>
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
+        {/* The news card is as tall as its list (items-start), not stretched to the members table. */}
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
           <MembersCard current={current} previous={previous} />
           <NewsCard news={news} />
         </div>
@@ -138,39 +164,49 @@ function ErrorText({ message }: { message: string }) {
 }
 
 function FormsCard({ forms }: { forms: ActionResult<FormsSummary | null> }) {
+  const summary = forms.ok ? forms.data : null;
+  const days = summary?.daysLabel?.replace(/ gün var$/, " gün kaldı") ?? null;
+  // Participant A4 pattern (Efe, 23 Ara): the headline is the title, a thin bar and the big percent on one
+  // line, then "9/10 form tamam · 18 gün kaldı"; nothing empty in the middle.
   return (
-    <Card className="min-w-0 gap-3">
+    {/* Content height: stretched to the taller cards of the row it left an empty middle. */}
+    <Card className="min-w-0 gap-3 sm:self-start">
       <CardHeader>
         <CardTitle as="h2" className="text-base">
-          Değerlendirmelerim
+          {summary ? summary.headline : "Değerlendirmelerim"}
         </CardTitle>
-        {!forms.ok ? null : forms.data ? (
-          <>
-            <p className="font-heading text-3xl font-semibold tabular-nums">
-              %{forms.data.percent}
-            </p>
-            <CardDescription className="tabular-nums">
-              {forms.data.headline} · {forms.data.done}/{forms.data.total} form
-              tamam
-            </CardDescription>
-          </>
-        ) : (
-          <CardDescription>Şu an doldurman gereken form yok.</CardDescription>
-        )}
       </CardHeader>
-      <CardContent className="mt-auto flex flex-col gap-3">
+      <CardContent className="flex flex-1 flex-col gap-3">
         {!forms.ok ? (
           <ErrorText message={forms.message} />
-        ) : forms.data ? (
-          <MeterBar
-            percent={forms.data.percent}
-            label="Gönderdiğin formların oranı"
-            className="overview-meter-rise"
-          />
-        ) : null}
-        <LinkButton href="/degerlendirmelerim" arrow>
-          Formlara git
-        </LinkButton>
+        ) : summary ? (
+          <>
+            <div className="flex items-center gap-4">
+              <MeterBar
+                percent={summary.percent}
+                label="Gönderdiğin formların oranı"
+                className="overview-meter-rise min-w-0 flex-1"
+              />
+              <span className="font-heading text-3xl leading-none font-semibold tabular-nums">
+                %{summary.percent}
+              </span>
+            </div>
+            <p className="text-sm text-[var(--text-secondary)] tabular-nums">
+              {[`${summary.done}/${summary.total} form tamam`, days]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-[var(--text-secondary)]">
+            Şu an doldurman gereken form yok.
+          </p>
+        )}
+        <div className="pt-1">
+          <LinkButton href="/degerlendirmelerim" arrow>
+            Formlara git
+          </LinkButton>
+        </div>
       </CardContent>
     </Card>
   );
@@ -229,15 +265,15 @@ function TypesCard({
   previous: TeamSnapshot | null;
 }) {
   return (
-    <Card className="min-w-0">
+    // Content height (lg:self-start): stretched to the trend card, the bars had big gaps between them.
+    <Card className="min-w-0 lg:self-start">
       <CardHeader>
         <CardTitle as="h2">Değerlendirme türleri</CardTitle>
         <CardDescription>
           Ekip ortalaması · {sprintChoiceLabel(current.label)}
         </CardDescription>
       </CardHeader>
-      {/* Fills the row's height: the bars spread out, the button stays at the bottom. */}
-      <CardContent className="flex flex-1 flex-col justify-between gap-6">
+      <CardContent className="flex flex-col gap-4">
         {TYPE_ROWS.map((row) => {
           const change = scoreChange(current[row.key], previous?.[row.key]);
           return (
@@ -276,6 +312,8 @@ function MembersCard({
   const changes = members
     ? memberChanges(members, previous?.members ?? null)
     : new Map<string, number | null>();
+  // No column of dashes: shown only when at least one member has a change against the period before.
+  const hasChanges = [...changes.values()].some((change) => change !== null);
   const sorted = members
     ? [...members].sort(
         (a, b) =>
@@ -309,7 +347,7 @@ function MembersCard({
               <TableRow>
                 <TableHead className="min-w-40">Üye</TableHead>
                 <TableHead numeric>Genel puan</TableHead>
-                <TableHead numeric>Değişim</TableHead>
+                {hasChanges ? <TableHead numeric>Değişim</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -325,13 +363,17 @@ function MembersCard({
                         ? "—"
                         : formatScore(member.overall)}
                     </TableCell>
-                    <TableCell numeric>
-                      {change === null ? (
-                        <span className="text-[var(--text-secondary)]">—</span>
-                      ) : (
-                        <Delta value={change} />
-                      )}
-                    </TableCell>
+                    {hasChanges ? (
+                      <TableCell numeric>
+                        {change === null ? (
+                          <span className="text-[var(--text-secondary)]">
+                            —
+                          </span>
+                        ) : (
+                          <Delta value={change} />
+                        )}
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 );
               })}
