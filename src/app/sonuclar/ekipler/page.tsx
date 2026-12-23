@@ -32,6 +32,7 @@ import { getTeamResultsPageData } from "@/features/team-results/data";
 import { ImportsLink } from "@/features/team-results/imports-link";
 import { buildResultsSummaryModel } from "@/features/team-results/results-overview";
 import { ResultsSummarySection, resultsSubtitle } from "@/features/team-results/results-overview-view";
+import { SAMPLE_RESULTS_SUMMARY } from "@/features/team-results/sample-overview";
 import { parseTeamResultsTab, PEOPLE_TAB, TAB_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
 import { getCurrentRole } from "@/lib/auth/guard";
 
@@ -214,7 +215,14 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   const explicitSprint = selectedSprint !== null && sprintParam === selectedSprint.id;
   const overview = result.data.overview ?? null;
   // Sprint değerlendirmeleri sayfası yalnız program ekibine açık; diğer rollerde sütun bu sayfada o sprinti seçer.
-  const summary = overview ? buildResultsSummaryModel(overview, { canOpenSprintPage: isProgramTeam }) : null;
+  // Yayımlanmış sonuç yoksa (boş durum: seçili sprint yok) özet, "Örnek veri" rozetiyle örnek modelle gösterilir.
+  // Yalnız sayfayı görebilen (result.ok) kullanıcıya; yetki ve hata durumları yukarıda aynen kalır.
+  const sampleData = selectedSprint === null && overview === null;
+  const summary = overview
+    ? buildResultsSummaryModel(overview, { canOpenSprintPage: isProgramTeam })
+    : sampleData
+      ? SAMPLE_RESULTS_SUMMARY
+      : null;
   const summarySection = summary ? <ResultsSummarySection model={summary} /> : undefined;
   const periodSelect =
     scope.iterations.length > 0 ? (
@@ -245,6 +253,7 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       subtitle={resultsSubtitle(summary)}
       periodSelect={periodSelect}
       overview={summarySection}
+      sampleData={sampleData}
       data={result.data}
       hideSprintSwitch
       audience={audience}

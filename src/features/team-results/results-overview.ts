@@ -24,7 +24,8 @@ export type SprintColumn = {
   points: { label: string; value: number | null }[];
   /** Önceki dönemin `points` içindeki sırası; önceki puan yoksa null. */
   previousIndex: number | null;
-  href: string;
+  /** Sprint ayrıntısının bağlantısı; null ise sütun bağlantı değildir (örnek veri, sample-overview.ts). */
+  href: string | null;
 };
 
 export type ResultsSummaryModel = {

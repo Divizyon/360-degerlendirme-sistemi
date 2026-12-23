@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { TEAM_RESULTS_MESSAGES, type TeamResultsPageData } from "./load-team-results";
+import { ResultsSummarySection, resultsSubtitle } from "./results-overview-view";
+import { SAMPLE_RESULTS_SUMMARY } from "./sample-overview";
 import { parseTeamResultsTab, teamResultsHref, TeamResultsView } from "./team-results-view";
 
 const data: TeamResultsPageData = {
@@ -280,5 +282,37 @@ describe("TeamResultsView", () => {
     expect(html).toContain("360° Değerlendirme");
     expect(html).toContain('data-slot="period-select-test"');
     expect(html).not.toContain("PDF olarak indir");
+    expect(html).not.toContain("Örnek veri");
+  });
+
+  it("086: yayımlanmış sonuç yokken örnek özet, başlıkta Örnek veri rozetiyle gösterilir", () => {
+    const html = renderToStaticMarkup(
+      <TeamResultsView
+        data={{ sprints: [], selectedSprint: null, teams: [], programOverview: null }}
+        subtitle={resultsSubtitle(SAMPLE_RESULTS_SUMMARY)}
+        overview={<ResultsSummarySection model={SAMPLE_RESULTS_SUMMARY} />}
+        sampleData
+      />,
+    );
+    const title = html.slice(html.indexOf("<h1"), html.indexOf("</h1>"));
+    expect(title).toContain('data-slot="sample-data-badge"');
+    expect(title).toContain("Örnek veri");
+    expect(html).toContain("360° Değerlendirme · 4 sprint, 23 kişi");
+    expect(html).toContain("Üç sprint yükseldi, Günlük geriledi");
+    expect(html).toContain("4,15");
+    expect(html).not.toContain("Gösterilecek ekip sonucu yok");
+    // Örnek sütunlar bağlantı değildir: gerçek bir sprinte gitmez.
+    const columns = html.slice(html.indexOf('aria-label="Sprintler"'));
+    expect(columns).not.toContain("<a ");
+    expect(columns).not.toContain("Sprint ayrıntısını aç");
+  });
+
+  it("086: gerçek veride Örnek veri rozeti yok", () => {
+    const html = renderToStaticMarkup(
+      <TeamResultsView data={data} overview={<ResultsSummarySection model={SAMPLE_RESULTS_SUMMARY} />} />,
+    );
+    expect(html).toContain("Sonuçlar");
+    expect(html).not.toContain("Örnek veri");
+    expect(html).not.toContain('data-slot="sample-data-badge"');
   });
 });

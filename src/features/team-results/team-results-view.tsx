@@ -82,6 +82,19 @@ function SprintSwitch({ data, tab }: { data: TeamResultsPageData; tab: TeamResul
   );
 }
 
+/** "Örnek veri" rozeti: başlığın yanında, yalnız özet örnek veriyle gösterilirken (sample-overview.ts). */
+function SampleDataBadge() {
+  return (
+    <span
+      data-slot="sample-data-badge"
+      title="Henüz yayımlanmış sonuç yok; özet örnek veriyle gösteriliyor."
+      className="ml-3 inline-flex items-center rounded-full bg-[var(--accent-subtle)] px-2.5 py-0.5 align-middle font-sans text-xs font-semibold tracking-normal text-[var(--status-warning-fg)]"
+    >
+      Örnek veri
+    </span>
+  );
+}
+
 function InfoTip({ text }: { text: string }) {
   return (
     <span title={text} aria-label={text} className="ml-2 inline-flex align-middle text-[var(--text-secondary)]">
@@ -318,6 +331,7 @@ export function TeamResultsView({
   subtitle,
   periodSelect,
   overview,
+  sampleData = false,
 }: {
   data: TeamResultsPageData;
   audience?: TeamResultsAudience;
@@ -342,6 +356,11 @@ export function TeamResultsView({
   periodSelect?: React.ReactNode;
   /** 086: özet satırı ve sprint sütunlu büyük kart; başlığın altında, sekmelerin üstünde. */
   overview?: React.ReactNode;
+  /**
+   * Yayımlanmış sonuç yokken `overview` örnek veriyle (sample-overview.ts) verilir: başlıkta "Örnek veri" rozeti
+   * çizilir ve boş durum mesajının yerine özet gösterilir. Gerçek veride false kalır.
+   */
+  sampleData?: boolean;
 }) {
   const activeTab: TeamResultsTab = audience === "program" ? tab : "overview";
   // Efe (22 Ara): başlığın altındaki açıklama satırı kalktı; bilgi (i) ikonu başlıkta kalır.
@@ -351,6 +370,7 @@ export function TeamResultsView({
       title={
         <>
           Sonuçlar
+          {sampleData && <SampleDataBadge />}
           <InfoTip
             text={
               audience === "director"
@@ -377,7 +397,11 @@ export function TeamResultsView({
     return (
       <div className="flex flex-col gap-5">
         {header}
-        <EmptyState icon={<Users />} role="status" title="Gösterilecek ekip sonucu yok" description={TEAM_RESULTS_MESSAGES.noPublished} />
+        {sampleData && overview ? (
+          overview
+        ) : (
+          <EmptyState icon={<Users />} role="status" title="Gösterilecek ekip sonucu yok" description={TEAM_RESULTS_MESSAGES.noPublished} />
+        )}
       </div>
     );
   }
