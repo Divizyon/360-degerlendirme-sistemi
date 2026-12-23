@@ -751,7 +751,7 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
 
 /*
  * Efe (21 Ara): the sidebar "Divizyon" logo gets the same lava. The logo is an SVG, so the blobs sit on
- * a layer over it, masked by the logo file (like .login-lava); blob sizes, colours and timings are the
+ * a layer over it, masked by the logo file; blob sizes, colours and timings are the
  * wordmark's own (one shared rule). The logo underneath keeps its colours (white letters, amber dot).
  */
 .wordmark-lava {
@@ -777,22 +777,29 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
 }
 
 /*
- * Efe rev17: the same lava blobs inside the big sign-in background logo. The logo file is
- * used as a mask so the blobs stay inside the letters; the shape below keeps its own colours.
+ * Sign-in background: "360°" rings that turn slowly around the sign-in card (LoginBackdrop).
+ * The origin is the centre of the drawing (viewBox 1440 x 900).
  */
-.login-lava {
-  background-image:
-    radial-gradient(circle 9vw at var(--wm-b1x) var(--wm-b1y), var(--accent-default) 0 35%, transparent 100%),
-    radial-gradient(circle 7vw at var(--wm-b2x) var(--wm-b2y), var(--accent-default) 0 35%, transparent 100%),
-    radial-gradient(circle 10vw at var(--wm-b3x) var(--wm-b3y), var(--accent-default) 0 33%, transparent 100%),
-    radial-gradient(circle 6vw at var(--wm-b4x) var(--wm-b4y), var(--accent-default) 0 38%, transparent 100%);
-  -webkit-mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
-  mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
-  animation:
-    wordmark-lava-1 7s ease-in-out infinite alternate,
-    wordmark-lava-2 11s ease-in-out infinite alternate,
-    wordmark-lava-3 13s ease-in-out infinite alternate,
-    wordmark-lava-4 17s ease-in-out infinite alternate;
+@keyframes login-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.login-orbit {
+  transform-origin: 720px 450px;
+  animation: login-orbit-spin 90s linear infinite;
+}
+.login-orbit-2 {
+  animation-duration: 130s;
+  animation-direction: reverse;
+}
+.login-orbit-3 {
+  animation-duration: 170s;
+}
+.login-orbit-4 {
+  animation-duration: 220s;
+  animation-direction: reverse;
 }
 
 /* The fixed accent pieces keep their own amber fill on top of the lava. */
@@ -806,7 +813,7 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
 
 @media (prefers-reduced-motion: reduce) {
   .wordmark-lava,
-  .login-lava,
+  .login-orbit,
   .wordmark-zero-slice,
   .wordmark-accent-pulse {
     animation: none !important;
