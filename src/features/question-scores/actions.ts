@@ -9,14 +9,13 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { requirePermission } from "@/lib/auth/guard";
 
-import { saveScoring } from "./save-scoring";
+import { type OptionScoreRow, saveScoring } from "./save-scoring";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
 
 const questionRowsSchema = z.array(
   z.object({
     id: z.string(),
     question_type: z.enum(["scale", "multiple_choice", "open_ended", "true_false"]),
-    weight: z.coerce.number(),
     question_options: z.array(z.object({ id: z.string(), score: z.number().nullable() })),
   }),
 );
@@ -44,7 +43,7 @@ export async function saveScoringAction(periodId: string, input: unknown): Promi
         db.from("periods").select("status").eq("id", id).maybeSingle(),
         db
           .from("period_questions")
-          .select("id, question_type, weight, question_options!question_options_period_question_id_fkey(id, score)")
+          .select("id, question_type, question_options!question_options_period_question_id_fkey(id, score)")
           .eq("period_id", id),
       ]);
       const periodRow = check(period);
@@ -54,26 +53,17 @@ export async function saveScoringAction(periodId: string, input: unknown): Promi
         questions: questionRowsSchema.parse(check(questions)).map((row) => ({
           id: row.id,
           questionType: row.question_type,
-          weight: row.weight,
           options: row.question_options,
         })),
       };
     },
 
     // Rows with the same value are written in one request, so a whole period takes a
-    // few requests. Only the score (or weight) column; label, position and routing stay.
+    // few requests. Only the score column; label, position and routing stay.
     async saveOptionScores(rows) {
       const db = await deg360();
-      for (const [score, ids] of groupIds(rows, (row) => row.score)) {
+      for (const [score, ids] of groupIds(rows)) {
         const updated = check(await db.from("question_options").update({ score }).in("id", ids).select("id"));
-        assertAllUpdated(updated, ids);
-      }
-    },
-
-    async saveWeights(rows) {
-      const db = await deg360();
-      for (const [weight, ids] of groupIds(rows, (row) => row.weight)) {
-        const updated = check(await db.from("period_questions").update({ weight }).in("id", ids).select("id"));
         assertAllUpdated(updated, ids);
       }
     },
@@ -85,15 +75,9 @@ export async function saveScoringAction(periodId: string, input: unknown): Promi
   return result;
 }
 
-function groupIds<Row extends { id: string }, Value>(
-  rows: readonly Row[],
-  valueOf: (row: Row) => Value,
-): Map<Value, string[]> {
-  const groups = new Map<Value, string[]>();
-  for (const row of rows) {
-    const value = valueOf(row);
-    groups.set(value, [...(groups.get(value) ?? []), row.id]);
-  }
+function groupIds(rows: readonly OptionScoreRow[]): Map<number | null, string[]> {
+  const groups = new Map<number | null, string[]>();
+  for (const { id, score } of rows) groups.set(score, [...(groups.get(score) ?? []), id]);
   return groups;
 }
 

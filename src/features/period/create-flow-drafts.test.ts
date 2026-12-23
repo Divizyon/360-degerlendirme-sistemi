@@ -349,7 +349,7 @@ describe("sprint wizard draft", () => {
     scheduleTouched: true,
     selectedQuestions: {},
     typeWeights: {},
-    questionWeights: {},
+    competencyWeights: {},
   };
 
   it("round trips the wizard with its title and iteration", () => {
@@ -395,18 +395,18 @@ describe("sprint wizard draft", () => {
   });
 
   it("keeps the typed weights; an older draft without them opens with defaults", () => {
-    const typed = { ...state, typeWeights: { self: "30", teammate: "70" }, questionWeights: { q1: "60", q2: "40" } };
+    const typed = { ...state, typeWeights: { self: "30", teammate: "70" }, competencyWeights: { c1: "60", c2: "40" } };
     const snapshot = sprintWizardDraftSnapshot(typed, { sprints, iterationId: 8 });
-    expect(snapshot.payload).toMatchObject({ typeWeights: { self: "30", teammate: "70" }, questionWeights: { q1: "60" } });
+    expect(snapshot.payload).toMatchObject({ typeWeights: { self: "30", teammate: "70" }, competencyWeights: { c1: "60" } });
     const restored = restoreSprintWizardDraft(opened("sprint", 3, snapshot.payload as never), { sprints });
     expect(restored.typeWeights).toEqual({ self: "30", teammate: "70" });
-    expect(restored.questionWeights).toEqual({ q1: "60", q2: "40" });
+    expect(restored.competencyWeights).toEqual({ c1: "60", c2: "40" });
     const older = restoreSprintWizardDraft(
-      opened("sprint", 3, { ...(snapshot.payload as object), typeWeights: undefined, questionWeights: undefined } as never),
+      opened("sprint", 3, { ...(snapshot.payload as object), typeWeights: undefined, competencyWeights: undefined } as never),
       { sprints },
     );
     expect(older.typeWeights).toEqual({});
-    expect(older.questionWeights).toEqual({});
+    expect(older.competencyWeights).toEqual({});
   });
 
   it("opens an older draft with form choices: picked questions count only under \"Seçilen sorular\"", () => {

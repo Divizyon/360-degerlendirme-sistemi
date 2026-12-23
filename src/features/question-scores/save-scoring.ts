@@ -29,24 +29,20 @@ export type SavedScoring = {
   questions: {
     id: string;
     questionType: QuestionType;
-    weight: number;
     options: { id: string; score: number | null }[];
   }[];
 };
 
 export type OptionScoreRow = { id: string; score: number | null };
-export type WeightRow = { id: string; weight: number };
 
 export interface SaveScoringDeps {
   getUserId(): Promise<string | null>;
-  /** Update permission on both period_questions (weight) and question_options (score). */
+  /** Update permission on both period_questions and question_options (score). */
   canEditScoring(): Promise<boolean>;
   /** Null when the period does not exist or the user cannot read it. */
   getScoring(periodId: string): Promise<SavedScoring | null>;
   /** Writes question_options.score of these options; nothing else. */
   saveOptionScores(rows: OptionScoreRow[]): Promise<void>;
-  /** Writes period_questions.weight of these questions; nothing else. */
-  saveWeights(rows: WeightRow[]): Promise<void>;
   logError?(error: unknown): void;
 }
 
@@ -69,7 +65,7 @@ export async function saveScoring(
     const period = idSchema.safeParse(periodId);
     if (!period.success) return { ok: false, message: SCORING_MESSAGES.periodNotFound };
 
-    // 2. The same schema as the form (ADR-0007): scores 1–5 or empty, weight > 0.
+    // 2. The same schema as the form (ADR-0007): scores 1–5 or empty.
     const parsed = periodScoringSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -89,31 +85,26 @@ export async function saveScoring(
     const savedById = new Map(saved.questions.map((question) => [question.id, question]));
     const problems: Record<string, string[]> = {};
     const scoreRows: OptionScoreRow[] = [];
-    const weightRows: WeightRow[] = [];
     for (const question of parsed.data.questions) {
       const current = savedById.get(question.questionId);
       const problem = findProblem(question, current);
-      if (problem !== null || current === undefined || question.weight === null) {
+      if (problem !== null || current === undefined) {
         problems[question.questionId] = [problem ?? SCORING_MESSAGES.questionNotFound];
         continue;
       }
       // Only what changed is written. Scale scores are always 1–5 (set when the question
-      // is added), so a scale question only saves its weight.
+      // is added), so a scale question has nothing to save.
       const scores = new Map(current.options.map((option) => [option.id, option.score]));
       for (const { optionId, score } of question.optionScores) {
         if (scores.get(optionId) !== score) scoreRows.push({ id: optionId, score });
-      }
-      if (question.weight !== current.weight) {
-        weightRows.push({ id: question.questionId, weight: question.weight });
       }
     }
     if (Object.keys(problems).length > 0) {
       return { ok: false, message: SCORING_MESSAGES.stale, fieldErrors: problems };
     }
 
-    // 5. A failure in between leaves valid values; saving again writes the rest.
+    // 5. A failure half way leaves valid values; saving again writes the rest.
     if (scoreRows.length > 0) await deps.saveOptionScores(scoreRows);
-    if (weightRows.length > 0) await deps.saveWeights(weightRows);
     return { ok: true, data: undefined };
   } catch (error) {
     deps.logError?.(error);
@@ -127,7 +118,7 @@ function findProblem(
   current: SavedScoring["questions"][number] | undefined,
 ): string | null {
   // AC3: nothing to save for an open ended question.
-  if (question.weight === null) return SCORING_MESSAGES.notScored;
+  if (question.questionType === "open_ended") return SCORING_MESSAGES.notScored;
   if (current === undefined) return SCORING_MESSAGES.questionNotFound;
   if (current.questionType !== question.questionType) return SCORING_MESSAGES.typeChanged;
   if (question.questionType !== "multiple_choice") return null;

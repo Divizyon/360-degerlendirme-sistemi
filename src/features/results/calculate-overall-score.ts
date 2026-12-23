@@ -66,6 +66,36 @@ export function calculateTypeScore(questions: QuestionScores[]): number | null {
   return totalWeight === 0 ? null : weightedSum / totalWeight;
 }
 
+/** Yetkinlik ağırlıkları: competency_id → yüzde (deg360.period_competency_weights). */
+export type CompetencyWeights = ReadonlyMap<string, number>;
+
+/**
+ * Bir değerlendirme türünün yetkinlik ağırlıklı puanı (PO, 23 Aralık 2026).
+ * Önce her yetkinliğin puanı (calculateTypeScore ile, soruları eşit), sonra bunların yetkinlik
+ * ağırlıklı ortalaması alınır. Bu türde puanı olmayan yetkinlik hesaba girmez; kalan ağırlıklar
+ * kendi toplamlarına oranlanır. Ağırlık satırı olmayan yetkinlik (ör. taslağa sonradan eklenen
+ * soru) dönemin ortalama ağırlığıyla sayılır: cevabı kaybolmaz, ağırlığı da öne geçmez.
+ */
+export function calculateWeightedTypeScore(
+  questionsByCompetency: ReadonlyMap<string | null, QuestionScores[]>,
+  weights: CompetencyWeights,
+): number | null {
+  for (const [competencyId, weight] of weights) assertPositiveWeight(weight, competencyId);
+  const averageWeight = average([...weights.values()]);
+  let weightedSum = 0;
+  let totalWeight = 0;
+
+  for (const [competencyId, questions] of questionsByCompetency) {
+    const score = calculateTypeScore(questions);
+    if (score === null) continue;
+    const weight = (competencyId === null ? undefined : weights.get(competencyId)) ?? averageWeight;
+    weightedSum += score * weight;
+    totalWeight += weight;
+  }
+
+  return totalWeight === 0 ? null : weightedSum / totalWeight;
+}
+
 /**
  * Genel değerlendirme puanı (AC3, AC4).
  * Hesaba katılan türlerin puanları yüzde ağırlıklarıyla toplanır. Hesaba katılan

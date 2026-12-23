@@ -3,11 +3,11 @@ import { isDraftPeriod, type RuleResult } from "@/features/evaluation-weights/ru
 import { isScoredQuestionType, type QuestionType } from "./schemas";
 
 export const SCORING_RULE_MESSAGES = {
-  notDraft: "Puanlar ve soru ağırlıkları yalnızca taslak dönemde değiştirilebilir.",
+  notDraft: "Puanlar yalnızca taslak dönemde değiştirilebilir.",
 } as const;
 
 /**
- * AC5, AC6: scores and question weights change only in a draft period. The
+ * AC5: scores change only in a draft period. The
  * evaluation type weights stay editable until publishing since rev25; scores
  * keep the draft rule. `periodStatus` is deg360.periods.status. Call it first in the
  * Server Action that saves scoring.

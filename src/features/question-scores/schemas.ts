@@ -6,6 +6,10 @@ import type { Database } from "@/types/database";
 // The same schemas run in the form and on the server (ADR-0007).
 // User-facing messages are Turkish; code names are English (ADR-0011).
 //
+// Questions have no weight to set (PO, 23 Ara): they count equally inside their
+// competency, and the competencies are weighted when the evaluation is made
+// (src/features/period/sprint-wizard-weights.ts).
+//
 // Out of scope: evaluation types and their weights (T1.2.3-02,
 // src/features/evaluation-weights/). If those types are needed here, import
 // them from "@/features/evaluation-weights/schemas".
@@ -28,13 +32,6 @@ export const SCORE_MAX = 5;
 export const SCALE_LEVELS = [1, 2, 3, 4, 5] as const;
 
 /**
- * A question without a weight counts with this weight, so every question
- * without one counts equally (AC6). Same as the database default of
- * period_questions.weight.
- */
-export const DEFAULT_QUESTION_WEIGHT = 1;
-
-/**
  * Question types that count towards the score. Open ended questions are never
  * scored (AC3). "Değerlendiremiyorum" is not an option and has no score (AC4);
  * the result calculation leaves it out instead of counting it as 0.
@@ -51,8 +48,6 @@ export const QUESTION_SCORE_MESSAGES = {
   typeInvalid: "Geçersiz soru türü.",
   scoreInvalid: "Puan bir tam sayı olmalıdır.",
   scoreRange: `Puan ${SCORE_MIN} ile ${SCORE_MAX} arasında olmalıdır.`,
-  weightInvalid: "Ağırlık bir sayı olmalıdır.",
-  weightPositive: "Ağırlık 0'dan büyük olmalıdır.",
   descriptionInvalid: "Davranış tanımı metin olmalıdır.",
   levelsTooMany: `En fazla ${SCALE_LEVELS.length} seviye olabilir.`,
   optionsRequired: "Seçenek bulunamadı. Sayfayı yenileyip tekrar deneyin.",
@@ -63,8 +58,8 @@ export const QUESTION_SCORE_MESSAGES = {
 const MESSAGES = QUESTION_SCORE_MESSAGES;
 
 /**
- * Reads a number typed into a form. Inputs give strings, so "3", " 3 " and
- * "1,5" (Turkish decimal comma) are read as numbers. Empty text returns
+ * Reads a number typed into a form. Inputs give strings, so "3" and " 3 "
+ * are read as numbers; "3,5" (Turkish decimal comma) is read as 3.5. Empty text returns
  * `undefined` so each field decides what "empty" means.
  */
 function readNumber(value: unknown): number | undefined {
@@ -95,21 +90,6 @@ const scoreField = z.unknown().optional().transform((value, ctx): number | null 
   return number;
 });
 
-/** AC6: greater than 0. Empty means the default weight, so equal weight. */
-const weightField = z
-  .unknown()
-  .optional()
-  .transform((value, ctx) => {
-    const number = readNumber(value);
-    if (number === undefined) return DEFAULT_QUESTION_WEIGHT;
-    if (!Number.isFinite(number)) {
-      ctx.addIssue({ code: "custom", message: MESSAGES.weightInvalid });
-      return z.NEVER;
-    }
-    return number;
-  })
-  .pipe(z.number().gt(0, { error: MESSAGES.weightPositive }));
-
 /** AC1: optional behaviour description of one scale level. Blank is `null`. */
 const descriptionField = z
   .union([z.string(), z.null(), z.undefined()], { error: MESSAGES.descriptionInvalid })
@@ -127,7 +107,6 @@ const optionScoreField = z.object({
 
 const scaleScoring = z.object({
   questionType: z.literal("scale"),
-  weight: weightField,
   // Index 0 is level 1, index 4 is level 5. Missing entries are no description.
   levelDescriptions: z
     .array(descriptionField, { error: MESSAGES.descriptionInvalid })
@@ -137,13 +116,12 @@ const scaleScoring = z.object({
 
 const multipleChoiceScoring = z.object({
   questionType: z.literal("multiple_choice"),
-  weight: weightField,
   options: z
     .array(optionScoreField, { error: MESSAGES.optionsRequired })
     .min(1, { error: MESSAGES.optionsRequired }),
 });
 
-// AC3: an open ended question has no score and no weight to set.
+// AC3: an open ended question has no score to set.
 const openEndedScoring = z.object({
   questionType: z.literal("open_ended"),
 });
@@ -154,8 +132,6 @@ export type LevelDescription = { score: number; description: string | null };
  * Scoring criteria of one question in a draft period.
  *
  * Output:
- * - `weight`: the question weight, or `null` for open ended questions
- *   (nothing to save).
  * - `levelDescriptions`: the five scale levels with their optional
  *   description. Empty for other types. Scale scores are always 1–5.
  * - `optionScores`: scores of multiple choice options; a missing score is
@@ -188,7 +164,6 @@ export const questionScoringSchema = z
       case "scale":
         return {
           questionType: values.questionType,
-          weight: values.weight,
           levelDescriptions: SCALE_LEVELS.map(
             (score, index): LevelDescription => ({
               score,
@@ -200,14 +175,12 @@ export const questionScoringSchema = z
       case "multiple_choice":
         return {
           questionType: values.questionType,
-          weight: values.weight,
           levelDescriptions: [],
           optionScores: values.options.map(({ optionId, score }) => ({ optionId, score })),
         };
       case "open_ended":
         return {
           questionType: values.questionType,
-          weight: null,
           levelDescriptions: [],
           optionScores: [],
         };

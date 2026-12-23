@@ -13,7 +13,6 @@ export type ScoringQuestionView = {
   position: number;
   body: string;
   questionType: ScoredQuestionType;
-  weight: number;
   options: { optionId: string; label: string; score: number | null }[];
 };
 
@@ -36,7 +35,7 @@ export interface LoadScoringDeps {
   /** Update permission on both period_questions and question_options. */
   canEditScoring(): Promise<boolean>;
   getPeriod(periodId: string): Promise<unknown>;
-  /** Questions of the period with weight and options (with score), as raw rows. */
+  /** Questions of the period with options (with score), as raw rows. */
   listQuestions(periodId: string): Promise<unknown>;
   logError?(error: unknown): void;
 }
@@ -49,7 +48,6 @@ const questionRowsSchema = z.array(
     position: z.number(),
     body: z.string(),
     question_type: z.enum(["scale", "multiple_choice", "open_ended", "true_false"]),
-    weight: z.coerce.number(),
     question_options: z.array(
       z.object({ id: z.string(), label: z.string(), position: z.number(), score: z.number().nullable() }),
     ),
@@ -83,7 +81,6 @@ export async function loadScoring(
         position: row.position,
         body: row.body,
         questionType: row.question_type,
-        weight: row.weight,
         options: row.question_options
           .toSorted((a, b) => a.position - b.position)
           .map((option) => ({ optionId: option.id, label: option.label, score: option.score })),

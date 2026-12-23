@@ -197,6 +197,7 @@ feature/US-x.y.z ─squash→ dev ─merge commit→ main
 | Dönem durumu | `periodStatus` |
 | Değerlendirme türü (akran, mentor, envanter…) | `evaluationType` (kimliği `typeId`); değerleri `deg360.evaluation_type` ile aynı |
 | Ağırlık | `weight` |
+| Yetkinlik ağırlığı (yetkinliğin öz, akran ve mentor tür puanındaki payı) | `competencyWeight` (veritabanında `period_competency_weights`) |
 | Genel puan | `overallScore` |
 | Sprint toplam puanı | `sprintTotal` |
 | Dönem kapsamı (dönemde değerlendirilen katılımcı listesi) | `periodScope` (veritabanında `period_participants`; çıkarma silmez, `removed_at` yazar) |

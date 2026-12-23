@@ -14,13 +14,12 @@ const OPTION_C = "0a7e0000-0000-4000-8000-000000000003";
 const CHOICE = {
   questionId: CHOICE_ID,
   questionType: "multiple_choice",
-  weight: "2",
   options: [
     { optionId: OPTION_A, score: "5" },
     { optionId: OPTION_B, score: "" },
   ],
 };
-const SCALE = { questionId: SCALE_ID, questionType: "scale", weight: "1,5", options: [] };
+const SCALE = { questionId: SCALE_ID, questionType: "scale", options: [] };
 const INPUT = { questions: [CHOICE, SCALE] };
 
 const SAVED: SavedScoring = {
@@ -29,13 +28,12 @@ const SAVED: SavedScoring = {
     {
       id: CHOICE_ID,
       questionType: "multiple_choice",
-      weight: 1,
       options: [
         { id: OPTION_A, score: null },
         { id: OPTION_B, score: 3 },
       ],
     },
-    { id: SCALE_ID, questionType: "scale", weight: 1, options: [{ id: OPTION_C, score: 1 }] },
+    { id: SCALE_ID, questionType: "scale", options: [{ id: OPTION_C, score: 1 }] },
   ],
 };
 
@@ -45,7 +43,6 @@ function makeDeps(overrides: Partial<SaveScoringDeps> = {}) {
     canEditScoring: vi.fn(async () => true),
     getScoring: vi.fn<SaveScoringDeps["getScoring"]>(async () => SAVED),
     saveOptionScores: vi.fn<SaveScoringDeps["saveOptionScores"]>(async () => {}),
-    saveWeights: vi.fn<SaveScoringDeps["saveWeights"]>(async () => {}),
     logError: vi.fn(),
     ...overrides,
   };
@@ -53,11 +50,10 @@ function makeDeps(overrides: Partial<SaveScoringDeps> = {}) {
 
 function expectNothingSaved(deps: ReturnType<typeof makeDeps>) {
   expect(deps.saveOptionScores).not.toHaveBeenCalled();
-  expect(deps.saveWeights).not.toHaveBeenCalled();
 }
 
 describe("saveScoring", () => {
-  it("saves every question together; a missing score is null, scale questions save only the weight", async () => {
+  it("saves every question together; a missing score is null, scale questions have nothing to save", async () => {
     const deps = makeDeps();
     expect(await saveScoring(PERIOD_ID, INPUT, deps)).toEqual({ ok: true, data: undefined });
     expect(deps.getScoring).toHaveBeenCalledWith(PERIOD_ID);
@@ -65,17 +61,12 @@ describe("saveScoring", () => {
       { id: OPTION_A, score: 5 },
       { id: OPTION_B, score: null },
     ]);
-    expect(deps.saveWeights).toHaveBeenCalledExactlyOnceWith([
-      { id: CHOICE_ID, weight: 2 },
-      { id: SCALE_ID, weight: 1.5 },
-    ]);
   });
 
-  it("writes only what changed; an empty weight means 1 (AC6)", async () => {
+  it("writes only what changed", async () => {
     const deps = makeDeps();
     const unchanged = {
       ...CHOICE,
-      weight: "",
       options: [
         { optionId: OPTION_A, score: "" },
         { optionId: OPTION_B, score: "3" },
@@ -83,16 +74,15 @@ describe("saveScoring", () => {
     };
     expect(await saveScoring(PERIOD_ID, { questions: [unchanged, SCALE] }, deps)).toEqual({ ok: true, data: undefined });
     expect(deps.saveOptionScores).not.toHaveBeenCalled();
-    expect(deps.saveWeights).toHaveBeenCalledWith([{ id: SCALE_ID, weight: 1.5 }]);
   });
 
   it("saves nothing when one question is invalid and says which one (CU-z8r3fecdux AC4)", async () => {
     const deps = makeDeps();
-    const input = { questions: [CHOICE, { ...SCALE, weight: "0" }] };
+    const input = { questions: [{ ...CHOICE, options: [{ optionId: OPTION_A, score: "6" }] }, SCALE] };
     expect(await saveScoring(PERIOD_ID, input, deps)).toEqual({
       ok: false,
       message: SCORING_MESSAGES.invalidForm,
-      fieldErrors: { [SCALE_ID]: [QUESTION_SCORE_MESSAGES.weightPositive] },
+      fieldErrors: { [CHOICE_ID]: [QUESTION_SCORE_MESSAGES.scoreRange] },
     });
     expect(deps.getScoring).not.toHaveBeenCalled();
     expectNothingSaved(deps);
@@ -162,7 +152,7 @@ describe("saveScoring", () => {
 
   it("logs a database error and shows a general message", async () => {
     const error = new Error("db down");
-    const deps = makeDeps({ saveWeights: vi.fn(async () => Promise.reject(error)) });
+    const deps = makeDeps({ saveOptionScores: vi.fn(async () => Promise.reject(error)) });
     expect(await saveScoring(PERIOD_ID, INPUT, deps)).toEqual({ ok: false, message: SCORING_MESSAGES.saveFailed });
     expect(deps.logError).toHaveBeenCalledWith(error);
   });

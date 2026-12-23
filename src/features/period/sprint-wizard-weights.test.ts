@@ -2,14 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SprintWizardQuestionPool } from "./sprint-wizard-forms";
 import {
-  defaultQuestionWeights,
+  competencyWeightsError,
   defaultTypeWeights,
-  effectiveQuestionWeights,
+  effectiveCompetencyWeights,
   effectiveTypeWeights,
   parseWeightText,
-  questionWeightProblems,
   saveSprintWizardWeights,
-  scoringGroups,
+  scoredCompetencies,
   typeWeightsError,
   weightedTypeKeys,
   weightsToSave,
@@ -20,13 +19,14 @@ const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 
 // Öz + Akran share s1..s3 (İletişim) and s4 (Takım); a1 is Akran only; o1 is open ended.
 const POOL: SprintWizardQuestionPool = [
-  { id: "s1", raterTypes: ["self", "teammate", "mentor"], questionType: "scale", competencyName: "İletişim", body: "Açık iletişim kurar." },
-  { id: "s2", raterTypes: ["self", "teammate", "mentor"], questionType: "multiple_choice", competencyName: "İletişim" },
-  { id: "s3", raterTypes: ["self", "teammate", "mentor"], questionType: "scale", competencyName: "İletişim" },
-  { id: "s4", raterTypes: ["self", "teammate", "mentor", "member_to_mentor"], questionType: "scale", competencyName: "Takım" },
-  { id: "o1", raterTypes: ["teammate", "mentor"], questionType: "open_ended", competencyName: "İletişim" },
-  { id: "a1", raterTypes: ["teammate"], questionType: "scale", competencyName: "İletişim" },
-  { id: "l1", raterTypes: ["lead"], questionType: "scale", competencyName: "İletişim" },
+  { id: "s1", raterTypes: ["self", "teammate", "mentor"], questionType: "scale", competencyId: "c-i", competencyName: "İletişim", body: "Açık iletişim kurar." },
+  { id: "s2", raterTypes: ["self", "teammate", "mentor"], questionType: "multiple_choice", competencyId: "c-i", competencyName: "İletişim" },
+  { id: "s3", raterTypes: ["self", "teammate", "mentor"], questionType: "scale", competencyId: "c-i", competencyName: "İletişim" },
+  { id: "s4", raterTypes: ["self", "teammate", "mentor", "member_to_mentor"], questionType: "scale", competencyId: "c-t", competencyName: "Takım" },
+  { id: "o1", raterTypes: ["teammate", "mentor"], questionType: "open_ended", competencyId: "c-i", competencyName: "İletişim" },
+  { id: "a1", raterTypes: ["teammate"], questionType: "scale", competencyId: "c-i", competencyName: "İletişim" },
+  { id: "m1", raterTypes: ["member_to_mentor"], questionType: "scale", competencyId: "c-m", competencyName: "Mentorluk" },
+  { id: "l1", raterTypes: ["lead"], questionType: "scale", competencyId: "c-i", competencyName: "İletişim" },
 ];
 
 describe("type weights", () => {
@@ -74,64 +74,52 @@ describe("type weights", () => {
   });
 });
 
-describe("question weights", () => {
-  it("groups each type's scored questions by competency; open ended and other relations stay out", () => {
-    const groups = scoringGroups(["self", "teammate", "lead"], POOL, {});
-    expect(groups).toEqual([
-      { typeKey: "self", competency: "İletişim", questionIds: ["s1", "s2", "s3"] },
-      { typeKey: "self", competency: "Takım", questionIds: ["s4"] },
-      { typeKey: "teammate", competency: "İletişim", questionIds: ["s1", "s2", "s3", "a1"] },
-      { typeKey: "teammate", competency: "Takım", questionIds: ["s4"] },
-    ]);
+describe("competency weights (PO, 23 Ara)", () => {
+  const ILETISIM = { id: "c-i", name: "İletişim" };
+  const TAKIM = { id: "c-t", name: "Takım" };
+
+  it("lists each scored competency once, also when several types ask it", () => {
+    expect(scoredCompetencies(["self", "teammate", "mentor"], POOL, {})).toEqual([ILETISIM, TAKIM]);
   });
 
-  it("follows the edited lists (a removed question is out of the group)", () => {
-    const groups = scoringGroups(["self"], POOL, { self: ["s3", "s1"] });
-    expect(groups).toEqual([{ typeKey: "self", competency: "İletişim", questionIds: ["s3", "s1"] }]);
+  it("leaves out unscored questions, other relations and removed questions", () => {
+    expect(scoredCompetencies(["teammate"], POOL, { teammate: ["o1"] })).toEqual([]);
+    // Üye → Mentor is about the mentor, not in the participant's score.
+    expect(scoredCompetencies(["mentor"], POOL, { mentor: ["m1", "s4"] })).toEqual([TAKIM]);
+    expect(scoredCompetencies(["lead"], POOL, {})).toEqual([]);
   });
 
-  it("defaults to equal shares per group; a shared question keeps its first share", () => {
-    const groups = scoringGroups(["self", "teammate"], POOL, {});
-    expect(defaultQuestionWeights(groups)).toEqual({ s1: "33.33", s2: "33.33", s3: "33.34", s4: "100", a1: "25" });
+  it("defaults to equal shares that add up to 100, whatever the question counts", () => {
+    const three = [ILETISIM, TAKIM, { id: "c-x", name: "Üçüncü" }];
+    expect(effectiveCompetencyWeights(three, {})).toEqual({ "c-i": "33.33", "c-t": "33.33", "c-x": "33.34" });
+    expect(competencyWeightsError(three, {})).toBeNull();
+    // The case of the old question weights: a type with other question counts is no problem.
+    expect(competencyWeightsError(scoredCompetencies(["self", "teammate"], POOL, {}), {})).toBeNull();
   });
 
-  it("names the shared question when a group cannot reach 100", () => {
-    const groups = scoringGroups(["self", "teammate"], POOL, {});
-    const problems = questionWeightProblems(groups, {}, POOL);
-    expect(problems).toEqual([
-      {
-        typeKey: "teammate",
-        message:
-          "Akran • İletişim: Ağırlıkların toplamı %100 olmalıdır (şu an %125). «Açık iletişim kurar.» sorusu Öz türünde de var; ağırlığı her yerde aynıdır.",
-      },
-    ]);
-    // Akran's own a1 cannot fix it without breaking Öz: only shared values can.
-    const fixed = { s1: "25", s2: "25", s3: "50", a1: "0.01" };
-    expect(questionWeightProblems(groups, fixed, POOL).map((p) => p.typeKey)).toEqual(["teammate"]);
+  it("shows typed values for the listed competencies only", () => {
+    expect(effectiveCompetencyWeights([ILETISIM], { "c-i": "70", "c-t": "5" })).toEqual({ "c-i": "70" });
   });
 
-  it("passes when every group adds up to 100, and flags values out of range", () => {
-    const groups = scoringGroups(["self"], POOL, {});
-    expect(questionWeightProblems(groups, { s1: "50", s2: "25", s3: "25" }, POOL)).toEqual([]);
-    expect(questionWeightProblems(groups, { s1: "0", s2: "50", s3: "50" }, POOL)).toEqual([
-      { typeKey: "self", message: "Öz • İletişim: Ağırlık 0'dan büyük, en fazla 100 olmalıdır." },
-    ]);
-  });
-
-  it("shows typed values for questions still in a group only", () => {
-    const groups = scoringGroups(["self"], POOL, { self: ["s1", "s4"] });
-    expect(effectiveQuestionWeights(groups, { s1: "70", s2: "5" })).toEqual({ s1: "70", s4: "100" });
+  it("asks for a total of 100 and values in range", () => {
+    const both = [ILETISIM, TAKIM];
+    expect(competencyWeightsError(both, { "c-i": "70", "c-t": "30" })).toBeNull();
+    expect(competencyWeightsError(both, { "c-i": "70" })).toBe("Yetkinlik ağırlıklarının toplamı %100 olmalıdır (şu an %120).");
+    expect(competencyWeightsError(both, { "c-i": "0", "c-t": "100" })).toBe(
+      "Yetkinlik ağırlığı 0'dan büyük, en fazla 100 olmalıdır.",
+    );
+    expect(competencyWeightsError([], {})).toBeNull();
   });
 });
 
 describe("weightsToSave", () => {
-  it("gives the type and question weights as numbers", () => {
-    const groups = scoringGroups(["self", "lead"], POOL, { self: ["s1", "s2"] });
-    expect(weightsToSave(["self", "lead"], {}, groups, { s1: "60", s2: "40" })).toEqual({
+  it("gives the type and competency weights as numbers", () => {
+    const competencies = scoredCompetencies(["self", "lead"], POOL, {});
+    expect(weightsToSave(["self", "lead"], {}, competencies, { "c-i": "60", "c-t": "40" })).toEqual({
       typeWeights: [{ evaluationType: "self", weight: 100 }],
-      questionWeights: [
-        { bankQuestionId: "s1", weight: 60 },
-        { bankQuestionId: "s2", weight: 40 },
+      competencyWeights: [
+        { competencyId: "c-i", weight: 60 },
+        { competencyId: "c-t", weight: 40 },
       ],
     });
   });
@@ -144,10 +132,9 @@ describe("saveSprintWizardWeights", () => {
       { evaluationType: "self", weight: 20 },
       { evaluationType: "teammate", weight: 80 },
     ],
-    questionWeights: [
-      { bankQuestionId: ID(1), weight: 60 },
-      { bankQuestionId: ID(2), weight: 40 },
-      { bankQuestionId: ID(3), weight: 100 },
+    competencyWeights: [
+      { competencyId: ID(1), weight: 60 },
+      { competencyId: ID(2), weight: 40 },
     ],
   };
   function deps(overrides: Partial<SaveSprintWizardWeightsDeps> = {}): SaveSprintWizardWeightsDeps {
@@ -155,28 +142,34 @@ describe("saveSprintWizardWeights", () => {
       authorize: vi.fn(async () => ({ ok: true as const })),
       readPeriod: vi.fn(async () => ({
         status: "draft",
-        questions: [
-          { id: "pq1", bankQuestionId: ID(1) },
-          { id: "pq2", bankQuestionId: ID(2) },
-          { id: "pq9", bankQuestionId: null },
-        ],
+        competencyIds: [ID(1), ID(1), ID(2), ID(3)],
       })),
-      writeQuestionWeights: vi.fn(async () => {}),
+      writeCompetencyWeights: vi.fn(async () => {}),
       writeTypeWeights: vi.fn(async () => {}),
       logError: vi.fn(),
       ...overrides,
     };
   }
 
-  it("writes weights onto the period's question copies, then the type weights", async () => {
+  it("writes the competency weights, then the type weights", async () => {
     const d = deps();
     expect(await saveSprintWizardWeights(PERIOD, input, d)).toEqual({ ok: true, data: undefined });
-    // ID(3) has no copy in the period: skipped.
-    expect(d.writeQuestionWeights).toHaveBeenCalledWith([
-      { id: "pq1", weight: 60 },
-      { id: "pq2", weight: 40 },
-    ]);
+    expect(d.writeCompetencyWeights).toHaveBeenCalledWith(PERIOD, input.competencyWeights);
     expect(d.writeTypeWeights).toHaveBeenCalledWith(PERIOD, input.typeWeights);
+  });
+
+  it("refuses competency weights that do not add up to 100, repeat, or are not asked in the period", async () => {
+    const d = deps();
+    const save = (competencyWeights: { competencyId: string; weight: number }[]) =>
+      saveSprintWizardWeights(PERIOD, { ...input, competencyWeights }, d);
+    expect(await save([{ competencyId: ID(1), weight: 60 }])).toEqual({
+      ok: false,
+      message: "Yetkinlik ağırlıklarının toplamı %100 olmalıdır (şu an %60).",
+    });
+    expect(await save([{ competencyId: ID(1), weight: 50 }, { competencyId: ID(1), weight: 50 }])).toMatchObject({ ok: false });
+    expect(await save([{ competencyId: ID(8), weight: 100 }])).toEqual({ ok: false, message: "Puan ağırlıkları kaydedilemedi." });
+    expect(d.writeCompetencyWeights).not.toHaveBeenCalled();
+    expect(d.writeTypeWeights).not.toHaveBeenCalled();
   });
 
   it("checks the permission before anything else", async () => {
@@ -197,9 +190,9 @@ describe("saveSprintWizardWeights", () => {
   });
 
   it("writes nothing into a period that is not a draft any more", async () => {
-    const d = deps({ readPeriod: vi.fn(async () => ({ status: "active", questions: [] })) });
+    const d = deps({ readPeriod: vi.fn(async () => ({ status: "active", competencyIds: [] })) });
     expect(await saveSprintWizardWeights(PERIOD, input, d)).toEqual({ ok: false, message: "Puan ağırlıkları kaydedilemedi." });
-    expect(d.writeQuestionWeights).not.toHaveBeenCalled();
+    expect(d.writeCompetencyWeights).not.toHaveBeenCalled();
   });
 
   it("logs a database error and returns a plain message", async () => {
@@ -210,11 +203,11 @@ describe("saveSprintWizardWeights", () => {
 
   it("allows no type weights (no scored type selected)", async () => {
     const d = deps();
-    expect(await saveSprintWizardWeights(PERIOD, { typeWeights: [], questionWeights: [] }, d)).toEqual({
+    expect(await saveSprintWizardWeights(PERIOD, { typeWeights: [], competencyWeights: [] }, d)).toEqual({
       ok: true,
       data: undefined,
     });
     expect(d.writeTypeWeights).not.toHaveBeenCalled();
-    expect(d.writeQuestionWeights).not.toHaveBeenCalled();
+    expect(d.writeCompetencyWeights).not.toHaveBeenCalled();
   });
 });
