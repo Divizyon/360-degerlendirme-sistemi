@@ -9,8 +9,8 @@ import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluati
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { STATUS_FILTER_PARAM } from "@/features/evaluation/current-status-filter";
 import { GIVEN_FEEDBACK_PATH } from "@/features/evaluation/form-return";
+import { ParticipantTaskList } from "@/features/evaluation/participant-task-list";
 import { PAST_PERIOD_PARAM } from "@/features/evaluation/past-periods";
-import { RoleSwitcherBar } from "@/features/demo-login/role-switcher";
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
@@ -20,7 +20,6 @@ export const metadata: Metadata = {
 export default function AssignedEvaluationsPage({ searchParams }: PageProps<"/degerlendirmelerim">) {
   return (
     <div className="w-full">
-      <RoleSwitcherBar />
       {/* Per-request data (session + database) streams inside Suspense under cacheComponents. */}
       <Suspense
         fallback={
@@ -60,6 +59,17 @@ async function AssignedEvaluationsContent({
           {result.message}
         </StatusMessage>
       </MessageCard>
+    );
+  }
+
+  if (role.status === "ok" && role.role === "katilimci") {
+    return (
+      <ParticipantTaskList
+        items={result.data.items}
+        serverNow={serverNow}
+        periodParam={params[PAST_PERIOD_PARAM] ?? null}
+        statusParam={params[STATUS_FILTER_PARAM] ?? null}
+      />
     );
   }
 

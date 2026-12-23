@@ -15,9 +15,9 @@ describe("getHomePath", () => {
     expect(getHomePath({ status: "ok", role: "direktor" })).toBe("/sonuclar/ekipler");
   });
 
-  it("sends mentor and participant to their evaluations", () => {
+  it("sends mentor to the evaluations and participant to their overview", () => {
     expect(getHomePath({ status: "ok", role: "mentor" })).toBe("/degerlendirmelerim");
-    expect(getHomePath({ status: "ok", role: "katilimci" })).toBe("/degerlendirmelerim");
+    expect(getHomePath({ status: "ok", role: "katilimci" })).toBe("/ozetim");
   });
 
   it("sends signed-out people to login", () => {

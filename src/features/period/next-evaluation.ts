@@ -24,22 +24,24 @@ export type NextEvaluationCandidate = {
 export type SubmitEvaluationOutcome = {
   /** The next evaluation the rater can fill in now; null when there is none. */
   nextAssignmentId: string | null;
+  /** How many evaluations the rater can still fill in now; null when they could not be read. */
+  remainingCount: number | null;
 };
 
 /** Task statuses that still wait for the rater (Bekliyor, Devam ediyor). */
 const WAITING_STATUSES: readonly DbAssignmentStatus[] = ["pending", "draft"];
 
 /**
- * Picks the evaluation to open next: not the one just sent, not removed,
+ * The evaluations the rater can open next, first one first: not the one just sent, not removed,
  * still waiting, in an active period that has not ended. The earliest deadline
  * comes first (same order as the task list); ties are broken by id so the
  * result is stable.
  */
-export function pickNextEvaluation(
+export function listNextEvaluations(
   candidates: readonly NextEvaluationCandidate[],
   currentAssignmentId: string,
   now: Date,
-): string | null {
+): NextEvaluationCandidate[] {
   const nowMs = now.getTime();
   const open = candidates.filter((candidate) => {
     if (candidate.id === currentAssignmentId) return false;
@@ -57,8 +59,10 @@ export function pickNextEvaluation(
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
 
-  return open[0]?.id ?? null;
+  return open;
 }
+
+const UNKNOWN_NEXT: SubmitEvaluationOutcome = { nextAssignmentId: null, remainingCount: null };
 
 export type FindNextEvaluationDeps = {
   /** The signed-in rater's id, or null when it cannot be read. */
@@ -72,19 +76,20 @@ export type FindNextEvaluationDeps = {
 /**
  * Finds the next evaluation after a successful send. The form is already sent,
  * so a read failure must not turn it into an error: it is logged and the
- * screen falls back to the task list (null).
+ * screen falls back to the task list (no next one, unknown count).
  */
 export async function findNextEvaluation(
   currentAssignmentId: string,
   deps: FindNextEvaluationDeps,
-): Promise<string | null> {
+): Promise<SubmitEvaluationOutcome> {
   try {
     const userId = await deps.currentUserId();
-    if (!userId) return null;
+    if (!userId) return UNKNOWN_NEXT;
     const candidates = await deps.fetchCandidates(userId);
-    return pickNextEvaluation(candidates, currentAssignmentId, deps.now());
+    const next = listNextEvaluations(candidates, currentAssignmentId, deps.now());
+    return { nextAssignmentId: next[0]?.id ?? null, remainingCount: next.length };
   } catch (error) {
     deps.logError(error);
-    return null;
+    return UNKNOWN_NEXT;
   }
 }
