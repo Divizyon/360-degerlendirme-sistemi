@@ -114,12 +114,28 @@ export function periodLengthDays(startsAt: string, endsAt: string | undefined): 
   return Math.ceil((end - start) / DAY_MS);
 }
 
-export type PeriodTimeline = {
-  state: "upcoming" | "open" | "overdue" | "closed";
+export type PeriodDays = {
   totalDays: number;
-  /** Total less the days left, so the two always add up. */
+  /** Total less the days left, so the two always add up (today counts as passed). */
   passedDays: number;
   leftDays: number;
+};
+
+/**
+ * Days of a period on `today` (Turkey day, YYYY-MM-DD, from the server), the one count for the "Süre" card and
+ * Genel bakış. Days left are counted by calendar day. Null without valid dates or without today.
+ */
+export function periodDays(startsAt: string, endsAt: string | undefined, today: string | null): PeriodDays | null {
+  const totalDays = periodLengthDays(startsAt, endsAt);
+  const todayDay = today === null ? null : turkeyDay(`${today}T00:00:00+03:00`);
+  const endDay = endsAt ? turkeyDay(endsAt) : null;
+  if (!totalDays || todayDay === null || endDay === null) return null;
+  const leftDays = Math.min(totalDays, Math.max(0, endDay - todayDay));
+  return { totalDays, passedDays: totalDays - leftDays, leftDays };
+}
+
+export type PeriodTimeline = PeriodDays & {
+  state: "upcoming" | "open" | "overdue" | "closed";
   /** Passed share, 0–100. */
   percent: number;
   /** Days until the start; 0 once it has started. */
@@ -130,33 +146,26 @@ export type PeriodTimeline = {
 
 export const ENDING_SOON_DAYS = 3;
 
-/**
- * Where `today` (Turkey day, YYYY-MM-DD, from the server) falls in the period. Days left are counted
- * by calendar day, like the countdown on Genel bakış. Null without valid dates or without today.
- */
+/** Where `today` falls in the period, with its days (periodDays). */
 export function periodTimeline(
   period: Pick<SelectablePeriod, "status" | "startsAt" | "endsAt">,
   today: string | null,
 ): PeriodTimeline | null {
-  const totalDays = periodLengthDays(period.startsAt, period.endsAt);
-  const todayDay = today === null ? null : turkeyDay(`${today}T00:00:00+03:00`);
+  const days = periodDays(period.startsAt, period.endsAt, today);
+  const todayDay = turkeyDay(`${today}T00:00:00+03:00`);
   const startDay = turkeyDay(period.startsAt);
   const endDay = period.endsAt ? turkeyDay(period.endsAt) : null;
-  if (!totalDays || todayDay === null || startDay === null || endDay === null) return null;
+  if (!days || todayDay === null || startDay === null || endDay === null) return null;
 
   const startsInDays = Math.max(0, startDay - todayDay);
-  const leftDays = Math.min(totalDays, Math.max(0, endDay - todayDay));
-  const passedDays = totalDays - leftDays;
   const state =
     period.status !== "active" ? "closed" : startsInDays > 0 ? "upcoming" : todayDay > endDay ? "overdue" : "open";
   return {
     state,
-    totalDays,
-    passedDays,
-    leftDays,
-    percent: Math.round((passedDays / totalDays) * 100),
+    ...days,
+    percent: Math.round((days.passedDays / days.totalDays) * 100),
     startsInDays,
-    endingSoon: state === "open" && leftDays <= ENDING_SOON_DAYS,
+    endingSoon: state === "open" && days.leftDays <= ENDING_SOON_DAYS,
   };
 }
 

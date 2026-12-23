@@ -219,7 +219,8 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(open).toContain("Bugün");
     expect(open).toContain("Başlangıç 14 Ara 2026, 10:00");
     expect(open).toContain("Bitiş 21 Ara 2026, 18:00");
-    expect(open).toContain("Toplam 8 gün Geçen %38 geçti 3 gün Kalan 5 gün");
+    expect(open).toMatch(/Sürenin % ?38 kadarı geçti/);
+    expect(open).toContain("Toplam 8 gün Geçen 3 gün Kalan 5 gün");
     expect(open).toContain("Akran Anonim");
     expect(open).toContain("Öz Anonim değil");
     expect(show("2026-12-21")).toContain("Bugün bitiyor");
@@ -257,7 +258,7 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
     };
     const shown = text(renderToStaticMarkup(<TeamOverviewView data={{ ...DATA, activity }} />));
     expect(shown).toContain("Kapanışa kalan 3 gün");
-    expect(shown).toContain("Geçen gün 7/8");
+    expect(shown).toContain("Geçen gün 8/8");
     expect(shown).toContain("Tamamlanan görevler 1 bugün +1 Toplam, son 7 günün sonunda");
     expect(text(renderToStaticMarkup(<TeamOverviewView data={DATA} />))).toContain("Günlük tamamlama verisi yok.");
   });
@@ -268,12 +269,12 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
       lastSevenDays: Array.from({ length: 7 }, (_, index) => ({ date: `2026-12-${15 + index}`, count: index === 6 ? 1 : 0 })),
     };
     const html = renderToStaticMarkup(<TeamOverviewView data={{ ...DATA, activity }} />);
-    // 7 of 8 days passed: only those animate, one after the other.
-    expect(html.match(/overview-day-rise/g)).toHaveLength(7);
-    expect(html).toContain("animation-delay:calc(var(--chart-enter-duration) * 0.24)");
-    expect(html).not.toContain("animation-delay:calc(var(--chart-enter-duration) * 0.28)");
+    // Today is the last day, so all 8 days count as passed; they animate one after the other.
+    expect(html.match(/overview-day-rise/g)).toHaveLength(8);
+    expect(html).toContain("animation-delay:calc(var(--chart-enter-duration) * 0.28)");
+    expect(html).not.toContain("animation-delay:calc(var(--chart-enter-duration) * 0.32)");
     expect(html).toContain("overview-meter-rise");
-    expect(text(html)).toContain("Geçen gün 7/8");
+    expect(text(html)).toContain("Geçen gün 8/8");
   });
 
   it("lists the teams with the team and page-wide reminders while the period is open", () => {

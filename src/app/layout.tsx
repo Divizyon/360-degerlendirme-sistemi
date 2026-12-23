@@ -6,7 +6,9 @@ import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evalu
 import { AppShellFallback } from "@/features/login/app-shell-fallback";
 import { THEME_INIT_SCRIPT } from "@/features/login/theme";
 import { AppShell } from "@/features/login/top-nav";
+import { getUnreadNotificationCount } from "@/features/notifications/data";
 import { NotificationBell } from "@/features/notifications/notification-bell";
+import { NotificationBellProvider } from "@/features/notifications/notification-bell-provider";
 import { SIDEBAR_INIT_SCRIPT } from "@/lib/sidebar-mode";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -79,6 +81,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <AppShell
               loadAssignedEvaluations={getAssignedEvaluations}
               notificationBell={<NotificationBell />}
+              withNotifications={(nav) => (
+                <NotificationBellProvider initialUnreadCount={getUnreadNotificationCount()}>{nav}</NotificationBellProvider>
+              )}
             />
           </Suspense>
           <div className="flex flex-1 flex-col group-has-[[data-app-nav=sidebar]]/shell:sm:pl-[72px] group-has-[[data-app-nav=sidebar]]/shell:lg:pl-[var(--sidebar-rail-width,272px)] lg:transition-[padding-left] duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none">

@@ -22,11 +22,14 @@ type AppShellProps = {
   loadAssignedEvaluations: () => Promise<ActionResult<AssignedEvaluationsForBadge>>;
   /** Top-bar bell (notifications feature), rendered only for a signed-in user with a role. */
   notificationBell?: ReactNode;
+  /** Wraps the bars of a signed-in user with the data the bells share; not called for anyone else. */
+  withNotifications?: (nav: ReactNode) => ReactNode;
 };
 
 export async function AppShell({
   loadAssignedEvaluations,
   notificationBell,
+  withNotifications = (nav) => nav,
 }: AppShellProps) {
   // Per-request session read: stop build prerender here under cacheComponents.
   await connection();
@@ -58,13 +61,13 @@ export async function AppShell({
       loadAssignedEvaluations,
     );
 
-    return (
+    return withNotifications(
       <AppNav
         role={current.role}
         userName={current.userName}
         pendingEvaluationCountPromise={pendingEvaluationCountPromise}
         notificationBell={notificationBell}
-      />
+      />,
     );
   }
 

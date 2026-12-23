@@ -35,17 +35,22 @@ export function PeriodTimeCard({ period, today }: { period: SelectablePeriod; to
         <CardTitle as="h2">Süre</CardTitle>
         <CardDescription>Türkiye saatiyle</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col justify-between gap-6">
+      <CardContent className="flex flex-1 flex-col gap-6">
         {timeline && endsAt && (
-          <p
-            className={cn(
-              "flex items-center gap-2.5 font-heading text-[length:var(--font-size-h1)] leading-tight font-semibold tabular-nums",
-              timeline.endingSoon && "text-[var(--status-warning-fg)]",
+          <div className="flex flex-col gap-1">
+            <p
+              className={cn(
+                "flex items-center gap-2.5 font-heading text-[length:var(--font-size-h1)] leading-tight font-semibold tabular-nums",
+                timeline.endingSoon && "text-[var(--status-warning-fg)]",
+              )}
+            >
+              {timeline.endingSoon && <CalendarClock aria-hidden="true" className="size-7 shrink-0" />}
+              {headline(timeline, endsAt)}
+            </p>
+            {timeline.state === "open" && (
+              <p className="text-sm text-[var(--text-secondary)] tabular-nums">Sürenin %{timeline.percent} kadarı geçti</p>
             )}
-          >
-            {timeline.endingSoon && <CalendarClock aria-hidden="true" className="size-7 shrink-0" />}
-            {headline(timeline, endsAt)}
-          </p>
+          </div>
         )}
         <div className="flex flex-col gap-3">
           {timeline && <TimeBar timeline={timeline} />}
@@ -63,9 +68,10 @@ export function PeriodTimeCard({ period, today }: { period: SelectablePeriod; to
           </dl>
         </div>
         {timeline && (
-          <dl className="divide-y divide-[var(--border-default)] border-t border-[var(--border-default)] text-sm">
+          // The rows share the height left by the taller card next to it, so no empty block stays.
+          <dl className="flex flex-1 flex-col divide-y divide-[var(--border-default)] border-t border-[var(--border-default)] text-sm">
             <Figure label="Toplam" value={`${timeline.totalDays} gün`} />
-            <Figure label="Geçen" value={`${timeline.passedDays} gün`} detail={`%${timeline.percent} geçti`} />
+            <Figure label="Geçen" value={`${timeline.passedDays} gün`} />
             <Figure label="Kalan" value={`${timeline.leftDays} gün`} />
           </dl>
         )}
@@ -103,14 +109,11 @@ function TimeBar({ timeline }: { timeline: PeriodTimeline }) {
   );
 }
 
-function Figure({ label, value, detail }: { label: string; value: string; detail?: string }) {
+function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-3 last:pb-0">
+    <div className="flex flex-1 items-center justify-between gap-4 py-3 last:pb-0">
       <dt className="text-[var(--text-secondary)]">{label}</dt>
-      <dd className="flex items-baseline gap-2.5 tabular-nums">
-        {detail && <span className="text-[var(--text-secondary)]">{detail}</span>}
-        <b className="text-base">{value}</b>
-      </dd>
+      <dd className="font-heading text-[length:var(--font-size-h3)] font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }

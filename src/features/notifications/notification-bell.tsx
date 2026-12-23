@@ -1,54 +1,27 @@
 "use client";
 
 // Üst çubuktaki zil (plan §1.3): okunmamış sayı rozeti, son bildirimler paneli, "Tümünü okundu yap", "Tüm bildirimler".
-// Gerçek zamanlı güncelleme yok (Realtime kullanılmaz): sayı açılışta, sayfa değişince ve panel açılınca çekilir.
+// Gerçek zamanlı güncelleme yok (Realtime kullanılmaz): sayı sayfayla gelir, sayfa
+// değişince ve panel açılınca yeniden çekilir. Telefon ve masaüstü zili aynı veriyi kullanır (notification-bell-provider).
 import { Popover } from "@base-ui/react/popover";
 import { Bell, CheckCheck } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 
 import {
-  getNotificationBellAction,
   markAllNotificationsReadAction,
   markNotificationReadAction,
 } from "./actions";
-import type { BellData } from "./notification-service";
+import { useNotificationBell } from "./notification-bell-provider";
 import { NotificationRow } from "./notification-row";
 import { unreadBadgeLabel, type NotificationItem } from "./notifications";
 
-type BellState = { data: BellData; now: Date } | { error: string } | null;
-
-async function fetchBellState(): Promise<Exclude<BellState, null>> {
-  try {
-    const result = await getNotificationBellAction();
-    return result.ok ? { data: result.data, now: new Date() } : { error: result.message };
-  } catch {
-    return { error: "Bildirimler yüklenemedi." };
-  }
-}
-
 export function NotificationBell() {
-  const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<BellState>(null);
+  const { unreadCount, state, refresh } = useNotificationBell();
   const [isPending, startTransition] = useTransition();
-
-  const refresh = useCallback(async () => {
-    setState(await fetchBellState());
-  }, []);
-
-  // Sayfa değişince sayı yeniden çekilir (Realtime yok).
-  useEffect(() => {
-    let cancelled = false;
-    fetchBellState().then((next) => {
-      if (!cancelled) setState(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname]);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -75,9 +48,9 @@ export function NotificationBell() {
     });
   }
 
-  const data = state && "data" in state ? state.data : null;
-  const badge = unreadBadgeLabel(data?.unreadCount ?? 0);
-  const label = data && data.unreadCount > 0 ? `Bildirimler, ${data.unreadCount} okunmamış` : "Bildirimler";
+  const unread = unreadCount ?? 0;
+  const badge = unreadBadgeLabel(unread);
+  const label = unread > 0 ? `Bildirimler, ${unread} okunmamış` : "Bildirimler";
 
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
@@ -104,16 +77,16 @@ export function NotificationBell() {
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border-default)] px-4 py-3">
               <p className="text-sm font-semibold">
                 Bildirimler
-                {data && data.unreadCount > 0 && (
+                {unread > 0 && (
                   <span className="ml-1.5 font-normal text-[var(--text-secondary)] tabular-nums">
-                    ({data.unreadCount} okunmamış)
+                    ({unread} okunmamış)
                   </span>
                 )}
               </p>
               <button
                 type="button"
                 onClick={handleMarkAll}
-                disabled={isPending || !data || data.unreadCount === 0}
+                disabled={isPending || unread === 0}
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2 py-1 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-subtle)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <CheckCheck className="size-3.5" aria-hidden="true" />

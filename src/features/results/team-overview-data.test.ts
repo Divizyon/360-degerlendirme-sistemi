@@ -46,13 +46,14 @@ describe("cumulativeCompleted", () => {
 
 describe("closingDays", () => {
   const range = { startsAt: "2026-12-18T09:00:00+03:00", endsAt: "2026-12-24T23:59:00+03:00" };
-  it("counts the days of the range and those behind today (the server's last activity day)", () => {
-    expect(closingDays(range, days([0, 0, 0, 0, 0, 0, 0]))).toEqual({ totalDays: 7, passedDays: 4 });
+  it("counts the days of the range and those passed, today included (the server's last activity day)", () => {
+    expect(closingDays(range, days([0, 0, 0, 0, 0, 0, 0]))).toEqual({ totalDays: 7, passedDays: 5, leftDays: 2 });
   });
   it("stays inside the range and is null without a day", () => {
     expect(closingDays({ ...range, endsAt: "2026-12-20T23:59:00+03:00" }, days([0, 0, 0, 0, 0, 0, 0]))).toEqual({
       totalDays: 3,
       passedDays: 3,
+      leftDays: 0,
     });
     expect(closingDays(range, undefined)).toBeNull();
   });

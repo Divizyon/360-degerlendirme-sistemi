@@ -1,9 +1,8 @@
 // Efe (22 Ara, UI/UX revizesi "Genel bakış"): the overview's charts and cards are drawn only from
 // the data the page already loads (OverallCompletionData). Nothing here reads the database.
 import type { CompletionActivity, CompletionRate, TeamCompletionSummary } from "./completion";
+import { type PeriodDays, periodDays } from "./team-detail";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const TURKEY_OFFSET_MS = 3 * 60 * 60 * 1000;
 const WEEKDAY = new Intl.DateTimeFormat("tr-TR", { weekday: "short", timeZone: "UTC" });
 
 export type CumulativePoint = { date: string; day: string; total: number; added: number };
@@ -29,33 +28,15 @@ export function weekdayLabel(date: string): string {
   return Number.isNaN(ms) ? date : WEEKDAY.format(new Date(ms)).replace(".", "");
 }
 
-export type ClosingDays = {
-  /** Whole days from the first to the last day (both included). */
-  totalDays: number;
-  /** Days already behind today (0 before the start, totalDays after the end). */
-  passedDays: number;
-};
-
 /**
- * Days of the shown sprint (or period) and how many are behind. "Today" is the last day of
- * `activity` (the server's Turkey day), so the client never reads its own clock.
+ * Days of the shown sprint (or period), the same count as the "Süre" card (periodDays). "Today" is the
+ * last day of `activity` (the server's Turkey day), so the client never reads its own clock.
  */
 export function closingDays(
   range: { startsAt: string; endsAt: string },
   activity: CompletionActivity | undefined,
-): ClosingDays | null {
-  const today = activity?.lastSevenDays.at(-1)?.date;
-  const start = turkeyDay(range.startsAt);
-  const end = turkeyDay(range.endsAt);
-  if (!today || start === null || end === null || end < start) return null;
-  const todayDay = Math.floor(Date.parse(`${today}T00:00:00Z`) / DAY_MS);
-  const totalDays = end - start + 1;
-  return { totalDays, passedDays: Math.min(totalDays, Math.max(0, todayDay - start)) };
-}
-
-function turkeyDay(value: string): number | null {
-  const ms = Date.parse(value);
-  return Number.isNaN(ms) ? null : Math.floor((ms + TURKEY_OFFSET_MS) / DAY_MS);
+): PeriodDays | null {
+  return periodDays(range.startsAt, range.endsAt, activity?.lastSevenDays.at(-1)?.date ?? null);
 }
 
 /** Teams from the furthest behind (lowest rate; no tasks last), the order of the table and the chart. */
