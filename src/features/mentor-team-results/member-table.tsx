@@ -94,8 +94,8 @@ export function MemberTable({
         <Table>
           <TableHeader>
             <TableRow>
-              {/* At least 10rem for names: they do not break into 2–3 lines; the table scrolls sideways instead. */}
-              <TableHead className="min-w-40">Üye</TableHead>
+              {/* Phones: no avatar and a narrow name (two lines if long), so "Genel puan" shows without scrolling. */}
+              <TableHead className="min-w-28 sm:min-w-40">Üye</TableHead>
               <TableHead numeric>Genel puan</TableHead>
               <TableHead>Öz</TableHead>
               <TableHead>Akran</TableHead>
@@ -111,13 +111,13 @@ export function MemberTable({
                   <span className="flex items-center gap-2.5">
                     <span
                       aria-hidden="true"
-                      className="grid size-[26px] shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-katilimci)] text-[10.5px] font-bold text-[var(--avatar-text)]"
+                      className="hidden size-[26px] shrink-0 sm:grid place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-katilimci)] text-[10.5px] font-bold text-[var(--avatar-text)]"
                     >
                       {memberInitials(row.name)}
                     </span>
                     <button
                       type="button"
-                      className={`${ROW_STRETCH} cursor-pointer text-left font-semibold whitespace-nowrap`}
+                      className={`${ROW_STRETCH} cursor-pointer max-w-36 text-left font-semibold whitespace-normal sm:max-w-none sm:whitespace-nowrap`}
                       aria-label={`${row.name} ayrıntısı`}
                       onClick={() => setOpenId(row.id)}
                     >

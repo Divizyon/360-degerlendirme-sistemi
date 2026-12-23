@@ -10,7 +10,7 @@ import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { formatScore, RELATIONS, type Relation } from "./calculate-results";
 import { competencyChanges, type JourneyPeriod } from "./my-journey";
 import { profileSentence } from "./my-result-sentences";
-import { ChangeChip, Insight, Legend, PERIOD_COLORS, RELATION_SHORT_LABELS } from "./result-pieces";
+import { DeltaOrDash, Insight, Legend, PERIOD_COLORS, RELATION_SHORT_LABELS } from "./result-pieces";
 
 const text = (score: number | null) => (score === null ? "—" : formatScore(score));
 
@@ -71,7 +71,7 @@ export function CompetencyProfileCard({
                 <span className="font-semibold">{item.name}</span>
                 <span className="flex items-center gap-2 font-semibold tabular-nums">
                   {text(item.first)} → {text(item.second)}
-                  <ChangeChip difference={item.difference} />
+                  <DeltaOrDash difference={item.difference} />
                 </span>
               </li>
             ))}

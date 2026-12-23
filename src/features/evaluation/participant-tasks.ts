@@ -23,12 +23,21 @@ export function buildTaskPeriods(items: readonly AssignedEvaluationItem[]): Task
   ];
 }
 
-/** URL'deki dönem listedeyse o, değilse ilki; bozuk değer hata vermez. */
+/** Mentorun varsayılanı: doldurulacak formu en çok olan açık dönem; eşitlikte listede önce gelen. */
+export function busiestOpenPeriod(periods: readonly TaskPeriod[]): TaskPeriod | null {
+  const waiting = (period: TaskPeriod) => period.items.filter(canFill).length;
+  return periods
+    .filter((period) => period.isOpen)
+    .reduce<TaskPeriod | null>((best, period) => (best && waiting(best) >= waiting(period) ? best : period), null);
+}
+
+/** URL'deki dönem listedeyse o, değilse verilen varsayılan, o da yoksa ilki; bozuk değer hata vermez. */
 export function selectTaskPeriod(
   periods: readonly TaskPeriod[],
   param: string | string[] | null | undefined,
+  fallback: TaskPeriod | null = null,
 ): TaskPeriod | null {
-  return periods.find((period) => period.periodId === param) ?? periods[0] ?? null;
+  return periods.find((period) => period.periodId === param) ?? fallback ?? periods[0] ?? null;
 }
 
 export function taskPeriodHref(periodId: string): string {

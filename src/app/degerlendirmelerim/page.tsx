@@ -69,6 +69,7 @@ async function AssignedEvaluationsContent({
       serverNow={serverNow}
       periodParam={params[PAST_PERIOD_PARAM] ?? null}
       statusParam={params[STATUS_FILTER_PARAM] ?? null}
+      startAtBusiest={role.status === "ok" && role.role === "mentor"}
     />
   );
 }

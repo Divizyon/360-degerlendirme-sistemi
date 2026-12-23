@@ -3,7 +3,7 @@
 // server and client components can both read it. Rules: docs/design/design-rules.md §7.
 import type { RaterType } from "@/lib/rater-types";
 
-/** Who evaluated whom. Fixed by design-rules §7 (PO: mentor is always blue); the reverse relation is a lighter shade. */
+/** Who evaluated whom. Fixed by design-rules §7 (PO: mentor is always blue; peer is --chart-peer, which is --type-peer); the reverse relation is a lighter shade. */
 export const RATER_COLORS = {
   self: "var(--chart-self)",
   teammate: "var(--chart-peer)",

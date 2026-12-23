@@ -30,6 +30,7 @@ import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { COMPLETION_SELECT_CLASS, CompletionViewTabs } from "./completion-view-tabs";
+import { laggingTeam } from "./team-overview-data";
 import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
@@ -398,6 +399,7 @@ function TeamCompletionSection({
   const router = useRouter();
   const [sortDirection, setSortDirection] = useState<TeamSortDirection>("asc");
   const sortedTeams = sortTeamCompletionRates(teams, sortDirection);
+  const lagging = laggingTeam(teams);
 
   return (
     <Card>
@@ -503,9 +505,7 @@ function TeamCompletionSection({
                           {SYSTEM_MESSAGES.noAssignments}
                         </Badge>
                       ) : (
-                        <Badge variant={teamRateBadgeVariant(percent)}>
-                          %{percent}
-                        </Badge>
+                        <TeamRateBadge percent={percent} lagging={team === lagging} />
                       )}
                     </TableCell>
                   </TableRow>
@@ -519,16 +519,18 @@ function TeamCompletionSection({
   );
 }
 
-/** Prototype rate badge: %100 green, below %60 red, otherwise beige (warning). */
-export function teamRateBadgeVariant(percent: number): "success" | "error" | "warning" {
-  if (percent >= 100) return "success";
-  if (percent < 60) return "error";
-  return "warning";
+/** Rate badge of a team table (UI/UX review, 23 Ara): the warning tone marks only the lagging team (laggingTeam). */
+export function TeamRateBadge({ percent, lagging }: { percent: number; lagging: boolean }) {
+  return (
+    <Badge variant={lagging ? "warning" : "neutral"} title={lagging ? "Geride kalan ekip" : teamRateLabel(percent)}>
+      %{percent}
+    </Badge>
+  );
 }
 
 /**
  * Ekip kartı rozetinin adı (360#205): görev durumlarıyla (Bekliyor, Devam ediyor, Tamamlandı, Süresi geçti)
- * karışmasın diye farklı adlar. Eşikler ve renkler teamRateBadgeVariant ile aynı.
+ * karışmasın diye farklı adlar.
  */
 export function teamRateLabel(percent: number): "Hepsi tamam" | "İyi gidiyor" | "Düşük" {
   if (percent >= 100) return "Hepsi tamam";

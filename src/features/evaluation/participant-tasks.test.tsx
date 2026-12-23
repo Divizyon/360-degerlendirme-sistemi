@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 
 import type { AssignedEvaluationItem } from "./assigned-evaluations";
 import { ParticipantTaskList } from "./participant-task-list";
-import { buildTaskPeriods, filterTasks, selectTaskPeriod } from "./participant-tasks";
+import { buildTaskPeriods, busiestOpenPeriod, filterTasks, selectTaskPeriod } from "./participant-tasks";
 
 function task(id: string, overrides: Partial<AssignedEvaluationItem> = {}): AssignedEvaluationItem {
   return {
@@ -48,6 +48,21 @@ describe("buildTaskPeriods", () => {
     expect(selectTaskPeriod(periods, "old")?.periodId).toBe("old");
     expect(selectTaskPeriod(periods, "baskasinin")?.periodId).toBe("open");
     expect(selectTaskPeriod([], null)).toBeNull();
+  });
+
+  it("can start at the open period with the most waiting forms (mentor)", () => {
+    const busy = { periodId: "busy", periodEndsAt: "2027-01-25T20:59:00Z" } as const;
+    const periods = buildTaskPeriods([
+      task("1"),
+      task("2", busy),
+      task("3", { ...busy, status: "draft" }),
+      task("4", { ...closed, status: "not_completed" }),
+    ]);
+    expect(periods[0]?.periodId).toBe("open");
+    expect(busiestOpenPeriod(periods)?.periodId).toBe("busy");
+    expect(selectTaskPeriod(periods, null, busiestOpenPeriod(periods))?.periodId).toBe("busy");
+    expect(selectTaskPeriod(periods, "open", busiestOpenPeriod(periods))?.periodId).toBe("open");
+    expect(busiestOpenPeriod([])).toBeNull();
   });
 });
 
@@ -110,7 +125,7 @@ describe("ParticipantTaskList", () => {
       />,
     );
     address.query = "";
-    expect(html).toMatch(/data-task-summary=""[^>]*>2 \/ 3 form gösteriliyor</);
+    expect(html).toMatch(/data-task-summary=""[^>]*>2 \/ 3 form</);
     expect(html).toContain("Filtreleri temizle");
     expect(html).toContain('data-active="true"');
     // Efe (23 Ara): Dönem is the first select of the same filter bar, not a header action.
@@ -118,6 +133,14 @@ describe("ParticipantTaskList", () => {
     expect(bar.indexOf(">Dönem<")).toBeGreaterThan(-1);
     expect(bar.indexOf(">Dönem<")).toBeLessThan(bar.indexOf(">Kişi<"));
     expect(html).toContain("Form yok");
+  });
+
+  it("drops the program name and the type label that would only repeat", () => {
+    const items = [task("1", { periodTitle: "360° Değerlendirme · Sprint 3 ara" }), task("2")];
+    const html = renderToStaticMarkup(<ParticipantTaskList serverNow="2026-12-22T09:00:00Z" items={items} />);
+    expect(html).not.toContain(">Akran</span>");
+    expect(html).not.toMatch(/data-filter-trigger[\s\S]*?360° Değerlendirme · [\s\S]*?<\/button>/);
+    expect(html).not.toContain("overflow-y-auto");
   });
 
   it("explains an empty list", () => {

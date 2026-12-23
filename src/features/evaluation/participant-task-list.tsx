@@ -1,7 +1,7 @@
 "use client";
 
 // Değerlendirmelerim (katılımcı ve mentor, a8fdf1a): dönem seçimi, süzgeçler ve formlar. Efe (23 Ara): açıklama satırı yok;
-// Dönem, Kişi ve Tür tek satırda (FilterSelect), altında "3 / 10 form gösteriliyor" ve Filtreleri temizle; süzgeçler adreste
+// Dönem, Kişi ve Tür tek satırda (FilterSelect), aynı satırın sağında "3 / 10 form" ve Filtreleri temizle; süzgeçler adreste
 // (?tur=, ?ara=; history.replaceState). Efe (23 Ara, "Jira'ya benzesin"): formlar pano düzeninde, durum sütunlarında
 // (Başlanmadı · Devam ediyor · Tamamlandı, varsa Süresi geçti); sütun durumu söylediği için Durum süzgeci ve rozet yok.
 // Kartın tamamı forma bağlantıdır (RowLink).
@@ -17,6 +17,7 @@ import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
+import { sprintChoiceLabel } from "@/features/results/program-name";
 import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +25,7 @@ import type { AssignedEvaluationItem, EvaluationTaskStatus, TaskRelation } from 
 import { formatShortDateTime, RELATION_SHORT_LABELS } from "./assigned-evaluations-groups";
 import { CURRENT_TASKS_ANCHOR, statusFilterHref } from "./current-status-filter";
 import { evaluationFormHref } from "./form-return";
-import { buildTaskPeriods, filterTasks, selectTaskPeriod, taskName, taskPeriodHref, type TaskPeriod } from "./participant-tasks";
+import { buildTaskPeriods, busiestOpenPeriod, filterTasks, selectTaskPeriod, taskName, taskPeriodHref, type TaskPeriod } from "./participant-tasks";
 import { ServerClockProvider } from "./remaining-time-display";
 
 const RELATION_ICONS: Record<TaskRelation, LucideIcon> = {
@@ -43,11 +44,13 @@ type ParticipantTaskListProps = {
   periodParam?: string | string[] | null;
   /** The old ?durum= filter; the board shows every status in its own column, so it is not used. */
   statusParam?: string | string[] | null;
+  /** Mentor: without ?donem= the open period with the most waiting forms opens. */
+  startAtBusiest?: boolean;
 };
 
-export function ParticipantTaskList({ items, serverNow, periodParam = null }: ParticipantTaskListProps) {
+export function ParticipantTaskList({ items, serverNow, periodParam = null, startAtBusiest = false }: ParticipantTaskListProps) {
   const periods = buildTaskPeriods(items);
-  const selected = selectTaskPeriod(periods, periodParam);
+  const selected = selectTaskPeriod(periods, periodParam, startAtBusiest ? busiestOpenPeriod(periods) : null);
   const otherLeft = periods
     .filter((period) => period.isOpen && period.periodId !== selected?.periodId)
     .flatMap((period) => period.items)
@@ -85,8 +88,8 @@ const ALL = "tum";
 const FILTER_BASE =
   "w-full sm:w-auto [&>div]:w-full sm:[&>div]:w-auto [&>div>span:first-child]:w-14 sm:[&>div>span:first-child]:w-auto [&_[data-filter-trigger]]:min-w-0 [&_[data-filter-trigger]]:flex-1 sm:[&_[data-filter-trigger]]:min-w-44 sm:[&_[data-filter-trigger]]:flex-none";
 const FILTER_CLASS = `${FILTER_BASE} sm:[&_[data-filter-trigger]]:max-w-72`;
-// Dönem may be a little wider (long period names); with Kişi and Tür it still fits one line at 1440.
-const PERIOD_FILTER_CLASS = `${FILTER_BASE} sm:[&_[data-filter-trigger]]:max-w-64`;
+// Dönem may be a little wider (long period names); on phones a long name takes two lines instead of being cut.
+const PERIOD_FILTER_CLASS = `${FILTER_BASE} sm:[&_[data-filter-trigger]]:max-w-80 max-sm:[&_[data-filter-trigger]]:h-auto max-sm:[&_[data-filter-trigger]_.truncate]:whitespace-normal`;
 
 /** Board columns, Jira-like. "Süresi geçti" only when such forms exist. */
 const COLUMNS: readonly { status: EvaluationTaskStatus; title: string }[] = [
@@ -140,8 +143,7 @@ function PeriodTasks({ period, periods }: { period: TaskPeriod; periods: readonl
       {/* The period's name and state are on the Dönem select; no repeated title here. */}
       <h2 className="sr-only">{period.title}</h2>
       <CardContent className="flex flex-col gap-4">
-        <div role="group" aria-label="Formları süz" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div role="group" aria-label="Formları süz" className="flex flex-wrap items-center gap-x-5 gap-y-3">
             {/* Another period is another page: its forms come from the server. */}
             <div className={PERIOD_FILTER_CLASS}>
               <FilterSelect
@@ -150,7 +152,7 @@ function PeriodTasks({ period, periods }: { period: TaskPeriod; periods: readonl
                 selectedValue={period.periodId}
                 options={periods.map((item) => ({
                   value: item.periodId,
-                  label: item.title,
+                  label: sprintChoiceLabel(item.title),
                   description: `${item.isOpen ? "Açık, son gün" : "Kapandı,"} ${formatShortDateTime(item.endsAt)}`,
                   href: taskPeriodHref(item.periodId),
                 }))}
@@ -184,16 +186,15 @@ function PeriodTasks({ period, periods }: { period: TaskPeriod; periods: readonl
                 />
               </div>
             )}
-          </div>
-          {/* The counter and Filtreleri temizle sit together under the selects (like Sonuçlar). */}
-          <div className="flex items-center justify-between gap-3 sm:justify-start sm:gap-5">
+          {/* The counter ends the filter row (UI/UX review, 23 Ara); on phones it is the last line. */}
+          <div className="flex w-full items-center justify-between gap-3 sm:ml-auto sm:w-auto">
             <p
               role="status"
               aria-live="polite"
               data-task-summary=""
               className="text-sm text-[var(--text-secondary)] tabular-nums"
             >
-              {filtered ? `${shown.length} / ${period.items.length} form gösteriliyor` : `${period.items.length} form`}
+              {filtered ? `${shown.length} / ${period.items.length} form` : `${period.items.length} form`}
             </p>
             {filtered && (
               <a href={clearHref} onClick={onClear} className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -228,10 +229,10 @@ function PeriodTasks({ period, periods }: { period: TaskPeriod; periods: readonl
                   </span>
                 </h3>
                 {cards.length > 0 ? (
-                  // Many forms (a mentor has ~24): the column scrolls on wide screens instead of growing the page.
-                  <ul className="flex flex-col gap-2 p-0.5 lg:max-h-[32rem] lg:overflow-y-auto">
+                  // No height limit: a scrolling column hid forms without saying so (UI/UX review, 23 Ara).
+                  <ul className="flex flex-col gap-2 p-0.5">
                     {cards.map((item) => (
-                      <TaskCard key={item.id} item={item} />
+                      <TaskCard key={item.id} item={item} showType={relations.length > 1} />
                     ))}
                   </ul>
                 ) : (
@@ -263,7 +264,8 @@ const TYPE_LABEL: Record<TaskRelation, string> = {
   member_to_program_team: "Program ekibi",
 };
 
-function TaskCard({ item }: { item: AssignedEvaluationItem }) {
+/** `showType` is off when every form of the period has the same type: the label would only repeat. */
+function TaskCard({ item, showType }: { item: AssignedEvaluationItem; showType: boolean }) {
   const Icon = RELATION_ICONS[item.relation];
   const name = taskName(item);
   const locked = item.status === "not_completed";
@@ -299,16 +301,20 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
           {progress.answered}/{progress.total} soru
         </div>
       ) : null}
-      <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-        <span className="inline-flex min-w-0 items-center gap-1.5">
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: RATER_COLORS[item.relation] }} />
-          <span className="truncate">{TYPE_LABEL[item.relation]}</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          {locked && <Lock aria-label="Süresi geçti" className="size-3.5 text-[var(--status-error-fg)]" />}
-          <Icon aria-hidden="true" className="size-4" />
-        </span>
-      </div>
+      {(showType || locked) && (
+        <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+          {showType && (
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: RATER_COLORS[item.relation] }} />
+              <span className="truncate">{TYPE_LABEL[item.relation]}</span>
+            </span>
+          )}
+          <span className="ml-auto inline-flex items-center gap-1.5">
+            {locked && <Lock aria-label="Süresi geçti" className="size-3.5 text-[var(--status-error-fg)]" />}
+            {showType && <Icon aria-hidden="true" className="size-4" />}
+          </span>
+        </div>
+      )}
     </li>
   );
 }

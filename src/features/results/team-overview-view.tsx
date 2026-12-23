@@ -24,7 +24,7 @@ import {
   type TeamCompletionSummary,
 } from "./completion";
 import { bulkReminderPeriodIds, EMPTY_ITERATION_DESCRIPTION, EMPTY_ITERATION_MESSAGE } from "./iteration-completion";
-import { teamRateBadgeVariant, teamRateLabel } from "./overall-completion-view";
+import { TeamRateBadge } from "./overall-completion-view";
 import type { TimelineStep } from "./period-milestones";
 import { PeriodTimelineCard } from "./period-timeline-card";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
@@ -250,7 +250,7 @@ export function TeamOverviewView({
                               {team.completion.completed}/{team.completion.assigned}
                             </TableCell>
                             <TableCell className="text-right">
-                              <RateBadge percent={team.completion.percent} />
+                              <RateBadge percent={team.completion.percent} lagging={team.teamId === lagging?.teamId} />
                             </TableCell>
                             {canRemind && (
                               <TableCell className="text-right">
@@ -282,7 +282,7 @@ export function TeamOverviewView({
                           <span>
                             Tamamlanan {team.completion.completed}/{team.completion.assigned}
                           </span>
-                          <RateBadge percent={team.completion.percent} />
+                          <RateBadge percent={team.completion.percent} lagging={team.teamId === lagging?.teamId} />
                         </div>
                         <div data-slot="row-action" className="relative z-10 w-fit">
                           {remindButton(team, "Hatırlat", "outline")}
@@ -504,12 +504,8 @@ function TeamNameLink({ team, href, participants }: { team: TeamCompletionSummar
   );
 }
 
-function RateBadge({ percent }: { percent: number | null }) {
+function RateBadge({ percent, lagging }: { percent: number | null; lagging: boolean }) {
   if (percent === null) return <span className="text-sm text-muted-foreground">—</span>;
-  return (
-    <Badge variant={teamRateBadgeVariant(percent)} title={teamRateLabel(percent)}>
-      %{percent}
-    </Badge>
-  );
+  return <TeamRateBadge percent={percent} lagging={lagging} />;
 }
 

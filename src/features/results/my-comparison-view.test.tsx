@@ -118,7 +118,7 @@ describe("MyComparisonView", () => {
   it("lists every competency next to the profile chart", () => {
     const html = render(page());
     const card = text(html.slice(html.indexOf("Yetkinlik profilin")));
-    expect(card).toContain("Problem çözme 3,2 → 4,1 +0,9 Artış");
+    expect(card).toContain("Problem çözme 3,2 → 4,1 +0,9");
     expect(card).toContain("3 yetkinlikte ilerledin. En çok Problem çözme, +0,9.");
   });
 
