@@ -6,11 +6,10 @@ import type * as React from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatScore } from "@/features/results/calculate-results";
-import { rankStrengths, scorePercent } from "@/features/results/result-visuals-math";
+import { rankStrengths } from "@/features/results/result-visuals-math";
 import { heatStyle } from "@/components/ui-kit/heat-cell";
-import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
-import { ScoreBar } from "@/components/ui-kit/score-bar";
+import { ScoreBar, ScoreBarScale } from "@/components/ui-kit/score-bar";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
 
@@ -120,19 +119,16 @@ function ProgramCompetencyBars({ data }: { data: TeamResultsPageData }) {
       {competencies.length === 0 ? (
         <p className="text-sm text-[var(--text-secondary)]">Bu dönem için program geneli yetkinlik sonucu yok.</p>
       ) : (
-        <ul className="flex flex-col gap-3.5">
-          {competencies.map((competency) => (
-            <li key={competency.competencyId} className="grid grid-cols-[minmax(0,9rem)_1fr_2.5rem] items-center gap-3">
-              <span className="truncate text-sm font-semibold">{competency.name}</span>
-              <MeterBar
-                percent={scorePercent(competency.average)}
-                size="lg"
-                color={competency.average === null ? undefined : heatStyle(competency.average).background}
-              />
-              <b className="text-right tabular-nums">{competency.average === null ? "—" : formatScore(competency.average)}</b>
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-4">
+            {competencies.map((competency) => (
+              <li key={competency.competencyId}>
+                <ScoreBar rise label={competency.name} score={competency.average} />
+              </li>
+            ))}
+          </ul>
+          <ScoreBarScale />
+        </div>
       )}
     </SectionCard>
   );
