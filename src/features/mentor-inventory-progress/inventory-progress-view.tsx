@@ -345,14 +345,10 @@ function SectionComparisonPanel({
               </TableHeader>
               <TableBody>
                 {comparison.ranked.map((member) => (
-                  <TableRow key={member.participantId}>
-                    <TableHead scope="row" className="font-normal">
-                      <Link
-                        href={memberDetailHref(member.participantId, groupKey)}
-                        className="underline underline-offset-4"
-                      >
-                        {member.name}
-                      </Link>
+                  // The whole row opens the member (RowLink rule, Efe 23 Ara); no underlined name link.
+                  <TableRow key={member.participantId} className={ROW_LINK_ROW}>
+                    <TableHead scope="row" className="font-semibold">
+                      <RowLink href={memberDetailHref(member.participantId, groupKey)}>{member.name}</RowLink>
                     </TableHead>
                     <TableCell className="text-right">
                       <ScoreCell score={member.baseline} />

@@ -81,6 +81,14 @@ describe("InventoryProgressView", () => {
     expect(html).toContain("Bitiş envanteri sonucu yok");
     expect(html.indexOf("Deniz Arslan")).toBeLessThan(html.lastIndexOf("Mert Doğan"));
   });
+
+  it("opens a member from the whole ranked row (RowLink), not an underlined name", () => {
+    const html = renderToStaticMarkup(
+      <InventoryProgressView data={pageData} view="sections" sectionParam="Problem çözme" />,
+    );
+    expect(html).toMatch(/data-slot="row-link"[^>]*>Deniz Arslan</);
+    expect(html).not.toContain("underline underline-offset-4");
+  });
 });
 
 describe("MemberDetailView", () => {
