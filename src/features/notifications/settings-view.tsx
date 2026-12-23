@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
+import { InfoTip } from "@/components/ui-kit/info-tip";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
 
@@ -49,12 +50,16 @@ export function SettingsView({ initial }: { initial: NotificationPreferences }) 
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Ayarlar" description="Hangi bildirimleri almak istediğini seç. Ayarlar yalnız senin hesabın için geçerlidir." />
+      <PageHeader title="Ayarlar" />
 
       <SectionCard
         as="h2"
-        title="Bildirim tercihleri"
-        description="Bildirimler yalnız uygulama içinde (zil ve Bildirimler sayfası) gösterilir; e-posta gönderilmez."
+        title={
+          <>
+            Bildirim tercihleri
+            <InfoTip text="Bildirimler yalnız uygulama içinde (zil ve Bildirimler sayfası) gösterilir; e-posta gönderilmez." />
+          </>
+        }
       >
         <ul className="flex flex-col divide-y divide-[var(--border-default)]">
           {PREFERENCE_FIELDS.map((field) => {
