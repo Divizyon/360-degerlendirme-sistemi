@@ -66,13 +66,13 @@ describe("filterTasks", () => {
 });
 
 describe("ParticipantTaskList", () => {
-  it("shows a card per form: the whole card opens the form, its status as a badge (Efe 23 Ara)", () => {
+  it("shows a Jira-like board: a column per status, the whole card opens the form (Efe 23 Ara)", () => {
     const html = renderToStaticMarkup(
       <ParticipantTaskList
         serverNow="2026-12-22T09:00:00Z"
         items={[
           task("1"),
-          task("2", { status: "draft", statusLabel: "Devam ediyor (3/8 soru)" }),
+          task("2", { status: "draft", statusLabel: "Devam ediyor (3/8 soru)", progress: { answered: 3, total: 8 } }),
           task("3", { status: "submitted", statusLabel: "Tamamlandı", relation: "member_to_program_team", rateeName: "Program Ekibi 1" }),
           task("4", { status: "not_completed", statusLabel: "Süresi geçti" }),
         ]}
@@ -82,14 +82,18 @@ describe("ParticipantTaskList", () => {
     expect(html).toContain("Devam et: Elif Şahin, Devam ediyor (3/8 soru)");
     expect(html).toContain("Görüntüle: Program Ekibi 1, Tamamlandı");
     expect(html).toContain("lucide-crown");
-    expect(html).toContain("Süresi geçti (1)");
-    // No buttons on the cards; the card's link says the action; the status is a badge.
+    // Columns with their counts; "Süresi geçti" only because such a form exists. The column says the status: no badge.
+    for (const title of ["BAŞLANMADI", "DEVAM EDİYOR", "TAMAMLANDI", "SÜRESİ GEÇTİ"]) expect(html).toContain(title);
+    expect(html).toMatch(/data-task-column="draft"[\s\S]*?Devam et: Elif Şahin/);
+    expect(html).toContain("3/8 soru");
+    expect(html).not.toContain('data-slot="badge"');
+    expect(html).toContain("var(--chart-peer)");
+    // No buttons on the cards; the card's link says the action.
     expect(html.match(/data-slot="row-link"/g)).toHaveLength(3);
     expect(html).not.toMatch(/>(Başla|Devam et|Görüntüle)<\/a>/);
-    expect(html).toMatch(/data-slot="badge"[\s\S]{0,900}>Tamamlandı</);
-    // Filters on one row: Durum menu and the count; no native select, no description line.
+    // Filters on one row and the count; the board needs no Durum filter; no native select, no description line.
     expect(html).not.toContain("<select");
-    expect(html).toContain(">Durum</span>");
+    expect(html).not.toContain(">Durum</span>");
     expect(html).toMatch(/data-task-summary=""[^>]*>4 form</);
     expect(html).not.toContain("Dolduracağın ve gönderdiğin formlar");
     // Süresi geçen forma bağlantı yoktur.
@@ -98,7 +102,7 @@ describe("ParticipantTaskList", () => {
   });
 
   it("filters from the address and offers Filtreleri temizle", () => {
-    address.query = "donem=open&durum=bekliyor&tur=teammate";
+    address.query = "donem=open&tur=teammate";
     const html = renderToStaticMarkup(
       <ParticipantTaskList
         serverNow="2026-12-22T09:00:00Z"
@@ -106,13 +110,14 @@ describe("ParticipantTaskList", () => {
       />,
     );
     address.query = "";
-    expect(html).toMatch(/data-task-summary=""[^>]*>1 \/ 3 form gösteriliyor</);
+    expect(html).toMatch(/data-task-summary=""[^>]*>2 \/ 3 form gösteriliyor</);
     expect(html).toContain("Filtreleri temizle");
     expect(html).toContain('data-active="true"');
     // Efe (23 Ara): Dönem is the first select of the same filter bar, not a header action.
     const bar = html.slice(html.indexOf('aria-label="Formları süz"'));
     expect(bar.indexOf(">Dönem<")).toBeGreaterThan(-1);
-    expect(bar.indexOf(">Dönem<")).toBeLessThan(bar.indexOf(">Durum<"));
+    expect(bar.indexOf(">Dönem<")).toBeLessThan(bar.indexOf(">Kişi<"));
+    expect(html).toContain("Form yok");
   });
 
   it("explains an empty list", () => {
