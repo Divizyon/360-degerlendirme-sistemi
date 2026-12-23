@@ -45,7 +45,7 @@ export function ScoreSparkline({ points }: { points: readonly Point[] }) {
       </div>
       <div className="mt-2 flex text-center text-[var(--text-secondary)]">
         {points.map((point) => (
-          <span key={point.id} className="min-w-0 flex-1 px-0.5 break-words">
+          <span key={point.id} title={point.title} className="min-w-0 flex-1 truncate px-0.5">
             {/* Bölünmeyen tire: "SPR-02" iki satıra ayrılmasın. */}
             {point.label.replaceAll("-", "\u2011")}
           </span>

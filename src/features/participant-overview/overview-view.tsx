@@ -13,9 +13,10 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { formatScore } from "@/features/results/calculate-results";
 import { myResultsPeriodLink } from "@/features/results/my-results-period-param";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
+import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 import type { ActionResult } from "@/lib/action-result";
 
-import { formatChange, shortPeriodTitle, type FormsSummary, type OverviewComment } from "./overview";
+import { formatChange, type FormsSummary, type OverviewComment } from "./overview";
 import { ScoreSparkline } from "./score-sparkline";
 
 /** Yorumun geldiği dönemin yorumları; Sonuçlarım bu görünümü bilmiyorsa o dönemin sonucu açılır. */
@@ -189,10 +190,11 @@ function TrendCard({ trend }: { trend: ActionResult<ScoreTrendPoint[]> }) {
             </div>
             {trend.data.length > 1 ? (
               <ScoreSparkline
-                points={trend.data.map((point) => ({
+                points={trend.data.map((point, index, all) => ({
                   id: point.periodId,
                   title: point.title,
-                  label: shortPeriodTitle(point.title),
+                  // Efe (23 Ara): one short line per period ("S1 ara"); the full name is the tooltip.
+                  label: compactPeriodLabels(all.map((item) => item.title))[index]!,
                   score: point.score,
                 }))}
               />
