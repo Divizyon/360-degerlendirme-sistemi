@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+const address = { query: "" };
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(address.query),
+  usePathname: () => "/ilerleme/ekip/7",
 }));
 
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
@@ -89,6 +92,24 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(html).toContain('href="/ilerleme/ekip/7?donem=p1&amp;sekme=sure"');
   });
 
+  it("Atamalar filters: Rol and Durum menus, count and Filtreleri temizle from the address (Efe 23 Ara)", () => {
+    const trig = (html: string) => [...html.matchAll(/data-filter-trigger=""[^>]*>[\s\S]*?<span class="truncate[^"]*">([^<]*)</g)].map((m) => m[1]);
+    const plain = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
+    expect(trig(plain)).toEqual(["Tümü"]);
+    expect(plain).not.toContain("<select");
+    expect(plain).not.toContain("Filtreleri temizle");
+    expect(plain).toMatch(/data-assignments-summary=""[^>]*>\d+ katılımcı gösteriliyor</);
+    address.query = "sekme=atamalar&durum=bekleyenler";
+    const pending = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
+    address.query = "";
+    expect(trig(pending)).toEqual(["Bekleyenler"]);
+    expect(pending).toContain('data-active="true"');
+    expect(pending).toMatch(/data-assignments-summary=""[^>]*>\d+ \/ \d+ katılımcı gösteriliyor</);
+    expect(pending).toContain("Filtreleri temizle");
+    // The clear address keeps the tab, drops the filters.
+    expect(pending).toMatch(/href="\?sekme=atamalar"[^>]*>Filtreleri temizle/);
+  });
+
   it("links Atamalar to the period page", () => {
     expect(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />)).toContain(
       'href="/donemler/p1/atamalar"',
@@ -135,7 +156,9 @@ describe("TeamDetailView (Efe rev35)", () => {
     );
     const table = text(withRole.slice(withRole.indexOf("<table"), withRole.indexOf("</table>")));
     expect(table).toContain("Zeynep Kaya , detayı aç Tech Lead");
-    expect(text(withRole)).toContain("Rol Tüm roller Tech Lead");
+    // Efe (23 Ara): the role filter is a menu (FilterSelect) with "Tüm roller" and the known roles.
+    expect(text(withRole)).toContain("Rol Tüm roller");
+    expect(withRole).toMatch(/href="\?rol=tech_lead"[^>]*>Tech Lead</);
 
     const without = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="atamalar" daysLeft={null} />);
     expect(text(without)).not.toContain("Tüm roller");

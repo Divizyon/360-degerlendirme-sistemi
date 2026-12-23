@@ -14,14 +14,15 @@ import {
   UsersRound,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Fragment, useId, useState, type MouseEvent, type ReactNode } from "react";
 import { BackLink } from "@/components/ui-kit/back-link";
 import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
@@ -34,7 +35,6 @@ import {
 } from "@/components/ui/table";
 import { ANONYMOUS_RATER_TYPES, ANONYMITY_NOTICES } from "@/features/period/anonymity-notice";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
-import { selectClassName } from "@/features/period/form-styles";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
@@ -122,7 +122,8 @@ export function TeamDetailView({
 
   return (
     <section className="space-y-6" aria-labelledby={`${baseId}-title`}>
-      <div className="space-y-3">
+      {/* From sm up the title is in the top band (out of the flow), so no gap is left for it under the back link. */}
+      <div className="space-y-3 sm:space-y-0">
         <BackLink href={backLink.href}>{backLink.label}</BackLink>
         <h1 id={`${baseId}-title`}>{team.teamName}</h1>
       </div>
@@ -242,6 +243,21 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
+/** Address parameters of the Atamalar filters (Efe 23 Ara). */
+export const ASSIGNMENT_FILTER_PARAMS = { role: "rol", status: "durum" } as const;
+const STATUS_PARAM_VALUES: Record<Exclude<AssignmentStatusFilter, "all">, string> & { all: string } = {
+  all: "",
+  done: "bitirenler",
+  pending: "bekleyenler",
+};
+const ALL_ROLES = "tum";
+
+function parseAssignmentStatus(value: string | null): AssignmentStatusFilter {
+  if (value === STATUS_PARAM_VALUES.done) return "done";
+  if (value === STATUS_PARAM_VALUES.pending) return "pending";
+  return "all";
+}
+
 function AssignmentsTab({
   detail,
   squadRoles = {},
@@ -255,75 +271,93 @@ function AssignmentsTab({
   // One person open at a time (rev43); clicking the open one closes it.
   const [openId, setOpenId] = useState<string | null>(null);
   const people = new Map((group?.participants ?? []).map((person) => [person.userId, person]));
-  const [status, setStatus] = useState<AssignmentStatusFilter>("all");
+  // Efe (23 Ara): the filters live in the address (?rol=, ?durum=; history.replaceState, like the sprint
+  // page), so a reload keeps them; the data is already on the page.
+  const params = new URLSearchParams(useSearchParams()?.toString() ?? "");
+  const status = parseAssignmentStatus(params.get(ASSIGNMENT_FILTER_PARAMS.status));
+  const roleParam = params.get(ASSIGNMENT_FILTER_PARAMS.role);
+  const squadRole: SquadRole | null = isSquadRole(roleParam) ? roleParam : null;
+  const filterHref = (next: { role?: SquadRole | null; status?: AssignmentStatusFilter }) => {
+    const out = new URLSearchParams(params);
+    if ("role" in next) {
+      if (next.role) out.set(ASSIGNMENT_FILTER_PARAMS.role, next.role);
+      else out.delete(ASSIGNMENT_FILTER_PARAMS.role);
+    }
+    if (next.status !== undefined) {
+      if (next.status === "all") out.delete(ASSIGNMENT_FILTER_PARAMS.status);
+      else out.set(ASSIGNMENT_FILTER_PARAMS.status, STATUS_PARAM_VALUES[next.status]);
+    }
+    return `?${out}`;
+  };
   const fieldId = useId();
-  const [squadRole, setSquadRole] = useState<SquadRole | null>(null);
   const allRows = toAssignmentRows(group?.participants ?? [], squadRoles);
   const roleOptions = squadRolesIn(allRows, SQUAD_ROLES);
   const rows = filterAssignmentRows(allRows, { status, squadRole });
+  const filtered = status !== "all" || squadRole !== null;
+  const assignmentsLink = (
+    <Link href={detail.assignmentsLink.href} className={buttonVariants({ variant: "outline", size: "sm" })}>
+      <ExternalLink aria-hidden="true" />
+      {detail.assignmentsLink.label}
+    </Link>
+  );
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-        {/* Efe (23 Ara): no title or description repeating the tab ("Atamalar"). */}
-        <h2 className="sr-only">Atamalar</h2>
-        <Link
-          href={detail.assignmentsLink.href}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <ExternalLink aria-hidden="true" />
-          {detail.assignmentsLink.label}
-        </Link>
-      </CardHeader>
+      {/* Efe (23 Ara): no title or description repeating the tab ("Atamalar"). */}
+      <h2 className="sr-only">Atamalar</h2>
       <CardContent className="space-y-5">
         {allRows.length === 0 ? (
+          <>
+          {assignmentsLink}
           <EmptyState
             icon={<UsersRound />}
             titleAs="h3"
             title="Atanmış görev yok"
             description="Bu ekipte bu dönem için değerlendirme görevi atanmış katılımcı bulunmuyor."
           />
+          </>
         ) : (
           <>
-            <div role="group" aria-label="Atama filtreleri" className="flex flex-wrap items-end gap-4">
+            {/* Efe (23 Ara): one row like the results page: Rol and Durum menus (inline labels), the count,
+                Filtreleri temizle when filtered, and the period's assignments link on the right. */}
+            <div role="group" aria-label="Atama filtreleri" className="flex flex-wrap items-center gap-x-5 gap-y-3">
               {roleOptions.length > 0 && (
-                <div className="space-y-1.5">
-                  <label htmlFor={`${fieldId}-role`} className="block text-sm font-semibold">
-                    Rol
-                  </label>
-                  <select
-                    id={`${fieldId}-role`}
-                    value={squadRole ?? ""}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setSquadRole(isSquadRole(value) ? value : null);
-                    }}
-                    className={selectClassName}
-                  >
-                    <option value="">Tüm roller</option>
-                    {roleOptions.map((role) => (
-                      <option key={role} value={role}>
-                        {SQUAD_ROLE_LABELS[role]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <FilterSelect
+                  label="Rol"
+                  selectedValue={squadRole ?? ALL_ROLES}
+                  options={[
+                    { value: ALL_ROLES, label: "Tüm roller", href: filterHref({ role: null }) },
+                    ...roleOptions.map((role) => ({ value: role, label: SQUAD_ROLE_LABELS[role], href: filterHref({ role }) })),
+                  ]}
+                />
               )}
-              <fieldset className="space-y-1.5">
-                <legend className="mb-1.5 text-sm font-semibold">Durum</legend>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(ASSIGNMENT_STATUS_FILTER_LABELS) as AssignmentStatusFilter[]).map((key) => (
-                    <Chip key={key} selected={status === key} onClick={() => setStatus(key)}>
-                      {ASSIGNMENT_STATUS_FILTER_LABELS[key]}
-                    </Chip>
-                  ))}
-                </div>
-              </fieldset>
+              <FilterSelect
+                label="Durum"
+                selectedValue={status}
+                options={(Object.keys(ASSIGNMENT_STATUS_FILTER_LABELS) as AssignmentStatusFilter[]).map((key) => ({
+                  value: key,
+                  label: ASSIGNMENT_STATUS_FILTER_LABELS[key],
+                  href: filterHref({ status: key }),
+                }))}
+              />
+              <p role="status" data-assignments-summary="" className="text-sm text-muted-foreground tabular-nums">
+                {filtered ? `${rows.length} / ${allRows.length} katılımcı gösteriliyor` : `${rows.length} katılımcı gösteriliyor`}
+              </p>
+              {filtered && (
+                <a
+                  href={filterHref({ role: null, status: "all" })}
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    window.history.replaceState(null, "", filterHref({ role: null, status: "all" }));
+                  }}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Filtreleri temizle
+                </a>
+              )}
+              <div className="ml-auto">{assignmentsLink}</div>
             </div>
-
-            <p role="status" className="text-sm text-muted-foreground tabular-nums">
-              {rows.length} katılımcı gösteriliyor
-            </p>
 
             {rows.length === 0 ? (
               <EmptyState
