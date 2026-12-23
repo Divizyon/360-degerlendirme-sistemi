@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { BackLink } from "@/components/ui-kit/back-link";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 
@@ -49,6 +50,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
     secondPeriod,
     warnings,
     rows,
+    hasOtherResults,
   } = data;
 
   /** Address with one choice changed; the other two are kept. */
@@ -59,8 +61,10 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
   }) {
     const params = new URLSearchParams();
     const pid = next.participantId ?? selectedParticipant.id;
-    const d1 = next.firstPeriodId ?? firstPeriod?.id ?? "";
-    const d2 = next.secondPeriodId ?? secondPeriod?.id ?? "";
+    // Another person: their own latest periods with a result, not the previous person's.
+    const keep = next.participantId === undefined;
+    const d1 = next.firstPeriodId ?? (keep ? firstPeriod?.id : undefined) ?? "";
+    const d2 = next.secondPeriodId ?? (keep ? secondPeriod?.id : undefined) ?? "";
     if (canSelectParticipant && pid) params.set("katilimci", pid);
     if (d1) params.set("donem1", d1);
     if (d2) params.set("donem2", d2);
@@ -138,8 +142,17 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<UsersRound />}
-          title="Akran sonucu bulunamadı"
-          description="Seçilen dönemlerde bu katılımcıya ait akran yetkinlik sonucu yer almıyor."
+          title="Bu kişinin seçili dönemlerde akran sonucu yok"
+          description={
+            hasOtherResults
+              ? `${selectedParticipant.name} için başka dönemlerde sonuç var.`
+              : "Yukarıdan başka bir katılımcı ya da dönem seç."
+          }
+          action={
+            hasOtherResults ? (
+              <LinkButton href={hrefFor({ participantId: selectedParticipant.id })}>Sonucu olan dönemleri göster</LinkButton>
+            ) : undefined
+          }
         />
       ) : (
         <Card>

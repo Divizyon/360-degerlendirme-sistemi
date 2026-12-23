@@ -419,9 +419,37 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
     expect(deps.listQuestionWeights).toHaveBeenCalledExactlyOnceWith(
       FORMS_PERIOD_ID,
     );
-    expect(deps.listPeerResults).toHaveBeenCalledExactlyOnceWith(USER_1, [
-      SYSTEM_PERIOD_ID,
-    ]);
+    // Once to find the default periods, once for the chosen ones; never for the import or the draft.
+    for (const call of vi.mocked(deps.listPeerResults).mock.calls) expect(call).toEqual([USER_1, [SYSTEM_PERIOD_ID]]);
+  });
+
+  it("opens on the latest two periods with a result; an empty choice says that others have one (Efe, 23 Ara)", async () => {
+    const period = (n: number): PeerComparisonPeriodRow => ({
+      ...SYSTEM_PERIOD,
+      id: `00000000-0000-4000-8000-00000000000${n}`,
+      startsAt: `2026-12-0${n}T09:00:00.000Z`,
+      endsAt: `2026-12-0${n}T18:00:00.000Z`,
+      publishedAt: `2026-12-0${n}T19:00:00.000Z`,
+    });
+    const [p1, p2, p3, p4] = [1, 2, 3, 4].map(period);
+    const withResult = new Set([p1.id, p3.id]);
+    const deps = makeDeps({
+      listPeriods: vi.fn(async () => [p1, p2, p3, p4]),
+      listPeerResults: vi.fn<LoadPeerComparisonDeps["listPeerResults"]>(async (participantId, ids) =>
+        ids
+          .filter((id) => withResult.has(id))
+          .map((periodId) => ({ periodId, participantId, competencyId: "c-1", raterId: null, avgScore: 3, raterCount: 4, computedAt: p1.endsAt })),
+      ),
+    });
+
+    const byDefault = await loadPeerComparison({ participantId: USER_1 }, deps);
+    expect(byDefault.ok && [byDefault.data.firstPeriod?.id, byDefault.data.secondPeriod?.id]).toEqual([p1.id, p3.id]);
+    expect(byDefault.ok && byDefault.data.hasOtherResults).toBe(false);
+
+    const chosen = await loadPeerComparison({ participantId: USER_1, firstPeriodId: p2.id, secondPeriodId: p4.id }, deps);
+    expect(chosen.ok && [chosen.data.firstPeriod?.id, chosen.data.secondPeriod?.id]).toEqual([p2.id, p4.id]);
+    expect(chosen.ok && chosen.data.rows).toEqual([]);
+    expect(chosen.ok && chosen.data.hasOtherResults).toBe(true);
   });
 
   it("AC4: counts 2 distinct rater_key values (multiple questions, rater_id null) as 2 raters and still shows score and delta", async () => {

@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { BackLink } from "@/components/ui-kit/back-link";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 
@@ -53,6 +54,7 @@ export function BaselineComparisonView({
     selectedCurrentPeriod,
     selfRows,
     otherRows,
+    hasOtherResults,
   } = data;
 
   /** Address with the given person and period. */
@@ -86,7 +88,8 @@ export function BaselineComparisonView({
                 options={participants.map((person) => ({
                   id: person.id,
                   label: person.name,
-                  href: hrefFor(person.id, selectedCurrentPeriod?.id ?? ""),
+                  // Another person: their own latest period with a result.
+                  href: hrefFor(person.id, ""),
                 }))}
               />
             )}
@@ -139,8 +142,17 @@ export function BaselineComparisonView({
       {selfRows.length === 0 && otherRows.length === 0 ? (
         <EmptyState
           icon={<GitCompareArrows />}
-          title="Karşılaştırılacak sonuç yok"
-          description="Seçilen katılımcı için başlangıç veya güncel döneme ait yetkinlik sonucu bulunamadı."
+          title="Bu kişinin seçili dönemlerde sonucu yok"
+          description={
+            hasOtherResults
+              ? `${selectedParticipant.name} için başka bir dönemde sonuç var.`
+              : "Yukarıdan başka bir katılımcı ya da dönem seç."
+          }
+          action={
+            hasOtherResults ? (
+              <LinkButton href={hrefFor(selectedParticipant.id, "")}>Sonucu olan dönemi göster</LinkButton>
+            ) : undefined
+          }
         />
       ) : (
         <div className="space-y-6">

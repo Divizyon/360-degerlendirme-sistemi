@@ -94,7 +94,12 @@ export type PeerComparisonData = {
   /** AC3: global warnings summarizing rater count or question set differences across compared periods. */
   warnings: string[];
   rows: PeerComparisonRow[];
+  /** No row for the chosen periods, but this person has results in others (the empty text offers them). */
+  hasOtherResults: boolean;
 };
+
+/** How many of the latest periods are looked at to find those with a result (one read, bounded row count). */
+export const RESULT_LOOKUP_PERIODS = 30;
 
 export interface LoadPeerComparisonDeps {
   authorize: () => Promise<{ ok: true; userId: string; role: Role } | { ok: false; message: string }>;
@@ -370,17 +375,29 @@ export async function loadPeerComparison(
       })
       .sort((a, b) => Date.parse(periodDateIso(a)) - Date.parse(periodDateIso(b)));
 
+    // Without a chosen period the page opens on the person's latest two periods that have a result
+    // (Efe, 23 Ara): same read as below, for more periods. Imported forms are not looked up.
+    const readPeriodsWithResult = async (): Promise<PeerComparisonPeriodRow[]> => {
+      const candidates = peerPeriods.filter((p) => p.source === "system").slice(-RESULT_LOOKUP_PERIODS);
+      if (targetParticipantId === null || candidates.length === 0) return [];
+      const found = await deps.listPeerResults(targetParticipantId, candidates.map((p) => p.id));
+      const ids = new Set(found.filter((row) => row.competencyId !== null && row.avgScore !== null).map((row) => row.periodId));
+      return candidates.filter((p) => ids.has(p.id));
+    };
+    const chosen = (id: string | undefined) => (id ? peerPeriods.find((p) => p.id === id) : undefined);
+    const chosenFirst = chosen(request.firstPeriodId);
+    const chosenSecond = chosen(request.secondPeriodId);
+    let withResult = chosenFirst && chosenSecond ? null : await readPeriodsWithResult();
+
     const secondPeriodRow =
-      (request.secondPeriodId
-        ? peerPeriods.find((p) => p.id === request.secondPeriodId)
-        : undefined) ??
+      chosenSecond ??
+      withResult?.findLast((p) => p.id !== chosenFirst?.id) ??
       peerPeriods[peerPeriods.length - 1] ??
       null;
 
     const firstPeriodRow =
-      (request.firstPeriodId
-        ? peerPeriods.find((p) => p.id === request.firstPeriodId)
-        : undefined) ??
+      chosenFirst ??
+      withResult?.findLast((p) => Date.parse(periodDateIso(p)) < Date.parse(periodDateIso(secondPeriodRow ?? p))) ??
       peerPeriods.find((p) => p.id !== secondPeriodRow?.id) ??
       null;
 
@@ -463,6 +480,8 @@ export async function loadPeerComparison(
       competencies,
     });
 
+    if (rows.length === 0) withResult ??= await readPeriodsWithResult();
+
     return {
       ok: true,
       data: {
@@ -475,6 +494,7 @@ export async function loadPeerComparison(
         secondPeriod: secondPeriodRow ? toSummary(secondPeriodRow) : null,
         warnings,
         rows,
+        hasOtherResults: rows.length === 0 && (withResult?.length ?? 0) > 0,
       },
     };
   } catch (error) {
