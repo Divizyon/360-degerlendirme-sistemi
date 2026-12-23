@@ -1,15 +1,22 @@
-// Header of the "Sonuçlarım" tabs: title, sprint choice, PDF and the tabs. Everything is a link, so
-// back/forward and shared addresses work.
+// Header of the "Sonuçlarım" tabs. Efe (23 Ara, the program team's Sonuçlar layout): the title in the top band,
+// "Özet | Gelişimim | Yorumlar" as browser tabs (BrowserTabs) and, in the panel they open into, one toolbar row:
+// the sprint choice on the left, PDF on the right. No description line. Everything is a link, so back/forward and
+// shared addresses work.
 import { FileText } from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { cn } from "@/lib/utils";
 
 import type { MyResultPeriodListItem } from "./load-my-results";
 import { MY_RESULTS_TABS, myResultsHref, type MyResultsView } from "./my-results-nav";
+
+// Same as Sonuçlar: on phones the label and the select share the row; one row on wide screens.
+const SELECT_CLASS =
+  "w-full min-w-0 sm:w-auto [&_button]:min-w-0 [&_button]:flex-1 sm:[&_button]:min-w-48 sm:[&_button]:max-w-96 sm:[&_button]:flex-none";
 
 export function MyResultsHeader({
   periods,
@@ -21,56 +28,45 @@ export function MyResultsHeader({
   selectedId: string | null;
   view: MyResultsView;
 }) {
+  // Gelişimim shows every sprint, so it has no sprint choice.
+  const showSprint = selectedId !== null && view !== "gelisim";
   return (
     <>
-      <PageHeader
-        titleId="my-results-heading"
-        title="Sonuçlarım"
-        description="Yayımlanmış dönemlerdeki puanların ve sana yazılan yorumlar."
-        actions={
-          // Gelişimim shows every sprint, so it has no sprint choice.
-          selectedId && view !== "gelisim" ? (
-            <>
-              <PeriodSelect
-                label="Sprint"
-                selectedId={selectedId}
-                options={periods.map((period) => ({
-                  id: period.id,
-                  label: period.title,
-                  href: myResultsHref({ view, periodId: period.id }),
-                }))}
-              />
-              <Link
-                href={myResultsHref({ view: "karne", periodId: selectedId })}
-                className={buttonVariants({ variant: "outline" })}
-              >
-                <FileText aria-hidden="true" /> PDF
-              </Link>
-            </>
-          ) : undefined
-        }
-      />
+      <PageHeader titleId="my-results-heading" title="Sonuçlarım" />
       {selectedId && (
-        <nav aria-label="Sonuç görünümü" className="max-w-full overflow-x-auto">
-          <ul className="inline-flex min-w-max gap-1 rounded-[var(--radius-card)] bg-[var(--bg-muted)] p-1">
-            {MY_RESULTS_TABS.map((tab) => (
-              <li key={tab.view}>
+        <div data-print-hidden>
+          <BrowserTabs
+            label="Sonuç görünümü"
+            current={view}
+            tabs={MY_RESULTS_TABS.map((tab) => ({
+              key: tab.view,
+              label: tab.label,
+              href: myResultsHref({ view: tab.view, periodId: selectedId }),
+            }))}
+            className={cn("[&>[data-browser-tab-panel]]:p-3", !showSprint && "[&>[data-browser-tab-panel]]:hidden")}
+          >
+            {showSprint ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <PeriodSelect
+                  label="Sprint"
+                  selectedId={selectedId}
+                  className={SELECT_CLASS}
+                  options={periods.map((period) => ({
+                    id: period.id,
+                    label: period.title,
+                    href: myResultsHref({ view, periodId: period.id }),
+                  }))}
+                />
                 <Link
-                  href={myResultsHref({ view: tab.view, periodId: selectedId })}
-                  aria-current={tab.view === view ? "page" : undefined}
-                  className={cn(
-                    "inline-flex min-h-11 items-center rounded-[var(--radius-button)] px-4 font-semibold transition-colors outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-                    tab.view === view
-                      ? "bg-[var(--bg-seg-active)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
-                      : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]",
-                  )}
+                  href={myResultsHref({ view: "karne", periodId: selectedId })}
+                  className={cn(buttonVariants({ variant: "outline" }), "ml-auto")}
                 >
-                  {tab.label}
+                  <FileText aria-hidden="true" /> PDF
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+              </div>
+            ) : null}
+          </BrowserTabs>
+        </div>
       )}
     </>
   );

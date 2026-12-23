@@ -3,10 +3,10 @@
 // The two line charts with a "Puan" choice (overall or one competency). The choice only picks from the
 // numbers already on the page.
 import type * as React from "react";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { selectClassName } from "@/features/period/form-styles";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { JourneyLineChart } from "./journey-line-chart";
@@ -14,6 +14,7 @@ import { journeyCompetencies, type JourneyPeriod, metricOf, OVERALL_METRIC, shor
 import { journeySentence, selfOthersSentence } from "./my-result-sentences";
 import { Insight, Legend } from "./result-pieces";
 
+/** The "Puan" choice: inline label and menu (FilterSelect), only picks from the numbers on the page. */
 function MetricSelect({
   periods,
   value,
@@ -23,21 +24,16 @@ function MetricSelect({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const id = useId();
   return (
-    <div className="flex w-full flex-col gap-1 sm:w-56">
-      <label htmlFor={id} className="text-sm text-[var(--text-secondary)]">
-        Puan
-      </label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={selectClassName}>
-        <option value={OVERALL_METRIC}>Genel puan</option>
-        {journeyCompetencies(periods).map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name}
-          </option>
-        ))}
-      </select>
-    </div>
+    <FilterSelect
+      label="Puan"
+      selectedValue={value}
+      onSelect={onChange}
+      options={[
+        { value: OVERALL_METRIC, label: "Genel puan", href: "#" },
+        ...journeyCompetencies(periods).map((item) => ({ value: item.id, label: item.name, href: "#" })),
+      ]}
+    />
   );
 }
 
