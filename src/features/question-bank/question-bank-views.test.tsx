@@ -153,6 +153,9 @@ describe("QuestionBankList — toolbar (Efe, 21 Ara)", () => {
     const html = renderToStaticMarkup(<QuestionBankList page={{ ...page, filter }} stats={stats} />);
     expect(html).toContain(`href="/soru-havuzu?yetkinlik=${competencies[0].id}&amp;tur=scale"`);
     expect(html).toContain("1 / 17 soru gösteriliyor");
+    // The charts above are filtered too, and say so.
+    expect(html.match(/Süzülen sorular · 1\/17/g)).toHaveLength(2);
+    expect(html).not.toContain("Havuzdaki aktif");
     expect(html).toMatch(/<a [^>]*href="\/soru-havuzu"[^>]*>Filtreleri temizle<\/a>/);
     expect(renderToStaticMarkup(<QuestionBankList page={page} stats={stats} />)).not.toContain("Filtreleri temizle");
   });

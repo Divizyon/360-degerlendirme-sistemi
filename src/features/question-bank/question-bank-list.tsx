@@ -10,7 +10,7 @@ import { Pie } from "@/components/ui-kit/pie";
 
 import { QuestionBankTable } from "./question-bank-table";
 import type { QuestionBankPage } from "./question-bank";
-import { NEW_BANK_QUESTION_PATH } from "./schemas";
+import { isFiltered, NEW_BANK_QUESTION_PATH } from "./schemas";
 import {
   buildCompetencyColorMap,
   buildCompetencyDistribution,
@@ -51,6 +51,10 @@ export function QuestionBankList({
   );
   const competencyDist = buildCompetencyDistribution(questions, competencyColors);
   const typeDist = buildQuestionTypeDistribution(questions);
+  // The charts follow the filters of the table, so their subtitle says so (Efe, 23 Ara).
+  const scopeText = isFiltered(filter)
+    ? `Süzülen sorular · ${questions.length}${stats ? `/${stats.activeCount}` : ""}`
+    : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,7 +92,7 @@ export function QuestionBankList({
             <CardContent data-bank-summary-card="" className="flex flex-1 flex-col gap-2 px-5 pt-0 pb-5">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">Toplam soru</h2>
-                <p className="text-xs text-[var(--text-secondary)]">Havuzdaki aktif sorular, yetkinliğe göre</p>
+                <p className="text-xs text-[var(--text-secondary)]">{scopeText ?? "Havuzdaki aktif sorular, yetkinliğe göre"}</p>
               </div>
               <div
                 data-bank-competency-chart=""
@@ -131,7 +135,7 @@ export function QuestionBankList({
             <CardContent data-bank-summary-card="" className="flex flex-col gap-3 px-5 pt-0 pb-5">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">Soru türleri</h2>
-                <p className="text-xs text-[var(--text-secondary)]">Havuzdaki aktif soruların türü</p>
+                <p className="text-xs text-[var(--text-secondary)]">{scopeText ?? "Havuzdaki aktif soruların türü"}</p>
               </div>
               <div className="flex flex-col gap-3.5">
                 {typeDist.map((item) => (
