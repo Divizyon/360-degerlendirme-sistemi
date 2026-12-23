@@ -131,6 +131,14 @@ describe("MyFeedbackView", () => {
   });
 });
 
+describe("MyFeedbackView kelime bulutu", () => {
+  it("tek renktir (--text-primary); değerlendirici türü renkleri kullanılmaz (Efe 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MyFeedbackView data={fullData} />);
+    expect(html).toContain("Seni anlatan kelimeler");
+    expect(html).not.toMatch(/--chart-mentor|--chart-self|--status-success-fg|--accent-text/);
+  });
+});
+
 describe("MyFeedbackView yorum türü (UI 13)", () => {
   it("sekmeleri sayılarla gösterir, Tümü türsüz yorumu da içerir, Faydalı düğmesi yok", () => {
     const html = renderToStaticMarkup(<MyFeedbackView data={fullData} />);

@@ -19,7 +19,6 @@ import { MY_FEEDBACK_MESSAGES, type MyFeedbackPageData } from "./load-my-feedbac
 export const PERIOD_PARAM = "donem";
 
 const EMPTY_CELL = "—";
-const CLOUD_COLORS = ["var(--accent-text)", "var(--chart-mentor)", "var(--status-success-fg)", "var(--chart-self)", "var(--text-primary)"];
 const DESCRIPTION = "Seninle ilgili yayımlanmış değerlendirme sonuçları ve anonim yorumlar";
 
 /** Önceki yayımlanmış dönemin puanları (fark için); yoksa null. */
@@ -142,15 +141,15 @@ function WordCloudCard({ comments }: { comments: readonly string[] }) {
         <p className="text-sm text-[var(--text-secondary)]">Yorumlarda en sık geçenler</p>
       </div>
       <ul className="flex min-h-[200px] flex-wrap content-center items-center justify-center gap-x-3 gap-y-1">
-        {words.map((word, index) => (
+        {/* Efe (23 Ara): one colour (--text-primary); colours suggested evaluator types. Frequency = size and weight only. */}
+        {words.map((word) => (
           <li
             key={word.word}
             title={`${word.count} kez`}
-            className="font-heading font-semibold"
+            className="font-heading text-[var(--text-primary)]"
             style={{
               fontSize: `${13 + (word.count / max) * 20}px`,
-              color: CLOUD_COLORS[index % CLOUD_COLORS.length],
-              opacity: 0.65 + (word.count / max) * 0.35,
+              fontWeight: word.count / max >= 0.5 ? 700 : 500,
             }}
           >
             {word.word}
