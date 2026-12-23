@@ -48,7 +48,8 @@ describe("MyPeriodResultsBody (prototype ksonuc)", () => {
 
   it("shows the radar, the self-gap column and the comments card", () => {
     expect(html).toContain("Sen ve değerlendirenler");
-    expect(html).toContain("Öz farkı");
+    // Efe (23 Ara): plain words for participants instead of "Öz farkı".
+    expect(html).toContain("Kendi puanın ve diğerleri");
     expect(html).toContain("Kör nokta");
     expect(html).toContain("Yorumlar");
     expect(html).toContain("Toplantılarda net konuşuyor.");

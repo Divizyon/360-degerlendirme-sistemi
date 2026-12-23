@@ -11,8 +11,8 @@ import {
 
 describe("level pages", () => {
   it("iki sayfanın adı ve yolu ayrıdır, biri diğerine geçer", () => {
-    expect(LEVEL_PAGES.program).toEqual({ title: "Program seviyesi belirleme", href: "/program-seviyesi" });
-    expect(LEVEL_PAGES.person).toEqual({ title: "Kişi seviyesi belirleme", href: "/program-seviyesi/kisi" });
+    expect(LEVEL_PAGES.program).toEqual({ title: "Program Seviyesi Belirleme", readOnlyTitle: "Program Seviyesi", href: "/program-seviyesi" });
+    expect(LEVEL_PAGES.person).toEqual({ title: "Kişi Seviyesi Belirleme", readOnlyTitle: "Kişi Seviyesi", href: "/program-seviyesi/kisi" });
     expect(OTHER_SCOPE.program).toBe("person");
     expect(OTHER_SCOPE.person).toBe("program");
   });

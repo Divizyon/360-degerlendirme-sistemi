@@ -3,8 +3,11 @@
 // Efe (23 Ara): long question texts must not break list layouts. The text wraps (also inside a very
 // long word), is cut after a few lines and opens in place with "Devamını göster". The button is there
 // only when the text is really cut. Forms and answer screens show the whole text instead.
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
+
+import { buttonVariants } from "@/components/ui/button";
 
 const CLAMP = { 2: "line-clamp-2", 3: "line-clamp-3" } as const;
 
@@ -35,7 +38,7 @@ export function LongText({
 
   const textProps = {
     title: cut && !open ? text : undefined,
-    className: cn("max-w-full whitespace-pre-line wrap-anywhere", open ? "block" : CLAMP[lines], className),
+    className: cn("max-w-full text-sm whitespace-pre-line wrap-anywhere", open ? "block" : CLAMP[lines], className),
     children: text,
   };
   return (
@@ -54,9 +57,10 @@ export function LongText({
             event.stopPropagation();
             setOpen((current) => !current);
           }}
-          className="relative rounded-[var(--radius-button)] text-xs font-semibold text-[var(--accent-text)] underline-offset-4 outline-none after:absolute after:-inset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+          className={cn(buttonVariants({ variant: "outline", size: "xs" }), "relative mt-0.5 gap-1 after:absolute after:-inset-2")}
         >
           {open ? "Daha az göster" : "Devamını göster"}
+          <ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
         </button>
       )}
     </span>

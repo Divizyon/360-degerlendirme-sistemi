@@ -8,7 +8,7 @@ import { QuestionSetSection } from "@/features/inventory-questions/question-set-
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Envanter soruları",
+  title: "Envanter Soruları",
 };
 
 export default function InventoryQuestionsPage({ searchParams }: PageProps<"/envanter-sorulari">) {
@@ -17,7 +17,7 @@ export default function InventoryQuestionsPage({ searchParams }: PageProps<"/env
       <div className="flex flex-col gap-2">
         <BackLink href="/donemler">Dönemlere dön</BackLink>
         <PageHeader
-          title="Envanter soruları"
+          title="Envanter Soruları"
           description="Sorular her dönem için bir kez tanımlanır; başlangıç ve bitiş envanteri aynı soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır."
         />
       </div>

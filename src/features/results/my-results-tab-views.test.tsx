@@ -8,8 +8,9 @@ import { MyCommentsView } from "./my-comments-view";
 import { MyGrowthView } from "./my-growth-view";
 import { buildJourneyPeriod, type PeriodScoreSummary } from "./my-journey";
 import { MyReportCard } from "./my-report-card";
-import { MyResultsHeader } from "./my-results-tabs";
+import { MyResultsHeader, sprintChoiceLabel } from "./my-results-tabs";
 import { MySummaryView } from "./my-summary-view";
+import { typeColor } from "./weight-breakdown";
 
 const cell = (relation: MyRelationCell["relation"], score: number | null, names: string[] = []): MyRelationCell => ({
   relation,
@@ -79,6 +80,27 @@ describe("MySummaryView", () => {
     expect(single).toContain("Sen ve değerlendirenler");
   });
 
+  it("draws the type bars in the fixed evaluator colours, not all amber (UI/UX, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MySummaryView selected={two} previous={one.journey} journey={[one.journey, two.journey]} />);
+    expect(html).toContain("background:var(--chart-self)");
+    expect(typeColor("teammate")).toBe("var(--chart-peer)");
+    expect(typeColor("mentor")).toBe("var(--chart-mentor)");
+    expect(typeColor("technical")).toBe("var(--type-technical)");
+    expect(html).not.toMatch(/width:[^;"]*;background:var\(--accent-default\)/);
+  });
+
+  it("shows each change with the shared Delta arrow and colours (↑ / ↓), not a bare chip (UI/UX, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MySummaryView selected={two} previous={one.journey} journey={[one.journey, two.journey]} />);
+    expect(html).toContain("lucide-arrow-up");
+    expect(html).toContain("color:var(--status-success-fg)");
+    expect(html).not.toContain("h-6 items-center rounded-[var(--radius-button)] px-2 text-xs");
+  });
+
+  it("opens the question details with an outline button, not underlined text (Efe, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MySummaryView selected={two} previous={one.journey} journey={[one.journey, two.journey]} />);
+    expect(html).toMatch(/<a[^>]*data-slot="link-button"[^>]*href="\/sonuclarim\/p2"[^>]*>Soru bazında ayrıntılar/);
+  });
+
   it("never writes the self gap as a number (US 3.1.3 AC4)", () => {
     // 4,9 − 3,4
     expect(text(<MySummaryView selected={two} previous={one.journey} journey={[one.journey, two.journey]} />)).not.toContain("1,5");
@@ -92,7 +114,10 @@ describe("MyGrowthView", () => {
     const shown = text(<MyGrowthView periods={[one, two]} inventory={{ ...inventory, data: { groups: [], progress: null } }} />);
     expect(shown).toContain("Akran 4 kişi, anonim");
     expect(shown).toContain("Mentor Selim Kara");
-    expect(shown).toContain("Genel ortalama: öz %20, akran %40, mentor %40.");
+    // Efe (23 Ara): the weights are in the (i) tip of Yetkinlik puanlarım, not a line under the table.
+    const html = renderToStaticMarkup(<MyGrowthView periods={[one, two]} inventory={{ ...inventory, data: { groups: [], progress: null } }} />);
+    expect(html).toMatch(/aria-label="[^"]*Genel ortalama: öz %20, akran %40, mentor %40\./);
+    expect(shown).not.toContain("Sütunlar sprint, hücrede");
     expect(shown).toContain("ilerledin, +0,3.");
   });
 
@@ -149,6 +174,13 @@ describe("MyResultsHeader", () => {
   it("keeps the chosen sprint in the tabs and the PDF link", () => {
     expect(html("ozet")).toContain('href="/sonuclarim?donem=p1&gorunum=yorumlar"');
     expect(html("ozet")).toContain('href="/sonuclarim?donem=p1&gorunum=karne"');
+  });
+
+  it("drops the program name from the sprint choice, keeps the rest (UI/UX, 23 Ara)", () => {
+    expect(sprintChoiceLabel("360° Değerlendirme · Sprint 3 ara değerlendirme")).toBe("Sprint 3 ara değerlendirme");
+    expect(sprintChoiceLabel("Sprint 3 · 360° Değerlendirme")).toBe("Sprint 3");
+    expect(sprintChoiceLabel("360° Değerlendirme")).toBe("360° Değerlendirme");
+    expect(sprintChoiceLabel("Sprint 2")).toBe("Sprint 2");
   });
 
   it("has no sprint choice or PDF on Gelişimim", () => {

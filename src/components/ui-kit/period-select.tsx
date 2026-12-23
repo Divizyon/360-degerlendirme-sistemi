@@ -34,6 +34,8 @@ export function PeriodSelect({
   options,
   selectedId,
   hideLabel = false,
+  disabled = false,
+  onSelect,
   className,
 }: {
   /** Görünen ya da ekran okuyucu etiketi, ör. "Dönem". */
@@ -41,6 +43,9 @@ export function PeriodSelect({
   options: readonly PeriodSelectOption[];
   selectedId: string | null;
   hideLabel?: boolean;
+  disabled?: boolean;
+  /** Verilirse seçimde gezinme yerine çağrılır (ör. kaydedilmemiş değişiklik varken önce sormak için). */
+  onSelect?: (id: string) => void;
   className?: string;
 }) {
   const router = useOptionalRouter();
@@ -50,16 +55,22 @@ export function PeriodSelect({
   const selected = options.find((option) => option.id === selectedId) ?? null;
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    // min-w-0 + max-w-full: a long period name is truncated in the trigger instead of widening the page.
+    <div className={cn("flex max-w-full min-w-0 flex-wrap items-center gap-2", className)}>
       <span id={labelId} className={hideLabel ? "sr-only" : "text-sm font-semibold text-[var(--text-secondary)]"}>
         {label}
       </span>
       <Select.Root
+        disabled={disabled}
         value={selectedId}
         items={options.map((option) => ({ value: option.id, label: option.label }))}
         onValueChange={(value) => {
           const next = options.find((option) => option.id === value);
           if (!next || next.id === selectedId) return;
+          if (onSelect) {
+            onSelect(next.id);
+            return;
+          }
           // "?donem=…" gibi sorgu-yalnız bağlantı geçerli sayfaya göre çözülür.
           const href = next.href.startsWith("?") ? `${pathname ?? ""}${next.href}` : next.href;
           if (!router) {
@@ -74,7 +85,7 @@ export function PeriodSelect({
           aria-busy={pending || undefined}
           className={cn(
             "inline-flex min-h-11 max-w-full min-w-56 cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-left text-sm shadow-[var(--shadow-rest)] transition-colors",
-            "hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+            "hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
             pending && "opacity-70",
           )}
         >

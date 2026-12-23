@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { cn } from "cn";
 import Link from "next/link";
 import { Calendar, CircleHelp, Pencil, SearchX, X } from "lucide-react";
 
@@ -15,11 +14,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { selectClassName } from "@/features/period/form-styles";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
-import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 import { LongText } from "@/components/ui-kit/long-text";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { ArchiveButton } from "./archive-button";
 import { DeleteButton } from "./delete-button";
@@ -28,8 +27,6 @@ import {
   bankFilterQuery,
   bankQuestionEditPath,
   EDITABLE_QUESTION_TYPES,
-  EMPTY_BANK_FILTER,
-  FILTER_PARAMS,
   isFiltered as hasFilter,
   QUESTION_BANK_PATH,
   QUESTION_TYPE_LABELS,
@@ -46,24 +43,23 @@ type QuestionBankTableProps = {
   competencyColors: Record<string, string>;
   /** Period usage per question; null when it could not be read ("—"). */
   usageByQuestionId: Record<string, number> | null;
+  /** Active questions in the whole bank, for "7 / 17"; null when it could not be read. */
+  totalCount?: number | null;
   /** Shows "Sil" (question_bank:delete); the action checks the permission again. */
   canDelete?: boolean;
 };
 
-const RELATION_TONES = [
-  "var(--accent-default)",
-  "var(--status-success-fg)",
-  "var(--status-info-fg)",
-  "var(--chart-self)",
-  "var(--status-warning-fg)",
-  "var(--chart-lead)",
-] as const;
+const RELATION_TONES: ReadonlyMap<string, string> = new Map(
+  RELATIONS.map((relation) => [RELATION_LABELS[relation], RATER_COLORS[relation]]),
+);
 
+/** The relation's fixed chart colour (lib/ui-kit/chart-colors.ts), found by its label. */
 function relationColor(label: string): string {
-  let hash = 0;
-  for (let i = 0; i < label.length; i += 1) hash = (hash * 31 + label.charCodeAt(i)) % 997;
-  return RELATION_TONES[Math.abs(hash) % RELATION_TONES.length];
+  return RELATION_TONES.get(label) ?? "var(--text-secondary)";
 }
+
+/** Value of the "Tüm …" choices. */
+const ALL = "all";
 
 export function QuestionBankTable({
   filter,
@@ -71,79 +67,76 @@ export function QuestionBankTable({
   questions,
   competencyColors,
   usageByQuestionId,
+  totalCount = null,
   canDelete = false,
 }: QuestionBankTableProps) {
   const [selected, setSelected] = useState<BankQuestionView | null>(null);
   const [previewScale, setPreviewScale] = useState(4);
 
   const isFiltered = hasFilter(filter);
+  /** The list's address with one choice changed; the others stay. */
+  const hrefFor = (change: Partial<BankFilter>) => `${QUESTION_BANK_PATH}${bankFilterQuery({ ...filter, ...change })}`;
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Prototype .fbar: compact filters (Efe, 21 Ara: the Aktif/Arşiv tabs and the search box were removed) */}
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Compact GET filter form for competency, type & relation (keeps URL filtering intact).
-            Efe (21 Ara): the competency chips became the first select; "Temizle" clears it too. */}
-        <SoftGetForm
-          key={bankFilterQuery(filter)}
-          action={QUESTION_BANK_PATH}
-          role="search"
-          aria-label="Yetkinlik, tür ve ilişki filtresi"
-          className="ml-auto flex flex-wrap items-center gap-2"
-        >
-          <select
-            aria-label="Yetkinlik"
-            name={FILTER_PARAMS.competency}
-            defaultValue={filter.competencyId ?? ""}
-            className={cn(selectClassName, "h-10 w-auto text-sm")}
-          >
-            <option value="">Tüm yetkinlikler</option>
-            {/* Every competency, as the chips listed them; an inactive one is marked. */}
-            {competencies.map((competency) => (
-              <option key={competency.id} value={competency.id}>
-                {competency.isActive ? competency.name : `${competency.name} (kullanılmıyor)`}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Soru türü"
-            name={FILTER_PARAMS.questionType}
-            defaultValue={filter.questionType ?? ""}
-            className={cn(selectClassName, "h-10 w-auto text-sm")}
-          >
-            <option value="">Tüm türler</option>
-            {/* Efe (21 Ara): Doğru / yanlış was dropped, so the filter offers the form types only. */}
-            {EDITABLE_QUESTION_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {QUESTION_TYPE_LABELS[type]}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="İlişki"
-            name={FILTER_PARAMS.relation}
-            defaultValue={filter.relation ?? ""}
-            className={cn(selectClassName, "h-10 w-auto text-sm")}
-          >
-            <option value="">Tüm ilişkiler</option>
-            {RELATIONS.map((relation) => (
-              <option key={relation} value={relation}>
-                {RELATION_LABELS[relation]}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            Uygula
-          </button>
+      {/* Efe (23 Ara): one row of shared selects that apply at once (no "Uygula"), the counter and
+          "Filtreleri temizle" next to them. The choice lives in the address, as before. */}
+      <div role="search" aria-label="Yetkinlik, tür ve ilişki filtresi" className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <FilterSelect
+          label="Yetkinlik"
+          navigation="page"
+          selectedValue={filter.competencyId ?? ALL}
+          options={[
+            { value: ALL, label: "Tüm yetkinlikler", href: hrefFor({ competencyId: null }) },
+            // Every competency; an inactive one is marked.
+            ...competencies.map((competency) => ({
+              value: competency.id,
+              label: competency.isActive ? competency.name : `${competency.name} (kullanılmıyor)`,
+              href: hrefFor({ competencyId: competency.id }),
+            })),
+          ]}
+        />
+        <FilterSelect
+          label="Tür"
+          navigation="page"
+          selectedValue={filter.questionType ?? ALL}
+          options={[
+            { value: ALL, label: "Tüm türler", href: hrefFor({ questionType: null }) },
+            // Efe (21 Ara): Doğru / yanlış was dropped, so the filter offers the form types only.
+            ...EDITABLE_QUESTION_TYPES.map((type) => ({
+              value: type,
+              label: QUESTION_TYPE_LABELS[type],
+              href: hrefFor({ questionType: type }),
+            })),
+          ]}
+        />
+        <FilterSelect
+          label="İlişki"
+          navigation="page"
+          selectedValue={filter.relation ?? ALL}
+          options={[
+            { value: ALL, label: "Tüm ilişkiler", href: hrefFor({ relation: null }) },
+            ...RELATIONS.map((relation) => ({
+              value: relation,
+              label: RELATION_LABELS[relation],
+              href: hrefFor({ relation }),
+            })),
+          ]}
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="status" className="text-sm text-[var(--text-secondary)] tabular-nums">
+            {totalCount !== null && isFiltered ? `${questions.length} / ${totalCount} soru gösteriliyor` : `${questions.length} soru`}
+          </p>
           {isFiltered && (
             <Link
-              href={`${QUESTION_BANK_PATH}${bankFilterQuery({ ...EMPTY_BANK_FILTER, status: filter.status })}`}
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              href={hrefFor({ competencyId: null, questionType: null, relation: null })}
+              scroll={false}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              Temizle
+              Filtreleri temizle
             </Link>
           )}
-        </SoftGetForm>
+        </div>
       </div>
 
       {/* Table or EmptyState */}
@@ -153,7 +146,7 @@ export function QuestionBankTable({
           title={isFiltered ? "Bu filtreye uyan soru yok" : "Havuzda henüz soru yok"}
           description={
             isFiltered
-              ? "Başka bir yetkinlik, soru türü ya da ilişki seçin."
+              ? "Başka bir yetkinlik, soru türü ya da ilişki seç."
               : "Döneme eklenen sorular havuza kaydedildikçe burada listelenir."
           }
         />
@@ -162,13 +155,13 @@ export function QuestionBankTable({
           <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)]">
             {/* Efe (23 Ara): fixed columns; only the question column takes the free space, so a long text
                 cannot squeeze the badges and buttons. */}
-            <Table className="min-w-[58rem] table-fixed [&_td]:px-3 [&_th]:px-3!">
+            <Table className="min-w-[60rem] table-fixed [&_td]:px-3 [&_th]:px-3! [&_tbody_tr:not(:hover)]:[--table-row-bg:var(--bg-surface)]">
               <TableHeader>
                 <TableRow className="bg-[var(--bg-card)] hover:bg-[var(--bg-card)]">
                   <TableHead className="max-sm:w-52">Soru</TableHead>
-                  <TableHead className="w-38">Yetkinlik</TableHead>
+                  <TableHead className="w-44">Yetkinlik</TableHead>
                   <TableHead className="w-44">Tür</TableHead>
-                  <TableHead className="w-40">İlişkiler</TableHead>
+                  <TableHead className="w-44">İlişkiler</TableHead>
                   <TableHead className="w-28 text-right">Kullanım</TableHead>
                   <TableHead className="w-36">
                     <span className="sr-only">İşlem</span>
@@ -192,11 +185,11 @@ export function QuestionBankTable({
                       className="group cursor-pointer transition-colors hover:bg-[var(--accent-subtle)]"
                     >
                       <TableCell className="whitespace-normal">
-                        <LongText text={question.body} className="font-medium text-[var(--text-primary)]" />
+                        <LongText text={question.body} className="text-sm font-medium text-[var(--text-primary)]" />
                       </TableCell>
                       <TableCell>
                         <span
-                          className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]"
+                          className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2.5 py-1 text-sm font-semibold text-[var(--text-primary)]"
                           style={{
                             backgroundColor: `color-mix(in srgb, ${compColor} 18%, transparent)`,
                           }}
@@ -213,7 +206,7 @@ export function QuestionBankTable({
                       </TableCell>
                       <TableCell>
                         <span
-                          className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-[var(--text-primary)]"
+                          className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2.5 py-1 text-sm font-semibold whitespace-nowrap text-[var(--text-primary)]"
                           style={{
                             backgroundColor: `color-mix(in srgb, ${typeColor} 16%, transparent)`,
                           }}
@@ -228,20 +221,20 @@ export function QuestionBankTable({
                           {question.questionTypeLabel}
                         </span>
                         {question.commentKindLabel ? (
-                          <span className="mt-0.5 block text-xs text-[var(--text-secondary)]">
+                          <span className="mt-0.5 block text-sm text-[var(--text-secondary)]">
                             {question.commentKindLabel}
                           </span>
                         ) : null}
                       </TableCell>
                       <TableCell>
                         {question.relationLabels.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="flex flex-wrap gap-1">
                             {shownRelations.map((label) => {
                               const rc = relationColor(label);
                               return (
                                 <span
                                   key={label}
-                                  className="inline-flex items-center gap-1 rounded-[var(--radius-button)] px-2 py-0.5 text-xs font-medium text-[var(--text-primary)]"
+                                  className="inline-flex items-center gap-1 rounded-[var(--radius-button)] px-1.5 py-0.5 text-sm font-medium text-[var(--text-primary)]"
                                   style={{
                                     backgroundColor: `color-mix(in srgb, ${rc} 14%, transparent)`,
                                   }}
@@ -253,7 +246,7 @@ export function QuestionBankTable({
                             {extraRelations > 0 && (
                               <span
                                 title={question.relationLabels.slice(3).join(", ")}
-                                className="inline-flex rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--text-secondary)]"
+                                className="inline-flex rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-2 py-0.5 text-sm font-semibold text-[var(--text-secondary)]"
                               >
                                 +{extraRelations}
                               </span>
@@ -342,7 +335,7 @@ export function QuestionBankTable({
           <div className="flex flex-1 flex-col gap-5">
             <div className="flex items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]"
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2.5 py-1 text-sm font-semibold text-[var(--text-primary)]"
                 style={{
                   backgroundColor: `color-mix(in srgb, ${competencyColors[selected.competencyName] ?? "var(--accent-default)"} 18%, transparent)`,
                 }}
@@ -451,7 +444,7 @@ export function QuestionBankTable({
                     return (
                       <span
                         key={label}
-                        className="inline-flex rounded-[var(--radius-button)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]"
+                        className="inline-flex rounded-[var(--radius-button)] px-2.5 py-1 text-sm font-medium text-[var(--text-primary)]"
                         style={{
                           backgroundColor: `color-mix(in srgb, ${rc} 14%, transparent)`,
                         }}

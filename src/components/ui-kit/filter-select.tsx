@@ -35,6 +35,7 @@ export function FilterSelect({
   options,
   selectedValue,
   navigation = "address",
+  onSelect,
 }: {
   /** Visible label, e.g. "Squad". */
   label: string;
@@ -42,6 +43,8 @@ export function FilterSelect({
   options: readonly FilterSelectOption[];
   selectedValue: string;
   navigation?: "address" | "page";
+  /** An in-page choice (no address change): called instead of navigating. No no-script links then; `href` is unused. */
+  onSelect?: (value: string) => void;
 }) {
   const labelId = useId();
   const router = useOptionalRouter();
@@ -62,6 +65,10 @@ export function FilterSelect({
         onValueChange={(value) => {
           const next = options.find((option) => option.value === value);
           if (!next || next.value === selected?.value) return;
+          if (onSelect) {
+            onSelect(next.value);
+            return;
+          }
           if (navigation === "address") {
             window.history.replaceState(null, "", next.href);
             return;
@@ -126,21 +133,24 @@ export function FilterSelect({
           </Select.Positioner>
         </Select.Portal>
       </Select.Root>
-      <noscript>
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-          {options.map((option) => (
-            <li key={option.value}>
-              <a
-                href={option.href}
-                aria-current={option.value === selected?.value ? "true" : undefined}
-                className="underline"
-              >
-                {option.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </noscript>
+      {/* An in-page choice (onSelect) has nothing to link to without scripts. */}
+      {!onSelect && (
+        <noscript>
+          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+            {options.map((option) => (
+              <li key={option.value}>
+                <a
+                  href={option.href}
+                  aria-current={option.value === selected?.value ? "true" : undefined}
+                  className="underline"
+                >
+                  {option.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </noscript>
+      )}
     </div>
   );
 }

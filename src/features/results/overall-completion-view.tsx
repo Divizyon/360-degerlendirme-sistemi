@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
+import { DELTA_FILLS } from "@/lib/ui-kit/chart-colors";
 import {
   Card,
   CardContent,
@@ -23,13 +24,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatIstanbulDateTime } from "@/features/period/date-time";
+import { formatIstanbulDateRange, formatIstanbulEdge } from "@/features/period/date-time";
 import { Donut } from "@/components/ui-kit/donut";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { COMPLETION_SELECT_CLASS, CompletionViewTabs } from "./completion-view-tabs";
+import { laggingTeam } from "./team-overview-data";
 import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
@@ -111,7 +113,7 @@ export function OverallCompletionView({
   if (selectedPeriod && !completion && data.scope) {
     return (
       <section className="space-y-6" aria-labelledby="overall-completion-heading">
-        <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+        <PageHeader title="Değerlendirme Takibi" titleId="overall-completion-heading" />
         {tabs(periodSelect)}
         <EmptyState
           icon={<ListChecks />}
@@ -126,7 +128,7 @@ export function OverallCompletionView({
   if (!selectedPeriod || !completion) {
     return (
       <section className="space-y-6" aria-labelledby="overall-completion-heading">
-        <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+        <PageHeader title="Değerlendirme Takibi" titleId="overall-completion-heading" />
         {tabs(null)}
 
         <Card>
@@ -153,7 +155,7 @@ export function OverallCompletionView({
 
   return (
     <section className="space-y-6" aria-labelledby="overall-completion-heading">
-      <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+      <PageHeader title="Değerlendirme Takibi" titleId="overall-completion-heading" />
       {tabs(
         <>
           {periodSelect}
@@ -189,7 +191,7 @@ export function OverallCompletionView({
             <div className="min-w-[260px] flex-1 space-y-5">
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <CardTitle as="h2" className="text-xl">
+                  <CardTitle as="h2">
                     {selectedPeriod.title}
                     {selectedSprint ? ` · ${selectedSprint.title}` : ""}
                   </CardTitle>
@@ -198,8 +200,7 @@ export function OverallCompletionView({
                   </Badge>
                 </div>
                 <CardDescription>
-                  {formatIstanbulDateTime(shown.startsAt)}
-                  {shown.endsAt ? ` → ${formatIstanbulDateTime(shown.endsAt)}` : ""}
+                  {formatIstanbulDateRange(shown.startsAt, shown.endsAt)}
                 </CardDescription>
                 {completion.percent === null && (
                   <p className="mt-2 text-sm font-medium text-muted-foreground">
@@ -208,7 +209,7 @@ export function OverallCompletionView({
                 )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(9.75rem,1fr))]">
                 <KpiCard variant="inset" label="Atanan görev" value={completion.assigned} icon={<ListChecks />} tone="accent" />
                 <KpiCard
                   variant="inset"
@@ -269,7 +270,7 @@ export function OverallCompletionView({
                     }))}
                   >
                     <div>
-                      <p className="font-heading text-xl font-semibold tabular-nums">{doneByRelation}</p>
+                      <p className="font-heading text-h2 font-semibold tabular-nums">{doneByRelation}</p>
                       <p className="text-xs text-muted-foreground">tamam</p>
                     </div>
                   </Donut>
@@ -304,7 +305,7 @@ export function OverallCompletionView({
 /** Sprint choice: buttons for up to four, a select for more. */
 const WEEKDAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"] as const;
 
-/** Dark card (prototype): days left, and tasks completed on each of the last 7 days. */
+/** Plain card (Efe, 23 Ara; it was dark with an amber glow): days left, and tasks completed on each of the last 7 days. */
 function PeriodClockCard({
   isSprint,
   isActive,
@@ -325,28 +326,24 @@ function PeriodClockCard({
   return (
     <section
       aria-label="Dönem süresi ve son 7 gün"
-      className="relative overflow-hidden rounded-[var(--radius-card)] bg-[var(--bg-dark-card)] p-5 text-[var(--text-on-dark-card)]"
+      className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-10 -right-10 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--accent-default)_35%,transparent),transparent_70%)]"
-      />
-      <p className="text-sm text-[var(--text-on-dark-card)]/70">
+      <p className="text-sm text-[var(--text-secondary)]">
         {isSprint
           ? isActive ? "Değerlendirmenin bitmesine" : "Değerlendirme tamamlandı"
           : isActive ? "Dönemin bitmesine" : "Dönem tamamlandı"}
       </p>
-      <p className="my-1.5 font-heading text-[2.9rem] leading-none font-semibold text-[var(--accent-on-inverse)] tabular-nums">
+      <p className="my-1.5 font-heading text-display leading-none font-semibold tabular-nums">
         {isActive ? (daysLeft === null ? "—" : `${daysLeft} gün`) : "✓"}
       </p>
-      <p className="mb-5 text-sm text-[var(--text-on-dark-card)]/70">
+      <p className="mb-5 text-sm text-[var(--text-secondary)]">
         {isActive
-          ? `${endsAt ? formatIstanbulDateTime(endsAt) : "—"} · ${remaining} görev bekliyor`
+          ? `${endsAt ? formatIstanbulEdge(endsAt, "end") : "—"} · ${remaining} görev bekliyor`
           : isSprint ? "Sprintin görevleri kapandı" : "Dönemin görevleri kapandı"}
       </p>
-      <p className="mb-2 text-sm text-[var(--text-on-dark-card)]/70">Son 7 gün · tamamlanan</p>
+      <p className="mb-2 text-sm text-[var(--text-secondary)]">Son 7 gün · tamamlanan</p>
       {days.length === 0 ? (
-        <p className="text-sm text-[var(--text-on-dark-card)]/70">Henüz veri yok.</p>
+        <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok.</p>
       ) : (
         <ul className="flex h-20 items-end gap-2">
           {days.map((day, index) => {
@@ -362,12 +359,12 @@ function PeriodClockCard({
                   className={cn(
                     "block rounded-[var(--radius-button)]",
                     isToday
-                      ? "bg-[var(--accent-default)]"
-                      : "bg-[color-mix(in_srgb,var(--accent-default)_35%,transparent)]",
+                      ? "bg-[var(--chart-single)]"
+                      : "bg-[color-mix(in_srgb,var(--chart-single)_45%,transparent)]",
                   )}
                   style={{ height: `${8 + (day.count / max) * 48}px` }}
                 />
-                <span aria-hidden="true" className="mt-1 block text-[10px] text-[var(--text-on-dark-card)]/60">
+                <span aria-hidden="true" className="mt-1 block text-[11px] text-[var(--text-secondary)]">
                   {weekday}
                 </span>
               </li>
@@ -402,6 +399,7 @@ function TeamCompletionSection({
   const router = useRouter();
   const [sortDirection, setSortDirection] = useState<TeamSortDirection>("asc");
   const sortedTeams = sortTeamCompletionRates(teams, sortDirection);
+  const lagging = laggingTeam(teams);
 
   return (
     <Card>
@@ -480,7 +478,7 @@ function TeamCompletionSection({
                       >
                         <span
                           aria-hidden="true"
-                          className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-[10.5px] font-semibold"
+                          className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--bg-card)] text-[11px] font-semibold"
                         >
                           {initialsOf(team.teamName)}
                         </span>
@@ -494,7 +492,7 @@ function TeamCompletionSection({
                         <MeterBar
                           size="lg"
                           percent={percent}
-                          color={belowFull ? undefined : "var(--status-success-fg)"}
+                          color={belowFull ? undefined : DELTA_FILLS.up}
                         />
                       )}
                     </TableCell>
@@ -507,9 +505,7 @@ function TeamCompletionSection({
                           {SYSTEM_MESSAGES.noAssignments}
                         </Badge>
                       ) : (
-                        <Badge variant={teamRateBadgeVariant(percent)}>
-                          %{percent}
-                        </Badge>
+                        <TeamRateBadge percent={percent} lagging={team === lagging} />
                       )}
                     </TableCell>
                   </TableRow>
@@ -523,16 +519,18 @@ function TeamCompletionSection({
   );
 }
 
-/** Prototype rate badge: %100 green, below %60 red, otherwise beige (warning). */
-export function teamRateBadgeVariant(percent: number): "success" | "error" | "warning" {
-  if (percent >= 100) return "success";
-  if (percent < 60) return "error";
-  return "warning";
+/** Rate badge of a team table (UI/UX review, 23 Ara): the warning tone marks only the lagging team (laggingTeam). */
+export function TeamRateBadge({ percent, lagging }: { percent: number; lagging: boolean }) {
+  return (
+    <Badge variant={lagging ? "warning" : "neutral"} title={lagging ? "Geride kalan ekip" : teamRateLabel(percent)}>
+      %{percent}
+    </Badge>
+  );
 }
 
 /**
  * Ekip kartı rozetinin adı (360#205): görev durumlarıyla (Bekliyor, Devam ediyor, Tamamlandı, Süresi geçti)
- * karışmasın diye farklı adlar. Eşikler ve renkler teamRateBadgeVariant ile aynı.
+ * karışmasın diye farklı adlar.
  */
 export function teamRateLabel(percent: number): "Hepsi tamam" | "İyi gidiyor" | "Düşük" {
   if (percent >= 100) return "Hepsi tamam";

@@ -1,9 +1,13 @@
 // "Gelişimim" tab: every sprint together, then the inventory from start to end.
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import type { ActionResult } from "@/lib/action-result";
+import { scoreScale } from "@/features/growth-comparison/side-style";
+import { cn } from "@/lib/utils";
 
 import { SelfOthersCard } from "./journey-cards";
 import { MyCompetencyHeatTable } from "./my-competency-heat-table";
@@ -13,7 +17,7 @@ import type { JourneyPeriod } from "./my-journey";
 import type { LoadedPeriod } from "./my-journey-data";
 import { mostImprovedSentence } from "./my-result-sentences";
 import { myResultsHref } from "./my-results-nav";
-import { ChangeRow, ChangeRowLegend, Insight, SinglePeriodNote } from "./result-pieces";
+import { ChangeRow, ChangeRowAxis, ChangeRowLegend, Insight, SinglePeriodNote } from "./result-pieces";
 import { formatWeight } from "./weight-breakdown-rows";
 
 const WEIGHT_NAMES = { self: "öz", teammate: "akran", mentor: "mentor", program_team: "program ekibi" } as const;
@@ -53,8 +57,8 @@ export function MyGrowthView({
                 },
               ];
         })}
+        note={weightNote(journey)}
       >
-        <p className="text-sm text-[var(--text-secondary)]">{weightNote(journey)}</p>
         <Raters newest={newest} />
       </MyCompetencyHeatTable>
       <InventoryCard inventory={inventory} />
@@ -111,6 +115,8 @@ function Raters({ newest }: { newest: LoadedPeriod }) {
 
 function InventoryCard({ inventory }: { inventory: ActionResult<MyInventoryPageData> }) {
   const progress = inventory.ok ? inventory.data.progress : null;
+  // One zoomed axis for all the sections (Efe 23 Ara), as on the competency rows.
+  const inventoryScale = scoreScale(progress?.sections.flatMap((item) => [item.baseline, item.end]) ?? []);
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
@@ -137,9 +143,17 @@ function InventoryCard({ inventory }: { inventory: ActionResult<MyInventoryPageD
             )}
             <ul>
               {progress.sections.map((item) => (
-                <ChangeRow key={item.section} name={item.section} first={item.baseline} second={item.end} difference={item.gap} />
+                <ChangeRow
+                  key={item.section}
+                  name={item.section}
+                  first={item.baseline}
+                  second={item.end}
+                  difference={item.gap}
+                  scale={inventoryScale}
+                />
               ))}
             </ul>
+            <ChangeRowAxis scale={inventoryScale} />
             <Insight>
               {mostImprovedSentence(
                 progress.sections.map((item) => ({ name: item.section, difference: item.gap === null ? null : Math.round(item.gap * 10) / 10 })),
@@ -148,9 +162,10 @@ function InventoryCard({ inventory }: { inventory: ActionResult<MyInventoryPageD
             </Insight>
             <Link
               href="/sonuclarim/envanter-gelisimi"
-              className="w-fit text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
+              // Efe (23 Ara): a link that changes the page is a button (outline, ArrowRight).
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-fit")}
             >
-              Cevap değişimleri ve bütün ayrıntılar
+              Cevap değişimleri ve bütün ayrıntılar <ArrowRight aria-hidden="true" />
             </Link>
           </>
         )}

@@ -110,7 +110,7 @@ describe("team detail helpers", () => {
   });
 
   it("goes back to Değerlendirme takibi with the period (Efe, 21 Ara)", () => {
-    expect(teamDetailBackLink("p 1")).toEqual({ href: "/ilerleme?donem=p%201", label: "Değerlendirme takibi" });
+    expect(teamDetailBackLink("p 1")).toEqual({ href: "/ilerleme?donem=p%201", label: "Değerlendirme Takibi" });
   });
 
   it("counts the period length in whole days, rounded up", () => {

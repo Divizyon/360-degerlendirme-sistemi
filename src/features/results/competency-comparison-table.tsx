@@ -1,15 +1,17 @@
 "use client";
 
-// Competency table of "/sonuclarim/karsilastir" with the relation chips (Efe
-// rev29). Choosing a relation filters the rows already on the page: no reload,
-// no jump to the top; the address keeps ?iliski= so a refresh shows the same.
-// The data is the already masked comparison from the server (nothing new is
-// computed here). Without JavaScript the chips are a plain GET form.
+// Competency comparison of "/sonuclarim/karsilastir". Efe (23 Ara, "çok karışık, tablo çirkin"): one toolbar row
+// (İlişki and Sıra as inline menus, the two periods' short names with their colour dots), then one row per
+// competency (× relation under "Tümü") with a dumbbell on one shared, zoomed axis and the ↑/↓ change on the
+// right (relations are named in words; no type dots, they clashed with the period colours). The plain table opens with "Tablo olarak göster". No description line. Choosing a relation filters the
+// rows already on the page: no reload; the address keeps ?iliski= so a refresh shows the same. The data is the
+// already masked comparison from the server (nothing new is computed here).
 import { useState } from "react";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 import {
   Table,
   TableBody,
@@ -19,15 +21,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SideLegend } from "@/features/growth-comparison/parts";
+import { ScoreAxis, ScoreDumbbell } from "@/features/growth-comparison/score-rail";
+import { scoreScale, SIDE_COLORS } from "@/features/growth-comparison/side-style";
 
-import { RELATIONS, type Relation } from "./calculate-results";
-import type { MyPeriodComparison } from "./compare-my-periods";
+import { formatScore, RELATIONS, type Relation } from "./calculate-results";
+import type { MyComparisonCell, MyPeriodComparison } from "./compare-my-periods";
 import {
   ChangeBadge,
   COMPARISON_MESSAGES,
   formatOptionalScore,
-  COMPARISON_PATH,
-  HiddenParams,
   isShown,
   RELATION_PARAM,
   type RelationFilter,
@@ -36,12 +39,15 @@ import {
 import { countCommonCompetencies } from "./comparison-overview";
 import { NO_PROGRAM_TEAM_MESSAGE } from "./competency-map";
 import { RELATION_LABELS } from "./load-results";
+import { compactPeriodLabels } from "./period-axis-labels";
+
+const ALL = "tum";
+type Order = "varsayilan" | "artan";
+const ORDER_LABELS: Record<Order, string> = { varsayilan: "Varsayılan", artan: "En çok artan üstte" };
 
 /**
- * Competency × relation scores of both periods with the difference and the
- * change in words (AC2–AC5). Relations with no score or hidden score on both
- * sides are left out; a row with a score on one side only is "Karşılaştırılamaz"
- * with the reason.
+ * Competency × relation scores of both periods with the difference (AC2–AC5). Relations with no score or hidden
+ * score on both sides are left out; a row with a score on one side only says "Karşılaştırılamaz" with the reason.
  */
 export function CompetencyComparisonTable({
   comparison,
@@ -50,116 +56,106 @@ export function CompetencyComparisonTable({
   comparison: MyPeriodComparison;
   relationFilter?: RelationFilter;
 }) {
-  // The server's choice first; a chip click changes it here without a new page.
+  // The server's choice first; the menu changes it here without a new page.
   const [chosen, setChosen] = useState<Relation | null>(relationFilter?.selected ?? null);
+  const [order, setOrder] = useState<Order>("varsayilan");
+  const [asTable, setAsTable] = useState(false);
   const shownRows = comparison.rows
     .map((row) => ({ ...row, cells: row.cells.filter(isShown) }))
     .filter((row) => row.cells.length > 0);
-  // Relations that have a row at all, in RELATIONS order, for the chips.
+  // Relations that have a row at all, in RELATIONS order, for the menu.
   const relations = RELATIONS.filter((relation) =>
     shownRows.some((row) => row.cells.some((cell) => cell.relation === relation)),
   );
-  const selected =
-    chosen && relations.includes(chosen) ? chosen : null;
+  const selected = chosen && relations.includes(chosen) ? chosen : null;
 
-  function choose(event: React.MouseEvent<HTMLButtonElement>, relation: Relation | null) {
-    // With JavaScript: filter in place and keep the address in step, no reload or scroll.
-    // Without it the chip submits the GET form as before.
-    event.preventDefault();
+  function choose(value: string) {
+    const relation = (relations as readonly string[]).includes(value) ? (value as Relation) : null;
     setChosen(relation);
     const url = new URL(window.location.href);
     if (relation) url.searchParams.set(RELATION_PARAM, relation);
     else url.searchParams.delete(RELATION_PARAM);
     window.history.replaceState(window.history.state, "", url);
   }
-  const rows = shownRows
+  const filtered = shownRows
     .map((row) => ({
       ...row,
       cells: selected ? row.cells.filter((cell) => cell.relation === selected) : row.cells,
     }))
     .filter((row) => row.cells.length > 0);
+  // "En çok artan üstte": by the row's largest difference; rows with no difference last.
+  const best = (cells: readonly MyComparisonCell[]) =>
+    Math.max(...cells.map((cell) => (cell.difference === null ? Number.NEGATIVE_INFINITY : cell.difference)));
+  const rows = order === "artan" ? filtered.toSorted((a, b) => best(b.cells) - best(a.cells)) : filtered;
   const hasCommon = countCommonCompetencies(comparison) > 0;
-  // The header states its unit (design rules section 7); it wraps under the title so the table fits.
-  const firstHeading = comparison.first.title;
-  const secondHeading = comparison.second.title;
+  const [firstLabel, secondLabel] = compactPeriodLabels([comparison.first.title, comparison.second.title]) as [string, string];
+  // One axis for every row, so the rows stay comparable.
+  const scale = scoreScale(rows.flatMap((row) => row.cells.flatMap((cell) => [cell.first, cell.second])));
 
   return (
     <Card>
       <CardHeader>
         <CardTitle as="h2">Yetkinlik karşılaştırması</CardTitle>
-        <CardDescription>
-          Fark = ikinci − birinci. Fark 0&apos;dan büyükse artış, küçükse azalış, 0 ise
-          değişmedi. Eksik ya da gizli puan için fark hesaplanmaz.
-        </CardDescription>
+        {rows.length > 0 ? (
+          <CardAction>
+            <Button variant="outline" size="sm" onClick={() => setAsTable((current) => !current)}>
+              {asTable ? "Grafik olarak göster" : "Tablo olarak göster"}
+            </Button>
+          </CardAction>
+        ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {!hasCommon && (
-          <StatusMessage variant="info">{COMPARISON_MESSAGES.noCommonCompetency}</StatusMessage>
+        {!hasCommon && <StatusMessage variant="info">{COMPARISON_MESSAGES.noCommonCompetency}</StatusMessage>}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          {relationFilter && relations.length > 1 && (
+            <FilterSelect
+              label="İlişki"
+              selectedValue={selected ?? ALL}
+              onSelect={choose}
+              options={[
+                { value: ALL, label: "Tümü", href: "#" },
+                ...relations.map((relation) => ({ value: relation, label: RELATION_LABELS[relation], href: "#" })),
+              ]}
+            />
+          )}
+          {rows.length > 1 && (
+            <FilterSelect
+              label="Sıra"
+              selectedValue={order}
+              onSelect={(value) => setOrder(value as Order)}
+              options={(Object.keys(ORDER_LABELS) as Order[]).map((value) => ({ value, label: ORDER_LABELS[value], href: "#" }))}
+            />
+          )}
+          <div className="sm:ml-auto">
+            <SideLegend first={firstLabel} second={secondLabel} />
+          </div>
+        </div>
+        {/* Efe rev28: when neither period has the program team's evaluation, say so (one small line). */}
+        {relationFilter && !relations.includes("program_team") && (
+          <p className="text-sm text-[var(--text-secondary)]">{NO_PROGRAM_TEAM_MESSAGE}</p>
         )}
-        {relationFilter && relations.length > 1 && (
-          <form method="get" action={COMPARISON_PATH}>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-semibold">İlişki</legend>
-              <HiddenParams params={relationFilter.keep} />
-              <div className="flex flex-wrap gap-2">
-                {/* Empty value: the parameter is dropped and all relations show. */}
-                <Chip
-                  type="submit"
-                  name={RELATION_PARAM}
-                  value=""
-                  selected={selected === null}
-                  onClick={(event) => choose(event, null)}
-                >
-                  Tümü
-                </Chip>
-                {relations.map((relation) => (
-                  <Chip
-                    key={relation}
-                    type="submit"
-                    name={RELATION_PARAM}
-                    value={relation}
-                    selected={selected === relation}
-                    onClick={(event) => choose(event, relation)}
-                  >
-                    {RELATION_LABELS[relation]}
-                  </Chip>
-                ))}
-                {/* Efe rev28: "Program ekibi" always shows; passive when neither period has its evaluation. */}
-                {!relations.includes("program_team") && (
-                  <Chip type="button" disabled aria-describedby="comparison-no-program-team">
-                    {RELATION_LABELS.program_team}
-                  </Chip>
-                )}
-              </div>
-              {!relations.includes("program_team") && (
-                <p id="comparison-no-program-team" className="text-sm text-[var(--text-secondary)]">
-                  {NO_PROGRAM_TEAM_MESSAGE}
-                </p>
-              )}
-            </fieldset>
-          </form>
-        )}
-        {rows.length > 0 && (
-          <>
-            {/* From sm up: the table. Below sm: one card per competency (no sideways scrolling). */}
-            <div className="hidden sm:block">
+        {rows.length > 0 &&
+          (asTable ? (
+            <div className="overflow-x-auto">
               <Table>
                 <TableCaption className="sr-only">
-                  {comparison.first.title} ile {comparison.second.title} dönemlerinin yetkinlik
-                  puanları{selected ? ` (${RELATION_LABELS[selected]})` : ""}
+                  {comparison.first.title} ile {comparison.second.title} dönemlerinin yetkinlik puanları
+                  {selected ? ` (${RELATION_LABELS[selected]})` : ""}
                 </TableCaption>
                 <TableHeader>
                   <TableRow>
                     <TableHead scope="col">Yetkinlik</TableHead>
                     {!selected && <TableHead scope="col">İlişki</TableHead>}
-                    <TableHead scope="col" numeric className="whitespace-normal">
-                      <span className="whitespace-nowrap">{firstHeading}</span>{" "}
-                      <span className="whitespace-nowrap">(1–5)</span>
-                    </TableHead>
-                    <TableHead scope="col" numeric className="whitespace-normal">
-                      <span className="whitespace-nowrap">{secondHeading}</span>{" "}
-                      <span className="whitespace-nowrap">(1–5)</span>
-                    </TableHead>
+                    {([["first", firstLabel, comparison.first.title], ["second", secondLabel, comparison.second.title]] as const).map(
+                      ([side, label, title]) => (
+                        <TableHead key={side} scope="col" numeric title={title}>
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: SIDE_COLORS[side] }} />
+                            {label}
+                          </span>
+                        </TableHead>
+                      ),
+                    )}
                     <TableHead scope="col" numeric>
                       Fark
                     </TableHead>
@@ -173,29 +169,15 @@ export function CompetencyComparisonTable({
                         {selected ? (
                           <TableHead scope="row">{row.competencyName}</TableHead>
                         ) : index === 0 ? (
-                          <TableHead
-                            scope="rowgroup"
-                            rowSpan={row.cells.length}
-                            // Top aligned, with the padding of a cell, so the name sits on the first row's line.
-                            className="h-auto py-3.5 align-top"
-                          >
+                          <TableHead scope="rowgroup" rowSpan={row.cells.length} className="h-auto py-3.5 align-top">
                             {row.competencyName}
                           </TableHead>
                         ) : null}
-                        {!selected && (
-                          // Under the rowSpan cell this is the row's first cell but not the first column.
-                          <TableCell className="max-sm:first:static">
-                            {RELATION_LABELS[cell.relation]}
-                          </TableCell>
-                        )}
+                        {!selected && <TableCell className="max-sm:first:static">{RELATION_LABELS[cell.relation]}</TableCell>}
                         <TableCell numeric>{formatOptionalScore(cell.first)}</TableCell>
                         <TableCell numeric>{formatOptionalScore(cell.second)}</TableCell>
                         <TableCell numeric>
-                          {cell.difference === null ? (
-                            "—"
-                          ) : (
-                            <SignedDifference difference={cell.difference} />
-                          )}
+                          {cell.difference === null ? "—" : <SignedDifference difference={cell.difference} />}
                         </TableCell>
                         <TableCell>
                           <ChangeBadge cell={cell} withReason />
@@ -206,37 +188,81 @@ export function CompetencyComparisonTable({
                 </TableBody>
               </Table>
             </div>
-            <ul className="flex flex-col gap-3 sm:hidden">
-              {rows.map((row) => (
-                <li
-                  key={row.competencyId}
-                  className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-default)] p-4"
-                >
-                  <h3 className="text-base">{row.competencyName}</h3>
-                  <ul className="flex flex-col divide-y divide-[var(--border-default)]">
-                    {row.cells.map((cell) => (
-                      <li key={cell.relation} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="font-semibold">{RELATION_LABELS[cell.relation]}</span>
-                          <span className="tabular-nums">
-                            {formatOptionalScore(cell.first)} → {formatOptionalScore(cell.second)}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <ChangeBadge cell={cell} withReason />
-                          {cell.difference !== null && (
-                            <SignedDifference difference={cell.difference} />
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+          ) : (
+            <div className="flex flex-col">
+              <ul className="flex flex-col">
+                {rows.map((row) => (
+                  <li key={row.competencyId} data-competency-row="" className="border-t border-[var(--border-default)] py-2 first:border-t-0">
+                    {selected ? null : <h3 className="pt-1 text-sm font-semibold">{row.competencyName}</h3>}
+                    <ul className="flex flex-col">
+                      {row.cells.map((cell) => (
+                        <CellRow
+                          key={cell.relation}
+                          cell={cell}
+                          name={selected ? row.competencyName : RELATION_LABELS[cell.relation]}
+                          firstLabel={firstLabel}
+                          secondLabel={secondLabel}
+                          scale={scale}
+                        />
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+              <div className="sm:grid sm:grid-cols-[9rem_minmax(0,1fr)_6.5rem] sm:gap-x-3">
+                <div className="sm:col-start-2">
+                  <ScoreAxis scale={scale} />
+                </div>
+              </div>
+              {scale.zoomed ? (
+                <p className="text-center text-xs text-[var(--text-secondary)]">Ölçek: {scale.label}</p>
+              ) : null}
+            </div>
+          ))}
       </CardContent>
     </Card>
+  );
+}
+
+function CellRow({
+  cell,
+  name,
+  firstLabel,
+  secondLabel,
+  scale,
+}: {
+  cell: MyComparisonCell;
+  name: string;
+  firstLabel: string;
+  secondLabel: string;
+  scale: ReturnType<typeof scoreScale>;
+}) {
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[9rem_minmax(0,1fr)_6.5rem]">
+      <span className="inline-flex min-w-0 items-center gap-2 text-sm">
+        <span className="min-w-0 break-words">{name}</span>
+        <span className="sr-only">
+          {firstLabel}: {formatOptionalScore(cell.first)}, {secondLabel}: {formatOptionalScore(cell.second)}
+        </span>
+      </span>
+      <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1">
+        <ScoreDumbbell first={cell.first} second={cell.second} scale={scale} judged format={formatScore} />
+      </div>
+      <span className="justify-self-end text-right">
+        {cell.difference === null ? (
+          // The reason is the tooltip (and read out), so the column stays one line.
+          <span className="text-sm text-[var(--text-secondary)]" title={cell.reason ?? undefined}>
+            {COMPARISON_MESSAGES.notComparable}
+            {cell.reason ? <span className="sr-only"> {cell.reason}</span> : null}
+          </span>
+        ) : cell.difference === 0 ? (
+          <span className="text-sm text-[var(--text-secondary)]">— Değişmedi</span>
+        ) : (
+          <span className="text-sm font-semibold">
+            <SignedDifference difference={cell.difference} />
+          </span>
+        )}
+      </span>
+    </li>
   );
 }

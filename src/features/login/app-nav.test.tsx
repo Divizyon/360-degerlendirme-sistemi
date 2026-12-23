@@ -15,6 +15,7 @@ vi.mock("@/lib/sidebar-preference", () => ({ useSidebarMode: () => "button" }));
 import {
   AppNav,
   DESKTOP_SIDEBAR_ID,
+  INITIAL_SIDEBAR_PRESENCE,
   HEAD_BAND_HEIGHT,
   SidebarToggle,
   sidebarExpanded,
@@ -41,18 +42,18 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).not.toContain("truncate");
     expect(mobileNav).toContain(">Görevler</span>");
     expect(mobileNav).toContain(">Sonuçlar</span>");
-    expect(mobileNav).toContain(">Ekip sonuçları</span>");
-    expect(mobileNav).toContain(">Geri bildirim</span>");
+    expect(mobileNav).toContain(">Ekip Sonuçları</span>");
+    expect(mobileNav).toContain(">Genel Bakış</span>");
+    // Geri bildirimler moved to "Diğer" when Genel bakış became the first tab.
+    expect(mobileNav).not.toContain(">Geri bildirim</span>");
     expect(mobileNav).toContain(">Diğer</span>");
     expect(mobileNav).toContain('aria-label="Değerlendirmelerim"');
     expect(mobileNav).toContain('title="Değerlendirmelerim"');
     expect(mobileNav).toContain('aria-label="Sonuçlarım"');
     expect(mobileNav).toContain('title="Sonuçlarım"');
-    expect(mobileNav).toContain('aria-label="Geri bildirimler"');
-    expect(mobileNav).toContain('title="Geri bildirimler"');
     // Desktop sidebar keeps full labels
     expect(html).toContain(">Değerlendirmelerim</span>");
-    expect(html).toContain(">Geri bildirimler</span>");
+    expect(html).toContain(">Geri Bildirimler</span>");
   });
 
   it("allows 5-tab program_ekibi labels to shrink and wrap without truncate", () => {
@@ -64,9 +65,9 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).toContain("min-w-0");
     expect(mobileNav).toContain("break-words");
     expect(mobileNav).not.toContain("truncate");
-    // Efe (23 Ara): /sonuclar/ekipler is "Sprint sonuçları" in both menus; no Envanter sonuçları item.
-    expect(mobileNav).toContain(">Sprint sonuçları</span>");
-    expect(html).not.toContain("Envanter sonuçları");
+    // Efe (23 Ara): /sonuclar/ekipler is "Sprint Sonuçları" in both menus; no Envanter sonuçları item.
+    expect(mobileNav).toContain(">Sprint Sonuçları</span>");
+    expect(html).not.toContain("Envanter Sonuçları");
     expect(mobileNav).not.toContain("Ekip sonuçları");
     expect(mobileNav).toContain(">Diğer</span>");
     expect(html).not.toContain("Program ve ekip sonuçları");
@@ -317,18 +318,19 @@ describe("AppNav top bar without search (Efe, 21 Ara)", () => {
   });
 });
 
-describe("sidebarExpanded in the button mode (Efe 22 Ara: no hover mode)", () => {
+describe("sidebarExpanded in the button mode", () => {
   it("opens only with the button", () => {
-    expect(sidebarExpanded({ pinned: false, buttonOpen: false })).toBe(false);
-    expect(sidebarExpanded({ pinned: false, buttonOpen: true })).toBe(true);
+    const inside = { hoverOpen: true, focusOpen: true, dismissed: false };
+    expect(sidebarExpanded({ mode: "button", buttonOpen: false, ...inside })).toBe(false);
+    expect(sidebarExpanded({ mode: "button", buttonOpen: true, ...INITIAL_SIDEBAR_PRESENCE })).toBe(true);
   });
 
-  it("renders closed in the button mode, with the menu button and no hover mode", () => {
+  it("renders closed in the button mode, with the menu button", () => {
     const html = renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
     const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const aside = html.slice(asideStart, html.indexOf(">", asideStart));
     expect(aside).toContain(`data-expanded="false"`);
     expect(aside).toContain(`data-pinned="false"`);
-    expect(aside).not.toContain("data-auto-open");
+    expect(aside).toContain(`data-auto-open="false"`);
   });
 });

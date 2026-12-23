@@ -5,16 +5,17 @@ import { cn } from "@/lib/utils";
 
 type Point = { id: string; title: string; label: string; score: number };
 
-export function ScoreSparkline({ points }: { points: readonly Point[] }) {
+export function ScoreSparkline({ points, className }: { points: readonly Point[]; className?: string }) {
   const x = (index: number) => ((index + 0.5) / points.length) * 100;
   const y = (score: number) => 100 - (Math.min(5, Math.max(0, score)) / 5) * 100;
   return (
     <div
       role="img"
       aria-label={`Genel puanların: ${points.map((point) => `${point.title} ${formatScore(point.score)}`).join(", ")}`}
-      className="w-full max-w-[520px] pt-6 text-xs tabular-nums"
+      className={cn("flex w-full flex-col pt-6 text-xs tabular-nums", className)}
     >
-      <div className="relative h-28 border-b border-[var(--border-default)]">
+      {/* At least 7rem high; grows with the space it is given (Genel bakış: as tall as the card next to it). */}
+      <div className="relative min-h-28 flex-1 border-b border-[var(--border-default)]">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
           <polyline
             points={points.map((point, index) => `${x(index)},${y(point.score)}`).join(" ")}
@@ -45,7 +46,7 @@ export function ScoreSparkline({ points }: { points: readonly Point[] }) {
       </div>
       <div className="mt-2 flex text-center text-[var(--text-secondary)]">
         {points.map((point) => (
-          <span key={point.id} className="min-w-0 flex-1 px-0.5 break-words">
+          <span key={point.id} title={point.title} className="min-w-0 flex-1 truncate px-0.5">
             {/* Bölünmeyen tire: "SPR-02" iki satıra ayrılmasın. */}
             {point.label.replaceAll("-", "\u2011")}
           </span>

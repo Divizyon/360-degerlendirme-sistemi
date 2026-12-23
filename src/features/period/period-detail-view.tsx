@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 import { cn } from "cn";
 
 import { isClosablePeriod } from "./close-period";
@@ -76,7 +77,7 @@ export function PeriodDetailView({
     <>
       <BackLink href={back.href}>{back.label}</BackLink>
       <PageHeader
-        title={<span className="font-extrabold">{periodDetailHeading(period)}</span>}
+        title={<span className="font-semibold">{periodDetailHeading(period)}</span>}
         description={
           <span className="inline-flex flex-wrap items-center gap-2.5">
             {subtitle && <span className="tabular-nums">{subtitle}</span>}
@@ -301,7 +302,7 @@ function AssignmentsTab({
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
           <p className="flex items-baseline gap-2">
-            <span className="font-heading text-4xl font-semibold tabular-nums">{totals.assigned}</span>
+            <span className="font-heading text-display font-semibold tabular-nums">{totals.assigned}</span>
             <span className="text-[var(--text-secondary)]">etkin atama</span>
           </p>
           <p className="text-sm text-[var(--text-secondary)] tabular-nums">
@@ -360,16 +361,15 @@ function AssignmentsTab({
   );
 }
 
-/** Icon and colour of each group: the evaluation type tokens and icons (evaluation-types.ts) where one fits. */
+/** Icon and colour of each group: the relation's fixed colour (lib/ui-kit/chart-colors.ts) on tile and bar. */
 const ASSIGNMENT_GROUP_LOOK: Record<AssignmentGroupKey, { icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>; tile: string; color: string }> = {
-  self: { icon: CircleUser, tile: evaluationTypeIconClass("self"), color: "var(--type-self)" },
-  teammate: { icon: Users, tile: evaluationTypeIconClass("teammate"), color: "var(--type-peer)" },
-  mentor: { icon: GraduationCap, tile: evaluationTypeIconClass("mentor"), color: "var(--type-mentor)" },
-  // The program team has no evaluation type of its own; an existing type token with its own icon.
+  self: { icon: CircleUser, tile: evaluationTypeIconClass("self"), color: RATER_COLORS.self },
+  teammate: { icon: Users, tile: evaluationTypeIconClass("teammate"), color: RATER_COLORS.teammate },
+  mentor: { icon: GraduationCap, tile: evaluationTypeIconClass("mentor"), color: RATER_COLORS.mentor },
   program_team: {
     icon: Briefcase,
-    tile: "bg-[color-mix(in_srgb,var(--type-technical)_16%,transparent)] text-[var(--type-technical)]",
-    color: "var(--type-technical)",
+    tile: "bg-[color-mix(in_srgb,var(--chart-lead)_16%,transparent)] text-[var(--chart-lead)]",
+    color: RATER_COLORS.program_team,
   },
 };
 

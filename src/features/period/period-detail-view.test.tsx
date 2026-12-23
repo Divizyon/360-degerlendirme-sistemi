@@ -51,8 +51,8 @@ describe("PeriodDetailView", () => {
     expect(html).toMatch(/data-slot="period-status-pill"[^>]*rounded-full[^>]*bg-\[var\(--bg-inverse\)\][^>]*text-\[var\(--text-on-inverse\)\]/);
     expect(html).toContain("lucide-lock-open");
     expect(html).toContain("Dolduruluyor");
-    expect(html).toMatch(/<h1[^>]*><span class="font-extrabold">Mobil<\/span><\/h1>/);
-    expect(html).toMatch(/aria-current="page"[^>]*font-bold/);
+    expect(html).toMatch(/<h1[^>]*><span class="font-semibold">Mobil<\/span><\/h1>/);
+    expect(html).toMatch(/aria-current="page"[^>]*font-semibold/);
     expect(html.match(/aria-current="page"[^>]*>Değerlendirmeler</)).not.toBeNull();
     expect(html).toContain('href="/donemler/p1?sekme=tamamlanma"');
     expect(html).toContain("Bu sprintin değerlendirmeleri");
@@ -88,7 +88,7 @@ describe("PeriodDetailView", () => {
     expect(html).toContain("Teknik liderlik");
     expect(html).toContain("Tolga Uz");
     expect(html).toContain("Mert Ay");
-    const order = ["İlerleme anketi", "Katılımcı → kendisi", "Katılımcı ↔ katılımcı", "Squad lead ↔ katılımcı", "Teknik liderlik ↔ katılımcı", "Mentor ↔ katılımcı"].map((text) => html.indexOf(text));
+    const order = ["İlerleme anketi", "Katılımcı → kendisi", "Katılımcı ↔ katılımcı", "Ekip lideri ↔ katılımcı", "Teknik liderlik ↔ katılımcı", "Mentor ↔ katılımcı"].map((text) => html.indexOf(text));
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).not.toContain("Program ekibi");

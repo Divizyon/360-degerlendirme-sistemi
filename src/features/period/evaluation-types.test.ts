@@ -18,7 +18,7 @@ describe("EVALUATION_TYPES", () => {
       ["progress_survey", "İlerleme anketi", "Katılımcı → sprint süreci"],
       ["self", "Öz", "Katılımcı → kendisi"],
       ["teammate", "Akran", "Katılımcı ↔ katılımcı"],
-      ["lead", "Lead", "Squad lead ↔ katılımcı"],
+      ["lead", "Lead", "Ekip lideri ↔ katılımcı"],
       ["technical", "Teknik", "Teknik liderlik ↔ katılımcı"],
       ["mentor", "Mentor", "Mentor ↔ katılımcı"],
     ]);
@@ -39,12 +39,12 @@ describe("exports for the type detail page (029)", () => {
 
   it("gives each type its own colour token for the icon tile", () => {
     expect(EVALUATION_TYPES.map((type) => evaluationTypeIconClass(type.key))).toEqual([
-      "bg-[color-mix(in_srgb,var(--type-progress)_16%,transparent)] text-[var(--type-progress)]",
-      "bg-[color-mix(in_srgb,var(--type-self)_16%,transparent)] text-[var(--type-self)]",
-      "bg-[color-mix(in_srgb,var(--type-peer)_16%,transparent)] text-[var(--type-peer)]",
+      "bg-[color-mix(in_srgb,var(--type-violet)_16%,transparent)] text-[var(--type-violet)]",
+      "bg-[color-mix(in_srgb,var(--chart-self)_16%,transparent)] text-[var(--chart-self)]",
+      "bg-[color-mix(in_srgb,var(--chart-peer)_16%,transparent)] text-[var(--chart-peer)]",
       "bg-[color-mix(in_srgb,var(--type-lead)_16%,transparent)] text-[var(--type-lead)]",
       "bg-[color-mix(in_srgb,var(--type-technical)_16%,transparent)] text-[var(--type-technical)]",
-      "bg-[color-mix(in_srgb,var(--type-mentor)_16%,transparent)] text-[var(--type-mentor)]",
+      "bg-[color-mix(in_srgb,var(--chart-mentor)_16%,transparent)] text-[var(--chart-mentor)]",
     ]);
   });
 

@@ -11,12 +11,12 @@ import { ResultsBackLink } from "@/features/team-results/imports-link";
 import { requireRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: "Akran değerlendirmesi aktarımı",
+  title: "Akran Değerlendirmesi Aktarımı",
 };
 
 const NO_PERIODS =
   "Akran aktarımı için dönem yok. Önce kaynağı akran aktarımı olan bir dönem açılmalı ve sorular eklenmeli.";
-const LOAD_ERROR = "Dönemler yüklenemedi. Lütfen sayfayı yenileyin.";
+const LOAD_ERROR = "Dönemler yüklenemedi. Lütfen sayfayı yenile.";
 
 export default function PeerImportPage() {
   return (
@@ -60,7 +60,7 @@ async function PeerImportContent() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Akran değerlendirmesi aktarımı"
+          title="Akran Değerlendirmesi Aktarımı"
           description="Dışarıda (ör. Google Forms) toplanan akran değerlendirmelerini CSV ya da XLSX dosyasıyla sisteme aktar."
         />
         <ErrorCard message={NO_PERIODS} />

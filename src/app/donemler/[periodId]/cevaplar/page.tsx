@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/ui-kit/back-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { getInventoryAnswers } from "@/features/period/inventory-answers-data";
 import { InventoryAnswersView } from "@/features/period/inventory-answers-view";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
 
 export const metadata: Metadata = {
-  title: "Envanter cevapları",
+  title: "Envanter Cevapları",
 };
 
 export default function InventoryAnswersPage({
@@ -33,6 +34,7 @@ export default function InventoryAnswersPage({
 }
 
 async function InventoryAnswersContent({ params }: { params: Promise<{ periodId: string }> }) {
+  await redirectDirector();
   const { periodId } = await params;
   const result = await getInventoryAnswers(periodId);
 
@@ -43,9 +45,7 @@ async function InventoryAnswersContent({ params }: { params: Promise<{ periodId:
           <StatusMessage variant="error">
             {result.message}
           </StatusMessage>
-          <Link href={PERIOD_LIST_PATH} className="w-fit text-sm font-medium underline">
-            Dönemlere dön
-          </Link>
+          <BackLink href={PERIOD_LIST_PATH}>Dönemlere dön</BackLink>
         </CardContent>
       </Card>
     );

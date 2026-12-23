@@ -9,7 +9,7 @@ import { MemberDetailView } from "@/features/mentor-inventory-progress/member-de
 import { ANSWER_PARAM, CHANGED_ANSWERS, GROUP_PARAM } from "@/features/mentor-inventory-progress/paths";
 
 export const metadata: Metadata = {
-  title: "Üye envanter gelişimi",
+  title: "Üye Envanter Gelişimi",
 };
 
 export default function MemberInventoryPage({ params, searchParams }: PageProps<"/envanter-gelisimi/[uyeId]">) {
@@ -39,7 +39,7 @@ async function MemberInventoryContent({
   if (!result.ok) {
     return (
       <>
-        <h1>Üye envanter gelişimi</h1>
+        <h1>Üye Envanter Gelişimi</h1>
         <Card>
           <CardContent>
             <StatusMessage variant="error">{result.message}</StatusMessage>

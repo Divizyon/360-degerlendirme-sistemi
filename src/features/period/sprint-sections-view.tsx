@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { ChevronRight, ClipboardList, SearchX } from "lucide-react";
+import { ClipboardList, SearchX, ChevronDown } from "lucide-react";
 import { cn } from "cn";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
+import { HIT_AREA } from "@/components/ui-kit/link-button";
 import { TONE_ICON_CLASSES } from "@/lib/ui-kit/tones";
 
 import { periodDetailPath } from "./period-detail";
@@ -88,7 +89,7 @@ export function SprintSectionsView({
         <EmptyState
           icon={<SearchX />}
           title="Bu filtreye uyan değerlendirme yok"
-          description="Başka bir squad ya da tür seçin."
+          description="Başka bir ekip ya da tür seç."
           action={filtered ? <ClearFiltersLink href={clearHref} /> : undefined}
         />
       )}
@@ -141,12 +142,12 @@ function SprintFilter({
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           {showSquads && (
             <FilterSelect
-              label="Squad"
+              label="Ekip"
               selectedValue={teamId === undefined ? ALL_VALUE : String(teamId)}
               options={[
                 {
                   value: ALL_VALUE,
-                  label: "Tüm squadlar",
+                  label: "Tüm ekipler",
                   description: countText({ evaluation: typeChoice }),
                   href: link({ evaluation }),
                 },
@@ -333,20 +334,17 @@ function InventoryCard({ inventory }: { inventory: SprintInventory }) {
       ) : (
         <details className="group">
           <summary
-            className={cn(
-              "flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-[var(--text-primary)] [&::-webkit-details-marker]:hidden",
-              FOCUS_CLASS,
-            )}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), HIT_AREA, "w-fit list-none [&::-webkit-details-marker]:hidden")}
           >
-            <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90" />
             Kayıtları yönet ({periods.length})
+            <ChevronDown aria-hidden="true" className="transition-transform group-open:rotate-180" />
           </summary>
           <ul className="flex flex-col divide-y divide-[var(--border-default)]">
             {periods.map((period) => (
               <li key={period.id}>
                 <Link
                   href={periodDetailPath(period.id)}
-                  className={cn("flex min-h-11 items-center text-sm hover:underline", FOCUS_CLASS)}
+                  className={cn("flex min-h-11 items-center text-sm transition-colors hover:text-[var(--accent-text)]", FOCUS_CLASS)}
                 >
                   {period.name}
                 </Link>

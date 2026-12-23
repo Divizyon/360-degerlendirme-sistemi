@@ -1,7 +1,7 @@
 "use client";
 
 // Katılımcının bildirim satırları: Bildirimler sayfası ve Genel bakış'taki "Yeni ne var?" aynı satırı kullanır.
-import { ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -9,6 +9,7 @@ import { useState, useTransition } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 import { formatScore } from "@/features/results/calculate-results";
+import { sprintChoiceLabel } from "@/features/results/program-name";
 import { cn } from "@/lib/utils";
 
 import { markNotificationReadAction } from "./actions";
@@ -87,17 +88,17 @@ function Row({
             onClick={onOpen}
             className={cn(
               titleClass,
-              "underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+              "transition-colors hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
             )}
           >
-            {head.title}
+            {sprintChoiceLabel(head.title)}
           </Link>
         ) : unread ? (
-          <button type="button" onClick={onOpen} className={cn(titleClass, "cursor-pointer underline-offset-4 hover:underline")}>
-            {head.title}
+          <button type="button" onClick={onOpen} className={cn(titleClass, "cursor-pointer transition-colors hover:text-[var(--accent-text)]")}>
+            {sprintChoiceLabel(head.title)}
           </button>
         ) : (
-          <p className={titleClass}>{head.title}</p>
+          <p className={titleClass}>{sprintChoiceLabel(head.title)}</p>
         )}
         {head.message ? <p className="mt-0.5 text-sm">{head.message}</p> : null}
         {!compact && head.score ? <Score score={head.score} /> : null}
@@ -106,9 +107,10 @@ function Row({
           <Link
             href={head.href}
             onClick={onOpen}
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "relative mt-2.5 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2" })}
+            className={buttonVariants({ variant: "outline", size: "sm", className: "relative mt-2.5 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2" })}
           >
             {head.actionLabel}
+            <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         ) : null}
         {!compact && older.length > 0 ? <Older items={older} now={now} /> : null}
@@ -141,14 +143,21 @@ function Score({ score }: { score: NonNullable<ParticipantNotification["score"]>
 function Older({ items, now }: { items: readonly ParticipantNotification[]; now: Date }) {
   return (
     <details className="group mt-1.5 text-sm">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline">
+      {/* Efe (23 Ara): an opening control looks like a small outline button with a chevron. */}
+      <summary
+        className={buttonVariants({
+          variant: "outline",
+          size: "sm",
+          className: "w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+        })}
+      >
         Bu dönemin {items.length} eski bildirimi
         <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
       </summary>
-      <ul className="list-disc space-y-1 pl-5 text-[var(--text-secondary)]">
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-[var(--text-secondary)]">
         {items.map((item) => (
           <li key={item.id}>
-            {item.title}, {relativeTimeLabel(item.createdAt, now)}
+            {sprintChoiceLabel(item.title)}, {relativeTimeLabel(item.createdAt, now)}
           </li>
         ))}
       </ul>

@@ -10,7 +10,6 @@
 // A selected form card has a "Düzenle · Önizle · Sil" strip (054): Düzenle copies the
 // form for this evaluation only, Önizle shows the participant's form (the sprint
 // wizard's preview), Sil takes it off this page's list.
-import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, CalendarDays, Check, ChevronDown, Eye, Flag, Pencil, Play, Plus, Send, Trash2, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
@@ -26,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -35,6 +34,7 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
 import { QuestionBankPicker } from "@/features/question-bank/question-bank-picker";
 import type { RaterType } from "@/lib/rater-types";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { pillClass, SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 
 import { createPeriodAction, generatePeriodAssignmentsAction, startPeriodAction } from "./actions";
@@ -121,7 +121,7 @@ import { saveOutcomeSummary, type SaveMode } from "./sprint-wizard-save";
 import { StandaloneRelationCard } from "./standalone-relation-card";
 import { SprintWizardStepBar, WizardFooter } from "./sprint-wizard-parts";
 
-export const STANDALONE_TITLE = "Sprintten bağımsız değerlendirme";
+export const STANDALONE_TITLE = "Sprintten Bağımsız Değerlendirme";
 export const NEW_FORM_LABEL = "Yeni form hazırla";
 
 const CARD_CLASS =
@@ -142,7 +142,7 @@ export type FormPanelMode = "new" | "edit";
 /** "Düzenle · Önizle · Sil" of the selected form card (054). */
 export const FORM_ACTION_LABELS = { edit: "Düzenle", preview: "Önizle", remove: "Sil" } as const;
 export const READY_FORM_EDIT_NOTE = "Değişiklik yalnız bu değerlendirmeye uygulanır; hazır form değişmez.";
-export const NO_BANK_QUESTIONS_NOTE = "Bu formun soruları soru havuzunda yok: soruları havuzdan seçin.";
+export const NO_BANK_QUESTIONS_NOTE = "Bu formun soruları soru havuzunda yok: soruları havuzdan seç.";
 export const NO_PREVIEW_LABEL = NO_COMPACT_PREVIEW_LABEL;
 
 export type StandaloneCreateViewProps = {
@@ -285,7 +285,7 @@ export function StandaloneCreateView({
         setFeedback(result);
       }
     } catch {
-      setFeedback({ type: "error", message: "Değerlendirme kaydedilemedi. Lütfen tekrar deneyin." });
+      setFeedback({ type: "error", message: "Değerlendirme kaydedilemedi. Lütfen tekrar dene." });
     } finally {
       setPending(null);
     }
@@ -313,7 +313,7 @@ export function StandaloneCreateView({
         setFeedback(result);
       }
     } catch {
-      setFeedback({ type: "error", message: "Değerlendirme kaydedilemedi. Lütfen tekrar deneyin." });
+      setFeedback({ type: "error", message: "Değerlendirme kaydedilemedi. Lütfen tekrar dene." });
     } finally {
       setPending(null);
     }
@@ -432,7 +432,7 @@ export function StandaloneCreateView({
 
             {shownFeedback ? (
               <StatusMessage variant={shownFeedback.type} appearance="box">
-                <span className="flex flex-col gap-1">
+                <span className="flex flex-col items-start gap-2">
                   <span>{shownFeedback.message}</span>
                   {shownFeedback.details && shownFeedback.details.length > 0 ? (
                     <ul className="flex list-disc flex-col gap-0.5 pl-5">
@@ -442,9 +442,9 @@ export function StandaloneCreateView({
                     </ul>
                   ) : null}
                   {shownFeedback.periodId ? (
-                    <Link href={`${PERIOD_LIST_PATH}/${shownFeedback.periodId}`} className="font-semibold underline">
+                    <LinkButton href={`${PERIOD_LIST_PATH}/${shownFeedback.periodId}`} arrow>
                       Döneme git
-                    </Link>
+                    </LinkButton>
                   ) : null}
                 </span>
               </StatusMessage>
@@ -649,10 +649,7 @@ export function FormFilterNotice({
           <button
             type="button"
             onClick={onShowAll}
-            className={cn(
-              SMALL_HIT_AREA,
-              "cursor-pointer font-semibold text-[var(--text-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-            )}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), SMALL_HIT_AREA)}
           >
             {QUESTION_TYPE_FILTER_MESSAGES.showAll}
           </button>
@@ -1128,9 +1125,9 @@ function AudienceCard({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <p className="text-xs font-semibold text-[var(--text-secondary)]">Squad</p>
+            <p className="text-xs font-semibold text-[var(--text-secondary)]">Ekip</p>
             <ChipPicker
-              label="Squad"
+              label="Ekip"
               // Without a sprint every squad is shown, off (an older draft's choice stays visible).
               options={(state.sprintIds.length === 0 ? data.squads : squadsOfSprints(state.sprintIds, data)).map(
                 (squad) => ({ id: squad.id, label: `${squad.name} · ${squad.memberIds.length}` }),
@@ -1138,7 +1135,7 @@ function AudienceCard({
               selected={state.squadIds}
               disabled={state.sprintIds.length === 0}
               onChange={(squadIds) => onChange({ squadIds })}
-              empty={state.sprintIds.length === 0 ? "Bu dönemde squad yok." : "Seçilen sprintlerde squad yok."}
+              empty={state.sprintIds.length === 0 ? "Bu dönemde ekip yok." : "Seçilen sprintlerde ekip yok."}
             />
             {state.sprintIds.length === 0 ? (
               <p className="text-sm text-[var(--text-secondary)]">{SPRINT_FIRST_MESSAGE}</p>
@@ -1278,7 +1275,7 @@ function NameAndDatesCard({
                   className="absolute inset-x-0 top-1/2 h-11 w-full -translate-y-1/2 cursor-pointer appearance-none opacity-0"
                 >
                   <option value="" disabled>
-                    Sprint seçin
+                    Sprint seç
                   </option>
                   {data.sprints.map((sprint) => (
                     <option key={sprint.id} value={sprint.id}>
@@ -1536,7 +1533,7 @@ function PersonPicker({
           id={searchId}
           type="search"
           value={query}
-          placeholder="Ad ya da squad"
+          placeholder="Ad ya da ekip"
           className="sm:flex-1"
           onChange={(event) => setQuery(event.target.value)}
         />

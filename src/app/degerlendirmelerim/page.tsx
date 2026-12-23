@@ -5,7 +5,6 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { AssignedEvaluationsList } from "@/features/evaluation/assigned-evaluations-list";
 import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evaluations";
 import { STATUS_FILTER_PARAM } from "@/features/evaluation/current-status-filter";
 import { GIVEN_FEEDBACK_PATH } from "@/features/evaluation/form-return";
@@ -14,7 +13,7 @@ import { PAST_PERIOD_PARAM } from "@/features/evaluation/past-periods";
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: "Değerlendirme Görevlerim",
+  title: "Değerlendirmelerim",
 };
 
 export default function AssignedEvaluationsPage({ searchParams }: PageProps<"/degerlendirmelerim">) {
@@ -62,24 +61,15 @@ async function AssignedEvaluationsContent({
     );
   }
 
-  if (role.status === "ok" && role.role === "katilimci") {
-    return (
-      <ParticipantTaskList
-        items={result.data.items}
-        serverNow={serverNow}
-        periodParam={params[PAST_PERIOD_PARAM] ?? null}
-        statusParam={params[STATUS_FILTER_PARAM] ?? null}
-      />
-    );
-  }
-
+  // Efe (23 Ara, rol revizesi + UI/UX incelemesi): every role that reaches this page gets the same task list
+  // (Dönem / Durum / Kişi in one row, counter, "Filtreleri temizle", the whole card opens the form).
   return (
-    <AssignedEvaluationsList
-      summary={result.data}
+    <ParticipantTaskList
+      items={result.data.items}
       serverNow={serverNow}
-      pastPeriodParam={params[PAST_PERIOD_PARAM] ?? null}
+      periodParam={params[PAST_PERIOD_PARAM] ?? null}
       statusParam={params[STATUS_FILTER_PARAM] ?? null}
-      audience={role.status === "ok" && role.role === "mentor" ? "mentor" : "participant"}
+      startAtBusiest={role.status === "ok" && role.role === "mentor"}
     />
   );
 }

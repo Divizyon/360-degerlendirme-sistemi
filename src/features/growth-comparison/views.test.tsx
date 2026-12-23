@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/karsilastirma/gelisim", useRouter: () => ({ push: vi.fn() }) }));
 
 import type { CompetencyScoreRow } from "./comparison";
 import { GrowthComparisonView } from "./comparison-view";
@@ -48,6 +48,8 @@ describe("GrowthHomeView", () => {
   it("shows the three ways to compare, the squads and the top risers", async () => {
     const html = await render({});
     for (const kind of ["donem", "sprint", "katilimci"]) expect(html).toContain(`href="/karsilastirma/gelisim?tur=${kind}"`);
+    // Efe (23 Ara): the two single-person comparison pages are opened from here.
+    for (const page of ["akran", "baslangic"]) expect(html).toContain(`href="/karsilastirma/${page}"`);
     expect(html).not.toContain("Envanter");
     expect(html).toContain("Ekipler ne durumda?");
     expect(html).toContain("tur=sprint&amp;a=9&amp;aekip=1&amp;b=4&amp;bekip=1");
@@ -59,6 +61,8 @@ describe("GrowthHomeView", () => {
     expect(html.indexOf(">Çınar<")).toBeLessThan(html.indexOf(">Ardıç<"));
     expect(html).toContain('data-rank="1"');
     expect(html).not.toContain("lucide-arrow-right");
+    // Efe (23 Ara): no "Neyi karşılaştırmak istiyorsun?" under the title.
+    expect(html).not.toContain("Neyi karşılaştırmak istiyorsun");
   });
 
   it("explains an empty page and a term with a single sprint", async () => {
@@ -98,7 +102,9 @@ describe("GrowthComparisonView", () => {
     const html = await render({ tur: "katilimci", akisi: ADA, a: "7", bkisi: CEM, b: "4" });
     expect(html).toContain("Bütün sprintlerdeki yolculuk");
     expect(html).not.toContain("Kişiler nasıl değişti?");
-    expect(html).toContain("Bahar · SPR-1 (sonuç yok)");
+    // The shared select: a sprint without this person's result cannot be chosen (no link).
+    expect(html).toMatch(/<span aria-disabled="true"[^>]*>SPR-1<\/span>/);
+    expect(html).not.toContain("<select");
   });
 
   it("says when there is no score instead of showing zero", async () => {

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { ALL_RATER_TYPE_LABELS, RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 import { ASSIGNMENT_STATUS_META, getPeriodStatusMeta } from "@/lib/status-labels";
+import { BackLink } from "@/components/ui-kit/back-link";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import { AddAssignmentForm } from "./add-assignment-form";
@@ -58,12 +59,7 @@ export function PeriodAssignmentList({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
-          <Link
-            href={PERIOD_LIST_PATH}
-            className="w-fit text-sm font-medium underline"
-          >
-            Dönemlere dön
-          </Link>
+          <BackLink href={PERIOD_LIST_PATH}>Dönemlere dön</BackLink>
           <div className="flex flex-wrap items-center gap-3">
             <h1>{period.title} · Atamalar</h1>
             <Badge variant={periodStatusMeta.variant} className={periodStatusMeta.className}>
@@ -147,7 +143,7 @@ export function PeriodAssignmentList({
           title={SYSTEM_MESSAGES.noAssignments}
           description={
             canGenerate
-              ? "Henüz atama oluşturulmadı. Dönem ayarlarına göre atamaları oluşturmak için yukarıdaki düğmeyi kullanın."
+              ? "Henüz atama oluşturulmadı. Dönem ayarlarına göre atamaları oluşturmak için yukarıdaki düğmeyi kullan."
               : "Bu dönem için kayıtlı atama bulunmuyor."
           }
         />

@@ -2,9 +2,9 @@
 
 // "Havuza kaydet" on a period question (US 1.2.4 AC1).
 import { useState, useTransition } from "react";
-import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { StatusMessage } from "@/components/ui/status-message";
 
 import { saveQuestionToBankAction } from "./actions";
@@ -27,7 +27,7 @@ export function SaveToBankButton({ periodQuestionId }: { periodQuestionId: strin
             : { type: "error", message: result.message },
         );
       } catch {
-        setFeedback({ type: "error", message: "Soru havuza kaydedilemedi. Lütfen tekrar deneyin." });
+        setFeedback({ type: "error", message: "Soru havuza kaydedilemedi. Lütfen tekrar dene." });
       }
     });
   }
@@ -48,10 +48,12 @@ export function SaveToBankButton({ periodQuestionId }: { periodQuestionId: strin
       )}
       {feedback?.type === "saved" && (
         <StatusMessage variant="success">
-          Soru havuza kaydedildi.{" "}
-          <Link href={bankQuestionEditPath(feedback.bankQuestionId)} className="underline">
-            Havuzda görüntüle
-          </Link>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            Soru havuza kaydedildi.
+            <LinkButton href={bankQuestionEditPath(feedback.bankQuestionId)} arrow>
+              Havuzda görüntüle
+            </LinkButton>
+          </span>
         </StatusMessage>
       )}
       {feedback?.type === "error" && (

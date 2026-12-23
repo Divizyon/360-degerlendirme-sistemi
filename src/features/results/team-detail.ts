@@ -25,7 +25,7 @@ export type TeamDetailTab = (typeof TEAM_DETAIL_TABS)[number];
 export const TEAM_DETAIL_TAB_LABELS: Record<TeamDetailTab, string> = {
   degerlendirmeler: "Değerlendirmeler",
   atamalar: "Atamalar",
-  sure: "Süre ve kurallar",
+  sure: "Süre ve Kurallar",
 };
 
 /** `?sekme=` value; anything unknown opens the first tab. */
@@ -100,7 +100,7 @@ export function teamDetailPath(teamKey: string, periodId: string, tab?: TeamDeta
 /** The detail page's back link: Değerlendirme takibi, same period and sprint. */
 export function teamDetailBackLink(periodId: string, sprintId?: string | null): { href: string; label: string } {
   const sprint = sprintId ? `&sprint=${encodeURIComponent(sprintId)}` : "";
-  return { href: `/ilerleme?donem=${encodeURIComponent(periodId)}${sprint}`, label: "Değerlendirme takibi" };
+  return { href: `/ilerleme?donem=${encodeURIComponent(periodId)}${sprint}`, label: "Değerlendirme Takibi" };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

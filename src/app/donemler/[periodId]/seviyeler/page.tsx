@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { ProgramLevelNavLink } from "@/features/program-levels/program-level-nav-link";
 import { saveLevelSettingsAction } from "@/features/score-levels/level-settings-actions";
 import { getLevelSettingsPageData } from "@/features/score-levels/level-settings-data";
@@ -10,7 +11,7 @@ import { LevelSettingsForm } from "@/features/score-levels/level-settings-form";
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Puan seviyeleri",
+  title: "Puan Seviyeleri",
 };
 
 export default function PeriodScoreLevelsPage({ params }: { params: Promise<{ periodId: string }> }) {
@@ -31,6 +32,7 @@ export default function PeriodScoreLevelsPage({ params }: { params: Promise<{ pe
 }
 
 async function PeriodScoreLevelsContent({ params }: { params: Promise<{ periodId: string }> }) {
+  await redirectDirector();
   const { periodId } = await params;
   const result = await getLevelSettingsPageData(periodId);
 
@@ -51,7 +53,7 @@ async function PeriodScoreLevelsContent({ params }: { params: Promise<{ periodId
   return (
     <>
       <PageHeader
-        title={`${period.title ?? "Değerlendirme dönemi"} · Seviyeler`}
+        title={`${period.title ?? "Değerlendirme Dönemi"} · Seviyeler`}
         actions={
           <Suspense fallback={null}>
             <ProgramLevelNavLink />

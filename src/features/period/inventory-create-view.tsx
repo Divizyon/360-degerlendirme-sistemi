@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SectionCard } from "@/components/ui-kit/section-card";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { InventoryQuestionForm } from "@/features/inventory-questions/inventory-question-form";
 
 import { assignInventoryAction, createPeriodAction, startPeriodAction, updatePeriodAction } from "./actions";
@@ -367,7 +368,7 @@ function QuestionsStep({
     const reason =
       phase.source === "end_inventory"
         ? "Bitiş envanterinin soruları başlangıç envanteriyle aynıdır, değiştirilemez."
-        : "Sorular, bu sprintte başlangıç envanteri gönderilen squad'larla aynıdır, değiştirilemez.";
+        : "Sorular, bu sprintte başlangıç envanteri gönderilen ekiplerle aynıdır, değiştirilemez.";
     return (
       <SectionCard
         as="h2"
@@ -391,7 +392,7 @@ function QuestionsStep({
     <SectionCard
       as="h2"
       title="Envanter soruları"
-      description="Bu sprintin başlangıç envanterinde sorulacak soruları seçin. Bitiş envanteri de aynı soruları kullanır."
+      description="Bu sprintin başlangıç envanterinde sorulacak soruları seç. Bitiş envanteri de aynı soruları kullanır."
       action={
         data.iteration ? (
           <Button type="button" variant="outline" onClick={() => setAdding(true)}>
@@ -406,7 +407,7 @@ function QuestionsStep({
           titleAs="h3"
           icon={<ClipboardList />}
           title="Envanter sorusu yok"
-          description="Bu dönemin havuzunda henüz envanter sorusu yok. “Yeni soru ekle” ile ekleyin."
+          description="Bu dönemin havuzunda henüz envanter sorusu yok. “Yeni soru ekle” ile ekle."
         />
       ) : (
         <>
@@ -533,12 +534,12 @@ function ParticipantsStep({
       {data.listsAllSquads && data.squads.length > 0 ? (
         <StatusMessage variant="warning">
           Bu dönemde henüz sprint değerlendirmesi yok; bu yüzden bütün aktif squad&apos;lar listelendi. Döneme ait
-          olmayanların seçimini kaldırın.
+          olmayanların seçimini kaldır.
         </StatusMessage>
       ) : null}
 
       {data.squads.length === 0 ? (
-        <p className="text-sm text-[var(--text-secondary)]">Aktif üyesi olan squad yok.</p>
+        <p className="text-sm text-[var(--text-secondary)]">Aktif üyesi olan ekip yok.</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {data.squads.map((squad) => {
@@ -698,17 +699,19 @@ function ReviewStep({
 
         {notice === "draftSaved" ? (
           <StatusMessage variant="success" appearance="box">
-            Taslak kaydedildi.{" "}
-            <Link href={DRAFTS_PATH} className="font-semibold underline">
-              Taslak değerlendirmelere git
-            </Link>
+            <span className="flex flex-col items-start gap-2">
+              <span>Taslak kaydedildi.</span>
+              <LinkButton href={DRAFTS_PATH} arrow>
+                Taslak değerlendirmelere git
+              </LinkButton>
+            </span>
           </StatusMessage>
         ) : null}
         {notice === "draftFailed" || notice === "sendFailed" ? (
           <StatusMessage variant="error" appearance="box">
             {notice === "draftFailed"
-              ? "Taslak kaydedilemedi. Lütfen tekrar deneyin."
-              : "Form gönderilemedi. Sayfayı yenileyip envanterin oluşup oluşmadığını kontrol edin."}
+              ? "Taslak kaydedilemedi. Lütfen tekrar dene."
+              : "Form gönderilemedi. Sayfayı yenileyip envanterin oluşup oluşmadığını kontrol et."}
           </StatusMessage>
         ) : null}
         {outcome ? (
@@ -761,11 +764,11 @@ function SendOutcomeMessage({ outcome, sprintHref }: { outcome: InventorySendOut
     <div className="flex flex-col gap-2">
       {outcome.sent.length > 0 ? (
         <StatusMessage variant="success" appearance="box">
-          <span className="flex flex-col gap-1">
+          <span className="flex flex-col items-start gap-2">
             <span>Envanter açıldı; form {people} katılımcıya gönderildi.</span>
-            <Link href={sprintHref} className="font-semibold underline">
+            <LinkButton href={sprintHref} arrow>
               Sprint sayfasında gör
-            </Link>
+            </LinkButton>
           </span>
         </StatusMessage>
       ) : null}
@@ -773,12 +776,14 @@ function SendOutcomeMessage({ outcome, sprintHref }: { outcome: InventorySendOut
         <StatusMessage variant="error" appearance="box">
           <span className="flex flex-col gap-1">
             {outcome.problems.map((problem) => (
-              <span key={problem.squadName}>
-                {problem.squadName}: {problem.message}{" "}
+              <span key={problem.squadName} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span>
+                  {problem.squadName}: {problem.message}
+                </span>
                 {problem.periodId ? (
-                  <Link href={`${PERIOD_LIST_PATH}/${problem.periodId}`} className="font-semibold underline">
+                  <LinkButton href={`${PERIOD_LIST_PATH}/${problem.periodId}`} arrow>
                     Döneme git
-                  </Link>
+                  </LinkButton>
                 ) : null}
               </span>
             ))}

@@ -4,13 +4,14 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { addPeriodParticipantAction, removePeriodParticipantAction } from "@/features/period-scope/actions";
 import { getPeriodScopePageData } from "@/features/period-scope/data";
 import { PeriodScopeView } from "@/features/period-scope/period-scope-view";
 import { PERIOD_SCOPE_MESSAGES } from "@/features/period-scope/rules";
 
 export const metadata: Metadata = {
-  title: "Dönem kapsamı",
+  title: "Dönem Kapsamı",
 };
 
 export default function PeriodScopePage({ params }: { params: Promise<{ periodId: string }> }) {
@@ -32,6 +33,7 @@ export default function PeriodScopePage({ params }: { params: Promise<{ periodId
 }
 
 async function PeriodScopeContent({ params }: { params: Promise<{ periodId: string }> }) {
+  await redirectDirector();
   const { periodId } = await params;
   const result = await getPeriodScopePageData(periodId);
 

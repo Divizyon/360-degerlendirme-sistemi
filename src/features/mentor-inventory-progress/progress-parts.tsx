@@ -1,5 +1,5 @@
 // US 9.2.2: ekranların ortak küçük parçaları (fark değeri, avatar, özet kartı).
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
@@ -19,7 +19,8 @@ const DIRECTION_TEXT = {
 export function GapValue({ gap, className }: { gap: number | null; className?: string }) {
   if (gap === null) return <span className="text-[var(--text-secondary)]">{EMPTY_CELL}</span>;
   const direction = gapDirection(gap);
-  const Icon = direction === "up" ? ArrowUpRight : direction === "down" ? ArrowDownRight : Minus;
+  // Efe (23 Ara): a score change is ↑ / ↓ everywhere (▲ / ▼ only for rank).
+  const Icon = direction === "up" ? ArrowUp : direction === "down" ? ArrowDown : Minus;
   return (
     <span
       className={cn(
@@ -39,7 +40,7 @@ export function MemberAvatar({ initials, size = "md" }: { initials: string; size
     <span
       aria-hidden="true"
       className={cn(
-        "grid shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-katilimci)] font-bold text-[var(--avatar-text)]",
+        "grid shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-katilimci)] font-semibold text-[var(--avatar-text)]",
         size === "lg" ? "size-14 text-lg" : "size-10 text-sm",
       )}
     >

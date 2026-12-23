@@ -2,7 +2,6 @@
 // Pure presentation: all threshold masking, identity stripping, and comment shuffling happen on the server
 // inside load-my-results.ts and rater-identity.ts.
 import { ChartColumn, ChevronDown, SearchX } from "lucide-react";
-import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -27,13 +26,16 @@ import type {
   MyRelationCell,
 } from "./load-my-results";
 import { RELATION_LABELS } from "./load-results";
+import { BackLink } from "@/components/ui-kit/back-link";
 import { RadarLegend, type RadarSeries } from "@/components/ui-kit/radar";
 import { RadarOrBars } from "@/components/ui-kit/radar-or-bars";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
-import { SELF_GAP_ALIGNED_LABEL, SELF_GAP_LABELS } from "./self-gap";
+import { SelfGapBadge } from "./result-pieces";
+import { SELF_GAP_ALIGNED_LABEL } from "./self-gap";
 
 export function formatUpdatedAt(value: string): string {
   return new Intl.DateTimeFormat("tr-TR", {
@@ -41,6 +43,13 @@ export function formatUpdatedAt(value: string): string {
     timeStyle: "short",
     timeZone: "Europe/Istanbul",
   }).format(new Date(value));
+}
+
+/** "360° Değerlendirme · Sprint 3 ara değerlendirme" → programme "360° Değerlendirme", sprint the rest. */
+export function splitPeriodTitle(title: string): { program: string | null; sprint: string } {
+  const parts = title.split(" · ").map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return { program: null, sprint: title };
+  return { program: parts[0]!, sprint: parts.slice(1).join(" · ") };
 }
 
 export function MyPeriodResultsView({
@@ -52,21 +61,19 @@ export function MyPeriodResultsView({
   summary?: React.ReactNode;
 }) {
   const publishedBadge = PERIOD_STATUS_META.published;
+  const title = splitPeriodTitle(data.period.title);
 
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <div>
-          <Link
-            href="/sonuclarim"
-            className="inline-flex items-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            ← Sonuçlarıma dön
-          </Link>
-        </div>
+        <BackLink href="/sonuclarim">Sonuçlarıma dön</BackLink>
 
+        {/* Efe (23 Ara): the heading is the sprint only (it was cut short); the programme sits small beneath. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1>{data.period.title} · Sonuçlarım</h1>
+          <div className="min-w-0">
+            <h1 className="break-words">{title.sprint}</h1>
+            {title.program ? <p className="mt-1 text-sm text-[var(--text-secondary)]">{title.program}</p> : null}
+          </div>
           <Badge
             variant={publishedBadge.variant}
             className={publishedBadge.className}
@@ -162,7 +169,7 @@ export function MyPeriodResultsBody({
                         {RELATION_LABELS[relation]} (1–5)
                       </TableHead>
                     ))}
-                    <TableHead>Öz farkı</TableHead>
+                    <TableHead>Kendi puanın ve diğerleri</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -178,9 +185,7 @@ export function MyPeriodResultsBody({
                         {/* US 3.1.3 AC4: yalnızca etiket; fark değeri, sıralama ya da seviye gösterilmez.
                             Hesaplanıp eşik altında kalırsa "Uyumlu"; hesaplanamadıysa (öz ya da dış puan yok) "—". */}
                         {competency.selfGapLabel ? (
-                          <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
-                            {SELF_GAP_LABELS[competency.selfGapLabel]}
-                          </Badge>
+                          <SelfGapBadge label={competency.selfGapLabel} />
                         ) : competency.selfGapAligned ? (
                           <Badge variant="success">{SELF_GAP_ALIGNED_LABEL}</Badge>
                         ) : (
@@ -249,9 +254,7 @@ export function RatersRadarCard({ data, className }: { data: MyPeriodResultView;
                       : "Akran ve mentor seni daha güçlü görüyor"}
                   </p>
                 </div>
-                <Badge variant={c.selfGapLabel === "blindSpot" ? "warning" : "info"}>
-                  {SELF_GAP_LABELS[c.selfGapLabel!]}
-                </Badge>
+                <SelfGapBadge label={c.selfGapLabel ?? null} />
               </li>
             ))}
           {data.competencies.every((c) => !c.selfGapLabel) && (
@@ -351,7 +354,7 @@ export function commentItems(competencies: readonly MyCompetencyResultView[]): M
         kind: group.kind,
         source: commentSource(group),
         competencyName: competency.name,
-        borderColor: RADAR_COLORS[group.relation] ?? "var(--accent-default)",
+        borderColor: RATER_COLORS[group.relation],
       })),
     ),
   );
@@ -364,20 +367,11 @@ export function commentSource(group: Pick<MyCommentGroup, "relation" | "raterNam
   return group.raterName ? `${label} · ${group.raterName}` : label;
 }
 
-const RADAR_COLORS: Record<string, string> = {
-  self: "var(--accent-default)",
-  teammate: "var(--status-success-fg)",
-  mentor: "var(--status-info-fg)",
-  // REV6: --status-warning-fg equals --accent-default in the dark theme, so "Öz" and
-  // "Program yürütücüsü" looked the same; the chart token for the program team is used instead.
-  program_team: "var(--chart-lead)",
-};
-
 /** Radar serileri: her ilişki için yetkinlik puanları; gizli/eksik puan null. */
 function radarSeries(data: MyPeriodResultView): RadarSeries[] {
   return RELATIONS.map((relation) => ({
     name: RELATION_LABELS[relation],
-    color: RADAR_COLORS[relation],
+    color: RATER_COLORS[relation],
     dashed: relation === "self",
     values: data.competencies.map((c) => {
       const cell = c.relations.find((r) => r.relation === relation);

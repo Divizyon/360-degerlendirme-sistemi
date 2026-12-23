@@ -58,12 +58,12 @@ describe("parsePeriodParam", () => {
 describe("loadMentorTeamResults", () => {
   it("rol reddinde hiçbir RPC çağırmaz", async () => {
     const deps = makeDeps({
-      authorize: vi.fn(async () => ({ ok: false as const, message: "Bu işlem için yetkiniz yok." })),
+      authorize: vi.fn(async () => ({ ok: false as const, message: "Bu işlem için yetkin yok." })),
     });
 
     const result = await loadMentorTeamResults(null, deps);
 
-    expect(result).toEqual({ ok: false, message: "Bu işlem için yetkiniz yok." });
+    expect(result).toEqual({ ok: false, message: "Bu işlem için yetkin yok." });
     expect(deps.listMentorTeamPeriods).not.toHaveBeenCalled();
     expect(deps.getMentorTeamScores).not.toHaveBeenCalled();
     expect(deps.recordScopeDenied).not.toHaveBeenCalled();
@@ -119,7 +119,7 @@ describe("loadMentorTeamResults", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.periods.map((p) => p.id)).toEqual([PERIOD_2, PERIOD_1]);
-    expect(result.data.selectedPeriod).toEqual({ id: PERIOD_2, label: "Sprint 2 · Squad Alfa" });
+    expect(result.data.selectedPeriod).toMatchObject({ id: PERIOD_2, label: "Sprint 2 · Squad Alfa", teamName: "Squad Alfa" });
     expect(result.data.view?.overall).toEqual({ score: 4.15, participantCount: 5 });
     expect(result.data.view?.byType).toEqual({
       self: { score: 4.3, participantCount: 5 },

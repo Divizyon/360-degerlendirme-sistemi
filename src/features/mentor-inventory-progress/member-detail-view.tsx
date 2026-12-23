@@ -11,9 +11,12 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
 import { cn } from "@/lib/utils";
+import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
+import { InfoTip } from "@/components/ui-kit/info-tip";
+
+import { SCORE_NOTE } from "./inventory-progress-view";
 
 import { memberHighlights, type AnswerChange, type MemberSectionCell } from "./inventory-progress";
-import { SCORE_NOTE } from "./inventory-progress-view";
 import type { MemberDetailData } from "./load-inventory-progress";
 import { MemberSwitcher } from "./member-switcher";
 import { memberDetailHref, teamProgressHref } from "./paths";
@@ -34,22 +37,28 @@ export function MemberDetailView({ data, onlyChanged }: { data: MemberDetailData
     <div className="flex flex-col gap-6">
       <BackLink href={teamProgressHref(group.key)}>Ekip envanter gelişimine dön</BackLink>
 
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div className="flex items-center gap-4">
-          <MemberAvatar initials={member.initials} size="lg" />
-          <div className="flex flex-col gap-1.5">
+      {/* UI/UX review (23 Ara): the h1 comes first, with nothing before it, so in the top band it starts at
+          the same left edge as every other page's title (the avatar before it pushed it ~70px right). */}
+      <header className="flex flex-col gap-3">
+        <h1>
+          {member.name}
+          {/* The team page's score note, here as an (i) (Efe, 23 Ara). */}
+          <InfoTip text={SCORE_NOTE} />
+        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <MemberAvatar initials={member.initials} />
             <p className="text-sm font-semibold text-[var(--accent-text)]">
               {[group.teamName, group.iterationName].filter(Boolean).join(" · ")}
             </p>
-            <h1>{member.name}</h1>
           </div>
+          {data.members.length > 1 ? (
+            <MemberSwitcher members={data.members} selectedId={member.participantId} groupKey={group.key} />
+          ) : null}
         </div>
-        {data.members.length > 1 ? (
-          <MemberSwitcher members={data.members} selectedId={member.participantId} groupKey={group.key} />
-        ) : null}
       </header>
 
-      <StatusMessage variant="info">{SCORE_NOTE}</StatusMessage>
+      {/* Efe (23 Ara): the score note stays on the team page only (it was repeated here). */}
       {member.status !== "compared" ? (
         <StatusMessage variant="warning">{STATUS_NOTES[member.status]}</StatusMessage>
       ) : null}
@@ -175,24 +184,22 @@ function AnswerChanges({ data, onlyChanged }: { data: MemberDetailData; onlyChan
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle as="h2">Cevap değişimleri</CardTitle>
-        <nav aria-label="Cevap süzgeci" className="flex gap-2">
-          {filters.map((filter) => (
-            <Link
-              key={filter.id}
-              href={memberDetailHref(data.member.participantId, data.group.key, { onlyChanged: filter.changed })}
-              aria-current={filter.active ? "page" : undefined}
-              scroll={false}
-              className={cn(
-                "inline-flex h-[34px] items-center rounded-[var(--radius-button)] px-3 text-sm font-semibold",
-                filter.active
-                  ? "bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]"
-                  : "bg-[var(--bg-muted)] text-[var(--text-primary)] hover:bg-[color-mix(in_srgb,var(--bg-muted),black_6%)]",
-              )}
-            >
-              {filter.label}
-            </Link>
-          ))}
-        </nav>
+        {/* UI/UX review (23 Ara): no "Tümü (0) / Değişenler (0)" without answers; the empty text below says it. */}
+        {data.answers.length === 0 ? null : (
+          <nav aria-label="Cevap süzgeci" className={SEGMENTED_RAIL_CLASS}>
+            {filters.map((filter) => (
+              <Link
+                key={filter.id}
+                href={memberDetailHref(data.member.participantId, data.group.key, { onlyChanged: filter.changed })}
+                aria-current={filter.active ? "page" : undefined}
+                scroll={false}
+                className={segmentedButtonClass(filter.active)}
+              >
+                {filter.label}
+              </Link>
+            ))}
+          </nav>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p className="max-w-[75ch] text-sm text-[var(--text-secondary)]">

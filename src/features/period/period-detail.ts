@@ -15,7 +15,7 @@ import { isInventorySource, PERIOD_SOURCE_LABELS } from "./schemas";
 export const PERIOD_DETAIL_TAB_PARAM = "sekme";
 
 export const PERIOD_DETAIL_MESSAGES = {
-  loadFailed: "Dönem yüklenemedi. Lütfen sayfayı yenileyin.",
+  loadFailed: "Dönem yüklenemedi. Lütfen sayfayı yenile.",
 } as const;
 
 /** Tabs in display order; the first one is the default. */
@@ -24,7 +24,7 @@ export const PERIOD_DETAIL_TABS = [
   { id: "atamalar", label: "Atamalar" },
   { id: "formlar", label: "Formlar" },
   { id: "tamamlanma", label: "Tamamlanma" },
-  { id: "kurallar", label: "Süre ve kurallar" },
+  { id: "kurallar", label: "Süre ve Kurallar" },
 ] as const;
 
 export type PeriodDetailTab = (typeof PERIOD_DETAIL_TABS)[number]["id"];

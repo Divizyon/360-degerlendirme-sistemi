@@ -20,22 +20,22 @@ function memoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
-describe("sidebar mode (Efe rev48; 22 Ara: two modes, pinned by default)", () => {
-  it("has only the button and pinned modes; pinned is the default", () => {
-    expect(SIDEBAR_MODES).toEqual(["button", "pinned"]);
+describe("sidebar mode (Efe rev48; 22-23 Ara: three modes, pinned by default)", () => {
+  it("has the pinned, hover and button modes; pinned is the default", () => {
+    expect(SIDEBAR_MODES).toEqual(["pinned", "hover", "button"]);
     expect(DEFAULT_SIDEBAR_MODE).toBe("pinned");
   });
 
-  it("keeps a saved button or pinned choice; the old hover mode and anything else fall to the default", () => {
+  it("keeps a saved choice; anything else falls to the default", () => {
     expect(resolveSidebarMode("button")).toBe("button");
     expect(resolveSidebarMode("pinned")).toBe("pinned");
-    expect(resolveSidebarMode("hover")).toBe("pinned");
+    expect(resolveSidebarMode("hover")).toBe("hover");
     expect(resolveSidebarMode("sabit")).toBe("pinned");
     expect(resolveSidebarMode(null)).toBe("pinned");
   });
 
-  it("reads an older hover device (also with the rev22 switch on) as pinned, broken storage as pinned", () => {
-    expect(readSidebarMode(memoryStorage({ [SIDEBAR_MODE_KEY]: "hover", "divizyon.sidebar.autoOpen": "true" }))).toBe("pinned");
+  it("reads a saved hover choice; the older rev22 switch alone and broken storage are pinned", () => {
+    expect(readSidebarMode(memoryStorage({ [SIDEBAR_MODE_KEY]: "hover", "divizyon.sidebar.autoOpen": "true" }))).toBe("hover");
     expect(readSidebarMode(memoryStorage({ "divizyon.sidebar.autoOpen": "true" }))).toBe("pinned");
     expect(readSidebarMode(memoryStorage({ [SIDEBAR_MODE_KEY]: "button" }))).toBe("button");
     expect(readSidebarMode(memoryStorage())).toBe("pinned");
@@ -67,19 +67,19 @@ describe("sidebar mode (Efe rev48; 22 Ara: two modes, pinned by default)", () =>
     expect(writeSidebarMode("button", broken, null)).toBe(false);
   });
 
-  it("the pre-paint scripts narrow the content and close the menu only for the button mode", () => {
+  it("the pre-paint scripts narrow the content and close the menu only for the button and hover modes", () => {
     expect(SIDEBAR_INIT_SCRIPT).toContain(SIDEBAR_MODE_KEY);
-    expect(SIDEBAR_INIT_SCRIPT).toContain('==="button"');
+    expect(SIDEBAR_INIT_SCRIPT).toContain('m==="button"||m==="hover"');
     expect(SIDEBAR_INIT_SCRIPT).toContain('"--sidebar-rail-width","72px"');
     const close = sidebarCloseScript("desktop-sidebar");
     expect(close).toContain('getElementById("desktop-sidebar")');
-    expect(close).toContain('==="button"');
+    expect(close).toContain('m==="button"||m==="hover"');
     expect(close).toContain('setAttribute("data-expanded","false")');
     expect(close).toContain('setAttribute("data-pinned","false")');
   });
 
-  it("the scripts run: button narrows and closes; nothing saved or hover changes nothing", () => {
-    for (const [saved, closed] of [["button", true], ["hover", false], [null, false]] as const) {
+  it("the scripts run: button and hover narrow and close; nothing saved or pinned changes nothing", () => {
+    for (const [saved, closed] of [["button", true], ["hover", true], ["pinned", false], [null, false]] as const) {
       const attrs: Record<string, string> = { "data-expanded": "true", "data-pinned": "true" };
       const props: Record<string, string> = {};
       const localStorage = memoryStorage(saved ? { [SIDEBAR_MODE_KEY]: saved } : {});
@@ -90,6 +90,7 @@ describe("sidebar mode (Efe rev48; 22 Ara: two modes, pinned by default)", () =>
       new Function("localStorage", "document", SIDEBAR_INIT_SCRIPT)(localStorage, document);
       new Function("localStorage", "document", sidebarCloseScript("desktop-sidebar"))(localStorage, document);
       expect(attrs["data-expanded"]).toBe(closed ? "false" : "true");
+      expect(attrs["data-auto-open"]).toBe(closed ? String(saved === "hover") : undefined);
       expect(props["--sidebar-rail-width"]).toBe(closed ? "72px" : undefined);
     }
   });

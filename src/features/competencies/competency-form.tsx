@@ -80,7 +80,7 @@ export function CompetencyForm({ competency }: { competency: CompetencyFormValue
       }
       if (!hasFieldError) setFormError(result.message);
     } catch {
-      setFormError("Yetkinlik kaydedilemedi. Lütfen tekrar deneyin.");
+      setFormError("Yetkinlik kaydedilemedi. Lütfen tekrar dene.");
     }
   }
 
@@ -88,7 +88,7 @@ export function CompetencyForm({ competency }: { competency: CompetencyFormValue
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <div className="flex flex-col gap-2">
         <BackLink href={backHref}>{isNew ? "Yetkinliklere dön" : "Yetkinliğe dön"}</BackLink>
-        <h1>{isNew ? "Yeni yetkinlik" : "Yetkinliği düzenle"}</h1>
+        <h1>{isNew ? "Yeni Yetkinlik" : "Yetkinliği Düzenle"}</h1>
       </div>
 
       <Card className="w-full">
@@ -114,7 +114,7 @@ export function CompetencyForm({ competency }: { competency: CompetencyFormValue
                 aria-describedby={errors.type ? "type-error" : undefined}
                 {...register("type")}
               >
-                <option value="">Seçin</option>
+                <option value="">Seç</option>
                 {COMPETENCY_TYPES.map((type) => (
                   <option key={type} value={type}>
                     {COMPETENCY_TYPE_LABELS[type]}

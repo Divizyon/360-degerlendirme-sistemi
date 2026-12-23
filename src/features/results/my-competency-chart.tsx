@@ -17,6 +17,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { formatScore, RELATIONS, type Relation } from "./calculate-results";
 import type { CompetencyChartRow } from "./my-competency-chart-data";
@@ -33,12 +34,12 @@ const CHART_EXTRA_HEIGHT = 80;
 const SCORE_TICKS = [0, 1, 2, 3, 4, 5];
 
 const chartConfig = {
-  self: { label: RELATION_LABELS.self, color: "var(--chart-self)" },
-  teammate: { label: RELATION_LABELS.teammate, color: "var(--chart-peer)" },
-  mentor: { label: RELATION_LABELS.mentor, color: "var(--chart-mentor)" },
+  self: { label: RELATION_LABELS.self, color: RATER_COLORS.self },
+  teammate: { label: RELATION_LABELS.teammate, color: RATER_COLORS.teammate },
+  mentor: { label: RELATION_LABELS.mentor, color: RATER_COLORS.mentor },
   program_team: {
     label: RELATION_LABELS.program_team,
-    color: "var(--chart-lead)",
+    color: RATER_COLORS.program_team,
     icon: ProgramTeamLegendIcon,
   },
 } satisfies Record<Relation, ChartConfig[string]>;
@@ -56,9 +57,9 @@ function ProgramTeamLegendIcon() {
         width="10.5"
         height="10.5"
         rx="2"
-        fill="var(--chart-lead)"
+        fill={RATER_COLORS.program_team}
         fillOpacity={0.25}
-        stroke="var(--chart-lead)"
+        stroke={RATER_COLORS.program_team}
         strokeWidth={1.5}
         strokeDasharray="3 2"
       />

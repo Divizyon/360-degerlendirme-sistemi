@@ -1,6 +1,6 @@
 // Landing page of the growth comparison (approved draft v5, 22 Aralık): three ways to compare, how the
 // squads moved, and who improved most in the active term.
-import { ChartLine } from "lucide-react";
+import { ChartLine, Flag, type LucideIcon, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
-import { formatScoreValue } from "@/features/results/comparison-shared";
+import { BASELINE_COMPARISON_PATH, formatScoreValue, PEER_COMPARISON_PATH } from "@/features/results/comparison-shared";
 import { scorePercent } from "@/features/results/result-visuals-math";
 
 import type { GrowthHome, TeamStatus } from "./growth-home";
@@ -91,6 +91,45 @@ function KindCard({ kind, title, description, art }: (typeof KINDS)[number]) {
   );
 }
 
+// Efe (23 Ara): the two single-person comparisons have their own pages. Like this page they are open to the
+// program team only (requireRole in their loaders), so whoever sees these cards can open them.
+const PERSON_PAGES: { href: string; title: string; description: string; Icon: LucideIcon }[] = [
+  {
+    href: PEER_COMPARISON_PATH,
+    title: "Akran karşılaştırması",
+    description: "Bir kişinin iki dönemdeki akran puanları.",
+    Icon: UsersRound,
+  },
+  {
+    href: BASELINE_COMPARISON_PATH,
+    title: "Başlangıç karşılaştırması",
+    description: "Bir kişinin başlangıç envanteri ile güncel puanları.",
+    Icon: Flag,
+  },
+];
+
+function PersonPageCard({ href, title, description, Icon }: (typeof PERSON_PAGES)[number]) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className={`flex h-full items-center gap-4 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 transition-colors hover:border-[var(--accent-default)] ${FOCUS}`}
+      >
+        <span
+          aria-hidden="true"
+          className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-card)] bg-[var(--accent-subtle)] text-[var(--accent-text)]"
+        >
+          <Icon className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-heading text-h3 font-semibold">{title}</h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
 function Sparkline({ points }: { points: TeamStatus["points"] }) {
   // One sprint is not a trend.
   if (points.length < 2) return null;
@@ -158,7 +197,8 @@ function TeamRow({ team }: { team: TeamStatus }) {
 export function GrowthHomeView({ home }: { home: GrowthHome }) {
   return (
     <section className="space-y-5" aria-labelledby="growth-heading">
-      <PageHeader title="Gelişim karşılaştırması" titleId="growth-heading" description="Neyi karşılaştırmak istiyorsun?" />
+      {/* Efe (23 Ara): no description under the title; the choice cards start right below it. */}
+      <PageHeader title="Gelişim Karşılaştırması" titleId="growth-heading" />
 
       {home.teams.length === 0 ? (
         <EmptyState
@@ -176,6 +216,11 @@ export function GrowthHomeView({ home }: { home: GrowthHome }) {
           <ul className="grid gap-5 md:grid-cols-3">
             {KINDS.map((item) => (
               <KindCard key={item.kind} {...item} />
+            ))}
+          </ul>
+          <ul className="grid gap-5 md:grid-cols-2">
+            {PERSON_PAGES.map((item) => (
+              <PersonPageCard key={item.href} {...item} />
             ))}
           </ul>
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">

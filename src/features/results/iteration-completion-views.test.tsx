@@ -48,8 +48,10 @@ async function load(requested: string): Promise<OverallCompletionData> {
 describe("program period select (049 EK 1)", () => {
   it("Genel bakış lists program periods and sums their evaluations", async () => {
     const html = renderToStaticMarkup(<TeamOverviewView data={await load("8")} />);
-    expect(html).toContain('<option value="9">Bahar 2027 Dönemi (Açık)</option>');
-    expect(html).toMatch(/<option value="8" selected="">Güz 2026 Dönemi \(Açık\)<\/option>/);
+    // Efe (23 Ara): the shared select (inline label, status under the name) instead of a native one.
+    expect(html).not.toContain("<select");
+    expect(html).toMatch(/<a href="\/genel-bakis\?donem=9"[^>]*>Bahar 2027 Dönemi · Açık<\/a>/);
+    expect(html).toMatch(/<a href="\/genel-bakis\?donem=8" aria-current="page"[^>]*>Güz 2026 Dönemi · Açık<\/a>/);
     expect(html).not.toContain("Sprint 3");
     // 3 tasks from two evaluations; the team card keeps the program period in its link.
     expect(html).toContain("2/3 görev");
@@ -63,7 +65,7 @@ describe("program period select (049 EK 1)", () => {
       <TeamOverviewView data={{ ...(await load("8")), sprints: [sprint], selectedSprint: sprint }} />,
     );
     expect(html).not.toContain("Tüm sprintler");
-    expect(html).toContain('<option value="10" selected="">Sprint 1 (Geçmiş)</option>');
+    expect(html).toMatch(/<a href="\/genel-bakis\?donem=8&amp;sprint=10" aria-current="page"[^>]*>Sprint 1 · Geçmiş<\/a>/);
     // Efe (23 Ara): no "Dönem · Sprint" line under the title; the selects show the choice.
     expect(html).toContain('href="/ilerleme/ekip/1?donem=8&amp;sprint=10"');
   });
@@ -78,7 +80,7 @@ describe("program period select (049 EK 1)", () => {
     expect(html).not.toContain('role="group" aria-label="Sprint"');
     expect(html).toMatch(/<a href="\/ilerleme\?donem=8&amp;sprint=10" aria-current="page"[^>]*>Sprint 1 · Geçmiş<\/a>/);
     expect(html).toContain('href="/ilerleme?donem=8&amp;sprint=11"');
-    expect(html).toContain("10.11.2026 12:00 → 28.11.2026 21:00");
+    expect(html).toContain("10 Kas – 28 Kas 2026, 21:00");
     expect(html).toContain("Değerlendirme tamamlandı");
 
     const detail = findTeamDetail(data, "1");
@@ -90,7 +92,7 @@ describe("program period select (049 EK 1)", () => {
   it("Genel bakış: a program period without evaluations shows the empty state and the select", async () => {
     const html = renderToStaticMarkup(<TeamOverviewView data={await load("9")} />);
     expect(html).toContain("Bu dönemde henüz değerlendirme yok.");
-    expect(html).toContain('id="overview-period-select"');
+    expect(html).toContain('href="/genel-bakis?donem=8"');
   });
 
   it("İlerleme: one list for the program periods, the view tabs in the header; the period-wide reminder", async () => {

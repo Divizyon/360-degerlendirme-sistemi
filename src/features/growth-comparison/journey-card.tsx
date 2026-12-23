@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { selectClassName } from "@/features/period/form-styles";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { formatScoreValue } from "@/features/results/comparison-shared";
 
 import type { Journey } from "./comparison";
@@ -69,19 +69,21 @@ export function JourneyCard({ journey, competencies, firstSprintId, secondSprint
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle as="h2">Bütün sprintlerdeki yolculuk</CardTitle>
-        <CardDescription>Büyük noktalar karşılaştırılan sprintler</CardDescription>
-        <CardAction>
-          <select aria-label="Gösterilen puan" value={shown} onChange={(event) => setMeasure(event.target.value)} className={selectClassName}>
-            <option value={OVERALL}>Genel puan</option>
-            {competencies.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </select>
-        </CardAction>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <CardTitle as="h2">Bütün sprintlerdeki yolculuk</CardTitle>
+          <CardDescription>Büyük noktalar karşılaştırılan sprintler</CardDescription>
+        </div>
+        {/* Only picks from the numbers already on the page, so the address does not change. */}
+        <FilterSelect
+          label="Puan"
+          selectedValue={shown}
+          onSelect={setMeasure}
+          options={[
+            { value: OVERALL, label: "Genel puan", href: "#" },
+            ...competencies.map((row) => ({ value: row.id, label: row.name, href: "#" })),
+          ]}
+        />
       </CardHeader>
       <CardContent className="space-y-3">
         {same ? null : <SideLegend first={people[0].name} second={people[1].name} />}
@@ -91,22 +93,22 @@ export function JourneyCard({ journey, competencies, firstSprintId, secondSprint
           <SectionNote>Bu yetkinlikte gösterilecek puan yok.</SectionNote>
         ) : (
           <TipArea className="overflow-x-auto">
-            <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Sprint sprint puan" className="w-full min-w-[520px]">
+            <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Sprint bazında puanlar" className="w-full min-w-[520px]">
               {SCORE_TICKS.map((tick) => (
                 <g key={tick}>
                   <line x1={40} x2={width - 10} y1={toY(tick)} y2={toY(tick)} stroke="var(--border-default)" />
-                  <text x={28} y={toY(tick) + 4} textAnchor="end" fontSize={13} fill="var(--text-secondary)">
+                  <text x={28} y={toY(tick) + 4} textAnchor="end" fontSize={12} fill="var(--text-secondary)">
                     {tick}
                   </text>
                 </g>
               ))}
               {sprints.map((sprint, i) => (
-                <text key={sprint.id} x={xs[i]} y={TOP + PLOT_HEIGHT + 22} textAnchor="middle" fontSize={13} fill="var(--text-secondary)">
+                <text key={sprint.id} x={xs[i]} y={TOP + PLOT_HEIGHT + 22} textAnchor="middle" fontSize={12} fill="var(--text-secondary)">
                   {sprint.name}
                 </text>
               ))}
               {terms.map((term) => (
-                <text key={term.name} x={term.x} y={height - 6} textAnchor="middle" fontSize={13} fontWeight={600} fill="var(--text-primary)">
+                <text key={term.name} x={term.x} y={height - 6} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--text-primary)">
                   {term.name}
                 </text>
               ))}
@@ -140,7 +142,7 @@ export function JourneyCard({ journey, competencies, firstSprintId, secondSprint
                     x={xs[point.i]}
                     y={toY(point.score) + (point.below ? 26 : -15)}
                     textAnchor="middle"
-                    fontSize={15}
+                    fontSize={14}
                     fontWeight={600}
                     fill="var(--text-primary)"
                   >

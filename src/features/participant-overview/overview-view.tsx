@@ -1,21 +1,24 @@
 // Katılımcının "Genel bakış" sayfası: ne yapman lazım, nasıl gidiyorsun, yeni ne var.
 import Link from "next/link";
 import type * as React from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
 
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
-import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { TASKS_PATH } from "@/features/evaluation/form-return";
 import { formatScore } from "@/features/results/calculate-results";
 import { myResultsPeriodLink } from "@/features/results/my-results-period-param";
+import { sprintChoiceLabel } from "@/features/results/program-name";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
+import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 import type { ActionResult } from "@/lib/action-result";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
-import { formatChange, shortPeriodTitle, type FormsSummary, type OverviewComment } from "./overview";
+import { formatChange, type FormsSummary, type OverviewComment } from "./overview";
 import { ScoreSparkline } from "./score-sparkline";
 
 /** Yorumun geldiği dönemin yorumları; Sonuçlarım bu görünümü bilmiyorsa o dönemin sonucu açılır. */
@@ -34,11 +37,7 @@ type OverviewViewProps = {
 export function OverviewView({ forms, trend, comment, news }: OverviewViewProps) {
   return (
     <section className="flex w-full flex-col gap-5" aria-labelledby="participant-overview-heading">
-      <PageHeader
-        titleId="participant-overview-heading"
-        title="Genel bakış"
-        description="Ne yapman lazım, nasıl gidiyorsun, yeni ne var."
-      />
+      <PageHeader titleId="participant-overview-heading" title="Genel Bakış" />
       {forms.ok ? (
         <FormsSection summary={forms.data} />
       ) : (
@@ -65,8 +64,9 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
         </CardHeader>
         <CardContent className="flex flex-col items-start gap-4">
           <p className="text-[var(--text-secondary)]">Yeni dönem açılınca bildirim gelecek.</p>
-          <Link href="/degerlendirmelerim" className={buttonVariants({ variant: "ghost" })}>
+          <Link href={TASKS_PATH} className={buttonVariants({ variant: "outline", size: "sm" })}>
             Bütün formlar
+            <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </CardContent>
       </Card>
@@ -74,36 +74,48 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
   }
 
   return (
+    // Efe (23 Ara, "arada çok boşluk kalmış"): both cards are as tall as the row; the form card spreads its
+    // content over the height and the type list is compact, so neither card has an empty bottom.
     <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+      {/* Efe (23 Ara, "A4 · İnce bar, büyük oran"): title and the list button on top, a thin bar with the big
+          share, then the count and the last day. No ring and no calendar bar. */}
       <Card>
-        <CardContent className="flex flex-wrap items-center gap-6">
-          <ProgressRing percent={summary.percent} size={132} strokeWidth={14} label="Gönderdiğin formların oranı">
-            <div className="tabular-nums">
-              <div className="font-heading text-h2 font-semibold">%{summary.percent}</div>
-              <div className="text-sm text-[var(--text-secondary)]">
-                {summary.done}/{summary.total} form
-              </div>
+        <CardContent className="flex flex-1 flex-col justify-between gap-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-h2">{summary.headline}</h2>
+              <p className="mt-1.5 text-[var(--text-secondary)]">{sprintChoiceLabel(summary.periodTitle)}</p>
             </div>
-          </ProgressRing>
-          <div className="min-w-0 flex-[1_1_260px]">
-            <h2 className="text-h2">{summary.headline}</h2>
-            <p className="mt-1.5 text-[var(--text-secondary)] tabular-nums">{summary.description}</p>
-            {summary.expired > 0 ? (
-              <StatusMessage variant="warning" className="mt-2">
-                {summary.expired} formun süresi geçti.
-              </StatusMessage>
-            ) : null}
-            {summary.otherLeft > 0 ? (
-              <p className="mt-2 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
-            ) : null}
-            {summary.calendar ? <PeriodCalendar calendar={summary.calendar} /> : null}
-            <Link
-              href="/degerlendirmelerim"
-              className={buttonVariants({ variant: summary.left > 0 ? "default" : "ghost", className: "mt-5" })}
-            >
+            <Link href={TASKS_PATH} className={buttonVariants({ variant: "default", className: "w-fit shrink-0" })}>
               Bütün formlar
             </Link>
           </div>
+          <div className="flex items-center gap-4 sm:gap-6">
+            {/* Fills from zero (overview-meter-rise: --chart-enter-duration, none with reduced motion). */}
+            <MeterBar percent={summary.percent} label="Gönderdiğin formların oranı" className="overview-meter-rise min-w-0 flex-1" />
+            <span className="font-heading text-display leading-none font-semibold text-[var(--accent-text)] tabular-nums">
+              %{summary.percent}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1 text-sm tabular-nums sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+            <span className="text-[var(--text-secondary)]">
+              {summary.done}/{summary.total} form tamam
+            </span>
+            {summary.deadlineLabel ? (
+              <span className="text-[var(--text-secondary)]">
+                {summary.daysLabel ? (
+                  <>
+                    <b className="font-semibold text-[var(--text-primary)]">{summary.daysLabel}</b> ·{" "}
+                  </>
+                ) : null}
+                {summary.deadlineLabel}
+              </span>
+            ) : null}
+          </div>
+          {summary.expired > 0 ? <StatusMessage variant="warning" className="-mt-2">{summary.expired} formun süresi geçti.</StatusMessage> : null}
+          {summary.otherLeft > 0 ? (
+            <p className="-mt-3 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -112,19 +124,19 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
           <CardTitle as="h2">Türlere göre ilerleme</CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="flex flex-col gap-3.5">
+          <ul className="flex flex-col gap-2.5">
             {summary.types.map((type) => (
               <li key={type.relation}>
-                <div className="mb-1.5 flex justify-between gap-3">
+                <div className="mb-1 flex justify-between gap-3 text-sm">
                   <span className="font-semibold">{type.label}</span>
                   <span className="tabular-nums">
                     {type.done}/{type.total}
                   </span>
                 </div>
+                {/* Each evaluation type in its fixed chart colour (chart-colors.ts, design-rules §7). */}
                 <MeterBar
                   percent={(type.done / type.total) * 100}
-                  size="lg"
-                  color="var(--text-primary)"
+                  color={RATER_COLORS[type.relation]}
                   className="rounded-[var(--radius-button)]"
                 />
               </li>
@@ -132,35 +144,6 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
           </ul>
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-function PeriodCalendar({ calendar }: { calendar: NonNullable<FormsSummary["calendar"]> }) {
-  // Yazı kenardan taşmasın: başta sola, sonda sağa yaslanır.
-  const labelStyle: React.CSSProperties =
-    calendar.percent < 20
-      ? { left: 0 }
-      : calendar.percent > 80
-        ? { right: 0 }
-        : { left: `${calendar.percent}%`, transform: "translateX(-50%)" };
-  return (
-    <div className="mt-4 text-sm tabular-nums">
-      <div className="relative h-6">
-        <span className="absolute font-semibold whitespace-nowrap" style={labelStyle}>
-          {calendar.todayLabel}
-        </span>
-      </div>
-      <MeterBar
-        percent={calendar.percent}
-        size="lg"
-        color="var(--text-primary)"
-        className="rounded-[var(--radius-button)]"
-      />
-      <div className="mt-1.5 flex justify-between gap-3 text-[var(--text-secondary)]">
-        <span>{calendar.startLabel}</span>
-        <span>{calendar.endLabel}</span>
-      </div>
     </div>
   );
 }
@@ -180,25 +163,30 @@ function TrendCard({ trend }: { trend: ActionResult<ScoreTrendPoint[]> }) {
         ) : (
           <>
             <div className="tabular-nums">
-              <p className="text-sm text-[var(--text-secondary)]">Son genel puanın, {latest.title}</p>
+              <p className="text-sm text-[var(--text-secondary)]">Son genel puanın, {sprintChoiceLabel(latest.title)}</p>
               <p className="mt-1.5">
                 <span className="font-heading text-display font-semibold">{formatScore(latest.score)}</span>{" "}
                 <span className="text-[var(--text-secondary)]">/ 5</span>
               </p>
               <ChangeLine change={latest.change} single={trend.data.length === 1} />
             </div>
+            {/* The chart takes the height the row leaves (the news card sets it), so there is no empty band
+                between it and the button. */}
             {trend.data.length > 1 ? (
               <ScoreSparkline
-                points={trend.data.map((point) => ({
+                className="min-h-0 flex-1"
+                points={trend.data.map((point, index, all) => ({
                   id: point.periodId,
                   title: point.title,
-                  label: shortPeriodTitle(point.title),
+                  // Efe (23 Ara): one short line per period ("S1 ara"); the full name is the tooltip.
+                  label: compactPeriodLabels(all.map((item) => item.title))[index]!,
                   score: point.score,
                 }))}
               />
             ) : null}
-            <Link href={myResultsPeriodLink(latest.periodId)} className={buttonVariants({ variant: "ghost", className: "mt-auto" })}>
+            <Link href={myResultsPeriodLink(latest.periodId)} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-auto shrink-0" })}>
               Sonuçlarımı gör
+              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </>
         )}
@@ -251,12 +239,14 @@ function NewsCard({ news, comment }: { news: React.ReactNode; comment: OverviewC
         ) : null}
         <div className="mt-auto flex flex-wrap gap-3">
           {comment ? (
-            <Link href={commentsHref(comment.periodId)} className={buttonVariants({ variant: "ghost" })}>
+            <Link href={commentsHref(comment.periodId)} className={buttonVariants({ variant: "outline", size: "sm" })}>
               Yorumları gör
+              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           ) : null}
-          <Link href="/bildirimler" className={buttonVariants({ variant: "ghost" })}>
+          <Link href="/bildirimler" className={buttonVariants({ variant: "outline", size: "sm" })}>
             Tüm bildirimler
+            <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
       </CardContent>

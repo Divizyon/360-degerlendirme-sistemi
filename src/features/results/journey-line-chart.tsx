@@ -1,14 +1,15 @@
 "use client";
 
 // Score lines across the participant's periods. Design rules section 7: 0–5 axis not cut, the value
-// written at every point (so no tooltip), a missing score is a gap and never 0.
+// written at every point (so no tooltip), a missing score is a gap and never 0. Efe (23 Ara): the axis shows one
+// short line per period ("S1 ara", compactPeriodLabels); the full name is the label's tooltip.
 import { useEffect, useRef } from "react";
 import { CartesianGrid, LabelList, Line, LineChart, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-import { wrapAxisLabel } from "@/lib/ui-kit/radar-geometry";
 
 import { formatScore } from "./calculate-results";
+import { compactPeriodLabels } from "./period-axis-labels";
 
 export type JourneySeries = {
   key: string;
@@ -22,7 +23,6 @@ export type JourneySeries = {
 const TICKS = [0, 1, 2, 3, 4, 5];
 /** Narrower than this per period, the labels run into each other; the chart then scrolls sideways. */
 const MIN_POINT_WIDTH = 84;
-const LABEL_LINE_HEIGHT = 15;
 
 export function JourneyLineChart({
   labels,
@@ -39,6 +39,7 @@ export function JourneyLineChart({
   height?: number;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const axisLabels = compactPeriodLabels(labels);
   // When the chart is wider than its card, start at the newest period.
   useEffect(() => {
     const element = scroller.current;
@@ -82,15 +83,12 @@ export function JourneyLineChart({
             tickLine={false}
             axisLine={false}
             interval={0}
-            height={44}
+            height={28}
             padding={{ left: 36, right: 36 }}
             tick={({ x, y, payload }) => (
               <text x={x} y={Number(y) + 10} textAnchor="middle" fontSize={12} fill="var(--text-secondary)">
-                {wrapAxisLabel(labels[Number(payload.value)] ?? "").map((line, row) => (
-                  <tspan key={row} x={x} dy={row === 0 ? 0 : LABEL_LINE_HEIGHT}>
-                    {line}
-                  </tspan>
-                ))}
+                <title>{labels[Number(payload.value)] ?? ""}</title>
+                {axisLabels[Number(payload.value)] ?? ""}
               </text>
             )}
           />

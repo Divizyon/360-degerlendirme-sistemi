@@ -1,5 +1,6 @@
 import type { BankCompetency, BankQuestionView } from "./question-bank";
 import { EDITABLE_QUESTION_TYPES, QUESTION_TYPE_LABELS, type BankQuestionType } from "./schemas";
+import { SERIES_COLORS } from "@/lib/ui-kit/chart-colors";
 
 export type CompetencyCount = {
   name: string;
@@ -31,23 +32,13 @@ export type QuestionBankStats = {
   usageByQuestionId: Record<string, number> | null;
 };
 
-// Efe (23 Ara): eight tones that can be told apart; the same list as the team rings (RING_COLORS in
-// results/team-overview-charts.tsx, a client file, so its values cannot be read on the server).
-export const COMPETENCY_COLORS = [
-  "var(--accent-default)",
-  "var(--status-info-fg)",
-  "var(--status-success-fg)",
-  "var(--status-error-fg)",
-  "var(--type-technical)",
-  "var(--type-peer)",
-  "var(--chart-lead)",
-  "var(--type-self)",
-] as const;
+/** Competencies take the shared category palette in order, like the teams on "Genel bakış". */
+export const COMPETENCY_COLORS = SERIES_COLORS;
 
 export const TYPE_COLORS: Record<BankQuestionType, string> = {
-  scale: "var(--accent-default)",
-  multiple_choice: "var(--status-info-fg)",
-  open_ended: "var(--status-success-fg)",
+  scale: "var(--type-lead)",
+  multiple_choice: "var(--type-progress)",
+  open_ended: "var(--type-peer)",
   true_false: "var(--chart-lead)",
 };
 

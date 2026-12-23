@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { buildParticipantCompletionByTeam, type OverallCompletionData } from "./completion";
-import { OverallCompletionView, teamRateBadgeVariant, teamRateLabel } from "./overall-completion-view";
+import { OverallCompletionView, TeamRateBadge, teamRateLabel } from "./overall-completion-view";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
 
 const PERIOD_ID = "11111111-1111-4111-8111-111111111111";
@@ -188,7 +188,7 @@ describe("OverallCompletionView dark card (tur 2)", () => {
 
     const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
 
-    expect(html).toContain(">Değerlendirme takibi</h1>");
+    expect(html).toContain(">Değerlendirme Takibi</h1>");
     expect(html).toContain("Dönemin bitmesine");
     expect(html).toContain(">3 gün</p>");
     expect(html).toContain("Cum: 2 görev");
@@ -204,17 +204,17 @@ describe("OverallCompletionView dark card (tur 2)", () => {
   });
 });
 
-describe("teamRateBadgeVariant", () => {
-  it("colours rates like the prototype", () => {
-    expect(teamRateBadgeVariant(100)).toBe("success");
-    expect(teamRateBadgeVariant(59)).toBe("error");
-    expect(teamRateBadgeVariant(60)).toBe("warning");
-    expect(teamRateBadgeVariant(99)).toBe("warning");
+describe("TeamRateBadge", () => {
+  it("warns only on the lagging team", () => {
+    expect(renderToStaticMarkup(<TeamRateBadge percent={63} lagging />)).toContain("status-warning-fg");
+    for (const percent of [40, 91, 100]) {
+      expect(renderToStaticMarkup(<TeamRateBadge percent={percent} lagging={false} />)).not.toMatch(/status-(warning|error|success)-fg/);
+    }
   });
 });
 
 describe("teamRateLabel", () => {
-  it("names the team rate apart from assignment statuses, same thresholds as the colours", () => {
+  it("names the team rate apart from assignment statuses, by threshold", () => {
     expect(teamRateLabel(100)).toBe("Hepsi tamam");
     expect(teamRateLabel(99)).toBe("İyi gidiyor");
     expect(teamRateLabel(60)).toBe("İyi gidiyor");

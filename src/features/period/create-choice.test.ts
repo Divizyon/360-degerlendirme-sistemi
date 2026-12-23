@@ -66,7 +66,7 @@ describe("links", () => {
   });
 
   it("the wizard goes back to the choice screen", () => {
-    expect(WIZARD_BACK_LINK).toEqual({ href: "/donemler/yeni", label: "Değerlendirme oluştur" });
+    expect(WIZARD_BACK_LINK).toEqual({ href: "/donemler/yeni", label: "Değerlendirme Oluştur" });
   });
 
   it("the choice screen goes back to the iteration's list", () => {
@@ -116,9 +116,9 @@ describe("loadCreateChoice", () => {
   });
 
   it("checks permission before reading any data", async () => {
-    const d = deps({ authorize: vi.fn(async () => ({ ok: false as const, message: "Bu sayfaya erişim yetkiniz yok." })) });
+    const d = deps({ authorize: vi.fn(async () => ({ ok: false as const, message: "Bu sayfaya erişim yetkin yok." })) });
     const result = await loadCreateChoice(d, undefined, NOW);
-    expect(result).toEqual({ ok: false, message: "Bu sayfaya erişim yetkiniz yok." });
+    expect(result).toEqual({ ok: false, message: "Bu sayfaya erişim yetkin yok." });
     expect(d.listIterations).not.toHaveBeenCalled();
   });
 

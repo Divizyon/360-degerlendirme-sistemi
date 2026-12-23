@@ -29,7 +29,7 @@ export type InventoryKindConfig = {
 
 export const INVENTORY_CONFIG: Record<InventoryKind, InventoryKindConfig> = {
   baseline_inventory: {
-    title: "Başlangıç envanteri aktarımı",
+    title: "Başlangıç Envanteri Aktarımı",
     templateUrl: "/aktarim/baslangic-envanteri/sablon",
     templateFileName: "baslangic-envanteri-sablonu.csv",
     noPeriodsMessage: "Başlangıç envanteri dönemi yok. Önce dönem oluşturulmalı ve sorular eklenmeli.",
@@ -37,7 +37,7 @@ export const INVENTORY_CONFIG: Record<InventoryKind, InventoryKindConfig> = {
     noTemplateItemsMessage: "Başlangıç envanteri maddeleri henüz tanımlanmadı.",
   },
   end_inventory: {
-    title: "Bitiş envanteri aktarımı",
+    title: "Bitiş Envanteri Aktarımı",
     templateUrl: "/aktarim/bitis-envanteri/sablon",
     templateFileName: "bitis-envanteri-sablonu.csv",
     noPeriodsMessage: "Bitiş envanteri dönemi yok. Önce dönem oluşturulmalı ve sorular eklenmeli.",
@@ -277,13 +277,13 @@ export function pickAnswers(parsed: Record<string, unknown>, items: readonly Inv
 
 /** AC4: aynı katılımcı tekrar yüklenirse ne yapılacağı. */
 export const duplicateModeSchema = z.enum(["update", "skip"], {
-  error: "Mevcut kayıtlar için güncelle ya da atla seçeneğini seçin.",
+  error: "Mevcut kayıtlar için güncelle ya da atla seçeneğini seç.",
 });
 export type DuplicateMode = z.infer<typeof duplicateModeSchema>;
 
-const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seçin.";
-export const NO_PERIOD = "Dosyanın ait olduğu dönemi seçin.";
-export const PERIOD_NOT_FOUND = "Seçilen envanter dönemi bulunamadı. Sayfayı yenileyip dönemi yeniden seçin.";
+const NO_FILE = "Yüklenecek CSV ya da XLSX dosyasını seç.";
+export const NO_PERIOD = "Dosyanın ait olduğu dönemi seç.";
+export const PERIOD_NOT_FOUND = "Seçilen envanter dönemi bulunamadı. Sayfayı yenileyip dönemi yeniden seç.";
 
 export const inventoryPeriodIdSchema = z.guid({ error: NO_PERIOD });
 

@@ -36,7 +36,7 @@ export function QuestionSetSection({
         <EmptyState
           icon={<ListChecksIcon />}
           title="Dönem seçilmedi"
-          description="Soruları görmek ya da tanımlamak için dönemi seçin."
+          description="Soruları görmek ya da tanımlamak için dönemi seç."
         />
       </>
     );
@@ -46,7 +46,10 @@ export function QuestionSetSection({
     return (
       <>
         <IterationPicker iterations={iterations} selectedId={selected.id} basePath={basePath} />
-        <h2 className="text-lg font-semibold">{selected.name} için envanter soruları</h2>
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2 className="text-lg font-semibold">{selected.name} için envanter soruları</h2>
+          <span className="text-sm text-[var(--text-secondary)] tabular-nums">{questions.length} soru</span>
+        </div>
         <StatusMessage variant="warning" className="font-medium">
           {QUESTION_SET_MESSAGES.locked}
         </StatusMessage>

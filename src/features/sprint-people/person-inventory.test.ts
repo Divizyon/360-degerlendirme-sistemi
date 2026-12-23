@@ -75,7 +75,7 @@ describe("buildPersonInventory (kişi sayfası envanter)", () => {
     const html = renderToStaticMarkup(createElement(PersonInventorySection, { inventory }));
     expect(html).toContain("Envanter testi sonuçları");
     expect(html).toContain("3,6");
-    expect(html).toContain("+0,6 · Artış");
+    expect(html).toMatch(/lucide-arrow-up[\s\S]*?\+0,6/);
 
     const empty = buildPersonInventory({ participantId: ME, iterationId: 7, sectionRows: [], typeRows: [], periodOrder: [], names });
     expect(renderToStaticMarkup(createElement(PersonInventorySection, { inventory: empty }))).toContain(NO_INVENTORY_TEXT);

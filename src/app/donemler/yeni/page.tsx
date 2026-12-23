@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import {
   createChoiceFromSearchParams,
   initialSourceForChoice,
@@ -27,7 +28,7 @@ import { SprintWizardScreen } from "@/features/period/sprint-wizard-screen";
 import { InventoryCreateContent } from "./inventory-create-content";
 
 export const metadata: Metadata = {
-  title: "Değerlendirme oluştur",
+  title: "Değerlendirme Oluştur",
 };
 
 export default function NewPeriodPage({ searchParams }: PageProps<"/donemler/yeni">) {
@@ -55,6 +56,7 @@ async function NewPeriodContent({
 }: {
   searchParams: PageProps<"/donemler/yeni">["searchParams"];
 }) {
+  await redirectDirector();
   const params = await searchParams;
   // 042: without `?tur=` (or the older `?kaynak=bagimsiz`) the page first asks
   // which kind of evaluation to create.
@@ -155,7 +157,7 @@ function MessageCard({ children }: { children: React.ReactNode }) {
   return (
     <Card className="mx-auto w-full max-w-4xl">
       <CardHeader>
-        <CardTitle as="h1">Değerlendirme oluştur</CardTitle>
+        <CardTitle as="h1">Değerlendirme Oluştur</CardTitle>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

@@ -43,6 +43,7 @@ import {
   type QuestionAverage,
   type TypeDirection,
 } from "./evaluation-type-page";
+import { titleCaseTr } from "@/lib/title-case";
 import type { EvaluationTypePageData } from "./evaluation-type-page-data";
 import { evaluationTypeHref, evaluationTypeOf, type EvaluationTypeKey } from "./evaluation-types";
 import { periodDetailHeading, periodDetailPath } from "./period-detail";
@@ -77,7 +78,7 @@ export function EvaluationTypePageView({
     <>
       <BackLink href={periodDetailPath(period.id)}>{periodDetailHeading(period)}</BackLink>
       <PageHeader
-        title={type.label}
+        title={titleCaseTr(type.label)}
         description={<span className="tabular-nums">{typePageSubtitle(period, current)}</span>}
         actions={
           <Link href={typeFormHref(period)} className={cn(buttonVariants({ variant: "outline" }), "gap-2")}>
@@ -90,7 +91,7 @@ export function EvaluationTypePageView({
       <BrowserTabs
         label="Değerlendirme türleri"
         current={typeKey}
-        tabs={tabs.map((tab) => ({ key: tab.key, label: tab.label, href: evaluationTypeHref(period.id, tab.key), icon: tab.icon }))}
+        tabs={tabs.map((tab) => ({ key: tab.key, label: titleCaseTr(tab.label), href: evaluationTypeHref(period.id, tab.key), icon: tab.icon }))}
       >
         <div className="flex flex-col gap-6">
 
@@ -147,7 +148,7 @@ function AverageBars({ items }: { items: readonly QuestionAverage[] }) {
           </div>
           <div aria-hidden="true" className="h-3 rounded-[4px] bg-[var(--bg-muted)]">
             <div
-              className="h-full rounded-[4px] bg-[var(--text-primary)]"
+              className="h-full rounded-[4px] bg-[var(--chart-single)]"
               style={{ width: `${averagePercent(item.average)}%` }}
             />
           </div>

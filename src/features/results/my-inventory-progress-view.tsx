@@ -4,7 +4,8 @@
 // numbers come from the database and my-inventory-progress.ts. The group
 // selection is a plain GET form, so it works without JavaScript.
 import { ArrowDown, ArrowUp, ClipboardList } from "lucide-react";
-import Link from "next/link";
+
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { GapChart, ScorePairChart } from "@/components/inventory-progress-charts";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +28,6 @@ import type {
   MemberSectionCell,
 } from "@/features/mentor-inventory-progress/inventory-progress";
 import { formatGap, gapDirection } from "@/features/mentor-inventory-progress/inventory-progress";
-import { changeTint } from "@/components/ui-kit/heatmap";
 import { selectClassName } from "@/features/period/form-styles";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
@@ -50,15 +50,8 @@ export function MyInventoryProgressView({ data }: { data: MyInventoryPageData })
   return (
     <section className="flex w-full flex-col gap-6" aria-labelledby="inventory-progress-heading">
       <div className="flex flex-col gap-3">
-        <div>
-          <Link
-            href="/sonuclarim"
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            ← Sonuçlarıma dön
-          </Link>
-        </div>
-        <h1 id="inventory-progress-heading">Envanter gelişimi</h1>
+        <BackLink href="/sonuclarim">Sonuçlarıma dön</BackLink>
+        <h1 id="inventory-progress-heading">Envanter Gelişimi</h1>
         {progress ? (
           <p className="text-sm text-[var(--text-secondary)]">{progress.group.label}</p>
         ) : null}
@@ -132,7 +125,7 @@ function ProgressContent({ progress }: { progress: MyInventoryProgress }) {
         </CardHeader>
         <CardContent>
           <ScorePairChart
-            label="Bölüm bazında başlangıç ve bitiş envanteri puanlarınız; ayrıntılar aşağıdaki tabloda"
+            label="Bölüm bazında başlangıç ve bitiş envanteri puanların; ayrıntılar aşağıdaki tabloda"
             rows={progress.sections.map((cell) => ({
               name: cell.section,
               baseline: cell.baseline,
@@ -208,7 +201,7 @@ function SectionTable({ sections }: { sections: readonly MemberSectionCell[] }) 
         olarak gösterilir. Eksik ya da karşılaştırılamayan bölümde fark hesaplanmaz.
       </p>
       <Table>
-        <TableCaption className="sr-only">Bölüm bazında envanter puanlarınız ve farkları</TableCaption>
+        <TableCaption className="sr-only">Bölüm bazında envanter puanların ve farkları</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead scope="col">Bölüm</TableHead>
@@ -235,7 +228,7 @@ function SectionTable({ sections }: { sections: readonly MemberSectionCell[] }) 
               <TableCell className="text-right tabular-nums">
                 {cell.end === null ? EMPTY_CELL : formatScore(cell.end)}
               </TableCell>
-              <TableCell className="text-right" style={{ background: changeTint(cell.gap) }}>
+              <TableCell className="text-right">
                 <GapText gap={cell.gap} />
               </TableCell>
             </TableRow>
@@ -284,7 +277,7 @@ function AnswerChanges({ answers }: { answers: readonly AnswerChange[] }) {
     <section aria-labelledby="inventory-answer-changes" className="flex flex-col gap-3">
       <h2 id="inventory-answer-changes">Cevap değişimleri</h2>
       <p className="text-sm text-[var(--text-secondary)]">
-        Puanlanmayan envanter sorularında başlangıç ve bitiş cevabınız. Bu cevaplar puana girmez.
+        Puanlanmayan envanter sorularında başlangıç ve bitiş cevabın. Bu cevaplar puana girmez.
       </p>
       {answers.length === 0 ? (
         <p className="text-sm text-[var(--text-secondary)]">Bu envanterde puanlanmayan soru yok.</p>

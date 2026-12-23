@@ -8,7 +8,7 @@ import { parsePeriodParam } from "@/features/mentor-team-results/load-mentor-tea
 import { MentorTeamResultsView, PERIOD_PARAM } from "@/features/mentor-team-results/mentor-team-results-view";
 
 export const metadata: Metadata = {
-  title: "Ekip sonuçları",
+  title: "Ekip Sonuçları",
 };
 
 export default function MentorTeamResultsPage({ searchParams }: PageProps<"/ekip-sonuclarim">) {

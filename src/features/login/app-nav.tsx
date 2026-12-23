@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
@@ -26,7 +26,13 @@ import {
 } from "@/components/ui/dialog";
 import type { Tone } from "@/lib/ui-kit/tones";
 import type { Role } from "@/lib/auth/roles";
-import { PINNED_SIDEBAR_WIDTH, RAIL_SIDEBAR_WIDTH, SIDEBAR_RAIL_WIDTH_VAR, sidebarCloseScript } from "@/lib/sidebar-mode";
+import {
+  PINNED_SIDEBAR_WIDTH,
+  RAIL_SIDEBAR_WIDTH,
+  SIDEBAR_RAIL_WIDTH_VAR,
+  sidebarCloseScript,
+  type SidebarMode,
+} from "@/lib/sidebar-mode";
 import { useSidebarMode } from "@/lib/sidebar-preference";
 
 import { AppLogo, SidebarLogo } from "./app-logo";
@@ -68,12 +74,15 @@ const SIDEBAR_LINK_ACTIVE =
 // Efe (23 Ara): hover and keyboard focus are clearly visible but weaker than the selected item:
 // amber tint background, amber accent text and a half-opacity amber line on the left (the selected
 // item has the full line, its own background and bold text). Colours change in 150ms (kept with
-// reduced motion; there is no movement).
+// reduced motion). Efe (23 Ara): the content also slides 5px to the right and the icon grows a little
+// (200ms; no movement with reduced motion).
 const SIDEBAR_LINK_IDLE = [
   "font-medium text-[var(--sidebar-foreground)]",
   "before:absolute before:inset-y-2.5 before:-left-3 before:w-[3px] before:rounded-r-[3px] before:bg-[var(--accent-on-inverse)] before:opacity-0 before:transition-opacity before:duration-150",
   "hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-text)] hover:before:opacity-50",
   "focus-visible:bg-[var(--accent-subtle)] focus-visible:text-[var(--accent-text)] focus-visible:before:opacity-50",
+  "[&>span]:transition-transform [&>span]:duration-200 [&>span]:ease-out motion-safe:hover:[&>span]:translate-x-[5px] motion-safe:focus-visible:[&>span]:translate-x-[5px]",
+  "[&_svg]:transition-transform [&_svg]:duration-200 [&_svg]:ease-out motion-safe:hover:[&_svg]:scale-115 motion-safe:focus-visible:[&_svg]:scale-115",
 ].join(" ");
 
 export const DESKTOP_SIDEBAR_ID = "desktop-sidebar";
@@ -81,10 +90,45 @@ export const DESKTOP_SIDEBAR_ID = "desktop-sidebar";
 /**
  * Whether the desktop menu is open. "Her zaman açık" (pinned, the default since Efe 22 Ara)
  * keeps it open whatever happens; in the button mode only the menu button opens it (REV18).
- * Efe (22 Ara): the hover/focus mode ("Fareyle aç") is gone.
+ * "Fareyle aç" (back since Efe, 23 Ara): the pointer or keyboard focus on the menu opens it; after a
+ * deliberate close (Esc, backdrop, link) it stays closed until the pointer or focus leaves.
  */
-export function sidebarExpanded(state: { pinned: boolean; buttonOpen: boolean }): boolean {
-  return state.pinned || state.buttonOpen;
+export function sidebarExpanded(state: { mode: SidebarMode; buttonOpen: boolean } & SidebarPresence): boolean {
+  if (state.mode === "pinned") return true;
+  if (state.mode === "hover") return !state.dismissed && (state.hoverOpen || state.focusOpen);
+  return state.buttonOpen;
+}
+
+export type SidebarPresence = { hoverOpen: boolean; focusOpen: boolean; dismissed: boolean };
+
+export type SidebarPresenceEvent =
+  | { type: "pointerEnter" }
+  | { type: "pointerLeave" }
+  /** `keyboard`: the focused element matches :focus-visible (Tab), not focus left behind by a mouse click. */
+  | { type: "focusIn"; keyboard: boolean }
+  | { type: "focusOut" }
+  | { type: "dismiss" };
+
+export const INITIAL_SIDEBAR_PRESENCE: SidebarPresence = { hoverOpen: false, focusOpen: false, dismissed: false };
+
+/**
+ * Pointer and focus inputs of the hover mode. Only keyboard focus keeps the menu open after the
+ * pointer leaves; a link focused by a click does not, so the menu does not stick open (Efe).
+ */
+export function nextSidebarPresence(state: SidebarPresence, event: SidebarPresenceEvent): SidebarPresence {
+  switch (event.type) {
+    case "pointerEnter":
+      // Coming in anew always opens it, also when the backdrop closed it while the pointer was outside.
+      return { ...state, hoverOpen: true, dismissed: false };
+    case "pointerLeave":
+      return { ...state, hoverOpen: false, dismissed: false };
+    case "focusIn":
+      return { ...state, focusOpen: event.keyboard };
+    case "focusOut":
+      return { ...state, focusOpen: false, dismissed: false };
+    case "dismiss":
+      return { ...state, dismissed: true };
+  }
 }
 
 /** Menu button of the desktop rail (REV18): the only way to open the menu; same place when open, then it closes. */
@@ -148,16 +192,19 @@ export function AppNav({
   const asideRef = useRef<HTMLElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   // Efe rev48 / 22 Ara: "pinned" (default) keeps the desktop menu open beside the content;
-  // "button": only the menu button opens and closes it.
+  // "button": only the menu button opens and closes it. "hover": pointer or keyboard focus opens it.
   const sidebarMode = useSidebarMode();
   const pinned = sidebarMode === "pinned";
   const [buttonOpen, setButtonOpen] = useState(false);
-  const isSidebarExpanded = sidebarExpanded({ pinned, buttonOpen });
+  // Pointer/focus inputs of the hover mode; `dismissed`: closed on purpose while still inside.
+  const [presence, updatePresence] = useReducer(nextSidebarPresence, INITIAL_SIDEBAR_PRESENCE);
+  const isSidebarExpanded = sidebarExpanded({ mode: sidebarMode, buttonOpen, ...presence });
 
   // Pinned: links, Esc and page changes never close it.
   const collapseSidebar = useCallback(() => {
     if (pinned) return;
     setButtonOpen(false);
+    updatePresence({ type: "dismiss" });
   }, [pinned]);
 
   // The content sits beside the menu: the open menu's width when pinned, the rail's otherwise
@@ -208,7 +255,7 @@ export function AppNav({
     >
       {/* Blurred backdrop behind the expanded desktop sidebar; fades in lockstep with sidebar motion.
           Never with the pinned menu: it sits beside the content, nothing to cover or click away (rev48).
-          Always rendered, so a device in the button mode gets the same markup before hydration. */}
+          Always rendered, so a device in another mode gets the same markup before hydration. */}
       <div
         aria-hidden="true"
         data-sidebar-backdrop=""
@@ -228,8 +275,15 @@ export function AppNav({
         aria-label="Yan menü"
         data-expanded={isSidebarExpanded ? "true" : "false"}
         data-pinned={pinned ? "true" : "false"}
-        // The inline script after the menu may close it before hydration (button mode).
+        data-auto-open={sidebarMode === "hover" ? "true" : "false"}
+        // The inline script after the menu may close it before hydration (button and hover modes).
         suppressHydrationWarning
+        onMouseEnter={() => updatePresence({ type: "pointerEnter" })}
+        onMouseLeave={() => updatePresence({ type: "pointerLeave" })}
+        onFocus={(event) => updatePresence({ type: "focusIn", keyboard: event.target.matches(":focus-visible") })}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) updatePresence({ type: "focusOut" });
+        }}
         className={cn(
           "hidden border-r border-[var(--sidebar-hover)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] group/side lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[72px] lg:flex-col lg:overflow-hidden lg:will-change-[width] lg:transition-[width,box-shadow] lg:data-[expanded=true]:w-[272px] lg:data-[expanded=true]:shadow-[var(--shadow-sidebar)] lg:data-[pinned=true]:shadow-none",
           SIDEBAR_MOTION,
@@ -271,9 +325,9 @@ export function AppNav({
           </Link>
         </div>
 
-        {/* rev48: the pinned menu is always open, so no button. Hidden by CSS (not left out), so the
+        {/* rev48: the pinned menu is always open and the hover menu opens by itself, so no button. Hidden by CSS (not left out), so the
             pre-paint script can switch a button-mode device without the links jumping. */}
-        <div className="shrink-0 px-3 pt-3 group-data-[pinned=true]/side:hidden">
+        <div className="shrink-0 px-3 pt-3 group-data-[pinned=true]/side:hidden group-data-[auto-open=true]/side:hidden">
           <SidebarToggle ref={toggleRef} expanded={isSidebarExpanded} onToggle={toggleSidebar} />
         </div>
 
@@ -299,7 +353,7 @@ export function AppNav({
                     ) : null}
                     <p
                       className={cn(
-                        "w-[222px] shrink-0 -translate-x-1 pl-[14px] text-[11px] leading-4 font-bold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-muted)] uppercase opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
+                        "w-[222px] shrink-0 -translate-x-1 pl-[14px] text-[11px] leading-4 font-semibold tracking-[0.12em] whitespace-nowrap text-[var(--sidebar-muted)] uppercase opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                         SIDEBAR_MOTION,
                       )}
                     >
@@ -360,7 +414,7 @@ export function AppNav({
         </nav>
 
       </aside>
-      {/* Efe (22 Ara): before the first paint, a device in the button mode closes the menu the server
+      {/* Efe (22 Ara): before the first paint, a device in the button or hover mode closes the menu the server
           rendered open (the default), so it does not flash open until hydration. */}
       <script dangerouslySetInnerHTML={{ __html: sidebarCloseScript(DESKTOP_SIDEBAR_ID) }} />
 
@@ -653,7 +707,7 @@ export function AppNav({
               <span aria-hidden="true" data-sheet-wordmark="" className="inline-flex">
                 <Wordmark360 subtitle="always" className="text-[22px] lg:text-[22px]" />
               </span>
-              <DialogTitle>Diğer sayfalar</DialogTitle>
+              <DialogTitle>Diğer Sayfalar</DialogTitle>
             </DialogHeader>
             <nav aria-label="Diğer menü öğeleri" className="mt-4 flex flex-col gap-1">
               {mobileNav.moreItems.map((item) => {
@@ -721,15 +775,15 @@ function UserMenu({ role, userName }: { role: Role; userName: string | null }) {
         <span
           aria-hidden="true"
           style={{ background: `var(--avatar-${role})` }}
-          className="inline-flex size-[34px] items-center justify-center rounded-full border-2 border-[var(--bg-surface)] text-xs font-bold text-[var(--avatar-text)]"
+          className="inline-flex size-[34px] items-center justify-center rounded-full border-2 border-[var(--bg-surface)] text-xs font-semibold text-[var(--avatar-text)]"
         >
           {userInitials(userName, role)}
         </span>
         <span className="hidden leading-tight lg:block">
-          <b className="block text-[13px] font-semibold text-[var(--text-primary)]">
+          <b className="block text-sm font-semibold text-[var(--text-primary)]">
             {userName ?? ROLE_DISPLAY_LABELS[role]}
           </b>
-          <span className="block text-[11.5px] text-[var(--text-secondary)]">{ROLE_DISPLAY_LABELS[role]}</span>
+          <span className="block text-xs text-[var(--text-secondary)]">{ROLE_DISPLAY_LABELS[role]}</span>
         </span>
         <ChevronDown className="size-[15px]" aria-hidden="true" />
       </Popover.Trigger>

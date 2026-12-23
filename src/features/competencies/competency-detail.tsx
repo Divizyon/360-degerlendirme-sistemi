@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { LongText } from "@/components/ui-kit/long-text";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import {
   bankFilterQuery,
   bankQuestionEditPath,
@@ -96,9 +97,9 @@ export function CompetencyDetail({ detail }: { detail: CompetencyDetailData }) {
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle as="h2">Bağlı sorular</CardTitle>
           {questions.length > 0 && (
-            <Link href={competencyBankHref(competency.id)} className="text-sm font-semibold">
+            <LinkButton href={competencyBankHref(competency.id)} arrow>
               Soru havuzunda gör
-            </Link>
+            </LinkButton>
           )}
         </CardHeader>
         <CardContent>
@@ -106,7 +107,7 @@ export function CompetencyDetail({ detail }: { detail: CompetencyDetailData }) {
             <EmptyState
               icon={<CircleHelp />}
               title="Bu yetkinliğe bağlı soru yok"
-              description="Soru havuzunda yeni soru eklerken bu yetkinliği seçebilirsiniz."
+              description="Soru havuzunda yeni soru eklerken bu yetkinliği seçebilirsin."
             />
           ) : (
             <ul className="flex flex-col divide-y divide-[var(--border-default)]">
@@ -116,9 +117,7 @@ export function CompetencyDetail({ detail }: { detail: CompetencyDetailData }) {
                     <LongText text={question.body} />
                   </div>
                   <Badge>{questionTypeLabel(question.questionType)}</Badge>
-                  <Link href={bankQuestionEditPath(question.id)} className="text-sm font-semibold">
-                    Soruyu aç
-                  </Link>
+                  <LinkButton href={bankQuestionEditPath(question.id)}>Soruyu aç</LinkButton>
                 </li>
               ))}
             </ul>

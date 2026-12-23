@@ -13,7 +13,7 @@ import { FixableRows } from "@/features/import-row-fix/fixable-rows";
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Aktarım detayı",
+  title: "Aktarım Detayı",
 };
 
 const dateTimeFormat = new Intl.DateTimeFormat("tr-TR", {

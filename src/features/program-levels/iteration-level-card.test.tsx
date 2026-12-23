@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { formatBound, IterationLevelCard, levelStars } from "./iteration-level-card";
+import { IterationLevelsTable } from "./iteration-levels-table";
 import { IterationLevelsEditor, parseScoreInput, validateRows } from "./iteration-levels-editor";
 
 const LEVELS = [
@@ -60,7 +61,7 @@ describe("IterationLevelsEditor", () => {
 
   it("program ekibine düzenlenebilir satırlar, sıra/sil düğmeleri ve Kaydet gösterir", () => {
     const html = renderToStaticMarkup(
-      <IterationLevelsEditor iterationId={97} levels={stored} updatedAt={null} canEdit onSave={vi.fn()} />,
+      <IterationLevelsEditor iterationId={97} levels={stored} updatedAt={null} onSave={vi.fn()} />,
     );
     expect(html).toContain('value="Yetkin"');
     expect(html).toContain('value="3,99"');
@@ -73,9 +74,10 @@ describe("IterationLevelsEditor", () => {
 
   it("direktöre salt okunur gösterir; boşluk varsa uyarır", () => {
     const html = renderToStaticMarkup(
-      <IterationLevelsEditor iterationId={97} levels={[stored[0], stored[3]]} updatedAt={null} canEdit={false} onSave={vi.fn()} />,
+      <IterationLevelsTable levels={[stored[0], stored[3]]} />,
     );
-    expect(html).not.toContain("Kaydet");
+    expect(html).not.toContain("<input");
+    expect(html).toContain("1,00 – 1,99");
     expect(html).toContain("Seviyeleri program ekibi düzenler.");
     expect(html).toContain("2,00 – 3,99");
     expect(html).toContain("Tanımlı aralık dışında");

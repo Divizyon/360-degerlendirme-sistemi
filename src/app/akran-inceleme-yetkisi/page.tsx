@@ -13,14 +13,14 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
   // Efe (22 Ara): görünen ad "Hesap yetkisi"; URL ve veritabanı adları (peer_review_grants) aynı kalır.
-  title: "Hesap yetkisi",
+  title: "Hesap Yetkisi",
 };
 
 export default function PeerReviewGrantsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Hesap yetkisi"
+        title="Hesap Yetkisi"
         description="Program ekibinden kimlerin akran değerlendirme kayıtlarını inceleyebileceğini yönet."
       />
 

@@ -2,15 +2,18 @@
 // Server Component: iterasyon, görünüm ve bölüm seçimi bağlantı ve GET formuyla yapılır.
 // Tasarım: ekran taslağı (US 9.2.2 tuvali, PO onayı 17 Aralık) ve docs/design/design-rules.md.
 import Link from "next/link";
-import { ClipboardList, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronDown, ClipboardList, TrendingDown, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { GapChart, ScorePairChart } from "@/components/inventory-progress-charts";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatScore } from "@/features/results/calculate-results";
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
+import { InfoTip } from "@/components/ui-kit/info-tip";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { ROW_ACTION, ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
@@ -38,8 +41,7 @@ const STATUS_NOTES: Record<Exclude<MemberProgress["status"], "compared">, string
 
 type View = "members" | "sections";
 
-const TITLE = "Envanter gelişimi";
-const DESCRIPTION = "Ekibindeki üyelerin başlangıç ve bitiş envanteri arasındaki fark, form bölümü bazında";
+const TITLE = "Envanter Gelişimi";
 
 export function InventoryProgressView({
   data,
@@ -53,7 +55,7 @@ export function InventoryProgressView({
   if (data.selected === null || data.progress === null) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title={TITLE} description={DESCRIPTION} />
+        <PageHeader title={TITLE} />
         <EmptyState
           icon={<ClipboardList />}
           role="status"
@@ -68,76 +70,53 @@ export function InventoryProgressView({
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Efe (23 Ara, rol revizesi): no description; the team and period show in the "Dönem" select, the score
+          note in the (i) next to the title, the two views as browser tabs at the top. */}
       <PageHeader
-        title={TITLE}
-        description={`${DESCRIPTION} · ${[selected.teamName, selected.iterationName].filter(Boolean).join(" · ")}`}
+        title={
+          <>
+            {TITLE}
+            <InfoTip text={SCORE_NOTE} />
+          </>
+        }
+        actions={<GroupPicker groups={data.groups} selected={selected} view={view} />}
       />
-      {data.groups.length > 1 ? <GroupPicker groups={data.groups} selected={selected} view={view} /> : null}
-      <TeamOverview progress={progress} />
-      <StatusMessage variant="info">{SCORE_NOTE}</StatusMessage>
-      <ViewTabs groupKey={selected.key} view={view} />
-      {view === "members" ? (
-        <MemberCards progress={progress} groupKey={selected.key} />
-      ) : (
-        <SectionComparisonPanel progress={progress} groupKey={selected.key} sectionParam={sectionParam} />
-      )}
+      <BrowserTabs label="Görünüm" current={view} tabs={viewTabs(selected.key)}>
+        <div className="flex flex-col gap-6">
+          <TeamOverview progress={progress} />
+          {view === "members" ? (
+            <MemberCards progress={progress} groupKey={selected.key} />
+          ) : (
+            <SectionComparisonPanel progress={progress} groupKey={selected.key} sectionParam={sectionParam} />
+          )}
+        </div>
+      </BrowserTabs>
     </div>
   );
 }
 
 function GroupPicker({ groups, selected, view }: { groups: GroupOption[]; selected: GroupOption; view: View }) {
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="inventory-progress-group">
-      <h2 id="inventory-progress-group" className="text-h3">
-        İterasyon
-      </h2>
-      <PeriodSelect
-        label="İterasyon"
-        hideLabel
-        selectedId={selected.key}
-        options={groups.map((group) => ({
-          id: group.key,
-          label: group.label,
-          href: teamProgressHref(group.key, { sectionView: view === "sections" }),
-        }))}
-      />
-    </section>
+    <PeriodSelect
+      label="Dönem"
+      selectedId={selected.key}
+      options={groups.map((group) => ({
+        id: group.key,
+        label: group.label,
+        // The team (left out of the label when there is one team) as the second line.
+        description: group.teamName,
+        href: teamProgressHref(group.key, { sectionView: view === "sections" }),
+      }))}
+    />
   );
 }
 
-function ViewTabs({ groupKey, view }: { groupKey: string; view: View }) {
-  const tabs = [
-    { id: "members" as const, label: "Üye bazında", href: teamProgressHref(groupKey) },
-    { id: "sections" as const, label: "Bölüm karşılaştırması", href: teamProgressHref(groupKey, { sectionView: true }) },
+/** "Üye bazında" / "Bölüm karşılaştırması" as browser tabs at the top (UI/UX review, Efe 23 Ara). */
+function viewTabs(groupKey: string) {
+  return [
+    { key: "members", label: "Üye Bazında", href: teamProgressHref(groupKey) },
+    { key: "sections", label: "Bölüm Karşılaştırması", href: teamProgressHref(groupKey, { sectionView: true }) },
   ];
-  return (
-    <nav
-      aria-label="Görünüm"
-      className="inline-flex w-fit flex-wrap gap-0.5 rounded-[var(--radius-card)] bg-[var(--bg-muted)] p-1"
-    >
-      {tabs.map((tab) => {
-        const active = tab.id === view;
-        return (
-          <Link
-            scroll={false}
-            key={tab.id}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative inline-flex min-h-9 items-center rounded-[var(--radius-button)] px-3.5 py-1.5 text-sm font-semibold transition-colors",
-              "after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-              active
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-rest)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-            )}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
 }
 
 function MemberCards({ progress, groupKey }: { progress: TeamProgress; groupKey: string }) {
@@ -185,8 +164,15 @@ function MemberCard({ member, groupKey }: { member: MemberProgress; groupKey: st
           rows={member.sections.map((cell) => ({ name: cell.section, baseline: cell.baseline, end: cell.end }))}
         />
         <details className={cn(ROW_ACTION, "group")}>
-          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold underline-offset-4 hover:underline">
+          {/* Efe (23 Ara, "butonları düzenle"): what opens in place is an outline button with a chevron. */}
+          <summary
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+            )}
+          >
             Tablo olarak göster
+            <ChevronDown aria-hidden="true" className="transition-transform group-open:rotate-180" />
           </summary>
           <MemberTable member={member} />
         </details>
@@ -268,7 +254,7 @@ function SectionComparisonPanel({
               href={teamProgressHref(groupKey, { sectionView: true, section: name })}
               aria-current={name === section ? "page" : undefined}
               className={cn(
-                "inline-flex h-[34px] items-center rounded-[var(--radius-button)] border px-3 text-[13px] font-medium transition-colors",
+                "inline-flex h-[34px] items-center rounded-[var(--radius-button)] border px-3 text-sm font-medium transition-colors",
                 name === section
                   ? "border-[var(--bg-inverse)] bg-[var(--bg-inverse)] font-semibold text-[var(--text-on-inverse)]"
                   : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] shadow-[var(--shadow-rest)] hover:border-[color-mix(in_srgb,var(--accent-default)_55%,var(--border-card))] hover:bg-[var(--accent-subtle)] hover:text-[var(--text-primary)]",
@@ -359,14 +345,10 @@ function SectionComparisonPanel({
               </TableHeader>
               <TableBody>
                 {comparison.ranked.map((member) => (
-                  <TableRow key={member.participantId}>
-                    <TableHead scope="row" className="font-normal">
-                      <Link
-                        href={memberDetailHref(member.participantId, groupKey)}
-                        className="underline underline-offset-4"
-                      >
-                        {member.name}
-                      </Link>
+                  // The whole row opens the member (RowLink rule, Efe 23 Ara); no underlined name link.
+                  <TableRow key={member.participantId} className={ROW_LINK_ROW}>
+                    <TableHead scope="row" className="font-semibold">
+                      <RowLink href={memberDetailHref(member.participantId, groupKey)}>{member.name}</RowLink>
                     </TableHead>
                     <TableCell className="text-right">
                       <ScoreCell score={member.baseline} />

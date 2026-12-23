@@ -52,7 +52,7 @@ describe("MentorTeamResultsView", () => {
     expect(html).toContain("4,3");
     expect(html).toContain(">Akran<");
     expect(html).toContain("3,9");
-    expect(html).toContain("Mentor (sen)");
+    expect(html).not.toContain("Mentor (sen)");
     expect(html).toContain("Geri bildirim");
     expect(html).toContain("4,4");
     expect(html).toContain("İletişim");

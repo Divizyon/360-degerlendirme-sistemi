@@ -1,38 +1,56 @@
-// Mentorun Sonuçlarım ekranı (prototip PAGES.msonuc): anonimlik notu, genel puan göstergesi ve yetkinlik çubukları.
-// Server Component; dönem seçimi düz GET formundaki çiplerle yapılır (?donem=<id>).
+// Mentorun Sonuçlarım ekranı (prototip PAGES.msonuc): anonimlik notu, bütün dönemlerin ortalaması ve
+// yolculuğu (Efe, 23 Ara), seçili dönemin yetkinlik çubukları.
+// Efe (23 Ara): Özet, Gelişimim ve Yorumlar katılımcının sayfasındaki gibi tarayıcı sekmesidir; seçiciler panelin üstündedir.
+// Server Component; dönem (?donem=) ve sekme (?gorunum=) adrestedir.
 import Link from "next/link";
+import type * as React from "react";
 import { BarChart3, VenetianMask } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatScore } from "@/features/results/calculate-results";
 import { Delta } from "@/components/ui-kit/change-bars";
-import { Gauge } from "@/components/ui-kit/gauge";
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { ScoreBar } from "@/components/ui-kit/score-bar";
+import { MY_RESULTS_TABS, myResultsHref, type MyResultsView } from "@/features/results/my-results-nav";
 
-import { MENTOR_RESULTS_PERIOD_PARAM, type MentorResultsData } from "./load-mentor-results";
+import { CompetencyTimeline } from "./competency-timeline";
+import type { MentorResultsData } from "./load-mentor-results";
+import { MentorAverageCard } from "./mentor-average-card";
+import { MentorJourneyCard } from "./mentor-journey-card";
+import { type ScopeOption, splitTeam } from "./period-scope";
 
-const DESCRIPTION = "Ekibindeki üyelerin sana yaptığı değerlendirmenin özeti";
+/** The participant's tabs and addresses (?gorunum=) without the printed report card. */
+export type MentorResultsTab = Exclude<MyResultsView, "karne">;
 
-export function MentorResultsView({ data }: { data: MentorResultsData }) {
+export function MentorResultsView({
+  data,
+  view = "ozet",
+  commentCount = null,
+  comments = null,
+}: {
+  data: MentorResultsData;
+  view?: MentorResultsTab;
+  /** Comments of the chosen period; null when they could not be read. */
+  commentCount?: number | null;
+  /** Content of the Yorumlar tab (the page reads it with the Geri bildirimler reader). */
+  comments?: React.ReactNode;
+}) {
   const selected = data.selectedPeriod;
+  // One small line instead of a coloured box (Efe, 23 Ara); still visible without a click.
   const note = (
-    <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
-      <VenetianMask className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" aria-hidden="true" />
-      <span className="max-w-[65ch]">
-        Üye → mentor değerlendirmesi <b>anonimdir</b>. Kimin hangi puanı verdiği gösterilmez; sonuçlar dönem yayımlanınca
-        görünür.
-      </span>
+    <p className="flex items-center gap-1.5 text-sm text-[var(--text-secondary)]">
+      <VenetianMask className="size-4 shrink-0" aria-hidden="true" />
+      <span>Üye değerlendirmeleri anonimdir; kimin hangi puanı verdiği gösterilmez.</span>
     </p>
   );
 
   if (!selected) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Sonuçlarım" description={DESCRIPTION} />
+        <PageHeader title="Sonuçlarım" />
         {note}
         <EmptyState
           icon={<BarChart3 />}
@@ -49,82 +67,102 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
     );
   }
 
-  const hasPrevious = data.periods.findIndex((period) => period.id === selected.id) < data.periods.length - 1;
+  const hasPrevious = data.competencies.some((competency) => competency.delta !== null);
+  const periodHref = (periodId: string) => myResultsHref({ view, periodId });
+  // A choice with one option is not shown.
+  const choice = (label: string, options: readonly ScopeOption[], selectedKey: string) =>
+    options.length > 1 ? (
+      <PeriodSelect
+        label={label}
+        selectedId={selectedKey}
+        options={options.map((option) => ({ id: option.key, label: option.label, href: periodHref(option.periodId) }))}
+      />
+    ) : null;
+  const { iterations, iterationKey, teams, teamKey } = data.scope ?? { iterations: [], iterationKey: "", teams: [], teamKey: "" };
+  const toolbar = (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3 empty:hidden">
+      {choice("İterasyon", iterations, iterationKey)}
+      {choice("Ekip", teams, teamKey)}
+      {/* Gelişimim shows every sprint, so it has no period choice. */}
+      {view === "gelisim"
+        ? null
+        : choice("Dönem", data.periods.map((period) => ({ key: period.id, label: splitTeam(period.label).rest, periodId: period.id })), selected.id)}
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Sonuçlarım"
-        description={`${DESCRIPTION} · ${selected.label}`}
-        actions={
-          data.periods.length > 1 ? (
-            <PeriodSelect
-              label="Değerlendirme dönemi"
-              hideLabel
-              selectedId={selected.id}
-              options={data.periods.map((period) => ({
-                id: period.id,
-                label: period.label,
-                description: "Yayımlandı",
-                href: `?${new URLSearchParams({ [MENTOR_RESULTS_PERIOD_PARAM]: period.id })}`,
-              }))}
-            />
-          ) : null
-        }
-      />
+      <PageHeader title="Sonuçlarım" />
 
       {note}
 
-      <div className="grid gap-5 lg:grid-cols-3 lg:items-start">
-        <Card className="items-center p-[22px] text-center">
-          <div className="w-full text-left">
-            <CardTitle>Genel puan</CardTitle>
-            <p className="text-sm text-[var(--text-secondary)]">Üyelerin anonim değerlendirmesi</p>
-          </div>
-          {data.overallScore === null ? (
-            <p className="py-6 text-sm text-[var(--text-secondary)]">Bu dönem puanlı değerlendirme yok.</p>
+      <BrowserTabs
+        label="Sonuç görünümü"
+        current={view}
+        tabs={MY_RESULTS_TABS.map((tab) => ({
+          key: tab.view,
+          label: tab.view === "yorumlar" && commentCount !== null ? `${tab.label} (${commentCount})` : tab.label,
+          href: myResultsHref({ view: tab.view, periodId: selected.id }),
+        }))}
+      >
+        <div className="flex min-w-0 flex-col gap-6">
+          {toolbar}
+          {view === "yorumlar" ? (
+            comments
+          ) : view === "gelisim" ? (
+            <>
+              <MentorJourneyCard journey={data.journey} />
+              <CompetencyTimeline journey={data.journey} />
+            </>
           ) : (
             <>
-              <Gauge value={data.overallScore} label="Genel puan" valueText={formatScore(data.overallScore)} />
-              <p className="-mt-3 font-heading text-[2.5rem] leading-none font-semibold tabular-nums">
-                {formatScore(data.overallScore)}
-                <span className="text-base font-semibold text-[var(--text-secondary)]"> / 5</span>
-              </p>
+              {/* Efe (23 Ara): the two cards cover every sprint of the iteration and team; "Yetkinlik bazında" is one period. */}
+              <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <MentorAverageCard journey={data.journey} />
+                <MentorJourneyCard journey={data.journey} />
+              </div>
+              <CompetencyScores data={data} periodName={splitTeam(selected.label).rest} hasPrevious={hasPrevious} />
             </>
           )}
-          {data.overallDelta !== null ? <Delta value={data.overallDelta} suffix="önceki döneme göre" /> : null}
-          <p className="text-sm text-[var(--text-secondary)] tabular-nums">
-            {data.evaluatorCount != null ? `${data.evaluatorCount} üye değerlendirdi` : "—"}
-          </p>
-        </Card>
-
-        <Card className="p-[22px] lg:col-span-2">
-          <div>
-            <CardTitle>Yetkinlik bazında</CardTitle>
-            <p className="text-sm text-[var(--text-secondary)]">
-              {hasPrevious ? "Önceki dönemle karşılaştırma" : "Puanlar 1–5 ölçeğinde"}
-            </p>
-          </div>
-          {data.competencies.length === 0 ? (
-            <p className="text-sm text-[var(--text-secondary)]">Bu dönem için puanlı yetkinlik sonucu yok.</p>
-          ) : (
-            <div className="flex flex-col gap-3.5">
-              {data.competencies.map((competency) => (
-                <ScoreBar
-                  key={competency.competencyId}
-                  label={competency.name}
-                  score={competency.score}
-                  trailing={
-                    <span className="w-16 shrink-0 text-center">
-                      {competency.delta !== null ? <Delta value={competency.delta} /> : null}
-                    </span>
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
+        </div>
+      </BrowserTabs>
     </div>
+  );
+}
+
+function CompetencyScores({ data, periodName, hasPrevious }: { data: MentorResultsData; periodName: string; hasPrevious: boolean }) {
+  return (
+    <Card className="p-[22px]">
+      <div>
+        <CardTitle as="h2">Yetkinlik bazında</CardTitle>
+        <p className="text-sm text-[var(--text-secondary)] tabular-nums">
+          {[
+            periodName,
+            data.evaluatorCount != null ? `${data.evaluatorCount} üye değerlendirdi` : null,
+            hasPrevious ? "Önceki dönemle karşılaştırma" : "Puanlar 1–5 ölçeğinde",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+      {data.competencies.length === 0 ? (
+        <p className="text-sm text-[var(--text-secondary)]">Bu dönem için puanlı yetkinlik sonucu yok.</p>
+      ) : (
+        <div className="flex flex-col gap-3.5">
+          {data.competencies.map((competency) => (
+            <ScoreBar
+              key={competency.competencyId}
+              label={competency.name}
+              score={competency.score}
+              trailing={
+                <span className="w-16 shrink-0 text-center">
+                  {competency.delta !== null ? <Delta value={competency.delta} /> : null}
+                </span>
+              }
+            />
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }

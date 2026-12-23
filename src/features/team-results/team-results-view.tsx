@@ -1,15 +1,19 @@
 // Ekip sonuçları ekranı (US 6.3.1; görünüm CU-z8r3fedk9n: prototip `PAGES.ekip` program ekibi için,
 // `PAGES.dir` direktör için). Server Component: sprint ve ekip düz GET bağlantılarıyla seçilir
 // (?sprint=<id>&ekip=<teamId>); JavaScript gerekmez. Puan kuralı yok; veriler load-team-results.ts'den.
-import { Info, Sprout, Star, Users } from "lucide-react";
+import { Sprout, Star, Users } from "lucide-react";
 import type * as React from "react";
 
 import { PrintButton } from "@/components/print-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { scoreScale } from "@/features/growth-comparison/side-style";
 import { formatScore } from "@/features/results/calculate-results";
 import { rankStrengths } from "@/features/results/result-visuals-math";
-import { heatStyle } from "@/components/ui-kit/heat-cell";
+import { zoomedHeatStyle } from "@/components/ui-kit/heat-cell";
+import { DELTA_FILLS } from "@/lib/ui-kit/chart-colors";
+import { InfoTip } from "@/components/ui-kit/info-tip";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { ScoreBar, ScoreBarScale } from "@/components/ui-kit/score-bar";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
@@ -58,14 +62,6 @@ export const ROUND_PARAM = "sira";
 
 export type TeamResultsAudience = "program" | "director";
 
-function InfoTip({ text }: { text: string }) {
-  return (
-    <span title={text} aria-label={text} className="ml-2 inline-flex align-middle text-[var(--text-secondary)]">
-      <Info aria-hidden="true" className="size-4" />
-    </span>
-  );
-}
-
 /**
  * Efe (23 Ara): her yetkinlik bir çubuk. Çubuktaki dikey işaret kapsamın (program ya da seçili ekip) puanlı
  * yetkinliklerinin düz ortalaması, yanındaki sayı bu ortalamayla fark. Genel puan kullanılmaz: o tür ağırlıklarıyla
@@ -98,16 +94,14 @@ function StrengthCards({ data }: { data: TeamResultsPageData }) {
       <SectionCard
         title={<span className="inline-flex items-center gap-2"><Star aria-hidden="true" className="size-4" />Güçlü yönler</span>}
         description={strengths.length > 0 ? description : undefined}
-        tone="accent"
       >
-        {list(strengths, "var(--status-success-fg)")}
+        {list(strengths, DELTA_FILLS.up)}
       </SectionCard>
       <SectionCard
         title={<span className="inline-flex items-center gap-2"><Sprout aria-hidden="true" className="size-4" />Gelişim alanları</span>}
         description={growth.length > 0 ? description : undefined}
-        tone="success"
       >
-        {list(growth, "var(--accent-default)")}
+        {list(growth, "var(--chart-single)")}
       </SectionCard>
     </>
   );
@@ -135,21 +129,26 @@ function ProgramCompetencyBars({ data }: { data: TeamResultsPageData }) {
   );
 }
 
+/** Satıra basınca üstteki Ekip seçicisi o ekibe geçer; tek ekip seçiliyken satır bağlantı değildir. */
 function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
+  const sprintId = data.selectedSprint?.id;
+  const canPick = sprintId !== undefined && data.selectedTeamId == null;
   const competencies = data.programOverview?.competencies ?? [];
   const averages = data.teamCompetencyAverages ?? [];
   const cell = (periodId: string, competencyId: string) =>
     averages.find((row) => row.periodId === periodId && row.competencyId === competencyId)?.average ?? null;
+  // Close averages (3,2–3,6) would all get the same tone on 1–5: the colour follows the table's own range.
+  const scale = scoreScale([...averages.map((row) => row.average), ...competencies.map((c) => c.average)]);
   return (
     <SectionCard
       title="Yetkinlik × ekip"
-      description="Her hücre o ekibin yetkinlik ortalaması (1–5). Son satır program ortalaması."
+      description={`1–5 ölçeği · belirgin renk yüksek puan${scale.zoomed ? ` · renk aralığı ${scale.label} (yakınlaştırılmış)` : ""}`}
     >
       {competencies.length === 0 ? (
         <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-separate border-spacing-1 text-sm">
+          <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-1 text-sm">
             <thead>
               <tr>
                 <th scope="col" className="w-36" />
@@ -162,14 +161,20 @@ function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
             </thead>
             <tbody>
               {data.teams.map((team) => (
-                <tr key={team.periodId}>
+                <tr key={team.periodId} className={canPick ? `${ROW_LINK_ROW} hover:text-[var(--accent-text)]` : undefined}>
                   <th scope="row" className="pr-2 text-left font-semibold">
-                    {team.teamName}
+                    {canPick && sprintId !== undefined ? (
+                      <RowLink href={teamResultsHref({ ...scopedLink(data, sprintId), teamId: team.teamId })} scroll={false}>
+                        {team.teamName}
+                      </RowLink>
+                    ) : (
+                      team.teamName
+                    )}
                   </th>
                   {competencies.map((c) => {
                     const value = cell(team.periodId, c.competencyId);
                     return (
-                      <td key={c.competencyId} className="rounded-[var(--radius-button)] py-2.5 text-center font-semibold tabular-nums" style={value === null ? undefined : heatStyle(value)}>
+                      <td key={c.competencyId} className="rounded-[var(--radius-button)] py-2.5 text-center font-semibold tabular-nums" style={value === null ? undefined : zoomedHeatStyle(scale.percent(value))}>
                         {value === null ? <span className="text-[var(--text-secondary)]">—</span> : formatScore(value)}
                       </td>
                     );
@@ -177,14 +182,14 @@ function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
                 </tr>
               ))}
               <tr>
-                <th scope="row" className="pr-2 text-left font-bold">
+                <th scope="row" className="pr-2 text-left font-semibold">
                   Program
                 </th>
                 {competencies.map((c) => (
                   <td
                     key={c.competencyId}
                     className="rounded-[var(--radius-button)] py-2.5 text-center font-semibold tabular-nums outline-2 -outline-offset-2 outline-[var(--accent-default)]"
-                    style={c.average === null ? undefined : heatStyle(c.average)}
+                    style={c.average === null ? undefined : zoomedHeatStyle(scale.percent(c.average))}
                   >
                     {c.average === null ? "—" : formatScore(c.average)}
                   </td>
@@ -194,10 +199,6 @@ function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
           </table>
         </div>
       )}
-      <p className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-        <Info aria-hidden="true" className="size-4" />
-        Yayımlanmamış ekipler tabloda yer almaz. Eksik puanlar sıfır sayılmaz.
-      </p>
     </SectionCard>
   );
 }
@@ -253,7 +254,7 @@ export function TeamResultsView({
       description={subtitle}
       title={
         <>
-          Sprint sonuçları
+          Sprint Sonuçları
           <InfoTip
             text={
               audience === "director"
@@ -291,7 +292,7 @@ export function TeamResultsView({
     <div className="grid gap-4 lg:grid-cols-3">
       <ProgramCard data={data} levelDistribution={audience === "program" ? levelDistribution : undefined} />
       {programLevel ?? (
-        <SectionCard title="Program seviyesi" description={data.selectedSprint.name} tone="accent">
+        <SectionCard title="Program seviyesi" description={data.selectedSprint.name}>
           <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>
         </SectionCard>
       )}
@@ -347,7 +348,7 @@ export function TeamResultsView({
 }
 
 const TABS: { id: TeamResultsTab; label: string }[] = [
-  { id: "overview", label: "Genel bakış" },
+  { id: "overview", label: "Genel Bakış" },
   { id: "people", label: "Kişiler" },
 ];
 

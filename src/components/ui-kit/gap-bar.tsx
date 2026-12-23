@@ -20,15 +20,12 @@ export function GapBar({ gap, text }: { gap: number | null; text: string }) {
           className="absolute inset-y-0 rounded-full"
           style={
             positive
-              ? { left: "50%", width: `${half}%`, background: "var(--accent-default)" }
-              : { right: "50%", width: `${half}%`, background: "var(--status-info-fg)" }
+              ? { left: "50%", width: `${half}%`, background: "var(--chart-single)" }
+              : { right: "50%", width: `${half}%`, background: "var(--type-progress)" }
           }
         />
       </div>
-      <b
-        className="w-10 text-right text-sm tabular-nums"
-        style={{ color: positive ? "var(--status-warning-fg)" : "var(--status-info-fg)" }}
-      >
+      <b className="w-10 text-right text-sm text-[var(--text-primary)] tabular-nums">
         {text}
       </b>
     </div>

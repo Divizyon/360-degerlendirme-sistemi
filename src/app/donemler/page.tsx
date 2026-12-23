@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import {
   PeriodList,
   PeriodListHeaderActions,
@@ -16,10 +17,10 @@ import {
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Değerlendirme dönemleri",
+  title: "Dönemler",
 };
 
-const PAGE_TITLE = "Değerlendirme dönemleri";
+const PAGE_TITLE = "Değerlendirme Dönemleri";
 
 export default function PeriodsPage({ searchParams }: PageProps<"/donemler">) {
   return (
@@ -48,6 +49,7 @@ async function PeriodListSection({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  await redirectDirector();
   const params = await searchParams;
   const parsedFilters = parsePeriodListFilters(params);
   const { status, ...queryFilters } = parsedFilters;
@@ -77,7 +79,8 @@ async function PeriodListSection({
         actions={
           <>
             {/* 038: the iteration is chosen in the summary card's "Program dönemi" filter. */}
-            <PeriodListHeaderActions />
+            {/* The director only reads periods: no create button. */}
+            {result.data.canUpdatePeriods && <PeriodListHeaderActions />}
           </>
         }
       />

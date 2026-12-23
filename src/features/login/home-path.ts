@@ -7,7 +7,8 @@ const LOGIN_PATH = "/giris";
 const HOME_PATH_BY_ROLE: Record<Role, string> = {
   program_ekibi: "/genel-bakis",
   direktor: "/sonuclar/ekipler",
-  mentor: "/degerlendirmelerim",
+  // Efe (23 Ara): the mentor opens on their own "Genel bakış".
+  mentor: "/mentor-genel-bakis",
   katilimci: "/ozetim",
 };
 

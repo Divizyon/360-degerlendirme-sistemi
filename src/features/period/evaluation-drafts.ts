@@ -17,7 +17,7 @@ import { EVALUATION_TYPES, type EvaluationTypeKey } from "./evaluation-types";
 
 export const DRAFTS_PATH = "/donemler/yeni/taslaklar";
 export const DRAFTS_BUTTON_LABEL = "Taslak değerlendirmeler";
-export const DRAFTS_PAGE_TITLE = "Yarım kalan oluşturmalar";
+export const DRAFTS_PAGE_TITLE = "Yarım Kalan Oluşturmalar";
 export const DRAFTS_PAGE_DESCRIPTION =
   "Oluşturulurken yarıda bırakılan değerlendirmeler. Program ekibi hepsini görür; devam edince kalınan adımdan sürer. Bunlar henüz dönem değildir.";
 
@@ -320,12 +320,12 @@ export type SaveDraftInput = z.input<typeof saveDraftInputSchema>;
 
 export const DRAFT_MESSAGES = {
   invalid: "Taslak kaydedilemedi: bilgiler okunamadı.",
-  unexpected: "Taslak kaydedilemedi. Lütfen tekrar deneyin.",
+  unexpected: "Taslak kaydedilemedi. Lütfen tekrar dene.",
   conflict: "Bu taslak başka biri tarafından güncellendi.",
   notFound: "Bu taslak silinmiş.",
-  deleteFailed: "Taslak silinemedi. Lütfen tekrar deneyin.",
+  deleteFailed: "Taslak silinemedi. Lütfen tekrar dene.",
   openFailed: "Taslak açılamadı. Silinmiş ya da başka bir değerlendirme türüne ait olabilir.",
-  listFailed: "Taslaklar yüklenemedi. Sayfayı yenileyip tekrar deneyin.",
+  listFailed: "Taslaklar yüklenemedi. Sayfayı yenileyip tekrar dene.",
 } as const;
 
 export type DraftSaveOutcome =

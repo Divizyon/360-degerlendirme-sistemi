@@ -2,16 +2,15 @@
 
 import { Bell, ListChecks } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { selectClassName } from "@/features/period/form-styles";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { enterDelay } from "@/lib/ui-kit/chart-enter";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +24,7 @@ import {
   type TeamCompletionSummary,
 } from "./completion";
 import { bulkReminderPeriodIds, EMPTY_ITERATION_DESCRIPTION, EMPTY_ITERATION_MESSAGE } from "./iteration-completion";
-import { teamRateBadgeVariant, teamRateLabel } from "./overall-completion-view";
+import { TeamRateBadge } from "./overall-completion-view";
 import type { TimelineStep } from "./period-milestones";
 import { PeriodTimelineCard } from "./period-timeline-card";
 import { SendBulkReminderButton } from "./send-bulk-reminder-button";
@@ -87,7 +86,7 @@ export function TeamOverviewView({
     return (
       <section className="space-y-6" aria-labelledby="team-overview-heading">
         <PageHeader
-          title="Genel bakış"
+          title="Genel Bakış"
           titleId="team-overview-heading"
           actions={selects}
         />
@@ -104,7 +103,7 @@ export function TeamOverviewView({
   if (!selectedPeriod || !completion) {
     return (
       <section className="space-y-6" aria-labelledby="team-overview-heading">
-        <PageHeader title="Genel bakış" titleId="team-overview-heading" />
+        <PageHeader title="Genel Bakış" titleId="team-overview-heading" />
         <Card>
           <CardContent className="py-8 text-center">
             <p className="text-sm text-muted-foreground">
@@ -148,7 +147,7 @@ export function TeamOverviewView({
   return (
     <section className="space-y-6" aria-labelledby="team-overview-heading">
       <PageHeader
-        title="Genel bakış"
+        title="Genel Bakış"
         titleId="team-overview-heading"
         actions={selects}
       />
@@ -170,7 +169,7 @@ export function TeamOverviewView({
             <CardHeader>
               <CardTitle as="h2">Tamamlanan görevler</CardTitle>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-heading text-3xl font-semibold tabular-nums">{completion.completed}</span>
+                <span className="font-heading text-display font-semibold tabular-nums">{completion.completed}</span>
                 {points.length > 0 && <Badge variant="success">bugün +{points.at(-1)?.added ?? 0}</Badge>}
               </div>
               <CardDescription>Toplam, son 7 günün sonunda</CardDescription>
@@ -188,7 +187,7 @@ export function TeamOverviewView({
             <CardHeader>
               <CardTitle as="h2">Ekiplerin görevleri</CardTitle>
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-heading text-3xl font-semibold tabular-nums">{percentText(completion)}</span>
+                <span className="font-heading text-display font-semibold tabular-nums">{percentText(completion)}</span>
                 <span className="text-sm text-[var(--text-secondary)] tabular-nums">
                   program geneli · {completion.completed}/{completion.assigned} görev
                 </span>
@@ -251,7 +250,7 @@ export function TeamOverviewView({
                               {team.completion.completed}/{team.completion.assigned}
                             </TableCell>
                             <TableCell className="text-right">
-                              <RateBadge percent={team.completion.percent} />
+                              <RateBadge percent={team.completion.percent} lagging={team.teamId === lagging?.teamId} />
                             </TableCell>
                             {canRemind && (
                               <TableCell className="text-right">
@@ -283,7 +282,7 @@ export function TeamOverviewView({
                           <span>
                             Tamamlanan {team.completion.completed}/{team.completion.assigned}
                           </span>
-                          <RateBadge percent={team.completion.percent} />
+                          <RateBadge percent={team.completion.percent} lagging={team.teamId === lagging?.teamId} />
                         </div>
                         <div data-slot="row-action" className="relative z-10 w-fit">
                           {remindButton(team, "Hatırlat", "outline")}
@@ -303,7 +302,7 @@ export function TeamOverviewView({
   );
 }
 
-/** "Dönem" select; 049 (EK 1): program periods, e.g. "Güz 2026 Dönemi (Açık)". */
+/** "Dönem" and "Sprint" with the shared select (label on the left, status under the name), as on "Sonuçlar". */
 function OverviewPeriodSelect({
   periods,
   selectedId,
@@ -311,29 +310,21 @@ function OverviewPeriodSelect({
   periods: OverallCompletionData["periods"];
   selectedId: string;
 }) {
-  const router = useRouter();
   return (
-    <div className="space-y-1.5">
-      <label htmlFor="overview-period-select" className="block text-sm font-medium">
-        Dönem
-      </label>
-      <select
-        id="overview-period-select"
-        value={selectedId}
-        onChange={(event) => router.push(`/genel-bakis?donem=${encodeURIComponent(event.target.value)}`)}
-        className={cn(selectClassName, "min-w-56")}
-      >
-        {periods.map((period) => (
-          <option key={period.id} value={period.id}>
-            {period.title} ({period.statusLabel})
-          </option>
-        ))}
-      </select>
-    </div>
+    <PeriodSelect
+      label="Dönem"
+      selectedId={selectedId}
+      options={periods.map((period) => ({
+        id: period.id,
+        label: period.title,
+        description: period.statusLabel,
+        href: `/genel-bakis?${new URLSearchParams({ donem: period.id })}`,
+      }))}
+    />
   );
 }
 
-/** "Sprint" select beside "Dönem": the sprints of the selected program period. */
+/** The sprints of the selected program period. */
 function OverviewSprintSelect({
   sprints,
   selectedId,
@@ -343,28 +334,17 @@ function OverviewSprintSelect({
   selectedId: string | null;
   periodId: string;
 }) {
-  const router = useRouter();
   return (
-    <div className="space-y-1.5">
-      <label htmlFor="overview-sprint-select" className="block text-sm font-medium">
-        Sprint
-      </label>
-      <select
-        id="overview-sprint-select"
-        value={selectedId ?? undefined}
-        onChange={(event) => {
-          const params = new URLSearchParams({ donem: periodId, sprint: event.target.value });
-          router.push(`/genel-bakis?${params}`);
-        }}
-        className={cn(selectClassName, "min-w-56")}
-      >
-        {sprints.map((sprint) => (
-          <option key={sprint.id} value={sprint.id}>
-            {sprint.title} ({sprint.statusLabel})
-          </option>
-        ))}
-      </select>
-    </div>
+    <PeriodSelect
+      label="Sprint"
+      selectedId={selectedId}
+      options={sprints.map((sprint) => ({
+        id: sprint.id,
+        label: sprint.title,
+        description: sprint.statusLabel,
+        href: `/genel-bakis?${new URLSearchParams({ donem: periodId, sprint: sprint.id })}`,
+      }))}
+    />
   );
 }
 
@@ -378,7 +358,7 @@ function CompletedCard({ completion, points }: { completion: CompletionRate; poi
           </CardTitle>
           {completion.percent !== null && <Badge variant="success">{percentText(completion)}</Badge>}
         </div>
-        <p className="font-heading text-3xl font-semibold tabular-nums">{completion.completed}</p>
+        <p className="font-heading text-display font-semibold tabular-nums">{completion.completed}</p>
         <CardDescription className="tabular-nums">Toplam {completion.assigned} görev</CardDescription>
       </CardHeader>
       <CardContent>
@@ -396,14 +376,14 @@ function RemainingCard({ completion }: { completion: CompletionRate }) {
         <CardTitle as="h2" className="text-base">
           Kalan görev
         </CardTitle>
-        <p className="font-heading text-3xl font-semibold tabular-nums">{completion.remaining}</p>
+        <p className="font-heading text-display font-semibold tabular-nums">{completion.remaining}</p>
         <CardDescription className="tabular-nums">
           {completion.assigned > 0 ? `Görevlerin %${share} kadarı` : "Atanan görev yok"}
         </CardDescription>
       </CardHeader>
       <CardContent>
         {/* Efe (23 Ara): fills from 0 on first load (globals.css overview-meter-rise). */}
-        <MeterBar percent={share} color="var(--text-secondary)" className="overview-meter-rise" />
+        <MeterBar percent={share} className="overview-meter-rise" />
       </CardContent>
     </Card>
   );
@@ -425,7 +405,7 @@ function ClosingCard({
         <CardTitle as="h2" className="text-base">
           Kapanışa kalan
         </CardTitle>
-        <p className="font-heading text-3xl font-semibold tabular-nums">
+        <p className="font-heading text-display font-semibold tabular-nums">
           {daysLeft === null ? "Açık değil" : `${daysLeft} gün`}
         </p>
         {end && <CardDescription className="tabular-nums">{end}</CardDescription>}
@@ -514,22 +494,21 @@ function TeamNameLink({ team, href, participants }: { team: TeamCompletionSummar
       href={href}
       aria-label={`${team.teamName} ekip detayı, ${percentText(team.completion)} tamamlandı`}
       // Stretched link (Efe, 23 Ara): ::after covers the row or block, so any spot opens the detail; still one real <a>.
-      className="group inline-flex min-h-11 items-center gap-1.5 font-semibold outline-none after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[var(--accent-default)]"
+      className="group inline-flex min-h-11 items-center gap-1.5 font-semibold outline-none after:absolute after:inset-0 after:content-[''] transition-colors hover:text-[var(--accent-text)] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[var(--accent-default)]"
     >
       <span className="min-w-0">
         <span className="block">{team.teamName}</span>
-        <span className="block text-xs font-normal text-[var(--text-secondary)]">{participants} katılımcı</span>
+        <span className="block text-xs font-normal text-[var(--text-secondary)]">
+          {/* Raters without a team (e.g. mentors) have tasks but are not participants. */}
+          {team.teamId === null && participants === 0 ? "Ekibi olmayan değerlendiriciler" : `${participants} katılımcı`}
+        </span>
       </span>
     </Link>
   );
 }
 
-function RateBadge({ percent }: { percent: number | null }) {
+function RateBadge({ percent, lagging }: { percent: number | null; lagging: boolean }) {
   if (percent === null) return <span className="text-sm text-muted-foreground">—</span>;
-  return (
-    <Badge variant={teamRateBadgeVariant(percent)} title={teamRateLabel(percent)}>
-      %{percent}
-    </Badge>
-  );
+  return <TeamRateBadge percent={percent} lagging={lagging} />;
 }
 

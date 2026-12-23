@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Minus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
 import { formatScoreValue, formatSignedDelta } from "@/features/results/comparison-shared";
+import { DELTA_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import type { ChangeDirection, PeopleComparison, PersonChange } from "./comparison";
 import { Delta, ScoreChange, SectionNote, SideLegend } from "./parts";
@@ -20,9 +21,9 @@ import { layoutSwarm } from "./swarm";
 import { tip, TipArea } from "./tip-area";
 
 const DIRECTIONS: { id: ChangeDirection; count: string; chip: string; color: string; Icon: typeof Minus }[] = [
-  { id: "up", count: "kişinin puanı arttı", chip: "Artan", color: "var(--status-success-fg)", Icon: ArrowUpRight },
-  { id: "same", count: "kişi aynı kaldı", chip: "Aynı", color: "var(--text-secondary)", Icon: Minus },
-  { id: "down", count: "kişinin puanı düştü", chip: "Düşen", color: "var(--status-error-fg)", Icon: ArrowDownRight },
+  { id: "up", count: "kişinin puanı arttı", chip: "Artan", color: DELTA_COLORS.up, Icon: ArrowUp },
+  { id: "same", count: "kişi aynı kaldı", chip: "Aynı", color: DELTA_COLORS.same, Icon: Minus },
+  { id: "down", count: "kişinin puanı düştü", chip: "Düşen", color: DELTA_COLORS.down, Icon: ArrowDown },
 ];
 const COLOR = Object.fromEntries(DIRECTIONS.map(({ id, color }) => [id, color])) as Record<ChangeDirection, string>;
 
@@ -44,9 +45,9 @@ function PersonRow({ person, href, showTeam = false }: { person: PersonChange; h
     "flex min-h-11 items-center gap-3 border-t border-[var(--border-default)] px-2 py-2 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-default)]";
   const body = (
     <>
-      <span className="min-w-0 flex-1 text-[15px] leading-tight font-semibold wrap-anywhere">
+      <span className="min-w-0 flex-1 text-sm leading-tight font-semibold wrap-anywhere">
         {person.name}
-        {showTeam ? <span className="block text-[13px] font-normal text-[var(--text-secondary)]">{person.teamName}</span> : null}
+        {showTeam ? <span className="block text-xs font-normal text-[var(--text-secondary)]">{person.teamName}</span> : null}
       </span>
       {/* Fixed score columns: a long name wraps in its own column and never runs into them. */}
       <span className="flex w-22 shrink-0 justify-end">
@@ -100,7 +101,7 @@ function SwarmChart({ people, firstLabel, secondLabel, hrefs }: PeopleCardProps)
         {layout.ticks.map((tick) => (
           <g key={tick}>
             <line x1={toX(tick)} x2={toX(tick)} y1={0} y2={2 * middle} stroke={tick === 0 ? "var(--text-secondary)" : "var(--border-default)"} />
-            <text x={toX(tick)} y={height - 5} textAnchor="middle" fontSize={13} fill="var(--text-secondary)">
+            <text x={toX(tick)} y={height - 5} textAnchor="middle" fontSize={12} fill="var(--text-secondary)">
               {tick === 0 ? "0" : `${tick > 0 ? "+" : "−"}${Math.abs(tick).toFixed(1).replace(".", ",")}`}
             </text>
           </g>
@@ -147,7 +148,7 @@ function DistributionChart({ people, firstLabel, secondLabel }: Omit<PeopleCardP
           {SCORE_TICKS.map((tick) => (
             <g key={tick}>
               <line x1={toX(tick)} x2={toX(tick)} y1={0} y2={160} stroke="var(--border-default)" />
-              <text x={toX(tick)} y={179} textAnchor="middle" fontSize={13} fill="var(--text-secondary)">
+              <text x={toX(tick)} y={179} textAnchor="middle" fontSize={12} fill="var(--text-secondary)">
                 {tick}
               </text>
             </g>

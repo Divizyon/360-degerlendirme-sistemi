@@ -1,5 +1,7 @@
 // Değerlendirme formunun üst bölümü (prototip `openTask`): ilişki etiketi + "Anonim", değerlendirilen kartı
 // (avatar, ad, "Yanıtlanan x/n", ilerleme çubuğu), dönem ve bitiş. Hook yok; istemci formu canlı sayıyla çizer.
+// Efe (23 Ara, form görünümü): adın üstündeki "Değerlendirilen" / "Öz değerlendirme" yazısı kalktı (ilişki
+// etiketi zaten söylüyor; masaüstünde ad üst bantta, yazı tek başına kalıyordu). Ad telefonda kesilmez, satır kırar.
 import { Clock, VenetianMask } from "lucide-react";
 
 import type { RaterType } from "@/lib/rater-types";
@@ -66,22 +68,23 @@ export function EvaluationFormHeader({
             Anonim
           </span>
         )}
-        <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-          <Clock aria-hidden="true" className="size-3.5" />
-          {periodTitle} · Bitiş <time dateTime={deadlineIso}>{deadlineLabel}</time>
+        <span className="flex w-full items-start gap-1.5 text-xs text-[var(--text-secondary)] sm:ml-auto sm:w-auto sm:items-center">
+          <Clock aria-hidden="true" className="mt-px size-3.5 shrink-0 sm:mt-0" />
+          <span>
+            {periodTitle} · Bitiş <time dateTime={deadlineIso}>{deadlineLabel}</time>
+          </span>
         </span>
       </div>
 
       <div className="flex items-center gap-3.5 rounded-[var(--radius-card)] bg-[var(--bg-card)] p-4">
         <span
           aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-program_ekibi)] text-sm font-bold text-[var(--avatar-text)]"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-program_ekibi)] text-sm font-semibold text-[var(--avatar-text)]"
         >
           {headerInitials(rateeName, raterType)}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-[var(--text-secondary)]">{isSelf ? "Öz değerlendirme" : "Değerlendirilen"}</p>
-          <h1 className="truncate text-xl">{isSelf ? "Kendin" : rateeName}</h1>
+          <h1 className="break-words">{isSelf ? "Kendin" : rateeName}</h1>
         </div>
         <div className="text-right">
           <p className="text-sm text-[var(--text-secondary)]">Yanıtlanan</p>

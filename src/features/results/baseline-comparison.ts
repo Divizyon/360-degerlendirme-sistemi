@@ -10,9 +10,11 @@ import { ALL_RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { calculateCompetencyResults } from "./calculate-results";
 import {
+  comparePeriods,
   computeScoreDelta,
   DEFAULT_SCALE_KEY,
   PERIOD_SOURCE_LABELS,
+  periodEndIso,
   roundTwoDecimals,
   type DbPeriodSource,
   type DbPeriodStatus,
@@ -109,7 +111,12 @@ export type BaselineComparisonData = {
   selfRows: BaselineComparisonTrackRow[];
   /** AC4: non-self (teammate / mentor / program_team) differences. */
   otherRows: BaselineComparisonTrackRow[];
+  /** No row for the chosen period, but this person has results in others (the empty text offers them). */
+  hasOtherResults: boolean;
 };
+
+/** How many of the latest periods are looked at to find those with a result (one read, bounded row count). */
+const RESULT_LOOKUP_PERIODS = 30;
 
 export interface LoadBaselineComparisonDeps {
   authorize: () => Promise<{ ok: true; userId: string; role: Role } | { ok: false; message: string }>;
@@ -203,7 +210,7 @@ function toPeriodSummary(
     title: period.title?.trim() || PERIOD_SOURCE_LABELS[period.source],
     source: period.source,
     sourceLabel: PERIOD_SOURCE_LABELS[period.source],
-    dateIso: periodDateIso(period),
+    dateIso: periodEndIso(period),
   };
 }
 
@@ -452,16 +459,24 @@ export async function loadBaselineComparison(
 
     const currentCandidates = visiblePeriods
       .filter((period) => period.source !== "baseline_inventory")
-      .sort(
-        (a, b) =>
-          Date.parse(periodDateIso(b)) - Date.parse(periodDateIso(a)),
-      );
+      .sort((a, b) => comparePeriods(b, a));
 
     const requestedCurrentId = request.currentPeriodId?.trim();
+    // Without a chosen period the page opens on the person's latest period that has a result (Efe, 23 Ara):
+    // same read as below, for more periods. Imported forms are not looked up.
+    const readLatestWithResult = async (): Promise<BaselineComparisonPeriodRow | null> => {
+      const candidates = currentCandidates.filter((p) => !isImportScoredSource(p.source)).slice(0, RESULT_LOOKUP_PERIODS);
+      if (targetParticipantId === null || candidates.length === 0) return null;
+      const found = await deps.listParticipantResults(targetParticipantId, candidates.map((p) => p.id));
+      const ids = new Set(found.filter((row) => row.competencyId !== null && row.avgScore !== null).map((row) => row.periodId));
+      return candidates.find((p) => ids.has(p.id)) ?? null;
+    };
+    const chosenCurrent = requestedCurrentId ? currentCandidates.find((p) => p.id === requestedCurrentId) : undefined;
+    let latestWithResult = chosenCurrent ? null : await readLatestWithResult();
+
     const selectedCurrentPeriodRow =
-      (requestedCurrentId
-        ? currentCandidates.find((p) => p.id === requestedCurrentId)
-        : undefined) ??
+      chosenCurrent ??
+      latestWithResult ??
       currentCandidates[0] ??
       null;
 
@@ -520,6 +535,9 @@ export async function loadBaselineComparison(
       competencies,
     });
 
+    const isEmpty = selfRows.length === 0 && otherRows.length === 0;
+    if (isEmpty) latestWithResult ??= await readLatestWithResult();
+
     return {
       ok: true,
       data: {
@@ -534,13 +552,14 @@ export async function loadBaselineComparison(
           : null,
         selfRows,
         otherRows,
+        hasOtherResults: isEmpty && latestWithResult !== null,
       },
     };
   } catch (error) {
     deps.logError?.(error);
     return {
       ok: false,
-      message: "Karşılaştırma verileri yüklenemedi. Lütfen tekrar deneyin.",
+      message: "Karşılaştırma verileri yüklenemedi. Lütfen tekrar dene.",
     };
   }
 }

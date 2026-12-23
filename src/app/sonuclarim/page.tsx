@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { RESULT_MESSAGES } from "@/features/results/messages";
 import { MyCommentsView } from "@/features/results/my-comments-view";
 import { MyGrowthView } from "@/features/results/my-growth-view";
@@ -23,6 +23,8 @@ import { NoResultsYet } from "@/features/results/result-pieces";
 import { getMentorResultsData } from "@/features/mentor-results/data";
 import { parseMentorPeriodParam } from "@/features/mentor-results/load-mentor-results";
 import { MentorResultsView } from "@/features/mentor-results/mentor-results-view";
+import { getMyFeedbackPageData } from "@/features/my-feedback/data";
+import { FeedbackComments } from "@/features/my-feedback/feedback-comments";
 import { getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
@@ -71,12 +73,9 @@ async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/so
         <MyResultsHeader periods={[]} selectedId={null} view={view} />
         <NoResultsYet title="Henüz yayımlanmış sonucun yok" />
         {/* Inventories are published apart from the sprints, so their result may already be there. */}
-        <Link
-          href="/sonuclarim/envanter-gelisimi"
-          className="w-fit text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
-        >
+        <LinkButton href="/sonuclarim/envanter-gelisimi" arrow>
           Envanter gelişimin
-        </Link>
+        </LinkButton>
       </>
     );
   }
@@ -94,8 +93,8 @@ async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/so
 
   if (view === "karne") return <MyReportCard period={current.journey} fullName={fullName} />;
   return (
-    <>
-      <MyResultsHeader periods={periods.data} selectedId={selected.id} view={view} />
+    // The view sits inside the tab's panel (Efe 23 Ara: tab and card joined).
+    <MyResultsHeader periods={periods.data} selectedId={selected.id} view={view}>
       {view === "yorumlar" ? (
         <MyCommentsView data={current.view} competencyId={firstValue(params[MY_RESULTS_COMPETENCY_PARAM])} />
       ) : view === "gelisim" && inventory ? (
@@ -107,7 +106,7 @@ async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/so
           journey={loaded.data.map((period) => period.journey)}
         />
       )}
-    </>
+    </MyResultsHeader>
   );
 }
 
@@ -129,5 +128,22 @@ async function MentorResultsContent({ searchParams }: { searchParams: PageProps<
   if (!result.ok) {
     return <ErrorCard message={result.message} />;
   }
-  return <MentorResultsView data={result.data} />;
+  const view = parseMyResultsView(params[MY_RESULTS_VIEW_PARAM]);
+  // The Geri bildirimler reader, for the count on the tab and the comments themselves.
+  const feedback = result.data.selectedPeriod ? await getMyFeedbackPageData(result.data.selectedPeriod.id) : null;
+  return (
+    <MentorResultsView
+      data={result.data}
+      view={view === "karne" ? "ozet" : view}
+      commentCount={feedback?.ok ? feedback.data.comments.length : null}
+      comments={
+        feedback?.ok ? (
+          // key: the kind filter starts over for another period.
+          <FeedbackComments key={result.data.selectedPeriod?.id} comments={feedback.data.comments} />
+        ) : feedback ? (
+          <StatusMessage variant="error">{feedback.message}</StatusMessage>
+        ) : null
+      }
+    />
+  );
 }

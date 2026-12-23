@@ -34,6 +34,7 @@ import {
 import { selectClassName } from "@/features/period/form-styles";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { cn } from "@/lib/utils";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import {
   formatScoreValue,
@@ -48,19 +49,19 @@ import { pairPoints, trendPairs, type TrendPairId } from "./competency-trend-pai
 const TREND_CHART_CONFIG = {
   self: {
     label: "Öz değerlendirme",
-    color: "var(--chart-self)",
+    color: RATER_COLORS.self,
   },
   peer: {
     label: "Ekip arkadaşları (akran)",
-    color: "var(--chart-peer)",
+    color: RATER_COLORS.teammate,
   },
   mentor: {
     label: "Mentor",
-    color: "var(--chart-mentor)",
+    color: RATER_COLORS.mentor,
   },
   programTeam: {
     label: "Program ekibi",
-    color: "var(--chart-lead)",
+    color: RATER_COLORS.program_team,
   },
 } satisfies ChartConfig;
 
@@ -120,7 +121,7 @@ export function CompetencyTrendView({ data }: { data: CompetencyTrendData }) {
       aria-labelledby="competency-trend-heading"
     >
       <PageHeader
-        title="Gelişim karşılaştırması"
+        title="Gelişim Karşılaştırması"
         titleId="competency-trend-heading"
         description="Başlangıç envanteri dahil, dönemler arası yetkinlik değişimi."
       />

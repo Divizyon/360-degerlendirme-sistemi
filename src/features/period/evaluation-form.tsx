@@ -264,6 +264,8 @@ export function EvaluationForm({
   // After the server refuses the send for missing answers, the dialog gives
   // focus to this question when it closes instead of the send button.
   const focusAfterDialogRef = useRef<string | null>(null);
+  /** The sticky Kaydet / Gönder bar; a focused field under it is scrolled clear (onFocus below). */
+  const actionBarRef = useRef<HTMLDivElement>(null);
 
   function openConfirmDialog(answers: FormAnswers) {
     if (readOnly || preview) return;
@@ -410,7 +412,17 @@ export function EvaluationForm({
         }
         void handleSubmit(openConfirmDialog, showFirstMissing)(event);
       }}
-      className="flex flex-col gap-6"
+      // Efe (23 Ara, form görünümü): a field reached with Tab must not sit under the sticky Kaydet / Gönder
+      // bar (and, on a phone, the bottom menu). The browser does not scroll an element it counts as on
+      // screen, so a covered one is scrolled here; the scroll margin keeps it clear of both bars.
+      onFocus={(event) => {
+        const bar = actionBarRef.current;
+        if (!bar || bar.contains(event.target)) return;
+        if (event.target.getBoundingClientRect().bottom > bar.getBoundingClientRect().top) {
+          event.target.scrollIntoView({ block: "nearest" });
+        }
+      }}
+      className="flex flex-col gap-6 [&_*]:scroll-mb-28 max-sm:[&_*]:scroll-mb-44"
     >
       {renderSummary?.({ answered: answeredCount, total: shownQuestions.length })}
 
@@ -461,7 +473,9 @@ export function EvaluationForm({
 
       {!readOnly && (
         <>
-          <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-default)] bg-[var(--bg-page)] px-1 py-3">
+          {/* Efe (23 Ara, form görünümü): on a phone the bar stays above the fixed bottom menu (4.5rem) instead of
+              under it, and the two buttons share the row. */}
+          <div ref={actionBarRef} className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-default)] bg-[var(--bg-page)] px-1 py-3 group-has-[[data-mobile-bottom-nav=true]]/shell:max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:[&>button]:flex-1 max-sm:[&>span:empty]:hidden">
             {/* With a summary card the count is shown at the top (prototype); the bar keeps the space. */}
             {renderSummary ? (
               <span className="mr-auto" />
@@ -482,10 +496,10 @@ export function EvaluationForm({
               aria-live="polite"
               className={
                 autosaveStatus === "error"
-                  ? "flex items-center gap-1.5 text-sm text-[var(--status-error-fg)]"
+                  ? "flex items-center gap-1.5 text-sm text-[var(--status-error-fg)] max-sm:basis-full max-sm:empty:hidden"
                   : autosaveStatus === "saved"
-                    ? "flex items-center gap-1.5 text-sm text-[var(--status-success-fg)]"
-                    : "flex items-center gap-1.5 text-sm text-[var(--text-secondary)]"
+                    ? "flex items-center gap-1.5 text-sm text-[var(--status-success-fg)] max-sm:basis-full max-sm:empty:hidden"
+                    : "flex items-center gap-1.5 text-sm text-[var(--text-secondary)] max-sm:basis-full max-sm:empty:hidden"
               }
             >
               {!periodClosed && autosaveStatus === "error" && (
@@ -504,7 +518,15 @@ export function EvaluationForm({
                 onClick={() => void saveDraft()}
                 disabled={submitting || isSavingDraft || periodClosed}
               >
-                {isSavingDraft ? "Kaydediliyor…" : "Taslak olarak kaydet"}
+                {isSavingDraft ? (
+                  "Kaydediliyor…"
+                ) : (
+                  <>
+                    {/* Short on a phone so both buttons fit one row; the hidden one is not read out. */}
+                    <span className="sm:hidden">Taslak kaydet</span>
+                    <span className="max-sm:hidden">Taslak olarak kaydet</span>
+                  </>
+                )}
               </Button>
             )}
             <Button

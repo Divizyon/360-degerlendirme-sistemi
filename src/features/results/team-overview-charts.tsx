@@ -1,8 +1,7 @@
 "use client";
 
 // Efe (22 Ara, UI/UX revizesi "Genel bakış"): the overview's charts. Recharts through the
-// project's ChartContainer, colours from the theme tokens (amber = completed, soft amber =
-// remaining). No tooltip: every value the chart shows is also written as text or in the table.
+// project's ChartContainer, colours from the theme tokens (lib/ui-kit/chart-colors.ts). No tooltip: every value the chart shows is also written as text or in the table.
 // Efe (23 Ara): on first load the areas rise from their base and the team rings fill from 0, one
 // team a little after the other (CSS animations in globals.css, `overview-*`; none with
 // prefers-reduced-motion). The DOM and the accessible names always hold the final values.
@@ -11,11 +10,12 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 
 import { enterDelay } from "@/lib/ui-kit/chart-enter";
+import { AREA_OPACITY, SERIES_COLORS, teamColors } from "@/lib/ui-kit/chart-colors";
 
 import type { CumulativePoint, TeamBar } from "./team-overview-data";
 
 const config = {
-  total: { label: "Tamamlanan", color: "var(--accent-default)" },
+  total: { label: "Tamamlanan", color: "var(--chart-single)" },
 } satisfies ChartConfig;
 
 /** Small decorative trend in the "Tamamlanan görev" card; the numbers are next to it. */
@@ -29,8 +29,8 @@ export function CompletedSparkline({ points }: { points: readonly CumulativePoin
           dataKey="total"
           stroke="var(--color-total)"
           strokeWidth={2}
-          fill="var(--accent-subtle)"
-          fillOpacity={1}
+          fill="var(--color-total)"
+          fillOpacity={AREA_OPACITY}
           isAnimationActive={false}
         />
       </AreaChart>
@@ -57,8 +57,8 @@ export function CompletedTrendChart({ points }: { points: readonly CumulativePoi
           dataKey="total"
           stroke="var(--color-total)"
           strokeWidth={2}
-          fill="var(--accent-subtle)"
-          fillOpacity={1}
+          fill="var(--color-total)"
+          fillOpacity={AREA_OPACITY}
           isAnimationActive={false}
         />
       </AreaChart>
@@ -76,31 +76,8 @@ const INNER = 34;
 /** Three quarters of a circle: from 12 o'clock clockwise to 9 o'clock; the top-left quarter holds the labels. */
 const SWEEP = 270;
 
-/**
- * Efe (23 Ara): every ring its own colour, only existing theme tokens (defined for light and dark).
- * Close tones sit far apart (amber, blue, green, red first); more than eight teams repeat the list.
- */
-/**
- * Efe (23 Ara): the ring colours are the dark theme's in both themes (softer than the light theme's
- * status colours). Only the coloured arcs and the legend squares get the `.dark` token scope, so the
- * colours come from the existing .dark values (no new token or hex); the track, the percent labels
- * and the legend text keep the page's own theme and stay readable.
- */
-export const RING_COLOR_SCOPE = "dark";
-
-// Eight distinct colours, each visible on the cream (light) and the dark card (dark theme values,
-// >= 2.2:1 on both). Not --chart-peer (almost white in .dark), --status-warning-fg (= the accent in
-// .dark) or --chart-self (almost the accent).
-export const RING_COLORS = [
-  "var(--accent-default)",
-  "var(--status-info-fg)",
-  "var(--status-success-fg)",
-  "var(--status-error-fg)",
-  "var(--type-technical)",
-  "var(--type-peer)",
-  "var(--chart-lead)",
-  "var(--type-self)",
-] as const;
+/** The shared category palette (lib/ui-kit/chart-colors.ts). */
+export const RING_COLORS = SERIES_COLORS;
 
 export type Ring = {
   name: string;
@@ -109,7 +86,7 @@ export type Ring = {
   percent: number | null;
   radius: number;
   thickness: number;
-  color: (typeof RING_COLORS)[number];
+  color: string;
   /** Rate on the 0–100 path length; 0 when the team has no tasks. */
   length: number;
   /** CSS animation delay. */
@@ -118,10 +95,11 @@ export type Ring = {
 
 /**
  * "Ekiplerin görevleri" as nested rings (Efe, 23 Ara): one ring per team, highest rate outermost so
- * the rings step inwards; the rest of each ring is a neutral track. Thickness adapts to 1–8 teams.
+ * the rings step inwards; the colour belongs to the team, not to its place (teamColors); the rest of each ring is a neutral track. Thickness adapts to 1–8 teams.
  */
 export function teamRings(bars: readonly TeamBar[]): Ring[] {
   const sorted = [...bars].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1) || a.name.localeCompare(b.name, "tr"));
+  const colors = teamColors(bars.map((bar) => bar.teamId));
   const count = Math.max(1, sorted.length);
   const step = Math.min(22, (OUTER - INNER) / count);
   const thickness = Math.max(4, Math.round(step * 0.72));
@@ -132,7 +110,7 @@ export function teamRings(bars: readonly TeamBar[]): Ring[] {
     percent: bar.percent,
     radius: OUTER - thickness / 2 - index * step,
     thickness,
-    color: RING_COLORS[index % RING_COLORS.length],
+    color: colors.get(bar.teamId) ?? RING_COLORS[0],
     length: Math.max(0, Math.min(100, bar.percent ?? 0)),
     delay: enterDelay(index * RING_STAGGER),
   }));
@@ -185,7 +163,7 @@ export function TeamTasksChart({ bars }: { bars: readonly TeamBar[] }) {
                 strokeWidth={ring.thickness}
                 strokeLinecap="round"
                 strokeDasharray={`${ring.length} 100`}
-                className={`${RING_COLOR_SCOPE} overview-ring`}
+                className="overview-ring"
                 data-ring=""
                 style={{ animationDelay: ring.delay }}
               />
@@ -207,7 +185,7 @@ export function TeamTasksChart({ bars }: { bars: readonly TeamBar[] }) {
       <ul className="grid w-full max-w-sm gap-1.5 text-sm" aria-hidden="true">
         {rings.map((ring) => (
           <li key={ring.name} className="flex min-w-0 items-center gap-2">
-            <span className={`${RING_COLOR_SCOPE} size-3 shrink-0 rounded-sm`} style={{ background: ring.color }} />
+            <span className="size-3 shrink-0 rounded-sm" style={{ background: ring.color }} />
             <span className="min-w-0 truncate">{ring.name}</span>
             <span className="ml-auto shrink-0 text-[var(--text-secondary)] tabular-nums">
               {ring.completed}/{ring.assigned}

@@ -5,7 +5,6 @@
 // tablodadır, bu yüzden grafik ekran okuyucuya tek görsel olarak sunulur.
 import { useId, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/ui/chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -17,7 +16,7 @@ import {
   PerspectiveScore,
   RELATION_COLOR,
 } from "./perspective-shared";
-import { SELF_GAP_LABELS } from "./self-gap";
+import { SelfGapBadge } from "./result-pieces";
 
 const RADIUS = 31;
 const LABEL_SCORE = 5.5;
@@ -76,9 +75,7 @@ export function MyCompetencyMap({ rows }: { rows: readonly PerspectiveRow[] }) {
                   <span className="flex flex-wrap items-center gap-2">
                     {row.name}
                     {row.selfGapLabel && (
-                      <Badge variant={row.selfGapLabel === "blindSpot" ? "warning" : "info"}>
-                        {SELF_GAP_LABELS[row.selfGapLabel]}
-                      </Badge>
+                      <SelfGapBadge label={row.selfGapLabel} />
                     )}
                   </span>
                 </TableCell>
@@ -136,14 +133,14 @@ function CompetencyMapChart({ rows, shown }: { rows: readonly PerspectiveRow[]; 
             key={score}
             points={ring(score)}
             fill="none"
-            stroke="var(--border-card)"
-            strokeWidth={score === 5 ? 0.4 : 0.2}
+            stroke="var(--border-default)"
+            strokeWidth={score === 5 ? 0.6 : 0.4}
           />
         ))}
         {rows.map((row, index) => {
           const end = mapPoint(index, count, 5, RADIUS);
           return (
-            <line key={row.competencyId} x1={50} y1={50} x2={end.x} y2={end.y} stroke="var(--border-card)" strokeWidth={0.2} />
+            <line key={row.competencyId} x1={50} y1={50} x2={end.x} y2={end.y} stroke="var(--border-default)" strokeWidth={0.4} />
           );
         })}
         {/* Kendi puanı en üstte çizilir. */}

@@ -137,12 +137,12 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
           </CardContent>
         </Card>
 
-        <Card className="border-[var(--border-card)] bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))] py-0">
+        <Card className="border-[var(--border-card)] py-0">
           <CardContent className="flex h-full flex-col justify-between gap-3 p-[22px]">
             <div>
               <p className="text-xs font-medium text-[var(--text-secondary)]">Yetkili kişiler</p>
               <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className="font-heading text-4xl font-semibold text-[var(--text-primary)]">
+                <span className="font-heading text-display font-semibold text-[var(--text-primary)]">
                   {grantedMembers.length}
                 </span>
                 <span className="text-base text-[var(--text-secondary)]">/ {totalCount}</span>
@@ -207,7 +207,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
             icon={<Users />}
             titleAs="h3"
             title="Eşleşen üye yok"
-            description="Aramayı değiştirin."
+            description="Aramayı değiştir."
           />
         ) : (
           <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)]">
@@ -256,7 +256,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
                               </span>
                               {member.isSelf && (
                                 <span className="inline-flex rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
-                                  siz
+                                  sen
                                 </span>
                               )}
                               {missingName && (
@@ -279,7 +279,7 @@ export function PeerReviewGrantsView({ data, onGrant, onRevoke }: PeerReviewGran
                       <TableCell>
                         {member.activeGrant ? (
                           <span className="inline-flex items-center gap-2 text-sm">
-                            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card)] text-[10px] font-semibold text-[var(--text-primary)]">
+                            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card)] text-[11px] font-semibold text-[var(--text-primary)]">
                               {getInitials(member.activeGrant.grantedByName)}
                             </span>
                             <span>{member.activeGrant.grantedByName}</span>
@@ -413,14 +413,14 @@ function MemberToggle({
     return (
       <div
         className="inline-flex items-center justify-end gap-2.5"
-        title="Kendinize yetki veremezsiniz"
+        title="Kendine yetki veremezsin"
       >
         <Lock aria-hidden="true" className="size-3.5 text-[var(--text-secondary)]" />
         <button
           type="button"
           role="switch"
           aria-checked={false}
-          aria-label="Kendinize yetki veremezsiniz"
+          aria-label="Kendine yetki veremezsin"
           disabled
           className="relative h-[26px] w-[44px] shrink-0 cursor-not-allowed rounded-full bg-[var(--bg-muted)] opacity-50"
         >
@@ -518,7 +518,7 @@ function GrantDialog({
           <AlertDialogTitle>Hesap yetkisi verilsin mi?</AlertDialogTitle>
           <AlertDialogDescription>
             {member ? displayLabel(member) : ""}, akran değerlendirmelerinde kimin kimi değerlendirdiğini ve
-            soru bazındaki yanıtları görebilecek. Yetkiyi istediğiniz zaman geri alabilirsiniz.
+            soru bazındaki yanıtları görebilecek. Yetkiyi istediğin zaman geri alabilirsin.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <FieldError>{error}</FieldError>}
@@ -594,7 +594,7 @@ function RevokeDialog({
             <AlertDialogTitle>Yetki geri alınsın mı?</AlertDialogTitle>
             <AlertDialogDescription>
               {member?.isSelf
-                ? "Akran değerlendirmelerine ve değerlendirici kimliklerine erişiminiz kalkacak. Yetkiyi size yalnızca başka bir program ekibi üyesi yeniden verebilir."
+                ? "Akran değerlendirmelerine ve değerlendirici kimliklerine erişimin kalkacak. Yetkiyi size yalnızca başka bir program ekibi üyesi yeniden verebilir."
                 : `${member ? displayLabel(member) : ""} artık akran değerlendirmelerine ve değerlendirici kimliklerine erişemeyecek.`}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { getFrameworkPicker } from "@/features/competency-framework/data";
 import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
 import { QUESTION_SET_PATH, questionSetHref } from "@/features/inventory-questions/question-set";
@@ -22,10 +22,11 @@ import { getBankPicker } from "@/features/question-bank/data";
 import { QuestionOrderEditor } from "@/features/question-order/question-order-editor";
 import { QuestionPreview } from "@/features/question-order/question-preview";
 import { findStartProblems } from "@/features/question-order/start-readiness";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Dönem soruları",
+  title: "Dönem Soruları",
 };
 
 export default function PeriodQuestionsPage({
@@ -51,6 +52,7 @@ export default function PeriodQuestionsPage({
 }
 
 async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: string }> }) {
+  await redirectDirector();
   const { periodId } = await params;
   const result = await getQuestionPageData(periodId);
   const backLink = (
@@ -77,20 +79,19 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
   return (
     <>
       {backLink}
-      <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Sorular`} />
+      <PageHeader title={`${period.title ?? "Değerlendirme Dönemi"} · Sorular`} />
 
       {isInventory && (
-        <p className="text-sm text-muted-foreground">
-          {canEdit && questions.length > 0
-            ? "Bu dönemde elle eklenmiş sorular var. Envanter soruları iterasyon için tanımlanır; önce buradaki soruları kaldırın."
-            : "Bu dönemin soruları iterasyonun envanter sorularından gelir; buradan değiştirilemez."}{" "}
-          <Link
-            href={iterationId === null ? QUESTION_SET_PATH : questionSetHref(iterationId)}
-            className="font-medium underline"
-          >
+        <div className="flex flex-col items-start gap-2.5">
+          <p className="text-sm text-muted-foreground">
+            {canEdit && questions.length > 0
+              ? "Bu dönemde elle eklenmiş sorular var. Envanter soruları iterasyon için tanımlanır; önce buradaki soruları kaldır."
+              : "Bu dönemin soruları iterasyonun envanter sorularından gelir; buradan değiştirilemez."}
+          </p>
+          <LinkButton href={iterationId === null ? QUESTION_SET_PATH : questionSetHref(iterationId)} arrow>
             Envanter sorularına git
-          </Link>
-        </p>
+          </LinkButton>
+        </div>
       )}
 
       {isInventory ? null : canAdd ? (

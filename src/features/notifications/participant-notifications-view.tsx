@@ -53,9 +53,8 @@ export function ParticipantNotificationsView({ filter, groups, totalCount, unrea
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Bildirimler"
-        description="Değerlendirme, dönem ve sonuç bildirimlerin."
         actions={
-          <Button type="button" variant="ghost" onClick={handleMarkAll} disabled={isPending || unreadCount === 0}>
+          <Button type="button" variant="outline" onClick={handleMarkAll} disabled={isPending || unreadCount === 0}>
             <CheckCheck aria-hidden="true" />
             Tümünü okundu yap
           </Button>

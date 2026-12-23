@@ -58,7 +58,7 @@ describe("TeamDetailView (Efe rev35)", () => {
   it("shows the back link to Değerlendirme takibi with the period, the team and the period line", () => {
     const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="degerlendirmeler" daysLeft={2} />);
     expect(html).toContain('href="/ilerleme?donem=p1"');
-    expect(text(html)).toContain("Değerlendirme takibi");
+    expect(text(html)).toContain("Değerlendirme Takibi");
     expect(html).not.toContain("/genel-bakis");
     expect(text(html)).toContain("Çınar");
     expect(text(html)).toContain("Sprint 3");
@@ -85,10 +85,10 @@ describe("TeamDetailView (Efe rev35)", () => {
   it("marks the open tab and opens the tab from the address", () => {
     const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="sure" daysLeft={null} />);
     // Efe (23 Ara): browser tabs (links with ?sekme=); the chosen one has aria-current.
-    expect(html.match(/<a[^>]*aria-current="page"[^>]*>[^<]*/)?.[0]).toContain("Süre ve kurallar");
+    expect(html.match(/<a[^>]*aria-current="page"[^>]*>[^<]*/)?.[0]).toContain("Süre ve Kurallar");
     // Three tabs; Tamamlanma (Efe rev44) and Formlar (Efe rev49) were removed.
     const tabs = [...html.matchAll(/<a[^>]*data-browser-tab="[^"]*"[^>]*>([^<]*)/g)].map((match) => match[1]);
-    expect(tabs).toEqual(["Değerlendirmeler", "Atamalar", "Süre ve kurallar"]);
+    expect(tabs).toEqual(["Değerlendirmeler", "Atamalar", "Süre ve Kurallar"]);
     expect(html).toContain('href="/ilerleme/ekip/7?donem=p1&amp;sekme=sure"');
   });
 
@@ -306,7 +306,7 @@ describe("TeamOverviewView cards (Efe rev35)", () => {
   it("has only the title and the selects at the top: no description, period line or status badge (Efe, 23 Ara)", () => {
     const shown = text(renderToStaticMarkup(<TeamOverviewView data={DATA} />));
     // Title, the select label(s), then straight the cards.
-    expect(shown).toMatch(/^ Genel bakış Dönem Tamamlanan görev/);
+    expect(shown).toMatch(/^ Genel Bakış Dönem Dönem seç Tamamlanan görev/);
     expect(shown).not.toContain("ne kadar tamamladığı");
     expect(shown).not.toMatch(/Açık(?! değil)/);
   });

@@ -3,9 +3,9 @@
 import { ArrowLeftRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useTransition } from "react";
+import { useTransition } from "react";
 
-import { selectClassName } from "@/features/period/form-styles";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { cn } from "@/lib/utils";
 
 import type { GrowthOptions } from "./load-growth-comparison";
@@ -17,105 +17,79 @@ import { SIDE_COLORS } from "./side-style";
 
 type PickerProps = { selection: Selection; options: GrowthOptions };
 
-/** A little tighter than the shared select, so "360° Değerlendirme" and "Güz 2026 · SPR-04" fit side by side. */
-const sideSelectClass = cn(selectClassName, "px-2.5 text-sm");
-
-function SprintOptions({ options, enabled }: { options: GrowthOptions; enabled?: readonly number[] }) {
-  return options.iterations.map((iteration) => (
-    <optgroup key={iteration.id} label={iteration.name}>
-      {options.sprints
-        .filter((sprint) => sprint.iterationId === iteration.id)
-        .map((sprint) => {
-          const missing = enabled !== undefined && !enabled.includes(sprint.id);
-          return (
-            <option key={sprint.id} value={sprint.id} disabled={missing}>
-              {iteration.name} · {sprint.name}
-              {missing ? " (sonuç yok)" : ""}
-            </option>
-          );
-        })}
-    </optgroup>
-  ));
-}
+/** One row: a fixed label column and the select filling the rest, so the rows of a side line up. */
+const ROW_CLASS = "w-full flex-nowrap [&>button]:min-w-0 [&>button]:flex-1 [&>span]:w-20 [&>span]:shrink-0";
 
 function SideFields({
   side,
   options,
+  hrefFor,
   onChange,
 }: {
   side: ComparisonSide;
   options: GrowthOptions;
+  /** Address of the comparison with this side changed: the shared selects are links. */
+  hrefFor: (side: ComparisonSide) => string;
   onChange: (side: ComparisonSide) => void;
 }) {
-  const id = useId();
-  const field = (name: string, label: string, control: React.ReactNode) => (
-    <div className="min-w-0 space-y-1.5">
-      <label htmlFor={`${id}-${name}`} className="block text-sm font-medium">
-        {label}
-      </label>
-      {control}
-    </div>
-  );
-
   if (side.kind === "donem") {
-    return field(
-      "term",
-      "Dönem",
-      <select
-        id={`${id}-term`}
-        value={side.iterationId}
-        onChange={(event) => onChange({ ...side, iterationId: Number(event.target.value) })}
-        className={sideSelectClass}
-      >
-        {options.iterations.map((iteration) => (
-          <option key={iteration.id} value={iteration.id}>
-            {iteration.name}
-          </option>
-        ))}
-      </select>,
+    return (
+      <PeriodSelect
+        label="Dönem"
+        className={ROW_CLASS}
+        selectedId={String(side.iterationId)}
+        options={options.iterations.map((iteration) => ({
+          id: String(iteration.id),
+          label: iteration.name,
+          href: hrefFor({ ...side, iterationId: iteration.id }),
+        }))}
+      />
     );
   }
 
   const person = side.kind === "katilimci" ? options.people.find((row) => row.id === side.participantId) : undefined;
-  const sprintField = field(
-    "sprint",
-    "Sprint",
-    <select
-      id={`${id}-sprint`}
-      value={side.sprintId}
-      onChange={(event) => onChange({ ...side, sprintId: Number(event.target.value) })}
-      className={sideSelectClass}
-    >
-      <SprintOptions options={options} enabled={person?.sprintIds} />
-    </select>,
+  const sprintField = (
+    <PeriodSelect
+      label="Sprint"
+      className={ROW_CLASS}
+      selectedId={String(side.sprintId)}
+      options={options.iterations.flatMap((iteration) =>
+        options.sprints
+          .filter((sprint) => sprint.iterationId === iteration.id)
+          .map((sprint) => {
+            const missing = person !== undefined && !person.sprintIds.includes(sprint.id);
+            return {
+              id: String(sprint.id),
+              label: sprint.name,
+              description: missing ? `${iteration.name} · sonuç yok` : iteration.name,
+              href: hrefFor({ ...side, sprintId: sprint.id }),
+              disabled: missing,
+            };
+          }),
+      )}
+    />
   );
 
   if (side.kind === "sprint") {
     return (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <>
         {sprintField}
-        {field(
-          "team",
-          "Ekip",
-          <select
-            id={`${id}-team`}
-            value={side.teamId ?? ""}
-            onChange={(event) => onChange({ ...side, teamId: Number(event.target.value) })}
-            className={sideSelectClass}
-          >
-            {options.teams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name}
-              </option>
-            ))}
-          </select>,
-        )}
-      </div>
+        <PeriodSelect
+          label="Ekip"
+          className={ROW_CLASS}
+          selectedId={side.teamId === null ? null : String(side.teamId)}
+          options={options.teams.map((team) => ({
+            id: String(team.id),
+            label: team.name,
+            href: hrefFor({ ...side, teamId: team.id }),
+          }))}
+        />
+      </>
     );
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <>
       <PersonCombobox
         label="Katılımcı"
         people={options.people}
@@ -128,7 +102,7 @@ function SideFields({
         }}
       />
       {sprintField}
-    </div>
+    </>
   );
 }
 
@@ -145,11 +119,18 @@ export function ComparisonPicker({ selection, options }: PickerProps) {
       style={{ borderLeftColor: SIDE_COLORS[key] }}
     >
       <legend className="sr-only">{title} taraf</legend>
-      <p aria-hidden="true" className="mb-2.5 flex items-center gap-2 text-[13px] font-semibold text-[var(--text-secondary)]">
+      <p aria-hidden="true" className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]">
         <SideDot side={key} />
         {title}
       </p>
-      <SideFields side={selection[key]} options={options} onChange={(side) => go({ ...selection, [key]: side })} />
+      <div className="flex flex-col gap-2.5">
+        <SideFields
+          side={selection[key]}
+          options={options}
+          hrefFor={(side) => buildGrowthHref({ ...selection, [key]: side })}
+          onChange={(side) => go({ ...selection, [key]: side })}
+        />
+      </div>
     </fieldset>
   );
 

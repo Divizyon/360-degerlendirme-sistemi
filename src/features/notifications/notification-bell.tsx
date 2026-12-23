@@ -5,7 +5,6 @@
 // değişince ve panel açılınca yeniden çekilir. Telefon ve masaüstü zili aynı veriyi kullanır (notification-bell-provider).
 import { Popover } from "@base-ui/react/popover";
 import { Bell, CheckCheck } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -15,6 +14,9 @@ import {
 } from "./actions";
 import { useNotificationBell } from "./notification-bell-provider";
 import { NotificationRow } from "./notification-row";
+import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
+import { HIT_AREA, LinkButton } from "@/components/ui-kit/link-button";
 import { unreadBadgeLabel, type NotificationItem } from "./notifications";
 
 export function NotificationBell() {
@@ -62,7 +64,7 @@ export function NotificationBell() {
         {badge && (
           <span
             aria-hidden="true"
-            className="absolute top-1 right-1 min-w-4 rounded-full bg-[var(--accent-default)] px-1 text-center text-[10px] leading-4 font-semibold text-[var(--text-on-accent)] tabular-nums"
+            className="absolute top-1 right-1 min-w-4 rounded-full bg-[var(--accent-default)] px-1 text-center text-[11px] leading-4 font-semibold text-[var(--text-on-accent)] tabular-nums"
           >
             {badge}
           </span>
@@ -87,7 +89,7 @@ export function NotificationBell() {
                 type="button"
                 onClick={handleMarkAll}
                 disabled={isPending || unread === 0}
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2 py-1 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-subtle)] disabled:cursor-not-allowed disabled:opacity-50"
+                className={cn(buttonVariants({ variant: "outline", size: "xs" }), HIT_AREA, "gap-1.5")}
               >
                 <CheckCheck className="size-3.5" aria-hidden="true" />
                 Tümünü okundu yap
@@ -114,13 +116,11 @@ export function NotificationBell() {
                 </ul>
               )}
             </div>
-            <Link
-              href="/bildirimler"
-              onClick={() => setOpen(false)}
-              className="border-t border-[var(--border-default)] px-4 py-3 text-center text-sm font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-subtle)]"
-            >
-              Tüm bildirimler
-            </Link>
+            <div className="border-t border-[var(--border-default)] p-3">
+              <LinkButton href="/bildirimler" onClick={() => setOpen(false)} className="w-full" arrow>
+                Tüm bildirimler
+              </LinkButton>
+            </div>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

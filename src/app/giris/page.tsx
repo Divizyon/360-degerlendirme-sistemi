@@ -5,13 +5,14 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { DemoLoginSection } from "@/features/demo-login/demo-login-section";
+import { LoginBrand } from "@/features/login/login-brand";
 import { LoginForm } from "@/features/login/login-form";
 import { sanitizeNextPath } from "@/features/login/next-path";
 import { getCurrentRole } from "@/lib/auth/guard";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 export const metadata: Metadata = {
-  title: "Giriş yap",
+  title: "Giriş Yap",
 };
 
 type LoginPageProps = {
@@ -20,7 +21,10 @@ type LoginPageProps = {
 
 export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
-    <div className="flex flex-1 items-center justify-center py-6">
+    // The negative margins cancel <main>'s padding, so the content is centred in the
+    // screen like the rings of LoginBackdrop; phones keep room for the corner buttons.
+    <div className="-my-4 flex flex-1 flex-col items-center justify-center gap-7 pt-6 pb-24 sm:-mt-2.5 sm:-mb-12 sm:py-8 lg:-mb-16">
+      <LoginBrand />
       {/* Per-request session and query params stream inside Suspense under cacheComponents. */}
       <Suspense
         fallback={
@@ -66,10 +70,10 @@ async function LoginContent({ searchParams }: LoginPageProps) {
   }
 
   return (
-    <div className="flex w-full max-w-md flex-col gap-5">
+    <>
       <LoginForm nextPath={nextPath} initialError={initialError} />
       {/* TEMPORARY: demo sign-in, remove before the showcase. */}
       <DemoLoginSection />
-    </div>
+    </>
   );
 }

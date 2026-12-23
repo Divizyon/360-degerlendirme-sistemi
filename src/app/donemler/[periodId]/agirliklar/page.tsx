@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 
+import { redirectDirector } from "@/features/period/director-gate";
 import { getWeightsPageData } from "@/features/evaluation-weights/data";
 import { WeightsForm } from "@/features/evaluation-weights/weights-form";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -11,7 +12,7 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { saveWeightsAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Puan ağırlıkları",
+  title: "Puan Ağırlıkları",
 };
 
 export default function PeriodWeightsPage({ params }: { params: Promise<{ periodId: string }> }) {
@@ -33,6 +34,7 @@ export default function PeriodWeightsPage({ params }: { params: Promise<{ period
 }
 
 async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: string }> }) {
+  await redirectDirector();
   const { periodId } = await params;
   const result = await getWeightsPageData(periodId);
 
@@ -52,7 +54,7 @@ async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: st
 
   return (
     <>
-      <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Puan ağırlıkları`} />
+      <PageHeader title={`${period.title ?? "Değerlendirme Dönemi"} · Puan Ağırlıkları`} />
       {/* The bound action still checks session, permission and the publishing lock on the server. */}
       <WeightsForm
         saved={saved}

@@ -28,16 +28,12 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 export function ProfileView({ data, signOutAction }: ProfileViewProps) {
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader
-        title="Profilim"
-        description="Hesap bilgilerin ortak Divizyon kimliğinden okunur."
-      />
+      <PageHeader title="Profilim" />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <SectionCard
           as="h2"
           title="Kimlik bilgileri"
-          description="Ad, e-posta ve ekip bilgilerin salt okunurdur."
         >
           <dl className="flex flex-col">
             <FieldRow label="Ad soyad">
@@ -64,7 +60,6 @@ export function ProfileView({ data, signOutAction }: ProfileViewProps) {
         <SectionCard
           as="h2"
           title="Rol ve yetkiler"
-          description="360° Değerlendirme uygulamasındaki erişim kapsamın."
         >
           <dl className="flex flex-col">
             <FieldRow label="Rol">
@@ -89,12 +84,11 @@ export function ProfileView({ data, signOutAction }: ProfileViewProps) {
       <SectionCard
         as="h2"
         title="Hesap"
-        description="Bilgilerinde değişiklik gerekiyorsa program ekibiyle iletişime geç."
         action={signOutAction}
       >
         <p className="flex items-start gap-2 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] p-3.5 text-sm text-[var(--text-primary)]">
           <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--text-secondary)]" />
-          <span>Ad, e-posta ve ekip bilgileri ortak kimlikten gelir; bu ekranda düzenlenmez.</span>
+          <span>Ad, e-posta ve ekip ortak kimlikten gelir, burada düzenlenmez. Değişiklik için program ekibine yaz.</span>
         </p>
       </SectionCard>
     </div>

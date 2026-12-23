@@ -44,9 +44,10 @@ import {
   PERIOD_DISPLAY_STATUSES,
   type PeriodDisplayStatus,
 } from "@/lib/status-labels";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 
-import { formatIstanbulDateTime } from "./date-time";
+import { formatIstanbulDateRange, formatIstanbulLongDate } from "./date-time";
 import { isClosablePeriod } from "./close-period";
 import { DeletePeriodNavigateButton } from "./delete-period-navigate-button";
 import { ExtendPeriodButton } from "./extend-period-button";
@@ -383,7 +384,7 @@ function PeriodTimeline({ periods, now }: { periods: PeriodListItem[]; now: Date
             <ul className="flex flex-col">
               {timeline.rows.map(({ period, startIndex, endIndex }) => {
                 const meta = getPeriodListStatusMeta(period.status);
-                const range = `${formatIstanbulDateTime(period.startsAt)} → ${formatIstanbulDateTime(period.endsAt)}`;
+                const range = formatIstanbulDateRange(period.startsAt, period.endsAt);
                 return (
                   <li
                     key={period.id}
@@ -646,12 +647,7 @@ function ClearFiltersLink({
   view: PeriodListView;
 }) {
   return (
-    <Link
-      href={periodListHref({ iterationId: filters.iterationId, view })}
-      className="text-sm font-medium underline"
-    >
-      Temizle
-    </Link>
+    <LinkButton href={periodListHref({ iterationId: filters.iterationId, view })}>Filtreleri temizle</LinkButton>
   );
 }
 
@@ -770,7 +766,7 @@ function SquadPeriodCard({
         <h3 id={headingId} className="text-h3 font-semibold text-[var(--text-primary)]">
           <Link
             href={periodDetailPath(card.periodId)}
-            className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+            className="transition-colors hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
           >
             {card.name}
           </Link>
@@ -873,7 +869,7 @@ function StandaloneEvaluations({ rows }: { rows: readonly StandalonePeriodRow[] 
                           label={`${row.title} tamamlanma oranı`}
                         />
                         <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                          {row.progress.completed} / {row.progress.assigned} kişi
+                          {row.progress.completed} / {row.progress.assigned} görev
                         </span>
                       </>
                     ) : (
@@ -962,21 +958,13 @@ function PeriodTable({
   );
 }
 
-/** "14.12.2026 → 21.12.2026", with times and length below. */
+/** "14 Ara – 21 Ara 2026" with the length below. */
 function PeriodDateRange({ period }: { period: PeriodListItem }) {
-  const [startDate, startTime] = formatIstanbulDateTime(period.startsAt).split(" ");
-  const [endDate, endTime] = formatIstanbulDateTime(period.endsAt).split(" ");
   const days = periodDurationDays(period);
   return (
     <>
-      <div className="text-sm font-semibold whitespace-nowrap">
-        {startDate} <span aria-hidden="true">→</span>
-        <span className="sr-only">ile</span> {endDate}
-      </div>
-      <div className="text-xs text-[var(--text-secondary)]">
-        {startTime ?? ""} – {endTime ?? ""}
-        {days !== null ? ` · ${days} gün` : ""}
-      </div>
+      <div className="text-sm font-semibold whitespace-nowrap">{formatIstanbulDateRange(period.startsAt, period.endsAt)}</div>
+      {days !== null ? <div className="text-sm text-[var(--text-secondary)]">{days} gün</div> : null}
     </>
   );
 }
@@ -1142,8 +1130,7 @@ function periodNames(period: PeriodListItem): {
     };
   }
 
-  // "DD.MM.YYYY HH:mm" -> "DD.MM.YYYY"
-  const startDate = formatIstanbulDateTime(period.startsAt).split(" ")[0];
+  const startDate = formatIstanbulLongDate(period.startsAt);
   const prefix = known.length === 1 ? `${known[0]}, ` : "";
   const base = `${prefix}${startDate} başlangıçlı`;
   return {

@@ -3,7 +3,8 @@
 // load-my-results.ts). The selection form is a plain GET form, so it works
 // without JavaScript.
 import { TrendingUp } from "lucide-react";
-import Link from "next/link";
+
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,24 +37,17 @@ export const PROGRESS_RELATION_PARAM = "iliski";
 
 export const PROGRESS_MESSAGES = {
   notEnoughPeriods: "Gelişimi görmek için en az iki yayımlanmış dönem gerekir.",
-  selectTwo: "Karşılaştırma için en az iki dönem seçin.",
-  tooMany: `En fazla ${MAX_PROGRESS_PERIODS} dönem seçebilirsiniz.`,
+  selectTwo: "Karşılaştırma için en az iki dönem seç.",
+  tooMany: `En fazla ${MAX_PROGRESS_PERIODS} dönem seçebilirsin.`,
 } as const;
 
 export function MyProgressView({ data }: { data: MyProgressPageData }) {
   return (
     <section className="flex w-full flex-col gap-6" aria-labelledby="progress-heading">
       <div className="flex flex-col gap-3">
-        <div>
-          <Link
-            href="/sonuclarim"
-            className="inline-flex items-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            ← Sonuçlarıma dön
-          </Link>
-        </div>
+        <BackLink href="/sonuclarim">Sonuçlarıma dön</BackLink>
         <h1 id="progress-heading">
-          Yetkinlik gelişimim
+          Yetkinlik Gelişimim
         </h1>
       </div>
 
@@ -61,7 +55,7 @@ export function MyProgressView({ data }: { data: MyProgressPageData }) {
         <EmptyState
           icon={<TrendingUp />}
           title={PROGRESS_MESSAGES.notEnoughPeriods}
-          description="İkinci dönemin sonuçları yayımlandığında gelişiminizi burada görebilirsiniz."
+          description="İkinci dönemin sonuçları yayımlandığında gelişimini burada görebilirsin."
         />
       ) : (
         <>
@@ -88,7 +82,7 @@ function SelectionForm({ data }: { data: MyProgressPageData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h2">Dönem ve ilişki seçin</CardTitle>
+        <CardTitle as="h2">Dönem ve ilişki seç</CardTitle>
       </CardHeader>
       <CardContent>
         {/* key: a new selection from the server resets the uncontrolled fields. */}

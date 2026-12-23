@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { PageHeader } from "@/components/ui-kit/page-header";
 import { getInventoryProgressPageData } from "@/features/mentor-inventory-progress/data";
 import { InventoryProgressView } from "@/features/mentor-inventory-progress/inventory-progress-view";
 import { parseParam } from "@/features/mentor-inventory-progress/load-inventory-progress";
@@ -14,7 +15,7 @@ import {
 } from "@/features/mentor-inventory-progress/paths";
 
 export const metadata: Metadata = {
-  title: "Ekip envanter gelişimi",
+  title: "Envanter Gelişimi",
 };
 
 export default function InventoryProgressPage({ searchParams }: PageProps<"/envanter-gelisimi">) {
@@ -44,11 +45,14 @@ async function InventoryProgressContent({
 
   if (!result.ok) {
     return (
-      <Card>
-        <CardContent>
-          <StatusMessage variant="error">{result.message}</StatusMessage>
-        </CardContent>
-      </Card>
+      <>
+        <PageHeader title="Ekip envanter gelişimi" />
+        <Card>
+          <CardContent>
+            <StatusMessage variant="error">{result.message}</StatusMessage>
+          </CardContent>
+        </Card>
+      </>
     );
   }
 

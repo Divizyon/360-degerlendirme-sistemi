@@ -91,7 +91,7 @@ export function PeriodScopeView({ data, onAdd, onRemove }: PeriodScopeViewProps)
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1>{data.period.title} · Dönem kapsamı</h1>
+          <h1>{data.period.title} · Dönem Kapsamı</h1>
           <Badge variant={statusMeta.variant} className={statusMeta.className}>
             {statusMeta.label}
           </Badge>
@@ -123,7 +123,7 @@ export function PeriodScopeView({ data, onAdd, onRemove }: PeriodScopeViewProps)
               title="Kapsamda katılımcı yok"
               description={
                 availability.kind === "editable"
-                  ? "Aşağıdan katılımcı ekleyebilirsiniz."
+                  ? "Aşağıdan katılımcı ekleyebilirsin."
                   : "Bu dönemin kapsamında henüz katılımcı yok."
               }
             />
@@ -278,7 +278,7 @@ function AddParticipantSection({
           <p className="text-sm text-[var(--text-secondary)]">
             {candidates.length === 0
               ? "Eklenebilecek başka katılımcı yok."
-              : "Aramaya uyan katılımcı yok. Aramayı değiştirin."}
+              : "Aramaya uyan katılımcı yok. Aramayı değiştir."}
           </p>
         ) : (
           <RadioGroup

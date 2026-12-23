@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { DRAFTS_PAGE_TITLE } from "@/features/period/evaluation-drafts";
 import { listEvaluationDrafts } from "@/features/period/evaluation-drafts-data";
 import { EvaluationDraftsView } from "@/features/period/evaluation-drafts-view";
@@ -33,6 +34,7 @@ export default function EvaluationDraftsPage() {
 }
 
 async function EvaluationDraftsContent() {
+  await redirectDirector();
   // The permission check (periods:create, program team) runs inside, before any read.
   const result = await listEvaluationDrafts();
   if (!result.ok) {
