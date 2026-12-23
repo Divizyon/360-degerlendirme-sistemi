@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +19,7 @@ import { AUTH_MESSAGES } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/browser";
 
 import { verifySignedInRoleAction } from "./actions";
+import { CodeInput, toCodeDigits } from "./code-input";
 import {
   OTP_MESSAGES,
   sendCodeErrorMessage,
@@ -47,15 +48,13 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
   const [email, setEmail] = useState<string | null>(null);
 
   return (
-    <Card className="w-full max-w-md">
+    <Card className="w-full max-w-md shadow-[var(--shadow-pop)] [--card-spacing:24px] sm:[--card-spacing:32px]">
       <CardHeader>
-        <h1>
-          Giriş yap
-        </h1>
+        <h1 className="text-h2">{email ? "Kodu girin" : "Giriş yap"}</h1>
         <CardDescription>
           {email
             ? `${email} adresine gönderilen ${OTP_LENGTH} haneli kodu girin.`
-            : "360° Değerlendirme'ye e-posta adresinize gelecek kodla giriş yapın."}
+            : `E-postanıza ${OTP_LENGTH} haneli bir kod göndereceğiz.`}
         </CardDescription>
       </CardHeader>
       {email ? (
@@ -134,31 +133,36 @@ function EmailStep({
 
         <Field>
           <FieldLabel htmlFor="login-email">E-posta</FieldLabel>
-          <Input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            placeholder="ad.soyad@divizyon.org"
-            disabled={isSubmitting}
-            aria-invalid={errors.email ? true : undefined}
-            aria-describedby={errors.email ? "login-email-error" : undefined}
-            {...register("email")}
-          />
+          <div className="relative">
+            <Mail
+              className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-[var(--text-secondary)]"
+              aria-hidden="true"
+            />
+            <Input
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              placeholder="ad.soyad@divizyon.org"
+              className="pl-11"
+              disabled={isSubmitting}
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? "login-email-error" : undefined}
+              {...register("email")}
+            />
+          </div>
           <FieldError id="login-email-error">
             {errors.email?.message}
           </FieldError>
         </Field>
 
-        <div className="flex justify-end pt-1">
-          <Button
-            type="submit"
-            className="w-full sm:w-auto"
-            loading={isSubmitting}
-            loadingText="Kod gönderiliyor…"
-          >
-            Kod gönder
-          </Button>
-        </div>
+        <Button
+          type="submit"
+          className="w-full"
+          loading={isSubmitting}
+          loadingText="Kod gönderiliyor…"
+        >
+          Kod gönder
+        </Button>
       </CardContent>
     </form>
   );
@@ -183,15 +187,18 @@ function CodeStep({
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
   const [isResending, setIsResending] = useState(false);
   const {
+    control,
     register,
     handleSubmit,
     reset,
     setFocus,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<CodeStepValues>({
     resolver: zodResolver(codeStepSchema),
     defaultValues: { code: "" },
   });
+  const code = useWatch({ control, name: "code" });
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -280,18 +287,18 @@ function CodeStep({
 
         <Field>
           <FieldLabel htmlFor="login-code">Doğrulama kodu</FieldLabel>
-          <Input
+          <CodeInput
             id="login-code"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder={"0".repeat(OTP_LENGTH)}
+            code={code}
             // readOnly, not disabled: a disabled field cannot take focus,
             // and focus goes back here after a wrong code.
             readOnly={busy}
             aria-invalid={errors.code ? true : undefined}
             aria-describedby={errors.code ? "login-code-error" : undefined}
-            {...register("code")}
+            {...register("code", {
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                setValue("code", toCodeDigits(event.target.value)),
+            })}
           />
           <FieldError id="login-code-error">{errors.code?.message}</FieldError>
         </Field>
