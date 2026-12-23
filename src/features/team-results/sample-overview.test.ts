@@ -2,12 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatScore, formatSignedDelta, scoreDelta } from "./results-overview";
-import {
-  matchSampleSprint,
-  SAMPLE_RESULTS_SUMMARY as sample,
-  sampleResultsSummary,
-  sampleSprintHref,
-} from "./sample-overview";
+import { SAMPLE_RESULTS_SUMMARY as sample, sampleResultsSummary } from "./sample-overview";
 
 describe("SAMPLE_RESULTS_SUMMARY", () => {
   it("average, previous period, participation and counts match the design", () => {
@@ -101,47 +96,33 @@ describe("SAMPLE_RESULTS_SUMMARY", () => {
     });
   });
 
-  it("base model has no links and uses no real ids", () => {
-    for (const column of [...sample.columns, ...sample.cards]) {
-      expect(column.href).toBeNull();
-      expect(column.sprintId).toBeLessThan(0);
-    }
+  it("uses no real ids", () => {
+    for (const column of [...sample.columns, ...sample.cards]) expect(column.sprintId).toBeLessThan(0);
   });
 });
 
-describe("örnek veride gerçek bağlantılar", () => {
-  // Kapsamdaki gerçek sprintler, yeniden eskiye (getResultScope().sprints sırası).
-  const sprints = [
-    { id: 41, name: "  marketplace ", iterationId: 9 },
-    { id: 40, name: "360 DEĞERLENDİRME", iterationId: 9 },
-    { id: 30, name: "Marketplace", iterationId: 8 },
-  ];
+describe("örnek veride bağlantılar (088)", () => {
+  const detail = (slug: string) => `/sonuclar/ekipler/sprint/ornek-${slug}`;
 
-  it("ad eşleşmesi: boşluk ve büyük/küçük harf yok sayılır, en son sprint seçilir", () => {
-    expect(matchSampleSprint("Marketplace", sprints)?.id).toBe(41);
-    expect(matchSampleSprint("360 Değerlendirme", sprints)?.id).toBe(40);
-    expect(matchSampleSprint("Günlük", sprints)).toBeUndefined();
-  });
-
-  it("eşleşen sprintin ayrıntısı; eşleşen yoksa program ekibine sprint listesi, diğerlerine Sonuçlar", () => {
-    expect(sampleSprintHref("Marketplace", sprints, true)).toBe("/donemler/sprint/41?donem=9");
-    expect(sampleSprintHref("Marketplace", sprints, false)).toBe("/sonuclar/ekipler?iterasyon=9&sprint=41");
-    expect(sampleSprintHref("Günlük", sprints, true)).toBe("/donemler");
-    expect(sampleSprintHref("Günlük", sprints, false)).toBe("/sonuclar/ekipler");
-    expect(sampleSprintHref("Günlük", [], true)).toBe("/donemler");
-  });
-
-  it("örnek özetin bütün sütun ve kartları bağlantılı; puanlar örnek kalır", () => {
-    const linked = sampleResultsSummary(sprints, { canOpenSprintPage: true });
-    for (const item of [...linked.columns, ...linked.cards]) expect(item.href).not.toBeNull();
-    expect(linked.cards.map((card) => card.href)).toEqual([
-      "/donemler/sprint/40?donem=9",
-      "/donemler/sprint/41?donem=9",
-      "/donemler",
-      "/donemler",
+  it("bütün sütun ve kartlar örnek sprint detayına gider", () => {
+    expect(sample.cards.map((card) => card.href)).toEqual([
+      detail("360-degerlendirme"),
+      detail("marketplace"),
+      detail("program-izleme"),
+      detail("gunluk"),
     ]);
-    expect(linked.cards.map((card) => [card.sprintId, card.score])).toEqual(sample.cards.map((card) => [card.sprintId, card.score]));
-    expect(linked.average).toBe(sample.average);
-    expect(linked.competencyChanges).toEqual(sample.competencyChanges);
+    for (const column of sample.columns) {
+      expect(column.href).toBe(sample.cards.find((card) => card.sprintId === column.sprintId)?.href);
+    }
+  });
+
+  it("kapsamdaki gerçek sprintler ve rol bağlantıyı değiştirmez", () => {
+    const sprints = [
+      { id: 41, name: "Marketplace", iterationId: 9 },
+      { id: 40, name: "360 Değerlendirme", iterationId: 9 },
+    ];
+    const linked = sampleResultsSummary(sprints, { canOpenSprintPage: true });
+    expect(linked).toEqual(sample);
+    expect(sampleResultsSummary()).toEqual(sample);
   });
 });

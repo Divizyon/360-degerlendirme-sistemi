@@ -1,8 +1,6 @@
 // Sonuçlar sayfasının Sprint sonuçları özeti (086): genel puan ortalaması, katılım, başlık cümlesi ve sprint sütunları
 // (değişim + son ≤4 dönemin mini grafiği). Saf fonksiyonlar: veritabanına bağlanmaz. Satırlar overview-rows.ts'de.
-import { resultsModeHref } from "@/features/inventory-results/results-mode";
-import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
-import { sprintPageHref } from "@/features/period/sprint-page";
+import { INVENTORY_ITERATION_PARAM, resultsModeHref } from "@/features/inventory-results/results-mode";
 
 import { buildCompetencyChangeTable, type CompetencyChangeTable } from "./competency-changes";
 import type { OverviewPeriodScore, OverviewRow, ResultsOverviewData } from "./overview-rows";
@@ -26,7 +24,7 @@ export type SprintColumn = {
   points: { label: string; value: number | null }[];
   /** Önceki dönemin `points` içindeki sırası; önceki puan yoksa null. */
   previousIndex: number | null;
-  /** Sprint ayrıntısının bağlantısı; null ise sütun bağlantı değildir (örnek veri, sample-overview.ts). */
+  /** Sprint detayı bağlantısı (sprintDetailHref; örnek veride sampleSprintDetailHref); null ise sütun bağlantı değildir. */
   href: string | null;
 };
 
@@ -59,8 +57,13 @@ export type ResultsSummaryModel = {
 };
 
 export type SummaryOptions = {
-  /** Program ekibi sprint değerlendirmeleri sayfasını açabilir (/donemler/sprint/[id], requireRole program_ekibi). */
+  /**
+   * Eski seçenek (088 öncesi: program ekibi sprint değerlendirmeleri sayfasına giderdi). Artık bütün roller sprint
+   * detayı sayfasına gider (sprintDetailHref); değer yok sayılır.
+   */
   canOpenSprintPage?: boolean;
+  /** Sütun ve kart bağlantısı; verilmezse sprintDetailHref. Örnek veri ornek-<slug> sayfasına bağlar (sample-overview.ts). */
+  sprintHref?: (sprint: { sprintId: number; name: string }) => string;
 };
 
 const MAX_SPARK_PERIODS = 4;
@@ -146,7 +149,7 @@ function spokenTail(label: string): string {
   return n.length <= 6 ? "bin" : "milyon";
 }
 
-function suffix(label: string, kind: "dative" | "locative" | "locativeKi"): string {
+function suffix(label: string, kind: "dative" | "locative" | "locativeKi" | "ablative"): string {
   const tail = spokenTail(label.trim());
   const lastVowel = [...tail].toReversed().find((char) => VOWELS.includes(char)) ?? "e";
   const back = BACK_VOWELS.includes(lastVowel);
@@ -154,6 +157,7 @@ function suffix(label: string, kind: "dative" | "locative" | "locativeKi"): stri
   const a = back ? "a" : "e";
   if (kind === "dative") return `${label.trim()}'${VOWELS.includes(last) ? "y" : ""}${a}`;
   const locative = `${VOICELESS.includes(last) ? "t" : "d"}${a}`;
+  if (kind === "ablative") return `${label.trim()}'${locative}n`;
   return `${label.trim()}'${locative}${kind === "locativeKi" ? "ki" : ""}`;
 }
 
@@ -163,6 +167,8 @@ export const toDative = (label: string) => suffix(label, "dative");
 export const toLocative = (label: string) => suffix(label, "locative");
 /** Bulunma + -ki: "Aralık" → "Aralık'taki", "Kasım" → "Kasım'daki". */
 export const toLocativeKi = (label: string) => suffix(label, "locativeKi");
+/** Ayrılma eki: "Eylül" → "Eylül'den", "Kasım" → "Kasım'dan", "Aralık" → "Aralık'tan", "Güz 2026" → "Güz 2026'dan". */
+export const toAblative = (label: string) => suffix(label, "ablative");
 
 // --- Başlık ve alt yazı ------------------------------------------------------------------------------------------
 
@@ -213,17 +219,39 @@ export function subtitle(previousLabel: string | null, currentLabel: string): st
 
 // --- Sütunlar ve model ---------------------------------------------------------------------------------------------
 
+/** Sprint detayı sayfası (088): /sonuclar/ekipler/sprint/[key]. */
+export const SPRINT_DETAIL_PATH = "/sonuclar/ekipler/sprint";
+/** Örnek sprint detayı anahtarının öneki: "ornek-360-degerlendirme". */
+export const SAMPLE_SPRINT_KEY_PREFIX = "ornek-";
+
+const SLUG_LETTERS: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
+
+/** Sprint adından adres parçası: "360 Değerlendirme" → "360-degerlendirme", "Program İzleme" → "program-izleme". */
+export function sprintSlug(name: string): string {
+  return name
+    .trim()
+    .toLocaleLowerCase("tr")
+    .replace(/[çğıöşü]/g, (char) => SLUG_LETTERS[char] ?? char)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 /**
- * Sprint ayrıntısı bağlantısı: bu ekrandaki BÜTÜN "sprint detayı" bağlantıları (sütunlar ve kartlar, gerçek ve örnek
- * veri) buradan kurulur; hedef sayfa değişirse yalnız burası değişir.
- * - Program ekibi sprint değerlendirmeleri sayfasına gider ("/donemler/sprint/11?donem=7", sprintPageHref); diğer
- *   roller o sayfayı açamadığından Sonuçlar sayfasında o sprinti seçer ("/sonuclar/ekipler?iterasyon=7&sprint=11").
- * - Sprint bilinmiyorsa (sprintId null: örnek sprintle eşleşen gerçek sprint yok) program ekibi sprint listesine
- *   ("/donemler"), diğer roller Sonuçlar sayfasına ("/sonuclar/ekipler") gider.
+ * Sprint detayı bağlantısı: bu ekrandaki BÜTÜN gerçek "sprint detayı" bağlantıları (sütunlar ve kartlar) buradan kurulur;
+ * hedef sayfa değişirse yalnız burası değişir. "/sonuclar/ekipler/sprint/41?iterasyon=12"; dönem bilinmiyorsa
+ * "?iterasyon=" yazılmaz. Sprint bilinmiyorsa (null) Sonuçlar sayfası. Örnek veri sampleSprintDetailHref'i kullanır.
  */
-export function sprintDetailHref(sprintId: number | null, iterationId: number | null, canOpenSprintPage = false): string {
-  if (sprintId === null) return canOpenSprintPage ? PERIOD_LIST_PATH : resultsModeHref("sprint");
-  return canOpenSprintPage ? sprintPageHref(sprintId, iterationId) : resultsModeHref("sprint", { iterationId, sprintId });
+export function sprintDetailHref(sprintId: number | null, iterationId: number | null): string {
+  if (sprintId === null) return resultsModeHref("sprint");
+  const path = `${SPRINT_DETAIL_PATH}/${sprintId}`;
+  return iterationId === null ? path : `${path}?${INVENTORY_ITERATION_PARAM}=${iterationId}`;
+}
+
+/** Örnek sprintin detayı: "360 Değerlendirme" → "/sonuclar/ekipler/sprint/ornek-360-degerlendirme". */
+export function sampleSprintDetailHref(name: string): string {
+  return `${SPRINT_DETAIL_PATH}/${SAMPLE_SPRINT_KEY_PREFIX}${sprintSlug(name)}`;
 }
 
 /** Sprintin önceki dönem puanı, gri yazı: "Kasım'da 4,20"; önceki dönem ya da puanı yoksa null. */
@@ -294,7 +322,9 @@ export function buildResultsSummaryModel(data: ResultsOverviewData, options: Sum
       trend: TREND_OF(delta),
       points,
       previousIndex: previousValue === null ? null : previousPointIndex,
-      href: sprintDetailHref(row.sprintId, data.iterationId, options.canOpenSprintPage ?? false),
+      href: options.sprintHref
+        ? options.sprintHref({ sprintId: row.sprintId, name: row.sprintName })
+        : sprintDetailHref(row.sprintId, data.iterationId),
     };
   });
   const columns = unsorted.toSorted(compareColumns);

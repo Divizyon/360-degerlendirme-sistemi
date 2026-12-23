@@ -8,10 +8,13 @@ import {
   headline,
   overallAverage,
   participation,
+  sampleSprintDetailHref,
   scoreDelta,
   sprintDetailHref,
   sprintPreviousCaption,
+  sprintSlug,
   subtitle,
+  toAblative,
   toDative,
   toLocative,
   toLocativeKi,
@@ -136,6 +139,16 @@ describe("Türkçe ekler", () => {
     expect([toDative("Bahar 2027"), toLocative("Bahar 2027")]).toEqual(["Bahar 2027'ye", "Bahar 2027'de"]);
     expect([toDative("Güz 2030"), toLocative("Dönem 2023")]).toEqual(["Güz 2030'a", "Dönem 2023'te"]);
   });
+
+  it("ayrılma eki: -den/-dan, sert ünsüzden sonra -ten/-tan", () => {
+    expect(["Eylül", "Ekim", "Kasım", "Aralık"].map(toAblative)).toEqual(["Eylül'den", "Ekim'den", "Kasım'dan", "Aralık'tan"]);
+    expect(["Şubat", "Mart", "Ocak", "Haziran"].map(toAblative)).toEqual(["Şubat'tan", "Mart'tan", "Ocak'tan", "Haziran'dan"]);
+    expect([toAblative("Güz 2026"), toAblative("Dönem 2023"), toAblative("Bahar 2027")]).toEqual([
+      "Güz 2026'dan",
+      "Dönem 2023'ten",
+      "Bahar 2027'den",
+    ]);
+  });
 });
 
 describe("headline", () => {
@@ -185,9 +198,18 @@ describe("subtitle", () => {
 });
 
 describe("sprintDetailHref", () => {
-  it("program ekibi sprint sayfasına, diğer roller Sonuçlar'da o sprinte gider", () => {
-    expect(sprintDetailHref(41, 12, true)).toBe("/donemler/sprint/41?donem=12");
-    expect(sprintDetailHref(41, 12)).toBe("/sonuclar/ekipler?iterasyon=12&sprint=41");
+  it("bütün roller sprint detayı sayfasına gider; dönem ?iterasyon= ile taşınır", () => {
+    expect(sprintDetailHref(41, 12)).toBe("/sonuclar/ekipler/sprint/41?iterasyon=12");
+    expect(sprintDetailHref(41, null)).toBe("/sonuclar/ekipler/sprint/41");
+    expect(sprintDetailHref(null, 12)).toBe("/sonuclar/ekipler");
+  });
+
+  it("örnek sprint detayı: ornek-<slug>", () => {
+    expect(sprintSlug("360 Değerlendirme")).toBe("360-degerlendirme");
+    expect(sprintSlug("  Program İzleme ")).toBe("program-izleme");
+    expect(sprintSlug("Günlük")).toBe("gunluk");
+    expect(sprintSlug("Çağrı / Şûra")).toBe("cagri-sura");
+    expect(sampleSprintDetailHref("Marketplace")).toBe("/sonuclar/ekipler/sprint/ornek-marketplace");
   });
 });
 
@@ -270,10 +292,13 @@ describe("buildResultsSummaryModel", () => {
     }
   });
 
-  it("href role göre: varsayılan Sonuçlar'da sprint, program ekibine sprint sayfası", () => {
-    expect(buildResultsSummaryModel(data).columns[0].href).toBe("/sonuclar/ekipler?iterasyon=12&sprint=41");
-    expect(buildResultsSummaryModel(data, { canOpenSprintPage: true }).columns[0].href).toBe("/donemler/sprint/41?donem=12");
-    expect(buildResultsSummaryModel(data, { canOpenSprintPage: true }).cards[1].href).toBe("/donemler/sprint/41?donem=12");
+  it("href: her rolde sprint detayı sayfası; sprintHref verilirse o kullanılır", () => {
+    expect(buildResultsSummaryModel(data).columns[0].href).toBe("/sonuclar/ekipler/sprint/41?iterasyon=12");
+    expect(buildResultsSummaryModel(data, { canOpenSprintPage: true }).cards[1].href).toBe(
+      "/sonuclar/ekipler/sprint/41?iterasyon=12",
+    );
+    const custom = buildResultsSummaryModel(data, { sprintHref: (sprint) => `/x/${sprint.sprintId}/${sprint.name}` });
+    expect(custom.cards[1].href).toBe("/x/41/Kod");
   });
 
   it("önceki dönemde olmayan sprint: fark yok, sona dizilir; eşit farkta puan büyük önce", () => {
