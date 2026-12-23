@@ -7,32 +7,37 @@ import type * as React from "react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoTip } from "@/components/ui-kit/info-tip";
 import { cn } from "@/lib/utils";
 
 import { formatScore, RELATIONS } from "./calculate-results";
 import { HEAT_BANDS, heatBand, heatBandStyle } from "./heat-band";
-import { journeyCompetencies, type JourneyPeriod, overallChange, scoreChange, shortPeriodLabels } from "./my-journey";
+import { journeyCompetencies, type JourneyPeriod, overallChange, scoreChange } from "./my-journey";
+import { compactPeriodLabels } from "./period-axis-labels";
 import { mostImprovedSentence } from "./my-result-sentences";
 import { ChangeChip, Insight, RELATION_SHORT_LABELS, SelfGapBadge } from "./result-pieces";
 
 export function MyCompetencyHeatTable({
   periods,
   commentLinks,
+  note,
   children,
 }: {
   /** Oldest first. */
   periods: readonly JourneyPeriod[];
   /** Competencies with comments in the newest period. */
   commentLinks: readonly { competencyId: string; count: number; href: string }[];
+  /** Added to the (i) tip, e.g. how the overall average is weighted. */
+  note?: string;
   children?: React.ReactNode;
 }) {
   const competencies = journeyCompetencies(periods);
   const [open, setOpen] = useState<readonly string[]>(() => competencies.slice(0, 1).map((item) => item.id));
   const allOpen = open.length === competencies.length;
-  const labels = shortPeriodLabels(periods.map((period) => period.title));
+  // Efe (23 Ara): one short line per sprint in the header ("S1 ara"); the full name is the tooltip.
+  const labels = compactPeriodLabels(periods.map((period) => period.title));
   const withChange = periods.length > 1;
-  const newest = periods.at(-1);
   const rows = competencies.map((item) => {
     const cells = periods.map((period) => period.competencies.find((candidate) => candidate.id === item.id) ?? null);
     return { ...item, cells, difference: overallChange(cells[0], cells.at(-1)) };
@@ -41,15 +46,16 @@ export function MyCompetencyHeatTable({
   return (
     <Card className="min-w-0">
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex max-w-[65ch] flex-col gap-1">
-          <CardTitle as="h2">Yetkinlik puanlarım</CardTitle>
-          <CardDescription>
-            Sütunlar sprint, hücrede genel ortalama (1–5). Yetkinliğe basınca kimin nasıl puanladığı açılır.
-          </CardDescription>
-        </div>
+        {/* The how-to-read and the weights are in the (i) tip, not lines under the title. */}
+        <CardTitle as="h2" className="inline-flex items-center gap-1.5">
+          Yetkinlik puanlarım
+          <InfoTip
+            text={`Sütunlar sprint, hücrede genel ortalama (1–5). Yetkinliğe basınca kimin nasıl puanladığı açılır.${note ? ` ${note}` : ""}`}
+          />
+        </CardTitle>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           onClick={() => setOpen(allOpen ? [] : competencies.map((item) => item.id))}
         >
@@ -68,7 +74,8 @@ export function MyCompetencyHeatTable({
             </li>
           ))}
         </ul>
-        <div className="overflow-x-auto">
+        {/* relative: the badges' absolutely placed screen-reader text stays inside the scroller (390px overflow). */}
+        <div className="relative overflow-x-auto">
           <table className="w-full border-separate border-spacing-1 tabular-nums" style={{ minWidth: 210 + periods.length * 84 }}>
             <caption className="sr-only">Sprintlere göre yetkinlik puanların</caption>
             <thead>
@@ -140,7 +147,7 @@ export function MyCompetencyHeatTable({
                               href={comments.href}
                               className="font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
                             >
-                              {newest?.title}: {comments.count} yorumu gör
+                              {labels.at(-1)}: {comments.count} yorumu gör
                             </Link>
                           )}
                         </span>

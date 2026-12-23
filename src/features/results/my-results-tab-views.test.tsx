@@ -92,7 +92,10 @@ describe("MyGrowthView", () => {
     const shown = text(<MyGrowthView periods={[one, two]} inventory={{ ...inventory, data: { groups: [], progress: null } }} />);
     expect(shown).toContain("Akran 4 kişi, anonim");
     expect(shown).toContain("Mentor Selim Kara");
-    expect(shown).toContain("Genel ortalama: öz %20, akran %40, mentor %40.");
+    // Efe (23 Ara): the weights are in the (i) tip of Yetkinlik puanlarım, not a line under the table.
+    const html = renderToStaticMarkup(<MyGrowthView periods={[one, two]} inventory={{ ...inventory, data: { groups: [], progress: null } }} />);
+    expect(html).toMatch(/aria-label="[^"]*Genel ortalama: öz %20, akran %40, mentor %40\./);
+    expect(shown).not.toContain("Sütunlar sprint, hücrede");
     expect(shown).toContain("ilerledin, +0,3.");
   });
 

@@ -12,6 +12,7 @@ import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 import { JourneyLineChart } from "./journey-line-chart";
 import { journeyCompetencies, type JourneyPeriod, metricOf, OVERALL_METRIC, shortPeriodLabels } from "./my-journey";
 import { journeySentence, selfOthersSentence } from "./my-result-sentences";
+import { compactPeriodLabels } from "./period-axis-labels";
 import { Insight, Legend } from "./result-pieces";
 
 /** The "Puan" choice: inline label and menu (FilterSelect), only picks from the numbers on the page. */
@@ -78,7 +79,8 @@ export function JourneyCard({
           )}
           ariaLabel="Sprintlere göre puan"
         />
-        <Insight>{journeySentence(labels, values)}</Insight>
+        {/* Efe (23 Ara): the sentence names sprints as on the axis ("S1 sonu"), not the long titles. */}
+        <Insight>{journeySentence(compactPeriodLabels(labels), values)}</Insight>
         {children}
       </CardContent>
     </Card>

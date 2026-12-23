@@ -53,8 +53,8 @@ export function MyGrowthView({
                 },
               ];
         })}
+        note={weightNote(journey)}
       >
-        <p className="text-sm text-[var(--text-secondary)]">{weightNote(journey)}</p>
         <Raters newest={newest} />
       </MyCompetencyHeatTable>
       <InventoryCard inventory={inventory} />
