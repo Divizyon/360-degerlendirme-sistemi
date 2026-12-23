@@ -1,9 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+const address = { query: "" };
 vi.mock("next/navigation", () => ({
   usePathname: () => "/degerlendirmelerim",
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(address.query),
 }));
 
 import type { AssignedEvaluationItem } from "./assigned-evaluations";
@@ -64,7 +66,7 @@ describe("filterTasks", () => {
 });
 
 describe("ParticipantTaskList", () => {
-  it("shows a card per form with the button for its status", () => {
+  it("shows a card per form: the whole card opens the form, its status as a badge (Efe 23 Ara)", () => {
     const html = renderToStaticMarkup(
       <ParticipantTaskList
         serverNow="2026-12-22T09:00:00Z"
@@ -81,9 +83,32 @@ describe("ParticipantTaskList", () => {
     expect(html).toContain("Görüntüle: Program Ekibi 1, Tamamlandı");
     expect(html).toContain("lucide-crown");
     expect(html).toContain("Süresi geçti (1)");
+    // No buttons on the cards; the card's link says the action; the status is a badge.
+    expect(html.match(/data-slot="row-link"/g)).toHaveLength(3);
+    expect(html).not.toMatch(/>(Başla|Devam et|Görüntüle)<\/a>/);
+    expect(html).toMatch(/data-slot="badge"[\s\S]{0,900}>Tamamlandı</);
+    // Filters on one row: Durum menu and the count; no native select, no description line.
+    expect(html).not.toContain("<select");
+    expect(html).toContain(">Durum</span>");
+    expect(html).toMatch(/data-task-summary=""[^>]*>4 form</);
+    expect(html).not.toContain("Dolduracağın ve gönderdiğin formlar");
     // Süresi geçen forma bağlantı yoktur.
     expect(html).not.toContain('href="/degerlendirmeler/4"');
     expect(html).not.toContain("Geçmiş dönemler");
+  });
+
+  it("filters from the address and offers Filtreleri temizle", () => {
+    address.query = "donem=open&durum=bekliyor&tur=teammate";
+    const html = renderToStaticMarkup(
+      <ParticipantTaskList
+        serverNow="2026-12-22T09:00:00Z"
+        items={[task("1"), task("2", { status: "draft", statusLabel: "Devam ediyor" }), task("3", { relation: "self", rateeName: "Ben" })]}
+      />,
+    );
+    address.query = "";
+    expect(html).toMatch(/data-task-summary=""[^>]*>1 \/ 3 form gösteriliyor</);
+    expect(html).toContain("Filtreleri temizle");
+    expect(html).toContain('data-active="true"');
   });
 
   it("explains an empty list", () => {

@@ -1,26 +1,35 @@
 "use client";
 
 // Katılımcının Değerlendirmelerim sayfası (PO'nun kart tasarımı, 23 Aralık): dönem seçimi, süzgeçler ve form kartları.
-// Mentor assigned-evaluations-list.tsx'i görür. Kartta durum yazısı yoktur; durum düğmeden ve süzgeçlerden anlaşılır,
-// ekran okuyucuya düğmenin adında söylenir.
+// Mentor assigned-evaluations-list.tsx'i görür. Efe (23 Ara, program ekibi düzeni): açıklama satırı yok; Durum, Kişi ve
+// Tür tek satırda (satır içi etiket, FilterSelect), yanında "3 / 10 form gösteriliyor" ve Filtreleri temizle; süzgeçler
+// adreste (?durum=, ?tur=, ?ara=; history.replaceState). Kartın tamamı forma bağlantıdır (RowLink, düğme yok); durum
+// kartta küçük bir rozetle yazar.
 import { Crown, GraduationCap, Lock, User, Users, type LucideIcon } from "lucide-react";
-import Link from "next/link";
-import { useId, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useId, type ChangeEvent, type MouseEvent } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
+import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
+import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { cn } from "@/lib/utils";
 
 import type { AssignedEvaluationItem, TaskRelation } from "./assigned-evaluations";
 import { formatShortDateTime, RELATION_SHORT_LABELS } from "./assigned-evaluations-groups";
-import { buildStatusTabs, CURRENT_TASKS_ANCHOR, selectStatusFilter, statusFilterHref, type StatusFilter } from "./current-status-filter";
+import {
+  buildStatusTabs,
+  CURRENT_TASKS_ANCHOR,
+  selectStatusFilter,
+  STATUS_FILTER_PARAM,
+  statusFilterHref,
+  type StatusFilter,
+} from "./current-status-filter";
 import { evaluationFormHref } from "./form-return";
 import { buildTaskPeriods, filterTasks, selectTaskPeriod, taskName, taskPeriodHref, type TaskPeriod } from "./participant-tasks";
 import { ServerClockProvider } from "./remaining-time-display";
@@ -55,7 +64,6 @@ export function ParticipantTaskList({ items, serverNow, periodParam = null, stat
       <PageHeader
         titleId="participant-tasks-heading"
         title="Değerlendirmelerim"
-        description="Dolduracağın ve gönderdiğin formlar. Sana yapılanlar Sonuçlarım'da."
         actions={
           selected ? (
             <PeriodSelect
@@ -90,80 +98,92 @@ export function ParticipantTaskList({ items, serverNow, periodParam = null, stat
   );
 }
 
+/** Address parameters of the type and name filters (Durum is STATUS_FILTER_PARAM). */
+const RELATION_PARAM = "tur";
+const SEARCH_PARAM = "ara";
+const ALL = "tum";
+
 function PeriodTasks({ period, statusParam }: { period: TaskPeriod; statusParam: string | string[] | null }) {
   const tabs = buildStatusTabs(period.items);
-  const [chosenStatus, setStatus] = useState<StatusFilter>(() => selectStatusFilter(tabs, statusParam));
-  const [relation, setRelation] = useState<TaskRelation | "">("");
-  const [search, setSearch] = useState("");
+  const searchParams = useSearchParams();
+  const params = new URLSearchParams(searchParams?.toString() ?? "");
   const searchId = useId();
-  const relationId = useId();
-
-  // Liste yenilenince seçili sekme kalkmış olabilir (ör. "Süresi geçti").
-  const status = tabs.some((tab) => tab.filter === chosenStatus) ? chosenStatus : "all";
   const relations = [...new Set(period.items.map((item) => item.relation))];
-  // Seçim adreste de durur: sayfa yenilenince ya da bağlantı paylaşılınca kaybolmaz.
-  function chooseStatus(filter: StatusFilter) {
-    setStatus(filter);
-    window.history.replaceState(null, "", statusFilterHref(filter, period.periodId));
-  }
 
+  // The address is the state (the server's value only when the address cannot be read).
+  // Liste yenilenince seçili durum kalkmış olabilir (ör. "Süresi geçti"): o zaman "Tümü".
+  const status = selectStatusFilter(tabs, searchParams ? params.get(STATUS_FILTER_PARAM) : statusParam);
+  const relationParam = params.get(RELATION_PARAM);
+  const relation = relations.find((value) => value === relationParam) ?? "";
+  const search = (params.get(SEARCH_PARAM) ?? "").slice(0, 100);
   const shown = filterTasks(period.items, { status, relation, search });
+  const filtered = status !== "all" || relation !== "" || search.trim() !== "";
+
+  // The address with these filters (the period stays; the anchor brings the list back into view).
+  function href(next: { status?: StatusFilter; relation?: TaskRelation | ""; search?: string }): string {
+    const base = statusFilterHref(next.status ?? status, period.periodId);
+    const [path, anchor] = base.split("#");
+    const url = new URL(path!, "http://x");
+    const nextRelation = next.relation ?? relation;
+    const nextSearch = next.search ?? search;
+    if (nextRelation) url.searchParams.set(RELATION_PARAM, nextRelation);
+    if (nextSearch.trim()) url.searchParams.set(SEARCH_PARAM, nextSearch);
+    return `${url.pathname}${url.search}${anchor ? `#${anchor}` : ""}`;
+  }
+  const clearHref = href({ status: "all", relation: "", search: "" });
+
+  function onSearch(event: ChangeEvent<HTMLInputElement>) {
+    window.history.replaceState(null, "", href({ search: event.target.value }));
+  }
+  function onClear(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    window.history.replaceState(null, "", clearHref);
+    const box = document.getElementById(searchId) as HTMLInputElement | null;
+    if (box) box.value = "";
+  }
 
   return (
     <Card id={CURRENT_TASKS_ANCHOR} className="scroll-mt-6">
-      <CardHeader>
-        <CardTitle as="h2" className="flex flex-wrap items-center gap-2.5">
-          {period.title}
-          <Badge variant={period.isOpen ? "success" : "neutral"}>{period.isOpen ? "Açık" : "Kapandı"}</Badge>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div role="group" aria-label="Form durumu" className={cn(SEGMENTED_RAIL_CLASS, "flex-wrap")}>
-            {tabs.map((tab) => (
-              <button
-                key={tab.filter}
-                type="button"
-                aria-pressed={tab.filter === status}
-                onClick={() => chooseStatus(tab.filter)}
-                className={segmentedButtonClass(tab.filter === status, "min-h-11 tabular-nums")}
-              >
-                {tab.label} ({tab.count})
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-1 flex-wrap items-end gap-3 sm:flex-none">
-            <div className="flex-1 sm:w-52 sm:flex-none">
-              <label htmlFor={searchId} className="mb-1 block text-sm font-semibold">
-                Kişi ara
-              </label>
-              <Input
-                id={searchId}
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Ad soyad yaz"
-              />
-            </div>
-            <div className="flex-1 sm:flex-none">
-              <label htmlFor={relationId} className="mb-1 block text-sm font-semibold">
-                Tür
-              </label>
-              <select
-                id={relationId}
-                value={relation}
-                onChange={(event) => setRelation(event.target.value as TaskRelation | "")}
-                className="h-[var(--button-height)] w-full cursor-pointer rounded-[var(--radius-field)] bg-[var(--bg-card)] px-3 text-base text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-default)]"
-              >
-                <option value="">Tüm türler</option>
-                {relations.map((value) => (
-                  <option key={value} value={value}>
-                    {RELATION_SHORT_LABELS[value]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+      {/* The period's name and state are on the Dönem select above; no repeated title here. */}
+      <h2 className="sr-only">{period.title}</h2>
+      <CardContent className="flex flex-col gap-4">
+        <div role="group" aria-label="Formları süz" className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <FilterSelect
+            label="Durum"
+            selectedValue={status}
+            options={tabs.map((tab) => ({ value: tab.filter, label: `${tab.label} (${tab.count})`, href: href({ status: tab.filter }) }))}
+          />
+          <label className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-[var(--text-secondary)]">Kişi</span>
+            <input
+              id={searchId}
+              type="search"
+              defaultValue={search}
+              onChange={onSearch}
+              placeholder="Ad soyad yaz"
+              maxLength={100}
+              className="min-h-11 w-52 max-w-full rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm shadow-[var(--shadow-rest)] outline-none placeholder:text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] sm:min-h-10"
+            />
+          </label>
+          {relations.length > 1 && (
+            <FilterSelect
+              label="Tür"
+              selectedValue={relation || ALL}
+              options={[
+                { value: ALL, label: "Tüm türler", href: href({ relation: "" }) },
+                ...relations.map((value) => ({ value, label: RELATION_SHORT_LABELS[value], href: href({ relation: value }) })),
+              ]}
+            />
+          )}
+          <p role="status" aria-live="polite" data-task-summary="" className="text-sm text-[var(--text-secondary)] tabular-nums">
+            {filtered ? `${shown.length} / ${period.items.length} form gösteriliyor` : `${period.items.length} form`}
+          </p>
+          {filtered && (
+            <a href={clearHref} onClick={onClear} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Filtreleri temizle
+            </a>
+          )}
         </div>
 
         {shown.length > 0 ? (
@@ -182,16 +202,33 @@ function PeriodTasks({ period, statusParam }: { period: TaskPeriod; statusParam:
   );
 }
 
+/** Each status's badge on the card (the shared task status colours). */
+const STATUS_BADGE: Record<AssignedEvaluationItem["status"], "neutral" | "warning" | "success" | "error"> = {
+  assigned: "neutral",
+  draft: "warning",
+  submitted: "success",
+  not_completed: "error",
+};
+/** What opening the card does, for the link's accessible name. */
+const OPEN_LABEL: Record<Exclude<AssignedEvaluationItem["status"], "not_completed">, string> = {
+  assigned: "Başla",
+  draft: "Devam et",
+  submitted: "Görüntüle",
+};
+
 function TaskCard({ item }: { item: AssignedEvaluationItem }) {
   const Icon = RELATION_ICONS[item.relation];
   const relation = RELATION_SHORT_LABELS[item.relation];
   const name = taskName(item);
   const done = item.status === "submitted";
+  const locked = item.status === "not_completed";
   return (
     <li
+      data-task-card=""
       className={cn(
-        "flex flex-col justify-between gap-4 rounded-[var(--radius-card)] border bg-[var(--bg-card)] p-4",
+        "flex flex-col justify-between gap-3 rounded-[var(--radius-card)] border bg-[var(--bg-card)] p-4 transition-colors",
         item.status === "draft" ? "border-[var(--accent-default)]" : "border-[var(--border-card)]",
+        !locked && cn(ROW_LINK_ROW, "hover:bg-[var(--bg-muted)]"),
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
@@ -205,40 +242,21 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
           <Icon aria-hidden="true" className="size-5" />
           <span className="sr-only">{relation}</span>
         </span>
-        <h3 className="min-w-0 font-sans text-base font-semibold break-words">{name}</h3>
+        <h3 className="min-w-0 font-sans text-base font-semibold break-words">
+          {locked ? (
+            name
+          ) : (
+            // The whole card opens the form (RowLink); its name says what happens.
+            <RowLink href={evaluationFormHref(item.id)} aria-label={`${OPEN_LABEL[item.status as keyof typeof OPEN_LABEL]}: ${name}, ${item.statusLabel}`}>
+              {name}
+            </RowLink>
+          )}
+        </h3>
       </div>
-      <TaskAction item={item} name={name} />
-    </li>
-  );
-}
-
-function TaskAction({ item, name }: { item: AssignedEvaluationItem; name: string }) {
-  if (item.status === "not_completed") {
-    return (
-      <span
-        className={cn(
-          buttonVariants({ variant: "ghost" }),
-          "pointer-events-none w-full bg-transparent text-[var(--status-error-fg)] shadow-none",
-        )}
-      >
-        <Lock aria-hidden="true" /> {item.statusLabel}
+      <span className="flex items-center gap-1.5">
+        {locked && <Lock aria-hidden="true" className="size-3.5 text-[var(--status-error-fg)]" />}
+        <Badge variant={STATUS_BADGE[item.status]}>{item.statusLabel}</Badge>
       </span>
-    );
-  }
-  const { label, variant } = (
-    {
-      assigned: { label: "Başla", variant: "default" },
-      draft: { label: "Devam et", variant: "secondary" },
-      submitted: { label: "Görüntüle", variant: "ghost" },
-    } as const
-  )[item.status];
-  return (
-    <Link
-      href={evaluationFormHref(item.id)}
-      aria-label={`${label}: ${name}, ${item.statusLabel}`}
-      className={buttonVariants({ variant, className: "w-full" })}
-    >
-      {label}
-    </Link>
+    </li>
   );
 }
