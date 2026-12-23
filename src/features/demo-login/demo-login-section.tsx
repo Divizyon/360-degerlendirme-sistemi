@@ -2,9 +2,9 @@
 // Server Component: whether the feature is on is decided on the server, so
 // a closed feature sends nothing to the browser.
 import { isDemoLoginEnabled } from "./config";
-import { DemoLoginButtons } from "./demo-login-buttons";
+import { DemoLoginMenu } from "./demo-login-menu";
 
 export function DemoLoginSection() {
   if (!isDemoLoginEnabled()) return null;
-  return <DemoLoginButtons />;
+  return <DemoLoginMenu />;
 }
