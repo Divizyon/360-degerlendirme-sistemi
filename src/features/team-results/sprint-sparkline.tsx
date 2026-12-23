@@ -40,7 +40,7 @@ export function sparklineDomain(values: readonly number[]): [number, number] {
   const low = Math.min(...values);
   const high = Math.max(...values);
   const span = Math.max(high - low, 0.1);
-  return [low - span * 0.9, high + span * 0.35];
+  return [low - span * 0.9, high + span * 0.9];
 }
 
 /** Ekran okuyucu metni: "Genel puan seyri: Eyl 4,02, Eki 4,05, Kas 4,05, Ara 4,19". */

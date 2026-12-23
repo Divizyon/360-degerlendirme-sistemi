@@ -84,11 +84,12 @@ describe("InventoryResultsView", () => {
     expect(empty).toContain('data-slot="results-scope-selectors"');
   });
 
-  it("direktör: kişi listesi ve adlar yok, yalnız ortalamalar notu", () => {
+  it("direktör: kişi listesi, adlar ve ortalamalar kutusu yok", () => {
     const html = renderToStaticMarkup(<InventoryResultsView data={data("director")} />);
     expect(html).not.toContain("Kişi ya da ekip ara");
     expect(html).not.toContain("Ada Bir");
     expect(html).toContain("ortalamaları gösterilir");
+    expect(html).not.toContain("yalnızca <b>ortalamalar</b>");
     expect(html).toContain("Ekip Bir");
   });
 

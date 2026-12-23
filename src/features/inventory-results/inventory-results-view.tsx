@@ -74,13 +74,12 @@ export function InventoryResultsView({
   /** Dönem → Sprint → Ekip seçicileri (ResultsScopeSelectors); başlık satırının sağında durur. */
   selectors?: React.ReactNode;
 }) {
-  const director = data.audience === "director";
   // Efe (23 Ara): başlık görünümün adıdır; sprint görünümüne dönüş bağlantısı başlık satırında (sekme barı kalktı).
   // Direktöre gizlilik notu başlıktaki bilgi ipucunda (bant kalktı).
   const header = (
     <PageHeader
       title={
-        director ? (
+        data.audience === "director" ? (
           <>
             {resultsModeLabel("envanter")}
             <InfoTip text="Yalnızca program ve ekip ortalamaları gösterilir; kişi bazında envanter sonuçları direktörlüğe açık değildir." />
@@ -121,7 +120,6 @@ export function InventoryResultsView({
   return (
     <div className="flex flex-col gap-4">
       {header}
-
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard
           label="Başlangıç envanteri ortalaması"

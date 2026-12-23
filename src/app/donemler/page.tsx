@@ -79,7 +79,8 @@ async function PeriodListSection({
         actions={
           <>
             {/* 038: the iteration is chosen in the summary card's "Program dönemi" filter. */}
-            <PeriodListHeaderActions />
+            {/* The director only reads periods: no create button. */}
+            {result.data.canUpdatePeriods && <PeriodListHeaderActions />}
           </>
         }
       />

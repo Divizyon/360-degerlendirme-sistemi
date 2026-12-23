@@ -99,7 +99,7 @@ export function MemberTable({
               <TableHead numeric>Genel puan</TableHead>
               <TableHead>Öz</TableHead>
               <TableHead>Akran</TableHead>
-              <TableHead>Mentor (sen)</TableHead>
+              <TableHead>Mentor</TableHead>
               <TableHead>Öz farkı</TableHead>
             </TableRow>
           </TableHeader>
