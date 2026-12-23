@@ -1,7 +1,7 @@
 // Mentor ve program yürütücüsünün kendi aldığı anonim geri bildirim ekranı (US 6.2.1).
 // Prototip: PAGES.msonuc (puan özeti) + PAGES.mgeri (yorumlar) tek sayfada.
 // Server Component: dönem seçimi düz bir GET formundaki çiplerle yapılır (?donem=<id>).
-import { MessageSquare, VenetianMask } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -78,11 +78,7 @@ export function MyFeedbackView({
         />
       )}
 
-      <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
-        <VenetianMask className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" aria-hidden="true" />
-        <span className="max-w-[65ch]">{MY_FEEDBACK_MESSAGES.anonymityNote}</span>
-      </p>
-
+      {/* Efe (23 Ara): no separate anonymity box; the "Yorumlar anonimdir" badge of the comments says it. */}
       {!data.hasFeedback ? (
         <EmptyState
           icon={<MessageSquare />}

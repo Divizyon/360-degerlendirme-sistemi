@@ -31,7 +31,9 @@ describe("MyFeedbackView", () => {
     expect(html).toContain("Genel puan");
     expect(html).toContain("4,3");
     expect(html).not.toContain("Yetkinlik bazında");
-    expect(html).toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
+    // Efe (23 Ara): no separate anonymity box; the comments' badge says it.
+    expect(html).not.toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
+    expect(html).toContain("Yorumlar anonimdir");
 
     // Kelime bulutu tek yerde ve açık uçlu yorumların üstünde yer alır.
     const cloudMatches = html.match(/Seni anlatan kelimeler/g) ?? [];
@@ -73,7 +75,7 @@ describe("MyFeedbackView", () => {
     );
 
     expect(html).toContain(MY_FEEDBACK_MESSAGES.noFeedback);
-    expect(html).toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
+    expect(html).not.toContain(MY_FEEDBACK_MESSAGES.anonymityNote);
     expect(html).toContain("Sprint 2 · Squad Alfa");
     expect(html.toLocaleLowerCase("tr")).not.toContain("yeterli");
   });
