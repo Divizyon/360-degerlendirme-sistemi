@@ -47,6 +47,12 @@ describe("buildFormsSummary", () => {
     expect(summary?.calendar).toMatchObject({ todayLabel: "Bugün, 22 Ara", startLabel: "20 Ara başladı", endLabel: "31 Ara kapanıyor" });
   });
 
+  it("opens a started form first, else the first pending one, none when all are done (Efe 23 Ara)", () => {
+    expect(buildFormsSummary([form(), form({ id: "a2", status: "draft" })], NOW)?.nextFormId).toBe("a2");
+    expect(buildFormsSummary([form({ status: "submitted" }), form({ id: "a3" })], NOW)?.nextFormId).toBe("a3");
+    expect(buildFormsSummary([form({ status: "submitted" })], NOW)?.nextFormId).toBeNull();
+  });
+
   it("summarises the period the list opens and counts the other open ones apart", () => {
     const summary = buildFormsSummary(
       [form(), form({ periodId: "p2", periodTitle: "SPR-02", periodEndsAt: "2026-12-22T20:59:00Z" })],

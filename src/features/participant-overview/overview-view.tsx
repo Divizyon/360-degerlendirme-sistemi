@@ -10,11 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { evaluationFormHref, TASKS_PATH } from "@/features/evaluation/form-return";
 import { formatScore } from "@/features/results/calculate-results";
 import { myResultsPeriodLink } from "@/features/results/my-results-period-param";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
 import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 import type { ActionResult } from "@/lib/action-result";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { formatChange, type FormsSummary, type OverviewComment } from "./overview";
 import { ScoreSparkline } from "./score-sparkline";
@@ -35,11 +37,7 @@ type OverviewViewProps = {
 export function OverviewView({ forms, trend, comment, news }: OverviewViewProps) {
   return (
     <section className="flex w-full flex-col gap-5" aria-labelledby="participant-overview-heading">
-      <PageHeader
-        titleId="participant-overview-heading"
-        title="Genel bakış"
-        description="Ne yapman lazım, nasıl gidiyorsun, yeni ne var."
-      />
+      <PageHeader titleId="participant-overview-heading" title="Genel bakış" />
       {forms.ok ? (
         <FormsSection summary={forms.data} />
       ) : (
@@ -66,7 +64,7 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
         </CardHeader>
         <CardContent className="flex flex-col items-start gap-4">
           <p className="text-[var(--text-secondary)]">Yeni dönem açılınca bildirim gelecek.</p>
-          <Link href="/degerlendirmelerim" className={buttonVariants({ variant: "ghost" })}>
+          <Link href={TASKS_PATH} className={buttonVariants({ variant: "outline" })}>
             Bütün formlar
           </Link>
         </CardContent>
@@ -98,12 +96,17 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
               <p className="mt-2 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
             ) : null}
             {summary.calendar ? <PeriodCalendar calendar={summary.calendar} /> : null}
-            <Link
-              href="/degerlendirmelerim"
-              className={buttonVariants({ variant: summary.left > 0 ? "default" : "ghost", className: "mt-5" })}
-            >
-              Bütün formlar
-            </Link>
+            {/* Efe (23 Ara): the main button opens the form left to fill; the list stays one click away. */}
+            <div className="mt-5 flex flex-wrap gap-3">
+              {summary.nextFormId ? (
+                <Link href={evaluationFormHref(summary.nextFormId)} className={buttonVariants({ variant: "default" })}>
+                  Kalan formu doldur
+                </Link>
+              ) : null}
+              <Link href={TASKS_PATH} className={buttonVariants({ variant: "outline" })}>
+                Bütün formlar
+              </Link>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -122,10 +125,11 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
                     {type.done}/{type.total}
                   </span>
                 </div>
+                {/* Each evaluation type in its fixed chart colour (chart-colors.ts, design-rules §7). */}
                 <MeterBar
                   percent={(type.done / type.total) * 100}
                   size="lg"
-                  color="var(--text-primary)"
+                  color={RATER_COLORS[type.relation]}
                   className="rounded-[var(--radius-button)]"
                 />
               </li>
@@ -199,7 +203,7 @@ function TrendCard({ trend }: { trend: ActionResult<ScoreTrendPoint[]> }) {
                 }))}
               />
             ) : null}
-            <Link href={myResultsPeriodLink(latest.periodId)} className={buttonVariants({ variant: "ghost", className: "mt-auto" })}>
+            <Link href={myResultsPeriodLink(latest.periodId)} className={buttonVariants({ variant: "outline", className: "mt-auto" })}>
               Sonuçlarımı gör
             </Link>
           </>
@@ -253,11 +257,11 @@ function NewsCard({ news, comment }: { news: React.ReactNode; comment: OverviewC
         ) : null}
         <div className="mt-auto flex flex-wrap gap-3">
           {comment ? (
-            <Link href={commentsHref(comment.periodId)} className={buttonVariants({ variant: "ghost" })}>
+            <Link href={commentsHref(comment.periodId)} className={buttonVariants({ variant: "outline" })}>
               Yorumları gör
             </Link>
           ) : null}
-          <Link href="/bildirimler" className={buttonVariants({ variant: "ghost" })}>
+          <Link href="/bildirimler" className={buttonVariants({ variant: "outline" })}>
             Tüm bildirimler
           </Link>
         </div>

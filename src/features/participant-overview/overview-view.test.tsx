@@ -9,6 +9,7 @@ const forms: FormsSummary = {
   done: 1,
   left: 6,
   expired: 0,
+  nextFormId: "a-7",
   otherLeft: 0,
   percent: 14,
   headline: "6 formun kaldı, 9 gün var",
@@ -30,6 +31,10 @@ describe("OverviewView", () => {
     );
     expect(html).toContain("6 formun kaldı, 9 gün var");
     expect(html).toContain("1/3");
+    // Efe (23 Ara): the main button opens the form left to fill; each type bar has its fixed colour.
+    expect(html).toMatch(/href="\/degerlendirmeler\/a-7"[^>]*>Kalan formu doldur</);
+    expect(html).toContain("var(--chart-peer)");
+    expect(html).not.toContain("Ne yapman lazım");
     expect(html).toContain("Genel puanların: SPR-00 – Günlük 3,8, SPR-04 – Günlük 4,0");
     // Kartta puanı yazan dönem açılır (Sonuçlarım kendi başına en son yayımlananı açar).
     expect(html).toContain('href="/sonuclarim?donem=SPR-04"');

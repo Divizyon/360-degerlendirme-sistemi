@@ -27,6 +27,8 @@ export type FormsSummary = {
   left: number;
   /** Dönemi açık ama süresi geçmiş formlar. */
   expired: number;
+  /** The form the main button opens: a started one first, else the first pending one; null when none is left. */
+  nextFormId: string | null;
   /** Diğer açık dönemlerde doldurulabilecek formlar. */
   otherLeft: number;
   percent: number;
@@ -99,6 +101,7 @@ export function buildFormsSummary(items: readonly AssignedEvaluationItem[], nowM
     done,
     left: open.length,
     expired,
+    nextFormId: (open.find((item) => item.status === "draft") ?? next)?.id ?? null,
     otherLeft,
     percent: Math.round((done / current.length) * 100),
     headline,
