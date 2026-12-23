@@ -29,7 +29,7 @@ const TITLE = "Ekip sonuçları";
 const TYPE_LABELS: Record<MentorTeamRaterType, string> = {
   self: "Öz",
   teammate: "Akran",
-  mentor: "Mentor (sen)",
+  mentor: "Mentor",
 };
 
 function ScoreCell({ score }: { score: number | null }) {

@@ -873,7 +873,7 @@ function StandaloneEvaluations({ rows }: { rows: readonly StandalonePeriodRow[] 
                           label={`${row.title} tamamlanma oranı`}
                         />
                         <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                          {row.progress.completed} / {row.progress.assigned} kişi
+                          {row.progress.completed} / {row.progress.assigned} görev
                         </span>
                       </>
                     ) : (

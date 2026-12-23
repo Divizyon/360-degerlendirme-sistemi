@@ -518,7 +518,10 @@ function TeamNameLink({ team, href, participants }: { team: TeamCompletionSummar
     >
       <span className="min-w-0">
         <span className="block">{team.teamName}</span>
-        <span className="block text-xs font-normal text-[var(--text-secondary)]">{participants} katılımcı</span>
+        <span className="block text-xs font-normal text-[var(--text-secondary)]">
+          {/* Raters without a team (e.g. mentors) have tasks but are not participants. */}
+          {team.teamId === null && participants === 0 ? "Ekibi olmayan değerlendiriciler" : `${participants} katılımcı`}
+        </span>
       </span>
     </Link>
   );
