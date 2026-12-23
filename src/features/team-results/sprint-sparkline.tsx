@@ -76,7 +76,10 @@ export function SprintSparklineBody({
   const previous = previousIndex !== null ? (points[previousIndex]?.value ?? null) : null;
   const showGuide = previousIndex !== null && previous !== null && lastIndex > previousIndex;
 
-  const renderDot = ({ cx, cy, index, value }: DotItemDotProps): ReactNode => {
+  const renderDot = (dot: DotItemDotProps): ReactNode => {
+    const { cx, cy, index } = dot;
+    // An area dot's value is the pair [base, value].
+    const value: unknown = Array.isArray(dot.value) ? dot.value[1] : dot.value;
     if (typeof cx !== "number" || typeof cy !== "number" || typeof value !== "number") return <g key={`dot-${index}`} />;
     if (index === lastIndex) {
       return (
@@ -145,7 +148,7 @@ export function SprintSparklineBody({
         axisLine={false}
         interval={0}
         height={22}
-        padding={{ left: 16, right: 16 }}
+        padding={{ left: 32, right: 32 }}
         tick={renderTick}
       />
       <YAxis hide type="number" domain={sparklineDomain(values)} allowDataOverflow />

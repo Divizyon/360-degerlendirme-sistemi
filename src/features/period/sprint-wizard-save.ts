@@ -216,7 +216,13 @@ export function allPairsCreated(sprints: readonly WizardSprint[], done: Readonly
 /** Headline of the result box. */
 export function saveOutcomeSummary(outcome: SaveOutcome, mode: SaveMode): string {
   const parts = [`${outcome.created.length} taslak dönem oluşturuldu.`];
-  if (mode === "send") parts.push(`${outcome.started.length} dönem başlatıldı, formlar gönderildi.`);
+  if (mode === "send") {
+    parts.push(
+      outcome.started.length > 0
+        ? `${outcome.started.length} dönem başlatıldı, formlar gönderildi.`
+        : "Hiçbir dönem başlatılmadı, formlar gönderilmedi.",
+    );
+  }
   if (outcome.conflicts.length > 0) parts.push(`${outcome.conflicts.length} squad'ın dönemi zaten açık, atlandı.`);
   return parts.join(" ");
 }

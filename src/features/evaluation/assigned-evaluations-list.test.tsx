@@ -201,3 +201,42 @@ describe("AssignedEvaluationsList current period status tabs (rev26)", () => {
     expect(html).toContain('href="/degerlendirmelerim?durum=bekliyor&amp;donem=p1#gecmis-donemler"');
   });
 });
+
+describe("AssignedEvaluationsList with several open periods (one per team)", () => {
+  const task = (period: number, endsAt: string, status: "submitted" | "assigned") => ({
+    id: `t${period}`,
+    rateeName: `Üye ${period}`,
+    relation: "mentor" as const,
+    relationLabel: "Mentor",
+    periodId: `p${period}`,
+    periodTitle: `Sprint 1 · Ekip ${period}`,
+    periodStatus: "active" as const,
+    periodEndsAt: endsAt,
+    periodStartsAt: null,
+    completedAt: null,
+    status,
+    statusLabel: status === "submitted" ? "Tamamlandı" : "Bekliyor",
+    progress: null,
+  });
+  const html = renderToStaticMarkup(
+    <AssignedEvaluationsList
+      audience="mentor"
+      serverNow="2026-12-19T12:00:00Z"
+      summary={{
+        completedCount: 1,
+        totalCount: 2,
+        items: [task(1, "2026-12-20T12:00:00Z", "submitted"), task(2, "2026-12-24T12:00:00Z", "assigned")],
+      }}
+    />,
+  );
+
+  it("counts the periods in the title and names the period on each card", () => {
+    expect(html).toContain("2 açık dönem");
+    expect(html).toContain("Sprint 1 · Ekip 1");
+    expect(html).toContain("Sprint 1 · Ekip 2");
+  });
+
+  it("counts down to the first period that still has an open task", () => {
+    expect(html).toContain("5 gün");
+  });
+});
