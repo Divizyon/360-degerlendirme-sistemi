@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { RING_COLOR_SCOPE, RING_COLORS, RING_FILL_MS, RING_STAGGER_MS, TeamTasksChart, teamRings } from "./team-overview-charts";
+import { RING_COLOR_SCOPE, RING_COLORS, TeamTasksChart, teamRings } from "./team-overview-charts";
 import type { TeamBar } from "./team-overview-data";
 
 const bar = (name: string, completed: number, assigned: number): TeamBar => ({
@@ -35,7 +35,7 @@ describe("Ekiplerin görevleri: iç içe halkalar (Efe 23 Ara)", () => {
       "var(--status-error-fg)",
     ]);
     expect(new Set(RING_COLORS).size).toBe(RING_COLORS.length);
-    expect(rings.map((ring) => ring.delayMs)).toEqual([0, 1, 2, 3].map((i) => i * RING_STAGGER_MS));
+    expect(rings.map((ring) => ring.delay)).toEqual([0, 0.1, 0.2, 0.3].map((share) => `calc(var(--chart-enter-duration) * ${share})`));
   });
 
   it("thins the rings for many teams and keeps them inside the chart", () => {
@@ -51,9 +51,9 @@ describe("Ekiplerin görevleri: iç içe halkalar (Efe 23 Ara)", () => {
 
   it("draws the rate on the track, the label at the ring start, names and counts in the legend", () => {
     const html = renderToStaticMarkup(<TeamTasksChart bars={BARS} />);
-    expect(html).toMatch(/stroke-dasharray="92 100"[^>]*class="dark overview-ring"[^>]*style="animation-delay:0ms"/);
+    expect(html).toMatch(/stroke-dasharray="92 100"[^>]*class="dark overview-ring"[^>]*style="animation-delay:calc\(var\(--chart-enter-duration\) \* 0\)"/);
     expect(html).toContain("%63</text>");
-    expect(html).toContain(`animation-delay:${RING_FILL_MS + 3 * RING_STAGGER_MS}ms`);
+    expect(html).toContain("animation-delay:calc(var(--chart-enter-duration) * 1.3)");
     expect(html).toContain("<title>Divizyon Günlüğü: 396/630 görev</title>");
     expect(html).toContain("aria-label=\"Ekiplerin tamamlanma oranı: 360° Değerlendirme %92, 414/450;");
     expect(html).toContain(">396/630</span>");
@@ -109,11 +109,12 @@ describe("Ekiplerin görevleri: iç içe halkalar (Efe 23 Ara)", () => {
     expect(html).not.toMatch(/<li[^>]*class="[^"]*\bdark\b/);
   });
 
-  it("has slower keyframes (~1500ms) and no animation with prefers-reduced-motion", () => {
+  it("shares one entry time (--chart-enter-duration) and has no animation with prefers-reduced-motion", () => {
     const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
     expect(css).toContain("@keyframes overview-ring");
-    expect(css).toMatch(/\.overview-ring\s*\{[^}]*overview-ring 1500ms/);
-    expect(css).toMatch(/\.overview-area-rise \.recharts-area\s*\{[^}]*1500ms/);
+    expect(css).toMatch(/\.overview-ring\s*\{[^}]*overview-ring var\(--chart-enter-duration\)/);
+    expect(css).toMatch(/\.overview-area-rise \.recharts-area\s*\{[^}]*var\(--chart-enter-duration\)/);
+    expect(css).toMatch(/--chart-enter-duration: 2400ms;/);
     expect(css).not.toContain("overview-bar-rise");
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.overview-area-rise \.recharts-area,\s*\.overview-ring,\s*\.overview-ring-label,[\s\S]*?animation: none !important;/,

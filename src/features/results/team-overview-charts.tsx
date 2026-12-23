@@ -10,6 +10,8 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 
+import { enterDelay } from "@/lib/ui-kit/chart-enter";
+
 import type { CumulativePoint, TeamBar } from "./team-overview-data";
 
 const config = {
@@ -64,10 +66,8 @@ export function CompletedTrendChart({ points }: { points: readonly CumulativePoi
   );
 }
 
-/** Delay between two teams' rings as they fill (ms; Efe 23 Ara: ~150). */
-export const RING_STAGGER_MS = 150;
-/** One ring's fill time (ms); globals.css `.overview-ring` uses the same. */
-export const RING_FILL_MS = 1500;
+/** Delay between two teams' rings as they fill, as a share of one ring's fill time. */
+export const RING_STAGGER = 0.1;
 
 const VIEW = 240;
 const CENTER = VIEW / 2;
@@ -112,7 +112,8 @@ export type Ring = {
   color: (typeof RING_COLORS)[number];
   /** Rate on the 0–100 path length; 0 when the team has no tasks. */
   length: number;
-  delayMs: number;
+  /** CSS animation delay. */
+  delay: string;
 };
 
 /**
@@ -133,7 +134,7 @@ export function teamRings(bars: readonly TeamBar[]): Ring[] {
     thickness,
     color: RING_COLORS[index % RING_COLORS.length],
     length: Math.max(0, Math.min(100, bar.percent ?? 0)),
-    delayMs: index * RING_STAGGER_MS,
+    delay: enterDelay(index * RING_STAGGER),
   }));
 }
 
@@ -151,7 +152,7 @@ export function TeamTasksChart({ bars }: { bars: readonly TeamBar[] }) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Bu seçimde ekip yok.</p>;
   }
   const rings = teamRings(bars);
-  const labelsAt = RING_FILL_MS + (rings.length - 1) * RING_STAGGER_MS;
+  const labelsAt = enterDelay(1 + (rings.length - 1) * RING_STAGGER);
   const fontSize = Math.min(12, Math.max(8, rings[0].thickness + 2));
   const description = rings
     .map((ring) => `${ring.name} ${ring.percent === null ? "görev yok" : `%${ring.percent}`}, ${ring.completed}/${ring.assigned}`)
@@ -186,7 +187,7 @@ export function TeamTasksChart({ bars }: { bars: readonly TeamBar[] }) {
                 strokeDasharray={`${ring.length} 100`}
                 className={`${RING_COLOR_SCOPE} overview-ring`}
                 data-ring=""
-                style={{ animationDelay: `${ring.delayMs}ms` }}
+                style={{ animationDelay: ring.delay }}
               />
             )}
             <text
@@ -196,7 +197,7 @@ export function TeamTasksChart({ bars }: { bars: readonly TeamBar[] }) {
               dominantBaseline="central"
               fontSize={fontSize}
               className="overview-ring-label fill-[var(--text-primary)] font-semibold tabular-nums"
-              style={{ animationDelay: `${labelsAt}ms` }}
+              style={{ animationDelay: labelsAt }}
             >
               {ring.percent === null ? "—" : `%${ring.percent}`}
             </text>

@@ -9,6 +9,7 @@ import type * as React from "react";
 import { useState } from "react";
 import { cn } from "cn";
 
+import { enterDelay } from "@/lib/ui-kit/chart-enter";
 import { pieSlices } from "@/lib/ui-kit/pie-geometry";
 
 export type PieSegment = {
@@ -19,8 +20,8 @@ export type PieSegment = {
 };
 
 const RADIUS = 100;
-const OPEN_MS = 600;
-const TOTAL_MS = 1500;
+/** When the last slice starts, as a share of the chart entry time; each slice opens in the rest (globals.css). */
+const LAST_SLICE_AT = 0.6;
 
 export function Pie({
   segments,
@@ -72,7 +73,7 @@ export function Pie({
             >
               <g
                 className="overview-slice"
-                style={{ animationDelay: `${Math.round((index / Math.max(1, slices.length - 1)) * (TOTAL_MS - OPEN_MS))}ms` }}
+                style={{ animationDelay: enterDelay((index / Math.max(1, slices.length - 1)) * LAST_SLICE_AT) }}
               >
                 <g className={colorScope}>
                   <path d={slice.path} fill={segment.color} stroke="var(--slice-gap)" strokeWidth={1.5} strokeLinejoin="round" />

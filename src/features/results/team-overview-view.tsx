@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { selectClassName } from "@/features/period/form-styles";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
+import { enterDelay } from "@/lib/ui-kit/chart-enter";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 import { cn } from "@/lib/utils";
@@ -440,7 +441,7 @@ function ClosingCard({
                   // Efe (23 Ara): the passed days fill in from the left on first load (overview-day-rise).
                   index < days.passedDays ? "overview-day-rise bg-[var(--accent-default)]" : "bg-[var(--bg-muted)]",
                 )}
-                style={index < days.passedDays ? { animationDelay: `${index * 60}ms` } : undefined}
+                style={index < days.passedDays ? { animationDelay: enterDelay(index * 0.04) } : undefined}
               />
             ))}
           </div>
