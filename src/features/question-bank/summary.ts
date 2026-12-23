@@ -31,13 +31,17 @@ export type QuestionBankStats = {
   usageByQuestionId: Record<string, number> | null;
 };
 
+// Efe (23 Ara): eight tones that can be told apart; the same list as the team rings (RING_COLORS in
+// results/team-overview-charts.tsx, a client file, so its values cannot be read on the server).
 export const COMPETENCY_COLORS = [
   "var(--accent-default)",
   "var(--status-info-fg)",
   "var(--status-success-fg)",
-  "var(--chart-self)",
-  "var(--status-warning-fg)",
+  "var(--status-error-fg)",
+  "var(--type-technical)",
+  "var(--type-peer)",
   "var(--chart-lead)",
+  "var(--type-self)",
 ] as const;
 
 export const TYPE_COLORS: Record<BankQuestionType, string> = {
@@ -67,6 +71,30 @@ export function buildCompetencyColorMap(
     }
   }
   return map;
+}
+
+/**
+ * With more competencies than colours two of the shown ones can share a colour: the later one gets
+ * an unused colour, as long as there is one. The colours that do not clash stay as they are.
+ */
+export function separateShownColors(
+  colors: Readonly<Record<string, string>>,
+  shownNames: readonly string[],
+): Record<string, string> {
+  const result = { ...colors };
+  const used = new Set<string>();
+  const clashing: string[] = [];
+  for (const name of shownNames) {
+    if (used.has(result[name])) clashing.push(name);
+    else used.add(result[name]);
+  }
+  for (const name of clashing) {
+    const free = COMPETENCY_COLORS.find((color) => !used.has(color));
+    if (!free) break;
+    result[name] = free;
+    used.add(free);
+  }
+  return result;
 }
 
 /** Counts distinct periods in which each bank question has been used. */

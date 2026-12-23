@@ -299,11 +299,15 @@
 }
 
 /*
- * Efe (23 Ara): Genel bakış grafikleri ilk açılışta sıfırdan yükselir (~1500ms, ease-out; "çok hızlı" revizesi).
- * Alanlar kendi tabanlarından yükselir, ekip halkaları 0'dan oranına dolar (ekipler arası ~150ms,
- * RING_STAGGER_MS), yüzde etiketleri halkalar bitince belirir; kalan görev çubuğu ve geçen günler soldan dolar.
+ * Efe (23 Ara): Genel bakış grafikleri ilk açılışta sıfırdan yükselir (ease-out). Süre tek yerde:
+ * --chart-enter-duration ("daha yavaş" revizesi); gecikmeler ve kısa parçalar onun katıdır.
+ * Alanlar kendi tabanlarından yükselir, ekip halkaları 0'dan oranına dolar (ekipler arası sürenin onda biri,
+ * RING_STAGGER), yüzde etiketleri halkalar bitince belirir; kalan görev çubuğu ve geçen günler soldan dolar.
  * Yalnız eleman ilk göründüğünde çalışır; seçici değişince eleman yerinde kaldığı için tekrar başlamaz.
  */
+:root {
+  --chart-enter-duration: 2400ms;
+}
 @keyframes overview-rise {
   from { transform: scaleY(0); }
   to { transform: scaleY(1); }
@@ -325,18 +329,18 @@
 .overview-area-rise .recharts-area {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: overview-rise 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: overview-rise var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-/* Halka dolumu: süre RING_FILL_MS ile aynı; gecikme satır içi (team-overview-charts.tsx). */
+/* Halka dolumu: gecikme satır içi (team-overview-charts.tsx). */
 .overview-ring {
-  animation: overview-ring 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: overview-ring var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 /* Yüzde etiketleri: son halka bitince (gecikme satır içi). */
 .overview-ring-label {
-  animation: overview-fade 400ms ease-out both;
+  animation: overview-fade calc(var(--chart-enter-duration) * 0.25) ease-out both;
 }
 .overview-meter-rise > div {
-  animation: overview-fill 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: overview-fill var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 /* Sonuçlar → Genel bakış: gösterge yayı ve ibresi sıfırdan, trend çizgisi soldan açılır. 346 = yay uzunluğu (π × 110). */
 @keyframes overview-gauge-arc {
@@ -351,17 +355,25 @@
   to { clip-path: inset(0 -1.25rem); }
 }
 .overview-gauge-arc {
-  animation: overview-gauge-arc 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: overview-gauge-arc var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .overview-gauge-needle {
-  animation: overview-gauge-needle 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: overview-gauge-needle var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .overview-trend-rise {
-  animation: overview-trend 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: overview-trend var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Pasta dilimleri (ui-kit/pie.tsx): merkezden sırayla açılır; gecikme satır içi, toplam 1500ms. */
+@keyframes overview-slice {
+  from { opacity: 0; transform: scale(0); }
+  to { opacity: 1; transform: scale(1); }
+}
+.overview-slice {
+  animation: overview-slice 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .overview-day-rise {
   transform-origin: left center;
-  animation: overview-day 600ms ease-out both;
+  animation: overview-day calc(var(--chart-enter-duration) * 0.4) ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
   .overview-area-rise .recharts-area,
@@ -371,6 +383,7 @@
   .overview-gauge-arc,
   .overview-gauge-needle,
   .overview-trend-rise,
+  .overview-slice,
   .overview-day-rise {
     animation: none !important;
   }
