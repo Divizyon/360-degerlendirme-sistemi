@@ -73,11 +73,11 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+    <div className="grid items-start gap-5 lg:grid-cols-[1.55fr_1fr]">
       {/* Efe (23 Ara, "A4 · İnce bar, büyük oran"): title and the list button on top, a thin bar with the big
           share, then the count and the last day. No ring and no calendar bar. */}
       <Card>
-        <CardContent className="flex h-full flex-col justify-between gap-6">
+        <CardContent className="flex flex-col gap-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <h2 className="text-h2">{summary.headline}</h2>
@@ -109,9 +109,9 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
               </span>
             ) : null}
           </div>
-          {summary.expired > 0 ? <StatusMessage variant="warning">{summary.expired} formun süresi geçti.</StatusMessage> : null}
+          {summary.expired > 0 ? <StatusMessage variant="warning" className="-mt-4">{summary.expired} formun süresi geçti.</StatusMessage> : null}
           {summary.otherLeft > 0 ? (
-            <p className="-mt-3 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
+            <p className="-mt-6 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
           ) : null}
         </CardContent>
       </Card>
