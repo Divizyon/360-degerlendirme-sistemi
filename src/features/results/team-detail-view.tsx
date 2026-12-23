@@ -14,12 +14,13 @@ import {
   UsersRound,
 } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useId, useState, type MouseEvent, type ReactNode } from "react";
 import { BackLink } from "@/components/ui-kit/back-link";
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -35,7 +36,6 @@ import { ANONYMOUS_RATER_TYPES, ANONYMITY_NOTICES } from "@/features/period/anon
 import { formatIstanbulDateTime } from "@/features/period/date-time";
 import { selectClassName } from "@/features/period/form-styles";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { RATER_TYPE_LABELS, RATER_TYPES, type RaterType } from "@/lib/rater-types";
 import { ASSIGNMENT_STATUS_META } from "@/lib/status-labels";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
@@ -104,60 +104,50 @@ export function TeamDetailView({
   function selectTab(next: TeamDetailTab) {
     setTab(next);
     // Address only: the data is already on the page, so nothing is fetched again.
-    window.history.replaceState(null, "", teamDetailPath(teamKey, period.id, next, detail.sprintId));
+    window.history.replaceState(null, "", tabHref(next));
   }
 
-  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const index = TEAM_DETAIL_TABS.indexOf(tab);
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (step === 0) return;
+  // Efe (23 Ara): browser tabs (BrowserTabs, links with ?sekme=). The data is already on the page, so a
+  // plain click only switches here and rewrites the address, as before; ctrl/cmd-click still opens a tab.
+  function onTabsClick(event: MouseEvent<HTMLDivElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[data-browser-tab]");
+    if (!link) return;
+    const next = TEAM_DETAIL_TABS.find((key) => link.getAttribute("href") === tabHref(key));
+    if (!next) return;
     event.preventDefault();
-    const next = TEAM_DETAIL_TABS[(index + step + TEAM_DETAIL_TABS.length) % TEAM_DETAIL_TABS.length]!;
     selectTab(next);
-    document.getElementById(`${baseId}-tab-${next}`)?.focus();
   }
+  const tabHref = (key: TeamDetailTab) => teamDetailPath(teamKey, period.id, key, detail.sprintId);
 
   return (
     <section className="space-y-6" aria-labelledby={`${baseId}-title`}>
       <div className="space-y-3">
         <BackLink href={backLink.href}>{backLink.label}</BackLink>
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-0">
-            <h1 id={`${baseId}-title`}>{team.teamName}</h1>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-secondary)]">
+        <h1 id={`${baseId}-title`}>{team.teamName}</h1>
+      </div>
+
+      {/* Efe (23 Ara): tabs at the top; their panel is one toolbar: the sprint and its status on the left (the
+          dates are in Süre ve kurallar), Eksiklere hatırlat on the right. The cards stay below the panel. */}
+      <div onClickCapture={onTabsClick} data-print-hidden>
+        <BrowserTabs
+          label="Ekip detayı"
+          current={tab}
+          tabs={TEAM_DETAIL_TABS.map((key) => ({ key, label: TEAM_DETAIL_TAB_LABELS[key], href: tabHref(key) }))}
+          className="[&>[data-browser-tab-panel]]:p-3"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <p data-team-detail-meta="" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--text-secondary)]">
               <span>{period.title}</span>
               <span aria-hidden="true">·</span>
-              <span>
-                {formatIstanbulDateTime(period.startsAt)}
-                {period.endsAt ? ` → ${formatIstanbulDateTime(period.endsAt)}` : ""}
-              </span>
               <Badge variant={period.status === "active" ? "info" : "neutral"}>{period.statusLabel}</Badge>
             </p>
+            {actions ? <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
           </div>
-          {actions ? <div className="ml-auto flex flex-col items-end gap-1.5">{actions}</div> : null}
-        </div>
+        </BrowserTabs>
       </div>
 
-      <div role="tablist" aria-label="Ekip detayı" className={`${SEGMENTED_RAIL_CLASS} max-w-full flex-wrap`}>
-        {TEAM_DETAIL_TABS.map((key) => (
-          <button
-            key={key}
-            id={`${baseId}-tab-${key}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            aria-controls={`${baseId}-panel`}
-            tabIndex={tab === key ? 0 : -1}
-            onClick={() => selectTab(key)}
-            onKeyDown={onTabKeyDown}
-            className={segmentedButtonClass(tab === key)}
-          >
-            {TEAM_DETAIL_TAB_LABELS[key]}
-          </button>
-        ))}
-      </div>
-
-      <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${tab}`}>
+      <div id={`${baseId}-panel`} data-team-detail-content="">
         {tab === "degerlendirmeler" && <EvaluationsTab detail={detail} daysLeft={daysLeft} />}
         {tab === "atamalar" && <AssignmentsTab detail={detail} squadRoles={squadRoles} raterTasks={raterTasks} />}
         {tab === "sure" && <TimeAndRulesTab detail={detail} today={today} />}
@@ -173,11 +163,9 @@ function EvaluationsTab({ detail, daysLeft }: { detail: TeamDetail; daysLeft: nu
 
   return (
     <div className="grid gap-5 lg:grid-cols-3 lg:items-start">
+      {/* Efe (23 Ara): no title or description repeating the tab ("Değerlendirmeler"). */}
       <Card className="lg:col-span-2">
-        <CardHeader>
-          <CardTitle as="h2">Bu dönemin değerlendirmeleri</CardTitle>
-          <CardDescription>Bu ekibin görevleri, ilişki türüne göre: tamamlanan / atanan</CardDescription>
-        </CardHeader>
+        <h2 className="sr-only">Değerlendirmeler</h2>
         <CardContent>
           {byRaterType.length === 0 ? (
             <p className="text-sm text-muted-foreground">{SYSTEM_MESSAGES.noAssignments}</p>
@@ -277,13 +265,8 @@ function AssignmentsTab({
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div>
-          <CardTitle as="h2">Atamalar</CardTitle>
-          <CardDescription>
-            {team.teamName} ekibindeki katılımcıların görevleri: kaç görev atandı, kaçı bitti.
-            Görev eklemek ya da kaldırmak için dönemin atama sayfasını aç (tüm dönem).
-          </CardDescription>
-        </div>
+        {/* Efe (23 Ara): no title or description repeating the tab ("Atamalar"). */}
+        <h2 className="sr-only">Atamalar</h2>
         <Link
           href={detail.assignmentsLink.href}
           className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -504,7 +487,6 @@ function TimeAndRulesTab({ detail, today }: { detail: TeamDetail; today: string 
       <Card>
         <CardHeader>
           <CardTitle as="h2">Anonimlik kuralları</CardTitle>
-          <CardDescription>Değerlendirme formunda her ilişki için gösterilen metin</CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="space-y-3 text-sm">

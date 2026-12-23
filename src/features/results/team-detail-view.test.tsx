@@ -60,11 +60,16 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(text(html)).toContain("Çınar");
     expect(text(html)).toContain("Sprint 3");
     expect(text(html)).toContain("Açık");
+    // Efe (23 Ara): the meta line is the period and its status only; the dates are in Süre ve kurallar.
+    const meta = html.match(/data-team-detail-meta=""[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+    expect(text(meta)).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
   });
 
   it("opens Değerlendirmeler with the team's relations and the sprint info card", () => {
     const shown = text(renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="degerlendirmeler" daysLeft={2} />));
-    expect(shown).toContain("Bu dönemin değerlendirmeleri");
+    // Efe (23 Ara): no card title or description repeating the tab.
+    expect(shown).not.toContain("Bu dönemin değerlendirmeleri");
+    expect(shown).not.toContain("tamamlanan / atanan");
     expect(shown).toContain("Öz Katılımcı → kendisi");
     expect(shown).toContain("Akran Katılımcı → ekip arkadaşı");
     expect(shown).toContain("0/2");
@@ -76,10 +81,12 @@ describe("TeamDetailView (Efe rev35)", () => {
 
   it("marks the open tab and opens the tab from the address", () => {
     const html = renderToStaticMarkup(<TeamDetailView detail={detail} initialTab="sure" daysLeft={null} />);
-    expect(html.match(/<button[^>]*aria-selected="true"[^>]*>[^<]*<\/button>/)?.[0]).toContain("Süre ve kurallar");
+    // Efe (23 Ara): browser tabs (links with ?sekme=); the chosen one has aria-current.
+    expect(html.match(/<a[^>]*aria-current="page"[^>]*>[^<]*/)?.[0]).toContain("Süre ve kurallar");
     // Three tabs; Tamamlanma (Efe rev44) and Formlar (Efe rev49) were removed.
-    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]);
+    const tabs = [...html.matchAll(/<a[^>]*data-browser-tab="[^"]*"[^>]*>([^<]*)/g)].map((match) => match[1]);
     expect(tabs).toEqual(["Değerlendirmeler", "Atamalar", "Süre ve kurallar"]);
+    expect(html).toContain('href="/ilerleme/ekip/7?donem=p1&amp;sekme=sure"');
   });
 
   it("links Atamalar to the period page", () => {
