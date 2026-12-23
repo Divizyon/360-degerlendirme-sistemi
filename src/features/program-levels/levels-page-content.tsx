@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { saveIterationLevelsAction, savePersonLevelsAction } from "./iteration-levels-actions";
 import { getIterationLevelsPageData } from "./iteration-levels-data";
 import { IterationLevelsEditor } from "./iteration-levels-editor";
+import { IterationLevelsTable } from "./iteration-levels-table";
 import type { LevelScope } from "./iteration-levels-load";
 import { LEVEL_PAGES, levelPageHref, OTHER_SCOPE, type ResultsReturn, resultsBackHref } from "./level-pages";
 
@@ -55,7 +56,7 @@ export async function LevelsPageContent({
       <BackToResults ret={resultsReturn} />
       <PageHeader
         title={title}
-        description={iteration ? `${iteration.name} · seviye adları ve puan aralıkları` : undefined}
+        description={iteration ? iteration.name : undefined}
         actions={
           <Link
             href={levelPageHref(other, iteration?.id ?? null, resultsReturn)}
@@ -71,13 +72,14 @@ export async function LevelsPageContent({
             <StatusMessage variant="info">Henüz tanımlı bir program dönemi (iterasyon) yok.</StatusMessage>
           </CardContent>
         </Card>
+      ) : !result.data.canEdit ? (
+        <IterationLevelsTable levels={result.data.levels} />
       ) : (
         <IterationLevelsEditor
           key={`${scope}-${iteration.id}-${result.data.updatedAt ?? ""}`}
           iterationId={iteration.id}
           levels={result.data.levels}
           updatedAt={result.data.updatedAt}
-          canEdit={result.data.canEdit}
           onSave={scope === "person" ? savePersonLevelsAction : saveIterationLevelsAction}
         />
       )}

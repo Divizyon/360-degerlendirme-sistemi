@@ -6,10 +6,13 @@ import type * as React from "react";
 
 import { PrintButton } from "@/components/print-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { scoreScale } from "@/features/growth-comparison/side-style";
 import { formatScore } from "@/features/results/calculate-results";
 import { rankStrengths } from "@/features/results/result-visuals-math";
-import { heatStyle } from "@/components/ui-kit/heat-cell";
+import { zoomedHeatStyle } from "@/components/ui-kit/heat-cell";
+import { InfoTip } from "@/components/ui-kit/info-tip";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { ScoreBar, ScoreBarScale } from "@/components/ui-kit/score-bar";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
@@ -57,14 +60,6 @@ export const ROUND_PARAM = "sira";
 
 
 export type TeamResultsAudience = "program" | "director";
-
-function InfoTip({ text }: { text: string }) {
-  return (
-    <span title={text} aria-label={text} className="ml-2 inline-flex align-middle text-[var(--text-secondary)]">
-      <Info aria-hidden="true" className="size-4" />
-    </span>
-  );
-}
 
 /**
  * Efe (23 Ara): her yetkinlik bir çubuk. Çubuktaki dikey işaret kapsamın (program ya da seçili ekip) puanlı
@@ -135,21 +130,26 @@ function ProgramCompetencyBars({ data }: { data: TeamResultsPageData }) {
   );
 }
 
+/** Satıra basınca üstteki Ekip seçicisi o ekibe geçer; tek ekip seçiliyken satır bağlantı değildir. */
 function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
+  const sprintId = data.selectedSprint?.id;
+  const canPick = sprintId !== undefined && data.selectedTeamId == null;
   const competencies = data.programOverview?.competencies ?? [];
   const averages = data.teamCompetencyAverages ?? [];
   const cell = (periodId: string, competencyId: string) =>
     averages.find((row) => row.periodId === periodId && row.competencyId === competencyId)?.average ?? null;
+  // Close averages (3,2–3,6) would all get the same tone on 1–5: the colour follows the table's own range.
+  const scale = scoreScale([...averages.map((row) => row.average), ...competencies.map((c) => c.average)]);
   return (
     <SectionCard
       title="Yetkinlik × ekip"
-      description="Her hücre o ekibin yetkinlik ortalaması (1–5). Son satır program ortalaması."
+      description={`1–5 ölçeği · belirgin renk yüksek puan${scale.zoomed ? ` · renk aralığı ${scale.label} (yakınlaştırılmış)` : ""}`}
     >
       {competencies.length === 0 ? (
         <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-separate border-spacing-1 text-sm">
+          <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-1 text-sm">
             <thead>
               <tr>
                 <th scope="col" className="w-36" />
@@ -162,14 +162,20 @@ function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
             </thead>
             <tbody>
               {data.teams.map((team) => (
-                <tr key={team.periodId}>
+                <tr key={team.periodId} className={canPick ? `${ROW_LINK_ROW} hover:text-[var(--accent-text)]` : undefined}>
                   <th scope="row" className="pr-2 text-left font-semibold">
-                    {team.teamName}
+                    {canPick && sprintId !== undefined ? (
+                      <RowLink href={teamResultsHref({ ...scopedLink(data, sprintId), teamId: team.teamId })} scroll={false}>
+                        {team.teamName}
+                      </RowLink>
+                    ) : (
+                      team.teamName
+                    )}
                   </th>
                   {competencies.map((c) => {
                     const value = cell(team.periodId, c.competencyId);
                     return (
-                      <td key={c.competencyId} className="rounded-[var(--radius-button)] py-2.5 text-center font-semibold tabular-nums" style={value === null ? undefined : heatStyle(value)}>
+                      <td key={c.competencyId} className="rounded-[var(--radius-button)] py-2.5 text-center font-semibold tabular-nums" style={value === null ? undefined : zoomedHeatStyle(scale.percent(value))}>
                         {value === null ? <span className="text-[var(--text-secondary)]">—</span> : formatScore(value)}
                       </td>
                     );
@@ -184,7 +190,7 @@ function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
                   <td
                     key={c.competencyId}
                     className="rounded-[var(--radius-button)] py-2.5 text-center font-semibold tabular-nums outline-2 -outline-offset-2 outline-[var(--accent-default)]"
-                    style={c.average === null ? undefined : heatStyle(c.average)}
+                    style={c.average === null ? undefined : zoomedHeatStyle(scale.percent(c.average))}
                   >
                     {c.average === null ? "—" : formatScore(c.average)}
                   </td>
@@ -194,10 +200,6 @@ function CompetencyTeamHeatmap({ data }: { data: TeamResultsPageData }) {
           </table>
         </div>
       )}
-      <p className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-        <Info aria-hidden="true" className="size-4" />
-        Yayımlanmamış ekipler tabloda yer almaz. Eksik puanlar sıfır sayılmaz.
-      </p>
     </SectionCard>
   );
 }

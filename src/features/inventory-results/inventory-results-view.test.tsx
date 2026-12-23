@@ -88,7 +88,7 @@ describe("InventoryResultsView", () => {
     const html = renderToStaticMarkup(<InventoryResultsView data={data("director")} />);
     expect(html).not.toContain("Kişi ya da ekip ara");
     expect(html).not.toContain("Ada Bir");
-    expect(html).toContain("ortalamalar");
+    expect(html).toContain("ortalamaları gösterilir");
     expect(html).toContain("Ekip Bir");
   });
 
