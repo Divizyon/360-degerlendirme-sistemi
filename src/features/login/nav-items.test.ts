@@ -67,7 +67,7 @@ describe("getNavGroupsForRole", () => {
     const groups = getNavGroupsForRole("direktor");
     expect(groups.map((group) => group.label)).toEqual(["Sonuçlar"]);
     expect(groups.map((group) => group.items.map((item) => ({ href: item.href, label: item.label })))).toEqual([
-      [{ href: "/sonuclar/ekipler", label: "Sonuçlar" }],
+      [{ href: "/sonuclar/ekipler", label: "Sprint sonuçları" }],
     ]);
   });
 
@@ -197,6 +197,7 @@ describe("findActiveNavHref", () => {
   });
 
   it("resolves mobile page title from matched item, standalone pages, or falls back", () => {
+    expect(getMobilePageTitle("/sonuclar/ekipler", programItems)).toBe("Sprint sonuçları");
     expect(getMobilePageTitle("/donemler/123", programItems)).toBe("Dönemler");
     expect(getMobilePageTitle("/profilim", programItems)).toBe("Profilim");
     expect(getMobilePageTitle("/bilinmeyen", programItems)).toBe("360° Değerlendirme");

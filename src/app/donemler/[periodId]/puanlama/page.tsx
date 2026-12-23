@@ -56,7 +56,7 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
         description={
           editable
             ? undefined
-            : "Dönem taslak olmadığı için puanlar ve soru ağırlıkları değiştirilemez."
+            : "Dönem taslak olmadığı için puanlar değiştirilemez."
         }
         actions={
           // REV25: the type weights page is reachable from here too, not only from the period list.

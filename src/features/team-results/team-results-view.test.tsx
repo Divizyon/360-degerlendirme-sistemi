@@ -74,17 +74,23 @@ describe("TeamResultsView", () => {
     for (const audience of ["program", "director"] as const) {
       const html = renderToStaticMarkup(<TeamResultsView data={data} audience={audience} />);
       expect(html).not.toContain("Yayımlanmış ekiplerin");
-      expect(html).toMatch(/<h1[^>]*>Sonuçlar<span[^>]*title="[^"]+"/);
+      expect(html).toMatch(/<h1[^>]*>Sprint sonuçları<span[^>]*title="[^"]+"/);
     }
   });
 
-  it("ortak üst bölüm (topBar) başlığın altında, sekmelerin üstünde; boş sonuçta da kalır (Efe, 23 Ara)", () => {
-    const topBar = <div data-slot="top-bar" />;
-    const html = renderToStaticMarkup(<TeamResultsView data={data} topBar={topBar} />);
-    expect(html.indexOf("</h1>")).toBeLessThan(html.indexOf('data-slot="top-bar"'));
-    expect(html.indexOf('data-slot="top-bar"')).toBeLessThan(html.indexOf('aria-label="Sonuçlar bölümleri"'));
-    const empty = renderToStaticMarkup(<TeamResultsView data={{ ...data, selectedSprint: null }} topBar={topBar} />);
-    expect(empty).toContain('data-slot="top-bar"');
+  it("işlemler (İşlemler menüsü) başlık satırında, sekmelerin üstünde; boş sonuçta da kalır (Efe, 23 Ara; #236)", () => {
+    // Efe (23 Ara): "Sonuç türü" sekmeleri (#236'nın ortak üst bölümü) kalktı; işlemler başlık satırına taşındı.
+    const actions = <div data-slot="actions" />;
+    const html = renderToStaticMarkup(
+      <TeamResultsView data={data} periodSelect={<div data-slot="period-select-test" />} actions={actions} />,
+    );
+    expect(html.indexOf("</h1>")).toBeLessThan(html.indexOf('data-slot="actions"'));
+    expect(html.indexOf('data-slot="period-select-test"')).toBeLessThan(html.indexOf('data-slot="actions"'));
+    expect(html.indexOf('data-slot="actions"')).toBeLessThan(html.indexOf("PDF olarak indir"));
+    expect(html.indexOf('data-slot="actions"')).toBeLessThan(html.indexOf('aria-label="Sonuçlar bölümleri"'));
+    expect(html).not.toContain("Sonuç türü");
+    const empty = renderToStaticMarkup(<TeamResultsView data={{ ...data, selectedSprint: null }} actions={actions} />);
+    expect(empty).toContain('data-slot="actions"');
   });
 
   it("sekmeler: Genel bakış varsayılan; bağlantılar sprinti korur (Efe, 22 Ara)", () => {
@@ -121,6 +127,7 @@ describe("TeamResultsView", () => {
 
     expect(html).toContain(TEAM_RESULTS_MESSAGES.noPublished);
     expect(html).toContain('data-slot="empty-state"');
+    expect(html).toMatch(/<h1[^>]*>Sprint sonuçları</);
     expect(html).not.toContain('aria-label="Değerlendirme dönemi"');
   });
 
@@ -200,7 +207,7 @@ describe("TeamResultsView", () => {
   it("direktöre yalnız ortalamalar ve yetkinlik × ekip haritası gösterilir (PAGES.dir)", () => {
     const html = renderToStaticMarkup(<TeamResultsView data={data} audience="director" />);
 
-    expect(html).toContain("yalnızca <b>ortalamalar</b>");
+    expect(html).not.toContain("yalnızca <b>ortalamalar</b>");
     expect(html).toContain("Yetkinlik × ekip");
     // Efe (21 Ara): iki görünüm aynı ızgara; "En yüksek ekip" kartı kalktı.
     expect(html).not.toContain("En yüksek ekip");
@@ -253,5 +260,78 @@ describe("TeamResultsView", () => {
     expect(progHtml).toContain('data-slot="program-level-card"');
     expect(progHtml).toContain("Yetkin");
     expect(progHtml).toContain("★★★☆");
+  });
+
+  it("086: başlık altında gri alt yazı, sağda Dönem seçici ve turuncu PDF olarak indir; özet sekmelerin üstünde", () => {
+    for (const audience of ["program", "director"] as const) {
+      const html = renderToStaticMarkup(
+        <TeamResultsView
+          data={data}
+          audience={audience}
+          subtitle="360° Değerlendirme · 4 sprint, 23 kişi"
+          periodSelect={<div data-slot="period-select-test">Dönem</div>}
+          overview={<section data-slot="summary-test">Özet</section>}
+        />,
+      );
+      expect(html).toMatch(/<\/h1><p[^>]*text-\[var\(--text-secondary\)\][^>]*>360° Değerlendirme · 4 sprint, 23 kişi<\/p>/);
+      expect(html).toContain('data-slot="period-select-test"');
+      expect(html).toContain("PDF olarak indir");
+      expect(html.indexOf('data-slot="period-select-test"')).toBeLessThan(html.indexOf("PDF olarak indir"));
+      expect(html).not.toContain("Örnek veri");
+      const summaryAt = html.indexOf('data-slot="summary-test"');
+      expect(summaryAt).toBeGreaterThan(html.indexOf("</h1>"));
+      if (audience === "program") expect(summaryAt).toBeLessThan(html.indexOf('aria-label="Sonuçlar bölümleri"'));
+    }
+  });
+
+  it("086: boş durumda başlık satırı ve Dönem seçici yine görünür, PDF butonu yok", () => {
+    const html = renderToStaticMarkup(
+      <TeamResultsView
+        data={{ sprints: [], selectedSprint: null, teams: [], programOverview: null }}
+        subtitle="360° Değerlendirme"
+        periodSelect={<div data-slot="period-select-test">Dönem</div>}
+      />,
+    );
+    expect(html).toContain("Gösterilecek ekip sonucu yok");
+    expect(html).toContain("360° Değerlendirme");
+    expect(html).toContain('data-slot="period-select-test"');
+    expect(html).not.toContain("PDF olarak indir");
+    expect(html).not.toContain("Örnek veri");
+  });
+
+  it("23 Ara: yayımlanmış sonuç yokken özet verilse de örnek veri yok, boş durum (EmptyState) gösterilir", () => {
+    const html = renderToStaticMarkup(
+      <TeamResultsView
+        data={{ sprints: [], selectedSprint: null, teams: [], programOverview: null }}
+        subtitle="360° Değerlendirme"
+        overview={<section data-slot="summary-test">Özet</section>}
+      />,
+    );
+    expect(html).toMatch(/<h1[^>]*>Sprint sonuçları</);
+    expect(html).toContain("Gösterilecek ekip sonucu yok");
+    expect(html).toContain(TEAM_RESULTS_MESSAGES.noPublished);
+    expect(html).not.toContain('data-slot="summary-test"');
+    expect(html).not.toContain("Örnek veri");
+    expect(html).not.toContain("ornek-");
+  });
+
+  it("086: gerçek veride örnek açıklaması yok; ?sprint= yoksa alt bölümün başında Son sprint", () => {
+    for (const audience of ["program", "director"] as const) {
+      const html = renderToStaticMarkup(
+        <TeamResultsView
+          data={data}
+          audience={audience}
+          overview={<section data-slot="summary-test">Özet</section>}
+          latestSprintName="Sprint 2"
+        />,
+      );
+      expect(html).not.toContain("Örnek veri");
+      expect(html).toMatch(/Son sprint: <b[^>]*>Sprint 2<\/b>/);
+      const labelAt = html.indexOf('data-slot="latest-sprint-label"');
+      expect(labelAt).toBeGreaterThan(html.indexOf('data-slot="summary-test"'));
+      expect(labelAt).toBeLessThan(html.indexOf("Program geneli"));
+    }
+    const explicit = renderToStaticMarkup(<TeamResultsView data={data} />);
+    expect(explicit).not.toContain("Son sprint:");
   });
 });

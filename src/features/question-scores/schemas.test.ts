@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
-  DEFAULT_QUESTION_WEIGHT,
   isScoredQuestionType,
   QUESTION_SCORE_MESSAGES as MESSAGES,
   questionScoringSchema,
@@ -14,11 +13,10 @@ import {
 const OPTION_A = "0a7e0000-0000-4000-8000-000000000001";
 const OPTION_B = "0a7e0000-0000-4000-8000-000000000002";
 
-function multipleChoice(scores: unknown[], weight: unknown = 1) {
+function multipleChoice(scores: unknown[]) {
   const ids = [OPTION_A, OPTION_B];
   return {
     questionType: "multiple_choice",
-    weight,
     options: scores.map((score, index) => ({ optionId: ids[index], score })),
   };
 }
@@ -46,36 +44,27 @@ describe("isScoredQuestionType (AC3)", () => {
   });
 });
 
-describe("questionScoringSchema: weight (AC6)", () => {
-  it("no weight means equal weight (1) for every question", () => {
-    expect(questionScoringSchema.parse({ questionType: "scale" }).weight).toBe(1);
-    expect(questionScoringSchema.parse(multipleChoice([3], "")).weight).toBe(1);
-  });
-});
-
-describe("questionScoringSchema: scale (AC1, AC6)", () => {
+describe("questionScoringSchema: scale (AC1)", () => {
   it("scores are 1–5", () => {
     expect([SCORE_MIN, SCORE_MAX]).toEqual([1, 5]);
   });
 
-  it("accepts a weight; levels 1–5 without descriptions; no option scores", () => {
+  it("gives levels 1–5 without descriptions and no option scores; a sent weight is ignored (PO, 23 Ara)", () => {
     expect(questionScoringSchema.parse({ questionType: "scale", weight: 2 })).toEqual({
       questionType: "scale",
-      weight: 2,
       levelDescriptions: SCALE_LEVELS.map((score) => ({ score, description: null })),
       optionScores: [],
     });
   });
 
   it("ignores the empty options list the form sends for scale", () => {
-    const result = questionScoringSchema.parse({ questionType: "scale", weight: "1", options: [] });
+    const result = questionScoringSchema.parse({ questionType: "scale", options: [] });
     expect(result.optionScores).toEqual([]);
   });
 
   it("keeps an optional behaviour description for each level (AC1)", () => {
     const result = questionScoringSchema.parse({
       questionType: "scale",
-      weight: 1,
       levelDescriptions: ["  Hiç   göstermez ", "", null, undefined, "Her zaman örnek olur"],
     });
     expect(result.levelDescriptions).toEqual([
@@ -90,7 +79,6 @@ describe("questionScoringSchema: scale (AC1, AC6)", () => {
   it("fills missing levels with no description", () => {
     const result = questionScoringSchema.parse({
       questionType: "scale",
-      weight: 1,
       levelDescriptions: ["Başlangıç"],
     });
     expect(result.levelDescriptions.map((level) => level.description)).toEqual([
@@ -104,50 +92,21 @@ describe("questionScoringSchema: scale (AC1, AC6)", () => {
 
   it("rejects more than five levels", () => {
     expect(
-      messagesOf({ questionType: "scale", weight: 1, levelDescriptions: ["a", "b", "c", "d", "e", "f"] }),
+      messagesOf({ questionType: "scale", levelDescriptions: ["a", "b", "c", "d", "e", "f"] }),
     ).toEqual([MESSAGES.levelsTooMany]);
   });
 
   it("rejects a description that is not text", () => {
-    expect(messagesOf({ questionType: "scale", weight: 1, levelDescriptions: [5] })).toEqual([
+    expect(messagesOf({ questionType: "scale", levelDescriptions: [5] })).toEqual([
       MESSAGES.descriptionInvalid,
     ]);
   });
-
-  it.each([undefined, null, "", "   "])("uses the default weight 1 for %j", (weight) => {
-    expect(questionScoringSchema.parse({ questionType: "scale", weight }).weight).toBe(
-      DEFAULT_QUESTION_WEIGHT,
-    );
-    expect(DEFAULT_QUESTION_WEIGHT).toBe(1);
-  });
-
-  it.each([
-    ["2", 2],
-    [" 3 ", 3],
-    ["1,5", 1.5],
-    ["0.5", 0.5],
-    [0.01, 0.01],
-  ])("reads weight %j as %j", (weight, expected) => {
-    expect(questionScoringSchema.parse({ questionType: "scale", weight }).weight).toBe(expected);
-  });
-
-  it.each([0, "0", -1, "-0,5"])("rejects weight %j (must be greater than 0)", (weight) => {
-    expect(messagesOf({ questionType: "scale", weight })).toEqual([MESSAGES.weightPositive]);
-  });
-
-  it.each(["abc", "1,5,2", Number.NaN, Number.POSITIVE_INFINITY, true])(
-    "rejects weight %j (not a number)",
-    (weight) => {
-      expect(messagesOf({ questionType: "scale", weight })).toEqual([MESSAGES.weightInvalid]);
-    },
-  );
 });
 
-describe("questionScoringSchema: multiple choice (AC2, AC6)", () => {
+describe("questionScoringSchema: multiple choice (AC2)", () => {
   it("accepts scores at the limits", () => {
-    expect(questionScoringSchema.parse(multipleChoice([1, 5], "1,5"))).toEqual({
+    expect(questionScoringSchema.parse(multipleChoice([1, 5]))).toEqual({
       questionType: "multiple_choice",
-      weight: 1.5,
       levelDescriptions: [],
       optionScores: [
         { optionId: OPTION_A, score: 1 },
@@ -191,23 +150,22 @@ describe("questionScoringSchema: multiple choice (AC2, AC6)", () => {
   });
 
   it("needs the saved options", () => {
-    expect(messagesOf({ questionType: "multiple_choice", weight: 1, options: [] })).toEqual([
+    expect(messagesOf({ questionType: "multiple_choice", options: [] })).toEqual([
       MESSAGES.optionsRequired,
     ]);
-    expect(messagesOf({ questionType: "multiple_choice", weight: 1 })).toEqual([
+    expect(messagesOf({ questionType: "multiple_choice" })).toEqual([
       MESSAGES.optionsRequired,
     ]);
   });
 
   it("rejects an option that is not a saved option id", () => {
-    const input = { questionType: "multiple_choice", weight: 1, options: [{ optionId: "x", score: 3 }] };
+    const input = { questionType: "multiple_choice", options: [{ optionId: "x", score: 3 }] };
     expect(messagesOf(input)).toEqual([MESSAGES.optionInvalid]);
   });
 
   it("rejects the same option twice", () => {
     const input = {
       questionType: "multiple_choice",
-      weight: 1,
       options: [
         { optionId: OPTION_A, score: 3 },
         { optionId: OPTION_A, score: 4 },
@@ -216,44 +174,36 @@ describe("questionScoringSchema: multiple choice (AC2, AC6)", () => {
     expect(messagesOf(input)).toEqual([MESSAGES.optionDuplicate]);
     expect(issuePaths(input)).toEqual(["options.1.optionId"]);
   });
-
-  it("rejects a weight of 0 for multiple choice too", () => {
-    expect(messagesOf(multipleChoice([3, 4], 0))).toEqual([MESSAGES.weightPositive]);
-  });
 });
 
 describe("questionScoringSchema: open ended (AC3)", () => {
-  it("has no weight and no scores", () => {
+  it("has no scores", () => {
     expect(questionScoringSchema.parse({ questionType: "open_ended" })).toEqual({
       questionType: "open_ended",
-      weight: null,
       levelDescriptions: [],
       optionScores: [],
     });
   });
 
-  it("ignores a weight or options sent for an open ended question", () => {
+  it("ignores options sent for an open ended question", () => {
     const result = questionScoringSchema.parse({
       questionType: "open_ended",
-      weight: 3,
       options: [{ optionId: OPTION_A, score: 5 }],
     });
-    expect(result.weight).toBeNull();
     expect(result.optionScores).toEqual([]);
   });
 });
 
 describe("questionScoringSchema: question type", () => {
   it.each(["", "true_false", "unknown", undefined])("rejects question type %j", (questionType) => {
-    expect(messagesOf({ questionType, weight: 1 })).toEqual([MESSAGES.typeInvalid]);
+    expect(messagesOf({ questionType })).toEqual([MESSAGES.typeInvalid]);
   });
 
   it("messages are written in the schema, in Turkish", () => {
-    const result = questionScoringSchema.safeParse(multipleChoice([7, 3], 0));
+    const result = questionScoringSchema.safeParse(multipleChoice([7, 3]));
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(z.flattenError(result.error).fieldErrors).toEqual({
-        weight: [MESSAGES.weightPositive],
         options: [MESSAGES.scoreRange],
       });
     }

@@ -10,7 +10,7 @@
 //   squad counts as failed, "sorular kopyalanamadı, değerlendirme oluşturulmadı".
 //   A copy, weights or delete call that throws (connection) is handled as a refusal, so
 //   the new period is never left behind unrecorded (a retry would make a second round).
-// - Puan ağırlıkları (Efe, 21 Ara): then the type and question weights are written
+// - Puan ağırlıkları (Efe, 21 Ara): then the type and competency weights are written
 //   into the same draft period; a failure there is undone the same way.
 // - Retry (PR #209 review 3, K-5): a retry after a partial failure creates no duplicate
 //   round and tries the failed pairs again. onCreated reports each pair as soon as its
@@ -114,7 +114,7 @@ export async function saveSprintWizard(
     mode: SaveMode;
     /** Bank questions to copy into every new period (questionIdsToCopy). */
     questionIds?: readonly string[];
-    /** Type and question weights for every new period (Kontrol step). */
+    /** Type and competency weights for every new period (Kontrol step). */
     weights?: SprintWizardWeightsInput;
     /** pairKey of the pairs an earlier try fully finished: skipped. */
     done?: ReadonlySet<string>;
@@ -216,7 +216,13 @@ export function allPairsCreated(sprints: readonly WizardSprint[], done: Readonly
 /** Headline of the result box. */
 export function saveOutcomeSummary(outcome: SaveOutcome, mode: SaveMode): string {
   const parts = [`${outcome.created.length} taslak dönem oluşturuldu.`];
-  if (mode === "send") parts.push(`${outcome.started.length} dönem başlatıldı, formlar gönderildi.`);
+  if (mode === "send") {
+    parts.push(
+      outcome.started.length > 0
+        ? `${outcome.started.length} dönem başlatıldı, formlar gönderildi.`
+        : "Hiçbir dönem başlatılmadı, formlar gönderilmedi.",
+    );
+  }
   if (outcome.conflicts.length > 0) parts.push(`${outcome.conflicts.length} squad'ın dönemi zaten açık, atlandı.`);
   return parts.join(" ");
 }

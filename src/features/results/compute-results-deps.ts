@@ -6,6 +6,7 @@ import "server-only";
 import { requirePermission } from "@/lib/auth/guard";
 
 import type { ComputeResultsDeps } from "./compute-results";
+import { competencyWeightDeps } from "./competency-weights-supabase";
 import { externalScoreSourceDeps } from "./external-type-scores-supabase";
 import { keepComputedAt } from "./keep-computed-at";
 import { check, lazyClient, logTo, sessionDeps } from "./supabase-deps";
@@ -30,6 +31,7 @@ export function computeResultsDeps(periodId: unknown): ComputeResultsDeps {
   return {
     // rev25b: technical and inventory type scores, read only when those types have a weight.
     ...externalScoreSourceDeps(deg360),
+    ...competencyWeightDeps(deg360),
     getUserId: session.getUserId,
     canWriteResults: async () =>
       (

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { PrintButton } from "@/components/print-button";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
+import { PageHeader } from "@/components/ui-kit/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { ActionMenu } from "@/components/ui-kit/action-menu";
@@ -20,8 +21,14 @@ import {
   RESULTS_MODE_PARAM,
   RESULTS_SPRINT_PARAM,
   RESULTS_TEAM_PARAM,
+  resultsModeHref,
+  resultsModeLabel,
 } from "@/features/inventory-results/results-mode";
-import { ResultsModeSwitch } from "@/features/inventory-results/results-mode-switch";
+import {
+  InventoryResultsLink,
+  ResultsScopeSelectors,
+  SprintResultsLink,
+} from "@/features/inventory-results/results-mode-switch";
 import { IterationLevelCard } from "@/features/program-levels/iteration-level-card";
 import { listIterationLevelsForCard } from "@/features/program-levels/iteration-levels-data";
 import { LEVEL_PAGES, levelPageHref } from "@/features/program-levels/level-pages";
@@ -32,12 +39,17 @@ import { LevelDistribution } from "@/features/sprint-people/level-distribution";
 import { SprintPeopleCard } from "@/features/sprint-people/sprint-people-card";
 import { getTeamResultsPageData } from "@/features/team-results/data";
 import { IMPORTS_HREF } from "@/features/team-results/imports-link";
+import { ResultsSummarySection, resultsSubtitle } from "@/features/team-results/results-overview-view";
+import { buildTeamSummaryModel } from "@/features/team-results/team-summary";
 import { parseTeamResultsTab, PEOPLE_TAB, TAB_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
 import { getCurrentRole } from "@/lib/auth/guard";
 
-export const metadata: Metadata = {
-  title: "Sonuçlar",
-};
+// Efe (23 Ara): sekme başlığı görünümün adıdır: "Sprint sonuçları" ya da "Envanter sonuçları" (?gorunum=envanter).
+// Sayfanın geri kalanı da istek anında okunduğu için searchParams okumak ön-render'ı bozmaz.
+export async function generateMetadata({ searchParams }: PageProps<"/sonuclar/ekipler">): Promise<Metadata> {
+  const params = await searchParams;
+  return { title: resultsModeLabel(parseResultsMode(params[RESULTS_MODE_PARAM])) };
+}
 
 export default function TeamResultsPage({ searchParams }: PageProps<"/sonuclar/ekipler">) {
   return (
@@ -78,10 +90,11 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   await connection();
   const params = await searchParams;
 
-  // Efe (22 Ara): en üstte ortak bar: "Sprint sonuçları" | "Envanter sonuçları" ve iki görünümü birlikte etkileyen
-  // Dönem → Sprint → Ekip seçicileri (?iterasyon=, ?sprint= ve ?ekip= ortak, görünüm değişince korunur). Sprint
-  // ortak.sprints satırı, ekip ortak.squads satırıdır. Envanter görünümü sprint sonuç verisini okumaz; rol ve kişi listesi
-  // kuralı getInventoryResults içinde (kişi listesi yalnız program ekibine).
+  // Efe (22 Ara): iki görünüm, "Sprint sonuçları" ve "Envanter sonuçları" (?gorunum=envanter); Dönem → Sprint → Ekip
+  // seçicileri (?iterasyon=, ?sprint= ve ?ekip=) iki görünümde ortak. Efe (23 Ara): üstteki "Sonuç türü" barı kalktı;
+  // envanter görünümü adresle açılır (menüde öğesi yok), seçiciler başlık satırında. Sprint ortak.sprints satırı, ekip ortak.squads
+  // satırıdır. Envanter görünümü sprint sonuç verisini okumaz; rol ve kişi listesi kuralı getInventoryResults içinde
+  // (kişi listesi yalnız program ekibine).
   const sprintParam = parsePositiveId(params[RESULTS_SPRINT_PARAM]);
   const iterationParam = parseInventoryIteration(params[INVENTORY_ITERATION_PARAM]);
   const teamParam = parsePositiveId(params[RESULTS_TEAM_PARAM]);
@@ -97,8 +110,8 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
         <InventoryPersonDetail
           params={params}
           backHref={inventoryScopeHref({ iterationId, sprintId: sprint?.id ?? null, teamId })}
-          modeSwitch={
-            <ResultsModeSwitch
+          selectors={
+            <ResultsScopeSelectors
               current="envanter"
               iterations={scope.iterations}
               sprints={scope.sprints}
@@ -112,23 +125,13 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       );
     }
     const inventory = await getInventoryResults({ sprintId: sprintParam, iterationId: iterationParam, teamId: teamParam });
-    const modeSwitch = inventory.ok ? (
-      <ResultsModeSwitch
-        current="envanter"
-        iterations={inventory.data.iterations}
-        sprints={inventory.data.sprints}
-        teams={inventory.data.teams}
-        iterationId={inventory.data.iterationId}
-        sprintId={inventory.data.selectedSprint?.id ?? null}
-        teamId={inventory.data.selectedTeamId}
-      />
-    ) : (
-      <ResultsModeSwitch current="envanter" />
-    );
     if (!inventory.ok) {
       return (
         <>
-          {modeSwitch}
+          <PageHeader
+            title={resultsModeLabel("envanter")}
+            actions={<SprintResultsLink iterationId={iterationParam} />}
+          />
           <Card>
             <CardContent>
               <StatusMessage variant="error">{inventory.message}</StatusMessage>
@@ -137,32 +140,61 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
         </>
       );
     }
-    return <InventoryResultsView data={inventory.data} modeSwitch={modeSwitch} />;
+    const selectors = (
+      <ResultsScopeSelectors
+        current="envanter"
+        iterations={inventory.data.iterations}
+        sprints={inventory.data.sprints}
+        teams={inventory.data.teams}
+        iterationId={inventory.data.iterationId}
+        sprintId={inventory.data.selectedSprint?.id ?? null}
+        teamId={inventory.data.selectedTeamId}
+      />
+    );
+    return <InventoryResultsView data={inventory.data} selectors={selectors} />;
   }
 
   // Sprint görünümü: kapsamı (dönemde olmayan sprint → dönemin en son sprinti, sprintte olmayan ekip → Tüm ekipler)
-  // getTeamResultsPageData çözer; bar onun seçimini gösterir. Dönem listesi ve sprintlerin ekipleri getResultScope'tan.
+  // getTeamResultsPageData çözer; seçiciler onun seçimini gösterir. Dönem listesi ve sprintlerin ekipleri getResultScope'tan.
   const [scope, role] = await Promise.all([getResultScope(), getCurrentRole()]);
   const knownIteration = scope.iterations.some((item) => item.id === iterationParam) ? iterationParam : null;
-  const result = await getTeamResultsPageData({ iterationId: knownIteration, sprintId: sprintParam, teamId: teamParam });
+  // 085: ?sprint= yoksa "Tüm sprintler"; ekip seçimi yalnız bir sprint seçiliyken geçerlidir (Ekip seçici de o zaman görünür).
+  const result = await getTeamResultsPageData({
+    iterationId: knownIteration,
+    sprintId: sprintParam,
+    teamId: sprintParam !== null ? teamParam : null,
+  });
   const tab = parseTeamResultsTab(params[TAB_PARAM]);
   const tabExtra: [string, string][] = tab === "people" ? [[TAB_PARAM, PEOPLE_TAB]] : [];
 
   if (!result.ok) {
     return (
       <>
-        <ResultsModeSwitch current="sprint" iterations={scope.iterations} iterationId={knownIteration} extra={tabExtra} />
+        <PageHeader
+          title={resultsModeLabel("sprint")}
+          actions={
+            <ResultsScopeSelectors
+              current="sprint"
+              iterations={scope.iterations}
+              iterationId={knownIteration}
+              extra={tabExtra}
+            />
+          }
+        />
         <Card>
-        <CardContent>
-          <StatusMessage variant="error">{result.message}</StatusMessage>
-        </CardContent>
-      </Card>
+          <CardContent>
+            <StatusMessage variant="error">{result.message}</StatusMessage>
+          </CardContent>
+        </Card>
       </>
     );
   }
 
   // Rol yalnız düzeni seçer (prototip PAGES.dir); erişim kontrolü data.ts'deki izin kontrolündedir.
   const audience = role.status === "ok" && role.role === "direktor" ? "director" : "program";
+  // "Envanter sonuçları →" yalnız program ekibine: direktörlük ekranında sonuçlardan başka bölüm ya da bağlantı yok.
+  // Bağlantı yalnız gezinmedir; yetki envanter sayfasında (requireRole) denetlenir.
+  const canOpenInventory = role.status === "ok" && role.role === "program_ekibi";
   const canReadProgramLevels =
     role.status === "ok" && (role.role === "direktor" || role.role === "program_ekibi");
 
@@ -214,8 +246,53 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       />
     ) : undefined;
 
+  // 086: başlık satırı (alt yazı, Dönem seçici, PDF), özet satırı ve sprint sütunlu büyük kart. Sprint ve Ekip
+  // seçicileri bu görünümde çizilmez; adres ?sprint= ile bir sprint taşıyorsa (eski bağlantılar) başlık satırı onları
+  // Dönem seçicinin yanında yine gösterir ve alt bölümler o sprinti gösterir. ?sprint= yoksa alt bölümler dönemin en
+  // son sprintidir.
+  const explicitSprint = selectedSprint !== null && sprintParam === selectedSprint.id;
+  const overview = result.data.overview ?? null;
+  // 23 Ara (Tech Lead, PO): kart birimi sprint + ekip; sütun ve kart bağlantıları ekip detayına gider (teamDetailHref).
+  // Yayımlanmış sonuç yoksa örnek veri gösterilmez: TeamResultsView boş durumu (EmptyState) çizer.
+  const summary = overview ? buildTeamSummaryModel(overview) : null;
+  const summarySection = summary ? <ResultsSummarySection model={summary} /> : undefined;
+  const periodSelect =
+    scope.iterations.length > 0 ? (
+      <PeriodSelect
+        label="Dönem"
+        options={scope.iterations.map((iteration) => ({
+          id: String(iteration.id),
+          label: iteration.name,
+          href: resultsModeHref("sprint", { iterationId: iteration.id, extra: tabExtra }),
+        }))}
+        selectedId={iterationId !== null ? String(iterationId) : null}
+      />
+    ) : undefined;
+  const sprintTeamSelectors = explicitSprint ? (
+    <ResultsScopeSelectors
+      current="sprint"
+      sprints={scope.sprints}
+      teams={scope.teams}
+      iterationId={iterationId}
+      sprintId={selectedSprint.id}
+      teamId={result.data.selectedTeamId}
+      extra={tabExtra}
+      allSprintsLabel="Tüm sprintler"
+    />
+  ) : null;
+  const titleSelectors =
+    periodSelect || sprintTeamSelectors ? (
+      <>
+        {periodSelect}
+        {sprintTeamSelectors}
+      </>
+    ) : undefined;
+
   return (
     <TeamResultsView
+      subtitle={resultsSubtitle(summary)}
+      periodSelect={titleSelectors}
+      overview={summarySection}
       data={result.data}
       audience={audience}
       people={peopleCard}
@@ -228,28 +305,23 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
           </Suspense>
         ) : undefined
       }
-      topBar={
-        <ResultsModeSwitch
-          current="sprint"
-          iterations={scope.iterations}
-          sprints={scope.sprints}
-          teams={scope.teams}
-          iterationId={iterationId}
-          sprintId={selectedSprint?.id ?? null}
-          teamId={result.data.selectedTeamId}
-          extra={tabExtra}
-          actions={
-            <>
-              {audience === "program" && (
-                <Suspense fallback={null}>
-                  <ResultsActionMenu programLevelsHref={programLevelsHref} canImport={isProgramTeam} />
-                </Suspense>
-              )}
-              {selectedSprint && <PrintButton />}
-            </>
-          }
-        />
+      // #236: "İşlemler" menüsü (program seviyesi, aktarım); her bağlantı yalnız açabilecek role. Efe (23 Ara):
+      // "Sonuç türü" sekmeleri kalktığı için başlık satırında, seçicilerin yanında.
+      // 23 Ara: "Envanter sonuçları →" envanter görünümündeki "Sprint sonuçları →" bağlantısının simetriği.
+      actions={
+        canOpenInventory || audience === "program" ? (
+          <>
+            {canOpenInventory && <InventoryResultsLink iterationId={iterationId} />}
+            {audience === "program" && (
+              <Suspense fallback={null}>
+                <ResultsActionMenu programLevelsHref={programLevelsHref} canImport={isProgramTeam} />
+              </Suspense>
+            )}
+          </>
+        ) : undefined
       }
+      // ?sprint= yoksa alt bölümler dönemin en son sprintini gösterir; bunu başlarında yazar.
+      latestSprintName={explicitSprint || selectedSprint === null ? undefined : selectedSprint.name}
     />
   );
 }

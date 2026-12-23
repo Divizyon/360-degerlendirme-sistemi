@@ -30,10 +30,10 @@ export type SprintWizardPreviewQuestion = EvaluationQuestion & {
 export type SprintWizardBankQuestion = {
   id: string;
   raterTypes: readonly string[];
-  /** For the scoring weights (Kontrol step): what counts and how it is grouped. */
+  /** For the scoring weights (Kontrol step): what counts and in which competency. */
   questionType?: string;
+  competencyId?: string | null;
   competencyName?: string | null;
-  /** Named in a weight problem about a shared question. */
   body?: string;
 };
 
@@ -56,9 +56,10 @@ export function toQuestionPool(
 ): SprintWizardQuestionPool {
   const names = new Map(competencies.filter((row) => row.is_active).map((row) => [row.id, row.name]));
   return rows.flatMap((row) => {
-    const competencyName = row.competency_id === null ? undefined : names.get(row.competency_id);
+    const competencyId = row.competency_id;
+    const competencyName = competencyId === null ? undefined : names.get(competencyId);
     if (competencyName === undefined) return [];
-    return [{ id: row.id, raterTypes: row.rater_types, questionType: row.question_type, competencyName, body: row.body }];
+    return [{ id: row.id, raterTypes: row.rater_types, questionType: row.question_type, competencyId, competencyName, body: row.body }];
   });
 }
 

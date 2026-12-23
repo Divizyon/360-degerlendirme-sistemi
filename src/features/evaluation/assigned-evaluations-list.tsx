@@ -103,7 +103,11 @@ export function AssignedEvaluationsList({
   const pastPeriods = groupPastPeriods(past);
   const selectedPast = selectPastPeriod(pastPeriods, pastPeriodParam);
   const openTasks = current.filter((i) => i.status === "assigned" || i.status === "draft");
-  const currentPeriod = current[0] ?? null;
+  // A mentor has one open period per team: the summary then counts them all, ends with the
+  // first one to close, and every card names its own period.
+  const openPeriods = new Set(current.map((item) => item.periodId)).size;
+  const currentPeriod =
+    [...openTasks].sort((a, b) => Date.parse(a.periodEndsAt) - Date.parse(b.periodEndsAt))[0] ?? current[0] ?? null;
   const statusTabs = buildStatusTabs(current);
   const statusFilter = selectStatusFilter(statusTabs, statusParam);
   const shownTasks = filterCurrentTasks(current, statusFilter);
@@ -141,16 +145,19 @@ export function AssignedEvaluationsList({
               </ProgressRing>
               <div className="min-w-60 flex-1">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <h2 className="text-h3">{currentPeriod.periodTitle}</h2>
+                  <h2 className="text-h3">
+                    {openPeriods > 1 ? `${openPeriods} açık dönem` : currentPeriod.periodTitle}
+                  </h2>
                   <Badge variant="info">Açık</Badge>
                 </div>
                 <p className="mb-4 text-sm text-[var(--text-secondary)] tabular-nums">
+                  {openPeriods > 1 ? "İlk kapanacak: " : ""}
                   {currentPeriod.periodStartsAt
                     ? `${formatShortDateTime(currentPeriod.periodStartsAt)} → `
                     : ""}
                   {formatShortDateTime(currentPeriod.periodEndsAt)}
                 </p>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid gap-2.5 sm:grid-cols-3">
                   <KpiCard variant="inset" tone="neutral" icon={<Clock />} label="Bekliyor" value={counts.assigned} />
                   <KpiCard variant="inset" tone="warning" icon={<Pencil />} label="Devam ediyor" value={counts.draft} />
                   <KpiCard variant="inset" tone="success" icon={<Check />} label="Tamamlandı" value={counts.submitted} />
@@ -192,7 +199,7 @@ export function AssignedEvaluationsList({
           ) : (
             <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {shownTasks.map((item) => (
-                <TaskCard key={item.id} item={item} />
+                <TaskCard key={item.id} item={item} showPeriod={openPeriods > 1} />
               ))}
             </ul>
           )}
@@ -358,7 +365,7 @@ function Avatar({ name, small = false }: { name: string; small?: boolean }) {
   );
 }
 
-function TaskCard({ item }: { item: AssignedEvaluationItem }) {
+function TaskCard({ item, showPeriod }: { item: AssignedEvaluationItem; showPeriod: boolean }) {
   const percent = taskPercent(item);
   const href = `/degerlendirmeler/${item.id}`;
   // Efe (23 Ara): the whole card opens the form (not a locked one); no separate Görüntüle / arrow.
@@ -397,6 +404,7 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
           <p className="text-xs text-[var(--text-secondary)] tabular-nums">
             {item.progress ? `${item.progress.total} soru` : "—"}
           </p>
+          {showPeriod && <p className="text-xs text-[var(--text-secondary)]">{item.periodTitle}</p>}
         </div>
       </div>
       <MeterBar

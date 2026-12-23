@@ -69,6 +69,7 @@ import {
   WizardFooter,
 } from "./sprint-wizard-parts";
 import { allPairsCreated, pairKey, saveOutcomeSummary, saveSprintWizard, type SaveMode, type SaveOutcome } from "./sprint-wizard-save";
+import { unscoredSendBlocker } from "./sprint-wizard-scores";
 import {
   defaultScheduleForSprints,
   validateSchedule,
@@ -79,15 +80,14 @@ import { applySquadSelection, sprintsWithoutSquads } from "./sprint-wizard-squad
 import { SprintWizardSquadsStep } from "./sprint-wizard-squads-step";
 import { restoreSprintWizardDraft, sprintWizardDraftSnapshot } from "./sprint-wizard-draft";
 import { useDraftAutosave } from "./use-draft-autosave";
-import { SprintWizardTypeWeights } from "./sprint-wizard-weights-card";
+import { SprintWizardCompetencyWeights, SprintWizardTypeWeights } from "./sprint-wizard-weights-card";
 import { saveSprintWizardWeightsAction } from "./sprint-wizard-weights-actions";
 import {
-  effectiveQuestionWeights,
-  questionWeightProblems,
-  scoringGroups,
+  competencyWeightsError,
+  scoredCompetencies,
   typeWeightsError,
   weightsToSave,
-  type SprintWizardQuestionWeights,
+  type SprintWizardCompetencyWeights as CompetencyWeightValues,
   type SprintWizardTypeWeights as TypeWeightValues,
 } from "./sprint-wizard-weights";
 
@@ -143,7 +143,7 @@ export function SprintWizardScreen({
   const questionPool = extendQuestionPool(loadedPool, pickedQuestions);
   // Puan ağırlıkları (Efe, 21 Ara): only typed values are kept; the rest show defaults.
   const [typeWeights, setTypeWeights] = useState<TypeWeightValues>(restored?.typeWeights ?? {});
-  const [questionWeights, setQuestionWeights] = useState<SprintWizardQuestionWeights>(restored?.questionWeights ?? {});
+  const [competencyWeights, setCompetencyWeights] = useState<CompetencyWeightValues>(restored?.competencyWeights ?? {});
   const [scheduleTouched, setScheduleTouched] = useState(restored?.scheduleTouched ?? false);
   const [showScheduleErrors, setShowScheduleErrors] = useState(false);
   const [saving, setSaving] = useState<SaveMode | null>(null);
@@ -170,8 +170,8 @@ export function SprintWizardScreen({
   const step = SPRINT_WIZARD_STEPS[stepIndex];
   // What the periods really ask: a question shared by several selected types is in all of them.
   const askedQuestions = shareQuestionsAcrossTypes(questionPool, selectedQuestions, types);
-  const groups = scoringGroups(types, questionPool, askedQuestions);
-  const weightProblems = questionWeightProblems(groups, questionWeights, questionPool);
+  const competencies = scoredCompetencies(types, questionPool, askedQuestions);
+  const competencyWeightError = competencyWeightsError(competencies, competencyWeights);
   const typeWeightError = typeWeightsError(types, typeWeights);
   // K-7: a type without questions would make periods that can never start.
   const questionBlocker = noQuestionsBlocker(typesWithoutQuestions(questionPool, askedQuestions, types));
@@ -179,11 +179,12 @@ export function SprintWizardScreen({
     ...saveBlockers({ sprints: selectedSprints, types, peerCount, peerCountText, schedule }),
     ...(squadlessCount > 0 ? [CONTINUE_MESSAGES.noSquad] : []),
     ...(typeWeightError ? [typeWeightError] : []),
-    ...weightProblems.map((problem) => problem.message),
+    ...(competencyWeightError ? [competencyWeightError] : []),
     ...(questionBlocker ? [questionBlocker] : []),
   ];
   // Every planned pair fully succeeded: saving again would only repeat them, so the buttons close.
   const allCreated = allPairsCreated(selectedSprints, createdKeys);
+  const unscoredBlocker = unscoredSendBlocker(questionPool, questionIdsToCopy(types, questionPool, askedQuestions));
   // Sprint, Türler and Atamalar keep "Devam et" disabled; Takvim shows its date errors instead.
   const nextDisabled =
     step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule, peerCountText, sprintsWithoutSquads: squadlessCount }) !== null;
@@ -203,7 +204,7 @@ export function SprintWizardScreen({
         scheduleTouched,
         selectedQuestions,
         typeWeights,
-        questionWeights,
+        competencyWeights,
       },
       { sprints, iterationId: iteration?.id ?? null },
     ),
@@ -252,7 +253,7 @@ export function SprintWizardScreen({
           schedule,
           mode,
           questionIds: questionIdsToCopy(types, questionPool, askedQuestions),
-          weights: weightsToSave(types, typeWeights, groups, questionWeights),
+          weights: weightsToSave(types, typeWeights, competencies, competencyWeights),
           done: createdKeys,
           resume: resumeIds,
         },
@@ -304,7 +305,10 @@ export function SprintWizardScreen({
 
       {outcome ? (
         <div className="flex flex-col gap-3">
-          <StatusMessage variant={outcome.result.created.length > 0 ? "success" : "warning"} appearance="box">
+          <StatusMessage
+            variant={(outcome.mode === "send" ? outcome.result.started : outcome.result.created).length > 0 ? "success" : "warning"}
+            appearance="box"
+          >
             {saveOutcomeSummary(outcome.result, outcome.mode)}
           </StatusMessage>
           {outcome.result.problems.length > 0 && (
@@ -428,6 +432,13 @@ export function SprintWizardScreen({
               />
             )}
             {step.id === "review" && (
+              <SprintWizardCompetencyWeights
+                competencies={competencies}
+                weights={competencyWeights}
+                onChange={(id, value) => setCompetencyWeights((current) => ({ ...current, [id]: value }))}
+              />
+            )}
+            {step.id === "review" && (
               // Efe (21 Ara): every type's questions as the participant sees them, editable.
               <SprintWizardReviewQuestions
                 types={types}
@@ -437,12 +448,15 @@ export function SprintWizardScreen({
                 onPickQuestions={setPickerKey}
                 title={selectedSprints[0]?.displayName ?? "Sprint değerlendirmesi"}
                 endsOn={schedule.endsOn}
-                questionWeights={effectiveQuestionWeights(groups, questionWeights)}
-                onQuestionWeightChange={(id, value) => setQuestionWeights((current) => ({ ...current, [id]: value }))}
-                weightProblems={weightProblems}
               />
             )}
           </div>
+
+          {step.id === "review" && unscoredBlocker && (
+            <StatusMessage variant="warning" appearance="box">
+              {unscoredBlocker}
+            </StatusMessage>
+          )}
 
           <WizardFooter
             onBack={stepIndex > 0 ? () => goTo(stepIndex - 1) : undefined}
@@ -463,7 +477,7 @@ export function SprintWizardScreen({
                 </Button>
                 <Button
                   type="button"
-                  disabled={blockers.length > 0 || saving !== null || allCreated}
+                  disabled={blockers.length > 0 || unscoredBlocker !== null || saving !== null || allCreated}
                   loading={saving === "send"}
                   loadingText="Gönderiliyor…"
                   onClick={() => void save("send")}

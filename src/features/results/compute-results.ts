@@ -49,6 +49,8 @@ export interface ResultSourceDeps {
   listScoreLevels(periodId: string): Promise<unknown>;
   /** deg360.period_type_weights satırları. */
   listTypeWeights(periodId: string): Promise<unknown>;
+  /** deg360.period_competency_weights satırları; eski dönemlerde boş. */
+  listCompetencyWeights(periodId: string): Promise<unknown>;
   /** Dönemde değerlendirilen katılımcılar: kaldırılmamış atamaların ratee_id'si. */
   listParticipantIds(periodId: string): Promise<unknown>;
   /**
@@ -145,6 +147,8 @@ const typeWeightRowsSchema = z.array(
   z.object({ evaluation_type: z.string(), weight: z.coerce.number() }),
 );
 
+const competencyWeightRowsSchema = z.array(z.object({ competency_id: z.string(), weight: z.coerce.number() }));
+
 const participantRowsSchema = z.array(z.object({ ratee_id: z.string() }));
 
 export async function computeResults(
@@ -228,11 +232,12 @@ async function shouldSkip(periodId: string, deps: ComputeResultsDeps, options?: 
  * (genel puan hesaplanamaz). Okuma hatası fırlatılır; çağıran yakalar.
  */
 export async function buildResultsFromSources(periodId: string, deps: ResultSourceDeps): Promise<PeriodResults | null> {
-  const [scoreRows, questionRows, levelRows, typeWeightRows, participantRows] = await Promise.all([
+  const [scoreRows, questionRows, levelRows, typeWeightRows, competencyWeightRows, participantRows] = await Promise.all([
     deps.listScores(periodId),
     deps.listQuestionWeights(periodId),
     deps.listScoreLevels(periodId),
     deps.listTypeWeights(periodId),
+    deps.listCompetencyWeights(periodId),
     deps.listParticipantIds(periodId),
   ]);
 
@@ -252,6 +257,9 @@ export async function buildResultsFromSources(periodId: string, deps: ResultSour
       .parse(levelRows)
       .map((l) => ({ id: l.id, label: l.label, minScore: l.min_score, maxScore: l.max_score, raterType: l.rater_type })),
     typeWeights,
+    competencyWeights: new Map(
+      competencyWeightRowsSchema.parse(competencyWeightRows).map((w) => [w.competency_id, w.weight]),
+    ),
     externalTypeScores,
   });
 }

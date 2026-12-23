@@ -35,7 +35,7 @@ describe("Ekipler taslakta", () => {
       scheduleTouched: false,
       selectedQuestions: {},
       typeWeights: {},
-      questionWeights: {},
+      competencyWeights: {},
     };
     const snapshot = sprintWizardDraftSnapshot(state, { sprints: [SPRINT_1], iterationId: 97 });
     expect(snapshot.payload).toMatchObject({ excludedSquadKeys: ["122:3"] });
