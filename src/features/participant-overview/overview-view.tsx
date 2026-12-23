@@ -12,6 +12,7 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { TASKS_PATH } from "@/features/evaluation/form-return";
 import { formatScore } from "@/features/results/calculate-results";
 import { myResultsPeriodLink } from "@/features/results/my-results-period-param";
+import { sprintChoiceLabel } from "@/features/results/my-results-tabs";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
 import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 import type { ActionResult } from "@/lib/action-result";
@@ -73,15 +74,17 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
   }
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[1.55fr_1fr]">
+    // Efe (23 Ara, "arada çok boşluk kalmış"): both cards are as tall as the row; the form card spreads its
+    // content over the height and the type list is compact, so neither card has an empty bottom.
+    <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
       {/* Efe (23 Ara, "A4 · İnce bar, büyük oran"): title and the list button on top, a thin bar with the big
           share, then the count and the last day. No ring and no calendar bar. */}
       <Card>
-        <CardContent className="flex flex-col gap-8">
+        <CardContent className="flex flex-1 flex-col justify-between gap-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <h2 className="text-h2">{summary.headline}</h2>
-              <p className="mt-1.5 text-[var(--text-secondary)]">{summary.periodTitle}</p>
+              <p className="mt-1.5 text-[var(--text-secondary)]">{sprintChoiceLabel(summary.periodTitle)}</p>
             </div>
             <Link href={TASKS_PATH} className={buttonVariants({ variant: "default", className: "w-fit shrink-0" })}>
               Bütün formlar
@@ -109,9 +112,9 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
               </span>
             ) : null}
           </div>
-          {summary.expired > 0 ? <StatusMessage variant="warning" className="-mt-4">{summary.expired} formun süresi geçti.</StatusMessage> : null}
+          {summary.expired > 0 ? <StatusMessage variant="warning" className="-mt-2">{summary.expired} formun süresi geçti.</StatusMessage> : null}
           {summary.otherLeft > 0 ? (
-            <p className="-mt-6 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
+            <p className="-mt-3 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
           ) : null}
         </CardContent>
       </Card>
@@ -121,10 +124,10 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
           <CardTitle as="h2">Türlere göre ilerleme</CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="flex flex-col gap-3.5">
+          <ul className="flex flex-col gap-2.5">
             {summary.types.map((type) => (
               <li key={type.relation}>
-                <div className="mb-1.5 flex justify-between gap-3">
+                <div className="mb-1 flex justify-between gap-3 text-sm">
                   <span className="font-semibold">{type.label}</span>
                   <span className="tabular-nums">
                     {type.done}/{type.total}
@@ -133,7 +136,6 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
                 {/* Each evaluation type in its fixed chart colour (chart-colors.ts, design-rules §7). */}
                 <MeterBar
                   percent={(type.done / type.total) * 100}
-                  size="lg"
                   color={RATER_COLORS[type.relation]}
                   className="rounded-[var(--radius-button)]"
                 />
@@ -161,15 +163,18 @@ function TrendCard({ trend }: { trend: ActionResult<ScoreTrendPoint[]> }) {
         ) : (
           <>
             <div className="tabular-nums">
-              <p className="text-sm text-[var(--text-secondary)]">Son genel puanın, {latest.title}</p>
+              <p className="text-sm text-[var(--text-secondary)]">Son genel puanın, {sprintChoiceLabel(latest.title)}</p>
               <p className="mt-1.5">
                 <span className="font-heading text-display font-semibold">{formatScore(latest.score)}</span>{" "}
                 <span className="text-[var(--text-secondary)]">/ 5</span>
               </p>
               <ChangeLine change={latest.change} single={trend.data.length === 1} />
             </div>
+            {/* The chart takes the height the row leaves (the news card sets it), so there is no empty band
+                between it and the button. */}
             {trend.data.length > 1 ? (
               <ScoreSparkline
+                className="min-h-0 flex-1"
                 points={trend.data.map((point, index, all) => ({
                   id: point.periodId,
                   title: point.title,
@@ -179,7 +184,7 @@ function TrendCard({ trend }: { trend: ActionResult<ScoreTrendPoint[]> }) {
                 }))}
               />
             ) : null}
-            <Link href={myResultsPeriodLink(latest.periodId)} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-auto" })}>
+            <Link href={myResultsPeriodLink(latest.periodId)} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-auto shrink-0" })}>
               Sonuçlarımı gör
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>

@@ -50,6 +50,22 @@ describe("OverviewView", () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
   });
 
+  it("keeps both rows the same height without empty bands and drops the program name (Efe, 23 Ara)", () => {
+    const html = renderToStaticMarkup(
+      <OverviewView
+        forms={{ ok: true, data: { ...forms, periodTitle: "360° Değerlendirme · 2026 Güz Dönemi" } }}
+        trend={{ ok: true, data: [point("360° Değerlendirme · S1", 3.8, null), point("360° Değerlendirme · S2", 4, 0.2)] }}
+        comment={null}
+        news={null}
+      />,
+    );
+    expect(html).toContain('class="grid gap-5 lg:grid-cols-[1.55fr_1fr]"');
+    expect(html).toContain("min-h-28 flex-1");
+    expect(html).toContain("2026 Güz Dönemi");
+    expect(html).toContain("Son genel puanın, S2 – Günlük");
+    expect(html).not.toMatch(/>360° Değerlendirme · /);
+  });
+
   it("explains what will appear when there is no form, result or news yet", () => {
     const html = renderToStaticMarkup(
       <OverviewView forms={{ ok: true, data: null }} trend={{ ok: true, data: [] }} comment={null} news={null} />,
