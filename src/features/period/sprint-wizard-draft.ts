@@ -15,7 +15,7 @@ import {
 } from "./sprint-wizard-forms";
 import type { SprintWizardSchedule } from "./sprint-wizard-schedule";
 import { knownSquadKeys } from "./sprint-wizard-squads";
-import { isWeightedTypeKey, type SprintWizardQuestionWeights, type SprintWizardTypeWeights } from "./sprint-wizard-weights";
+import { isWeightedTypeKey, type SprintWizardCompetencyWeights, type SprintWizardTypeWeights } from "./sprint-wizard-weights";
 
 export type SprintWizardDraftState = {
   stepIndex: number;
@@ -31,7 +31,7 @@ export type SprintWizardDraftState = {
   selectedQuestions: SprintWizardSelectedQuestions;
   /** Typed scoring weights only; a missing value shows its default. */
   typeWeights: SprintWizardTypeWeights;
-  questionWeights: SprintWizardQuestionWeights;
+  competencyWeights: SprintWizardCompetencyWeights;
 };
 
 const TYPES_STEP = SPRINT_WIZARD_STEPS.findIndex((step) => step.id === "types");
@@ -99,7 +99,7 @@ export function restoreSprintWizardDraft(
     scheduleTouched: payload.scheduleTouched,
     selectedQuestions,
     typeWeights,
-    questionWeights: { ...(payload.questionWeights ?? {}) },
+    competencyWeights: { ...(payload.competencyWeights ?? {}) },
   };
 }
 
@@ -120,7 +120,7 @@ export function sprintWizardDraftSnapshot(
       Object.entries(state.selectedQuestions).filter(([, ids]) => ids !== undefined),
     ) as Record<string, string[]>,
     typeWeights: { ...state.typeWeights },
-    questionWeights: { ...state.questionWeights },
+    competencyWeights: { ...state.competencyWeights },
   };
   const labels = context.sprints.filter((sprint) => state.sprintIds.includes(sprint.id)).map((sprint) => sprint.displayName);
   return { step: state.stepIndex, title: sprintDraftTitle(labels), iterationId: context.iterationId, payload };

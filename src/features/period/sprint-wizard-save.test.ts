@@ -280,7 +280,7 @@ describe("saveSprintWizard · only full successes are done (PR #209 review K-5)"
   });
 
   describe("weights (Efe, 21 Ara)", () => {
-    const WEIGHTS = { typeWeights: [{ evaluationType: "self" as const, weight: 100 }], questionWeights: [] };
+    const WEIGHTS = { typeWeights: [{ evaluationType: "self" as const, weight: 100 }], competencyWeights: [] };
 
     it("writes the weights into every new period after its questions, before assignments", async () => {
       const calls: string[] = [];

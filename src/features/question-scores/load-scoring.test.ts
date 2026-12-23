@@ -13,7 +13,6 @@ const QUESTION_ROWS = [
     position: 2,
     body: "Geri bildirim verir mi?",
     question_type: "multiple_choice",
-    weight: "1.5",
     question_options: [
       { id: "o2", label: "Bazen", position: 2, score: null },
       { id: "o1", label: "Her zaman", position: 1, score: 5 },
@@ -24,7 +23,6 @@ const QUESTION_ROWS = [
     position: 3,
     body: "Eklemek istedikleriniz",
     question_type: "open_ended",
-    weight: 1,
     question_options: [],
   },
   {
@@ -32,7 +30,6 @@ const QUESTION_ROWS = [
     position: 1,
     body: "Ekip içi iletişim",
     question_type: "scale",
-    weight: 1,
     question_options: [scale(1), scale(2), scale(3), scale(4), scale(5)],
   },
 ];
@@ -54,7 +51,7 @@ function makeDeps(overrides: Partial<LoadScoringDeps> = {}) {
 }
 
 describe("loadScoring", () => {
-  it("lists scored questions in order with weight and option scores", async () => {
+  it("lists scored questions in order with option scores", async () => {
     const result = await loadScoring(PERIOD_ID, makeDeps());
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -67,7 +64,6 @@ describe("loadScoring", () => {
       position: 2,
       body: "Geri bildirim verir mi?",
       questionType: "multiple_choice",
-      weight: 1.5,
       options: [
         { optionId: "o1", label: "Her zaman", score: 5 },
         { optionId: "o2", label: "Bazen", score: null },

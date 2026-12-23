@@ -28,6 +28,7 @@ function makeDeps(overrides: Partial<RecalculateResultsDeps> = {}) {
     listQuestionWeights: vi.fn(async (): Promise<unknown> => [{ id: "q1", weight: "1" }]),
     listScoreLevels: vi.fn(async (): Promise<unknown> => [{ id: "lv", label: "Güçlü", min_score: "4", max_score: "5" }]),
     listTypeWeights: vi.fn(async (): Promise<unknown> => [{ evaluation_type: "teammate", weight: "100" }]),
+    listCompetencyWeights: vi.fn(async (): Promise<unknown> => []),
     listParticipantIds: vi.fn(async (): Promise<unknown> => [{ ratee_id: P1 }, { ratee_id: P2 }]),
     replaceParticipantResults: vi.fn<RecalculateResultsDeps["replaceParticipantResults"]>(async () => {}),
     now: () => NOW,

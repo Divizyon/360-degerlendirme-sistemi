@@ -16,7 +16,6 @@ import type { ScoringQuestionView } from "./load-scoring";
 import { SCORING_MESSAGES } from "./save-scoring";
 import {
   CANNOT_EVALUATE_LABEL,
-  DEFAULT_QUESTION_WEIGHT,
   periodScoringSchema,
   type PeriodScoringInput,
   SCORE_MAX,
@@ -46,7 +45,6 @@ type ScoringFormValues = {
   questions: {
     questionId: string;
     questionType: ScoredQuestionType;
-    weight: string;
     options: { optionId: string; score: string }[];
   }[];
 };
@@ -67,7 +65,6 @@ function initialValues(questions: ScoringQuestionView[]): ScoringFormValues {
     questions: questions.map((question) => ({
       questionId: question.id,
       questionType: question.questionType,
-      weight: String(question.weight),
       options:
         question.questionType === "multiple_choice"
           ? question.options.map((option) => ({
@@ -96,6 +93,8 @@ export function QuestionScoringForm({ questions, editable, onSave }: ScoringForm
     defaultValues: initialValues(questions),
   });
   const stale = Object.keys(staleErrors).length > 0;
+  // Scale scores are fixed (1–5): without a multiple choice question there is nothing to save.
+  const hasScores = questions.some((question) => question.questionType === "multiple_choice");
 
   // Unsaved changes: the browser asks before the page is reloaded or left.
   useEffect(() => {
@@ -147,7 +146,7 @@ export function QuestionScoringForm({ questions, editable, onSave }: ScoringForm
         ))}
       </fieldset>
 
-      {editable && (
+      {editable && hasScores && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
           {/* The success message is about the values just saved, so it goes once something changes. */}
           {isDirty && !isSubmitting && feedback?.type !== "error" ? (
@@ -206,22 +205,6 @@ function QuestionScoringCard({ control, index, question, editable, staleErrors }
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {/* AC6 */}
-        <Field>
-          <FieldLabel htmlFor={id("weight")}>Soru ağırlığı</FieldLabel>
-          <Input
-            id={id("weight")}
-            inputMode="decimal"
-            aria-invalid={errors?.weight ? true : undefined}
-            aria-describedby={`${id("weight-help")} ${id("weight-error")}`}
-            {...control.register(`${name}.weight`)}
-          />
-          <FieldDescription id={id("weight-help")}>
-            0&apos;dan büyük olmalıdır. Boş bırakılırsa {DEFAULT_QUESTION_WEIGHT} kabul edilir.
-          </FieldDescription>
-          <FieldError id={id("weight-error")}>{errors?.weight?.message}</FieldError>
-        </Field>
-
         {/* AC1 */}
         {question.questionType === "scale" && (
           <FieldDescription>

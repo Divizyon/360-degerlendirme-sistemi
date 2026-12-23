@@ -16,6 +16,8 @@ import type { Database } from "@/types/database";
 import {
   calculateOverallScore,
   calculateTypeScore,
+  calculateWeightedTypeScore,
+  type CompetencyWeights,
   type OverallScoreResult,
   type QuestionScores,
   type TypeWeight,
@@ -56,6 +58,11 @@ export type PeriodResultsInput = {
   levels: readonly ScoreLevel[];
   /** deg360.period_type_weights; toplamı 100 olmalı (calculateOverallScore denetler). */
   typeWeights: readonly TypeWeight[];
+  /**
+   * deg360.period_competency_weights; tür puanında yetkinliklerin payı. Boşsa (eski dönemler) tür puanı
+   * bütün soruların ortalamasıdır.
+   */
+  competencyWeights?: CompetencyWeights;
   /** Teknik ve envanter puanları (yalnız ağırlığı olan türler için okunur). */
   externalTypeScores?: readonly ExternalTypeScore[];
 };
@@ -67,12 +74,17 @@ export type PeriodResults = {
   periodResult: PeriodResultInsert;
 };
 
-function typeScore(answers: readonly AnswerInput[], type: EvaluationType): number | null {
-  const questions = new Map<string, QuestionScores & { scores: number[] }>();
+function typeScore(
+  answers: readonly AnswerInput[],
+  type: EvaluationType,
+  competencyWeights?: CompetencyWeights,
+): number | null {
+  const questions = new Map<string, QuestionScores & { competencyId: string | null }>();
   for (const a of answers) {
     if (a.relation !== type || a.answer.kind !== "score") continue;
     const question = questions.get(a.questionId) ?? {
       questionId: a.questionId,
+      competencyId: a.competencyId,
       scores: [],
       weight: a.questionWeight,
       decimalScore: a.decimalScore,
@@ -80,7 +92,13 @@ function typeScore(answers: readonly AnswerInput[], type: EvaluationType): numbe
     question.scores.push(a.answer.value);
     questions.set(a.questionId, question);
   }
-  return calculateTypeScore([...questions.values()]);
+  if (!competencyWeights || competencyWeights.size === 0) return calculateTypeScore([...questions.values()]);
+
+  const byCompetency = new Map<string | null, QuestionScores[]>();
+  for (const question of questions.values()) {
+    byCompetency.set(question.competencyId, [...(byCompetency.get(question.competencyId) ?? []), question]);
+  }
+  return calculateWeightedTypeScore(byCompetency, competencyWeights);
 }
 
 /**
@@ -167,7 +185,7 @@ export function buildPeriodResults(input: PeriodResultsInput): PeriodResults {
     const scores: Partial<Record<EvaluationType, number | null>> = {};
 
     for (const type of ANSWER_EVALUATION_TYPES) {
-      const score = typeScore(own, type);
+      const score = typeScore(own, type, input.competencyWeights);
       scores[type] = score;
       if (score !== null) {
         typeScores.push({ period_id: input.periodId, participant_id: participantId, evaluation_type: type, score });
