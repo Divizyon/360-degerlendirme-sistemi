@@ -32,7 +32,7 @@ export function orderOlderFirst(
  * the one already chosen on the other side; the side the pick usually comes
  * from is offered first without forcing it ("Karşılaştırılan dönem" = older
  * than the other choice, "Dönem" = newer). Within each group the list stays
- * newest first. The page orders the pair older first anyway (orderOlderFirst).
+ * newest first.
  */
 export function orderPickerPeriods<T extends Pick<MyResultPeriodListItem, "id">>(
   periods: readonly T[],
@@ -53,12 +53,13 @@ export function orderPickerPeriods<T extends Pick<MyResultPeriodListItem, "id">>
 /**
  * The two periods to compare, from the ids in the query (already checked to
  * be in the list, or null). `periods` is newest first and has at least two
- * items. The result is older first, so the difference is newer − older (AC3).
+ * items. A pair chosen by the user keeps its sides (the swap button); a side the
+ * page fills in itself makes the pair older first.
  * - none given: the two newest periods;
  * - only "Önceki" given: the next newer period as "Sonraki";
  * - only "Sonraki" given: the next older period as "Önceki";
  * - a given period with no neighbour on that side: its other neighbour, in order;
- * - both given: older first; the same id twice is `samePeriod`.
+ * - both given: as they are; the same id twice is `samePeriod`.
  */
 export function choosePeriodPair(
   periods: readonly Pick<MyResultPeriodListItem, "id">[],
@@ -66,8 +67,7 @@ export function choosePeriodPair(
   second: string | null,
 ): { firstId: string; secondId: string; samePeriod: boolean } {
   if (first !== null && second !== null) {
-    if (first === second) return { firstId: first, secondId: second, samePeriod: true };
-    return { ...orderOlderFirst(periods, first, second), samePeriod: false };
+    return { firstId: first, secondId: second, samePeriod: first === second };
   }
   const given = first ?? second;
   const index = given === null ? -1 : periods.findIndex((period) => period.id === given);
@@ -127,4 +127,29 @@ export function buildOverallTrend(
 /** Ids whose overall score the trend line needs (newest MAX_TREND_PERIODS). */
 export function trendPeriodIds(periods: readonly Pick<MyResultPeriodListItem, "id">[]): string[] {
   return periods.slice(0, MAX_TREND_PERIODS).map((period) => period.id);
+}
+
+export type IterationOption = { id: string; name: string; periodId: string | null; selected: boolean };
+
+/**
+ * "Dönem" choice of one side: each program period (iteration) with the sprint it opens, the newest one
+ * not taken by the other side (null when there is none). Empty when the periods are all in one
+ * iteration or an iteration is not known, because the choice would then hide a sprint.
+ */
+export function iterationOptions(
+  periods: readonly Pick<MyResultPeriodListItem, "id">[],
+  iterations: ReadonlyMap<string, { id: string; name: string }>,
+  selectedId: string | null,
+  otherId: string | null,
+): IterationOption[] {
+  if (periods.some((period) => !iterations.has(period.id))) return [];
+  const byId = new Map<string, IterationOption>();
+  for (const { id } of periods) {
+    const iteration = iterations.get(id)!;
+    const option = byId.get(iteration.id) ?? { ...iteration, periodId: null, selected: false };
+    if (option.periodId === null && id !== otherId) option.periodId = id;
+    if (id === selectedId) option.selected = true;
+    byId.set(iteration.id, option);
+  }
+  return byId.size > 1 ? [...byId.values()] : [];
 }

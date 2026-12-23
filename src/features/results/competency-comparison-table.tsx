@@ -88,7 +88,7 @@ export function CompetencyComparisonTable({
       <CardHeader>
         <CardTitle as="h2">Yetkinlik karşılaştırması</CardTitle>
         <CardDescription>
-          Fark = sonraki − önceki. Fark 0&apos;dan büyükse artış, küçükse azalış, 0 ise
+          Fark = ikinci − birinci. Fark 0&apos;dan büyükse artış, küçükse azalış, 0 ise
           değişmedi. Eksik ya da gizli puan için fark hesaplanmaz.
         </CardDescription>
       </CardHeader>
