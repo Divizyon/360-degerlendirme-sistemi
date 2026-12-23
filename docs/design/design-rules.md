@@ -61,8 +61,8 @@ PO kararları (14 Aralık) ve Tech Lead kararları (15 Aralık) işlendi.
 
 | Token | Hex | Kullanım |
 |---|---|---|
-| `--text-primary` | #212121 | Başlık ve gövde |
-| `--text-secondary` | #60697b | Yardımcı metin, etiket, tarih |
+| `--text-primary` | #12100e | Başlık ve gövde (Efe, 23 Ara: açık temada yazılar koyulaştı) |
+| `--text-secondary` | #5e564b | Yardımcı metin, etiket, tarih |
 | `--text-on-inverse` | #ffffff | Koyu zemin üstündeki yazı |
 | `--text-on-accent` | #111111 | Turuncu zemin üstündeki yazı |
 | `--accent-text` | #83653a | Turuncu tonunda yazı gerektiğinde (üst başlık etiketi) |
@@ -100,15 +100,15 @@ Metin için en az **4,5:1**, kenar ve ikon gibi metin dışı öğeler için en 
 
 | Çift | Oran | Sonuç |
 |---|---|---|
-| Metin / sayfa | 16,1:1 | Geçti |
-| Metin / kart (`--bg-surface`) | 15,9:1 | Geçti |
-| Metin / form alanı (`--bg-card`) | 14,2:1 | Geçti |
-| Metin / soluk dolgu | 12,9:1 | Geçti |
-| İkincil metin / sayfa | 5,5:1 | Geçti |
-| İkincil metin / yüzey | 5,4:1 | Geçti |
-| İkincil metin / kart (`--bg-surface`) | 5,4:1 | Geçti |
-| İkincil metin / form alanı (`--bg-card`) | 4,9:1 | Geçti |
-| **İkincil metin / soluk dolgu** | **4,4:1** | **Kaldı** (aşağıdaki not) |
+| Metin / sayfa | 17,0:1 | Geçti |
+| Metin / kart (`--bg-surface`) | 17,8:1 | Geçti |
+| Metin / form alanı (`--bg-card`) | 16,2:1 | Geçti |
+| Metin / soluk dolgu | 15,2:1 | Geçti |
+| İkincil metin / sayfa | 6,5:1 | Geçti |
+| İkincil metin / yüzey | 6,8:1 | Geçti |
+| İkincil metin / kart (`--bg-surface`) | 6,8:1 | Geçti |
+| İkincil metin / form alanı (`--bg-card`) | 6,2:1 | Geçti |
+| İkincil metin / soluk dolgu | 5,8:1 | Geçti |
 | Buton yazısı / turuncu | 10,8:1 | Geçti |
 | Vurgu metni / sayfa | 5,4:1 | Geçti |
 | Vurgu metni / kart (`--bg-surface`) | 5,3:1 | Geçti |
@@ -124,7 +124,7 @@ Metin için en az **4,5:1**, kenar ve ikon gibi metin dışı öğeler için en 
 | Varsayılan çizgi / sayfa | 1,3:1 | Sadece süs, bilgi taşımaz |
 
 **Kurallar**
-- İkincil metin soluk dolgu (`--bg-muted`) üstüne konmaz. Gerekirse `--text-primary` kullan.
+- İkincil metin soluk dolgu (`--bg-muted`) üstünde de AA'yı geçer (5,8:1); yine de rozet ve etikette `--text-primary` kullan.
 - Başarı yeşili (`--status-success-fg`, `#15803d`) yeni kart zemini `--bg-surface` üstünde `4,9:1` ile WCAG AA'yı geçer; yine de durum bilgisinde metin yanında ikon kullanılır.
 - Form alanının zemini hem sayfa (`--bg-page`) hem kart (`--bg-surface`) üstünde `--bg-card` olur; böylece kartla aynı renkte birleşmez. Alan kenarsız olduğu için kenar kontrastı sorun çıkarmaz, alanın zeminle ayrışması yeter.
 - `--border-default` bilgi taşıyan kenar olarak kullanılmaz (3:1 sağlamaz).
@@ -495,8 +495,8 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
   --bg-card: #f8f0e2;
   --bg-muted: #f5e4c8;
   --bg-inverse: #212121;
-  --text-primary: #212121;
-  --text-secondary: #60697b;
+  --text-primary: #12100e;
+  --text-secondary: #5e564b;
   --text-on-inverse: #ffffff;
   --text-on-accent: #111111;
   --accent-default: #fab758;
@@ -572,7 +572,7 @@ Fontlar: Manrope (600) ve Inter (400, 600) `next/font` ile yüklenir, `font-disp
 
 | # | Konu | Durum | Öneri |
 |---|---|---|---|
-| 1 | İkincil metin soluk dolgu üstünde 4,4:1 | WCAG AA'nın biraz altında | Soluk dolgu üstünde ikincil metin yerine birincil metin kullan (kural olarak yazıldı) |
+| 1 | İkincil metin soluk dolgu üstünde 4,4:1 idi | Çözüldü: açık temada yazı koyulaştı, 5,8:1 (Efe, 23 Ara) | — |
 | 2 | Başarı yeşili (`#15803d`) kart üstünde | Çözüldü (4,9:1, WCAG AA geçti) | Kart zemini `--bg-surface` olunca kontrast `4,9:1`'e çıktı; ek koyulaştırma gerekmiyor |
 | 3 | Kart stili | PO krem zemini beğenmedi | Beyazımsı (#fffdf9) zemin + 1px #d6c6a8 kenar, 4px köşe |
 | 4 | Yan menü rengi | Çözüldü (14 Aralık, PO: koyu yan menü ve mobil alt menü onaylandı; menü rollere ve var olan sayfalara göre düzenlenir) | 4. bölüm, Yerleşim |

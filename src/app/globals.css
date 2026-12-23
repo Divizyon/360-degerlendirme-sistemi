@@ -74,8 +74,9 @@
   --bg-card: #f3ece1; /* prototip --cream: form alanı, tablo başlığı */
   --bg-muted: #f0e5d2; /* prototip --cream2: sekme rayı, çubuk zemini */
   --bg-inverse: #212121;
-  --text-primary: #1c1a17; /* prototip --ink */
-  --text-secondary: #6f665a; /* prototip --muted (#7a7165), AA için bir ton koyu */
+  /* Efe (23 Ara): açık temada bütün yazılar biraz daha koyu (eski değerler yanında). */
+  --text-primary: #12100e; /* eski #1c1a17 (prototip --ink) */
+  --text-secondary: #5e564b; /* eski #6f665a (prototip --muted #7a7165); --bg-muted üstünde de AA */
   --text-on-inverse: #ffffff;
   --text-on-accent: #2a1c05;
   --accent-default: #f7b24a; /* prototip --amber */
@@ -86,8 +87,8 @@
   --border-strong: #888f9c;
   /* Efe (23 Ara): açık temada kart, panel, seçici ve outline buton kenarı ince siyah (ana metin rengi); eski #eaddc5 (prototip --line). */
   --border-card: var(--text-primary);
-  --ink-secondary: #3a362f; /* prototip --ink2: hayalet buton, ikincil yazı */
-  --text-muted-soft: #a39a8c; /* prototip --muted2: yalnız süs (ipucu ikonu) */
+  --ink-secondary: #2d2923; /* eski #3a362f, prototip --ink2: hayalet buton, ikincil yazı */
+  --text-muted-soft: #8b8275; /* eski #a39a8c, prototip --muted2: yalnız süs (ipucu ikonu) */
   --bg-beige: #f0dfc1; /* prototip --beige: yumuşak buton, bej rozet */
   --bg-row-hover: #fdf7ec; /* prototip tablo satırı üzerine gelince */
   /* Efe (23 Ara): açık temada yan menü de açık; yalnız mevcut açık token'lara bağlı (koyu tema .dark'ta).
