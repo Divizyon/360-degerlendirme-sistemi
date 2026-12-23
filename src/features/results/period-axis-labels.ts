@@ -45,3 +45,9 @@ export function compactPeriodLabels(titles: readonly string[]): string[] {
     count(withRound, label) > 1 ? `${label} #${index + 1}` : label,
   );
 }
+
+/** A period title without the program's name: "360° Değerlendirme · Sprint 3 ara" → "Sprint 3 ara". */
+export function withoutProgramName(title: string): string {
+  const parts = title.split(/\s+·\s+/).filter((part) => !PROGRAM_PART.test(part.trim()));
+  return parts.length > 0 ? parts.join(" · ") : title;
+}

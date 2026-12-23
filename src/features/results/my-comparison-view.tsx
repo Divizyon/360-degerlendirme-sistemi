@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { formatScore, RELATIONS } from "./calculate-results";
 import { changeDirection, describeChange, type MyComparisonCell } from "./compare-my-periods";
 import { COMPARISON_MESSAGES, COMPARISON_PATH, RELATION_PARAM, SignedDifference } from "./comparison-cells";
-import { iterationOptions, orderPickerPeriods } from "./comparison-overview";
+import { orderPickerPeriods } from "./comparison-overview";
 import { ScoreRail } from "@/features/growth-comparison/score-rail";
 
 import { CompetencyComparisonTable } from "./competency-comparison-table";
@@ -23,6 +23,7 @@ import { JourneyCard } from "./journey-cards";
 import type { MyComparisonPageData } from "./my-comparison-data";
 import { competencyChanges, type JourneyPeriod, scoreChange } from "./my-journey";
 import { changeExtremesSentence, relationChangeSentence } from "./my-result-sentences";
+import { compactPeriodLabels, withoutProgramName } from "./period-axis-labels";
 import { Insight, Legend, LegendDot, NoResultsYet, PERIOD_COLORS, RelationBars, SinglePeriodNote } from "./result-pieces";
 
 export const FIRST_PERIOD_PARAM = "ilk";
@@ -37,7 +38,6 @@ export function MyComparisonView({ data }: { data: MyComparisonPageData }) {
       <PageHeader
         titleId="comparison-heading"
         title="Karşılaştırma"
-        description="İki dönemini seç, nerede ilerlediğini gör."
       />
       {journey.length === 0 ? (
         <NoResultsYet title="Karşılaştıracak sonucun henüz yok" />
@@ -71,14 +71,15 @@ function comparisonHref(firstId: string | null, secondId: string | null, relatio
 
 function Pickers({ data }: { data: MyComparisonPageData }) {
   return (
-    <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+    // items-stretch: both sides are the same height (UI/UX, 23 Ara).
+    <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
       <PeriodSide data={data} side="first" title="Birinci" />
       <Link
         href={comparisonHref(data.secondId, data.firstId, data.relation)}
         scroll={false}
         aria-label="Tarafları değiştir"
         title="Tarafları değiştir"
-        className={cn(buttonVariants({ variant: "ghost" }), "justify-self-center")}
+        className={cn(buttonVariants({ variant: "ghost" }), "self-center justify-self-center")}
       >
         <ArrowLeftRight aria-hidden="true" className="max-lg:rotate-90" />
       </Link>
@@ -91,10 +92,9 @@ function PeriodSide({ data, side, title }: { data: MyComparisonPageData; side: "
   const [selectedId, otherId] = side === "first" ? [data.firstId, data.secondId] : [data.secondId, data.firstId];
   const hrefOf = (id: string) =>
     side === "first" ? comparisonHref(id, otherId, data.relation) : comparisonHref(otherId, id, data.relation);
-  const iterations = iterationOptions(data.periods, data.iterations, selectedId, otherId);
-  const chosen = iterations.find((option) => option.selected);
-  // With a "Dönem" choice the sprint list holds only that iteration's sprints.
-  const sprints = chosen ? data.periods.filter((period) => data.iterations.get(period.id)?.id === chosen.id) : data.periods;
+  // UI/UX (23 Ara): one "Sprint" choice instead of Dönem + Sprint; with several iterations the iteration's name
+  // is the option's second line. The program's name ("360° Değerlendirme · ") is not repeated in every option.
+  const manyIterations = new Set([...data.iterations.values()].map((iteration) => iteration.id)).size > 1;
   return (
     <div
       role="group"
@@ -106,44 +106,34 @@ function PeriodSide({ data, side, title }: { data: MyComparisonPageData; side: "
         <LegendDot color={PERIOD_COLORS[side]} />
         {title}
       </p>
-      <div className="flex flex-wrap gap-4">
-        {chosen && (
-          <PeriodSelect
-            label="Dönem"
-            selectedId={chosen.id}
-            options={iterations.map((option) => ({
-              id: option.id,
-              label: option.name,
-              href: option.periodId ? hrefOf(option.periodId) : "#",
-              disabled: option.periodId === null,
-              description: option.periodId === null ? "Diğer tarafta seçili" : null,
-            }))}
-          />
-        )}
-        <PeriodSelect
-          label="Sprint"
-          selectedId={selectedId}
-          options={orderPickerPeriods(sprints, otherId, side).map(({ period, taken }) => ({
-            id: period.id,
-            label: period.title,
-            description: taken ? "Diğer tarafta seçili" : null,
-            href: hrefOf(period.id),
-            // The same period cannot be on both sides.
-            disabled: taken,
-          }))}
-        />
-      </div>
+      <PeriodSelect
+        label="Sprint"
+        selectedId={selectedId}
+        className="w-full min-w-0 [&_button]:min-w-0 [&_button]:flex-1"
+        options={orderPickerPeriods(data.periods, otherId, side).map(({ period, taken }) => ({
+          id: period.id,
+          label: withoutProgramName(period.title),
+          description: taken ? "Diğer tarafta seçili" : manyIterations ? (data.iterations.get(period.id)?.name ?? null) : null,
+          href: hrefOf(period.id),
+          // The same period cannot be on both sides.
+          disabled: taken,
+        }))}
+      />
     </div>
   );
 }
 
 function Comparison({
   data,
-  comparison: { first, second, details },
+  comparison: { first: firstPeriod, second: secondPeriod, details },
 }: {
   data: MyComparisonPageData;
   comparison: NonNullable<MyComparisonPageData["comparison"]>;
 }) {
+  // UI/UX (23 Ara): legends, the strip and the profile name the two sprints shortly ("S2 ek", "S3 ara").
+  const [firstShort, secondShort] = compactPeriodLabels([firstPeriod.title, secondPeriod.title]) as [string, string];
+  const first = { ...firstPeriod, title: firstShort, fullTitle: firstPeriod.title };
+  const second = { ...secondPeriod, title: secondShort, fullTitle: secondPeriod.title };
   const order = data.journey.map((period) => period.id);
   const forward = order.indexOf(first.id) < order.indexOf(second.id);
   return (
@@ -215,7 +205,13 @@ function Comparison({
 const MAX_SIDE_BY_SIDE_PERIODS = 5;
 
 /** Both overall scores, their difference and where they are on the 0–5 line. */
-function DifferenceStrip({ first, second }: { first: JourneyPeriod; second: JourneyPeriod }) {
+function DifferenceStrip({
+  first,
+  second,
+}: {
+  first: JourneyPeriod & { fullTitle?: string };
+  second: JourneyPeriod & { fullTitle?: string };
+}) {
   const difference = scoreChange(first.overall, second.overall);
   const extremes = changeExtremesSentence(competencyChanges(first, second));
   return (
@@ -244,10 +240,12 @@ function DifferenceStrip({ first, second }: { first: JourneyPeriod; second: Jour
   );
 }
 
-function StripScore({ period, className }: { period: JourneyPeriod; className?: string }) {
+function StripScore({ period, className }: { period: JourneyPeriod & { fullTitle?: string }; className?: string }) {
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <span className="text-sm text-[var(--text-secondary)]">{period.title}</span>
+      <span className="text-sm text-[var(--text-secondary)]" title={period.fullTitle}>
+        {period.title}
+      </span>
       <span className="font-heading text-display font-semibold tabular-nums">
         {period.overall === null ? "—" : formatScore(period.overall)}
       </span>

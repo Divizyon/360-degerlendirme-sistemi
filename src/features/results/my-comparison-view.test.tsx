@@ -96,21 +96,22 @@ describe("MyComparisonView", () => {
   it("shows both overall scores with the signed difference and the extremes (AC2, AC3)", () => {
     const shown = text(render(page()));
     // Between the difference and the sentence: the zoomed axis ticks and its scale note (Efe 23 Ara, shared ScoreRail).
-    expect(shown).toMatch(/Sprint 3 3,4 \+0,6 [\d, ]+Ölçek: 3,25–4,25 En çok değişen Problem çözme, en az değişen İletişim ve Sorumluluk Sprint 5 4,0/);
+    expect(shown).toMatch(/S3 3,4 \+0,6 [\d, ]+Ölçek: 3,25–4,25 En çok değişen Problem çözme, en az değişen İletişim ve Sorumluluk S5 4,0/);
     expect(render(page())).toContain('data-slot="change-line"');
   });
 
   it("explains a missing overall score and calculates no difference", () => {
     const noScore = { ...s3, overall: null };
     const shown = text(render(page({ comparison: { first: noScore, second: s5, details } })));
-    expect(shown).toContain("Sprint 3 — Fark hesaplanmadı");
+    expect(shown).toContain("S3 — Fark hesaplanmadı");
   });
 
   it("has one bar pair per relation and names the largest change", () => {
     const html = render(page());
     const card = text(html.slice(html.indexOf("Kim nasıl değerlendirdi?"), html.indexOf("Bütün sprintlerdeki")));
-    expect(card).toContain("Akran Sprint 3: 3,2 Sprint 5: 3,8");
-    expect(card).toContain("Program ekibi Sprint 3: — Sprint 5: —");
+    // Short sprint names in the legend and bars (UI/UX 23 Ara).
+    expect(card).toContain("Akran S3: 3,2 S5: 3,8");
+    expect(card).toContain("Program ekibi S3: — S5: —");
     expect(card).toContain("+0,6.");
   });
 
@@ -142,17 +143,18 @@ describe("MyComparisonView", () => {
     expect(second).not.toContain(`ikinci=${P3}`);
   });
 
-  it("offers a Dönem choice only with several iterations; the sprint list then holds that iteration", () => {
+  it("has one Sprint choice per side; the iteration is the option's second line with several (UI/UX 23 Ara)", () => {
     const bahar = { id: "1", name: "Bahar 2026" };
     const guz = { id: "2", name: "Güz 2026" };
     const iterations = new Map([[P3, bahar], [P4, guz], [P5, guz]]);
-    const [donem, sprint] = pickers(render(page({ iterations })));
-    // Güz opens its newest sprint that the other side has not taken.
-    expect(donem).toContain(`ilk=${P4}&ikinci=${P5}`);
-    expect(donem).toMatch(/aria-current="page"[^>]*>Bahar 2026/);
-    expect(sprint).toContain("Sprint 3");
-    expect(sprint).not.toContain("Sprint 4");
-    expect(pickers(render(page()))).toHaveLength(2);
+    const html = render(page({ iterations }));
+    const lists = pickers(html);
+    expect(lists).toHaveLength(2);
+    expect(html).not.toContain(">Dönem<");
+    expect(lists[0]).toContain("Sprint 3");
+    expect(lists[0]).toContain("Sprint 4");
+    expect(html).toContain("Güz 2026");
+    expect(render(page())).not.toContain("Bahar 2026");
   });
 
   it("keeps all scores in the details table; opened when a relation is chosen", () => {
