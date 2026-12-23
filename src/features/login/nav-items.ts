@@ -68,6 +68,12 @@ const NAV_ITEMS = {
     label: "Karşılaştırma",
     icon: ArrowLeftRight,
   },
+  // Efe (23 Ara): the mentor's own "Genel bakış" (a separate address, as the participant's /ozetim).
+  mentorOverview: {
+    href: "/mentor-genel-bakis",
+    label: "Genel bakış",
+    icon: LayoutDashboard,
+  },
   mentorTeamResults: {
     href: "/ekip-sonuclarim",
     label: "Ekip sonuçları",
@@ -135,6 +141,8 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     },
   ],
   mentor: [
+    // "Genel bakış" at the very top in its own group without a heading, as for the program team.
+    { id: "overview", label: null, items: [NAV_ITEMS.mentorOverview] },
     {
       id: "evaluation",
       label: "Değerlendirme",
@@ -198,13 +206,9 @@ const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
     moreItems: [],
   },
   mentor: {
-    tabs: [
-      NAV_ITEMS.myEvaluations,
-      NAV_ITEMS.myResults,
-      NAV_ITEMS.mentorTeamResults,
-      NAV_ITEMS.myFeedbacks,
-    ],
-    moreItems: [NAV_ITEMS.mentorInventoryProgress],
+    // Four tabs, as for the participant: Genel bakış first; Geri bildirimler moves to "Daha fazla".
+    tabs: [NAV_ITEMS.mentorOverview, NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.mentorTeamResults],
+    moreItems: [NAV_ITEMS.mentorInventoryProgress, NAV_ITEMS.myFeedbacks],
   },
   program_ekibi: {
     tabs: [NAV_ITEMS.periods, NAV_ITEMS.progress, NAV_ITEMS.teamResults],

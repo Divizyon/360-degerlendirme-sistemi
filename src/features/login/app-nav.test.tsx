@@ -42,14 +42,14 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).toContain(">Görevler</span>");
     expect(mobileNav).toContain(">Sonuçlar</span>");
     expect(mobileNav).toContain(">Ekip sonuçları</span>");
-    expect(mobileNav).toContain(">Geri bildirim</span>");
+    expect(mobileNav).toContain(">Genel bakış</span>");
+    // Geri bildirimler moved to "Diğer" when Genel bakış became the first tab.
+    expect(mobileNav).not.toContain(">Geri bildirim</span>");
     expect(mobileNav).toContain(">Diğer</span>");
     expect(mobileNav).toContain('aria-label="Değerlendirmelerim"');
     expect(mobileNav).toContain('title="Değerlendirmelerim"');
     expect(mobileNav).toContain('aria-label="Sonuçlarım"');
     expect(mobileNav).toContain('title="Sonuçlarım"');
-    expect(mobileNav).toContain('aria-label="Geri bildirimler"');
-    expect(mobileNav).toContain('title="Geri bildirimler"');
     // Desktop sidebar keeps full labels
     expect(html).toContain(">Değerlendirmelerim</span>");
     expect(html).toContain(">Geri bildirimler</span>");
