@@ -1,6 +1,6 @@
 // Sonuçlar → "Envanter sonuçları" (Efe, 22 Aralık 2026): seçili iterasyonun başlangıç ve bitiş envanteri.
 // Program geneli (genel ortalama + bölüm tablosu), ekip × bölüm tablosu ve (yalnız program ekibine) kişi listesi.
-// Kapsam üst bardaki ortak sprint seçiciden gelir: seçili sprintin iterasyonu ve ekibi ya da "Tüm sprintler · program
+// Kapsam başlık satırındaki ortak sprint seçiciden gelir: seçili sprintin iterasyonu ve ekibi ya da "Tüm sprintler · program
 // geneli". Değerler get_inventory_section_progress'ten.
 import { ClipboardList, ShieldCheck, TrendingUp, Users } from "lucide-react";
 import type * as React from "react";
@@ -16,6 +16,8 @@ import { formatOne } from "./format";
 import { InventoryPeopleCard } from "./inventory-people-card";
 import { INVENTORY_RESULTS_MESSAGES, type InventoryResultsData } from "./load-inventory-results";
 import type { InventorySection, InventoryTriple } from "./program-inventory";
+import { resultsModeLabel } from "./results-mode";
+import { SprintResultsLink } from "./results-mode-switch";
 
 function GapValue({ gap }: { gap: number | null }) {
   return gap === null ? <span className="text-[var(--text-secondary)]">—</span> : <Delta value={gap} />;
@@ -64,21 +66,31 @@ function SectionTable({ sections }: { sections: readonly InventorySection[] }) {
 
 export function InventoryResultsView({
   data,
-  modeSwitch,
+  selectors,
 }: {
   data: InventoryResultsData;
-  /** Sayfanın üst seçimi (ResultsModeSwitch); başlığın altında durur. */
-  modeSwitch?: React.ReactNode;
+  /** Dönem → Sprint → Ekip seçicileri (ResultsScopeSelectors); başlık satırının sağında durur. */
+  selectors?: React.ReactNode;
 }) {
   const director = data.audience === "director";
-  const header = <PageHeader title="Sonuçlar" />;
+  // Efe (23 Ara): başlık görünümün adıdır; sprint görünümüne dönüş bağlantısı başlık satırında (sekme barı kalktı).
+  const header = (
+    <PageHeader
+      title={resultsModeLabel("envanter")}
+      actions={
+        <>
+          <SprintResultsLink iterationId={data.iterationId} />
+          {selectors}
+        </>
+      }
+    />
+  );
 
   const inventory = data.inventory;
   if (inventory === null) {
     return (
       <div className="flex flex-col gap-5">
         {header}
-        {modeSwitch}
         <EmptyState
           icon={<ClipboardList />}
           role="status"
@@ -97,7 +109,6 @@ export function InventoryResultsView({
   return (
     <div className="flex flex-col gap-4">
       {header}
-      {modeSwitch}
       {director && (
         <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />

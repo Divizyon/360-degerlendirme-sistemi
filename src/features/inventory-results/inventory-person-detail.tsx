@@ -13,18 +13,19 @@ import { getInventoryResultsPage } from "@/features/baseline-inventory-results/d
 import { InventoryResultsView as InventoryPersonView } from "@/features/baseline-inventory-results/inventory-results-view";
 import { parseAnswerFilter, parseInventoryQuery } from "@/features/baseline-inventory-results/params";
 
-import { inventoryScopeHref } from "./results-mode";
+import { inventoryScopeHref, resultsModeLabel } from "./results-mode";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
 export async function InventoryPersonDetail({
   params,
-  modeSwitch,
+  selectors,
   backHref: backHrefProp,
 }: {
   params: SearchParams;
-  modeSwitch?: React.ReactNode;
-  /** "Envanter sonuçlarına dön": üst barda seçili dönem, sprint ve ekip korunur. */
+  /** Dönem → Sprint → Ekip seçicileri (ResultsScopeSelectors); başlık satırının sağında durur. */
+  selectors?: React.ReactNode;
+  /** "Envanter sonuçlarına dön": seçili dönem, sprint ve ekip korunur. */
   backHref?: string;
 }) {
   const query = parseInventoryQuery(params);
@@ -34,8 +35,8 @@ export async function InventoryPersonDetail({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Sonuçlar" />
-      {modeSwitch}
+      <PageHeader title={resultsModeLabel("envanter")} actions={selectors} />
+      {/* #236: ortak geri bağlantısı (BackLink), başlığın altında. */}
       <div>
         <BackLink href={backHref}>Envanter sonuçlarına dön</BackLink>
       </div>

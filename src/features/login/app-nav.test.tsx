@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -62,8 +64,9 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).toContain("min-w-0");
     expect(mobileNav).toContain("break-words");
     expect(mobileNav).not.toContain("truncate");
-    // Efe (22 Ara, revize): /sonuclar/ekipler is "Sonuçlar" in both menus; no short name needed.
-    expect(mobileNav).toContain(">Sonuçlar</span>");
+    // Efe (23 Ara): /sonuclar/ekipler is "Sprint sonuçları" in both menus; no Envanter sonuçları item.
+    expect(mobileNav).toContain(">Sprint sonuçları</span>");
+    expect(html).not.toContain("Envanter sonuçları");
     expect(mobileNav).not.toContain("Ekip sonuçları");
     expect(mobileNav).toContain(">Diğer</span>");
     expect(html).not.toContain("Program ve ekip sonuçları");
@@ -91,11 +94,16 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileHeader).toContain("size-10");
     expect(mobileHeader).toContain("min-h-11");
     expect(mobileHeader).toContain("truncate");
+    // Efe (23 Ara): no menu on phones, so a compact "360°" sits in the home link beside the mark.
+    const homeLink = mobileHeader.slice(0, mobileHeader.indexOf("</a>"));
+    expect(homeLink).toContain('aria-label="360° Değerlendirme"');
+    expect(homeLink).toContain('data-wordmark-variant="compact"');
+    expect(homeLink).toContain("text-[17px]");
   });
 });
 
 describe("AppNav desktop shell", () => {
-  it("keeps the breadcrumb for screen readers and no 360° wordmark in the top bar (Efe 22 Ara)", () => {
+  it("keeps the breadcrumb for screen readers and no 360° wordmark in the top bar (Efe 22-23 Ara)", () => {
     const html = renderToStaticMarkup(
       <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
     );
@@ -106,8 +114,18 @@ describe("AppNav desktop shell", () => {
     expect(topBar).toContain(">Benim</li>");
     expect(topBar).toContain('aria-current="page"');
     expect(topBar).toContain(">Değerlendirmelerim</li>");
+    // The wordmark lives in the side menu (under the logo; "360°" on the rails), not in the top bar:
+    // the page title (h1) sits in this band (#236).
     expect(topBar).not.toContain('data-wordmark="360"');
     expect(topBar).not.toContain("360° Değerlendirme</");
+    expect(topBar).not.toContain("data-topbar-wordmark");
+  });
+
+  it("starts the page content right under the top bar, with the page title in the band (Efe, 23 Ara; #236)", () => {
+    const layout = readFileSync(resolve(process.cwd(), "src/app/layout.tsx"), "utf8");
+    expect(layout).toContain("sm:pt-2.5");
+    expect(layout).not.toContain("sm:pt-8");
+    expect(layout).toContain("group-has-[[data-app-nav=sidebar]]/shell:sm:[&_h1]:top-[-4rem]");
   });
 
   it("shows the user button with name, initials and role in the top bar", () => {
@@ -161,21 +179,34 @@ describe("AppNav desktop shell", () => {
     expect(html).toContain("pointer-events-none opacity-0");
   });
 
-  it("shows the 360° wordmark in the menu head in place of the Divizyon logo (Efe 22 Ara)", () => {
+  it("shows the Divizyon logo with the 360° wordmark under it in the menu head, one name for screen readers (Efe, 23 Ara)", () => {
     const html = renderToStaticMarkup(<AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />);
     const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const head = html.slice(asideStart, html.indexOf("</a>", asideStart));
-    expect(head).toContain('aria-label="360° Değerlendirme"');
-    expect(head).toContain("data-sidebar-wordmark");
-    expect(head).toContain('data-wordmark="360"');
-    // Closed rail: "Değerlendirme" faded out; it fades in when the menu opens. White base on the dark menu.
-    expect(head).toContain("[&amp;_[data-wordmark-subtitle]]:opacity-0");
-    expect(head).toContain("[&amp;_[data-wordmark-subtitle]]:invisible");
-    expect(head).toContain("group-data-[expanded=true]/side:[&amp;_[data-wordmark-subtitle]]:visible");
-    expect(head).toContain("group-data-[expanded=true]/side:[&amp;_[data-wordmark-subtitle]]:opacity-100");
-    expect(head).toContain("[--text-primary:var(--sidebar-active-text)]");
-    expect(head).not.toContain('alt="Divizyon"');
+    expect(head).toContain('aria-label="Divizyon 360° Değerlendirme"');
+    // #236: the head keeps the top bar's height (no taller head).
+    expect(head).toContain(HEAD_BAND_HEIGHT);
+    expect(head).not.toContain("h-[84px]");
+    // The wordmark sits after the logo, both words on one line, fill from the menu's text token.
+    const logoIndex = head.indexOf("data-sidebar-logo");
+    const wordmarkIndex = head.indexOf('data-wordmark-variant="sidebar"');
+    expect(logoIndex).toBeGreaterThan(-1);
+    expect(wordmarkIndex).toBeGreaterThan(logoIndex);
+    expect(head).toContain("whitespace-nowrap");
+    expect(head).toContain("[--wordmark-fill:var(--sidebar-foreground)]");
+    // The logo follows the theme (#236: light menu in the light theme).
+    expect(head).toContain('alt="Divizyon"');
+    expect(head).toContain('src="/brand/divizyon-logo-dark.svg"');
+    expect(head).toContain('src="/brand/divizyon-logo-light.svg"');
     expect(head).not.toContain("divizyon-stack-light");
+    // Closed rail: the square mark (dark box on the light menu, light box on the dark one), no wordmark.
+    const railIndex = head.indexOf('data-sidebar-mark="rail"');
+    expect(railIndex).toBeGreaterThan(-1);
+    const rail = head.slice(railIndex, head.indexOf('data-sidebar-wordmark=""'));
+    expect(rail).toContain("/brand/divizyon-mark-dark.svg");
+    expect(rail).toContain("/brand/divizyon-mark-light.svg");
+    expect(rail).not.toContain("data-wordmark-variant");
+    expect(head).toContain("group-data-[expanded=true]/side:opacity-0");
   });
 
   it("opens only with the menu button, not on hover or focus (REV18)", () => {
