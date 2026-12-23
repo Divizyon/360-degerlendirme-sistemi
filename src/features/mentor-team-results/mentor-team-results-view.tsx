@@ -122,8 +122,11 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
         actions={
           // Efe (23 Ara, UI/UX incelemesi): the period on the left, PDF on the right.
           <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
+            {/* Efe (23 Ara): this page's buttons a little more visible (stronger edge, muted fill); the shared
+                components stay as they are, the trigger is reached from here. */}
             <PeriodSelect
               label="Dönem"
+              className="[&_button]:border-[var(--border-strong)] [&_button]:bg-[var(--bg-muted)]/50"
               selectedId={selectedId}
               options={data.periods.map((period) => ({
                 id: period.id,
@@ -131,7 +134,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
                 href: `?${new URLSearchParams({ [PERIOD_PARAM]: period.id })}`,
               }))}
             />
-            <PrintButton />
+            <PrintButton className="border-[var(--border-strong)] bg-[var(--bg-muted)]/50" />
           </div>
         }
       />
