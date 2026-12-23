@@ -121,4 +121,11 @@ describe("MemberDetailView", () => {
     const html = renderToStaticMarkup(<MemberDetailView data={detail} onlyChanged={false} />);
     expect(html).toMatch(/<header[^>]*><h1>Deniz Arslan/);
   });
+
+  it("hides the Tümü / Değişenler segment without answers and keeps the empty text", () => {
+    const html = renderToStaticMarkup(<MemberDetailView data={{ ...detail, answers: [] }} onlyChanged={false} />);
+    expect(html).not.toContain("Tümü (0)");
+    expect(html).not.toContain('aria-label="Cevap süzgeci"');
+    expect(html).toContain("Bu envanterde puanlanmayan soru yok.");
+  });
 });

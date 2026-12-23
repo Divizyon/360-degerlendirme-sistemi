@@ -184,19 +184,22 @@ function AnswerChanges({ data, onlyChanged }: { data: MemberDetailData; onlyChan
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle as="h2">Cevap değişimleri</CardTitle>
-        <nav aria-label="Cevap süzgeci" className={SEGMENTED_RAIL_CLASS}>
-          {filters.map((filter) => (
-            <Link
-              key={filter.id}
-              href={memberDetailHref(data.member.participantId, data.group.key, { onlyChanged: filter.changed })}
-              aria-current={filter.active ? "page" : undefined}
-              scroll={false}
-              className={segmentedButtonClass(filter.active)}
-            >
-              {filter.label}
-            </Link>
-          ))}
-        </nav>
+        {/* UI/UX review (23 Ara): no "Tümü (0) / Değişenler (0)" without answers; the empty text below says it. */}
+        {data.answers.length === 0 ? null : (
+          <nav aria-label="Cevap süzgeci" className={SEGMENTED_RAIL_CLASS}>
+            {filters.map((filter) => (
+              <Link
+                key={filter.id}
+                href={memberDetailHref(data.member.participantId, data.group.key, { onlyChanged: filter.changed })}
+                aria-current={filter.active ? "page" : undefined}
+                scroll={false}
+                className={segmentedButtonClass(filter.active)}
+              >
+                {filter.label}
+              </Link>
+            ))}
+          </nav>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p className="max-w-[75ch] text-sm text-[var(--text-secondary)]">
