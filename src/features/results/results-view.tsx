@@ -1,5 +1,5 @@
 // Program ekibi sonuç ekranı (US 3.1.2, T3.1.2-2; düzeltme sonrası güncelleme US 3.1.4; onay US 3.1.5; yayın US 3.1.6; yayından kaldırma US 3.1.7). Yalnızca gösterir; veri load-results.ts'den gelir.
-import { ChartColumn } from "lucide-react";
+import { ChartColumn, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,6 +16,8 @@ import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { focusParticipants } from "./participant-focus";
 import { ParticipantFocusBar } from "./participant-focus-bar";
 import { PublishResultsButton } from "./publish-results-button";
+import { ResultsPeopleList, type ResultsPerson } from "./results-people-list";
+import { ResultsStatusStepper, type ResultStep } from "./results-status-stepper";
 import { formatSelfGap, type SelfGap, SELF_GAP_LABELS } from "./self-gap";
 import { UnpublishResultsButton } from "./unpublish-results-button";
 import {
@@ -70,22 +72,33 @@ export function ResultsView({
     );
   }
 
+  // Efe (23 Ara): the status as one stepper with the valid actions next to it, and one short helper line.
+  const helper = [
+    data.resultsUpdatedAt ? `Düzeltme sonrası güncellendi: ${formatDateTime(data.resultsUpdatedAt)}` : null,
+    data.publishedAt ? "Katılımcılara bildirim gönderildi." : null,
+    data.computeBlockedReason,
+  ].filter((part): part is string => Boolean(part));
+
   return (
     <>
       <div className="flex flex-col gap-3">
         <h1>{data.period.title ?? "Değerlendirme dönemi"} · Sonuçlar</h1>
-        <p className="text-sm text-[var(--text-secondary)]">
-          {hasResults ? `Son hesaplama: ${formatDateTime(data.computedAt!)}` : "Sonuçlar henüz hesaplanmadı."}
-        </p>
-        {data.resultsUpdatedAt && (
-          <StatusMessage variant="info">
-            Düzeltme sonrası güncellendi: {formatDateTime(data.resultsUpdatedAt)}
-          </StatusMessage>
-        )}
-        {data.approval && <ApprovalNote approval={data.approval} />}
-        {data.publishedAt && (
-          <StatusMessage variant="success">Yayımlandı — {formatDate(data.publishedAt)}</StatusMessage>
-        )}
+        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+          <ResultsStatusStepper steps={resultSteps(data)} />
+          <div data-results-actions="" className="flex flex-wrap items-start gap-3">
+            {data.canCompute && data.autoCompute === null && (
+              <ComputeResultsButton periodId={data.period.id} hasResults={hasResults} />
+            )}
+            {/* Hesaplanmamış sonuç onaylanmaz: buton sonuç varken görünür. */}
+            {data.canApprove && hasResults && <ApproveResultsButton periodId={data.period.id} />}
+            {/* Yayından sonra da yerinde kalır: yayın sonucu mesajı kaybolmasın. */}
+            {(data.canPublish || data.publishedAt) && (
+              <PublishResultsButton periodId={data.period.id} canPublish={data.canPublish} />
+            )}
+            {/* Her zaman yerinde: buton yalnızca yayımlanmış dönemde görünür, kaldırma mesajı ekran yenilendikten sonra da kalır. */}
+            <UnpublishResultsButton periodId={data.period.id} canUnpublish={data.canUnpublish} />
+          </div>
+        </div>
         {data.autoCompute && (
           <AutoComputeResults
             periodId={data.period.id}
@@ -94,32 +107,18 @@ export function ResultsView({
             hasResults={hasResults}
           />
         )}
-        {((data.canCompute && data.autoCompute === null) || data.canApprove) && (
-          <div className="flex flex-wrap items-start gap-3">
-            {data.canCompute && data.autoCompute === null && (
-              <ComputeResultsButton periodId={data.period.id} hasResults={hasResults} />
-            )}
-            {/* Hesaplanmamış sonuç onaylanmaz: buton sonuç varken görünür. */}
-            {data.canApprove && hasResults && <ApproveResultsButton periodId={data.period.id} />}
-          </div>
-        )}
-        {/* Yayından sonra da yerinde kalır: bildirim sonucu mesajı kaybolmasın. */}
-        {(data.canPublish || data.publishedAt) && (
-          <PublishResultsButton periodId={data.period.id} canPublish={data.canPublish} />
-        )}
-        {/* Her zaman yerinde: buton yalnızca yayımlanmış dönemde görünür, kaldırma mesajı ekran yenilendikten sonra da kalır. */}
-        <UnpublishResultsButton periodId={data.period.id} canUnpublish={data.canUnpublish} />
-        {data.computeBlockedReason && (
-          <StatusMessage variant="info">{data.computeBlockedReason}</StatusMessage>
+        {helper.length > 0 && (
+          <p data-results-helper="" className="flex items-start gap-1.5 text-sm text-[var(--text-secondary)]">
+            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {helper.join(" · ")}
+          </p>
         )}
       </div>
 
       {hasResults ? (
         <>
           <SprintSummary data={data} />
-          {data.participants.map((participant) => (
-            <ParticipantSection key={participant.id} participant={participant} />
-          ))}
+          <ResultsPeopleList people={data.participants.map(toResultsPerson)} typeOptions={typeOptions(data.participants)} />
         </>
       ) : (
         <EmptyState
@@ -134,6 +133,63 @@ export function ResultsView({
 
 export function formatDate(value: string): string {
   return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" }).format(new Date(value));
+}
+
+function formatShortDateTime(value: string): string {
+  return new Intl.DateTimeFormat("tr-TR", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Istanbul",
+  }).format(new Date(value));
+}
+
+function formatShortDate(value: string): string {
+  return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "Europe/Istanbul" }).format(new Date(value));
+}
+
+/** Hesaplandı → Onaylandı → Yayımlandı, with the same data the page had (Efe 23 Ara). */
+export function resultSteps(data: Pick<ResultsPageData, "computedAt" | "approval" | "publishedAt">): ResultStep[] {
+  const approvedDate = data.approval ? formatShortDate(data.approval.approvedAt) : null;
+  return [
+    { key: "computed", label: "Hesaplandı", done: data.computedAt !== null, detail: data.computedAt ? formatShortDateTime(data.computedAt) : null },
+    {
+      key: "approved",
+      label: "Onaylandı",
+      done: data.approval !== null,
+      detail: data.approval ? (data.approval.approverName ? `${data.approval.approverName} · ${approvedDate}` : approvedDate) : null,
+    },
+    { key: "published", label: "Yayımlandı", done: data.publishedAt !== null, detail: data.publishedAt ? formatShortDate(data.publishedAt) : null },
+  ];
+}
+
+const TYPE_SHORT_LABELS: Record<string, string> = { self: "Öz", teammate: "Akran", mentor: "Mentor" };
+const typeShort = (typeId: string) => TYPE_SHORT_LABELS[typeId] ?? typeLabel(typeId);
+
+/** The folding row of one person: name, overall score, short type scores, and the detail as content. */
+function toResultsPerson(participant: ParticipantView): ResultsPerson {
+  return {
+    id: participant.id,
+    name: participant.name,
+    scored: participant.overall.status === "scored",
+    overallText: participant.overall.status === "scored" ? formatScore(participant.overall.score) : null,
+    types: participant.typeScores.map((type) => ({
+      typeId: type.typeId,
+      short: typeShort(type.typeId),
+      text: type.score === null ? null : formatScore(type.score),
+    })),
+    content: <ParticipantDetail participant={participant} />,
+  };
+}
+
+/** The types of this period's people, for the Değerlendirme türü menu (in their first order). */
+function typeOptions(participants: readonly ParticipantView[]): { value: string; label: string }[] {
+  const seen = new Map<string, string>();
+  for (const participant of participants) {
+    for (const type of participant.typeScores) if (!seen.has(type.typeId)) seen.set(type.typeId, typeShort(type.typeId));
+  }
+  return [...seen].map(([value, label]) => ({ value, label }));
 }
 
 /** US 3.1.5 AC3: kim ve ne zaman onayladı; ad bilinmiyorsa yalnızca tarih. */
@@ -191,14 +247,22 @@ function SprintSummary({ data }: { data: ResultsPageData }) {
 }
 
 function ParticipantSection({ participant }: { participant: ParticipantView }) {
-  const { overall } = participant;
-
   return (
     <section className="flex flex-col gap-3" aria-labelledby={`participant-${participant.id}`}>
       <h2 id={`participant-${participant.id}`}>
         {participant.name}
       </h2>
+      <ParticipantDetail participant={participant} />
+    </section>
+  );
+}
 
+/** One person's detail: overall score, type scores, competency table and comments. */
+function ParticipantDetail({ participant }: { participant: ParticipantView }) {
+  const { overall } = participant;
+
+  return (
+    <div className="flex flex-col gap-3">
       {/* AC7, AC8: genel puan; hesaplanamazsa sıfır yerine açıklama. */}
       {overall.status === "scored" ? (
         <p>
@@ -249,14 +313,14 @@ function ParticipantSection({ participant }: { participant: ParticipantView }) {
           <Comments participant={participant} />
         </>
       )}
-    </section>
+    </div>
   );
 }
 
 /**
  * US 3.1.1 (T3.1.1-1): değerlendirme türlerine göre puanlar.
  * Puan bir ondalıkla (AC5), değerlendirme yoksa "Değerlendirme yok" (AC3);
- * türün adının yanında genel puana dahil olup olmadığı ve ağırlık oranı (AC6).
+ * ağırlıklar sprint özetinde (Efe 23 Ara: satırlardaki rozetler kaldırıldı).
  */
 function TypeScores({ typeScores }: { typeScores: TypeScoreView[] }) {
   return (
@@ -271,16 +335,8 @@ function TypeScores({ typeScores }: { typeScores: TypeScoreView[] }) {
         {typeScores.map((type) => (
           <TableRow key={type.typeId}>
             <TableCell>
-              {/* AC6: türün adının yanında genel puana dahil olup olmadığı ve ağırlık oranı. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{typeLabel(type.typeId)}</span>
-                {type.includedInOverall ? (
-                  <Badge variant="success">Genel puana dahil</Badge>
-                ) : (
-                  <Badge>Genel puana dahil değil</Badge>
-                )}
-                {type.weight !== null && <Badge variant="info">Ağırlık %{type.weight.toLocaleString("tr-TR")}</Badge>}
-              </div>
+              {/* Efe (23 Ara): no "Genel puana dahil · Ağırlık" badges on each row; the weights are in the sprint summary. */}
+              <span className="font-medium">{typeLabel(type.typeId)}</span>
             </TableCell>
             <TableCell>
               {type.score === null ? (
