@@ -304,7 +304,7 @@ export function OverallCompletionView({
 /** Sprint choice: buttons for up to four, a select for more. */
 const WEEKDAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"] as const;
 
-/** Dark card (prototype): days left, and tasks completed on each of the last 7 days. */
+/** Plain card (Efe, 23 Ara; it was dark with an amber glow): days left, and tasks completed on each of the last 7 days. */
 function PeriodClockCard({
   isSprint,
   isActive,
@@ -325,28 +325,24 @@ function PeriodClockCard({
   return (
     <section
       aria-label="Dönem süresi ve son 7 gün"
-      className="relative overflow-hidden rounded-[var(--radius-card)] bg-[var(--bg-dark-card)] p-5 text-[var(--text-on-dark-card)]"
+      className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-10 -right-10 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--accent-default)_35%,transparent),transparent_70%)]"
-      />
-      <p className="text-sm text-[var(--text-on-dark-card)]/70">
+      <p className="text-sm text-[var(--text-secondary)]">
         {isSprint
           ? isActive ? "Değerlendirmenin bitmesine" : "Değerlendirme tamamlandı"
           : isActive ? "Dönemin bitmesine" : "Dönem tamamlandı"}
       </p>
-      <p className="my-1.5 font-heading text-[2.9rem] leading-none font-semibold text-[var(--accent-on-inverse)] tabular-nums">
+      <p className="my-1.5 font-heading text-[2.9rem] leading-none font-semibold tabular-nums">
         {isActive ? (daysLeft === null ? "—" : `${daysLeft} gün`) : "✓"}
       </p>
-      <p className="mb-5 text-sm text-[var(--text-on-dark-card)]/70">
+      <p className="mb-5 text-sm text-[var(--text-secondary)]">
         {isActive
           ? `${endsAt ? formatIstanbulDateTime(endsAt) : "—"} · ${remaining} görev bekliyor`
           : isSprint ? "Sprintin görevleri kapandı" : "Dönemin görevleri kapandı"}
       </p>
-      <p className="mb-2 text-sm text-[var(--text-on-dark-card)]/70">Son 7 gün · tamamlanan</p>
+      <p className="mb-2 text-sm text-[var(--text-secondary)]">Son 7 gün · tamamlanan</p>
       {days.length === 0 ? (
-        <p className="text-sm text-[var(--text-on-dark-card)]/70">Henüz veri yok.</p>
+        <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok.</p>
       ) : (
         <ul className="flex h-20 items-end gap-2">
           {days.map((day, index) => {
@@ -367,7 +363,7 @@ function PeriodClockCard({
                   )}
                   style={{ height: `${8 + (day.count / max) * 48}px` }}
                 />
-                <span aria-hidden="true" className="mt-1 block text-[10px] text-[var(--text-on-dark-card)]/60">
+                <span aria-hidden="true" className="mt-1 block text-[10px] text-[var(--text-secondary)]">
                   {weekday}
                 </span>
               </li>

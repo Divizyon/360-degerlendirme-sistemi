@@ -165,16 +165,16 @@ export function AssignedEvaluationsList({
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-[linear-gradient(160deg,var(--bg-dark-card),var(--bg-dark-card-end))] p-[22px] text-[var(--text-on-dark-card)] shadow-[var(--shadow-card)]">
-              <p className="text-sm opacity-75">Dönemin kapanmasına</p>
-              <p className="my-1.5 font-heading text-[46px] leading-none font-semibold text-[var(--accent-on-inverse)] tabular-nums">
+            <div className="rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)]">
+              <p className="text-sm text-[var(--text-secondary)]">Dönemin kapanmasına</p>
+              <p className="my-1.5 font-heading text-[46px] leading-none font-semibold tabular-nums">
                 {formatTimeLeft(currentPeriod.periodEndsAt, nowMs)}
               </p>
-              <p className="text-sm opacity-75">
+              <p className="text-sm text-[var(--text-secondary)]">
                 {formatShortDateTime(currentPeriod.periodEndsAt)} · {openTasks.length} görev bekliyor
               </p>
-              <p className="mt-4 text-sm opacity-75">
-                Süre dolunca tamamlanmamış görevler <b className="opacity-100">Süresi geçti</b> olur ve form
+              <p className="mt-4 text-sm text-[var(--text-secondary)]">
+                Süre dolunca tamamlanmamış görevler <b className="text-[var(--text-primary)]">Süresi geçti</b> olur ve form
                 kilitlenir.
               </p>
             </div>

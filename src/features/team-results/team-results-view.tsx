@@ -93,14 +93,12 @@ function StrengthCards({ data }: { data: TeamResultsPageData }) {
       <SectionCard
         title={<span className="inline-flex items-center gap-2"><Star aria-hidden="true" className="size-4" />Güçlü yönler</span>}
         description={strengths.length > 0 ? description : undefined}
-        tone="accent"
       >
         {list(strengths, "var(--status-success-fg)")}
       </SectionCard>
       <SectionCard
         title={<span className="inline-flex items-center gap-2"><Sprout aria-hidden="true" className="size-4" />Gelişim alanları</span>}
         description={growth.length > 0 ? description : undefined}
-        tone="success"
       >
         {list(growth, "var(--accent-default)")}
       </SectionCard>
@@ -293,7 +291,7 @@ export function TeamResultsView({
     <div className="grid gap-4 lg:grid-cols-3">
       <ProgramCard data={data} levelDistribution={audience === "program" ? levelDistribution : undefined} />
       {programLevel ?? (
-        <SectionCard title="Program seviyesi" description={data.selectedSprint.name} tone="accent">
+        <SectionCard title="Program seviyesi" description={data.selectedSprint.name}>
           <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>
         </SectionCard>
       )}

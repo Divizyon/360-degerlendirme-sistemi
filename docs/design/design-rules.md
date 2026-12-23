@@ -365,7 +365,7 @@ Form alanı (input, textarea, select) `border-input` kullanmaz; ortak `Input` bi
 
 Krem `--bg-card` (#f8f0e2) artık kart zemini olarak kullanılmaz. Form alanları ve soluk yüzeyler için kalır; sekme grubu ve seçili olmayan çip zemini `--bg-muted` kullanır.
 
-Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak halkası butonla aynı.
+**Kart zemini tek:** `--bg-surface`; renkli, koyu ya da gradyan zeminli kart olmaz, renk içerikte kullanılır (Efe, 23 Ara). Kart içinde kart olmaz. Tıklanabilir kartta hover: zemin `--bg-muted`, odak halkası butonla aynı.
 
 ### Diğer bileşenler
 

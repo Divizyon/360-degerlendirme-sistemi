@@ -3,13 +3,12 @@ import { cn } from "cn";
 
 /**
  * Card with the prototype `.ch` header: title + small subtitle, optional action on the right.
- * `tone` gives the soft gradient cards (prototype "Güçlü yönler" / "Gelişim alanları").
+ * One plain ground for every card (Efe, 23 Ara): no coloured or gradient cards; colour belongs to the content.
  */
 export function SectionCard({
   title,
   description,
   action,
-  tone = "plain",
   className,
   children,
   as: Heading = "h3",
@@ -17,7 +16,6 @@ export function SectionCard({
   title: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
-  tone?: "plain" | "accent" | "success";
   className?: string;
   children?: React.ReactNode;
   as?: "h2" | "h3";
@@ -26,13 +24,9 @@ export function SectionCard({
     <section
       data-slot="section-card"
       className={cn(
-        "flex flex-col gap-[18px] rounded-[var(--radius-card)] border border-[var(--border-card)] p-[22px] shadow-[var(--shadow-card)]",
+        "flex flex-col gap-[18px] rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-[22px] shadow-[var(--shadow-card)]",
         // The table keeps its first column in place on phones with an opaque background: the card's, not the page's.
         "[&_[data-slot=table-body]_tr:not(:hover,[data-selected])]:[--table-row-bg:var(--bg-surface)]",
-        tone === "plain" && "bg-[var(--bg-surface)]",
-        tone === "accent" && "bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))]",
-        tone === "success" &&
-          "bg-[linear-gradient(150deg,var(--bg-surface),color-mix(in_srgb,var(--status-success-fg)_8%,var(--bg-surface)))]",
         className,
       )}
     >

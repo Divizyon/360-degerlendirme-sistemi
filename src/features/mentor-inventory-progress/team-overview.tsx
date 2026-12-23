@@ -44,7 +44,7 @@ export function TeamOverview({ progress }: { progress: TeamProgress }) {
           </CardContent>
         </Card>
 
-        <Card className="gap-3 bg-[linear-gradient(150deg,var(--bg-surface),var(--accent-subtle))] p-[22px]">
+        <Card className="gap-3 p-[22px]">
           <p className="text-sm text-[var(--text-secondary)]">Bitiş envanterini dolduran</p>
           <p className="font-heading text-[2.5rem] leading-none font-semibold tabular-nums">
             {end.filled} / {end.total}
