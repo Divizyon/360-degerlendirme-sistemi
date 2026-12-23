@@ -4,6 +4,11 @@
 import type { MentorTeamResultsPageData } from "@/features/mentor-team-results/load-mentor-team-results";
 import type { MentorMemberRow } from "@/features/mentor-team-results/member-rows";
 import type { TeamProgress } from "@/features/mentor-inventory-progress/inventory-progress";
+import type { AssignedEvaluationItem } from "@/features/evaluation/assigned-evaluations";
+import {
+  buildTaskPeriods,
+  taskName,
+} from "@/features/evaluation/participant-tasks";
 import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 
 /** How many published team periods the trend chart shows (the selected one and the ones before it). */
@@ -192,5 +197,50 @@ export function teamTrend(
         : null,
     improvers,
     improversSince: improvers.length > 0 && first ? first.label : null,
+  };
+}
+
+/** A form the mentor can still fill, on the "Sıradaki formların" card. */
+export type NextForm = {
+  id: string;
+  name: string;
+  relation: AssignedEvaluationItem["relation"];
+  status: "assigned" | "draft";
+  statusLabel: string;
+  /** Answered / total questions of a started form; null when not started or unknown. */
+  progress: { answered: number; total: number } | null;
+};
+
+export const NEXT_FORMS = 3;
+
+/**
+ * The first forms still to fill in the open periods (Efe, 23 Ara: in place of the "Kapanışa kalan" card), in the
+ * order of Değerlendirmelerim (the period that closes first); started ones first, as they are nearly done.
+ */
+export function nextForms(
+  items: readonly AssignedEvaluationItem[],
+  limit = NEXT_FORMS,
+): { forms: NextForm[]; more: number } {
+  const open = buildTaskPeriods(items)
+    .filter((period) => period.isOpen)
+    .flatMap((period) => period.items)
+    .filter((item) => item.status === "assigned" || item.status === "draft");
+  const ordered = [
+    ...open.filter((item) => item.status === "draft"),
+    ...open.filter((item) => item.status === "assigned"),
+  ];
+  return {
+    forms: ordered.slice(0, limit).map((item) => ({
+      id: item.id,
+      name: taskName(item),
+      relation: item.relation,
+      status: item.status as NextForm["status"],
+      statusLabel: item.statusLabel,
+      progress:
+        item.status === "draft" && item.progress && item.progress.total > 0
+          ? { answered: item.progress.answered, total: item.progress.total }
+          : null,
+    })),
+    more: Math.max(0, ordered.length - limit),
   };
 }

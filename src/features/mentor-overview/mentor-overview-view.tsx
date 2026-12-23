@@ -36,8 +36,10 @@ import {
   scoreChange,
   teamTrend,
   type InventorySummary,
+  type NextForm,
   type TeamSnapshot,
 } from "./mentor-overview";
+import { NextFormsCard } from "./next-forms-card";
 import { TeamTrendCard } from "./team-trend-card";
 
 export const MENTOR_OVERVIEW_PATH = "/mentor-genel-bakis";
@@ -55,6 +57,8 @@ export type MentorTeamOverview = {
 
 export type MentorOverviewProps = {
   forms: ActionResult<FormsSummary | null>;
+  /** The first forms still to fill (Sıradaki formların). */
+  next: ActionResult<{ forms: NextForm[]; more: number }>;
   team: ActionResult<MentorTeamOverview>;
   inventory: ActionResult<InventorySummary | null>;
   /** Latest notifications, drawn by the notifications feature (the page composes it); null when none. */
@@ -69,6 +73,7 @@ const TYPE_ROWS = [
 
 export function MentorOverviewView({
   forms,
+  next,
   team,
   inventory,
   news,
@@ -103,7 +108,7 @@ export function MentorOverviewView({
       {/* Efe (23 Ara, "çok fazla boşluk"): cards in a row are the same height (no items-start) and fill it. */}
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         <FormsCard forms={forms} />
-        <ClosingCard forms={forms} />
+        <NextFormsCard next={next} summary={forms.ok ? forms.data : null} />
         <InventoryCard inventory={inventory} />
       </div>
 
@@ -167,34 +172,6 @@ function FormsCard({ forms }: { forms: ActionResult<FormsSummary | null> }) {
           Formlara git
         </LinkButton>
       </CardContent>
-    </Card>
-  );
-}
-
-function ClosingCard({ forms }: { forms: ActionResult<FormsSummary | null> }) {
-  const summary = forms.ok ? forms.data : null;
-  return (
-    <Card className="min-w-0 gap-3">
-      <CardHeader>
-        <CardTitle as="h2" className="text-base">
-          Kapanışa kalan
-        </CardTitle>
-        <p className="font-heading text-3xl font-semibold tabular-nums">
-          {summary?.daysLabel ?? "Açık değil"}
-        </p>
-        {summary?.deadlineLabel ? (
-          <CardDescription className="tabular-nums">
-            {summary.deadlineLabel}
-          </CardDescription>
-        ) : null}
-      </CardHeader>
-      {summary ? (
-        <CardContent>
-          <p className="text-sm text-[var(--text-secondary)]">
-            {sprintChoiceLabel(summary.periodTitle)}
-          </p>
-        </CardContent>
-      ) : null}
     </Card>
   );
 }
@@ -275,7 +252,7 @@ function TypesCard({
             />
           );
         })}
-        <div className="mt-auto">
+        <div>
           <LinkButton
             href={`/ekip-sonuclarim?${new URLSearchParams({ [PERIOD_PARAM]: current.periodId })}`}
             arrow

@@ -8,6 +8,7 @@ import { getAssignedEvaluations } from "@/features/evaluation/get-assigned-evalu
 import { getInventoryProgressPageData } from "@/features/mentor-inventory-progress/data";
 import {
   inventorySummary,
+  nextForms,
   teamSnapshot,
   trendPeriodIds,
   type TeamSnapshot,
@@ -89,6 +90,11 @@ async function MentorOverviewContent({
               ok: true,
               data: buildFormsSummary(evaluations.data.items, now.getTime()),
             }
+          : { ok: false, message: evaluations.message }
+      }
+      next={
+        evaluations.ok
+          ? { ok: true, data: nextForms(evaluations.data.items) }
           : { ok: false, message: evaluations.message }
       }
       team={team}

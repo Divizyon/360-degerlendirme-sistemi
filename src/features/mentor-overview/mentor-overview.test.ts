@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { AssignedEvaluationItem } from "@/features/evaluation/assigned-evaluations";
 import type { TeamProgress } from "@/features/mentor-inventory-progress/inventory-progress";
 import type { MentorTeamResultsPageData } from "@/features/mentor-team-results/load-mentor-team-results";
 import type { MentorMemberRow } from "@/features/mentor-team-results/member-rows";
@@ -8,6 +9,7 @@ import {
   TREND_PERIODS,
   inventorySummary,
   memberChanges,
+  nextForms,
   scoreChange,
   teamSnapshot,
   teamTrend,
@@ -225,5 +227,52 @@ describe("teamTrend", () => {
         snap("p2", "Sprint 2", 3.2, [member("a", 3)]),
       ]).improvers,
     ).toEqual([]);
+  });
+});
+
+describe("nextForms", () => {
+  const item = (
+    id: string,
+    status: string,
+    endsAt: string,
+    extra: Record<string, unknown> = {},
+  ) =>
+    ({
+      id,
+      rateeName: `Üye ${id}`,
+      relation: "mentor",
+      relationLabel: "Mentor",
+      periodId: `p-${endsAt}`,
+      periodTitle: `Dönem ${endsAt}`,
+      periodStatus: "active",
+      periodEndsAt: endsAt,
+      periodStartsAt: null,
+      completedAt: null,
+      status,
+      statusLabel: status,
+      progress: null,
+      ...extra,
+    }) as unknown as AssignedEvaluationItem;
+
+  it("gives the started forms first, then the new ones, at most three, and counts the rest", () => {
+    const result = nextForms([
+      item("a", "assigned", "2027-01-10T20:59:00Z"),
+      item("b", "submitted", "2027-01-10T20:59:00Z"),
+      item("c", "draft", "2027-01-10T20:59:00Z", {
+        progress: { answered: 2, total: 6 },
+      }),
+      item("d", "assigned", "2027-01-10T20:59:00Z"),
+      item("e", "assigned", "2027-01-10T20:59:00Z"),
+    ]);
+    expect(result.forms.map((form) => form.id)).toEqual(["c", "a", "d"]);
+    expect(result.forms[0]!.progress).toEqual({ answered: 2, total: 6 });
+    expect(result.forms[1]!.progress).toBeNull();
+    expect(result.more).toBe(1);
+  });
+
+  it("is empty when every form is sent", () => {
+    expect(nextForms([item("b", "submitted", "2027-01-10T20:59:00Z")])).toEqual(
+      { forms: [], more: 0 },
+    );
   });
 });

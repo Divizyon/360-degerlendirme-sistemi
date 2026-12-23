@@ -61,6 +61,30 @@ const props = (
   overrides: Partial<MentorOverviewProps> = {},
 ): MentorOverviewProps => ({
   forms: { ok: true, data: forms },
+  next: {
+    ok: true,
+    data: {
+      forms: [
+        {
+          id: "f1",
+          name: "Üye C",
+          relation: "mentor",
+          status: "draft",
+          statusLabel: "Devam ediyor",
+          progress: { answered: 2, total: 6 },
+        },
+        {
+          id: "f2",
+          name: "Üye D",
+          relation: "mentor",
+          status: "assigned",
+          statusLabel: "Başlanmadı",
+          progress: null,
+        },
+      ],
+      more: 1,
+    },
+  },
   team: {
     ok: true,
     data: {
@@ -88,6 +112,26 @@ const props = (
 });
 
 describe("MentorOverviewView", () => {
+  it("lists the next forms as row links with the progress of a started one and the deadline", () => {
+    const html = renderToStaticMarkup(<MentorOverviewView {...props()} />);
+    expect(html).toContain("Sıradaki formların");
+    expect(html).toContain(
+      'aria-label="Devam et: Üye C, Mentor → üye, Devam ediyor"',
+    );
+    expect(html).toContain("2/6 soru");
+    expect(html).toContain("5 gün kaldı");
+    expect(html).toContain("Bütün formlar (+1)");
+  });
+
+  it("says all forms are done when nothing is left", () => {
+    const html = renderToStaticMarkup(
+      <MentorOverviewView
+        {...props({ next: { ok: true, data: { forms: [], more: 0 } } })}
+      />,
+    );
+    expect(html).toContain("Bütün formların tamam");
+  });
+
   it("shows the page title, the forms progress and the team's change with an arrow", () => {
     const html = renderToStaticMarkup(<MentorOverviewView {...props()} />);
     expect(html).toContain("Genel bakış");
