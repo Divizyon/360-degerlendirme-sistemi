@@ -80,7 +80,7 @@ describe("TeamResultsView", () => {
     for (const audience of ["program", "director"] as const) {
       const html = renderToStaticMarkup(<TeamResultsView data={data} audience={audience} />);
       expect(html).not.toContain("Yayımlanmış ekiplerin");
-      expect(html).toMatch(/<h1[^>]*>Sonuçlar<span[^>]*title="[^"]+"/);
+      expect(html).toMatch(/<h1[^>]*>Sprint sonuçları<span[^>]*title="[^"]+"/);
     }
   });
 
@@ -136,6 +136,7 @@ describe("TeamResultsView", () => {
 
     expect(html).toContain(TEAM_RESULTS_MESSAGES.noPublished);
     expect(html).toContain('data-slot="empty-state"');
+    expect(html).toMatch(/<h1[^>]*>Sprint sonuçları</);
     expect(html).not.toContain('aria-label="Değerlendirme dönemi"');
   });
 
@@ -296,6 +297,7 @@ describe("TeamResultsView", () => {
       />,
     );
     const title = html.slice(html.indexOf("<h1"), html.indexOf("</h1>"));
+    expect(title).toMatch(/^<h1[^>]*>Sprint sonuçları</);
     expect(title).toContain('data-slot="sample-data-badge"');
     expect(title).toContain("Örnek veri");
     expect(html).toContain("360° Değerlendirme · 4 sprint, 23 kişi");
@@ -305,12 +307,12 @@ describe("TeamResultsView", () => {
     // Başlığın altında görünür açıklama (yalnız rozetin title'ında kalmaz), özetten önce.
     expect(html).toMatch(new RegExp(`<p role="status"[^>]*>${SAMPLE_DATA_NOTE}</p>`));
     expect(html.indexOf(SAMPLE_DATA_NOTE, html.indexOf("</h1>"))).toBeLessThan(html.indexOf("Üç sprint yükseldi"));
-    // Sütunlar ve "Sprint detayı →" gerçek bağlantı: eşleşen sprinte, eşleşmeyen sprint listesine.
+    // Sütunlar ve "Sprint detayı →" örnek sprint detayına bağlanır (088), kapsamdaki gerçek sprintten bağımsız.
     const columns = html.slice(html.indexOf('aria-label="Sprintler"'));
     expect(columns).toContain("Sprint ayrıntısını aç");
-    expect(columns).toContain('href="/donemler/sprint/51?donem=9"');
+    expect(columns).toContain('href="/sonuclar/ekipler/sprint/ornek-marketplace"');
     expect(html.match(/<a [^>]*>Sprint detayı →<\/a>/g)).toHaveLength(4);
-    expect(html).toContain('href="/donemler"');
+    expect(html).not.toContain('href="/donemler');
   });
 
   it("086: gerçek veride örnek açıklaması yok; ?sprint= yoksa alt bölümün başında Son sprint", () => {
@@ -337,7 +339,7 @@ describe("TeamResultsView", () => {
     const html = renderToStaticMarkup(
       <TeamResultsView data={data} overview={<ResultsSummarySection model={SAMPLE_RESULTS_SUMMARY} />} />,
     );
-    expect(html).toContain("Sonuçlar");
+    expect(html).toMatch(/<h1[^>]*>Sprint sonuçları</);
     expect(html).not.toContain("Örnek veri");
     expect(html).not.toContain('data-slot="sample-data-badge"');
   });

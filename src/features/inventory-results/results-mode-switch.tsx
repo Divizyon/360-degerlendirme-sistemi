@@ -1,15 +1,17 @@
-// Sonuçlar sayfasının en üstündeki ortak bar (Efe, 22 Aralık 2026): solda "Sprint sonuçları" | "Envanter sonuçları",
-// sağda iki görünümü birlikte etkileyen Dönem → Sprint → Ekip seçicileri (ortak PeriodSelect). SegmentTabs kalıbı, yeni
-// renk yok. "Sonuç türü" etiketi ve alt çizgiyle sayfanın geri kalanından ayrılır. ?iterasyon=, ?sprint= ve ?ekip= iki
-// görünümde ortaktır, görünüm değişince korunur. Üstteki seçici değişince alttakiler o kapsama göre süzülür: dönem
-// değişince sprint ve ekip düşer (dönemin en son sprinti, Tüm ekipler), sprint değişince ekip yeni sprintte de varsa
-// korunur.
-// 086 (CU-z8r3febjb0): Sprint sonuçları görünümünde Dönem seçici sayfa başlığına taşındı; bar yalnız "Sonuç türü"nü
-// gösterir. Adres ?sprint= ile bir sprint taşıyorsa Sprint (ilk seçenek "Tüm sprintler") ve Ekip seçicileri yine çizilir.
-import { PeriodSelect } from "@/components/ui-kit/period-select";
-import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
+// Sonuçlar sayfasının Dönem → Sprint → Ekip seçicileri (ortak PeriodSelect; Efe, 22 Aralık 2026). ?iterasyon=, ?sprint=
+// ve ?ekip= iki görünümde ortaktır. Üstteki seçici değişince alttakiler o kapsama göre süzülür: dönem değişince sprint
+// ve ekip düşer (dönemin en son sprinti, Tüm ekipler), sprint değişince ekip yeni sprintte de varsa korunur.
+// 086 (CU-z8r3febjb0): Sprint sonuçları görünümünde Dönem seçici sayfa başlığındadır; adres ?sprint= ile bir sprint
+// taşıyorsa Sprint (ilk seçenek "Tüm sprintler") ve Ekip seçicileri yine çizilir.
+// Efe (23 Ara): sayfanın üstündeki "Sonuç türü" barı (Sprint sonuçları | Envanter sonuçları sekmeleri ve alt çizgi)
+// kalktı. Envanter görünümü adresle (?gorunum=envanter) açılır, menüde öğesi yoktur; başlığındaki "Sprint sonuçları →"
+// sprint görünümüne döner. Seçiciler başlık satırının sağında, başlığın actions alanında durur.
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 
-import { ALL_TEAMS_ID, ALL_TEAMS_LABEL, RESULTS_MODES, resultsModeHref, type ResultsMode } from "./results-mode";
+import { PeriodSelect } from "@/components/ui-kit/period-select";
+
+import { ALL_TEAMS_ID, ALL_TEAMS_LABEL, resultsModeHref, type ResultsMode } from "./results-mode";
 
 const ALL_SPRINTS_ID = "tum-sprintler";
 
@@ -17,7 +19,7 @@ export type TopBarIteration = { id: number; name: string };
 export type TopBarSprint = { id: number; name: string; dateLabel?: string; iterationId: number | null; teamIds: number[] };
 export type TopBarTeam = { id: number; name: string };
 
-export function ResultsModeSwitch({
+export function ResultsScopeSelectors({
   current,
   iterations = [],
   sprints = [],
@@ -28,6 +30,7 @@ export function ResultsModeSwitch({
   extra,
   allSprintsLabel,
 }: {
+  /** Seçici bağlantılarının açtığı görünüm. */
   current: ResultsMode;
   /** Dönemler (iterasyon), yeniden eskiye. Boşsa dönem seçici çizilmez. */
   iterations?: readonly TopBarIteration[];
@@ -81,35 +84,41 @@ export function ResultsModeSwitch({
       ]
     : [];
 
+  if (iterationOptions.length === 0 && sprintOptions.length === 0 && teamOptions.length === 0) return null;
+
   return (
-    <div className="flex flex-col gap-2 border-b border-[var(--border-default)] pb-4" data-print-hidden>
-      <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">Sonuç türü</span>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentTabs
-          ariaLabel="Sonuç türü"
-          current={current}
-          items={RESULTS_MODES.map((mode) => ({ ...mode, href: resultsModeHref(mode.id, { iterationId, sprintId, teamId }) }))}
+    <div className="flex flex-wrap items-center gap-2.5" data-slot="results-scope-selectors" data-print-hidden>
+      {iterationOptions.length > 0 && (
+        <PeriodSelect
+          label="Dönem"
+          options={iterationOptions}
+          selectedId={iterationId !== null ? String(iterationId) : null}
         />
-        <div className="flex flex-wrap items-center gap-3">
-          {iterationOptions.length > 0 && (
-            <PeriodSelect
-              label="Dönem"
-              options={iterationOptions}
-              selectedId={iterationId !== null ? String(iterationId) : null}
-            />
-          )}
-          {sprintOptions.length > 0 && (
-            <PeriodSelect
-              label="Sprint"
-              options={sprintOptions}
-              selectedId={selectedSprint ? String(selectedSprint.id) : allSprintsLabel ? ALL_SPRINTS_ID : null}
-            />
-          )}
-          {teamOptions.length > 0 && (
-            <PeriodSelect label="Ekip" options={teamOptions} selectedId={teamId !== null ? String(teamId) : ALL_TEAMS_ID} />
-          )}
-        </div>
-      </div>
+      )}
+      {sprintOptions.length > 0 && (
+        <PeriodSelect
+          label="Sprint"
+          options={sprintOptions}
+          selectedId={selectedSprint ? String(selectedSprint.id) : allSprintsLabel ? ALL_SPRINTS_ID : null}
+        />
+      )}
+      {teamOptions.length > 0 && (
+        <PeriodSelect label="Ekip" options={teamOptions} selectedId={teamId !== null ? String(teamId) : ALL_TEAMS_ID} />
+      )}
     </div>
+  );
+}
+
+/** Envanter sonuçları başlığındaki "Sprint sonuçları →" bağlantısı; seçili dönem korunur. */
+export function SprintResultsLink({ iterationId = null }: { iterationId?: number | null }) {
+  return (
+    <Link
+      href={resultsModeHref("sprint", { iterationId })}
+      data-print-hidden
+      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+    >
+      Sprint sonuçları
+      <ArrowRight aria-hidden="true" className="size-4" />
+    </Link>
   );
 }

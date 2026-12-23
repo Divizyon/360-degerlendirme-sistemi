@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { InventoryResultsView } from "./inventory-results-view";
 import { inventoryAnswersHref, inventoryPersonHref } from "./inventory-people-card";
 import type { InventoryResultsData } from "./load-inventory-results";
-import { ResultsModeSwitch } from "./results-mode-switch";
+import { ResultsScopeSelectors } from "./results-mode-switch";
 
 const PERSON = {
   key: "p1:1",
@@ -66,6 +66,24 @@ describe("InventoryResultsView", () => {
     expect(html).not.toContain("/sonuclar/ekipler/kisi/p2");
   });
 
+  it("başlık Envanter sonuçları; başlık satırında Sprint sonuçları bağlantısı ve seçiciler, Sonuç türü barı yok (Efe, 23 Ara)", () => {
+    const html = renderToStaticMarkup(
+      <InventoryResultsView data={data("program")} selectors={<div data-slot="results-scope-selectors" />} />,
+    );
+    expect(html).toMatch(/<h1[^>]*>Envanter sonuçları<\/h1>/);
+    expect(html).toMatch(/href="\/sonuclar\/ekipler\?iterasyon=97"[^>]*>Sprint sonuçları/);
+    expect(html).toContain('data-slot="results-scope-selectors"');
+    // Seçiciler başlığın ardından gelir (başlığın üstünde bar yok).
+    expect(html.indexOf("<h1")).toBeLessThan(html.indexOf('data-slot="results-scope-selectors"'));
+    expect(html).not.toContain("Sonuç türü");
+
+    const empty = renderToStaticMarkup(
+      <InventoryResultsView data={{ ...data("program"), inventory: null }} selectors={<div data-slot="results-scope-selectors" />} />,
+    );
+    expect(empty).toMatch(/<h1[^>]*>Envanter sonuçları<\/h1>/);
+    expect(empty).toContain('data-slot="results-scope-selectors"');
+  });
+
   it("direktör: kişi listesi ve adlar yok, yalnız ortalamalar notu", () => {
     const html = renderToStaticMarkup(<InventoryResultsView data={data("director")} />);
     expect(html).not.toContain("Kişi ya da ekip ara");
@@ -92,7 +110,7 @@ describe("InventoryResultsView", () => {
     );
   });
 });
-describe("ResultsModeSwitch", () => {
+describe("ResultsScopeSelectors", () => {
   const iterations = [
     { id: 97, name: "2026 Güz Dönemi" },
     { id: 90, name: "2026 Bahar Dönemi" },
@@ -107,19 +125,18 @@ describe("ResultsModeSwitch", () => {
     { id: 2, name: "Program İzleme" },
   ];
 
-  it("iki görünüm; seçili olan aria-current, görünüm değişince dönem, sprint ve ekip korunur", () => {
-    const html = renderToStaticMarkup(<ResultsModeSwitch current="envanter" iterationId={97} sprintId={122} teamId={2} />);
-    expect(html).toContain('aria-label="Sonuç türü"');
-    expect(html).toMatch(/href="\/sonuclar\/ekipler\?iterasyon=97&amp;sprint=122&amp;ekip=2"[^>]*>Sprint sonuçları/);
-    expect(html).toMatch(
-      /<a(?=[^>]*href="\/sonuclar\/ekipler\?gorunum=envanter&amp;iterasyon=97&amp;sprint=122&amp;ekip=2")(?=[^>]*aria-current="page")[^>]*>Envanter sonuçları/,
-    );
-    expect(html).not.toMatch(/<a(?=[^>]*aria-current)[^>]*>Sprint sonuçları/);
+  it("Sonuç türü sekmeleri yok; seçenek yoksa hiçbir şey çizilmez (Efe, 23 Ara)", () => {
+    expect(renderToStaticMarkup(<ResultsScopeSelectors current="envanter" iterationId={97} sprintId={122} teamId={2} />)).toBe("");
+    const html = renderToStaticMarkup(<ResultsScopeSelectors current="envanter" iterations={iterations} iterationId={97} />);
+    expect(html).not.toContain("Sonuç türü");
+    expect(html).not.toContain("Sprint sonuçları");
+    expect(html).not.toContain("Envanter sonuçları");
+    expect(html).toContain("Dönem");
   });
 
   it("sıra Dönem → Sprint → Ekip; sprintler döneme, ekipler sprinte göre süzülür, ilk ekip seçeneği Tüm ekipler", () => {
     const html = renderToStaticMarkup(
-      <ResultsModeSwitch current="envanter" iterations={iterations} sprints={sprints} teams={teams} iterationId={97} sprintId={122} />,
+      <ResultsScopeSelectors current="envanter" iterations={iterations} sprints={sprints} teams={teams} iterationId={97} sprintId={122} />,
     );
     expect(html.indexOf("Dönem")).toBeLessThan(html.indexOf(">Sprint<"));
     expect(html.indexOf(">Sprint<")).toBeLessThan(html.indexOf(">Ekip<"));
@@ -134,7 +151,7 @@ describe("ResultsModeSwitch", () => {
 
   it("sprint değişince ekip yeni sprintte varsa korunur; sekme korunur", () => {
     const html = renderToStaticMarkup(
-      <ResultsModeSwitch
+      <ResultsScopeSelectors
         current="sprint"
         iterations={iterations}
         sprints={sprints}
@@ -149,7 +166,7 @@ describe("ResultsModeSwitch", () => {
     expect(html).toContain('href="/sonuclar/ekipler?iterasyon=97&amp;sprint=236&amp;sekme=kisiler"');
     expect(html).toContain('href="/sonuclar/ekipler?iterasyon=97&amp;sprint=122&amp;ekip=1&amp;sekme=kisiler"');
     expect(html).toContain('href="/sonuclar/ekipler?iterasyon=90&amp;sekme=kisiler"');
-    // Görünüm geçişi sekmeyi taşımaz.
-    expect(html).toContain('href="/sonuclar/ekipler?gorunum=envanter&amp;iterasyon=97&amp;sprint=122&amp;ekip=1"');
+    // Görünüm geçişi (Sonuç türü sekmeleri) artık yok.
+    expect(html).not.toContain("gorunum=envanter");
   });
 });

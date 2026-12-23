@@ -110,8 +110,8 @@ const NAV_ITEMS = {
   },
   teamResults: {
     href: "/sonuclar/ekipler",
-    // Efe (22 Ara, revize): back to "Sonuçlar" (same word as the group heading).
-    label: "Sonuçlar",
+    // Efe (23 Ara): "Sprint sonuçları", same as the page title. The envanter view (?gorunum=envanter) has no menu item.
+    label: "Sprint sonuçları",
     icon: Users,
   },
   comparison: {

@@ -107,8 +107,9 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).toContain("min-w-0");
     expect(mobileNav).toContain("break-words");
     expect(mobileNav).not.toContain("truncate");
-    // Efe (22 Ara, revize): /sonuclar/ekipler is "Sonuçlar" in both menus; no short name needed.
-    expect(mobileNav).toContain(">Sonuçlar</span>");
+    // Efe (23 Ara): /sonuclar/ekipler is "Sprint sonuçları" in both menus; no Envanter sonuçları item.
+    expect(mobileNav).toContain(">Sprint sonuçları</span>");
+    expect(html).not.toContain("Envanter sonuçları");
     expect(mobileNav).not.toContain("Ekip sonuçları");
     expect(mobileNav).toContain(">Diğer</span>");
     expect(html).not.toContain("Program ve ekip sonuçları");

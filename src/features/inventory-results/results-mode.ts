@@ -1,8 +1,8 @@
-// Sonuçlar sayfasının üst barı (Efe, 22 Aralık 2026): "Sprint sonuçları" | "Envanter sonuçları" ve iki görünümde ortak
-// Dönem → Sprint → Ekip seçicileri. Durum URL'dedir: ?gorunum=envanter (sprint görünümü varsayılan),
-// ?iterasyon=<ortak.iterations.id>, ?sprint=<ortak.sprints.id> ve ?ekip=<ortak.squads.id> iki görünümde ortaktır ve görünüm
-// değişince korunur. Sprint seçiliyse dönem sprintinkidir; sprint yoksa dönemin en son yayımlanan sprinti. Ekip yoksa
-// "Tüm ekipler" (program geneli).
+// Sonuçlar sayfasının iki görünümü (Efe, 22 Aralık 2026): "Sprint sonuçları" ve "Envanter sonuçları", iki görünümde
+// ortak Dönem → Sprint → Ekip seçicileri. Efe (23 Ara): üstteki sekme barı kalktı.
+// Durum URL'dedir: ?gorunum=envanter (sprint görünümü varsayılan), ?iterasyon=<ortak.iterations.id>,
+// ?sprint=<ortak.sprints.id> ve ?ekip=<ortak.squads.id> iki görünümde ortaktır. Sprint seçiliyse dönem sprintinkidir;
+// sprint yoksa dönemin en son yayımlanan sprinti. Ekip yoksa "Tüm ekipler" (program geneli).
 export const RESULTS_MODE_PARAM = "gorunum";
 export const INVENTORY_ITERATION_PARAM = "iterasyon";
 export const RESULTS_SPRINT_PARAM = "sprint";
@@ -10,6 +10,7 @@ export const RESULTS_TEAM_PARAM = "ekip";
 
 export type ResultsMode = "sprint" | "envanter";
 
+/** Görünümlerin adı (sayfa başlığı). */
 export const RESULTS_MODES: readonly { id: ResultsMode; label: string }[] = [
   { id: "sprint", label: "Sprint sonuçları" },
   { id: "envanter", label: "Envanter sonuçları" },
@@ -20,6 +21,10 @@ export const ALL_TEAMS_ID = "tum";
 export const ALL_TEAMS_LABEL = "Tüm ekipler";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+export function resultsModeLabel(mode: ResultsMode): string {
+  return RESULTS_MODES.find((item) => item.id === mode)?.label ?? RESULTS_MODES[0].label;
+}
 
 export function parseResultsMode(value: string | string[] | undefined): ResultsMode {
   return first(value) === "envanter" ? "envanter" : "sprint";

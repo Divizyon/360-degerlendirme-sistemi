@@ -349,13 +349,13 @@ export function TeamResultsView({
   people?: React.ReactNode;
   /** Seçili sekme; Kişiler yalnız program ekibinde (direktörde sekme çubuğu yok). */
   tab?: TeamResultsTab;
-  /** Efe (22 Ara): sprint seçici sayfanın ortak üst çubuğunda (Sonuç türü ile aynı satır) olduğunda başlıkta çizilmez. */
+  /** Efe (22 Ara): sprint seçici sayfada ayrıca çizildiğinde (ResultsScopeSelectors) başlıktaki SprintSwitch çizilmez. */
   hideSprintSwitch?: boolean;
   /** 086: başlığın altındaki gri satır ("360° Değerlendirme · 4 sprint, 23 kişi"). */
   subtitle?: React.ReactNode;
   /**
-   * 086: başlık satırının sağındaki "Dönem" seçici. Verilince PDF butonu turuncu "PDF olarak indir" olur ve başlık
-   * satırı boş durumda da seçiciyi gösterir.
+   * 086: başlık satırının sağındaki "Dönem" seçici (adres ?sprint= taşıyorsa Sprint ve Ekip seçicileri de). Verilince
+   * PDF butonu turuncu "PDF olarak indir" olur ve başlık satırı boş durumda da seçiciyi gösterir.
    */
   periodSelect?: React.ReactNode;
   /** 086: özet satırı ve sprint sütunlu büyük kart; başlığın altında, sekmelerin üstünde. */
@@ -373,12 +373,13 @@ export function TeamResultsView({
 }) {
   const activeTab: TeamResultsTab = audience === "program" ? tab : "overview";
   // Efe (22 Ara): başlığın altındaki açıklama satırı kalktı; bilgi (i) ikonu başlıkta kalır.
+  // Efe (23 Ara): başlık "Sprint sonuçları" (yan menüdeki öğenin adı da bu).
   const header = (
     <PageHeader
       description={subtitle}
       title={
         <>
-          Sonuçlar
+          Sprint sonuçları
           {sampleData && <SampleDataBadge />}
           <InfoTip
             text={
