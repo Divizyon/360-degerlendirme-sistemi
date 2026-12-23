@@ -58,6 +58,26 @@ describe("loadMentorResults", () => {
     ]);
   });
 
+  it("gives every period oldest first, ordered by its end and not by publication", async () => {
+    const getEvaluatorCount = vi.fn(async (id: string) => (id === P_NEW ? 5 : 4));
+    const result = await loadMentorResults(
+      null,
+      deps({
+        getEvaluatorCount,
+        listPeriodMeta: async () => [
+          { id: P_OLD, title: "Sprint 1", ends_at: "2026-11-10T00:00:00Z", published_at: "2026-12-23T10:00:00Z" },
+          { id: P_NEW, title: "Sprint 2", ends_at: "2026-12-10T00:00:00Z", published_at: "2026-12-23T09:00:00Z" },
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.journey.points.map((p) => [p.label, p.overall, p.evaluatorCount])).toEqual([
+      ["Sprint 1", 3.56, 4],
+      ["Sprint 2", 3.84, 5],
+    ]);
+    expect(result.data.journey.competencies.map((c) => c.name)).toEqual(["Geri bildirim", "İletişim"]);
+  });
+
   it("has no delta for the oldest period", async () => {
     const result = await loadMentorResults(P_OLD, deps());
     expect(result.ok && result.data.overallDelta).toBeNull();
@@ -74,7 +94,7 @@ describe("loadMentorResults", () => {
     const result = await loadMentorResults(null, deps({ listFeedbackPeriods: async () => [] }));
     expect(result).toEqual({
       ok: true,
-      data: { periods: [], selectedPeriod: null, overallScore: null, overallDelta: null, competencies: [] },
+      data: { periods: [], selectedPeriod: null, overallScore: null, overallDelta: null, competencies: [], journey: { points: [], competencies: [] } },
     });
   });
 

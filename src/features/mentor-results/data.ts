@@ -34,7 +34,7 @@ export async function getMentorResultsData(periodParam: string | null): Promise<
     },
     async listPeriodMeta(periodIds) {
       return check(
-        await (await supabase()).schema("deg360").from("periods").select("id, title, published_at").in("id", periodIds),
+        await (await supabase()).schema("deg360").from("periods").select("id, title, starts_at, ends_at, published_at").in("id", periodIds),
       );
     },
     async getScores(periodId) {
