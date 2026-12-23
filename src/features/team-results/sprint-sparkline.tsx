@@ -19,7 +19,7 @@ import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 
 import { formatScore, type SprintColumn } from "./results-overview";
 
-export const SPARKLINE_HEIGHT = 120;
+const SPARKLINE_HEIGHT = 120;
 
 type SparkTrend = SprintColumn["trend"];
 type SparkPoint = SprintColumn["points"][number];

@@ -75,7 +75,7 @@ export const SAMPLE_SPRINT_EXTRAS: Readonly<Record<string, SampleExtras>> = {
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /** Örnek sprintin adres anahtarı: "ornek-360-degerlendirme". */
-export const sampleSprintKey = (name: string) => `${SAMPLE_SPRINT_KEY_PREFIX}${sprintSlug(name)}`;
+const sampleSprintKey = (name: string) => `${SAMPLE_SPRINT_KEY_PREFIX}${sprintSlug(name)}`;
 
 /** Örnek sprint detaylarının anahtarları, sonuçlar özetindeki sırayla. */
 export const SAMPLE_SPRINT_KEYS: readonly string[] = SAMPLE_LINES.map((line) => sampleSprintKey(line.name));

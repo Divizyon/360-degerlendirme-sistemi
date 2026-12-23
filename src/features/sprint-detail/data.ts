@@ -1,21 +1,26 @@
 // Sprint detayının (088) verisini Supabase'den okur. İnce tutulur: kurallar load-sprint-detail.ts'de. Normal sunucu
 // client'ı (kullanıcının oturumu) kullanılır; RLS geçerlidir, admin client yok. Bütün okumalar yetki kontrolünden sonra.
 //
-// Sonuçlar özetinin verisi sonuçlar sayfasının veri fonksiyonundan (getTeamResultsPageData) gelir: sprint puanı, seyri,
-// katılım ve yetkinlik değişimleri iki ekranda aynı okuma ve aynı kurallarla hesaplanır.
+// Sonuçlar özetinin verisi sonuçlar sayfasının veri fonksiyonundan (team-results getTeamResultsPageData) gelir: sprint
+// puanı, seyri, katılım ve yetkinlik değişimleri iki ekranda aynı okuma ve aynı kurallarla hesaplanır. Bir feature başka
+// feature'ın veri dosyasını içe aktarmaz (AGENTS.md); okuma fonksiyonunu sayfa verir (loadOverview), yetki kontrolünden
+// sonra çağrılır.
 import "server-only";
 
 import { connection } from "next/server";
 
 import { check, lazyClient, logTo } from "@/features/results/supabase-deps";
-import { getTeamResultsPageData } from "@/features/team-results/data";
 import { fetchAllPages } from "@/features/team-results/fetch-all-pages";
 import { checkPermission, requirePermission } from "@/lib/auth/guard";
 import { callCommentRpc } from "@/lib/comment-rpc";
 
-import { loadSprintDetail, type SprintDetailResult } from "./load-sprint-detail";
+import { loadSprintDetail, type LoadSprintDetailDeps, type SprintDetailResult } from "./load-sprint-detail";
 
-export async function getSprintDetail(sprintId: number, iterationId: number | null): Promise<SprintDetailResult> {
+export async function getSprintDetail(
+  sprintId: number,
+  iterationId: number | null,
+  loadOverview: LoadSprintDetailDeps["loadOverview"],
+): Promise<SprintDetailResult> {
   // Kişiye özel veri: gerçek bir istek beklenir.
   await connection();
 
@@ -33,9 +38,7 @@ export async function getSprintDetail(sprintId: number, iterationId: number | nu
       return auth.ok ? { ok: true } : { ok: false, message: auth.message };
     },
 
-    loadOverview(scope) {
-      return getTeamResultsPageData({ iterationId: scope.iterationId, sprintId: scope.sprintId });
-    },
+    loadOverview,
 
     async listIterationSprints(iterationIds) {
       return check(await (await ortak()).from("sprints").select("id, name, iteration_id").in("iteration_id", iterationIds));

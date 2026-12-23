@@ -57,11 +57,6 @@ export type ResultsSummaryModel = {
 };
 
 export type SummaryOptions = {
-  /**
-   * Eski seçenek (088 öncesi: program ekibi sprint değerlendirmeleri sayfasına giderdi). Artık bütün roller sprint
-   * detayı sayfasına gider (sprintDetailHref); değer yok sayılır.
-   */
-  canOpenSprintPage?: boolean;
   /** Sütun ve kart bağlantısı; verilmezse sprintDetailHref. Örnek veri ornek-<slug> sayfasına bağlar (sample-overview.ts). */
   sprintHref?: (sprint: { sprintId: number; name: string }) => string;
 };
@@ -220,7 +215,7 @@ export function subtitle(previousLabel: string | null, currentLabel: string): st
 // --- Sütunlar ve model ---------------------------------------------------------------------------------------------
 
 /** Sprint detayı sayfası (088): /sonuclar/ekipler/sprint/[key]. */
-export const SPRINT_DETAIL_PATH = "/sonuclar/ekipler/sprint";
+const SPRINT_DETAIL_PATH = "/sonuclar/ekipler/sprint";
 /** Örnek sprint detayı anahtarının öneki: "ornek-360-degerlendirme". */
 export const SAMPLE_SPRINT_KEY_PREFIX = "ornek-";
 

@@ -11,7 +11,7 @@ import { formatScore } from "@/features/team-results/results-overview";
 
 import type { SprintDetailTrendPoint } from "./model";
 
-export const TREND_CHART_HEIGHT = 220;
+const TREND_CHART_HEIGHT = 220;
 export const TREND_COLOR = "var(--accent-default)";
 
 /** Grafiğin y aralığı: altta dolguya, üstte değer etiketine pay bırakılır; değerler eşitse en az 0,1'lik pencere. */

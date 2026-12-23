@@ -87,7 +87,7 @@ function SprintHeader({ sprint }: { sprint: CompetencyChangeSprint }) {
 }
 
 /** İki yönlü çubuk: ortada sıfır ekseni; artış sağa (etiket solda), azalış sola (etiket sağda). */
-export function ChangeBar({ change, maxChange }: { change: number | null; maxChange: number }) {
+function ChangeBar({ change, maxChange }: { change: number | null; maxChange: number }) {
   if (change === null) {
     return (
       <div className="flex h-7 items-center justify-center text-[var(--text-muted-soft)]" data-side="none">

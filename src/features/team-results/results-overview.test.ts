@@ -294,9 +294,7 @@ describe("buildResultsSummaryModel", () => {
 
   it("href: her rolde sprint detayı sayfası; sprintHref verilirse o kullanılır", () => {
     expect(buildResultsSummaryModel(data).columns[0].href).toBe("/sonuclar/ekipler/sprint/41?iterasyon=12");
-    expect(buildResultsSummaryModel(data, { canOpenSprintPage: true }).cards[1].href).toBe(
-      "/sonuclar/ekipler/sprint/41?iterasyon=12",
-    );
+    expect(buildResultsSummaryModel(data).cards[1].href).toBe("/sonuclar/ekipler/sprint/41?iterasyon=12");
     const custom = buildResultsSummaryModel(data, { sprintHref: (sprint) => `/x/${sprint.sprintId}/${sprint.name}` });
     expect(custom.cards[1].href).toBe("/x/41/Kod");
   });

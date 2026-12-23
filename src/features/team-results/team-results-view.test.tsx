@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { TEAM_RESULTS_MESSAGES, type TeamResultsPageData } from "./load-team-results";
 import { ResultsSummarySection, resultsSubtitle } from "./results-overview-view";
-import { SAMPLE_RESULTS_SUMMARY, sampleResultsSummary } from "./sample-overview";
+import { SAMPLE_RESULTS_SUMMARY } from "./sample-overview";
 import { parseTeamResultsTab, SAMPLE_DATA_NOTE, teamResultsHref, TeamResultsView } from "./team-results-view";
 
 const data: TeamResultsPageData = {
@@ -287,7 +287,7 @@ describe("TeamResultsView", () => {
   });
 
   it("086: yayımlanmış sonuç yokken örnek özet, başlıkta Örnek veri rozetiyle gösterilir", () => {
-    const summary = sampleResultsSummary([{ id: 51, name: "Marketplace", iterationId: 9 }], { canOpenSprintPage: true });
+    const summary = SAMPLE_RESULTS_SUMMARY;
     const html = renderToStaticMarkup(
       <TeamResultsView
         data={{ sprints: [], selectedSprint: null, teams: [], programOverview: null }}

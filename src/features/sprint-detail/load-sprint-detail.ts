@@ -2,6 +2,8 @@
 // buildSprintDetailModel ile kurulur. Sıra: yetki (participant_results:read) → sonuçlar özetinin verisi (sprint puanı,
 // seyri, katılım, birleşik yetkinlik puanları; sonuçlar sayfasıyla aynı okuma ve kurallar) → sprintin yayımlanmış
 // dönemleri → ek bölümler. Ek bölümlerden biri okunamazsa o bölüm null olur (kart gizlenir), sayfa düşmez.
+import "server-only";
+
 import { z } from "zod";
 
 import { resultsModeHref } from "@/features/inventory-results/results-mode";
@@ -22,7 +24,10 @@ export type SprintDetailResult = { ok: true; data: SprintDetailModel } | { ok: f
 export interface LoadSprintDetailDeps {
   /** Oturum ve izin kontrolü (requirePermission participant_results:read); reddi kendisi kaydeder. */
   authorize(): Promise<{ ok: true } | { ok: false; message: string }>;
-  /** Sonuçlar sayfasının verisi (team-results getTeamResultsPageData): özet satırları, dönemler, yetkinlikler. */
+  /**
+   * Sonuçlar sayfasının verisi (team-results getTeamResultsPageData; sayfa verir, bu feature onu içe aktarmaz): özet
+   * satırları, dönemler, yetkinlikler.
+   */
   loadOverview(scope: { iterationId: number | null; sprintId: number }): Promise<ActionResult<TeamResultsPageData>>;
   /** ortak.sprints (id, name, iteration_id): verilen dönemlerin sprintleri. */
   listIterationSprints(iterationIds: number[]): Promise<unknown>;

@@ -21,7 +21,7 @@ const BADGE: Record<"highest" | "lowest", { label: string; className: string }> 
   },
 };
 
-export function ScoreBadge({ kind }: { kind: "highest" | "lowest" }) {
+function ScoreBadge({ kind }: { kind: "highest" | "lowest" }) {
   const badge = BADGE[kind];
   return (
     <span
@@ -36,7 +36,7 @@ export function ScoreBadge({ kind }: { kind: "highest" | "lowest" }) {
   );
 }
 
-export function ScoreDelta({ delta }: { delta: number | null }) {
+function ScoreDelta({ delta }: { delta: number | null }) {
   if (delta === null) {
     return (
       <span className="text-[var(--text-muted-soft)]">

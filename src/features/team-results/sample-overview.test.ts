@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatScore, formatSignedDelta, scoreDelta } from "./results-overview";
-import { SAMPLE_RESULTS_SUMMARY as sample, sampleResultsSummary } from "./sample-overview";
+import { SAMPLE_RESULTS_SUMMARY as sample } from "./sample-overview";
 
 describe("SAMPLE_RESULTS_SUMMARY", () => {
   it("average, previous period, participation and counts match the design", () => {
@@ -114,15 +114,5 @@ describe("örnek veride bağlantılar (088)", () => {
     for (const column of sample.columns) {
       expect(column.href).toBe(sample.cards.find((card) => card.sprintId === column.sprintId)?.href);
     }
-  });
-
-  it("kapsamdaki gerçek sprintler ve rol bağlantıyı değiştirmez", () => {
-    const sprints = [
-      { id: 41, name: "Marketplace", iterationId: 9 },
-      { id: 40, name: "360 Değerlendirme", iterationId: 9 },
-    ];
-    const linked = sampleResultsSummary(sprints, { canOpenSprintPage: true });
-    expect(linked).toEqual(sample);
-    expect(sampleResultsSummary()).toEqual(sample);
   });
 });

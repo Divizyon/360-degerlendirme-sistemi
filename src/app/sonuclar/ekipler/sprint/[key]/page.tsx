@@ -10,6 +10,7 @@ import { INVENTORY_ITERATION_PARAM, parsePositiveId } from "@/features/inventory
 import { getSprintDetail } from "@/features/sprint-detail/data";
 import { sampleSprintDetail } from "@/features/sprint-detail/sample";
 import { BACK_LINK_LABEL, SprintDetailView } from "@/features/sprint-detail/sprint-detail-view";
+import { getTeamResultsPageData } from "@/features/team-results/data";
 import { SAMPLE_SPRINT_KEY_PREFIX } from "@/features/team-results/results-overview";
 import { requirePermission } from "@/lib/auth/guard";
 
@@ -81,7 +82,9 @@ async function SprintDetailContent({ params, searchParams }: PageProps) {
   if (sprintId === null) notFound();
 
   // İzin kontrolü (participant_results:read, ret audit_log'a) getSprintDetail'in ilk adımıdır; okumalar ondan sonra.
-  const result = await getSprintDetail(sprintId, iterationId);
+  // Sonuçlar özetinin verisi sonuçlar sayfasının okumasıyla gelir; feature'lar birbirinin veri dosyasını içe aktarmadığı
+  // için (AGENTS.md) okuma fonksiyonunu sayfa verir.
+  const result = await getSprintDetail(sprintId, iterationId, getTeamResultsPageData);
   if (!result.ok) return <ErrorCard message={result.message} backHref={backHref} />;
   return <SprintDetailView model={result.data} />;
 }

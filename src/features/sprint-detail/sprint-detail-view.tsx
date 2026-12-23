@@ -128,7 +128,7 @@ function hasTrend(model: SprintDetailModel): boolean {
 }
 
 /** Büyük iki sütunlu kart; puan, içgörü ve seyrin hiçbiri yoksa çizilmez. */
-export function SprintHeroCard({ model }: { model: SprintDetailModel }) {
+function SprintHeroCard({ model }: { model: SprintDetailModel }) {
   const showTrend = hasTrend(model);
   if (model.score === null && model.insights.length === 0 && !showTrend) return null;
   return (

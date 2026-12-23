@@ -89,15 +89,3 @@ export const SAMPLE_OVERVIEW_DATA: ResultsOverviewData = {
 export const SAMPLE_RESULTS_SUMMARY: ResultsSummaryModel = buildResultsSummaryModel(SAMPLE_OVERVIEW_DATA, {
   sprintHref: (sprint) => sampleSprintDetailHref(sprint.name),
 });
-
-/** Kapsamdaki gerçek sprint (getResultScope().sprints). 088'den beri örnek bağlantılar bunu kullanmaz. */
-export type SampleLinkSprint = { id: number; name: string; iterationId: number | null };
-
-/**
- * Örnek özet (SAMPLE_RESULTS_SUMMARY). Parametreler sayfanın eski çağrısı bozulmasın diye kabul edilir ve yok sayılır:
- * örnek modda bütün bağlantılar örnek sprint detayına gider (088).
- */
-export const sampleResultsSummary: (
-  sprints?: readonly SampleLinkSprint[],
-  options?: { canOpenSprintPage?: boolean },
-) => ResultsSummaryModel = () => SAMPLE_RESULTS_SUMMARY;

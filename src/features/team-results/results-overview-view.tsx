@@ -26,7 +26,7 @@ function deltaClass(value: number): string {
 }
 
 /** Özet satırı (kart değil): solda çok büyük ortalama ve fark, sağda katılım. */
-export function ResultsSummaryRow({ model }: { model: ResultsSummaryModel }) {
+function ResultsSummaryRow({ model }: { model: ResultsSummaryModel }) {
   const { average, averageDelta, previousCaption, participation } = model;
   return (
     <section aria-label="Genel puan ortalaması ve katılım" className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
@@ -71,7 +71,7 @@ export function ResultsSummaryRow({ model }: { model: ResultsSummaryModel }) {
  * Büyük kart: veriden üretilen başlık, alt yazı ve sprint sütunları (4, dar ekranda 2 ve 1 sütun). Sıra modelden gelir
  * (değişime göre büyükten küçüğe).
  */
-export function SprintSummaryCard({ model }: { model: ResultsSummaryModel }) {
+function SprintSummaryCard({ model }: { model: ResultsSummaryModel }) {
   const { columns } = model;
   return (
     <section
@@ -101,7 +101,7 @@ export function SprintSummaryCard({ model }: { model: ResultsSummaryModel }) {
 }
 
 /** Büyük kartın altındaki sprint puan kartları (4, orta ekranda 2, dar ekranda 1 sütun), sprintlerin doğal sırasında. */
-export function SprintScoreCards({ model }: { model: Pick<ResultsSummaryModel, "cards"> }) {
+function SprintScoreCards({ model }: { model: Pick<ResultsSummaryModel, "cards"> }) {
   if (model.cards.length === 0) return null;
   return (
     <section aria-label="Sprint puanları" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
