@@ -81,7 +81,7 @@ describe("AppNav mobile bottom bar", () => {
     expect(extractMobileBottomNav(html)).toBe("");
   });
 
-  it("heads the tablet rail and the mobile top bar with "360°", without the Divizyon mark (Efe, 23 Ara)", () => {
+  it("heads the tablet rail and the mobile top bar with 360°, without the Divizyon mark (Efe, 23 Ara)", () => {
     const html = renderToStaticMarkup(
       <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
     );
