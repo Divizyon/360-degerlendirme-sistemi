@@ -15,6 +15,7 @@ vi.mock("@/lib/sidebar-preference", () => ({ useSidebarMode: () => "button" }));
 import {
   AppNav,
   DESKTOP_SIDEBAR_ID,
+  INITIAL_SIDEBAR_PRESENCE,
   HEAD_BAND_HEIGHT,
   SidebarToggle,
   sidebarExpanded,
@@ -317,18 +318,19 @@ describe("AppNav top bar without search (Efe, 21 Ara)", () => {
   });
 });
 
-describe("sidebarExpanded in the button mode (Efe 22 Ara: no hover mode)", () => {
+describe("sidebarExpanded in the button mode", () => {
   it("opens only with the button", () => {
-    expect(sidebarExpanded({ pinned: false, buttonOpen: false })).toBe(false);
-    expect(sidebarExpanded({ pinned: false, buttonOpen: true })).toBe(true);
+    const inside = { hoverOpen: true, focusOpen: true, dismissed: false };
+    expect(sidebarExpanded({ mode: "button", buttonOpen: false, ...inside })).toBe(false);
+    expect(sidebarExpanded({ mode: "button", buttonOpen: true, ...INITIAL_SIDEBAR_PRESENCE })).toBe(true);
   });
 
-  it("renders closed in the button mode, with the menu button and no hover mode", () => {
+  it("renders closed in the button mode, with the menu button", () => {
     const html = renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
     const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const aside = html.slice(asideStart, html.indexOf(">", asideStart));
     expect(aside).toContain(`data-expanded="false"`);
     expect(aside).toContain(`data-pinned="false"`);
-    expect(aside).not.toContain("data-auto-open");
+    expect(aside).toContain(`data-auto-open="false"`);
   });
 });
