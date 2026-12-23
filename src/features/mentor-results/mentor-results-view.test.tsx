@@ -38,7 +38,7 @@ describe("MentorResultsView", () => {
     expect(html).toContain("Sonuçlarım");
     // Efe (23 Ara): no description under the title (the period is in the select).
     expect(html).not.toContain("Ekibindeki üyelerin sana yaptığı değerlendirmenin özeti");
-    expect(html).toContain("<b>anonimdir</b>");
+    expect(html).toContain("Üye değerlendirmeleri anonimdir");
     // Every period: mean of 3,9 and 4,1; best and weakest competency; 8 + 9 evaluations.
     expect(html).toContain("Genel ortalama: 4,0");
     expect(html).toMatch(/En yüksek[\s\S]*?4,3[\s\S]*?Teknik kararlar[\s\S]*?En düşük[\s\S]*?3,7[\s\S]*?Ürün kararları/);

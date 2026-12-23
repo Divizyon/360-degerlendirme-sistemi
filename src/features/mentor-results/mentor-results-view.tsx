@@ -39,13 +39,11 @@ export function MentorResultsView({
   comments?: React.ReactNode;
 }) {
   const selected = data.selectedPeriod;
+  // One small line instead of a coloured box (Efe, 23 Ara); still visible without a click.
   const note = (
-    <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
-      <VenetianMask className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" aria-hidden="true" />
-      <span className="max-w-[65ch]">
-        Üye → mentor değerlendirmesi <b>anonimdir</b>. Kimin hangi puanı verdiği gösterilmez; sonuçlar dönem yayımlanınca
-        görünür.
-      </span>
+    <p className="flex items-center gap-1.5 text-sm text-[var(--text-secondary)]">
+      <VenetianMask className="size-4 shrink-0" aria-hidden="true" />
+      <span>Üye değerlendirmeleri anonimdir; kimin hangi puanı verdiği gösterilmez.</span>
     </p>
   );
 
