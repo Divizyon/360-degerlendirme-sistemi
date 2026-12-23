@@ -244,17 +244,16 @@ export function AppNav({
             aria-label="Divizyon 360° Değerlendirme"
             className="relative flex h-full w-full items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
           >
-            {/* Closed rail (#236): the short "360°" centred; it fades out as the menu opens. */}
+            {/* Closed rail: the square Divizyon mark, centred; it fades out as the menu opens. */}
             <span
               aria-hidden="true"
-              data-sidebar-wordmark="rail"
+              data-sidebar-mark="rail"
               className={cn(
-                "pointer-events-none absolute top-1/2 left-[11px] inline-flex -translate-y-1/2 whitespace-nowrap transition-opacity group-data-[expanded=true]/side:opacity-0",
-                MENU_WORDMARK_BASE,
+                "pointer-events-none absolute top-1/2 left-4 inline-flex -translate-y-1/2 whitespace-nowrap transition-opacity group-data-[expanded=true]/side:opacity-0",
                 SIDEBAR_MOTION,
               )}
             >
-              <Wordmark360 variant="compact" className="text-[22px]" />
+              <AppLogo variant="light" compact compactSize="md" />
             </span>
             {/* Open menu: the "Divizyon" logo with the "360° Değerlendirme" wordmark under it
                 (Efe, 23 Ara: the wordmark left the top bar and became the logo's subtitle). */}
@@ -380,10 +379,8 @@ export function AppNav({
                 MENU_WORDMARK_BASE,
               )}
             >
-              {/* Efe (22 Ara): the short wordmark ("360°") in place of the Divizyon mark. */}
-              <span aria-hidden="true" data-sidebar-wordmark="" className="inline-flex">
-                <Wordmark360 className="text-[20px] lg:text-[20px]" />
-              </span>
+              {/* The square Divizyon mark, the same as on the closed desktop menu. */}
+              <AppLogo variant="light" compact compactSize="md" />
             </Link>
           </div>
 

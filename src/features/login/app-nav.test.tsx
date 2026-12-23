@@ -199,13 +199,13 @@ describe("AppNav desktop shell", () => {
     expect(head).toContain('src="/brand/divizyon-logo-dark.svg"');
     expect(head).toContain('src="/brand/divizyon-logo-light.svg"');
     expect(head).not.toContain("divizyon-stack-light");
-    // Closed rail (#236): only the short "360°", on the menu's text token; it fades out as the menu opens.
-    const railIndex = head.indexOf('data-sidebar-wordmark="rail"');
+    // Closed rail: the square mark (dark box on the light menu, light box on the dark one), no wordmark.
+    const railIndex = head.indexOf('data-sidebar-mark="rail"');
     expect(railIndex).toBeGreaterThan(-1);
-    const rail = head.slice(railIndex, head.indexOf("</span></span>", railIndex));
-    expect(rail).toContain('data-wordmark-variant="compact"');
-    expect(rail).not.toContain("data-wordmark-subtitle");
-    expect(head).toContain("[--text-primary:var(--sidebar-active-text)]");
+    const rail = head.slice(railIndex, head.indexOf('data-sidebar-wordmark=""'));
+    expect(rail).toContain("/brand/divizyon-mark-dark.svg");
+    expect(rail).toContain("/brand/divizyon-mark-light.svg");
+    expect(rail).not.toContain("data-wordmark-variant");
     expect(head).toContain("group-data-[expanded=true]/side:opacity-0");
   });
 
