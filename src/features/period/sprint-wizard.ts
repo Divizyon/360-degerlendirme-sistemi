@@ -52,7 +52,7 @@ export const SPRINT_WIZARD_STEPS = [
 
 export type SprintWizardStepId = (typeof SPRINT_WIZARD_STEPS)[number]["id"];
 
-export const SPRINT_WIZARD_TITLE = "Sprint değerlendirmesi oluştur";
+export const SPRINT_WIZARD_TITLE = "Sprint Değerlendirmesi Oluştur";
 
 export const LAST_SPRINT_WIZARD_STEP = SPRINT_WIZARD_STEPS.length - 1;
 

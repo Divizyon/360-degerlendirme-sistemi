@@ -24,7 +24,7 @@ export const PERIOD_PARAM = "donem";
 
 const EMPTY_CELL = "—";
 const SCALE = "(1–5)";
-const TITLE = "Ekip sonuçları";
+const TITLE = "Ekip Sonuçları";
 
 const TYPE_LABELS: Record<MentorTeamRaterType, string> = {
   self: "Öz",

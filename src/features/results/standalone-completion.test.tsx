@@ -396,12 +396,12 @@ describe("CompletionViewTabs", () => {
       <CompletionViewTabs activeView="bagimsiz" selectedIterationId="8" />,
     );
 
-    expect(html).toContain("Sprint bazlı");
-    expect(html).toContain("Sprintten bağımsız");
+    expect(html).toContain("Sprint Bazlı");
+    expect(html).toContain("Sprintten Bağımsız");
     expect(html).toContain('href="/ilerleme?donem=8"');
     expect(html).toContain('href="/ilerleme?gorunum=bagimsiz&amp;donem=8"');
     expect(html).toMatch(
-      /<a[^>]*aria-current="page"[^>]*href="\/ilerleme\?gorunum=bagimsiz&amp;donem=8"[^>]*>Sprintten bağımsız<\/a>/,
+      /<a[^>]*aria-current="page"[^>]*href="\/ilerleme\?gorunum=bagimsiz&amp;donem=8"[^>]*>Sprintten Bağımsız<\/a>/,
     );
   });
 
@@ -427,8 +427,8 @@ describe("StandaloneCompletionView", () => {
     );
 
     expect(html).toContain("Sprintten bağımsız değerlendirme bulunmuyor");
-    expect(html).toContain("Sprint bazlı");
-    expect(html).toContain("Sprintten bağımsız");
+    expect(html).toContain("Sprint Bazlı");
+    expect(html).toContain("Sprintten Bağımsız");
     expect(html).not.toContain("<table");
   });
 

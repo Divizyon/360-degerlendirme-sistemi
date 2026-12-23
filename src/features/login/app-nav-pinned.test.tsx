@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/sidebar-preference", () => ({ useSidebarMode: () => "pinned" }));
 
-import { AppNav, DESKTOP_SIDEBAR_ID, sidebarExpanded } from "./app-nav";
+import { AppNav, DESKTOP_SIDEBAR_ID, INITIAL_SIDEBAR_PRESENCE, sidebarExpanded } from "./app-nav";
 
 function render() {
   return renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
@@ -33,10 +33,10 @@ describe("AppNav with the menu always open (Efe rev48)", () => {
     expect(html).toMatch(/data-sidebar-backdrop="" data-visible="false"/);
   });
 
-  it("closes the menu before the first paint on a device that chose the button mode", () => {
+  it("closes the menu before the first paint on a device that chose the button or hover mode", () => {
     const html = render();
     const end = html.indexOf("</aside>");
-    expect(html.slice(end, end + 400)).toMatch(/^<\/aside><script>\(function\(\)\{try\{if\(localStorage\.getItem\("divizyon\.sidebar\.mode"\)==="button"\)/);
+    expect(html.slice(end, end + 400)).toMatch(/^<\/aside><script>\(function\(\)\{try\{var m=localStorage\.getItem\("divizyon\.sidebar\.mode"\);if\(m==="button"\|\|m==="hover"\)/);
   });
 
   it("moves the top bar beside the open menu on desktop only", () => {
@@ -93,10 +93,12 @@ describe("AppNav with the menu always open (Efe rev48)", () => {
 });
 
 describe("sidebarExpanded pinned (Efe rev48)", () => {
+  const closed = { buttonOpen: false, ...INITIAL_SIDEBAR_PRESENCE };
+
   it("stays open whatever happens; the button mode opens only with the button", () => {
-    expect(sidebarExpanded({ pinned: true, buttonOpen: false })).toBe(true);
-    expect(sidebarExpanded({ pinned: true, buttonOpen: true })).toBe(true);
-    expect(sidebarExpanded({ pinned: false, buttonOpen: true })).toBe(true);
-    expect(sidebarExpanded({ pinned: false, buttonOpen: false })).toBe(false);
+    expect(sidebarExpanded({ ...closed, mode: "pinned" })).toBe(true);
+    expect(sidebarExpanded({ ...closed, mode: "pinned", dismissed: true })).toBe(true);
+    expect(sidebarExpanded({ ...closed, mode: "button", buttonOpen: true })).toBe(true);
+    expect(sidebarExpanded({ ...closed, mode: "button" })).toBe(false);
   });
 });

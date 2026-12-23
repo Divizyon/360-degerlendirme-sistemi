@@ -86,7 +86,7 @@ export function TeamOverviewView({
     return (
       <section className="space-y-6" aria-labelledby="team-overview-heading">
         <PageHeader
-          title="Genel bakış"
+          title="Genel Bakış"
           titleId="team-overview-heading"
           actions={selects}
         />
@@ -103,7 +103,7 @@ export function TeamOverviewView({
   if (!selectedPeriod || !completion) {
     return (
       <section className="space-y-6" aria-labelledby="team-overview-heading">
-        <PageHeader title="Genel bakış" titleId="team-overview-heading" />
+        <PageHeader title="Genel Bakış" titleId="team-overview-heading" />
         <Card>
           <CardContent className="py-8 text-center">
             <p className="text-sm text-muted-foreground">
@@ -147,7 +147,7 @@ export function TeamOverviewView({
   return (
     <section className="space-y-6" aria-labelledby="team-overview-heading">
       <PageHeader
-        title="Genel bakış"
+        title="Genel Bakış"
         titleId="team-overview-heading"
         actions={selects}
       />

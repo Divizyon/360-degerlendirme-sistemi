@@ -85,7 +85,7 @@ describe("StandaloneCreateView", () => {
     const html = renderToStaticMarkup(<StandaloneCreateView data={DATA} />);
 
     expect(html).toMatch(/<a [^>]*href="\/donemler\?donem=8"[^>]*>.*Güz 2026 Dönemi<\/a>/);
-    expect(html).toMatch(/<h1[^>]*>Sprintten bağımsız değerlendirme<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>Sprintten Bağımsız Değerlendirme<\/h1>/);
     for (const title of ["Form", "Dolduracak kişiler", "Değerlendirme ilişkisi", "Ad ve süre", "Özet"]) {
       expect(html).toMatch(new RegExp(`<h2[^>]*>${title}</h2>`));
     }

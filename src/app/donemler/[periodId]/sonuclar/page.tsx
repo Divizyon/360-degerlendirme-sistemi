@@ -12,7 +12,7 @@ import { readFocusParticipantId, readReturnPath } from "@/features/results/parti
 import { ResultsView } from "@/features/results/results-view";
 
 export const metadata: Metadata = {
-  title: "Dönem sonuçları",
+  title: "Dönem Sonuçları",
 };
 
 type PeriodResultsPageProps = {

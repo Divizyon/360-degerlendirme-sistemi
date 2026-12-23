@@ -116,7 +116,7 @@ export function BankQuestionForm({ question, competencies }: BankQuestionFormPro
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <div className="flex flex-col gap-2">
         <BackLink href={QUESTION_BANK_PATH}>Soru havuzuna dön</BackLink>
-        <h1>{isNew ? "Yeni soru" : "Soruyu düzenle"}</h1>
+        <h1>{isNew ? "Yeni Soru" : "Soruyu Düzenle"}</h1>
         {isNew && (
           <p className="text-sm text-[var(--text-secondary)]">
             Soru havuza eklenir; dönemlere havuzdan eklenebilir.

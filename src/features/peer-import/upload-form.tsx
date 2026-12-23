@@ -161,7 +161,7 @@ export function PeerImportUploadForm({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Akran değerlendirmesi aktarımı"
+        title="Akran Değerlendirmesi Aktarımı"
         description="Dışarıda (ör. Google Forms) toplanan akran değerlendirmelerini CSV ya da XLSX dosyasıyla sisteme aktar."
       />
 

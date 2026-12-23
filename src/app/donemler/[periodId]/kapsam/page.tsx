@@ -11,7 +11,7 @@ import { PeriodScopeView } from "@/features/period-scope/period-scope-view";
 import { PERIOD_SCOPE_MESSAGES } from "@/features/period-scope/rules";
 
 export const metadata: Metadata = {
-  title: "Dönem kapsamı",
+  title: "Dönem Kapsamı",
 };
 
 export default function PeriodScopePage({ params }: { params: Promise<{ periodId: string }> }) {

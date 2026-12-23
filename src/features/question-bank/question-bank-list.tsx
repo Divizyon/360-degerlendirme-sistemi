@@ -59,7 +59,7 @@ export function QuestionBankList({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Soru havuzu"
+        title="Soru Havuzu"
         // Efe (23 Ara): no description; without it the buttons start at the left (PageHeader).
         actions={
           <>

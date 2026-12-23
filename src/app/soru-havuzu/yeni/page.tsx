@@ -9,7 +9,7 @@ import { BackLink } from "@/components/ui-kit/back-link";
 import { QUESTION_BANK_PATH } from "@/features/question-bank/schemas";
 
 export const metadata: Metadata = {
-  title: "Yeni soru",
+  title: "Yeni Soru",
 };
 
 export default function NewBankQuestionPage() {

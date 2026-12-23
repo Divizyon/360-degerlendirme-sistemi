@@ -9,8 +9,8 @@ import type { FeedbackScope, FeedbackScopeSelect } from "./feedback-scope";
 import { ALL_TEAMS_VALUE, buildGivenFeedbackHref, TEAM_PARAM, type FeedbackHubTab } from "./given-feedback";
 
 const TABS = [
-  { key: "gelen", label: "Gelen geri bildirimler", href: "/geri-bildirimler" },
-  { key: "verilen", label: "Verdiğim geri bildirimler", href: "/geri-bildirimler?gorunum=verilen" },
+  { key: "gelen", label: "Gelen Geri Bildirimler", href: "/geri-bildirimler" },
+  { key: "verilen", label: "Verdiğim Geri Bildirimler", href: "/geri-bildirimler?gorunum=verilen" },
 ] as const;
 
 // Same as Sonuçlar: on phones the labels share a width and the selects fill the row; one row on wide screens.

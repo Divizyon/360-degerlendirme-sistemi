@@ -7,7 +7,7 @@ import { getQuestionImportOptions } from "@/features/question-import/load-option
 import { QuestionImportForm } from "@/features/question-import/question-import-form";
 
 export const metadata: Metadata = {
-  title: "Toplu soru yükleme",
+  title: "Toplu Soru Yükleme",
 };
 
 export default function QuestionImportPage() {
@@ -36,7 +36,7 @@ async function QuestionImportContent() {
   if (!result.ok) {
     return (
       <MessageCard>
-        <h1 className="mb-2">Toplu soru yükleme</h1>
+        <h1 className="mb-2">Toplu Soru Yükleme</h1>
         <StatusMessage variant="error">
           {result.message}
         </StatusMessage>

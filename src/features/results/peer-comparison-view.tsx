@@ -84,7 +84,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
     <section className="space-y-6" aria-labelledby="peer-comparison-heading">
       <BackLink href={GROWTH_COMPARISON_PATH}>Gelişim karşılaştırması</BackLink>
       <PageHeader
-        title="Akran değerlendirmeleri karşılaştırması"
+        title="Akran Değerlendirmeleri Karşılaştırması"
         titleId="peer-comparison-heading"
         actions={
           <>

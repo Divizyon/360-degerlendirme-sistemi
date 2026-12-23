@@ -118,7 +118,7 @@ export function SprintResultsLink({ iterationId = null }: { iterationId?: number
       data-print-hidden
       className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
     >
-      Sprint sonuçları
+      Sprint Sonuçları
       <ArrowRight aria-hidden="true" className="size-4" />
     </Link>
   );

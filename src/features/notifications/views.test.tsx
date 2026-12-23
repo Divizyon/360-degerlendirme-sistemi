@@ -89,7 +89,7 @@ describe("SettingsView", () => {
     expect(html).not.toMatch(/koyu|karanlık/i);
   });
 
-  it("has a Menü ayarları section with two menu modes, Her zaman açık chosen by default (Efe rev48, 22 Ara)", () => {
+  it("has a Menü ayarları section with three menu modes, Her zaman açık chosen by default (Efe rev48, 22-23 Ara)", () => {
     const html = renderToStaticMarkup(
       <SettingsView initial={{ notifyReminder: true, notifyPeriod: false, notifyResults: true, notifyAccess: true }} />,
     );
@@ -98,15 +98,15 @@ describe("SettingsView", () => {
     const menu = html.slice(html.indexOf("Menü ayarları"));
     const card = menu.slice(menu.indexOf("<fieldset"), menu.indexOf("</fieldset>"));
     expect(card).toContain("<legend");
-    expect(card.match(/<input[^>]*type="radio"[^>]*>/g)?.filter((input) => input.includes('name="menu-mode"'))).toHaveLength(2);
+    expect(card.match(/<input[^>]*type="radio"[^>]*>/g)?.filter((input) => input.includes('name="menu-mode"'))).toHaveLength(3);
     const text = card.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(text).toContain("Menü düğmesiyle aç");
-    expect(text).not.toContain("Fareyle");
+    expect(text).toContain("Fareyle aç");
     expect(text).toContain("Her zaman açık");
     // Default (server, no saved choice): always open.
     expect(card).toMatch(/<input[^>]*id="menu-mode-pinned"[^>]*checked=""/);
     expect(card).not.toMatch(/<input[^>]*id="menu-mode-button"[^>]*checked=""/);
-    expect(card).not.toContain("menu-mode-hover");
+    expect(card).not.toMatch(/<input[^>]*id="menu-mode-hover"[^>]*checked=""/);
     expect(card).toContain('aria-describedby="menu-mode-pinned-desc"');
   });
 });

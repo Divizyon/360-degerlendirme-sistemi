@@ -27,7 +27,7 @@ type ReadStorage = Pick<Storage, "getItem">;
 type WriteStorage = Pick<Storage, "setItem">;
 
 // Efe rev48: the desktop side menu mode is a device preference kept in localStorage like the
-// theme; no backend. Efe (22 Ara): "pinned" (default, also on any storage error) or "button".
+// theme; no backend. Efe (22 Ara): "pinned" (default, also on any storage error), "hover" (23 Ara) or "button".
 
 export function readSidebarMode(storage?: ReadStorage | null): SidebarMode {
   if (!storage) return DEFAULT_SIDEBAR_MODE;

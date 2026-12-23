@@ -51,7 +51,7 @@ export function MyInventoryProgressView({ data }: { data: MyInventoryPageData })
     <section className="flex w-full flex-col gap-6" aria-labelledby="inventory-progress-heading">
       <div className="flex flex-col gap-3">
         <BackLink href="/sonuclarim">Sonuçlarıma dön</BackLink>
-        <h1 id="inventory-progress-heading">Envanter gelişimi</h1>
+        <h1 id="inventory-progress-heading">Envanter Gelişimi</h1>
         {progress ? (
           <p className="text-sm text-[var(--text-secondary)]">{progress.group.label}</p>
         ) : null}

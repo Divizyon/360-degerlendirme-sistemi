@@ -69,7 +69,7 @@ describe("getNavGroupsForRole", () => {
     const groups = getNavGroupsForRole("direktor");
     expect(groups.map((group) => group.label)).toEqual(["Sonuçlar"]);
     expect(groups.map((group) => group.items.map((item) => ({ href: item.href, label: item.label })))).toEqual([
-      [{ href: "/sonuclar/ekipler", label: "Sprint sonuçları" }],
+      [{ href: "/sonuclar/ekipler", label: "Sprint Sonuçları" }],
     ]);
   });
 
@@ -199,7 +199,7 @@ describe("findActiveNavHref", () => {
   });
 
   it("resolves mobile page title from matched item, standalone pages, or falls back", () => {
-    expect(getMobilePageTitle("/sonuclar/ekipler", programItems)).toBe("Sprint sonuçları");
+    expect(getMobilePageTitle("/sonuclar/ekipler", programItems)).toBe("Sprint Sonuçları");
     expect(getMobilePageTitle("/donemler/123", programItems)).toBe("Dönemler");
     expect(getMobilePageTitle("/profilim", programItems)).toBe("Profilim");
     expect(getMobilePageTitle("/bilinmeyen", programItems)).toBe("360° Değerlendirme");
@@ -216,10 +216,10 @@ describe("getBreadcrumb", () => {
     expect(getBreadcrumb("/yetkinlikler/abc/duzenle", groups)).toBeNull();
     // Efe rev35: a team's detail page sits under "Genel bakış".
     expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe(getBreadcrumb("/genel-bakis", groups)?.page);
-    expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe("Genel bakış");
+    expect(getBreadcrumb("/genel-bakis/7", groups)?.page).toBe("Genel Bakış");
     expect(getBreadcrumb("/akran-inceleme-yetkisi", groups)).toEqual({
       group: "Yönetim",
-      page: "Hesap yetkisi",
+      page: "Hesap Yetkisi",
     });
     // The peer-review records page was removed (Efe, 21 Ara).
     expect(getBreadcrumb("/akran-degerlendirme-kayitlari", groups)).toBeNull();
@@ -263,8 +263,8 @@ describe("Gelişim karşılaştırması (Efe, 21 Ara)", () => {
   it("names the /karsilastirma item Gelişim karşılaştırması on desktop, mobile and in the breadcrumb", () => {
     const desktop = getNavItemsForRole("program_ekibi").find((item) => item.href === "/karsilastirma/gelisim");
     const mobile = getMobileNavForRole("program_ekibi").moreItems.find((item) => item.href === "/karsilastirma/gelisim");
-    expect(desktop?.label).toBe("Gelişim karşılaştırması");
-    expect(mobile?.mobileLabel ?? mobile?.label).toBe("Gelişim karşılaştırması");
-    expect(getBreadcrumb("/karsilastirma/akran", getNavGroupsForRole("program_ekibi"))?.page).toBe("Gelişim karşılaştırması");
+    expect(desktop?.label).toBe("Gelişim Karşılaştırması");
+    expect(mobile?.mobileLabel ?? mobile?.label).toBe("Gelişim Karşılaştırması");
+    expect(getBreadcrumb("/karsilastirma/akran", getNavGroupsForRole("program_ekibi"))?.page).toBe("Gelişim Karşılaştırması");
   });
 });

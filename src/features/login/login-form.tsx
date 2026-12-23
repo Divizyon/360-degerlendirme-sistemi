@@ -50,7 +50,7 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
   return (
     <Card className="w-full max-w-md shadow-[var(--shadow-pop)] [--card-spacing:24px] sm:[--card-spacing:32px]">
       <CardHeader>
-        <h1 className="text-h2">{email ? "Kodu girin" : "Giriş yap"}</h1>
+        <h1 className="text-h2">{email ? "Kodu Girin" : "Giriş Yap"}</h1>
         <CardDescription>
           {email
             ? `${email} adresine gönderilen ${OTP_LENGTH} haneli kodu girin.`

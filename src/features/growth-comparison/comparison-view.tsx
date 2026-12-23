@@ -194,7 +194,7 @@ export function GrowthComparisonView({ kind, options, comparison }: GrowthCompar
   return (
     <section className="space-y-5" aria-labelledby="growth-heading">
       <BackLink href={GROWTH_PATH}>Karşılaştırma ana sayfası</BackLink>
-      <PageHeader title="Gelişim karşılaştırması" titleId="growth-heading" actions={<KindTabs kind={kind} />} />
+      <PageHeader title="Gelişim Karşılaştırması" titleId="growth-heading" actions={<KindTabs kind={kind} />} />
 
       {!comparison || !labels ? (
         <EmptyState

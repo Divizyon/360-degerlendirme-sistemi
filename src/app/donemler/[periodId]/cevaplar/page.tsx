@@ -10,7 +10,7 @@ import { InventoryAnswersView } from "@/features/period/inventory-answers-view";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
 
 export const metadata: Metadata = {
-  title: "Envanter cevapları",
+  title: "Envanter Cevapları",
 };
 
 export default function InventoryAnswersPage({

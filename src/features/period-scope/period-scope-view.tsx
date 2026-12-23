@@ -91,7 +91,7 @@ export function PeriodScopeView({ data, onAdd, onRemove }: PeriodScopeViewProps)
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1>{data.period.title} · Dönem kapsamı</h1>
+          <h1>{data.period.title} · Dönem Kapsamı</h1>
           <Badge variant={statusMeta.variant} className={statusMeta.className}>
             {statusMeta.label}
           </Badge>

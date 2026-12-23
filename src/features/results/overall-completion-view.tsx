@@ -113,7 +113,7 @@ export function OverallCompletionView({
   if (selectedPeriod && !completion && data.scope) {
     return (
       <section className="space-y-6" aria-labelledby="overall-completion-heading">
-        <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+        <PageHeader title="Değerlendirme Takibi" titleId="overall-completion-heading" />
         {tabs(periodSelect)}
         <EmptyState
           icon={<ListChecks />}
@@ -128,7 +128,7 @@ export function OverallCompletionView({
   if (!selectedPeriod || !completion) {
     return (
       <section className="space-y-6" aria-labelledby="overall-completion-heading">
-        <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+        <PageHeader title="Değerlendirme Takibi" titleId="overall-completion-heading" />
         {tabs(null)}
 
         <Card>
@@ -155,7 +155,7 @@ export function OverallCompletionView({
 
   return (
     <section className="space-y-6" aria-labelledby="overall-completion-heading">
-      <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+      <PageHeader title="Değerlendirme Takibi" titleId="overall-completion-heading" />
       {tabs(
         <>
           {periodSelect}

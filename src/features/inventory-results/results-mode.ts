@@ -12,8 +12,8 @@ export type ResultsMode = "sprint" | "envanter";
 
 /** Görünümlerin adı (sayfa başlığı). */
 export const RESULTS_MODES: readonly { id: ResultsMode; label: string }[] = [
-  { id: "sprint", label: "Sprint sonuçları" },
-  { id: "envanter", label: "Envanter sonuçları" },
+  { id: "sprint", label: "Sprint Sonuçları" },
+  { id: "envanter", label: "Envanter Sonuçları" },
 ];
 
 /** Ekip seçicinin ilk seçeneği: sprintin bütün ekipleri (program geneli). */

@@ -58,7 +58,7 @@ export function ResultsView({
       <>
         <div className="flex flex-col gap-3">
           <ParticipantFocusBar periodId={data.period.id} name={focused.name} returnPath={returnPath} />
-          <h1>{data.period.title ?? "Değerlendirme dönemi"} · Sonuçlar</h1>
+          <h1>{data.period.title ?? "Değerlendirme Dönemi"} · Sonuçlar</h1>
           {hasResults && (
             <p className="text-sm text-[var(--text-secondary)]">Son hesaplama: {formatDateTime(data.computedAt!)}</p>
           )}
@@ -83,7 +83,7 @@ export function ResultsView({
   return (
     <>
       <div className="flex flex-col gap-3">
-        <h1>{data.period.title ?? "Değerlendirme dönemi"} · Sonuçlar</h1>
+        <h1>{data.period.title ?? "Değerlendirme Dönemi"} · Sonuçlar</h1>
         <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <ResultsStatusStepper steps={resultSteps(data)} />
           <div data-results-actions="" className="flex flex-wrap items-start gap-3">

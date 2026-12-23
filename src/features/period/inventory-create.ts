@@ -30,7 +30,7 @@ import {
   type SprintWizardScheduleErrors,
 } from "./sprint-wizard-schedule";
 
-export const INVENTORY_CREATE_TITLE = "Envanter testi oluştur";
+export const INVENTORY_CREATE_TITLE = "Envanter Testi Oluştur";
 
 /** True for `/donemler/yeni?tur=envanter`. */
 export function isInventoryCreateRequest(params: SearchParams): boolean {

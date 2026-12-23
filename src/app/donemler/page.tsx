@@ -17,10 +17,10 @@ import {
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Değerlendirme dönemleri",
+  title: "Değerlendirme Dönemleri",
 };
 
-const PAGE_TITLE = "Değerlendirme dönemleri";
+const PAGE_TITLE = "Değerlendirme Dönemleri";
 
 export default function PeriodsPage({ searchParams }: PageProps<"/donemler">) {
   return (

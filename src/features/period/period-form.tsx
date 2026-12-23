@@ -163,7 +163,7 @@ export function PeriodForm({ sprints, teams, period }: PeriodFormProps) {
   return (
     <Card className="mx-auto w-full max-w-4xl">
       <CardHeader>
-        <CardTitle as="h1">{isEdit ? "Dönemi düzenle" : "Yeni değerlendirme dönemi"}</CardTitle>
+        <CardTitle as="h1">{isEdit ? "Dönemi Düzenle" : "Yeni Değerlendirme Dönemi"}</CardTitle>
         <CardDescription>
           {isEdit
             ? isSystem

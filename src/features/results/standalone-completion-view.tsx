@@ -81,7 +81,7 @@ export function StandaloneCompletionView({
   return (
     <section className="space-y-6" aria-labelledby="overall-completion-heading">
       {/* Efe (23 Ara): no description line; the view tabs at the top with the Dönem toolbar (like Sonuçlar). */}
-      <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+      <PageHeader title="Değerlendirme Takibi" titleId="overall-completion-heading" />
       <CompletionViewTabs activeView="bagimsiz" selectedIterationId={selectedIterationId}>
         {data.iterations.length > 0 && data.selectedIteration ? (
           <PeriodSelect

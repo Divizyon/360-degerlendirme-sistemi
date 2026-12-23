@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { legacySprintDetailRedirect } from "@/features/sprint-detail/routes";
 
 export const metadata: Metadata = {
-  title: "Sprint sonuçları",
+  title: "Sprint Sonuçları",
 };
 
 type PageProps = {

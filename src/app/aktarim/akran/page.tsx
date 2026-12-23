@@ -11,7 +11,7 @@ import { ResultsBackLink } from "@/features/team-results/imports-link";
 import { requireRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: "Akran değerlendirmesi aktarımı",
+  title: "Akran Değerlendirmesi Aktarımı",
 };
 
 const NO_PERIODS =
@@ -60,7 +60,7 @@ async function PeerImportContent() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Akran değerlendirmesi aktarımı"
+          title="Akran Değerlendirmesi Aktarımı"
           description="Dışarıda (ör. Google Forms) toplanan akran değerlendirmelerini CSV ya da XLSX dosyasıyla sisteme aktar."
         />
         <ErrorCard message={NO_PERIODS} />

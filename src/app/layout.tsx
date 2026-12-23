@@ -66,7 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        {/* Efe rev48 / 22 Ara: the menu width before first paint (pinned by default; button mode narrows), so the content does not jump. */}
+        {/* Efe rev48 / 22 Ara: the menu width before first paint (pinned by default; button and hover modes narrow), so the content does not jump. */}
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">

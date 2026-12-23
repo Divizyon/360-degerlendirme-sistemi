@@ -74,7 +74,7 @@ describe("TeamResultsView", () => {
     for (const audience of ["program", "director"] as const) {
       const html = renderToStaticMarkup(<TeamResultsView data={data} audience={audience} />);
       expect(html).not.toContain("Yayımlanmış ekiplerin");
-      expect(html).toMatch(/<h1[^>]*>Sprint sonuçları<button[^>]*aria-label="[^"]+"/);
+      expect(html).toMatch(/<h1[^>]*>Sprint Sonuçları<button[^>]*aria-label="[^"]+"/);
     }
   });
 
@@ -98,7 +98,7 @@ describe("TeamResultsView", () => {
       <TeamResultsView data={data} people={<section data-slot="sprint-people" />} />,
     );
     expect(overview).toContain('aria-label="Sonuçlar bölümleri"');
-    expect(overview).toMatch(/aria-current="page" class="[^"]*" href="\?sprint=2">Genel bakış</);
+    expect(overview).toMatch(/aria-current="page" class="[^"]*" href="\?sprint=2">Genel Bakış</);
     expect(overview).toContain('href="?sprint=2&amp;sekme=kisiler">Kişiler<');
     expect(overview).toContain("Program geneli");
     expect(overview).not.toContain('data-slot="sprint-people"');
@@ -127,7 +127,7 @@ describe("TeamResultsView", () => {
 
     expect(html).toContain(TEAM_RESULTS_MESSAGES.noPublished);
     expect(html).toContain('data-slot="empty-state"');
-    expect(html).toMatch(/<h1[^>]*>Sprint sonuçları</);
+    expect(html).toMatch(/<h1[^>]*>Sprint Sonuçları</);
     expect(html).not.toContain('aria-label="Değerlendirme dönemi"');
   });
 
@@ -311,7 +311,7 @@ describe("TeamResultsView", () => {
         overview={<section data-slot="summary-test">Özet</section>}
       />,
     );
-    expect(html).toMatch(/<h1[^>]*>Sprint sonuçları</);
+    expect(html).toMatch(/<h1[^>]*>Sprint Sonuçları</);
     expect(html).toContain("Gösterilecek ekip sonucu yok");
     expect(html).toContain(TEAM_RESULTS_MESSAGES.noPublished);
     expect(html).not.toContain('data-slot="summary-test"');

@@ -196,13 +196,14 @@ Bu temada hap/yuvarlak biçim yoktur; yukarıdaki üç istisna dışında her yu
 - **Masaüstü:** solda sabit yan menü (236px), sağda içerik. İçerik en fazla 1200px genişlikte, ortalanmaz, sola yaslı.
 - **Mobil:** yan menü yerine üstte logo ve sayfa adı, altta sabit alt menü (rol başına en fazla 5 sekme, aşağıdaki tablo). Dokunma hedefi en az 44px.
 - **Yan menü rengi:** koyu (`--bg-inverse`), PO onaylı (14 Aralık). Seçili öğenin solunda 3px turuncu çizgi. Menü yazısı `--text-on-inverse`, ikincil yazı %70 beyaz.
+- **Gezinme etiketleri ve sayfa başlıkları: Her Kelime Büyük (Efe, 23 Ara).** Menü öğeleri, sayfa içi sekmeler, profil menüsü ve sayfa başlığı (h1) her kelimede büyük harfle başlar: "Soru Havuzu", "Süre ve Kurallar". "ve", "ile", "de/da", "mi" küçük kalır. Metin kodda böyle yazılır; CSS `text-transform` kullanılmaz (Türkçe i → İ). Ortak bir etiketten geliyorsa `titleCaseTr` (`src/lib/title-case.ts`). Kart başlıkları, butonlar, açıklamalar ve kişi, ekip, dönem adları değişmez.
 - **Menü içeriği:** Menüde yalnızca var olan sayfalar yer alır ve her rol kendi menüsünü görür (kaynak: `src/features/login/nav-items.ts`). Menü yalnızca gezinmeyi düzenler; yetki kontrolü sayfada ve Server Action'da yapılır.
 
 | Rol | Yan menü (grup başlığı: öğeler) | Mobil alt menü |
 |---|---|---|
-| Katılımcı | BENİM: Genel bakış, Değerlendirmelerim, Sonuçlarım, Karşılaştırma (23 Aralık) | Genel bakış · Değerlendirmelerim · Sonuçlarım · Karşılaştırma |
-| Mentor | DEĞERLENDİRME: Değerlendirmelerim · SONUÇLAR: Sonuçlarım, Ekip sonuçları, Geri bildirimlerim | Değerlendirmelerim · Sonuçlarım · Ekip sonuçları · Geri bildirimlerim |
-| Program ekibi | DÖNEM: Dönemler, Soru havuzu · İZLEME: İlerleme · SONUÇLAR: Sonuçlar, Envanter sonuçları, Karşılaştırma · BENİM: Geri bildirimlerim · YÖNETİM: Hesap yetkisi (adres /akran-inceleme-yetkisi) | Dönemler · İlerleme · Sonuçlar · Diğer |
+| Katılımcı | BENİM: Genel Bakış, Değerlendirmelerim, Sonuçlarım, Karşılaştırma (23 Aralık) | Genel Bakış · Değerlendirmelerim · Sonuçlarım · Karşılaştırma |
+| Mentor | DEĞERLENDİRME: Değerlendirmelerim · SONUÇLAR: Sonuçlarım, Ekip Sonuçları, Geri bildirimlerim | Değerlendirmelerim · Sonuçlarım · Ekip Sonuçları · Geri bildirimlerim |
+| Program ekibi | DÖNEM: Dönemler, Soru Havuzu · İZLEME: İlerleme · SONUÇLAR: Sonuçlar, Envanter Sonuçları, Karşılaştırma · BENİM: Geri bildirimlerim · YÖNETİM: Hesap Yetkisi (adres /akran-inceleme-yetkisi) | Dönemler · İlerleme · Sonuçlar · Diğer |
 | Direktör | Grup başlığı yok: Sonuçlar | Alt menü yok; üst çubukta logo ve sayfa adı |
 
 - **Aktarım (Efe, 22 Ara):** Menüde yer almaz. Program ekibi aktarım sayfalarına (/aktarim/*) Sonuçlar araç çubuğundaki "İşlemler" menüsünden gider ("Program seviyesi belirleme" de oradadır; Efe, 23 Ara); direktörde menü yoktur. Aktarım sayfalarının üstünde "← Sonuçlara dön" bağlantısı vardır.

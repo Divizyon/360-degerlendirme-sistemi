@@ -8,7 +8,7 @@ describe("CreateChoiceView", () => {
     const html = renderToStaticMarkup(<CreateChoiceView iteration={{ id: 8, name: "Güz 2026 Dönemi" }} />);
 
     expect(html).toMatch(/<a [^>]*href="\/donemler\?donem=8"[^>]*>.*Güz 2026 Dönemi<\/a>/);
-    expect(html).toMatch(/<h1[^>]*>Değerlendirme oluştur<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>Değerlendirme Oluştur<\/h1>/);
     expect(html).toMatch(/<p[^>]*>Güz 2026 Dönemi<\/p>/);
 
     expect(html).toContain('class="grid gap-5 md:grid-cols-3"');
@@ -36,7 +36,7 @@ describe("CreateChoiceView", () => {
     const html = renderToStaticMarkup(<CreateChoiceView iteration={{ id: 8, name: "Güz 2026 Dönemi" }} />);
     expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni\/taslaklar"[^>]*>.*Taslak değerlendirmeler<\/a>/);
     // In the page header's action area, after the title, not among the three choice cards.
-    expect(html.indexOf("Taslak değerlendirmeler")).toBeGreaterThan(html.indexOf("Değerlendirme oluştur</h1>"));
+    expect(html.indexOf("Taslak değerlendirmeler")).toBeGreaterThan(html.indexOf("Değerlendirme Oluştur</h1>"));
     expect(html.match(/data-slot="create-choice-card"/g)).toHaveLength(3);
   });
 
@@ -50,6 +50,6 @@ describe("CreateChoiceView", () => {
 describe("WizardBackLink", () => {
   it("links back to the choice screen", () => {
     const html = renderToStaticMarkup(<WizardBackLink />);
-    expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni"[^>]*>.*Değerlendirme oluştur<\/a>/);
+    expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni"[^>]*>.*Değerlendirme Oluştur<\/a>/);
   });
 });

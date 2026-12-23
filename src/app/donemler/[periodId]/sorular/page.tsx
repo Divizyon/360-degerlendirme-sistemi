@@ -26,7 +26,7 @@ import { LinkButton } from "@/components/ui-kit/link-button";
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Dönem soruları",
+  title: "Dönem Soruları",
 };
 
 export default function PeriodQuestionsPage({
@@ -79,7 +79,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
   return (
     <>
       {backLink}
-      <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Sorular`} />
+      <PageHeader title={`${period.title ?? "Değerlendirme Dönemi"} · Sorular`} />
 
       {isInventory && (
         <div className="flex flex-col items-start gap-2.5">

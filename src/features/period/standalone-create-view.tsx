@@ -121,7 +121,7 @@ import { saveOutcomeSummary, type SaveMode } from "./sprint-wizard-save";
 import { StandaloneRelationCard } from "./standalone-relation-card";
 import { SprintWizardStepBar, WizardFooter } from "./sprint-wizard-parts";
 
-export const STANDALONE_TITLE = "Sprintten bağımsız değerlendirme";
+export const STANDALONE_TITLE = "Sprintten Bağımsız Değerlendirme";
 export const NEW_FORM_LABEL = "Yeni form hazırla";
 
 const CARD_CLASS =

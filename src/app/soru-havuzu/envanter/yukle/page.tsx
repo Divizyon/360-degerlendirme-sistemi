@@ -12,7 +12,7 @@ import { InventoryImportForm } from "@/features/inventory-question-import/invent
 import { BANK_INVENTORY_IMPORT_PATH, BANK_INVENTORY_PATH } from "@/features/question-bank/bank-sections";
 
 export const metadata: Metadata = {
-  title: "Envanter sorusu yükleme",
+  title: "Envanter Sorusu Yükleme",
 };
 
 export default function InventoryQuestionImportPage({ searchParams }: PageProps<"/soru-havuzu/envanter/yukle">) {
@@ -45,7 +45,7 @@ async function InventoryQuestionImportContent({
     <>
       <div className="flex flex-col gap-2">
         <BackLink href={returnPath}>Soru havuzuna dön</BackLink>
-        <h1>Envanter sorusu yükleme</h1>
+        <h1>Envanter Sorusu Yükleme</h1>
         <p className="max-w-[65ch] text-sm text-[var(--text-secondary)]">
           Envanter sorularını şablondaki sütunlarla bir CSV ya da Excel dosyasına yazın. Dosya kontrol edilir,
           eklenmeden önce önizlemesini görürsünüz.

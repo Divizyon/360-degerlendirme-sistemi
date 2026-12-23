@@ -77,7 +77,7 @@ export function QuestionImportForm({ periods, exampleCompetency }: QuestionImpor
       <div className="flex flex-col gap-2">
         <BackLink href="/soru-havuzu">Soru havuzuna dön</BackLink>
         <PageHeader
-          title="Toplu soru yükleme"
+          title="Toplu Soru Yükleme"
           description="Soruları şablondaki sütunlarla bir CSV ya da Excel dosyasına yazın. Dosya kontrol edilir, eklenmeden önce önizlemesini görürsünüz."
         />
       </div>

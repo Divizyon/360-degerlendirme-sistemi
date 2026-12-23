@@ -19,7 +19,7 @@ import { SendBulkReminderButton } from "@/features/results/send-bulk-reminder-bu
 import { UnpublishResultsButton } from "@/features/results/unpublish-results-button";
 
 export const metadata: Metadata = {
-  title: "Dönemi yönet",
+  title: "Dönemi Yönet",
 };
 
 type PageProps = {

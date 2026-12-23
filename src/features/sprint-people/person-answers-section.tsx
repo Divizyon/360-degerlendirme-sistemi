@@ -73,8 +73,8 @@ export function PersonAnswersSection({ answers, filters, competencies, hrefWith,
             size="sm"
             current={filters.view}
             items={[
-              { id: "soru", label: "Soru bazında", href: hrefWith({ view: "soru" }) },
-              { id: "form", label: "Form bazında", href: hrefWith({ view: "form" }) },
+              { id: "soru", label: "Soru Bazında", href: hrefWith({ view: "soru" }) },
+              { id: "form", label: "Form Bazında", href: hrefWith({ view: "form" }) },
             ]}
           />
         </div>

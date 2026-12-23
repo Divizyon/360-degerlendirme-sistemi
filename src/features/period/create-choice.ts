@@ -86,7 +86,7 @@ export const CREATE_CHOICE_CARDS: readonly CreateChoiceCard[] = [
   },
 ];
 
-export const CREATE_CHOICE_TITLE = "Değerlendirme oluştur";
+export const CREATE_CHOICE_TITLE = "Değerlendirme Oluştur";
 
 /** Back link of the wizard screen: to the choice screen. */
 export const WIZARD_BACK_LINK = { href: NEW_PERIOD_PATH, label: CREATE_CHOICE_TITLE } as const;
