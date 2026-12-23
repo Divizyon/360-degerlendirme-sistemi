@@ -54,7 +54,7 @@ describe("getNavGroupsForRole", () => {
     const participantGroups = getNavGroupsForRole("katilimci");
     expect(participantGroups.map((group) => group.label)).toEqual(["Benim", "Hesap"]);
     expect(participantGroups.map((group) => group.items.map((item) => item.href))).toEqual([
-      ["/degerlendirmelerim", "/sonuclarim", "/sonuclarim/karsilastir"],
+      ["/ozetim", "/degerlendirmelerim", "/sonuclarim", "/sonuclarim/karsilastir"],
       ["/bildirimler"],
     ]);
 

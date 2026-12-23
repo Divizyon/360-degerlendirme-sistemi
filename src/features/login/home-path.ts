@@ -8,7 +8,7 @@ const HOME_PATH_BY_ROLE: Record<Role, string> = {
   program_ekibi: "/genel-bakis",
   direktor: "/sonuclar/ekipler",
   mentor: "/degerlendirmelerim",
-  katilimci: "/degerlendirmelerim",
+  katilimci: "/ozetim",
 };
 
 export type HomeRoleState =

@@ -39,6 +39,8 @@ describe("toNotificationItem", () => {
       href: "/degerlendirmelerim",
       createdAt: "2026-12-18T10:00:00Z",
       unread: true,
+      periodId: "p1",
+      periodTitle: "Sprint 5 · Alfa",
     });
   });
 
