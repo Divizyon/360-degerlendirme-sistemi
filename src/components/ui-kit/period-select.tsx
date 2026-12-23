@@ -50,7 +50,8 @@ export function PeriodSelect({
   const selected = options.find((option) => option.id === selectedId) ?? null;
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    // min-w-0 + max-w-full: a long period name is truncated in the trigger instead of widening the page.
+    <div className={cn("flex max-w-full min-w-0 flex-wrap items-center gap-2", className)}>
       <span id={labelId} className={hideLabel ? "sr-only" : "text-sm font-semibold text-[var(--text-secondary)]"}>
         {label}
       </span>
