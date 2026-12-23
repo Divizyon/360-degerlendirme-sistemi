@@ -123,7 +123,9 @@ async function EvaluationFormContent({ params, searchParams }: EvaluationFormPag
   );
 
   return (
-    <Card className="w-full">
+    // Efe (23 Ara, form görünümü): the card does not clip, so the Kaydet / Gönder bar can stay at the bottom
+    // of the screen while scrolling (sticky does not work inside overflow-hidden).
+    <Card className="w-full overflow-visible">
       <CardContent className="flex flex-col gap-6">
         {view.questions.length === 0 ? (
           <>
