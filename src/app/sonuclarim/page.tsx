@@ -94,8 +94,8 @@ async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/so
 
   if (view === "karne") return <MyReportCard period={current.journey} fullName={fullName} />;
   return (
-    <>
-      <MyResultsHeader periods={periods.data} selectedId={selected.id} view={view} />
+    // The view sits inside the tab's panel (Efe 23 Ara: tab and card joined).
+    <MyResultsHeader periods={periods.data} selectedId={selected.id} view={view}>
       {view === "yorumlar" ? (
         <MyCommentsView data={current.view} competencyId={firstValue(params[MY_RESULTS_COMPETENCY_PARAM])} />
       ) : view === "gelisim" && inventory ? (
@@ -107,7 +107,7 @@ async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/so
           journey={loaded.data.map((period) => period.journey)}
         />
       )}
-    </>
+    </MyResultsHeader>
   );
 }
 
