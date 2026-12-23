@@ -2,9 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { TEAM_RESULTS_MESSAGES, type TeamResultsPageData } from "./load-team-results";
-import { ResultsSummarySection, resultsSubtitle } from "./results-overview-view";
-import { SAMPLE_RESULTS_SUMMARY } from "./sample-overview";
-import { parseTeamResultsTab, SAMPLE_DATA_NOTE, teamResultsHref, TeamResultsView } from "./team-results-view";
+import { parseTeamResultsTab, teamResultsHref, TeamResultsView } from "./team-results-view";
 
 const data: TeamResultsPageData = {
   sprints: [
@@ -301,33 +299,20 @@ describe("TeamResultsView", () => {
     expect(html).not.toContain("Örnek veri");
   });
 
-  it("086: yayımlanmış sonuç yokken örnek özet, başlıkta Örnek veri rozetiyle gösterilir", () => {
-    const summary = SAMPLE_RESULTS_SUMMARY;
+  it("23 Ara: yayımlanmış sonuç yokken özet verilse de örnek veri yok, boş durum (EmptyState) gösterilir", () => {
     const html = renderToStaticMarkup(
       <TeamResultsView
         data={{ sprints: [], selectedSprint: null, teams: [], programOverview: null }}
-        subtitle={resultsSubtitle(summary)}
-        overview={<ResultsSummarySection model={summary} />}
-        sampleData
+        subtitle="360° Değerlendirme"
+        overview={<section data-slot="summary-test">Özet</section>}
       />,
     );
-    const title = html.slice(html.indexOf("<h1"), html.indexOf("</h1>"));
-    expect(title).toMatch(/^<h1[^>]*>Sprint sonuçları</);
-    expect(title).toContain('data-slot="sample-data-badge"');
-    expect(title).toContain("Örnek veri");
-    expect(html).toContain("360° Değerlendirme · 4 sprint, 23 kişi");
-    expect(html).toContain("Üç sprint yükseldi, Günlük geriledi");
-    expect(html).toContain("4,15");
-    expect(html).not.toContain("Gösterilecek ekip sonucu yok");
-    // Başlığın altında görünür açıklama (yalnız rozetin title'ında kalmaz), özetten önce.
-    expect(html).toMatch(new RegExp(`<p role="status"[^>]*>${SAMPLE_DATA_NOTE}</p>`));
-    expect(html.indexOf(SAMPLE_DATA_NOTE, html.indexOf("</h1>"))).toBeLessThan(html.indexOf("Üç sprint yükseldi"));
-    // Sütunlar ve "Sprint detayı →" örnek sprint detayına bağlanır (088), kapsamdaki gerçek sprintten bağımsız.
-    const columns = html.slice(html.indexOf('aria-label="Sprintler"'));
-    expect(columns).toContain("Sprint ayrıntısını aç");
-    expect(columns).toContain('href="/sonuclar/ekipler/sprint/ornek-marketplace"');
-    expect(html.match(/<a [^>]*>Sprint detayı →<\/a>/g)).toHaveLength(4);
-    expect(html).not.toContain('href="/donemler');
+    expect(html).toMatch(/<h1[^>]*>Sprint sonuçları</);
+    expect(html).toContain("Gösterilecek ekip sonucu yok");
+    expect(html).toContain(TEAM_RESULTS_MESSAGES.noPublished);
+    expect(html).not.toContain('data-slot="summary-test"');
+    expect(html).not.toContain("Örnek veri");
+    expect(html).not.toContain("ornek-");
   });
 
   it("086: gerçek veride örnek açıklaması yok; ?sprint= yoksa alt bölümün başında Son sprint", () => {
@@ -340,7 +325,7 @@ describe("TeamResultsView", () => {
           latestSprintName="Sprint 2"
         />,
       );
-      expect(html).not.toContain(SAMPLE_DATA_NOTE);
+      expect(html).not.toContain("Örnek veri");
       expect(html).toMatch(/Son sprint: <b[^>]*>Sprint 2<\/b>/);
       const labelAt = html.indexOf('data-slot="latest-sprint-label"');
       expect(labelAt).toBeGreaterThan(html.indexOf('data-slot="summary-test"'));
@@ -348,14 +333,5 @@ describe("TeamResultsView", () => {
     }
     const explicit = renderToStaticMarkup(<TeamResultsView data={data} />);
     expect(explicit).not.toContain("Son sprint:");
-  });
-
-  it("086: gerçek veride Örnek veri rozeti yok", () => {
-    const html = renderToStaticMarkup(
-      <TeamResultsView data={data} overview={<ResultsSummarySection model={SAMPLE_RESULTS_SUMMARY} />} />,
-    );
-    expect(html).toMatch(/<h1[^>]*>Sprint sonuçları</);
-    expect(html).not.toContain("Örnek veri");
-    expect(html).not.toContain('data-slot="sample-data-badge"');
   });
 });

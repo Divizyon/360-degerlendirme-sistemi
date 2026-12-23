@@ -517,6 +517,63 @@ describe("loadTeamResults özet verisi (086)", () => {
     expect(deps.listPeriodParticipants).not.toHaveBeenCalled();
   });
 
+  it("23 Ara: ekip kartları (sprint + ekip); kişiler ve önceki dönem kişi puanları a/b/c tabanı için okunur", async () => {
+    const listPeriodMembers = vi.fn(async (): Promise<unknown> => [
+      { period_id: "a-a", participant_id: "kisi-1" },
+      { period_id: "a-b", participant_id: "kisi-2" },
+    ]);
+    // kisi-2 Kasım'da ekip 10'un dönemindeydi; ekip 20'nin Kasım sonucu yok → üyelerin Kasım puanı (b).
+    const listParticipantOverallScores = vi.fn(async (): Promise<unknown> => [
+      { period_id: "k-a", participant_id: "kisi-1", score: "4.10" },
+      { period_id: "k-a", participant_id: "kisi-2", score: "3.90" },
+    ]);
+    const deps = overviewDeps({ listPeriodMembers, listParticipantOverallScores });
+    const result = await loadTeamResults(null, deps);
+    if (!result.ok) throw new Error(result.message);
+
+    expect(listPeriodMembers).toHaveBeenCalledWith(["a-a", "a-b"]);
+    expect(listParticipantOverallScores).toHaveBeenCalledWith(["k-a"]);
+    // Ekip adları seçili sprintin ve gösterilen dönemin ekiplerinden tek okumada.
+    expect(deps.listTeams).toHaveBeenCalledWith([10, 20]);
+    const teamRows = result.data.overview?.teamRows ?? [];
+    expect(teamRows.map((row) => [row.key, row.teamName, row.average, row.submitted, row.expected])).toEqual([
+      ["2-10", "Squad Alfa", 4.5, 3, 4],
+      ["2-20", "Squad Beta", 4, 4, 4],
+    ]);
+    expect(teamRows.map((row) => row.history)).toEqual([
+      [{ iterationId: 10, baseline: { value: 4, source: "team" } }],
+      [{ iterationId: 10, baseline: { value: 3.9, source: "members" } }],
+    ]);
+  });
+
+  it("23 Ara: önceki dönem yoksa kişi ve kişi puanı okunmaz, kartlar tabansız kurulur", async () => {
+    const listPeriodMembers = vi.fn(async (): Promise<unknown> => []);
+    const listParticipantOverallScores = vi.fn(async (): Promise<unknown> => []);
+    const deps = overviewDeps({
+      listPublishedPeriods: vi.fn(async (): Promise<unknown> => [
+        { id: "a-a", published_at: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+      ]),
+      listPeriodMembers,
+      listParticipantOverallScores,
+    });
+    const result = await loadTeamResults(null, deps);
+    if (!result.ok) throw new Error(result.message);
+    expect(listPeriodMembers).not.toHaveBeenCalled();
+    expect(listParticipantOverallScores).not.toHaveBeenCalled();
+    expect(result.data.overview?.teamRows?.map((row) => [row.key, row.history])).toEqual([["2-10", []]]);
+  });
+
+  it("23 Ara: kişi puanı okuması hata verirse sayfa hata gösterir (yanlışlıkla 'Yeni ekip' yazılmaz)", async () => {
+    const deps = overviewDeps({
+      listPeriodMembers: vi.fn(async (): Promise<unknown> => []),
+      listParticipantOverallScores: vi.fn(async (): Promise<unknown> => {
+        throw new Error("bağlantı koptu");
+      }),
+    });
+    const result = await loadTeamResults(null, deps);
+    expect(result).toEqual({ ok: false, message: TEAM_RESULTS_MESSAGES.loadFailed });
+  });
+
   it("dönem adı ve kişi okuyucusu yoksa özet yine kurulur, kişi sayısı null", async () => {
     const result = await loadTeamResults(null, overviewDeps({ listIterations: undefined, listPeriodParticipants: undefined }));
     if (!result.ok) throw new Error(result.message);

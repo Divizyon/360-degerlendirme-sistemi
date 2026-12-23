@@ -58,22 +58,6 @@ export const ROUND_PARAM = "sira";
 
 export type TeamResultsAudience = "program" | "director";
 
-/** Örnek veri modunda başlığın altındaki görünür açıklama (role="status"); rozetin title'ı da aynı metin. */
-export const SAMPLE_DATA_NOTE = "Henüz yayımlanmış sonuç yok; ekran örnek veriyle gösteriliyor.";
-
-/** "Örnek veri" rozeti: başlığın yanında, yalnız özet örnek veriyle gösterilirken (sample-overview.ts). */
-function SampleDataBadge() {
-  return (
-    <span
-      data-slot="sample-data-badge"
-      title={SAMPLE_DATA_NOTE}
-      className="ml-3 inline-flex items-center rounded-full bg-[var(--accent-subtle)] px-2.5 py-0.5 align-middle font-sans text-xs font-semibold tracking-normal text-[var(--status-warning-fg)]"
-    >
-      Örnek veri
-    </span>
-  );
-}
-
 function InfoTip({ text }: { text: string }) {
   return (
     <span title={text} aria-label={text} className="ml-2 inline-flex align-middle text-[var(--text-secondary)]">
@@ -228,7 +212,6 @@ export function TeamResultsView({
   periodSelect,
   actions,
   overview,
-  sampleData = false,
   latestSprintName,
   levelDistribution,
 }: {
@@ -252,13 +235,8 @@ export function TeamResultsView({
    * "Sonuç türü" sekmeleri kalktığı için seçicilerle birlikte başlık satırında, PDF butonunun solunda durur.
    */
   actions?: React.ReactNode;
-  /** 086: özet satırı ve sprint sütunlu büyük kart; başlığın altında, sekmelerin üstünde. */
+  /** 086: özet satırı ve ekip sütunlu büyük kart; başlığın altında, sekmelerin üstünde. */
   overview?: React.ReactNode;
-  /**
-   * Yayımlanmış sonuç yokken `overview` örnek veriyle (sample-overview.ts) verilir: başlıkta "Örnek veri" rozeti
-   * çizilir ve boş durum mesajının yerine özet gösterilir. Gerçek veride false kalır.
-   */
-  sampleData?: boolean;
   /**
    * Adreste ?sprint= yokken alt bölümler dönemin en son sprintini gösterir; verilirse alt bloğun başına
    * "Son sprint: <ad>" yazılır. Sprint açıkça seçildiyse verilmez (bar o sprinti gösterir).
@@ -276,7 +254,6 @@ export function TeamResultsView({
       title={
         <>
           Sprint sonuçları
-          {sampleData && <SampleDataBadge />}
           <InfoTip
             text={
               audience === "director"
@@ -303,16 +280,8 @@ export function TeamResultsView({
     return (
       <div className="flex flex-col gap-5">
         {header}
-        {sampleData && overview ? (
-          <>
-            <p role="status" data-slot="sample-data-note" className="-mt-2 text-sm text-[var(--text-secondary)]">
-              {SAMPLE_DATA_NOTE}
-            </p>
-            {overview}
-          </>
-        ) : (
-          <EmptyState icon={<Users />} role="status" title="Gösterilecek ekip sonucu yok" description={TEAM_RESULTS_MESSAGES.noPublished} />
-        )}
+        {/* Yayımlanmış sonuç yok: örnek veri gösterilmez (23 Aralık), boş durum. */}
+        <EmptyState icon={<Users />} role="status" title="Gösterilecek ekip sonucu yok" description={TEAM_RESULTS_MESSAGES.noPublished} />
       </div>
     );
   }

@@ -193,6 +193,42 @@ export async function getTeamResultsPageData(
       );
     },
 
+    async listPeriodMembers(periodIds) {
+      // Ekip kartının değerlendirilen kişileri (dönem kapsamı); önceki dönem tabanının (b) kişileri. Yalnız kimlikler
+      // okunur, ekranda kişi gösterilmez.
+      if (periodIds.length === 0) return [];
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("period_participants")
+            .select("period_id, participant_id")
+            .in("period_id", periodIds)
+            .is("removed_at", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
+    async listParticipantOverallScores(periodIds) {
+      // Önceki dönem tabanı (b): kişilerin genel puanı (tür boş satır). Yalnız kartın ortalamasına girer; Direktörlük
+      // kişi puanı görmez (ADR-0005), ekranda yalnız ortalama gösterilir.
+      if (periodIds.length === 0) return [];
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("participant_type_scores")
+            .select("period_id, participant_id, score")
+            .in("period_id", periodIds)
+            .is("evaluation_type", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
     logError: logTo("getTeamResultsPageData"),
   }, { iterationId, teamId });
 }

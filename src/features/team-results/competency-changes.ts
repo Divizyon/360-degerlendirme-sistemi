@@ -1,13 +1,15 @@
-// Sonuçlar özetinin yetkinlik değişimi tablosu (086, CU-z8r3febjb0): sprint puan kartlarının altında, her yetkinlik için
-// sprint başına önceki döneme göre değişim. Saf fonksiyonlar: veritabanına bağlanmaz. Puanlar participant_results'ın
-// birleşik yetkinlik satırlarından (rater_type ve rater_id boş) gelir; okuma load-team-results.ts'de.
+// Sonuçlar özetinin yetkinlik değişimi tablosu (086, CU-z8r3febjb0): puan kartlarının altında, her yetkinlik için
+// kart (sprint + ekip) başına önceki döneme göre değişim. Saf fonksiyonlar: veritabanına bağlanmaz. Puanlar
+// participant_results'ın birleşik yetkinlik satırlarından (rater_type ve rater_id boş) gelir; okuma load-team-results.ts'de.
 //
-// Değişim sprint değişimiyle aynı kuraldadır: aynı adlı sprintin bir önceki dönemine göre, ekranda görünen (2 basamağa
-// yuvarlanmış) puanların farkı.
-import type { OverviewCompetencyRow } from "./overview-rows";
+// Değişim, ekranda görünen (2 basamağa yuvarlanmış) puanların farkıdır. Ekip kartlarında (buildTeamCompetencyChangeTable)
+// önceki puan ekibin tabanıdır (a/b/c kuralı, team-baseline.ts).
+import type { OverviewTeamCompetency } from "./team-overview-rows";
 
-/** Tablo başlığındaki sprint: değerler sprint puan kartıyla aynıdır (puan, değişim, "Kasım'da 4,20"). */
+/** Tablo başlığındaki sütun (ekip kartı): değerler puan kartıyla aynıdır. */
 export type CompetencyChangeSprint = {
+  /** Sütunun tekil anahtarı (ekip kartında "<sprintId>-<teamId>"); yoksa sprintId. */
+  key?: string;
   sprintId: number;
   name: string;
   score: number | null;
@@ -106,44 +108,14 @@ export function competencySummary(changes: readonly (number | null)[]): string |
   return counts.map((part) => `${part.count} ${part.word}`).join(", ");
 }
 
-/**
- * Tablonun modeli. Sütunlar `sprints` sırasındadır (sprint puan kartlarıyla aynı). Yetkinlikler satırlarda ilk
- * göründükleri sıradadır (gerçek veride ada göre, overview-rows.ts). Önceki dönem yoksa ya da hiçbir yetkinliğin
- * değişimi hesaplanamıyorsa null: tablo gösterilmez.
- */
-export function buildCompetencyChangeTable(input: {
-  sprints: readonly Omit<CompetencyChangeSprint, "summary" | "falling">[];
-  rows: readonly OverviewCompetencyRow[];
-  currentIterationId: number;
-  previousIterationId: number | null;
-}): CompetencyChangeTable | null {
-  const { previousIterationId } = input;
-  if (previousIterationId === null || input.sprints.length === 0) return null;
-
-  const competencies = new Map<string, string>();
-  for (const row of input.rows) {
-    if (row.iterationId !== input.currentIterationId && row.iterationId !== previousIterationId) continue;
-    if (!competencies.has(row.competencyId)) competencies.set(row.competencyId, row.name);
-  }
-  const scoreOf = (iterationId: number, sprintId: number, competencyId: string) =>
-    input.rows.find(
-      (row) => row.iterationId === iterationId && row.sprintId === sprintId && row.competencyId === competencyId,
-    )?.average;
-
-  const rows: CompetencyChangeRow[] = [...competencies].map(([competencyId, name]) => ({
-    competencyId,
-    name,
-    changes: input.sprints.map((sprint) =>
-      competencyDelta(
-        scoreOf(input.currentIterationId, sprint.sprintId, competencyId),
-        scoreOf(previousIterationId, sprint.sprintId, competencyId),
-      ),
-    ),
-  }));
+/** Sütunlara özet ve düşüş bilgisini ekler; hiçbir yetkinliğin değişimi hesaplanamıyorsa null. */
+function finishTable(
+  sprints: readonly Omit<CompetencyChangeSprint, "summary" | "falling">[],
+  rows: CompetencyChangeRow[],
+): CompetencyChangeTable | null {
   if (!rows.some((row) => row.changes.some(isScore))) return null;
-
   return {
-    sprints: input.sprints.map((sprint, index) => ({
+    sprints: sprints.map((sprint, index) => ({
       ...sprint,
       summary: competencySummary(rows.map((row) => row.changes[index])),
       falling: isScore(sprint.delta) && sprint.delta < 0,
@@ -151,4 +123,45 @@ export function buildCompetencyChangeTable(input: {
     rows,
     maxChange: maxAbsChange(rows.flatMap((row) => row.changes)),
   };
+}
+
+/**
+ * Ekip kartlarının yetkinlik değişimi tablosu: sütunlar kartların sırasıyla, satırlar yetkinlikler (ada göre). Değişim,
+ * kartın gösterilen dönemdeki yetkinlik puanı ile bir önceki dönemin tabanı (a/b/c) arasındadır; taban yoksa "—".
+ * Sütun yoksa ya da hiçbir değişim hesaplanamıyorsa null: tablo gösterilmez.
+ */
+export function buildTeamCompetencyChangeTable(
+  columns: readonly (Omit<CompetencyChangeSprint, "summary" | "falling" | "key"> & {
+    key: string;
+    competencies: readonly OverviewTeamCompetency[];
+  })[],
+): CompetencyChangeTable | null {
+  if (columns.length === 0) return null;
+  const names = new Map<string, string>();
+  for (const column of columns) {
+    for (const competency of column.competencies) {
+      if (!names.has(competency.competencyId)) names.set(competency.competencyId, competency.name);
+    }
+  }
+  const rows: CompetencyChangeRow[] = [...names]
+    .toSorted((a, b) => a[1].localeCompare(b[1], "tr"))
+    .map(([competencyId, name]) => ({
+      competencyId,
+      name,
+      changes: columns.map((column) => {
+        const competency = column.competencies.find((item) => item.competencyId === competencyId);
+        return competencyDelta(competency?.average, competency?.baseline?.value);
+      }),
+    }));
+  return finishTable(
+    columns.map((column) => ({
+      key: column.key,
+      sprintId: column.sprintId,
+      name: column.name,
+      score: column.score,
+      delta: column.delta,
+      previousCaption: column.previousCaption,
+    })),
+    rows,
+  );
 }

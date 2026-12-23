@@ -1,67 +1,37 @@
-// Sonuçlar sayfasının Sprint sonuçları özeti (086): genel puan ortalaması, katılım, başlık cümlesi ve sprint sütunları
-// (değişim + son ≤4 dönemin mini grafiği). Saf fonksiyonlar: veritabanına bağlanmaz. Satırlar overview-rows.ts'de.
-import { INVENTORY_ITERATION_PARAM, resultsModeHref } from "@/features/inventory-results/results-mode";
+// Sonuçlar özetinin ortak yardımcıları (086): ortalama, katılım, değişim, Türkçe sayı ve ekler, ekip detayı bağlantısı.
+// Saf fonksiyonlar: veritabanına bağlanmaz. Sonuçlar sayfasının ekip kartlı modeli team-summary.ts'dedir; ekip detayı
+// sayfası (sprint-detail) da aynı modeli kullanır.
+import { INVENTORY_ITERATION_PARAM } from "@/features/inventory-results/results-mode";
 
-import { buildCompetencyChangeTable, type CompetencyChangeTable } from "./competency-changes";
-import type { OverviewPeriodScore, OverviewRow, ResultsOverviewData } from "./overview-rows";
+import type { OverviewRow } from "./overview-rows";
 
 /** Ortalamaya giren satır: puan ve ağırlığı (kişi), formlar. */
 type ScoreRow = Pick<OverviewRow, "average" | "people" | "submitted" | "expected">;
 
 export type Participation = { percent: number | null; submitted: number; expected: number };
 
+/**
+ * Puan sütununun ortak alanları: sıralama (compareColumns), başlık cümlesi (headline), mini grafik (sprint-sparkline.tsx)
+ * ve ekip sütunu (team-summary.ts TeamColumn) bunları kullanır.
+ */
 export type SprintColumn = {
   sprintId: number;
   name: string;
-  /** Sprintin gösterilen dönemdeki farklı kişi sayısı ("N kişi"); bilinmiyorsa null. */
+  /** Gösterilen dönemdeki farklı kişi sayısı ("N kişi"); bilinmiyorsa null. */
   people: number | null;
   /** Gösterilen dönemdeki puan, 2 basamak; puan yoksa null. */
   score: number | null;
-  /** Önceki döneme (aynı adlı sprint) göre fark, 2 basamak; önceki puan yoksa null. */
+  /** Önceki döneme göre fark, 2 basamak; önceki puan yoksa null. */
   delta: number | null;
   trend: "up" | "down" | "flat" | "none";
   /** Son ≤4 dönem, eskiden yeniye; sonuncusu gösterilen dönem. Puanı olmayan dönem null. */
   points: { label: string; value: number | null }[];
   /** Önceki dönemin `points` içindeki sırası; önceki puan yoksa null. */
   previousIndex: number | null;
-  /** Sprint detayı bağlantısı (sprintDetailHref; örnek veride sampleSprintDetailHref); null ise sütun bağlantı değildir. */
+  /** Bağlantı; verilmezse null, sütun bağlantı değildir. */
   href: string | null;
 };
 
-/**
- * Büyük kartın altındaki sprint puan kartı: sütunla aynı değerler, ayrıca sprintin gösterilen dönemdeki katılımı
- * ("Katılım %92 · 24 / 26 form").
- */
-export type SprintCard = SprintColumn & { participation: Participation };
-
-export type ResultsSummaryModel = {
-  average: number | null;
-  averageDelta: number | null;
-  /** Önceki dönemin genel puanı: o dönemin bütün yayımlanmış sprintlerinden (eşleşen sprintlerle sınırlı değil). */
-  previousAverage: number | null;
-  /** "Kasım'da 4,08": özet satırındaki gri yazı (ek ünlü uyumuyla); önceki puan yoksa null. */
-  previousCaption: string | null;
-  participation: Participation;
-  headline: string;
-  subtitle: string;
-  sprintCount: number;
-  peopleCount: number | null;
-  columns: SprintColumn[];
-  /** Sprint puan kartları, doğal sırada (sprint başlangıcı; overview-rows.ts'deki çizgi sırası), değişime göre değil. */
-  cards: SprintCard[];
-  /**
-   * Kartların altındaki yetkinlik değişimi tablosu (competency-changes.ts): sütunlar kartların sırası ve değerleriyle.
-   * Yetkinlik puanı yoksa ya da önceki dönem yoksa null (tablo gösterilmez).
-   */
-  competencyChanges: CompetencyChangeTable | null;
-};
-
-export type SummaryOptions = {
-  /** Sütun ve kart bağlantısı; verilmezse sprintDetailHref. Örnek veri ornek-<slug> sayfasına bağlar (sample-overview.ts). */
-  sprintHref?: (sprint: { sprintId: number; name: string }) => string;
-};
-
-const MAX_SPARK_PERIODS = 4;
 const MINUS = "\u2212";
 
 function round(value: number, digits: number): number {
@@ -75,7 +45,8 @@ function isScore(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-const round2 = (value: number | null | undefined) => (isScore(value) ? round(value, 2) : null);
+/** Ekranda görünen puan: 2 basamağa yuvarlanır; puan yoksa null. */
+export const roundScore = (value: number | null | undefined) => (isScore(value) ? round(value, 2) : null);
 
 /**
  * Boş olmayan ortalamaların kişi sayısına göre ağırlıklı ortalaması, 2 basamağa yuvarlanır (Σ toplam ÷ Σ sayı ile
@@ -177,93 +148,79 @@ function capitalize(text: string): string {
   return text.length === 0 ? text : text.charAt(0).toLocaleUpperCase("tr") + text.slice(1);
 }
 
+/** Başlık ve alt yazının dili: ekip kartları (sonuçlar özeti) ya da sprint (varsayılan). */
+export type SummaryUnit = "team" | "sprint";
+
+const UNIT_WORDS: Record<SummaryUnit, { noun: string; plural: string; title: string; action: string }> = {
+  team: { noun: "ekip", plural: "Ekiplerin", title: "Ekip", action: "Ayrıntı için ekibe tıklayın." },
+  sprint: { noun: "sprint", plural: "Sprintlerin", title: "Sprint", action: "Ayrıntı için sprinte tıklayın." },
+};
+
 /**
- * Kartın başlığı, sonda nokta yok: "Üç sprint yükseldi, Günlük geriledi". Yükselen sayı yazıyla; düşen tek sprintse
- * adıyla, birden çoksa "iki sprint geriledi". Önceki dönem yoksa (ya da hiçbir sprintin farkı yoksa) "Sprintlerin genel
- * puanı"; farkı olanların hepsi 0 ise "Sprint puanları değişmedi".
+ * Kartın başlığı, sonda nokta yok: "Üç ekip yükseldi, Çınar geriledi". Yükselen sayı yazıyla; düşen tekse adıyla,
+ * birden çoksa "iki ekip geriledi". Önceki dönem yoksa (ya da hiçbirinin farkı yoksa) "Ekiplerin genel puanı"; farkı
+ * olanların hepsi 0 ise "Ekip puanları değişmedi". `unit` "sprint" ise aynı cümleler sprint diliyle.
  */
-export function headline(columns: readonly Pick<SprintColumn, "name" | "delta">[], hasPrevious: boolean): string {
-  const fallback = "Sprintlerin genel puanı";
+export function headline(
+  columns: readonly Pick<SprintColumn, "name" | "delta">[],
+  hasPrevious: boolean,
+  unit: SummaryUnit = "sprint",
+): string {
+  const words = UNIT_WORDS[unit];
+  const fallback = `${words.plural} genel puanı`;
   if (!hasPrevious) return fallback;
   const compared = columns.filter((column) => isScore(column.delta));
   if (compared.length === 0) return fallback;
   const rose = compared.filter((column) => (column.delta ?? 0) > 0);
   const fell = compared.filter((column) => (column.delta ?? 0) < 0);
-  if (rose.length === 0 && fell.length === 0) return "Sprint puanları değişmedi";
+  if (rose.length === 0 && fell.length === 0) return `${words.title} puanları değişmedi`;
 
   const parts: string[] = [];
-  if (rose.length > 0) parts.push(capitalize(`${countWord(rose.length)} sprint yükseldi`));
+  if (rose.length > 0) parts.push(capitalize(`${countWord(rose.length)} ${words.noun} yükseldi`));
   if (fell.length === 1) parts.push(`${fell[0].name.trim()} geriledi`);
   else if (fell.length > 1) {
-    const text = `${countWord(fell.length)} sprint geriledi`;
+    const text = `${countWord(fell.length)} ${words.noun} geriledi`;
     parts.push(parts.length === 0 ? capitalize(text) : text);
   }
   return parts.join(", ");
 }
 
 /**
- * Kartın alt yazısı: "Sprintlerin genel puanı, Kasım'a göre Aralık'taki değişim. Ayrıntı için sprinte tıklayın."
- * Önceki dönem yoksa (ya da hiçbir sprint önceki dönemle eşleşmediyse; previousLabel null verilir): "Sprintlerin
- * genel puanı. Ayrıntı için sprinte tıklayın."
+ * Kartın alt yazısı: "Ekiplerin genel puanı, Kasım'a göre Aralık'taki değişim. Ayrıntı için ekibe tıklayın."
+ * Önceki dönem yoksa (ya da hiçbiri önceki dönemle karşılaştırılamadıysa; previousLabel null verilir): "Ekiplerin
+ * genel puanı. Ayrıntı için ekibe tıklayın." `unit` "sprint" ise sprint diliyle.
  */
-export function subtitle(previousLabel: string | null, currentLabel: string): string {
-  const action = "Ayrıntı için sprinte tıklayın.";
-  if (previousLabel === null) return `Sprintlerin genel puanı. ${action}`;
-  return `Sprintlerin genel puanı, ${toDative(previousLabel)} göre ${toLocativeKi(currentLabel)} değişim. ${action}`;
+export function subtitle(previousLabel: string | null, currentLabel: string, unit: SummaryUnit = "sprint"): string {
+  const words = UNIT_WORDS[unit];
+  if (previousLabel === null) return `${words.plural} genel puanı. ${words.action}`;
+  return `${words.plural} genel puanı, ${toDative(previousLabel)} göre ${toLocativeKi(currentLabel)} değişim. ${words.action}`;
 }
 
-// --- Sütunlar ve model ---------------------------------------------------------------------------------------------
+// --- Sütunlar ve bağlantı ---------------------------------------------------------------------------------------------
 
-/** Sprint detayı sayfası (088): /sonuclar/ekipler/sprint/[key]. */
+/** Ekip detayı sayfalarının kökü (088): /sonuclar/ekipler/sprint/<sprintId>/ekip/<teamId>. */
 const SPRINT_DETAIL_PATH = "/sonuclar/ekipler/sprint";
-/** Örnek sprint detayı anahtarının öneki: "ornek-360-degerlendirme". */
-export const SAMPLE_SPRINT_KEY_PREFIX = "ornek-";
-
-const SLUG_LETTERS: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
-
-/** Sprint adından adres parçası: "360 Değerlendirme" → "360-degerlendirme", "Program İzleme" → "program-izleme". */
-export function sprintSlug(name: string): string {
-  return name
-    .trim()
-    .toLocaleLowerCase("tr")
-    .replace(/[çğıöşü]/g, (char) => SLUG_LETTERS[char] ?? char)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
+/** Ekip detayı adresindeki ekip bölümü: /sonuclar/ekipler/sprint/<sprintId>/ekip/<teamId>. */
+const TEAM_DETAIL_SEGMENT = "ekip";
 /**
- * Sprint detayı bağlantısı: bu ekrandaki BÜTÜN gerçek "sprint detayı" bağlantıları (sütunlar ve kartlar) buradan kurulur;
- * hedef sayfa değişirse yalnız burası değişir. "/sonuclar/ekipler/sprint/41?iterasyon=12"; dönem bilinmiyorsa
- * "?iterasyon=" yazılmaz. Sprint bilinmiyorsa (null) Sonuçlar sayfası. Örnek veri sampleSprintDetailHref'i kullanır.
+ * Ekip detayı bağlantısı: sonuçlar özetindeki BÜTÜN "Ekip detayı" bağlantıları (sütunlar ve kartlar) buradan kurulur;
+ * hedef sayfa değişirse yalnız burası değişir. "/sonuclar/ekipler/sprint/41/ekip/7?iterasyon=12"; dönem bilinmiyorsa
+ * "?iterasyon=" yazılmaz.
  */
-export function sprintDetailHref(sprintId: number | null, iterationId: number | null): string {
-  if (sprintId === null) return resultsModeHref("sprint");
-  const path = `${SPRINT_DETAIL_PATH}/${sprintId}`;
-  return iterationId === null ? path : `${path}?${INVENTORY_ITERATION_PARAM}=${iterationId}`;
+export function teamDetailHref(target: { sprintId: number; teamId: number; iterationId?: number | null }): string {
+  const path = `${SPRINT_DETAIL_PATH}/${target.sprintId}/${TEAM_DETAIL_SEGMENT}/${target.teamId}`;
+  return target.iterationId == null ? path : `${path}?${INVENTORY_ITERATION_PARAM}=${target.iterationId}`;
 }
 
-/** Örnek sprintin detayı: "360 Değerlendirme" → "/sonuclar/ekipler/sprint/ornek-360-degerlendirme". */
-export function sampleSprintDetailHref(name: string): string {
-  return `${SPRINT_DETAIL_PATH}/${SAMPLE_SPRINT_KEY_PREFIX}${sprintSlug(name)}`;
-}
-
-/** Sprintin önceki dönem puanı, gri yazı: "Kasım'da 4,20"; önceki dönem ya da puanı yoksa null. */
-export function sprintPreviousCaption(
-  column: Pick<SprintColumn, "points" | "previousIndex">,
-  previousLabel: string | null,
-): string | null {
-  if (previousLabel === null || column.previousIndex === null) return null;
-  const value = column.points[column.previousIndex]?.value ?? null;
-  return value === null ? null : `${toLocative(previousLabel)} ${formatScore(value)}`;
-}
-
-const TREND_OF = (delta: number | null): SprintColumn["trend"] =>
+/** Değişimin yönü: yok, artış, azalış, değişmedi. */
+export const trendOf = (delta: number | null): SprintColumn["trend"] =>
   delta === null ? "none" : delta > 0 ? "up" : delta < 0 ? "down" : "flat";
 
 /** Sıralama: değişime göre büyükten küçüğe; değişimi olmayanlar sonda. Eşitlikte puan, sonra ad. */
-function compareColumns(a: SprintColumn, b: SprintColumn): number {
+export function compareColumns(
+  a: Pick<SprintColumn, "delta" | "score" | "name">,
+  b: Pick<SprintColumn, "delta" | "score" | "name">,
+): number {
   if (a.delta !== b.delta) {
     if (a.delta === null) return 1;
     if (b.delta === null) return -1;
@@ -275,82 +232,4 @@ function compareColumns(a: SprintColumn, b: SprintColumn): number {
     return b.score - a.score;
   }
   return a.name.localeCompare(b.name, "tr");
-}
-
-/**
- * Ekranın modeli. Değişimler aynı adlı sprintin bir önceki dönemine (iterasyon) göredir; ekranda görünen puanlar
- * tutarlı olsun diye 2 basamağa yuvarlanmış puanların farkıdır.
- */
-export function buildResultsSummaryModel(data: ResultsOverviewData, options: SummaryOptions = {}): ResultsSummaryModel {
-  const periods = data.periods;
-  const currentIndex = periods.findIndex((period) => period.iterationId === data.iterationId);
-  const current = periods[currentIndex] ?? { iterationId: data.iterationId, label: data.iterationName, shortLabel: data.iterationName };
-  const previous = currentIndex > 0 ? periods[currentIndex - 1] : null;
-  const rowsOf = (iterationId: number) => data.rows.filter((row) => row.iterationId === iterationId);
-  // Dönemin genel puanı bütün yayımlanmış sprintlerinden (periodScores); yoksa (örnek veri) dönemin satırlarından.
-  // İkisi de kişi sayısına göre ağırlıklı (overallAverage = Σ toplam ÷ Σ sayı, sprintScore ile aynı kural).
-  const scoresOf = (iterationId: number): readonly Pick<OverviewPeriodScore, "average" | "people">[] =>
-    data.periodScores?.filter((score) => score.iterationId === iterationId) ?? rowsOf(iterationId);
-
-  const currentRows = rowsOf(current.iterationId);
-  const average = overallAverage(scoresOf(current.iterationId));
-  const previousAverage = previous ? overallAverage(scoresOf(previous.iterationId)) : null;
-
-  const kept = periods.slice(Math.max(0, currentIndex + 1 - MAX_SPARK_PERIODS), currentIndex + 1);
-  const previousPointIndex = previous ? kept.length - 2 : null;
-
-  // Satırlar sprint başlangıcı sırasındadır (overview-rows.ts): kartlar bu sırayı korur, sütunlar değişime göre dizilir.
-  const unsorted = currentRows.map((row): SprintColumn => {
-    const points = kept.map((period) => ({
-      label: period.shortLabel,
-      value: round2(data.rows.find((item) => item.iterationId === period.iterationId && item.sprintId === row.sprintId)?.average),
-    }));
-    const score = round2(row.average);
-    const previousValue = previousPointIndex === null ? null : (points[previousPointIndex]?.value ?? null);
-    const delta = scoreDelta(score, previousValue);
-    return {
-      sprintId: row.sprintId,
-      name: row.sprintName,
-      people: row.distinctPeople,
-      score,
-      delta,
-      trend: TREND_OF(delta),
-      points,
-      previousIndex: previousValue === null ? null : previousPointIndex,
-      href: options.sprintHref
-        ? options.sprintHref({ sprintId: row.sprintId, name: row.sprintName })
-        : sprintDetailHref(row.sprintId, data.iterationId),
-    };
-  });
-  const columns = unsorted.toSorted(compareColumns);
-  // Hiçbir sprint önceki dönemle eşleşmediyse (bütün farklar boş) alt yazı karşılaştırma söylemez.
-  const compared = columns.some((column) => column.delta !== null);
-  const cards = unsorted.map((column, index): SprintCard => ({ ...column, participation: participation([currentRows[index]]) }));
-  const competencyChanges = buildCompetencyChangeTable({
-    sprints: cards.map((card) => ({
-      sprintId: card.sprintId,
-      name: card.name,
-      score: card.score,
-      delta: card.delta,
-      previousCaption: sprintPreviousCaption(card, previous?.label ?? null),
-    })),
-    rows: data.competencyRows ?? [],
-    currentIterationId: current.iterationId,
-    previousIterationId: previous?.iterationId ?? null,
-  });
-
-  return {
-    average,
-    averageDelta: scoreDelta(average, previousAverage),
-    previousAverage,
-    previousCaption: previous && previousAverage !== null ? `${toLocative(previous.label)} ${formatScore(previousAverage)}` : null,
-    participation: participation(currentRows),
-    headline: headline(columns, previous !== null),
-    subtitle: subtitle(previous && compared ? previous.label : null, current.label),
-    sprintCount: columns.length,
-    peopleCount: data.peopleCount,
-    columns,
-    cards,
-    competencyChanges,
-  };
 }

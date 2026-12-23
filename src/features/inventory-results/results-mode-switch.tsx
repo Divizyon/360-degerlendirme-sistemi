@@ -5,13 +5,14 @@
 // taşıyorsa Sprint (ilk seçenek "Tüm sprintler") ve Ekip seçicileri yine çizilir.
 // Efe (23 Ara): sayfanın üstündeki "Sonuç türü" barı (Sprint sonuçları | Envanter sonuçları sekmeleri ve alt çizgi)
 // kalktı. Envanter görünümü adresle (?gorunum=envanter) açılır, menüde öğesi yoktur; başlığındaki "Sprint sonuçları →"
-// sprint görünümüne döner. Seçiciler başlık satırının sağında, başlığın actions alanında durur.
+// sprint görünümüne döner; simetriği Sprint sonuçları başlığındaki "Envanter sonuçları →" (InventoryResultsLink, 23 Ara).
+// Seçiciler başlık satırının sağında, başlığın actions alanında durur.
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 
-import { ALL_TEAMS_ID, ALL_TEAMS_LABEL, resultsModeHref, type ResultsMode } from "./results-mode";
+import { ALL_TEAMS_ID, ALL_TEAMS_LABEL, resultsModeHref, resultsModeLabel, type ResultsMode } from "./results-mode";
 
 const ALL_SPRINTS_ID = "tum-sprintler";
 
@@ -118,6 +119,23 @@ export function SprintResultsLink({ iterationId = null }: { iterationId?: number
       className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
     >
       Sprint sonuçları
+      <ArrowRight aria-hidden="true" className="size-4" />
+    </Link>
+  );
+}
+
+/**
+ * Sprint sonuçları başlığındaki "Envanter sonuçları →" bağlantısı (SprintResultsLink'in simetriği); seçili dönem korunur.
+ * Yalnız envanter görünümünü açabilen rollere (program ekibi, direktör) çizilir; rol kontrolü sayfada.
+ */
+export function InventoryResultsLink({ iterationId = null }: { iterationId?: number | null }) {
+  return (
+    <Link
+      href={resultsModeHref("envanter", { iterationId })}
+      data-print-hidden
+      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+    >
+      {resultsModeLabel("envanter")}
       <ArrowRight aria-hidden="true" className="size-4" />
     </Link>
   );

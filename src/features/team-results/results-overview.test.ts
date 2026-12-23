@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { buildOverviewData, type OverviewPeriod, type OverviewRow, type ResultsOverviewData } from "./overview-rows";
+import type { OverviewRow } from "./overview-rows";
 import {
-  buildResultsSummaryModel,
   formatScore,
   formatSignedDelta,
   headline,
   overallAverage,
   participation,
-  sampleSprintDetailHref,
   scoreDelta,
-  sprintDetailHref,
-  sprintPreviousCaption,
-  sprintSlug,
   subtitle,
+  teamDetailHref,
   toAblative,
   toDative,
   toLocative,
@@ -197,230 +193,10 @@ describe("subtitle", () => {
   });
 });
 
-describe("sprintDetailHref", () => {
-  it("bütün roller sprint detayı sayfasına gider; dönem ?iterasyon= ile taşınır", () => {
-    expect(sprintDetailHref(41, 12)).toBe("/sonuclar/ekipler/sprint/41?iterasyon=12");
-    expect(sprintDetailHref(41, null)).toBe("/sonuclar/ekipler/sprint/41");
-    expect(sprintDetailHref(null, 12)).toBe("/sonuclar/ekipler");
-  });
-
-  it("örnek sprint detayı: ornek-<slug>", () => {
-    expect(sprintSlug("360 Değerlendirme")).toBe("360-degerlendirme");
-    expect(sprintSlug("  Program İzleme ")).toBe("program-izleme");
-    expect(sprintSlug("Günlük")).toBe("gunluk");
-    expect(sprintSlug("Çağrı / Şûra")).toBe("cagri-sura");
-    expect(sampleSprintDetailHref("Marketplace")).toBe("/sonuclar/ekipler/sprint/ornek-marketplace");
-  });
-});
-
-describe("buildResultsSummaryModel", () => {
-  const period = (iterationId: number, month: string): OverviewPeriod => ({
-    iterationId,
-    name: `${month} 2026`,
-    label: month,
-    shortLabel: month.slice(0, 3),
-  });
-  const periods = [period(8, "Ağustos"), period(9, "Eylül"), period(10, "Ekim"), period(11, "Kasım"), period(12, "Aralık")];
-  const line = (sprintId: number, sprintName: string, scores: Record<number, number>, current: Partial<OverviewRow> = {}) =>
-    Object.entries(scores).map(([iterationId, average]) =>
-      row({
-        sprintId,
-        sprintName,
-        iterationId: Number(iterationId),
-        average,
-        people: 1,
-        ...(Number(iterationId) === 12 ? current : {}),
-      }),
-    );
-  const rows = [
-    ...line(44, "Günlük", { 10: 4.4, 11: 4.41, 12: 4.31 }, { distinctPeople: 5, submitted: 24, expected: 28 }),
-    ...line(41, "Kod", { 8: 3.9, 9: 3.95, 10: 4, 11: 4.05, 12: 4.19 }, { distinctPeople: 6, submitted: 25, expected: 28 }),
-    ...line(42, "Tasarım", { 11: 4, 12: 4.1 }, { distinctPeople: 7, submitted: 25, expected: 28 }),
-    ...line(43, "Ürün", { 11: 3.9, 12: 3.92 }, { distinctPeople: 5, submitted: 24, expected: 28 }),
-  ];
-  const data: ResultsOverviewData = {
-    iterationId: 12,
-    iterationName: "Aralık 2026 dönemi",
-    periods,
-    rows,
-    peopleCount: 23,
-  };
-
-  it("genel ortalama, önceki döneme fark, katılım, başlık ve alt yazı", () => {
-    const model = buildResultsSummaryModel(data);
-    expect(model.average).toBe(4.13);
-    expect(model.previousAverage).toBe(4.09);
-    expect(model.averageDelta).toBe(0.04);
-    expect(model.previousCaption).toBe("Kasım'da 4,09");
-    expect(model.participation).toEqual({ percent: 88, submitted: 98, expected: 112 });
-    expect(model.headline).toBe("Üç sprint yükseldi, Günlük geriledi");
-    expect(model.subtitle).toBe("Sprintlerin genel puanı, Kasım'a göre Aralık'taki değişim. Ayrıntı için sprinte tıklayın.");
-    expect(model.sprintCount).toBe(4);
-    expect(model.peopleCount).toBe(23);
-  });
-
-  it("sütunlar değişime göre büyükten küçüğe; son 4 dönem kısa ay adıyla", () => {
-    const model = buildResultsSummaryModel(data);
-    expect(model.columns.map((c) => [c.name, c.delta, c.trend])).toEqual([
-      ["Kod", 0.14, "up"],
-      ["Tasarım", 0.1, "up"],
-      ["Ürün", 0.02, "up"],
-      ["Günlük", -0.1, "down"],
-    ]);
-    const kod = model.columns[0];
-    expect(kod).toMatchObject({ sprintId: 41, people: 6, score: 4.19, previousIndex: 2 });
-    expect(kod.points).toEqual([
-      { label: "Eyl", value: 3.95 },
-      { label: "Eki", value: 4 },
-      { label: "Kas", value: 4.05 },
-      { label: "Ara", value: 4.19 },
-    ]);
-    expect(model.columns[3].points.map((p) => p.value)).toEqual([null, 4.4, 4.41, 4.31]);
-    expect(model.columns[1].points.map((p) => p.value)).toEqual([null, null, 4, 4.1]);
-  });
-
-  it("kartlar satır (sprint başlangıcı) sırasında, sütunla aynı değerler ve sprintin katılımı", () => {
-    const model = buildResultsSummaryModel(data);
-    expect(model.cards.map((c) => [c.name, c.score, c.delta, c.participation])).toEqual([
-      ["Günlük", 4.31, -0.1, { percent: 86, submitted: 24, expected: 28 }],
-      ["Kod", 4.19, 0.14, { percent: 89, submitted: 25, expected: 28 }],
-      ["Tasarım", 4.1, 0.1, { percent: 89, submitted: 25, expected: 28 }],
-      ["Ürün", 3.92, 0.02, { percent: 86, submitted: 24, expected: 28 }],
-    ]);
-    for (const card of model.cards) {
-      expect(card).toMatchObject(model.columns.find((c) => c.sprintId === card.sprintId) ?? {});
-    }
-  });
-
-  it("href: her rolde sprint detayı sayfası; sprintHref verilirse o kullanılır", () => {
-    expect(buildResultsSummaryModel(data).columns[0].href).toBe("/sonuclar/ekipler/sprint/41?iterasyon=12");
-    expect(buildResultsSummaryModel(data).cards[1].href).toBe("/sonuclar/ekipler/sprint/41?iterasyon=12");
-    const custom = buildResultsSummaryModel(data, { sprintHref: (sprint) => `/x/${sprint.sprintId}/${sprint.name}` });
-    expect(custom.cards[1].href).toBe("/x/41/Kod");
-  });
-
-  it("önceki dönemde olmayan sprint: fark yok, sona dizilir; eşit farkta puan büyük önce", () => {
-    const model = buildResultsSummaryModel({
-      ...data,
-      rows: [
-        ...rows,
-        row({ sprintId: 45, sprintName: "Yeni", iterationId: 12, average: 4.8, people: 1 }),
-        row({ sprintId: 46, sprintName: "Eşit", iterationId: 11, average: 4.1, people: 1 }),
-        row({ sprintId: 46, sprintName: "Eşit", iterationId: 12, average: 4.24, people: 1 }),
-      ],
-    });
-    expect(model.columns.map((c) => c.name)).toEqual(["Eşit", "Kod", "Tasarım", "Ürün", "Günlük", "Yeni"]);
-    const fresh = model.columns.at(-1);
-    expect(fresh).toMatchObject({ delta: null, trend: "none", previousIndex: null, score: 4.8 });
-    expect(model.headline).toBe("Dört sprint yükseldi, Günlük geriledi");
-  });
-
-  it("önceki dönem yoksa puan gösterilir; fark, başlık ve gri satır boş", () => {
-    const model = buildResultsSummaryModel({
-      ...data,
-      periods: [periods[4]],
-      rows: rows.filter((r) => r.iterationId === 12),
-    });
-    expect(model.averageDelta).toBeNull();
-    expect(model.previousAverage).toBeNull();
-    expect(model.previousCaption).toBeNull();
-    expect(model.headline).toBe("Sprintlerin genel puanı");
-    expect(model.subtitle).toBe("Sprintlerin genel puanı. Ayrıntı için sprinte tıklayın.");
-    expect(model.columns.every((c) => c.delta === null && c.trend === "none" && c.previousIndex === null)).toBe(true);
-    // Değişim yoksa puana göre.
-    expect(model.columns.map((c) => c.score)).toEqual([4.31, 4.19, 4.1, 3.92]);
-    expect(model.columns[0].points).toEqual([{ label: "Ara", value: 4.31 }]);
-  });
-
-  it("geçmiş bir dönem gösterilirse önceki dönem ondan bir önceki; sonraki dönemler seyre girmez", () => {
-    const model = buildResultsSummaryModel({ ...data, iterationId: 11 });
-    expect(model.previousCaption).toMatch(/^Ekim'de /);
-    expect(model.columns.find((c) => c.name === "Kod")?.points.map((p) => p.label)).toEqual(["Ağu", "Eyl", "Eki", "Kas"]);
-    expect(model.subtitle).toContain("Ekim'e göre Kasım'daki");
-  });
-
-  it("puanı olmayan sprint: puan ve fark null, puanlıların ardında", () => {
-    const model = buildResultsSummaryModel({
-      ...data,
-      periods: [periods[4]],
-      rows: [row({ sprintId: 1, sprintName: "Boş", iterationId: 12, average: null, people: 0 }), row({ sprintId: 2, sprintName: "Dolu", iterationId: 12, average: 4 })],
-    });
-    expect(model.columns.map((c) => [c.name, c.score])).toEqual([
-      ["Dolu", 4],
-      ["Boş", null],
-    ]);
-    expect(model.average).toBe(4);
-  });
-
-  describe("önceki dönemin ortalaması bütün yayımlanmış sprintlerinden (Kasım A,B,C / Aralık A,B,D)", () => {
-    const sprint = (id: number, name: string, iterationId: number, startsOn: string) => ({ id, name, iterationId, startsOn });
-    const overview = (sprints: ReturnType<typeof sprint>[], totals: { periodId: string; totalScore: number; scoredCount: number }[]) => {
-      const built = buildOverviewData({
-        iterationId: 12,
-        iterationNames: new Map([
-          [11, "Kasım 2026 dönemi"],
-          [12, "Aralık 2026 dönemi"],
-        ]),
-        sprints,
-        periods: sprints.map((item) => ({ id: `p${item.id}`, sprintId: item.id })),
-        totals,
-      });
-      if (built === null) throw new Error("özet kurulamadı");
-      return built;
-    };
-
-    it("Kasım'da X ve fark gerçek dönem ortalamalarından; sprint farkları ada göre eşleşir", () => {
-      const model = buildResultsSummaryModel(
-        overview(
-          [
-            sprint(1, "A", 11, "2026-11-01"),
-            sprint(2, "B", 11, "2026-11-08"),
-            sprint(3, "C", 11, "2026-11-15"),
-            sprint(4, "A", 12, "2026-12-01"),
-            sprint(5, "B", 12, "2026-12-08"),
-            sprint(6, "D", 12, "2026-12-15"),
-          ],
-          [
-            { periodId: "p1", totalScore: 8, scoredCount: 2 }, // A Kasım 4
-            { periodId: "p2", totalScore: 9, scoredCount: 3 }, // B Kasım 3
-            { periodId: "p3", totalScore: 10, scoredCount: 2 }, // C Kasım 5 (Aralık'ta yok)
-            { periodId: "p4", totalScore: 9, scoredCount: 2 }, // A Aralık 4,5
-            { periodId: "p5", totalScore: 12, scoredCount: 3 }, // B Aralık 4
-            { periodId: "p6", totalScore: 4, scoredCount: 1 }, // D Aralık 4 (Kasım'da yok)
-          ],
-        ),
-      );
-      // Kasım: (8 + 9 + 10) / 7 = 3,857 → 3,86 (yalnız A ve B olsaydı 3,40). Aralık: 25 / 6 = 4,17.
-      expect(model.previousAverage).toBe(3.86);
-      expect(model.average).toBe(4.17);
-      expect(model.averageDelta).toBe(0.31);
-      expect(model.previousCaption).toBe("Kasım'da 3,86");
-      expect(model.cards.map((card) => [card.name, card.delta])).toEqual([
-        ["A", 0.5],
-        ["B", 1],
-        ["D", null],
-      ]);
-      // Yetkinlik tablosu başlığındaki "Kasım'da" kartlardan: sprintin kendi Kasım puanı (dönem ortalaması değil).
-      expect(sprintPreviousCaption(model.cards[0], "Kasım")).toBe("Kasım'da 4,00");
-      expect(model.subtitle).toBe("Sprintlerin genel puanı, Kasım'a göre Aralık'taki değişim. Ayrıntı için sprinte tıklayın.");
-    });
-
-    it("hiçbir sprint önceki dönemle eşleşmezse alt yazı kısa biçime düşer", () => {
-      const model = buildResultsSummaryModel(
-        overview(
-          [sprint(1, "C", 11, "2026-11-15"), sprint(2, "D", 12, "2026-12-15")],
-          [
-            { periodId: "p1", totalScore: 5, scoredCount: 1 },
-            { periodId: "p2", totalScore: 4, scoredCount: 1 },
-          ],
-        ),
-      );
-      expect(model.columns.every((column) => column.delta === null)).toBe(true);
-      expect(model.subtitle).toBe("Sprintlerin genel puanı. Ayrıntı için sprinte tıklayın.");
-      expect(model.headline).toBe("Sprintlerin genel puanı");
-      // Dönem ortalamaları yine karşılaştırılır.
-      expect(model.previousCaption).toBe("Kasım'da 5,00");
-      expect(model.averageDelta).toBe(-1);
-    });
+describe("teamDetailHref", () => {
+  it("ekip detayı: /sonuclar/ekipler/sprint/<sprint>/ekip/<ekip>; dönem ?iterasyon= ile taşınır", () => {
+    expect(teamDetailHref({ sprintId: 41, teamId: 7, iterationId: 12 })).toBe("/sonuclar/ekipler/sprint/41/ekip/7?iterasyon=12");
+    expect(teamDetailHref({ sprintId: 41, teamId: 7, iterationId: null })).toBe("/sonuclar/ekipler/sprint/41/ekip/7");
+    expect(teamDetailHref({ sprintId: 41, teamId: 7 })).toBe("/sonuclar/ekipler/sprint/41/ekip/7");
   });
 });

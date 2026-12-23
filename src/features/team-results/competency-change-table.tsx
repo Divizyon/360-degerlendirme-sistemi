@@ -1,10 +1,11 @@
-// Sprint puan kartlarının altındaki yetkinlik değişimi tablosu (086, CU-z8r3febjb0). Tek kart, ızgara düzeni: solda
-// yetkinlik sütunu, sonra kartlarla aynı sırada sprint başına bir sütun.
-// - Başlık: sprint adı, büyük puan, değişim hapı (yeşil ▲ / kırmızı ▼) ve "Kasım'da 4,20".
+// Ekip puan kartlarının altındaki yetkinlik değişimi tablosu (086, CU-z8r3febjb0). Tek kart, ızgara düzeni: solda
+// yetkinlik sütunu, sonra kartlarla aynı sırada ekip (sprint + ekip) başına bir sütun.
+// - Başlık: ekip adı, büyük puan, değişim hapı (yeşil ▲ / kırmızı ▼) ve taban yazısı ("Kasım'da 4,20",
+//   "Üyelerin Kasım puanı 4,05", "Yeni ekip").
 // - Satırlar: yetkinlik başına iki yönlü çubuk; ortada ince sıfır ekseni. Artış sağa yeşil çubuk (etiket solda),
 //   azalış sola kırmızı çubuk (etiket sağda). Uzunluk tablodaki en büyük değişime göre (changeBarPercent).
-// - Alt satır: "Özet" ve sprint başına "5 arttı, 1 azaldı".
-// Puanı düşen sprintin sütunu baştan sona hafif kırmızı zeminlidir. Dar ekranda yatay kaydırılır.
+// - Alt satır: "Özet" ve ekip başına "5 arttı, 1 azaldı".
+// Puanı düşen ekibin sütunu baştan sona hafif kırmızı zeminlidir. Dar ekranda yatay kaydırılır.
 // Server Component; değerler CompetencyChangeTable'dan hazır gelir.
 import type { CSSProperties, ReactNode } from "react";
 
@@ -14,6 +15,8 @@ import { changeBarPercent, type CompetencyChangeSprint, type CompetencyChangeTab
 import { formatScore, formatSignedDelta } from "./results-overview";
 
 const FALLING_TINT = "bg-[color-mix(in_srgb,var(--status-error-fg)_7%,transparent)]";
+
+const columnKey = (column: CompetencyChangeSprint) => column.key ?? String(column.sprintId);
 
 function gridStyle(sprintCount: number): CSSProperties {
   return { gridTemplateColumns: `minmax(11rem, 1.2fr) repeat(${sprintCount}, minmax(10rem, 1fr))` };
@@ -145,14 +148,14 @@ export function CompetencyChangeTableCard({ table }: { table: CompetencyChangeTa
       className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
     >
       <div className="overflow-x-auto">
-        <div role="table" aria-label="Sprint başına yetkinlik değişimi" style={minWidth}>
+        <div role="table" aria-label="Ekip başına yetkinlik değişimi" style={minWidth}>
           <div role="rowgroup">
             <div role="row" className="grid" style={style}>
               <Cell role="columnheader" className="flex items-end pb-4 text-sm font-semibold text-[var(--text-secondary)]">
                 Yetkinlik
               </Cell>
               {table.sprints.map((sprint) => (
-                <SprintHeader key={sprint.sprintId} sprint={sprint} />
+                <SprintHeader key={columnKey(sprint)} sprint={sprint} />
               ))}
             </div>
           </div>
@@ -163,7 +166,7 @@ export function CompetencyChangeTableCard({ table }: { table: CompetencyChangeTa
                   {row.name}
                 </Cell>
                 {table.sprints.map((sprint, index) => (
-                  <Cell key={sprint.sprintId} role="cell" falling={sprint.falling} className="py-3">
+                  <Cell key={columnKey(sprint)} role="cell" falling={sprint.falling} className="py-3">
                     <ChangeBar change={row.changes[index] ?? null} maxChange={table.maxChange} />
                   </Cell>
                 ))}
@@ -176,7 +179,7 @@ export function CompetencyChangeTableCard({ table }: { table: CompetencyChangeTa
                 Özet
               </Cell>
               {table.sprints.map((sprint) => (
-                <Cell key={sprint.sprintId} role="cell" falling={sprint.falling} className="py-4">
+                <Cell key={columnKey(sprint)} role="cell" falling={sprint.falling} className="py-4">
                   <span className="text-sm font-semibold text-[var(--text-primary)]">{sprint.summary ?? "—"}</span>
                 </Cell>
               ))}

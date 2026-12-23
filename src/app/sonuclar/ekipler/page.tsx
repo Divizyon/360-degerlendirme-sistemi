@@ -24,7 +24,11 @@ import {
   resultsModeHref,
   resultsModeLabel,
 } from "@/features/inventory-results/results-mode";
-import { ResultsScopeSelectors, SprintResultsLink } from "@/features/inventory-results/results-mode-switch";
+import {
+  InventoryResultsLink,
+  ResultsScopeSelectors,
+  SprintResultsLink,
+} from "@/features/inventory-results/results-mode-switch";
 import { IterationLevelCard } from "@/features/program-levels/iteration-level-card";
 import { listIterationLevelsForCard } from "@/features/program-levels/iteration-levels-data";
 import { LEVEL_PAGES, levelPageHref } from "@/features/program-levels/level-pages";
@@ -35,9 +39,8 @@ import { LevelDistribution } from "@/features/sprint-people/level-distribution";
 import { SprintPeopleCard } from "@/features/sprint-people/sprint-people-card";
 import { getTeamResultsPageData } from "@/features/team-results/data";
 import { IMPORTS_HREF } from "@/features/team-results/imports-link";
-import { buildResultsSummaryModel } from "@/features/team-results/results-overview";
 import { ResultsSummarySection, resultsSubtitle } from "@/features/team-results/results-overview-view";
-import { SAMPLE_RESULTS_SUMMARY } from "@/features/team-results/sample-overview";
+import { buildTeamSummaryModel } from "@/features/team-results/team-summary";
 import { parseTeamResultsTab, PEOPLE_TAB, TAB_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
 import { getCurrentRole } from "@/lib/auth/guard";
 
@@ -189,6 +192,9 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
 
   // Rol yalnız düzeni seçer (prototip PAGES.dir); erişim kontrolü data.ts'deki izin kontrolündedir.
   const audience = role.status === "ok" && role.role === "direktor" ? "director" : "program";
+  // "Envanter sonuçları →" yalnız program ekibine: direktörlük ekranında sonuçlardan başka bölüm ya da bağlantı yok.
+  // Bağlantı yalnız gezinmedir; yetki envanter sayfasında (requireRole) denetlenir.
+  const canOpenInventory = role.status === "ok" && role.role === "program_ekibi";
   const canReadProgramLevels =
     role.status === "ok" && (role.role === "direktor" || role.role === "program_ekibi");
 
@@ -246,11 +252,9 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   // son sprintidir.
   const explicitSprint = selectedSprint !== null && sprintParam === selectedSprint.id;
   const overview = result.data.overview ?? null;
-  // Sütun ve kart bağlantıları her rolde sprint detayı sayfasına gider (088). Yayımlanmış sonuç yoksa (boş durum:
-  // seçili sprint yok) özet, "Örnek veri" rozetiyle örnek modelle gösterilir; bağlantıları örnek sprint detayına gider.
-  // Yalnız sayfayı görebilen (result.ok) kullanıcıya; yetki ve hata durumları yukarıda aynen kalır.
-  const sampleData = selectedSprint === null && overview === null;
-  const summary = overview ? buildResultsSummaryModel(overview) : sampleData ? SAMPLE_RESULTS_SUMMARY : null;
+  // 23 Ara (Tech Lead, PO): kart birimi sprint + ekip; sütun ve kart bağlantıları ekip detayına gider (teamDetailHref).
+  // Yayımlanmış sonuç yoksa örnek veri gösterilmez: TeamResultsView boş durumu (EmptyState) çizer.
+  const summary = overview ? buildTeamSummaryModel(overview) : null;
   const summarySection = summary ? <ResultsSummarySection model={summary} /> : undefined;
   const periodSelect =
     scope.iterations.length > 0 ? (
@@ -289,7 +293,6 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       subtitle={resultsSubtitle(summary)}
       periodSelect={titleSelectors}
       overview={summarySection}
-      sampleData={sampleData}
       data={result.data}
       audience={audience}
       people={peopleCard}
@@ -304,11 +307,17 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       }
       // #236: "İşlemler" menüsü (program seviyesi, aktarım); her bağlantı yalnız açabilecek role. Efe (23 Ara):
       // "Sonuç türü" sekmeleri kalktığı için başlık satırında, seçicilerin yanında.
+      // 23 Ara: "Envanter sonuçları →" envanter görünümündeki "Sprint sonuçları →" bağlantısının simetriği.
       actions={
-        audience === "program" ? (
-          <Suspense fallback={null}>
-            <ResultsActionMenu programLevelsHref={programLevelsHref} canImport={isProgramTeam} />
-          </Suspense>
+        canOpenInventory || audience === "program" ? (
+          <>
+            {canOpenInventory && <InventoryResultsLink iterationId={iterationId} />}
+            {audience === "program" && (
+              <Suspense fallback={null}>
+                <ResultsActionMenu programLevelsHref={programLevelsHref} canImport={isProgramTeam} />
+              </Suspense>
+            )}
+          </>
         ) : undefined
       }
       // ?sprint= yoksa alt bölümler dönemin en son sprintini gösterir; bunu başlarında yazar.

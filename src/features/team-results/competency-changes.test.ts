@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   averageCompetencyScores,
-  buildCompetencyChangeTable,
+  buildTeamCompetencyChangeTable,
   changeBarPercent,
   competencyDelta,
   competencySummary,
   maxAbsChange,
 } from "./competency-changes";
-import type { OverviewCompetencyRow } from "./overview-rows";
+import type { OverviewTeamCompetency } from "./team-overview-rows";
 import { scoreDelta } from "./results-overview";
 
 describe("competencyDelta", () => {
@@ -83,50 +83,56 @@ describe("competencySummary", () => {
   });
 });
 
-describe("buildCompetencyChangeTable", () => {
-  const row = (competencyId: string, sprintId: number, iterationId: number, average: number | null): OverviewCompetencyRow => ({
+describe("buildTeamCompetencyChangeTable", () => {
+  const competency = (competencyId: string, average: number | null, baseline: number | null): OverviewTeamCompetency => ({
     competencyId,
     name: competencyId === "c1" ? "Problem çözme" : "İletişim",
-    sprintId,
-    iterationId,
     average,
+    baseline: baseline === null ? null : { value: baseline, source: "team" },
   });
-  const sprints = [
-    { sprintId: 1, name: "Sprint A", score: 4.31, delta: 0.11, previousCaption: "Kasım'da 4,20" },
-    { sprintId: 2, name: "Sprint B", score: 3.94, delta: -0.1, previousCaption: "Kasım'da 4,04" },
+  const columns = [
+    {
+      key: "1-10",
+      sprintId: 1,
+      name: "Çınar",
+      score: 4.31,
+      delta: 0.11,
+      previousCaption: "Kasım'da 4,20",
+      competencies: [competency("c1", 4.32, 4.1), competency("c2", 4.05, 4.0)],
+    },
+    {
+      key: "1-20",
+      sprintId: 1,
+      name: "Ardıç",
+      score: 3.94,
+      delta: -0.1,
+      previousCaption: "Kasım'da 4,04",
+      // İletişim'in tabanı yok: "—".
+      competencies: [competency("c1", 3.9, 4.0), competency("c2", 4.0, null)],
+    },
   ];
-  const rows = [
-    row("c1", 1, 10, 4.1),
-    row("c1", 1, 11, 4.32),
-    row("c1", 2, 10, 4.0),
-    row("c1", 2, 11, 3.9),
-    row("c2", 1, 10, 4.0),
-    row("c2", 1, 11, 4.05),
-    // Önceki dönemde yok: "—".
-    row("c2", 2, 11, 4.0),
-    // Daha eski dönem: hesaba girmez.
-    row("c1", 1, 9, 1),
-  ];
+  const header = (column: (typeof columns)[number]) => {
+    const { key, sprintId, name, score, delta, previousCaption } = column;
+    return { key, sprintId, name, score, delta, previousCaption };
+  };
 
-  it("one row per competency, one change per sprint (current − previous period); header values from the cards", () => {
-    const table = buildCompetencyChangeTable({ sprints, rows, currentIterationId: 11, previousIterationId: 10 });
+  it("one row per competency (by name), one change per card (current − baseline); header values from the cards", () => {
+    const table = buildTeamCompetencyChangeTable(columns);
     expect(table?.rows).toEqual([
-      { competencyId: "c1", name: "Problem çözme", changes: [0.22, -0.1] },
       { competencyId: "c2", name: "İletişim", changes: [0.05, null] },
+      { competencyId: "c1", name: "Problem çözme", changes: [0.22, -0.1] },
     ]);
     expect(table?.maxChange).toBe(0.22);
     expect(table?.sprints).toEqual([
-      { ...sprints[0], summary: "2 yetkinlik arttı", falling: false },
-      { ...sprints[1], summary: "1 yetkinlik azaldı", falling: true },
+      { ...header(columns[0]), summary: "2 yetkinlik arttı", falling: false },
+      { ...header(columns[1]), summary: "1 yetkinlik azaldı", falling: true },
     ]);
   });
 
-  it("is null without a previous period, without sprints, or without any comparable change", () => {
-    expect(buildCompetencyChangeTable({ sprints, rows, currentIterationId: 11, previousIterationId: null })).toBeNull();
-    expect(buildCompetencyChangeTable({ sprints: [], rows, currentIterationId: 11, previousIterationId: 10 })).toBeNull();
-    expect(buildCompetencyChangeTable({ sprints, rows: [], currentIterationId: 11, previousIterationId: 10 })).toBeNull();
+  it("is null without cards or without any comparable change", () => {
+    expect(buildTeamCompetencyChangeTable([])).toBeNull();
     expect(
-      buildCompetencyChangeTable({ sprints, rows: [row("c1", 1, 11, 4)], currentIterationId: 11, previousIterationId: 10 }),
+      buildTeamCompetencyChangeTable([{ ...columns[0], competencies: [competency("c1", 4.3, null)] }]),
     ).toBeNull();
   });
 });

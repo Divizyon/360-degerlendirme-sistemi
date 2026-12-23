@@ -1,63 +1,88 @@
-// Sonuçlar özeti (086): özet satırı, büyük kart ve sprint sütunları. Örnek veri; gerçek kişi yok.
+// Sonuçlar özeti (086; kart birimi sprint + ekip, 23 Aralık): özet satırı, büyük kart ve ekip sütunları. Sahte veri;
+// gerçek kişi yok.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { CompetencyChangeTableCard } from "./competency-change-table";
 import type { CompetencyChangeTable } from "./competency-changes";
-import type { ResultsSummaryModel, SprintCard, SprintColumn } from "./results-overview";
 import { ResultsSummarySection, resultsSubtitle } from "./results-overview-view";
-import { SprintScoreCard, scoreBarPercent } from "./sprint-score-card";
-import { SprintSparkColumn } from "./sprint-spark-column";
+import { TeamScoreCard, scoreBarPercent } from "./sprint-score-card";
+import { TeamSparkColumn } from "./sprint-spark-column";
+import type { TeamCard, TeamColumn, TeamSummaryGroup, TeamSummaryModel } from "./team-summary";
 
 const months = (values: (number | null)[]) =>
-  ["Eyl", "Eki", "Kas", "Ara"].map((label, index) => ({ label, value: values[index] ?? null }));
+  ["Eyl", "Eki", "Kas", "Ara"].map((label, index) => ({
+    label,
+    value: values[index] ?? null,
+    source: values[index] == null ? null : index === 3 ? ("current" as const) : ("team" as const),
+  }));
 
-const column = (overrides: Partial<SprintColumn>): SprintColumn => ({
-  sprintId: 1,
-  name: "Sprint 1",
+const column = (overrides: Partial<TeamColumn>): TeamColumn => ({
+  key: "41-1",
+  sprintId: 41,
+  sprintName: "Sprint 5",
+  teamId: 1,
+  name: "Ekip 1",
   people: 6,
   score: 4.19,
   delta: 0.14,
   trend: "up",
   points: months([3.98, 4.02, 4.05, 4.19]),
   previousIndex: 2,
-  href: "/donemler/sprint/1?donem=7",
+  baseline: { value: 4.05, source: "team" },
+  baselineCaption: "Kasım'da 4,05",
+  href: "/sonuclar/ekipler/sprint/41/ekip/1?iterasyon=7",
   ...overrides,
 });
 
-const card = (overrides: Partial<SprintCard>): SprintCard => ({
+const card = (overrides: Partial<TeamCard>): TeamCard => ({
   ...column({}),
   participation: { percent: 92, submitted: 24, expected: 26 },
   ...overrides,
 });
 
-const model: ResultsSummaryModel = {
+const group = (columns: TeamColumn[], cards: TeamCard[] = [], sprint = { sprintId: 41, sprintName: "Sprint 5" }): TeamSummaryGroup => ({
+  ...sprint,
+  columns,
+  cards,
+});
+
+const model: TeamSummaryModel = {
   average: 4.15,
   averageDelta: 0.07,
   previousAverage: 4.08,
   previousCaption: "Kasım'da 4,08",
   participation: { percent: 88, submitted: 98, expected: 112 },
-  headline: "Üç sprint yükseldi, Günlük geriledi",
-  subtitle: "Sprintlerin genel puanı, Kasım'a göre Aralık'taki değişim. Ayrıntı için sprinte tıklayın.",
-  sprintCount: 4,
+  headline: "Üç ekip yükseldi, Günlük geriledi",
+  subtitle: "Ekiplerin genel puanı, Kasım'a göre Aralık'taki değişim. Ayrıntı için ekibe tıklayın.",
+  sprintCount: 1,
+  teamCount: 4,
   peopleCount: 23,
-  columns: [
-    column({}),
-    column({ sprintId: 2, name: "Sprint 2", delta: 0.09, href: "/donemler/sprint/2?donem=7" }),
-    column({ sprintId: 3, name: "Sprint 3", delta: 0.03, href: "/donemler/sprint/3?donem=7" }),
-    column({
-      sprintId: 4,
-      name: "Günlük",
-      score: 3.95,
-      delta: -0.1,
-      trend: "down",
-      points: months([4.1, 4.08, 4.05, 3.95]),
-      href: "/donemler/sprint/4?donem=7",
-    }),
+  groups: [
+    group([
+      column({}),
+      column({ key: "41-2", teamId: 2, name: "Ekip 2", delta: 0.09, href: "/sonuclar/ekipler/sprint/41/ekip/2" }),
+      column({ key: "41-3", teamId: 3, name: "Ekip 3", delta: 0.03, href: "/sonuclar/ekipler/sprint/41/ekip/3" }),
+      column({
+        key: "41-4",
+        teamId: 4,
+        name: "Günlük",
+        score: 3.95,
+        delta: -0.1,
+        trend: "down",
+        points: months([4.1, 4.08, 4.05, 3.95]),
+        href: "/sonuclar/ekipler/sprint/41/ekip/4",
+      }),
+    ]),
   ],
-  cards: [],
   competencyChanges: null,
 };
+
+/** Modelin tek grubunun kartlarını değiştirir. */
+const withCards = (cards: TeamCard[]): TeamSummaryModel => ({
+  ...model,
+  groups: [{ ...model.groups[0], cards }],
+});
 
 describe("ResultsSummarySection", () => {
   it("summary row: very large average, delta with the previous month and participation", () => {
@@ -84,50 +109,67 @@ describe("ResultsSummarySection", () => {
       <ResultsSummarySection model={{ ...model, averageDelta: null, previousAverage: null, previousCaption: null }} />,
     );
     expect(html).toContain("Genel puan ortalaması, 5 üzerinden");
-    expect(html).not.toContain("Kasım&#x27;da");
-    expect(html).not.toContain("+0,07");
+    // Yalnız özet satırı: ekip sütunlarının taban yazısı ("Kasım'da 4,05") ayrı.
+    const summaryRow = html.slice(0, html.indexOf("</section>"));
+    expect(summaryRow).not.toContain("Kasım&#x27;da");
+    expect(summaryRow).not.toContain("+0,07");
   });
 
-  it("big card: headline, subtitle and one link column per sprint in the model's order, 4/2/1 columns", () => {
+  it("big card: headline, subtitle and one link column per team in the model's order, 4/2/1 columns", () => {
     const html = renderToStaticMarkup(<ResultsSummarySection model={model} />);
 
-    expect(html).toContain("Üç sprint yükseldi, Günlük geriledi</h2>");
-    expect(html).toContain("Kasım&#x27;a göre Aralık&#x27;taki değişim. Ayrıntı için sprinte tıklayın.");
+    expect(html).toContain("Üç ekip yükseldi, Günlük geriledi</h2>");
+    expect(html).toContain("Kasım&#x27;a göre Aralık&#x27;taki değişim. Ayrıntı için ekibe tıklayın.");
     expect(html).toContain("grid-cols-1 sm:grid-cols-2 lg:grid-cols-4");
 
-    const hrefs = [...html.matchAll(/href="(\/donemler\/sprint\/\d)/g)].map((match) => match[1]);
-    expect(hrefs).toEqual(["/donemler/sprint/1", "/donemler/sprint/2", "/donemler/sprint/3", "/donemler/sprint/4"]);
+    const hrefs = [...html.matchAll(/href="(\/sonuclar\/ekipler\/sprint\/41\/ekip\/\d)/g)].map((match) => match[1]);
+    expect(hrefs).toEqual([1, 2, 3, 4].map((team) => `/sonuclar/ekipler/sprint/41/ekip/${team}`));
     expect(html.match(/<li /g)).toHaveLength(4);
+    // Tek sprint: grup başlığı çizilmez.
+    expect(html).not.toContain(">Sprint 5<");
+  });
+
+  it("big card: one group per sprint; with more than one sprint each group has the sprint name", () => {
+    const second = group([column({ key: "42-1", sprintId: 42, sprintName: "Sprint 6", name: "Ekip 1" })], [], {
+      sprintId: 42,
+      sprintName: "Sprint 6",
+    });
+    const html = renderToStaticMarkup(<ResultsSummarySection model={{ ...model, groups: [...model.groups, second] }} />);
+    expect(html.match(/data-slot="sprint-group"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Sprint 5 ekipleri"');
+    expect(html).toContain('aria-label="Sprint 6 ekipleri"');
+    expect(html.indexOf(">Sprint 5<")).toBeLessThan(html.indexOf(">Sprint 6<"));
   });
 
   it("print: new cards are data-slot=card (break-inside); column line clipping uses overflow-clip, not overflow-hidden", () => {
-    const cards = [card({ sprintId: 2 })];
-    const html = renderToStaticMarkup(<ResultsSummarySection model={{ ...model, cards, competencyChanges: competencyTable }} />);
+    const html = renderToStaticMarkup(
+      <ResultsSummarySection model={{ ...withCards([card({ key: "41-2" })]), competencyChanges: competencyTable }} />,
+    );
     expect(html).toMatch(/<section aria-labelledby="sprint-summary-title" data-slot="card"/);
     expect(html).toMatch(/<article aria-label="[^"]+" data-slot="card"/);
     expect(html).toMatch(/<section aria-label="Yetkinlik değişimi" data-slot="card"/);
     // globals.css yazdırmada .overflow-hidden'ı açar; sütunların -1px çizgi kırpması overflow-clip ile korunur.
-    const bigCard = html.slice(html.indexOf('aria-labelledby="sprint-summary-title"'), html.indexOf('aria-label="Sprint puanları"'));
+    const bigCard = html.slice(html.indexOf('aria-labelledby="sprint-summary-title"'), html.indexOf('aria-label="Ekip puanları"'));
     expect(bigCard).toContain("overflow-clip border-t");
     expect(bigCard).not.toContain("overflow-hidden");
   });
 
-  it("no columns: no empty grid", () => {
-    const html = renderToStaticMarkup(<ResultsSummarySection model={{ ...model, columns: [] }} />);
-    expect(html).not.toContain('aria-label="Sprintler"');
-    expect(html).not.toContain('aria-label="Sprint puanları"');
+  it("no groups: no empty grid", () => {
+    const html = renderToStaticMarkup(<ResultsSummarySection model={{ ...model, groups: [] }} />);
+    expect(html).not.toContain("ekipleri");
+    expect(html).not.toContain('aria-label="Ekip puanları"');
   });
 
   it("score cards: separate 4/2/1 grid below the big card, in the cards' order", () => {
     const cards = [
-      card({ sprintId: 2, name: "360 Programı" }),
-      card({ sprintId: 4, name: "İzleme" }),
-      card({ sprintId: 1, name: "Marketplace" }),
-      card({ sprintId: 3, name: "Günlük" }),
+      card({ key: "41-2", name: "360 Programı" }),
+      card({ key: "41-4", name: "İzleme" }),
+      card({ key: "41-1", name: "Marketplace" }),
+      card({ key: "41-3", name: "Günlük" }),
     ];
-    const html = renderToStaticMarkup(<ResultsSummarySection model={{ ...model, cards }} />);
+    const html = renderToStaticMarkup(<ResultsSummarySection model={withCards(cards)} />);
 
-    const grid = html.indexOf('aria-label="Sprint puanları"');
+    const grid = html.indexOf('aria-label="Ekip puanları"');
     expect(grid).toBeGreaterThan(html.indexOf("</section>", html.indexOf('aria-labelledby="sprint-summary-title"')));
     expect(html).toContain('class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"');
     const names = [...html.slice(grid).matchAll(/<article aria-label="([^"]+)"/g)].map((match) => match[1]);
@@ -135,9 +177,9 @@ describe("ResultsSummarySection", () => {
   });
 });
 
-describe("SprintScoreCard", () => {
-  it("name, people, score / 5, green ▲ delta, bar, participation and a detail link", () => {
-    const html = renderToStaticMarkup(<SprintScoreCard card={card({ name: "360 Programı", score: 4.31, delta: 0.12 })} />);
+describe("TeamScoreCard", () => {
+  it("team name, people, score / 5, green ▲ delta, baseline caption, bar, participation and a team detail link", () => {
+    const html = renderToStaticMarkup(<TeamScoreCard card={card({ name: "360 Programı", score: 4.31, delta: 0.12 })} />);
 
     expect(html).toContain("360 Programı");
     expect(html).toContain("6 kişi");
@@ -147,27 +189,38 @@ describe("SprintScoreCard", () => {
     expect(html).toContain('style="width:86%');
     expect(html).toContain("Katılım %92");
     expect(html).toContain("24 / 26 form");
-    expect(html).toContain('href="/donemler/sprint/1?donem=7"');
-    expect(html).toMatch(/<a [^>]*>Sprint detayı →<\/a>/);
+    expect(html).toContain("Kasım&#x27;da 4,05");
+    expect(html).toContain('href="/sonuclar/ekipler/sprint/41/ekip/1?iterasyon=7"');
+    expect(html).toMatch(/<a [^>]*aria-label="360 Programı ekip detayı"[^>]*>Ekip detayı →<\/a>/);
+  });
+
+  it("baseline from members: 'Üyelerin Kasım puanı'; new team: 'Yeni ekip' without a change", () => {
+    const members = renderToStaticMarkup(
+      <TeamScoreCard card={card({ baseline: { value: 4.05, source: "members" }, baselineCaption: "Üyelerin Kasım puanı 4,05" })} />,
+    );
+    expect(members).toContain("Üyelerin Kasım puanı 4,05");
+    const fresh = renderToStaticMarkup(
+      <TeamScoreCard card={card({ delta: null, trend: "none", baseline: null, baselineCaption: "Yeni ekip", previousIndex: null })} />,
+    );
+    expect(fresh).toContain("Yeni ekip");
+    expect(fresh).not.toContain("▲");
+    expect(fresh).not.toContain("▼");
   });
 
   it("falling: red ▼ with the absolute value", () => {
-    const html = renderToStaticMarkup(<SprintScoreCard card={card({ delta: -0.07, trend: "down" })} />);
+    const html = renderToStaticMarkup(<TeamScoreCard card={card({ delta: -0.07, trend: "down" })} />);
     expect(html).toMatch(/status-error-fg[^"]*"><span aria-hidden="true">▼ <\/span>0,07</);
     expect(html).not.toContain("\u2212");
   });
 
   it("without a previous period the change is hidden; unknown people count is hidden", () => {
-    const html = renderToStaticMarkup(<SprintScoreCard card={card({ delta: null, trend: "none", people: null })} />);
+    const html = renderToStaticMarkup(
+      <TeamScoreCard card={card({ delta: null, trend: "none", people: null, baseline: null, baselineCaption: null })} />,
+    );
     expect(html).not.toContain("▲");
     expect(html).not.toContain("▼");
     expect(html).not.toContain("kişi");
-  });
-
-  it("sample data (href null): 'Sprint detayı →' is plain text, not a link", () => {
-    const html = renderToStaticMarkup(<SprintScoreCard card={card({ href: null })} />);
-    expect(html).not.toContain("<a ");
-    expect(html).toContain("Sprint detayı →");
+    expect(html).not.toContain('data-slot="baseline-caption"');
   });
 });
 
@@ -181,15 +234,17 @@ describe("scoreBarPercent", () => {
   });
 });
 
-describe("SprintSparkColumn", () => {
-  it("rising: name, people, green +delta and 'arttı'; whole column is one link with a sparkline", () => {
-    const html = renderToStaticMarkup(<SprintSparkColumn column={column({})} />);
+describe("TeamSparkColumn", () => {
+  it("rising: team name, people, green +delta, 'arttı' and the baseline; whole column is one link with a sparkline", () => {
+    const html = renderToStaticMarkup(<TeamSparkColumn column={column({})} />);
 
-    expect(html).toContain("Sprint 1");
+    expect(html).toContain("Ekip 1");
     expect(html).toContain("6 kişi");
     expect(html).toMatch(/status-success-fg[^"]*">\+0,14</);
     expect(html).toContain("arttı");
-    expect(html).toContain('href="/donemler/sprint/1?donem=7"');
+    expect(html).toContain("Kasım&#x27;da 4,05");
+    expect(html).toContain("Ekip ayrıntısını aç");
+    expect(html).toContain('href="/sonuclar/ekipler/sprint/41/ekip/1?iterasyon=7"');
     expect(html.match(/<a /g)).toHaveLength(1);
     expect(html).toContain('aria-label="Genel puan seyri: Eyl 3,98, Eki 4,02, Kas 4,05, Ara 4,19"');
     expect(html).not.toContain("data-falling");
@@ -200,7 +255,7 @@ describe("SprintSparkColumn", () => {
 
   it("falling: red −delta, 'azaldı', orange top border and a lighter background", () => {
     const html = renderToStaticMarkup(
-      <SprintSparkColumn column={column({ name: "Günlük", delta: -0.1, trend: "down", score: 3.95 })} />,
+      <TeamSparkColumn column={column({ name: "Günlük", delta: -0.1, trend: "down", score: 3.95 })} />,
     );
     expect(html).toMatch(/status-error-fg[^"]*">\u22120,10</);
     expect(html).toContain("azaldı");
@@ -210,26 +265,48 @@ describe("SprintSparkColumn", () => {
   });
 
   it("unchanged: 'değişmedi'", () => {
-    const html = renderToStaticMarkup(<SprintSparkColumn column={column({ delta: 0, trend: "flat" })} />);
+    const html = renderToStaticMarkup(<TeamSparkColumn column={column({ delta: 0, trend: "flat" })} />);
     expect(html).toContain("0,00");
     expect(html).toContain("değişmedi");
   });
 
   it("without a previous period: the score itself and 'puan'; unknown people count is hidden", () => {
     const html = renderToStaticMarkup(
-      <SprintSparkColumn
-        column={column({ delta: null, trend: "none", score: 4.31, previousIndex: null, people: null, points: months([4.31]).slice(0, 1) })}
+      <TeamSparkColumn
+        column={column({
+          delta: null,
+          trend: "none",
+          score: 4.31,
+          previousIndex: null,
+          people: null,
+          points: months([4.31]).slice(0, 1),
+          baseline: null,
+          baselineCaption: null,
+        })}
       />,
     );
     expect(html).toContain(">4,31<");
     expect(html).toContain(">puan<");
     expect(html).not.toContain("kişi");
     expect(html).not.toContain("arttı");
+    expect(html).not.toContain('data-slot="baseline-caption"');
+  });
+
+  it("new team: the score, 'puan' and 'Yeni ekip'", () => {
+    const html = renderToStaticMarkup(
+      <TeamSparkColumn
+        column={column({ delta: null, trend: "none", previousIndex: null, baseline: null, baselineCaption: "Yeni ekip" })}
+      />,
+    );
+    expect(html).toContain(">4,19<");
+    expect(html).toContain(">puan<");
+    expect(html).toContain(">Yeni ekip<");
   });
 });
 
 describe("resultsSubtitle", () => {
-  it("writes sprint and people counts; people hidden when unknown; plain product name without data", () => {
+  it("writes sprint, team and people counts; people hidden when unknown; plain product name without data", () => {
+    expect(resultsSubtitle({ sprintCount: 1, teamCount: 4, peopleCount: 23 })).toBe("360° Değerlendirme · 1 sprint, 4 ekip, 23 kişi");
     expect(resultsSubtitle({ sprintCount: 4, peopleCount: 23 })).toBe("360° Değerlendirme · 4 sprint, 23 kişi");
     expect(resultsSubtitle({ sprintCount: 4, peopleCount: null })).toBe("360° Değerlendirme · 4 sprint");
     expect(resultsSubtitle(null)).toBe("360° Değerlendirme");
@@ -239,7 +316,8 @@ describe("resultsSubtitle", () => {
 const competencyTable: CompetencyChangeTable = {
   sprints: [
     {
-      sprintId: 1,
+      key: "41-1",
+      sprintId: 41,
       name: "360 Programı",
       score: 4.31,
       delta: 0.11,
@@ -248,7 +326,8 @@ const competencyTable: CompetencyChangeTable = {
       falling: false,
     },
     {
-      sprintId: 2,
+      key: "41-2",
+      sprintId: 41,
       name: "Günlük",
       score: 3.94,
       delta: -0.1,
@@ -272,7 +351,7 @@ function cellOf(html: string, rowName: string, index: number): string {
 }
 
 describe("CompetencyChangeTableCard", () => {
-  it("header: 'Yetkinlik', sprint name, big score, green ▲ / red ▼ pill and the previous caption", () => {
+  it("header: 'Yetkinlik', team name, big score, green ▲ / red ▼ pill and the previous caption", () => {
     const html = renderToStaticMarkup(<CompetencyChangeTableCard table={competencyTable} />);
     expect(html).toContain(">Yetkinlik<");
     expect(html).toContain(">360 Programı<");
@@ -306,14 +385,14 @@ describe("CompetencyChangeTableCard", () => {
     expect(missing).not.toContain("data-bar");
   });
 
-  it("footer: 'Özet' and each sprint's summary", () => {
+  it("footer: 'Özet' and each team's summary", () => {
     const html = renderToStaticMarkup(<CompetencyChangeTableCard table={competencyTable} />);
     expect(html).toContain(">Özet<");
     expect(html).toContain(">1 arttı, 1 azaldı<");
     expect(html).toContain(">2 yetkinlik azaldı<");
   });
 
-  it("the falling sprint's column is tinted red from header to footer; others are not", () => {
+  it("the falling team's column is tinted red from header to footer; others are not", () => {
     const html = renderToStaticMarkup(<CompetencyChangeTableCard table={competencyTable} />);
     // Günlük: başlık + 2 satır + özet = 4 hücre.
     expect(html.match(/data-falling="true"/g)).toHaveLength(4);
@@ -334,9 +413,9 @@ describe("CompetencyChangeTableCard", () => {
 
   it("sits below the score cards in the summary section", () => {
     const html = renderToStaticMarkup(
-      <ResultsSummarySection model={{ ...model, cards: [card({})], competencyChanges: competencyTable }} />,
+      <ResultsSummarySection model={{ ...withCards([card({})]), competencyChanges: competencyTable }} />,
     );
-    expect(html.indexOf('aria-label="Yetkinlik değişimi"')).toBeGreaterThan(html.indexOf('aria-label="Sprint puanları"'));
+    expect(html.indexOf('aria-label="Yetkinlik değişimi"')).toBeGreaterThan(html.indexOf('aria-label="Ekip puanları"'));
     expect(renderToStaticMarkup(<ResultsSummarySection model={model} />)).not.toContain("Yetkinlik değişimi");
   });
 });

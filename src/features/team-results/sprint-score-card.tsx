@@ -1,13 +1,15 @@
-// Büyük kartın altındaki sprint puan kartı (086, CU-z8r3febjb0). Yukarıdan aşağıya: sprint adı ve kişi sayısı; büyük
-// puan "/ 5" ile, sağda önceki döneme göre değişim (yeşil ▲ / kırmızı ▼, mutlak değer); puan çubuğu (turuncu, puan ÷ 5);
-// katılım yüzdesi ve form sayısı; "Sprint detayı →" bağlantısı. Örnek veride (href null) bağlantı düz yazıdır.
-// Server Component; değerler SprintCard'dan hazır gelir.
+// Büyük kartın altındaki ekip puan kartı (086, CU-z8r3febjb0; kart birimi sprint + ekip, 23 Aralık). Yukarıdan aşağıya:
+// ekip adı ve kişi sayısı; büyük puan "/ 5" ile, sağda önceki döneme göre değişim (yeşil ▲ / kırmızı ▼, mutlak değer);
+// hangi tabanla karşılaştırıldığı ("Kasım'da 4,08", "Üyelerin Kasım puanı 4,05", "Yeni ekip"); puan çubuğu (turuncu,
+// puan ÷ 5); katılım yüzdesi ve form sayısı; "Ekip detayı →" bağlantısı. Server Component; değerler TeamCard'dan
+// hazır gelir.
 import Link from "next/link";
 
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { cn } from "@/lib/utils";
 
-import { formatScore, type SprintCard } from "./results-overview";
+import { formatScore } from "./results-overview";
+import type { TeamCard } from "./team-summary";
 
 const SCORE_MAX = 5;
 
@@ -44,7 +46,7 @@ function CardDelta({ delta }: { delta: number }) {
   );
 }
 
-export function SprintScoreCard({ card }: { card: SprintCard }) {
+export function TeamScoreCard({ card }: { card: TeamCard }) {
   const { participation } = card;
   return (
     <article
@@ -58,15 +60,22 @@ export function SprintScoreCard({ card }: { card: SprintCard }) {
           <span className="shrink-0 text-sm text-[var(--text-secondary)] tabular-nums">{card.people} kişi</span>
         )}
       </p>
-      <p className="flex items-baseline justify-between gap-2">
-        <span className="tabular-nums">
-          <span className="font-heading text-[2rem] leading-none font-semibold text-[var(--text-primary)]">
-            {card.score === null ? "—" : formatScore(card.score)}
+      <div className="flex flex-col gap-1">
+        <p className="flex items-baseline justify-between gap-2">
+          <span className="tabular-nums">
+            <span className="font-heading text-[2rem] leading-none font-semibold text-[var(--text-primary)]">
+              {card.score === null ? "—" : formatScore(card.score)}
+            </span>
+            <span className="text-sm text-[var(--text-secondary)]"> / 5</span>
           </span>
-          <span className="text-sm text-[var(--text-secondary)]"> / 5</span>
-        </span>
-        {card.delta !== null && <CardDelta delta={card.delta} />}
-      </p>
+          {card.delta !== null && <CardDelta delta={card.delta} />}
+        </p>
+        {card.baselineCaption !== null && (
+          <p data-slot="baseline-caption" className="text-sm text-[var(--text-secondary)] tabular-nums">
+            {card.baselineCaption}
+          </p>
+        )}
+      </div>
       <MeterBar percent={scoreBarPercent(card.score)} size="sm" />
       <p className="flex items-baseline justify-between gap-2 text-sm text-[var(--text-secondary)] tabular-nums">
         <span>Katılım {participation.percent === null ? "—" : `%${participation.percent}`}</span>
@@ -74,20 +83,16 @@ export function SprintScoreCard({ card }: { card: SprintCard }) {
           {participation.submitted} / {participation.expected} form
         </span>
       </p>
-      {card.href === null ? (
-        <span className="text-sm font-semibold text-[var(--accent-text)]">Sprint detayı →</span>
-      ) : (
-        <Link
-          href={card.href}
-          aria-label={`${card.name} sprint detayı`}
-          className={cn(
-            "self-start text-sm font-semibold text-[var(--accent-text)] hover:underline",
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-          )}
-        >
-          Sprint detayı →
-        </Link>
-      )}
+      <Link
+        href={card.href}
+        aria-label={`${card.name} ekip detayı`}
+        className={cn(
+          "self-start text-sm font-semibold text-[var(--accent-text)] hover:underline",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
+        )}
+      >
+        Ekip detayı →
+      </Link>
     </article>
   );
 }

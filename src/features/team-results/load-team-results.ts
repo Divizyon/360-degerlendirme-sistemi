@@ -14,13 +14,14 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { countRounds, periodRound, periodRoundLabel, roundGroupKey } from "@/features/period/period-round-label";
 
-import { buildOverviewData, type ResultsOverviewData } from "./overview-rows";
+import { buildOverviewData, MAX_SPARK_PERIODS, type ResultsOverviewData } from "./overview-rows";
 import { buildProgramOverview, type ProgramOverview } from "./program-overview";
 import {
   summarizeTeamParticipation,
   summarizeTeamParticipationRpc,
   type TeamParticipation,
 } from "./team-participation";
+import { buildTeamOverviewRows } from "./team-overview-rows";
 import { buildTeamScores, type TeamScore } from "./team-scores";
 import { buildSprintTrend, buildTeamCompetencyAverages, previousSprintDelta, type TeamCompetencyAverage, buildSprintComparison, type SprintComparisonRow } from "./team-results-extras";
 
@@ -98,6 +99,10 @@ export interface LoadTeamResultsDeps {
   listIterations?(ids: number[]): Promise<unknown>;
   /** Sonuçlar özeti: dönemlerin (period_id, participant_id) satırları; farklı kişi sayısı için. */
   listPeriodParticipants?(periodIds: string[]): Promise<unknown>;
+  /** Ekip kartlarının değerlendirilen kişileri: deg360.period_participants (period_id, participant_id), removed_at boş. */
+  listPeriodMembers?(periodIds: string[]): Promise<unknown>;
+  /** Önceki dönemlerde kişi genel puanları: deg360.participant_type_scores (period_id, participant_id, score), tür boş. */
+  listParticipantOverallScores?(periodIds: string[]): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
@@ -176,6 +181,10 @@ const iterationRowsSchema = z.array(z.object({ id: z.number(), name: z.string() 
 
 const periodParticipantRowsSchema = z.array(z.object({ period_id: z.string(), participant_id: z.string() }));
 
+const overallScoreRowsSchema = z.array(
+  z.object({ period_id: z.string(), participant_id: z.string(), score: z.coerce.number().nullable() }),
+);
+
 const competencyRowsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
 
 const sprintPeriodRowsSchema = z.array(
@@ -250,7 +259,11 @@ export async function loadTeamResults(
     // en son sprintine düşer ve ekip seçici görünmez; ekip filtresi de gizlice uygulanmamalı.
     const teamFilter = sprintParam !== null && selectedSprint.id === sprintParam ? teamParam : null;
     const sprintPeriodsAllTeams = periods.filter((p) => p.sprintId === selectedSprint.id);
-    const rawTeams = await deps.listTeams([...new Set(sprintPeriodsAllTeams.map((p) => p.teamId))]);
+    const iterationId = sprintById.get(selectedSprint.id)?.iteration_id ?? null;
+    // Ekip adları: seçili sprintin ekipleri ve özetin ekip kartları (gösterilen dönemin bütün sprintleri) tek okumada.
+    const iterationTeamIds =
+      iterationId === null ? [] : periods.filter((p) => sprintById.get(p.sprintId)?.iteration_id === iterationId).map((p) => p.teamId);
+    const rawTeams = await deps.listTeams([...new Set([...sprintPeriodsAllTeams.map((p) => p.teamId), ...iterationTeamIds])]);
     const teamNameById = new Map(teamRowsSchema.parse(rawTeams).map((t) => [t.id, t.name]));
     const teamOptions: TeamOption[] = [...new Set(sprintPeriodsAllTeams.map((p) => p.teamId))]
       .map((id) => ({ id, name: teamNameById.get(id) ?? `Ekip ${id}` }))
@@ -307,7 +320,6 @@ export async function loadTeamResults(
     );
 
     // Prototip ekleri (2. tur): sprint trendi ve önceki sprint farkı, sprint karşılaştırması, ekip × yetkinlik.
-    const iterationId = sprintById.get(selectedSprint.id)?.iteration_id ?? null;
     // Ekip seçiliyse sprintler arası karşılaştırma ve önceki sprint farkı da yalnız o ekibin dönemlerinden.
     const scopedPeriods = periods.filter(inTeam);
     const [rawAllTotals, rawIterationSprints, rawAssignments, rawParticipationRpc] = await Promise.all([
@@ -416,9 +428,30 @@ export async function loadTeamResults(
                 .map((row) => ({ periodId: row.period_id, participantId: row.participant_id })),
       };
       overview = buildOverviewData(overviewInput);
-      // Yetkinlik değişimi tablosu: gösterilen ve önceki dönemin birleşik yetkinlik puanları.
-      const competencyInput = overview ? await loadOverviewCompetencies(overview, scopedPeriods, sprintById, deps) : null;
-      if (competencyInput !== null) overview = buildOverviewData({ ...overviewInput, ...competencyInput });
+      if (overview !== null) {
+        // Ekip kartları (sprint + ekip): önceki dönem tabanı için kişiler ve kişi puanları, yetkinlik değişimi için
+        // gösterilen ve önceki dönemin birleşik yetkinlik puanları.
+        const extras = await loadTeamOverviewExtras(overview, { periods, currentPeriodIds, sprintById }, deps);
+        const competencyInput = extras.competencies;
+        if (competencyInput !== null) overview = buildOverviewData({ ...overviewInput, ...competencyInput }) ?? overview;
+        overview = {
+          ...overview,
+          teamRows: buildTeamOverviewRows({
+            iterationId,
+            periods: overview.periods,
+            sprints: overviewSprints,
+            teamNames: teamNameById,
+            allPeriods: periods.map((p) => ({ id: p.id, sprintId: p.sprintId, teamId: p.teamId })),
+            teamId: selectedTeamId,
+            totals,
+            forms: overviewInput.forms,
+            participants: overviewInput.participants,
+            members: extras.members,
+            memberScores: extras.memberScores,
+            ...(competencyInput ?? {}),
+          }),
+        };
+      }
     }
 
     return {
@@ -444,43 +477,85 @@ export async function loadTeamResults(
   }
 }
 
+type OverviewPeriodRef = { id: string; sprintId: number; teamId: number };
+
 /**
- * Sonuçlar özetinin yetkinlik değişimi tablosu: gösterilen ve bir önceki dönemin (iterasyon) yayımlanmış sprint
- * dönemlerinin birleşik yetkinlik satırları (participant_results, rater_type ve rater_id boş; Program geneliyle aynı
- * okuma) ve yetkinlik adları. Önceki dönem yoksa okunmaz (null). Okuma hatası sayfayı düşürmez: kaydedilir, tablo
- * gösterilmez.
+ * Sonuçlar özetinin ekip kartları için ek okumalar (team-overview-rows.ts):
+ * - members: kartların değerlendirilen kişileri (deg360.period_participants, removed_at boş), gösterilen dönemin
+ *   kapsamdaki dönemlerinden;
+ * - memberScores: mini grafikteki önceki dönemlerin (en fazla MAX_SPARK_PERIODS − 1) bütün yayımlanmış sprint
+ *   dönemlerinde kişi genel puanları (participant_type_scores, evaluation_type boş);
+ * - competencies: gösterilen dönemin kapsamdaki ve bir önceki dönemin BÜTÜN yayımlanmış sprint dönemlerinin birleşik
+ *   yetkinlik satırları (participant_results; rater_type ve rater_id boş) ve yetkinlik adları.
+ * Önceki dönem yoksa hiçbiri okunmaz (taban gerekmez). Kişi ve kişi puanı okuması hata verirse sayfa hata gösterir
+ * (yanlışlıkla "Yeni ekip" yazılmasın); yetkinlik okuması hata verirse kaydedilir, tablo gösterilmez.
  */
-async function loadOverviewCompetencies(
+async function loadTeamOverviewExtras(
   overview: ResultsOverviewData,
-  periods: readonly { id: string; sprintId: number }[],
-  sprintById: ReadonlyMap<number, { iteration_id?: number | null }>,
+  scope: {
+    /** Bütün yayımlanmış sprint dönemleri (ekip filtresinden bağımsız). */
+    periods: readonly OverviewPeriodRef[];
+    /** Gösterilen dönemin kapsamdaki dönemleri. */
+    currentPeriodIds: readonly string[];
+    sprintById: ReadonlyMap<number, { iteration_id?: number | null }>;
+  },
   deps: LoadTeamResultsDeps,
 ): Promise<{
-  competencyScores: { periodId: string; competencyId: string; score: number | null }[];
-  competencies: { id: string; name: string }[];
-} | null> {
-  const previous = overview.periods.at(-2);
-  if (previous === undefined) return null;
-  const iterationIds = new Set([overview.iterationId, previous.iterationId]);
-  const periodIds = periods
-    .filter((p) => iterationIds.has(sprintById.get(p.sprintId)?.iteration_id ?? Number.NaN))
+  members?: { periodId: string; participantId: string }[];
+  memberScores?: { periodId: string; participantId: string; score: number | null }[];
+  competencies: {
+    competencyScores: { periodId: string; participantId: string; competencyId: string; score: number | null }[];
+    competencies: { id: string; name: string }[];
+  } | null;
+}> {
+  const previousIterations = overview.periods.slice(0, -1).slice(-(MAX_SPARK_PERIODS - 1)).map((p) => p.iterationId);
+  const previous = previousIterations.at(-1);
+  if (previous === undefined || scope.currentPeriodIds.length === 0) return { competencies: null };
+  const iterationOf = (p: OverviewPeriodRef) => scope.sprintById.get(p.sprintId)?.iteration_id ?? Number.NaN;
+  const previousSet = new Set(previousIterations);
+  const previousPeriodIds = scope.periods.filter((p) => previousSet.has(iterationOf(p))).map((p) => p.id);
+
+  const [rawMembers, rawScores] = await Promise.all([
+    deps.listPeriodMembers ? deps.listPeriodMembers([...scope.currentPeriodIds]) : undefined,
+    deps.listParticipantOverallScores && previousPeriodIds.length > 0
+      ? deps.listParticipantOverallScores(previousPeriodIds)
+      : undefined,
+  ]);
+  const members =
+    rawMembers === undefined
+      ? undefined
+      : periodParticipantRowsSchema
+          .parse(rawMembers ?? [])
+          .map((row) => ({ periodId: row.period_id, participantId: row.participant_id }));
+  const memberScores =
+    rawScores === undefined
+      ? undefined
+      : overallScoreRowsSchema
+          .parse(rawScores ?? [])
+          .map((row) => ({ periodId: row.period_id, participantId: row.participant_id, score: row.score }));
+
+  // Yetkinlik: gösterilen dönemin kapsamdaki dönemleri ve bir önceki dönemin bütün dönemleri (b kuralı başka ekipte
+  // olan üyelere de bakar). Sıra dönem listesinin sırasıdır.
+  const current = new Set(scope.currentPeriodIds);
+  const competencyPeriodIds = scope.periods
+    .filter((p) => current.has(p.id) || iterationOf(p) === previous)
     .map((p) => p.id);
-  if (periodIds.length === 0) return null;
+  let competencies = null;
   try {
     const results = participantResultRowsSchema
-      .parse(await deps.listProgramParticipantResults(periodIds))
+      .parse(await deps.listProgramParticipantResults(competencyPeriodIds))
       .flatMap((r) =>
         r.rater_type === null && r.rater_id === null && r.competency_id !== null
-          ? [{ periodId: r.period_id, competencyId: r.competency_id, score: r.avg_score }]
+          ? [{ periodId: r.period_id, participantId: r.participant_id, competencyId: r.competency_id, score: r.avg_score }]
           : [],
       );
     const ids = [...new Set(results.map((r) => r.competencyId))];
-    const competencies = ids.length === 0 ? [] : competencyRowsSchema.parse(await deps.listCompetencies(ids));
-    return { competencyScores: results, competencies };
+    const names = ids.length === 0 ? [] : competencyRowsSchema.parse(await deps.listCompetencies(ids));
+    competencies = { competencyScores: results, competencies: names };
   } catch (error) {
     deps.logError?.(error);
-    return null;
   }
+  return { members, memberScores, competencies };
 }
 
 /** Program Geneli (T6.3.1-02): sprintin bütün ekip dönemleri okunur, hesap program-overview.ts'de. */

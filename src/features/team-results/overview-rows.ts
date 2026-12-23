@@ -1,10 +1,16 @@
-// Sonuçlar özetinin (086) satırları: her dönem (iterasyon) × sprint çizgisi için puan, kişi ve form sayıları. Saf kural;
-// veriler load-team-results.ts'de okunur, ekran modeli results-overview.ts'de kurulur.
+// Sonuçlar özetinin (086) verisi: dönemler (iterasyon), dönem başına genel puan ve katılım. Saf kural; veriler
+// load-team-results.ts'de okunur.
 //
-// Dönemler arası seyirde bir sprint adı bir çizgidir (ör. "Sprint 2"): her dönemde aynı adlı sprintin puanı. Satırın
-// sprintId'si çizginin kimliğidir: gösterilen dönemdeki aynı adlı sprintin kimliği (önceki dönemlerde de).
+// Sonuçlar sayfasının özeti ve ekip detayı ekip kartlarıyla kurulur (teamRows: team-overview-rows.ts, model
+// team-summary.ts). Buradaki `rows` ve `competencyRows` eski sprint çizgisi modelidir (bir sprint adı bir çizgi: her
+// dönemde aynı adlı sprintin puanı); hiçbir ekran kullanmıyor. Kaldırılması load-team-results.ts'ye ve testlerine
+// dokunmayı gerektirdiği için ayrı adımda yapılacak.
 import { averageCompetencyScores } from "./competency-changes";
+import type { OverviewTeamRow } from "./team-overview-rows";
 import { sprintScore, type PeriodTotal } from "./team-results-extras";
+
+/** Mini grafikte gösterilen en fazla dönem sayısı (gösterilen dönem dahil). */
+export const MAX_SPARK_PERIODS = 4;
 
 export type OverviewRow = {
   /** Çizgi kimliği: gösterilen dönemdeki aynı adlı sprintin kimliği. */
@@ -59,12 +65,17 @@ export type ResultsOverviewData = {
   /** Eskiden yeniye, gösterilen döneme kadar (o dahil) sonucu olan dönemler; sonuncusu gösterilen dönemdir. */
   periods: OverviewPeriod[];
   rows: OverviewRow[];
-  /** Dönem başına genel puan (`periods` sırasıyla). Yoksa (örnek veri) dönemin satırlarından hesaplanır. */
+  /** Dönem başına genel puan (`periods` sırasıyla). Yoksa dönemin satırlarından hesaplanır. */
   periodScores?: OverviewPeriodScore[];
   /** Gösterilen dönemdeki farklı kişi sayısı; kişi verisi okunamadıysa null. */
   peopleCount: number | null;
   /** Yetkinlik puanları (dönem × çizgi × yetkinlik); okunmadıysa yok, tablo gösterilmez. */
   competencyRows?: OverviewCompetencyRow[];
+  /**
+   * Gösterilen dönemin sprint + ekip kartları (team-overview-rows.ts): sprint başlangıcı, sonra ekip adı sırasıyla.
+   * Sonuçlar özeti bunlardan kurulur; yoksa özette kart çizilmez.
+   */
+  teamRows?: OverviewTeamRow[];
 };
 
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
