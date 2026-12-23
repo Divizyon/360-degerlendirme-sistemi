@@ -1,9 +1,9 @@
 // "Özet" tab: the selected period's overall score on the left, the way there on the right.
-import Link from "next/link";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Gauge } from "@/components/ui-kit/gauge";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { formatScore } from "./calculate-results";
@@ -81,12 +81,10 @@ export function MySummaryView({
           </div>
         )}
       </div>
-      <Link
-        href={`/sonuclarim/${view.period.id}`}
-        className="w-fit text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
-      >
+      {/* Efe (23 Ara, "butonları düzenle"): a way to another page is an outline button with an arrow. */}
+      <LinkButton href={`/sonuclarim/${view.period.id}`} arrow>
         Soru bazında ayrıntılar
-      </Link>
+      </LinkButton>
     </div>
   );
 }

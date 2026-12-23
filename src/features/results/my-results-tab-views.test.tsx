@@ -95,6 +95,11 @@ describe("MySummaryView", () => {
     expect(html).not.toContain("h-6 items-center rounded-[var(--radius-button)] px-2 text-xs");
   });
 
+  it("opens the question details with an outline button, not underlined text (Efe, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MySummaryView selected={two} previous={one.journey} journey={[one.journey, two.journey]} />);
+    expect(html).toMatch(/<a[^>]*data-slot="link-button"[^>]*href="\/sonuclarim\/p2"[^>]*>Soru bazında ayrıntılar/);
+  });
+
   it("never writes the self gap as a number (US 3.1.3 AC4)", () => {
     // 4,9 − 3,4
     expect(text(<MySummaryView selected={two} previous={one.journey} journey={[one.journey, two.journey]} />)).not.toContain("1,5");

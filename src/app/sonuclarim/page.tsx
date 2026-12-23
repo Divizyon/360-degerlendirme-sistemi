@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { LinkButton } from "@/components/ui-kit/link-button";
 import { RESULT_MESSAGES } from "@/features/results/messages";
 import { MyCommentsView } from "@/features/results/my-comments-view";
 import { MyGrowthView } from "@/features/results/my-growth-view";
@@ -71,12 +71,9 @@ async function MyResultsContent({ searchParams }: { searchParams: PageProps<"/so
         <MyResultsHeader periods={[]} selectedId={null} view={view} />
         <NoResultsYet title="Henüz yayımlanmış sonucun yok" />
         {/* Inventories are published apart from the sprints, so their result may already be there. */}
-        <Link
-          href="/sonuclarim/envanter-gelisimi"
-          className="w-fit text-sm font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
-        >
+        <LinkButton href="/sonuclarim/envanter-gelisimi" arrow>
           Envanter gelişimin
-        </Link>
+        </LinkButton>
       </>
     );
   }

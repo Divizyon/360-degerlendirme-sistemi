@@ -2,10 +2,11 @@
 // Server Component: iterasyon, görünüm ve bölüm seçimi bağlantı ve GET formuyla yapılır.
 // Tasarım: ekran taslağı (US 9.2.2 tuvali, PO onayı 17 Aralık) ve docs/design/design-rules.md.
 import Link from "next/link";
-import { ClipboardList, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronDown, ClipboardList, TrendingDown, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { GapChart, ScorePairChart } from "@/components/inventory-progress-charts";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -163,8 +164,15 @@ function MemberCard({ member, groupKey }: { member: MemberProgress; groupKey: st
           rows={member.sections.map((cell) => ({ name: cell.section, baseline: cell.baseline, end: cell.end }))}
         />
         <details className={cn(ROW_ACTION, "group")}>
-          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold underline-offset-4 hover:underline">
+          {/* Efe (23 Ara, "butonları düzenle"): what opens in place is an outline button with a chevron. */}
+          <summary
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+            )}
+          >
             Tablo olarak göster
+            <ChevronDown aria-hidden="true" className="transition-transform group-open:rotate-180" />
           </summary>
           <MemberTable member={member} />
         </details>
