@@ -25,10 +25,7 @@ export function GapBar({ gap, text }: { gap: number | null; text: string }) {
           }
         />
       </div>
-      <b
-        className="w-10 text-right text-sm tabular-nums"
-        style={{ color: positive ? "var(--status-warning-fg)" : "var(--status-info-fg)" }}
-      >
+      <b className="w-10 text-right text-sm text-[var(--text-primary)] tabular-nums">
         {text}
       </b>
     </div>

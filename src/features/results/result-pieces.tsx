@@ -12,6 +12,7 @@ import Link from "next/link";
 import { formatScore, RELATIONS, type Relation } from "./calculate-results";
 import { CHANGE_LABELS, changeDirection, formatDifference } from "./compare-my-periods";
 import type { RelationScores } from "./my-journey";
+import { SELF_GAP_LABELS, type SelfGapLabel } from "./self-gap";
 
 /** Colours of the two compared periods; the second is not a relation colour, so nobody is implied. */
 export const PERIOD_COLORS = COMPARE_COLORS;
@@ -120,7 +121,7 @@ export function ChangeRow({
         className="relative order-last col-span-2 h-6 sm:order-none sm:col-span-1"
         style={{
           background:
-            "repeating-linear-gradient(to right, var(--border-card) 0 1px, transparent 1px 20%) 0 0 / calc(100% - 1px) 100%",
+            "repeating-linear-gradient(to right, var(--border-default) 0 1px, transparent 1px 20%) 0 0 / calc(100% - 1px) 100%",
         }}
       >
         {first !== null && second !== null && (
@@ -260,7 +261,14 @@ export function NoResultsYet({ title }: { title: string }) {
   );
 }
 
-export function SelfGapBadge({ label }: { label: "blindSpot" | "hiddenStrength" | null }) {
+/** "Kör nokta" / "Gizli güç". Orange is never a text colour (design-rules §7): the warning is the dot and the background. */
+export function SelfGapBadge({ label }: { label: SelfGapLabel | null }) {
   if (!label) return null;
-  return <Badge variant={label === "blindSpot" ? "warning" : "info"}>{label === "blindSpot" ? "Kör nokta" : "Gizli güç"}</Badge>;
+  return label === "blindSpot" ? (
+    <Badge variant="warning" className="text-[var(--text-primary)] [&>span:first-child]:text-[var(--status-warning-fg)]">
+      {SELF_GAP_LABELS.blindSpot}
+    </Badge>
+  ) : (
+    <Badge variant="info">{SELF_GAP_LABELS.hiddenStrength}</Badge>
+  );
 }

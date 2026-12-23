@@ -156,7 +156,7 @@ function TypeScores({ breakdown }: { breakdown: WeightBreakdown }) {
   const excluded = breakdown.rows.filter((row) => row.kind === "excluded");
   const withScore = excluded.flatMap((row) => (row.score === null ? [] : [`${row.label} ${formatScore(row.score)}`]));
   return (
-    <div className="flex flex-col gap-4 border-t border-[var(--border-card)] pt-5">
+    <div className="flex flex-col gap-4 border-t border-[var(--border-default)] pt-5">
       <ul className="flex flex-col gap-4">
         {breakdown.rows.map((row) =>
           row.kind === "included" ? (

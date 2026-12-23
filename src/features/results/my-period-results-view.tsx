@@ -34,7 +34,8 @@ import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 import { MyCommentTabs, type MyCommentItem } from "./my-comment-tabs";
 import { MyCompetencyChart } from "./my-competency-chart";
 import { buildCompetencyChartData } from "./my-competency-chart-data";
-import { SELF_GAP_ALIGNED_LABEL, SELF_GAP_LABELS } from "./self-gap";
+import { SelfGapBadge } from "./result-pieces";
+import { SELF_GAP_ALIGNED_LABEL } from "./self-gap";
 
 export function formatUpdatedAt(value: string): string {
   return new Intl.DateTimeFormat("tr-TR", {
@@ -184,9 +185,7 @@ export function MyPeriodResultsBody({
                         {/* US 3.1.3 AC4: yalnızca etiket; fark değeri, sıralama ya da seviye gösterilmez.
                             Hesaplanıp eşik altında kalırsa "Uyumlu"; hesaplanamadıysa (öz ya da dış puan yok) "—". */}
                         {competency.selfGapLabel ? (
-                          <Badge variant={competency.selfGapLabel === "blindSpot" ? "warning" : "info"}>
-                            {SELF_GAP_LABELS[competency.selfGapLabel]}
-                          </Badge>
+                          <SelfGapBadge label={competency.selfGapLabel} />
                         ) : competency.selfGapAligned ? (
                           <Badge variant="success">{SELF_GAP_ALIGNED_LABEL}</Badge>
                         ) : (
@@ -255,9 +254,7 @@ export function RatersRadarCard({ data, className }: { data: MyPeriodResultView;
                       : "Akran ve mentor seni daha güçlü görüyor"}
                   </p>
                 </div>
-                <Badge variant={c.selfGapLabel === "blindSpot" ? "warning" : "info"}>
-                  {SELF_GAP_LABELS[c.selfGapLabel!]}
-                </Badge>
+                <SelfGapBadge label={c.selfGapLabel ?? null} />
               </li>
             ))}
           {data.competencies.every((c) => !c.selfGapLabel) && (

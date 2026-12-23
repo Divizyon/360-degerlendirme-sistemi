@@ -122,7 +122,7 @@
   --status-error-fg: #b42318;
   --status-info-fg: #175cd3;
   --chart-self: #83653a;
-  --chart-peer: #212121;
+  --chart-peer: var(--type-peer); /* Efe (23 Ara): was the text colour, so a bar looked like text */
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #888f9c;
   --chart-single: #212121;
@@ -248,7 +248,7 @@
   --status-error-fg: #ef7b6c; /* prototip --red */
   --status-info-fg: #86a8f2; /* prototip --blue */
   --chart-self: #f2a93b; /* prototip --c1 */
-  --chart-peer: #f2ede4; /* prototip --ink */
+  --chart-peer: var(--type-peer);
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #a39a8c; /* prototip --muted */
   --chart-single: #f2ede4; /* prototip --ink */

@@ -54,7 +54,7 @@ function SelfGapText({ cells }: { cells: { self: MentorTeamCell; teammate: Mento
   const label = gap.label ? SELF_GAP_LABELS[gap.label] : "Uyumlu";
   const tone =
     gap.label === "blindSpot"
-      ? "text-[var(--status-warning-fg)]"
+      ? "text-[var(--text-primary)]"
       : gap.label === "hiddenStrength"
         ? "text-[var(--status-success-fg)]"
         : "text-[var(--text-secondary)]";

@@ -22,6 +22,7 @@ const CX = 150;
 const CY = 150;
 const R = 110;
 const STROKE = 20;
+const TRACK = "color-mix(in srgb, var(--border-strong) 40%, var(--bg-surface))";
 
 /** Half-circle meter with a needle (prototype `gauge`), default scale 1–5. */
 export function Gauge({ value, min = 1, max = 5, label, valueText, rise = false, className }: GaugeProps) {
@@ -41,7 +42,8 @@ export function Gauge({ value, min = 1, max = 5, label, valueText, rise = false,
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       className={cn("mx-auto w-full max-w-[300px]", className)}
     >
-      <path d={arcPath} fill="none" stroke="var(--bg-muted)" strokeWidth={STROKE} strokeLinecap="round" />
+      {/* Neutral grey, not --bg-muted: that beige almost disappears on the light card. */}
+      <path d={arcPath} fill="none" stroke={TRACK} strokeWidth={STROKE} strokeLinecap="round" />
       {fraction > 0 && (
         <path
           d={arcPath}
@@ -62,7 +64,8 @@ export function Gauge({ value, min = 1, max = 5, label, valueText, rise = false,
             x={point.x}
             y={point.y + 4}
             textAnchor="middle"
-            fontSize={11}
+            fontSize={13}
+            fontWeight={500}
             fill="var(--text-secondary)"
           >
             {tick}

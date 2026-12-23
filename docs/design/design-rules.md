@@ -27,7 +27,7 @@ PO kararları (14 Aralık) ve Tech Lead kararları (15 Aralık) işlendi.
 | Bileşen kalıbı | buton **dolu** · orta boy · çip **köşeli** · rozet **köşeli** · alan **dolgulu** · tablo **satır çizgili** (bileşen stili: özel ayar) |
 | Köşeler | kart 4px · alan 4px · buton 4px (köşeli) |
 | Yoğunluk | normal (boşluk 20px, buton yüksekliği 46px) |
-| Grafik renkleri | Temadan: öz #83653a · ekip #212121 · mentor #175cd3 · yürütücü #888f9c |
+| Grafik renkleri | Temadan: öz #83653a · ekip `--type-peer` · mentor #175cd3 · yürütücü #888f9c |
 | Kaynak | Tema stüdyosu → Kod sekmesi ve PO özeti (CSS bloğu 9. bölümde). Canlı önizleme: https://claude.ai/artifact/BfBbgaXZFxSWPfhC54eHsZ |
 
 > Bu dosyadaki değerler stüdyoda seçilenlerdir. Stüdyo çıktısında olmayan ve henüz onaylanmamış yerler **[öneri]** diye işaretlendi. PO onayı gerekir, 10. bölümde toplandı.
@@ -444,17 +444,18 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
 | Kaynak | Token | Hex |
 |---|---|---|
 | Öz değerlendirme | `--chart-self` | #83653a |
-| Ekip arkadaşları | `--chart-peer` | #212121 |
+| Ekip arkadaşları | `--chart-peer` | `var(--type-peer)`: açık #00b894, koyu #00a888 (Efe, 23 Ara: chart-peer = type-peer) |
 | Mentor | `--chart-mentor` | #175cd3 (`var(--status-info-fg)`) |
 | Program yürütücüleri | `--chart-lead` | #888f9c (kenar + saydam dolgu) |
 | Tek seri | `--chart-single` | #212121 |
 
 - **Tek kaynak `src/lib/ui-kit/chart-colors.ts`** (Efe, 23 Ara). Grafik rengi bileşende yazılmaz, buradan alınır: değerlendirme türü `RATER_COLORS` (tür ikonları ve ilerleme çubukları dahil); ekip, yetkinlik, sprint gibi sabit rengi olmayan kategoriler `SERIES_COLORS`; iki dönem/sprint/kişi karşılaştırması `COMPARE_COLORS`; artış ve düşüş `DELTA_COLORS`.
 - **Değişim işareti** (Efe, 23 Ara): puan değişimi her yerde ↑ / ↓ (ortak `Delta`, ya da lucide `ArrowUp` / `ArrowDown`) ve `DELTA_COLORS`; ▲ / ▼ yalnız sıralamada kazanılan ya da kaybedilen sıradır.
-- **Yazı rengi:** seri ve tür renkleri yalnız şekillerde kullanılır; değer etiketleri `--text-primary` yazılır.
-- Renkler türe göre **sabittir**, bir ekranda öz değerlendirme kahve, ekip siyah ise her ekranda öyledir.
+- **Yazı rengi:** seri ve tür renkleri yalnız şekillerde kullanılır; değer etiketleri `--text-primary` yazılır. Turuncu yazı rengi olmaz: "Kör nokta" rozetinde uyarı rengi nokta ve zemindedir (`SelfGapBadge`).
+- **Izgara çizgisi** ince (1px) `--border-default` olur; `--border-card` açık temada yazı siyahıdır, grafikte kullanılmaz.
+- Renkler türe göre **sabittir**, bir ekranda öz değerlendirme kahve, ekip yeşil-turkuaz ise her ekranda öyledir.
 - **Mentor rengi:** Mentor ve program yürütücüsü farklı renkte gösterilir, mentor tüm grafiklerde mavidir (PO kararı, 14 Aralık). Yeni hex eklenmedi; tasarımdaki mevcut mavi `--status-info-fg` (#175cd3) kullanıldı (Tech Lead kararı, 15 Aralık). Kontrast sayfa üstünde 6,0:1, kart üstünde 5,9:1. Bu renk bilgi mesajlarıyla aynıdır; grafikte legend ve sayısal değer, mesajda ⓘ ikonu ve metin ayrımı sağlar. Mentor rengini değiştirmek gerekirse yalnızca `--chart-mentor` değiştirilir, `--status-info-fg` değişmez.
-- Yürütücü sütunu çizgili kenar gösterir ki gri ile siyah yan yana ayırt edilsin (renk tek ayrım değil).
+- Yürütücü sütunu çizgili kenar gösterir ki yan yana duran sütunlar renksiz de ayırt edilsin (renk tek ayrım değil).
 - Her grafikte legend (renk açıklaması) görünür, grafiğin üstünde yer alır.
 - Her sütunun yanında sayısal değer yazılır, renk kontrastı yetmediği için değer okunur kalmalı.
 - Sütun yüksekliği 12px, uç 4px, sütunlar arası 3px, grup arası 14px.
@@ -510,7 +511,7 @@ Değerlendirme formunun üstünde, ilişki türüne (`rater_type`) göre aşağ�
   --status-error-fg: #b42318;
   --status-info-fg: #175cd3;
   --chart-self: #83653a;
-  --chart-peer: #212121;
+  --chart-peer: var(--type-peer);
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #888f9c;
   --chart-single: #212121;

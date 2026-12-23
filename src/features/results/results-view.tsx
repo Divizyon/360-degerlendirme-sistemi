@@ -1,6 +1,5 @@
 // Program ekibi sonuç ekranı (US 3.1.2, T3.1.2-2; düzeltme sonrası güncelleme US 3.1.4; onay US 3.1.5; yayın US 3.1.6; yayından kaldırma US 3.1.7). Yalnızca gösterir; veri load-results.ts'den gelir.
 import { ChartColumn, Info } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -19,7 +18,8 @@ import { ParticipantFocusBar } from "./participant-focus-bar";
 import { PublishResultsButton } from "./publish-results-button";
 import { ResultsPeopleList, type ResultsPerson } from "./results-people-list";
 import { ResultsStatusStepper, type ResultStep } from "./results-status-stepper";
-import { formatSelfGap, type SelfGap, SELF_GAP_LABELS } from "./self-gap";
+import { SelfGapBadge } from "./result-pieces";
+import { formatSelfGap, type SelfGap } from "./self-gap";
 import { UnpublishResultsButton } from "./unpublish-results-button";
 import {
   EVALUATION_TYPE_LABELS,
@@ -364,7 +364,7 @@ function SelfGapCell({ selfGap }: { selfGap: SelfGap | null }) {
     <div className="flex flex-col items-start gap-1 py-2">
       <span className="font-semibold tabular-nums">{formatSelfGap(selfGap.gap)}</span>
       {selfGap.label && (
-        <Badge variant={selfGap.label === "blindSpot" ? "warning" : "info"}>{SELF_GAP_LABELS[selfGap.label]}</Badge>
+        <SelfGapBadge label={selfGap.label} />
       )}
     </div>
   );

@@ -52,7 +52,7 @@ function GapCell({ row }: { row: MentorMemberRow }) {
   const { label, gap } = row.selfGap;
   const tone =
     label === "blindSpot"
-      ? "text-[var(--status-warning-fg)]"
+      ? "text-[var(--text-primary)]"
       : label === "hiddenStrength"
         ? "text-[var(--status-success-fg)]"
         : "text-[var(--text-secondary)]";

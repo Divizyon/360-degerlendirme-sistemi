@@ -17,7 +17,7 @@ export const RATER_COLORS = {
  * Categories without a fixed colour of their own (teams, competencies, sprints), in order; close tones
  * sit far apart and a longer list starts again. Each is visible (>= 2.2:1) on the cream and the dark
  * card in its dark theme value, so filled shapes use them inside SERIES_COLOR_SCOPE.
- * Not --chart-peer (almost white in .dark), --status-warning-fg or --chart-self (the accent in .dark).
+ * Not --status-warning-fg or --chart-self (the accent in .dark).
  */
 export const SERIES_COLORS = [
   "var(--accent-default)",
