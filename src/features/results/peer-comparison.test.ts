@@ -429,7 +429,8 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
       id: `00000000-0000-4000-8000-00000000000${n}`,
       startsAt: `2026-12-0${n}T09:00:00.000Z`,
       endsAt: `2026-12-0${n}T18:00:00.000Z`,
-      publishedAt: `2026-12-0${n}T19:00:00.000Z`,
+      // Published in the opposite order: it must not matter.
+      publishedAt: `2026-12-2${9 - n}T19:00:00.000Z`,
     });
     const [p1, p2, p3, p4] = [1, 2, 3, 4].map(period);
     const withResult = new Set([p1.id, p3.id]);
@@ -445,6 +446,10 @@ describe("loadPeerComparison (US 2.3.2 AC1, AC4 & program_ekibi authorization)",
     const byDefault = await loadPeerComparison({ participantId: USER_1 }, deps);
     expect(byDefault.ok && [byDefault.data.firstPeriod?.id, byDefault.data.secondPeriod?.id]).toEqual([p1.id, p3.id]);
     expect(byDefault.ok && byDefault.data.hasOtherResults).toBe(false);
+
+    // Picked the other way round: the earlier one is still "Önceki", so the arrows show time.
+    const reversed = await loadPeerComparison({ participantId: USER_1, firstPeriodId: p3.id, secondPeriodId: p1.id }, deps);
+    expect(reversed.ok && [reversed.data.firstPeriod?.id, reversed.data.secondPeriod?.id]).toEqual([p1.id, p3.id]);
 
     const chosen = await loadPeerComparison({ participantId: USER_1, firstPeriodId: p2.id, secondPeriodId: p4.id }, deps);
     expect(chosen.ok && [chosen.data.firstPeriod?.id, chosen.data.secondPeriod?.id]).toEqual([p2.id, p4.id]);

@@ -14,9 +14,11 @@ import {
   type ParticipantOption,
 } from "./baseline-comparison";
 import {
+  comparePeriods,
   computeScoreDelta,
   DEFAULT_SCALE_KEY,
   PERIOD_SOURCE_LABELS,
+  periodEndIso,
   type DbPeriodSource,
   type DbPeriodStatus,
   type DbResultStatus,
@@ -126,17 +128,13 @@ const PEER_COMPARABLE_SOURCES: ReadonlySet<DbPeriodSource> = new Set([
   "peer_import",
 ]);
 
-function periodDateIso(period: PeerComparisonPeriodRow): string {
-  return period.publishedAt ?? period.endsAt ?? period.startsAt;
-}
-
 function toSummary(period: PeerComparisonPeriodRow): PeerComparisonPeriodSummary {
   return {
     id: period.id,
     title: period.title?.trim() || PERIOD_SOURCE_LABELS[period.source],
     source: period.source,
     sourceLabel: PERIOD_SOURCE_LABELS[period.source],
-    dateIso: periodDateIso(period),
+    dateIso: periodEndIso(period),
   };
 }
 
@@ -373,7 +371,7 @@ export async function loadPeerComparison(
         if (period.source === "peer_import") return true;
         return period.status !== "draft";
       })
-      .sort((a, b) => Date.parse(periodDateIso(a)) - Date.parse(periodDateIso(b)));
+      .sort(comparePeriods);
 
     // Without a chosen period the page opens on the person's latest two periods that have a result
     // (Efe, 23 Ara): same read as below, for more periods. Imported forms are not looked up.
@@ -389,17 +387,21 @@ export async function loadPeerComparison(
     const chosenSecond = chosen(request.secondPeriodId);
     let withResult = chosenFirst && chosenSecond ? null : await readPeriodsWithResult();
 
-    const secondPeriodRow =
+    const pickedSecond =
       chosenSecond ??
       withResult?.findLast((p) => p.id !== chosenFirst?.id) ??
       peerPeriods[peerPeriods.length - 1] ??
       null;
 
-    const firstPeriodRow =
+    const pickedFirst =
       chosenFirst ??
-      withResult?.findLast((p) => Date.parse(periodDateIso(p)) < Date.parse(periodDateIso(secondPeriodRow ?? p))) ??
-      peerPeriods.find((p) => p.id !== secondPeriodRow?.id) ??
+      withResult?.findLast((p) => pickedSecond !== null && comparePeriods(p, pickedSecond) < 0) ??
+      peerPeriods.find((p) => p.id !== pickedSecond?.id) ??
       null;
+
+    // "Önceki" is always the earlier one, also when they were picked the other way round: the arrows show time.
+    const inOrder = pickedFirst === null || pickedSecond === null || comparePeriods(pickedFirst, pickedSecond) <= 0;
+    const [firstPeriodRow, secondPeriodRow] = inOrder ? [pickedFirst, pickedSecond] : [pickedSecond, pickedFirst];
 
     const selectedPeriods = [firstPeriodRow, secondPeriodRow].filter(
       (period, index, arr): period is PeerComparisonPeriodRow =>

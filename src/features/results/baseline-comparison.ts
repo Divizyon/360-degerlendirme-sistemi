@@ -10,9 +10,11 @@ import { ALL_RATER_TYPE_LABELS } from "@/lib/rater-types";
 
 import { calculateCompetencyResults } from "./calculate-results";
 import {
+  comparePeriods,
   computeScoreDelta,
   DEFAULT_SCALE_KEY,
   PERIOD_SOURCE_LABELS,
+  periodEndIso,
   roundTwoDecimals,
   type DbPeriodSource,
   type DbPeriodStatus,
@@ -208,7 +210,7 @@ function toPeriodSummary(
     title: period.title?.trim() || PERIOD_SOURCE_LABELS[period.source],
     source: period.source,
     sourceLabel: PERIOD_SOURCE_LABELS[period.source],
-    dateIso: periodDateIso(period),
+    dateIso: periodEndIso(period),
   };
 }
 
@@ -457,10 +459,7 @@ export async function loadBaselineComparison(
 
     const currentCandidates = visiblePeriods
       .filter((period) => period.source !== "baseline_inventory")
-      .sort(
-        (a, b) =>
-          Date.parse(periodDateIso(b)) - Date.parse(periodDateIso(a)),
-      );
+      .sort((a, b) => comparePeriods(b, a));
 
     const requestedCurrentId = request.currentPeriodId?.trim();
     // Without a chosen period the page opens on the person's latest period that has a result (Efe, 23 Ara):
