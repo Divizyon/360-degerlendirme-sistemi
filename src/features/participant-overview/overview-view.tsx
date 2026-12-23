@@ -1,7 +1,7 @@
 // Katılımcının "Genel bakış" sayfası: ne yapman lazım, nasıl gidiyorsun, yeni ne var.
 import Link from "next/link";
 import type * as React from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
 
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -63,8 +63,9 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
         </CardHeader>
         <CardContent className="flex flex-col items-start gap-4">
           <p className="text-[var(--text-secondary)]">Yeni dönem açılınca bildirim gelecek.</p>
-          <Link href={TASKS_PATH} className={buttonVariants({ variant: "outline" })}>
+          <Link href={TASKS_PATH} className={buttonVariants({ variant: "outline", size: "sm" })}>
             Bütün formlar
+            <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </CardContent>
       </Card>
@@ -178,8 +179,9 @@ function TrendCard({ trend }: { trend: ActionResult<ScoreTrendPoint[]> }) {
                 }))}
               />
             ) : null}
-            <Link href={myResultsPeriodLink(latest.periodId)} className={buttonVariants({ variant: "outline", className: "mt-auto" })}>
+            <Link href={myResultsPeriodLink(latest.periodId)} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-auto" })}>
               Sonuçlarımı gör
+              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </>
         )}
@@ -232,12 +234,14 @@ function NewsCard({ news, comment }: { news: React.ReactNode; comment: OverviewC
         ) : null}
         <div className="mt-auto flex flex-wrap gap-3">
           {comment ? (
-            <Link href={commentsHref(comment.periodId)} className={buttonVariants({ variant: "outline" })}>
+            <Link href={commentsHref(comment.periodId)} className={buttonVariants({ variant: "outline", size: "sm" })}>
               Yorumları gör
+              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           ) : null}
-          <Link href="/bildirimler" className={buttonVariants({ variant: "outline" })}>
+          <Link href="/bildirimler" className={buttonVariants({ variant: "outline", size: "sm" })}>
             Tüm bildirimler
+            <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
       </CardContent>
