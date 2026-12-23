@@ -10,6 +10,7 @@ import { rankStrengths, scorePercent } from "@/features/results/result-visuals-m
 import { heatStyle } from "@/components/ui-kit/heat-cell";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ScoreBar } from "@/components/ui-kit/score-bar";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
 
@@ -65,30 +66,48 @@ function InfoTip({ text }: { text: string }) {
   );
 }
 
+/**
+ * Efe (23 Ara): her yetkinlik bir çubuk. Çubuktaki dikey işaret kapsamın (program ya da seçili ekip) puanlı
+ * yetkinliklerinin düz ortalaması, yanındaki sayı bu ortalamayla fark. Genel puan kullanılmaz: o tür ağırlıklarıyla
+ * hesaplanır, yetkinlik puanlarıyla aynı ölçü değildir.
+ */
 function StrengthCards({ data }: { data: TeamResultsPageData }) {
-  const { strengths, growth } = rankStrengths(
-    (data.programOverview?.competencies ?? []).map((c) => ({ id: c.competencyId, name: c.name, score: c.average })),
-  );
-  const list = (items: typeof strengths) =>
-    items.length === 0 ? (
+  const items = (data.programOverview?.competencies ?? []).map((c) => ({ id: c.competencyId, name: c.name, score: c.average }));
+  const { strengths, growth } = rankStrengths(items);
+  const scores = items.flatMap((item) => (item.score === null ? [] : [item.score]));
+  // Tek puanlı yetkinlikte ortalama kendisidir; işaret ve fark bilgi vermez.
+  const reference =
+    scores.length < 2
+      ? undefined
+      : { value: scores.reduce((sum, score) => sum + score, 0) / scores.length, label: "Yetkinlik ortalaması" };
+  const description = reference && `Dikey çizgi: yetkinlik ortalaması (${formatScore(reference.value)})`;
+  const list = (ranked: typeof strengths, color: string) =>
+    ranked.length === 0 ? (
       <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>
     ) : (
-      <ul className="flex flex-col gap-1.5">
-        {items.map((item) => (
-          <li key={item.id} className="flex items-center justify-between gap-3">
-            <span>{item.name}</span>
-            <b className="tabular-nums">{item.score === null ? "—" : formatScore(item.score)}</b>
+      <ul className="flex flex-col gap-4">
+        {ranked.map((item) => (
+          <li key={item.id}>
+            <ScoreBar layout="stacked" rise label={item.name} score={item.score} color={color} reference={reference} />
           </li>
         ))}
       </ul>
     );
   return (
     <>
-      <SectionCard title={<span className="inline-flex items-center gap-2"><Star aria-hidden="true" className="size-4" />Güçlü yönler</span>} tone="accent">
-        {list(strengths)}
+      <SectionCard
+        title={<span className="inline-flex items-center gap-2"><Star aria-hidden="true" className="size-4" />Güçlü yönler</span>}
+        description={strengths.length > 0 ? description : undefined}
+        tone="accent"
+      >
+        {list(strengths, "var(--status-success-fg)")}
       </SectionCard>
-      <SectionCard title={<span className="inline-flex items-center gap-2"><Sprout aria-hidden="true" className="size-4" />Gelişim alanları</span>} tone="success">
-        {list(growth)}
+      <SectionCard
+        title={<span className="inline-flex items-center gap-2"><Sprout aria-hidden="true" className="size-4" />Gelişim alanları</span>}
+        description={growth.length > 0 ? description : undefined}
+        tone="success"
+      >
+        {list(growth, "var(--accent-default)")}
       </SectionCard>
     </>
   );

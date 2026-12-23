@@ -173,6 +173,24 @@ describe("TeamResultsView", () => {
     expect(html).toContain("Gelişim alanları");
   });
 
+  it("güçlü yönler ve gelişim alanları çubuk, yetkinlik ortalaması ve farkla gösterilir (Efe, 23 Ara)", () => {
+    const competency = (competencyId: string, name: string, average: number | null) => ({ competencyId, name, average, count: 1 });
+    const withScores = (competencies: ReturnType<typeof competency>[]) =>
+      renderToStaticMarkup(
+        <TeamResultsView data={{ ...data, programOverview: { ...data.programOverview!, competencies } }} />,
+      );
+    const html = withScores([competency("a", "A", 3.8), competency("b", "B", 3.0), competency("c", "C", null)]);
+    const strengths = html.slice(html.indexOf("Güçlü yönler"), html.indexOf("Gelişim alanları"));
+    const growth = html.slice(html.indexOf("Gelişim alanları"));
+    expect(strengths).toContain("yetkinlik ortalaması (3,4)");
+    expect(strengths).toContain("+0,4");
+    expect(strengths).toContain("background:var(--status-success-fg)");
+    expect(growth).toContain("−0,4");
+    expect(growth).toContain("background:var(--accent-default)");
+    // Tek puanlı yetkinlikte ortalama ve fark yazılmaz.
+    expect(withScores([competency("a", "A", 3.8)])).not.toContain("yetkinlik ortalaması");
+  });
+
   it("kişi dağılımı yalnız program ekibinde (Efe, 23 Ara)", () => {
     const slot = <div data-slot="levels" />;
     expect(renderToStaticMarkup(<TeamResultsView data={data} levelDistribution={slot} />)).toContain('data-slot="levels"');
