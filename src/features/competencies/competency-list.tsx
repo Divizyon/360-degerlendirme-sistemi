@@ -2,7 +2,7 @@
 // Server component; the same building blocks as the question bank (PageHeader,
 // Card, Table, SoftGetForm, Badge). No new colors.
 import Link from "next/link";
-import { ArrowRight, Plus, SearchX, Target } from "lucide-react";
+import { Plus, SearchX, Target } from "lucide-react";
 import { cn } from "cn";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/ui-kit/page-header";
+import { ROW_ACTION, ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
 import { selectClassName } from "@/features/period/form-styles";
 
@@ -135,9 +136,14 @@ export function CompetencyList({ page }: { page: CompetencyListPage }) {
                 </TableHeader>
                 <TableBody>
                   {items.map((item) => (
-                    <TableRow key={item.id}>
+                    // Efe (23 Ara): the whole row opens the competency; no "Detay →".
+                    <TableRow key={item.id} className={ROW_LINK_ROW}>
                       <TableCell className="font-medium tabular-nums">{item.code}</TableCell>
-                      <TableCell className="font-medium">{item.name}</TableCell>
+                      <TableCell className="font-medium">
+                        <RowLink href={competencyDetailPath(item.id)} aria-label={`${item.name} detayı`}>
+                          {item.name}
+                        </RowLink>
+                      </TableCell>
                       <TableCell className="whitespace-normal text-[var(--text-secondary)]">
                         {item.description || "—"}
                       </TableCell>
@@ -148,7 +154,7 @@ export function CompetencyList({ page }: { page: CompetencyListPage }) {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className={cn(ROW_ACTION, "flex items-center justify-end gap-1")}>
                         {canEdit && <ActiveToggleButton competency={item} isActive={item.isActive} />}
                         {canDelete && (
                           <DeleteCompetencyButton
@@ -157,14 +163,6 @@ export function CompetencyList({ page }: { page: CompetencyListPage }) {
                             canEdit={canEdit}
                           />
                         )}
-                        <Link
-                          href={competencyDetailPath(item.id)}
-                          className="inline-flex items-center gap-1 text-sm font-semibold whitespace-nowrap"
-                          aria-label={`${item.name} detayı`}
-                        >
-                          Detay
-                          <ArrowRight aria-hidden="true" className="size-4" />
-                        </Link>
                         </div>
                       </TableCell>
                     </TableRow>

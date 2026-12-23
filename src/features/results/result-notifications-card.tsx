@@ -1,6 +1,6 @@
 // "Sonuçlarım" ekranındaki yayın bildirimleri (CU-z8r3fedfq7). En yeni bildirim üstte ince şeritte, önceki
 // bildirimler sayfanın altında gösterilir. Her bildirim dönemin sonuç sayfasına gider.
-import { Bell, ChevronRight } from "lucide-react";
+import { Bell } from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -52,7 +52,6 @@ export function OlderResultNotifications({ notifications }: { notifications: rea
                   {formatEvaluationDeadline(item.createdAt)}
                 </time>
               </span>
-              <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
             </Link>
           </li>
         ))}

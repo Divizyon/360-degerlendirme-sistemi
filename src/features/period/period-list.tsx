@@ -5,9 +5,7 @@
 
 import Link from "next/link";
 import {
-  ArrowRight,
   Check,
-  ChevronRight,
   ClipboardList,
   Clock,
   Flag,
@@ -882,10 +880,6 @@ function StandaloneEvaluations({ rows }: { rows: readonly StandalonePeriodRow[] 
                     )}
                   </div>
                   <SprintStatusPill status={row.status} />
-                  <ChevronRight
-                    className="size-4 shrink-0 text-[var(--text-secondary)] transition-transform group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
                 </Link>
               </li>
             ))}
@@ -1067,7 +1061,6 @@ function PeriodActions({
       >
         Sprinti yönet
         <span className="sr-only"> ({names.nominative})</span>
-        <ArrowRight aria-hidden="true" />
       </Link>
       <Link href={`${base}/sorular`} className={linkClass} aria-label={`${names.genitive} soruları`}>
         Sorular

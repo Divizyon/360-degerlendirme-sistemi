@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { FileText, MessageSquare } from "lucide-react";
 import { BackLink } from "@/components/ui-kit/back-link";
+import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -247,17 +248,21 @@ function RateeTable({
               <TableHead>Değerlendirilen</TableHead>
               <TableHead>Yanıt</TableHead>
               <TableHead className="text-right">Ortalama</TableHead>
-              <TableHead>
-                <span className="sr-only">İşlem</span>
-              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={row.rateeId}>
+              // Efe (23 Ara): the whole row opens the participant's answers; no "Görüntüle" button.
+              <TableRow key={row.rateeId} className={ROW_LINK_ROW}>
                 <TableCell>
                   <div className="flex flex-col">
-                    <span className="font-semibold">{row.name}</span>
+                    <RowLink
+                      href={participantResultsHref(periodDetailPath(periodId), row.rateeId, backHref)}
+                      aria-label={`${row.name}: yanıtlar`}
+                      className="font-semibold"
+                    >
+                      {row.name}
+                    </RowLink>
                     <span className="text-sm text-[var(--text-secondary)]">Katılımcı</span>
                   </div>
                 </TableCell>
@@ -266,15 +271,6 @@ function RateeTable({
                   <div className="flex flex-col items-end">
                     <span className="font-semibold">{formatAverage(row.average)}</span>
                   </div>
-                </TableCell>
-                <TableCell className="text-right">
-                  <Link
-                    href={participantResultsHref(periodDetailPath(periodId), row.rateeId, backHref)}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                    aria-label={`${row.name}: Görüntüle`}
-                  >
-                    Görüntüle
-                  </Link>
                 </TableCell>
               </TableRow>
             ))}

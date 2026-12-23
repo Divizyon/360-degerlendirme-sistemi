@@ -3,7 +3,7 @@
 // "Envanter sonuçları" kişi listesi (yalnız program ekibi; veri sunucuda rol kontrolünden sonra gelir).
 // Burada yalnız arama ve sıralama yapılır. Kişiye tıklayınca kişi sayfasının Envanter sekmesi açılır; "Cevaplar"
 // envanter görünümündeki kişi ayrıntısını (profil ve ham cevaplar; eski Başlangıç envanteri sonuçları sayfası) açar.
-import { ChevronRight, ListChecks, Search, Users } from "lucide-react";
+import { ListChecks, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Delta } from "@/components/ui-kit/change-bars";
+import { ROW_ACTION, ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { SectionCard } from "@/components/ui-kit/section-card";
 import { EXCLUSION_REASONS } from "@/features/mentor-inventory-progress/inventory-progress";
 import { inventoryResultsHref } from "@/features/baseline-inventory-results/params";
@@ -119,15 +120,13 @@ export function InventoryPeopleCard({
                   {visible.map((person) => {
                     const href = inventoryPersonHref(person, teamId);
                     return (
-                      <TableRow key={person.key}>
+                      // Efe (23 Ara): the whole row opens the person's inventory result; no trailing chevron.
+                      <TableRow key={person.key} className={href ? ROW_LINK_ROW : undefined}>
                         <TableCell className="font-semibold">
                           {href ? (
-                            <Link
-                              href={href}
-                              className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[var(--accent-default)]"
-                            >
+                            <RowLink href={href} aria-label={`${person.name}: envanter sonucu`}>
                               {person.name}
-                            </Link>
+                            </RowLink>
                           ) : (
                             person.name
                           )}
@@ -145,7 +144,7 @@ export function InventoryPeopleCard({
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-3">
+                          <div className={`${ROW_ACTION} flex items-center justify-end gap-3`}>
                           <Link
                             href={inventoryAnswersHref(person, iterationId, sprintId, teamId)}
                             aria-label={`${person.name}: envanter profili ve cevapları`}
@@ -154,15 +153,6 @@ export function InventoryPeopleCard({
                             <ListChecks aria-hidden="true" className="size-4" />
                             Cevaplar
                           </Link>
-                          {href && (
-                            <Link
-                              href={href}
-                              aria-label={`${person.name}: envanter sonucu`}
-                              className="inline-flex text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                            >
-                              <ChevronRight aria-hidden="true" className="size-4" />
-                            </Link>
-                          )}
                           </div>
                         </TableCell>
                       </TableRow>

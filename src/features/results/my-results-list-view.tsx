@@ -1,5 +1,5 @@
 // Server Component for the participant's published periods list ("/sonuclarim", US 3.2.2).
-import { ChevronRight, Hourglass } from "lucide-react";
+import { Hourglass } from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -228,7 +228,6 @@ function PeriodRow({
           </span>
         )}
       </span>
-      <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
     </Link>
   );
 }

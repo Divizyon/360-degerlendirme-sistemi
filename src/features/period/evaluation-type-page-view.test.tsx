@@ -134,7 +134,9 @@ describe("EvaluationTypePageView", () => {
     expect(html).toContain("1 / 1");
     expect(html).toContain("3,5");
     expect(html).not.toMatch(/[Ee]n az \d+ yanıt/);
-    expect(html).toContain("Görüntüle");
+    // Efe (23 Ara): the whole row opens the answers (stretched link), no "Görüntüle" button.
+    expect(html).toMatch(/<a (?=[^>]*data-slot="row-link")(?=[^>]*aria-label="Ali Can: yanıtlar")/);
+    expect(html).not.toContain(">Görüntüle<");
     expect(html).not.toContain("Değerlendiren");
   });
 
