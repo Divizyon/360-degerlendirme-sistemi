@@ -100,6 +100,7 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
       detail={detail}
       initialTab={parseTeamDetailTab(query.sekme)}
       daysLeft={result.data.activity?.daysLeft ?? null}
+      today={result.data.activity?.lastSevenDays.at(-1)?.date ?? null}
       actions={actions}
       squadRoles={squadRoles}
       raterTasks={raterTasks}

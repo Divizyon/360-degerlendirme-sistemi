@@ -49,6 +49,7 @@ import {
   toAssignmentRows,
   type AssignmentStatusFilter,
 } from "./team-assignments";
+import { PeriodTimeCard } from "./period-time-card";
 import { personDetailRelations, type RaterTasksByUser } from "./rater-tasks";
 import { isSquadRole, SQUAD_ROLE_LABELS, SQUAD_ROLES, type SquadRole } from "./squad-roles";
 import {
@@ -76,6 +77,8 @@ type TeamDetailViewProps = {
   initialTab: TeamDetailTab;
   /** Whole days left while the period is open; null otherwise. */
   daysLeft: number | null;
+  /** The server's Turkey day (YYYY-MM-DD) for the "Süre" card. */
+  today?: string | null;
   /** Period-wide actions (reminder, extend, close), built by the page. */
   actions?: ReactNode;
   /** Participant id → squad role (rev41); empty when the column is not in the database. */
@@ -88,6 +91,7 @@ export function TeamDetailView({
   detail,
   initialTab,
   daysLeft,
+  today = null,
   actions,
   squadRoles,
   raterTasks,
@@ -156,7 +160,7 @@ export function TeamDetailView({
       <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${tab}`}>
         {tab === "degerlendirmeler" && <EvaluationsTab detail={detail} daysLeft={daysLeft} />}
         {tab === "atamalar" && <AssignmentsTab detail={detail} squadRoles={squadRoles} raterTasks={raterTasks} />}
-        {tab === "sure" && <TimeAndRulesTab detail={detail} daysLeft={daysLeft} />}
+        {tab === "sure" && <TimeAndRulesTab detail={detail} today={today} />}
       </div>
     </section>
   );
@@ -492,29 +496,10 @@ export function PersonDetail({ name, relations }: { name: string; relations: Ret
   );
 }
 
-function TimeAndRulesTab({ detail, daysLeft }: { detail: TeamDetail; daysLeft: number | null }) {
-  const { period } = detail;
-  const lengthDays = periodLengthDays(period.startsAt, period.endsAt);
-
+function TimeAndRulesTab({ detail, today }: { detail: TeamDetail; today: string | null }) {
   return (
-    <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-      <Card>
-        <CardHeader>
-          <CardTitle as="h2">Süre</CardTitle>
-          <CardDescription>Türkiye saatiyle</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="divide-y divide-[var(--border-default)] text-sm">
-            <InfoRow label="Başlangıç" value={formatIstanbulDateTime(period.startsAt)} />
-            {period.endsAt && <InfoRow label="Bitiş" value={formatIstanbulDateTime(period.endsAt)} />}
-            {lengthDays !== null && <InfoRow label="Süre" value={`${lengthDays} gün`} />}
-            <InfoRow
-              label="Kalan süre"
-              value={daysLeft === null ? "Dönem açık değil" : daysLeft === 0 ? "Bugün bitiyor" : `${daysLeft} gün`}
-            />
-          </dl>
-        </CardContent>
-      </Card>
+    <div className="grid gap-5 lg:grid-cols-2">
+      <PeriodTimeCard period={detail.period} today={today} />
 
       <Card>
         <CardHeader>
