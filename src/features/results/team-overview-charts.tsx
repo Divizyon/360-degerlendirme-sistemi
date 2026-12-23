@@ -11,7 +11,7 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 
 import { enterDelay } from "@/lib/ui-kit/chart-enter";
-import { SERIES_COLOR_SCOPE, SERIES_COLORS } from "@/lib/ui-kit/chart-colors";
+import { SERIES_COLOR_SCOPE, SERIES_COLORS, teamColors } from "@/lib/ui-kit/chart-colors";
 
 import type { CumulativePoint, TeamBar } from "./team-overview-data";
 
@@ -99,7 +99,7 @@ export type Ring = {
   percent: number | null;
   radius: number;
   thickness: number;
-  color: (typeof RING_COLORS)[number];
+  color: string;
   /** Rate on the 0–100 path length; 0 when the team has no tasks. */
   length: number;
   /** CSS animation delay. */
@@ -108,10 +108,11 @@ export type Ring = {
 
 /**
  * "Ekiplerin görevleri" as nested rings (Efe, 23 Ara): one ring per team, highest rate outermost so
- * the rings step inwards; the rest of each ring is a neutral track. Thickness adapts to 1–8 teams.
+ * the rings step inwards; the colour belongs to the team, not to its place (teamColors); the rest of each ring is a neutral track. Thickness adapts to 1–8 teams.
  */
 export function teamRings(bars: readonly TeamBar[]): Ring[] {
   const sorted = [...bars].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1) || a.name.localeCompare(b.name, "tr"));
+  const colors = teamColors(bars.map((bar) => bar.teamId));
   const count = Math.max(1, sorted.length);
   const step = Math.min(22, (OUTER - INNER) / count);
   const thickness = Math.max(4, Math.round(step * 0.72));
@@ -122,7 +123,7 @@ export function teamRings(bars: readonly TeamBar[]): Ring[] {
     percent: bar.percent,
     radius: OUTER - thickness / 2 - index * step,
     thickness,
-    color: RING_COLORS[index % RING_COLORS.length],
+    color: colors.get(bar.teamId) ?? RING_COLORS[0],
     length: Math.max(0, Math.min(100, bar.percent ?? 0)),
     delay: enterDelay(index * RING_STAGGER),
   }));

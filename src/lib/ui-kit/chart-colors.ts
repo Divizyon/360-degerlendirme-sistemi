@@ -30,6 +30,22 @@ export const SERIES_COLORS = [
   "var(--type-self)",
 ] as const;
 
+/**
+ * A team keeps its colour on every chart, sprint and order: the colour comes from the team's id. Two
+ * shown teams that would share one (more than eight teams) are told apart: the later id takes a free one.
+ */
+export function teamColors(teamIds: readonly (number | null)[]): Map<number | null, string> {
+  const colors = new Map<number | null, string>();
+  const used = new Set<string>();
+  for (const id of [...new Set(teamIds)].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))) {
+    const own = SERIES_COLORS[Math.max(0, (id ?? 7) - 1) % SERIES_COLORS.length];
+    const color = used.has(own) ? (SERIES_COLORS.find((candidate) => !used.has(candidate)) ?? own) : own;
+    used.add(color);
+    colors.set(id, color);
+  }
+  return colors;
+}
+
 /** Class for the coloured shapes and legend marks only: the dark theme's softer tones in both themes. */
 export const SERIES_COLOR_SCOPE = "dark";
 

@@ -7,13 +7,14 @@ import { describe, expect, it } from "vitest";
 import { RING_COLOR_SCOPE, RING_COLORS, TeamTasksChart, teamRings } from "./team-overview-charts";
 import type { TeamBar } from "./team-overview-data";
 
-const bar = (name: string, completed: number, assigned: number): TeamBar => ({
+const bar = (teamId: number, name: string, completed: number, assigned: number): TeamBar => ({
+  teamId,
   name,
   completed,
   remaining: assigned - completed,
   percent: assigned === 0 ? null : Math.round((completed / assigned) * 100),
 });
-const BARS = [bar("Divizyon Günlüğü", 396, 630), bar("Marketplace", 281, 405), bar("Program İzleme", 524, 630), bar("360° Değerlendirme", 414, 450)];
+const BARS = [bar(1, "Divizyon Günlüğü", 396, 630), bar(3, "Marketplace", 281, 405), bar(4, "Program İzleme", 524, 630), bar(2, "360° Değerlendirme", 414, 450)];
 
 describe("Ekiplerin görevleri: iç içe halkalar (Efe 23 Ara)", () => {
   it("puts the highest rate outermost, steps inwards, one theme colour per ring", () => {
@@ -28,25 +29,24 @@ describe("Ekiplerin görevleri: iç içe halkalar (Efe 23 Ara)", () => {
     for (let i = 1; i < rings.length; i += 1) {
       expect(rings[i].radius).toBeLessThan(rings[i - 1].radius - rings[i].thickness);
     }
-    expect(rings.map((ring) => ring.color)).toEqual([
-      "var(--accent-default)",
-      "var(--status-info-fg)",
-      "var(--status-success-fg)",
-      "var(--status-error-fg)",
-    ]);
+    // The colour is the team's own (by id), not its place: another order gives the same colours.
+    const colorOf = (list: typeof rings) => Object.fromEntries(list.map((ring) => [ring.name, ring.color]));
+    expect(colorOf(rings)["Divizyon Günlüğü"]).toBe("var(--accent-default)");
+    expect(new Set(rings.map((ring) => ring.color)).size).toBe(4);
+    expect(colorOf(teamRings([bar(1, "Divizyon Günlüğü", 630, 630), ...BARS.slice(1)]))).toEqual(colorOf(rings));
     expect(new Set(RING_COLORS).size).toBe(RING_COLORS.length);
     expect(rings.map((ring) => ring.delay)).toEqual([0, 0.1, 0.2, 0.3].map((share) => `calc(var(--chart-enter-duration) * ${share})`));
   });
 
   it("thins the rings for many teams and keeps them inside the chart", () => {
-    const many = teamRings(Array.from({ length: 8 }, (_, i) => bar(`Ekip ${i + 1}`, i, 8)));
-    const one = teamRings([bar("Tek", 1, 2)]);
+    const many = teamRings(Array.from({ length: 8 }, (_, i) => bar(i + 1, `Ekip ${i + 1}`, i, 8)));
+    const one = teamRings([bar(1, "Tek", 1, 2)]);
     expect(many[0].thickness).toBeLessThan(one[0].thickness);
     expect(many.at(-1)!.radius - many.at(-1)!.thickness / 2).toBeGreaterThan(0);
     // Nine teams: the ninth repeats the first colour.
-    expect(teamRings(Array.from({ length: 9 }, (_, i) => bar(`E${i}`, 9 - i, 10)))[8].color).toBe(RING_COLORS[0]);
+    expect(teamRings(Array.from({ length: 9 }, (_, i) => bar(i + 1, `E${i}`, 9 - i, 10)))[8].color).toBe(RING_COLORS[0]);
     // A team without tasks has an empty ring and a dash.
-    expect(teamRings([bar("Boş", 0, 0)])[0]).toMatchObject({ percent: null, length: 0 });
+    expect(teamRings([bar(1, "Boş", 0, 0)])[0]).toMatchObject({ percent: null, length: 0 });
   });
 
   it("draws the rate on the track, the label at the ring start, names and counts in the legend", () => {
