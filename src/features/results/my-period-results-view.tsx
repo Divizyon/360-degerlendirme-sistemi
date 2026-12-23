@@ -2,7 +2,6 @@
 // Pure presentation: all threshold masking, identity stripping, and comment shuffling happen on the server
 // inside load-my-results.ts and rater-identity.ts.
 import { ChartColumn, ChevronDown, SearchX } from "lucide-react";
-import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -27,6 +26,7 @@ import type {
   MyRelationCell,
 } from "./load-my-results";
 import { RELATION_LABELS } from "./load-results";
+import { BackLink } from "@/components/ui-kit/back-link";
 import { RadarLegend, type RadarSeries } from "@/components/ui-kit/radar";
 import { RadarOrBars } from "@/components/ui-kit/radar-or-bars";
 import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
@@ -44,6 +44,13 @@ export function formatUpdatedAt(value: string): string {
   }).format(new Date(value));
 }
 
+/** "360° Değerlendirme · Sprint 3 ara değerlendirme" → programme "360° Değerlendirme", sprint the rest. */
+export function splitPeriodTitle(title: string): { program: string | null; sprint: string } {
+  const parts = title.split(" · ").map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return { program: null, sprint: title };
+  return { program: parts[0]!, sprint: parts.slice(1).join(" · ") };
+}
+
 export function MyPeriodResultsView({
   data,
   summary,
@@ -53,21 +60,19 @@ export function MyPeriodResultsView({
   summary?: React.ReactNode;
 }) {
   const publishedBadge = PERIOD_STATUS_META.published;
+  const title = splitPeriodTitle(data.period.title);
 
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <div>
-          <Link
-            href="/sonuclarim"
-            className="inline-flex items-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            ← Sonuçlarıma dön
-          </Link>
-        </div>
+        <BackLink href="/sonuclarim">Sonuçlarıma dön</BackLink>
 
+        {/* Efe (23 Ara): the heading is the sprint only (it was cut short); the programme sits small beneath. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1>{data.period.title} · Sonuçlarım</h1>
+          <div className="min-w-0">
+            <h1 className="break-words">{title.sprint}</h1>
+            {title.program ? <p className="mt-1 text-sm text-[var(--text-secondary)]">{title.program}</p> : null}
+          </div>
           <Badge
             variant={publishedBadge.variant}
             className={publishedBadge.className}

@@ -4,7 +4,8 @@
 // numbers come from the database and my-inventory-progress.ts. The group
 // selection is a plain GET form, so it works without JavaScript.
 import { ArrowDown, ArrowUp, ClipboardList } from "lucide-react";
-import Link from "next/link";
+
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { GapChart, ScorePairChart } from "@/components/inventory-progress-charts";
 import { Badge } from "@/components/ui/badge";
@@ -50,14 +51,7 @@ export function MyInventoryProgressView({ data }: { data: MyInventoryPageData })
   return (
     <section className="flex w-full flex-col gap-6" aria-labelledby="inventory-progress-heading">
       <div className="flex flex-col gap-3">
-        <div>
-          <Link
-            href="/sonuclarim"
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            ← Sonuçlarıma dön
-          </Link>
-        </div>
+        <BackLink href="/sonuclarim">Sonuçlarıma dön</BackLink>
         <h1 id="inventory-progress-heading">Envanter gelişimi</h1>
         {progress ? (
           <p className="text-sm text-[var(--text-secondary)]">{progress.group.label}</p>

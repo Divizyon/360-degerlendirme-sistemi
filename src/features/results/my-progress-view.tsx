@@ -3,7 +3,8 @@
 // load-my-results.ts). The selection form is a plain GET form, so it works
 // without JavaScript.
 import { TrendingUp } from "lucide-react";
-import Link from "next/link";
+
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,14 +45,7 @@ export function MyProgressView({ data }: { data: MyProgressPageData }) {
   return (
     <section className="flex w-full flex-col gap-6" aria-labelledby="progress-heading">
       <div className="flex flex-col gap-3">
-        <div>
-          <Link
-            href="/sonuclarim"
-            className="inline-flex items-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            ← Sonuçlarıma dön
-          </Link>
-        </div>
+        <BackLink href="/sonuclarim">Sonuçlarıma dön</BackLink>
         <h1 id="progress-heading">
           Yetkinlik gelişimim
         </h1>
