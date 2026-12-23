@@ -43,6 +43,12 @@ export const ROLE_DISPLAY_LABELS: Record<Role, string> = {
 };
 
 const NAV_ITEMS = {
+  // Katılımcının açılış sayfası; program ekibinin aynı adlı sayfası ayrıdır (/genel-bakis).
+  participantOverview: {
+    href: "/ozetim",
+    label: "Genel bakış",
+    icon: LayoutDashboard,
+  },
   myEvaluations: {
     href: "/degerlendirmelerim",
     label: "Değerlendirmelerim",
@@ -125,7 +131,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
     {
       id: "main",
       label: "Benim",
-      items: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
+      items: [NAV_ITEMS.participantOverview, NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     },
   ],
   mentor: [
@@ -188,7 +194,7 @@ const NAV_GROUPS_BY_ROLE: Record<Role, readonly NavGroup[]> = {
 
 const MOBILE_NAV_BY_ROLE: Record<Role, MobileNavConfig> = {
   katilimci: {
-    tabs: [NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
+    tabs: [NAV_ITEMS.participantOverview, NAV_ITEMS.myEvaluations, NAV_ITEMS.myResults, NAV_ITEMS.myComparison],
     moreItems: [],
   },
   mentor: {

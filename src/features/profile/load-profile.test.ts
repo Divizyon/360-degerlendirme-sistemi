@@ -19,8 +19,7 @@ function makeDeps(overrides: Partial<ProfileDeps> = {}): ProfileDeps {
       email: "ada@divizyon.org",
       isActive: true,
     })),
-    getTeamId: vi.fn(async () => 10),
-    getTeamName: vi.fn(async () => "Squad Alfa"),
+    getTeamNames: vi.fn(async () => ["Squad Alfa"]),
     hasPeerReviewAccess: vi.fn(async () => false),
     logError: vi.fn(),
     ...overrides,
@@ -46,7 +45,7 @@ describe("loadProfile", () => {
 
     expect(result).toEqual({ ok: false, message: "Oturum açmanız gerekiyor." });
     expect(deps.getUser).not.toHaveBeenCalled();
-    expect(deps.getTeamId).not.toHaveBeenCalled();
+    expect(deps.getTeamNames).not.toHaveBeenCalled();
     expect(deps.hasPeerReviewAccess).not.toHaveBeenCalled();
   });
 
@@ -78,7 +77,7 @@ describe("loadProfile", () => {
         ok: true as const,
         data: { userId: "u-2", role: "program_ekibi" as const },
       })),
-      getTeamId: vi.fn(async () => null),
+      getTeamNames: vi.fn(async () => []),
       hasPeerReviewAccess: vi.fn(async () => true),
     });
 
@@ -90,7 +89,12 @@ describe("loadProfile", () => {
       expect(result.data.teamName).toBeNull();
       expect(result.data.hasPeerReviewAccess).toBe(true);
     }
-    expect(deps.getTeamName).not.toHaveBeenCalled();
+  });
+
+  it("lists every team of a mentor with more than one", async () => {
+    const result = await loadProfile(makeDeps({ getTeamNames: vi.fn(async () => ["Squad Alfa", " Squad Beta "]) }));
+
+    expect(result.ok && result.data.teamName).toBe("Squad Alfa, Squad Beta");
   });
 
   it("returns an error when reading ortak.users fails", async () => {
@@ -112,8 +116,8 @@ describe("loadProfile", () => {
         ok: true as const,
         data: { userId: "u-3", role: "program_ekibi" as const },
       })),
-      getTeamId: vi.fn(async () => {
-        throw new Error("profiles denied");
+      getTeamNames: vi.fn(async () => {
+        throw new Error("squad_members denied");
       }),
       hasPeerReviewAccess: vi.fn(async () => {
         throw new Error("rpc failed");

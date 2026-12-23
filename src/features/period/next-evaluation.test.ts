@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   findNextEvaluation,
-  pickNextEvaluation,
+  listNextEvaluations,
   type FindNextEvaluationDeps,
   type NextEvaluationCandidate,
 } from "./next-evaluation";
@@ -21,7 +21,11 @@ function candidate(overrides: Partial<NextEvaluationCandidate> = {}): NextEvalua
   };
 }
 
-describe("pickNextEvaluation", () => {
+/** Id of the first one, as the "Gönderildi" screen opens it. */
+const pickNextEvaluation = (...args: Parameters<typeof listNextEvaluations>) =>
+  listNextEvaluations(...args)[0]?.id ?? null;
+
+describe("listNextEvaluations", () => {
   it("returns a waiting evaluation in an open period (AC2)", () => {
     expect(pickNextEvaluation([candidate()], CURRENT, NOW)).toBe(candidate().id);
   });
@@ -91,7 +95,7 @@ describe("findNextEvaluation", () => {
     const fetchCandidates = vi.fn(async () => [candidate()]);
     const result = await findNextEvaluation(CURRENT, makeDeps({ fetchCandidates }));
     expect(fetchCandidates).toHaveBeenCalledWith("user-1");
-    expect(result).toBe(candidate().id);
+    expect(result).toEqual({ nextAssignmentId: candidate().id, remainingCount: 1 });
   });
 
   it("returns null without reading when the user cannot be read", async () => {
@@ -100,11 +104,11 @@ describe("findNextEvaluation", () => {
       CURRENT,
       makeDeps({ currentUserId: async () => null, fetchCandidates }),
     );
-    expect(result).toBeNull();
+    expect(result).toEqual({ nextAssignmentId: null, remainingCount: null });
     expect(fetchCandidates).not.toHaveBeenCalled();
   });
 
-  it("logs a read failure and falls back to the task list (null)", async () => {
+  it("logs a read failure and falls back to the task list", async () => {
     const logError = vi.fn();
     const failure = new Error("read failed");
     const result = await findNextEvaluation(
@@ -116,7 +120,7 @@ describe("findNextEvaluation", () => {
         logError,
       }),
     );
-    expect(result).toBeNull();
+    expect(result).toEqual({ nextAssignmentId: null, remainingCount: null });
     expect(logError).toHaveBeenCalledWith(failure);
   });
 });

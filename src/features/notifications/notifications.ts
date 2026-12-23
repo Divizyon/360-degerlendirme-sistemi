@@ -31,6 +31,9 @@ export type NotificationItem = {
   href: string | null;
   createdAt: string;
   unread: boolean;
+  /** İlgili dönem; dönemle ilgisi olmayan bildirimde boş (katılımcı görünümü aynı dönemi birleştirir). */
+  periodId?: string | null;
+  periodTitle?: string | null;
 };
 
 const notificationRowSchema = z.object({
@@ -115,6 +118,8 @@ export function toNotificationItem(row: NotificationRow): NotificationItem {
     href: HREF_BY_KIND[row.kind] ?? null,
     createdAt: row.created_at,
     unread: row.read_at === null,
+    periodId: row.period_id,
+    periodTitle: row.period_title?.trim() || null,
   };
 }
 

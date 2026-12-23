@@ -23,13 +23,22 @@ export function submittedNextStep(
     : back;
 }
 
+/** "Gönderildi, 2 form kaldı"; the count is left out when it could not be read. */
+export function submittedMessage(remainingCount: number | null): string {
+  if (remainingCount === null) return "Değerlendirmen gönderildi.";
+  return remainingCount > 0 ? `Gönderildi, ${remainingCount} form kaldı` : "Gönderildi, bekleyen formun kalmadı";
+}
+
 /** Shown after the rater confirms and sends the evaluation form. */
 export function EvaluationSubmitted({
   nextAssignmentId = null,
+  remainingCount = null,
   back = TASKS_RETURN,
 }: {
   /** The rater's next waiting evaluation; null when there is none. */
   nextAssignmentId?: string | null;
+  /** Evaluations the rater can still fill in; null when unknown. */
+  remainingCount?: number | null;
   /** The list the form was opened from. */
   back?: FormReturn;
 }) {
@@ -39,11 +48,23 @@ export function EvaluationSubmitted({
     <Card className="w-full">
       <CardContent className="flex flex-col items-start gap-4 py-6">
         <StatusMessage variant="success" className="text-base font-semibold">
-          Değerlendirmen gönderildi.
+          {submittedMessage(remainingCount)}
         </StatusMessage>
-        <Link href={next.href} className={buttonVariants()}>
-          {next.label}
-        </Link>
+        {remainingCount !== null ? (
+          <p className="text-[var(--text-secondary)]">
+            Değerlendirmen kaydedildi.{remainingCount === 0 ? " Sonuçlar yayımlanınca bildirim gelecek." : ""}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-3">
+          <Link href={next.href} className={buttonVariants()}>
+            {next.label}
+          </Link>
+          {nextAssignmentId ? (
+            <Link href={back.href} className={buttonVariants({ variant: "ghost" })}>
+              Listeye dön
+            </Link>
+          ) : null}
+        </div>
       </CardContent>
     </Card>
   );

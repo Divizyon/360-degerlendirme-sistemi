@@ -104,7 +104,7 @@ async function loadBaselineView(baseline: NonNullable<Baseline>, relation: Relat
  * When each listed period ended. The shared list is ordered by publication
  * (US 3.2.2), but progress needs the date order of the periods themselves (B-20).
  */
-async function loadPeriodEndDates(ids: string[]) {
+export async function loadPeriodEndDates(ids: string[]) {
   if (ids.length === 0) return [];
   const supabase = lazyClient();
   return periodDatesSchema
