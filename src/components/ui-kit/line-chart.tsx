@@ -7,6 +7,8 @@ export type LineSeries = {
   /** One value per label; null breaks the line (missing data is not drawn as 0). */
   values: readonly (number | null)[];
   dashed?: boolean;
+  /** false: a reference line without point markers. */
+  dots?: boolean;
 };
 
 type LineChartProps = {
@@ -79,7 +81,7 @@ export function LineChart({
                 points={points.map((p) => `${x(p.index)},${y(p.value)}`).join(" ")}
               />
             ))}
-            {runs.flat().map((p) => (
+            {line.dots !== false && runs.flat().map((p) => (
               <circle key={p.index} cx={x(p.index)} cy={y(p.value)} r={4} fill="var(--bg-surface)" stroke={line.color} strokeWidth={2}>
                 <title>{`${line.name} · ${labels[p.index]}: ${p.value.toFixed(1).replace(".", ",")}`}</title>
               </circle>

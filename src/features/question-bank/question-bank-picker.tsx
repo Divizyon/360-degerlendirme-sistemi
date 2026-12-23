@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "@/components/ui/dialog";
 import { StatusMessage } from "@/components/ui/status-message";
+import { LongText } from "@/components/ui-kit/long-text";
 import { selectClassName } from "@/features/period/form-styles";
 import { cn } from "@/lib/utils";
 
@@ -224,14 +225,14 @@ export function QuestionPickerPanel({
                     checked={checked}
                     onChange={(event) => setSelected(toggleSelection(selected, question.id, event.target.checked))}
                   />
-                  <label htmlFor={inputId} className="flex flex-1 flex-col gap-1 text-sm">
-                    <span className="text-base text-[var(--text-primary)]">{question.body}</span>
-                    <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+                    <LongText htmlFor={inputId} text={question.body} className="text-base text-[var(--text-primary)]" />
+                    <label htmlFor={inputId} className="flex flex-wrap items-center gap-2 text-muted-foreground">
                       <Badge>{question.questionTypeLabel}</Badge>
                       <span>{question.competencyName}</span>
                       <span>· {question.relationLabels.join(", ")}</span>
-                    </span>
-                  </label>
+                    </label>
+                  </div>
                 </div>
               );
             })}

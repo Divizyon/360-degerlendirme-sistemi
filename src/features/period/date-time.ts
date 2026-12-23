@@ -46,6 +46,26 @@ export function formatIstanbulDateTime(value: Date | string): string {
   return `${day}.${month}.${year} ${local.slice(11, 16)}`;
 }
 
+const SHORT_MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+
+/**
+ * "10 Oca 2027" in Turkey time; "—" for a value that is not a valid date. Written without Intl, so the
+ * server and the browser always give the same text.
+ */
+export function formatIstanbulLongDate(value: Date | string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  const [year, month, day] = toIstanbulDateTimeLocal(date).slice(0, 10).split("-").map(Number);
+  return `${day} ${SHORT_MONTHS[month - 1]} ${year}`;
+}
+
+/** "1 Ara 2026, 00:00" in Turkey time; "—" for a value that is not a valid date. */
+export function formatIstanbulLongDateTime(value: Date | string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  return `${formatIstanbulLongDate(date)}, ${toIstanbulDateTimeLocal(date).slice(11, 16)}`;
+}
+
 /**
  * Adds `businessDays` weekdays (Monday–Friday) in Turkey time (Europe/Istanbul,
  * fixed UTC+3), skipping Saturdays and Sundays while keeping the exact time of

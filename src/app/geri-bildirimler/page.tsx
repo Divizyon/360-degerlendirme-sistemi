@@ -57,15 +57,12 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
   const rawParams = await searchParams;
   const activeTab = parseFeedbackHubTab(rawParams.gorunum);
 
-  // Top bar: the view and its Dönem → Sprint → Ekip choice, above the page title.
+  // The title (in the top band) and the view tabs with their Dönem → Sprint → Ekip toolbar. Efe (23 Ara):
+  // no description line; the tab names say it.
   const renderHeader = (scope: FeedbackScope | null) => (
     <>
+      <PageHeader title="Geri bildirimler" titleId="feedback-hub-heading" />
       <FeedbackTopBar current={activeTab} scope={scope} />
-      <PageHeader
-        title="Geri bildirimler"
-        titleId="feedback-hub-heading"
-        description="Hakkınızda yayımlanan geri bildirimler ve başkalarına yaptığınız değerlendirmeler."
-      />
     </>
   );
   const loadScope = async (

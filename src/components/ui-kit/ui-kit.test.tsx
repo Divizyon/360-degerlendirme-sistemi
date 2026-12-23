@@ -75,4 +75,16 @@ describe("ui-kit components", () => {
     expect(html).toContain("Açıklama</p>");
     expect(html).toContain("<button>Yeni</button>");
   });
+
+  it("PageHeader without description or actions is only the h1 (Efe 23 Ara: the title sits in the top band)", () => {
+    expect(renderToStaticMarkup(<PageHeader title="Dönemler" titleId="t" />)).toBe('<h1 id="t">Dönemler</h1>');
+  });
+
+  it("PageHeader with actions but no description puts the actions at the content's left edge beside the menu", () => {
+    const html = renderToStaticMarkup(<PageHeader title="Genel bakış" actions={<button>Seç</button>} />);
+    expect(html).toContain("<h1>Genel bakış</h1>");
+    expect(html).toContain("ml-auto");
+    expect(html).toContain("group-has-[[data-app-nav=sidebar]]/shell:sm:ml-0");
+    expect(html).not.toContain('<div class="min-w-0">');
+  });
 });

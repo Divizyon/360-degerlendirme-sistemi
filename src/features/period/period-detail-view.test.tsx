@@ -67,7 +67,8 @@ describe("PeriodDetailView", () => {
     expect(html).toMatch(/<dt[^>]*>Süre<\/dt><dd[^>]*>1–5 Ara · 4 iş günü<\/dd>/);
     expect(html).toMatch(/<dt[^>]*>Katılımcı<\/dt><dd[^>]*>1<\/dd>/);
     expect(html).toMatch(/<dt[^>]*>Toplam değerlendirme<\/dt><dd[^>]*>2<\/dd>/);
-    expect(html).toContain("lg:grid-cols-[3fr_2fr]");
+    // 3:2 on wide screens; minmax(0, …) so a phone never overflows (Efe, 23 Ara).
+    expect(html).toContain("grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]");
     expect(html).not.toContain("Lead");
   });
 
@@ -181,6 +182,37 @@ describe("PeriodDetailView", () => {
     const completion = renderToStaticMarkup(<PeriodDetailView {...empty} tab="tamamlanma" />);
     expect(completion).toContain("Henüz atama yok");
     expect(completion).toContain('href="/donemler/p1/atamalar"');
+  });
+
+  // Efe (23 Ara): Atamalar tab revised: big total, relation cards with share, completion and pairs.
+  it("shows the assignment total and one card per relation group, with the manage button", () => {
+    const full = data("active");
+    full.assignments = [
+      ...full.assignments,
+      { id: "a3", raterId: "m1", raterName: "Mentor", rateeId: "u1", rateeName: "Ali Can", raterType: "mentor", status: "completed", displayStatus: "completed", durationMs: null },
+      { id: "a4", raterId: "u1", raterName: "Ali Can", rateeId: "m1", rateeName: "Mentor", raterType: "member_to_mentor", status: "pending", displayStatus: "pending", durationMs: null },
+    ];
+    const html = renderToStaticMarkup(<PeriodDetailView {...full} tab="atamalar" />);
+    const shown = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(shown).toContain("4 etkin atama");
+    expect(shown).toContain("2/4 tamamlandı · %50");
+    expect([...html.matchAll(/data-group="(\w+)"/g)].map((match) => match[1])).toEqual(["self", "teammate", "mentor"]);
+    expect(shown).toContain("Mentor ↔ Üye Toplam içinde %50 1 / 1");
+    expect(shown).toContain("Mentor → Üye 1");
+    expect(shown).toContain("Üye → Mentor 1");
+    expect(shown).toContain("Tamamlanan 1/2 · %50");
+    expect(html).toContain('aria-label="Öz tamamlanan"');
+    expect(html).toMatch(/href="\/donemler\/p1\/atamalar"[^>]*>Atamaları yönet/);
+    expect(html).not.toMatch(/#[0-9a-f]{3,6}/i);
+  });
+
+  it("shows a clear empty state with the manage button when the period has no assignments", () => {
+    const empty = data("active");
+    empty.assignments = [];
+    const html = renderToStaticMarkup(<PeriodDetailView {...empty} tab="atamalar" />);
+    expect(html).toContain("Henüz atama yok");
+    expect(html).toContain("Bu dönemde etkin atama yok.");
+    expect(html).toMatch(/href="\/donemler\/p1\/atamalar"[^>]*>Atamaları yönet/);
   });
 
   it("lists people with missing forms first on the completion tab", () => {

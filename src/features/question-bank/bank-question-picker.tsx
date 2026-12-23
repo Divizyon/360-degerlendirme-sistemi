@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { StatusMessage } from "@/components/ui/status-message";
+import { LongText } from "@/components/ui-kit/long-text";
 
 import { addBankQuestionsToPeriodAction } from "./actions";
 import type { BankPicker } from "./add-to-period";
@@ -109,8 +110,9 @@ export function BankQuestionPicker({ periodId, picker }: { periodId: string; pic
                       checked={selected.includes(question.id)}
                       onChange={(event) => toggle(question.id, event.target.checked)}
                     />
-                    <label htmlFor={id} className="flex flex-1 flex-col gap-1 text-sm">
-                      <span className="text-base">{question.body}</span>
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+                      <LongText htmlFor={id} text={question.body} className="text-base" />
+                      <label htmlFor={id} className="flex flex-col gap-1">
                       <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
                         <Badge>{question.questionTypeLabel}</Badge>
                         <span>{question.competencyName}</span>
@@ -122,7 +124,8 @@ export function BankQuestionPicker({ periodId, picker }: { periodId: string; pic
                           Yetkinliği kullanılmıyor; önce havuzda değiştirin.
                         </span>
                       )}
-                    </label>
+                      </label>
+                    </div>
                   </div>
                 );
               })}

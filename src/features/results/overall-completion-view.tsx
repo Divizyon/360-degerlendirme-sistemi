@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, CircleCheck, Clock, ListChecks } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, CircleCheck, Clock, ListChecks } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,12 +24,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
-import { selectClassName } from "@/features/period/form-styles";
 import { Donut } from "@/components/ui-kit/donut";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
+import { COMPLETION_SELECT_CLASS, CompletionViewTabs } from "./completion-view-tabs";
 import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
@@ -58,12 +58,9 @@ import { teamDetailPath } from "./team-detail";
 
 export function OverallCompletionView({
   data,
-  viewTabs,
 }: {
   data: OverallCompletionData;
-  viewTabs?: React.ReactNode;
 }) {
-  const router = useRouter();
   const {
     periods,
     selectedPeriod,
@@ -75,40 +72,47 @@ export function OverallCompletionView({
     selectedSprint = null,
   } = data;
 
-  const description = selectedSprint
-    ? "Seçili sprintteki değerlendirme görevlerinin anlık tamamlanma durumu."
-    : data.scope
-    ? "Seçili program dönemindeki bütün değerlendirme görevlerinin anlık tamamlanma durumu."
-    : "Seçili dönemdeki değerlendirme görevlerinin anlık tamamlanma durumu.";
-
-  // The view tabs sit in the header; the period is a drop-down list where the tabs were.
+  // Efe (23 Ara): no description line. The view tabs are at the top; their panel is one toolbar row with
+  // Dönem and Sprint (inline labels, like Sonuçlar) and, on the right, Hepsine hatırlat.
   const periodSelect = (
-    <div className="flex">
+    <PeriodSelect
+      label="Dönem"
+      className={COMPLETION_SELECT_CLASS}
+      selectedId={selectedPeriod?.id ?? null}
+      options={periods.map((period) => ({
+        id: period.id,
+        label: period.title,
+        description: period.statusLabel,
+        href: `/ilerleme?donem=${encodeURIComponent(period.id)}`,
+      }))}
+    />
+  );
+  const sprintSelect =
+    selectedPeriod && selectedSprint ? (
       <PeriodSelect
-        label="Dönem"
-        className="flex-col items-stretch gap-1.5"
-        selectedId={selectedPeriod?.id ?? null}
-        options={periods.map((period) => ({
-          id: period.id,
-          label: period.title,
-          description: period.statusLabel,
-          href: `/ilerleme?donem=${encodeURIComponent(period.id)}`,
+        label="Sprint"
+        className={COMPLETION_SELECT_CLASS}
+        selectedId={selectedSprint.id}
+        options={sprints.map((sprint) => ({
+          id: sprint.id,
+          label: sprint.title,
+          description: sprint.statusLabel,
+          href: `/ilerleme?${new URLSearchParams({ donem: selectedPeriod.id, sprint: sprint.id })}`,
         }))}
       />
-    </div>
+    ) : null;
+  const tabs = (toolbar: React.ReactNode, actions?: React.ReactNode) => (
+    <CompletionViewTabs activeView="sprint" selectedIterationId={selectedPeriod?.id ?? null} actions={actions}>
+      {toolbar}
+    </CompletionViewTabs>
   );
 
   // 049 (EK 1): a program period without evaluations is listed; it shows an empty state.
   if (selectedPeriod && !completion && data.scope) {
     return (
       <section className="space-y-6" aria-labelledby="overall-completion-heading">
-        <PageHeader
-          title="Değerlendirme takibi"
-          titleId="overall-completion-heading"
-          description={description}
-          actions={viewTabs}
-        />
-        {periodSelect}
+        <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+        {tabs(periodSelect)}
         <EmptyState
           icon={<ListChecks />}
           titleAs="h2"
@@ -122,13 +126,8 @@ export function OverallCompletionView({
   if (!selectedPeriod || !completion) {
     return (
       <section className="space-y-6" aria-labelledby="overall-completion-heading">
-        <PageHeader
-          title="Değerlendirme takibi"
-          titleId="overall-completion-heading"
-          description={description}
-        />
-
-        {viewTabs}
+        <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+        {tabs(null)}
 
         <Card>
           <CardContent className="py-8 text-center">
@@ -154,34 +153,20 @@ export function OverallCompletionView({
 
   return (
     <section className="space-y-6" aria-labelledby="overall-completion-heading">
-      <PageHeader
-        title="Değerlendirme takibi"
-        titleId="overall-completion-heading"
-        description={description}
-        actions={
-          <>
-            {viewTabs}
-            {/* Period-wide reminder; a team page reminds only its team (Efe, 21 Ara). */}
-            {canSendReminder && hasEligibleParticipant && <SendBulkReminderButton periodId={reminderPeriodIds} />}
-          </>
-        }
-      />
-
-      {periodSelect}
-
-      {selectedSprint && (
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium">Sprint</p>
-          <SprintPicker
-            sprints={sprints}
-            selectedId={selectedSprint.id}
-            onSelect={(sprintId) =>
-              router.push(`/ilerleme?${new URLSearchParams({ donem: selectedPeriod.id, sprint: sprintId })}`, {
-                scroll: false,
-              })
-            }
+      <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+      {tabs(
+        <>
+          {periodSelect}
+          {sprintSelect}
+        </>,
+        // Period-wide reminder; a team page reminds only its team (Efe, 21 Ara). Efe (23 Ara): the toolbar's
+        // primary action, filled accent with a bell, the controls' height.
+        canSendReminder && hasEligibleParticipant ? (
+          <SendBulkReminderButton
+            periodId={reminderPeriodIds}
+            trigger={{ variant: "default", icon: <Bell aria-hidden="true" /> }}
           />
-        </div>
+        ) : null,
       )}
 
       <div className="grid gap-5 lg:grid-cols-3">
@@ -247,7 +232,8 @@ export function OverallCompletionView({
         />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      {/* min-w-0: the grid items may shrink below their content (the team table scrolls inside), no page overflow on phones. */}
+      <div className="grid gap-5 lg:grid-cols-3 [&>*]:min-w-0">
         <div className="lg:col-span-2">
           {teamCompletions.length > 0 ? (
             <TeamCompletionSection teams={teamCompletions} periodId={selectedPeriod.id} sprintId={selectedSprint?.id} />
@@ -316,66 +302,6 @@ export function OverallCompletionView({
 }
 
 /** Sprint choice: buttons for up to four, a select for more. */
-function SprintPicker({
-  sprints,
-  selectedId,
-  onSelect,
-}: {
-  sprints: readonly { id: string; title: string; statusLabel: string }[];
-  selectedId: string;
-  onSelect: (id: string) => void;
-}) {
-  return sprints.length <= 4 ? (
-    <div
-      role="group"
-      aria-label="Sprint"
-      className={SEGMENTED_RAIL_CLASS}
-    >
-      {sprints.map((sprint) => {
-        const selected = sprint.id === selectedId;
-        return (
-          <button
-            key={sprint.id}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onSelect(sprint.id)}
-            className={cn(
-              "cursor-pointer rounded-[var(--radius-button)] px-3.5 py-1.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]",
-              selected
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
-                : "text-[var(--text-secondary)] hover:bg-[color-mix(in_srgb,var(--accent-default)_18%,transparent)] hover:text-[var(--text-primary)]",
-            )}
-          >
-            {sprint.title}
-            <small className="block text-[11px] font-medium text-[var(--text-secondary)]">
-              {sprint.statusLabel}
-            </small>
-          </button>
-        );
-      })}
-    </div>
-  ) : (
-    <div className="space-y-1.5">
-      {/* The sprint choice has its own visible heading above. */}
-      <label htmlFor="sprint-select" className="sr-only">
-        Sprint
-      </label>
-      <select
-        id="sprint-select"
-        value={selectedId}
-        onChange={(event) => onSelect(event.target.value)}
-        className={cn(selectClassName, "min-w-56")}
-      >
-        {sprints.map((sprint) => (
-          <option key={sprint.id} value={sprint.id}>
-            {sprint.title} ({sprint.statusLabel})
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
 const WEEKDAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"] as const;
 
 /** Dark card (prototype): days left, and tasks completed on each of the last 7 days. */

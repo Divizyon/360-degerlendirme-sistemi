@@ -20,8 +20,6 @@ export const metadata: Metadata = {
 };
 
 const PAGE_TITLE = "Değerlendirme dönemleri";
-const PAGE_DESCRIPTION =
-  "Program ekibi mevcut değerlendirmeleri listeler ve Değerlendirme oluştur ile taslak oluşturur.";
 
 export default function PeriodsPage({ searchParams }: PageProps<"/donemler">) {
   return (
@@ -32,7 +30,7 @@ export default function PeriodsPage({ searchParams }: PageProps<"/donemler">) {
       <Suspense
         fallback={
           <>
-            <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} />
+            <PageHeader title={PAGE_TITLE} />
             <p role="status" className="text-sm text-muted-foreground">
               Yükleniyor…
             </p>
@@ -63,7 +61,7 @@ async function PeriodListSection({
   if (!result.ok) {
     return (
       <>
-        <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} />
+        <PageHeader title={PAGE_TITLE} />
         <StatusMessage variant="error">
           {result.message}
         </StatusMessage>
@@ -75,7 +73,7 @@ async function PeriodListSection({
     <>
       <PageHeader
         title={PAGE_TITLE}
-        description={PAGE_DESCRIPTION}
+        // Efe (23 Ara): no description line; the button sits at the content's left edge.
         actions={
           <>
             {/* 038: the iteration is chosen in the summary card's "Program dönemi" filter. */}

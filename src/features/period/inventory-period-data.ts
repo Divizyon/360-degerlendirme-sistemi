@@ -1,6 +1,7 @@
 // Extra data of an inventory period's detail page (inventory-period-view.tsx):
-// whether the iteration has an inventory question set, and the participants of
-// the iteration's squad periods (the "Kapsam" fallback, inventory-period.ts).
+// the participants of the iteration's squad periods (the "Kapsam" fallback,
+// inventory-period.ts). Efe (23 Ara): the question set check went with the
+// "Form sürümü" card.
 // Read only (SELECT). Call it only after getPeriodDetailData has passed: that
 // loader does the session, role and period checks.
 import "server-only";
@@ -13,7 +14,6 @@ import { PERIOD_DETAIL_MESSAGES } from "./period-detail";
 import { createLazyClient, DatabaseError } from "./supabase-deps";
 
 export type InventoryPeriodExtras = {
-  hasQuestionSet: boolean;
   /** Tasks of the iteration's squad periods (sprint periods); empty when not needed. */
   squadPeriodRows: Omit<AssignmentStatusRow, "periodId">[];
 };
@@ -38,21 +38,10 @@ async function readExtras(
   iterationId: number | null,
   options: { needsSquadParticipants: boolean },
 ): Promise<InventoryPeriodExtras> {
-  if (iterationId === null) return { hasQuestionSet: false, squadPeriodRows: [] };
+  if (iterationId === null || !options.needsSquadParticipants) return { squadPeriodRows: [] };
 
   const client = await createLazyClient()();
-  const [setResult, squadPeriodRows] = await Promise.all([
-    client
-      .schema("deg360")
-      .from("inventory_question_sets")
-      .select("id")
-      .eq("iteration_id", iterationId)
-      .limit(1),
-    options.needsSquadParticipants ? listSquadPeriodRows(client, iterationId) : Promise.resolve([]),
-  ]);
-  if (setResult.error) throw new DatabaseError(setResult.error);
-
-  return { hasQuestionSet: (setResult.data ?? []).length > 0, squadPeriodRows };
+  return { squadPeriodRows: await listSquadPeriodRows(client, iterationId) };
 }
 
 type Client = Awaited<ReturnType<ReturnType<typeof createLazyClient>>>;

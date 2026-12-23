@@ -423,7 +423,6 @@ describe("StandaloneCompletionView", () => {
           periods: [],
           selectedDetail: null,
         }}
-        viewTabs={<CompletionViewTabs activeView="bagimsiz" />}
       />,
     );
 
@@ -465,7 +464,6 @@ describe("StandaloneCompletionView", () => {
           periods,
           selectedDetail: null,
         }}
-        viewTabs={<CompletionViewTabs activeView="bagimsiz" selectedIterationId="8" />}
       />,
     );
 
@@ -518,7 +516,6 @@ describe("StandaloneCompletionView", () => {
           periods,
           selectedDetail,
         }}
-        viewTabs={<CompletionViewTabs activeView="bagimsiz" selectedIterationId="8" />}
       />,
     );
 

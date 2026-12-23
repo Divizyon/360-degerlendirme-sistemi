@@ -1,6 +1,7 @@
 // Server side of the team detail page (/ilerleme/ekip/<ekip>).
 import "server-only";
 
+import { Bell } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -78,21 +79,16 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
   const rateeIds = Object.values(raterTasks).flatMap((tasks) => tasks.map((task) => task.rateeId));
   const squadRoles = await getSquadRoles([...new Set([...participantIds, ...rateeIds])]);
 
+  // Rev47: only this team; the server picks the people from the team key. Efe (23 Ara): the same look as
+  // Hepsine hatırlat (filled accent, bell); no note under it (the dialog names the team; the button's name too).
   const actions = isActive ? (
-    <>
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
-        {/* Rev47: only this team; the server picks the people from the team key. */}
-        <SendBulkReminderButton
-          periodId={activePeriodIds}
-          label="Eksiklere hatırlat"
-          ariaLabel={`Eksiklere hatırlat: ${detail.team.teamName} ekibinde bekleyen görevi olanlara`}
-          team={{ key: detail.teamKey, name: detail.team.teamName }}
-        />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Hatırlatma yalnız {detail.team.teamName} ekibinde bekleyen görevi olanlara gider.
-      </p>
-    </>
+    <SendBulkReminderButton
+      periodId={activePeriodIds}
+      label="Eksiklere hatırlat"
+      ariaLabel={`Eksiklere hatırlat: ${detail.team.teamName} ekibinde bekleyen görevi olanlara`}
+      team={{ key: detail.teamKey, name: detail.team.teamName }}
+      trigger={{ variant: "default", icon: <Bell aria-hidden="true" /> }}
+    />
   ) : null;
 
   return (
@@ -100,6 +96,7 @@ async function TeamDetailContent({ params, searchParams }: TeamDetailPageProps) 
       detail={detail}
       initialTab={parseTeamDetailTab(query.sekme)}
       daysLeft={result.data.activity?.daysLeft ?? null}
+      today={result.data.activity?.lastSevenDays.at(-1)?.date ?? null}
       actions={actions}
       squadRoles={squadRoles}
       raterTasks={raterTasks}

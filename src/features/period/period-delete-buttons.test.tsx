@@ -115,7 +115,6 @@ function renderSprint(canDeletePeriods?: boolean) {
     <SprintPageView
       sprint={{ id: 3, name: "Sprint 3" }}
       iteration={{ id: 7, name: "Güz 2026 Dönemi" }}
-      row={null}
       sections={buildSprintSections(PERIODS, 3, undefined)}
       canManage
       canDeletePeriods={canDeletePeriods}

@@ -1,16 +1,21 @@
-// Top bar of Geri bildirimler: the two views on the left, Dönem → Sprint → Ekip on the right.
-import Link from "next/link";
-
+// Top of Geri bildirimler (Efe 23 Ara, like Sonuçlar deaffb9): "Gelen geri bildirimler" | "Verdiğim geri
+// bildirimler" as browser tabs (BrowserTabs) at the top, and in the panel they open into one toolbar row with
+// the Dönem → Sprint → Ekip selects (PeriodSelect). Addresses and select behaviour unchanged.
+import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
-import { SEGMENTED_RAIL_CLASS, segmentedButtonClass } from "@/lib/ui-kit/segmented";
+import { cn } from "@/lib/utils";
 
 import type { FeedbackScope, FeedbackScopeSelect } from "./feedback-scope";
 import { ALL_TEAMS_VALUE, buildGivenFeedbackHref, TEAM_PARAM, type FeedbackHubTab } from "./given-feedback";
 
 const TABS = [
-  { id: "gelen", label: "Gelen geri bildirimler", href: "/geri-bildirimler" },
-  { id: "verilen", label: "Verdiğim geri bildirimler", href: "/geri-bildirimler?gorunum=verilen" },
+  { key: "gelen", label: "Gelen geri bildirimler", href: "/geri-bildirimler" },
+  { key: "verilen", label: "Verdiğim geri bildirimler", href: "/geri-bildirimler?gorunum=verilen" },
 ] as const;
+
+// Same as Sonuçlar: on phones the labels share a width and the selects fill the row; one row on wide screens.
+const SELECT_CLASS =
+  "w-full sm:w-auto [&>span]:w-14 sm:[&>span]:w-auto [&_button]:min-w-0 [&_button]:flex-1 sm:[&_button]:min-w-40 sm:[&_button]:max-w-60 sm:[&_button]:flex-none";
 
 function scopeHref(tab: FeedbackHubTab, periodId: string, allTeams: boolean): string {
   if (tab === "verilen") return buildGivenFeedbackHref({ periodId, allTeams });
@@ -24,6 +29,7 @@ export function FeedbackTopBar({ current, scope }: { current: FeedbackHubTab; sc
     <PeriodSelect
       label={label}
       selectedId={selectedId}
+      className={SELECT_CLASS}
       options={options.map(({ periodId, allTeams, ...option }) => ({
         ...option,
         href: scopeHref(current, periodId, allTeams),
@@ -31,24 +37,14 @@ export function FeedbackTopBar({ current, scope }: { current: FeedbackHubTab; sc
     />
   );
   return (
-    <div className="flex flex-col gap-2 border-b border-[var(--border-default)] pb-4" data-print-hidden>
-      <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
-        Geri bildirim türü
-      </span>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Geri bildirim görünümü" className={SEGMENTED_RAIL_CLASS}>
-          {TABS.map((tab) => (
-            <Link
-              key={tab.id}
-              href={tab.href}
-              scroll={false}
-              aria-current={tab.id === current ? "page" : undefined}
-              className={segmentedButtonClass(tab.id === current)}
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
+    <div data-print-hidden>
+      <BrowserTabs
+        label="Geri bildirim görünümü"
+        current={current}
+        tabs={TABS}
+        // No selects (no published period yet): no empty panel.
+        className={cn("[&>[data-browser-tab-panel]]:p-3", !scope && "[&>[data-browser-tab-panel]]:hidden")}
+      >
         {scope ? (
           <div className="flex flex-wrap items-center gap-3">
             {select("Dönem", scope.iteration)}
@@ -56,7 +52,7 @@ export function FeedbackTopBar({ current, scope }: { current: FeedbackHubTab; sc
             {select("Ekip", scope.team)}
           </div>
         ) : null}
-      </div>
+      </BrowserTabs>
     </div>
   );
 }

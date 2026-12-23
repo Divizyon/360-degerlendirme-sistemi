@@ -375,7 +375,7 @@ function QuestionRow({
     <li className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3">
       <span className="flex min-w-0 flex-1 gap-3 text-sm">
         <span className="w-5 shrink-0 text-right text-[var(--text-secondary)] tabular-nums">{number}</span>
-        <span className="min-w-0 text-[var(--text-primary)]">{body}</span>
+        <span className="min-w-0 wrap-anywhere text-[var(--text-primary)]">{body}</span>
       </span>
       {/* The long "Değerlendiremiyorum" wraps to its own line rather than squeezing the text (070). */}
       <div
@@ -422,9 +422,9 @@ function QuestionRow({
 /** Number, question text and the small neutral type label ("Çoktan seçmeli", …). */
 function RowHeading({ number, body, typeLabel }: { number: number; body: string; typeLabel: string }) {
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+    <span className="flex min-w-0 items-start gap-3 text-sm">
       <span className="w-5 shrink-0 text-right text-[var(--text-secondary)] tabular-nums">{number}</span>
-      <span className="min-w-0 text-[var(--text-primary)]">{body}</span>
+      <span className="min-w-0 wrap-anywhere text-[var(--text-primary)]">{body}</span>
       <span className="shrink-0 rounded-[var(--radius-button)] bg-[var(--bg-muted)] px-2 text-xs leading-5 font-medium text-[var(--text-secondary)]">
         {typeLabel}
       </span>

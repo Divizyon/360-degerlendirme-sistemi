@@ -5,6 +5,7 @@ import {
   findTeamDetail,
   parseTeamDetailTab,
   periodLengthDays,
+  periodTimeline,
   RATER_TYPE_DESCRIPTIONS,
   teamDetailBackLink,
   teamDetailPath,
@@ -117,6 +118,21 @@ describe("team detail helpers", () => {
     expect(periodLengthDays("2026-12-14T07:00:00Z", "2026-12-21T07:00:00Z")).toBe(7);
     expect(periodLengthDays("2026-12-14T07:00:00Z", undefined)).toBeNull();
     expect(periodLengthDays("2026-12-14T07:00:00Z", "2026-12-01T00:00:00Z")).toBeNull();
+  });
+
+  it("places the server's day in the period (Süre card)", () => {
+    const period = { status: "active" as const, startsAt: "2026-12-01T00:00:00+03:00", endsAt: "2027-01-10T23:59:00+03:00" };
+    expect(periodTimeline(period, "2026-12-23")).toEqual({
+      state: "open", totalDays: 41, passedDays: 23, leftDays: 18, percent: 56, startsInDays: 0, endingSoon: false,
+    });
+    expect(periodTimeline(period, "2026-11-28")).toMatchObject({ state: "upcoming", startsInDays: 3, passedDays: 0, percent: 0 });
+    expect(periodTimeline(period, "2027-01-06")).toMatchObject({ leftDays: 4, endingSoon: false });
+    expect(periodTimeline(period, "2027-01-07")).toMatchObject({ leftDays: 3, endingSoon: true });
+    expect(periodTimeline(period, "2027-01-10")).toMatchObject({ state: "open", leftDays: 0, percent: 100 });
+    expect(periodTimeline(period, "2027-01-11")).toMatchObject({ state: "overdue", endingSoon: false });
+    expect(periodTimeline({ ...period, status: "closed" }, "2027-01-08")).toMatchObject({ state: "closed", endingSoon: false });
+    expect(periodTimeline(period, null)).toBeNull();
+    expect(periodTimeline({ ...period, endsAt: undefined }, "2026-12-23")).toBeNull();
   });
 
   it("describes all six relations", () => {

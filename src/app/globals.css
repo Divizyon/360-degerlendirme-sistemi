@@ -84,17 +84,21 @@
   --accent-on-inverse: #f7b24a;
   --border-default: #eee4d3; /* prototip --line2 */
   --border-strong: #888f9c;
-  --border-card: #eaddc5; /* prototip --line */
+  /* Efe (23 Ara): açık temada kart, panel, seçici ve outline buton kenarı ince siyah (ana metin rengi); eski #eaddc5 (prototip --line). */
+  --border-card: var(--text-primary);
   --ink-secondary: #3a362f; /* prototip --ink2: hayalet buton, ikincil yazı */
   --text-muted-soft: #a39a8c; /* prototip --muted2: yalnız süs (ipucu ikonu) */
   --bg-beige: #f0dfc1; /* prototip --beige: yumuşak buton, bej rozet */
   --bg-row-hover: #fdf7ec; /* prototip tablo satırı üzerine gelince */
-  --sidebar-bg: #1e1e1e; /* prototip --side */
-  --sidebar-hover: #2a2a2a; /* prototip --side2 */
-  --sidebar-active: #353535; /* prototip --side3 */
-  --sidebar-text: #d9d4cb; /* prototip --sidetext */
-  --sidebar-muted: #9a948a; /* prototip --sidemuted */
-  --sidebar-active-text: #ffffff;
+  /* Efe (23 Ara): açık temada yan menü de açık; yalnız mevcut açık token'lara bağlı (koyu tema .dark'ta).
+     Seçili öğe --bg-muted: --bg-seg-active burada --bg-surface ile aynı renk, menüden ayrılmazdı. */
+  --sidebar-bg: var(--bg-surface); /* eski #1e1e1e (prototip --side) */
+  --sidebar-hover: var(--bg-card); /* eski #2a2a2a; menü içi çizgiler de bu */
+  --sidebar-active: var(--bg-muted); /* eski #353535 */
+  /* Efe (23 Ara): "menü yazı renkleri biraz canlı olsun": öğeler ana metin rengi, grup başlıkları kehribar vurgu metni. */
+  --sidebar-text: var(--text-primary); /* önce --ink-secondary; eski #d9d4cb */
+  --sidebar-muted: var(--accent-text); /* önce --text-secondary; eski #9a948a; grup başlıkları */
+  --sidebar-active-text: var(--text-primary); /* eski #ffffff; menüdeki 360° yazısının tabanı da bu */
   --bg-dark-card: #212121;
   --bg-dark-card-end: #1c1a17;
   --text-on-dark-card: #ffffff;
@@ -215,9 +219,10 @@
   --text-muted-soft: #7f776b; /* prototip --muted2 */
   --bg-beige: #3a3226; /* prototip --beige */
   --bg-row-hover: #26231f; /* prototip tablo satırı hover */
-  --sidebar-bg: #1e1e1e; /* prototip --side */
-  --sidebar-hover: #2a2a2a; /* prototip --side2 */
-  --sidebar-active: #353535; /* prototip --side3 */
+  /* Efe (22 Ara): koyu temada yan menü kart/tablo ile aynı sıcak yüzey; hover ve seçili de aynı ailenin tonları. */
+  --sidebar-bg: var(--bg-surface); /* eski #1e1e1e (prototip --side) */
+  --sidebar-hover: var(--bg-muted); /* eski #2a2a2a */
+  --sidebar-active: var(--bg-seg-active); /* eski #353535 */
   --sidebar-text: #d9d4cb; /* prototip --sidetext */
   --sidebar-muted: #9a948a; /* prototip --sidemuted */
   --sidebar-active-text: #ffffff;
@@ -320,6 +325,134 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Efe (23 Ara): Genel bakış grafikleri ilk açılışta sıfırdan yükselir (ease-out). Süre tek yerde:
+ * --chart-enter-duration ("daha yavaş" revizesi); gecikmeler ve kısa parçalar onun katıdır.
+ * Alanlar kendi tabanlarından yükselir, ekip halkaları 0'dan oranına dolar (ekipler arası sürenin onda biri,
+ * RING_STAGGER), yüzde etiketleri halkalar bitince belirir; kalan görev çubuğu ve geçen günler soldan dolar.
+ * Yalnız eleman ilk göründüğünde çalışır; seçici değişince eleman yerinde kaldığı için tekrar başlamaz.
+ */
+:root {
+  --chart-enter-duration: 2400ms;
+}
+@keyframes overview-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes overview-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes overview-fill {
+  from { width: 0; }
+}
+@keyframes overview-ring {
+  from { stroke-dasharray: 0 100; }
+}
+@keyframes overview-day {
+  from { opacity: 0; transform: scaleX(0); }
+  to { opacity: 1; transform: scaleX(1); }
+}
+.overview-area-rise .recharts-area {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: overview-rise var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Halka dolumu: gecikme satır içi (team-overview-charts.tsx). */
+.overview-ring {
+  animation: overview-ring var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Yüzde etiketleri: son halka bitince (gecikme satır içi). */
+.overview-ring-label {
+  animation: overview-fade calc(var(--chart-enter-duration) * 0.25) ease-out both;
+}
+.overview-meter-rise > div {
+  animation: overview-fill var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Sonuçlar → Genel bakış: gösterge yayı ve ibresi sıfırdan, trend çizgisi soldan açılır. 346 = yay uzunluğu (π × 110). */
+@keyframes overview-gauge-arc {
+  from { stroke-dashoffset: 346; }
+}
+@keyframes overview-gauge-needle {
+  from { transform: rotate(var(--needle-from)); }
+}
+@keyframes overview-trend {
+  /* Yanlarda 1.25rem pay: ilk ve son sprintin adı kenarda kesilmesin. */
+  from { clip-path: inset(0 100% 0 -1.25rem); }
+  to { clip-path: inset(0 -1.25rem); }
+}
+.overview-gauge-arc {
+  animation: overview-gauge-arc var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.overview-gauge-needle {
+  animation: overview-gauge-needle var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.overview-trend-rise {
+  animation: overview-trend var(--chart-enter-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Pasta dilimleri (ui-kit/pie.tsx): merkezden sırayla açılır; gecikme satır içi, son dilim ortak sürenin sonunda biter. */
+@keyframes overview-slice {
+  from { opacity: 0; transform: scale(0); }
+  to { opacity: 1; transform: scale(1); }
+}
+.overview-slice {
+  animation: overview-slice calc(var(--chart-enter-duration) * 0.4) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.overview-day-rise {
+  transform-origin: left center;
+  animation: overview-day calc(var(--chart-enter-duration) * 0.4) ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview-area-rise .recharts-area,
+  .overview-ring,
+  .overview-ring-label,
+  .overview-meter-rise > div,
+  .overview-gauge-arc,
+  .overview-gauge-needle,
+  .overview-trend-rise,
+  .overview-slice,
+  .overview-day-rise {
+    animation: none !important;
+  }
+}
+
+/*
+ * Efe (23 Ara): basılabilir her tuşta üzerine gelince "bir kat derinlik" ve sarımsı kenar.
+ * Tek nokta, mevcut seçiciler: .bg-clip-padding yalnız buttonVariants'ın temel sınıfında var (Button ve
+ * buton görünümlü bağlantılar), [data-slot="button"], segment/aç-kapa düğmeleri (button[aria-pressed]),
+ * sekmeler ([role="tab"]) ve native select. Bağlantı görünümlü buton (link varyantı) ve devre dışı olanlar hariç;
+ * yan menü bağlantıları ve tablo satırları bu seçicilere girmez. Yeni renk/token yok.
+ */
+:is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4) {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+:is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4):is(:hover, :focus-visible) {
+  transform: translateY(-1px);
+  border-color: var(--accent-default);
+}
+:is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4):hover {
+  box-shadow: var(--shadow-pop), 0 0 0 1px var(--accent-subtle);
+}
+/* Dolu sarı (default) buton: kenar sarıyla kaybolmasın diye koyu vurgu tonunda ince halka. */
+:is(.bg-clip-padding, [data-slot="button"])[class*="bg-[var(--accent-default)]"]:not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) {
+  border-color: var(--accent-text);
+}
+:is(.bg-clip-padding, [data-slot="button"])[class*="bg-[var(--accent-default)]"]:not(:disabled, [aria-disabled="true"]):hover {
+  box-shadow: var(--shadow-pop), 0 0 0 1px var(--accent-text);
+}
+:is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4):active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-rest);
+}
+/* Aynı seçici (aynı özgüllük): hareket azaltılınca yükselme olmaz, renk ve gölge kalır. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.bg-clip-padding, [data-slot="button"], button[aria-pressed], [role="tab"], select):not(:disabled, [aria-disabled="true"], .underline-offset-4):is(:hover, :focus-visible, :active) {
+    transform: none;
   }
 }
 
@@ -614,8 +747,7 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
  * a layer over it, masked by the logo file (like .login-lava); blob sizes, colours and timings are the
  * wordmark's own (one shared rule). The logo underneath keeps its colours (white letters, amber dot).
  */
-.wordmark-lava,
-.sidebar-logo-lava {
+.wordmark-lava {
   background-image:
     radial-gradient(circle 0.95em at var(--wm-b1x) var(--wm-b1y), var(--accent-default) 0 38%, transparent 100%),
     radial-gradient(circle 0.8em at var(--wm-b2x) var(--wm-b2y), var(--accent-default) 0 38%, transparent 100%),
@@ -634,11 +766,6 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-}
-
-.sidebar-logo-lava {
-  -webkit-mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
-  mask: url("/brand/divizyon-logo-light.svg") center / contain no-repeat;
 }
 
 /*
@@ -671,7 +798,6 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
 
 @media (prefers-reduced-motion: reduce) {
   .wordmark-lava,
-  .sidebar-logo-lava,
   .login-lava,
   .wordmark-zero-slice,
   .wordmark-accent-pulse {

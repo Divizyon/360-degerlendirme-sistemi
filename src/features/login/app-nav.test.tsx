@@ -1,4 +1,3 @@
-import { prerender } from "react-dom/static";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -8,59 +7,17 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/degerlendirmelerim",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
+// These tests cover the button mode; the default ("Her zaman açık") is in app-nav-pinned.test.tsx.
+vi.mock("@/lib/sidebar-preference", () => ({ useSidebarMode: () => "button" }));
 
 import {
   AppNav,
   DESKTOP_SIDEBAR_ID,
-  INITIAL_SIDEBAR_PRESENCE,
-  nextSidebarPresence,
+  HEAD_BAND_HEIGHT,
   SidebarToggle,
   sidebarExpanded,
-  type SidebarPresenceEvent,
   userInitials,
 } from "./app-nav";
-
-/** Runs pointer/focus events through the menu state and says whether the menu is open. */
-function openAfter(events: SidebarPresenceEvent[], { autoOpen = true, buttonOpen = false } = {}): boolean {
-  const presence = events.reduce(nextSidebarPresence, INITIAL_SIDEBAR_PRESENCE);
-  return sidebarExpanded({ autoOpen, buttonOpen, ...presence });
-}
-
-describe("auto-open menu closes when the pointer leaves (Efe bug)", () => {
-  it("opens on hover and closes on leave", () => {
-    expect(openAfter([{ type: "pointerEnter" }])).toBe(true);
-    expect(openAfter([{ type: "pointerEnter" }, { type: "pointerLeave" }])).toBe(false);
-  });
-
-  it("closes on leave after a link was clicked (mouse focus does not hold it open)", () => {
-    const clickLink: SidebarPresenceEvent[] = [
-      { type: "pointerEnter" },
-      { type: "focusIn", keyboard: false },
-      { type: "dismiss" },
-    ];
-    expect(openAfter(clickLink)).toBe(false);
-    expect(openAfter([...clickLink, { type: "pointerLeave" }])).toBe(false);
-  });
-
-  it("closes on leave after clicking an item without navigating", () => {
-    expect(openAfter([{ type: "pointerEnter" }, { type: "focusIn", keyboard: false }, { type: "pointerLeave" }])).toBe(
-      false,
-    );
-  });
-
-  it("stays open for keyboard focus inside the menu, and closes once focus leaves", () => {
-    const keyboard: SidebarPresenceEvent[] = [{ type: "pointerEnter" }, { type: "focusIn", keyboard: true }, { type: "pointerLeave" }];
-    expect(openAfter(keyboard)).toBe(true);
-    expect(openAfter([...keyboard, { type: "focusOut" }])).toBe(false);
-  });
-
-  it("keeps button mode as it was: hover and focus do not open it", () => {
-    expect(openAfter([{ type: "pointerEnter" }, { type: "focusIn", keyboard: true }], { autoOpen: false })).toBe(false);
-    expect(openAfter([{ type: "pointerLeave" }], { autoOpen: false, buttonOpen: true })).toBe(true);
-    expect(openAfter([{ type: "dismiss" }], { autoOpen: false, buttonOpen: true })).toBe(false);
-    expect(openAfter([{ type: "dismiss" }, { type: "reopen" }], { autoOpen: false, buttonOpen: true })).toBe(true);
-  });
-});
 
 function extractMobileBottomNav(html: string): string {
   const start = html.indexOf('aria-label="Alt menü"');
@@ -138,7 +95,7 @@ describe("AppNav mobile bottom bar", () => {
 });
 
 describe("AppNav desktop shell", () => {
-  it("shows the menu group and page as a breadcrumb and the 360° wordmark in the top bar", () => {
+  it("keeps the breadcrumb for screen readers and no 360° wordmark in the top bar (Efe 22 Ara)", () => {
     const html = renderToStaticMarkup(
       <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
     );
@@ -149,8 +106,8 @@ describe("AppNav desktop shell", () => {
     expect(topBar).toContain(">Benim</li>");
     expect(topBar).toContain('aria-current="page"');
     expect(topBar).toContain(">Değerlendirmelerim</li>");
-    expect(topBar).toContain('data-wordmark="360"');
-    expect(topBar).toContain('aria-label="360° Değerlendirme"');
+    expect(topBar).not.toContain('data-wordmark="360"');
+    expect(topBar).not.toContain("360° Değerlendirme</");
   });
 
   it("shows the user button with name, initials and role in the top bar", () => {
@@ -204,19 +161,21 @@ describe("AppNav desktop shell", () => {
     expect(html).toContain("pointer-events-none opacity-0");
   });
 
-  it("shows only the Divizyon logo in the menu head, named for screen readers (Efe rev50)", () => {
+  it("shows the 360° wordmark in the menu head in place of the Divizyon logo (Efe 22 Ara)", () => {
     const html = renderToStaticMarkup(<AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />);
     const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const head = html.slice(asideStart, html.indexOf("</a>", asideStart));
-    expect(head).toContain('aria-label="Divizyon 360° Değerlendirme"');
-    // Visible text = the text between tags (collected, not stripped: no sanitizer-like replace).
-    const visibleText = Array.from(head.matchAll(/>([^<]*)</g), (match) => match[1]).join("");
-    expect(visibleText).not.toContain("360° Değerlendirme");
-    // Efe (21 Ara): the larger logo with the lava layer (SidebarLogo).
-    expect(head).toContain("data-sidebar-logo");
-    expect(head).toContain("sidebar-logo-lava");
-    expect(head).toContain('alt="Divizyon"');
-    expect(head).toContain("h-[26px]");
+    expect(head).toContain('aria-label="360° Değerlendirme"');
+    expect(head).toContain("data-sidebar-wordmark");
+    expect(head).toContain('data-wordmark="360"');
+    // Closed rail: "Değerlendirme" faded out; it fades in when the menu opens. White base on the dark menu.
+    expect(head).toContain("[&amp;_[data-wordmark-subtitle]]:opacity-0");
+    expect(head).toContain("[&amp;_[data-wordmark-subtitle]]:invisible");
+    expect(head).toContain("group-data-[expanded=true]/side:[&amp;_[data-wordmark-subtitle]]:visible");
+    expect(head).toContain("group-data-[expanded=true]/side:[&amp;_[data-wordmark-subtitle]]:opacity-100");
+    expect(head).toContain("[--text-primary:var(--sidebar-active-text)]");
+    expect(head).not.toContain('alt="Divizyon"');
+    expect(head).not.toContain("divizyon-stack-light");
   });
 
   it("opens only with the menu button, not on hover or focus (REV18)", () => {
@@ -248,6 +207,25 @@ describe("AppNav desktop shell", () => {
     expect(row).toContain("lg:px-10");
   });
 
+  it("gives the menu head and the top bar one height, with their bottom lines on one line (Efe 23 Ara)", () => {
+    const html = renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
+    expect(HEAD_BAND_HEIGHT).toBe("h-16");
+    const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
+    const desktopHead = html.slice(html.indexOf("<div", asideStart), html.indexOf(">", html.indexOf("<div", asideStart)));
+    expect(desktopHead).toContain(HEAD_BAND_HEIGHT);
+    expect(desktopHead).toContain("border-b");
+    const tabletStart = html.indexOf("<aside", asideStart + 10);
+    const tabletHead = html.slice(html.indexOf("<div", tabletStart), html.indexOf(">", html.indexOf("<div", tabletStart)));
+    expect(tabletHead).toContain(HEAD_BAND_HEIGHT);
+    expect(tabletHead).toContain("border-b");
+    const top = html.slice(html.indexOf("data-app-topbar"), html.indexOf(">", html.indexOf("data-app-topbar")));
+    expect(top).toContain("border-b border-[var(--border-default)]");
+    expect(top).toContain(HEAD_BAND_HEIGHT);
+    const row = html.slice(html.indexOf("data-app-topbar-row"), html.indexOf(">", html.indexOf("data-app-topbar-row")));
+    expect(row).toContain("h-full");
+    expect(row).not.toContain("pt-[18px]");
+  });
+
   it("turns the menu button into a close button when open", () => {
     const open = renderToStaticMarkup(<SidebarToggle expanded onToggle={() => {}} />);
     expect(open).toContain(`aria-expanded="true"`);
@@ -260,27 +238,20 @@ describe("AppNav desktop shell", () => {
     expect(closed).toContain(`type="button"`);
   });
 
-  it("renders Bildirimler in the desktop sidebar with unread count badge for all 4 roles while keeping top-bar bell", async () => {
+  it("has no Bildirimler link in the menus; the bell is in the phone and the desktop top bar (Efe, 23 Ara)", () => {
     for (const role of ROLES) {
-      const { prelude } = await prerender(
+      const html = renderToStaticMarkup(
         <AppNav
           role={role}
           pendingEvaluationCountPromise={null}
-          unreadNotificationCountPromise={Promise.resolve(4)}
           notificationBell={<button type="button" data-testid="top-bell">Zil</button>}
         />,
       );
-      const html = await new Response(prelude).text();
-      const asideStart = html.indexOf('<aside aria-label="Yan menü"');
-      const asideEnd = html.indexOf("</aside>", asideStart);
-      const desktopAside = html.slice(asideStart, asideEnd);
-
-      expect(desktopAside).toContain('href="/bildirimler"');
-      expect(desktopAside).toContain(">Bildirimler</span>");
-      expect(desktopAside).toContain("lucide-bell");
-      expect(html).toContain('data-unread-badge="sidebar"');
-      expect(html).toContain(">4<span");
-      expect(html).toContain('data-testid="top-bell"');
+      expect(html).not.toContain('href="/bildirimler"');
+      expect(html).not.toContain(">Hesap</p>");
+      const [phone, desktop] = html.split("<header").slice(1);
+      expect(phone).toContain('data-testid="top-bell"');
+      expect(desktop).toContain('data-testid="top-bell"');
     }
   });
 
@@ -315,36 +286,18 @@ describe("AppNav top bar without search (Efe, 21 Ara)", () => {
   });
 });
 
-describe("sidebarExpanded (Efe rev22)", () => {
-  const base = { autoOpen: false, buttonOpen: false, hoverOpen: false, focusOpen: false, dismissed: false };
-
-  it("does not open on hover or focus when the preference is off (default)", () => {
-    expect(sidebarExpanded({ ...base, hoverOpen: true })).toBe(false);
-    expect(sidebarExpanded({ ...base, focusOpen: true })).toBe(false);
+describe("sidebarExpanded in the button mode (Efe 22 Ara: no hover mode)", () => {
+  it("opens only with the button", () => {
+    expect(sidebarExpanded({ pinned: false, buttonOpen: false })).toBe(false);
+    expect(sidebarExpanded({ pinned: false, buttonOpen: true })).toBe(true);
   });
 
-  it("opens on hover or focus when the preference is on", () => {
-    expect(sidebarExpanded({ ...base, autoOpen: true, hoverOpen: true })).toBe(true);
-    expect(sidebarExpanded({ ...base, autoOpen: true, focusOpen: true })).toBe(true);
-    expect(sidebarExpanded({ ...base, autoOpen: true })).toBe(false);
-  });
-
-  it("opens with the button when the preference is off and stays closed after Esc/backdrop/link until left", () => {
-    expect(sidebarExpanded({ ...base, buttonOpen: true })).toBe(true);
-    expect(sidebarExpanded({ ...base, buttonOpen: true, dismissed: true })).toBe(false);
-    expect(sidebarExpanded({ ...base, autoOpen: true, hoverOpen: true, dismissed: true })).toBe(false);
-    expect(sidebarExpanded({ ...base, autoOpen: true, focusOpen: true, dismissed: true })).toBe(false);
-  });
-
-  it("ignores a leftover button state while auto open is on (the button is hidden then)", () => {
-    expect(sidebarExpanded({ ...base, autoOpen: true, buttonOpen: true })).toBe(false);
-  });
-
-  it("renders closed on the server whatever the preference", () => {
+  it("renders closed in the button mode, with the menu button and no hover mode", () => {
     const html = renderToStaticMarkup(<AppNav role="katilimci" pendingEvaluationCountPromise={null} />);
     const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const aside = html.slice(asideStart, html.indexOf(">", asideStart));
     expect(aside).toContain(`data-expanded="false"`);
-    expect(aside).toContain(`data-auto-open="false"`);
+    expect(aside).toContain(`data-pinned="false"`);
+    expect(aside).not.toContain("data-auto-open");
   });
 });

@@ -1,7 +1,7 @@
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -54,13 +54,7 @@ async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: 
   const { periodId } = await params;
   const result = await getQuestionPageData(periodId);
   const backLink = (
-    <Link
-      href={periodDetailPath(periodId)}
-      className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
-    >
-      <ArrowLeft aria-hidden="true" className="size-4" />
-      Değerlendirmeye dön
-    </Link>
+    <BackLink href={periodDetailPath(periodId)}>Değerlendirmeye dön</BackLink>
   );
 
   if (!result.ok) {

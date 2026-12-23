@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { LongText } from "@/components/ui-kit/long-text";
 import { addBankQuestionsToPeriodAction } from "@/features/question-bank/actions";
 
 import type { FrameworkCriterion, FrameworkPicker as FrameworkPickerData } from "./framework";
@@ -129,10 +130,8 @@ function CriterionRow({
         checked={checked}
         onChange={(event) => onToggle(criterion.id, event.target.checked)}
       />
-      <div className="flex flex-1 flex-col gap-1 text-sm">
-        <label htmlFor={id} className="text-base">
-          {criterion.body}
-        </label>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+        <LongText htmlFor={id} text={criterion.body} className="text-base" />
         <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
           <Badge>{criterion.questionTypeLabel}</Badge>
           {criterion.relationLabels.length > 0 && <span>{criterion.relationLabels.join(", ")}</span>}
@@ -146,9 +145,6 @@ function CriterionRow({
               </li>
             ))}
           </ol>
-        )}
-        {criterion.optionLabels.length > 0 && (
-          <span className="text-muted-foreground">Seçenekler: {criterion.optionLabels.join(", ")}</span>
         )}
 
         {criterion.isAdded && <span className="text-muted-foreground">Eklendi</span>}

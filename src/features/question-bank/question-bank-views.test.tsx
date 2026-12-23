@@ -81,20 +81,40 @@ describe("QuestionBankList — Yeni soru", () => {
     for (const label of ["Ölçek (1–5)", "Çoktan seçmeli", "Açık uçlu"]) expect(html).toContain(label);
     // Efe (21 Ara): Doğru / yanlış was dropped; the type card does not list it.
     expect(html).not.toContain("Doğru / yanlış");
-    // Efe (21 Ara): "Toplam soru" heading above the donut card, before the donut.
+    // Efe (21 Ara): "Toplam soru" heading above the pie card, before the pie.
     expect(html).toMatch(/<h2 class="text-base font-semibold text-\[var\(--text-primary\)\]">Toplam soru<\/h2>/);
     expect(html.indexOf("Toplam soru")).toBeLessThan(html.indexOf("Yetkinlik dağılımı"));
-    // Efe (21 Ara, "orantıla"): no inner heading bigger than the card title; "büyült": a 200px donut,
-    // a narrow legend column next to it (below on narrow screens), centred in the card.
+    // Efe (21 Ara, "orantıla"): no inner heading bigger than the card title; Efe (23 Ara): a pie
+    // with the total and the legend next to it (below on narrow screens), full names.
     expect(html).not.toMatch(/<h2[^>]*>\s*Yetkinlik dağılımı/);
-    expect(html).toContain('style="width:200px;height:200px"');
+    expect(html).toContain("data-pie-slice");
     // "yazıyı yukarı taşı": no doubled top padding; both summary cards share it.
     const cards = html.match(/<div[^>]*data-bank-summary-card=""[^>]*>/g) ?? [];
     expect(cards).toHaveLength(2);
     for (const card of cards) expect(card).toMatch(/ pt-0 /);
     expect(html).toMatch(/data-bank-competency-chart="" class="flex flex-1 flex-col items-center justify-center gap-5 sm:flex-row/);
-    expect(html).toMatch(/<ul aria-label="Yetkinlik dağılımı" class="[^"]*max-w-48[^"]*overflow-y-auto/);
+    expect(html).toMatch(/<ul aria-label="Yetkinlik dağılımı" class="[^"]*overflow-y-auto/);
+    expect(html.slice(html.indexOf('<ul aria-label="Yetkinlik dağılımı"')).split("</ul>")[0]).not.toContain("truncate");
     expect(html).toMatch(/data-bank-summary="" class="grid grid-cols-1 gap-5 lg:grid-cols-2"/);
+  });
+});
+
+describe("QuestionBankList — long questions (Efe, 23 Ara)", () => {
+  it("keeps the columns fixed, cuts the question and does not list its options", () => {
+    const body = "Uzun soru metni ".repeat(25).trim();
+    const question = {
+      ...page.questions[0],
+      body,
+      questionType: "multiple_choice" as const,
+      questionTypeLabel: "Çoktan seçmeli",
+      optionLabels: ["Her zaman", "Bazen"],
+    };
+    const html = renderToStaticMarkup(<QuestionBankList page={{ ...page, questions: [question] }} />);
+    expect(html).toMatch(/<table[^>]*table-fixed/);
+    expect(html).toMatch(/line-clamp-3[^>]*>Uzun soru metni/);
+    expect(html).toContain(body);
+    expect(html).not.toContain("Seçenekler:");
+    expect(html).not.toContain("Her zaman");
   });
 });
 

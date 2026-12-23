@@ -19,6 +19,7 @@ import { selectClassName } from "@/features/period/form-styles";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { SlideOverDrawer } from "@/components/ui-kit/slide-over-drawer";
 import { SoftGetForm } from "@/components/ui-kit/soft-get-form";
+import { LongText } from "@/components/ui-kit/long-text";
 
 import { ArchiveButton } from "./archive-button";
 import { DeleteButton } from "./delete-button";
@@ -159,15 +160,17 @@ export function QuestionBankTable({
       ) : (
         <>
           <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)]">
-            <Table>
+            {/* Efe (23 Ara): fixed columns; only the question column takes the free space, so a long text
+                cannot squeeze the badges and buttons. */}
+            <Table className="min-w-[58rem] table-fixed [&_td]:px-3 [&_th]:px-3!">
               <TableHeader>
                 <TableRow className="bg-[var(--bg-card)] hover:bg-[var(--bg-card)]">
-                  <TableHead className="w-[36%]">Soru</TableHead>
-                  <TableHead>Yetkinlik</TableHead>
-                  <TableHead>Tür</TableHead>
-                  <TableHead>İlişkiler</TableHead>
-                  <TableHead className="text-right">Kullanım</TableHead>
-                  <TableHead>
+                  <TableHead className="max-sm:w-52">Soru</TableHead>
+                  <TableHead className="w-38">Yetkinlik</TableHead>
+                  <TableHead className="w-44">Tür</TableHead>
+                  <TableHead className="w-40">İlişkiler</TableHead>
+                  <TableHead className="w-28 text-right">Kullanım</TableHead>
+                  <TableHead className="w-36">
                     <span className="sr-only">İşlem</span>
                   </TableHead>
                 </TableRow>
@@ -188,13 +191,8 @@ export function QuestionBankTable({
                       }}
                       className="group cursor-pointer transition-colors hover:bg-[var(--accent-subtle)]"
                     >
-                      <TableCell className="min-w-64 whitespace-normal">
-                        <p className="font-medium text-[var(--text-primary)]">{question.body}</p>
-                        {question.optionLabels.length > 0 && (
-                          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                            Seçenekler: {question.optionLabels.join(" · ")}
-                          </p>
-                        )}
+                      <TableCell className="whitespace-normal">
+                        <LongText text={question.body} className="font-medium text-[var(--text-primary)]" />
                       </TableCell>
                       <TableCell>
                         <span
@@ -208,12 +206,14 @@ export function QuestionBankTable({
                             className="size-2 shrink-0 rounded-full"
                             style={{ backgroundColor: compColor }}
                           />
-                          {question.competencyName}
+                          <span title={question.competencyName} className="line-clamp-2 wrap-anywhere">
+                            {question.competencyName}
+                          </span>
                         </span>
                       </TableCell>
                       <TableCell>
                         <span
-                          className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]"
+                          className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-[var(--text-primary)]"
                           style={{
                             backgroundColor: `color-mix(in srgb, ${typeColor} 16%, transparent)`,
                           }}
@@ -370,7 +370,7 @@ export function QuestionBankTable({
               <div className="rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-page)] p-5">
                 <h3
                   id="question-drawer-title"
-                  className="mb-4 text-base font-semibold text-[var(--text-primary)]"
+                  className="mb-4 text-base font-semibold wrap-anywhere text-[var(--text-primary)]"
                 >
                   {selected.body}
                 </h3>

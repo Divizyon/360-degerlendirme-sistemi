@@ -6,8 +6,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -87,13 +87,7 @@ export function CompetencyForm({ competency }: { competency: CompetencyFormValue
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Link
-          href={backHref}
-          className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          {isNew ? "Yetkinliklere dön" : "Yetkinliğe dön"}
-        </Link>
+        <BackLink href={backHref}>{isNew ? "Yetkinliklere dön" : "Yetkinliğe dön"}</BackLink>
         <h1>{isNew ? "Yeni yetkinlik" : "Yetkinliği düzenle"}</h1>
       </div>
 

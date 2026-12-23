@@ -2,8 +2,7 @@
 
 // "Sprintin kişileri" kartı (Sonuçlar, yalnız program ekibi). Veri sunucuda rol kontrolünden sonra gelir;
 // burada yalnız arama ve sıralama yapılır. Kişiye tıklayınca /sonuclar/ekipler/kisi/<id>?sprint=<id>.
-import { ChevronRight, Search, Users } from "lucide-react";
-import Link from "next/link";
+import { Search, Users } from "lucide-react";
 
 import { levelStars } from "@/features/program-levels/iteration-level-card";
 import { useState } from "react";
@@ -13,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HeatCell } from "@/components/ui-kit/heat-cell";
+import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { SectionCard } from "@/components/ui-kit/section-card";
 
 import { filterAndSortPeople, type SprintPeopleSort, type SprintPerson } from "./build-sprint-people";
@@ -97,22 +97,20 @@ export function SprintPeopleCard({
                     <TableHead>Ekip</TableHead>
                     <TableHead numeric>Genel puan (1–5)</TableHead>
                     <TableHead>Seviye</TableHead>
-                    <TableHead>
-                      <span className="sr-only">Yanıtları</span>
-                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {visible.map((person) => {
                     return (
-                      <TableRow key={person.participantId}>
+                      // Efe (23 Ara): the whole row opens the person's page; no trailing chevron.
+                      <TableRow key={person.participantId} className={ROW_LINK_ROW}>
                         <TableCell className="font-semibold">
-                          <Link
+                          <RowLink
                             href={personHref(person.participantId, sprintId, teamId)}
-                            className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[var(--accent-default)]"
+                            aria-label={`${person.name}: puanlar ve yanıtlar`}
                           >
                             {person.name}
-                          </Link>
+                          </RowLink>
                         </TableCell>
                         <TableCell className="text-[var(--text-secondary)]">{person.teamNames.join(", ")}</TableCell>
                         <TableCell numeric>
@@ -138,15 +136,6 @@ export function SprintPeopleCard({
                           ) : (
                             <span className="text-[var(--text-secondary)]">—</span>
                           )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Link
-                            href={personHref(person.participantId, sprintId, teamId)}
-                            aria-label={`${person.name}: puanlar ve yanıtlar`}
-                            className="inline-flex text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                          >
-                            <ChevronRight aria-hidden="true" className="size-4" />
-                          </Link>
                         </TableCell>
                       </TableRow>
                     );

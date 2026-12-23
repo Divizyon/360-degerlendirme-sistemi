@@ -2,7 +2,7 @@
 // tile, type name and direction on the left, progress bar and "x / y" on the
 // right, chevron at the end. The whole row is a link. Server component.
 import Link from "next/link";
-import { ChevronRight, ClipboardCheck, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, type LucideIcon } from "lucide-react";
 
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 
@@ -83,10 +83,6 @@ export function EvaluationTypeRow({
           <span className="sr-only"> tamamlandı</span>
         </span>
       </span>
-      <ChevronRight
-        aria-hidden="true"
-        className="size-4 shrink-0 text-[var(--text-secondary)] transition-transform group-hover:translate-x-0.5"
-      />
     </Link>
   );
 }

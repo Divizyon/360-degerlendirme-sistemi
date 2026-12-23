@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Stepper } from "@/components/ui-kit/stepper";
+import { LongText } from "@/components/ui-kit/long-text";
 
 import { previewInventoryImportAction, saveInventoryImportAction, startInventoryUploadAction } from "./actions";
 import type { InventoryPreviewView } from "./preview-view";
@@ -451,10 +452,10 @@ function PreviewStep({ iterationId, iterationName, file, view, onRestart, onSave
                     <TableRow key={row.rowNumber} className="align-top">
                       <TableCell className="tabular-nums">{row.rowNumber}</TableCell>
                       <TableCell>{row.section}</TableCell>
-                      <TableCell className="whitespace-normal">
-                        {row.body}
+                      <TableCell className="min-w-64 whitespace-normal">
+                        <LongText text={row.body} />
                         {row.options.length > 0 && (
-                          <span className="block text-sm text-[var(--text-secondary)]">
+                          <span className="block text-sm wrap-anywhere text-[var(--text-secondary)]">
                             {row.options.join(" · ")}
                           </span>
                         )}

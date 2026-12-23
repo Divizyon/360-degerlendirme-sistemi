@@ -6,8 +6,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -114,13 +115,7 @@ export function BankQuestionForm({ question, competencies }: BankQuestionFormPro
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Link
-          href={QUESTION_BANK_PATH}
-          className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Soru havuzuna dön
-        </Link>
+        <BackLink href={QUESTION_BANK_PATH}>Soru havuzuna dön</BackLink>
         <h1>{isNew ? "Yeni soru" : "Soruyu düzenle"}</h1>
         {isNew && (
           <p className="text-sm text-[var(--text-secondary)]">

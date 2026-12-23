@@ -126,7 +126,7 @@ async function InventorySection({ iterationParam }: { iterationParam: string | s
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Soru havuzu"
-        description="Envanter soruları her dönem için bir kez tanımlanır; başlangıç ve bitiş envanteri aynı soruları kullanır. Soru metni, aktarılacak dosyadaki sütun başlığıyla aynı olmalıdır."
+        // Efe (23 Ara): no description on either tab of Soru havuzu; the buttons start at the left.
         actions={
           canAdd ? (
             <>

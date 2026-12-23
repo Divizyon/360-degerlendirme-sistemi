@@ -1,8 +1,8 @@
 // Program ve kişi seviyesi belirleme sayfalarının ortak içeriği (Efe, 22 Aralık 2026).
 // İki sayfa aynı düzenleyiciyi kullanır; yalnız liste kapsamı (scope), başlık ve kayıt eylemi farklıdır.
 // Oturum ve veritabanı istek anında okunur: sayfa bu bileşeni Suspense içinde çizer.
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { BackLink } from "@/components/ui-kit/back-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,13 +18,7 @@ import { LEVEL_PAGES, levelPageHref, OTHER_SCOPE, type ResultsReturn, resultsBac
 /** Kişi sayfasındaki "← Sonuçlara dön" ile aynı görünüm (Efe, 22 Ara). */
 function BackToResults({ ret }: { ret: ResultsReturn }) {
   return (
-    <Link
-      href={resultsBackHref(ret)}
-      className="inline-flex w-fit min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-    >
-      <ArrowLeft aria-hidden="true" className="size-4" />
-      Sonuçlara dön
-    </Link>
+    <BackLink href={resultsBackHref(ret)}>Sonuçlara dön</BackLink>
   );
 }
 

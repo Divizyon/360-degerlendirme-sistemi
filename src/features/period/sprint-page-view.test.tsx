@@ -10,9 +10,19 @@ vi.mock("next/navigation", () => ({
 vi.mock("./actions", () => ({}));
 
 import type { PeriodListItem } from "./load-period-list";
-import { buildOverviewRows } from "./period-overview-table";
 import { SprintPageView } from "./sprint-page-view";
 import { buildSprintSections } from "./sprint-sections";
+
+/** Visible text of the rendered markup: tags are dropped until none is left (one pass could leave a tag behind). */
+function textOf(html: string): string {
+  let text = html.replace(/<!-- -->/g, "");
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, "");
+  } while (text !== previous);
+  return text;
+}
 
 function item(overrides: Partial<PeriodListItem>): PeriodListItem {
   return {
@@ -42,14 +52,12 @@ const participation = Object.fromEntries(
     { assigned: 10, completed: 5, participantIds: Array.from({ length: 11 + index }, (_, n) => `${period.id}-${n}`) },
   ]),
 );
-const sprints = [{ id: 3, name: "Sprint 3", startsOn: "2026-12-21", endsOn: "2026-12-25" }];
 
 function render(canManage = true) {
   return renderToStaticMarkup(
     <SprintPageView
       sprint={{ id: 3, name: "Sprint 3" }}
       iteration={{ id: 7, name: "Güz 2026 Dönemi" }}
-      row={buildOverviewRows(periods, sprints, 7, participation)[0] ?? null}
       sections={buildSprintSections(periods, 3, participation)}
       canManage={canManage}
     />,
@@ -57,13 +65,14 @@ function render(canManage = true) {
 }
 
 describe("SprintPageView", () => {
-  it("shows the back link, sprint heading, subtitle and status", () => {
+  it("shows the back link and the sprint heading, without the program period / dates / scope / status line (Efe 23 Ara)", () => {
     const html = render();
     expect(html).toMatch(/href="\/donemler\?donem=7"[^>]*>.*Değerlendirme dönemleri<\/a>/);
     expect(html).toContain("<h1>Sprint 3</h1>");
-    // The draft squad period (Program İzleme, 14 people) is not counted (Efe, 21 Ara): 11 + 12 + 13.
-    expect(html).toContain("Güz 2026 Dönemi · 21–25 Ara · 4 squad · 36 kişi");
-    expect(html).toMatch(/rounded-full[^"]*">Açık</);
+    expect(html).not.toContain("Güz 2026 Dönemi ·");
+    expect(html).not.toContain("squad · ");
+    expect(html).not.toContain(" kişi");
+    expect(html).not.toMatch(/rounded-full[^"]*">Açık</);
   });
 
   it("shows the four squad cards with Sprinti yönet", () => {
@@ -95,7 +104,6 @@ describe("SprintPageView with inventories", () => {
       <SprintPageView
         sprint={{ id: 3, name: "Sprint 3" }}
         iteration={{ id: 7, name: "Güz 2026 Dönemi" }}
-        row={null}
         sections={buildSprintSections(withInventory, 3, participation)}
         canManage
       />,
@@ -127,6 +135,44 @@ describe("SprintPageView with inventories", () => {
     expect(html).toContain("Squad 1 · Divizyon Günlüğü</h2>");
     expect(html).not.toContain("Squad 2 · 360° Değerlendirme</h2>");
     expect(html).not.toContain(">Envanter testleri</h2>");
+  });
+
+  it("shows Squad as a drop-down menu with the choice on its button, and Filtreleri temizle only with a choice (Efe 23 Ara)", () => {
+    const trigger = (html: string) =>
+      [...html.matchAll(/data-filter-trigger=""[^>]*>[\s\S]*?<span class="truncate[^"]*">([^<]*)</g)].map((m) => m[1]);
+    const plain = view();
+    expect(trigger(plain)).toEqual(["Tüm squadlar"]);
+    expect(plain).not.toContain("Filtreleri temizle");
+    // No row of squad buttons any more: the squad links are only the no-script fallback.
+    expect(plain).not.toMatch(/<a[^>]*rounded-full[^>]*>Squad 1 · Divizyon Günlüğü<\/a>/);
+
+    const one = view("donem=7&squad=1");
+    expect(trigger(one)).toEqual(["Squad 1 · Divizyon Günlüğü"]);
+    const clear = one.match(/<a href="([^"]*)"[^>]*>Filtreleri temizle<\/a>/);
+    expect(clear?.[1]).toBeDefined();
+    expect(clear?.[1]).not.toContain("squad=");
+    expect(clear?.[1]).toContain("donem=7");
+  });
+
+  it("makes a filter change visible: highlighted menu, result line, redrawn sections (Efe 23 Ara)", () => {
+    const summaryHtml = (html: string) =>
+      html.match(/<p aria-live="polite" data-filter-summary=""[^>]*>([\s\S]*?)<\/p>/)?.[1];
+    const summary = (html: string) => {
+      const raw = summaryHtml(html);
+      return raw === undefined ? undefined : textOf(raw);
+    };
+    const plain = view();
+    expect(plain).not.toContain('data-active="true"');
+    expect(summary(plain)).toMatch(/^\d+ değerlendirme$/);
+
+    const one = view("donem=7&squad=1");
+    // The chosen squad's button is highlighted with the accent.
+    expect(one).toMatch(/data-filter-trigger="" data-active="true"[^>]*border-\[var\(--accent-default\)\] bg-\[var\(--accent-subtle\)\]/);
+    expect(summary(one)).toMatch(/^\d+ \/ \d+ değerlendirme gösteriliyor · Squad 1 · Divizyon Günlüğü$/);
+    // "Filtreleri temizle" looks like the page's small outline buttons.
+    expect(one).toMatch(/<a href="[^"]*" class="[^"]*h-9[^"]*">Filtreleri temizle<\/a>/);
+    // The sections are redrawn for each choice (keyed wrapper with a short fade).
+    expect(one).toMatch(/data-filter-results="" class="[^"]*animate-in fade-in-0[^"]*motion-reduce:animate-none/);
   });
 
   it("the inventory view has no squads, also with a squad in the address", () => {
