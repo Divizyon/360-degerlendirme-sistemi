@@ -4,7 +4,7 @@
 // Veri sunucuda kurulur (member-rows.ts). Değerlendirici sayısına göre puan gizlenmez (PO, 22 Aralık 2026).
 import { X } from "lucide-react";
 import type * as React from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -84,69 +84,105 @@ export function MemberTable({
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = members.find((member) => member.id === openId) ?? null;
+  const [hintRef, moreToTheRight] = useMoreToTheRight();
 
   return (
     <>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {/* At least 10rem for names: they do not break into 2–3 lines; the table scrolls sideways instead. */}
-            <TableHead className="min-w-40">Üye</TableHead>
-            <TableHead numeric>Genel puan</TableHead>
-            <TableHead>Öz</TableHead>
-            <TableHead>Akran</TableHead>
-            <TableHead>Mentor (sen)</TableHead>
-            <TableHead>Öz farkı</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {members.map((row) => (
-            // Efe (23 Ara): the whole row opens the member's drawer through the name button; no chevron.
-            <TableRow key={row.id} className={ROW_LINK_ROW}>
-              <TableCell className="font-semibold">
-                <span className="flex items-center gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="grid size-[26px] shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-katilimci)] text-[10.5px] font-bold text-[var(--avatar-text)]"
-                  >
-                    {memberInitials(row.name)}
+      {/* UI/UX review (23 Ara): on a phone the name column stays (sticky, design-rules §5) and a soft edge on
+          the right shows that the table scrolls sideways, until its end is reached. */}
+      <div ref={hintRef} className="relative">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {/* At least 10rem for names: they do not break into 2–3 lines; the table scrolls sideways instead. */}
+              <TableHead className="min-w-40">Üye</TableHead>
+              <TableHead numeric>Genel puan</TableHead>
+              <TableHead>Öz</TableHead>
+              <TableHead>Akran</TableHead>
+              <TableHead>Mentor (sen)</TableHead>
+              <TableHead>Öz farkı</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {members.map((row) => (
+              // Efe (23 Ara): the whole row opens the member's drawer through the name button; no chevron.
+              <TableRow key={row.id} className={ROW_LINK_ROW}>
+                <TableCell className="font-semibold">
+                  <span className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="grid size-[26px] shrink-0 place-items-center rounded-full border-2 border-[var(--bg-surface)] bg-[var(--avatar-katilimci)] text-[10.5px] font-bold text-[var(--avatar-text)]"
+                    >
+                      {memberInitials(row.name)}
+                    </span>
+                    <button
+                      type="button"
+                      className={`${ROW_STRETCH} cursor-pointer text-left font-semibold whitespace-nowrap`}
+                      aria-label={`${row.name} ayrıntısı`}
+                      onClick={() => setOpenId(row.id)}
+                    >
+                      {row.name}
+                    </button>
                   </span>
-                  <button
-                    type="button"
-                    className={`${ROW_STRETCH} cursor-pointer text-left font-semibold whitespace-nowrap`}
-                    aria-label={`${row.name} ayrıntısı`}
-                    onClick={() => setOpenId(row.id)}
-                  >
-                    {row.name}
-                  </button>
-                </span>
-              </TableCell>
-              <TableCell numeric>
-                <b>{score(row.overall)}</b>
-              </TableCell>
-              <TableCell>{score(row.self)}</TableCell>
-              <TableCell>
-                <PeerCell peer={row.peer} />
-              </TableCell>
-              <TableCell>{score(row.mentor)}</TableCell>
-              <TableCell>
-                <GapCell row={row} />
-              </TableCell>
-            </TableRow>
-          ))}
-          {footer ? (
-            <TableRow data-slot="team-average-row" className="bg-[var(--bg-card)] hover:bg-[var(--bg-card)]">
-              {footer}
-            </TableRow>
-          ) : null}
-        </TableBody>
-      </Table>
+                </TableCell>
+                <TableCell numeric>
+                  <b>{score(row.overall)}</b>
+                </TableCell>
+                <TableCell>{score(row.self)}</TableCell>
+                <TableCell>
+                  <PeerCell peer={row.peer} />
+                </TableCell>
+                <TableCell>{score(row.mentor)}</TableCell>
+                <TableCell>
+                  <GapCell row={row} />
+                </TableCell>
+              </TableRow>
+            ))}
+            {footer ? (
+              // One background for the whole row, the sticky name cell included (it reads --table-row-bg).
+              <TableRow
+                data-slot="team-average-row"
+                className="bg-[var(--bg-muted)] [--table-row-bg:var(--bg-muted)]! hover:bg-[var(--bg-muted)]"
+              >
+                {footer}
+              </TableRow>
+            ) : null}
+          </TableBody>
+        </Table>
+        {moreToTheRight ? (
+          <span
+            aria-hidden="true"
+            data-slot="scroll-hint"
+            className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--bg-surface)] to-transparent"
+          />
+        ) : null}
+      </div>
 
       <SlideOverDrawer open={open !== null} onClose={() => setOpenId(null)} labelledBy="member-drawer-title">
         {open && <MemberDetail row={open} periodLabel={periodLabel} onClose={() => setOpenId(null)} />}
       </SlideOverDrawer>
     </>
   );
+}
+
+/** Whether the table inside can still scroll to the right (for the edge hint). */
+function useMoreToTheRight() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const scroller = ref.current?.querySelector<HTMLElement>("[data-slot=table-container]");
+    if (!scroller) return;
+    const update = () => setVisible(scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1);
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(scroller);
+    return () => {
+      scroller.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, []);
+  return [ref, visible] as const;
 }
 
 export function MemberDetail({
