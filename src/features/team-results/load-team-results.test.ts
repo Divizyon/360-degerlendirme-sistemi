@@ -390,3 +390,74 @@ describe("loadTeamResults", () => {
     });
   });
 });
+
+describe("loadTeamResults özet verisi (086)", () => {
+  // Sahte veri: Kasım (10) ve Aralık (11) dönemleri, her birinde "Sprint 1" (iki ekip).
+  const overviewDeps = (overrides: Partial<LoadTeamResultsDeps> = {}) =>
+    makeDeps({
+      listPublishedPeriods: vi.fn(async (): Promise<unknown> => [
+        { id: "k-a", published_at: null, source: "system", sprint_id: 1, team_id: 10, result_status: "published" },
+        { id: "a-a", published_at: null, source: "system", sprint_id: 2, team_id: 10, result_status: "published" },
+        { id: "a-b", published_at: null, source: "system", sprint_id: 2, team_id: 20, result_status: "published" },
+      ]),
+      listSprints: vi.fn(async (): Promise<unknown> => [
+        { id: 1, name: "Sprint 1", starts_on: "2026-11-02", iteration_id: 10 },
+        { id: 2, name: "Sprint 1", starts_on: "2026-12-01", iteration_id: 11 },
+      ]),
+      listPeriodTotals: vi.fn(async (): Promise<unknown> => [
+        { period_id: "k-a", total_score: "8.00", scored_count: 2 },
+        { period_id: "a-a", total_score: "4.50", scored_count: 1 },
+        { period_id: "a-b", total_score: "4.00", scored_count: 1 },
+      ]),
+      listTeamParticipation: vi.fn(async (): Promise<unknown> => [
+        { period_id: "a-a", team_id: 10, assigned_count: 4, completed_count: 3, participation_rate: 75 },
+        { period_id: "a-b", team_id: 20, assigned_count: 4, completed_count: 4, participation_rate: 100 },
+      ]),
+      listIterations: vi.fn(async (): Promise<unknown> => [
+        { id: 10, name: "Kasım 2026 dönemi" },
+        { id: 11, name: "Aralık 2026 dönemi" },
+      ]),
+      listPeriodParticipants: vi.fn(async (): Promise<unknown> => [
+        { period_id: "a-a", participant_id: "kisi-1" },
+        { period_id: "a-b", participant_id: "kisi-2" },
+        { period_id: "a-b", participant_id: "kisi-2" },
+      ]),
+      ...overrides,
+    });
+
+  it("gösterilen dönemin sprint satırlarını, önceki dönemi, formları ve kişi sayısını taşır", async () => {
+    const deps = overviewDeps();
+    const result = await loadTeamResults(null, deps);
+    if (!result.ok) throw new Error(result.message);
+    const overview = result.data.overview;
+    expect(overview?.iterationId).toBe(11);
+    expect(overview?.periods.map((p) => p.label)).toEqual(["Kasım", "Aralık"]);
+    expect(overview?.iterations).toEqual([
+      { iterationId: 11, name: "Aralık 2026" },
+      { iterationId: 10, name: "Kasım 2026" },
+    ]);
+    expect(overview?.rows).toEqual([
+      { sprintId: 2, sprintName: "Sprint 1", iterationId: 10, average: 4, people: 2, distinctPeople: null, submitted: 0, expected: 0 },
+      { sprintId: 2, sprintName: "Sprint 1", iterationId: 11, average: 4.25, people: 2, distinctPeople: 2, submitted: 7, expected: 8 },
+    ]);
+    expect(overview?.peopleCount).toBe(2);
+    // Kişi satırları yalnız gösterilen dönemin dönemlerinden okunur.
+    expect(deps.listPeriodParticipants).toHaveBeenCalledWith(["a-a", "a-b"]);
+    expect(deps.listIterations).toHaveBeenCalledWith([10, 11]);
+  });
+
+  it("yetki yoksa özet verisi de okunmaz", async () => {
+    const deps = overviewDeps({ authorize: vi.fn(async () => ({ ok: false as const, message: "Yetkiniz yok." })) });
+    const result = await loadTeamResults(null, deps);
+    expect(result.ok).toBe(false);
+    expect(deps.listIterations).not.toHaveBeenCalled();
+    expect(deps.listPeriodParticipants).not.toHaveBeenCalled();
+  });
+
+  it("dönem adı ve kişi okuyucusu yoksa özet yine kurulur, kişi sayısı null", async () => {
+    const result = await loadTeamResults(null, overviewDeps({ listIterations: undefined, listPeriodParticipants: undefined }));
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.overview?.periods.map((p) => p.name)).toEqual(["Dönem 10", "Dönem 11"]);
+    expect(result.data.overview?.peopleCount).toBeNull();
+  });
+});

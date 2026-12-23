@@ -4,10 +4,14 @@
 // görünümde ortaktır, görünüm değişince korunur. Üstteki seçici değişince alttakiler o kapsama göre süzülür: dönem
 // değişince sprint ve ekip düşer (dönemin en son sprinti, Tüm ekipler), sprint değişince ekip yeni sprintte de varsa
 // korunur.
+// 086 (CU-z8r3febjb0): Sprint sonuçları görünümünde Dönem seçici sayfa başlığına taşındı; bar yalnız "Sonuç türü"nü
+// gösterir. Adres ?sprint= ile bir sprint taşıyorsa Sprint (ilk seçenek "Tüm sprintler") ve Ekip seçicileri yine çizilir.
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { SegmentTabs } from "@/features/sprint-people/segment-tabs";
 
 import { ALL_TEAMS_ID, ALL_TEAMS_LABEL, RESULTS_MODES, resultsModeHref, type ResultsMode } from "./results-mode";
+
+const ALL_SPRINTS_ID = "tum-sprintler";
 
 export type TopBarIteration = { id: number; name: string };
 export type TopBarSprint = { id: number; name: string; dateLabel?: string; iterationId: number | null; teamIds: number[] };
@@ -22,6 +26,7 @@ export function ResultsModeSwitch({
   sprintId = null,
   teamId = null,
   extra,
+  allSprintsLabel,
 }: {
   current: ResultsMode;
   /** Dönemler (iterasyon), yeniden eskiye. Boşsa dönem seçici çizilmez. */
@@ -36,6 +41,8 @@ export function ResultsModeSwitch({
   teamId?: number | null;
   /** Bu görünümün seçici bağlantılarında korunacak ek parametreler (ör. sprint görünümünde sekme). */
   extra?: readonly [string, string][];
+  /** Verilirse Sprint seçicinin ilk seçeneği bu etiketle "bütün sprintler" olur (sprintId null iken seçili). */
+  allSprintsLabel?: string;
 }) {
   const href = (state: { iterationId?: number | null; sprintId?: number | null; teamId?: number | null }) =>
     resultsModeHref(current, { ...state, extra });
@@ -48,16 +55,21 @@ export function ResultsModeSwitch({
     label: iteration.name,
     href: href({ iterationId: iteration.id }),
   }));
-  const sprintOptions = visibleSprints.map((sprint) => ({
-    id: String(sprint.id),
-    label: sprint.name,
-    description: sprint.dateLabel ?? null,
-    href: href({
-      iterationId: sprint.iterationId,
-      sprintId: sprint.id,
-      teamId: teamId !== null && sprint.teamIds.includes(teamId) ? teamId : null,
-    }),
-  }));
+  const sprintOptions = [
+    ...(allSprintsLabel && visibleSprints.length > 0
+      ? [{ id: ALL_SPRINTS_ID, label: allSprintsLabel, description: null, href: href({ iterationId }) }]
+      : []),
+    ...visibleSprints.map((sprint) => ({
+      id: String(sprint.id),
+      label: sprint.name,
+      description: sprint.dateLabel ?? null,
+      href: href({
+        iterationId: sprint.iterationId,
+        sprintId: sprint.id,
+        teamId: teamId !== null && sprint.teamIds.includes(teamId) ? teamId : null,
+      }),
+    })),
+  ];
   const teamOptions = selectedSprint
     ? [
         { id: ALL_TEAMS_ID, label: ALL_TEAMS_LABEL, href: href({ iterationId, sprintId: selectedSprint.id }) },
@@ -87,7 +99,11 @@ export function ResultsModeSwitch({
             />
           )}
           {sprintOptions.length > 0 && (
-            <PeriodSelect label="Sprint" options={sprintOptions} selectedId={selectedSprint ? String(selectedSprint.id) : null} />
+            <PeriodSelect
+              label="Sprint"
+              options={sprintOptions}
+              selectedId={selectedSprint ? String(selectedSprint.id) : allSprintsLabel ? ALL_SPRINTS_ID : null}
+            />
           )}
           {teamOptions.length > 0 && (
             <PeriodSelect label="Ekip" options={teamOptions} selectedId={teamId !== null ? String(teamId) : ALL_TEAMS_ID} />

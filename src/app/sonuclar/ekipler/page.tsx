@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { getInventoryResults, getResultScope } from "@/features/inventory-results/data";
@@ -18,6 +19,7 @@ import {
   RESULTS_MODE_PARAM,
   RESULTS_SPRINT_PARAM,
   RESULTS_TEAM_PARAM,
+  resultsModeHref,
 } from "@/features/inventory-results/results-mode";
 import { ResultsModeSwitch } from "@/features/inventory-results/results-mode-switch";
 import { IterationLevelCard } from "@/features/program-levels/iteration-level-card";
@@ -28,6 +30,8 @@ import { getSprintPeople } from "@/features/sprint-people/data";
 import { SprintPeopleCard } from "@/features/sprint-people/sprint-people-card";
 import { getTeamResultsPageData } from "@/features/team-results/data";
 import { ImportsLink } from "@/features/team-results/imports-link";
+import { buildResultsSummaryModel } from "@/features/team-results/results-overview";
+import { ResultsSummarySection, resultsSubtitle } from "@/features/team-results/results-overview-view";
 import { parseTeamResultsTab, PEOPLE_TAB, TAB_PARAM, TeamResultsView } from "@/features/team-results/team-results-view";
 import { getCurrentRole } from "@/lib/auth/guard";
 
@@ -124,14 +128,25 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
   // getTeamResultsPageData çözer; bar onun seçimini gösterir. Dönem listesi ve sprintlerin ekipleri getResultScope'tan.
   const [scope, role] = await Promise.all([getResultScope(), getCurrentRole()]);
   const knownIteration = scope.iterations.some((item) => item.id === iterationParam) ? iterationParam : null;
-  const result = await getTeamResultsPageData({ iterationId: knownIteration, sprintId: sprintParam, teamId: teamParam });
+  // 085: ?sprint= yoksa "Tüm sprintler"; ekip seçimi yalnız bir sprint seçiliyken geçerlidir (Ekip seçici de o zaman görünür).
+  const result = await getTeamResultsPageData({
+    iterationId: knownIteration,
+    sprintId: sprintParam,
+    teamId: sprintParam !== null ? teamParam : null,
+  });
   const tab = parseTeamResultsTab(params[TAB_PARAM]);
   const tabExtra: [string, string][] = tab === "people" ? [[TAB_PARAM, PEOPLE_TAB]] : [];
 
   if (!result.ok) {
     return (
       <>
-        <ResultsModeSwitch current="sprint" iterations={scope.iterations} iterationId={knownIteration} extra={tabExtra} />
+        <ResultsModeSwitch
+          current="sprint"
+          iterations={scope.iterations}
+          iterationId={knownIteration}
+          extra={tabExtra}
+          allSprintsLabel="Tüm sprintler"
+        />
         <Card>
         <CardContent>
           <StatusMessage variant="error">{result.message}</StatusMessage>
@@ -193,19 +208,43 @@ async function TeamResultsContent({ searchParams }: { searchParams: PageProps<"/
       />
     ) : undefined;
 
+  // 086: başlık satırı (alt yazı, Dönem seçici, PDF), özet satırı ve sprint sütunlu büyük kart. Sprint ve Ekip
+  // seçicileri bu görünümde çizilmez; adres ?sprint= ile bir sprint taşıyorsa (eski bağlantılar) bar onları yine gösterir
+  // ve alt bölümler o sprinti gösterir. ?sprint= yoksa alt bölümler dönemin en son sprintidir.
+  const explicitSprint = selectedSprint !== null && sprintParam === selectedSprint.id;
+  const overview = result.data.overview ?? null;
+  // Sprint değerlendirmeleri sayfası yalnız program ekibine açık; diğer rollerde sütun bu sayfada o sprinti seçer.
+  const summary = overview ? buildResultsSummaryModel(overview, { canOpenSprintPage: isProgramTeam }) : null;
+  const summarySection = summary ? <ResultsSummarySection model={summary} /> : undefined;
+  const periodSelect =
+    scope.iterations.length > 0 ? (
+      <PeriodSelect
+        label="Dönem"
+        options={scope.iterations.map((iteration) => ({
+          id: String(iteration.id),
+          label: iteration.name,
+          href: resultsModeHref("sprint", { iterationId: iteration.id, extra: tabExtra }),
+        }))}
+        selectedId={iterationId !== null ? String(iterationId) : null}
+      />
+    ) : undefined;
+
   return (
     <>
     <ResultsModeSwitch
       current="sprint"
-      iterations={scope.iterations}
-      sprints={scope.sprints}
+      sprints={explicitSprint ? scope.sprints : []}
       teams={scope.teams}
       iterationId={iterationId}
-      sprintId={selectedSprint?.id ?? null}
-      teamId={result.data.selectedTeamId}
+      sprintId={explicitSprint ? selectedSprint.id : null}
+      teamId={explicitSprint ? result.data.selectedTeamId : null}
       extra={tabExtra}
+      allSprintsLabel="Tüm sprintler"
     />
     <TeamResultsView
+      subtitle={resultsSubtitle(summary)}
+      periodSelect={periodSelect}
+      overview={summarySection}
       data={result.data}
       hideSprintSwitch
       audience={audience}

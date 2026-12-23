@@ -14,6 +14,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { countRounds, periodRound, periodRoundLabel, roundGroupKey } from "@/features/period/period-round-label";
 
+import { buildOverviewData, type ResultsOverviewData } from "./overview-rows";
 import { buildProgramOverview, type ProgramOverview } from "./program-overview";
 import {
   summarizeTeamParticipation,
@@ -64,6 +65,8 @@ export type TeamResultsPageData = {
   teamCompetencyAverages?: TeamCompetencyAverage[];
   /** Ekip dönemi kimliğine göre "N değerlendiren · %X katılım"; görevi olmayan dönem yer almaz. */
   participationByPeriod?: Record<string, TeamParticipation>;
+  /** Sonuçlar özeti (085): dönemin sprintleri, önceki dönemler ve katılım; dönemde puanlı sprint yoksa null. */
+  overview?: ResultsOverviewData | null;
 };
 
 export type AuthorizeResult = { ok: true } | { ok: false; message: string };
@@ -91,6 +94,10 @@ export interface LoadTeamResultsDeps {
   listPeriodAssignments?(periodIds: string[]): Promise<unknown>;
   /** Direktör ve program ekibi için toplu ekip katılım oranları: deg360.get_team_participation(). */
   listTeamParticipation?(): Promise<unknown>;
+  /** Sonuçlar özeti: dönem (iterasyon) adları, ortak.iterations (id, name). */
+  listIterations?(ids: number[]): Promise<unknown>;
+  /** Sonuçlar özeti: dönemlerin (period_id, participant_id) satırları; farklı kişi sayısı için. */
+  listPeriodParticipants?(periodIds: string[]): Promise<unknown>;
   logError?(error: unknown): void;
 }
 
@@ -163,6 +170,10 @@ const participantResultRowsSchema = z.array(
     rater_count: z.number(),
   }),
 );
+
+const iterationRowsSchema = z.array(z.object({ id: z.number(), name: z.string() }));
+
+const periodParticipantRowsSchema = z.array(z.object({ period_id: z.string(), participant_id: z.string() }));
 
 const competencyRowsSchema = z.array(z.object({ id: z.string(), name: z.string() }));
 
@@ -359,6 +370,50 @@ export async function loadTeamResults(
             })),
     });
 
+    // Sonuçlar özeti (085): dönemin sprint kartları, genel ortalama, önceki dönemler ve katılım. ?sprint= açıkça
+    // verilmediyse "Tüm sprintler"; aşağıdaki bölümler yine dönemin en son sprintini gösterir.
+    let overview: ResultsOverviewData | null = null;
+    if (iterationId !== null) {
+      const overviewSprints = sprintRows.map((s) => ({
+        id: s.id,
+        name: s.name,
+        iterationId: s.iteration_id ?? null,
+        startsOn: s.starts_on ?? "",
+      }));
+      const iterationIds = [...new Set(overviewSprints.flatMap((s) => (s.iterationId === null ? [] : [s.iterationId])))];
+      const currentPeriodIds = scopedPeriods
+        .filter((p) => sprintById.get(p.sprintId)?.iteration_id === iterationId)
+        .map((p) => p.id);
+      const [rawIterations, rawParticipants] = await Promise.all([
+        deps.listIterations ? deps.listIterations(iterationIds) : undefined,
+        deps.listPeriodParticipants && currentPeriodIds.length > 0
+          ? deps.listPeriodParticipants(currentPeriodIds)
+          : undefined,
+      ]);
+      overview = buildOverviewData({
+        iterationId,
+        iterationNames: new Map(iterationRowsSchema.parse(rawIterations ?? []).map((row) => [row.id, row.name])),
+        sprints: overviewSprints,
+        periods: sprintPeriods,
+        totals,
+        forms:
+          rawParticipationRpc === undefined
+            ? undefined
+            : teamParticipationRowsSchema.parse(rawParticipationRpc ?? []).map((row) => ({
+                periodId: row.period_id,
+                assignedCount: row.assigned_count,
+                completedCount: row.completed_count,
+              })),
+        participants:
+          rawParticipants === undefined
+            ? undefined
+            : periodParticipantRowsSchema
+                .parse(rawParticipants ?? [])
+                .map((row) => ({ periodId: row.period_id, participantId: row.participant_id })),
+        selectedSprintId: sprintParam !== null && selectedSprint.id === sprintParam ? sprintParam : null,
+      });
+    }
+
     return {
       ok: true,
       data: {
@@ -373,6 +428,7 @@ export async function loadTeamResults(
         selectedTeamId,
         teamCompetencyAverages: competencyAverages,
         ...(participationByPeriod ? { participationByPeriod } : {}),
+        overview,
       },
     };
   } catch (error) {

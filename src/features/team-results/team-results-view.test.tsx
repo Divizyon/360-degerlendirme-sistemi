@@ -244,4 +244,41 @@ describe("TeamResultsView", () => {
     expect(progHtml).toContain("★★★☆");
     expect(progHtml).toContain('href="/program-seviyesi"');
   });
+
+  it("086: başlık altında gri alt yazı, sağda Dönem seçici ve turuncu PDF olarak indir; özet sekmelerin üstünde", () => {
+    for (const audience of ["program", "director"] as const) {
+      const html = renderToStaticMarkup(
+        <TeamResultsView
+          data={data}
+          audience={audience}
+          hideSprintSwitch
+          subtitle="360° Değerlendirme · 4 sprint, 23 kişi"
+          periodSelect={<div data-slot="period-select-test">Dönem</div>}
+          overview={<section data-slot="summary-test">Özet</section>}
+        />,
+      );
+      expect(html).toMatch(/<\/h1><p[^>]*text-\[var\(--text-secondary\)\][^>]*>360° Değerlendirme · 4 sprint, 23 kişi<\/p>/);
+      expect(html).toContain('data-slot="period-select-test"');
+      expect(html).toContain("PDF olarak indir");
+      expect(html.indexOf('data-slot="period-select-test"')).toBeLessThan(html.indexOf("PDF olarak indir"));
+      expect(html).not.toContain("Örnek veri");
+      const summaryAt = html.indexOf('data-slot="summary-test"');
+      expect(summaryAt).toBeGreaterThan(html.indexOf("</h1>"));
+      if (audience === "program") expect(summaryAt).toBeLessThan(html.indexOf('aria-label="Sonuçlar bölümleri"'));
+    }
+  });
+
+  it("086: boş durumda başlık satırı ve Dönem seçici yine görünür, PDF butonu yok", () => {
+    const html = renderToStaticMarkup(
+      <TeamResultsView
+        data={{ sprints: [], selectedSprint: null, teams: [], programOverview: null }}
+        subtitle="360° Değerlendirme"
+        periodSelect={<div data-slot="period-select-test">Dönem</div>}
+      />,
+    );
+    expect(html).toContain("Gösterilecek ekip sonucu yok");
+    expect(html).toContain("360° Değerlendirme");
+    expect(html).toContain('data-slot="period-select-test"');
+    expect(html).not.toContain("PDF olarak indir");
+  });
 });

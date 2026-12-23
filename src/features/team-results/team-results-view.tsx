@@ -315,6 +315,9 @@ export function TeamResultsView({
   people,
   tab = "overview",
   hideSprintSwitch = false,
+  subtitle,
+  periodSelect,
+  overview,
 }: {
   data: TeamResultsPageData;
   audience?: TeamResultsAudience;
@@ -330,11 +333,21 @@ export function TeamResultsView({
   tab?: TeamResultsTab;
   /** Efe (22 Ara): sprint seçici sayfanın ortak üst çubuğunda (Sonuç türü ile aynı satır) olduğunda başlıkta çizilmez. */
   hideSprintSwitch?: boolean;
+  /** 086: başlığın altındaki gri satır ("360° Değerlendirme · 4 sprint, 23 kişi"). */
+  subtitle?: React.ReactNode;
+  /**
+   * 086: başlık satırının sağındaki "Dönem" seçici. Verilince PDF butonu turuncu "PDF olarak indir" olur ve başlık
+   * satırı boş durumda da seçiciyi gösterir.
+   */
+  periodSelect?: React.ReactNode;
+  /** 086: özet satırı ve sprint sütunlu büyük kart; başlığın altında, sekmelerin üstünde. */
+  overview?: React.ReactNode;
 }) {
   const activeTab: TeamResultsTab = audience === "program" ? tab : "overview";
   // Efe (22 Ara): başlığın altındaki açıklama satırı kalktı; bilgi (i) ikonu başlıkta kalır.
   const header = (
     <PageHeader
+      description={subtitle}
       title={
         <>
           Sonuçlar
@@ -352,7 +365,9 @@ export function TeamResultsView({
           {audience === "program" && programLevelLink}
           {audience === "program" && importsLink}
           {data.selectedSprint && !hideSprintSwitch && <SprintSwitch data={data} tab={activeTab} />}
-          {data.selectedSprint && <PrintButton />}
+          {periodSelect}
+          {data.selectedSprint &&
+            (periodSelect ? <PrintButton label="PDF olarak indir" variant="default" /> : <PrintButton />)}
         </>
       }
     />
@@ -393,6 +408,7 @@ export function TeamResultsView({
     return (
       <div className="flex flex-col gap-4">
         {header}
+        {overview}
         <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />
           <span>
@@ -411,6 +427,7 @@ export function TeamResultsView({
   return (
     <div className="flex flex-col gap-4">
       {header}
+      {overview}
       <TeamResultsTabs link={scopedLink(data, sprintId)} current={activeTab} />
       {activeTab === "people" ? (
         (people ?? <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>)

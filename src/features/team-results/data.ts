@@ -167,6 +167,32 @@ export async function getTeamResultsPageData(
       return check(await callTeamResultsRpc(await supabase(), "get_team_participation"));
     },
 
+    async listIterations(ids) {
+      // Sonuçlar özeti (085): dönem adları ("Aralık 2026 dönemi").
+      if (ids.length === 0) return [];
+      return check(await (await ortak()).from("iterations").select("id, name").in("id", ids));
+    },
+
+    async listPeriodParticipants(periodIds) {
+      // Sonuçlar özeti (085): dönemin farklı kişi sayısı. Yalnız birleşik yetkinlik satırlarının kimlikleri okunur,
+      // puan okunmaz; ekranda yalnız sayı gösterilir (Direktörlük de yalnız toplu sayıyı görür).
+      if (periodIds.length === 0) return [];
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("participant_results")
+            .select("period_id, participant_id")
+            .in("period_id", periodIds)
+            .is("rater_type", null)
+            .is("rater_id", null)
+            .not("competency_id", "is", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
     logError: logTo("getTeamResultsPageData"),
   }, { iterationId, teamId });
 }
