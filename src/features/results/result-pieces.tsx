@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Delta } from "@/components/ui-kit/change-bars";
+import { ScoreAxis, ScoreDumbbell } from "@/features/growth-comparison/score-rail";
+import { FULL_SCORE_SCALE, type ScoreScale } from "@/features/growth-comparison/side-style";
 import { cn } from "@/lib/utils";
 import { COMPARE_COLORS } from "@/lib/ui-kit/chart-colors";
 import Link from "next/link";
@@ -91,8 +93,9 @@ const TRACK_MAX = 5;
 const position = (score: number) => `${(Math.min(TRACK_MAX, Math.max(0, score)) / TRACK_MAX) * 100}%`;
 
 /**
- * One line of a start → end list on a 0–5 track. The start is a ring drawn larger than the end's dot,
- * so both stay visible when the scores are close or equal.
+ * One line of a start → end list. Efe (23 Ara, design system): the shared dumbbell (ScoreDumbbell) on one
+ * zoomed axis for the whole list (`scale`, from scoreScale; ChangeRowAxis under the list writes its ticks and
+ * "Ölçek: x–y"), thin grid lines, the dots at least 24px apart, the line coloured by the change (DELTA).
  */
 export function ChangeRow({
   name,
@@ -101,6 +104,7 @@ export function ChangeRow({
   second,
   difference,
   delta = false,
+  scale = FULL_SCORE_SCALE,
 }: {
   name: string;
   note?: React.ReactNode;
@@ -109,6 +113,8 @@ export function ChangeRow({
   difference: number | null;
   /** The change as the shared Delta (↑ / ↓, DELTA_COLORS) instead of the chip; design-rules §7. */
   delta?: boolean;
+  /** The list's shared axis (default the full 0–5). */
+  scale?: ScoreScale;
 }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 border-t border-[var(--border-default)] py-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]">
@@ -116,32 +122,8 @@ export function ChangeRow({
         {name}
         {note}
       </span>
-      <span
-        aria-hidden="true"
-        className="relative order-last col-span-2 h-6 sm:order-none sm:col-span-1"
-        style={{
-          background:
-            "repeating-linear-gradient(to right, var(--border-default) 0 1px, transparent 1px 20%) 0 0 / calc(100% - 1px) 100%",
-        }}
-      >
-        {first !== null && second !== null && (
-          <span
-            className="absolute top-1/2 h-1 -translate-y-1/2 bg-[var(--border-strong)]"
-            style={{ left: position(Math.min(first, second)), width: `${(Math.abs(second - first) / TRACK_MAX) * 100}%` }}
-          />
-        )}
-        {first !== null && (
-          <span
-            className="absolute top-1/2 size-5 -translate-1/2 rounded-full border-2 bg-[var(--bg-surface)]"
-            style={{ left: position(first), borderColor: PERIOD_COLORS.first }}
-          />
-        )}
-        {second !== null && (
-          <span
-            className="absolute top-1/2 size-3 -translate-1/2 rounded-full"
-            style={{ left: position(second), background: PERIOD_COLORS.second }}
-          />
-        )}
+      <span className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">
+        <ScoreDumbbell first={first} second={second} scale={scale} judged values={false} />
       </span>
       <span className="flex min-w-[9rem] items-center justify-end gap-2 font-semibold tabular-nums">
         {scoreText(first)} → {scoreText(second)}
@@ -151,14 +133,28 @@ export function ChangeRow({
   );
 }
 
+/** Two filled dots, as on Gelişim karşılaştırması and Karşılaştırma (COMPARE colours). */
 export function ChangeRowLegend({ first, second }: { first: string; second: string }) {
   return (
     <Legend
       items={[
-        { label: first, color: PERIOD_COLORS.first, hollow: true },
+        { label: first, color: PERIOD_COLORS.first },
         { label: second, color: PERIOD_COLORS.second },
       ]}
     />
+  );
+}
+
+/** The ticks of a ChangeRow list's axis (same columns as the rows) and, when zoomed, "Ölçek: x–y". */
+export function ChangeRowAxis({ scale }: { scale: ScoreScale }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]">
+      <div className="col-span-2 sm:col-span-1 sm:col-start-2">
+        <ScoreAxis scale={scale} values={false} />
+        {scale.zoomed ? <p className="text-center text-xs text-[var(--text-secondary)]">Ölçek: {scale.label}</p> : null}
+      </div>
+      <span aria-hidden="true" className="hidden min-w-[9rem] sm:block" />
+    </div>
   );
 }
 
@@ -171,7 +167,8 @@ export function ScoreLine({ score, color, label }: { score: number | null; color
           <div className="h-full rounded-[var(--radius-button)]" style={{ width: position(score), background: color }} />
         )}
       </div>
-      <span className="text-right font-semibold tabular-nums">
+      {/* leading-none: the number sits on the bar's middle line. */}
+      <span className="text-right leading-none font-semibold tabular-nums">
         {label && <span className="sr-only">{label}: </span>}
         {scoreText(score)}
       </span>

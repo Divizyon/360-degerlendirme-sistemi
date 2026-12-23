@@ -59,6 +59,7 @@ export function ScoreDumbbell({
   scale,
   judged,
   format = formatScoreValue,
+  values = true,
 }: {
   first: number | null;
   second: number | null;
@@ -66,18 +67,20 @@ export function ScoreDumbbell({
   judged: boolean;
   /** How the values are written (default two decimals, as on Gelişim karşılaştırması). */
   format?: (score: number) => string;
+  /** False when the row writes the two values elsewhere: no numbers beside the dots, smaller side margins. */
+  values?: boolean;
 }) {
   const points = [
     { score: first, color: SIDE_COLORS.first },
     { score: second, color: SIDE_COLORS.second },
   ].flatMap((point) => (point.score === null ? [] : [{ ...point, score: point.score }]));
-  if (points.length === 0) return <div className="h-9" />;
+  if (points.length === 0) return <div className={values ? "mx-10 h-9" : "mx-2 h-9"} />;
   const low = Math.min(...points.map((point) => point.score));
   const high = Math.max(...points.map((point) => point.score));
   const pair = points.length === 2 && low !== high;
   const lefts = pair ? pairLefts(scale, low, high) : { low: `${scale.percent(low)}%`, high: `${scale.percent(high)}%` };
   return (
-    <div aria-hidden="true" className="relative mx-10 h-9">
+    <div aria-hidden="true" className={values ? "relative mx-10 h-9" : "relative mx-2 h-9"}>
       {scale.ticks.map((tick) => (
         <span key={tick} className="absolute inset-y-1 w-px bg-[var(--border-default)]" style={{ left: `${scale.percent(tick)}%` }} />
       ))}
@@ -95,10 +98,12 @@ export function ScoreDumbbell({
           style={{ left: !pair ? `${scale.percent(point.score)}%` : point.score === low ? lefts.low : lefts.high, background: point.color }}
         />
       ))}
-      <span className="absolute top-1/2 -translate-y-1/2 pr-3 text-[13px] font-semibold tabular-nums" style={{ right: `calc(100% - ${lefts.low})` }}>
-        {format(low)}
-      </span>
-      {pair ? (
+      {values ? (
+        <span className="absolute top-1/2 -translate-y-1/2 pr-3 text-[13px] font-semibold tabular-nums" style={{ right: `calc(100% - ${lefts.low})` }}>
+          {format(low)}
+        </span>
+      ) : null}
+      {values && pair ? (
         <span className="absolute top-1/2 -translate-y-1/2 pl-3 text-[13px] font-semibold tabular-nums" style={{ left: lefts.high }}>
           {format(high)}
         </span>
@@ -108,9 +113,9 @@ export function ScoreDumbbell({
 }
 
 /** The shared axis's tick numbers, under a list of ScoreDumbbell rows (same side margins). */
-export function ScoreAxis({ scale }: { scale: ScoreScale }) {
+export function ScoreAxis({ scale, values = true }: { scale: ScoreScale; values?: boolean }) {
   return (
-    <div aria-hidden="true" className="relative mx-10 h-5">
+    <div aria-hidden="true" className={values ? "relative mx-10 h-5" : "relative mx-2 h-5"}>
       {scale.ticks.map((tick) => (
         <span key={tick} className="absolute -translate-x-1/2 text-xs text-[var(--text-secondary)] tabular-nums" style={{ left: `${scale.percent(tick)}%` }}>
           {formatScaleTick(tick)}
