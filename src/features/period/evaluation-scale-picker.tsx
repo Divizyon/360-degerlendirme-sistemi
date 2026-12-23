@@ -24,7 +24,12 @@ type EvaluationScalePickerProps = {
   ariaRequired?: boolean;
 };
 
-/** 1–5 Likert scale picker with 5 equal buttons and keyboard navigation. */
+/**
+ * 1–5 Likert scale picker with 5 equal buttons and keyboard navigation.
+ * Efe (23 Ara, form görünümü): the chosen answer is amber like every selection in the project; on a phone
+ * the options are rows (number + label side by side) so labels never break inside a word. Same radio
+ * group, same keys (arrows, 1–5, Home/End).
+ */
 export function EvaluationScalePicker({
   value,
   onChange,
@@ -102,7 +107,7 @@ export function EvaluationScalePicker({
       aria-readonly={readOnly || undefined}
       onKeyDown={handleKeyDown}
       onBlur={handleGroupBlur}
-      className="grid grid-cols-5 gap-2.5"
+      className="grid grid-cols-1 gap-2 sm:grid-cols-5 sm:gap-2.5"
     >
       {SCALE_OPTIONS.map((option, index) => {
         const selected = value === option.score;
@@ -122,21 +127,22 @@ export function EvaluationScalePicker({
               if (!readOnly) onChange(option.score);
             }}
             className={cn(
-              "flex min-h-[72px] min-w-0 sm:min-h-24 flex-col items-center justify-center gap-1.5 rounded-sm border px-1 py-3 text-center transition-colors outline-none select-none sm:px-2",
+              "flex min-h-12 min-w-0 flex-row items-center justify-start gap-3 rounded-sm border px-4 py-2 text-left transition-colors outline-none select-none",
+              "sm:min-h-24 sm:flex-col sm:justify-center sm:gap-1.5 sm:px-2 sm:py-3 sm:text-center",
               "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-              readOnly && selected && "cursor-default border-transparent bg-secondary/80 text-secondary-foreground",
+              readOnly && selected && "cursor-default border-[var(--accent-default)] bg-[var(--accent-default)] text-[var(--text-on-accent)]",
               readOnly && !selected && "cursor-default border-transparent bg-muted text-muted-foreground",
-              !readOnly && selected && "cursor-pointer border-secondary bg-secondary text-secondary-foreground",
+              !readOnly && selected && "cursor-pointer border-[var(--accent-default)] bg-[var(--accent-default)] text-[var(--text-on-accent)]",
               !readOnly &&
                 !selected &&
                 "cursor-pointer border-transparent bg-[var(--bg-card)] text-foreground hover:bg-muted",
               ariaInvalid && !selected && !readOnly && "border-destructive",
             )}
           >
-            <span className="text-[1.6em] leading-none font-semibold tabular-nums">
+            <span className="w-6 shrink-0 text-center text-[1.4em] leading-none font-semibold tabular-nums sm:w-auto sm:text-[1.6em]">
               {option.score}
             </span>
-            <span className="text-[0.75em] leading-tight font-medium hyphens-auto [overflow-wrap:anywhere]">
+            <span className="text-sm leading-tight font-medium sm:text-[0.75em] sm:hyphens-auto">
               {option.label}
             </span>
           </button>
