@@ -2,6 +2,8 @@
 // falls back to a sensible default instead of an error, because a shared link can outlive its data.
 import { z } from "zod";
 
+import { GROWTH_COMPARISON_PATH } from "@/features/results/comparison-shared";
+
 import { personSprintScores, type GrowthDataset } from "./dataset";
 
 export const COMPARISON_KINDS = ["donem", "sprint", "katilimci"] as const;
@@ -38,7 +40,7 @@ export function parseGrowthParams(raw: GrowthSearchParams): GrowthParams {
   return paramsSchema.parse(raw);
 }
 
-export const GROWTH_PATH = "/karsilastirma/gelisim";
+export const GROWTH_PATH = GROWTH_COMPARISON_PATH;
 
 export function buildGrowthHref(selection?: Selection): string {
   if (!selection) return GROWTH_PATH;

@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { BackLink } from "@/components/ui-kit/back-link";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 
@@ -27,7 +28,9 @@ import {
   formatScoreValue,
   formatSignedDelta,
   formatTurkishDate,
+  GROWTH_COMPARISON_PATH,
   INCOMPARABLE_LABEL,
+  PEER_COMPARISON_PATH,
 } from "./comparison-shared";
 import { HEAT_CHIP_CLASS, heatStyle } from "@/components/ui-kit/heat-cell";
 import {
@@ -62,7 +65,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
     if (d1) params.set("donem1", d1);
     if (d2) params.set("donem2", d2);
     const query = params.toString();
-    return query ? `/karsilastirma/akran?${query}` : "/karsilastirma/akran";
+    return query ? `${PEER_COMPARISON_PATH}?${query}` : PEER_COMPARISON_PATH;
   }
 
   const periodOptions = (hrefOf: (periodId: string) => string) =>
@@ -75,6 +78,7 @@ export function PeerComparisonView({ data }: { data: PeerComparisonData }) {
 
   return (
     <section className="space-y-6" aria-labelledby="peer-comparison-heading">
+      <BackLink href={GROWTH_COMPARISON_PATH}>Gelişim karşılaştırması</BackLink>
       <PageHeader
         title="Akran değerlendirmeleri karşılaştırması"
         titleId="peer-comparison-heading"

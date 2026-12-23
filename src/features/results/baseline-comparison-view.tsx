@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { BackLink } from "@/components/ui-kit/back-link";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 
@@ -28,9 +29,11 @@ import type {
   BaselineComparisonTrackRow,
 } from "./baseline-comparison";
 import {
+  BASELINE_COMPARISON_PATH,
   formatScoreValue,
   formatSignedDelta,
   formatTurkishDate,
+  GROWTH_COMPARISON_PATH,
   INCOMPARABLE_LABEL,
   PROGRESS_LABEL,
 } from "./comparison-shared";
@@ -62,7 +65,7 @@ export function BaselineComparisonView({
       params.set("donem", nextPeriodId);
     }
     const query = params.toString();
-    return query ? `/karsilastirma/baslangic?${query}` : "/karsilastirma/baslangic";
+    return query ? `${BASELINE_COMPARISON_PATH}?${query}` : BASELINE_COMPARISON_PATH;
   }
 
   return (
@@ -70,6 +73,7 @@ export function BaselineComparisonView({
       className="space-y-6"
       aria-labelledby="baseline-comparison-heading"
     >
+      <BackLink href={GROWTH_COMPARISON_PATH}>Gelişim karşılaştırması</BackLink>
       <PageHeader
         title="Başlangıç ve güncel sonuç karşılaştırması"
         titleId="baseline-comparison-heading"

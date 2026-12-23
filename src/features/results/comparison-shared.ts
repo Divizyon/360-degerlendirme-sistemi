@@ -99,3 +99,8 @@ export function formatTurkishDate(isoString: string | null): string {
   if (Number.isNaN(date.getTime())) return isoString;
   return TR_DATE_FORMATTER.format(date);
 }
+
+/** The comparison pages. The peer and baseline pages are opened from "Gelişim karşılaştırması" and lead back to it. */
+export const GROWTH_COMPARISON_PATH = "/karsilastirma/gelisim";
+export const PEER_COMPARISON_PATH = "/karsilastirma/akran";
+export const BASELINE_COMPARISON_PATH = "/karsilastirma/baslangic";
