@@ -1,5 +1,5 @@
-// Sprint detay sayfasının (088) metinleri: içgörü maddeleri (trend, güçlü alan, dikkat), yetkinlik değişimi başlık
-// cümlesi, sıra alt yazısı, "Puanı yükselen kişi" kartı ve direktör önerileri. Saf fonksiyonlar: veritabanına bağlanmaz.
+// Ekip detayı sayfasının (088; sprint + ekip) metinleri: içgörü maddeleri (trend, güçlü alan, dikkat), yetkinlik
+// değişimi başlık cümlesi, ekipler arası sıra alt yazısı, "Puanı yükselen kişi" kartı ve öneriler. Saf fonksiyonlar: veritabanına bağlanmaz.
 // Türkçe ekler sonuçlar özetindeki yardımcılardan (toLocative, toDative, toAblative) gelir; ondalık virgül formatScore.
 import {
   formatScore,
@@ -11,10 +11,10 @@ import {
 } from "@/features/team-results/results-overview";
 
 import type {
-  SprintDetailCompetencyChangeRow,
-  SprintDetailInsight,
-  SprintDetailRecommendation,
-  SprintDetailTrendPoint,
+  TeamDetailCompetencyChangeRow,
+  TeamDetailInsight,
+  TeamDetailRecommendation,
+  TeamDetailTrendPoint,
 } from "./model";
 
 const isScore = (value: number | null | undefined): value is number =>
@@ -102,28 +102,29 @@ export function competencyLocativeKi(name: string): string {
 
 // --- Trend içgörüsü --------------------------------------------------------------------------------------------------
 
-export type RankedSprint = { name: string; score: number };
+export type RankedTeam = { teamId: number; name: string; score: number };
 
 /**
- * Sprintin sırası: puanı büyükten küçüğe (eşitlikte ad). Sprint listede yoksa null. Konum 1'den başlar.
+ * Ekibin aynı sprintteki ekipler arasındaki sırası: puanı büyükten küçüğe; eşit puanda ekip adı, sonra ekip kimliği
+ * (kararlı sıra). Puansız ekip sıraya girmez; ekip listede yoksa ya da puanı yoksa null. Konum 1'den başlar.
  */
-export function sprintRank(
-  sprintName: string,
-  sprints: readonly { name: string; score: number | null }[],
-): { position: number; ranked: RankedSprint[] } | null {
-  const ranked = sprints
-    .flatMap((sprint) => (isScore(sprint.score) ? [{ name: sprint.name, score: sprint.score }] : []))
-    .toSorted((a, b) => b.score - a.score || compareName(a, b));
-  const index = ranked.findIndex((sprint) => sprint.name === sprintName);
+export function teamRank(
+  teamId: number,
+  teams: readonly { teamId: number; name: string; score: number | null }[],
+): { position: number; ranked: RankedTeam[] } | null {
+  const ranked = teams
+    .flatMap((team) => (isScore(team.score) ? [{ teamId: team.teamId, name: team.name, score: team.score }] : []))
+    .toSorted((a, b) => b.score - a.score || compareName(a, b) || a.teamId - b.teamId);
+  const index = ranked.findIndex((team) => team.teamId === teamId);
   return index < 0 ? null : { position: index + 1, ranked };
 }
 
 /**
- * "Sprintler arası sıra" kartının alt yazısı: birinciyse ikinci sprint ("Marketplace 4,19 ile ikinci"), değilse birinci
- * ("Birinci: 360 Değerlendirme 4,31"). Tek sprint varsa "Bu dönemin tek sprinti".
+ * "Ekipler arası sıra" kartının alt yazısı: birinciyse ikinci ekip ("Ardıç 4,19 ile ikinci"), değilse birinci
+ * ("Birinci: Çınar 4,31"). Sprintte tek ekip varsa "Bu sprintin tek ekibi".
  */
-export function rankCaption(ranked: readonly RankedSprint[], position: number): string {
-  if (ranked.length <= 1) return "Bu dönemin tek sprinti";
+export function rankCaption(ranked: readonly RankedTeam[], position: number): string {
+  if (ranked.length <= 1) return "Bu sprintin tek ekibi";
   if (position === 1) {
     const second = ranked[1];
     return `${second.name} ${formatScore(second.score)} ile ikinci`;
@@ -132,25 +133,25 @@ export function rankCaption(ranked: readonly RankedSprint[], position: number): 
   return `Birinci: ${first.name} ${formatScore(first.score)}`;
 }
 
-/** Trend açıklamasının sıra cümlesi: "Bu dönem 4 sprint içinde en yüksek puan 360 Değerlendirme'de." */
-export function rankSentence(sprintName: string, position: number, total: number): string | null {
+/** Trend açıklamasının sıra cümlesi: "Bu sprintte 4 ekip içinde en yüksek puan Çınar'da." */
+export function rankSentence(teamName: string, position: number, total: number): string | null {
   if (total <= 1) return null;
-  if (position === 1) return `Bu dönem ${total} sprint içinde en yüksek puan ${toLocative(sprintName)}.`;
-  if (position === total) return `Bu dönem ${total} sprint içinde en düşük puan ${toLocative(sprintName)}.`;
-  return `Bu dönem ${total} sprint içinde ${position}. sırada.`;
+  if (position === 1) return `Bu sprintte ${total} ekip içinde en yüksek puan ${toLocative(teamName)}.`;
+  if (position === total) return `Bu sprintte ${total} ekip içinde en düşük puan ${toLocative(teamName)}.`;
+  return `Bu sprintte ${total} ekip içinde ${position}. sırada.`;
 }
 
 /**
  * Trend maddesi: son noktadan geriye aynı yönde süren seri. Seri 3 ve daha uzun noktaysa "Dört dönemdir yükseliyor" /
  * "Üç dönemdir düşüyor" (açıklama "Eylül'den bu yana +0,21 puan."), yalnız son iki noktaysa "Bu dönem yükseldi" /
- * "Bu dönem düştü" ("Kasım'a göre +0,11 puan."). Sıra cümlesi eklenir. Önceki puan yoksa ya da puan değişmediyse null.
+ * "Bu dönem düştü" ("Kasım'a göre +0,11 puan."). Ekipler arası sıra cümlesi eklenir. Önceki puan yoksa ya da puan değişmediyse null.
  * Noktalar eskiden yeniye, etiketler cümledeki dönem adlarıdır ("Eylül").
  */
 export function trendInsight(input: {
-  sprintName: string;
-  points: readonly SprintDetailTrendPoint[];
+  teamName: string;
+  points: readonly TeamDetailTrendPoint[];
   rank: { position: number; total: number } | null;
-}): SprintDetailInsight | null {
+}): TeamDetailInsight | null {
   const { points } = input;
   const last = points.length - 1;
   const current = points[last]?.value;
@@ -175,13 +176,13 @@ export function trendInsight(input: {
       : `Bu dönem ${up ? "yükseldi" : "düştü"}`;
   const since =
     length >= 3 ? `${toAblative(points[start].label)} bu yana ${change}` : `${toDative(points[start].label)} göre ${change}`;
-  const rank = input.rank ? rankSentence(input.sprintName, input.rank.position, input.rank.total) : null;
+  const rank = input.rank ? rankSentence(input.teamName, input.rank.position, input.rank.total) : null;
   return { kind: up ? "trend-up" : "trend-down", title, body: rank ? `${since} ${rank}` : since };
 }
 
 // --- Yetkinlik içgörüleri ----------------------------------------------------------------------------------------------
 
-type CompetencyRow = Pick<SprintDetailCompetencyChangeRow, "name" | "current" | "delta">;
+type CompetencyRow = Pick<TeamDetailCompetencyChangeRow, "name" | "current" | "delta">;
 type ScoredRow = { name: string; current: number; delta: number | null };
 
 function scoredRows(rows: readonly CompetencyRow[]): ScoredRow[] {
@@ -202,7 +203,7 @@ function biggestIncrease<T extends { name: string; delta: number | null }>(rows:
  * Güçlü alan: en yüksek puanlı yetkinlik. "En güçlü alan: Takım çalışması (4,52)"; açıklama en büyük artış ("En büyük
  * artış ise Problem çözme'de: +0,22."). Puan yoksa null.
  */
-export function strengthInsight(rows: readonly CompetencyRow[]): SprintDetailInsight | null {
+export function strengthInsight(rows: readonly CompetencyRow[]): TeamDetailInsight | null {
   const scored = scoredRows(rows);
   if (scored.length === 0) return null;
   const strongest = highest(scored);
@@ -221,7 +222,7 @@ export function strengthInsight(rows: readonly CompetencyRow[]): SprintDetailIns
  * "Dikkat: Geri bildirime açıklık" / "Ekibin en düşük puanı (3,94) ve bu dönem düşen tek yetkinlik (−0,05)."
  * İkiden az yetkinlik varsa null (güçlü alanla aynı olurdu).
  */
-export function attentionInsight(rows: readonly CompetencyRow[]): SprintDetailInsight | null {
+export function attentionInsight(rows: readonly CompetencyRow[]): TeamDetailInsight | null {
   const scored = scoredRows(rows);
   if (scored.length < 2) return null;
   const weakest = lowest(scored);
@@ -254,7 +255,7 @@ export function attentionInsight(rows: readonly CompetencyRow[]): SprintDetailIn
  * Düşen: Geri bildirime açıklık (0,05 puan)." İkiden çok yetkinlik düştüyse yalnız en çok düşen yazılır ("En çok
  * düşen: …"). Karşılaştırılan yetkinlik yoksa null.
  */
-export function competencyHeadline(rows: readonly Pick<SprintDetailCompetencyChangeRow, "name" | "delta">[]): string | null {
+export function competencyHeadline(rows: readonly Pick<TeamDetailCompetencyChangeRow, "name" | "delta">[]): string | null {
   const compared = rows.filter((row): row is typeof row & { delta: number } => isScore(row.delta));
   if (compared.length === 0) return null;
   const rose = compared.filter((row) => row.delta > 0);
@@ -283,11 +284,11 @@ export function competencyHeadline(rows: readonly Pick<SprintDetailCompetencyCha
 // --- Kişiler ---------------------------------------------------------------------------------------------------------
 
 /** Kişinin genel puanı: gösterilen ve önceki dönem. Ad okunamadıysa null. */
-export type SprintDetailPerson = { name: string | null; current: number | null; previous: number | null };
+export type TeamDetailPerson = { name: string | null; current: number | null; previous: number | null };
 
 type ComparedPerson = { name: string | null; current: number; previous: number; delta: number };
 
-function comparedPeople(people: readonly SprintDetailPerson[]): ComparedPerson[] {
+function comparedPeople(people: readonly TeamDetailPerson[]): ComparedPerson[] {
   return people.flatMap((person) =>
     isScore(person.current) && isScore(person.previous)
       ? [{ ...person, current: person.current, previous: person.previous, delta: roundDelta(person.current, person.previous) }]
@@ -304,22 +305,25 @@ function roundDelta(current: number, previous: number): number {
 const nameOrder = (a: { name: string | null }, b: { name: string | null }) => (a.name ?? "").localeCompare(b.name ?? "", "tr");
 
 /**
- * "Puanı yükselen kişi" kartı: iki dönemde de puanı olan kişilerden puanı artanlar ("6 / 6"), alt yazı en büyük artış
- * ("En büyük artış: Zeynep Demir +0,32"; ad yoksa ya da artan yoksa null). Önceki dönemle karşılaştırılan kişi yoksa
- * null (kart gizlenir).
+ * "Puanı yükselen kişi" kartı: iki dönemde de puanı olan kişilerden puanı artanlar ("6 / 6"). Alt yazı en büyük artış
+ * ("En büyük artış: Zeynep Demir +0,32"); ad yoksa (direktör kişi adı görmez, ADR-0005) ya da artan yoksa yalnız
+ * karşılaştırılan dönem ("Kasım'a göre"; dönem verilmezse null). Önceki dönemle karşılaştırılan kişi yoksa null (kart
+ * gizlenir).
  */
 export function improvedPeopleStat(
-  people: readonly SprintDetailPerson[] | null,
+  people: readonly TeamDetailPerson[] | null,
+  previousLabel: string | null = null,
 ): { improved: number; total: number; caption: string | null } | null {
   if (people === null) return null;
   const compared = comparedPeople(people);
   if (compared.length === 0) return null;
   const improved = compared.filter((person) => person.delta > 0);
   const best = improved.toSorted((a, b) => b.delta - a.delta || nameOrder(a, b))[0];
+  const fallback = previousLabel === null ? null : `${toDative(previousLabel)} göre`;
   return {
     improved: improved.length,
     total: compared.length,
-    caption: best?.name ? `En büyük artış: ${best.name} ${formatSignedDelta(best.delta)}` : null,
+    caption: best?.name ? `En büyük artış: ${best.name} ${formatSignedDelta(best.delta)}` : fallback,
   };
 }
 
@@ -328,7 +332,7 @@ export function improvedPeopleStat(
 const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLocaleLowerCase("tr");
 
 /** Bilinen yetkinlikler için öneri şablonu (ada göre, büyük/küçük harf yok sayılır). */
-const FOCUS_TEMPLATES: ReadonlyMap<string, SprintDetailRecommendation> = new Map(
+const FOCUS_TEMPLATES: ReadonlyMap<string, TeamDetailRecommendation> = new Map(
   [
     {
       name: "Geri bildirime açıklık",
@@ -364,7 +368,7 @@ const FOCUS_TEMPLATES: ReadonlyMap<string, SprintDetailRecommendation> = new Map
 );
 
 /** En düşük puanlı yetkinliğe odak önerisi: bilinen yetkinlikte şablon, değilse genel cümle. */
-export function focusRecommendation(name: string, score: number): SprintDetailRecommendation {
+export function focusRecommendation(name: string, score: number): TeamDetailRecommendation {
   return (
     FOCUS_TEMPLATES.get(nameKey(name)) ?? {
       title: `${name.trim()} alanına odaklanın`,
@@ -374,18 +378,19 @@ export function focusRecommendation(name: string, score: number): SprintDetailRe
 }
 
 /**
- * Direktör için öneriler (en çok 3), sırayla:
+ * Öneriler (en çok 3), sırayla:
  * 1. En düşük puanlı yetkinliğe odak (focusRecommendation).
  * 2. En düşük puanlı kişiyle birebir: "Can Öztürk ile birebir görüşün" / "Ekibin en düşük puanı (3,90). Artış var
- *    (+0,12) ama destek planı netleşmeli." Kişi verisi (adıyla, en az iki kişi) yoksa atlanır.
+ *    (+0,12) ama destek planı netleşmeli." Kişi verisi (adıyla, en az iki kişi) yoksa atlanır; direktörde kişi adı
+ *    okunmadığı için (ADR-0005) bu madde hiç çıkmaz.
  * 3. Başarıyı görünür kılın: en büyük yetkinlik artışı ve en çok yükselen kişi ("Problem çözmedeki artışı ekip
  *    toplantısında paylaşın; Zeynep Demir'in gelişimini takdir edin."). İkisi de yoksa atlanır.
  */
 export function buildRecommendations(input: {
   competencies: readonly CompetencyRow[];
-  people: readonly SprintDetailPerson[] | null;
-}): SprintDetailRecommendation[] {
-  const recommendations: SprintDetailRecommendation[] = [];
+  people: readonly TeamDetailPerson[] | null;
+}): TeamDetailRecommendation[] {
+  const recommendations: TeamDetailRecommendation[] = [];
   const scored = scoredRows(input.competencies);
   if (scored.length > 0) {
     const weakest = lowest(scored);

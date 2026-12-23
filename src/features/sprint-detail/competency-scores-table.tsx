@@ -1,4 +1,4 @@
-// Sprint detayındaki "Yetkinlik puanları" tablo kartı (088): yetkinlik başına öz, ekip ve yönetici puanı, ortalama (kalın,
+// Ekip detayındaki "Yetkinlik puanları" tablo kartı (088): yetkinlik başına öz, ekip ve yönetici puanı, ortalama (kalın,
 // büyük) ve önceki döneme göre değişim (yeşil ▲ / kırmızı ▼). En yüksek ortalamalı satırda yeşil "EN YÜKSEK", en düşükte
 // kırmızı "EN DÜŞÜK" rozeti (rozet modelden gelir). Başlıklar büyük harfle yazılır (CSS uppercase Türkçe İ'yi bozar). Satır çizgili tablo; dar ekranda yatay kaydırılır, ilk sütun sabit.
 // Kart yoksa (null) ya da satır yoksa hiçbir şey çizilmez. Server Component.
@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { formatScore } from "@/features/team-results/results-overview";
 
-import type { SprintDetailCompetencyScoreRow, SprintDetailModel } from "./model";
+import type { TeamDetailCompetencyScoreRow, TeamDetailModel } from "./model";
 
 const BADGE: Record<"highest" | "lowest", { label: string; className: string }> = {
   highest: {
@@ -90,7 +90,7 @@ function HeaderCell({ children, align = "right" }: { children: ReactNode; align?
   );
 }
 
-function Row({ row }: { row: SprintDetailCompetencyScoreRow }) {
+function Row({ row }: { row: TeamDetailCompetencyScoreRow }) {
   const number = "px-4 py-3.5 text-right whitespace-nowrap tabular-nums";
   return (
     <tr className="border-t border-[var(--border-default)] hover:bg-[var(--accent-subtle)]">
@@ -111,7 +111,7 @@ function Row({ row }: { row: SprintDetailCompetencyScoreRow }) {
   );
 }
 
-export function CompetencyScoresTable({ scores }: { scores: SprintDetailModel["competencyScores"] }) {
+export function CompetencyScoresTable({ scores }: { scores: TeamDetailModel["competencyScores"] }) {
   if (scores === null || scores.rows.length === 0) return null;
   return (
     <section

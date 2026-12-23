@@ -1,8 +1,8 @@
-// Sprint detayındaki "Direktör için öneriler" kartı (088): numaralı maddeler; amber yuvarlak numara, kalın başlık, gri
+// Ekip detayındaki "Öneriler" kartı (088; direktör ve program ekibi aynı başlığı görür): numaralı maddeler; amber yuvarlak numara, kalın başlık, gri
 // açıklama. Maddeler kurallardan (insights.ts) hazır gelir; madde yoksa kart çizilmez. Server Component.
-import type { SprintDetailRecommendation } from "./model";
+import type { TeamDetailRecommendation } from "./model";
 
-export function Recommendations({ items }: { items: readonly SprintDetailRecommendation[] }) {
+export function Recommendations({ items }: { items: readonly TeamDetailRecommendation[] }) {
   if (items.length === 0) return null;
   return (
     <section
@@ -12,9 +12,9 @@ export function Recommendations({ items }: { items: readonly SprintDetailRecomme
     >
       <div className="flex flex-col gap-1">
         <h2 id="recommendations-title" className="text-h3">
-          Direktör için öneriler
+          Öneriler
         </h2>
-        <p className="text-sm text-[var(--text-secondary)]">Bu dönemin sonuçlarına göre</p>
+        <p className="text-sm text-[var(--text-secondary)]">Ekibin bu dönemdeki sonuçlarına göre</p>
       </div>
       <ol className="flex flex-col gap-4">
         {items.map((item, index) => (

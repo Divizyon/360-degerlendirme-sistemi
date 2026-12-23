@@ -1,9 +1,8 @@
-// Sprint detayı sayfası (088): sonuçlar ekranındaki "Sprint detayı →" bağlantılarının açtığı sayfa. Yukarıdan aşağıya:
-// geri bağlantısı; başlık satırı (sprint adı, örnekse "Örnek veri" rozeti ve görünür not, gri bilgi satırı, ince
-// ayırıcı); büyük iki sütunlu kart (solda büyük puan, değişim ve üç içgörü; sağda turuncu puan seyri grafiği);
-// istatistik kartları; yetkinlik değişim kartı; "Yetkinlik puanları" tablosu; "Direktör için öneriler".
-// Modelde boş (null ya da boş liste) gelen bölümün kartı çizilmez. Server Component; hesap yok, her şey
-// SprintDetailModel'den (sample.ts / data.ts) hazır gelir.
+// Ekip detayı sayfası (088; sprint + ekip): sonuçlar ekranındaki "Ekip detayı" bağlantılarının açtığı sayfa. Yukarıdan
+// aşağıya: geri bağlantısı; başlık satırı (ekip adı ve sprint adı, gri bilgi satırı, ince ayırıcı); büyük iki sütunlu
+// kart (solda büyük puan, değişim ve tabanın kaynağı, üç içgörü; sağda turuncu puan seyri grafiği); istatistik kartları;
+// yetkinlik değişim kartı; "Yetkinlik puanları" tablosu; "Öneriler". Modelde boş (null ya da boş liste) gelen bölümün
+// kartı çizilmez. Server Component; hesap yok, her şey TeamDetailModel'den (data.ts) hazır gelir.
 import { BackLink } from "@/components/ui-kit/back-link";
 
 import { cn } from "@/lib/utils";
@@ -11,35 +10,21 @@ import { formatScore } from "@/features/team-results/results-overview";
 
 import { CompetencyChangeBars } from "./competency-change-bars";
 import { CompetencyScoresTable } from "./competency-scores-table";
-import type { SprintDetailInsight, SprintDetailModel } from "./model";
+import type { TeamDetailInsight, TeamDetailModel } from "./model";
 import { Recommendations } from "./recommendations";
 import { StatCards } from "./stat-cards";
 import { TrendChart } from "./trend-chart";
 
-export const BACK_LINK_LABEL = "Tüm sprintlere dön";
-/** Örnek veri modunda başlığın altındaki görünür açıklama (role="status"); rozetin title'ı da aynı metin. */
-export const SPRINT_DETAIL_SAMPLE_NOTE = "Bu sayfa örnek veriyle gösteriliyor; puanlar ve kişiler gerçek değildir.";
+export const BACK_LINK_LABEL = "Tüm ekiplere dön";
 
-/** Başlığın altındaki gri satır: "Sprint detayı · Aralık 2026 dönemi · 6 kişi". */
-export function sprintDetailMeta(model: Pick<SprintDetailModel, "iterationName" | "peopleCount">): string {
+/** Başlığın altındaki gri satır: "Ekip detayı · Aralık 2026 dönemi · 6 kişi". */
+export function teamDetailMeta(model: Pick<TeamDetailModel, "iterationName" | "peopleCount">): string {
   const parts = [
-    "Sprint detayı",
+    "Ekip detayı",
     model.iterationName.trim() === "" ? null : `${model.iterationName.trim()} dönemi`,
     model.peopleCount === null ? null : `${model.peopleCount} kişi`,
   ];
   return parts.filter((part): part is string => part !== null).join(" · ");
-}
-
-function SampleDataBadge() {
-  return (
-    <span
-      data-slot="sample-data-badge"
-      title={SPRINT_DETAIL_SAMPLE_NOTE}
-      className="ml-3 inline-flex items-center rounded-full bg-[var(--accent-subtle)] px-2.5 py-0.5 align-middle font-sans text-xs font-semibold tracking-normal text-[var(--status-warning-fg)]"
-    >
-      Örnek veri
-    </span>
-  );
 }
 
 function ScoreDeltaLine({ delta, previousCaption }: { delta: number | null; previousCaption: string | null }) {
@@ -77,14 +62,14 @@ function ScoreDeltaLine({ delta, previousCaption }: { delta: number | null; prev
   );
 }
 
-const INSIGHT_ICON: Record<SprintDetailInsight["kind"], { glyph: string; tone: "success" | "error" }> = {
+const INSIGHT_ICON: Record<TeamDetailInsight["kind"], { glyph: string; tone: "success" | "error" }> = {
   "trend-up": { glyph: "▲", tone: "success" },
   "trend-down": { glyph: "▼", tone: "error" },
   strength: { glyph: "★", tone: "success" },
   attention: { glyph: "!", tone: "error" },
 };
 
-function InsightRow({ insight }: { insight: SprintDetailInsight }) {
+function InsightRow({ insight }: { insight: TeamDetailInsight }) {
   const icon = INSIGHT_ICON[insight.kind];
   return (
     <li className="flex items-start gap-3" data-insight={insight.kind}>
@@ -107,12 +92,12 @@ function InsightRow({ insight }: { insight: SprintDetailInsight }) {
   );
 }
 
-function hasTrend(model: SprintDetailModel): boolean {
+function hasTrend(model: TeamDetailModel): boolean {
   return model.trend.points.some((point) => point.value !== null);
 }
 
 /** Büyük iki sütunlu kart; puan, içgörü ve seyrin hiçbiri yoksa çizilmez. */
-function SprintHeroCard({ model }: { model: SprintDetailModel }) {
+function HeroCard({ model }: { model: TeamDetailModel }) {
   const showTrend = hasTrend(model);
   if (model.score === null && model.insights.length === 0 && !showTrend) return null;
   return (
@@ -158,24 +143,21 @@ function SprintHeroCard({ model }: { model: SprintDetailModel }) {
   );
 }
 
-export function SprintDetailView({ model }: { model: SprintDetailModel }) {
+export function TeamDetailView({ model }: { model: TeamDetailModel }) {
   return (
     <div className="flex flex-col gap-6">
       {/* #236: ortak geri bağlantısı (ui-kit BackLink). */}
       <BackLink href={model.backHref}>{BACK_LINK_LABEL}</BackLink>
       <header className="flex flex-col gap-2 border-b border-[var(--border-default)] pb-5">
         <h1>
-          {model.sprintName}
-          {model.sample && <SampleDataBadge />}
+          {model.teamName}
+          <span data-slot="sprint-name" className="font-normal text-[var(--text-secondary)]">
+            {` · ${model.sprintName}`}
+          </span>
         </h1>
-        {model.sample && (
-          <p role="status" data-slot="sample-data-note" className="text-sm text-[var(--text-secondary)]">
-            {SPRINT_DETAIL_SAMPLE_NOTE}
-          </p>
-        )}
-        <p className="text-[var(--text-secondary)]">{sprintDetailMeta(model)}</p>
+        <p className="text-[var(--text-secondary)]">{teamDetailMeta(model)}</p>
       </header>
-      <SprintHeroCard model={model} />
+      <HeroCard model={model} />
       <StatCards stats={model.stats} />
       <CompetencyChangeBars change={model.competencyChange} />
       <CompetencyScoresTable scores={model.competencyScores} />

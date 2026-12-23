@@ -1,6 +1,6 @@
 "use client";
 
-// Sprint detayındaki büyük kartın sağ sütunu (088): sprintin son dönemlerdeki genel puanı. Turuncu çizgi, aşağı doğru
+// Ekip detayındaki büyük kartın sağ sütunu (088): ekibin son dönemlerdeki genel puanı. Turuncu çizgi, aşağı doğru
 // solan turuncu dolgu; her noktada değer etiketi, son nokta büyük ve kalın. X ekseninde ay adları, son ay kalın. Y ekseni
 // çizilmez, grafik kendi değer aralığına yakınlaştırılır. Hesap yok; noktalar modelden hazır gelir.
 import { useId, type ReactNode } from "react";
@@ -9,7 +9,7 @@ import { Area, AreaChart, XAxis, YAxis, type DotItemDotProps, type XAxisTickCont
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { formatScore } from "@/features/team-results/results-overview";
 
-import type { SprintDetailTrendPoint } from "./model";
+import type { TeamDetailTrendPoint } from "./model";
 
 const TREND_CHART_HEIGHT = 220;
 export const TREND_COLOR = "var(--accent-default)";
@@ -24,12 +24,12 @@ export function trendDomain(values: readonly number[]): [number, number] {
 }
 
 /** Ekran okuyucu metni: "Genel puan seyri: Eylül 4,08, Ekim 4,12, Kasım 4,20, Aralık 4,31". */
-export function trendDescription(points: readonly SprintDetailTrendPoint[]): string {
+export function trendDescription(points: readonly TeamDetailTrendPoint[]): string {
   const parts = points.map((point) => `${point.label} ${point.value === null ? "puan yok" : formatScore(point.value)}`);
   return `Genel puan seyri: ${parts.join(", ") || "puan yok"}`;
 }
 
-function lastValueIndex(points: readonly SprintDetailTrendPoint[]): number {
+function lastValueIndex(points: readonly TeamDetailTrendPoint[]): number {
   for (let index = points.length - 1; index >= 0; index -= 1) if (points[index]?.value !== null) return index;
   return -1;
 }
@@ -42,7 +42,7 @@ export function TrendChartBody({
   points,
   gradientId,
 }: {
-  points: readonly SprintDetailTrendPoint[];
+  points: readonly TeamDetailTrendPoint[];
   gradientId: string;
 }) {
   const data = points.map((point, index) => ({ i: index, label: point.label, value: point.value }));
@@ -126,7 +126,7 @@ export function TrendChartBody({
   );
 }
 
-export function TrendChart({ points }: { points: readonly SprintDetailTrendPoint[] }) {
+export function TrendChart({ points }: { points: readonly TeamDetailTrendPoint[] }) {
   const gradientId = `sprint-trend-${useId().replace(/:/g, "")}`;
   const config = { value: { label: "Genel puan", color: TREND_COLOR } } satisfies ChartConfig;
   return (

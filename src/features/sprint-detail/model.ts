@@ -1,15 +1,12 @@
-// Sprint detay sayfasının (088) veri sözleşmesi ve modeli kuran saf fonksiyon. Arayüz (sprint-detail-view) yalnız bu
-// modeli okur; örnek veri (sample.ts) ve gerçek veri (load-sprint-detail.ts) aynı fonksiyondan (buildSprintDetailModel)
-// geçer. Okunamayan bölüm null olur ve arayüz o kartı gizler. Sprint puanı, değişimi, seyri, katılımı ve yetkinlik
-// değişimleri sonuçlar özetiyle (buildResultsSummaryModel) aynı kurallardan gelir; iki ekranın sayıları aynıdır.
+// Ekip detayı sayfasının (088; sprint + ekip) veri sözleşmesi ve modeli kuran saf fonksiyon. Arayüz
+// (sprint-detail-view) yalnız bu modeli okur; gerçek veri load-sprint-detail.ts'den gelir. Okunamayan bölüm null olur ve
+// arayüz o kartı gizler. Ekibin puanı, değişimi (önceki dönem tabanı: a/b/c kuralı, team-baseline.ts), seyri, katılımı ve
+// yetkinlik değişimleri sonuçlar özetiyle (buildTeamSummaryModel) aynı kurallardan gelir; iki ekranın sayıları aynıdır.
 import { competencyDelta } from "@/features/team-results/competency-changes";
 import type { ResultsOverviewData } from "@/features/team-results/overview-rows";
-import {
-  buildResultsSummaryModel,
-  sprintPreviousCaption,
-  toDative,
-  toLocativeKi,
-} from "@/features/team-results/results-overview";
+import { toDative, toLocativeKi } from "@/features/team-results/results-overview";
+import type { BaselineSource } from "@/features/team-results/team-baseline";
+import { buildTeamSummaryModel } from "@/features/team-results/team-summary";
 
 import {
   attentionInsight,
@@ -17,27 +14,26 @@ import {
   competencyHeadline,
   improvedPeopleStat,
   rankCaption,
-  sprintRank,
   strengthInsight,
+  teamRank,
   trendInsight,
-  type SprintDetailPerson,
+  type TeamDetailPerson,
 } from "./insights";
 
+export type TeamDetailInsightKind = "trend-up" | "trend-down" | "strength" | "attention";
 
-export type SprintDetailInsightKind = "trend-up" | "trend-down" | "strength" | "attention";
+export type TeamDetailInsight = { kind: TeamDetailInsightKind; title: string; body: string };
 
-export type SprintDetailInsight = { kind: SprintDetailInsightKind; title: string; body: string };
+export type TeamDetailTrendPoint = { label: string; value: number | null };
 
-export type SprintDetailTrendPoint = { label: string; value: number | null };
-
-export type SprintDetailCompetencyChangeRow = {
+export type TeamDetailCompetencyChangeRow = {
   name: string;
   previous: number | null;
   current: number | null;
   delta: number | null;
 };
 
-export type SprintDetailCompetencyScoreRow = {
+export type TeamDetailCompetencyScoreRow = {
   name: string;
   self: number | null;
   team: number | null;
@@ -47,21 +43,21 @@ export type SprintDetailCompetencyScoreRow = {
   badge: "highest" | "lowest" | null;
 };
 
-export type SprintDetailRecommendation = { title: string; body: string };
+export type TeamDetailRecommendation = { title: string; body: string };
 
-export type SprintDetailModel = {
-  key: string;
-  sample: boolean;
+export type TeamDetailModel = {
+  /** Ekip adı (sayfa başlığı). */
+  teamName: string;
   sprintName: string;
   iterationName: string;
   peopleCount: number | null;
   backHref: string;
   score: number | null;
   delta: number | null;
-  /** "Kasım'da 4,20" */
+  /** Önceki dönem tabanı ve kaynağı: "Kasım'da 4,20", "Üyelerin Kasım puanı 4,05", "Yeni ekip"; önceki dönem yoksa null. */
   previousCaption: string | null;
-  insights: SprintDetailInsight[];
-  trend: { title: string; subtitle: string; points: SprintDetailTrendPoint[] };
+  insights: TeamDetailInsight[];
+  trend: { title: string; subtitle: string; points: TeamDetailTrendPoint[] };
   stats: {
     rank: { position: number; total: number; caption: string } | null;
     participation: { percent: number | null; submitted: number; expected: number } | null;
@@ -73,36 +69,38 @@ export type SprintDetailModel = {
     previousLabel: string;
     currentLabel: string;
     footnote: string;
-    rows: SprintDetailCompetencyChangeRow[];
+    rows: TeamDetailCompetencyChangeRow[];
   } | null;
   competencyScores: {
     subtitle: string;
-    rows: SprintDetailCompetencyScoreRow[];
+    rows: TeamDetailCompetencyScoreRow[];
   } | null;
-  recommendations: SprintDetailRecommendation[];
+  recommendations: TeamDetailRecommendation[];
 };
 
-/** Yetkinliğin ilişki bazında puanı (gösterilen dönem): öz, ekip (akran), yönetici (mentor). */
-export type SprintDetailRelationScore = {
+/** Yetkinliğin ilişki bazında puanı (ekibin gösterilen dönemi): öz, ekip (akran), yönetici (mentor). */
+export type TeamDetailRelationScore = {
   competencyId: string;
   self: number | null;
   team: number | null;
   manager: number | null;
 };
 
-export type SprintDetailInput = {
-  key: string;
-  sample: boolean;
+export type TeamDetailInput = {
   backHref: string;
-  /** Sonuçlar özetinin verisi (overview-rows.ts): dönemler, sprint çizgileri, katılım ve birleşik yetkinlik puanları. */
+  /** Sonuçlar özetinin verisi (overview-rows.ts): dönemler ve sprint + ekip kartları (teamRows). */
   overview: ResultsOverviewData;
-  /** Sprintin çizgi kimliği (OverviewRow.sprintId). */
   sprintId: number;
+  /** ortak.squads.id */
+  teamId: number;
   /** Yetkinlik × ilişki puanları; okunamadıysa null (tablonun ÖZ / EKİP / YÖNETİCİ sütunları "—"). */
-  relationScores: readonly SprintDetailRelationScore[] | null;
-  /** Kişi genel puanları (gösterilen ve önceki dönem); okunamadıysa null (kişi kartı ve kişi önerileri gizlenir). */
-  people: readonly SprintDetailPerson[] | null;
-  /** Gösterilen dönemin yazılı yorum sayısı; okunamadıysa null (kart gizlenir). */
+  relationScores: readonly TeamDetailRelationScore[] | null;
+  /**
+   * Ekibin kişilerinin genel puanları (gösterilen ve önceki dönem); okunamadıysa null (kişi kartı gizlenir). Direktörde
+   * adlar null'dır (ADR-0005): kişi önerisi çıkmaz, kartta yalnız sayı kalır.
+   */
+  people: readonly TeamDetailPerson[] | null;
+  /** Ekibin gösterilen dönemdeki yazılı yorum sayısı; okunamadıysa null (kart gizlenir). */
   commentCount: number | null;
 };
 
@@ -113,6 +111,29 @@ function round2(value: number | null | undefined): number | null {
   if (!isScore(value)) return null;
   const rounded = Math.round((value + Math.sign(value) * Number.EPSILON) * 100) / 100;
   return rounded === 0 ? 0 : rounded;
+}
+
+/** "Kasım", "Ekim ve Kasım", "Eylül, Ekim ve Kasım". */
+function joinLabels(labels: readonly string[]): string {
+  if (labels.length <= 1) return labels.join("");
+  return `${labels.slice(0, -1).join(", ")} ve ${labels.at(-1)}`;
+}
+
+/**
+ * Yetkinlik değişimi kartının dipnotu: ortadaki çizginin hangi tabandan geldiği (a: ekibin puanı, b: üyelerin puanı).
+ */
+export function competencyFootnote(
+  sources: ReadonlySet<BaselineSource>,
+  previousLabel: string,
+  currentLabel: string,
+): string {
+  const line =
+    sources.size === 1 && sources.has("team")
+      ? `Ortadaki çizgi ekibin ${previousLabel} puanıdır.`
+      : sources.size === 1 && sources.has("members")
+        ? `Ortadaki çizgi üyelerin ${previousLabel} puanıdır.`
+        : `Ortadaki çizgi ${previousLabel} puanıdır (ekibin ya da üyelerin).`;
+  return `${line} Çubuk ne kadar uzunsa ${toLocativeKi(currentLabel)} değişim o kadar büyüktür.`;
 }
 
 /** Grafik alt yazısının dönem aralığı: "Eylül – Aralık 2026"; yıllar farklıysa "Ekim 2025 – Ocak 2026". */
@@ -127,14 +148,16 @@ export function periodRangeLabel(
 }
 
 /**
- * Sprint detayının modeli. Sprint gösterilen dönemde yoksa null. Değişimler aynı adlı sprintin bir önceki dönemine
- * göredir (sonuçlar özetiyle aynı); yetkinlik farkları competencyDelta ile (yetkinlik değişimi tablosuyla aynı).
+ * Ekip detayının modeli. Ekip gösterilen dönemde bu sprintte yoksa null. Değişimler ekibin bir önceki dönem tabanına
+ * göredir (a/b/c, sonuçlar özetiyle aynı); yetkinlik farkları competencyDelta ile (yetkinlik değişimi tablosuyla aynı).
  */
-export function buildSprintDetailModel(input: SprintDetailInput): SprintDetailModel | null {
+export function buildTeamDetailModel(input: TeamDetailInput): TeamDetailModel | null {
   const { overview } = input;
-  const summary = buildResultsSummaryModel(overview);
-  const card = summary.cards.find((item) => item.sprintId === input.sprintId);
-  if (!card) return null;
+  const summary = buildTeamSummaryModel(overview);
+  const group = summary.groups.find((item) => item.sprintId === input.sprintId);
+  const card = group?.cards.find((item) => item.teamId === input.teamId);
+  const row = overview.teamRows?.find((item) => item.sprintId === input.sprintId && item.teamId === input.teamId);
+  if (!group || !card || !row) return null;
 
   const periods = overview.periods;
   const currentIndex = periods.findIndex((period) => period.iterationId === overview.iterationId);
@@ -146,57 +169,54 @@ export function buildSprintDetailModel(input: SprintDetailInput): SprintDetailMo
   };
   const previous = currentIndex > 0 ? periods[currentIndex - 1] : null;
 
-  // Seyir: kartın noktaları (son ≤4 dönem); eksende ve cümlelerde ayın tam adı.
+  // Seyir: kartın noktaları (son ≤4 dönem; önceki dönemler ekibin tabanı); eksende ve cümlelerde ayın tam adı.
   const kept = periods.slice(Math.max(0, currentIndex + 1 - card.points.length), currentIndex + 1);
   const points = card.points.map((point, index) => ({ label: kept[index]?.label ?? point.label, value: point.value }));
+  const memberLabels = card.points.flatMap((point, index) =>
+    point.source === "members" ? [kept[index]?.label ?? point.label] : [],
+  );
   const firstPeriod = kept[0] ?? current;
 
-  const rankInfo = isScore(card.score) ? sprintRank(card.name, summary.cards) : null;
+  const rankInfo = isScore(card.score)
+    ? teamRank(
+        card.teamId,
+        group.cards.map((item) => ({ teamId: item.teamId, name: item.name, score: item.score })),
+      )
+    : null;
   const rank = rankInfo
     ? { position: rankInfo.position, total: rankInfo.ranked.length, caption: rankCaption(rankInfo.ranked, rankInfo.position) }
     : null;
 
-  // Yetkinlikler: sprint çizgisinin birleşik yetkinlik puanları, gösterilen ve önceki dönem.
-  const competencyIds: { id: string; name: string }[] = [];
-  for (const row of overview.competencyRows ?? []) {
-    if (row.sprintId !== input.sprintId || row.iterationId !== current.iterationId) continue;
-    if (!competencyIds.some((item) => item.id === row.competencyId)) competencyIds.push({ id: row.competencyId, name: row.name });
-  }
-  const scoreOf = (iterationId: number | undefined, competencyId: string) =>
-    iterationId === undefined
-      ? null
-      : (overview.competencyRows?.find(
-          (row) => row.iterationId === iterationId && row.sprintId === input.sprintId && row.competencyId === competencyId,
-        )?.average ?? null);
-  const competencyRows = competencyIds.map((competency) => {
-    const currentScore = scoreOf(current.iterationId, competency.id);
-    const previousScore = scoreOf(previous?.iterationId, competency.id);
-    return {
-      id: competency.id,
-      name: competency.name,
-      previous: round2(previousScore),
-      current: round2(currentScore),
-      delta: competencyDelta(currentScore, previousScore),
-    };
-  });
+  // Yetkinlikler: kartın gösterilen dönem puanı ve önceki dönem tabanı (a/b/c).
+  const competencyRows = row.competencies.map((competency) => ({
+    id: competency.competencyId,
+    name: competency.name,
+    previous: round2(competency.baseline?.value),
+    current: round2(competency.average),
+    delta: competencyDelta(competency.average, competency.baseline?.value),
+    source: competency.baseline?.source ?? null,
+  }));
 
   const headline = previous ? competencyHeadline(competencyRows) : null;
+  const sources = new Set(
+    competencyRows.flatMap((item) => (item.source !== null && isScore(item.delta) ? [item.source] : [])),
+  );
   const competencyChange =
     previous && headline !== null
       ? {
           headline,
           previousLabel: previous.label,
           currentLabel: current.label,
-          footnote: `Ortadaki çizgi ${previous.label} puanıdır. Çubuk ne kadar uzunsa ${toLocativeKi(current.label)} değişim o kadar büyüktür.`,
+          footnote: competencyFootnote(sources, previous.label, current.label),
           rows: competencyRows.map(({ name, previous: before, current: now, delta }) => ({ name, previous: before, current: now, delta })),
         }
       : null;
 
   const relationById = new Map((input.relationScores ?? []).map((item) => [item.competencyId, item]));
-  const averages = competencyRows.flatMap((row) => (isScore(row.current) ? [row.current] : []));
+  const averages = competencyRows.flatMap((item) => (isScore(item.current) ? [item.current] : []));
   const top = averages.length > 1 ? Math.max(...averages) : null;
   const bottom = averages.length > 1 ? Math.min(...averages) : null;
-  const scoredRows = competencyRows.filter((row) => isScore(row.current));
+  const scoredRows = competencyRows.filter((item) => isScore(item.current));
   const competencyScores =
     scoredRows.length > 0
       ? {
@@ -204,23 +224,23 @@ export function buildSprintDetailModel(input: SprintDetailInput): SprintDetailMo
             current.name,
             input.relationScores === null ? "yetkinlik ortalamaları" : "kim nasıl puanladı",
           ].join(" · ") + (previous && competencyChange ? ` ve ${toDative(previous.label)} göre değişim` : ""),
-          rows: scoredRows.map((row) => {
-            const relation = relationById.get(row.id);
+          rows: scoredRows.map((item) => {
+            const relation = relationById.get(item.id);
             const badge: "highest" | "lowest" | null =
               top !== null && bottom !== null && top !== bottom
-                ? row.current === top
+                ? item.current === top
                   ? "highest"
-                  : row.current === bottom
+                  : item.current === bottom
                     ? "lowest"
                     : null
                 : null;
             return {
-              name: row.name,
+              name: item.name,
               self: round2(relation?.self),
               team: round2(relation?.team),
               manager: round2(relation?.manager),
-              average: row.current,
-              delta: row.delta,
+              average: item.current,
+              delta: item.delta,
               badge,
             };
           }),
@@ -228,32 +248,33 @@ export function buildSprintDetailModel(input: SprintDetailInput): SprintDetailMo
       : null;
 
   const insights = [
-    trendInsight({ sprintName: card.name, points, rank: rank && { position: rank.position, total: rank.total } }),
+    trendInsight({ teamName: card.name, points, rank: rank && { position: rank.position, total: rank.total } }),
     strengthInsight(competencyRows),
     attentionInsight(competencyRows),
   ].filter((item) => item !== null);
 
   const people = card.people;
+  const subtitle = `${periodRangeLabel(firstPeriod, current)} genel puan ortalaması`;
   return {
-    key: input.key,
-    sample: input.sample,
-    sprintName: card.name,
+    teamName: card.name,
+    sprintName: card.sprintName,
     iterationName: current.name,
     peopleCount: people,
     backHref: input.backHref,
     score: card.score,
     delta: card.delta,
-    previousCaption: sprintPreviousCaption(card, previous?.label ?? null),
+    previousCaption: card.baselineCaption,
     insights,
     trend: {
       title: `${card.name} puanının seyri`,
-      subtitle: `${periodRangeLabel(firstPeriod, current)} genel puan ortalaması`,
+      subtitle:
+        memberLabels.length === 0 ? subtitle : `${subtitle}. ${joinLabels(memberLabels)} için üyelerin puanı gösteriliyor.`,
       points,
     },
     stats: {
       rank,
       participation: card.participation.expected > 0 ? card.participation : null,
-      improvedPeople: previous ? improvedPeopleStat(input.people) : null,
+      improvedPeople: previous ? improvedPeopleStat(input.people, previous.label) : null,
       comments:
         input.commentCount === null
           ? null

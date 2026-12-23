@@ -1,4 +1,4 @@
-// Sprint detayındaki yetkinlik değişim kartı (088). Yukarıdan aşağıya:
+// Ekip detayındaki yetkinlik değişim kartı (088). Yukarıdan aşağıya:
 // - kalın başlık cümlesi ("6 yetkinliğin 5'i arttı. …"), modelden hazır gelir;
 // - lejant: ortada kırmızı "← Azaldı" ve yeşil "Arttı →", sağda gri "Kasım → Aralık";
 // - yetkinlik başına bir satır: solda ad; ortada dikey eksen, artış yeşil çubuk sağa (değer çubuğun sağında), azalış
@@ -9,9 +9,9 @@
 import { cn } from "@/lib/utils";
 import { formatScore, formatSignedDelta } from "@/features/team-results/results-overview";
 
-import type { SprintDetailModel } from "./model";
+import type { TeamDetailModel } from "./model";
 
-type CompetencyChange = NonNullable<SprintDetailModel["competencyChange"]>;
+type CompetencyChange = NonNullable<TeamDetailModel["competencyChange"]>;
 
 /** Çubuğun yarım alandaki payı (0–80, yüzde): en büyük değişim yarım alanın %80'i; değer yazısına yer kalır. */
 export function changeBarShare(delta: number, maxChange: number): number {
@@ -69,7 +69,7 @@ export function DivergingBar({ delta, maxChange }: { delta: number | null; maxCh
   );
 }
 
-export function CompetencyChangeBars({ change }: { change: SprintDetailModel["competencyChange"] }) {
+export function CompetencyChangeBars({ change }: { change: TeamDetailModel["competencyChange"] }) {
   if (change === null || change.rows.length === 0) return null;
   const maxChange = maxAbsChange(change.rows);
   return <CompetencyChangeCard change={change} maxChange={maxChange} />;

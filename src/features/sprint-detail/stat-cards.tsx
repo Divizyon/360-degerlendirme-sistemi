@@ -1,4 +1,4 @@
-// Sprint detayındaki istatistik kartları (088): sıra, katılım, puanı yükselen kişi ve yazılı yorum. Geniş ekranda tek
+// Ekip detayındaki istatistik kartları (088): ekipler arası sıra, katılım, puanı yükselen kişi ve yazılı yorum. Geniş ekranda tek
 // satır; sütun sayısı görünen kart sayısına eşit (4 → 4, 3 → 3, 2 → 2), böylece alt satırda tek kart kalmaz. Orta ekranda
 // 2, dar ekranda 1 sütun. Kartlar eşit boyda: etiket üstte, büyük değer altında, açıklama en altta hizalı. Verisi olmayan
 // kart (model alanı null) çizilmez; hiçbiri yoksa bölüm de çizilmez. Server Component; değerler modelden hazır gelir.
@@ -6,9 +6,9 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-import type { SprintDetailModel } from "./model";
+import type { TeamDetailModel } from "./model";
 
-type Stats = SprintDetailModel["stats"];
+type Stats = TeamDetailModel["stats"];
 
 /** `suffix`, büyük değerin hemen yanında küçük ve soluk yazılır (sıra kartında "1." + "/ 4"). */
 type StatCard = {
@@ -32,7 +32,7 @@ export function statCards(stats: Stats): StatCard[] {
   if (stats.rank !== null) {
     cards.push({
       id: "rank",
-      label: "Sprintler arası sıra",
+      label: "Ekipler arası sıra",
       value: `${stats.rank.position}.`,
       suffix: `/ ${stats.rank.total}`,
       caption: stats.rank.caption || null,
@@ -116,7 +116,7 @@ export function StatCards({ stats }: { stats: Stats }) {
   if (cards.length === 0) return null;
   return (
     <section
-      aria-label="Sprint istatistikleri"
+      aria-label="Ekip istatistikleri"
       data-stat-count={cards.length}
       className={cn("grid grid-cols-1 items-stretch gap-4", statGridClass(cards.length))}
     >

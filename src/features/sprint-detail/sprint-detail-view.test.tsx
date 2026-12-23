@@ -1,23 +1,17 @@
-// Sprint detayı sayfası (088): geri bağlantısı, başlık ve örnek rozeti, bölümlerin gizlenmesi, istatistik kartları,
-// iki yönlü çubuklar, yetkinlik rozetleri ve numaralı öneriler. Örnek veri; gerçek kişi yok.
+// Ekip detayı sayfası (088; sprint + ekip): geri bağlantısı, başlık (ekip + sprint), bölümlerin gizlenmesi, istatistik
+// kartları, iki yönlü çubuklar, yetkinlik rozetleri ve numaralı öneriler. Sahte veri; gerçek kişi yok.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { changeBarShare, CompetencyChangeBars, DivergingBar, maxAbsChange } from "./competency-change-bars";
 import { CompetencyScoresTable } from "./competency-scores-table";
-import type { SprintDetailModel } from "./model";
+import type { TeamDetailModel } from "./model";
 import { Recommendations } from "./recommendations";
-import {
-  BACK_LINK_LABEL,
-  SPRINT_DETAIL_SAMPLE_NOTE,
-  SprintDetailView,
-  sprintDetailMeta,
-} from "./sprint-detail-view";
+import { BACK_LINK_LABEL, TeamDetailView, teamDetailMeta } from "./sprint-detail-view";
 import { formatPerPerson, StatCards, statCards, statGridClass } from "./stat-cards";
 
-const model = (overrides: Partial<SprintDetailModel> = {}): SprintDetailModel => ({
-  key: "ornek-360-degerlendirme",
-  sample: true,
+const model = (overrides: Partial<TeamDetailModel> = {}): TeamDetailModel => ({
+  teamName: "Çınar",
   sprintName: "360 Değerlendirme",
   iterationName: "Aralık 2026",
   peopleCount: 6,
@@ -31,7 +25,7 @@ const model = (overrides: Partial<SprintDetailModel> = {}): SprintDetailModel =>
     { kind: "attention", title: "Dikkat: Geri bildirime açıklık", body: "Ekibin en düşük puanı (3,94)." },
   ],
   trend: {
-    title: "360 Değerlendirme puanının seyri",
+    title: "Çınar puanının seyri",
     subtitle: "Eylül – Aralık 2026 genel puan ortalaması",
     points: [
       { label: "Eylül", value: 4.08 },
@@ -41,7 +35,7 @@ const model = (overrides: Partial<SprintDetailModel> = {}): SprintDetailModel =>
     ],
   },
   stats: {
-    rank: { position: 1, total: 4, caption: "Marketplace 4,19 ile ikinci" },
+    rank: { position: 1, total: 4, caption: "Ardıç 4,19 ile ikinci" },
     participation: { percent: 92, submitted: 24, expected: 26 },
     improvedPeople: { improved: 6, total: 6, caption: "En büyük artış: Zeynep Demir +0,32" },
     comments: { count: 41, perPerson: 6.83 },
@@ -72,10 +66,10 @@ const model = (overrides: Partial<SprintDetailModel> = {}): SprintDetailModel =>
   ...overrides,
 });
 
-const render = (overrides: Partial<SprintDetailModel> = {}) =>
-  renderToStaticMarkup(<SprintDetailView model={model(overrides)} />);
+const render = (overrides: Partial<TeamDetailModel> = {}) =>
+  renderToStaticMarkup(<TeamDetailView model={model(overrides)} />);
 
-describe("SprintDetailView", () => {
+describe("TeamDetailView", () => {
   it("draws the back link to the results page first", () => {
     const html = render();
     // #236: the shared ui-kit BackLink (outline button look), attribute order is not fixed.
@@ -85,22 +79,19 @@ describe("SprintDetailView", () => {
     expect(html.indexOf(BACK_LINK_LABEL)).toBeLessThan(html.indexOf("<h1"));
   });
 
-  it("shows the sample badge and visible note only for sample data", () => {
-    const sample = render();
-    expect(sample).toContain('data-slot="sample-data-badge"');
-    expect(sample).toMatch(new RegExp(`<p role="status"[^>]*>${SPRINT_DETAIL_SAMPLE_NOTE}</p>`));
-
-    const real = render({ sample: false });
-    expect(real).not.toContain("Örnek veri");
-    expect(real).not.toContain(SPRINT_DETAIL_SAMPLE_NOTE);
+  it("titles the page with the team and the sprint; no sample badge", () => {
+    const html = render();
+    expect(html).toMatch(/<h1>Çınar<span data-slot="sprint-name"[^>]*> · 360 Değerlendirme<\/span><\/h1>/);
+    expect(html).not.toContain("Örnek veri");
+    expect(BACK_LINK_LABEL).toBe("Tüm ekiplere dön");
   });
 
   it("writes the grey meta line", () => {
-    expect(sprintDetailMeta({ iterationName: "Aralık 2026", peopleCount: 6 })).toBe(
-      "Sprint detayı · Aralık 2026 dönemi · 6 kişi",
+    expect(teamDetailMeta({ iterationName: "Aralık 2026", peopleCount: 6 })).toBe(
+      "Ekip detayı · Aralık 2026 dönemi · 6 kişi",
     );
-    expect(sprintDetailMeta({ iterationName: "", peopleCount: null })).toBe("Sprint detayı");
-    expect(render()).toContain("Sprint detayı · Aralık 2026 dönemi · 6 kişi");
+    expect(teamDetailMeta({ iterationName: "", peopleCount: null })).toBe("Ekip detayı");
+    expect(render()).toContain("Ekip detayı · Aralık 2026 dönemi · 6 kişi");
   });
 
   it("draws the big score, the delta line and the three insights", () => {
@@ -121,7 +112,7 @@ describe("SprintDetailView", () => {
   it("draws every section for a full model", () => {
     const html = render();
     expect(html).toContain('data-slot="trend"');
-    expect(html).toContain('aria-label="Sprint istatistikleri"');
+    expect(html).toContain('aria-label="Ekip istatistikleri"');
     expect(html).toContain('id="competency-change-title"');
     expect(html).toContain('id="competency-scores-title"');
     expect(html).toContain('id="recommendations-title"');
@@ -137,10 +128,10 @@ describe("SprintDetailView", () => {
       recommendations: [],
     });
     expect(html).not.toContain('data-slot="trend"');
-    expect(html).not.toContain("Sprint istatistikleri");
+    expect(html).not.toContain("Ekip istatistikleri");
     expect(html).not.toContain("competency-change-title");
     expect(html).not.toContain("Yetkinlik puanları");
-    expect(html).not.toContain("Direktör için öneriler");
+    expect(html).not.toContain("Öneriler");
     // Puan kartı kalır.
     expect(html).toContain("4,31");
   });
@@ -159,7 +150,7 @@ describe("statCards", () => {
   it("builds the four cards in design order", () => {
     const cards = statCards(model().stats);
     expect(cards.map((card) => [card.label, card.value, card.suffix, card.caption])).toEqual([
-      ["Sprintler arası sıra", "1.", "/ 4", "Marketplace 4,19 ile ikinci"],
+      ["Ekipler arası sıra", "1.", "/ 4", "Ardıç 4,19 ile ikinci"],
       ["Katılım", "%92", undefined, "24 / 26 form tamamlandı"],
       ["Puanı yükselen kişi", "6 / 6", undefined, "En büyük artış: Zeynep Demir +0,32"],
       ["Yazılı yorum", "41", undefined, "Kişi başı ortalama 6,8 yorum"],
@@ -178,9 +169,9 @@ describe("statCards", () => {
     expect(statGridClass(1)).toBe("");
   });
 
-  it("draws all four sample cards in one equal-height row", () => {
+  it("draws all four cards in one equal-height row", () => {
     const html = renderToStaticMarkup(<StatCards stats={model().stats} />);
-    expect(html).toMatch(/<section aria-label="Sprint istatistikleri" data-stat-count="4" class="[^"]*lg:grid-cols-4/);
+    expect(html).toMatch(/<section aria-label="Ekip istatistikleri" data-stat-count="4" class="[^"]*lg:grid-cols-4/);
     expect(html).toContain("items-stretch");
     for (const id of ["rank", "participation", "improved", "comments"]) expect(html).toContain(`data-stat="${id}"`);
     expect(html.match(/data-slot="card"[^>]*class="[^"]*h-full/g)).toHaveLength(4);
@@ -290,8 +281,8 @@ describe("CompetencyScoresTable", () => {
 describe("Recommendations", () => {
   it("numbers the items in order", () => {
     const html = renderToStaticMarkup(<Recommendations items={model().recommendations} />);
-    expect(html).toContain("Direktör için öneriler");
-    expect(html).toContain("Bu dönemin sonuçlarına göre");
+    expect(html).toContain("Öneriler");
+    expect(html).toContain("Ekibin bu dönemdeki sonuçlarına göre");
     expect(html).toContain("<ol");
     const numbers = [...html.matchAll(/data-recommendation-number="true"[^>]*>(\d)<\/span>/g)].map((match) => match[1]);
     expect(numbers).toEqual(["1", "2", "3"]);
