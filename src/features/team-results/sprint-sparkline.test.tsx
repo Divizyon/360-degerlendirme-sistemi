@@ -96,6 +96,12 @@ describe("SprintSparklineBody", () => {
     expect(other).not.toContain("3,98");
   });
 
+  it("reads the value of an area dot, which Recharts gives as [base, value]", () => {
+    const last = drawDot(body(), { index: 3, value: [3.98, 4.19] as unknown as number });
+    expect(last).toContain('data-spark="last"');
+    expect(last).toContain("4,19");
+  });
+
   it("draws a dashed horizontal line from the previous point to the last month", () => {
     const line = only(body(), ReferenceLine);
     expect(line.props.segment).toEqual([

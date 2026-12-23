@@ -23,6 +23,7 @@ import {
   type SprintWizardPreviewQuestion,
   type SprintWizardQuestionPool,
 } from "./sprint-wizard-forms";
+import { hasMissingScore } from "./sprint-wizard-scores";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -70,7 +71,7 @@ async function readQuestionPool(supabase: SupabaseServerClient): Promise<SprintW
     const { data, error } = await supabase
       .schema("deg360")
       .from("question_bank")
-      .select("id, rater_types, question_type, competency_id, body")
+      .select("id, rater_types, question_type, competency_id, body, options")
       .is("archived_at", null)
       .order("created_at")
       .order("id")
@@ -80,7 +81,8 @@ async function readQuestionPool(supabase: SupabaseServerClient): Promise<SprintW
   });
   const competenciesRes = await supabase.schema("deg360").from("competencies").select("id, name, is_active");
   if (competenciesRes.error) throw new Error(competenciesRes.error.message);
-  return toQuestionPool(rows, competenciesRes.data);
+  const unscored = new Set(rows.filter((row) => hasMissingScore(row.question_type, row.options)).map((row) => row.id));
+  return toQuestionPool(rows, competenciesRes.data).map((question) => ({ ...question, missingScore: unscored.has(question.id) }));
 }
 
 type QuestionBase = {

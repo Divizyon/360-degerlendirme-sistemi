@@ -69,6 +69,7 @@ import {
   WizardFooter,
 } from "./sprint-wizard-parts";
 import { allPairsCreated, pairKey, saveOutcomeSummary, saveSprintWizard, type SaveMode, type SaveOutcome } from "./sprint-wizard-save";
+import { unscoredSendBlocker } from "./sprint-wizard-scores";
 import {
   defaultScheduleForSprints,
   validateSchedule,
@@ -183,6 +184,7 @@ export function SprintWizardScreen({
   ];
   // Every planned pair fully succeeded: saving again would only repeat them, so the buttons close.
   const allCreated = allPairsCreated(selectedSprints, createdKeys);
+  const unscoredBlocker = unscoredSendBlocker(questionPool, questionIdsToCopy(types, questionPool, askedQuestions));
   // Sprint, Türler and Atamalar keep "Devam et" disabled; Takvim shows its date errors instead.
   const nextDisabled =
     step.id !== "schedule" && continueBlocker(step.id, { sprintIds, types, schedule, peerCountText, sprintsWithoutSquads: squadlessCount }) !== null;
@@ -303,7 +305,10 @@ export function SprintWizardScreen({
 
       {outcome ? (
         <div className="flex flex-col gap-3">
-          <StatusMessage variant={outcome.result.created.length > 0 ? "success" : "warning"} appearance="box">
+          <StatusMessage
+            variant={(outcome.mode === "send" ? outcome.result.started : outcome.result.created).length > 0 ? "success" : "warning"}
+            appearance="box"
+          >
             {saveOutcomeSummary(outcome.result, outcome.mode)}
           </StatusMessage>
           {outcome.result.problems.length > 0 && (
@@ -447,6 +452,12 @@ export function SprintWizardScreen({
             )}
           </div>
 
+          {step.id === "review" && unscoredBlocker && (
+            <StatusMessage variant="warning" appearance="box">
+              {unscoredBlocker}
+            </StatusMessage>
+          )}
+
           <WizardFooter
             onBack={stepIndex > 0 ? () => goTo(stepIndex - 1) : undefined}
             backDisabled={saving !== null}
@@ -466,7 +477,7 @@ export function SprintWizardScreen({
                 </Button>
                 <Button
                   type="button"
-                  disabled={blockers.length > 0 || saving !== null || allCreated}
+                  disabled={blockers.length > 0 || unscoredBlocker !== null || saving !== null || allCreated}
                   loading={saving === "send"}
                   loadingText="Gönderiliyor…"
                   onClick={() => void save("send")}
