@@ -13,7 +13,7 @@ import {
   SprintDetailView,
   sprintDetailMeta,
 } from "./sprint-detail-view";
-import { formatPerPerson, statCards } from "./stat-cards";
+import { formatPerPerson, StatCards, statCards, statGridClass } from "./stat-cards";
 
 const model = (overrides: Partial<SprintDetailModel> = {}): SprintDetailModel => ({
   key: "ornek-360-degerlendirme",
@@ -156,17 +156,50 @@ describe("SprintDetailView", () => {
 describe("statCards", () => {
   it("builds the four cards in design order", () => {
     const cards = statCards(model().stats);
-    expect(cards.map((card) => [card.label, card.value, card.caption])).toEqual([
-      ["Sprintler arası sıra", "1. / 4", "Marketplace 4,19 ile ikinci"],
-      ["Katılım", "%92", "24 / 26 form tamamlandı"],
-      ["Puanı yükselen kişi", "6 / 6", "En büyük artış: Zeynep Demir +0,32"],
-      ["Yazılı yorum", "41", "Kişi başı ortalama 6,8 yorum"],
+    expect(cards.map((card) => [card.label, card.value, card.suffix, card.caption])).toEqual([
+      ["Sprintler arası sıra", "1.", "/ 4", "Marketplace 4,19 ile ikinci"],
+      ["Katılım", "%92", undefined, "24 / 26 form tamamlandı"],
+      ["Puanı yükselen kişi", "6 / 6", undefined, "En büyük artış: Zeynep Demir +0,32"],
+      ["Yazılı yorum", "41", undefined, "Kişi başı ortalama 6,8 yorum"],
     ]);
   });
 
   it("drops the cards without data", () => {
     const cards = statCards({ ...model().stats, improvedPeople: null, comments: null });
     expect(cards.map((card) => card.id)).toEqual(["rank", "participation"]);
+  });
+
+  it("matches the wide-screen columns to the card count", () => {
+    expect(statGridClass(4)).toBe("sm:grid-cols-2 lg:grid-cols-4");
+    expect(statGridClass(3)).toBe("sm:grid-cols-2 lg:grid-cols-3");
+    expect(statGridClass(2)).toBe("sm:grid-cols-2");
+    expect(statGridClass(1)).toBe("");
+  });
+
+  it("draws all four sample cards in one equal-height row", () => {
+    const html = renderToStaticMarkup(<StatCards stats={model().stats} />);
+    expect(html).toMatch(/<section aria-label="Sprint istatistikleri" data-stat-count="4" class="[^"]*lg:grid-cols-4/);
+    expect(html).toContain("items-stretch");
+    for (const id of ["rank", "participation", "improved", "comments"]) expect(html).toContain(`data-stat="${id}"`);
+    expect(html.match(/data-slot="card"[^>]*class="[^"]*h-full/g)).toHaveLength(4);
+    expect(html.match(/class="mt-auto /g)).toHaveLength(4);
+    expect(html).toMatch(/<span>1\.<\/span><span data-slot="stat-suffix"[^>]*>\/ 4<\/span>/);
+  });
+
+  it("uses three columns for three cards and widens the last one on medium screens", () => {
+    const html = renderToStaticMarkup(<StatCards stats={{ ...model().stats, comments: null }} />);
+    expect(html).toContain('data-stat-count="3"');
+    expect(html).toContain("lg:grid-cols-3");
+    expect(html).not.toContain("lg:grid-cols-4");
+    expect(html).toMatch(/data-stat="improved" class="[^"]*sm:col-span-2 lg:col-span-1/);
+    expect(html).not.toMatch(/data-stat="rank" class="[^"]*col-span/);
+  });
+
+  it("uses two columns for two cards", () => {
+    const html = renderToStaticMarkup(<StatCards stats={{ ...model().stats, improvedPeople: null, comments: null }} />);
+    expect(html).toContain('data-stat-count="2"');
+    expect(html).toContain("sm:grid-cols-2");
+    expect(html).not.toContain("lg:grid-cols");
   });
 
   it("formats per-person comments", () => {
