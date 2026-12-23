@@ -63,7 +63,7 @@ export function PeriodTimeCard({ period, today }: { period: SelectablePeriod; to
           </dl>
         </div>
         {timeline && (
-          <dl className="grid grid-cols-3 divide-x divide-[var(--border-default)] border-t border-[var(--border-default)] pt-5">
+          <dl className="divide-y divide-[var(--border-default)] border-t border-[var(--border-default)] text-sm">
             <Figure label="Toplam" value={`${timeline.totalDays} gün`} />
             <Figure label="Geçen" value={`${timeline.passedDays} gün`} detail={`%${timeline.percent} geçti`} />
             <Figure label="Kalan" value={`${timeline.leftDays} gün`} />
@@ -105,10 +105,12 @@ function TimeBar({ timeline }: { timeline: PeriodTimeline }) {
 
 function Figure({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="px-3 first:pl-0 last:pr-0 sm:px-4">
-      <dt className="text-sm text-[var(--text-secondary)]">{label}</dt>
-      <dd className="font-heading text-[length:var(--font-size-h3)] font-semibold tabular-nums">{value}</dd>
-      {detail && <dd className="text-xs text-[var(--text-secondary)] tabular-nums">{detail}</dd>}
+    <div className="flex items-baseline justify-between gap-4 py-3 last:pb-0">
+      <dt className="text-[var(--text-secondary)]">{label}</dt>
+      <dd className="flex items-baseline gap-2.5 tabular-nums">
+        {detail && <span className="text-[var(--text-secondary)]">{detail}</span>}
+        <b className="text-base">{value}</b>
+      </dd>
     </div>
   );
 }

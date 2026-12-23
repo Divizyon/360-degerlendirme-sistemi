@@ -189,7 +189,7 @@ describe("TeamDetailView (Efe rev35)", () => {
     expect(open).toContain("Bugün");
     expect(open).toContain("Başlangıç 14 Ara 2026, 10:00");
     expect(open).toContain("Bitiş 21 Ara 2026, 18:00");
-    expect(open).toContain("Toplam 8 gün Geçen 3 gün %38 geçti Kalan 5 gün");
+    expect(open).toContain("Toplam 8 gün Geçen %38 geçti 3 gün Kalan 5 gün");
     expect(open).toContain("Akran Anonim");
     expect(open).toContain("Öz Anonim değil");
     expect(show("2026-12-21")).toContain("Bugün bitiyor");
