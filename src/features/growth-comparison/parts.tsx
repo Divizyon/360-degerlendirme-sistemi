@@ -1,5 +1,5 @@
 // Small shared pieces of the growth comparison screens. No state: usable from server and client components.
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { formatScoreValue, formatSignedDelta, INCOMPARABLE_LABEL } from "@/features/results/comparison-shared";
@@ -17,7 +17,7 @@ export function Delta({ value, judged = true, className }: { value: number | nul
   if (value === null) {
     return <span className={cn("text-sm text-[var(--text-secondary)]", className)}>{INCOMPARABLE_LABEL}</span>;
   }
-  const Icon = value === 0 ? Minus : value > 0 ? ArrowUpRight : ArrowDownRight;
+  const Icon = value === 0 ? Minus : value > 0 ? ArrowUp : ArrowDown;
   return (
     <span
       className={cn(

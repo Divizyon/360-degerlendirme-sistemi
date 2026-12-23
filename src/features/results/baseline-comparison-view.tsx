@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, GitCompareArrows, Minus, TrendingUp } from "lucide-react";
+import { ArrowDown, ArrowUp, GitCompareArrows, Minus, TrendingUp } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -282,12 +282,12 @@ function DeltaCell({ row }: { row: BaselineComparisonTrackRow }) {
     <div className="flex flex-wrap items-center justify-end gap-2">
       <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
         {row.delta > 0 ? (
-          <ArrowUpRight
+          <ArrowUp
             className="size-4 text-[var(--status-success-fg)]"
             aria-hidden="true"
           />
         ) : row.delta < 0 ? (
-          <ArrowDownRight
+          <ArrowDown
             className="size-4 text-[var(--status-error-fg)]"
             aria-hidden="true"
           />

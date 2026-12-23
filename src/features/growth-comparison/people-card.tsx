@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Minus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -21,9 +21,9 @@ import { layoutSwarm } from "./swarm";
 import { tip, TipArea } from "./tip-area";
 
 const DIRECTIONS: { id: ChangeDirection; count: string; chip: string; color: string; Icon: typeof Minus }[] = [
-  { id: "up", count: "kişinin puanı arttı", chip: "Artan", color: DELTA_COLORS.up, Icon: ArrowUpRight },
+  { id: "up", count: "kişinin puanı arttı", chip: "Artan", color: DELTA_COLORS.up, Icon: ArrowUp },
   { id: "same", count: "kişi aynı kaldı", chip: "Aynı", color: DELTA_COLORS.same, Icon: Minus },
-  { id: "down", count: "kişinin puanı düştü", chip: "Düşen", color: DELTA_COLORS.down, Icon: ArrowDownRight },
+  { id: "down", count: "kişinin puanı düştü", chip: "Düşen", color: DELTA_COLORS.down, Icon: ArrowDown },
 ];
 const COLOR = Object.fromEntries(DIRECTIONS.map(({ id, color }) => [id, color])) as Record<ChangeDirection, string>;
 
