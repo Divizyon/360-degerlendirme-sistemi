@@ -7,7 +7,7 @@ vi.mock("./actions", () => ({ markNotificationReadAction: vi.fn(), markAllNotifi
 import type { AssignedEvaluationItem } from "@/features/evaluation/assigned-evaluations";
 
 import { toNotificationItem } from "./notifications";
-import { buildNotificationGroups, pickRecentNews } from "./participant-notifications";
+import { buildNotificationGroups, pickRecentNews, toParticipantFilter } from "./participant-notifications";
 import { ParticipantNotificationsView } from "./participant-notifications-view";
 
 const NOW = new Date("2026-12-22T09:00:00Z");
@@ -127,7 +127,7 @@ describe("pickRecentNews", () => {
 });
 
 describe("ParticipantNotificationsView", () => {
-  it("has no access filter and shows score, action and folded notices", () => {
+  it("has only the all and unread filters and shows score, action and folded notices", () => {
     const groups = buildNotificationGroups(
       [
         item("1", "reminder", "p1", "2026-12-22T07:00:00Z"),
@@ -139,7 +139,13 @@ describe("ParticipantNotificationsView", () => {
     const html = renderToStaticMarkup(
       <ParticipantNotificationsView filter="all" groups={groups} totalCount={3} unreadCount={2} nowIso={NOW.toISOString()} />,
     );
-    expect(html).not.toContain("Yetki");
+    const filters = html.slice(html.indexOf("<nav"), html.indexOf("</nav>"));
+    expect(filters).toContain("Tümü");
+    expect(filters).toContain("Okunmamış");
+    expect(filters.match(/<a /g)).toHaveLength(2);
+    // Eski bir tür bağlantısı boş liste değil, bütün bildirimleri açar.
+    expect(toParticipantFilter("reminder")).toBe("all");
+    expect(toParticipantFilter("unread")).toBe("unread");
     expect(html).toContain("3,8 → 4,4");
     expect(html).toContain("Değerlendirmelere devam et");
     expect(html).toContain("Bu dönemin 1 eski bildirimi");
@@ -148,9 +154,9 @@ describe("ParticipantNotificationsView", () => {
   it("tells an empty list from an empty filter", () => {
     const render = (totalCount: number) =>
       renderToStaticMarkup(
-        <ParticipantNotificationsView filter="results" groups={[]} totalCount={totalCount} unreadCount={0} nowIso={NOW.toISOString()} />,
+        <ParticipantNotificationsView filter="unread" groups={[]} totalCount={totalCount} unreadCount={0} nowIso={NOW.toISOString()} />,
       );
     expect(render(0)).toContain("Henüz bildirim yok");
-    expect(render(3)).toContain("Burada bildirim yok");
+    expect(render(3)).toContain("Okunmamış bildirimin yok");
   });
 });

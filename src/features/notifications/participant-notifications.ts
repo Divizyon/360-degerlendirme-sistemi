@@ -11,7 +11,14 @@ import { myResultsPeriodLink } from "@/features/results/my-results-period-param"
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
 import type { RaterType } from "@/lib/rater-types";
 
-import type { NotificationItem } from "./notifications";
+import type { NotificationFilter, NotificationItem } from "./notifications";
+
+/** Katılımcının süzgeçleri; adreste başka bir tür varsa (eski bağlantı) hepsi gösterilir. */
+export type ParticipantNotificationFilter = "all" | "unread";
+
+export function toParticipantFilter(filter: NotificationFilter): ParticipantNotificationFilter {
+  return filter === "unread" ? "unread" : "all";
+}
 
 type PeriodForms = {
   title: string;

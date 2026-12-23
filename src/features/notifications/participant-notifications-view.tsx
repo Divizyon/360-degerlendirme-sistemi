@@ -1,7 +1,7 @@
 "use client";
 
 // Katılımcının Bildirimler sayfası: dönemi birleşmiş satırlar, süzgeçler ve "Tümünü okundu yap".
-// "Yetki" süzgeci yoktur (yetki bildirimleri akran inceleme talepleri içindir). Diğer roller notifications-view.tsx'i görür.
+// Süzgeç yalnız Tümü ve Okunmamış'tır: katılımcının bildirimi az, türünü simge ve başlık söyler. Diğer roller notifications-view.tsx'i görür.
 import { BellOff, CheckCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,15 +21,14 @@ import {
   FILTER_PARAM_BY_KEY,
   NOTIFICATION_FILTERS,
   NOTIFICATION_MESSAGES as M,
-  type NotificationFilter,
 } from "./notifications";
 import { ParticipantNotificationList } from "./participant-notification-list";
-import type { NotificationGroup } from "./participant-notifications";
+import type { NotificationGroup, ParticipantNotificationFilter } from "./participant-notifications";
 
-const FILTERS = NOTIFICATION_FILTERS.filter((filter) => filter.key !== "access");
+const FILTERS = NOTIFICATION_FILTERS.filter((filter) => filter.key === "all" || filter.key === "unread");
 
 type ViewProps = {
-  filter: NotificationFilter;
+  filter: ParticipantNotificationFilter;
   groups: readonly NotificationGroup[];
   totalCount: number;
   unreadCount: number;
@@ -88,9 +87,9 @@ export function ParticipantNotificationsView({ filter, groups, totalCount, unrea
       {groups.length === 0 ? (
         <EmptyState
           icon={<BellOff />}
-          title={totalCount === 0 ? "Henüz bildirim yok" : "Burada bildirim yok"}
+          title={totalCount === 0 ? "Henüz bildirim yok" : "Okunmamış bildirimin yok"}
           description={
-            totalCount === 0 ? "Hatırlatma, dönem ve sonuç bildirimlerin burada görünür." : "Başka bir süzgeç seç."
+            totalCount === 0 ? "Hatırlatma, dönem ve sonuç bildirimlerin burada görünür." : "Eskileri görmek için Tümü'nü seç."
           }
         />
       ) : (
