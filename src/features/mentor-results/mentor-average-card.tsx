@@ -1,42 +1,12 @@
-"use client";
-
-// "Genel ortalama" and the journey chart of one iteration (Efe, 23 Ara). The "İterasyon" select next to "Puan"
-// drives both; it starts at the newest and is hidden when there is only one.
-import { useState } from "react";
-
+// "Genel ortalama" of the chosen iteration and team (Efe, 23 Ara): gauge, best and weakest competency, how many
+// evaluations it rests on. Server Component.
 import { Card, CardTitle } from "@/components/ui/card";
 import { Gauge } from "@/components/ui-kit/gauge";
 import { formatScore } from "@/features/results/calculate-results";
 
-import {
-  type CompetencyAverage,
-  iterationJourney,
-  type JourneyIteration,
-  type MentorJourney,
-  shortSprintLabels,
-  summarizeJourney,
-} from "./mentor-journey";
-import { MentorJourneyCard } from "./mentor-journey-card";
+import { type CompetencyAverage, type MentorJourney, shortSprintLabels, summarizeJourney } from "./mentor-journey";
 
-export function MentorJourneySection({ journey, iterations }: { journey: MentorJourney; iterations: readonly JourneyIteration[] }) {
-  const [chosen, setChosen] = useState<string | null>(null);
-  const selected = iterations.find(({ key }) => key === chosen) ?? iterations[0];
-  const several = iterations.length > 1;
-  const shown = selected ? iterationJourney(journey, selected.key) : journey;
-  return (
-    <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <AverageCard journey={shown} iteration={several && selected ? selected.label : null} />
-      <MentorJourneyCard
-        journey={shown}
-        iterations={several ? iterations : []}
-        selectedIteration={selected?.key ?? ""}
-        onIteration={setChosen}
-      />
-    </div>
-  );
-}
-
-function AverageCard({ journey, iteration }: { journey: MentorJourney; iteration: string | null }) {
+export function MentorAverageCard({ journey }: { journey: MentorJourney }) {
   const { average, highest, lowest, scoredCount, evaluationCount } = summarizeJourney(journey);
   const labels = shortSprintLabels(journey.points.map((point) => point.label));
   const scored = labels.filter((_, index) => journey.points[index]!.overall !== null);
@@ -44,7 +14,7 @@ function AverageCard({ journey, iteration }: { journey: MentorJourney; iteration
     <Card className="flex h-full flex-col gap-4 p-[22px]">
       <div>
         <CardTitle as="h2">Genel ortalama</CardTitle>
-        <p className="text-sm text-[var(--text-secondary)]">{iteration ? `${iteration} sprintlerinin ortalaması` : "Bütün sprintlerin ortalaması"}</p>
+        <p className="text-sm text-[var(--text-secondary)]">Bütün sprintlerin ortalaması</p>
       </div>
       {average === null ? (
         <p className="py-6 text-sm text-[var(--text-secondary)]">Henüz puanlı değerlendirme yok.</p>

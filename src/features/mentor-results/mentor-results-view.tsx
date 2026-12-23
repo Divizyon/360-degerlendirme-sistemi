@@ -7,15 +7,15 @@ import { BarChart3, VenetianMask } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { withoutProgramName } from "@/features/results/period-axis-labels";
 import { Delta } from "@/components/ui-kit/change-bars";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { ScoreBar } from "@/components/ui-kit/score-bar";
 
 import { MENTOR_RESULTS_PERIOD_PARAM, type MentorResultsData } from "./load-mentor-results";
-import { journeyIterations } from "./mentor-journey";
-import { MentorJourneySection } from "./mentor-journey-section";
+import { MentorAverageCard } from "./mentor-average-card";
+import { MentorJourneyCard } from "./mentor-journey-card";
+import { type ScopeOption, splitTeam } from "./period-scope";
 
 export function MentorResultsView({ data }: { data: MentorResultsData }) {
   const selected = data.selectedPeriod;
@@ -49,7 +49,24 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
     );
   }
 
-  const hasPrevious = data.periods.findIndex((period) => period.id === selected.id) < data.periods.length - 1;
+  const hasPrevious = data.competencies.some((competency) => competency.delta !== null);
+  const periodHref = (id: string) => `?${new URLSearchParams({ [MENTOR_RESULTS_PERIOD_PARAM]: id })}`;
+  // A choice with one option is not shown.
+  const choice = (label: string, options: readonly ScopeOption[], selectedKey: string) =>
+    options.length > 1 ? (
+      <PeriodSelect
+        label={label}
+        selectedId={selectedKey}
+        options={options.map((option) => ({ id: option.key, label: option.label, href: periodHref(option.periodId) }))}
+      />
+    ) : null;
+  const { iterations, iterationKey, teams, teamKey } = data.scope ?? { iterations: [], iterationKey: "", teams: [], teamKey: "" };
+  const toolbar = (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3 empty:hidden">
+      {choice("İterasyon", iterations, iterationKey)}
+      {choice("Ekip", teams, teamKey)}
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -57,8 +74,13 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
 
       {note}
 
-      {/* Efe (23 Ara): these two cards cover a whole iteration; only "Yetkinlik bazında" follows the "Dönem" select. */}
-      <MentorJourneySection journey={data.journey} iterations={journeyIterations(data.journey.points)} />
+      {toolbar}
+
+      {/* Efe (23 Ara): the two cards cover every sprint of the iteration and team; "Yetkinlik bazında" is one period. */}
+      <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <MentorAverageCard journey={data.journey} />
+        <MentorJourneyCard journey={data.journey} />
+      </div>
 
       <Card className="p-[22px]">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -79,8 +101,8 @@ export function MentorResultsView({ data }: { data: MentorResultsData }) {
               selectedId={selected.id}
               options={data.periods.map((period) => ({
                 id: period.id,
-                label: withoutProgramName(period.label),
-                href: `?${new URLSearchParams({ [MENTOR_RESULTS_PERIOD_PARAM]: period.id })}`,
+                label: splitTeam(period.label).rest,
+                href: periodHref(period.id),
               }))}
             />
           ) : null}

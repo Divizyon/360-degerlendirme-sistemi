@@ -34,7 +34,7 @@ export async function getMentorResultsData(periodParam: string | null): Promise<
     },
     async listPeriodMeta(periodIds) {
       return check(
-        await (await supabase()).schema("deg360").from("periods").select("id, title, iteration_id, starts_at, ends_at, published_at").in("id", periodIds),
+        await (await supabase()).schema("deg360").from("periods").select("id, title, iteration_id, team_id, starts_at, ends_at, published_at").in("id", periodIds),
       );
     },
     async getScores(periodId) {
@@ -45,6 +45,9 @@ export async function getMentorResultsData(periodParam: string | null): Promise<
     },
     async listCompetencies(ids) {
       return check(await (await supabase()).schema("deg360").from("competencies").select("id, name").in("id", ids));
+    },
+    async listIterations(ids) {
+      return check(await (await supabase()).schema("ortak").from("iterations").select("id, name").in("id", ids));
     },
     logError: (error) => console.error("[getMentorResultsData]", error),
   });
