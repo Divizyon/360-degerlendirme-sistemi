@@ -3,6 +3,7 @@
 // Mentorun ekip sonuçlarında üye tablosu ve satır çekmecesi (prototip PAGES.mekip + memberDrawer).
 // Veri sunucuda kurulur (member-rows.ts). Değerlendirici sayısına göre puan gizlenmez (PO, 22 Aralık 2026).
 import { X } from "lucide-react";
+import type * as React from "react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -71,7 +72,16 @@ export function memberRadarSeries(row: MentorMemberRow): RadarSeries[] {
   ];
 }
 
-export function MemberTable({ members, periodLabel }: { members: readonly MentorMemberRow[]; periodLabel: string }) {
+export function MemberTable({
+  members,
+  periodLabel,
+  footer,
+}: {
+  members: readonly MentorMemberRow[];
+  periodLabel: string;
+  /** Efe (23 Ara): the team average as the table's last row (cells only), instead of a second table. */
+  footer?: React.ReactNode;
+}) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = members.find((member) => member.id === openId) ?? null;
 
@@ -80,7 +90,8 @@ export function MemberTable({ members, periodLabel }: { members: readonly Mentor
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Üye</TableHead>
+            {/* At least 10rem for names: they do not break into 2–3 lines; the table scrolls sideways instead. */}
+            <TableHead className="min-w-40">Üye</TableHead>
             <TableHead numeric>Genel puan</TableHead>
             <TableHead>Öz</TableHead>
             <TableHead>Akran</TableHead>
@@ -102,7 +113,7 @@ export function MemberTable({ members, periodLabel }: { members: readonly Mentor
                   </span>
                   <button
                     type="button"
-                    className={`${ROW_STRETCH} cursor-pointer text-left font-semibold`}
+                    className={`${ROW_STRETCH} cursor-pointer text-left font-semibold whitespace-nowrap`}
                     aria-label={`${row.name} ayrıntısı`}
                     onClick={() => setOpenId(row.id)}
                   >
@@ -123,6 +134,11 @@ export function MemberTable({ members, periodLabel }: { members: readonly Mentor
               </TableCell>
             </TableRow>
           ))}
+          {footer ? (
+            <TableRow data-slot="team-average-row" className="bg-[var(--bg-card)] hover:bg-[var(--bg-card)]">
+              {footer}
+            </TableRow>
+          ) : null}
         </TableBody>
       </Table>
 

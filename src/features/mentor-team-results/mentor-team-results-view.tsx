@@ -88,13 +88,40 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
   const labels = hasMembers ? countMemberGapLabels(members) : countSelfGapLabels(view);
   const labelNote = hasMembers ? "üye" : "yetkinlik · ekip ortalamasında";
 
+  // Team average row: the last row of the members table (or the only row without members).
+  const teamAverageCells = (
+    <>
+      <TableCell className="font-semibold">Ekip ortalaması</TableCell>
+      <TableCell numeric>
+        <b>
+          <ScoreCell score={view.overall.score} />
+        </b>
+      </TableCell>
+      <TableCell>
+        <ScoreCell score={view.byType.self.score} />
+      </TableCell>
+      <TableCell>
+        <PeerCell cell={view.byType.teammate} />
+      </TableCell>
+      <TableCell>
+        <ScoreCell score={view.byType.mentor.score} />
+      </TableCell>
+      <TableCell>
+        <SelfGapText cells={view.byType} />
+      </TableCell>
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={TITLE}
+        // The action area spans the row so PDF can sit on the right (period on the left).
+        className="[&>div]:flex-1 [&>div]:basis-72"
         // Efe (23 Ara, rol revizesi): no description; the chosen period shows in the "Dönem" select.
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
+          // Efe (23 Ara, UI/UX incelemesi): the period on the left, PDF on the right.
+          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
             <PeriodSelect
               label="Dönem"
               selectedId={selectedId}
@@ -109,7 +136,8 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
         }
       />
 
-      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ekip özeti">
+      {/* Efe (23 Ara, UI/UX incelemesi): the four summary cards 2 × 2 on a phone. */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4" aria-label="Ekip özeti">
         <KpiCard
           label={`Ekip ortalaması ${SCALE}`}
           icon={<Users />}
@@ -144,7 +172,9 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
           <CardTitle as="h2">Üyeler</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {hasMembers && <MemberTable members={members} periodLabel={data.selectedPeriod.label} />}
+          {hasMembers ? (
+            <MemberTable members={members} periodLabel={data.selectedPeriod.label} footer={teamAverageCells} />
+          ) : (
           <Table>
             <TableHeader>
               <TableRow>
@@ -157,26 +187,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
               </TableRow>
             </TableHeader>
             <TableBody>
-              <TableRow>
-                <TableCell className="font-semibold">Ekip ortalaması</TableCell>
-                <TableCell numeric>
-                  <b>
-                    <ScoreCell score={view.overall.score} />
-                  </b>
-                </TableCell>
-                <TableCell>
-                  <ScoreCell score={view.byType.self.score} />
-                </TableCell>
-                <TableCell>
-                  <PeerCell cell={view.byType.teammate} />
-                </TableCell>
-                <TableCell>
-                  <ScoreCell score={view.byType.mentor.score} />
-                </TableCell>
-                <TableCell>
-                  <SelfGapText cells={view.byType} />
-                </TableCell>
-              </TableRow>
+              <TableRow>{teamAverageCells}</TableRow>
               {!hasMembers && (
                 <TableRow>
                   <TableCell colSpan={6} className="text-sm text-[var(--text-secondary)]">
@@ -188,6 +199,7 @@ export function MentorTeamResultsView({ data }: { data: MentorTeamResultsPageDat
               )}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
 
