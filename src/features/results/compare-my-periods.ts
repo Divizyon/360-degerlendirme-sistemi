@@ -230,7 +230,7 @@ export function compareCells(
  * floating point remainder (e.g. 0.30000000000000004) does not stay.
  */
 /** round1(second) − round1(first), rounded again so no floating point remainder stays. */
-function roundedDifference(first: number, second: number): number {
+export function roundedDifference(first: number, second: number): number {
   return roundToOneDecimal(roundToOneDecimal(second) - roundToOneDecimal(first));
 }
 

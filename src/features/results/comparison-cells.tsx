@@ -34,7 +34,7 @@ export function HiddenParams({ params }: { params: readonly HiddenParam[] }) {
 
 export const COMPARISON_MESSAGES = {
   notEnoughPeriods: "Karşılaştırma için en az iki yayımlanmış dönem gerekir.",
-  samePeriod: "Karşılaştırmak için iki farklı dönem seçin.",
+  samePeriod: "Karşılaştırmak için iki farklı dönem seç.",
   noCommonCompetency:
     "Bu iki dönemde iki tarafta da puanı olan yetkinlik yok; yetkinlik farkı hesaplanmadı.",
   notComparable: "Karşılaştırılamaz",

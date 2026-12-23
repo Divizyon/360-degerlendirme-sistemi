@@ -126,6 +126,21 @@
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #888f9c;
   --chart-single: #212121;
+  /* Score heat map, low to high in half point steps (heat-band.ts); every text is at least 4.5:1. */
+  --heat-1: #f7e9d1;
+  --heat-1-text: #1c1a17;
+  --heat-2: #f4d096;
+  --heat-2-text: #1c1a17;
+  --heat-3: #edb154;
+  --heat-3-text: #1c1a17;
+  --heat-4: #da9436;
+  --heat-4-text: #1c1a17;
+  --heat-5: #c27926;
+  --heat-5-text: #1c1a17;
+  --heat-6: #8e5318;
+  --heat-6-text: #fbf7f0;
+  --heat-7: #653814;
+  --heat-7-text: #fbf7f0;
   /* Evaluation type colours (icon tiles of the type rows; 032 EK 2). The colour
      means the type and always sits next to its name. Light-mode palette. */
   --type-progress: #257de0;
@@ -237,6 +252,21 @@
   --chart-mentor: var(--status-info-fg);
   --chart-lead: #a39a8c; /* prototip --muted */
   --chart-single: #f2ede4; /* prototip --ink */
+  /* Score heat map, dark mode: a higher score is lighter. */
+  --heat-1: #33271a;
+  --heat-1-text: #fbf7f0;
+  --heat-2: #4a3620;
+  --heat-2-text: #fbf7f0;
+  --heat-3: #644423;
+  --heat-3-text: #fbf7f0;
+  --heat-4: #7e5323;
+  --heat-4-text: #fbf7f0;
+  --heat-5: #bc7d2f;
+  --heat-5-text: #1c1a17;
+  --heat-6: #e29f36;
+  --heat-6-text: #1c1a17;
+  --heat-7: #fbcd6e;
+  --heat-7-text: #1c1a17;
   /* Evaluation type colours, dark mode (checked categorical palette; 032 EK 2). */
   --type-progress: #338ced;
   --type-self: #e76624;

@@ -62,8 +62,8 @@ describe("MyInventoryProgressView", () => {
       <MyInventoryProgressView data={{ groups: [], progress: null }} />,
     );
 
-    expect(html).toContain("Sonucu yayımlanmış bir başlangıç veya bitiş envanteriniz henüz yok.");
-    expect(html).toContain("genel sprint puanınızdan ayrıdır");
+    expect(html).toContain("Sonucu yayımlanmış bir başlangıç veya bitiş envanterin henüz yok.");
+    expect(html).toContain("genel sprint puanından ayrıdır");
     const incomplete = buildMyInventoryProgress(
       USER,
       GROUP,
@@ -74,7 +74,7 @@ describe("MyInventoryProgressView", () => {
     const incompleteHtml = renderToStaticMarkup(
       <MyInventoryProgressView data={{ groups: [GROUP], progress: incomplete }} />,
     );
-    expect(incompleteHtml).toContain("Bitiş envanteri sonucunuz yok; fark hesaplanamadı.");
+    expect(incompleteHtml).toContain("Bitiş envanteri sonucun yok; fark hesaplanamadı.");
   });
 
   it("shows the missing-inventory warning, AC5 note, change labels, and answer-change states", () => {
@@ -95,7 +95,7 @@ describe("MyInventoryProgressView", () => {
     const html = renderToStaticMarkup(
       <MyInventoryProgressView data={{ groups: [GROUP], progress }} />,
     );
-    expect(html).toContain("genel sprint puanınızdan ayrıdır");
+    expect(html).toContain("genel sprint puanından ayrıdır");
     const incomplete = buildMyInventoryProgress(
       USER,
       GROUP,
@@ -106,7 +106,7 @@ describe("MyInventoryProgressView", () => {
     const incompleteHtml = renderToStaticMarkup(
       <MyInventoryProgressView data={{ groups: [GROUP], progress: incomplete }} />,
     );
-    expect(incompleteHtml).toContain("Bitiş envanteri sonucunuz yok; fark hesaplanamadı.");
+    expect(incompleteHtml).toContain("Bitiş envanteri sonucun yok; fark hesaplanamadı.");
     expect(html).toContain("Artış");
     expect(html).toContain("Azalış");
     expect(html).toContain("Değişmedi");
