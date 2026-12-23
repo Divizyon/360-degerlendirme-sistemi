@@ -88,6 +88,13 @@ describe("MySummaryView", () => {
     expect(html).not.toMatch(/width:[^;"]*;background:var\(--accent-default\)/);
   });
 
+  it("shows each change with the shared Delta arrow and colours (↑ / ↓), not a bare chip (UI/UX, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MySummaryView selected={two} previous={one.journey} journey={[one.journey, two.journey]} />);
+    expect(html).toContain("lucide-arrow-up");
+    expect(html).toContain("color:var(--status-success-fg)");
+    expect(html).not.toContain("h-6 items-center rounded-[var(--radius-button)] px-2 text-xs");
+  });
+
   it("never writes the self gap as a number (US 3.1.3 AC4)", () => {
     // 4,9 − 3,4
     expect(text(<MySummaryView selected={two} previous={one.journey} journey={[one.journey, two.journey]} />)).not.toContain("1,5");

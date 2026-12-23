@@ -13,7 +13,7 @@ import { competencyChanges, type JourneyPeriod, type PeriodScoreSummary, scoreCh
 import type { LoadedPeriod } from "./my-journey-data";
 import { MY_PERIOD_SCORE_MESSAGES } from "./my-period-scores";
 import { formatUpdatedAt, RatersRadarCard } from "./my-period-results-view";
-import { ChangeChip, ChangeRow, ChangeRowLegend, ScoreLine, SelfGapBadge } from "./result-pieces";
+import { ChangeRow, ChangeRowLegend, DeltaOrDash, ScoreLine, SelfGapBadge } from "./result-pieces";
 import { formatWeight, type WeightBreakdown } from "./weight-breakdown-rows";
 import { WEIGHT_BREAKDOWN_TEXT } from "./weight-breakdown";
 
@@ -56,6 +56,7 @@ export function MySummaryView({
                       <ChangeRow
                         key={item.id}
                         {...item}
+                        delta
                         note={
                           <SelfGapBadge
                             label={selected.journey.competencies.find(({ id }) => id === item.id)?.selfGapLabel ?? null}
@@ -120,7 +121,8 @@ function OverallCard({ scores, previous }: { scores: PeriodScoreSummary | null; 
                 <>
                   <span className="text-[var(--text-secondary)]">Önceki dönem</span>
                   <b className="tabular-nums">{formatScore(previous.overall)}</b>
-                  <ChangeChip difference={scoreChange(previous.overall, score)} />
+                  {/* UI/UX review (23 Ara): the change with its arrow (↑ / ↓, DELTA_COLORS), not a bare "+0,3". */}
+                  <DeltaOrDash difference={scoreChange(previous.overall, score)} />
                 </>
               )}
             </p>

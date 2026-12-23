@@ -4,6 +4,7 @@ import type * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Delta } from "@/components/ui-kit/change-bars";
 import { cn } from "@/lib/utils";
 import { COMPARE_COLORS } from "@/lib/ui-kit/chart-colors";
 import Link from "next/link";
@@ -56,6 +57,12 @@ export function ChangeChip({ difference }: { difference: number | null }) {
   );
 }
 
+/** The shared Delta (↑ / ↓ with DELTA_COLORS), or "—" without a difference. */
+export function DeltaOrDash({ difference }: { difference: number | null }) {
+  if (difference === null) return <span className="text-[var(--text-secondary)]">—</span>;
+  return <Delta value={difference} />;
+}
+
 export function LegendDot({ color, hollow = false }: { color: string; hollow?: boolean }) {
   return (
     <span
@@ -92,12 +99,15 @@ export function ChangeRow({
   first,
   second,
   difference,
+  delta = false,
 }: {
   name: string;
   note?: React.ReactNode;
   first: number | null;
   second: number | null;
   difference: number | null;
+  /** The change as the shared Delta (↑ / ↓, DELTA_COLORS) instead of the chip; design-rules §7. */
+  delta?: boolean;
 }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 border-t border-[var(--border-default)] py-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]">
@@ -134,7 +144,7 @@ export function ChangeRow({
       </span>
       <span className="flex min-w-[9rem] items-center justify-end gap-2 font-semibold tabular-nums">
         {scoreText(first)} → {scoreText(second)}
-        <ChangeChip difference={difference} />
+        {delta ? <DeltaOrDash difference={difference} /> : <ChangeChip difference={difference} />}
       </span>
     </li>
   );
