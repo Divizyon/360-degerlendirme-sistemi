@@ -56,7 +56,7 @@ export function QuestionBankList({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Soru havuzu"
-        description="Havuzdaki sorular yeni dönemlere eklenebilir. Bir soruyu düzenlemek ya da arşivlemek geçmiş dönemleri değiştirmez."
+        // Efe (23 Ara): no description; without it the buttons start at the left (PageHeader).
         actions={
           <>
             {competenciesAction}
