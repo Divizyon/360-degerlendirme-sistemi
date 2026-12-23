@@ -9,12 +9,12 @@ const forms: FormsSummary = {
   done: 1,
   left: 6,
   expired: 0,
-  nextFormId: "a-7",
   otherLeft: 0,
   percent: 14,
-  headline: "6 formun kaldı, 9 gün var",
-  description: "SPR-01",
-  calendar: { percent: 23, todayLabel: "Bugün, 22 Ara", startLabel: "20 Ara başladı", endLabel: "31 Ara kapanıyor" },
+  headline: "6 formun kaldı",
+  periodTitle: "SPR-01",
+  daysLabel: "9 gün var",
+  deadlineLabel: "Son gün: 31 Aralık, 23:59",
   types: [{ relation: "teammate", label: "Akran", done: 1, total: 3 }],
 };
 const point = (id: string, score: number, change: number | null) => ({ periodId: id, title: `${id} – Günlük`, score, previous: change === null ? null : score - change, change });
@@ -29,10 +29,16 @@ describe("OverviewView", () => {
         news={<p>Haber</p>}
       />,
     );
-    expect(html).toContain("6 formun kaldı, 9 gün var");
+    expect(html).toContain("6 formun kaldı");
     expect(html).toContain("1/3");
-    // Efe (23 Ara): the main button opens the form left to fill; each type bar has its fixed colour.
-    expect(html).toMatch(/href="\/degerlendirmeler\/a-7"[^>]*>Kalan formu doldur</);
+    // Efe (23 Ara, "A4"): one filled "Bütün formlar" button, a thin bar with the big share, count and last day.
+    expect(html).toMatch(/href="\/degerlendirmelerim"[^>]*>Bütün formlar</);
+    expect(html).not.toContain("Kalan formu doldur");
+    expect(html).toContain("%14");
+    expect(html).toContain("1/7 form tamam");
+    expect(html).toMatch(/<b[^>]*>9 gün var<\/b> · Son gün: 31 Aralık, 23:59/);
+    expect(html).toContain("overview-meter-rise");
+    // Each type bar has its fixed colour.
     expect(html).toContain("var(--chart-peer)");
     expect(html).not.toContain("Ne yapman lazım");
     expect(html).toContain("Genel puanların: SPR-00 – Günlük 3,8, SPR-04 – Günlük 4,0");

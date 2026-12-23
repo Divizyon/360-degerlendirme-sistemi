@@ -5,12 +5,11 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
-import { ProgressRing } from "@/components/ui-kit/progress-ring";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
-import { evaluationFormHref, TASKS_PATH } from "@/features/evaluation/form-return";
+import { TASKS_PATH } from "@/features/evaluation/form-return";
 import { formatScore } from "@/features/results/calculate-results";
 import { myResultsPeriodLink } from "@/features/results/my-results-period-param";
 import type { ScoreTrendPoint } from "@/features/results/my-score-trend";
@@ -74,40 +73,45 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+      {/* Efe (23 Ara, "A4 · İnce bar, büyük oran"): title and the list button on top, a thin bar with the big
+          share, then the count and the last day. No ring and no calendar bar. */}
       <Card>
-        <CardContent className="flex flex-wrap items-center gap-6">
-          <ProgressRing percent={summary.percent} size={132} strokeWidth={14} label="Gönderdiğin formların oranı">
-            <div className="tabular-nums">
-              <div className="font-heading text-h2 font-semibold">%{summary.percent}</div>
-              <div className="text-sm text-[var(--text-secondary)]">
-                {summary.done}/{summary.total} form
-              </div>
+        <CardContent className="flex h-full flex-col justify-between gap-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-h2">{summary.headline}</h2>
+              <p className="mt-1.5 text-[var(--text-secondary)]">{summary.periodTitle}</p>
             </div>
-          </ProgressRing>
-          <div className="min-w-0 flex-[1_1_260px]">
-            <h2 className="text-h2">{summary.headline}</h2>
-            <p className="mt-1.5 text-[var(--text-secondary)] tabular-nums">{summary.description}</p>
-            {summary.expired > 0 ? (
-              <StatusMessage variant="warning" className="mt-2">
-                {summary.expired} formun süresi geçti.
-              </StatusMessage>
-            ) : null}
-            {summary.otherLeft > 0 ? (
-              <p className="mt-2 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
-            ) : null}
-            {summary.calendar ? <PeriodCalendar calendar={summary.calendar} /> : null}
-            {/* Efe (23 Ara): the main button opens the form left to fill; the list stays one click away. */}
-            <div className="mt-5 flex flex-wrap gap-3">
-              {summary.nextFormId ? (
-                <Link href={evaluationFormHref(summary.nextFormId)} className={buttonVariants({ variant: "default" })}>
-                  Kalan formu doldur
-                </Link>
-              ) : null}
-              <Link href={TASKS_PATH} className={buttonVariants({ variant: "outline" })}>
-                Bütün formlar
-              </Link>
-            </div>
+            <Link href={TASKS_PATH} className={buttonVariants({ variant: "default", className: "w-fit shrink-0" })}>
+              Bütün formlar
+            </Link>
           </div>
+          <div className="flex items-center gap-4 sm:gap-6">
+            {/* Fills from zero (overview-meter-rise: --chart-enter-duration, none with reduced motion). */}
+            <MeterBar percent={summary.percent} label="Gönderdiğin formların oranı" className="overview-meter-rise min-w-0 flex-1" />
+            <span className="font-heading text-display leading-none font-semibold text-[var(--accent-text)] tabular-nums">
+              %{summary.percent}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1 text-sm tabular-nums sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+            <span className="text-[var(--text-secondary)]">
+              {summary.done}/{summary.total} form tamam
+            </span>
+            {summary.deadlineLabel ? (
+              <span className="text-[var(--text-secondary)]">
+                {summary.daysLabel ? (
+                  <>
+                    <b className="font-semibold text-[var(--text-primary)]">{summary.daysLabel}</b> ·{" "}
+                  </>
+                ) : null}
+                {summary.deadlineLabel}
+              </span>
+            ) : null}
+          </div>
+          {summary.expired > 0 ? <StatusMessage variant="warning">{summary.expired} formun süresi geçti.</StatusMessage> : null}
+          {summary.otherLeft > 0 ? (
+            <p className="-mt-3 text-sm">Diğer açık dönemlerde {summary.otherLeft} formun daha var.</p>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -137,35 +141,6 @@ function FormsSection({ summary }: { summary: FormsSummary | null }) {
           </ul>
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-function PeriodCalendar({ calendar }: { calendar: NonNullable<FormsSummary["calendar"]> }) {
-  // Yazı kenardan taşmasın: başta sola, sonda sağa yaslanır.
-  const labelStyle: React.CSSProperties =
-    calendar.percent < 20
-      ? { left: 0 }
-      : calendar.percent > 80
-        ? { right: 0 }
-        : { left: `${calendar.percent}%`, transform: "translateX(-50%)" };
-  return (
-    <div className="mt-4 text-sm tabular-nums">
-      <div className="relative h-6">
-        <span className="absolute font-semibold whitespace-nowrap" style={labelStyle}>
-          {calendar.todayLabel}
-        </span>
-      </div>
-      <MeterBar
-        percent={calendar.percent}
-        size="lg"
-        color="var(--text-primary)"
-        className="rounded-[var(--radius-button)]"
-      />
-      <div className="mt-1.5 flex justify-between gap-3 text-[var(--text-secondary)]">
-        <span>{calendar.startLabel}</span>
-        <span>{calendar.endLabel}</span>
-      </div>
     </div>
   );
 }

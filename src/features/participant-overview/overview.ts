@@ -1,4 +1,4 @@
-// Katılımcının "Genel bakış" sayfasının saf kuralları: kalan formlar, takvim, tür ilerlemesi, son yorum.
+// Katılımcının "Genel bakış" sayfasının saf kuralları: kalan formlar, son gün, tür ilerlemesi, son yorum.
 // Veritabanına bağlanmaz; veriyi sayfa (src/app/ozetim) okur.
 import type { AssignedEvaluationItem } from "@/features/evaluation/assigned-evaluations";
 import { RELATION_SHORT_LABELS } from "@/features/evaluation/assigned-evaluations-groups";
@@ -11,7 +11,6 @@ import { RATER_TYPES, type RaterType } from "@/lib/rater-types";
 const DAY_MS = 86_400_000;
 
 const ISTANBUL_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" });
-const SHORT_DAY = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "short" });
 
 /** Türkiye takvimindeki gün, gün farkı hesaplamak için. */
 function dayNumber(ms: number): number {
@@ -27,21 +26,17 @@ export type FormsSummary = {
   left: number;
   /** Dönemi açık ama süresi geçmiş formlar. */
   expired: number;
-  /** The form the main button opens: a started one first, else the first pending one; null when none is left. */
-  nextFormId: string | null;
   /** Diğer açık dönemlerde doldurulabilecek formlar. */
   otherLeft: number;
   percent: number;
-  /** "3 formun kaldı, 9 gün var" gibi. */
+  /** "1 formun kaldı", "Bütün formların tamam" gibi. */
   headline: string;
-  description: string;
-  calendar: {
-    /** Dönemin ne kadarı geçti (0–100). */
-    percent: number;
-    todayLabel: string;
-    startLabel: string;
-    endLabel: string;
-  } | null;
+  /** The period the numbers are about, e.g. "360° Değerlendirme · 2026 Güz Dönemi". */
+  periodTitle: string;
+  /** "18 gün var" / "Bugün son gün"; null when the end date cannot be read. */
+  daysLabel: string | null;
+  /** "Son gün: 10 Ocak, 23:59"; empty when the end date cannot be read. */
+  deadlineLabel: string;
   types: TypeProgress[];
 };
 
@@ -50,18 +45,6 @@ export function daysUntilEnd(endsAt: string, nowMs: number): number | null {
   const end = Date.parse(endsAt);
   if (Number.isNaN(end)) return null;
   return Math.max(0, dayNumber(end - 1) - dayNumber(nowMs));
-}
-
-function buildCalendar(item: AssignedEvaluationItem, nowMs: number): FormsSummary["calendar"] {
-  const start = item.periodStartsAt ? Date.parse(item.periodStartsAt) : Number.NaN;
-  const end = Date.parse(item.periodEndsAt);
-  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return null;
-  return {
-    percent: Math.round(Math.min(1, Math.max(0, (nowMs - start) / (end - start))) * 100),
-    todayLabel: `Bugün, ${SHORT_DAY.format(nowMs)}`,
-    startLabel: `${SHORT_DAY.format(start)} başladı`,
-    endLabel: `${SHORT_DAY.format(end - 1)} kapanıyor`,
-  };
 }
 
 /**
@@ -79,34 +62,22 @@ export function buildFormsSummary(items: readonly AssignedEvaluationItem[], nowM
   const expired = current.length - done - open.length;
 
   const otherLeft = others.flatMap((other) => other.items).filter(canFill).length;
-  const next = open[0] ?? null;
-  const days = next ? daysUntilEnd(next.periodEndsAt, nowMs) : null;
+  const days = daysUntilEnd(period.endsAt, nowMs);
 
-  let headline: string;
-  let description: string;
-  if (next) {
-    const time = days === null ? "" : days === 0 ? ", bugün son gün" : `, ${days} gün var`;
-    headline = `${open.length} formun kaldı${time}`;
-    description = [next.periodTitle, formatNotificationDeadline(next.periodEndsAt)].filter(Boolean).join(" · ");
-  } else if (expired > 0) {
-    headline = "Doldurabileceğin form kalmadı";
-    description = "Sonuçlar yayımlanınca bildirim gelecek.";
-  } else {
-    headline = "Bütün formların bitti";
-    description = "Dönem kapanıp sonuçlar yayımlanınca bildirim gelecek.";
-  }
+  const headline =
+    open.length > 0 ? `${open.length} formun kaldı` : expired > 0 ? "Doldurabileceğin form kalmadı" : "Bütün formların tamam";
 
   return {
     total: current.length,
     done,
     left: open.length,
     expired,
-    nextFormId: (open.find((item) => item.status === "draft") ?? next)?.id ?? null,
     otherLeft,
     percent: Math.round((done / current.length) * 100),
     headline,
-    description,
-    calendar: next ? buildCalendar(next, nowMs) : null,
+    periodTitle: period.title,
+    daysLabel: days === null ? null : days === 0 ? "Bugün son gün" : `${days} gün var`,
+    deadlineLabel: formatNotificationDeadline(period.endsAt) ?? "",
     types: RATER_TYPES.flatMap((relation): TypeProgress[] => {
       const own = current.filter((item) => item.relation === relation);
       if (own.length === 0) return [];
