@@ -21,7 +21,7 @@ import { buildTeamDetailModel, type TeamDetailModel, type TeamDetailRelationScor
 
 export const TEAM_DETAIL_MESSAGES = {
   notFound: "Bu ekibin bu sprintte yayımlanmış sonucu bulunamadı.",
-  loadFailed: "Ekip detayı yüklenemedi. Lütfen sayfayı yenileyin.",
+  loadFailed: "Ekip detayı yüklenemedi. Lütfen sayfayı yenile.",
 } as const;
 
 /** `notFound`: sprint ya da ekip yok veya yayımlanmış sonucu yok; sayfa 404 gösterir. */

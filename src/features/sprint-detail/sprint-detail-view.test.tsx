@@ -59,9 +59,9 @@ const model = (overrides: Partial<TeamDetailModel> = {}): TeamDetailModel => ({
     ],
   },
   recommendations: [
-    { title: "Geri bildirim kültürüne odaklanın", body: "Sprint sonlarında kısa geri bildirim turu yapın." },
-    { title: "Can Öztürk ile birebir görüşün", body: "Ekibin en düşük puanı (3,90)." },
-    { title: "Başarıyı görünür kılın", body: "Problem çözmedeki artışı ekip toplantısında paylaşın." },
+    { title: "Geri bildirim kültürüne odaklan", body: "Sprint sonlarında kısa geri bildirim turu yapın." },
+    { title: "Can Öztürk ile birebir görüş", body: "Ekibin en düşük puanı (3,90)." },
+    { title: "Başarıyı görünür kıl", body: "Problem çözmedeki artışı ekip toplantısında paylaş." },
   ],
   ...overrides,
 });
@@ -286,7 +286,7 @@ describe("Recommendations", () => {
     expect(html).toContain("<ol");
     const numbers = [...html.matchAll(/data-recommendation-number="true"[^>]*>(\d)<\/span>/g)].map((match) => match[1]);
     expect(numbers).toEqual(["1", "2", "3"]);
-    expect(html.indexOf("Geri bildirim kültürüne odaklanın")).toBeLessThan(html.indexOf("Başarıyı görünür kılın"));
+    expect(html.indexOf("Geri bildirim kültürüne odaklan")).toBeLessThan(html.indexOf("Başarıyı görünür kıl"));
   });
 
   it("draws nothing without items", () => {

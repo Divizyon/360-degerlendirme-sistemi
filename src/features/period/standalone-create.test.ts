@@ -1797,8 +1797,8 @@ describe("076 · a sprint before the squads in 'Squad seç'", () => {
     expect(missingFields(older, DATA)).toEqual(["Önce bir sprint seç."]);
     expect(older.squadIds).toEqual([1]);
     expect(standaloneStepMissing("audience", older, DATA)).toEqual(["Önce bir sprint seç."]);
-    expect(missingFields(squadMode({ sprintIds: [9] }), DATA)).toEqual(["En az bir squad seç."]);
-    expect(missingFields(squadMode({ sprintIds: [10], squadIds: [1] }), DATA)).toEqual(["En az bir squad seç."]);
+    expect(missingFields(squadMode({ sprintIds: [9] }), DATA)).toEqual(["En az bir ekip seç."]);
+    expect(missingFields(squadMode({ sprintIds: [10], squadIds: [1] }), DATA)).toEqual(["En az bir ekip seç."]);
     expect(missingFields(squadMode({ sprintIds: [10], squadIds: [2] }), DATA)).toEqual([]);
   });
 

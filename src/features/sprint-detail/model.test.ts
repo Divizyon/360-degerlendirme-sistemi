@@ -165,7 +165,7 @@ describe("buildTeamDetailModel", () => {
       }),
     );
     expect(model?.stats.improvedPeople).toEqual({ improved: 2, total: 3, caption: "Kasım'a göre" });
-    expect(model?.recommendations.map((item) => item.title)).toEqual(["Liderlik alanına odaklanın", "Başarıyı görünür kılın"]);
+    expect(model?.recommendations.map((item) => item.title)).toEqual(["Liderlik alanına odaklan", "Başarıyı görünür kıl"]);
     const text = JSON.stringify(model);
     for (const name of ["Ada", "Bora"]) expect(text).not.toContain(name);
     expect(text).not.toContain("birebir");
@@ -177,7 +177,7 @@ describe("buildTeamDetailModel", () => {
     expect(model?.stats.improvedPeople).toBeNull();
     expect(model?.stats.comments).toBeNull();
     expect(model?.competencyScores?.subtitle).toBe("Aralık 2026 · yetkinlik ortalamaları ve Kasım'a göre değişim");
-    expect(model?.recommendations.map((item) => item.title)).toEqual(["Liderlik alanına odaklanın", "Başarıyı görünür kılın"]);
+    expect(model?.recommendations.map((item) => item.title)).toEqual(["Liderlik alanına odaklan", "Başarıyı görünür kıl"]);
   });
 
   it("önceki dönem yoksa değişim ve kişi kartı yok; yetkinlik yoksa iki tablo da yok", () => {

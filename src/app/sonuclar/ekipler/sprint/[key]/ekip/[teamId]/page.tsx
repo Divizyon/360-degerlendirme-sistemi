@@ -13,7 +13,7 @@ import { BACK_LINK_LABEL, TeamDetailView } from "@/features/sprint-detail/sprint
 import { getTeamResultsPageData } from "@/features/team-results/data";
 
 export const metadata: Metadata = {
-  title: "Ekip detayı",
+  title: "Ekip Detayı",
 };
 
 type PageProps = {

@@ -1012,7 +1012,7 @@ describe("StandaloneCreateView · 076 sprint before squad", () => {
     expect(squads).not.toContain("Divizyon Günlüğü · 1");
     for (const chip of buttonsNamed(squads, "·")) expect(chip).not.toMatch(/ disabled=""/);
     expect(html).not.toContain("Önce bir sprint seç.");
-    expect(html).toContain("En az bir squad seç.");
+    expect(html).toContain("En az bir ekip seç.");
   });
 
   it("keeps an older draft's squads shown but asks for a sprint", () => {

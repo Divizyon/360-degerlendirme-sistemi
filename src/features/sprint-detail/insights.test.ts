@@ -247,23 +247,23 @@ describe("kişiler ve öneriler", () => {
   it("üç öneri: en düşük yetkinlik, en düşük kişi, başarıyı görünür kılma", () => {
     expect(buildRecommendations({ competencies: COMPETENCIES, people: PEOPLE })).toEqual([
       focusRecommendation("Geri bildirime açıklık", 3.94),
-      { title: "Can Öztürk ile birebir görüşün", body: "Ekibin en düşük puanı (3,90). Artış var (+0,12) ama destek planı netleşmeli." },
+      { title: "Can Öztürk ile birebir görüş", body: "Ekibin en düşük puanı (3,90). Artış var (+0,12) ama destek planı netleşmeli." },
       {
-        title: "Başarıyı görünür kılın",
-        body: "Problem çözmedeki artışı ekip toplantısında paylaşın; Zeynep Demir'in gelişimini takdir edin.",
+        title: "Başarıyı görünür kıl",
+        body: "Problem çözmedeki artışı ekip toplantısında paylaş; Zeynep Demir'in gelişimini takdir et.",
       },
     ]);
-    expect(focusRecommendation("Geri bildirime açıklık", 3.94).title).toBe("Geri bildirim kültürüne odaklanın");
+    expect(focusRecommendation("Geri bildirime açıklık", 3.94).title).toBe("Geri bildirim kültürüne odaklan");
   });
 
   it("kişi verisi yoksa kişi maddeleri atlanır; bilinmeyen yetkinlikte genel cümle", () => {
     const recommendations = buildRecommendations({ competencies: [{ name: "Liderlik", current: 3.5, delta: 0.1 }], people: null });
     expect(recommendations).toEqual([
       {
-        title: "Liderlik alanına odaklanın",
-        body: "Ekibin en düşük puanlı yetkinliği (3,50). Bir sonraki sprint için bu alanda somut bir hedef belirleyin.",
+        title: "Liderlik alanına odaklan",
+        body: "Ekibin en düşük puanlı yetkinliği (3,50). Bir sonraki sprint için bu alanda somut bir hedef belirle.",
       },
-      { title: "Başarıyı görünür kılın", body: "Liderlikteki artışı ekip toplantısında paylaşın." },
+      { title: "Başarıyı görünür kıl", body: "Liderlikteki artışı ekip toplantısında paylaş." },
     ]);
     const nameless = buildRecommendations({ competencies: [], people: PEOPLE.map((person) => ({ ...person, name: null })) });
     expect(nameless).toEqual([]);
@@ -278,7 +278,7 @@ describe("kişiler ve öneriler", () => {
       ],
     });
     expect(person).toEqual({
-      title: "Duygu Aslan ile birebir görüşün",
+      title: "Duygu Aslan ile birebir görüş",
       body: `Ekibin en düşük puanı (3,83) ve bu dönem düştü (${MINUS}0,13). Destek planı netleşmeli.`,
     });
   });
