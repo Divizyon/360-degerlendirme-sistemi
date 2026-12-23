@@ -9,7 +9,7 @@ import { MyGrowthView } from "./my-growth-view";
 import { buildJourneyPeriod, type PeriodScoreSummary } from "./my-journey";
 import { MyReportCard } from "./my-report-card";
 import { MyResultsHeader } from "./my-results-tabs";
-import { MySummaryView } from "./my-summary-view";
+import { MySummaryView, typeColor } from "./my-summary-view";
 
 const cell = (relation: MyRelationCell["relation"], score: number | null, names: string[] = []): MyRelationCell => ({
   relation,
@@ -77,6 +77,15 @@ describe("MySummaryView", () => {
     const single = text(<MySummaryView selected={one} previous={null} journey={[one.journey]} />);
     expect(single).toContain("İkinci sprintin yayımlanınca");
     expect(single).toContain("Sen ve değerlendirenler");
+  });
+
+  it("draws the type bars in the fixed evaluator colours, not all amber (UI/UX, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<MySummaryView selected={two} previous={one.journey} journey={[one.journey, two.journey]} />);
+    expect(html).toContain("background:var(--chart-self)");
+    expect(typeColor("teammate")).toBe("var(--chart-peer)");
+    expect(typeColor("mentor")).toBe("var(--chart-mentor)");
+    expect(typeColor("technical")).toBe("var(--type-technical)");
+    expect(html).not.toMatch(/width:[^;"]*;background:var\(--accent-default\)/);
   });
 
   it("never writes the self gap as a number (US 3.1.3 AC4)", () => {

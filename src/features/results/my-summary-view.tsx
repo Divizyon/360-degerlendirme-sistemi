@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Gauge } from "@/components/ui-kit/gauge";
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { formatScore } from "./calculate-results";
 import { JourneyCard } from "./journey-cards";
@@ -139,6 +140,17 @@ function OverallCard({ scores, previous }: { scores: PeriodScoreSummary | null; 
   );
 }
 
+/**
+ * Bar colour of an evaluation type (UI/UX review, 23 Ara: all were amber). Öz / Akran / Mentor have the fixed
+ * evaluator colours of chart-colors.ts (design-rules §7); the technical evaluation its type colour; other types
+ * the single-series colour.
+ */
+export function typeColor(type: string): string {
+  if (type === "self" || type === "teammate" || type === "mentor") return RATER_COLORS[type];
+  if (type === "technical") return "var(--type-technical)";
+  return "var(--chart-single)";
+}
+
 /** Each counted type with its score and its share; the others are named under them. */
 function TypeScores({ breakdown }: { breakdown: WeightBreakdown }) {
   const excluded = breakdown.rows.filter((row) => row.kind === "excluded");
@@ -150,7 +162,7 @@ function TypeScores({ breakdown }: { breakdown: WeightBreakdown }) {
           row.kind === "included" ? (
             <li key={row.type} className="flex flex-col gap-1">
               <span className="font-semibold">{row.label}</span>
-              <ScoreLine score={row.score.status === "scored" ? row.score.value : null} color="var(--accent-default)" />
+              <ScoreLine score={row.score.status === "scored" ? row.score.value : null} color={typeColor(row.type)} />
               <span className="text-sm text-[var(--text-secondary)]">Genel puandaki payı {formatWeight(row.weight)}</span>
             </li>
           ) : null,
