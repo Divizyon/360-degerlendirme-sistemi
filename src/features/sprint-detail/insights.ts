@@ -79,16 +79,25 @@ function isCompound(name: string): boolean {
   return /\s/.test(trimmed) && "ıiuü".includes(trimmed.toLocaleLowerCase("tr").at(-1) ?? "");
 }
 
+/**
+ * Ekin kesme işaretini (sondaki kesme işareti) verilen metinle değiştirir. Adın içindeki kesme işaretine dokunmaz:
+ * "Kod'u okuma'da" → "Kod'u okumada".
+ */
+function replaceSuffixApostrophe(text: string, replacement: string): string {
+  const index = text.lastIndexOf("'");
+  return index < 0 ? text : `${text.slice(0, index)}${replacement}${text.slice(index + 1)}`;
+}
+
 /** Yetkinlik adına bulunma eki, kesme işaretiyle: "Problem çözme'de", "Takım çalışması'nda", "İletişim'de". */
 export function competencyLocative(name: string): string {
   const text = toLocative(name);
-  return isCompound(name) ? text.replace("'", "'n") : text;
+  return isCompound(name) ? replaceSuffixApostrophe(text, "'n") : text;
 }
 
 /** Yetkinlik adına "-deki", kesme işaretsiz: "Problem çözmedeki", "Takım çalışmasındaki", "Teknik yetkinlikteki". */
 export function competencyLocativeKi(name: string): string {
   const text = toLocativeKi(name);
-  return (isCompound(name) ? text.replace("'", "n") : text.replace("'", ""));
+  return replaceSuffixApostrophe(text, isCompound(name) ? "n" : "");
 }
 
 // --- Trend içgörüsü --------------------------------------------------------------------------------------------------

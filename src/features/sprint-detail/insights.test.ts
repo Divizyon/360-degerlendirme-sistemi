@@ -76,6 +76,11 @@ describe("Türkçe ekler", () => {
       "Teknik yetkinlikteki",
     ]);
   });
+
+  it("adında kesme işareti olan yetkinlikte yalnız ekin kesme işareti değişir", () => {
+    expect(["Kod'u okuma", "Ekip'in iletişimi"].map(competencyLocative)).toEqual(["Kod'u okuma'da", "Ekip'in iletişimi'nde"]);
+    expect(["Kod'u okuma", "Ekip'in iletişimi"].map(competencyLocativeKi)).toEqual(["Kod'u okumadaki", "Ekip'in iletişimindeki"]);
+  });
 });
 
 describe("sıra", () => {
