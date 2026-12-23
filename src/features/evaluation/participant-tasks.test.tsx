@@ -109,6 +109,10 @@ describe("ParticipantTaskList", () => {
     expect(html).toMatch(/data-task-summary=""[^>]*>1 \/ 3 form gösteriliyor</);
     expect(html).toContain("Filtreleri temizle");
     expect(html).toContain('data-active="true"');
+    // Efe (23 Ara): Dönem is the first select of the same filter bar, not a header action.
+    const bar = html.slice(html.indexOf('aria-label="Formları süz"'));
+    expect(bar.indexOf(">Dönem<")).toBeGreaterThan(-1);
+    expect(bar.indexOf(">Dönem<")).toBeLessThan(bar.indexOf(">Durum<"));
   });
 
   it("explains an empty list", () => {

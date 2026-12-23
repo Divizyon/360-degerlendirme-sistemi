@@ -1,7 +1,7 @@
 "use client";
 
 // Katılımcının Değerlendirmelerim sayfası (PO'nun kart tasarımı, 23 Aralık): dönem seçimi, süzgeçler ve form kartları.
-// Mentor assigned-evaluations-list.tsx'i görür. Efe (23 Ara, program ekibi düzeni): açıklama satırı yok; Durum, Kişi ve
+// Mentor assigned-evaluations-list.tsx'i görür. Efe (23 Ara, program ekibi düzeni): açıklama satırı yok; üstte Dönem, altında Durum, Kişi ve
 // Tür tek satırda (satır içi etiket, FilterSelect), yanında "3 / 10 form gösteriliyor" ve Filtreleri temizle; süzgeçler
 // adreste (?durum=, ?tur=, ?ara=; history.replaceState). Kartın tamamı forma bağlantıdır (RowLink, düğme yok); durum
 // kartta küçük bir rozetle yazar.
@@ -16,7 +16,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusMessage } from "@/components/ui/status-message";
 import { FilterSelect } from "@/components/ui-kit/filter-select";
 import { PageHeader } from "@/components/ui-kit/page-header";
-import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { ROW_LINK_ROW, RowLink } from "@/components/ui-kit/row-link";
 import { cn } from "@/lib/utils";
 
@@ -61,31 +60,16 @@ export function ParticipantTaskList({ items, serverNow, periodParam = null, stat
 
   return (
     <section className="flex w-full flex-col gap-5" aria-labelledby="participant-tasks-heading">
-      <PageHeader
-        titleId="participant-tasks-heading"
-        title="Değerlendirmelerim"
-        actions={
-          selected ? (
-            <PeriodSelect
-              label="Dönem"
-              selectedId={selected.periodId}
-              options={periods.map((period) => ({
-                id: period.periodId,
-                label: period.title,
-                description: `${period.isOpen ? "Açık, son gün" : "Kapandı,"} ${formatShortDateTime(period.endsAt)}`,
-                href: taskPeriodHref(period.periodId),
-              }))}
-            />
-          ) : null
-        }
-      />
+      <PageHeader titleId="participant-tasks-heading" title="Değerlendirmelerim" />
       {otherLeft > 0 ? (
-        <StatusMessage variant="info">Diğer açık dönemlerde {otherLeft} formun daha var. Üstteki Dönem seçiminden açabilirsin.</StatusMessage>
+        <StatusMessage variant="info">
+          Diğer açık dönemlerde {otherLeft} formun daha var. Dönem seçiminden açabilirsin.
+        </StatusMessage>
       ) : null}
       <ServerClockProvider serverNow={serverNow} deadlines={items.map((item) => item.periodEndsAt)}>
         {selected ? (
           // Dönem değişince süzgeçler sıfırlanır.
-          <PeriodTasks key={selected.periodId} period={selected} statusParam={statusParam} />
+          <PeriodTasks key={selected.periodId} period={selected} periods={periods} statusParam={statusParam} />
         ) : (
           <EmptyState
             icon={<Users />}
@@ -102,8 +86,22 @@ export function ParticipantTaskList({ items, serverNow, periodParam = null, stat
 const RELATION_PARAM = "tur";
 const SEARCH_PARAM = "ara";
 const ALL = "tum";
+// Efe (23 Ara): on phones the labels share a width and every select fills the row; one row from sm up.
+const FILTER_BASE =
+  "w-full sm:w-auto [&>div]:w-full sm:[&>div]:w-auto [&>div>span:first-child]:w-14 sm:[&>div>span:first-child]:w-auto [&_[data-filter-trigger]]:min-w-0 [&_[data-filter-trigger]]:flex-1 sm:[&_[data-filter-trigger]]:min-w-44 sm:[&_[data-filter-trigger]]:flex-none";
+const FILTER_CLASS = `${FILTER_BASE} sm:[&_[data-filter-trigger]]:max-w-72`;
+// Dönem has its own row, so a long period name is not cut short.
+const PERIOD_FILTER_CLASS = `${FILTER_BASE} sm:[&_[data-filter-trigger]]:max-w-[36rem]`;
 
-function PeriodTasks({ period, statusParam }: { period: TaskPeriod; statusParam: string | string[] | null }) {
+function PeriodTasks({
+  period,
+  periods,
+  statusParam,
+}: {
+  period: TaskPeriod;
+  periods: readonly TaskPeriod[];
+  statusParam: string | string[] | null;
+}) {
   const tabs = buildStatusTabs(period.items);
   const searchParams = useSearchParams();
   const params = new URLSearchParams(searchParams?.toString() ?? "");
@@ -145,45 +143,85 @@ function PeriodTasks({ period, statusParam }: { period: TaskPeriod; statusParam:
 
   return (
     <Card id={CURRENT_TASKS_ANCHOR} className="scroll-mt-6">
-      {/* The period's name and state are on the Dönem select above; no repeated title here. */}
+      {/* The period's name and state are on the Dönem select; no repeated title here. */}
       <h2 className="sr-only">{period.title}</h2>
       <CardContent className="flex flex-col gap-4">
-        <div role="group" aria-label="Formları süz" className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <FilterSelect
-            label="Durum"
-            selectedValue={status}
-            options={tabs.map((tab) => ({ value: tab.filter, label: `${tab.label} (${tab.count})`, href: href({ status: tab.filter }) }))}
-          />
-          <label className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-[var(--text-secondary)]">Kişi</span>
-            <input
-              id={searchId}
-              type="search"
-              defaultValue={search}
-              onChange={onSearch}
-              placeholder="Ad soyad yaz"
-              maxLength={100}
-              className="min-h-11 w-52 max-w-full rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm shadow-[var(--shadow-rest)] outline-none placeholder:text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] sm:min-h-10"
-            />
-          </label>
-          {relations.length > 1 && (
+        <div role="group" aria-label="Formları süz" className="flex flex-col gap-3">
+          {/* Another period is another page: its forms come from the server. */}
+          <div className={PERIOD_FILTER_CLASS}>
             <FilterSelect
-              label="Tür"
-              selectedValue={relation || ALL}
-              options={[
-                { value: ALL, label: "Tüm türler", href: href({ relation: "" }) },
-                ...relations.map((value) => ({ value, label: RELATION_SHORT_LABELS[value], href: href({ relation: value }) })),
-              ]}
+              label="Dönem"
+              navigation="page"
+              selectedValue={period.periodId}
+              options={periods.map((item) => ({
+                value: item.periodId,
+                label: item.title,
+                description: `${item.isOpen ? "Açık, son gün" : "Kapandı,"} ${formatShortDateTime(item.endsAt)}`,
+                href: taskPeriodHref(item.periodId),
+              }))}
             />
-          )}
-          <p role="status" aria-live="polite" data-task-summary="" className="text-sm text-[var(--text-secondary)] tabular-nums">
-            {filtered ? `${shown.length} / ${period.items.length} form gösteriliyor` : `${period.items.length} form`}
-          </p>
-          {filtered && (
-            <a href={clearHref} onClick={onClear} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Filtreleri temizle
-            </a>
-          )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div className={FILTER_CLASS}>
+              <FilterSelect
+                label="Durum"
+                selectedValue={status}
+                options={tabs.map((tab) => ({
+                  value: tab.filter,
+                  label: `${tab.label} (${tab.count})`,
+                  href: href({ status: tab.filter }),
+                }))}
+              />
+            </div>
+            <label className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+              <span className="w-14 shrink-0 text-sm font-semibold text-[var(--text-secondary)] sm:w-auto">Kişi</span>
+              <input
+                id={searchId}
+                type="search"
+                defaultValue={search}
+                onChange={onSearch}
+                placeholder="Ad soyad yaz"
+                maxLength={100}
+                className="min-h-11 w-full min-w-0 flex-1 rounded-[var(--radius-field)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm shadow-[var(--shadow-rest)] outline-none placeholder:text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)] sm:min-h-10 sm:w-44 sm:flex-none"
+              />
+            </label>
+            {relations.length > 1 && (
+              <div className={FILTER_CLASS}>
+                <FilterSelect
+                  label="Tür"
+                  selectedValue={relation || ALL}
+                  options={[
+                    {
+                      value: ALL,
+                      label: "Tüm türler",
+                      href: href({ relation: "" }),
+                    },
+                    ...relations.map((value) => ({
+                      value,
+                      label: RELATION_SHORT_LABELS[value],
+                      href: href({ relation: value }),
+                    })),
+                  ]}
+                />
+              </div>
+            )}
+            {/* Phones: the counter and Filtreleri temizle sit together under the selects; one row from sm up. */}
+            <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start sm:gap-5">
+              <p
+                role="status"
+                aria-live="polite"
+                data-task-summary=""
+                className="text-sm text-[var(--text-secondary)] tabular-nums"
+              >
+                {filtered ? `${shown.length} / ${period.items.length} form gösteriliyor` : `${period.items.length} form`}
+              </p>
+              {filtered && (
+                <a href={clearHref} onClick={onClear} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  Filtreleri temizle
+                </a>
+              )}
+            </div>
+          </div>
         </div>
 
         {shown.length > 0 ? (
@@ -247,7 +285,10 @@ function TaskCard({ item }: { item: AssignedEvaluationItem }) {
             name
           ) : (
             // The whole card opens the form (RowLink); its name says what happens.
-            <RowLink href={evaluationFormHref(item.id)} aria-label={`${OPEN_LABEL[item.status as keyof typeof OPEN_LABEL]}: ${name}, ${item.statusLabel}`}>
+            <RowLink
+              href={evaluationFormHref(item.id)}
+              aria-label={`${OPEN_LABEL[item.status as keyof typeof OPEN_LABEL]}: ${name}, ${item.statusLabel}`}
+            >
               {name}
             </RowLink>
           )}
