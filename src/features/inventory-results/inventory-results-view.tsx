@@ -2,7 +2,7 @@
 // Program geneli (genel ortalama + bölüm tablosu), ekip × bölüm tablosu ve (yalnız program ekibine) kişi listesi.
 // Kapsam başlık satırındaki ortak sprint seçiciden gelir: seçili sprintin iterasyonu ve ekibi ya da "Tüm sprintler · program
 // geneli". Değerler get_inventory_section_progress'ten.
-import { ClipboardList, ShieldCheck, TrendingUp, Users } from "lucide-react";
+import { ClipboardList, TrendingUp, Users } from "lucide-react";
 import type * as React from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -72,7 +72,6 @@ export function InventoryResultsView({
   /** Dönem → Sprint → Ekip seçicileri (ResultsScopeSelectors); başlık satırının sağında durur. */
   selectors?: React.ReactNode;
 }) {
-  const director = data.audience === "director";
   // Efe (23 Ara): başlık görünümün adıdır; sprint görünümüne dönüş bağlantısı başlık satırında (sekme barı kalktı).
   const header = (
     <PageHeader
@@ -109,15 +108,6 @@ export function InventoryResultsView({
   return (
     <div className="flex flex-col gap-4">
       {header}
-      {director && (
-        <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />
-          <span>
-            Bu ekranda yalnızca <b>ortalamalar</b> var. Kişi bazında envanter sonuçları direktörlüğe gösterilmez.
-          </span>
-        </p>
-      )}
-
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard
           label="Başlangıç envanteri ortalaması"
