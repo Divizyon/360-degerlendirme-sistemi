@@ -12,7 +12,6 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { Gauge } from "@/components/ui-kit/gauge";
 import { LinkButton } from "@/components/ui-kit/link-button";
 import { scoreScale } from "@/features/growth-comparison/side-style";
-import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 
 import { formatScore } from "./calculate-results";
 import { JourneyCard } from "./journey-cards";
@@ -35,7 +34,7 @@ import {
   SelfGapBadge,
 } from "./result-pieces";
 import { formatWeight, type WeightBreakdown } from "./weight-breakdown-rows";
-import { WEIGHT_BREAKDOWN_TEXT } from "./weight-breakdown";
+import { typeColor, WEIGHT_BREAKDOWN_TEXT } from "./weight-breakdown";
 
 export function MySummaryView({
   selected,
@@ -213,18 +212,6 @@ function OverallCard({
       </CardFooter>
     </Card>
   );
-}
-
-/**
- * Bar colour of an evaluation type (UI/UX review, 23 Ara: all were amber). Öz / Akran / Mentor have the fixed
- * evaluator colours of chart-colors.ts (design-rules §7); the technical evaluation its type colour; other types
- * the single-series colour.
- */
-export function typeColor(type: string): string {
-  if (type === "self" || type === "teammate" || type === "mentor")
-    return RATER_COLORS[type];
-  if (type === "technical") return "var(--type-technical)";
-  return "var(--chart-single)";
 }
 
 /** Each counted type with its score and its share; the others are named under them. */

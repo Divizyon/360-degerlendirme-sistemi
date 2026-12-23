@@ -5,6 +5,8 @@
 import { cn } from "cn";
 import { Lock } from "lucide-react";
 
+import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
+
 import { formatScore } from "./calculate-results";
 import { formatWeight, type WeightBreakdown as WeightBreakdownValue } from "./weight-breakdown-rows";
 
@@ -18,6 +20,18 @@ export const WEIGHT_BREAKDOWN_TEXT = {
     "Akran puanı gösterilemediği için genel puan da gösterilmiyor. Ağırlıklar başka türlere dağıtılmaz.",
   missingNote: "Ağırlığı olan bir türde puan olmadığı için genel puan hesaplanamadı.",
 } as const;
+
+/**
+ * Bar colour of an evaluation type (UI/UX review, 23 Ara: all were amber). Öz / Akran / Mentor have the fixed
+ * evaluator colours of chart-colors.ts (design-rules §7); the technical evaluation its type colour; other types
+ * the single-series colour.
+ */
+export function typeColor(type: string): string {
+  if (type === "self" || type === "teammate" || type === "mentor")
+    return RATER_COLORS[type];
+  if (type === "technical") return "var(--type-technical)";
+  return "var(--chart-single)";
+}
 
 export function WeightBreakdown({
   breakdown,
@@ -60,8 +74,8 @@ export function WeightBreakdown({
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-muted)]" aria-hidden="true">
                 <div
-                  className="h-full rounded-full bg-[var(--accent-default)]"
-                  style={{ width: `${Math.min(100, Math.max(0, row.weight))}%` }}
+                  className="h-full rounded-full"
+                  style={{ width: `${Math.min(100, Math.max(0, row.weight))}%`, background: typeColor(row.type) }}
                 />
               </div>
             </li>

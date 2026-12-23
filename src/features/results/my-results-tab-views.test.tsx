@@ -9,7 +9,8 @@ import { MyGrowthView } from "./my-growth-view";
 import { buildJourneyPeriod, type PeriodScoreSummary } from "./my-journey";
 import { MyReportCard } from "./my-report-card";
 import { MyResultsHeader, sprintChoiceLabel } from "./my-results-tabs";
-import { MySummaryView, typeColor } from "./my-summary-view";
+import { MySummaryView } from "./my-summary-view";
+import { typeColor } from "./weight-breakdown";
 
 const cell = (relation: MyRelationCell["relation"], score: number | null, names: string[] = []): MyRelationCell => ({
   relation,
