@@ -167,6 +167,68 @@ export async function getTeamResultsPageData(
       return check(await callTeamResultsRpc(await supabase(), "get_team_participation"));
     },
 
+    async listIterations(ids) {
+      // Sonuçlar özeti (085): dönem adları ("Aralık 2026 dönemi").
+      if (ids.length === 0) return [];
+      return check(await (await ortak()).from("iterations").select("id, name").in("id", ids));
+    },
+
+    async listPeriodParticipants(periodIds) {
+      // Sonuçlar özeti (085): dönemin farklı kişi sayısı. Yalnız birleşik yetkinlik satırlarının kimlikleri okunur,
+      // puan okunmaz; ekranda yalnız sayı gösterilir (Direktörlük de yalnız toplu sayıyı görür).
+      if (periodIds.length === 0) return [];
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("participant_results")
+            .select("period_id, participant_id")
+            .in("period_id", periodIds)
+            .is("rater_type", null)
+            .is("rater_id", null)
+            .not("competency_id", "is", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
+    async listPeriodMembers(periodIds) {
+      // Ekip kartının değerlendirilen kişileri (dönem kapsamı); önceki dönem tabanının (b) kişileri. Yalnız kimlikler
+      // okunur, ekranda kişi gösterilmez.
+      if (periodIds.length === 0) return [];
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("period_participants")
+            .select("period_id, participant_id")
+            .in("period_id", periodIds)
+            .is("removed_at", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
+    async listParticipantOverallScores(periodIds) {
+      // Önceki dönem tabanı (b): kişilerin genel puanı (tür boş satır). Yalnız kartın ortalamasına girer; Direktörlük
+      // kişi puanı görmez (ADR-0005), ekranda yalnız ortalama gösterilir.
+      if (periodIds.length === 0) return [];
+      const db = await deg360();
+      return fetchAllPages(async (from, to) =>
+        check(
+          await db
+            .from("participant_type_scores")
+            .select("period_id, participant_id, score")
+            .in("period_id", periodIds)
+            .is("evaluation_type", null)
+            .order("id")
+            .range(from, to),
+        ) ?? [],
+      );
+    },
+
     logError: logTo("getTeamResultsPageData"),
   }, { iterationId, teamId });
 }

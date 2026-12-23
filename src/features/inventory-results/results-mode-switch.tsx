@@ -1,25 +1,26 @@
-// Sonuçlar sayfasının üst bölümü (Efe, 23 Aralık 2026): tarayıcı penceresi gibi. En üstte "Sprint sonuçları" | "Envanter
-// sonuçları" sekmeleri (ortak BrowserTabs), sekmenin açıldığı panel tek araç çubuğu: solda iki görünümü birlikte etkileyen
-// Dönem → Sprint → Ekip seçicileri (ortak PeriodSelect), sağda sayfanın işlemleri (`actions`: İşlemler menüsü, PDF).
-// Kartlar panelin dışında, altta durur (kart içinde kart olmasın). ?iterasyon=, ?sprint= ve ?ekip= iki görünümde ortaktır,
-// görünüm değişince korunur. Üstteki seçici değişince alttakiler o kapsama göre süzülür: dönem değişince sprint ve ekip
-// düşer (dönemin en son sprinti, Tüm ekipler), sprint değişince ekip yeni sprintte de varsa korunur.
-import type * as React from "react";
+// Sonuçlar sayfasının Dönem → Sprint → Ekip seçicileri (ortak PeriodSelect; Efe, 22 Aralık 2026). ?iterasyon=, ?sprint=
+// ve ?ekip= iki görünümde ortaktır. Üstteki seçici değişince alttakiler o kapsama göre süzülür: dönem değişince sprint
+// ve ekip düşer (dönemin en son sprinti, Tüm ekipler), sprint değişince ekip yeni sprintte de varsa korunur.
+// 086 (CU-z8r3febjb0): Sprint sonuçları görünümünde Dönem seçici sayfa başlığındadır; adres ?sprint= ile bir sprint
+// taşıyorsa Sprint (ilk seçenek "Tüm sprintler") ve Ekip seçicileri yine çizilir.
+// Efe (23 Ara): sayfanın üstündeki "Sonuç türü" barı (Sprint sonuçları | Envanter sonuçları sekmeleri ve alt çizgi)
+// kalktı. Envanter görünümü adresle (?gorunum=envanter) açılır, menüde öğesi yoktur; başlığındaki "Sprint sonuçları →"
+// sprint görünümüne döner; simetriği Sprint sonuçları başlığındaki "Envanter sonuçları →" (InventoryResultsLink, 23 Ara).
+// Seçiciler başlık satırının sağında, başlığın actions alanında durur.
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 
-import { BrowserTabs } from "@/components/ui-kit/browser-tabs";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
 
-import { ALL_TEAMS_ID, ALL_TEAMS_LABEL, RESULTS_MODES, resultsModeHref, type ResultsMode } from "./results-mode";
+import { ALL_TEAMS_ID, ALL_TEAMS_LABEL, resultsModeHref, resultsModeLabel, type ResultsMode } from "./results-mode";
 
-// Telefonda etiketler aynı genişlikte, seçiciler satırı doldurur; geniş ekranda üçü ve işlemler tek satıra sığar.
-const SELECT_CLASS =
-  "w-full sm:w-auto [&>span]:w-14 sm:[&>span]:w-auto [&_button]:min-w-0 [&_button]:flex-1 sm:[&_button]:min-w-40 sm:[&_button]:max-w-60 sm:[&_button]:flex-none";
+const ALL_SPRINTS_ID = "tum-sprintler";
 
 export type TopBarIteration = { id: number; name: string };
 export type TopBarSprint = { id: number; name: string; dateLabel?: string; iterationId: number | null; teamIds: number[] };
 export type TopBarTeam = { id: number; name: string };
 
-export function ResultsModeSwitch({
+export function ResultsScopeSelectors({
   current,
   iterations = [],
   sprints = [],
@@ -28,8 +29,9 @@ export function ResultsModeSwitch({
   sprintId = null,
   teamId = null,
   extra,
-  actions,
+  allSprintsLabel,
 }: {
+  /** Seçici bağlantılarının açtığı görünüm. */
   current: ResultsMode;
   /** Dönemler (iterasyon), yeniden eskiye. Boşsa dönem seçici çizilmez. */
   iterations?: readonly TopBarIteration[];
@@ -43,8 +45,8 @@ export function ResultsModeSwitch({
   teamId?: number | null;
   /** Bu görünümün seçici bağlantılarında korunacak ek parametreler (ör. sprint görünümünde sekme). */
   extra?: readonly [string, string][];
-  /** Araç çubuğunun sağındaki işlemler (İşlemler menüsü, PDF). */
-  actions?: React.ReactNode;
+  /** Verilirse Sprint seçicinin ilk seçeneği bu etiketle "bütün sprintler" olur (sprintId null iken seçili). */
+  allSprintsLabel?: string;
 }) {
   const href = (state: { iterationId?: number | null; sprintId?: number | null; teamId?: number | null }) =>
     resultsModeHref(current, { ...state, extra });
@@ -57,16 +59,21 @@ export function ResultsModeSwitch({
     label: iteration.name,
     href: href({ iterationId: iteration.id }),
   }));
-  const sprintOptions = visibleSprints.map((sprint) => ({
-    id: String(sprint.id),
-    label: sprint.name,
-    description: sprint.dateLabel ?? null,
-    href: href({
-      iterationId: sprint.iterationId,
-      sprintId: sprint.id,
-      teamId: teamId !== null && sprint.teamIds.includes(teamId) ? teamId : null,
-    }),
-  }));
+  const sprintOptions = [
+    ...(allSprintsLabel && visibleSprints.length > 0
+      ? [{ id: ALL_SPRINTS_ID, label: allSprintsLabel, description: null, href: href({ iterationId }) }]
+      : []),
+    ...visibleSprints.map((sprint) => ({
+      id: String(sprint.id),
+      label: sprint.name,
+      description: sprint.dateLabel ?? null,
+      href: href({
+        iterationId: sprint.iterationId,
+        sprintId: sprint.id,
+        teamId: teamId !== null && sprint.teamIds.includes(teamId) ? teamId : null,
+      }),
+    })),
+  ];
   const teamOptions = selectedSprint
     ? [
         { id: ALL_TEAMS_ID, label: ALL_TEAMS_LABEL, href: href({ iterationId, sprintId: selectedSprint.id }) },
@@ -78,53 +85,58 @@ export function ResultsModeSwitch({
       ]
     : [];
 
-  // Hata durumunda seçici de işlem de yoksa panelden yalnız sekmelerin altındaki çizgi kalır.
-  const emptyToolbar = iterationOptions.length + sprintOptions.length + teamOptions.length === 0 && !actions;
+  if (iterationOptions.length === 0 && sprintOptions.length === 0 && teamOptions.length === 0) return null;
 
   return (
-    <div data-print-hidden>
-      <BrowserTabs
-        label="Sonuç türü"
-        current={current}
-        tabs={RESULTS_MODES.map((mode) => ({
-          key: mode.id,
-          label: mode.label,
-          href: resultsModeHref(mode.id, { iterationId, sprintId, teamId }),
-        }))}
-        className={
-          emptyToolbar
-            ? "[&>[data-browser-tab-panel]]:rounded-none [&>[data-browser-tab-panel]]:border-x-0 [&>[data-browser-tab-panel]]:border-b-0 [&>[data-browser-tab-panel]]:p-0"
-            : "[&>[data-browser-tab-panel]]:p-3"
-        }
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          {iterationOptions.length > 0 && (
-            <PeriodSelect
-              label="Dönem"
-              options={iterationOptions}
-              selectedId={iterationId !== null ? String(iterationId) : null}
-              className={SELECT_CLASS}
-            />
-          )}
-          {sprintOptions.length > 0 && (
-            <PeriodSelect
-              label="Sprint"
-              options={sprintOptions}
-              selectedId={selectedSprint ? String(selectedSprint.id) : null}
-              className={SELECT_CLASS}
-            />
-          )}
-          {teamOptions.length > 0 && (
-            <PeriodSelect
-              label="Ekip"
-              options={teamOptions}
-              selectedId={teamId !== null ? String(teamId) : ALL_TEAMS_ID}
-              className={SELECT_CLASS}
-            />
-          )}
-          {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
-        </div>
-      </BrowserTabs>
+    <div className="flex flex-wrap items-center gap-2.5" data-slot="results-scope-selectors" data-print-hidden>
+      {iterationOptions.length > 0 && (
+        <PeriodSelect
+          label="Dönem"
+          options={iterationOptions}
+          selectedId={iterationId !== null ? String(iterationId) : null}
+        />
+      )}
+      {sprintOptions.length > 0 && (
+        <PeriodSelect
+          label="Sprint"
+          options={sprintOptions}
+          selectedId={selectedSprint ? String(selectedSprint.id) : allSprintsLabel ? ALL_SPRINTS_ID : null}
+        />
+      )}
+      {teamOptions.length > 0 && (
+        <PeriodSelect label="Ekip" options={teamOptions} selectedId={teamId !== null ? String(teamId) : ALL_TEAMS_ID} />
+      )}
     </div>
+  );
+}
+
+/** Envanter sonuçları başlığındaki "Sprint sonuçları →" bağlantısı; seçili dönem korunur. */
+export function SprintResultsLink({ iterationId = null }: { iterationId?: number | null }) {
+  return (
+    <Link
+      href={resultsModeHref("sprint", { iterationId })}
+      data-print-hidden
+      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+    >
+      Sprint sonuçları
+      <ArrowRight aria-hidden="true" className="size-4" />
+    </Link>
+  );
+}
+
+/**
+ * Sprint sonuçları başlığındaki "Envanter sonuçları →" bağlantısı (SprintResultsLink'in simetriği); seçili dönem korunur.
+ * Yalnız envanter görünümünü açabilen rollere (program ekibi, direktör) çizilir; rol kontrolü sayfada.
+ */
+export function InventoryResultsLink({ iterationId = null }: { iterationId?: number | null }) {
+  return (
+    <Link
+      href={resultsModeHref("envanter", { iterationId })}
+      data-print-hidden
+      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+    >
+      {resultsModeLabel("envanter")}
+      <ArrowRight aria-hidden="true" className="size-4" />
+    </Link>
   );
 }

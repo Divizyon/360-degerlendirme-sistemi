@@ -12,4 +12,13 @@ describe("PrintButton", () => {
     expect(html).toContain("print:hidden");
     expect(html).not.toContain('disabled=""');
   });
+
+  it("can be the page's primary (orange) action with its own label", () => {
+    const html = renderToStaticMarkup(<PrintButton label="PDF olarak indir" variant="default" />);
+
+    expect(html).toContain("PDF olarak indir");
+    expect(html).toContain("data-print-hidden");
+    expect(html).toContain("bg-[var(--accent-default)]");
+    expect(renderToStaticMarkup(<PrintButton />)).not.toContain("bg-[var(--accent-default)]");
+  });
 });

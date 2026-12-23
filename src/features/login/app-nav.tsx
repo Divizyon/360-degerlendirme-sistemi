@@ -29,7 +29,7 @@ import type { Role } from "@/lib/auth/roles";
 import { PINNED_SIDEBAR_WIDTH, RAIL_SIDEBAR_WIDTH, SIDEBAR_RAIL_WIDTH_VAR, sidebarCloseScript } from "@/lib/sidebar-mode";
 import { useSidebarMode } from "@/lib/sidebar-preference";
 
-import { AppLogo } from "./app-logo";
+import { AppLogo, SidebarLogo } from "./app-logo";
 import { getHomePath } from "./home-path";
 import {
   ROLE_DISPLAY_LABELS,
@@ -47,8 +47,9 @@ import { Wordmark360 } from "./wordmark-360";
 
 // Shared sidebar link look (desktop list and tablet rail): rounded row, amber bar on the left when active.
 /**
- * Efe (22 Ara): the "360° Değerlendirme" wordmark lives only at the head of the side menu (it was
- * in the top bar and read like a page title). Its base fill is the menu's own active text token:
+ * Efe (22-23 Ara): the "360° Değerlendirme" wordmark lives only in the side menu (it was in the
+ * top bar and read like a page title): under the "Divizyon" logo in the open desktop menu, "360°"
+ * on the closed rail and the tablet rail. Its base fill is the menu's own active text token:
  * white on the dark menu (dark theme), ink on the light menu (light theme, Efe 23 Ara).
  */
 /**
@@ -234,28 +235,38 @@ export function AppNav({
           SIDEBAR_MOTION,
         )}
       >
+        {/* #236: the head is as high as the top bar (HEAD_BAND_HEIGHT), so their bottom lines meet. */}
         <div className={cn("relative flex shrink-0 items-center border-b border-[var(--sidebar-hover)]", HEAD_BAND_HEIGHT)}>
           <Link
             href={homePath}
             onClick={collapseSidebar}
-            aria-label="360° Değerlendirme"
+            // The link name covers the logo and the wordmark below it (one name for screen readers).
+            aria-label="Divizyon 360° Değerlendirme"
             className="relative flex h-full w-full items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
           >
-            {/* Efe (22 Ara): the wordmark in place of the Divizyon logo. Closed rail: "360°" centred;
-                opening the menu slides it to the links' edge and fades "Değerlendirme" in. */}
+            {/* Closed rail: the square Divizyon mark, centred; it fades out as the menu opens. */}
+            <span
+              aria-hidden="true"
+              data-sidebar-mark="rail"
+              className={cn(
+                "pointer-events-none absolute top-1/2 left-4 inline-flex -translate-y-1/2 whitespace-nowrap transition-opacity group-data-[expanded=true]/side:opacity-0",
+                SIDEBAR_MOTION,
+              )}
+            >
+              <AppLogo variant="light" compact compactSize="md" />
+            </span>
+            {/* Open menu: the "Divizyon" logo with the "360° Değerlendirme" wordmark under it
+                (Efe, 23 Ara: the wordmark left the top bar and became the logo's subtitle). */}
             <span
               aria-hidden="true"
               data-sidebar-wordmark=""
               className={cn(
-                "pointer-events-none absolute top-1/2 left-[11px] inline-flex -translate-y-1/2 whitespace-nowrap transition-[translate] group-data-[expanded=true]/side:translate-x-[15px]",
-                // Hidden, not only transparent: the lava fill is painted by the wordmark itself (background-clip:
-                // text), so a transparent "Değerlendirme" would still show its first letter at the rail edge.
-                "[&_[data-wordmark-subtitle]]:invisible [&_[data-wordmark-subtitle]]:opacity-0 [&_[data-wordmark-subtitle]]:transition-[opacity,visibility] [&_[data-wordmark-subtitle]]:duration-[420ms] group-data-[expanded=true]/side:[&_[data-wordmark-subtitle]]:visible group-data-[expanded=true]/side:[&_[data-wordmark-subtitle]]:opacity-100 motion-reduce:[&_[data-wordmark-subtitle]]:transition-none",
-                MENU_WORDMARK_BASE,
+                "flex w-[272px] shrink-0 -translate-x-1.5 flex-col items-start gap-1 pl-[26px] whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                 SIDEBAR_MOTION,
               )}
             >
-              <Wordmark360 subtitle="always" className="text-[22px] lg:text-[22px]" />
+              <SidebarLogo />
+              <Wordmark360 variant="sidebar" />
             </span>
           </Link>
         </div>
@@ -368,10 +379,8 @@ export function AppNav({
                 MENU_WORDMARK_BASE,
               )}
             >
-              {/* Efe (22 Ara): the short wordmark ("360°") in place of the Divizyon mark. */}
-              <span aria-hidden="true" data-sidebar-wordmark="" className="inline-flex">
-                <Wordmark360 className="text-[20px] lg:text-[20px]" />
-              </span>
+              {/* The square Divizyon mark, the same as on the closed desktop menu. */}
+              <AppLogo variant="light" compact compactSize="md" />
             </Link>
           </div>
 
@@ -461,9 +470,11 @@ export function AppNav({
           <Link
             href={homePath}
             aria-label="360° Değerlendirme"
-            className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
           >
             <AppLogo variant="light" compact compactSize="md" />
+            {/* Efe (23 Ara): no menu on phones, so the compact "360°" sits beside the mark. */}
+            <Wordmark360 variant="compact" className="text-[17px]" />
           </Link>
           <span className="truncate font-heading text-sm font-semibold text-[var(--text-primary)]">
             {mobileTitle}
@@ -514,7 +525,8 @@ export function AppNav({
       </header>
 
       {/* Top bar (>=640px): theme, bell and profile on the right, breadcrumb for screen readers.
-          Efe (23 Ara): as high as the side menu's head, with its bottom line on the same line. */}
+          Efe (23 Ara): as high as the side menu's head, with its bottom line on the same line. The
+          wordmark is not here: it is under the logo in the desktop menu and "360°" heads the tablet rail. */}
       <header
         data-app-topbar
         className={cn(
@@ -545,8 +557,8 @@ export function AppNav({
             </li>
           </ol>
         </nav>
-        {/* Efe (22 Ara): no wordmark here any more (it read like a page title); it is in the side menu.
-            Bell, theme and profile stay on the right. */}
+        {/* Efe (22-23 Ara): no wordmark here any more; the page title (h1) sits in this band on the
+            left (layout.tsx). Bell, theme and profile stay on the right. */}
         {/* The bell comes from the layout; without it the disabled prototype bell shows.
             Efe (21 Ara): the top-bar search box was removed. */}
         <div className="ml-auto flex items-center gap-1.5">

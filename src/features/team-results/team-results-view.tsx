@@ -1,9 +1,10 @@
 // Ekip sonuçları ekranı (US 6.3.1; görünüm CU-z8r3fedk9n: prototip `PAGES.ekip` program ekibi için,
 // `PAGES.dir` direktör için). Server Component: sprint ve ekip düz GET bağlantılarıyla seçilir
 // (?sprint=<id>&ekip=<teamId>); JavaScript gerekmez. Puan kuralı yok; veriler load-team-results.ts'den.
-import { Info, ShieldCheck, Sprout, Star, Users } from "lucide-react";
+import { Info, Sprout, Star, Users } from "lucide-react";
 import type * as React from "react";
 
+import { PrintButton } from "@/components/print-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatScore } from "@/features/results/calculate-results";
 import { rankStrengths } from "@/features/results/result-visuals-math";
@@ -207,7 +208,11 @@ export function TeamResultsView({
   programLevel,
   people,
   tab = "overview",
-  topBar,
+  subtitle,
+  periodSelect,
+  actions,
+  overview,
+  latestSprintName,
   levelDistribution,
 }: {
   data: TeamResultsPageData;
@@ -218,37 +223,64 @@ export function TeamResultsView({
   people?: React.ReactNode;
   /** Seçili sekme; Kişiler yalnız program ekibinde (direktörde sekme çubuğu yok). */
   tab?: TeamResultsTab;
-  /** Efe (23 Ara): başlığın altındaki ortak üst bölüm (ResultsModeSwitch: sekmeler, seçiciler, işlemler). */
-  topBar?: React.ReactNode;
+  /** 086: başlığın altındaki gri satır ("360° Değerlendirme · 4 sprint, 23 kişi"). */
+  subtitle?: React.ReactNode;
+  /**
+   * 086: başlık satırının sağındaki "Dönem" seçici (adres ?sprint= taşıyorsa Sprint ve Ekip seçicileri de). Verilince
+   * PDF butonu turuncu "PDF olarak indir" olur ve başlık satırı boş durumda da seçiciyi gösterir.
+   */
+  periodSelect?: React.ReactNode;
+  /**
+   * #236: sayfanın işlemleri ("İşlemler" menüsü: program seviyesi, aktarım); rol kontrolü sayfada. Efe (23 Ara):
+   * "Sonuç türü" sekmeleri kalktığı için seçicilerle birlikte başlık satırında, PDF butonunun solunda durur.
+   */
+  actions?: React.ReactNode;
+  /** 086: özet satırı ve ekip sütunlu büyük kart; başlığın altında, sekmelerin üstünde. */
+  overview?: React.ReactNode;
+  /**
+   * Adreste ?sprint= yokken alt bölümler dönemin en son sprintini gösterir; verilirse alt bloğun başına
+   * "Son sprint: <ad>" yazılır. Sprint açıkça seçildiyse verilmez (bar o sprinti gösterir).
+   */
+  latestSprintName?: string;
   /** "Program geneli" kartındaki kişi dağılımı; yalnız program ekibi rolüne sayfada üretilir. */
   levelDistribution?: React.ReactNode;
 }) {
   const activeTab: TeamResultsTab = audience === "program" ? tab : "overview";
   // Efe (22 Ara): başlığın altındaki açıklama satırı kalktı; bilgi (i) ikonu başlıkta kalır.
+  // Efe (23 Ara): başlık "Sprint sonuçları" (yan menüdeki öğenin adı da bu).
   const header = (
-    <>
-      <PageHeader
-        title={
+    <PageHeader
+      description={subtitle}
+      title={
+        <>
+          Sprint sonuçları
+          <InfoTip
+            text={
+              audience === "director"
+                ? "Direktörlük yalnızca toplu sonucu görür: program ve ekip ortalamaları. Kişi ve değerlendirici bazında puan gösterilmez."
+                : "Sonucu yayımlanmış ekipler gösterilir. Puanlar yalnızca geçerli puanı olan katılımcılardan hesaplanır; eksik puanlar sıfır sayılmaz."
+            }
+          />
+        </>
+      }
+      actions={
+        periodSelect || actions || data.selectedSprint ? (
           <>
-            Sonuçlar
-            <InfoTip
-              text={
-                audience === "director"
-                  ? "Direktörlük yalnızca toplu sonucu görür: program ve ekip ortalamaları. Kişi ve değerlendirici bazında puan gösterilmez."
-                  : "Sonucu yayımlanmış ekipler gösterilir. Puanlar yalnızca geçerli puanı olan katılımcılardan hesaplanır; eksik puanlar sıfır sayılmaz."
-              }
-            />
+            {periodSelect}
+            {actions}
+            {data.selectedSprint &&
+              (periodSelect ? <PrintButton label="PDF olarak indir" variant="default" /> : <PrintButton />)}
           </>
-        }
-      />
-      {topBar}
-    </>
+        ) : undefined
+      }
+    />
   );
 
   if (data.selectedSprint === null) {
     return (
       <div className="flex flex-col gap-5">
         {header}
+        {/* Yayımlanmış sonuç yok: örnek veri gösterilmez (23 Aralık), boş durum. */}
         <EmptyState icon={<Users />} role="status" title="Gösterilecek ekip sonucu yok" description={TEAM_RESULTS_MESSAGES.noPublished} />
       </div>
     );
@@ -276,17 +308,18 @@ export function TeamResultsView({
     </div>
   );
 
+  const latestSprintLabel = latestSprintName ? (
+    <p data-slot="latest-sprint-label" className="mt-2 text-sm text-[var(--text-secondary)]">
+      Son sprint: <b className="font-semibold text-[var(--text-primary)]">{latestSprintName}</b>
+    </p>
+  ) : null;
+
   if (audience === "director") {
     return (
       <div className="flex flex-col gap-4">
         {header}
-        <p className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--status-info-fg)_25%,transparent)] bg-[color-mix(in_srgb,var(--status-info-fg)_8%,var(--bg-surface))] p-3.5 text-sm">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--status-info-fg)]" />
-          <span>
-            Bu ekranda yalnızca <b>ortalamalar</b> var. Kişi sonuçları, yorumlar ve kimin kimi değerlendirdiği direktörlüğe
-            gösterilmez.
-          </span>
-        </p>
+        {overview}
+        {latestSprintLabel}
         {topRow}
         {secondRow}
         <CompetencyTeamHeatmap data={data} />
@@ -298,6 +331,8 @@ export function TeamResultsView({
   return (
     <div className="flex flex-col gap-4">
       {header}
+      {overview}
+      {latestSprintLabel}
       <TeamResultsTabs link={scopedLink(data, sprintId)} current={activeTab} />
       {activeTab === "people" ? (
         (people ?? <p className="text-sm text-[var(--text-secondary)]">Henüz veri yok</p>)
