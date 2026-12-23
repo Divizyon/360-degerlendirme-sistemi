@@ -28,19 +28,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatIstanbulDateTime } from "@/features/period/date-time";
-import { selectClassName } from "@/features/period/form-styles";
 import { KpiCard } from "@/components/ui-kit/kpi-card";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { PeriodSelect } from "@/components/ui-kit/period-select";
+import { COMPLETION_SELECT_CLASS, CompletionViewTabs } from "./completion-view-tabs";
 import { ProgressRing } from "@/components/ui-kit/progress-ring";
-import { SEGMENTED_RAIL_CLASS } from "@/lib/ui-kit/segmented";
 import { SYSTEM_MESSAGES } from "@/lib/system-messages";
 
 import {
   splitRaterTypeCompletion,
   type CompletionStatusFilter,
-  type SelectablePeriod,
 } from "./completion";
 import { formatReminderDateTime } from "./reminders";
 import {
@@ -73,31 +71,21 @@ function rateBadgeVariant(percent: number): "success" | "error" | "warning" {
 
 export function StandaloneCompletionView({
   data,
-  viewTabs,
 }: {
   data: StandaloneCompletionData;
-  viewTabs?: React.ReactNode;
 }) {
-  const description =
-    "Sprinte bağlı olmayan değerlendirmelerin anlık tamamlanma durumu.";
-
   const selectedIterationId = data.selectedIteration?.id ?? null;
   const listHref = buildStandaloneListHref(selectedIterationId);
 
   return (
     <section className="space-y-6" aria-labelledby="overall-completion-heading">
-      <PageHeader
-        title="Değerlendirme takibi"
-        titleId="overall-completion-heading"
-        description={description}
-        actions={viewTabs}
-      />
-
-      {data.iterations.length > 0 && data.selectedIteration ? (
-        <div className="flex">
+      {/* Efe (23 Ara): no description line; the view tabs at the top with the Dönem toolbar (like Sonuçlar). */}
+      <PageHeader title="Değerlendirme takibi" titleId="overall-completion-heading" />
+      <CompletionViewTabs activeView="bagimsiz" selectedIterationId={selectedIterationId}>
+        {data.iterations.length > 0 && data.selectedIteration ? (
           <PeriodSelect
             label="Dönem"
-            className="flex-col items-stretch gap-1.5"
+            className={COMPLETION_SELECT_CLASS}
             selectedId={data.selectedIteration.id}
             options={data.iterations.map((iteration) => ({
               id: iteration.id,
@@ -106,8 +94,8 @@ export function StandaloneCompletionView({
               href: buildStandaloneListHref(iteration.id),
             }))}
           />
-        </div>
-      ) : null}
+        ) : null}
+      </CompletionViewTabs>
 
       {data.periods.length === 0 ? (
         <EmptyState
