@@ -46,7 +46,7 @@ async function InventoryProgressContent({
   if (!result.ok) {
     return (
       <>
-        <PageHeader title="Ekip envanter gelişimi" />
+        <PageHeader title="Envanter Gelişimi" />
         <Card>
           <CardContent>
             <StatusMessage variant="error">{result.message}</StatusMessage>

@@ -75,7 +75,7 @@ export function BaselineComparisonView({
       className="space-y-6"
       aria-labelledby="baseline-comparison-heading"
     >
-      <BackLink href={GROWTH_COMPARISON_PATH}>Gelişim karşılaştırması</BackLink>
+      <BackLink href={GROWTH_COMPARISON_PATH}>Gelişim Karşılaştırması</BackLink>
       <PageHeader
         title="Başlangıç ve Güncel Sonuç Karşılaştırması"
         titleId="baseline-comparison-heading"

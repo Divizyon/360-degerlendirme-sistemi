@@ -138,7 +138,7 @@ describe("loadTeamDetail", () => {
     expect(model.stats.improvedPeople).toEqual({ improved: 1, total: 2, caption: "En büyük artış: Ada Test +0,30" });
     expect(model.stats.comments).toEqual({ count: 2, perPerson: 1 });
     expect(d.calls).toContain("listUsers");
-    expect(model.recommendations.some((item) => item.title === "Bora Deneme ile birebir görüşün")).toBe(true);
+    expect(model.recommendations.some((item) => item.title === "Bora Deneme ile birebir görüş")).toBe(true);
   });
 
   it("önceki puan: kişinin önceki dönemdeki bütün yayımlanmış dönemlerinden, yalnız ekibin kişileri", async () => {

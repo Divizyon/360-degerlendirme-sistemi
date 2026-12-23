@@ -1098,7 +1098,7 @@ function formMissing(state: StandaloneState, data: StandaloneCreateData): string
 function audienceMissing(state: StandaloneState, data: StandaloneCreateData): string[] {
   if (state.audienceMode === "sprint" && state.sprintIds.length === 0) return ["En az bir sprint seç."];
   if (state.audienceMode === "squad" && state.sprintIds.length === 0) return [SPRINT_FIRST_MESSAGE];
-  if (state.audienceMode === "squad" && chosenSquadIds(state, data).length === 0) return ["En az bir squad seç."];
+  if (state.audienceMode === "squad" && chosenSquadIds(state, data).length === 0) return ["En az bir ekip seç."];
   if (state.audienceMode === "person" && state.personIds.length === 0) return ["En az bir kişi seç."];
   if (audienceCount(state, data) === 0) return ["Dolduracak kimse yok."];
   return [];

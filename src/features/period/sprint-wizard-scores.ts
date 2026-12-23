@@ -19,5 +19,5 @@ export function unscoredSendBlocker(
   const unscored = pool.filter((question) => question.missingScore && asked.has(question.id));
   if (unscored.length === 0) return null;
   const names = unscored.map((question) => `«${question.body ?? "soru"}»`).join(", ");
-  return `Puanı girilmemiş seçenekli soru var: ${names}. Bu haliyle formlar gönderilemez; soruyu çıkarın ya da taslak kaydedip dönemin Puanlama sayfasından puan verin.`;
+  return `Puanı girilmemiş seçenekli soru var: ${names}. Bu haliyle formlar gönderilemez; soruyu çıkar ya da taslak kaydedip dönemin Puanlama sayfasından puan verin.`;
 }

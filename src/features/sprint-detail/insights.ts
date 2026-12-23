@@ -336,33 +336,33 @@ const FOCUS_TEMPLATES: ReadonlyMap<string, TeamDetailRecommendation> = new Map(
   [
     {
       name: "Geri bildirime açıklık",
-      title: "Geri bildirim kültürüne odaklanın",
-      body: "Sprint sonlarında kısa geri bildirim turları planlayın; mentorlar örnek olsun ve gelen geri bildirimin nasıl uygulandığını birlikte konuşun.",
+      title: "Geri bildirim kültürüne odaklan",
+      body: "Sprint sonlarında kısa geri bildirim turları planla; mentorlar örnek olsun ve gelen geri bildirimin nasıl uygulandığını birlikte konuş.",
     },
     {
       name: "Problem çözme",
-      title: "Problem çözme pratiğini artırın",
-      body: "Gerçek bir sorunu birlikte çözen kısa atölyeler planlayın; çözüm adımlarını ekip içinde paylaşın.",
+      title: "Problem çözme pratiğini artır",
+      body: "Gerçek bir sorunu birlikte çözen kısa atölyeler planla; çözüm adımlarını ekip içinde paylaş.",
     },
     {
       name: "İletişim",
-      title: "Ekip içi iletişimi güçlendirin",
-      body: "Günlük kısa toplantılarda engelleri açıkça konuşun; alınan kararları yazılı olarak paylaşın.",
+      title: "Ekip içi iletişimi güçlendir",
+      body: "Günlük kısa toplantılarda engelleri açıkça konuş; alınan kararları yazılı olarak paylaş.",
     },
     {
       name: "Takım çalışması",
       title: "Takım çalışmasını destekleyin",
-      body: "Ortak hedefli küçük görevler verin; eşli çalışmayı ve görev paylaşımını teşvik edin.",
+      body: "Ortak hedefli küçük görevler ver; eşli çalışmayı ve görev paylaşımını teşvik et.",
     },
     {
       name: "Sorumluluk alma",
-      title: "Sorumluluk almayı teşvik edin",
+      title: "Sorumluluk almayı teşvik et",
       body: "Her işin net bir sahibi olsun; sprint sonunda herkes kendi işinin sonucunu kısaca anlatsın.",
     },
     {
       name: "Teknik yetkinlik",
       title: "Teknik gelişimi destekleyin",
-      body: "Kod incelemesi ve eşli çalışmayla bilgi paylaşımını artırın; ihtiyaç duyulan konularda kısa eğitimler planlayın.",
+      body: "Kod incelemesi ve eşli çalışmayla bilgi paylaşımını artır; ihtiyaç duyulan konularda kısa eğitimler planla.",
     },
   ].map((item) => [nameKey(item.name), { title: item.title, body: item.body }]),
 );
@@ -371,8 +371,8 @@ const FOCUS_TEMPLATES: ReadonlyMap<string, TeamDetailRecommendation> = new Map(
 export function focusRecommendation(name: string, score: number): TeamDetailRecommendation {
   return (
     FOCUS_TEMPLATES.get(nameKey(name)) ?? {
-      title: `${name.trim()} alanına odaklanın`,
-      body: `Ekibin en düşük puanlı yetkinliği (${formatScore(score)}). Bir sonraki sprint için bu alanda somut bir hedef belirleyin.`,
+      title: `${name.trim()} alanına odaklan`,
+      body: `Ekibin en düşük puanlı yetkinliği (${formatScore(score)}). Bir sonraki sprint için bu alanda somut bir hedef belirle.`,
     }
   );
 }
@@ -412,19 +412,19 @@ export function buildRecommendations(input: {
     } else if (delta !== null && delta < 0) {
       body = `Ekibin en düşük puanı (${score}) ve bu dönem düştü (${formatSignedDelta(delta)}). Destek planı netleşmeli.`;
     }
-    recommendations.push({ title: `${person.name} ile birebir görüşün`, body });
+    recommendations.push({ title: `${person.name} ile birebir görüş`, body });
   }
 
   const increase = biggestIncrease(scored);
   const riser = comparedPeople(named)
     .filter((person) => person.delta > 0)
     .toSorted((a, b) => b.delta - a.delta || nameOrder(a, b))[0];
-  const praise = riser?.name ? `${toGenitive(riser.name)} gelişimini takdir edin` : null;
+  const praise = riser?.name ? `${toGenitive(riser.name)} gelişimini takdir et` : null;
   if (increase) {
-    const share = `${competencyLocativeKi(increase.name)} artışı ekip toplantısında paylaşın`;
-    recommendations.push({ title: "Başarıyı görünür kılın", body: praise ? `${share}; ${praise}.` : `${share}.` });
+    const share = `${competencyLocativeKi(increase.name)} artışı ekip toplantısında paylaş`;
+    recommendations.push({ title: "Başarıyı görünür kıl", body: praise ? `${share}; ${praise}.` : `${share}.` });
   } else if (praise) {
-    recommendations.push({ title: "Başarıyı görünür kılın", body: `Ekip toplantısında ${praise}.` });
+    recommendations.push({ title: "Başarıyı görünür kıl", body: `Ekip toplantısında ${praise}.` });
   }
   return recommendations;
 }

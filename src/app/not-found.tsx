@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const metadata: Metadata = {
-  title: "Sayfa bulunamadı | 360° Değerlendirme",
+  title: "Sayfa Bulunamadı | 360° Değerlendirme",
 };
 
 export default function NotFound() {
